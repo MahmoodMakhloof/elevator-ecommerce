@@ -1,0 +1,332 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  ADMIN
+  TRADER
+  CUSTOMER
+}
+
+enum OrderStatus {
+  PENDING
+  CONFIRMED
+  SHIPPED
+  DELIVERED
+  CANCELLED
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  FAILED
+  REFUNDED
+}
+
+enum PaymentMethod {
+  CASH_ON_DELIVERY
+  BANK_TRANSFER
+  MOBILE_WALLET
+  CARD
+}
+
+// User Model
+model User {
+  id        String   @id @default(uuid())
+  email     String   @unique
+  password  String
+  name      String
+  phone     String?
+  role      UserRole @default(CUSTOMER)
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  traderProfile TraderProfile?
+  orders        Order[]
+  reviews       Review[]
+  favorites     Favorite[]
+  addresses     Address[]
+  supportTickets SupportTicket[]
+
+  @@map("users")
+}
+
+// Trader Profile Model
+model TraderProfile {
+  id              String   @id @default(uuid())
+  userId          String   @unique
+  companyName     String
+  companySlug     String   @unique
+  description     String?
+  commercialRecord String?  // CR number
+  taxId           String?  // Tax ID
+  logo            String?
+  coverImage      String?
+  phone           String?
+  address         String?
+  city            String?
+  governorate     String?
+  country         String   @default("Egypt")
+  isVerified      Boolean  @default(false)
+  isActive        Boolean  @default(true)
+  rating          Float    @default(0)
+  totalSales      Int      @default(0)
+  totalOrders     Int      @default(0)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  // Relations
+  user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  products Product[]
+  reviews  Review[]
+  orders   Order[]
+
+  @@index([companySlug])
+  @@index([isActive])
+  @@map("trader_profiles")
+}
+
+// Category Model
+model Category {
+  id            String   @id @default(uuid())
+  name          String
+  nameAr        String?  // Arabic name
+  slug          String   @unique
+  description   String?
+  descriptionAr String?
+  image         String?
+  parentId      String?
+  isActive      Boolean  @default(true)
+  order         Int      @default(0)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  // Relations
+  parent   Category?  @relation("CategoryHierarchy", fields: [parentId], references: [id])
+  children Category[] @relation("CategoryHierarchy")
+  products Product[]
+
+  @@index([slug])
+  @@index([parentId])
+  @@map("categories")
+}
+
+// Product Model
+model Product {
+  id          String   @id @default(uuid())
+  name        String
+  nameAr      String?  // Arabic name
+  description String   @db.Text
+  descriptionAr String? @db.Text
+  price       Float
+  currency    String   @default("EGP")
+  stock       Int      @default(0)
+  sku         String   @unique
+  brand       String?
+  model       String?
+  categoryId  String
+  traderId    String
+  isActive    Boolean  @default(true)
+  isFeatured  Boolean  @default(false)
+  rating      Float    @default(0)
+  numReviews  Int      @default(0)
+  viewCount   Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  category     Category      @relation(fields: [categoryId], references: [id])
+  trader       TraderProfile @relation(fields: [traderId], references: [id])
+  images       ProductImage[]
+  orderItems   OrderItem[]
+  reviews      Review[]
+  favorites    Favorite[]
+
+  @@index([categoryId])
+  @@index([traderId])
+  @@index([isActive])
+  @@index([isFeatured])
+  @@index([sku])
+  @@index([name])
+  @@map("products")
+}
+
+// Product Image Model
+model ProductImage {
+  id        String   @id @default(uuid())
+  productId String
+  url       String
+  alt       String?
+  order     Int      @default(0)
+  isPrimary Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  // Relations
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([productId])
+  @@map("product_images")
+}
+
+// Order Model
+model Order {
+  id            String        @id @default(uuid())
+  orderNumber   String        @unique
+  userId        String
+  traderId      String?
+  status        OrderStatus   @default(PENDING)
+  paymentStatus PaymentStatus @default(PENDING)
+  paymentMethod PaymentMethod?
+  total         Float
+  currency      String        @default("EGP")
+  shippingCost  Float         @default(0)
+  tax           Float         @default(0)
+  notes         String?
+  shippingAddress Json?       // Store as JSON
+  billingAddress  Json?
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  // Relations
+  trader      TraderProfile? @relation(fields: [traderId], references: [id])
+  user        User           @relation(fields: [userId], references: [id])
+  orderItems  OrderItem[]
+
+  @@index([userId])
+  @@index([status])
+  @@index([orderNumber])
+  @@index([traderId])
+  @@map("orders")
+}
+
+// Order Item Model
+model OrderItem {
+  id        String  @id @default(uuid())
+  orderId   String
+  productId String
+  quantity  Int
+  price     Float   // Price at time of order
+  subtotal  Float   // quantity * price
+  createdAt DateTime @default(now())
+
+  // Relations
+  order   Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [productId], references: [id])
+
+  @@index([orderId])
+  @@index([productId])
+  @@map("order_items")
+}
+
+// Review Model
+model Review {
+  id        String   @id @default(uuid())
+  userId    String
+  productId String?
+  traderId  String?
+  rating    Int      // 1-5
+  comment   String?  @db.Text
+  isVerified Boolean @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  user    User          @relation(fields: [userId], references: [id])
+  product Product?      @relation(fields: [productId], references: [id], onDelete: Cascade)
+  trader  TraderProfile? @relation(fields: [traderId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([productId])
+  @@index([traderId])
+  @@map("reviews")
+}
+
+// Favorite Model (Wishlist)
+model Favorite {
+  id        String   @id @default(uuid())
+  userId    String
+  productId String
+  createdAt DateTime @default(now())
+
+  // Relations
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, productId])
+  @@index([userId])
+  @@index([productId])
+  @@map("favorites")
+}
+
+// Address Model
+model Address {
+  id          String   @id @default(uuid())
+  userId      String
+  label       String   // Home, Work, etc.
+  street      String
+  city        String
+  governorate  String
+  zipCode     String?
+  country     String   @default("Egypt")
+  phone       String?
+  isDefault   Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("addresses")
+}
+
+// Support Ticket Model
+enum SupportStatus {
+  OPEN
+  PENDING
+  RESOLVED
+  CLOSED
+}
+
+model SupportTicket {
+  id         String        @id @default(uuid())
+  userId     String
+  title      String
+  message    String        @db.Text
+  category   String?
+  status     SupportStatus @default(OPEN)
+  attachments String?      // JSON array of URLs
+  createdAt  DateTime      @default(now())
+  updatedAt  DateTime      @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("support_tickets")
+}
+
+// Webhook / Payment Event Model
+model WebhookEvent {
+  id         String   @id @default(uuid())
+  provider   String
+  eventType  String?
+  orderId    String?
+  payload    Json
+  headers    Json?
+  receivedAt DateTime @default(now())
+
+  @@index([provider])
+  @@index([orderId])
+  @@map("webhook_events")
+}
+
