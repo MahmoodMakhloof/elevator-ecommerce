@@ -1,0 +1,114 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
+import { Label } from "@/components/ui/label";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import { useAuthStore } from "@/lib/store/auth.store";
+import { toast } from "react-hot-toast";
+
+export default function ProfilePage() {
+  const router = useRouter();
+  const { user, fetchUser, token } = useAuthStore();
+  const [formData, setFormData] = useState({
+    name: "",
+    phone: "",
+    email: ""
+  });
+  const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    if (!user) {
+      router.push("/login?redirect=/profile");
+      return;
+    }
+    setFormData({
+      name: user.name || "",
+      phone: user.phone || "",
+      email: user.email || ""
+    });
+  }, [user, router]);
+
+  if (!user) return null;
+
+  const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const { name, value } = e.target;
+    setFormData((prev) => ({ ...prev, [name]: value }));
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoading(true);
+    try {
+      const API_BASE =
+        process.env.NEXT_PUBLIC_API_URL || "http://localhost:4422/api/v1";
+      await fetch(`${API_BASE}/auth/me`, {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`
+        },
+        body: JSON.stringify({
+          name: formData.name,
+          phone: formData.phone
+        })
+      });
+      await fetchUser();
+      toast.success("Profile updated");
+    } catch {
+      toast.error("Failed to update profile");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="grid gap-8 lg:grid-cols-[2fr,1fr]">
+      <Card>
+        <CardHeader>
+          <CardTitle>Personal details</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <div>
+              <Label htmlFor="name">Full name</Label>
+              <Input id="name" name="name" value={formData.name} onChange={handleChange} />
+            </div>
+            <div>
+              <Label htmlFor="email">Email</Label>
+              <Input id="email" name="email" value={formData.email} disabled />
+            </div>
+            <div>
+              <Label htmlFor="phone">Phone</Label>
+              <Input id="phone" name="phone" value={formData.phone} onChange={handleChange} />
+            </div>
+            <Button type="submit" disabled={loading}>
+              {loading ? "Saving…" : "Save changes"}
+            </Button>
+          </form>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Account</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-3 text-sm text-muted-foreground">
+          <div>
+            <p className="text-xs uppercase">Role</p>
+            <p className="font-semibold text-foreground">{user.role}</p>
+          </div>
+          <div>
+            <p className="text-xs uppercase">Member since</p>
+            <p className="font-semibold text-foreground">
+              {new Date(user.createdAt).toLocaleDateString()}
+            </p>
+          </div>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+

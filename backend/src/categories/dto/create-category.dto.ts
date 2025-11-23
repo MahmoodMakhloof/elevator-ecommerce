@@ -11,9 +11,10 @@ export class CreateCategoryDto {
   @IsString()
   nameAr?: string;
 
-  @ApiProperty({ example: 'motors' })
+  @ApiProperty({ example: 'motors', required: false })
+  @IsOptional()
   @IsString()
-  slug: string;
+  slug?: string;
 
   @ApiProperty({ example: 'Elevator motors', required: false })
   @IsOptional()

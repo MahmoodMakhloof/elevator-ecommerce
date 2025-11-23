@@ -1,0 +1,251 @@
+// User types
+export type UserRole = 'ADMIN' | 'TRADER' | 'CUSTOMER';
+
+export interface User {
+  id: string;
+  email: string;
+  name: string;
+  phone: string;
+  role: UserRole;
+  isActive?: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface TraderProfile {
+  id: string;
+  userId: string;
+  companyName: string;
+  description?: string;
+  descriptionAr?: string;
+  commercialRecord?: string;
+  taxId?: string;
+  address?: string;
+  city?: string;
+  governorate?: string;
+  slug: string;
+  rating?: number;
+  totalReviews?: number;
+  isActive?: boolean;
+  isVerified?: boolean;
+  logo?: string;
+  user: User;
+}
+
+// Product types
+export interface Category {
+  id: string;
+  name: string;
+  nameAr?: string;
+  slug: string;
+  description?: string;
+  descriptionAr?: string;
+  parentId?: string;
+  parent?: Category;
+  children?: Category[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ProductImage {
+  id: string;
+  url: string;
+  productId: string;
+  order: number;
+}
+
+export interface Product {
+  id: string;
+  name: string;
+  nameAr?: string;
+  description?: string;
+  descriptionAr?: string;
+  price: number;
+  stock: number;
+  sku?: string;
+  brand?: string;
+  model?: string;
+  categoryId: string;
+  category: Category;
+  traderId: string;
+  trader: TraderProfile;
+  images: ProductImage[];
+  rating?: number;
+  totalReviews?: number;
+  isFeatured: boolean;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+// Order types
+export type OrderStatus = 'PENDING' | 'CONFIRMED' | 'SHIPPED' | 'DELIVERED' | 'CANCELLED';
+export type PaymentMethod = 'CASH_ON_DELIVERY' | 'BANK_TRANSFER' | 'MOBILE_WALLET';
+
+export interface Address {
+  street: string;
+  city: string;
+  governorate: string;
+  zipCode?: string;
+  phone: string;
+  name: string;
+}
+
+export interface OrderItem {
+  id: string;
+  orderId: string;
+  productId: string;
+  product: Product;
+  quantity: number;
+  price: number;
+}
+
+export interface Order {
+  id: string;
+  userId: string;
+  user: User;
+  status: OrderStatus;
+  paymentMethod: PaymentMethod;
+  shippingCost: number;
+  total: number;
+  shippingAddress: Address;
+  billingAddress?: Address;
+  notes?: string;
+  items: OrderItem[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+// Review types
+export interface Review {
+  id: string;
+  userId: string;
+  user: User;
+  productId: string;
+  product: Product;
+  rating: number;
+  comment?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+// Favorite types
+export interface Favorite {
+  id: string;
+  userId: string;
+  productId: string;
+  product: Product;
+  createdAt: string;
+}
+
+// API Response types
+export interface PaginatedResponse<T> {
+  data: T[];
+  meta: {
+    page: number;
+    limit: number;
+    total: number;
+    totalPages: number;
+  };
+}
+
+export interface ApiError {
+  statusCode: number;
+  message: string | string[];
+  error: string;
+}
+
+// Auth types
+export interface LoginDto {
+  email: string;
+  password: string;
+}
+
+export interface RegisterDto {
+  name: string;
+  email: string;
+  password: string;
+  phone: string;
+}
+
+export interface RegisterTraderDto {
+  name: string;
+  email: string;
+  password: string;
+  phone: string;
+  companyName: string;
+  description?: string;
+  commercialRecord?: string;
+  taxId?: string;
+  address?: string;
+  city?: string;
+  governorate?: string;
+}
+
+export interface AuthResponse {
+  id: string;
+  email: string;
+  name: string;
+  role: UserRole;
+  token: string;
+}
+
+// Banner types
+export interface Banner {
+  id: string;
+  title: string;
+  titleAr?: string;
+  description?: string;
+  descriptionAr?: string;
+  image: string;
+  link?: string;
+  isActive: boolean;
+  order?: number;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+// BOM Pattern types
+export type BOMCategory = "DOOR" | "MACHINE" | "CONTROLLER" | "RAIL" | "CABLE" | "ACCESSORY";
+export type BOMUnit = "PCS" | "SET" | "M" | "KG";
+
+export interface BomPatternItem {
+  id: string;
+  patternId: string;
+  bomCategory: BOMCategory;
+  label?: string;
+  productRole: string;
+  quantityFormula: string;
+  unit: BOMUnit;
+  requiredAttributes?: Record<string, any>;
+  subcategoryRules?: any;
+  attributesFormula?: Record<string, any>;
+  categoryId?: string | null;
+}
+
+export interface BomPattern {
+  id: string;
+  name: string;
+  description?: string;
+  isActive: boolean;
+  priority: number;
+  createdAt: string;
+  updatedAt: string;
+  items?: BomPatternItem[];
+}
+
+// Filter types
+export interface ProductFilters {
+  page?: number;
+  limit?: number;
+  search?: string;
+  categoryId?: string;
+  traderId?: string;
+  minPrice?: number;
+  maxPrice?: number;
+  sortBy?: string;
+  sortOrder?: 'asc' | 'desc';
+  isFeatured?: boolean;
+  isActive?: boolean;
+}
+

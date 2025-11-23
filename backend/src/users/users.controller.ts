@@ -1,7 +1,9 @@
-import { Controller, Get, UseGuards } from '@nestjs/common';
+import { Controller, Get, Patch, Param, Body, UseGuards } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { UsersService } from './users.service';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
+import { RolesGuard } from '../common/guards/roles.guard';
+import { Roles } from '../common/decorators/roles.decorator';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 
 @ApiTags('users')
@@ -15,6 +17,34 @@ export class UsersController {
   @ApiOperation({ summary: 'Get user profile' })
   getProfile(@CurrentUser() user: any) {
     return this.usersService.getProfile(user.id);
+  }
+
+  @Get()
+  @UseGuards(RolesGuard)
+  @Roles('ADMIN')
+  @ApiOperation({ summary: 'Get all users (Admin only)' })
+  findAll() {
+    return this.usersService.findAll();
+  }
+
+  @Get(':id')
+  @UseGuards(RolesGuard)
+  @Roles('ADMIN')
+  @ApiOperation({ summary: 'Get user by ID (Admin only)' })
+  findOne(@Param('id') id: string) {
+    return this.usersService.findOne(id);
+  }
+
+  @Patch(':id')
+  @UseGuards(RolesGuard)
+  @Roles('ADMIN')
+  @ApiOperation({ summary: 'Update user (Admin only)' })
+  update(
+    @Param('id') id: string,
+    @Body() data: { isActive?: boolean; role?: string },
+    @CurrentUser() user: any,
+  ) {
+    return this.usersService.update(id, data, user.id);
   }
 }
 

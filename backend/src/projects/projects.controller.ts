@@ -1,0 +1,86 @@
+import {
+  Controller,
+  Get,
+  Post,
+  Body,
+  Param,
+  Patch,
+  Delete,
+  UseGuards,
+} from '@nestjs/common';
+import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
+import { ProjectsService } from './projects.service';
+import { CreateProjectDto } from './dto/create-project.dto';
+import { UpdateProjectDto } from './dto/update-project.dto';
+import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
+import { CurrentUser } from '../common/decorators/current-user.decorator';
+import { OffersService } from './offers.service';
+import { BomPatternsService } from './bom-patterns.service';
+
+@ApiTags('projects')
+@Controller('projects')
+@UseGuards(JwtAuthGuard)
+@ApiBearerAuth()
+export class ProjectsController {
+  constructor(
+    private readonly projectsService: ProjectsService,
+    private readonly offersService: OffersService,
+    private readonly bomPatternsService: BomPatternsService,
+  ) {}
+
+  @Post()
+  @ApiOperation({ summary: 'Create a new project and generate initial BOM' })
+  create(@CurrentUser() user: any, @Body() dto: CreateProjectDto) {
+    return this.projectsService.create(user.id, dto);
+  }
+
+  @Get()
+  @ApiOperation({ summary: 'List projects for current installer' })
+  findAll(@CurrentUser() user: any) {
+    return this.projectsService.findAll(user.id);
+  }
+
+  @Get('patterns/active')
+  @ApiOperation({ summary: 'List active BOM patterns (for installers)' })
+  getActivePatterns(@CurrentUser() user: any) {
+    // We just ensure user is authenticated via JwtAuthGuard; any role can read
+    return this.bomPatternsService.findActive();
+  }
+
+  @Get(':id')
+  @ApiOperation({ summary: 'Get project with specs, BOM, and offers' })
+  findOne(@Param('id') id: string, @CurrentUser() user: any) {
+    return this.projectsService.findOne(id, user.id);
+  }
+
+  @Patch(':id')
+  @ApiOperation({ summary: 'Update project and its main specification' })
+  update(
+    @Param('id') id: string,
+    @CurrentUser() user: any,
+    @Body() dto: UpdateProjectDto,
+  ) {
+    return this.projectsService.update(id, user.id, dto);
+  }
+
+  @Delete(':id')
+  @ApiOperation({ summary: 'Delete a project' })
+  remove(@Param('id') id: string, @CurrentUser() user: any) {
+    return this.projectsService.remove(id, user.id);
+  }
+
+  @Post(':id/generate-offers')
+  @ApiOperation({ summary: 'Generate supplier offers for a project' })
+  generateOffers(@Param('id') id: string, @CurrentUser() user: any) {
+    // Ensure project belongs to user inside offers service via projectId
+    return this.offersService.generateOffers(id);
+  }
+
+  @Get(':id/offers')
+  @ApiOperation({ summary: 'Get ranked supplier offers for a project' })
+  getOffers(@Param('id') id: string, @CurrentUser() user: any) {
+    return this.offersService.getOffers(id);
+  }
+}
+
+

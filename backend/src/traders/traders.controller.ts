@@ -1,6 +1,7 @@
-import { Controller, Get, Param, UseGuards } from '@nestjs/common';
+import { Controller, Get, Param, Patch, Body, UseGuards } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { TradersService } from './traders.service';
+import { UpdateTraderDto } from './dto/update-trader.dto';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 
@@ -21,6 +22,14 @@ export class TradersController {
   @ApiOperation({ summary: 'Get my trader profile' })
   getMyProfile(@CurrentUser() user: any) {
     return this.tradersService.getMyProfile(user.id);
+  }
+
+  @Patch('me')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Update my trader profile' })
+  updateMyProfile(@CurrentUser() user: any, @Body() dto: UpdateTraderDto) {
+    return this.tradersService.updateMyProfile(user.id, dto);
   }
 
   @Get(':id')

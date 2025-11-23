@@ -5,13 +5,17 @@ import {
 } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
 import { CreateTicketDto } from "./dto/create-ticket.dto";
+import { NotificationsService } from "../notifications/notifications.service";
 
 @Injectable()
 export class SupportService {
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private prisma: PrismaService,
+    private notificationsService: NotificationsService,
+  ) {}
 
   async createTicket(userId: string, dto: CreateTicketDto) {
-    return this.prisma.supportTicket.create({
+    const ticket = await this.prisma.supportTicket.create({
       data: {
         userId,
         title: dto.title,
@@ -25,6 +29,19 @@ export class SupportService {
         },
       },
     });
+
+    // Create notification for admin
+    try {
+      await this.notificationsService.notifySupportTicketCreated(
+        ticket.id,
+        userId,
+        ticket.user.name,
+      );
+    } catch (error) {
+      console.error("Failed to create notification:", error);
+    }
+
+    return ticket;
   }
 
   async findAll(userId: string, role: string) {

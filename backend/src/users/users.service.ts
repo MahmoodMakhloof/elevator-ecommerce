@@ -1,9 +1,14 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { UserRole } from '@prisma/client';
+import { ActivityLogsService } from '../activity-logs/activity-logs.service';
 
 @Injectable()
 export class UsersService {
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private prisma: PrismaService,
+    private activityLogsService: ActivityLogsService,
+  ) {}
 
   async getProfile(userId: string) {
     return this.prisma.user.findUnique({
@@ -17,6 +22,115 @@ export class UsersService {
         createdAt: true,
       },
     });
+  }
+
+  async findAll() {
+    return this.prisma.user.findMany({
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        phone: true,
+        role: true,
+        isActive: true,
+        createdAt: true,
+        updatedAt: true,
+      },
+      orderBy: {
+        createdAt: 'desc',
+      },
+    });
+  }
+
+  async findOne(id: string) {
+    const user = await this.prisma.user.findUnique({
+      where: { id },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        phone: true,
+        role: true,
+        isActive: true,
+        createdAt: true,
+        updatedAt: true,
+      },
+    });
+
+    if (!user) {
+      throw new NotFoundException('User not found');
+    }
+
+    return user;
+  }
+
+  async update(id: string, data: { isActive?: boolean; role?: string }, adminId?: string) {
+    const user = await this.prisma.user.findUnique({
+      where: { id },
+    });
+
+    if (!user) {
+      throw new NotFoundException('User not found');
+    }
+
+    const changes: any = {};
+    const updateData: any = {};
+
+    if (data.isActive !== undefined && data.isActive !== user.isActive) {
+      updateData.isActive = data.isActive;
+      changes.isActive = { old: user.isActive, new: data.isActive };
+      
+      // Log status change
+      if (adminId) {
+        try {
+          await this.activityLogsService.logUserStatusChanged(
+            id,
+            adminId,
+            user.name,
+            user.isActive,
+            data.isActive,
+          );
+        } catch (error) {
+          console.error("Failed to log activity:", error);
+        }
+      }
+    }
+
+    if (data.role && data.role !== user.role) {
+      updateData.role = data.role as UserRole;
+      changes.role = { old: user.role, new: data.role };
+    }
+
+    const updated = await this.prisma.user.update({
+      where: { id },
+      data: updateData,
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        phone: true,
+        role: true,
+        isActive: true,
+        createdAt: true,
+        updatedAt: true,
+      },
+    });
+
+    // Log update if there are changes
+    if (Object.keys(changes).length > 0 && adminId && !changes.isActive) {
+      try {
+        await this.activityLogsService.logUserUpdated(
+          id,
+          adminId,
+          user.name,
+          changes,
+        );
+      } catch (error) {
+        console.error("Failed to log activity:", error);
+      }
+    }
+
+    return updated;
   }
 }
 

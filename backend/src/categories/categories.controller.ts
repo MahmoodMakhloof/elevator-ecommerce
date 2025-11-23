@@ -15,6 +15,7 @@ import { UpdateCategoryDto } from './dto/update-category.dto';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../common/guards/roles.guard';
 import { Roles } from '../common/decorators/roles.decorator';
+import { CurrentUser } from '../common/decorators/current-user.decorator';
 
 @ApiTags('categories')
 @Controller('categories')
@@ -26,14 +27,26 @@ export class CategoriesController {
   @Roles('ADMIN')
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Create category (Admin only)' })
-  create(@Body() dto: CreateCategoryDto) {
-    return this.categoriesService.create(dto);
+  create(@Body() dto: CreateCategoryDto, @CurrentUser() user: any) {
+    return this.categoriesService.create(dto, user.id);
   }
 
   @Get()
-  @ApiOperation({ summary: 'Get all categories' })
+  @ApiOperation({ summary: 'Get all categories with subcategories' })
   findAll() {
-    return this.categoriesService.findAll();
+    return this.categoriesService.findAll(true);
+  }
+
+  @Get('parents')
+  @ApiOperation({ summary: 'Get only parent categories with their children' })
+  findParents() {
+    return this.categoriesService.findParents();
+  }
+
+  @Get('flat')
+  @ApiOperation({ summary: 'Get all categories in flat list (no hierarchy)' })
+  findAllFlat() {
+    return this.categoriesService.findAll(false);
   }
 
   @Get(':id')
@@ -47,8 +60,8 @@ export class CategoriesController {
   @Roles('ADMIN')
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Update category (Admin only)' })
-  update(@Param('id') id: string, @Body() dto: UpdateCategoryDto) {
-    return this.categoriesService.update(id, dto);
+  update(@Param('id') id: string, @Body() dto: UpdateCategoryDto, @CurrentUser() user: any) {
+    return this.categoriesService.update(id, dto, user.id);
   }
 
   @Delete(':id')
@@ -56,8 +69,8 @@ export class CategoriesController {
   @Roles('ADMIN')
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Delete category (Admin only)' })
-  remove(@Param('id') id: string) {
-    return this.categoriesService.remove(id);
+  remove(@Param('id') id: string, @CurrentUser() user: any) {
+    return this.categoriesService.remove(id, user.id);
   }
 }
 

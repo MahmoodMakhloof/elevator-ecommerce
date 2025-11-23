@@ -17,6 +17,18 @@ export class FawryService {
     customerMobile: string
   ) {
     if (!this.merchantCode || !this.secretKey) {
+      // In development, return a mocked payment response so flows can be tested without real keys
+      if (process.env.NODE_ENV !== "production") {
+        const amountStr = Number(amount).toFixed(2);
+        return {
+          status: "MOCKED",
+          redirectUrl: `https://sandbox.fawry.mock/pay/${orderId}`,
+          paymentReference: `MOCK-${orderId}`,
+          orderId,
+          amount: amountStr,
+          currencyCode: "EGP",
+        } as const;
+      }
       throw new InternalServerErrorException(
         "Fawry configuration missing: FAWRY_MERCHANT_CODE/FAWRY_SECRET_KEY"
       );

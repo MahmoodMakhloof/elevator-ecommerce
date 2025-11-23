@@ -2,21 +2,120 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateCategoryDto } from './dto/create-category.dto';
 import { UpdateCategoryDto } from './dto/update-category.dto';
+import { ActivityLogsService } from '../activity-logs/activity-logs.service';
 
 @Injectable()
 export class CategoriesService {
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private prisma: PrismaService,
+    private activityLogsService: ActivityLogsService,
+  ) {}
 
-  async create(dto: CreateCategoryDto) {
-    return this.prisma.category.create({
-      data: dto,
+  async create(dto: CreateCategoryDto, userId?: string) {
+    // Generate slug if not provided
+    let slug = dto.slug || this.generateSlug(dto.name);
+    
+    // Ensure slug is unique
+    slug = await this.ensureUniqueSlug(slug);
+
+    const category = await this.prisma.category.create({
+      data: {
+        ...dto,
+        slug,
+      },
     });
+
+    // Log activity
+    if (userId) {
+      try {
+        await this.activityLogsService.logCategoryCreated(
+          category.id,
+          userId,
+          category.name,
+        );
+      } catch (error) {
+        console.error("Failed to log activity:", error);
+      }
+    }
+
+    return category;
   }
 
-  async findAll() {
-    return this.prisma.category.findMany({
+  private generateSlug(name: string): string {
+    return name
+      .toLowerCase()
+      .trim()
+      .replace(/[^\w\s-]/g, '') // Remove special characters
+      .replace(/\s+/g, '-') // Replace spaces with hyphens
+      .replace(/-+/g, '-') // Replace multiple hyphens with single hyphen
+      .replace(/^-+|-+$/g, ''); // Remove leading/trailing hyphens
+  }
+
+  private async ensureUniqueSlug(baseSlug: string): Promise<string> {
+    let slug = baseSlug;
+    let counter = 1;
+    
+    while (true) {
+      const existing = await this.prisma.category.findUnique({
+        where: { slug },
+      });
+      
+      if (!existing) {
+        return slug;
+      }
+      
+      slug = `${baseSlug}-${counter}`;
+      counter++;
+    }
+  }
+
+  async findAll(includeChildren: boolean = true) {
+    const categories = await this.prisma.category.findMany({
       where: { isActive: true },
       include: {
+        children: includeChildren
+          ? {
+              where: { isActive: true },
+              include: {
+                _count: {
+                  select: { products: true },
+                },
+              },
+              orderBy: { order: 'asc' },
+            }
+          : false,
+        parent: true,
+        _count: {
+          select: { products: true },
+        },
+      },
+      orderBy: { order: 'asc' },
+    });
+
+    // Return only parent categories (no parentId) if includeChildren is true
+    if (includeChildren) {
+      return categories.filter((cat) => !cat.parentId);
+    }
+
+    return categories;
+  }
+
+  async findParents() {
+    return this.prisma.category.findMany({
+      where: {
+        isActive: true,
+        parentId: null,
+      },
+      include: {
+        children: {
+          where: { isActive: true },
+          include: {
+            _count: {
+              select: { products: true },
+            },
+          },
+          orderBy: { order: 'asc' },
+        },
         _count: {
           select: { products: true },
         },
@@ -44,7 +143,7 @@ export class CategoriesService {
     return category;
   }
 
-  async update(id: string, dto: UpdateCategoryDto) {
+  async update(id: string, dto: UpdateCategoryDto, userId?: string) {
     const category = await this.prisma.category.findUnique({
       where: { id },
     });
@@ -53,13 +152,58 @@ export class CategoriesService {
       throw new NotFoundException('Category not found');
     }
 
-    return this.prisma.category.update({
+    // Handle slug uniqueness if slug is being updated
+    let updateData: any = { ...dto };
+    if (dto.slug && dto.slug !== category.slug) {
+      // Ensure new slug is unique (excluding current category)
+      let newSlug = dto.slug;
+      let counter = 1;
+      const baseSlug = newSlug;
+      
+      while (true) {
+        const existing = await this.prisma.category.findUnique({
+          where: { slug: newSlug },
+        });
+        
+        // If slug doesn't exist or it's the current category, we're good
+        if (!existing || existing.id === id) {
+          break;
+        }
+        
+        newSlug = `${baseSlug}-${counter}`;
+        counter++;
+      }
+      
+      updateData.slug = newSlug;
+    } else if (!dto.slug && dto.name && dto.name !== category.name) {
+      // If name changed but slug not provided, generate new slug
+      const generatedSlug = this.generateSlug(dto.name);
+      updateData.slug = await this.ensureUniqueSlug(generatedSlug);
+    }
+
+    const updated = await this.prisma.category.update({
       where: { id },
-      data: dto,
+      data: updateData,
     });
+
+    // Log activity
+    if (userId) {
+      try {
+        await this.activityLogsService.logCategoryUpdated(
+          id,
+          userId,
+          updated.name,
+          { changes: Object.keys(dto) },
+        );
+      } catch (error) {
+        console.error("Failed to log activity:", error);
+      }
+    }
+
+    return updated;
   }
 
-  async remove(id: string) {
+  async remove(id: string, userId?: string) {
     const category = await this.prisma.category.findUnique({
       where: { id },
     });
@@ -67,10 +211,25 @@ export class CategoriesService {
     if (!category) {
       throw new NotFoundException('Category not found');
     }
+
+    const categoryName = category.name;
 
     await this.prisma.category.delete({
       where: { id },
     });
+
+    // Log activity
+    if (userId) {
+      try {
+        await this.activityLogsService.logCategoryDeleted(
+          id,
+          userId,
+          categoryName,
+        );
+      } catch (error) {
+        console.error("Failed to log activity:", error);
+      }
+    }
 
     return { message: 'Category deleted successfully' };
   }

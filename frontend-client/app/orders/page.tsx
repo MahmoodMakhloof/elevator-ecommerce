@@ -1,0 +1,102 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { apiClient } from "@/lib/api/client";
+import type { Order } from "@/lib/types";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Skeleton } from "@/components/ui/skeleton";
+import { formatCurrency, formatDate } from "@/lib/utils";
+import { useAuthStore } from "@/lib/store/auth.store";
+
+const statusColor: Record<string, string> = {
+  DELIVERED: "success",
+  SHIPPED: "default",
+  CONFIRMED: "default",
+  PENDING: "outline",
+  CANCELLED: "destructive"
+};
+
+const getItems = (order: any) => order.items ?? order.orderItems ?? [];
+
+export default function OrdersPage() {
+  const router = useRouter();
+  const { user } = useAuthStore();
+  const [orders, setOrders] = useState<Order[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    if (!user) {
+      router.push("/login?redirect=/orders");
+      return;
+    }
+
+    const loadOrders = async () => {
+      setLoading(true);
+      try {
+        const data = await apiClient.getOrders();
+        setOrders(data.data ?? data);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    loadOrders();
+  }, [user, router]);
+
+  if (!user) return null;
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <p className="text-xs uppercase tracking-[0.3em] text-primary">
+          Orders
+        </p>
+        <h1 className="text-3xl font-semibold">Track fulfillment</h1>
+      </div>
+
+      {loading ? (
+        <div className="space-y-4">
+          {Array.from({ length: 3 }).map((_, idx) => (
+            <Skeleton key={idx} className="h-32 rounded-3xl" />
+          ))}
+        </div>
+      ) : orders.length === 0 ? (
+        <Card className="p-8 text-center text-muted-foreground">
+          <p>No orders yet.</p>
+          <Link href="/products" className="text-primary">
+            Start shopping →
+          </Link>
+        </Card>
+      ) : (
+        <div className="space-y-4">
+          {orders.map((order) => (
+            <Card key={order.id} className="transition hover:border-primary/50">
+              <CardHeader className="flex flex-row items-center justify-between">
+                <CardTitle>Order #{order.id.slice(-6)}</CardTitle>
+                <Badge variant={statusColor[order.status] || "outline"}>
+                  {order.status}
+                </Badge>
+              </CardHeader>
+              <CardContent className="flex flex-wrap items-center justify-between gap-3 text-sm text-muted-foreground">
+                <div>
+                  <p>{formatDate(order.createdAt)}</p>
+                <p>{getItems(order).length} items</p>
+                </div>
+                <p className="text-lg font-semibold text-foreground">
+                  {formatCurrency(order.total)}
+                </p>
+                <Link href={`/orders/${order.id}`} className="text-primary">
+                  View details →
+                </Link>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+

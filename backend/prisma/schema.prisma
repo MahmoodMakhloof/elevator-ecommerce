@@ -38,6 +38,61 @@ enum PaymentMethod {
   CARD
 }
 
+// RFQ / Projects Enums
+enum ProjectStatus {
+  DRAFT
+  PENDING_QUOTES
+  QUOTED
+  ORDERED
+  CANCELLED
+}
+
+enum DoorType {
+  SEMI_AUTOMATIC
+  AUTOMATIC
+}
+
+enum OriginPreference {
+  EGYPT
+  TURKEY
+  CHINA
+  EUROPE
+  ITALY
+  OTHER
+}
+
+enum MachineType {
+  GEARED
+  GEARLESS
+}
+
+enum ControlType {
+  PLC
+  MICROPROCESSOR
+}
+
+enum CabinType {
+  STAINLESS
+  WOOD
+  CUSTOM
+}
+
+enum BOMCategory {
+  DOOR
+  MACHINE
+  CONTROLLER
+  RAIL
+  CABLE
+  ACCESSORY
+}
+
+enum BOMUnit {
+  PCS
+  SET
+  M
+  KG
+}
+
 // User Model
 model User {
   id        String   @id @default(uuid())
@@ -57,6 +112,10 @@ model User {
   favorites     Favorite[]
   addresses     Address[]
   supportTickets SupportTicket[]
+  notifications Notification[]
+  activityLogs  ActivityLog[]
+  // RFQ projects owned by this installer/customer
+  projects      Project[]
 
   @@map("users")
 }
@@ -68,6 +127,7 @@ model TraderProfile {
   companyName     String
   companySlug     String   @unique
   description     String?
+  descriptionAr   String?  // Arabic description
   commercialRecord String?  // CR number
   taxId           String?  // Tax ID
   logo            String?
@@ -86,10 +146,13 @@ model TraderProfile {
   updatedAt       DateTime @updatedAt
 
   // Relations
-  user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  products Product[]
-  reviews  Review[]
-  orders   Order[]
+  user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  products      Product[]
+  reviews       Review[]
+  orders        Order[]
+  notifications Notification[]
+  activityLogs  ActivityLog[]
+  supplierOffers SupplierOffer[]
 
   @@index([companySlug])
   @@index([isActive])
@@ -112,9 +175,10 @@ model Category {
   updatedAt     DateTime @updatedAt
 
   // Relations
-  parent   Category?  @relation("CategoryHierarchy", fields: [parentId], references: [id])
-  children Category[] @relation("CategoryHierarchy")
-  products Product[]
+  parent          Category?        @relation("CategoryHierarchy", fields: [parentId], references: [id])
+  children        Category[]       @relation("CategoryHierarchy")
+  products        Product[]
+  bomPatternItems BomPatternItem[] @relation("PatternCategory")
 
   @@index([slug])
   @@index([parentId])
@@ -123,26 +187,30 @@ model Category {
 
 // Product Model
 model Product {
-  id          String   @id @default(uuid())
-  name        String
-  nameAr      String?  // Arabic name
-  description String   @db.Text
-  descriptionAr String? @db.Text
-  price       Float
-  currency    String   @default("EGP")
-  stock       Int      @default(0)
-  sku         String   @unique
-  brand       String?
-  model       String?
-  categoryId  String
-  traderId    String
-  isActive    Boolean  @default(true)
-  isFeatured  Boolean  @default(false)
-  rating      Float    @default(0)
-  numReviews  Int      @default(0)
-  viewCount   Int      @default(0)
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  id            String   @id @default(uuid())
+  name          String
+  nameAr        String?  // Arabic name
+  description   String   @db.Text
+  descriptionAr String?  @db.Text
+  price         Float
+  currency      String   @default("EGP")
+  stock         Int      @default(0)
+  sku           String   @unique
+  brand         String?
+  model         String?
+  categoryId    String
+  traderId      String
+  // RFQ-related fields
+  attributes    Json?          // Arbitrary attributes (origin, capacity, speed, etc.)
+  leadTimeDays  Int      @default(0) // Delivery lead time in days
+  supplierId    String?        // Optional alias for traderId/supplier mapping
+  isActive      Boolean  @default(true)
+  isFeatured    Boolean  @default(false)
+  rating        Float    @default(0)
+  numReviews    Int      @default(0)
+  viewCount     Int      @default(0)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
 
   // Relations
   category     Category      @relation(fields: [categoryId], references: [id])
@@ -151,14 +219,186 @@ model Product {
   orderItems   OrderItem[]
   reviews      Review[]
   favorites    Favorite[]
+  supplierOfferItems SupplierOfferItem[]
 
   @@index([categoryId])
   @@index([traderId])
+  @@index([supplierId])
   @@index([isActive])
   @@index([isFeatured])
   @@index([sku])
   @@index([name])
   @@map("products")
+}
+
+// Project / RFQ Models
+
+model Project {
+  id                 String         @id @default(uuid())
+  installerId        String         // User who owns the project (installation company)
+  patternId          String?        // Optional BOM pattern used for this project
+  name               String
+  description        String?
+  buildingsCount     Int
+  floorsPerBuilding  Int
+  elevatorsCount     Int
+  status             ProjectStatus  @default(DRAFT)
+  createdAt          DateTime       @default(now())
+  updatedAt          DateTime       @updatedAt
+
+  // Relations
+  installer          User                 @relation(fields: [installerId], references: [id])
+  pattern            BomPattern?          @relation(fields: [patternId], references: [id])
+  specifications     ProjectSpecification[]
+  bomItems           BillOfMaterialItem[]
+  offers             SupplierOffer[]
+
+  @@index([installerId])
+  @@index([patternId])
+  @@index([status])
+  @@map("projects")
+}
+
+model BomPattern {
+  id          String         @id @default(uuid())
+  name        String
+  description String?
+  isActive    Boolean        @default(true)
+  priority    Int            @default(0)
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+
+  // Relations
+  items    BomPatternItem[]
+  projects Project[]
+
+  @@index([isActive])
+  @@index([priority])
+  @@map("bom_patterns")
+}
+
+model BomPatternItem {
+  id              String         @id @default(uuid())
+  patternId       String
+  bomCategory     BOMCategory
+  /// Human-readable label for this BOM line, e.g. "Landing Doors"
+  label           String?
+  productRole     String
+  /// Dynamic quantity formula, e.g. "stops * buildingsCount"
+  quantityFormula String
+  unit            BOMUnit
+  /// Static base attributes that are always applied
+  requiredAttributes Json?
+  /// Optional JSON rule-set for dynamic subcategory selection based on specs
+  /// Example: [{ when: { doorType: "SEMI_AUTOMATIC" }, useSubcategory: "SEMI_AUTO" }]
+  subcategoryRules Json?
+  /// Optional JSON of attribute formulas
+  /// Example: { "origin": "=doorOriginPreference", "hp": "=capacityKg * 0.01" }
+  attributesFormula Json?
+  categoryId      String?
+  sortOrder       Int            @default(0)
+
+  // Relations
+  pattern  BomPattern @relation(fields: [patternId], references: [id], onDelete: Cascade)
+  category Category?  @relation("PatternCategory", fields: [categoryId], references: [id])
+
+  @@index([patternId])
+  @@index([bomCategory])
+  @@index([categoryId])
+  @@map("bom_pattern_items")
+}
+
+model ProjectSpecification {
+  id                        String        @id @default(uuid())
+  projectId                 String
+  elevatorIndex             Int           // 0-based index for elevator within project
+  capacityKg                Int
+  speedMps                  Float
+  stops                     Int
+  doorType                  DoorType
+  doorOriginPreference      OriginPreference?
+  machineType               MachineType
+  machineOriginPreference   OriginPreference?
+  controlType               ControlType
+  features                  Json?         // Array of strings
+  cabinType                 CabinType?
+  notes                     String?
+  createdAt                 DateTime      @default(now())
+  updatedAt                 DateTime      @updatedAt
+
+  // Relations
+  project    Project             @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  bomItems   BillOfMaterialItem[]
+
+  @@index([projectId])
+  @@map("project_specifications")
+}
+
+model BillOfMaterialItem {
+  id                 String       @id @default(uuid())
+  projectId          String
+  specId             String
+  category           BOMCategory
+  productRole        String       // e.g., landing door, machine, controller
+  quantity           Int
+  unit               BOMUnit
+  requiredAttributes Json?        // Required attributes for matching
+  createdAt          DateTime     @default(now())
+  updatedAt          DateTime     @updatedAt
+
+  // Relations
+  project  Project              @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  spec     ProjectSpecification @relation(fields: [specId], references: [id], onDelete: Cascade)
+  offers   SupplierOfferItem[]
+
+  @@index([projectId])
+  @@index([specId])
+  @@index([category])
+  @@map("bom_items")
+}
+
+model SupplierOffer {
+  id                   String        @id @default(uuid())
+  projectId            String
+  supplierId           String        // traderId
+  totalPrice           Float
+  currency             String        @default("EGP")
+  availabilityScore    Float         // 0-100
+  coverageRatio        Float         // 0-1
+  deliveryEstimateDays Int
+  rank                 Int
+  createdAt            DateTime      @default(now())
+
+  // Relations
+  project  Project       @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  supplier TraderProfile @relation(fields: [supplierId], references: [id])
+  items    SupplierOfferItem[]
+
+  @@index([projectId])
+  @@index([supplierId])
+  @@index([rank])
+  @@map("supplier_offers")
+}
+
+model SupplierOfferItem {
+  id          String        @id @default(uuid())
+  offerId     String
+  bomItemId   String
+  productId   String?
+  matchedScore Float       // Matching score for this item
+  quantity    Int
+  unitPrice   Float
+  totalPrice  Float
+
+  // Relations
+  offer   SupplierOffer    @relation(fields: [offerId], references: [id], onDelete: Cascade)
+  bomItem BillOfMaterialItem @relation(fields: [bomItemId], references: [id], onDelete: Cascade)
+  product Product?         @relation(fields: [productId], references: [id])
+
+  @@index([offerId])
+  @@index([bomItemId])
+  @@index([productId])
+  @@map("supplier_offer_items")
 }
 
 // Product Image Model
@@ -191,6 +431,8 @@ model Order {
   currency      String        @default("EGP")
   shippingCost  Float         @default(0)
   tax           Float         @default(0)
+  depositAmount Float?        // Partial payment amount (30% default)
+  depositPaid   Boolean       @default(false)
   notes         String?
   shippingAddress Json?       // Store as JSON
   billingAddress  Json?
@@ -328,5 +570,116 @@ model WebhookEvent {
   @@index([provider])
   @@index([orderId])
   @@map("webhook_events")
+}
+
+// Notification Model
+enum NotificationType {
+  ORDER_CREATED
+  ORDER_STATUS_CHANGED
+  ORDER_CANCELLED
+  SUPPORT_TICKET_CREATED
+  SUPPORT_TICKET_UPDATED
+  PRODUCT_LOW_STOCK
+  PAYMENT_RECEIVED
+  SYSTEM_ALERT
+}
+
+model Notification {
+  id        String           @id @default(uuid())
+  userId    String?          // null for admin notifications
+  traderId  String?          // null for non-trader notifications
+  type      NotificationType
+  title     String
+  message   String           @db.Text
+  link      String?          // URL to related resource
+  read      Boolean          @default(false)
+  metadata  Json?            // Additional data
+  createdAt DateTime         @default(now())
+  readAt    DateTime?
+
+  // Relations
+  user   User?          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  trader TraderProfile? @relation(fields: [traderId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([traderId])
+  @@index([read])
+  @@index([type])
+  @@index([createdAt])
+  @@map("notifications")
+}
+
+// Activity Log Model
+enum ActivityType {
+  ORDER_CREATED
+  ORDER_UPDATED
+  ORDER_STATUS_CHANGED
+  ORDER_DELETED
+  PRODUCT_CREATED
+  PRODUCT_UPDATED
+  PRODUCT_DELETED
+  USER_CREATED
+  USER_UPDATED
+  USER_DELETED
+  USER_STATUS_CHANGED
+  TRADER_CREATED
+  TRADER_UPDATED
+  TRADER_DELETED
+  TRADER_STATUS_CHANGED
+  CATEGORY_CREATED
+  CATEGORY_UPDATED
+  CATEGORY_DELETED
+  SUPPORT_TICKET_CREATED
+  SUPPORT_TICKET_UPDATED
+  PAYMENT_PROCESSED
+  LOGIN
+  LOGOUT
+  SYSTEM_EVENT
+}
+
+model ActivityLog {
+  id          String       @id @default(uuid())
+  userId      String?      // User who performed the action
+  traderId    String?      // Trader who performed the action (if applicable)
+  type        ActivityType
+  entityType  String       // order, product, user, trader, category, etc.
+  entityId    String?      // ID of the affected entity
+  action      String       // created, updated, deleted, status_changed, etc.
+  description String       @db.Text
+  metadata    Json?        // Additional data (old values, new values, etc.)
+  ipAddress   String?
+  userAgent   String?
+  createdAt   DateTime     @default(now())
+
+  // Relations
+  user   User?          @relation(fields: [userId], references: [id], onDelete: SetNull)
+  trader TraderProfile? @relation(fields: [traderId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@index([traderId])
+  @@index([type])
+  @@index([entityType])
+  @@index([entityId])
+  @@index([createdAt])
+  @@map("activity_logs")
+}
+
+// Banner Model
+model Banner {
+  id          String   @id @default(uuid())
+  title       String
+  titleAr     String?
+  description String?  @db.Text
+  descriptionAr String? @db.Text
+  image       String
+  link        String?
+  order       Int      @default(0)
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([isActive])
+  @@index([order])
+  @@map("banners")
 }
 

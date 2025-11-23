@@ -7,10 +7,14 @@ import { PrismaService } from '../prisma/prisma.service';
 import { CreateProductDto } from './dto/create-product.dto';
 import { UpdateProductDto } from './dto/update-product.dto';
 import { FilterProductDto } from './dto/filter-product.dto';
+import { ActivityLogsService } from '../activity-logs/activity-logs.service';
 
 @Injectable()
 export class ProductsService {
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private prisma: PrismaService,
+    private activityLogsService: ActivityLogsService,
+  ) {}
 
   async create(userId: string, dto: CreateProductDto) {
     // Get user's trader profile
@@ -62,6 +66,18 @@ export class ProductsService {
         },
       },
     });
+
+    // Log activity
+    try {
+      await this.activityLogsService.logProductCreated(
+        product.id,
+        userId,
+        product.name,
+        user.traderProfile.id,
+      );
+    } catch (error) {
+      console.error("Failed to log activity:", error);
+    }
 
     return product;
   }
@@ -315,9 +331,24 @@ export class ProductsService {
       throw new ForbiddenException('You can only delete your own products');
     }
 
+    const productName = product.name;
+    const traderId = product.trader.id;
+
     await this.prisma.product.delete({
       where: { id },
     });
+
+    // Log activity
+    try {
+      await this.activityLogsService.logProductDeleted(
+        id,
+        userId,
+        productName,
+        traderId,
+      );
+    } catch (error) {
+      console.error("Failed to log activity:", error);
+    }
 
     return { message: 'Product deleted successfully' };
   }

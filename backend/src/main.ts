@@ -14,13 +14,73 @@ async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
 
   // Security
-  app.use(helmet());
+  app.use(
+    helmet({
+      // Allow serving static assets like uploads across localhost/127.0.0.1 origins
+      crossOriginResourcePolicy: { policy: "cross-origin" },
+      // Disable COEP to avoid blocking cross origin asset loading in dev
+      crossOriginEmbedderPolicy: false,
+    })
+  );
   app.use(compression());
 
   // CORS
+  // Support multiple origins (comma-separated) and localhost/127.0.0.1 by default
+  const corsOriginsEnv =
+    process.env.CORS_ORIGINS ||
+    process.env.CORS_ORIGIN ||
+    "http://localhost:3001,http://127.0.0.1:3001,http://localhost:3002,http://127.0.0.1:3002,http://localhost:3003,http://127.0.0.1:3003";
+  // Start with provided origins (comma-separated)
+  const baseOrigins = corsOriginsEnv
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+  // Expand localhost <-> 127.0.0.1 equivalents to avoid common dev mismatches
+  const expanded = new Set<string>();
+  for (const origin of baseOrigins) {
+    expanded.add(origin);
+    try {
+      const u = new URL(origin);
+      const proto = u.protocol; // include trailing ':' from URL, so keep as-is when reconstructing
+      const protocol = proto.endsWith(":") ? proto.slice(0, -1) : proto;
+      const port = u.port ? `:${u.port}` : "";
+      if (u.hostname === "localhost") {
+        expanded.add(`${protocol}://127.0.0.1${port}`);
+      }
+      if (u.hostname === "127.0.0.1") {
+        expanded.add(`${protocol}://localhost${port}`);
+      }
+    } catch (_) {
+      // Ignore malformed entries
+    }
+  }
+  const allowedOrigins = Array.from(expanded);
+
+  // Log allowed origins for debugging
+  console.log("🌐 Allowed CORS origins:", allowedOrigins);
+
   app.enableCors({
-    origin: process.env.CORS_ORIGIN || "http://localhost:3001",
+    origin: (origin, callback) => {
+      // Allow server-to-server or tools without Origin header
+      if (!origin) return callback(null, true);
+      if (allowedOrigins.includes(origin)) {
+        return callback(null, true);
+      }
+      console.warn(`⚠️ CORS blocked origin: ${origin}`);
+      console.warn(`   Allowed origins: ${allowedOrigins.join(", ")}`);
+      return callback(new Error(`Not allowed by CORS: ${origin}`), false);
+    },
     credentials: true,
+    methods: ["GET", "HEAD", "PUT", "PATCH", "POST", "DELETE", "OPTIONS"],
+    allowedHeaders: [
+      "Content-Type",
+      "Authorization",
+      "Accept",
+      "X-Requested-With",
+      "x-fawry-signature",
+    ],
+    optionsSuccessStatus: 204,
   });
 
   // Global prefix
