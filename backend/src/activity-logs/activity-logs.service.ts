@@ -1,6 +1,6 @@
-import { Injectable } from '@nestjs/common';
-import { PrismaService } from '../prisma/prisma.service';
-import { ActivityType } from '@prisma/client';
+import { Injectable } from "@nestjs/common";
+import { PrismaService } from "../prisma/prisma.service";
+import { ActivityType } from "@prisma/client";
 
 @Injectable()
 export class ActivityLogsService {
@@ -95,7 +95,7 @@ export class ActivityLogsService {
           },
         },
         orderBy: {
-          createdAt: 'desc',
+          createdAt: "desc",
         },
         take: params.limit || 100,
         skip: params.offset || 0,
@@ -112,13 +112,18 @@ export class ActivityLogsService {
   }
 
   // Helper methods for common activity types
-  async logOrderCreated(orderId: string, userId: string, orderNumber: string, metadata?: any) {
+  async logOrderCreated(
+    orderId: string,
+    userId: string,
+    orderNumber: string,
+    metadata?: any
+  ) {
     return this.create({
       userId,
       type: ActivityType.ORDER_CREATED,
-      entityType: 'order',
+      entityType: "order",
       entityId: orderId,
-      action: 'created',
+      action: "created",
       description: `Order #${orderNumber} created`,
       metadata,
     });
@@ -135,79 +140,154 @@ export class ActivityLogsService {
     return this.create({
       userId,
       type: ActivityType.ORDER_STATUS_CHANGED,
-      entityType: 'order',
+      entityType: "order",
       entityId: orderId,
-      action: 'status_changed',
+      action: "status_changed",
       description: `Order #${orderNumber} status changed from ${oldStatus} to ${newStatus}`,
       metadata: { ...metadata, oldStatus, newStatus },
     });
   }
 
-  async logProductCreated(productId: string, userId: string, productName: string, traderId?: string, metadata?: any) {
+  async logItemCreated(
+    itemId: string,
+    userId: string,
+    itemName: string,
+    metadata?: any
+  ) {
     return this.create({
       userId,
-      traderId,
-      type: ActivityType.PRODUCT_CREATED,
-      entityType: 'product',
-      entityId: productId,
-      action: 'created',
-      description: `Product "${productName}" created`,
+      type: ActivityType.ITEM_CREATED,
+      entityType: "item",
+      entityId: itemId,
+      action: "created",
+      description: `Item "${itemName}" created`,
       metadata,
     });
   }
 
-  async logProductUpdated(
-    productId: string,
+  async logItemUpdated(
+    itemId: string,
     userId: string,
-    productName: string,
-    traderId?: string,
+    itemName: string,
+    changes?: any,
+    metadata?: any
+  ) {
+    return this.create({
+      userId,
+      type: ActivityType.ITEM_UPDATED,
+      entityType: "item",
+      entityId: itemId,
+      action: "updated",
+      description: `Item "${itemName}" updated`,
+      metadata: { ...metadata, changes },
+    });
+  }
+
+  async logItemDeleted(
+    itemId: string,
+    userId: string,
+    itemName: string,
+    metadata?: any
+  ) {
+    return this.create({
+      userId,
+      type: ActivityType.ITEM_DELETED,
+      entityType: "item",
+      entityId: itemId,
+      action: "deleted",
+      description: `Item "${itemName}" deleted`,
+      metadata,
+    });
+  }
+
+  async logListingCreated(
+    listingId: string,
+    userId: string,
+    traderId: string,
+    itemName: string,
+    metadata?: any
+  ) {
+    return this.create({
+      userId,
+      traderId,
+      type: ActivityType.LISTING_CREATED,
+      entityType: "listing",
+      entityId: listingId,
+      action: "created",
+      description: `Supplier listing for "${itemName}" created`,
+      metadata,
+    });
+  }
+
+  async logListingUpdated(
+    listingId: string,
+    userId: string,
+    traderId: string,
+    itemName: string,
     changes?: any,
     metadata?: any
   ) {
     return this.create({
       userId,
       traderId,
-      type: ActivityType.PRODUCT_UPDATED,
-      entityType: 'product',
-      entityId: productId,
-      action: 'updated',
-      description: `Product "${productName}" updated`,
+      type: ActivityType.LISTING_UPDATED,
+      entityType: "listing",
+      entityId: listingId,
+      action: "updated",
+      description: `Supplier listing for "${itemName}" updated`,
       metadata: { ...metadata, changes },
     });
   }
 
-  async logProductDeleted(productId: string, userId: string, productName: string, traderId?: string, metadata?: any) {
+  async logListingDeleted(
+    listingId: string,
+    userId: string,
+    traderId: string,
+    itemName: string,
+    metadata?: any
+  ) {
     return this.create({
       userId,
       traderId,
-      type: ActivityType.PRODUCT_DELETED,
-      entityType: 'product',
-      entityId: productId,
-      action: 'deleted',
-      description: `Product "${productName}" deleted`,
+      type: ActivityType.LISTING_DELETED,
+      entityType: "listing",
+      entityId: listingId,
+      action: "deleted",
+      description: `Supplier listing for "${itemName}" deleted`,
       metadata,
     });
   }
 
-  async logUserCreated(userId: string, adminId: string, userName: string, metadata?: any) {
+  async logUserCreated(
+    userId: string,
+    adminId: string,
+    userName: string,
+    metadata?: any
+  ) {
     return this.create({
       userId: adminId,
       type: ActivityType.USER_CREATED,
-      entityType: 'user',
+      entityType: "user",
       entityId: userId,
-      action: 'created',
+      action: "created",
       description: `User "${userName}" created`,
       metadata,
     });
   }
 
-  async logUserUpdated(userId: string, adminId: string, userName: string, changes?: any, metadata?: any) {
+  async logUserUpdated(
+    userId: string,
+    adminId: string,
+    userName: string,
+    changes?: any,
+    metadata?: any
+  ) {
     return this.create({
       userId: adminId,
       type: ActivityType.USER_UPDATED,
-      entityType: 'user',
+      entityType: "user",
       entityId: userId,
-      action: 'updated',
+      action: "updated",
       description: `User "${userName}" updated`,
       metadata: { ...metadata, changes },
     });
@@ -224,34 +304,44 @@ export class ActivityLogsService {
     return this.create({
       userId: adminId,
       type: ActivityType.USER_STATUS_CHANGED,
-      entityType: 'user',
+      entityType: "user",
       entityId: userId,
-      action: 'status_changed',
-      description: `User "${userName}" status changed from ${oldStatus ? 'active' : 'inactive'} to ${newStatus ? 'active' : 'inactive'}`,
+      action: "status_changed",
+      description: `User "${userName}" status changed from ${oldStatus ? "active" : "inactive"} to ${newStatus ? "active" : "inactive"}`,
       metadata: { ...metadata, oldStatus, newStatus },
     });
   }
 
-  async logTraderCreated(traderId: string, userId: string, companyName: string, metadata?: any) {
+  async logTraderCreated(
+    traderId: string,
+    userId: string,
+    companyName: string,
+    metadata?: any
+  ) {
     return this.create({
       userId,
       traderId,
       type: ActivityType.TRADER_CREATED,
-      entityType: 'trader',
+      entityType: "trader",
       entityId: traderId,
-      action: 'created',
+      action: "created",
       description: `Trader "${companyName}" created`,
       metadata,
     });
   }
 
-  async logCategoryCreated(categoryId: string, userId: string, categoryName: string, metadata?: any) {
+  async logCategoryCreated(
+    categoryId: string,
+    userId: string,
+    categoryName: string,
+    metadata?: any
+  ) {
     return this.create({
       userId,
       type: ActivityType.CATEGORY_CREATED,
-      entityType: 'category',
+      entityType: "category",
       entityId: categoryId,
-      action: 'created',
+      action: "created",
       description: `Category "${categoryName}" created`,
       metadata,
     });
@@ -267,24 +357,28 @@ export class ActivityLogsService {
     return this.create({
       userId,
       type: ActivityType.CATEGORY_UPDATED,
-      entityType: 'category',
+      entityType: "category",
       entityId: categoryId,
-      action: 'updated',
+      action: "updated",
       description: `Category "${categoryName}" updated`,
       metadata: { ...metadata, changes },
     });
   }
 
-  async logCategoryDeleted(categoryId: string, userId: string, categoryName: string, metadata?: any) {
+  async logCategoryDeleted(
+    categoryId: string,
+    userId: string,
+    categoryName: string,
+    metadata?: any
+  ) {
     return this.create({
       userId,
       type: ActivityType.CATEGORY_DELETED,
-      entityType: 'category',
+      entityType: "category",
       entityId: categoryId,
-      action: 'deleted',
+      action: "deleted",
       description: `Category "${categoryName}" deleted`,
       metadata,
     });
   }
 }
-

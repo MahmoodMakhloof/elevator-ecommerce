@@ -1,20 +1,20 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
-import { PrismaService } from '../prisma/prisma.service';
-import { CreateCategoryDto } from './dto/create-category.dto';
-import { UpdateCategoryDto } from './dto/update-category.dto';
-import { ActivityLogsService } from '../activity-logs/activity-logs.service';
+import { Injectable, NotFoundException } from "@nestjs/common";
+import { PrismaService } from "../prisma/prisma.service";
+import { CreateCategoryDto } from "./dto/create-category.dto";
+import { UpdateCategoryDto } from "./dto/update-category.dto";
+import { ActivityLogsService } from "../activity-logs/activity-logs.service";
 
 @Injectable()
 export class CategoriesService {
   constructor(
     private prisma: PrismaService,
-    private activityLogsService: ActivityLogsService,
+    private activityLogsService: ActivityLogsService
   ) {}
 
   async create(dto: CreateCategoryDto, userId?: string) {
     // Generate slug if not provided
     let slug = dto.slug || this.generateSlug(dto.name);
-    
+
     // Ensure slug is unique
     slug = await this.ensureUniqueSlug(slug);
 
@@ -31,7 +31,7 @@ export class CategoriesService {
         await this.activityLogsService.logCategoryCreated(
           category.id,
           userId,
-          category.name,
+          category.name
         );
       } catch (error) {
         console.error("Failed to log activity:", error);
@@ -45,25 +45,25 @@ export class CategoriesService {
     return name
       .toLowerCase()
       .trim()
-      .replace(/[^\w\s-]/g, '') // Remove special characters
-      .replace(/\s+/g, '-') // Replace spaces with hyphens
-      .replace(/-+/g, '-') // Replace multiple hyphens with single hyphen
-      .replace(/^-+|-+$/g, ''); // Remove leading/trailing hyphens
+      .replace(/[^\w\s-]/g, "") // Remove special characters
+      .replace(/\s+/g, "-") // Replace spaces with hyphens
+      .replace(/-+/g, "-") // Replace multiple hyphens with single hyphen
+      .replace(/^-+|-+$/g, ""); // Remove leading/trailing hyphens
   }
 
   private async ensureUniqueSlug(baseSlug: string): Promise<string> {
     let slug = baseSlug;
     let counter = 1;
-    
+
     while (true) {
       const existing = await this.prisma.category.findUnique({
         where: { slug },
       });
-      
+
       if (!existing) {
         return slug;
       }
-      
+
       slug = `${baseSlug}-${counter}`;
       counter++;
     }
@@ -78,18 +78,18 @@ export class CategoriesService {
               where: { isActive: true },
               include: {
                 _count: {
-                  select: { products: true },
+                  select: { items: true },
                 },
               },
-              orderBy: { order: 'asc' },
+              orderBy: { order: "asc" },
             }
           : false,
         parent: true,
         _count: {
-          select: { products: true },
+          select: { items: true },
         },
       },
-      orderBy: { order: 'asc' },
+      orderBy: { order: "asc" },
     });
 
     // Return only parent categories (no parentId) if includeChildren is true
@@ -111,16 +111,16 @@ export class CategoriesService {
           where: { isActive: true },
           include: {
             _count: {
-              select: { products: true },
+              select: { items: true },
             },
           },
-          orderBy: { order: 'asc' },
+          orderBy: { order: "asc" },
         },
         _count: {
-          select: { products: true },
+          select: { items: true },
         },
       },
-      orderBy: { order: 'asc' },
+      orderBy: { order: "asc" },
     });
   }
 
@@ -131,13 +131,13 @@ export class CategoriesService {
         parent: true,
         children: true,
         _count: {
-          select: { products: true },
+          select: { items: true },
         },
       },
     });
 
     if (!category) {
-      throw new NotFoundException('Category not found');
+      throw new NotFoundException("Category not found");
     }
 
     return category;
@@ -149,7 +149,7 @@ export class CategoriesService {
     });
 
     if (!category) {
-      throw new NotFoundException('Category not found');
+      throw new NotFoundException("Category not found");
     }
 
     // Handle slug uniqueness if slug is being updated
@@ -159,21 +159,21 @@ export class CategoriesService {
       let newSlug = dto.slug;
       let counter = 1;
       const baseSlug = newSlug;
-      
+
       while (true) {
         const existing = await this.prisma.category.findUnique({
           where: { slug: newSlug },
         });
-        
+
         // If slug doesn't exist or it's the current category, we're good
         if (!existing || existing.id === id) {
           break;
         }
-        
+
         newSlug = `${baseSlug}-${counter}`;
         counter++;
       }
-      
+
       updateData.slug = newSlug;
     } else if (!dto.slug && dto.name && dto.name !== category.name) {
       // If name changed but slug not provided, generate new slug
@@ -193,7 +193,7 @@ export class CategoriesService {
           id,
           userId,
           updated.name,
-          { changes: Object.keys(dto) },
+          { changes: Object.keys(dto) }
         );
       } catch (error) {
         console.error("Failed to log activity:", error);
@@ -209,7 +209,7 @@ export class CategoriesService {
     });
 
     if (!category) {
-      throw new NotFoundException('Category not found');
+      throw new NotFoundException("Category not found");
     }
 
     const categoryName = category.name;
@@ -224,14 +224,13 @@ export class CategoriesService {
         await this.activityLogsService.logCategoryDeleted(
           id,
           userId,
-          categoryName,
+          categoryName
         );
       } catch (error) {
         console.error("Failed to log activity:", error);
       }
     }
 
-    return { message: 'Category deleted successfully' };
+    return { message: "Category deleted successfully" };
   }
 }
-

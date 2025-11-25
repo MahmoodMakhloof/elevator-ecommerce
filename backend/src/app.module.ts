@@ -1,12 +1,12 @@
 import { Module } from "@nestjs/common";
 import { APP_GUARD } from "@nestjs/core";
 import { ThrottlerGuard, ThrottlerModule } from "@nestjs/throttler";
+import { ScheduleModule } from "@nestjs/schedule";
 import { ConfigModule } from "@nestjs/config";
 import { PrismaModule } from "./prisma/prisma.module";
 import { AuthModule } from "./auth/auth.module";
 import { UsersModule } from "./users/users.module";
 import { TradersModule } from "./traders/traders.module";
-import { ProductsModule } from "./products/products.module";
 import { CategoriesModule } from "./categories/categories.module";
 import { OrdersModule } from "./orders/orders.module";
 import { ReviewsModule } from "./reviews/reviews.module";
@@ -19,12 +19,21 @@ import { NotificationsModule } from "./notifications/notifications.module";
 import { ActivityLogsModule } from "./activity-logs/activity-logs.module";
 import { BannersModule } from "./banners/banners.module";
 import { ProjectsModule } from "./projects/projects.module";
+import { ItemsModule } from "./items/items.module";
+import { SupplierListingsModule } from "./supplier-listings/supplier-listings.module";
+import { PricingEngineModule } from "./pricing-engine/pricing-engine.module";
+import { ExcelModule } from "./excel/excel.module";
+import { ClientItemsModule } from "./client-items/client-items.module";
+import { InternalModule } from "./internal/internal.module";
+import { ServicesModule } from "./services/services.module";
+import { SupplierOrdersModule } from "./supplier-orders/supplier-orders.module";
 
 @Module({
   imports: [
     ConfigModule.forRoot({
       isGlobal: true,
     }),
+    ScheduleModule.forRoot(),
     ThrottlerModule.forRoot({
       throttlers: [
         {
@@ -37,7 +46,6 @@ import { ProjectsModule } from "./projects/projects.module";
     AuthModule,
     UsersModule,
     TradersModule,
-    ProductsModule,
     CategoriesModule,
     OrdersModule,
     ReviewsModule,
@@ -50,6 +58,14 @@ import { ProjectsModule } from "./projects/projects.module";
     ActivityLogsModule,
     BannersModule,
     ProjectsModule,
+    ItemsModule,
+    SupplierListingsModule,
+    PricingEngineModule,
+    ExcelModule,
+    ClientItemsModule,
+    InternalModule,
+    ServicesModule,
+    SupplierOrdersModule,
   ],
   providers: [
     {

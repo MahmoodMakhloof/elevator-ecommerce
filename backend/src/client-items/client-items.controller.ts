@@ -1,0 +1,38 @@
+import { Controller, Get, Param, Query, UseGuards } from '@nestjs/common';
+import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
+import { ClientItemsService } from './client-items.service';
+import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
+import { CurrentUser } from '../common/decorators/current-user.decorator';
+
+@ApiTags('Client Items (Public)')
+@Controller('client/items')
+export class ClientItemsController {
+  constructor(private readonly clientItemsService: ClientItemsService) {}
+
+  @Get()
+  @ApiOperation({ summary: 'Get all items with pricing (public)' })
+  async findAll(
+    @Query('categoryId') categoryId?: string,
+    @Query('search') search?: string,
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
+  ) {
+    return this.clientItemsService.findAll({
+      categoryId,
+      search,
+      page: page ? parseInt(page, 10) : 1,
+      limit: limit ? parseInt(limit, 10) : 20,
+    });
+  }
+
+  @Get(':id')
+  @ApiOperation({ summary: 'Get item by ID with pricing (public)' })
+  async findOne(
+    @Param('id') id: string,
+  ) {
+    // Note: For personalized pricing, client can pass token in header
+    // but endpoint remains public for unauthenticated users
+    return this.clientItemsService.findOne(id, undefined);
+  }
+}
+

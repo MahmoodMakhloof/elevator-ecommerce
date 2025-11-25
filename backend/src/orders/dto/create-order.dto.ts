@@ -12,9 +12,9 @@ import { Type } from "class-transformer";
 import { PaymentMethod } from "@prisma/client";
 
 class OrderItemDto {
-  @ApiProperty({ example: "uuid-here" })
+  @ApiProperty({ example: "uuid-here", description: "Item ID" })
   @IsString()
-  productId: string;
+  itemId: string;
 
   @ApiProperty({ example: 2 })
   @IsNumber()
@@ -56,12 +56,20 @@ export class CreateOrderDto {
   @IsString()
   notes?: string;
 
-  @ApiProperty({ example: 30, required: false, description: "Deposit percentage (default 30%)" })
+  @ApiProperty({
+    example: 30,
+    required: false,
+    description: "Deposit percentage (default 30%)",
+  })
   @IsOptional()
   @IsNumber()
   depositPercentage?: number;
 
-  @ApiProperty({ example: 150.0, required: false, description: "Deposit amount (calculated if not provided)" })
+  @ApiProperty({
+    example: 150.0,
+    required: false,
+    description: "Deposit amount (calculated if not provided)",
+  })
   @IsOptional()
   @IsNumber()
   depositAmount?: number;

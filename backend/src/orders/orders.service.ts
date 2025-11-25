@@ -8,6 +8,8 @@ import { CreateOrderDto } from "./dto/create-order.dto";
 import { OrderStatus } from "@prisma/client";
 import { NotificationsService } from "../notifications/notifications.service";
 import { ActivityLogsService } from "../activity-logs/activity-logs.service";
+import { PricingEngineService } from "../pricing-engine/pricing-engine.service";
+import { SupplierAssignService } from "../services/supplier-assign.service";
 
 @Injectable()
 export class OrdersService {
@@ -15,54 +17,89 @@ export class OrdersService {
     private prisma: PrismaService,
     private notificationsService: NotificationsService,
     private activityLogsService: ActivityLogsService,
+    private pricingEngine: PricingEngineService,
+    private supplierAssign: SupplierAssignService
   ) {}
 
   async create(userId: string, dto: CreateOrderDto) {
-    // Validate and get products
+    // Validate and get items/products
     if (!dto.items || dto.items.length === 0) {
       throw new BadRequestException("Order must contain at least one item");
     }
 
-    // Fetch all products to validate and calculate total
-    const productIds = dto.items.map((item) => item.productId);
-    const products = await this.prisma.product.findMany({
-      where: { id: { in: productIds } },
-    });
+    // Process item-based orders only
+    const itemBasedOrders = dto.items.filter((item) => item.itemId);
 
-    if (products.length !== productIds.length) {
-      throw new BadRequestException("One or more products not found");
+    if (itemBasedOrders.length === 0) {
+      throw new BadRequestException("Each item must have itemId");
     }
 
-    // Calculate total and prepare order items
     let total = 0;
-    const orderItemsData = dto.items.map((item) => {
-      const product = products.find((p) => p.id === item.productId);
-      if (!product) {
-        throw new BadRequestException(`Product ${item.productId} not found`);
-      }
-      if (product.stock < item.quantity) {
+    let selectedSupplierId: string | null = null;
+    let totalInternalSupplierPrice = 0;
+    const orderItemsData: any[] = [];
+    const supplierIds = new Set<string>();
+
+    // Process new item-based orders
+    for (const item of itemBasedOrders) {
+      if (!item.itemId) continue;
+
+      // Get pricing from pricing engine
+      const pricing = await this.pricingEngine.getItemPrice(
+        item.itemId,
+        userId
+      );
+
+      if (pricing.stockAvailability.totalStock < item.quantity) {
         throw new BadRequestException(
-          `Insufficient stock for product ${product.name}`
+          `Insufficient stock for item. Available: ${pricing.stockAvailability.totalStock}, Requested: ${item.quantity}`
         );
       }
 
-      const subtotal = product.price * item.quantity;
+      // Assign supplier using scoring + fallback
+      let assignment: any;
+      try {
+        assignment = await this.supplierAssign.assignSupplier(
+          item.itemId,
+          item.quantity
+        );
+      } catch (err) {
+        // No available supplier -> mark as unassigned
+        throw err;
+      }
+
+      const subtotal = pricing.finalPrice * item.quantity;
       total += subtotal;
 
-      return {
-        productId: item.productId,
+      if (assignment && assignment.supplierId) {
+        supplierIds.add(assignment.supplierId);
+        if (!selectedSupplierId) {
+          selectedSupplierId = assignment.supplierId;
+        }
+        totalInternalSupplierPrice +=
+          (assignment.internalSupplierPrice || 0) * item.quantity;
+      }
+
+      orderItemsData.push({
+        itemId: item.itemId,
         quantity: item.quantity,
-        price: product.price,
+        price: pricing.finalPrice,
         subtotal,
-      };
-    });
+        internalSupplierPrice: assignment?.internalSupplierPrice,
+        adminMargin: pricing.adminMargin,
+      });
+    }
 
     // Add shipping cost
     total += dto.shippingCost || 0;
 
     // Calculate deposit amount (default 30%)
     const depositPercentage = dto.depositPercentage ?? 30;
-    const depositAmount = dto.depositAmount ?? (total * (depositPercentage / 100));
+    const depositAmount =
+      dto.depositAmount ?? total * (depositPercentage / 100);
+
+    // Calculate admin margin
+    const adminMargin = total - totalInternalSupplierPrice;
 
     // Generate order number
     const orderNumber = `ORD-${Date.now()}-${Math.random().toString(36).substr(2, 9).toUpperCase()}`;
@@ -72,6 +109,7 @@ export class OrdersService {
       data: {
         orderNumber,
         userId,
+        traderId: selectedSupplierId,
         paymentMethod: dto.paymentMethod,
         shippingAddress: dto.shippingAddress,
         billingAddress: dto.billingAddress,
@@ -82,6 +120,9 @@ export class OrdersService {
         status: "PENDING",
         paymentStatus: "PENDING",
         total,
+        internalSupplierPrice:
+          totalInternalSupplierPrice > 0 ? totalInternalSupplierPrice : null,
+        adminMargin: adminMargin > 0 ? adminMargin : null,
         orderItems: {
           create: orderItemsData,
         },
@@ -96,10 +137,14 @@ export class OrdersService {
         },
         orderItems: {
           include: {
-            product: {
+            item: {
               include: {
-                images: {
-                  take: 1,
+                category: {
+                  select: {
+                    id: true,
+                    name: true,
+                    nameAr: true,
+                  },
                 },
               },
             },
@@ -108,18 +153,26 @@ export class OrdersService {
       },
     });
 
-    // Update product stock
-    await Promise.all(
-      dto.items.map((item) =>
-        this.prisma.product.update({
-          where: { id: item.productId },
-          data: { stock: { decrement: item.quantity } },
-        })
-      )
-    );
-
-    // Get unique trader IDs from products
-    const traderIds = [...new Set(products.map((p) => p.traderId))];
+    // Update stock
+    // For item-based orders, update supplier listings
+    for (const item of itemBasedOrders) {
+      if (!item.itemId) continue;
+      const pricing = await this.pricingEngine.getItemPrice(
+        item.itemId,
+        userId
+      );
+      if (pricing.selectedSupplierId) {
+        await this.prisma.supplierListing.updateMany({
+          where: {
+            itemId: item.itemId,
+            supplierId: pricing.selectedSupplierId,
+          },
+          data: {
+            stock: { decrement: item.quantity },
+          },
+        });
+      }
+    }
 
     // Create notifications
     try {
@@ -128,10 +181,9 @@ export class OrdersService {
         order.id,
         order.orderNumber,
         userName,
-        traderIds,
+        Array.from(supplierIds)
       );
     } catch (error) {
-      // Log error but don't fail order creation
       console.error("Failed to create notifications:", error);
     }
 
@@ -145,7 +197,7 @@ export class OrdersService {
         {
           total: order.total,
           itemsCount,
-        },
+        }
       );
     } catch (error) {
       console.error("Failed to log activity:", error);
@@ -189,13 +241,17 @@ export class OrdersService {
         },
         orderItems: {
           include: {
-            product: {
+            item: {
               include: {
-                trader: {
+                supplierListings: {
                   include: {
-                    user: {
-                      select: {
-                        name: true,
+                    supplier: {
+                      include: {
+                        user: {
+                          select: {
+                            name: true,
+                          },
+                        },
                       },
                     },
                   },
@@ -223,16 +279,21 @@ export class OrdersService {
         },
         orderItems: {
           include: {
-            product: {
+            item: {
               include: {
-                images: true,
-                trader: {
+                category: true,
+                supplierListings: {
+                  where: { status: "ACTIVE" },
                   include: {
-                    user: {
-                      select: {
-                        name: true,
-                        email: true,
-                        phone: true,
+                    supplier: {
+                      include: {
+                        user: {
+                          select: {
+                            name: true,
+                            email: true,
+                            phone: true,
+                          },
+                        },
                       },
                     },
                   },
@@ -259,10 +320,12 @@ export class OrdersService {
       });
 
       if (trader) {
-        const hasProduct = order.orderItems.some(
-          (item) => item.product.traderId === trader.id
+        const hasItem = order.orderItems.some((item) =>
+          item.item?.supplierListings?.some(
+            (listing) => listing.supplierId === trader.id
+          )
         );
-        if (!hasProduct) {
+        if (!hasItem) {
           throw new NotFoundException("Order not found");
         }
       }
@@ -292,7 +355,7 @@ export class OrdersService {
         order.orderNumber,
         status,
         order.userId,
-        order.traderId || undefined,
+        order.traderId || undefined
       );
     } catch (error) {
       console.error("Failed to create notification:", error);
@@ -305,7 +368,7 @@ export class OrdersService {
         userId,
         order.orderNumber,
         oldStatus,
-        status,
+        status
       );
     } catch (error) {
       console.error("Failed to log activity:", error);

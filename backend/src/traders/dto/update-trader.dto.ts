@@ -1,5 +1,5 @@
-import { IsString, IsOptional } from 'class-validator';
-import { ApiProperty } from '@nestjs/swagger';
+import { IsString, IsOptional, IsBoolean } from "class-validator";
+import { ApiProperty } from "@nestjs/swagger";
 
 export class UpdateTraderDto {
   @ApiProperty({ required: false })
@@ -51,5 +51,9 @@ export class UpdateTraderDto {
   @IsOptional()
   @IsString()
   logo?: string;
-}
 
+  @ApiProperty({ required: false })
+  @IsOptional()
+  @IsBoolean()
+  isActive?: boolean;
+}

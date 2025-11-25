@@ -1,4 +1,4 @@
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
 import {
   IsString,
   IsBoolean,
@@ -7,13 +7,13 @@ import {
   Min,
   IsEnum,
   IsArray,
-} from 'class-validator';
-import { BOMCategory, BOMUnit } from '@prisma/client';
+} from "class-validator";
+import { BOMCategory, BOMUnit } from "@prisma/client";
 
 export class CreateBomPatternItemDto {
   @ApiProperty({
-    description: 'Human readable label for this BOM line (e.g. Landing Doors)',
-    example: 'Landing Doors',
+    description: "Human readable label for this BOM line (e.g. Landing Doors)",
+    example: "Landing Doors",
   })
   @IsOptional()
   @IsString()
@@ -23,14 +23,14 @@ export class CreateBomPatternItemDto {
   @IsEnum(BOMCategory)
   bomCategory: BOMCategory;
 
-  @ApiProperty({ example: 'landing-door' })
+  @ApiProperty({ example: "landing-door" })
   @IsString()
   productRole: string;
 
   @ApiProperty({
     description:
       'Dynamic quantity formula, can use project/spec fields (e.g. "stops * elevatorsCount")',
-    example: 'stops * elevatorsCount',
+    example: "stops * elevatorsCount",
   })
   @IsString()
   quantityFormula: string;
@@ -40,7 +40,7 @@ export class CreateBomPatternItemDto {
   unit: BOMUnit;
 
   @ApiPropertyOptional({
-    description: 'Required attributes for matching (JSON object)',
+    description: "Required attributes for matching (JSON object)",
     type: Object,
   })
   @IsOptional()
@@ -48,11 +48,11 @@ export class CreateBomPatternItemDto {
 
   @ApiPropertyOptional({
     description:
-      'Dynamic subcategory rules array. Example: [{ "when": { "doorType": "SEMI_AUTOMATIC" }, "useSubcategory": "SEMI_AUTO" }]',
+      'Conditional item selection rules. Example: [{ "when": { "doorType": "AUTOMATIC" }, "useItemId": "uuid-auto" }, { "default": true, "useItemId": "uuid-default" }]',
     type: Array,
   })
   @IsOptional()
-  subcategoryRules?: any;
+  itemSelectionRules?: any;
 
   @ApiPropertyOptional({
     description:
@@ -63,11 +63,20 @@ export class CreateBomPatternItemDto {
   attributesFormula?: Record<string, any>;
 
   @ApiPropertyOptional({
-    description: 'Optional category id to bind to specific subcategory',
+    description: "Optional category id to bind to specific subcategory",
   })
   @IsOptional()
   @IsString()
   categoryId?: string;
+
+  @ApiPropertyOptional({
+    description: "Sort order for display",
+    default: 0,
+  })
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  sortOrder?: number;
 }
 
 export class CreateBomPatternDto {
@@ -96,5 +105,3 @@ export class CreateBomPatternDto {
   @IsArray()
   items?: CreateBomPatternItemDto[];
 }
-
-

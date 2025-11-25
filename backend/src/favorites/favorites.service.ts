@@ -1,82 +1,86 @@
-import { Injectable, ConflictException, NotFoundException } from '@nestjs/common';
-import { PrismaService } from '../prisma/prisma.service';
+import {
+  Injectable,
+  ConflictException,
+  NotFoundException,
+} from "@nestjs/common";
+import { PrismaService } from "../prisma/prisma.service";
 
 @Injectable()
 export class FavoritesService {
   constructor(private prisma: PrismaService) {}
 
-  async add(userId: string, productId: string) {
+  async add(userId: string, itemId: string) {
     const existing = await this.prisma.favorite.findUnique({
       where: {
-        userId_productId: {
+        userId_itemId: {
           userId,
-          productId,
+          itemId,
         },
       },
     });
 
     if (existing) {
-      throw new ConflictException('Product already in favorites');
+      throw new ConflictException("Item already in favorites");
     }
 
     return this.prisma.favorite.create({
       data: {
         userId,
-        productId,
+        itemId,
       },
       include: {
-        product: {
+        item: {
           include: {
-            images: {
-              take: 1,
-            },
+            category: true,
           },
         },
       },
     });
   }
 
-  async remove(userId: string, productId: string) {
+  async remove(userId: string, itemId: string) {
     const favorite = await this.prisma.favorite.findUnique({
       where: {
-        userId_productId: {
+        userId_itemId: {
           userId,
-          productId,
+          itemId,
         },
       },
     });
 
     if (!favorite) {
-      throw new NotFoundException('Favorite not found');
+      throw new NotFoundException("Favorite not found");
     }
 
     await this.prisma.favorite.delete({
       where: {
-        userId_productId: {
+        userId_itemId: {
           userId,
-          productId,
+          itemId,
         },
       },
     });
 
-    return { message: 'Removed from favorites' };
+    return { message: "Removed from favorites" };
   }
 
   async findAll(userId: string) {
     return this.prisma.favorite.findMany({
       where: { userId },
       include: {
-        product: {
+        item: {
           include: {
-            images: {
-              take: 1,
-            },
             category: true,
-            trader: {
+            supplierListings: {
+              where: { status: "ACTIVE" },
               include: {
-                user: {
-                  select: {
-                    name: true,
+                supplier: {
+                  include: {
+                    user: {
+                      select: {
+                        name: true,
+                      },
+                    },
                   },
                 },
               },
@@ -84,8 +88,7 @@ export class FavoritesService {
           },
         },
       },
-      orderBy: { createdAt: 'desc' },
+      orderBy: { createdAt: "desc" },
     });
   }
 }
-

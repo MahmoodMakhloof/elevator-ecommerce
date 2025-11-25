@@ -1,0 +1,14 @@
+import { Module } from '@nestjs/common';
+import { ClientItemsService } from './client-items.service';
+import { ClientItemsController } from './client-items.controller';
+import { PrismaModule } from '../prisma/prisma.module';
+import { PricingEngineModule } from '../pricing-engine/pricing-engine.module';
+
+@Module({
+  imports: [PrismaModule, PricingEngineModule],
+  controllers: [ClientItemsController],
+  providers: [ClientItemsService],
+  exports: [ClientItemsService],
+})
+export class ClientItemsModule {}
+

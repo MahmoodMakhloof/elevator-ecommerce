@@ -1,12 +1,12 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
-import { PrismaService } from '../prisma/prisma.service';
-import { MatchingService } from './matching.service';
+import { Injectable, NotFoundException } from "@nestjs/common";
+import { PrismaService } from "../prisma/prisma.service";
+import { MatchingService } from "./matching.service";
 
 @Injectable()
 export class OffersService {
   constructor(
     private readonly prisma: PrismaService,
-    private readonly matchingService: MatchingService,
+    private readonly matchingService: MatchingService
   ) {}
 
   async generateOffers(projectId: string) {
@@ -15,7 +15,7 @@ export class OffersService {
       include: { bomItems: true },
     });
     if (!project) {
-      throw new NotFoundException('Project not found');
+      throw new NotFoundException("Project not found");
     }
 
     const bomItems = project.bomItems;
@@ -29,7 +29,7 @@ export class OffersService {
       {
         items: {
           bomItemId: string;
-          productId: string | null;
+          itemId: string | null;
           matchedScore: number;
           quantity: number;
           unitPrice: number;
@@ -40,28 +40,35 @@ export class OffersService {
     >();
 
     for (const bomItem of bomItems) {
-      const candidates = await this.matchingService.matchProductsToBomItem(
-        bomItem.id,
+      const candidates = await this.matchingService.matchItemsToBomItem(
+        bomItem.id
       );
       if (!candidates.length) continue;
 
       // Take top candidate per supplier for this BOM item
-      for (const { product, score } of candidates) {
-        const supplierId = product.traderId;
+      for (const { item, score } of candidates) {
+        // Get the best supplier listing for this item
+        const bestListing = item.supplierListings
+          .filter((l) => l.stock >= bomItem.quantity)
+          .sort((a, b) => a.minPrice - b.minPrice)[0];
+
+        if (!bestListing) continue;
+
+        const supplierId = bestListing.supplierId;
         const existing = supplierMap.get(supplierId) || { items: [] };
 
         // Ensure only one item per BOM per supplier (keep best score)
         const existingIndex = existing.items.findIndex(
-          (i) => i.bomItemId === bomItem.id,
+          (i) => i.bomItemId === bomItem.id
         );
         const candidateItem = {
           bomItemId: bomItem.id,
-          productId: product.id,
+          itemId: item.id,
           matchedScore: score,
           quantity: bomItem.quantity,
-          unitPrice: product.price,
-          totalPrice: product.price * bomItem.quantity,
-          leadTimeDays: product.leadTimeDays,
+          unitPrice: bestListing.minPrice,
+          totalPrice: bestListing.minPrice * bomItem.quantity,
+          leadTimeDays: bestListing.leadTimeDays,
         };
 
         if (existingIndex === -1) {
@@ -82,7 +89,7 @@ export class OffersService {
       deliveryEstimateDays: number;
       items: {
         bomItemId: string;
-        productId: string | null;
+        itemId: string | null;
         matchedScore: number;
         quantity: number;
         unitPrice: number;
@@ -97,7 +104,7 @@ export class OffersService {
       const totalPrice = items.reduce((sum, i) => sum + i.totalPrice, 0);
       const maxLeadTime = items.reduce(
         (max, i) => Math.max(max, i.leadTimeDays),
-        0,
+        0
       );
       const availabilityScore = coverageRatio * 100;
 
@@ -136,7 +143,7 @@ export class OffersService {
           projectId,
           supplierId: offer.supplierId,
           totalPrice: offer.totalPrice,
-          currency: 'EGP',
+          currency: "EGP",
           availabilityScore: offer.availabilityScore,
           coverageRatio: offer.coverageRatio,
           deliveryEstimateDays: offer.deliveryEstimateDays,
@@ -147,7 +154,7 @@ export class OffersService {
       const offerItemsData = offer.items.map((item) => ({
         offerId: created.id,
         bomItemId: item.bomItemId,
-        productId: item.productId,
+        itemId: item.itemId,
         matchedScore: item.matchedScore,
         quantity: item.quantity,
         unitPrice: item.unitPrice,
@@ -164,12 +171,12 @@ export class OffersService {
     // Return offers with details
     return this.prisma.supplierOffer.findMany({
       where: { projectId },
-      orderBy: { rank: 'asc' },
+      orderBy: { rank: "asc" },
       include: {
         supplier: true,
         items: {
           include: {
-            product: true,
+            item: true,
             bomItem: true,
           },
         },
@@ -182,17 +189,17 @@ export class OffersService {
       where: { id: projectId },
     });
     if (!project) {
-      throw new NotFoundException('Project not found');
+      throw new NotFoundException("Project not found");
     }
 
     return this.prisma.supplierOffer.findMany({
       where: { projectId },
-      orderBy: { rank: 'asc' },
+      orderBy: { rank: "asc" },
       include: {
         supplier: true,
         items: {
           include: {
-            product: true,
+            item: true,
             bomItem: true,
           },
         },
@@ -200,5 +207,3 @@ export class OffersService {
     });
   }
 }
-
-

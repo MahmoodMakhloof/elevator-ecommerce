@@ -1,47 +1,92 @@
-import { Controller, Get, Param, Patch, Body, UseGuards } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
-import { TradersService } from './traders.service';
-import { UpdateTraderDto } from './dto/update-trader.dto';
-import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
-import { CurrentUser } from '../common/decorators/current-user.decorator';
+import {
+  Controller,
+  Get,
+  Param,
+  Patch,
+  Body,
+  UseGuards,
+  Delete,
+} from "@nestjs/common";
+import { ApiTags, ApiOperation, ApiBearerAuth } from "@nestjs/swagger";
+import { TradersService } from "./traders.service";
+import { UpdateTraderDto } from "./dto/update-trader.dto";
+import { JwtAuthGuard } from "../common/guards/jwt-auth.guard";
+import { RolesGuard } from "../common/guards/roles.guard";
+import { Roles } from "../common/decorators/roles.decorator";
+import { CurrentUser } from "../common/decorators/current-user.decorator";
 
-@ApiTags('traders')
-@Controller('traders')
+@ApiTags("traders")
+@Controller("traders")
 export class TradersController {
   constructor(private readonly tradersService: TradersService) {}
 
   @Get()
-  @ApiOperation({ summary: 'Get all traders' })
+  @ApiOperation({ summary: "Get all traders" })
   findAll() {
     return this.tradersService.findAll();
   }
 
-  @Get('me')
+  @Get("me")
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
-  @ApiOperation({ summary: 'Get my trader profile' })
+  @ApiOperation({ summary: "Get my trader profile" })
   getMyProfile(@CurrentUser() user: any) {
     return this.tradersService.getMyProfile(user.id);
   }
 
-  @Patch('me')
+  @Patch("me")
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
-  @ApiOperation({ summary: 'Update my trader profile' })
+  @ApiOperation({ summary: "Update my trader profile" })
   updateMyProfile(@CurrentUser() user: any, @Body() dto: UpdateTraderDto) {
     return this.tradersService.updateMyProfile(user.id, dto);
   }
 
-  @Get(':id')
-  @ApiOperation({ summary: 'Get trader by ID' })
-  findOne(@Param('id') id: string) {
+  @Get("me/analytics")
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "Get analytics for my trader profile" })
+  getMyAnalytics(@CurrentUser() user: any) {
+    return this.tradersService.getMyAnalytics(user.id);
+  }
+
+  @Get(":id")
+  @ApiOperation({ summary: "Get trader by ID" })
+  findOne(@Param("id") id: string) {
     return this.tradersService.findOne(id);
   }
 
-  @Get('slug/:slug')
-  @ApiOperation({ summary: 'Get trader by slug' })
-  findBySlug(@Param('slug') slug: string) {
+  @Get("slug/:slug")
+  @ApiOperation({ summary: "Get trader by slug" })
+  findBySlug(@Param("slug") slug: string) {
     return this.tradersService.findBySlug(slug);
   }
-}
 
+  // Admin-only endpoints
+  @Get("admin/all")
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles("ADMIN")
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "Get all traders including inactive (Admin only)" })
+  findAllAdmin() {
+    return this.tradersService.findAllAdmin();
+  }
+
+  @Patch("admin/:id")
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles("ADMIN")
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "Update trader by admin" })
+  updateByAdmin(@Param("id") id: string, @Body() dto: UpdateTraderDto) {
+    return this.tradersService.updateByAdmin(id, dto);
+  }
+
+  @Delete("admin/:id")
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles("ADMIN")
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "Delete trader (Admin only)" })
+  deleteTrader(@Param("id") id: string) {
+    return this.tradersService.deleteTrader(id);
+  }
+}

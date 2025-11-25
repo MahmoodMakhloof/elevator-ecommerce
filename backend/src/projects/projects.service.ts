@@ -2,20 +2,20 @@ import {
   Injectable,
   NotFoundException,
   ForbiddenException,
-} from '@nestjs/common';
-import { PrismaService } from '../prisma/prisma.service';
+} from "@nestjs/common";
+import { PrismaService } from "../prisma/prisma.service";
 import {
   CreateProjectDto,
   CreateProjectSpecificationDto,
-} from './dto/create-project.dto';
-import { UpdateProjectDto } from './dto/update-project.dto';
+} from "./dto/create-project.dto";
+import { UpdateProjectDto } from "./dto/update-project.dto";
 import {
   ProjectStatus,
   BOMCategory,
   BOMUnit,
   Project,
   ProjectSpecification,
-} from '@prisma/client';
+} from "@prisma/client";
 
 @Injectable()
 export class ProjectsService {
@@ -27,7 +27,7 @@ export class ProjectsService {
       where: { id: installerId },
     });
     if (!user || !user.isActive) {
-      throw new ForbiddenException('User is not allowed to create projects');
+      throw new ForbiddenException("User is not allowed to create projects");
     }
 
     const { spec, ...projectData } = dto;
@@ -52,7 +52,7 @@ export class ProjectsService {
   async findAll(installerId: string) {
     return this.prisma.project.findMany({
       where: { installerId },
-      orderBy: { createdAt: 'desc' },
+      orderBy: { createdAt: "desc" },
     });
   }
 
@@ -63,12 +63,11 @@ export class ProjectsService {
         specifications: true,
         bomItems: true,
         offers: {
-          orderBy: { rank: 'asc' },
+          orderBy: { rank: "asc" },
           include: {
             supplier: true,
             items: {
               include: {
-                product: true,
                 bomItem: true,
               },
             },
@@ -78,7 +77,7 @@ export class ProjectsService {
     });
 
     if (!project) {
-      throw new NotFoundException('Project not found');
+      throw new NotFoundException("Project not found");
     }
 
     return project;
@@ -90,7 +89,7 @@ export class ProjectsService {
       where: { id, installerId },
     });
     if (!existing) {
-      throw new NotFoundException('Project not found');
+      throw new NotFoundException("Project not found");
     }
 
     const { spec, ...projectData } = dto as any;
@@ -106,7 +105,7 @@ export class ProjectsService {
       // For v1 we update the first specification
       const existingSpec = await this.prisma.projectSpecification.findFirst({
         where: { projectId: id },
-        orderBy: { elevatorIndex: 'asc' },
+        orderBy: { elevatorIndex: "asc" },
       });
 
       if (existingSpec) {
@@ -143,7 +142,7 @@ export class ProjectsService {
       where: { id, installerId },
     });
     if (!existing) {
-      throw new NotFoundException('Project not found');
+      throw new NotFoundException("Project not found");
     }
 
     await this.prisma.project.delete({
@@ -156,7 +155,7 @@ export class ProjectsService {
   private async createSpecification(
     projectId: string,
     elevatorIndex: number,
-    spec: CreateProjectSpecificationDto,
+    spec: CreateProjectSpecificationDto
   ) {
     return this.prisma.projectSpecification.create({
       data: {
@@ -192,7 +191,7 @@ export class ProjectsService {
    */
   private async generateBomForProject(
     project: Project,
-    spec: ProjectSpecification,
+    spec: ProjectSpecification
   ) {
     // Load pattern: prefer explicit pattern on project, otherwise best active
     // Casts to any here decouple us from the generated Prisma client typings,
@@ -205,7 +204,7 @@ export class ProjectsService {
         })) as any)) ||
       ((await this.prisma.bomPattern.findFirst({
         where: { isActive: true },
-        orderBy: { priority: 'desc' },
+        orderBy: { priority: "desc" },
         include: { items: true },
       })) as any);
 
@@ -223,28 +222,29 @@ export class ProjectsService {
       quantity: number;
       unit: BOMUnit;
       requiredAttributes?: Record<string, any>;
+      itemId?: string;
     }[] = [];
 
     for (const item of pattern.items) {
       // 1) Quantity from custom formula
       const quantity = this.evaluateQuantityFormula(
         item.quantityFormula,
-        context,
+        context
       );
       if (!quantity || quantity <= 0) {
         continue;
       }
 
-      // 2) Dynamic subcategory based on rules
-      const subCategoryCode = this.resolveSubcategoryFromRules(
-        item.subcategoryRules as any,
-        context,
+      // 2) Dynamic item selection based on conditional rules
+      const selectedItemId = this.resolveItemFromRules(
+        item.itemSelectionRules as any,
+        context
       );
 
       // 3) Dynamic attributes from formulas
       const dynamicAttributes = this.evaluateAttributesFormula(
         item.attributesFormula as any,
-        context,
+        context
       );
 
       const baseAttributes =
@@ -255,11 +255,6 @@ export class ProjectsService {
         ...dynamicAttributes,
       };
 
-      if (subCategoryCode) {
-        // We inject subCategory so matching service can use it
-        requiredAttributes.subCategory = subCategoryCode;
-      }
-
       bomItems.push({
         projectId: project.id,
         specId: spec.id,
@@ -268,6 +263,7 @@ export class ProjectsService {
         quantity,
         unit: item.unit,
         requiredAttributes,
+        itemId: selectedItemId,
       });
     }
 
@@ -335,16 +331,20 @@ export class ProjectsService {
     }
   }
 
-  private resolveSubcategoryFromRules(
+  private resolveItemFromRules(
     rules: any,
-    ctx: Record<string, any>,
+    ctx: Record<string, any>
   ): string | undefined {
     if (!rules || !Array.isArray(rules)) return undefined;
 
+    // First pass: find matching conditional rule
     for (const rule of rules) {
       const when = rule?.when || {};
-      const useSub = rule?.useSubcategory;
-      if (!useSub) continue;
+      const useItemId = rule?.useItemId;
+      if (!useItemId) continue;
+
+      // If no conditions, skip (not a conditional rule)
+      if (Object.keys(when).length === 0) continue;
 
       const matches = Object.entries(when).every(([key, expected]) => {
         const value = this.getValueFromContext(ctx, key);
@@ -352,7 +352,14 @@ export class ProjectsService {
       });
 
       if (matches) {
-        return String(useSub);
+        return useItemId;
+      }
+    }
+
+    // Second pass: find default rule
+    for (const rule of rules) {
+      if (rule?.default && rule?.useItemId) {
+        return rule.useItemId;
       }
     }
 
@@ -361,13 +368,13 @@ export class ProjectsService {
 
   private evaluateAttributesFormula(
     formulaObj: any,
-    ctx: Record<string, any>,
+    ctx: Record<string, any>
   ): Record<string, any> {
-    if (!formulaObj || typeof formulaObj !== 'object') return {};
+    if (!formulaObj || typeof formulaObj !== "object") return {};
     const result: Record<string, any> = {};
 
     for (const [key, raw] of Object.entries(formulaObj)) {
-      if (typeof raw === 'string' && raw.startsWith('=')) {
+      if (typeof raw === "string" && raw.startsWith("=")) {
         // Expression based on context
         const expr = raw.slice(1);
         try {
@@ -398,14 +405,12 @@ export class ProjectsService {
 
   private getValueFromContext(ctx: Record<string, any>, path: string) {
     if (!path) return undefined;
-    if (!path.includes('.')) {
+    if (!path.includes(".")) {
       return (ctx as any)[path];
     }
-    return path.split('.').reduce((acc: any, key) => {
+    return path.split(".").reduce((acc: any, key) => {
       if (acc == null) return undefined;
       return acc[key];
     }, ctx);
   }
 }
-
-

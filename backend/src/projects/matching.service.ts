@@ -1,36 +1,46 @@
-import { Injectable } from '@nestjs/common';
-import { PrismaService } from '../prisma/prisma.service';
-import { BOMCategory, Product } from '@prisma/client';
+import { Injectable } from "@nestjs/common";
+import { PrismaService } from "../prisma/prisma.service";
+import { BOMCategory, Item } from "@prisma/client";
 
 @Injectable()
 export class MatchingService {
   constructor(private readonly prisma: PrismaService) {}
 
   /**
-   * Match products to a single BOM item and return sorted candidates with score.
+   * Match items to a single BOM item and return sorted candidates with score.
    */
-  async matchProductsToBomItem(bomItemId: string) {
+  async matchItemsToBomItem(bomItemId: string) {
     const bomItem = await this.prisma.billOfMaterialItem.findUnique({
       where: { id: bomItemId },
     });
     if (!bomItem) return [];
 
-    const products = await this.prisma.product.findMany({
+    const items = await this.prisma.item.findMany({
       where: {
-        isActive: true,
-        stock: { gt: 0 },
-        category: {
-          // rely on category name/slug to group logical categories if needed
+        supplierListings: {
+          some: {
+            status: "ACTIVE",
+            stock: { gt: 0 },
+          },
         },
       },
       include: {
-        trader: true,
+        category: true,
+        supplierListings: {
+          where: {
+            status: "ACTIVE",
+            stock: { gt: 0 },
+          },
+          include: {
+            supplier: true,
+          },
+        },
       },
     });
 
-    const candidates = products.map((product) => {
-      const score = this.calculateScore(bomItem, product);
-      return { product, score };
+    const candidates = items.map((item) => {
+      const score = this.calculateScore(bomItem, item);
+      return { item, score };
     });
 
     return candidates
@@ -39,46 +49,59 @@ export class MatchingService {
   }
 
   private calculateScore(
-    bomItem: { category: BOMCategory; quantity: number; requiredAttributes: any },
-    product: Product,
+    bomItem: {
+      category: BOMCategory;
+      quantity: number;
+      requiredAttributes: any;
+    },
+    item: Item & { supplierListings: any[] }
   ): number {
     let score = 0;
-    const attrs: any = product.attributes || {};
+    const specs: any = item.specifications || {};
     const req: any = bomItem.requiredAttributes || {};
 
-    // Category match — assume we map BOMCategory to product.category string
-    if (attrs.category === bomItem.category || product.categoryId) {
+    // Category match
+    if (item.categoryId) {
       score += 40;
     }
 
     // Origin preference
-    if (req.originPreference && attrs.origin === req.originPreference) {
+    if (req.originPreference && specs.origin === req.originPreference) {
       score += 20;
     }
 
-    // Stock availability
-    if (product.stock >= bomItem.quantity) {
+    // Stock availability - check if any supplier has enough stock
+    const totalStock = item.supplierListings.reduce(
+      (sum, listing) => sum + listing.stock,
+      0
+    );
+    if (totalStock >= bomItem.quantity) {
       score += 20;
     }
 
-    // Lead time
-    if (product.leadTimeDays <= 14) {
+    // Lead time - use minimum lead time among suppliers
+    const minLeadTime = Math.min(
+      ...item.supplierListings.map((l) => l.leadTimeDays)
+    );
+    if (minLeadTime <= 14) {
       score += 10;
     }
 
     // Other attributes (capacity, speed, type, features)
-    if (req.capacityKg && attrs.capacityKg && attrs.capacityKg >= req.capacityKg) {
+    if (
+      req.capacityKg &&
+      specs.capacityKg &&
+      specs.capacityKg >= req.capacityKg
+    ) {
       score += 10;
     }
-    if (req.speedMps && attrs.speedMps && attrs.speedMps >= req.speedMps) {
+    if (req.speedMps && specs.speedMps && specs.speedMps >= req.speedMps) {
       score += 10;
     }
-    if (req.controlType && attrs.controlType === req.controlType) {
+    if (req.controlType && specs.controlType === req.controlType) {
       score += 10;
     }
 
     return score;
   }
 }
-
-

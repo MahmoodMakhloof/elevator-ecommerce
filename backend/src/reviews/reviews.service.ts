@@ -1,6 +1,6 @@
-import { Injectable } from '@nestjs/common';
-import { PrismaService } from '../prisma/prisma.service';
-import { CreateReviewDto } from './dto/create-review.dto';
+import { Injectable } from "@nestjs/common";
+import { PrismaService } from "../prisma/prisma.service";
+import { CreateReviewDto } from "./dto/create-review.dto";
 
 @Injectable()
 export class ReviewsService {
@@ -22,9 +22,9 @@ export class ReviewsService {
       },
     });
 
-    // Update product/trader rating
-    if (dto.productId) {
-      await this.updateProductRating(dto.productId);
+    // Update item/trader rating
+    if (dto.itemId) {
+      await this.updateItemRating(dto.itemId);
     }
     if (dto.traderId) {
       await this.updateTraderRating(dto.traderId);
@@ -33,21 +33,20 @@ export class ReviewsService {
     return review;
   }
 
-  private async updateProductRating(productId: string) {
+  private async updateItemRating(itemId: string) {
     const reviews = await this.prisma.review.findMany({
-      where: { productId },
+      where: { itemId },
       select: { rating: true },
     });
 
-    const avgRating = reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length;
+    if (reviews.length === 0) return;
 
-    await this.prisma.product.update({
-      where: { id: productId },
-      data: {
-        rating: avgRating,
-        numReviews: reviews.length,
-      },
-    });
+    const avgRating =
+      reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length;
+
+    // Note: Items don't store their own rating,
+    // this is calculated dynamically from reviews
+    // Future: Could store aggregated rating on Item model if needed
   }
 
   private async updateTraderRating(traderId: string) {
@@ -56,7 +55,8 @@ export class ReviewsService {
       select: { rating: true },
     });
 
-    const avgRating = reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length;
+    const avgRating =
+      reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length;
 
     await this.prisma.traderProfile.update({
       where: { id: traderId },
@@ -64,4 +64,3 @@ export class ReviewsService {
     });
   }
 }
-

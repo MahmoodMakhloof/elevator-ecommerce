@@ -1,0 +1,73 @@
+import {
+  Controller,
+  Post,
+  Param,
+  UseGuards,
+  Body,
+  Get,
+  Query,
+} from "@nestjs/common";
+import { ApiTags, ApiOperation, ApiBearerAuth } from "@nestjs/swagger";
+import { SupplierOrdersService } from "./supplier-orders.service";
+import { JwtAuthGuard } from "../common/guards/jwt-auth.guard";
+import { RolesGuard } from "../common/guards/roles.guard";
+import { Roles } from "../common/decorators/roles.decorator";
+import { CurrentUser } from "../common/decorators/current-user.decorator";
+
+@ApiTags("Supplier Orders")
+@Controller("supplier/orders")
+@UseGuards(JwtAuthGuard, RolesGuard)
+@Roles("TRADER")
+@ApiBearerAuth()
+export class SupplierOrdersController {
+  constructor(private readonly supplierOrdersService: SupplierOrdersService) {}
+
+  @Get("pending")
+  @ApiOperation({ summary: "Get pending order assignments for supplier" })
+  getPendingAssignments(@CurrentUser() user: any) {
+    return this.supplierOrdersService.getPendingAssignments(user.id);
+  }
+
+  @Get("history")
+  @ApiOperation({ summary: "Get order assignment history" })
+  getHistory(
+    @CurrentUser() user: any,
+    @Query("status") status?: string,
+    @Query("page") page?: string,
+    @Query("limit") limit?: string
+  ) {
+    return this.supplierOrdersService.getHistory(user.id, {
+      status,
+      page: page ? parseInt(page, 10) : 1,
+      limit: limit ? parseInt(limit, 10) : 20,
+    });
+  }
+
+  @Post(":assignmentId/accept")
+  @ApiOperation({ summary: "Accept order assignment" })
+  acceptOrder(
+    @Param("assignmentId") assignmentId: string,
+    @CurrentUser() user: any,
+    @Body() body: { notes?: string }
+  ) {
+    return this.supplierOrdersService.acceptOrder(
+      assignmentId,
+      user.id,
+      body.notes
+    );
+  }
+
+  @Post(":assignmentId/reject")
+  @ApiOperation({ summary: "Reject order assignment" })
+  rejectOrder(
+    @Param("assignmentId") assignmentId: string,
+    @CurrentUser() user: any,
+    @Body() body: { reason?: string }
+  ) {
+    return this.supplierOrdersService.rejectOrder(
+      assignmentId,
+      user.id,
+      body.reason
+    );
+  }
+}

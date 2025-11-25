@@ -1,7 +1,7 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
-import { PrismaService } from '../prisma/prisma.service';
-import { CreateBomPatternDto } from './dto/create-bom-pattern.dto';
-import { BomPattern } from '@prisma/client';
+import { Injectable, NotFoundException } from "@nestjs/common";
+import { PrismaService } from "../prisma/prisma.service";
+import { CreateBomPatternDto } from "./dto/create-bom-pattern.dto";
+import { BomPattern } from "@prisma/client";
 
 @Injectable()
 export class BomPatternsService {
@@ -18,7 +18,7 @@ export class BomPatternsService {
         priority: patternData.priority ?? 0,
         items:
           items && items.length
-            ? {
+            ? ({
                 // Cast to any to avoid tight coupling with generated Prisma types
                 // (schema has been updated to use string formulas and extra JSON fields)
                 create: items.map((item) => ({
@@ -28,12 +28,17 @@ export class BomPatternsService {
                   quantityFormula: item.quantityFormula,
                   unit: item.unit,
                   requiredAttributes: item.requiredAttributes ?? {},
-                  subcategoryRules: item.subcategoryRules ?? null,
+                  // Updated: use itemSelectionRules instead of deprecated subcategoryRules
+                  itemSelectionRules: (item as any).itemSelectionRules ?? null,
                   attributesFormula: item.attributesFormula ?? null,
                   categoryId: item.categoryId ?? null,
+                  sortOrder: item.sortOrder ?? 0,
                 })) as any[],
-              } as any
+              } as any)
             : undefined,
+      },
+      include: {
+        items: true,
       },
     });
 
@@ -42,7 +47,7 @@ export class BomPatternsService {
 
   async findAll() {
     return this.prisma.bomPattern.findMany({
-      orderBy: [{ priority: 'desc' }, { createdAt: 'desc' }],
+      orderBy: [{ priority: "desc" }, { createdAt: "desc" }],
       include: {
         items: true,
       },
@@ -52,7 +57,7 @@ export class BomPatternsService {
   async findActive() {
     return this.prisma.bomPattern.findMany({
       where: { isActive: true },
-      orderBy: [{ priority: 'desc' }, { createdAt: 'desc' }],
+      orderBy: [{ priority: "desc" }, { createdAt: "desc" }],
       // We simply load items; ordering can be handled in application code if needed
       include: {
         items: true,
@@ -68,7 +73,7 @@ export class BomPatternsService {
       },
     });
     if (!pattern) {
-      throw new NotFoundException('BOM pattern not found');
+      throw new NotFoundException("BOM pattern not found");
     }
     return pattern;
   }
@@ -78,7 +83,7 @@ export class BomPatternsService {
       where: { id },
     });
     if (!existing) {
-      throw new NotFoundException('BOM pattern not found');
+      throw new NotFoundException("BOM pattern not found");
     }
 
     const { items, ...patternData } = dto;
@@ -97,7 +102,7 @@ export class BomPatternsService {
         },
       });
 
-      if (items) {
+      if (items !== undefined) {
         await tx.bomPatternItem.deleteMany({
           where: { patternId: id },
         });
@@ -112,9 +117,11 @@ export class BomPatternsService {
               quantityFormula: item.quantityFormula,
               unit: item.unit,
               requiredAttributes: item.requiredAttributes ?? {},
-              subcategoryRules: item.subcategoryRules ?? null,
+              // Updated: use itemSelectionRules instead of deprecated subcategoryRules
+              itemSelectionRules: (item as any).itemSelectionRules ?? null,
               attributesFormula: item.attributesFormula ?? null,
               categoryId: item.categoryId ?? null,
+              sortOrder: item.sortOrder ?? 0,
             })) as any[],
           });
         }
@@ -131,7 +138,7 @@ export class BomPatternsService {
       where: { id },
     });
     if (!existing) {
-      throw new NotFoundException('BOM pattern not found');
+      throw new NotFoundException("BOM pattern not found");
     }
 
     await this.prisma.bomPattern.delete({
@@ -141,5 +148,3 @@ export class BomPatternsService {
     return { success: true };
   }
 }
-
-

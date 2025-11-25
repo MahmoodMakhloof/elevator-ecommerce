@@ -1,4 +1,4 @@
-import { Controller, Get, UseGuards, Query } from "@nestjs/common";
+import { Controller, Get, UseGuards, Query, Patch, Body } from "@nestjs/common";
 import {
   ApiTags,
   ApiOperation,
@@ -9,6 +9,7 @@ import { AdminService } from "./admin.service";
 import { JwtAuthGuard } from "../common/guards/jwt-auth.guard";
 import { RolesGuard } from "../common/guards/roles.guard";
 import { Roles } from "../common/decorators/roles.decorator";
+import { CurrentUser } from "../common/decorators/current-user.decorator";
 
 @ApiTags("admin")
 @Controller("admin")
@@ -45,5 +46,35 @@ export class AdminController {
       orderId,
       limit: limit ? parseInt(limit, 10) : 50,
     });
+  }
+
+  @Get("settings/pricing")
+  @ApiOperation({ summary: "Get commission pricing settings (Admin only)" })
+  getPricingSettings() {
+    return this.adminService.getPricingSettings();
+  }
+
+  @Patch("settings/pricing")
+  @ApiOperation({ summary: "Update commission pricing settings (Admin only)" })
+  updatePricingSettings(
+    @Body() dto: { commissionRate?: number; commissionMaxCap?: number },
+    @CurrentUser() user: any
+  ) {
+    return this.adminService.updatePricingSettings(dto, user.id);
+  }
+
+  @Get("settings")
+  @ApiOperation({ summary: "Get all system settings (Admin only)" })
+  getSystemSettings() {
+    return this.adminService.getSystemSettings();
+  }
+
+  @Patch("settings")
+  @ApiOperation({ summary: "Update system settings (Admin only)" })
+  updateSystemSettings(
+    @CurrentUser() user: any,
+    @Body() settings: Array<{ key: string; value: string }>
+  ) {
+    return this.adminService.updateSystemSettings(settings, user.id);
   }
 }
