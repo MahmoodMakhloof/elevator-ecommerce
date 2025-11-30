@@ -8,7 +8,38 @@ import { apiClient } from "@/lib/api/client";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Loader2, ArrowLeft, CheckCircle2, XCircle } from "lucide-react";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
+import {
+  Loader2,
+  ArrowLeft,
+  CheckCircle2,
+  XCircle,
+  Edit,
+  Trash2,
+  Package,
+  ShoppingCart,
+} from "lucide-react";
 import { toast } from "react-hot-toast";
 import Image from "next/image";
 
@@ -18,6 +49,22 @@ export default function TraderDetailsPage() {
   const id = params.id as string;
   const [trader, setTrader] = useState<TraderProfile | null>(null);
   const [loading, setLoading] = useState(true);
+  const [editOpen, setEditOpen] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+
+  // Edit form state
+  const [editForm, setEditForm] = useState({
+    companyName: "",
+    description: "",
+    descriptionAr: "",
+    commercialRecord: "",
+    taxId: "",
+    address: "",
+    city: "",
+    governorate: "",
+    phone: "",
+  });
 
   useEffect(() => {
     if (id) {
@@ -31,6 +78,18 @@ export default function TraderDetailsPage() {
     try {
       const data = await apiClient.getTrader(id);
       setTrader(data);
+      // Initialize edit form
+      setEditForm({
+        companyName: data.companyName || "",
+        description: data.description || "",
+        descriptionAr: data.descriptionAr || "",
+        commercialRecord: data.commercialRecord || "",
+        taxId: data.taxId || "",
+        address: data.address || "",
+        city: data.city || "",
+        governorate: data.governorate || "",
+        phone: data.user?.phone || "",
+      });
     } catch (error) {
       console.error("Error loading trader:", error);
       toast.error("Failed to load trader details");
@@ -63,6 +122,50 @@ export default function TraderDetailsPage() {
     }
   };
 
+  const handleEdit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!trader) return;
+
+    try {
+      setSaving(true);
+      await apiClient.updateTrader(trader.id, editForm);
+      toast.success("Trader updated successfully");
+      setEditOpen(false);
+      loadTrader();
+    } catch (error: unknown) {
+      const e = error as {
+        response?: { data?: { message?: string } };
+        message?: string;
+      };
+      const message =
+        e.response?.data?.message || e.message || "Failed to update trader";
+      toast.error(message);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleDelete = async () => {
+    if (!trader) return;
+
+    try {
+      setDeleting(true);
+      await apiClient.deleteTrader(trader.id);
+      toast.success("Trader deleted successfully");
+      router.push("/dashboard/traders");
+    } catch (error: unknown) {
+      const e = error as {
+        response?: { data?: { message?: string } };
+        message?: string;
+      };
+      const message =
+        e.response?.data?.message || e.message || "Failed to delete trader";
+      toast.error(message);
+    } finally {
+      setDeleting(false);
+    }
+  };
+
   if (loading) {
     return (
       <div className="flex items-center justify-center py-12">
@@ -83,6 +186,7 @@ export default function TraderDetailsPage() {
   }
 
   const logoUrl = trader.logo || null;
+  const listingsCount = trader._count?.supplierListings || 0;
 
   return (
     <div className="space-y-6">
@@ -92,7 +196,7 @@ export default function TraderDetailsPage() {
             <ArrowLeft className="h-4 w-4" />
           </Link>
         </Button>
-        <div>
+        <div className="flex-1">
           <h1 className="text-3xl md:text-4xl font-bold tracking-tight bg-gradient-to-r from-foreground to-foreground/70 bg-clip-text text-transparent">
             {trader.companyName}
           </h1>
@@ -100,6 +204,261 @@ export default function TraderDetailsPage() {
             Trader Details
           </p>
         </div>
+        <div className="flex gap-2">
+          <Dialog open={editOpen} onOpenChange={setEditOpen}>
+            <DialogTrigger asChild>
+              <Button variant="outline">
+                <Edit className="mr-2 h-4 w-4" />
+                Edit
+              </Button>
+            </DialogTrigger>
+            <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+              <DialogHeader>
+                <DialogTitle>Edit Trader</DialogTitle>
+                <DialogDescription>
+                  Update trader information and company details
+                </DialogDescription>
+              </DialogHeader>
+              <form onSubmit={handleEdit} className="space-y-4">
+                <div className="grid gap-4 md:grid-cols-2">
+                  <div className="space-y-2">
+                    <Label htmlFor="companyName">Company Name *</Label>
+                    <Input
+                      id="companyName"
+                      value={editForm.companyName}
+                      onChange={(e) =>
+                        setEditForm({
+                          ...editForm,
+                          companyName: e.target.value,
+                        })
+                      }
+                      required
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="phone">Phone</Label>
+                    <Input
+                      id="phone"
+                      value={editForm.phone}
+                      onChange={(e) =>
+                        setEditForm({ ...editForm, phone: e.target.value })
+                      }
+                    />
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="description">Description (English)</Label>
+                  <Textarea
+                    id="description"
+                    value={editForm.description}
+                    onChange={(e) =>
+                      setEditForm({ ...editForm, description: e.target.value })
+                    }
+                    rows={3}
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="descriptionAr">Description (Arabic)</Label>
+                  <Textarea
+                    id="descriptionAr"
+                    value={editForm.descriptionAr}
+                    onChange={(e) =>
+                      setEditForm({
+                        ...editForm,
+                        descriptionAr: e.target.value,
+                      })
+                    }
+                    rows={3}
+                    dir="rtl"
+                  />
+                </div>
+
+                <div className="grid gap-4 md:grid-cols-2">
+                  <div className="space-y-2">
+                    <Label htmlFor="city">City</Label>
+                    <Input
+                      id="city"
+                      value={editForm.city}
+                      onChange={(e) =>
+                        setEditForm({ ...editForm, city: e.target.value })
+                      }
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="governorate">Governorate</Label>
+                    <Input
+                      id="governorate"
+                      value={editForm.governorate}
+                      onChange={(e) =>
+                        setEditForm({
+                          ...editForm,
+                          governorate: e.target.value,
+                        })
+                      }
+                    />
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="address">Address</Label>
+                  <Input
+                    id="address"
+                    value={editForm.address}
+                    onChange={(e) =>
+                      setEditForm({ ...editForm, address: e.target.value })
+                    }
+                  />
+                </div>
+
+                <div className="grid gap-4 md:grid-cols-2">
+                  <div className="space-y-2">
+                    <Label htmlFor="commercialRecord">Commercial Record</Label>
+                    <Input
+                      id="commercialRecord"
+                      value={editForm.commercialRecord}
+                      onChange={(e) =>
+                        setEditForm({
+                          ...editForm,
+                          commercialRecord: e.target.value,
+                        })
+                      }
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="taxId">Tax ID</Label>
+                    <Input
+                      id="taxId"
+                      value={editForm.taxId}
+                      onChange={(e) =>
+                        setEditForm({ ...editForm, taxId: e.target.value })
+                      }
+                    />
+                  </div>
+                </div>
+
+                <div className="flex justify-end gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => setEditOpen(false)}
+                  >
+                    Cancel
+                  </Button>
+                  <Button type="submit" disabled={saving}>
+                    {saving ? (
+                      <>
+                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                        Saving...
+                      </>
+                    ) : (
+                      "Save Changes"
+                    )}
+                  </Button>
+                </div>
+              </form>
+            </DialogContent>
+          </Dialog>
+
+          <AlertDialog>
+            <AlertDialogTrigger asChild>
+              <Button variant="destructive">
+                <Trash2 className="mr-2 h-4 w-4" />
+                Delete
+              </Button>
+            </AlertDialogTrigger>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
+                <AlertDialogDescription>
+                  This action cannot be undone. This will permanently delete the
+                  trader account and remove all associated data from our
+                  servers.
+                  {listingsCount > 0 && (
+                    <span className="block mt-3 p-3 bg-destructive/10 border border-destructive/20 rounded-md">
+                      <span className="font-semibold text-destructive block mb-1">
+                        ⚠️ This will also delete:
+                      </span>
+                      <ul className="text-sm space-y-1 ml-4 list-disc">
+                        <li>
+                          {listingsCount} supplier listing
+                          {listingsCount !== 1 ? "s" : ""}
+                        </li>
+                        <li>All associated reviews and ratings</li>
+                        <li>Trader profile and user account</li>
+                      </ul>
+                    </span>
+                  )}
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel>Cancel</AlertDialogCancel>
+                <AlertDialogAction
+                  onClick={handleDelete}
+                  disabled={deleting}
+                  className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                >
+                  {deleting ? (
+                    <>
+                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                      Deleting...
+                    </>
+                  ) : (
+                    "Delete Trader"
+                  )}
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
+        </div>
+      </div>
+
+      <div className="grid gap-6 md:grid-cols-3">
+        <Card className="border-2 shadow-lg">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Package className="h-5 w-5" />
+              Listings
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <p className="text-3xl font-bold">{listingsCount}</p>
+            <p className="text-sm text-muted-foreground">Total listings</p>
+          </CardContent>
+        </Card>
+
+        <Card className="border-2 shadow-lg">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <ShoppingCart className="h-5 w-5" />
+              Reviews
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <p className="text-3xl font-bold">{trader._count?.reviews || 0}</p>
+            <p className="text-sm text-muted-foreground">Total reviews</p>
+          </CardContent>
+        </Card>
+
+        <Card className="border-2 shadow-lg">
+          <CardHeader>
+            <CardTitle>Status</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <Badge
+              variant={trader.isActive !== false ? "default" : "secondary"}
+              className="text-sm"
+            >
+              {trader.isActive !== false ? "Active" : "Inactive"}
+            </Badge>
+            {trader.isVerified && (
+              <Badge variant="outline" className="bg-green-50 ml-2">
+                Verified
+              </Badge>
+            )}
+          </CardContent>
+        </Card>
       </div>
 
       <div className="grid gap-6 md:grid-cols-2">
@@ -150,6 +509,16 @@ export default function TraderDetailsPage() {
                 </Badge>
               )}
             </div>
+            {trader.descriptionAr && (
+              <div>
+                <p className="text-sm text-muted-foreground">
+                  Description (Arabic)
+                </p>
+                <p className="font-medium" dir="rtl">
+                  {trader.descriptionAr}
+                </p>
+              </div>
+            )}
           </CardContent>
         </Card>
 
@@ -206,12 +575,55 @@ export default function TraderDetailsPage() {
         </Card>
       </div>
 
+      {/* Supplier Listings */}
+      {trader.supplierListings && trader.supplierListings.length > 0 && (
+        <Card className="border-2 shadow-lg">
+          <CardHeader>
+            <CardTitle>
+              Supplier Listings ({trader.supplierListings.length})
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="space-y-2">
+              {trader.supplierListings.map((listing: any) => (
+                <div
+                  key={listing.id}
+                  className="flex items-center justify-between p-3 border rounded-lg hover:bg-muted/50"
+                >
+                  <div className="flex-1">
+                    <p className="font-medium">{listing.item?.name}</p>
+                    <p className="text-sm text-muted-foreground">
+                      {listing.item?.category?.name} • Price:{" "}
+                      {listing.supplierPrice?.toLocaleString()} EGP
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Badge
+                      variant={
+                        listing.status === "ACTIVE" ? "default" : "secondary"
+                      }
+                    >
+                      {listing.status}
+                    </Badge>
+                    {listing.stock !== null && (
+                      <span className="text-sm text-muted-foreground">
+                        Stock: {listing.stock}
+                      </span>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
       <Card className="border-2 shadow-lg">
         <CardHeader>
           <CardTitle>Actions</CardTitle>
         </CardHeader>
         <CardContent>
-          <div className="flex gap-2">
+          <div className="flex gap-2 flex-wrap">
             <Button variant="outline" onClick={handleToggleStatus}>
               {trader.isActive !== false ? (
                 <>
@@ -226,8 +638,8 @@ export default function TraderDetailsPage() {
               )}
             </Button>
             <Button variant="outline" asChild>
-              <Link href={`/dashboard/products?traderId=${trader.id}`}>
-                View Products
+              <Link href={`/dashboard/items?traderId=${trader.id}`}>
+                View All Items
               </Link>
             </Button>
           </div>

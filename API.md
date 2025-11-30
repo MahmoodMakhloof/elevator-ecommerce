@@ -1,8 +1,9 @@
 # Elevator Marketplace API Documentation
 
 ## Base URL
+
 ```
-http://localhost:3000/api/v1
+http://localhost:4422/api/v1
 ```
 
 ## Authentication
@@ -18,6 +19,7 @@ Authorization: Bearer <your-token>
 ### Authentication
 
 #### Register Customer
+
 ```http
 POST /api/v1/auth/register
 Content-Type: application/json
@@ -31,6 +33,7 @@ Content-Type: application/json
 ```
 
 #### Register Trader
+
 ```http
 POST /api/v1/auth/register-trader
 Content-Type: application/json
@@ -51,6 +54,7 @@ Content-Type: application/json
 ```
 
 #### Login
+
 ```http
 POST /api/v1/auth/login
 Content-Type: application/json
@@ -62,6 +66,7 @@ Content-Type: application/json
 ```
 
 Response:
+
 ```json
 {
   "id": "user-id",
@@ -73,6 +78,7 @@ Response:
 ```
 
 #### Get Current User
+
 ```http
 GET /api/v1/auth/me
 Authorization: Bearer <token>
@@ -81,11 +87,13 @@ Authorization: Bearer <token>
 ### Products
 
 #### Get All Products
+
 ```http
 GET /api/v1/products?page=1&limit=20&search=motor&categoryId=cat-id&minPrice=1000&maxPrice=10000
 ```
 
 Query Parameters:
+
 - `page` - Page number (default: 1)
 - `limit` - Items per page (default: 20)
 - `search` - Search term
@@ -99,11 +107,13 @@ Query Parameters:
 - `isActive` - Filter active products (default: true)
 
 #### Get Product by ID
+
 ```http
 GET /api/v1/products/:id
 ```
 
 #### Create Product (Trader only)
+
 ```http
 POST /api/v1/products
 Authorization: Bearer <token>
@@ -126,6 +136,7 @@ Content-Type: application/json
 ```
 
 #### Update Product
+
 ```http
 PATCH /api/v1/products/:id
 Authorization: Bearer <token>
@@ -138,6 +149,7 @@ Content-Type: application/json
 ```
 
 #### Delete Product
+
 ```http
 DELETE /api/v1/products/:id
 Authorization: Bearer <token>
@@ -146,16 +158,19 @@ Authorization: Bearer <token>
 ### Categories
 
 #### Get All Categories
+
 ```http
 GET /api/v1/categories
 ```
 
 #### Get Category by ID
+
 ```http
 GET /api/v1/categories/:id
 ```
 
 #### Create Category (Admin only)
+
 ```http
 POST /api/v1/categories
 Authorization: Bearer <admin-token>
@@ -173,21 +188,25 @@ Content-Type: application/json
 ### Traders
 
 #### Get All Traders
+
 ```http
 GET /api/v1/traders
 ```
 
 #### Get Trader by ID
+
 ```http
 GET /api/v1/traders/:id
 ```
 
 #### Get Trader by Slug
+
 ```http
 GET /api/v1/traders/slug/:slug
 ```
 
 #### Get My Trader Profile
+
 ```http
 GET /api/v1/traders/me
 Authorization: Bearer <token>
@@ -196,6 +215,7 @@ Authorization: Bearer <token>
 ### Orders
 
 #### Create Order
+
 ```http
 POST /api/v1/orders
 Authorization: Bearer <token>
@@ -222,18 +242,21 @@ Content-Type: application/json
 ```
 
 #### Get All Orders
+
 ```http
 GET /api/v1/orders
 Authorization: Bearer <token>
 ```
 
 #### Get Order by ID
+
 ```http
 GET /api/v1/orders/:id
 Authorization: Bearer <token>
 ```
 
 #### Update Order Status
+
 ```http
 PATCH /api/v1/orders/:id/status
 Authorization: Bearer <token>
@@ -249,6 +272,7 @@ Order Statuses: `PENDING`, `CONFIRMED`, `SHIPPED`, `DELIVERED`, `CANCELLED`
 ### Reviews
 
 #### Create Review
+
 ```http
 POST /api/v1/reviews
 Authorization: Bearer <token>
@@ -264,18 +288,21 @@ Content-Type: application/json
 ### Favorites
 
 #### Get All Favorites
+
 ```http
 GET /api/v1/favorites
 Authorization: Bearer <token>
 ```
 
 #### Add to Favorites
+
 ```http
 POST /api/v1/favorites/:productId
 Authorization: Bearer <token>
 ```
 
 #### Remove from Favorites
+
 ```http
 DELETE /api/v1/favorites/:productId
 Authorization: Bearer <token>
@@ -284,6 +311,7 @@ Authorization: Bearer <token>
 ### Upload
 
 #### Upload Image
+
 ```http
 POST /api/v1/upload/image
 Authorization: Bearer <token>
@@ -295,6 +323,7 @@ file: <image-file>
 ### Admin
 
 #### Get Platform Stats (Admin only)
+
 ```http
 GET /api/v1/admin/stats
 Authorization: Bearer <admin-token>
@@ -327,6 +356,7 @@ All errors follow this format:
 ```
 
 Common Status Codes:
+
 - `200` - Success
 - `201` - Created
 - `400` - Bad Request
@@ -355,7 +385,7 @@ Paginated responses include metadata:
 ## Swagger Documentation
 
 Interactive API documentation available at:
-```
-http://localhost:3000/api-docs
-```
 
+```
+http://localhost:4422/api-docs
+```

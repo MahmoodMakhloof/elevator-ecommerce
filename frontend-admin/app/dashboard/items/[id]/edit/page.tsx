@@ -1,0 +1,339 @@
+"use client";
+
+import { useState, useEffect } from "react";
+import { useRouter, useParams } from "next/navigation";
+import Link from "next/link";
+import { Item, Category } from "@/lib/types";
+import { apiClient } from "@/lib/api/client";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { ArrowLeft, Loader2, Upload, X } from "lucide-react";
+import { toast } from "react-hot-toast";
+
+export default function EditItemPage() {
+  const router = useRouter();
+  const params = useParams();
+  const itemId = params.id as string;
+
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [item, setItem] = useState<Item | null>(null);
+
+  const [formData, setFormData] = useState({
+    name: "",
+    nameAr: "",
+    description: "",
+    descriptionAr: "",
+    categoryId: "",
+    brand: "",
+    specifications: "",
+    images: [] as string[],
+  });
+
+  useEffect(() => {
+    loadData();
+  }, [itemId]);
+
+  const loadData = async () => {
+    setLoading(true);
+    try {
+      const [itemData, categoriesData] = await Promise.all([
+        apiClient.getItem(itemId),
+        apiClient.getCategories(),
+      ]);
+      setItem(itemData);
+      setCategories(categoriesData || []);
+
+      // Populate form
+      setFormData({
+        name: itemData.name || "",
+        nameAr: itemData.nameAr || "",
+        description: itemData.description || "",
+        descriptionAr: itemData.descriptionAr || "",
+        categoryId: itemData.categoryId || "",
+        brand: itemData.brand || "",
+        specifications: itemData.specifications
+          ? JSON.stringify(itemData.specifications, null, 2)
+          : "",
+        images: Array.isArray(itemData.images) ? itemData.images : [],
+      });
+    } catch (error: any) {
+      console.error("Error loading data:", error);
+      toast.error(error?.response?.data?.message || "Failed to load item");
+      router.push("/dashboard/items");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleImageUpload = async (file: File) => {
+    setUploading(true);
+    try {
+      const response = await apiClient.uploadImage(file);
+      setFormData((prev) => ({
+        ...prev,
+        images: [...prev.images, response.url],
+      }));
+      toast.success("Image uploaded successfully");
+    } catch (error: any) {
+      console.error("Error uploading image:", error);
+      toast.error(error?.response?.data?.message || "Failed to upload image");
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const removeImage = (index: number) => {
+    setFormData((prev) => ({
+      ...prev,
+      images: prev.images.filter((_, i) => i !== index),
+    }));
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+
+    if (!formData.name || !formData.categoryId) {
+      toast.error("Name and category are required");
+      return;
+    }
+
+    setSaving(true);
+    try {
+      let specifications: Record<string, any> | undefined;
+      if (formData.specifications.trim()) {
+        try {
+          specifications = JSON.parse(formData.specifications);
+        } catch {
+          toast.error("Invalid JSON in specifications");
+          return;
+        }
+      }
+
+      await apiClient.updateItem(itemId, {
+        name: formData.name,
+        nameAr: formData.nameAr || undefined,
+        description: formData.description || undefined,
+        descriptionAr: formData.descriptionAr || undefined,
+        categoryId: formData.categoryId,
+        brand: formData.brand || undefined,
+        specifications,
+        images: formData.images.length > 0 ? formData.images : undefined,
+      });
+
+      toast.success("Item updated successfully");
+      router.push("/dashboard/items");
+    } catch (error: any) {
+      console.error("Error updating item:", error);
+      toast.error(error?.response?.data?.message || "Failed to update item");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center min-h-[400px]">
+        <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+      </div>
+    );
+  }
+
+  if (!item) {
+    return null;
+  }
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center gap-3">
+        <Button variant="outline" size="icon" asChild>
+          <Link href="/dashboard/items">
+            <ArrowLeft className="h-4 w-4" />
+          </Link>
+        </Button>
+        <div>
+          <h1 className="text-3xl font-bold">Edit Item</h1>
+          <p className="text-muted-foreground mt-1">
+            Update item information
+          </p>
+        </div>
+      </div>
+
+      <form onSubmit={handleSubmit}>
+        <Card>
+          <CardHeader>
+            <CardTitle>Item Information</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="grid gap-4 md:grid-cols-2">
+              <div className="space-y-2">
+                <Label htmlFor="name">Name *</Label>
+                <Input
+                  id="name"
+                  value={formData.name}
+                  onChange={(e) =>
+                    setFormData({ ...formData, name: e.target.value })
+                  }
+                  required
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="nameAr">Name (Arabic)</Label>
+                <Input
+                  id="nameAr"
+                  value={formData.nameAr}
+                  onChange={(e) =>
+                    setFormData({ ...formData, nameAr: e.target.value })
+                  }
+                />
+              </div>
+            </div>
+
+            <div className="grid gap-4 md:grid-cols-2">
+              <div className="space-y-2">
+                <Label htmlFor="category">Category *</Label>
+                <Select
+                  value={formData.categoryId}
+                  onValueChange={(value) =>
+                    setFormData({ ...formData, categoryId: value })
+                  }
+                  required
+                >
+                  <SelectTrigger>
+                    <SelectValue placeholder="Select category" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {categories.map((category) => (
+                      <SelectItem key={category.id} value={category.id}>
+                        {category.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="brand">Brand</Label>
+                <Input
+                  id="brand"
+                  value={formData.brand}
+                  onChange={(e) =>
+                    setFormData({ ...formData, brand: e.target.value })
+                  }
+                />
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="description">Description</Label>
+              <Textarea
+                id="description"
+                value={formData.description}
+                onChange={(e) =>
+                  setFormData({ ...formData, description: e.target.value })
+                }
+                rows={3}
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="descriptionAr">Description (Arabic)</Label>
+              <Textarea
+                id="descriptionAr"
+                value={formData.descriptionAr}
+                onChange={(e) =>
+                  setFormData({ ...formData, descriptionAr: e.target.value })
+                }
+                rows={3}
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="specifications">Specifications (JSON)</Label>
+              <Textarea
+                id="specifications"
+                value={formData.specifications}
+                onChange={(e) =>
+                  setFormData({ ...formData, specifications: e.target.value })
+                }
+                rows={4}
+              />
+              <p className="text-xs text-muted-foreground">
+                Enter specifications as JSON object (optional)
+              </p>
+            </div>
+
+            <div className="space-y-2">
+              <Label>Images</Label>
+              <div className="flex flex-wrap gap-4">
+                {formData.images.map((url, index) => (
+                  <div key={index} className="relative group">
+                    <img
+                      src={url}
+                      alt={`Image ${index + 1}`}
+                      className="w-24 h-24 object-cover rounded border"
+                    />
+                    <Button
+                      type="button"
+                      variant="destructive"
+                      size="icon"
+                      className="absolute -top-2 -right-2 h-6 w-6 opacity-0 group-hover:opacity-100 transition-opacity"
+                      onClick={() => removeImage(index)}
+                    >
+                      <X className="h-3 w-3" />
+                    </Button>
+                  </div>
+                ))}
+                <label className="flex items-center justify-center w-24 h-24 border-2 border-dashed rounded cursor-pointer hover:bg-muted transition-colors">
+                  <input
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      if (file) handleImageUpload(file);
+                    }}
+                    disabled={uploading}
+                  />
+                  {uploading ? (
+                    <Loader2 className="h-6 w-6 animate-spin" />
+                  ) : (
+                    <Upload className="h-6 w-6 text-muted-foreground" />
+                  )}
+                </label>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        <div className="flex justify-end gap-2">
+          <Button variant="outline" type="button" asChild>
+            <Link href="/dashboard/items">Cancel</Link>
+          </Button>
+          <Button type="submit" disabled={saving}>
+            {saving ? (
+              <>
+                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                Saving...
+              </>
+            ) : (
+              "Save Changes"
+            )}
+          </Button>
+        </div>
+      </form>
+    </div>
+  );
+}
+

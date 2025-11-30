@@ -10,6 +10,8 @@ import { NotificationsService } from "../notifications/notifications.service";
 import { ActivityLogsService } from "../activity-logs/activity-logs.service";
 import { PricingEngineService } from "../pricing-engine/pricing-engine.service";
 import { SupplierAssignService } from "../services/supplier-assign.service";
+import { PaymentsService } from "../payments/payments.service";
+import { DepositService } from "../payments/deposit.service";
 
 @Injectable()
 export class OrdersService {
@@ -18,7 +20,9 @@ export class OrdersService {
     private notificationsService: NotificationsService,
     private activityLogsService: ActivityLogsService,
     private pricingEngine: PricingEngineService,
-    private supplierAssign: SupplierAssignService
+    private supplierAssign: SupplierAssignService,
+    private paymentsService: PaymentsService,
+    private depositService: DepositService
   ) {}
 
   async create(userId: string, dto: CreateOrderDto) {
@@ -40,6 +44,14 @@ export class OrdersService {
     const orderItemsData: any[] = [];
     const supplierIds = new Set<string>();
 
+    // Build a grouped supplier plan to minimize number of suppliers and cost
+    const itemsForPlan = itemBasedOrders.map((i) => ({
+      itemId: i.itemId!,
+      quantity: i.quantity,
+    }));
+
+    const groupedPlan = await this.planSuppliersForOrder(itemsForPlan);
+
     // Process new item-based orders
     for (const item of itemBasedOrders) {
       if (!item.itemId) continue;
@@ -56,36 +68,29 @@ export class OrdersService {
         );
       }
 
-      // Assign supplier using scoring + fallback
-      let assignment: any;
-      try {
-        assignment = await this.supplierAssign.assignSupplier(
-          item.itemId,
-          item.quantity
+      // Use grouped plan selection per item
+      const chosen = groupedPlan.get(item.itemId!);
+      if (!chosen) {
+        throw new BadRequestException(
+          `No available supplier for item ${item.itemId}`
         );
-      } catch (err) {
-        // No available supplier -> mark as unassigned
-        throw err;
       }
 
       const subtotal = pricing.finalPrice * item.quantity;
       total += subtotal;
-
-      if (assignment && assignment.supplierId) {
-        supplierIds.add(assignment.supplierId);
-        if (!selectedSupplierId) {
-          selectedSupplierId = assignment.supplierId;
-        }
-        totalInternalSupplierPrice +=
-          (assignment.internalSupplierPrice || 0) * item.quantity;
+      supplierIds.add(chosen.supplierId);
+      if (!selectedSupplierId) {
+        selectedSupplierId = chosen.supplierId;
       }
+      totalInternalSupplierPrice +=
+        (chosen.internalSupplierPrice || 0) * item.quantity;
 
       orderItemsData.push({
         itemId: item.itemId,
         quantity: item.quantity,
         price: pricing.finalPrice,
         subtotal,
-        internalSupplierPrice: assignment?.internalSupplierPrice,
+        internalSupplierPrice: chosen.internalSupplierPrice,
         adminMargin: pricing.adminMargin,
       });
     }
@@ -133,6 +138,7 @@ export class OrdersService {
             id: true,
             name: true,
             email: true,
+            phone: true,
           },
         },
         orderItems: {
@@ -153,26 +159,70 @@ export class OrdersService {
       },
     });
 
-    // Update stock
-    // For item-based orders, update supplier listings
-    for (const item of itemBasedOrders) {
-      if (!item.itemId) continue;
-      const pricing = await this.pricingEngine.getItemPrice(
-        item.itemId,
-        userId
-      );
-      if (pricing.selectedSupplierId) {
+    // Create supplier assignments per item based on grouped plan
+    try {
+      // Fetch accept timeout setting once
+      const timeoutSetting = await this.prisma.systemSetting.findUnique({
+        where: { key: "supplier_accept_timeout_minutes" },
+      });
+      const timeoutMinutes = timeoutSetting
+        ? parseInt(timeoutSetting.value, 10)
+        : 30;
+
+      console.log("📦 Creating assignments for order:", order.id);
+      console.log("📦 Items to assign:", itemBasedOrders.length);
+      console.log("📦 Grouped plan size:", groupedPlan.size);
+
+      for (const item of itemBasedOrders) {
+        if (!item.itemId) continue;
+        const chosen = groupedPlan.get(item.itemId);
+        if (!chosen) {
+          console.log("⚠️  No supplier chosen for item:", item.itemId);
+          continue;
+        }
+
+        console.log(
+          "✅ Creating assignment for item:",
+          item.itemId,
+          "to supplier:",
+          chosen.supplierId
+        );
+
+        const timeoutAt = new Date();
+        timeoutAt.setMinutes(timeoutAt.getMinutes() + timeoutMinutes);
+
+        const assignment = await this.prisma.orderAssignment.create({
+          data: {
+            orderId: order.id,
+            itemId: item.itemId,
+            supplierId: chosen.supplierId,
+            supplierScore: chosen.supplierScore || 0,
+            attemptOrder: 1,
+            status: "PENDING",
+            timeoutAt,
+          },
+        });
+
+        console.log("✅ Assignment created:", assignment.id);
+
+        // Reserve stock for this pending assignment
         await this.prisma.supplierListing.updateMany({
           where: {
             itemId: item.itemId,
-            supplierId: pricing.selectedSupplierId,
+            supplierId: chosen.supplierId,
           },
           data: {
-            stock: { decrement: item.quantity },
+            reservedStock: { increment: item.quantity },
           },
         });
+
+        console.log("✅ Stock reserved for supplier:", chosen.supplierId);
       }
+    } catch (err) {
+      console.error("Failed to create assignments from grouped plan:", err);
     }
+
+    // Do NOT decrement stock here; decrement on supplier acceptance for best practice
 
     // Create notifications
     try {
@@ -203,7 +253,249 @@ export class OrdersService {
       console.error("Failed to log activity:", error);
     }
 
+    // Auto-start payment if requested and payment method is not CASH_ON_DELIVERY
+    if (dto.startPayment && dto.paymentMethod !== "CASH_ON_DELIVERY") {
+      try {
+        const billingData = dto.billingData || {
+          firstName: order.user?.name?.split(" ")[0] || "Customer",
+          lastName: order.user?.name?.split(" ").slice(1).join(" ") || "",
+          email: order.user?.email || "",
+          phone: order.user?.phone || "",
+          address: dto.shippingAddress?.street || "N/A",
+          city: dto.shippingAddress?.city || "Cairo",
+        };
+
+        const paymentInit = await this.paymentsService.createOrderWithPayment({
+          userId,
+          orderId: order.id,
+          billingData,
+        });
+
+        return {
+          order,
+          payment: paymentInit.payment,
+          iframeUrl: paymentInit.iframeUrl,
+          requiresDeposit: paymentInit.requiresDeposit,
+          depositAmount: paymentInit.depositAmount,
+          totalAmount: paymentInit.totalAmount,
+        };
+      } catch (err) {
+        // Return order anyway but include paymentError for UI to optionally retry
+        return { order, paymentError: (err as Error).message };
+      }
+    }
+
     return order;
+  }
+
+  // Heuristic planner: prefer single supplier who can fulfill all items.
+  // Otherwise, greedily cover remaining items with suppliers covering the most items, tie-breaking by lower total internal price.
+  private async planSuppliersForOrder(
+    items: { itemId: string; quantity: number }[]
+  ): Promise<
+    Map<
+      string,
+      {
+        supplierId: string;
+        listingId: string;
+        internalSupplierPrice: number;
+        supplierScore?: number;
+      }
+    >
+  > {
+    const itemIds = items.map((i) => i.itemId);
+    const listings = await this.prisma.supplierListing.findMany({
+      where: { itemId: { in: itemIds }, status: "ACTIVE" },
+      include: { supplier: true },
+    });
+
+    const qtyMap = new Map(items.map((i) => [i.itemId, i.quantity]));
+
+    // Filter listings that have enough stock
+    const viable = listings.filter(
+      (l) => (l.stock || 0) >= (qtyMap.get(l.itemId) || 1)
+    );
+
+    // Build supplier -> items mapping and item -> supplier candidates
+    const supplierToItems = new Map<string, Set<string>>();
+    const itemToBestBySupplier = new Map<
+      string,
+      Map<
+        string,
+        {
+          listingId: string;
+          price: number;
+          shippingCost: number;
+          score: number;
+        }
+      >
+    >();
+
+    for (const l of viable) {
+      if (!supplierToItems.has(l.supplierId))
+        supplierToItems.set(l.supplierId, new Set());
+      supplierToItems.get(l.supplierId)!.add(l.itemId);
+
+      if (!itemToBestBySupplier.has(l.itemId))
+        itemToBestBySupplier.set(l.itemId, new Map());
+      const m = itemToBestBySupplier.get(l.itemId)!;
+      const existing = m.get(l.supplierId);
+      const candidate = {
+        listingId: l.id,
+        price: l.minPrice,
+        shippingCost: l.shippingCost || 0,
+        score: l.supplierScore || 0,
+      };
+      // Prefer lower total cost (price + shipping)
+      const candidateTotalCost = candidate.price + candidate.shippingCost;
+      const existingTotalCost = existing
+        ? existing.price + existing.shippingCost
+        : Infinity;
+      if (!existing || candidateTotalCost < existingTotalCost) {
+        m.set(l.supplierId, candidate);
+      }
+    }
+
+    const allItems = new Set(itemIds);
+
+    // If a single supplier can cover all items, choose one with minimal total cost
+    const singleSupplierOptions: {
+      supplierId: string;
+      items: Set<string>;
+      totalCost: number;
+      avgScore: number;
+    }[] = [];
+    for (const [supplierId, set] of supplierToItems.entries()) {
+      if (set.size === allItems.size) {
+        let totalCost = 0;
+        let scoreSum = 0;
+        for (const itemId of allItems) {
+          const best = itemToBestBySupplier.get(itemId)?.get(supplierId);
+          if (!best) {
+            totalCost = Infinity;
+            break;
+          }
+          totalCost +=
+            (best.price + best.shippingCost) * (qtyMap.get(itemId) || 1);
+          scoreSum += best.score || 0;
+        }
+        if (isFinite(totalCost)) {
+          singleSupplierOptions.push({
+            supplierId,
+            items: set,
+            totalCost,
+            avgScore: scoreSum / (allItems.size || 1),
+          });
+        }
+      }
+    }
+    if (singleSupplierOptions.length) {
+      singleSupplierOptions.sort(
+        (a, b) => a.totalCost - b.totalCost || b.avgScore - a.avgScore
+      );
+      const chosen = singleSupplierOptions[0];
+      const plan = new Map<
+        string,
+        {
+          supplierId: string;
+          listingId: string;
+          internalSupplierPrice: number;
+          supplierScore?: number;
+        }
+      >();
+      for (const itemId of allItems) {
+        const best = itemToBestBySupplier.get(itemId)!.get(chosen.supplierId)!;
+        plan.set(itemId, {
+          supplierId: chosen.supplierId,
+          listingId: best.listingId,
+          internalSupplierPrice: best.price,
+          supplierScore: best.score,
+        });
+      }
+      return plan;
+    }
+
+    // Greedy cover: choose supplier covering most remaining items, tie-break by lower total cost
+    const remaining = new Set(allItems);
+    const plan = new Map<
+      string,
+      {
+        supplierId: string;
+        listingId: string;
+        internalSupplierPrice: number;
+        supplierScore?: number;
+      }
+    >();
+
+    while (remaining.size) {
+      let bestSupplier: string | null = null;
+      let bestCover = 0;
+      let bestCost = Infinity;
+
+      for (const [supplierId, itemsSet] of supplierToItems.entries()) {
+        const coverItems = Array.from(itemsSet).filter((i) => remaining.has(i));
+        const coverCount = coverItems.length;
+        if (coverCount === 0) continue;
+        let cost = 0;
+        for (const itemId of coverItems) {
+          const best = itemToBestBySupplier.get(itemId)?.get(supplierId);
+          if (!best) {
+            cost = Infinity;
+            break;
+          }
+          cost += (best.price + best.shippingCost) * (qtyMap.get(itemId) || 1);
+        }
+        if (
+          coverCount > bestCover ||
+          (coverCount === bestCover && cost < bestCost)
+        ) {
+          bestSupplier = supplierId;
+          bestCover = coverCount;
+          bestCost = cost;
+        }
+      }
+
+      if (!bestSupplier) {
+        // Fallback: for each remaining item, pick cheapest supplier
+        for (const itemId of Array.from(remaining)) {
+          const candidates = itemToBestBySupplier.get(itemId);
+          if (candidates && candidates.size) {
+            const entries = Array.from(candidates.entries()).sort(
+              (a, b) =>
+                a[1].price +
+                a[1].shippingCost -
+                (b[1].price + b[1].shippingCost)
+            );
+            const [supplierId, cand] = entries[0];
+            plan.set(itemId, {
+              supplierId,
+              listingId: cand.listingId,
+              internalSupplierPrice: cand.price,
+              supplierScore: cand.score,
+            });
+          }
+          remaining.delete(itemId);
+        }
+        break;
+      }
+
+      // Assign covered items to bestSupplier
+      const coverItems = Array.from(supplierToItems.get(bestSupplier)!).filter(
+        (i) => remaining.has(i)
+      );
+      for (const itemId of coverItems) {
+        const best = itemToBestBySupplier.get(itemId)!.get(bestSupplier)!;
+        plan.set(itemId, {
+          supplierId: bestSupplier,
+          listingId: best.listingId,
+          internalSupplierPrice: best.price,
+          supplierScore: best.score,
+        });
+        remaining.delete(itemId);
+      }
+    }
+
+    return plan;
   }
 
   async findAll(userId: string, userRole: string) {
@@ -212,19 +504,20 @@ export class OrdersService {
     if (userRole === "CUSTOMER") {
       where.userId = userId;
     } else if (userRole === "TRADER") {
-      // Get trader's orders through products
+      // Get trader's assigned orders
       const trader = await this.prisma.traderProfile.findUnique({
         where: { userId },
       });
 
       if (trader) {
-        where.orderItems = {
-          some: {
-            product: {
-              traderId: trader.id,
-            },
-          },
-        };
+        where.traderId = trader.id;
+        // Only show orders where deposit is paid (if required)
+        // Hide orders with unpaid deposits to prevent premature fulfillment
+        where.OR = [
+          { deposit: null }, // No deposit requirement
+          { deposit: { required: false } }, // Deposit not required
+          { depositPaid: true }, // Deposit required and paid
+        ];
       }
     }
     // ADMIN sees all
@@ -276,6 +569,11 @@ export class OrdersService {
             email: true,
             phone: true,
           },
+        },
+        deposit: true, // Include deposit information
+        payments: {
+          // Include all payment attempts
+          orderBy: { createdAt: "desc" },
         },
         orderItems: {
           include: {
@@ -375,5 +673,12 @@ export class OrdersService {
     }
 
     return { message: "Order status updated successfully" };
+  }
+
+  async calculateDepositRequirement(userId: string, orderTotal: number) {
+    return this.depositService.calculateDepositRequirement({
+      userId,
+      orderTotal,
+    });
   }
 }

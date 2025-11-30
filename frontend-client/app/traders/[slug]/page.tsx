@@ -2,14 +2,15 @@ import { notFound } from "next/navigation";
 import Image from "next/image";
 import Link from "next/link";
 import { fetchFromApi } from "@/lib/api/server";
-import type { Product, TraderProfile } from "@/lib/types";
+import type { Item, TraderProfile } from "@/lib/types";
 import { ProductGrid } from "@/components/product/ProductGrid";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 
 interface TraderWithProducts extends TraderProfile {
-  products: Product[];
-  logo?: string | null;
+  products: Item[];
+  supplierListings?: any[];
+  phone?: string;
   isVerified?: boolean;
   companySlug?: string;
 }
@@ -49,9 +50,14 @@ export default async function TraderProfilePage({ params }: PageProps) {
         </div>
         <div className="flex-1 space-y-3">
           <div className="flex flex-wrap items-center gap-3">
-            <h1 className="text-3xl font-bold text-white">{trader.companyName}</h1>
+            <h1 className="text-3xl font-bold text-white">
+              {trader.companyName}
+            </h1>
             {trader.isVerified && (
-              <Badge variant="success" className="gap-1 bg-primary/20 text-primary border-primary/30">
+              <Badge
+                variant="success"
+                className="gap-1 bg-primary/20 text-primary border-primary/30"
+              >
                 Verified supplier
               </Badge>
             )}
@@ -68,12 +74,12 @@ export default async function TraderProfilePage({ params }: PageProps) {
             )}
           </div>
         </div>
-        <Button 
-          variant="outline" 
+        <Button
+          variant="outline"
           asChild
           className="border-gray-700/50 bg-gray-800/50 text-white hover:bg-gray-700/50 hover:text-white"
         >
-          <Link href={`/products?trader=${trader.id}`}>View catalog</Link>
+          <Link href={`/items?supplier=${trader.id}`}>View catalog</Link>
         </Button>
       </section>
 
@@ -83,12 +89,17 @@ export default async function TraderProfilePage({ params }: PageProps) {
             <p className="text-xs uppercase tracking-[0.3em] text-primary">
               Catalog
             </p>
-            <h2 className="text-2xl font-semibold">Products</h2>
+            <h2 className="text-2xl font-semibold">Items</h2>
           </div>
         </div>
-        <ProductGrid products={trader.products || []} />
+        <ProductGrid
+          items={
+            trader.supplierListings
+              ?.map((sl: any) => sl.item)
+              .filter(Boolean) || []
+          }
+        />
       </section>
     </div>
   );
 }
-

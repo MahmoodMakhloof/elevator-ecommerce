@@ -119,7 +119,7 @@ async function bootstrap() {
   const document = SwaggerModule.createDocument(app, config);
   SwaggerModule.setup("api-docs", app, document);
 
-  const port = process.env.PORT || 3000;
+  const port = process.env.PORT || 4422;
   // Serve static uploads directory at /uploads.
   // The uploads folder may live in different places depending on how the app is started:
   // - During local dev the working directory is the backend folder: <repo>/backend/uploads

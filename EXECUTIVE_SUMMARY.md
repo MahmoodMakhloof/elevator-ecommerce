@@ -121,7 +121,7 @@ Day 3:
 ```bash
 # Terminal 1: Backend (already running)
 cd /Users/mahmood/Projects/elevator-ecommerce/backend
-# Already running on http://localhost:3000
+# Already running on http://localhost:4422
 
 # Terminal 2: Frontend
 cd /Users/mahmood/Projects/elevator-ecommerce/frontend

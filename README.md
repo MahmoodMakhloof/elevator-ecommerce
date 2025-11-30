@@ -87,7 +87,7 @@ Edit `.env` with your configuration:
 DATABASE_URL="mysql://root:password@localhost:3306/elevator_marketplace"
 JWT_SECRET=your-super-secret-jwt-key
 JWT_EXPIRE=7d
-PORT=3000
+PORT=4422
 CLOUDINARY_CLOUD_NAME=your-cloud-name
 CLOUDINARY_API_KEY=your-api-key
 CLOUDINARY_API_SECRET=your-api-secret
@@ -119,8 +119,8 @@ npm run build
 npm run start:prod
 ```
 
-The API will be available at `http://localhost:3000`
-Swagger docs at `http://localhost:3000/api-docs`
+The API will be available at `http://localhost:4422`
+Swagger docs at `http://localhost:4422/api-docs`
 
 ### Frontend Setup
 
@@ -145,7 +145,7 @@ cp .env.local.example .env.local
 Edit `.env.local`:
 
 ```env
-NEXT_PUBLIC_API_URL=http://localhost:3000/api/v1
+NEXT_PUBLIC_API_URL=http://localhost:4422/api/v1
 ```
 
 4. **Start the development server:**
@@ -278,7 +278,7 @@ npm run build
 DATABASE_URL=mysql://root:password@localhost:3306/elevator_marketplace
 JWT_SECRET=...
 JWT_EXPIRE=7d
-PORT=3000
+PORT=4422
 CLOUDINARY_CLOUD_NAME=...
 CLOUDINARY_API_KEY=...
 CLOUDINARY_API_SECRET=...
@@ -288,7 +288,7 @@ CORS_ORIGIN=http://localhost:3001
 ### Frontend (.env.local)
 
 ```env
-NEXT_PUBLIC_API_URL=http://localhost:3000/api/v1
+NEXT_PUBLIC_API_URL=http://localhost:4422/api/v1
 ```
 
 ## 🔒 Security

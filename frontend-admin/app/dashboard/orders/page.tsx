@@ -18,6 +18,38 @@ import {
 import { Loader2, Search, ShoppingBag } from "lucide-react";
 import { toast } from "react-hot-toast";
 
+const getStatusBadgeVariant = (status: string) => {
+  switch (status) {
+    case "DELIVERED":
+      return "default" as const;
+    case "SHIPPED":
+      return "secondary" as const;
+    case "CONFIRMED":
+      return "outline" as const;
+    case "CANCELLED":
+      return "destructive" as const;
+    case "PENDING":
+    default:
+      return "outline" as const;
+  }
+};
+
+const getStatusClassName = (status: string) => {
+  switch (status) {
+    case "DELIVERED":
+      return "bg-green-600 hover:bg-green-700 text-white";
+    case "SHIPPED":
+      return "bg-blue-600 hover:bg-blue-700 text-white";
+    case "CONFIRMED":
+      return "bg-purple-600 hover:bg-purple-700 text-white";
+    case "CANCELLED":
+      return "bg-red-600 hover:bg-red-700 text-white";
+    case "PENDING":
+    default:
+      return "bg-orange-500 hover:bg-orange-600 text-white";
+  }
+};
+
 export default function OrdersPage() {
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
@@ -78,7 +110,10 @@ export default function OrdersPage() {
       toast.success("Order status updated successfully");
       loadOrders();
     } catch (error: any) {
-      const message = error.response?.data?.message || error.message || "Failed to update order";
+      const message =
+        error.response?.data?.message ||
+        error.message ||
+        "Failed to update order";
       toast.error(message);
     }
   };
@@ -129,7 +164,9 @@ export default function OrdersPage() {
               </SelectContent>
             </Select>
             <div className="flex items-center gap-2">
-              <label className="text-sm text-muted-foreground">Items per page:</label>
+              <label className="text-sm text-muted-foreground">
+                Items per page:
+              </label>
               <select
                 value={itemsPerPage}
                 onChange={(e) => {
@@ -163,49 +200,110 @@ export default function OrdersPage() {
         <>
           <div className="grid gap-4">
             {paginatedOrders.map((order) => (
-              <Card key={order.id} className="border-2 hover:shadow-lg transition-all duration-300">
+              <Card
+                key={order.id}
+                className="border-2 hover:shadow-lg transition-all duration-300"
+              >
                 <CardContent className="p-6">
-                  <div className="flex items-start justify-between">
-                    <div className="flex-1">
-                      <div className="flex items-center gap-3 mb-2">
-                        <h3 className="font-semibold text-lg">Order #{order.id.slice(0, 8)}</h3>
-                        <Badge variant={order.status === "DELIVERED" ? "default" : "secondary"}>
-                          {order.status}
-                        </Badge>
+                  <div className="flex flex-col gap-4">
+                    <div className="flex items-start justify-between">
+                      <div className="flex-1">
+                        <div className="flex items-center gap-3 mb-2">
+                          <h3 className="font-semibold text-lg">
+                            Order #{order.id.slice(0, 8)}
+                          </h3>
+                          <Badge className={getStatusClassName(order.status)}>
+                            {order.status}
+                          </Badge>
+                        </div>
+                        <p className="text-sm text-muted-foreground">
+                          {order.user?.name} • {order.user?.email}
+                        </p>
+                        <p className="text-sm text-muted-foreground">
+                          {new Date(order.createdAt).toLocaleDateString()}
+                        </p>
                       </div>
-                      <p className="text-sm text-muted-foreground">
-                        {order.user?.name} • {order.user?.email}
-                      </p>
-                      <p className="text-sm text-muted-foreground">
-                        {new Date(order.createdAt).toLocaleDateString()}
-                      </p>
-                      <p className="font-bold text-primary mt-2">
+                      <div className="flex gap-2">
+                        <Select
+                          value={order.status}
+                          onValueChange={(value) =>
+                            handleStatusUpdate(order.id, value)
+                          }
+                        >
+                          <SelectTrigger className="w-[140px]">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="PENDING">Pending</SelectItem>
+                            <SelectItem value="CONFIRMED">Confirmed</SelectItem>
+                            <SelectItem value="PROCESSING">
+                              Processing
+                            </SelectItem>
+                            <SelectItem value="SHIPPED">Shipped</SelectItem>
+                            <SelectItem value="DELIVERED">Delivered</SelectItem>
+                            <SelectItem value="CANCELLED">Cancelled</SelectItem>
+                          </SelectContent>
+                        </Select>
+                        <Button variant="outline" size="sm" asChild>
+                          <Link href={`/dashboard/orders/${order.id}`}>
+                            View Details
+                          </Link>
+                        </Button>
+                      </div>
+                    </div>
+
+                    {/* Order Items */}
+                    {order.items && order.items.length > 0 && (
+                      <div className="border-t pt-4">
+                        <h4 className="text-sm font-medium mb-3">
+                          Order Items:
+                        </h4>
+                        <div className="space-y-2">
+                          {order.items.map((item: any) => (
+                            <div
+                              key={item.id}
+                              className="flex items-center justify-between text-sm bg-muted/50 p-2 rounded"
+                            >
+                              <div className="flex-1">
+                                <p className="font-medium">
+                                  {item.product?.name ||
+                                    item.item?.name ||
+                                    "Unknown Item"}
+                                </p>
+                                <p className="text-xs text-muted-foreground">
+                                  Quantity: {item.quantity}
+                                </p>
+                              </div>
+                              <div className="text-right">
+                                <p className="font-medium">
+                                  {new Intl.NumberFormat("ar-EG", {
+                                    style: "currency",
+                                    currency: "EGP",
+                                  }).format(item.price || 0)}
+                                </p>
+                                <p className="text-xs text-muted-foreground">
+                                  Subtotal:{" "}
+                                  {new Intl.NumberFormat("ar-EG", {
+                                    style: "currency",
+                                    currency: "EGP",
+                                  }).format(item.subtotal || 0)}
+                                </p>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Order Total */}
+                    <div className="border-t pt-3 flex items-center justify-between">
+                      <span className="font-semibold">Total:</span>
+                      <span className="font-bold text-primary text-lg">
                         {new Intl.NumberFormat("ar-EG", {
                           style: "currency",
                           currency: "EGP",
                         }).format(order.total || 0)}
-                      </p>
-                    </div>
-                    <div className="flex gap-2">
-                      <Select
-                        value={order.status}
-                        onValueChange={(value) => handleStatusUpdate(order.id, value)}
-                      >
-                        <SelectTrigger className="w-[140px]">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="PENDING">Pending</SelectItem>
-                          <SelectItem value="CONFIRMED">Confirmed</SelectItem>
-                          <SelectItem value="PROCESSING">Processing</SelectItem>
-                          <SelectItem value="SHIPPED">Shipped</SelectItem>
-                          <SelectItem value="DELIVERED">Delivered</SelectItem>
-                          <SelectItem value="CANCELLED">Cancelled</SelectItem>
-                        </SelectContent>
-                      </Select>
-                      <Button variant="outline" size="sm" asChild>
-                        <Link href={`/dashboard/orders/${order.id}`}>View Details</Link>
-                      </Button>
+                      </span>
                     </div>
                   </div>
                 </CardContent>
@@ -251,7 +349,9 @@ export default function OrdersPage() {
               <Button
                 variant="outline"
                 size="sm"
-                onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                onClick={() =>
+                  setCurrentPage((p) => Math.min(totalPages, p + 1))
+                }
                 disabled={currentPage === totalPages}
               >
                 Next
@@ -263,4 +363,3 @@ export default function OrdersPage() {
     </div>
   );
 }
-

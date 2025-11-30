@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Image from "next/image";
 import { Heart, ShoppingCart } from "lucide-react";
-import { Product } from "@/lib/types";
+import { Item } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -14,10 +14,10 @@ import { toast } from "react-hot-toast";
 import Link from "next/link";
 
 interface ProductCardProps {
-  product: Product;
+  item: Item;
 }
 
-export function ProductCard({ product }: ProductCardProps) {
+export function ProductCard({ item }: ProductCardProps) {
   const { addItem } = useCartStore();
   const { isFavorite, toggleFavorite } = useFavoritesStore();
 
@@ -28,31 +28,33 @@ export function ProductCard({ product }: ProductCardProps) {
   }, []);
 
   const handleAddToCart = () => {
-    const res = addItem(product, 1);
-    if (res === true) {
-      toast.success("Added to cart");
-    } else if (typeof res === "string") {
-      toast.error(res);
-    }
+    const price = item.finalPrice || 0;
+    addItem(item, 1, undefined, price);
+    toast.success("Added to cart");
   };
 
   const handleFavorite = async () => {
     try {
-      const added = await toggleFavorite(product.id);
+      const added = await toggleFavorite(item.id);
       toast.success(added ? "Added to favorites" : "Removed from favorites");
     } catch (error) {
       toast.error("Failed to update favorites");
     }
   };
 
-  const image = product.images?.[0]?.url || "/placeholder-product.svg";
+  const image =
+    (Array.isArray(item.images) && item.images.length > 0
+      ? item.images[0]
+      : null) || "/placeholder-product.svg";
+  const price = item.finalPrice || 0;
+  const stockAvailable = item.stockAvailability?.isAvailable || false;
 
   return (
     <Card className="flex h-full flex-col border border-border/70 shadow-sm transition hover:-translate-y-1 hover:shadow-xl">
       <div className="relative h-56 w-full overflow-hidden rounded-2xl p-4">
         <Image
           src={image}
-          alt={product.name}
+          alt={item.name}
           fill
           className="rounded-2xl object-cover"
         />
@@ -63,38 +65,48 @@ export function ProductCard({ product }: ProductCardProps) {
         >
           <Heart
             className={`h-4 w-4 ${
-              mounted && isFavorite(product.id) ? "fill-red-500 text-red-500" : ""
+              mounted && isFavorite(item.id) ? "fill-red-500 text-red-500" : ""
             }`}
           />
         </button>
-        {product.isFeatured && (
+        {item.brand && (
           <Badge className="absolute left-4 top-4 bg-white/80 text-primary">
-            Featured
+            {item.brand}
           </Badge>
         )}
       </div>
       <CardContent className="flex flex-1 flex-col gap-3 p-5">
         <div>
-          <Link href={`/products/${product.id}`} className="text-lg font-semibold">
-            {product.name}
+          <Link href={`/items/${item.id}`} className="text-lg font-semibold">
+            {item.name}
           </Link>
           <p className="text-sm text-muted-foreground">
-            {truncate(product.description || "", 80)}
+            {truncate(item.description || "", 80)}
           </p>
+          {item.category && (
+            <p className="text-xs text-muted-foreground mt-1">
+              {item.category.name}
+            </p>
+          )}
         </div>
 
         <div className="flex items-center justify-between">
           <div>
             <p className="text-2xl font-bold text-primary">
-              {formatCurrency(product.price)}
+              {formatCurrency(price)}
             </p>
-            {product.trader?.companyName && (
-              <p className="text-xs text-muted-foreground">
-                {product.trader.companyName}
-              </p>
-            )}
+            <p className="text-xs text-muted-foreground">
+              {stockAvailable
+                ? `In stock (${item.stockAvailability?.totalStock || 0} units)`
+                : "Out of stock"}
+            </p>
           </div>
-          <Button size="icon" onClick={handleAddToCart} aria-label="Add to cart">
+          <Button
+            size="icon"
+            onClick={handleAddToCart}
+            aria-label="Add to cart"
+            disabled={!stockAvailable}
+          >
             <ShoppingCart className="h-4 w-4" />
           </Button>
         </div>
@@ -102,4 +114,3 @@ export function ProductCard({ product }: ProductCardProps) {
     </Card>
   );
 }
-

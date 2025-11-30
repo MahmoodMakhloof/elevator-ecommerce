@@ -2,23 +2,29 @@
 
 import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
-import type { Product } from "@/lib/types";
+import type { Item } from "@/lib/types";
 
 export interface CartItem {
-  product: Product;
+  item: Item;
   quantity: number;
+  selectedSupplierId?: string; // Track which supplier listing was selected
+  price: number; // Store the price at time of adding to cart
 }
 
 interface CartState {
   items: CartItem[];
   error: string | null;
-  addItem: (product: Product, quantity?: number) => boolean | string;
-  removeItem: (productId: string) => void;
-  updateQuantity: (productId: string, quantity: number) => void;
+  addItem: (
+    item: Item,
+    quantity?: number,
+    supplierId?: string,
+    price?: number
+  ) => boolean | string;
+  removeItem: (itemId: string) => void;
+  updateQuantity: (itemId: string, quantity: number) => void;
   clearCart: () => void;
   getTotal: () => number;
   getItemCount: () => number;
-  getTraderId: () => string | null;
   validateSingleTrader: () => boolean;
   setError: (message: string | null) => void;
 }
@@ -29,49 +35,52 @@ export const useCartStore = create<CartState>()(
       items: [],
       error: null,
 
-      addItem: (product, quantity = 1) => {
-        const { items, validateSingleTrader } = get();
-        if (!validateSingleTrader() && product.traderId !== items[0]?.product.traderId) {
-          const message =
-            "Cart already contains items from another supplier. Please complete or clear it first.";
-          set({ error: message });
-          return message;
-        }
+      addItem: (item, quantity = 1, supplierId, price) => {
+        const { items } = get();
+        const finalPrice = price || item.finalPrice || 0;
 
-        const existing = items.find((item) => item.product.id === product.id);
+        const existing = items.find((cartItem) => cartItem.item.id === item.id);
         if (existing) {
           set({
-            items: items.map((item) =>
-              item.product.id === product.id
-                ? { ...item, quantity: item.quantity + quantity }
-                : item
+            items: items.map((cartItem) =>
+              cartItem.item.id === item.id
+                ? { ...cartItem, quantity: cartItem.quantity + quantity }
+                : cartItem
             ),
-            error: null
+            error: null,
           });
         } else {
           set({
-            items: [...items, { product, quantity }],
-            error: null
+            items: [
+              ...items,
+              {
+                item,
+                quantity,
+                selectedSupplierId: supplierId,
+                price: finalPrice,
+              },
+            ],
+            error: null,
           });
         }
         return true;
       },
 
-      removeItem: (productId) => {
+      removeItem: (itemId) => {
         set({
-          items: get().items.filter((item) => item.product.id !== productId)
+          items: get().items.filter((cartItem) => cartItem.item.id !== itemId),
         });
       },
 
-      updateQuantity: (productId, quantity) => {
+      updateQuantity: (itemId, quantity) => {
         if (quantity <= 0) {
-          get().removeItem(productId);
+          get().removeItem(itemId);
           return;
         }
         set({
-          items: get().items.map((item) =>
-            item.product.id === productId ? { ...item, quantity } : item
-          )
+          items: get().items.map((cartItem) =>
+            cartItem.item.id === itemId ? { ...cartItem, quantity } : cartItem
+          ),
         });
       },
 
@@ -79,29 +88,54 @@ export const useCartStore = create<CartState>()(
 
       getTotal: () =>
         get().items.reduce(
-          (total, item) => total + item.product.price * item.quantity,
+          (total, cartItem) => total + cartItem.price * cartItem.quantity,
           0
         ),
 
       getItemCount: () =>
-        get().items.reduce((count, item) => count + item.quantity, 0),
-
-      getTraderId: () => get().items[0]?.product.traderId || null,
+        get().items.reduce((count, cartItem) => count + cartItem.quantity, 0),
 
       validateSingleTrader: () => {
-        const { items } = get();
-        if (items.length <= 1) return true;
-        const firstTrader = items[0].product.traderId;
-        return items.every((item) => item.product.traderId === firstTrader);
+        try {
+          const items = get().items;
+          if (!items || items.length === 0) return true;
+          if (items.length === 1) return true;
+
+          const supplierIds = items.map((ci) => ci.selectedSupplierId ?? null);
+          const hasNull = supplierIds.some((id) => !id);
+          const hasNonNull = supplierIds.some((id) => !!id);
+
+          if (hasNonNull && hasNull) {
+            set({
+              error: "Please select a supplier for all items before checkout",
+            });
+            return false;
+          }
+
+          const nonNullIds = supplierIds.filter(Boolean) as string[];
+          const distinct = Array.from(new Set(nonNullIds));
+          if (distinct.length > 1) {
+            set({
+              error: "All items must be from a single supplier to checkout",
+            });
+            return false;
+          }
+
+          set({ error: null });
+          return true;
+        } catch (err) {
+          console.error("Error in validateSingleTrader:", err);
+          set({ error: "Error validating cart" });
+          return false;
+        }
       },
 
-      setError: (message) => set({ error: message })
+      setError: (message) => set({ error: message }),
     }),
     {
       name: "cart-storage",
       storage: createJSONStorage(() => localStorage),
-      partialize: (state) => ({ items: state.items })
+      partialize: (state) => ({ items: state.items }),
     }
   )
 );
-

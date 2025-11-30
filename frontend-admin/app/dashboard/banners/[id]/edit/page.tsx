@@ -25,13 +25,18 @@ const bannerSchema = z.object({
   image: z.string().min(1, "Image is required"),
   link: z.string().url("Invalid URL").optional().or(z.literal("")),
   order: z.number().int().min(0).optional(),
-  isActive: z.boolean().default(true),
+  isActive: z.boolean(),
 });
 
 type BannerFormData = z.infer<typeof bannerSchema>;
 
 const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5MB
-const ACCEPTED_IMAGE_TYPES = ["image/jpeg", "image/jpg", "image/png", "image/webp"];
+const ACCEPTED_IMAGE_TYPES = [
+  "image/jpeg",
+  "image/jpg",
+  "image/png",
+  "image/webp",
+];
 
 export default function EditBannerPage() {
   const params = useParams();
@@ -81,7 +86,8 @@ export default function EditBannerPage() {
         const getFullImageUrl = (path: string) => {
           if (!path) return null;
           if (path.startsWith("http")) return path;
-          const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4422";
+          const apiBaseUrl =
+            process.env.NEXT_PUBLIC_API_URL || "http://localhost:4422";
           return apiBaseUrl.replace("/api/v1", "") + path;
         };
         const fullUrl = getFullImageUrl(imagePath);
@@ -124,7 +130,8 @@ export default function EditBannerPage() {
       const getFullImageUrl = (path: string) => {
         if (!path) return null;
         if (path.startsWith("http")) return path;
-        const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4422";
+        const apiBaseUrl =
+          process.env.NEXT_PUBLIC_API_URL || "http://localhost:4422";
         return apiBaseUrl.replace("/api/v1", "") + path;
       };
       setImagePreview(getFullImageUrl(banner.image) || null);
@@ -168,7 +175,10 @@ export default function EditBannerPage() {
       toast.success("Banner updated successfully");
       router.push("/dashboard/banners");
     } catch (error: any) {
-      const message = error.response?.data?.message || error.message || "Failed to update banner";
+      const message =
+        error.response?.data?.message ||
+        error.message ||
+        "Failed to update banner";
       toast.error(message);
     } finally {
       setSaving(false);
@@ -192,8 +202,12 @@ export default function EditBannerPage() {
           </Link>
         </Button>
         <div>
-          <h1 className="text-3xl md:text-4xl font-bold tracking-tight">Edit Banner</h1>
-          <p className="text-muted-foreground mt-1">Update banner information</p>
+          <h1 className="text-3xl md:text-4xl font-bold tracking-tight">
+            Edit Banner
+          </h1>
+          <p className="text-muted-foreground mt-1">
+            Update banner information
+          </p>
         </div>
       </div>
 
@@ -212,7 +226,9 @@ export default function EditBannerPage() {
                   placeholder="Banner title"
                 />
                 {errors.title && (
-                  <p className="text-sm text-destructive">{errors.title.message}</p>
+                  <p className="text-sm text-destructive">
+                    {errors.title.message}
+                  </p>
                 )}
               </div>
 
@@ -224,7 +240,9 @@ export default function EditBannerPage() {
                   placeholder="عنوان البانر"
                 />
                 {errors.titleAr && (
-                  <p className="text-sm text-destructive">{errors.titleAr.message}</p>
+                  <p className="text-sm text-destructive">
+                    {errors.titleAr.message}
+                  </p>
                 )}
               </div>
 
@@ -237,7 +255,9 @@ export default function EditBannerPage() {
                   rows={3}
                 />
                 {errors.description && (
-                  <p className="text-sm text-destructive">{errors.description.message}</p>
+                  <p className="text-sm text-destructive">
+                    {errors.description.message}
+                  </p>
                 )}
               </div>
 
@@ -250,7 +270,9 @@ export default function EditBannerPage() {
                   rows={3}
                 />
                 {errors.descriptionAr && (
-                  <p className="text-sm text-destructive">{errors.descriptionAr.message}</p>
+                  <p className="text-sm text-destructive">
+                    {errors.descriptionAr.message}
+                  </p>
                 )}
               </div>
 
@@ -263,7 +285,9 @@ export default function EditBannerPage() {
                   placeholder="https://example.com"
                 />
                 {errors.link && (
-                  <p className="text-sm text-destructive">{errors.link.message}</p>
+                  <p className="text-sm text-destructive">
+                    {errors.link.message}
+                  </p>
                 )}
               </div>
 
@@ -278,7 +302,9 @@ export default function EditBannerPage() {
                     min={0}
                   />
                   {errors.order && (
-                    <p className="text-sm text-destructive">{errors.order.message}</p>
+                    <p className="text-sm text-destructive">
+                      {errors.order.message}
+                    </p>
                   )}
                 </div>
 
@@ -288,9 +314,14 @@ export default function EditBannerPage() {
                     <Checkbox
                       id="isActive"
                       checked={isActive}
-                      onCheckedChange={(checked) => setValue("isActive", checked === true)}
+                      onCheckedChange={(checked) =>
+                        setValue("isActive", checked === true)
+                      }
                     />
-                    <Label htmlFor="isActive" className="font-normal cursor-pointer">
+                    <Label
+                      htmlFor="isActive"
+                      className="font-normal cursor-pointer"
+                    >
                       Active
                     </Label>
                   </div>
@@ -326,7 +357,9 @@ export default function EditBannerPage() {
                   )}
                 </div>
                 {errors.image && (
-                  <p className="text-sm text-destructive">{errors.image.message}</p>
+                  <p className="text-sm text-destructive">
+                    {errors.image.message}
+                  </p>
                 )}
               </div>
 
@@ -344,7 +377,9 @@ export default function EditBannerPage() {
                 <div className="flex items-center justify-center w-full h-64 rounded-lg border-2 border-dashed border-border bg-muted/50">
                   <div className="text-center">
                     <Upload className="h-12 w-12 text-muted-foreground mx-auto mb-2" />
-                    <p className="text-sm text-muted-foreground">No image selected</p>
+                    <p className="text-sm text-muted-foreground">
+                      No image selected
+                    </p>
                   </div>
                 </div>
               )}
@@ -380,4 +415,3 @@ export default function EditBannerPage() {
     </div>
   );
 }
-

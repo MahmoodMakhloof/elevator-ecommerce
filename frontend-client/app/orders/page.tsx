@@ -11,12 +11,20 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import { useAuthStore } from "@/lib/store/auth.store";
 
-const statusColor: Record<string, string> = {
-  DELIVERED: "success",
-  SHIPPED: "default",
-  CONFIRMED: "default",
-  PENDING: "outline",
-  CANCELLED: "destructive"
+const getStatusClassName = (status: string) => {
+  switch (status) {
+    case "DELIVERED":
+      return "bg-green-600 hover:bg-green-700 text-white";
+    case "SHIPPED":
+      return "bg-blue-600 hover:bg-blue-700 text-white";
+    case "CONFIRMED":
+      return "bg-purple-600 hover:bg-purple-700 text-white";
+    case "CANCELLED":
+      return "bg-red-600 hover:bg-red-700 text-white";
+    case "PENDING":
+    default:
+      return "bg-orange-500 hover:bg-orange-600 text-white";
+  }
 };
 
 const getItems = (order: any) => order.items ?? order.orderItems ?? [];
@@ -66,7 +74,7 @@ export default function OrdersPage() {
       ) : orders.length === 0 ? (
         <Card className="p-8 text-center text-muted-foreground">
           <p>No orders yet.</p>
-          <Link href="/products" className="text-primary">
+          <Link href="/items" className="text-primary">
             Start shopping →
           </Link>
         </Card>
@@ -76,14 +84,14 @@ export default function OrdersPage() {
             <Card key={order.id} className="transition hover:border-primary/50">
               <CardHeader className="flex flex-row items-center justify-between">
                 <CardTitle>Order #{order.id.slice(-6)}</CardTitle>
-                <Badge variant={statusColor[order.status] || "outline"}>
+                <Badge className={getStatusClassName(order.status)}>
                   {order.status}
                 </Badge>
               </CardHeader>
               <CardContent className="flex flex-wrap items-center justify-between gap-3 text-sm text-muted-foreground">
                 <div>
                   <p>{formatDate(order.createdAt)}</p>
-                <p>{getItems(order).length} items</p>
+                  <p>{getItems(order).length} items</p>
                 </div>
                 <p className="text-lg font-semibold text-foreground">
                   {formatCurrency(order.total)}
@@ -99,4 +107,3 @@ export default function OrdersPage() {
     </div>
   );
 }
-

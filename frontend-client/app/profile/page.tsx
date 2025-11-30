@@ -15,7 +15,7 @@ export default function ProfilePage() {
   const [formData, setFormData] = useState({
     name: "",
     phone: "",
-    email: ""
+    email: "",
   });
   const [loading, setLoading] = useState(false);
 
@@ -27,7 +27,7 @@ export default function ProfilePage() {
     setFormData({
       name: user.name || "",
       phone: user.phone || "",
-      email: user.email || ""
+      email: user.email || "",
     });
   }, [user, router]);
 
@@ -48,12 +48,12 @@ export default function ProfilePage() {
         method: "PATCH",
         headers: {
           "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`
+          Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify({
           name: formData.name,
-          phone: formData.phone
-        })
+          phone: formData.phone,
+        }),
       });
       await fetchUser();
       toast.success("Profile updated");
@@ -65,50 +65,75 @@ export default function ProfilePage() {
   };
 
   return (
-    <div className="grid gap-8 lg:grid-cols-[2fr,1fr]">
-      <Card>
-        <CardHeader>
-          <CardTitle>Personal details</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <div>
-              <Label htmlFor="name">Full name</Label>
-              <Input id="name" name="name" value={formData.name} onChange={handleChange} />
-            </div>
-            <div>
-              <Label htmlFor="email">Email</Label>
-              <Input id="email" name="email" value={formData.email} disabled />
-            </div>
-            <div>
-              <Label htmlFor="phone">Phone</Label>
-              <Input id="phone" name="phone" value={formData.phone} onChange={handleChange} />
-            </div>
-            <Button type="submit" disabled={loading}>
-              {loading ? "Saving…" : "Save changes"}
-            </Button>
-          </form>
-        </CardContent>
-      </Card>
+    <div className="space-y-6">
+      <div>
+        <h1 className="text-2xl font-bold sm:text-3xl">My profile</h1>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Manage your account information
+        </p>
+      </div>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Account</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-3 text-sm text-muted-foreground">
-          <div>
-            <p className="text-xs uppercase">Role</p>
-            <p className="font-semibold text-foreground">{user.role}</p>
-          </div>
-          <div>
-            <p className="text-xs uppercase">Member since</p>
-            <p className="font-semibold text-foreground">
-              {new Date(user.createdAt).toLocaleDateString()}
-            </p>
-          </div>
-        </CardContent>
-      </Card>
+      <div className="grid gap-6 lg:gap-8 xl:grid-cols-[1fr,400px]">
+        <Card className="border-border/70">
+          <CardHeader>
+            <CardTitle>Personal details</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <form onSubmit={handleSubmit} className="space-y-4">
+              <div>
+                <Label htmlFor="name">Full name</Label>
+                <Input
+                  id="name"
+                  name="name"
+                  value={formData.name}
+                  onChange={handleChange}
+                />
+              </div>
+              <div>
+                <Label htmlFor="email">Email</Label>
+                <Input
+                  id="email"
+                  name="email"
+                  value={formData.email}
+                  disabled
+                />
+              </div>
+              <div>
+                <Label htmlFor="phone">Phone</Label>
+                <Input
+                  id="phone"
+                  name="phone"
+                  value={formData.phone}
+                  onChange={handleChange}
+                />
+              </div>
+              <Button type="submit" disabled={loading}>
+                {loading ? "Saving…" : "Save changes"}
+              </Button>
+            </form>
+          </CardContent>
+        </Card>
+
+        <Card className="border-border/70">
+          <CardHeader>
+            <CardTitle>Account</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-3 text-sm text-muted-foreground">
+            <div>
+              <p className="text-xs uppercase">Role</p>
+              <p className="font-semibold text-foreground">{user.role}</p>
+            </div>
+            <div>
+              <p className="text-xs uppercase">Member since</p>
+              <p className="font-semibold text-foreground">
+                {user.createdAt
+                  ? new Date(user.createdAt).toLocaleDateString()
+                  : "-"}
+              </p>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
     </div>
   );
 }
-

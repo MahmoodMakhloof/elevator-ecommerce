@@ -20,6 +20,10 @@ import {
   Bell,
   Activity,
   Image,
+  Settings,
+  CreditCard,
+  FileText,
+  TrendingUp,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -27,19 +31,88 @@ import { apiClient } from "@/lib/api/client";
 import { Badge } from "@/components/ui/badge";
 
 const navigation = [
-  { name: "Dashboard", href: "/dashboard", icon: LayoutDashboard, key: "overview" },
-  { name: "Analytics", href: "/dashboard/analytics", icon: BarChart3, key: "analytics" },
+  {
+    name: "Dashboard",
+    href: "/dashboard",
+    icon: LayoutDashboard,
+    key: "overview",
+  },
+  {
+    name: "Analytics",
+    href: "/dashboard/analytics",
+    icon: BarChart3,
+    key: "analytics",
+  },
   { name: "Traders", href: "/dashboard/traders", icon: Users, key: "traders" },
-  { name: "Products", href: "/dashboard/products", icon: Package, key: "products" },
-  { name: "Orders", href: "/dashboard/orders", icon: ShoppingBag, key: "orders" },
-  { name: "Categories", href: "/dashboard/categories", icon: FolderTree, key: "categories" },
+  { name: "Items", href: "/dashboard/items", icon: Package, key: "items" },
+  {
+    name: "Orders",
+    href: "/dashboard/orders",
+    icon: ShoppingBag,
+    key: "orders",
+  },
+  {
+    name: "Payments",
+    href: "/dashboard/payments",
+    icon: CreditCard,
+    key: "payments",
+  },
+  {
+    name: "Payment Analytics",
+    href: "/dashboard/payments/analytics",
+    icon: TrendingUp,
+    key: "payment-analytics",
+  },
+  {
+    name: "Invoices",
+    href: "/dashboard/invoices",
+    icon: FileText,
+    key: "invoices",
+  },
+  {
+    name: "Categories",
+    href: "/dashboard/categories",
+    icon: FolderTree,
+    key: "categories",
+  },
   { name: "Banners", href: "/dashboard/banners", icon: Image, key: "banners" },
-  { name: "BOM Patterns", href: "/dashboard/bom-patterns", icon: BarChart3, key: "bom-patterns" },
+  {
+    name: "BOM Patterns",
+    href: "/dashboard/bom-patterns",
+    icon: BarChart3,
+    key: "bom-patterns",
+  },
   { name: "Users", href: "/dashboard/users", icon: Users, key: "users" },
-  { name: "Support", href: "/dashboard/support", icon: MessageSquare, key: "support" },
-  { name: "Webhooks", href: "/dashboard/webhooks", icon: Webhook, key: "webhooks" },
-  { name: "Notifications", href: "/dashboard/notifications", icon: Bell, key: "notifications" },
-  { name: "Activity", href: "/dashboard/activity", icon: Activity, key: "activity" },
+  {
+    name: "Support",
+    href: "/dashboard/support",
+    icon: MessageSquare,
+    key: "support",
+  },
+  {
+    name: "Webhooks",
+    href: "/dashboard/webhooks",
+    icon: Webhook,
+    key: "webhooks",
+  },
+  {
+    name: "Notifications",
+    href: "/dashboard/notifications",
+    icon: Bell,
+    key: "notifications",
+  },
+  {
+    name: "Activity",
+    href: "/dashboard/activity",
+    icon: Activity,
+    key: "activity",
+  },
+  {
+    name: "System Settings",
+    href: "/dashboard/settings/system",
+    icon: Settings,
+    key: "system-settings",
+  },
 ];
 
 export default function DashboardLayout({
@@ -62,7 +135,7 @@ export default function DashboardLayout({
   useEffect(() => {
     if (isAuthenticated && isAdmin()) {
       loadUnreadCount();
-      const interval = setInterval(loadUnreadCount, 30000); // Refresh every 30 seconds
+      const interval = setInterval(loadUnreadCount, 44220); // Refresh every 30 seconds
       return () => clearInterval(interval);
     }
   }, [isAuthenticated, isAdmin]);
@@ -159,7 +232,8 @@ export default function DashboardLayout({
               {navigation.map((item) => {
                 const Icon = item.icon;
                 const isActive =
-                  pathname === item.href || pathname.startsWith(item.href + "/");
+                  pathname === item.href ||
+                  pathname.startsWith(item.href + "/");
                 return (
                   <Link
                     key={item.name}
@@ -203,4 +277,3 @@ export default function DashboardLayout({
     </div>
   );
 }
-

@@ -13,17 +13,49 @@ import {
   Menu,
   X,
   BarChart3,
+  MessageSquare,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useState } from "react";
 
 const navigation = [
-  { name: "Dashboard", href: "/dashboard", icon: LayoutDashboard, key: "overview" },
-  { name: "Products", href: "/dashboard/products", icon: Package, key: "products" },
-  { name: "Orders", href: "/dashboard/orders", icon: ShoppingBag, key: "orders" },
-  { name: "Analytics", href: "/dashboard/analytics", icon: BarChart3, key: "analytics" },
-  { name: "Settings", href: "/dashboard/settings", icon: Settings, key: "settings" },
+  {
+    name: "Dashboard",
+    href: "/dashboard",
+    icon: LayoutDashboard,
+    key: "overview",
+  },
+  {
+    name: "Pending Assignments",
+    href: "/dashboard/pending-assignments",
+    icon: ShoppingBag,
+    key: "pending-assignments",
+  },
+  {
+    name: "My Orders",
+    href: "/dashboard/supplier-orders/accepted",
+    icon: Package,
+    key: "my-orders",
+  },
+  {
+    name: "Listings",
+    href: "/dashboard/listings",
+    icon: Package,
+    key: "listings",
+  },
+  {
+    name: "Support",
+    href: "/dashboard/support",
+    icon: MessageSquare,
+    key: "support",
+  },
+  {
+    name: "Settings",
+    href: "/dashboard/settings",
+    icon: Settings,
+    key: "settings",
+  },
 ];
 
 export default function DashboardLayout({
@@ -63,14 +95,17 @@ export default function DashboardLayout({
               </div>
               <div>
                 <h2 className="text-lg font-bold">Trader Dashboard</h2>
-                <p className="text-xs text-muted-foreground">Manage your business</p>
+                <p className="text-xs text-muted-foreground">
+                  Manage your business
+                </p>
               </div>
             </div>
           </div>
           <nav className="flex-1 space-y-2 p-4">
             {navigation.map((item) => {
               const Icon = item.icon;
-              const isActive = pathname === item.href || pathname?.startsWith(item.href + "/");
+              const isActive =
+                pathname === item.href || pathname?.startsWith(item.href + "/");
               return (
                 <Link
                   key={item.key}
@@ -129,7 +164,9 @@ export default function DashboardLayout({
             <nav className="space-y-2">
               {navigation.map((item) => {
                 const Icon = item.icon;
-                const isActive = pathname === item.href || pathname?.startsWith(item.href + "/");
+                const isActive =
+                  pathname === item.href ||
+                  pathname?.startsWith(item.href + "/");
                 return (
                   <Link
                     key={item.key}
@@ -167,4 +204,3 @@ export default function DashboardLayout({
     </div>
   );
 }
-

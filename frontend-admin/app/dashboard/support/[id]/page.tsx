@@ -19,7 +19,7 @@ import { toast } from "react-hot-toast";
 
 interface SupportTicket {
   id: string;
-  subject: string;
+  title: string;
   message: string;
   status: string;
   user: {
@@ -64,7 +64,10 @@ export default function TicketDetailsPage() {
       toast.success("Ticket status updated successfully");
       loadTicket();
     } catch (error: any) {
-      const message = error.response?.data?.message || error.message || "Failed to update ticket";
+      const message =
+        error.response?.data?.message ||
+        error.message ||
+        "Failed to update ticket";
       toast.error(message);
     }
   };
@@ -98,7 +101,7 @@ export default function TicketDetailsPage() {
         </Button>
         <div>
           <h1 className="text-3xl md:text-4xl font-bold tracking-tight bg-gradient-to-r from-foreground to-foreground/70 bg-clip-text text-transparent">
-            {ticket.subject}
+            {ticket.title}
           </h1>
           <p className="text-muted-foreground text-base md:text-lg mt-2">
             Support Ticket Details
@@ -116,13 +119,16 @@ export default function TicketDetailsPage() {
               <p className="text-sm text-muted-foreground">Status</p>
               <div className="flex items-center gap-2 mt-1">
                 <Badge variant="secondary">{ticket.status}</Badge>
-                <Select value={ticket.status} onValueChange={handleStatusUpdate}>
+                <Select
+                  value={ticket.status}
+                  onValueChange={handleStatusUpdate}
+                >
                   <SelectTrigger className="w-[140px]">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="OPEN">Open</SelectItem>
-                    <SelectItem value="IN_PROGRESS">In Progress</SelectItem>
+                    <SelectItem value="PENDING">Pending</SelectItem>
                     <SelectItem value="RESOLVED">Resolved</SelectItem>
                     <SelectItem value="CLOSED">Closed</SelectItem>
                   </SelectContent>
@@ -131,7 +137,9 @@ export default function TicketDetailsPage() {
             </div>
             <div>
               <p className="text-sm text-muted-foreground">Created At</p>
-              <p className="font-medium">{new Date(ticket.createdAt).toLocaleString()}</p>
+              <p className="font-medium">
+                {new Date(ticket.createdAt).toLocaleString()}
+              </p>
             </div>
           </CardContent>
         </Card>
@@ -164,4 +172,3 @@ export default function TicketDetailsPage() {
     </div>
   );
 }
-

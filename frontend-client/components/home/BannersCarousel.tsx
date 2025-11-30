@@ -45,8 +45,8 @@ export function BannersCarousel({ banners }: BannersCarouselProps) {
   const currentBanner = banners[current];
 
   return (
-    <div className="relative w-full overflow-hidden rounded-3xl border border-border/70 bg-black text-white shadow-2xl">
-      <div className="relative h-[360px] w-full md:h-[460px]">
+    <div className="relative w-full overflow-hidden rounded-2xl border border-border/70 bg-black text-white shadow-lg">
+      <div className="relative h-[280px] w-full md:h-[320px]">
         <AnimatePresence mode="wait">
           <motion.div
             key={currentBanner.id}
@@ -65,15 +65,15 @@ export function BannersCarousel({ banners }: BannersCarouselProps) {
           </motion.div>
         </AnimatePresence>
 
-        <div className="absolute left-0 top-0 flex h-full w-full flex-col justify-center gap-4 px-8 py-10 text-white md:px-16">
+        <div className="absolute left-0 top-0 flex h-full w-full flex-col justify-center gap-3 px-6 py-8 text-white md:px-12">
           <p className="text-xs uppercase tracking-[0.3em] text-white/70">
             Premium Suppliers
           </p>
-          <h2 className="text-3xl font-semibold md:text-5xl">
+          <h2 className="text-2xl font-semibold md:text-4xl">
             {currentBanner.title}
           </h2>
           {currentBanner.description && (
-            <p className="max-w-xl text-base text-white/80 md:text-lg">
+            <p className="max-w-lg text-sm text-white/80 md:text-base">
               {currentBanner.description}
             </p>
           )}
@@ -93,7 +93,9 @@ export function BannersCarousel({ banners }: BannersCarouselProps) {
             <button
               className="absolute left-4 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-white/30 bg-white/20 text-white backdrop-blur hover:bg-white/40"
               aria-label="Previous banner"
-              onClick={() => goTo((current - 1 + banners.length) % banners.length)}
+              onClick={() =>
+                goTo((current - 1 + banners.length) % banners.length)
+              }
             >
               <ChevronLeft className="h-5 w-5" />
             </button>
@@ -126,4 +128,3 @@ export function BannersCarousel({ banners }: BannersCarouselProps) {
     </div>
   );
 }
-

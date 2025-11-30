@@ -62,7 +62,7 @@ This guide covers deploying the Elevator Marketplace platform to production.
    CLOUDINARY_API_KEY=
    CLOUDINARY_API_SECRET=
    STRIPE_SECRET=<your-stripe-secret> # Optional - set for real payments. If unset, a mock payment flow is used.
-   PORT=3000
+   PORT=4422
    NODE_ENV=production
    CLOUDINARY_CLOUD_NAME=<your-cloud-name>
    CLOUDINARY_API_KEY=<your-api-key>
@@ -105,7 +105,7 @@ This guide covers deploying the Elevator Marketplace platform to production.
 
    - Ubuntu 22.04 LTS
    - t3.medium or larger
-   - Security group: Allow port 3000
+   - Security group: Allow port 4422
 
 2. **Install Dependencies:**
 
@@ -158,7 +158,7 @@ This guide covers deploying the Elevator Marketplace platform to production.
        server_name api.yourdomain.com;
 
        location / {
-           proxy_pass http://localhost:3000;
+           proxy_pass http://localhost:4422;
            proxy_http_version 1.1;
            proxy_set_header Upgrade $http_upgrade;
            proxy_set_header Connection 'upgrade';

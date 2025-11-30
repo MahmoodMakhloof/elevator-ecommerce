@@ -12,9 +12,10 @@ export class SupplierAssignService {
   private computeScores(listings: any[], weights?: any) {
     // default weights
     const w = {
-      weight_price: 0.4,
-      weight_stock: 0.2,
-      weight_speed: 0.2,
+      weight_price: 0.35,
+      weight_stock: 0.15,
+      weight_speed: 0.15,
+      weight_shipping: 0.15,
       weight_reliability: 0.1,
       weight_return: 0.1,
       ...(weights || {}),
@@ -24,6 +25,8 @@ export class SupplierAssignService {
     const maxPrice = Math.max(...listings.map((l) => l.maxPrice));
     const maxStock = Math.max(...listings.map((l) => l.stock || 0));
     const maxLead = Math.max(...listings.map((l) => l.leadTimeDays || 1));
+    const minShipping = Math.min(...listings.map((l) => l.shippingCost || 0));
+    const maxShipping = Math.max(...listings.map((l) => l.shippingCost || 0));
 
     return listings.map((l) => {
       // normalized price: lower price -> higher score (0-100)
@@ -38,6 +41,15 @@ export class SupplierAssignService {
       const leadTimeScore =
         maxLead === 0 ? 100 : (1 - l.leadTimeDays / maxLead) * 100;
 
+      // shipping cost: lower is better
+      const shippingScore =
+        maxShipping === minShipping
+          ? 100
+          : (1 -
+              ((l.shippingCost || 0) - minShipping) /
+                (maxShipping - minShipping)) *
+            100;
+
       const reliabilityScore = l.reliabilityScore ?? 80;
       const returnScore = 100 - (l.returnRate ?? 0);
 
@@ -45,6 +57,7 @@ export class SupplierAssignService {
         w.weight_price * normalizedPrice +
         w.weight_stock * stockScore +
         w.weight_speed * leadTimeScore +
+        w.weight_shipping * shippingScore +
         w.weight_reliability * reliabilityScore +
         w.weight_return * returnScore;
 

@@ -26,6 +26,7 @@ enum OrderStatus {
 
 enum PaymentStatus {
   PENDING
+  DEPOSIT_PAID
   PAID
   FAILED
   REFUNDED
@@ -116,6 +117,11 @@ model User {
   activityLogs   ActivityLog[]
   // RFQ projects owned by this installer/customer
   projects       Project[]
+  // Financial relations
+  payments       Payment[]
+  deposits       Deposit[]
+  invoices       Invoice[]
+  ledgerEntries  LedgerEntry[]
 
   @@map("users")
 }
@@ -392,6 +398,11 @@ model Order {
   user       User           @relation(fields: [userId], references: [id])
   orderItems OrderItem[]
   assignments OrderAssignment[]
+  // Financial relations
+  payments   Payment[]
+  deposit    Deposit?
+  invoices   Invoice[]
+  ledgerEntries LedgerEntry[]
 
   @@index([userId])
   @@index([status])
@@ -684,6 +695,8 @@ model SupplierListing {
   minPrice     Float // Hidden from clients
   maxPrice     Float // Hidden from clients
   stock        Int           @default(0)
+  reservedStock Int          @default(0) // Stock reserved for pending assignments
+  shippingCost Float         @default(0) // Per-item shipping cost
   leadTimeDays Int           @default(0)
   reliabilityScore Int       @default(80)
   returnRate      Float     @default(0)
@@ -761,4 +774,209 @@ model OrderAssignment {
   @@index([status])
   @@index([timeoutAt])
   @@map("order_assignments")
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+// FINANCIAL SYSTEM - Payment, Deposit, Invoice, Ledger
+// ═══════════════════════════════════════════════════════════════════════
+
+// Payment Transaction Model (Paymob Integration)
+model Payment {
+  id                    String            @id @default(uuid())
+  
+  // Order & User Relations
+  orderId               String
+  order                 Order             @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  userId                String
+  user                  User              @relation(fields: [userId], references: [id])
+  
+  // Payment Details
+  amount                Float             // Amount in EGP
+  currency              String            @default("EGP")
+  paymentType           String            @default("FULL") // FULL, DEPOSIT, REMAINING
+  paymentMethod         String?           // card, wallet, kiosk, valu, cash
+  
+  // Paymob Integration Fields
+  paymobOrderId         String?           @unique // Paymob merchant order ID
+  paymobTransactionId   String?           @unique // Paymob transaction ID
+  paymobPaymentKey      String?           @db.Text // Payment token
+  paymobIframeUrl       String?           @db.Text
+  paymobIntegrationId   String?           // Integration ID used
+  
+  // Status & Validation
+  status                String            @default("PENDING") // PENDING, COMPLETED, FAILED, REFUNDED
+  hmacValidated         Boolean           @default(false)
+  idempotencyKey        String            @unique // Prevent duplicate charges
+  
+  // Callback & Webhook Data
+  callbackReceived      Boolean           @default(false)
+  callbackData          Json?             // Raw Paymob callback
+  webhookReceived       Boolean           @default(false)
+  webhookData           Json?             // Raw Paymob webhook
+  
+  // Metadata
+  errorMessage          String?           @db.Text
+  notes                 String?           @db.Text
+  
+  // Timestamps
+  createdAt             DateTime          @default(now())
+  updatedAt             DateTime          @updatedAt
+  paidAt                DateTime?
+  failedAt              DateTime?
+  completedAt           DateTime?         // Payment completion timestamp
+  
+  // Relations
+  ledgerEntries         LedgerEntry[]
+  invoices              Invoice[]
+  
+  @@index([orderId])
+  @@index([userId])
+  @@index([status])
+  @@index([paymobOrderId])
+  @@index([createdAt])
+  @@map("payments")
+}
+
+// Deposit Management Model
+model Deposit {
+  id                    String            @id @default(uuid())
+  
+  // Order & User Relations
+  orderId               String            @unique
+  order                 Order             @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  userId                String
+  user                  User              @relation(fields: [userId], references: [id])
+  
+  // Deposit Configuration
+  required              Boolean           @default(false)
+  percentage            Float?            // e.g., 10, 15, 20, 30
+  amount                Float             // Calculated deposit amount
+  orderTotal            Float             // Total order value
+  
+  // Payment Reference
+  paymentId             String?
+  paymobOrderId         String?
+  
+  // Status & Expiry
+  status                String            @default("PENDING") // PENDING, PAID, EXPIRED, CANCELLED, WAIVED
+  expiresAt             DateTime?
+  paidAt                DateTime?
+  cancelledAt           DateTime?
+  
+  // Bypass Logic
+  bypassReason          String?           // "trusted_user", "small_order", "admin_override"
+  bypassedBy            String?           // Admin user ID
+  
+  // Metadata
+  notes                 String?           @db.Text
+  createdAt             DateTime          @default(now())
+  updatedAt             DateTime          @updatedAt
+  
+  @@index([userId])
+  @@index([status])
+  @@index([expiresAt])
+  @@map("deposits")
+}
+
+// Invoice Model (Basic - Client Invoices)
+model Invoice {
+  id                    String            @id @default(uuid())
+  
+  // Invoice Identification
+  invoiceNumber         String            @unique // INV-2025-001234
+  invoiceType           String            @default("CLIENT") // CLIENT, SUPPLIER_INTERNAL, COMMISSION
+  
+  // Relations
+  orderId               String
+  order                 Order             @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  userId                String?
+  user                  User?             @relation(fields: [userId], references: [id])
+  paymentId             String?
+  payment               Payment?          @relation(fields: [paymentId], references: [id])
+  
+  // Invoice Amounts
+  subtotal              Float
+  platformFee           Float             @default(0) // Platform commission
+  vatAmount             Float             @default(0)
+  vatPercentage         Float             @default(14) // Egypt VAT
+  total                 Float
+  
+  // Invoice Items (JSON for immutability)
+  items                 Json              // Array of invoice line items
+  
+  // Client Details
+  clientName            String?
+  clientPhone           String?
+  clientAddress         String?           @db.Text
+  
+  // PDF & Export
+  pdfUrl                String?           @db.Text
+  pdfGeneratedAt        DateTime?
+  htmlContent           String?           @db.LongText
+  
+  // Status
+  status                String            @default("DRAFT") // DRAFT, ISSUED, PAID, CANCELLED
+  issuedAt              DateTime?
+  paidAt                DateTime?
+  dueDate               DateTime?
+  
+  // Metadata
+  notes                 String?           @db.Text
+  createdAt             DateTime          @default(now())
+  updatedAt             DateTime          @updatedAt
+  
+  @@index([orderId])
+  @@index([userId])
+  @@index([invoiceType])
+  @@index([status])
+  @@index([createdAt])
+  @@map("invoices")
+}
+
+// Ledger Entry Model (Audit Trail)
+model LedgerEntry {
+  id                    String            @id @default(uuid())
+  
+  // Entry Classification
+  entryType             String            // PAYMENT_RECEIVED, DEPOSIT_PAID, REFUND_ISSUED, etc.
+  description           String            @db.Text
+  
+  // Financial Impact
+  amount                Float
+  currency              String            @default("EGP")
+  direction             String            // CREDIT (money in), DEBIT (money out)
+  
+  // Balance Tracking
+  balanceBefore         Float             @default(0)
+  balanceAfter          Float             @default(0)
+  
+  // Relations
+  orderId               String?
+  order                 Order?            @relation(fields: [orderId], references: [id])
+  userId                String?
+  user                  User?             @relation(fields: [userId], references: [id])
+  paymentId             String?
+  payment               Payment?          @relation(fields: [paymentId], references: [id])
+  
+  // Reference & Traceability
+  transactionRef        String?           // External ref (Paymob txn ID, etc.)
+  relatedEntityId       String?           // Generic relation to other entities
+  relatedEntityType     String?           // "deposit", "invoice", etc.
+  
+  // Tamper-Proof
+  checksum              String            // SHA256 hash
+  
+  // Audit Trail
+  createdBy             String?           // User/Admin who triggered
+  metadata              Json?             // Additional context
+  
+  // Timestamps
+  createdAt             DateTime          @default(now())
+  
+  @@index([orderId])
+  @@index([userId])
+  @@index([paymentId])
+  @@index([entryType])
+  @@index([createdAt])
+  @@map("ledger_entries")
 }

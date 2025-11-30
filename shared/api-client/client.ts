@@ -99,17 +99,17 @@ class ApiClient {
     isFeatured?: boolean;
     isActive?: boolean;
   }) {
-    const response = await this.client.get("/products", { params });
+    const response = await this.client.get("/items", { params });
     return response.data;
   }
 
   async getProduct(id: string) {
-    const response = await this.client.get(`/products/${id}`);
+    const response = await this.client.get(`/items/${id}`);
     return response.data;
   }
 
   async createProduct(data: FormData | Record<string, unknown>) {
-    const response = await this.client.post("/products", data, {
+    const response = await this.client.post("/items", data, {
       headers:
         data instanceof FormData
           ? {
@@ -126,7 +126,7 @@ class ApiClient {
     id: string,
     data: FormData | Partial<Record<string, unknown>>
   ) {
-    const response = await this.client.patch(`/products/${id}`, data, {
+    const response = await this.client.patch(`/items/${id}`, data, {
       headers:
         data instanceof FormData
           ? {
@@ -140,7 +140,7 @@ class ApiClient {
   }
 
   async deleteProduct(id: string) {
-    const response = await this.client.delete(`/products/${id}`);
+    const response = await this.client.delete(`/items/${id}`);
     return response.data;
   }
 
@@ -335,4 +335,3 @@ class ApiClient {
 }
 
 export const apiClient = new ApiClient();
-

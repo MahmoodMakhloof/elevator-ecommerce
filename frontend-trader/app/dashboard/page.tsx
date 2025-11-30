@@ -15,10 +15,10 @@ import { ErrorFallback } from "@/components/ui/error-boundary";
 import Image from "next/image";
 
 interface DashboardStats {
-  totalProducts: number;
-  activeProducts: number;
-  totalOrders: number;
-  pendingOrders: number;
+  totalListings: number;
+  activeListings: number;
+  acceptedOrders: number;
+  pendingAssignments: number;
   totalRevenue: number;
   recentOrders: Order[];
 }
@@ -46,40 +46,52 @@ export default function DashboardPage() {
       // Handle logo URL
       let logoUrl = trader.logo || null;
       if (logoUrl && logoUrl.startsWith("/uploads/")) {
-        const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4422";
+        const apiBaseUrl =
+          process.env.NEXT_PUBLIC_API_URL || "http://localhost:4422";
         logoUrl = apiBaseUrl.replace("/api/v1", "") + logoUrl;
       }
       setTraderLogo(logoUrl);
       setCompanyName(trader.companyName || "");
 
-      // Get products
-      const productsResponse = await apiClient.getProducts({
-        traderId: trader.id,
-        limit: 1000,
-      });
-      const products = productsResponse.data || [];
+      // Get supplier listings
+      const listings = await apiClient.getListings();
 
-      // Get orders
-      const ordersResponse = await apiClient.getOrders();
-      const orders = ordersResponse || [];
-      const traderOrders = orders.filter(
-        (order: Order) =>
-          order.items?.some((item) => item.product?.traderId === trader.id)
+      // Get accepted orders (assigned to this trader)
+      const allOrders = await apiClient.getOrders();
+      const acceptedOrders = allOrders.filter((o: any) => o.traderId);
+      const confirmedOrders = acceptedOrders.filter(
+        (o: any) =>
+          o.status === "CONFIRMED" ||
+          o.status === "SHIPPED" ||
+          o.status === "DELIVERED"
       );
 
-      const totalRevenue = traderOrders
-        .filter((o: Order) => o.status === "DELIVERED")
-        .reduce((sum: number, o: Order) => sum + (o.total || 0), 0);
+      // Get pending assignments
+      const pendingAssignments = await apiClient.getPendingAssignments();
+
+      // Calculate revenue from delivered orders
+      const deliveredOrders = acceptedOrders.filter(
+        (o: any) => o.status === "DELIVERED"
+      );
+      const totalRevenue = deliveredOrders.reduce(
+        (sum: number, order: any) => sum + (order.total || 0),
+        0
+      );
 
       setStats({
-        totalProducts: products.length,
-        activeProducts: products.filter((p: { isActive: boolean }) => p.isActive).length,
-        totalOrders: traderOrders.length,
-        pendingOrders: traderOrders.filter(
-          (o: Order) => o.status === "PENDING"
+        totalListings: listings.length,
+        activeListings: listings.filter(
+          (l: { isActive: boolean }) => l.isActive
         ).length,
+        acceptedOrders: confirmedOrders.length,
+        pendingAssignments: pendingAssignments.length,
         totalRevenue,
-        recentOrders: traderOrders.slice(0, 5),
+        recentOrders: confirmedOrders.slice(0, 5).map((o: any) => ({
+          id: o.id,
+          total: o.total,
+          createdAt: o.createdAt,
+          status: o.status,
+        })) as Order[],
       });
     } catch (err) {
       const error = err as Error;
@@ -179,7 +191,9 @@ export default function DashboardPage() {
             Dashboard
           </h1>
           <p className="mt-2 text-lg text-muted-foreground">
-            {companyName ? `Welcome back, ${companyName}!` : "Welcome back! Here's an overview of your business"}
+            {companyName
+              ? `Welcome back, ${companyName}!`
+              : "Welcome back! Here's an overview of your business"}
           </p>
         </div>
       </div>
@@ -188,34 +202,38 @@ export default function DashboardPage() {
       <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-4">
         <Card className="border-2 hover:border-primary/50 transition-all duration-300 shadow-md hover:shadow-xl hover:scale-[1.02]">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Total Products</CardTitle>
+            <CardTitle className="text-sm font-medium">
+              Total Listings
+            </CardTitle>
             <div className="p-2 rounded-lg bg-primary/10">
               <Package className="h-5 w-5 text-primary" />
             </div>
           </CardHeader>
           <CardContent>
             <div className="text-3xl font-bold text-primary">
-              {stats.totalProducts}
+              {stats.totalListings}
             </div>
             <p className="text-xs text-muted-foreground mt-1">
-              {stats.activeProducts} active
+              {stats.activeListings} active
             </p>
           </CardContent>
         </Card>
 
         <Card className="border-2 hover:border-primary/50 transition-colors shadow-md hover:shadow-lg">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Total Orders</CardTitle>
+            <CardTitle className="text-sm font-medium">
+              Accepted Orders
+            </CardTitle>
             <div className="p-2 rounded-lg bg-blue-500/10">
               <ShoppingBag className="h-5 w-5 text-blue-500" />
             </div>
           </CardHeader>
           <CardContent>
             <div className="text-3xl font-bold text-blue-600">
-              {stats.totalOrders}
+              {stats.acceptedOrders}
             </div>
             <p className="text-xs text-muted-foreground mt-1">
-              {stats.pendingOrders} pending
+              Orders you accepted
             </p>
           </CardContent>
         </Card>
@@ -242,14 +260,20 @@ export default function DashboardPage() {
 
         <Card className="border-2 hover:border-primary/50 transition-colors shadow-md hover:shadow-lg">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Growth</CardTitle>
-            <div className="p-2 rounded-lg bg-purple-500/10">
-              <TrendingUp className="h-5 w-5 text-purple-600" />
+            <CardTitle className="text-sm font-medium">
+              Pending Assignments
+            </CardTitle>
+            <div className="p-2 rounded-lg bg-orange-500/10">
+              <ShoppingBag className="h-5 w-5 text-orange-600" />
             </div>
           </CardHeader>
           <CardContent>
-            <div className="text-3xl font-bold text-purple-600">--</div>
-            <p className="text-xs text-muted-foreground mt-1">Coming soon</p>
+            <div className="text-3xl font-bold text-orange-600">
+              {stats.pendingAssignments}
+            </div>
+            <p className="text-xs text-muted-foreground mt-1">
+              Awaiting your response
+            </p>
           </CardContent>
         </Card>
       </div>
@@ -258,9 +282,14 @@ export default function DashboardPage() {
       <Card className="shadow-lg border-2">
         <CardHeader className="pb-4 border-b">
           <div className="flex items-center justify-between">
-            <CardTitle className="text-2xl">Recent Orders</CardTitle>
-            <Button variant="outline" size="sm" asChild className="shadow-md hover:shadow-lg transition-shadow">
-              <Link href="/dashboard/orders">View All</Link>
+            <CardTitle className="text-2xl">Recent Accepted Orders</CardTitle>
+            <Button
+              variant="outline"
+              size="sm"
+              asChild
+              className="shadow-md hover:shadow-lg transition-shadow"
+            >
+              <Link href="/dashboard/supplier-orders/accepted">View All</Link>
             </Button>
           </div>
         </CardHeader>
@@ -314,9 +343,9 @@ export default function DashboardPage() {
               size="lg"
               asChild
             >
-              <Link href="/dashboard/products/new">
+              <Link href="/dashboard/listings/new">
                 <Package className="mr-3 h-5 w-5" />
-                Add New Product
+                Add New Listing
               </Link>
             </Button>
             <Button
@@ -325,9 +354,9 @@ export default function DashboardPage() {
               size="lg"
               asChild
             >
-              <Link href="/dashboard/orders">
+              <Link href="/dashboard/pending-assignments">
                 <ShoppingBag className="mr-3 h-5 w-5" />
-                View Orders
+                View Pending Assignments
               </Link>
             </Button>
           </CardContent>
@@ -336,4 +365,3 @@ export default function DashboardPage() {
     </div>
   );
 }
-

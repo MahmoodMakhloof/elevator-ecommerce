@@ -1,55 +1,54 @@
 "use client";
 
 import * as React from "react";
-import * as TabsPrimitive from "@radix-ui/react-tabs";
 import { cn } from "@/lib/utils";
 
-const Tabs = TabsPrimitive.Root;
+type TabsContextValue = {
+  value: string | null;
+  setValue: (v: string) => void;
+};
 
-const TabsList = React.forwardRef<
-  React.ElementRef<typeof TabsPrimitive.List>,
-  React.ComponentPropsWithoutRef<typeof TabsPrimitive.List>
->(({ className, ...props }, ref) => (
-  <TabsPrimitive.List
-    ref={ref}
-    className={cn(
-      "inline-flex h-12 items-center justify-center rounded-full bg-muted/60 p-1 text-muted-foreground",
-      className
-    )}
-    {...props}
-  />
-));
-TabsList.displayName = TabsPrimitive.List.displayName;
+const TabsContext = React.createContext<TabsContextValue | undefined>(
+  undefined
+);
 
-const TabsTrigger = React.forwardRef<
-  React.ElementRef<typeof TabsPrimitive.Trigger>,
-  React.ComponentPropsWithoutRef<typeof TabsPrimitive.Trigger>
->(({ className, ...props }, ref) => (
-  <TabsPrimitive.Trigger
-    ref={ref}
-    className={cn(
-      "inline-flex min-w-[120px] items-center justify-center whitespace-nowrap rounded-full px-4 py-2 text-sm font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 disabled:pointer-events-none disabled:opacity-50 data-[state=active]:bg-white data-[state=active]:text-foreground data-[state=active]:shadow",
-      className
-    )}
-    {...props}
-  />
-));
-TabsTrigger.displayName = TabsPrimitive.Trigger.displayName;
+function Tabs({ children, defaultValue }: { children: React.ReactNode; defaultValue?: string }) {
+  const [value, setValue] = React.useState<string | null>(defaultValue ?? null);
+  return (
+    <TabsContext.Provider value={{ value, setValue }}>{children}</TabsContext.Provider>
+  );
+}
 
-const TabsContent = React.forwardRef<
-  React.ElementRef<typeof TabsPrimitive.Content>,
-  React.ComponentPropsWithoutRef<typeof TabsPrimitive.Content>
->(({ className, ...props }, ref) => (
-  <TabsPrimitive.Content
-    ref={ref}
-    className={cn(
-      "mt-4 rounded-2xl border border-border p-6 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30",
-      className
-    )}
-    {...props}
-  />
-));
-TabsContent.displayName = TabsPrimitive.Content.displayName;
+function TabsList({ children, className }: { children: React.ReactNode; className?: string }) {
+  return <div className={cn("inline-flex h-12 items-center justify-center rounded-full p-1", className)}>{children}</div>;
+}
+
+function TabsTrigger({ value, children, className }: { value: string; children: React.ReactNode; className?: string }) {
+  const ctx = React.useContext(TabsContext);
+  if (!ctx) return null;
+  const active = ctx.value === value;
+  return (
+    <button
+      type="button"
+      data-state={active ? "active" : "inactive"}
+      onClick={() => ctx.setValue(value)}
+      className={cn(
+        "inline-flex min-w-[120px] items-center justify-center whitespace-nowrap rounded-full px-4 py-2 text-sm font-medium transition-all focus:outline-none",
+        active ? "bg-white text-foreground shadow" : "text-muted-foreground",
+        className
+      )}
+    >
+      {children}
+    </button>
+  );
+}
+
+function TabsContent({ value, children, className }: { value: string; children: React.ReactNode; className?: string }) {
+  const ctx = React.useContext(TabsContext);
+  if (!ctx) return null;
+  if (ctx.value !== value) return null;
+  return <div className={cn("mt-4 rounded-2xl border border-border p-6", className)}>{children}</div>;
+}
 
 export { Tabs, TabsList, TabsTrigger, TabsContent };
 

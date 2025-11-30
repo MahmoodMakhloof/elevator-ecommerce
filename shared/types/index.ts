@@ -1,5 +1,5 @@
 // User types
-export type UserRole = 'ADMIN' | 'TRADER' | 'CUSTOMER';
+export type UserRole = "ADMIN" | "TRADER" | "CUSTOMER";
 
 export interface User {
   id: string;
@@ -43,40 +43,56 @@ export interface Category {
   updatedAt: string;
 }
 
-export interface ProductImage {
-  id: string;
-  url: string;
-  productId: string;
-  order: number;
-}
+// Item types (replaces Product)
+export type ListingStatus = "ACTIVE" | "INACTIVE" | "OUT_OF_STOCK";
 
-export interface Product {
+export interface Item {
   id: string;
   name: string;
   nameAr?: string;
   description?: string;
   descriptionAr?: string;
-  price: number;
-  stock: number;
-  sku?: string;
-  brand?: string;
-  model?: string;
   categoryId: string;
   category: Category;
-  traderId: string;
-  trader: TraderProfile;
-  images: ProductImage[];
+  brand?: string;
+  specifications?: Record<string, any>; // JSON field for flexible specs
+  images?: string[]; // Array of image URLs stored as JSON
+  createdAt: string;
+  updatedAt: string;
+  supplierListings?: SupplierListing[];
   rating?: number;
   totalReviews?: number;
-  isFeatured: boolean;
-  isActive: boolean;
+}
+
+export interface SupplierListing {
+  id: string;
+  itemId: string;
+  item?: Item;
+  supplierId: string; // traderId
+  supplier?: TraderProfile;
+  minPrice: number;
+  maxPrice: number;
+  stock: number;
+  leadTimeDays: number;
+  reliabilityScore: number;
+  returnRate: number;
+  supplierScore: number;
+  status: ListingStatus;
   createdAt: string;
   updatedAt: string;
 }
 
 // Order types
-export type OrderStatus = 'PENDING' | 'CONFIRMED' | 'SHIPPED' | 'DELIVERED' | 'CANCELLED';
-export type PaymentMethod = 'CASH_ON_DELIVERY' | 'BANK_TRANSFER' | 'MOBILE_WALLET';
+export type OrderStatus =
+  | "PENDING"
+  | "CONFIRMED"
+  | "SHIPPED"
+  | "DELIVERED"
+  | "CANCELLED";
+export type PaymentMethod =
+  | "CASH_ON_DELIVERY"
+  | "BANK_TRANSFER"
+  | "MOBILE_WALLET";
 
 export interface Address {
   street: string;
@@ -90,16 +106,18 @@ export interface Address {
 export interface OrderItem {
   id: string;
   orderId: string;
-  productId: string;
-  product: Product;
+  itemId: string;
+  item: Item;
   quantity: number;
   price: number;
+  subtotal: number;
 }
 
 export interface Order {
   id: string;
   userId: string;
   user: User;
+  traderId?: string; // Supplier/trader assigned to this order
   status: OrderStatus;
   paymentMethod: PaymentMethod;
   shippingCost: number;
@@ -117,8 +135,8 @@ export interface Review {
   id: string;
   userId: string;
   user: User;
-  productId: string;
-  product: Product;
+  itemId: string;
+  item: Item;
   rating: number;
   comment?: string;
   createdAt: string;
@@ -129,8 +147,8 @@ export interface Review {
 export interface Favorite {
   id: string;
   userId: string;
-  productId: string;
-  product: Product;
+  itemId: string;
+  item: Item;
   createdAt: string;
 }
 
@@ -187,17 +205,15 @@ export interface AuthResponse {
 }
 
 // Filter types
-export interface ProductFilters {
+export interface ItemFilters {
   page?: number;
   limit?: number;
   search?: string;
   categoryId?: string;
-  traderId?: string;
+  supplierId?: string;
   minPrice?: number;
   maxPrice?: number;
   sortBy?: string;
-  sortOrder?: 'asc' | 'desc';
-  isFeatured?: boolean;
-  isActive?: boolean;
+  sortOrder?: "asc" | "desc";
+  brand?: string;
 }
-

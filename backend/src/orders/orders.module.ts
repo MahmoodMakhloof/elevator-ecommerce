@@ -6,6 +6,7 @@ import { NotificationsModule } from "../notifications/notifications.module";
 import { ActivityLogsModule } from "../activity-logs/activity-logs.module";
 import { PricingEngineModule } from "../pricing-engine/pricing-engine.module";
 import { ServicesModule } from "../services/services.module";
+import { PaymentsModule } from "../payments/payments.module";
 
 @Module({
   imports: [
@@ -14,6 +15,7 @@ import { ServicesModule } from "../services/services.module";
     ActivityLogsModule,
     PricingEngineModule,
     ServicesModule,
+    PaymentsModule,
   ],
   controllers: [OrdersController],
   providers: [OrdersService],

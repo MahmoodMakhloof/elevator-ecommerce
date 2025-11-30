@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useState, useEffect } from "react";
+import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
@@ -22,8 +22,17 @@ type LoginForm = z.infer<typeof schema>;
 
 export default function LoginPage() {
   const router = useRouter();
-  const searchParams = useSearchParams();
-  const redirect = searchParams.get("redirect") || "/products";
+  const [redirect, setRedirect] = useState<string>("/items");
+
+  // Read redirect param on client-side only
+  useEffect(() => {
+    try {
+      const sp = new URLSearchParams(window.location.search);
+      setRedirect(sp.get("redirect") || "/items");
+    } catch (e) {
+      setRedirect("/items");
+    }
+  }, []);
   const { login } = useAuthStore();
   const [error, setError] = useState<string | null>(null);
   const {

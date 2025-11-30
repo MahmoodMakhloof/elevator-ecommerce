@@ -1,0 +1,306 @@
+"use client";
+
+import { useState, useEffect } from "react";
+import { useRouter } from "next/navigation";
+import Link from "next/link";
+import { Category } from "@/lib/types";
+import { apiClient } from "@/lib/api/client";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { ArrowLeft, Loader2, Upload, X } from "lucide-react";
+import { toast } from "react-hot-toast";
+
+export default function NewItemPage() {
+  const router = useRouter();
+  const [loading, setLoading] = useState(false);
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [uploading, setUploading] = useState(false);
+
+  const [formData, setFormData] = useState({
+    name: "",
+    nameAr: "",
+    description: "",
+    descriptionAr: "",
+    categoryId: "",
+    brand: "",
+    specifications: "",
+    images: [] as string[],
+  });
+
+  useEffect(() => {
+    loadCategories();
+  }, []);
+
+  const loadCategories = async () => {
+    try {
+      const data = await apiClient.getCategories();
+      setCategories(data || []);
+    } catch (error) {
+      console.error("Error loading categories:", error);
+      toast.error("Failed to load categories");
+    }
+  };
+
+  const handleImageUpload = async (file: File) => {
+    setUploading(true);
+    try {
+      const response = await apiClient.uploadImage(file);
+      setFormData((prev) => ({
+        ...prev,
+        images: [...prev.images, response.url],
+      }));
+      toast.success("Image uploaded successfully");
+    } catch (error: any) {
+      console.error("Error uploading image:", error);
+      toast.error(error?.response?.data?.message || "Failed to upload image");
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const removeImage = (index: number) => {
+    setFormData((prev) => ({
+      ...prev,
+      images: prev.images.filter((_, i) => i !== index),
+    }));
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    
+    if (!formData.name || !formData.categoryId) {
+      toast.error("Name and category are required");
+      return;
+    }
+
+    setLoading(true);
+    try {
+      let specifications: Record<string, any> | undefined;
+      if (formData.specifications.trim()) {
+        try {
+          specifications = JSON.parse(formData.specifications);
+        } catch {
+          toast.error("Invalid JSON in specifications");
+          return;
+        }
+      }
+
+      await apiClient.createItem({
+        name: formData.name,
+        nameAr: formData.nameAr || undefined,
+        description: formData.description || undefined,
+        descriptionAr: formData.descriptionAr || undefined,
+        categoryId: formData.categoryId,
+        brand: formData.brand || undefined,
+        specifications,
+        images: formData.images.length > 0 ? formData.images : undefined,
+      });
+
+      toast.success("Item created successfully");
+      router.push("/dashboard/items");
+    } catch (error: any) {
+      console.error("Error creating item:", error);
+      toast.error(error?.response?.data?.message || "Failed to create item");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center gap-3">
+        <Button variant="outline" size="icon" asChild>
+          <Link href="/dashboard/items">
+            <ArrowLeft className="h-4 w-4" />
+          </Link>
+        </Button>
+        <div>
+          <h1 className="text-3xl font-bold">New Item</h1>
+          <p className="text-muted-foreground mt-1">
+            Create a new global item that suppliers can list
+          </p>
+        </div>
+      </div>
+
+      <form onSubmit={handleSubmit}>
+        <Card>
+          <CardHeader>
+            <CardTitle>Item Information</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="grid gap-4 md:grid-cols-2">
+              <div className="space-y-2">
+                <Label htmlFor="name">Name *</Label>
+                <Input
+                  id="name"
+                  value={formData.name}
+                  onChange={(e) =>
+                    setFormData({ ...formData, name: e.target.value })
+                  }
+                  placeholder="Elevator Door - Semi Automatic"
+                  required
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="nameAr">Name (Arabic)</Label>
+                <Input
+                  id="nameAr"
+                  value={formData.nameAr}
+                  onChange={(e) =>
+                    setFormData({ ...formData, nameAr: e.target.value })
+                  }
+                  placeholder="باب مصعد - نصف أوتوماتيك"
+                />
+              </div>
+            </div>
+
+            <div className="grid gap-4 md:grid-cols-2">
+              <div className="space-y-2">
+                <Label htmlFor="category">Category *</Label>
+                <Select
+                  value={formData.categoryId}
+                  onValueChange={(value) =>
+                    setFormData({ ...formData, categoryId: value })
+                  }
+                  required
+                >
+                  <SelectTrigger>
+                    <SelectValue placeholder="Select category" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {categories.map((category) => (
+                      <SelectItem key={category.id} value={category.id}>
+                        {category.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="brand">Brand</Label>
+                <Input
+                  id="brand"
+                  value={formData.brand}
+                  onChange={(e) =>
+                    setFormData({ ...formData, brand: e.target.value })
+                  }
+                  placeholder="Otis, Schindler, etc."
+                />
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="description">Description</Label>
+              <Textarea
+                id="description"
+                value={formData.description}
+                onChange={(e) =>
+                  setFormData({ ...formData, description: e.target.value })
+                }
+                placeholder="High quality semi-automatic elevator door..."
+                rows={3}
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="descriptionAr">Description (Arabic)</Label>
+              <Textarea
+                id="descriptionAr"
+                value={formData.descriptionAr}
+                onChange={(e) =>
+                  setFormData({ ...formData, descriptionAr: e.target.value })
+                }
+                placeholder="باب مصعد عالي الجودة..."
+                rows={3}
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="specifications">Specifications (JSON)</Label>
+              <Textarea
+                id="specifications"
+                value={formData.specifications}
+                onChange={(e) =>
+                  setFormData({ ...formData, specifications: e.target.value })
+                }
+                placeholder='{"origin": "TURKEY", "capacity": 1000, "speed": 1.0}'
+                rows={4}
+              />
+              <p className="text-xs text-muted-foreground">
+                Enter specifications as JSON object (optional)
+              </p>
+            </div>
+
+            <div className="space-y-2">
+              <Label>Images</Label>
+              <div className="flex flex-wrap gap-4">
+                {formData.images.map((url, index) => (
+                  <div key={index} className="relative group">
+                    <img
+                      src={url}
+                      alt={`Image ${index + 1}`}
+                      className="w-24 h-24 object-cover rounded border"
+                    />
+                    <Button
+                      type="button"
+                      variant="destructive"
+                      size="icon"
+                      className="absolute -top-2 -right-2 h-6 w-6 opacity-0 group-hover:opacity-100 transition-opacity"
+                      onClick={() => removeImage(index)}
+                    >
+                      <X className="h-3 w-3" />
+                    </Button>
+                  </div>
+                ))}
+                <label className="flex items-center justify-center w-24 h-24 border-2 border-dashed rounded cursor-pointer hover:bg-muted transition-colors">
+                  <input
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      if (file) handleImageUpload(file);
+                    }}
+                    disabled={uploading}
+                  />
+                  {uploading ? (
+                    <Loader2 className="h-6 w-6 animate-spin" />
+                  ) : (
+                    <Upload className="h-6 w-6 text-muted-foreground" />
+                  )}
+                </label>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        <div className="flex justify-end gap-2">
+          <Button variant="outline" type="button" asChild>
+            <Link href="/dashboard/items">Cancel</Link>
+          </Button>
+          <Button type="submit" disabled={loading}>
+            {loading ? (
+              <>
+                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                Creating...
+              </>
+            ) : (
+              "Create Item"
+            )}
+          </Button>
+        </div>
+      </form>
+    </div>
+  );
+}
+

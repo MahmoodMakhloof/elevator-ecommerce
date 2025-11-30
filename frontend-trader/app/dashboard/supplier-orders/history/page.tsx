@@ -1,0 +1,245 @@
+"use client";
+
+import { useState, useEffect } from "react";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { apiClient } from "@/lib/api/client";
+import { toast } from "react-hot-toast";
+import {
+  Loader2,
+  Package,
+  CheckCircle,
+  XCircle,
+  Clock,
+  History,
+} from "lucide-react";
+
+interface Assignment {
+  id: string;
+  orderId: string;
+  orderNumber: string;
+  itemId: string;
+  itemName: string;
+  quantity: number;
+  supplierScore: number;
+  attemptOrder: number;
+  status: string;
+  assignedAt: string;
+  respondedAt?: string;
+  timeoutAt: string;
+  customerName?: string;
+}
+
+const statusOptions = [
+  { value: "all", label: "All" },
+  { value: "ACCEPTED", label: "Accepted" },
+  { value: "REJECTED", label: "Rejected" },
+  { value: "TIMEOUT", label: "Timeout" },
+];
+
+export default function AssignmentHistoryPage() {
+  const [assignments, setAssignments] = useState<Assignment[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [statusFilter, setStatusFilter] = useState("all");
+  const [pagination, setPagination] = useState({ page: 1, total: 0 });
+
+  const fetchHistory = async () => {
+    try {
+      setLoading(true);
+      const data = await apiClient.getAssignmentHistory({
+        page: pagination.page,
+        limit: 10,
+        status: statusFilter === "all" ? undefined : statusFilter,
+      });
+      setAssignments(data.assignments || []);
+      setPagination((prev) => ({ ...prev, total: data.total || 0 }));
+    } catch (error) {
+      console.error("Error fetching assignment history:", error);
+      toast.error("Failed to load assignment history");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchHistory();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pagination.page, statusFilter]);
+
+  const getStatusBadge = (status: string) => {
+    switch (status) {
+      case "ACCEPTED":
+        return (
+          <Badge
+            variant="default"
+            className="bg-green-600 flex items-center gap-1"
+          >
+            <CheckCircle className="h-3 w-3" />
+            Accepted
+          </Badge>
+        );
+      case "REJECTED":
+        return (
+          <Badge variant="destructive" className="flex items-center gap-1">
+            <XCircle className="h-3 w-3" />
+            Rejected
+          </Badge>
+        );
+      case "TIMEOUT":
+        return (
+          <Badge variant="secondary" className="flex items-center gap-1">
+            <Clock className="h-3 w-3" />
+            Timeout
+          </Badge>
+        );
+      default:
+        return <Badge variant="outline">{status}</Badge>;
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center min-h-[400px]">
+        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-3xl font-bold tracking-tight">
+            Assignment History
+          </h1>
+          <p className="text-muted-foreground mt-2">
+            View past order assignments and their outcomes
+          </p>
+        </div>
+        <Select value={statusFilter} onValueChange={setStatusFilter}>
+          <SelectTrigger className="w-[180px]">
+            <SelectValue placeholder="Filter by status" />
+          </SelectTrigger>
+          <SelectContent>
+            {statusOptions.map((option) => (
+              <SelectItem key={option.value} value={option.value}>
+                {option.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+
+      {assignments.length === 0 ? (
+        <Card>
+          <CardContent className="flex flex-col items-center justify-center py-12">
+            <History className="h-12 w-12 text-muted-foreground mb-4" />
+            <p className="text-lg font-medium text-muted-foreground">
+              No assignment history
+            </p>
+            <p className="text-sm text-muted-foreground mt-2">
+              Your past assignments will appear here
+            </p>
+          </CardContent>
+        </Card>
+      ) : (
+        <div className="space-y-4">
+          {assignments.map((assignment) => (
+            <Card key={assignment.id}>
+              <CardHeader>
+                <div className="flex items-start justify-between">
+                  <div className="space-y-1">
+                    <CardTitle className="flex items-center gap-2">
+                      <Package className="h-5 w-5" />
+                      {assignment.itemName}
+                      {assignment.attemptOrder > 1 && (
+                        <Badge variant="outline">
+                          Attempt #{assignment.attemptOrder}
+                        </Badge>
+                      )}
+                    </CardTitle>
+                    <CardDescription>
+                      Order #{assignment.orderNumber} • Quantity:{" "}
+                      {assignment.quantity}
+                      {assignment.customerName &&
+                        ` • Customer: ${assignment.customerName}`}
+                    </CardDescription>
+                  </div>
+                  <div className="flex flex-col items-end gap-2">
+                    {getStatusBadge(assignment.status)}
+                    <div className="text-xs text-muted-foreground">
+                      Score: {assignment.supplierScore.toFixed(1)}
+                    </div>
+                  </div>
+                </div>
+              </CardHeader>
+              <CardContent>
+                <div className="grid grid-cols-3 gap-4 text-sm">
+                  <div>
+                    <span className="text-muted-foreground">Assigned At:</span>
+                    <p className="font-medium">
+                      {new Date(assignment.assignedAt).toLocaleString()}
+                    </p>
+                  </div>
+                  {assignment.respondedAt && (
+                    <div>
+                      <span className="text-muted-foreground">
+                        Responded At:
+                      </span>
+                      <p className="font-medium">
+                        {new Date(assignment.respondedAt).toLocaleString()}
+                      </p>
+                    </div>
+                  )}
+                  <div>
+                    <span className="text-muted-foreground">Timeout Was:</span>
+                    <p className="font-medium">
+                      {new Date(assignment.timeoutAt).toLocaleString()}
+                    </p>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      )}
+
+      {pagination.total > 10 && (
+        <div className="flex justify-center gap-2">
+          <Button
+            variant="outline"
+            onClick={() =>
+              setPagination((prev) => ({ ...prev, page: prev.page - 1 }))
+            }
+            disabled={pagination.page === 1}
+          >
+            Previous
+          </Button>
+          <Button
+            variant="outline"
+            onClick={() =>
+              setPagination((prev) => ({ ...prev, page: prev.page + 1 }))
+            }
+            disabled={pagination.page * 10 >= pagination.total}
+          >
+            Next
+          </Button>
+        </div>
+      )}
+    </div>
+  );
+}

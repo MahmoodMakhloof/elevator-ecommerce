@@ -19,7 +19,7 @@ import { toast } from "react-hot-toast";
 
 interface SupportTicket {
   id: string;
-  subject: string;
+  title: string;
   message: string;
   status: string;
   user: {
@@ -62,7 +62,7 @@ export default function SupportPage() {
       const searchLower = search.toLowerCase();
       filtered = filtered.filter(
         (t) =>
-          t.subject.toLowerCase().includes(searchLower) ||
+          t.title.toLowerCase().includes(searchLower) ||
           t.message.toLowerCase().includes(searchLower) ||
           t.user.name.toLowerCase().includes(searchLower) ||
           t.user.email.toLowerCase().includes(searchLower)
@@ -123,13 +123,15 @@ export default function SupportPage() {
               <SelectContent>
                 <SelectItem value="all">All Status</SelectItem>
                 <SelectItem value="OPEN">Open</SelectItem>
-                <SelectItem value="IN_PROGRESS">In Progress</SelectItem>
+                <SelectItem value="PENDING">Pending</SelectItem>
                 <SelectItem value="RESOLVED">Resolved</SelectItem>
                 <SelectItem value="CLOSED">Closed</SelectItem>
               </SelectContent>
             </Select>
             <div className="flex items-center gap-2">
-              <label className="text-sm text-muted-foreground">Items per page:</label>
+              <label className="text-sm text-muted-foreground">
+                Items per page:
+              </label>
               <select
                 value={itemsPerPage}
                 onChange={(e) => {
@@ -163,12 +165,17 @@ export default function SupportPage() {
         <>
           <div className="grid gap-4">
             {paginatedTickets.map((ticket) => (
-              <Card key={ticket.id} className="border-2 hover:shadow-lg transition-all duration-300">
+              <Card
+                key={ticket.id}
+                className="border-2 hover:shadow-lg transition-all duration-300"
+              >
                 <CardContent className="p-6">
                   <div className="flex items-start justify-between">
                     <div className="flex-1">
                       <div className="flex items-center gap-3 mb-2">
-                        <h3 className="font-semibold text-lg">{ticket.subject}</h3>
+                        <h3 className="font-semibold text-lg">
+                          {ticket.title}
+                        </h3>
                         <Badge variant="secondary">{ticket.status}</Badge>
                       </div>
                       <p className="text-sm text-muted-foreground mb-2 line-clamp-2">
@@ -182,7 +189,9 @@ export default function SupportPage() {
                       </p>
                     </div>
                     <Button variant="outline" size="sm" asChild>
-                      <Link href={`/dashboard/support/${ticket.id}`}>View Details</Link>
+                      <Link href={`/dashboard/support/${ticket.id}`}>
+                        View Details
+                      </Link>
                     </Button>
                   </div>
                 </CardContent>
@@ -228,7 +237,9 @@ export default function SupportPage() {
               <Button
                 variant="outline"
                 size="sm"
-                onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                onClick={() =>
+                  setCurrentPage((p) => Math.min(totalPages, p + 1))
+                }
                 disabled={currentPage === totalPages}
               >
                 Next
@@ -240,4 +251,3 @@ export default function SupportPage() {
     </div>
   );
 }
-

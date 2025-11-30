@@ -7,8 +7,8 @@ import { apiClient } from "@/lib/api/client";
 interface FavoritesState {
   favoriteIds: string[];
   loading: boolean;
-  toggleFavorite: (productId: string) => Promise<boolean>;
-  isFavorite: (productId: string) => boolean;
+  toggleFavorite: (itemId: string) => Promise<boolean>;
+  isFavorite: (itemId: string) => boolean;
   setFavorites: (ids: string[]) => void;
 }
 
@@ -18,32 +18,31 @@ export const useFavoritesStore = create<FavoritesState>()(
       favoriteIds: [],
       loading: false,
 
-      toggleFavorite: async (productId) => {
+      toggleFavorite: async (itemId) => {
         set({ loading: true });
         try {
-          if (get().favoriteIds.includes(productId)) {
-            await apiClient.removeFavorite(productId);
+          if (get().favoriteIds.includes(itemId)) {
+            await apiClient.removeFavorite(itemId);
             set({
-              favoriteIds: get().favoriteIds.filter((id) => id !== productId)
+              favoriteIds: get().favoriteIds.filter((id) => id !== itemId),
             });
             return false;
           }
-          await apiClient.addFavorite(productId);
-          set({ favoriteIds: [...get().favoriteIds, productId] });
+          await apiClient.addFavorite(itemId);
+          set({ favoriteIds: [...get().favoriteIds, itemId] });
           return true;
         } finally {
           set({ loading: false });
         }
       },
 
-      isFavorite: (productId) => get().favoriteIds.includes(productId),
+      isFavorite: (itemId) => get().favoriteIds.includes(itemId),
 
-      setFavorites: (ids) => set({ favoriteIds: ids })
+      setFavorites: (ids) => set({ favoriteIds: ids }),
     }),
     {
       name: "favorites-storage",
-      storage: createJSONStorage(() => localStorage)
+      storage: createJSONStorage(() => localStorage),
     }
   )
 );
-

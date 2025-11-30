@@ -1,5 +1,5 @@
 // User types
-export type UserRole = 'ADMIN' | 'TRADER' | 'CUSTOMER';
+export type UserRole = "ADMIN" | "TRADER" | "CUSTOMER";
 
 export interface User {
   id: string;
@@ -44,44 +44,49 @@ export interface Category {
   parentId?: string;
   parent?: Category;
   children?: Category[];
+  _count?: {
+    items?: number;
+  };
   createdAt?: string;
   updatedAt?: string;
 }
 
-export interface ProductImage {
-  id: string;
-  url: string;
-  productId: string;
-  order: number;
-}
-
-export interface Product {
+// Item types (new system with pricing engine)
+export interface Item {
   id: string;
   name: string;
   nameAr?: string;
   description?: string;
   descriptionAr?: string;
-  price: number;
-  stock: number;
-  sku?: string;
+  category: {
+    id: string;
+    name: string;
+    nameAr?: string;
+  };
   brand?: string;
-  model?: string;
-  categoryId: string;
-  category?: Category;
-  traderId: string;
-  trader?: TraderProfile;
-  images: ProductImage[];
-  rating?: number;
-  totalReviews?: number;
-  isFeatured: boolean;
-  isActive: boolean;
-  createdAt?: string;
-  updatedAt?: string;
+  specifications?: Record<string, any>;
+  images?: string[];
+  // Client-visible pricing (from pricing engine)
+  finalPrice: number;
+  stockAvailability: {
+    totalStock: number;
+    lowestLeadTime: number;
+    isAvailable: boolean;
+  };
 }
 
 // Order types
-export type OrderStatus = 'PENDING' | 'CONFIRMED' | 'SHIPPED' | 'DELIVERED' | 'CANCELLED';
-export type PaymentMethod = 'CASH_ON_DELIVERY' | 'CARD' | 'BANK_TRANSFER' | 'MOBILE_WALLET';
+export type OrderStatus =
+  | "PENDING"
+  | "CONFIRMED"
+  | "SHIPPED"
+  | "DELIVERED"
+  | "CANCELLED";
+export type PaymentMethod =
+  | "CASH_ON_DELIVERY"
+  | "CARD"
+  | "BANK_TRANSFER"
+  | "MOBILE_WALLET";
 
 export interface Address {
   fullName?: string;
@@ -98,8 +103,8 @@ export interface Address {
 export interface OrderItem {
   id: string;
   orderId: string;
-  productId: string;
-  product?: Product;
+  itemId: string;
+  item?: Item;
   quantity: number;
   price: number;
   subtotal: number;
@@ -131,8 +136,8 @@ export interface Review {
   id: string;
   userId: string;
   user?: User;
-  productId: string;
-  product?: Product;
+  itemId: string;
+  item?: Item;
   rating: number;
   comment?: string;
   createdAt?: string;
@@ -143,8 +148,8 @@ export interface Review {
 export interface Favorite {
   id: string;
   userId: string;
-  productId: string;
-  product?: Product;
+  itemId: string;
+  item?: Item;
   createdAt?: string;
 }
 
@@ -165,16 +170,33 @@ export interface Banner {
 
 // RFQ / Projects types
 
-export type ProjectStatus = 'DRAFT' | 'PENDING_QUOTES' | 'QUOTED' | 'ORDERED' | 'CANCELLED';
+export type ProjectStatus =
+  | "DRAFT"
+  | "PENDING_QUOTES"
+  | "QUOTED"
+  | "ORDERED"
+  | "CANCELLED";
 
-export type DoorType = 'SEMI_AUTOMATIC' | 'AUTOMATIC';
-export type OriginPreference = 'EGYPT' | 'TURKEY' | 'CHINA' | 'EUROPE' | 'ITALY' | 'OTHER';
-export type MachineType = 'GEARED' | 'GEARLESS';
-export type ControlType = 'PLC' | 'MICROPROCESSOR';
-export type CabinType = 'STAINLESS' | 'WOOD' | 'CUSTOM';
+export type DoorType = "SEMI_AUTOMATIC" | "AUTOMATIC";
+export type OriginPreference =
+  | "EGYPT"
+  | "TURKEY"
+  | "CHINA"
+  | "EUROPE"
+  | "ITALY"
+  | "OTHER";
+export type MachineType = "GEARED" | "GEARLESS";
+export type ControlType = "PLC" | "MICROPROCESSOR";
+export type CabinType = "STAINLESS" | "WOOD" | "CUSTOM";
 
-export type BOMCategory = 'DOOR' | 'MACHINE' | 'CONTROLLER' | 'RAIL' | 'CABLE' | 'ACCESSORY';
-export type BOMUnit = 'PCS' | 'SET' | 'M' | 'KG';
+export type BOMCategory =
+  | "DOOR"
+  | "MACHINE"
+  | "CONTROLLER"
+  | "RAIL"
+  | "CABLE"
+  | "ACCESSORY";
+export type BOMUnit = "PCS" | "SET" | "M" | "KG";
 
 export interface Project {
   id: string;
@@ -230,7 +252,7 @@ export interface SupplierOfferItem {
   quantity: number;
   unitPrice: number;
   totalPrice: number;
-  product?: Product;
+  product?: Item | null;
   bomItem?: BillOfMaterialItem;
 }
 
@@ -335,7 +357,27 @@ export interface ProductFilters {
   minPrice?: number;
   maxPrice?: number;
   sortBy?: string;
-  sortOrder?: 'asc' | 'desc';
+  sortOrder?: "asc" | "desc";
   isFeatured?: boolean;
   isActive?: boolean;
+}
+
+// Support types
+export type SupportStatus = "OPEN" | "PENDING" | "RESOLVED" | "CLOSED";
+
+export interface SupportTicket {
+  id: string;
+  userId: string;
+  title: string;
+  message: string;
+  category?: string;
+  status: SupportStatus;
+  attachments?: string;
+  createdAt: string;
+  updatedAt: string;
+  user?: {
+    id: string;
+    name: string;
+    email: string;
+  };
 }

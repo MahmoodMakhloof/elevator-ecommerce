@@ -16,27 +16,37 @@ import { apiClient } from "@/lib/api/client";
 import { toast } from "react-hot-toast";
 import { ArrowLeft, Save, Upload, X } from "lucide-react";
 
-const bannerSchema = z.object({
-  title: z.string().min(2, "Title must be at least 2 characters"),
-  titleAr: z.string().optional(),
-  description: z.string().optional(),
-  descriptionAr: z.string().optional(),
-  image: z.string().optional(),
-  link: z.string().url("Invalid URL").optional().or(z.literal("")),
-  order: z.number().int().min(0).optional(),
-  isActive: z.boolean().default(true),
-}).refine((data) => {
-  // Image will be validated in onSubmit by checking imageFile
-  return true;
-}, {
-  message: "Image is required",
-  path: ["image"],
-});
+const bannerSchema = z
+  .object({
+    title: z.string().min(2, "Title must be at least 2 characters"),
+    titleAr: z.string().optional(),
+    description: z.string().optional(),
+    descriptionAr: z.string().optional(),
+    image: z.string().optional(),
+    link: z.string().url("Invalid URL").optional().or(z.literal("")),
+    order: z.number().int().min(0).optional(),
+    isActive: z.boolean(),
+  })
+  .refine(
+    (data) => {
+      // Image will be validated in onSubmit by checking imageFile
+      return true;
+    },
+    {
+      message: "Image is required",
+      path: ["image"],
+    }
+  );
 
 type BannerFormData = z.infer<typeof bannerSchema>;
 
 const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5MB
-const ACCEPTED_IMAGE_TYPES = ["image/jpeg", "image/jpg", "image/png", "image/webp"];
+const ACCEPTED_IMAGE_TYPES = [
+  "image/jpeg",
+  "image/jpg",
+  "image/png",
+  "image/webp",
+];
 
 export default function NewBannerPage() {
   const router = useRouter();
@@ -137,7 +147,10 @@ export default function NewBannerPage() {
       toast.success("Banner created successfully");
       router.push("/dashboard/banners");
     } catch (error: any) {
-      const message = error.response?.data?.message || error.message || "Failed to create banner";
+      const message =
+        error.response?.data?.message ||
+        error.message ||
+        "Failed to create banner";
       toast.error(message);
     } finally {
       setSaving(false);
@@ -153,8 +166,12 @@ export default function NewBannerPage() {
           </Link>
         </Button>
         <div>
-          <h1 className="text-3xl md:text-4xl font-bold tracking-tight">New Banner</h1>
-          <p className="text-muted-foreground mt-1">Create a new homepage banner</p>
+          <h1 className="text-3xl md:text-4xl font-bold tracking-tight">
+            New Banner
+          </h1>
+          <p className="text-muted-foreground mt-1">
+            Create a new homepage banner
+          </p>
         </div>
       </div>
 
@@ -173,7 +190,9 @@ export default function NewBannerPage() {
                   placeholder="Banner title"
                 />
                 {errors.title && (
-                  <p className="text-sm text-destructive">{errors.title.message}</p>
+                  <p className="text-sm text-destructive">
+                    {errors.title.message}
+                  </p>
                 )}
               </div>
 
@@ -185,7 +204,9 @@ export default function NewBannerPage() {
                   placeholder="عنوان البانر"
                 />
                 {errors.titleAr && (
-                  <p className="text-sm text-destructive">{errors.titleAr.message}</p>
+                  <p className="text-sm text-destructive">
+                    {errors.titleAr.message}
+                  </p>
                 )}
               </div>
 
@@ -198,7 +219,9 @@ export default function NewBannerPage() {
                   rows={3}
                 />
                 {errors.description && (
-                  <p className="text-sm text-destructive">{errors.description.message}</p>
+                  <p className="text-sm text-destructive">
+                    {errors.description.message}
+                  </p>
                 )}
               </div>
 
@@ -211,7 +234,9 @@ export default function NewBannerPage() {
                   rows={3}
                 />
                 {errors.descriptionAr && (
-                  <p className="text-sm text-destructive">{errors.descriptionAr.message}</p>
+                  <p className="text-sm text-destructive">
+                    {errors.descriptionAr.message}
+                  </p>
                 )}
               </div>
 
@@ -224,7 +249,9 @@ export default function NewBannerPage() {
                   placeholder="https://example.com"
                 />
                 {errors.link && (
-                  <p className="text-sm text-destructive">{errors.link.message}</p>
+                  <p className="text-sm text-destructive">
+                    {errors.link.message}
+                  </p>
                 )}
               </div>
 
@@ -239,7 +266,9 @@ export default function NewBannerPage() {
                     min={0}
                   />
                   {errors.order && (
-                    <p className="text-sm text-destructive">{errors.order.message}</p>
+                    <p className="text-sm text-destructive">
+                      {errors.order.message}
+                    </p>
                   )}
                 </div>
 
@@ -249,9 +278,14 @@ export default function NewBannerPage() {
                     <Checkbox
                       id="isActive"
                       checked={isActive}
-                      onCheckedChange={(checked) => setValue("isActive", checked === true)}
+                      onCheckedChange={(checked) =>
+                        setValue("isActive", checked === true)
+                      }
                     />
-                    <Label htmlFor="isActive" className="font-normal cursor-pointer">
+                    <Label
+                      htmlFor="isActive"
+                      className="font-normal cursor-pointer"
+                    >
                       Active
                     </Label>
                   </div>
@@ -287,7 +321,9 @@ export default function NewBannerPage() {
                   )}
                 </div>
                 {errors.image && (
-                  <p className="text-sm text-destructive">{errors.image.message}</p>
+                  <p className="text-sm text-destructive">
+                    {errors.image.message}
+                  </p>
                 )}
               </div>
 
@@ -305,7 +341,9 @@ export default function NewBannerPage() {
                 <div className="flex items-center justify-center w-full h-64 rounded-lg border-2 border-dashed border-border bg-muted/50">
                   <div className="text-center">
                     <Upload className="h-12 w-12 text-muted-foreground mx-auto mb-2" />
-                    <p className="text-sm text-muted-foreground">No image selected</p>
+                    <p className="text-sm text-muted-foreground">
+                      No image selected
+                    </p>
                   </div>
                 </div>
               )}
@@ -335,4 +373,3 @@ export default function NewBannerPage() {
     </div>
   );
 }
-

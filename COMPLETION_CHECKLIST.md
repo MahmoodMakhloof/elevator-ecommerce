@@ -26,7 +26,7 @@
 
 ### Systems Verified
 
-- [x] Backend running on port 3000
+- [x] Backend running on port 4422
 - [x] Frontend running on port 3001
 - [x] Database connected
 - [x] No critical build errors

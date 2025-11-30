@@ -8,7 +8,13 @@ import * as z from "zod";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import { useAuthStore } from "@/lib/store/auth.store";
 import { apiClient } from "@/lib/api/client";
 import { toast } from "react-hot-toast";
@@ -40,8 +46,11 @@ export default function LoginPage() {
     try {
       await login(data.email, data.password);
 
+      // Small delay to ensure Zustand persist middleware completes
+      await new Promise((resolve) => setTimeout(resolve, 100));
+
       const { user: loggedInUser } = useAuthStore.getState();
-      
+
       if (loggedInUser?.role !== "ADMIN") {
         toast.error("Only admins can access this panel");
         useAuthStore.getState().logout();
@@ -49,8 +58,9 @@ export default function LoginPage() {
       }
 
       toast.success(`Welcome back, ${loggedInUser?.name || "Admin"}!`);
-      router.push("/dashboard");
-      router.refresh();
+
+      // Force a hard navigation to ensure fresh state
+      window.location.href = "/dashboard";
     } catch (err: unknown) {
       const errorMessage =
         err instanceof Error ? err.message : "Login failed. Please try again.";
@@ -88,7 +98,9 @@ export default function LoginPage() {
                 {...register("email")}
               />
               {errors.email && (
-                <p className="text-sm text-destructive">{errors.email.message}</p>
+                <p className="text-sm text-destructive">
+                  {errors.email.message}
+                </p>
               )}
             </div>
 
@@ -101,7 +113,9 @@ export default function LoginPage() {
                 {...register("password")}
               />
               {errors.password && (
-                <p className="text-sm text-destructive">{errors.password.message}</p>
+                <p className="text-sm text-destructive">
+                  {errors.password.message}
+                </p>
               )}
             </div>
 
@@ -118,4 +132,3 @@ export default function LoginPage() {
     </div>
   );
 }
-

@@ -28,22 +28,30 @@ export class AdminService {
     const since = new Date();
     since.setDate(since.getDate() - 30);
 
-    const orders = await this.prisma.order.findMany({
-      where: { createdAt: { gte: since }, paymentStatus: "PAID" },
-      include: { orderItems: true },
+    // Get all orders (not just PAID) to show platform activity
+    const allOrders = await this.prisma.order.findMany({
+      where: { createdAt: { gte: since } },
+      include: {
+        orderItems: { include: { item: true } },
+        user: { select: { id: true, name: true, email: true } },
+      },
     });
 
+    // Separate paid orders for revenue calculations
+    const paidOrders = allOrders.filter((o) => o.paymentStatus === "PAID");
+
     const salesByDay: Record<string, number> = {};
-    orders.forEach((o) => {
+    paidOrders.forEach((o) => {
       const day = o.createdAt.toISOString().slice(0, 10);
       salesByDay[day] = (salesByDay[day] || 0) + (o.total || 0);
     });
 
-    // Top items by revenue
+    // Top items by revenue (from paid orders)
     const items = await this.prisma.orderItem.groupBy({
       by: ["itemId"],
       where: {
         itemId: { not: null },
+        order: { paymentStatus: "PAID" },
       },
       _sum: { subtotal: true },
       orderBy: { _sum: { subtotal: "desc" } },
@@ -67,7 +75,149 @@ export class AdminService {
         .filter(Boolean)
     );
 
-    return { salesByDay, topItems };
+    // Trader performance metrics (all orders with traderId)
+    const traderStats = await this.prisma.order.groupBy({
+      by: ["traderId"],
+      where: {
+        traderId: { not: null },
+        createdAt: { gte: since },
+      },
+      _count: { id: true },
+      _sum: { total: true },
+    });
+
+    const topTraders = await Promise.all(
+      traderStats
+        .filter((t) => t.traderId)
+        .sort((a, b) => (b._sum.total || 0) - (a._sum.total || 0))
+        .slice(0, 10)
+        .map(async (stat) => {
+          const trader = await this.prisma.traderProfile.findUnique({
+            where: { id: stat.traderId! },
+            select: {
+              id: true,
+              companyName: true,
+              user: { select: { name: true, email: true } },
+            },
+          });
+
+          // Calculate platform commission (3% with 1000 EGP cap per order)
+          const revenue = stat._sum.total || 0;
+          const commissionRate = 0.03;
+          const commissionMaxCap = 1000;
+
+          // Get orders for this trader to calculate actual commission
+          const traderOrders = await this.prisma.order.findMany({
+            where: {
+              traderId: stat.traderId!,
+              createdAt: { gte: since },
+            },
+            select: { total: true },
+          });
+
+          // Calculate commission per order with cap, then sum
+          const commission = traderOrders.reduce((sum, order) => {
+            const orderCommission = Math.min(
+              (order.total || 0) * commissionRate,
+              commissionMaxCap
+            );
+            return sum + orderCommission;
+          }, 0);
+
+          return {
+            traderId: stat.traderId,
+            trader,
+            ordersCount: stat._count.id,
+            revenue: revenue,
+            commission: commission,
+          };
+        })
+    );
+
+    // Platform commission summary
+    const totalOrders = allOrders.length;
+    const totalRevenue = paidOrders.reduce((sum, o) => sum + (o.total || 0), 0);
+    const totalCommission = topTraders.reduce(
+      (sum, t) => sum + (t.commission || 0),
+      0
+    );
+
+    // Orders by status
+    const ordersByStatus = await this.prisma.order.groupBy({
+      by: ["status"],
+      where: { createdAt: { gte: since } },
+      _count: { id: true },
+    });
+
+    const statusBreakdown = ordersByStatus.reduce(
+      (acc, item) => {
+        acc[item.status] = item._count.id;
+        return acc;
+      },
+      {} as Record<string, number>
+    );
+
+    // Payment methods breakdown
+    const paymentMethods = await this.prisma.order.groupBy({
+      by: ["paymentMethod"],
+      where: {
+        createdAt: { gte: since },
+        paymentStatus: "PAID",
+      },
+      _count: { id: true },
+      _sum: { total: true },
+    });
+
+    const paymentBreakdown = paymentMethods.map((pm) => ({
+      method: pm.paymentMethod,
+      count: pm._count.id,
+      revenue: pm._sum.total || 0,
+    }));
+
+    // Customer analytics
+    const topCustomers = await this.prisma.order.groupBy({
+      by: ["userId"],
+      where: {
+        createdAt: { gte: since },
+        paymentStatus: "PAID",
+      },
+      _count: { id: true },
+      _sum: { total: true },
+      orderBy: { _sum: { total: "desc" } },
+      take: 10,
+    });
+
+    const topCustomersWithDetails = await Promise.all(
+      topCustomers.map(async (c) => {
+        const user = await this.prisma.user.findUnique({
+          where: { id: c.userId },
+          select: { id: true, name: true, email: true, role: true },
+        });
+        return {
+          userId: c.userId,
+          user,
+          ordersCount: c._count.id,
+          totalSpent: c._sum.total || 0,
+        };
+      })
+    );
+
+    return {
+      salesByDay,
+      topItems,
+      topTraders,
+      platformSummary: {
+        totalOrders,
+        paidOrders: paidOrders.length,
+        totalRevenue,
+        totalCommission,
+        averageOrderValue:
+          paidOrders.length > 0 ? totalRevenue / paidOrders.length : 0,
+      },
+      ordersByStatus: statusBreakdown,
+      paymentMethods: paymentBreakdown,
+      topCustomers: topCustomersWithDetails,
+    };
   }
 
   async getWebhookEvents(params: {

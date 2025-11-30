@@ -84,17 +84,17 @@ class ApiClient {
     isFeatured?: boolean;
     isActive?: boolean;
   }) {
-    const response = await this.client.get("/products", { params });
+    const response = await this.client.get("/supplier/listings", { params });
     return response.data;
   }
 
   async getProduct(id: string) {
-    const response = await this.client.get(`/products/${id}`);
+    const response = await this.client.get(`/supplier/listings/${id}`);
     return response.data;
   }
 
   async createProduct(data: FormData | Record<string, unknown>) {
-    const response = await this.client.post("/products", data, {
+    const response = await this.client.post("/supplier/listings", data, {
       headers:
         data instanceof FormData
           ? {
@@ -111,7 +111,7 @@ class ApiClient {
     id: string,
     data: FormData | Partial<Record<string, unknown>>
   ) {
-    const response = await this.client.patch(`/products/${id}`, data, {
+    const response = await this.client.patch(`/supplier/listings/${id}`, data, {
       headers:
         data instanceof FormData
           ? {
@@ -125,7 +125,7 @@ class ApiClient {
   }
 
   async deleteProduct(id: string) {
-    const response = await this.client.delete(`/products/${id}`);
+    const response = await this.client.delete(`/supplier/listings/${id}`);
     return response.data;
   }
 
@@ -142,6 +142,11 @@ class ApiClient {
 
   async getMyTraderProfile() {
     const response = await this.client.get("/traders/me");
+    return response.data;
+  }
+
+  async getMyAnalytics() {
+    const response = await this.client.get("/traders/me/analytics");
     return response.data;
   }
 
@@ -170,10 +175,7 @@ class ApiClient {
     return response.data;
   }
 
-  async changePassword(data: {
-    currentPassword: string;
-    newPassword: string;
-  }) {
+  async changePassword(data: { currentPassword: string; newPassword: string }) {
     const response = await this.client.patch("/auth/change-password", data);
     return response.data;
   }
@@ -217,6 +219,34 @@ class ApiClient {
     return response.data;
   }
 
+  // Support ticket methods
+  async createTicket(data: {
+    title: string;
+    message: string;
+    category?: string;
+    attachments?: string;
+  }) {
+    const response = await this.client.post("/support/tickets", data);
+    return response.data;
+  }
+
+  async getTickets() {
+    const response = await this.client.get("/support/tickets");
+    return response.data;
+  }
+
+  async getTicket(id: string) {
+    const response = await this.client.get(`/support/tickets/${id}`);
+    return response.data;
+  }
+
+  async updateTicketStatus(id: string, status: string) {
+    const response = await this.client.patch(`/support/tickets/${id}/status`, {
+      status,
+    });
+    return response.data;
+  }
+
   async uploadImage(file: File) {
     const formData = new FormData();
     formData.append("file", file);
@@ -225,6 +255,122 @@ class ApiClient {
         "Content-Type": "multipart/form-data",
       },
     });
+    return response.data;
+  }
+
+  // Supplier Listings methods
+  async getListings() {
+    const response = await this.client.get("/supplier/listings");
+    return response.data;
+  }
+
+  async getAvailableItemsForListing() {
+    const response = await this.client.get(
+      "/supplier/listings/available-items"
+    );
+    return response.data;
+  }
+
+  async getListing(id: string) {
+    const response = await this.client.get(`/supplier/listings/${id}`);
+    return response.data;
+  }
+
+  async createListing(data: {
+    itemId: string;
+    minPrice: number;
+    maxPrice: number;
+    stock: number;
+    leadTimeDays: number;
+    status?: string;
+  }) {
+    const response = await this.client.post("/supplier/listings", data);
+    return response.data;
+  }
+
+  async updateListing(
+    id: string,
+    data: {
+      minPrice?: number;
+      maxPrice?: number;
+      stock?: number;
+      leadTimeDays?: number;
+      status?: string;
+    }
+  ) {
+    const response = await this.client.patch(`/supplier/listings/${id}`, data);
+    return response.data;
+  }
+
+  async deleteListing(id: string) {
+    const response = await this.client.delete(`/supplier/listings/${id}`);
+    return response.data;
+  }
+
+  async exportListingsToExcel(): Promise<Blob> {
+    const response = await this.client.get("/supplier/listings/export/excel", {
+      responseType: "blob",
+    });
+    return response.data;
+  }
+
+  async importListingsFromExcel(file: File) {
+    const formData = new FormData();
+    formData.append("file", file);
+    const response = await this.client.post(
+      "/supplier/listings/upload/excel",
+      formData,
+      {
+        headers: {
+          "Content-Type": "multipart/form-data",
+        },
+      }
+    );
+    return response.data;
+  }
+
+  // Items methods (to get available items for listing)
+  async getItems() {
+    const response = await this.client.get("/client/items");
+    return response.data;
+  }
+
+  async getItem(id: string) {
+    const response = await this.client.get(`/client/items/${id}`);
+    return response.data;
+  }
+
+  // Supplier Orders methods (assignment workflow)
+  async getPendingAssignments(params?: { page?: number; limit?: number }) {
+    const response = await this.client.get("/supplier/orders/pending", {
+      params,
+    });
+    return response.data;
+  }
+
+  async getAssignmentHistory(params?: {
+    page?: number;
+    limit?: number;
+    status?: string;
+  }) {
+    const response = await this.client.get("/supplier/orders/history", {
+      params,
+    });
+    return response.data;
+  }
+
+  async acceptAssignment(assignmentId: string) {
+    const response = await this.client.post(
+      `/supplier/orders/${assignmentId}/accept`
+    );
+    return response.data;
+  }
+
+  async rejectAssignment(assignmentId: string, reason?: string) {
+    const response = await this.client.post(
+      `/supplier/orders/${assignmentId}/reject`,
+      { reason }
+    );
     return response.data;
   }
 }

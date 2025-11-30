@@ -110,10 +110,10 @@
 ### ✅ Backend (Running)
 
 ```
-Port: 3000
+Port: 4422
 Status: ✅ All modules loaded
 Database: ✅ Connected
-Swagger UI: http://localhost:3000/api-docs
+Swagger UI: http://localhost:4422/api-docs
 ```
 
 ### ✅ Frontend (Running)

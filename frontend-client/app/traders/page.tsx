@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { apiClient } from "@/lib/api/client";
-import type { TraderProfile, Category, Product } from "@/lib/types";
+import type { TraderProfile, Category, Item } from "@/lib/types";
 import { TraderCard } from "@/components/traders/TraderCard";
 import { Input } from "@/components/ui/input";
 import {
@@ -14,7 +14,7 @@ import {
 } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 
-type TraderWithProducts = TraderProfile & { products?: Product[] };
+type TraderWithProducts = TraderProfile & { supplierListings?: any[] };
 
 export default function TradersPage() {
   const [traders, setTraders] = useState<TraderWithProducts[]>([]);
@@ -47,7 +47,7 @@ export default function TradersPage() {
 
     const matchesCategory =
       categoryId === "all" ||
-      trader.products?.some((product) => product.categoryId === categoryId);
+      trader.supplierListings?.some((sl: any) => sl.item?.category?.id === categoryId);
 
     return matchesSearch && matchesCategory;
   });

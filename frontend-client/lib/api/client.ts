@@ -4,7 +4,6 @@ import type {
   Project,
   SupplierOffer,
   CreateProjectPayload,
-  BomPattern,
 } from "@/lib/types";
 
 const API_URL =
@@ -100,26 +99,19 @@ class ApiClient {
     return response.data;
   }
 
-  // Product methods
-  async getProducts(params?: {
+  // Item methods (new system with pricing engine)
+  async getItems(params?: {
     page?: number;
     limit?: number;
     search?: string;
     categoryId?: string;
-    traderId?: string;
-    minPrice?: number;
-    maxPrice?: number;
-    sortBy?: string;
-    sortOrder?: "asc" | "desc";
-    isFeatured?: boolean;
-    isActive?: boolean;
   }) {
-    const response = await this.client.get("/products", { params });
+    const response = await this.client.get("/client/items", { params });
     return response.data;
   }
 
-  async getProduct(id: string) {
-    const response = await this.client.get(`/products/${id}`);
+  async getItem(id: string) {
+    const response = await this.client.get(`/client/items/${id}`);
     return response.data;
   }
 
@@ -152,7 +144,7 @@ class ApiClient {
 
   // Order methods
   async createOrder(data: {
-    items: Array<{ productId: string; quantity: number }>;
+    items: Array<{ itemId: string; quantity: number }>;
     paymentMethod: string;
     shippingCost?: number;
     shippingAddress: Record<string, unknown>;
@@ -160,6 +152,20 @@ class ApiClient {
     notes?: string;
     depositAmount?: number;
     depositPercentage?: number;
+    startPayment?: boolean;
+    billingData?: {
+      firstName: string;
+      lastName: string;
+      email: string;
+      phone: string;
+      address?: string;
+      city?: string;
+      apartment?: string;
+      floor?: string;
+      building?: string;
+      postalCode?: string;
+      state?: string;
+    };
   }) {
     const response = await this.client.post("/orders", data);
     return response.data;
@@ -175,19 +181,26 @@ class ApiClient {
     return response.data;
   }
 
+  async calculateDeposit(total: number) {
+    const response = await this.client.post("/orders/calculate-deposit", {
+      total,
+    });
+    return response.data;
+  }
+
   // Favorite methods
   async getFavorites() {
     const response = await this.client.get("/favorites");
     return response.data;
   }
 
-  async addFavorite(productId: string) {
-    const response = await this.client.post(`/favorites/${productId}`);
+  async addFavorite(itemId: string) {
+    const response = await this.client.post(`/favorites/${itemId}`);
     return response.data;
   }
 
-  async removeFavorite(productId: string) {
-    const response = await this.client.delete(`/favorites/${productId}`);
+  async removeFavorite(itemId: string) {
+    const response = await this.client.delete(`/favorites/${itemId}`);
     return response.data;
   }
 
@@ -208,12 +221,21 @@ class ApiClient {
     return response.data;
   }
 
-  async getProject(id: string): Promise<Project & { specifications?: any[]; bomItems?: any[]; offers?: SupplierOffer[] }> {
+  async getProject(id: string): Promise<
+    Project & {
+      specifications?: any[];
+      bomItems?: any[];
+      offers?: SupplierOffer[];
+    }
+  > {
     const response = await this.client.get(`/projects/${id}`);
     return response.data;
   }
 
-  async updateProject(id: string, data: Partial<CreateProjectPayload>): Promise<Project> {
+  async updateProject(
+    id: string,
+    data: Partial<CreateProjectPayload>
+  ): Promise<Project> {
     const response = await this.client.patch(`/projects/${id}`, data);
     return response.data;
   }
@@ -223,7 +245,10 @@ class ApiClient {
   }
 
   async generateProjectOffers(id: string): Promise<SupplierOffer[]> {
-    const response = await this.client.post(`/projects/${id}/generate-offers`, {});
+    const response = await this.client.post(
+      `/projects/${id}/generate-offers`,
+      {}
+    );
     return response.data;
   }
 
@@ -241,6 +266,77 @@ class ApiClient {
         "Content-Type": "multipart/form-data",
       },
     });
+    return response.data;
+  }
+
+  // Support ticket methods
+  async createTicket(data: {
+    title: string;
+    message: string;
+    category?: string;
+    attachments?: string;
+  }) {
+    const response = await this.client.post("/support/tickets", data);
+    return response.data;
+  }
+
+  async getTickets() {
+    const response = await this.client.get("/support/tickets");
+    return response.data;
+  }
+
+  async getTicket(id: string) {
+    const response = await this.client.get(`/support/tickets/${id}`);
+    return response.data;
+  }
+
+  async updateTicketStatus(id: string, status: string) {
+    const response = await this.client.patch(`/support/tickets/${id}/status`, {
+      status,
+    });
+    return response.data;
+  }
+
+  // Payment methods
+  async getPayments() {
+    const response = await this.client.get("/payments");
+    return response.data;
+  }
+
+  async getPayment(id: string) {
+    const response = await this.client.get(`/payments/${id}`);
+    return response.data;
+  }
+
+  async retryPayment(
+    orderId: string,
+    billingData: any,
+    options?: {
+      paymentType?: "FULL" | "DEPOSIT" | "REMAINING";
+      amount?: number;
+    }
+  ) {
+    const response = await this.client.post(`/payments/retry/${orderId}`, {
+      billingData,
+      paymentType: options?.paymentType,
+      amount: options?.amount,
+    });
+    return response.data;
+  }
+
+  // Invoice methods
+  async getInvoices() {
+    const response = await this.client.get("/invoices");
+    return response.data;
+  }
+
+  async getInvoice(id: string) {
+    const response = await this.client.get(`/invoices/${id}`);
+    return response.data;
+  }
+
+  async getInvoiceHTML(id: string) {
+    const response = await this.client.get(`/invoices/${id}/html`);
     return response.data;
   }
 }

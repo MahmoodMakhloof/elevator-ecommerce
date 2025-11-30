@@ -1,33 +1,914 @@
-import { Injectable, InternalServerErrorException } from "@nestjs/common";
-import Stripe from "stripe";
+import {
+  Injectable,
+  InternalServerErrorException,
+  Logger,
+  NotFoundException,
+  BadRequestException,
+  ForbiddenException,
+} from "@nestjs/common";
+import { PrismaService } from "../prisma/prisma.service";
+import { PaymobService } from "./paymob.service";
+import { DepositService } from "./deposit.service";
+import { InvoiceService } from "./invoice.service";
+import { LedgerService } from "./ledger.service";
+import { v4 as uuidv4 } from "uuid";
 
 @Injectable()
 export class PaymentsService {
-  private stripe: Stripe | null = null;
+  private readonly logger = new Logger(PaymentsService.name);
 
-  constructor() {
-    const key = process.env.STRIPE_SECRET;
-    if (key) {
-      // Do not force apiVersion string to avoid type mismatches with installed stripe types
-      this.stripe = new Stripe(key);
+  constructor(
+    private prisma: PrismaService,
+    private paymobService: PaymobService,
+    private depositService: DepositService,
+    private invoiceService: InvoiceService,
+    private ledgerService: LedgerService
+  ) {}
+
+  /**
+   * Create payment with Paymob (primary method)
+   */
+  async createPayment(params: {
+    orderId: string;
+    userId: string;
+    amount: number;
+    paymentType?: "FULL" | "DEPOSIT" | "REMAINING";
+    billingData: {
+      firstName: string;
+      lastName: string;
+      email: string;
+      phone: string;
+      address?: string;
+      city?: string;
+      apartment?: string;
+      floor?: string;
+      building?: string;
+      postalCode?: string;
+      state?: string;
+    };
+  }) {
+    const {
+      orderId,
+      userId,
+      amount,
+      paymentType = "FULL",
+      billingData,
+    } = params;
+
+    // Validate required billing fields are not blank
+    if (!billingData.firstName?.trim()) {
+      throw new BadRequestException(
+        "First name is required and cannot be blank"
+      );
+    }
+    if (!billingData.lastName?.trim()) {
+      throw new BadRequestException(
+        "Last name is required and cannot be blank"
+      );
+    }
+    if (!billingData.email?.trim()) {
+      throw new BadRequestException("Email is required and cannot be blank");
+    }
+    if (!billingData.phone?.trim()) {
+      throw new BadRequestException(
+        "Phone number is required and cannot be blank"
+      );
+    }
+
+    // Verify order exists
+    const order = await this.prisma.order.findUnique({
+      where: { id: orderId },
+      include: { orderItems: { include: { item: true } } },
+    });
+
+    if (!order) {
+      throw new NotFoundException("Order not found");
+    }
+
+    // Generate idempotency key
+    const idempotencyKey = uuidv4();
+    const merchantOrderId = `${order.orderNumber}-${Date.now()}`;
+
+    // Create payment record
+    const payment = await this.prisma.payment.create({
+      data: {
+        orderId,
+        userId,
+        amount,
+        currency: "EGP",
+        paymentType,
+        status: "PENDING",
+        idempotencyKey,
+        hmacValidated: false,
+      },
+    });
+
+    try {
+      // Prepare items for Paymob
+      const items = order.orderItems.map((item) => ({
+        name: item.item?.name || "Order Item",
+        amount_cents: Math.round(item.price * 100),
+        description: item.item?.description || "",
+        quantity: item.quantity,
+      }));
+
+      // Normalize phone number for Paymob (must start with 01 for Egypt)
+      let normalizedPhone = billingData.phone.replace(/\s+/g, "");
+      if (normalizedPhone.startsWith("+20")) {
+        normalizedPhone = "0" + normalizedPhone.substring(3);
+      } else if (!normalizedPhone.startsWith("0")) {
+        normalizedPhone = "0" + normalizedPhone;
+      }
+
+      // Initiate Paymob payment
+      const paymobResult = await this.paymobService.initiatePayment({
+        merchantOrderId,
+        amountCents: Math.round(amount * 100),
+        currency: "EGP",
+        billingData: {
+          first_name: billingData.firstName,
+          last_name: billingData.lastName,
+          email: billingData.email,
+          phone_number: normalizedPhone,
+          street: billingData.address || "NA",
+          city: billingData.city || "Cairo",
+          country: "EG",
+          apartment: (billingData as any).apartment || "1",
+          floor: (billingData as any).floor || "1",
+          building: (billingData as any).building || "1",
+          postal_code: billingData.postalCode || "11511",
+          state: billingData.state || billingData.city || "Cairo",
+        },
+        items,
+      });
+
+      // Update payment with Paymob data
+      const updatedPayment = await this.prisma.payment.update({
+        where: { id: payment.id },
+        data: {
+          paymobOrderId: paymobResult.paymobOrderId.toString(),
+          paymobPaymentKey: paymobResult.paymentKey,
+          paymobIframeUrl: paymobResult.iframeUrl,
+          paymobIntegrationId: process.env.PAYMOB_INTEGRATION_ID,
+        },
+      });
+
+      this.logger.log(`Payment created: ${payment.id} for order ${orderId}`);
+
+      return {
+        paymentId: payment.id,
+        iframeUrl: paymobResult.iframeUrl,
+        amount,
+        currency: "EGP",
+      };
+    } catch (error) {
+      this.logger.error("Failed to create Paymob payment:", error);
+
+      // Update payment as failed with detailed provider response
+      const providerError = (error?.response?.data as any) || {
+        message: error?.message,
+      };
+      await this.prisma.payment.update({
+        where: { id: payment.id },
+        data: {
+          status: "FAILED",
+          errorMessage:
+            typeof providerError === "string"
+              ? providerError
+              : JSON.stringify(providerError),
+          failedAt: new Date(),
+        },
+      });
+
+      throw new InternalServerErrorException("Failed to create payment");
     }
   }
 
-  async createPaymentIntent(amount: number, currency = "EGP") {
-    if (!this.stripe) {
-      // Return a mock client secret for local/dev when Stripe isn't configured
-      return { clientSecret: `mock_${Date.now()}`, amount, currency };
-    }
-
+  /**
+   * Verify Paymob return (HMAC) and update payment/order accordingly
+   */
+  async verifyPaymobReturn(query: any) {
     try {
-      const paymentIntent = await this.stripe.paymentIntents.create({
-        amount: Math.round(amount),
-        currency: currency.toLowerCase(),
+      const mapped = {
+        amount_cents: query.amount_cents,
+        created_at: query.created_at,
+        currency: query.currency,
+        error_occured: query.error_occured,
+        has_parent_transaction: query.has_parent_transaction,
+        id: query.id,
+        integration_id: query.integration_id,
+        is_3d_secure: query.is_3d_secure,
+        is_auth: query.is_auth,
+        is_capture: query.is_capture,
+        is_refunded: query.is_refunded,
+        is_standalone_payment: query.is_standalone_payment,
+        is_voided: query.is_voided,
+        order: query.order,
+        owner: query.owner,
+        pending: query.pending,
+        source_data_pan: query["source_data.pan"],
+        source_data_sub_type: query["source_data.sub_type"],
+        source_data_type: query["source_data.type"],
+        success: query.success,
+        hmac: query.hmac,
+      } as any;
+
+      const isValid = this.paymobService.validateHMAC(mapped);
+
+      const paymobOrderId = (query.order || "").toString();
+      const paymobTransactionId = (query.id || "").toString();
+
+      if (!paymobOrderId) {
+        return {
+          success: false,
+          message: "Missing Paymob order id",
+          hmacValid: isValid,
+        };
+      }
+
+      const payment = await this.prisma.payment.findFirst({
+        where: { paymobOrderId },
+        include: { order: true },
       });
 
-      return { clientSecret: paymentIntent.client_secret, amount, currency };
-    } catch (err) {
-      throw new InternalServerErrorException("Payment provider error");
+      if (!payment) {
+        return {
+          success: false,
+          message: "Payment not found",
+          hmacValid: isValid,
+        };
+      }
+
+      const successFlag = query.success === "true" || query.success === true;
+
+      if (!isValid) {
+        await this.prisma.payment.update({
+          where: { id: payment.id },
+          data: {
+            hmacValidated: false,
+            callbackReceived: true,
+            callbackData: query,
+          },
+        });
+        return { success: false, message: "Invalid HMAC", hmacValid: false };
+      }
+
+      if (successFlag) {
+        await this.handlePaymentSuccess({
+          paymentId: payment.id,
+          paymobTransactionId,
+          paymobOrderId,
+        });
+      } else {
+        await this.prisma.payment.update({
+          where: { id: payment.id },
+          data: {
+            status: "FAILED",
+            paymobTransactionId,
+            hmacValidated: true,
+            callbackReceived: true,
+            callbackData: query,
+            failedAt: new Date(),
+            errorMessage: query["data.message"] || "Payment failed",
+          },
+        });
+        await this.prisma.order.update({
+          where: { id: payment.orderId },
+          data: { paymentStatus: "FAILED" },
+        });
+      }
+
+      return {
+        success: successFlag,
+        hmacValid: true,
+        paymentId: payment.id,
+        orderId: payment.orderId,
+        orderNumber: payment.order?.orderNumber,
+        paymobOrderId,
+        paymobTransactionId,
+      };
+    } catch (error) {
+      this.logger.error("verifyPaymobReturn failed:", error);
+      return { success: false, message: "Verification error" };
     }
+  }
+
+  /**
+   * Get payment by ID
+   */
+  async getPayment(paymentId: string) {
+    return this.prisma.payment.findUnique({
+      where: { id: paymentId },
+      include: {
+        order: true,
+        user: { select: { id: true, name: true, email: true } },
+      },
+    });
+  }
+
+  /**
+   * Get payments for order
+   */
+  async getPaymentsByOrder(orderId: string) {
+    return this.prisma.payment.findMany({
+      where: { orderId },
+      orderBy: { createdAt: "desc" },
+    });
+  }
+
+  /**
+   * Create order with deposit check and payment initiation
+   * This is the main method for order creation flow
+   */
+  async createOrderWithPayment(params: {
+    userId: string;
+    orderId: string;
+    billingData: {
+      firstName: string;
+      lastName: string;
+      email: string;
+      phone: string;
+      address?: string;
+      city?: string;
+    };
+  }) {
+    const { userId, orderId, billingData } = params;
+
+    // Load order and compute totals
+    const order = await this.prisma.order.findUnique({
+      where: { id: orderId },
+      include: { orderItems: true },
+    });
+
+    if (!order) {
+      throw new NotFoundException("Order not found");
+    }
+
+    const orderTotal = order.total;
+
+    // Step 1: Check if deposit is required
+    const depositRequirement =
+      await this.depositService.calculateDepositRequirement({
+        userId,
+        orderTotal,
+      });
+
+    // Step 2: Create deposit record
+    const deposit = await this.depositService.createDeposit({
+      userId,
+      orderId,
+      orderTotal,
+      expiryHours: 48,
+    });
+
+    // Step 3: Determine payment amount (deposit or full)
+    const paymentAmount = depositRequirement.required
+      ? depositRequirement.amount
+      : orderTotal;
+    const paymentType = depositRequirement.required ? "DEPOSIT" : "FULL";
+
+    // Step 4: Create payment via Paymob
+    const paymentResult = await this.createPayment({
+      orderId,
+      userId,
+      amount: paymentAmount,
+      paymentType,
+      billingData,
+    });
+
+    this.logger.log(
+      `Order ${orderId} created with ${paymentType} payment: ${paymentAmount} EGP`
+    );
+
+    return {
+      deposit,
+      payment: paymentResult,
+      requiresDeposit: depositRequirement.required,
+      depositAmount: depositRequirement.amount,
+      totalAmount: orderTotal,
+      iframeUrl: paymentResult.iframeUrl,
+    };
+  }
+
+  /**
+   * Handle successful payment (called from webhook)
+   */
+  async handlePaymentSuccess(params: {
+    paymentId: string;
+    paymobTransactionId: string;
+    paymobOrderId: string;
+  }) {
+    const { paymentId, paymobTransactionId, paymobOrderId } = params;
+
+    return this.prisma.$transaction(async (tx) => {
+      // Get payment details
+      const payment = await tx.payment.findUnique({
+        where: { id: paymentId },
+        include: { order: true },
+      });
+
+      if (!payment) {
+        throw new NotFoundException("Payment not found");
+      }
+
+      // Update payment status
+      await tx.payment.update({
+        where: { id: paymentId },
+        data: {
+          status: "COMPLETED",
+          paymobTransactionId,
+          paymobOrderId,
+          completedAt: new Date(),
+          paidAt: new Date(),
+        },
+      });
+
+      // If this is a deposit payment
+      if (payment.paymentType === "DEPOSIT") {
+        const deposit = await this.depositService.getDepositByOrder(
+          payment.orderId
+        );
+
+        if (deposit) {
+          // Mark deposit as paid
+          await this.depositService.markDepositPaid(
+            deposit.id,
+            paymentId,
+            paymobOrderId
+          );
+
+          // Log ledger entry
+          await this.ledgerService.logDepositPaid({
+            userId: payment.userId,
+            orderId: payment.orderId,
+            depositId: deposit.id,
+            amount: payment.amount,
+          });
+        }
+
+        // Update order with deposit paid
+        await tx.order.update({
+          where: { id: payment.orderId },
+          data: {
+            depositPaid: true,
+            depositAmount: payment.amount,
+          },
+        });
+
+        // Create REMAINING payment record for the balance
+        const remainingAmount = payment.order.total - payment.amount;
+        if (remainingAmount > 0) {
+          await tx.payment.create({
+            data: {
+              orderId: payment.orderId,
+              userId: payment.userId,
+              amount: remainingAmount,
+              currency: "EGP",
+              paymentType: "REMAINING",
+              status: "PENDING",
+              idempotencyKey: uuidv4(),
+              hmacValidated: false,
+            },
+          });
+          this.logger.log(
+            `Created REMAINING payment (${remainingAmount} EGP) for order ${payment.orderId}`
+          );
+        }
+      }
+
+      // If full payment or deposit, update order payment status
+      if (payment.paymentType === "FULL" || payment.paymentType === "DEPOSIT") {
+        await tx.order.update({
+          where: { id: payment.orderId },
+          data: {
+            paymentStatus:
+              payment.paymentType === "FULL" ? "PAID" : "DEPOSIT_PAID",
+            // Auto-confirm order when deposit is paid (reserves the order)
+            status:
+              payment.paymentType === "DEPOSIT" &&
+              payment.order.status === "PENDING"
+                ? "CONFIRMED"
+                : payment.order.status,
+          },
+        });
+      }
+
+      // Log payment received in ledger
+      await this.ledgerService.logPaymentReceived({
+        userId: payment.userId,
+        orderId: payment.orderId,
+        paymentId: payment.id,
+        amount: payment.amount,
+        description: `${payment.paymentType} payment successful`,
+      });
+
+      // Generate client invoice
+      const invoice = await this.invoiceService.createClientInvoice({
+        orderId: payment.orderId,
+        userId: payment.userId,
+        paymentId: payment.id,
+      });
+
+      this.logger.log(
+        `Payment ${paymentId} processed successfully. Invoice: ${invoice.invoiceNumber}`
+      );
+
+      return { payment, invoice };
+    });
+  }
+
+  async listPayments(userId: string, userRole: string) {
+    const where: any = {};
+
+    if (userRole === "CUSTOMER") {
+      where.userId = userId;
+    } else if (userRole === "TRADER") {
+      // Get trader's related orders
+      const trader = await this.prisma.traderProfile.findUnique({
+        where: { userId },
+      });
+      if (trader) {
+        where.order = { traderId: trader.id };
+      }
+    }
+    // ADMIN sees all
+
+    return this.prisma.payment.findMany({
+      where,
+      include: {
+        order: {
+          select: {
+            orderNumber: true,
+            total: true,
+          },
+        },
+        user: {
+          select: {
+            name: true,
+            email: true,
+          },
+        },
+      },
+      orderBy: { createdAt: "desc" },
+    });
+  }
+
+  async runPaymobHealthCheck() {
+    try {
+      const authToken = await this.paymobService.authenticate();
+      const order = await this.paymobService.createOrder({
+        authToken,
+        merchantOrderId: `HEALTH-${Date.now()}`,
+        amountCents: 1000,
+        currency: "EGP",
+        items: [],
+      });
+      const key = await this.paymobService.generatePaymentKey({
+        authToken,
+        orderId: order.id,
+        amountCents: 1000,
+        currency: "EGP",
+        billingData: {
+          first_name: "Test",
+          last_name: "User",
+          email: "test@example.com",
+          phone_number: "+201234567890",
+          street: "Test Street",
+          city: "Cairo",
+          country: "EG",
+        },
+      });
+      const iframeUrl = this.paymobService.getIframeUrl(key);
+      return { ok: true, orderId: order.id, paymentKey: key, iframeUrl };
+    } catch (error: any) {
+      const providerError = error?.response?.data || error?.message;
+      return { ok: false, error: providerError };
+    }
+  }
+
+  /**
+   * Retry payment for an existing order
+   */
+  async retryPayment(params: {
+    orderId: string;
+    userId: string;
+    billingData: {
+      firstName: string;
+      lastName: string;
+      email: string;
+      phone: string;
+      address?: string;
+      city?: string;
+      apartment?: string;
+      floor?: string;
+      building?: string;
+      postalCode?: string;
+      state?: string;
+    };
+  }) {
+    const { orderId, userId, billingData } = params;
+
+    // Validate required billing fields are not blank
+    if (!billingData.firstName?.trim()) {
+      throw new BadRequestException(
+        "First name is required and cannot be blank"
+      );
+    }
+    if (!billingData.lastName?.trim()) {
+      throw new BadRequestException(
+        "Last name is required and cannot be blank"
+      );
+    }
+    if (!billingData.email?.trim()) {
+      throw new BadRequestException("Email is required and cannot be blank");
+    }
+    if (!billingData.phone?.trim()) {
+      throw new BadRequestException(
+        "Phone number is required and cannot be blank"
+      );
+    }
+
+    // Find the order with payment and deposit info
+    const order = await this.prisma.order.findUnique({
+      where: { id: orderId },
+      include: {
+        orderItems: { include: { item: true } },
+        payments: {
+          orderBy: { createdAt: "desc" },
+          take: 1,
+        },
+        deposit: true,
+      },
+    });
+
+    if (!order) {
+      throw new NotFoundException("Order not found");
+    }
+
+    // Security: Verify user owns this order
+    if (order.userId !== userId) {
+      throw new ForbiddenException("You cannot retry payment for this order");
+    }
+
+    // Validate order is eligible for retry
+    if (order.status === "CANCELLED") {
+      throw new BadRequestException("Cannot retry payment for cancelled order");
+    }
+
+    if (
+      order.paymentStatus === "PAID" ||
+      order.paymentStatus === "DEPOSIT_PAID"
+    ) {
+      throw new BadRequestException("Order payment already completed");
+    }
+
+    // Check if deposit is expired
+    if (order.deposit?.status === "EXPIRED") {
+      throw new BadRequestException(
+        "Deposit period has expired. Please create a new order."
+      );
+    }
+
+    // Determine payment amount (deposit if required, or full amount)
+    const paymentAmount = order.deposit?.required
+      ? order.deposit.amount
+      : order.total;
+
+    const paymentType = order.deposit?.required ? "DEPOSIT" : "FULL";
+
+    // Create new payment attempt
+    const result = await this.createPayment({
+      orderId,
+      userId,
+      amount: paymentAmount,
+      paymentType,
+      billingData,
+    });
+
+    this.logger.log(
+      `Payment retry initiated for order ${order.orderNumber} (${orderId})`
+    );
+
+    return result;
+  }
+
+  async diagnosePaymobConfig() {
+    return this.paymobService.diagnoseConfiguration();
+  }
+
+  /**
+   * Get payment analytics for admin dashboard
+   */
+  async getPaymentAnalytics(params?: {
+    startDate?: Date;
+    endDate?: Date;
+    days?: number;
+  }) {
+    const days = params?.days || 30;
+    const startDate =
+      params?.startDate || new Date(Date.now() - days * 24 * 60 * 60 * 1000);
+    const endDate = params?.endDate || new Date();
+
+    // Get all payments in date range
+    const payments = await this.prisma.payment.findMany({
+      where: {
+        createdAt: {
+          gte: startDate,
+          lte: endDate,
+        },
+      },
+      include: {
+        order: {
+          select: {
+            orderNumber: true,
+            user: {
+              select: {
+                email: true,
+                name: true,
+              },
+            },
+          },
+        },
+      },
+      orderBy: { createdAt: "desc" },
+    });
+
+    // Get all deposits in date range
+    const deposits = await this.prisma.deposit.findMany({
+      where: {
+        createdAt: {
+          gte: startDate,
+          lte: endDate,
+        },
+      },
+    });
+
+    // Calculate overview metrics
+    const successfulPayments = payments.filter((p) => p.status === "COMPLETED");
+    const failedPayments = payments.filter((p) => p.status === "FAILED");
+    const pendingPayments = payments.filter((p) => p.status === "PENDING");
+
+    const totalRevenue = successfulPayments.reduce(
+      (sum, p) => sum + p.amount,
+      0
+    );
+    const successRate =
+      payments.length > 0
+        ? (successfulPayments.length / payments.length) * 100
+        : 0;
+
+    // Calculate deposit metrics
+    const depositsRequired = deposits.filter((d) => d.required);
+    const depositsPaid = deposits.filter((d) => d.status === "PAID");
+    const depositsExpired = deposits.filter((d) => d.status === "EXPIRED");
+    const depositsPending = deposits.filter((d) => d.status === "PENDING");
+
+    const depositConversionRate =
+      depositsRequired.length > 0
+        ? (depositsPaid.length / depositsRequired.length) * 100
+        : 0;
+
+    const averageDepositAmount =
+      depositsPaid.length > 0
+        ? depositsPaid.reduce((sum, d) => sum + d.amount, 0) /
+          depositsPaid.length
+        : 0;
+
+    const totalDepositRevenue = depositsPaid.reduce(
+      (sum, d) => sum + d.amount,
+      0
+    );
+
+    // Calculate retry metrics
+    const orderPaymentCounts = new Map<string, number>();
+    payments.forEach((p) => {
+      const count = orderPaymentCounts.get(p.orderId) || 0;
+      orderPaymentCounts.set(p.orderId, count + 1);
+    });
+
+    const ordersWithRetries = Array.from(orderPaymentCounts.entries()).filter(
+      ([, count]) => count > 1
+    );
+    const totalRetries = ordersWithRetries.reduce(
+      (sum, [, count]) => sum + (count - 1),
+      0
+    );
+
+    const retriedOrders = ordersWithRetries.map(([orderId]) =>
+      payments.filter((p) => p.orderId === orderId)
+    );
+    const successfulRetries = retriedOrders.filter((attempts) =>
+      attempts.some((p) => p.status === "COMPLETED")
+    ).length;
+
+    const retrySuccessRate =
+      ordersWithRetries.length > 0
+        ? (successfulRetries / ordersWithRetries.length) * 100
+        : 0;
+
+    const averageRetriesPerOrder =
+      ordersWithRetries.length > 0
+        ? totalRetries / ordersWithRetries.length
+        : 0;
+
+    // Calculate daily trends
+    const dayMap = new Map<string, any>();
+    for (let i = 0; i < days; i++) {
+      const date = new Date(startDate);
+      date.setDate(date.getDate() + i);
+      const dateKey = date.toISOString().split("T")[0];
+      dayMap.set(dateKey, {
+        date: dateKey,
+        payments: 0,
+        successfulPayments: 0,
+        failedPayments: 0,
+        revenue: 0,
+      });
+    }
+
+    payments.forEach((p) => {
+      const dateKey = p.createdAt.toISOString().split("T")[0];
+      const day = dayMap.get(dateKey);
+      if (day) {
+        day.payments++;
+        if (p.status === "COMPLETED") {
+          day.successfulPayments++;
+          day.revenue += p.amount;
+        } else if (p.status === "FAILED") {
+          day.failedPayments++;
+        }
+      }
+    });
+
+    const trends = Array.from(dayMap.values());
+
+    // Calculate payment method stats
+    const methodMap = new Map<string, any>();
+    payments.forEach((p) => {
+      const method = p.paymentMethod || "UNKNOWN";
+      if (!methodMap.has(method)) {
+        methodMap.set(method, {
+          method,
+          count: 0,
+          successCount: 0,
+          totalAmount: 0,
+        });
+      }
+      const stats = methodMap.get(method);
+      stats.count++;
+      if (p.status === "COMPLETED") {
+        stats.successCount++;
+        stats.totalAmount += p.amount;
+      }
+    });
+
+    const paymentMethods = Array.from(methodMap.values()).map((m) => ({
+      method: m.method,
+      count: m.count,
+      successRate: m.count > 0 ? (m.successCount / m.count) * 100 : 0,
+      totalAmount: m.totalAmount,
+    }));
+
+    // Get recent failures
+    const recentFailures = failedPayments.slice(0, 10).map((p) => ({
+      id: p.id,
+      orderId: p.orderId,
+      amount: p.amount,
+      errorMessage: p.errorMessage || "Unknown error",
+      createdAt: p.createdAt,
+      orderNumber: p.order?.orderNumber || "N/A",
+      customerEmail: p.order?.user?.email || "N/A",
+    }));
+
+    return {
+      overview: {
+        totalPayments: payments.length,
+        successfulPayments: successfulPayments.length,
+        failedPayments: failedPayments.length,
+        pendingPayments: pendingPayments.length,
+        totalRevenue,
+        successRate,
+      },
+      deposits: {
+        totalDepositsRequired: depositsRequired.length,
+        depositsPaid: depositsPaid.length,
+        depositsExpired: depositsExpired.length,
+        depositsPending: depositsPending.length,
+        depositConversionRate,
+        averageDepositAmount,
+        totalDepositRevenue,
+      },
+      retries: {
+        totalRetries,
+        successfulRetries,
+        failedRetries: ordersWithRetries.length - successfulRetries,
+        retrySuccessRate,
+        averageRetriesPerOrder,
+        ordersRequiringRetry: ordersWithRetries.length,
+      },
+      trends,
+      paymentMethods,
+      recentFailures,
+    };
   }
 }

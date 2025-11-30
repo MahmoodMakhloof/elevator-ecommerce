@@ -3,7 +3,14 @@
 import { useState, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { apiClient } from "@/lib/api/client";
-import { Users, Package, ShoppingBag, Loader2, TrendingUp, FolderTree } from "lucide-react";
+import {
+  Users,
+  Package,
+  ShoppingBag,
+  Loader2,
+  TrendingUp,
+  FolderTree,
+} from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "react-hot-toast";
 import Link from "next/link";
@@ -12,7 +19,8 @@ import { Button } from "@/components/ui/button";
 type AdminStats = {
   users: number;
   traders: number;
-  products: number;
+  items: number;
+  listings: number;
   orders: number;
 };
 
@@ -71,7 +79,7 @@ export default function AdminDashboardPage() {
         </p>
       </div>
 
-      <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
         <Card className="border-2 hover:border-primary/50 transition-all duration-300 shadow-md hover:shadow-xl hover:scale-[1.02]">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">Total Users</CardTitle>
@@ -80,8 +88,12 @@ export default function AdminDashboardPage() {
             </div>
           </CardHeader>
           <CardContent>
-            <div className="text-3xl font-bold text-blue-600">{stats?.users || 0}</div>
-            <p className="text-xs text-muted-foreground mt-1">Registered users</p>
+            <div className="text-3xl font-bold text-blue-600">
+              {stats?.users || 0}
+            </div>
+            <p className="text-xs text-muted-foreground mt-1">
+              Registered users
+            </p>
           </CardContent>
         </Card>
 
@@ -93,36 +105,63 @@ export default function AdminDashboardPage() {
             </div>
           </CardHeader>
           <CardContent>
-            <div className="text-3xl font-bold text-green-600">{stats?.traders || 0}</div>
-            <p className="text-xs text-muted-foreground mt-1">Active traders</p>
+            <div className="text-3xl font-bold text-green-600">
+              {stats?.traders || 0}
+            </div>
+            <p className="text-xs text-muted-foreground mt-1">
+              Active suppliers
+            </p>
           </CardContent>
         </Card>
 
         <Card className="border-2 hover:border-primary/50 transition-all duration-300 shadow-md hover:shadow-xl hover:scale-[1.02]">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Total Products</CardTitle>
+            <CardTitle className="text-sm font-medium">Catalog Items</CardTitle>
             <div className="p-2 rounded-lg bg-purple-500/10">
               <Package className="h-5 w-5 text-purple-600" />
             </div>
           </CardHeader>
           <CardContent>
             <div className="text-3xl font-bold text-purple-600">
-              {stats?.products || 0}
+              {stats?.items || 0}
             </div>
-            <p className="text-xs text-muted-foreground mt-1">Listed products</p>
+            <p className="text-xs text-muted-foreground mt-1">Active items</p>
+          </CardContent>
+        </Card>
+
+        <Card className="border-2 hover:border-primary/50 transition-all duration-300 shadow-md hover:shadow-xl hover:scale-[1.02]">
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">
+              Supplier Listings
+            </CardTitle>
+            <div className="p-2 rounded-lg bg-orange-500/10">
+              <ShoppingBag className="h-5 w-5 text-orange-600" />
+            </div>
+          </CardHeader>
+          <CardContent>
+            <div className="text-3xl font-bold text-orange-600">
+              {stats?.listings || 0}
+            </div>
+            <p className="text-xs text-muted-foreground mt-1">
+              Active listings
+            </p>
           </CardContent>
         </Card>
 
         <Card className="border-2 hover:border-primary/50 transition-all duration-300 shadow-md hover:shadow-xl hover:scale-[1.02]">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">Total Orders</CardTitle>
-            <div className="p-2 rounded-lg bg-orange-500/10">
-              <ShoppingBag className="h-5 w-5 text-orange-600" />
+            <div className="p-2 rounded-lg bg-rose-500/10">
+              <ShoppingBag className="h-5 w-5 text-rose-600" />
             </div>
           </CardHeader>
           <CardContent>
-            <div className="text-3xl font-bold text-orange-600">{stats?.orders || 0}</div>
-            <p className="text-xs text-muted-foreground mt-1">All orders</p>
+            <div className="text-3xl font-bold text-rose-600">
+              {stats?.orders || 0}
+            </div>
+            <p className="text-xs text-muted-foreground mt-1">
+              All platform orders
+            </p>
           </CardContent>
         </Card>
       </div>
@@ -141,9 +180,9 @@ export default function AdminDashboardPage() {
               </Link>
             </Button>
             <Button asChild variant="outline" className="w-full justify-start">
-              <Link href="/dashboard/products">
+              <Link href="/dashboard/items">
                 <Package className="mr-2 h-4 w-4" />
-                Manage Products
+                Manage Items
               </Link>
             </Button>
             <Button asChild variant="outline" className="w-full justify-start">
@@ -164,4 +203,3 @@ export default function AdminDashboardPage() {
     </div>
   );
 }
-

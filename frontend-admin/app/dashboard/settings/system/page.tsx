@@ -1,0 +1,230 @@
+"use client";
+
+import { useState, useEffect } from "react";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { apiClient } from "@/lib/api/client";
+import { toast } from "react-hot-toast";
+import {
+  Loader2,
+  Save,
+  Settings,
+  DollarSign,
+  Package,
+  Truck,
+  Info,
+} from "lucide-react";
+
+interface SystemSetting {
+  key: string;
+  value: string;
+  label: string | null;
+  description: string | null;
+  updatedAt: string;
+}
+
+interface GroupedSettings {
+  [category: string]: SystemSetting[];
+}
+
+export default function SystemSettingsPage() {
+  const [settings, setSettings] = useState<GroupedSettings>({});
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [formData, setFormData] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    fetchSettings();
+  }, []);
+
+  const fetchSettings = async () => {
+    try {
+      setLoading(true);
+      const data = await apiClient.getSystemSettings();
+      setSettings(data);
+
+      // Initialize form data
+      const initial: Record<string, string> = {};
+      Object.values(data)
+        .flat()
+        .forEach((setting) => {
+          const s = setting as SystemSetting;
+          initial[s.key] = s.value;
+        });
+      setFormData(initial);
+    } catch (error: unknown) {
+      console.error("Error fetching system settings:", error);
+      toast.error("Failed to load settings");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleInputChange = (key: string, value: string) => {
+    setFormData((prev) => ({ ...prev, [key]: value }));
+  };
+
+  const handleSave = async () => {
+    try {
+      setSaving(true);
+
+      // Convert form data to array of updates
+      const updates = Object.entries(formData).map(([key, value]) => ({
+        key,
+        value,
+      }));
+
+      await apiClient.updateSystemSettings(updates);
+      toast.success("Settings updated successfully");
+      await fetchSettings();
+    } catch (error: unknown) {
+      console.error("Error saving settings:", error);
+      toast.error("Failed to save settings");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const getCategoryIcon = (category: string) => {
+    if (!category) return <Settings className="h-5 w-5" />;
+
+    const c = category.toLowerCase();
+    if (c.includes("price") || c.includes("pricing") || c.includes("tax")) {
+      return <DollarSign className="h-5 w-5" />;
+    }
+
+    if (
+      c.includes("order") ||
+      c.includes("supplier") ||
+      c.includes("payment")
+    ) {
+      return <Package className="h-5 w-5" />;
+    }
+
+    if (c.includes("ship") || c.includes("delivery")) {
+      return <Truck className="h-5 w-5" />;
+    }
+
+    return <Settings className="h-5 w-5" />;
+  };
+
+  const getCategoryTitle = (category: string) => {
+    return category.charAt(0).toUpperCase() + category.slice(1);
+  };
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center min-h-[400px]">
+        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+      </div>
+    );
+  }
+
+  const categories = Object.keys(settings).filter(Boolean);
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h1 className="text-3xl font-bold tracking-tight">System Settings</h1>
+        <p className="text-muted-foreground mt-2">
+          Configure all dynamic platform variables and parameters
+        </p>
+      </div>
+
+      <Tabs defaultValue={categories[0] || "general"} className="space-y-6">
+        <TabsList className="w-full">
+          {categories.map((category) => (
+            <TabsTrigger
+              key={category}
+              value={category}
+              className="flex items-center gap-2"
+            >
+              {getCategoryIcon(category)}
+              <span className="hidden sm:inline">
+                {getCategoryTitle(category)}
+              </span>
+            </TabsTrigger>
+          ))}
+        </TabsList>
+
+        {categories.map((category) => (
+          <TabsContent key={category} value={category} className="space-y-4">
+            <Card className="border-2">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  {getCategoryIcon(category)}
+                  {getCategoryTitle(category)} Settings
+                </CardTitle>
+                <CardDescription>
+                  Configure {category} related parameters
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-6">
+                {settings[category]?.map((setting) => (
+                  <div key={setting.key} className="space-y-2">
+                    <Label
+                      htmlFor={setting.key}
+                      className="text-base font-semibold"
+                    >
+                      {setting.label || setting.key}
+                    </Label>
+                    {setting.description && (
+                      <div className="flex items-start gap-2 text-sm text-muted-foreground mb-2">
+                        <Info className="h-4 w-4 mt-0.5 flex-shrink-0" />
+                        <p>{setting.description}</p>
+                      </div>
+                    )}
+                    <Input
+                      id={setting.key}
+                      value={formData[setting.key] || ""}
+                      onChange={(e) =>
+                        handleInputChange(setting.key, e.target.value)
+                      }
+                      className="max-w-md"
+                    />
+                    <p className="text-xs text-muted-foreground">
+                      Last updated:{" "}
+                      {new Date(setting.updatedAt).toLocaleString()}
+                    </p>
+                  </div>
+                ))}
+              </CardContent>
+            </Card>
+          </TabsContent>
+        ))}
+      </Tabs>
+
+      <div className="flex justify-end gap-4">
+        <Button variant="outline" onClick={fetchSettings} disabled={saving}>
+          Reset
+        </Button>
+        <Button
+          onClick={handleSave}
+          disabled={saving}
+          className="min-w-[120px]"
+        >
+          {saving ? (
+            <>
+              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+              Saving...
+            </>
+          ) : (
+            <>
+              <Save className="mr-2 h-4 w-4" />
+              Save All
+            </>
+          )}
+        </Button>
+      </div>
+    </div>
+  );
+}

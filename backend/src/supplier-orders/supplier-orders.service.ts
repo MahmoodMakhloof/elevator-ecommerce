@@ -6,12 +6,14 @@ import {
 } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
 import { NotificationsService } from "../notifications/notifications.service";
+import { SupplierAssignService } from "../services/supplier-assign.service";
 
 @Injectable()
 export class SupplierOrdersService {
   constructor(
     private prisma: PrismaService,
-    private notifications: NotificationsService
+    private notifications: NotificationsService,
+    private supplierAssign: SupplierAssignService
   ) {}
 
   /**
@@ -136,7 +138,8 @@ export class SupplierOrdersService {
     const assignment = await this.prisma.orderAssignment.findUnique({
       where: { id: assignmentId },
       include: {
-        order: true,
+        order: { include: { orderItems: true } },
+        item: true,
       },
     });
 
@@ -176,6 +179,28 @@ export class SupplierOrdersService {
       },
     });
 
+    // Unreserve stock and decrement actual stock for accepted supplier
+    try {
+      if (assignment.itemId) {
+        const orderItem = assignment.order.orderItems.find(
+          (oi) => oi.itemId === assignment.itemId
+        );
+        const qty = orderItem?.quantity || 1;
+        await this.prisma.supplierListing.updateMany({
+          where: {
+            itemId: assignment.itemId,
+            supplierId: trader.id,
+          },
+          data: {
+            reservedStock: { decrement: qty },
+            stock: { decrement: qty },
+          },
+        });
+      }
+    } catch (err) {
+      console.error("Failed to update stock on accept:", err);
+    }
+
     // Notify customer
     try {
       await this.notifications.create({
@@ -212,6 +237,7 @@ export class SupplierOrdersService {
       where: { id: assignmentId },
       include: {
         order: true,
+        item: true,
       },
     });
 
@@ -238,11 +264,83 @@ export class SupplierOrdersService {
       },
     });
 
-    // TODO: Trigger fallback to next supplier
-    // This would need to re-run assignSupplier with the next best supplier
+    // Unreserve stock for rejected supplier
+    try {
+      if (assignment.itemId) {
+        const orderItem = await this.prisma.orderItem.findFirst({
+          where: { orderId: assignment.orderId, itemId: assignment.itemId },
+        });
+        const qty = orderItem?.quantity || 1;
+        await this.prisma.supplierListing.updateMany({
+          where: {
+            itemId: assignment.itemId,
+            supplierId: trader.id,
+          },
+          data: { reservedStock: { decrement: qty } },
+        });
+      }
+    } catch (err) {
+      console.error("Failed to unreserve stock on reject:", err);
+    }
+
+    // Immediate fallback: try next supplier now (do not wait for cron)
+    try {
+      if (!assignment.itemId) {
+        return {
+          message:
+            "Order rejected. Item not specified; cron may handle reassignment.",
+          assignmentId: assignment.id,
+          orderId: assignment.orderId,
+        };
+      }
+
+      // Gather attempted suppliers for this order+item
+      const allForItem = await this.prisma.orderAssignment.findMany({
+        where: { orderId: assignment.orderId, itemId: assignment.itemId },
+        orderBy: { attemptOrder: "asc" },
+      });
+      const attempted = allForItem.map((x) => x.supplierId);
+      const nextAttempt =
+        (allForItem[allForItem.length - 1]?.attemptOrder || 1) + 1;
+
+      const orderItem = await this.prisma.orderItem.findFirst({
+        where: { orderId: assignment.orderId, itemId: assignment.itemId },
+      });
+      const qty = orderItem?.quantity || 1;
+
+      const result = await this.supplierAssign.assignSupplier(
+        assignment.itemId,
+        qty,
+        assignment.orderId,
+        { excludeSupplierIds: attempted, attemptOrder: nextAttempt }
+      );
+
+      // Reserve stock for new assignment
+      await this.prisma.supplierListing.updateMany({
+        where: {
+          itemId: assignment.itemId,
+          supplierId: result.supplierId,
+        },
+        data: { reservedStock: { increment: qty } },
+      });
+
+      if (orderItem) {
+        const newInternal = result.internalSupplierPrice;
+        const newAdminMargin = (orderItem.price || 0) - (newInternal || 0);
+        await this.prisma.orderItem.update({
+          where: { id: orderItem.id },
+          data: {
+            internalSupplierPrice: newInternal,
+            adminMargin: newAdminMargin,
+          },
+        });
+      }
+    } catch (err) {
+      console.error("Immediate fallback reassignment failed:", err);
+    }
 
     return {
-      message: "Order rejected. Fallback logic will assign next supplier.",
+      message: "Order rejected. Next best supplier attempted immediately.",
       assignmentId: assignment.id,
       orderId: assignment.orderId,
     };

@@ -6,7 +6,7 @@ This document helps AI agents understand the Elevator Spare Parts Marketplace co
 
 **Layered Architecture:** Frontend → API Layer → Business Logic → Data Access
 
-- **Backend:** NestJS 10+ on `http://localhost:3000` (or port from `.env`)
+- **Backend:** NestJS 10+ on `http://localhost:4422` (or port from `.env`)
 - **Frontend:** Next.js 14 on `http://localhost:3001` with App Router
 - **Database:** MySQL/MariaDB with Prisma ORM
 - **Auth:** JWT-based with role-based access control (ADMIN, TRADER, CUSTOMER)
@@ -148,7 +148,7 @@ Frontend handles 401 specially (global redirect to login).
 
 ### 4. **API Base URL**
 
-- Backend: `http://localhost:3000/api/v1`
+- Backend: `http://localhost:4422/api/v1`
 - Frontend reads: `process.env.NEXT_PUBLIC_API_URL` (defaults to `http://localhost:4422/api/v1` in production)
 - **Update in:** `frontend/lib/api/client.ts` line 4 and `.env.local`
 
@@ -222,7 +222,7 @@ cd frontend && npm run build  # Creates .next/
 | "User not found" on login    | Check `email` case-sensitivity in DB                                 |
 | Trader products don't appear | Verify `traderId` matches `TraderProfile.id` in DB                   |
 | File upload fails            | Check Cloudinary credentials in backend `.env`                       |
-| Frontend 404 on API call     | Verify backend port (3000) and `API_URL` constant in `client.ts`     |
+| Frontend 404 on API call     | Verify backend port (4422) and `API_URL` constant in `client.ts`     |
 
 ## 📚 Documentation Files
 

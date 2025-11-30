@@ -1,15 +1,9 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  output: "standalone",
   experimental: {
     externalDir: true,
-    // Add more aggressive exclude patterns for Turbopack
-    exclude: [
-      "/Users/mahmood/.Trash",
-      "/var/folders",
-      "**/.git/**",
-      "**/node_modules/**",
-    ],
   },
   images: {
     remotePatterns: [

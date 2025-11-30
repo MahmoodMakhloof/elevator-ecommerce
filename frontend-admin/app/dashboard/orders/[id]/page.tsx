@@ -52,7 +52,10 @@ export default function OrderDetailsPage() {
       toast.success("Order status updated successfully");
       loadOrder();
     } catch (error: any) {
-      const message = error.response?.data?.message || error.message || "Failed to update order";
+      const message =
+        error.response?.data?.message ||
+        error.message ||
+        "Failed to update order";
       toast.error(message);
     }
   };
@@ -103,7 +106,11 @@ export default function OrderDetailsPage() {
             <div>
               <p className="text-sm text-muted-foreground">Status</p>
               <div className="flex items-center gap-2 mt-1">
-                <Badge variant={order.status === "DELIVERED" ? "default" : "secondary"}>
+                <Badge
+                  variant={
+                    order.status === "DELIVERED" ? "default" : "secondary"
+                  }
+                >
                   {order.status}
                 </Badge>
                 <Select value={order.status} onValueChange={handleStatusUpdate}>
@@ -132,14 +139,28 @@ export default function OrderDetailsPage() {
             </div>
             <div>
               <p className="text-sm text-muted-foreground">Created At</p>
-              <p className="font-medium">{new Date(order.createdAt).toLocaleString()}</p>
+              <p className="font-medium">
+                {new Date(order.createdAt).toLocaleString()}
+              </p>
             </div>
             <div>
               <p className="text-sm text-muted-foreground">Payment Status</p>
-              <Badge variant={order.paymentStatus === "PAID" ? "default" : "secondary"}>
+              <Badge
+                variant={
+                  order.paymentStatus === "PAID" ? "default" : "secondary"
+                }
+              >
                 {order.paymentStatus}
               </Badge>
             </div>
+            {(order as any).depositPaid && (
+              <div>
+                <p className="text-sm text-muted-foreground">Deposit Status</p>
+                <Badge variant="default" className="bg-green-600">
+                  ✓ Deposit Paid
+                </Badge>
+              </div>
+            )}
           </CardContent>
         </Card>
 
@@ -158,7 +179,9 @@ export default function OrderDetailsPage() {
             </div>
             {order.shippingAddress && (
               <div>
-                <p className="text-sm text-muted-foreground mb-2">Shipping Address</p>
+                <p className="text-sm text-muted-foreground mb-2">
+                  Shipping Address
+                </p>
                 <div className="font-medium space-y-1">
                   {order.shippingAddress.name && (
                     <p>{order.shippingAddress.name}</p>
@@ -168,14 +191,18 @@ export default function OrderDetailsPage() {
                   )}
                   <p>
                     {order.shippingAddress.city}
-                    {order.shippingAddress.city && order.shippingAddress.governorate && ", "}
+                    {order.shippingAddress.city &&
+                      order.shippingAddress.governorate &&
+                      ", "}
                     {order.shippingAddress.governorate}
                   </p>
                   {order.shippingAddress.zipCode && (
                     <p>{order.shippingAddress.zipCode}</p>
                   )}
                   {order.shippingAddress.phone && (
-                    <p className="text-muted-foreground">{order.shippingAddress.phone}</p>
+                    <p className="text-muted-foreground">
+                      {order.shippingAddress.phone}
+                    </p>
                   )}
                 </div>
               </div>
@@ -184,6 +211,131 @@ export default function OrderDetailsPage() {
         </Card>
       </div>
 
+      {/* Deposit Details Section */}
+      {(order as any).deposit && (
+        <Card className="border-2 shadow-lg">
+          <CardHeader>
+            <CardTitle>Deposit Information</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+              <div>
+                <p className="text-sm text-muted-foreground">
+                  Deposit Required
+                </p>
+                <p className="font-semibold">
+                  {(order as any).deposit.required ? "Yes" : "No"}
+                </p>
+              </div>
+              <div>
+                <p className="text-sm text-muted-foreground">Deposit Status</p>
+                <Badge
+                  variant={
+                    (order as any).deposit.status === "PAID"
+                      ? "default"
+                      : (order as any).deposit.status === "EXPIRED"
+                      ? "destructive"
+                      : "secondary"
+                  }
+                >
+                  {(order as any).deposit.status}
+                </Badge>
+              </div>
+              <div>
+                <p className="text-sm text-muted-foreground">Deposit Amount</p>
+                <p className="font-semibold">
+                  {new Intl.NumberFormat("ar-EG", {
+                    style: "currency",
+                    currency: "EGP",
+                  }).format((order as any).deposit.amount || 0)}{" "}
+                  ({(order as any).deposit.percentage}%)
+                </p>
+              </div>
+              <div>
+                <p className="text-sm text-muted-foreground">Order Total</p>
+                <p className="font-semibold">
+                  {new Intl.NumberFormat("ar-EG", {
+                    style: "currency",
+                    currency: "EGP",
+                  }).format((order as any).deposit.orderTotal || 0)}
+                </p>
+              </div>
+              <div>
+                <p className="text-sm text-muted-foreground">
+                  Remaining Balance
+                </p>
+                <p className="font-semibold">
+                  {new Intl.NumberFormat("ar-EG", {
+                    style: "currency",
+                    currency: "EGP",
+                  }).format(
+                    ((order as any).deposit.orderTotal || 0) -
+                      ((order as any).deposit.amount || 0)
+                  )}
+                </p>
+              </div>
+              {(order as any).deposit.paidAt && (
+                <div>
+                  <p className="text-sm text-muted-foreground">Paid At</p>
+                  <p className="text-sm font-medium">
+                    {new Date((order as any).deposit.paidAt).toLocaleString()}
+                  </p>
+                </div>
+              )}
+              {(order as any).deposit.expiresAt &&
+                !(order as any).deposit.paidAt && (
+                  <div>
+                    <p className="text-sm text-muted-foreground">Expires At</p>
+                    <p className="text-sm text-yellow-600 font-medium">
+                      {new Date(
+                        (order as any).deposit.expiresAt
+                      ).toLocaleString()}
+                    </p>
+                  </div>
+                )}
+            </div>
+
+            {/* Payment Attempts */}
+            {(order as any).payments && (order as any).payments.length > 0 && (
+              <div className="border-t pt-4">
+                <p className="text-sm font-semibold mb-2">Payment Attempts</p>
+                <div className="space-y-2">
+                  {(order as any).payments.map((payment: any) => (
+                    <div
+                      key={payment.id}
+                      className="flex items-center justify-between text-sm p-2 rounded bg-muted/50"
+                    >
+                      <div>
+                        <p className="font-medium">
+                          {new Intl.NumberFormat("ar-EG", {
+                            style: "currency",
+                            currency: "EGP",
+                          }).format(payment.amount || 0)}
+                        </p>
+                        <p className="text-xs text-muted-foreground">
+                          {new Date(payment.createdAt).toLocaleString()}
+                        </p>
+                      </div>
+                      <Badge
+                        variant={
+                          payment.status === "SUCCESS"
+                            ? "default"
+                            : payment.status === "FAILED"
+                            ? "destructive"
+                            : "secondary"
+                        }
+                      >
+                        {payment.status}
+                      </Badge>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      )}
+
       <Card className="border-2 shadow-lg">
         <CardHeader>
           <CardTitle>Order Items</CardTitle>
@@ -191,11 +343,15 @@ export default function OrderDetailsPage() {
         <CardContent>
           <div className="space-y-4">
             {order.items?.map((item) => (
-              <div key={item.id} className="flex items-center justify-between border-b pb-4 last:border-0">
+              <div
+                key={item.id}
+                className="flex items-center justify-between border-b pb-4 last:border-0"
+              >
                 <div>
                   <p className="font-medium">{item.product?.name}</p>
                   <p className="text-sm text-muted-foreground">
-                    Quantity: {item.quantity} × {new Intl.NumberFormat("ar-EG", {
+                    Quantity: {item.quantity} ×{" "}
+                    {new Intl.NumberFormat("ar-EG", {
                       style: "currency",
                       currency: "EGP",
                     }).format(item.price || 0)}
@@ -215,4 +371,3 @@ export default function OrderDetailsPage() {
     </div>
   );
 }
-

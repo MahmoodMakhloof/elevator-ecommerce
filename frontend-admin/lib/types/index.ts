@@ -1,5 +1,5 @@
 // User types
-export type UserRole = 'ADMIN' | 'TRADER' | 'CUSTOMER';
+export type UserRole = "ADMIN" | "TRADER" | "CUSTOMER";
 
 export interface User {
   id: string;
@@ -16,6 +16,7 @@ export interface TraderProfile {
   id: string;
   userId: string;
   companyName: string;
+  companySlug?: string;
   description?: string;
   descriptionAr?: string;
   commercialRecord?: string;
@@ -23,13 +24,19 @@ export interface TraderProfile {
   address?: string;
   city?: string;
   governorate?: string;
+  phone?: string;
   slug: string;
   rating?: number;
   totalReviews?: number;
   isActive?: boolean;
   isVerified?: boolean;
   logo?: string;
-  user: User;
+  user?: User;
+  supplierListings?: any[];
+  _count?: {
+    supplierListings?: number;
+    reviews?: number;
+  };
 }
 
 // Product types
@@ -79,8 +86,16 @@ export interface Product {
 }
 
 // Order types
-export type OrderStatus = 'PENDING' | 'CONFIRMED' | 'SHIPPED' | 'DELIVERED' | 'CANCELLED';
-export type PaymentMethod = 'CASH_ON_DELIVERY' | 'BANK_TRANSFER' | 'MOBILE_WALLET';
+export type OrderStatus =
+  | "PENDING"
+  | "CONFIRMED"
+  | "SHIPPED"
+  | "DELIVERED"
+  | "CANCELLED";
+export type PaymentMethod =
+  | "CASH_ON_DELIVERY"
+  | "BANK_TRANSFER"
+  | "MOBILE_WALLET";
 
 export interface Address {
   street: string;
@@ -98,6 +113,7 @@ export interface OrderItem {
   product: Product;
   quantity: number;
   price: number;
+  subtotal?: number; // Added for compatibility
 }
 
 export interface Order {
@@ -106,6 +122,7 @@ export interface Order {
   user: User;
   status: OrderStatus;
   paymentMethod: PaymentMethod;
+  paymentStatus?: string; // Added for compatibility
   shippingCost: number;
   total: number;
   shippingAddress: Address;
@@ -206,7 +223,13 @@ export interface Banner {
 }
 
 // BOM Pattern types
-export type BOMCategory = "DOOR" | "MACHINE" | "CONTROLLER" | "RAIL" | "CABLE" | "ACCESSORY";
+export type BOMCategory =
+  | "DOOR"
+  | "MACHINE"
+  | "CONTROLLER"
+  | "RAIL"
+  | "CABLE"
+  | "ACCESSORY";
 export type BOMUnit = "PCS" | "SET" | "M" | "KG";
 
 export interface BomPatternItem {
@@ -218,7 +241,11 @@ export interface BomPatternItem {
   quantityFormula: string;
   unit: BOMUnit;
   requiredAttributes?: Record<string, any>;
-  subcategoryRules?: any;
+  itemSelectionRules?: Array<{
+    when?: Record<string, any>;
+    default?: boolean;
+    useItemId: string;
+  }>;
   attributesFormula?: Record<string, any>;
   categoryId?: string | null;
 }
@@ -244,8 +271,23 @@ export interface ProductFilters {
   minPrice?: number;
   maxPrice?: number;
   sortBy?: string;
-  sortOrder?: 'asc' | 'desc';
+  sortOrder?: "asc" | "desc";
   isFeatured?: boolean;
   isActive?: boolean;
 }
 
+// Item types (Admin-only global items)
+export interface Item {
+  id: string;
+  name: string;
+  nameAr?: string;
+  description?: string;
+  descriptionAr?: string;
+  categoryId: string;
+  category: Category;
+  brand?: string;
+  specifications?: Record<string, any>;
+  images?: string[];
+  createdAt: string;
+  updatedAt: string;
+}

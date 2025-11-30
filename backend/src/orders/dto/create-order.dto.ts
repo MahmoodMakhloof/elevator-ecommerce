@@ -73,4 +73,41 @@ export class CreateOrderDto {
   @IsOptional()
   @IsNumber()
   depositAmount?: number;
+
+  @ApiProperty({
+    required: false,
+    description:
+      "Start payment immediately after order creation (returns iframeUrl)",
+    example: true,
+  })
+  @IsOptional()
+  startPayment?: boolean;
+
+  @ApiProperty({
+    required: false,
+    description: "Billing data for payment gateway",
+    example: {
+      firstName: "Ahmed",
+      lastName: "Hassan",
+      email: "user@example.com",
+      phone: "+201234567890",
+      address: "12 شارع التحرير",
+      city: "Cairo",
+    },
+  })
+  @IsOptional()
+  @IsObject()
+  billingData?: {
+    firstName: string;
+    lastName: string;
+    email: string;
+    phone: string;
+    address?: string;
+    city?: string;
+    apartment?: string;
+    floor?: string;
+    building?: string;
+    postalCode?: string;
+    state?: string;
+  };
 }

@@ -2,7 +2,7 @@
 
 **Status:** Ready to code NOW  
 **Timeline:** 9-12 days to production  
-**Backend:** ✅ Running (port 3000)  
+**Backend:** ✅ Running (port 4422)  
 **Frontend:** ✅ Running (port 3001)
 
 ---
@@ -241,10 +241,10 @@ npm run lint
 tail -f /path/to/logs
 
 # Test endpoint
-curl -X GET http://localhost:3000/api/v1/products
+curl -X GET http://localhost:4422/api/v1/products
 
 # View Swagger API docs
-open http://localhost:3000/api-docs
+open http://localhost:4422/api-docs
 ```
 
 ### Git Commands
@@ -330,7 +330,7 @@ npm run dev
 ### API Base URL
 
 ```
-Development: http://localhost:3000/api/v1
+Development: http://localhost:4422/api/v1
 Production: https://api.yourdomain.com/api/v1 (set in .env)
 ```
 

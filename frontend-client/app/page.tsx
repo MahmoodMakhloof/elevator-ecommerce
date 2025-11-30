@@ -1,6 +1,8 @@
+export const dynamic = "force-dynamic";
+
 import { HomeContent } from "@/components/home/HomeContent";
 import { fetchFromApi } from "@/lib/api/server";
-import type { Product, TraderProfile } from "@/lib/types";
+import type { Item, TraderProfile } from "@/lib/types";
 
 interface BannerData {
   id: string;
@@ -11,18 +13,21 @@ interface BannerData {
 }
 
 async function getData() {
-  const [bannersResponse, productsResponse, tradersResponse] = await Promise.all([
-    fetchFromApi<{ data?: BannerData[] } | BannerData[]>("/banners"),
-    fetchFromApi<{ data: Product[] }>("/products?isFeatured=true&limit=6"),
-    fetchFromApi<{ data: TraderProfile[] }>("/traders?isFeatured=true&limit=4")
-  ]);
+  const [bannersResponse, productsResponse, tradersResponse] =
+    await Promise.all([
+      fetchFromApi<{ data?: BannerData[] } | BannerData[]>("/banners"),
+      fetchFromApi<{ data: Item[] }>("/client/items?limit=6"),
+      fetchFromApi<TraderProfile[]>("/traders"),
+    ]);
 
   return {
     banners: Array.isArray(bannersResponse)
       ? bannersResponse
       : bannersResponse.data ?? [],
-    featuredProducts: productsResponse.data ?? [],
-    featuredTraders: tradersResponse.data ?? []
+    featuredItems: productsResponse.data ?? [],
+    featuredTraders: Array.isArray(tradersResponse)
+      ? tradersResponse.slice(0, 4)
+      : [],
   };
 }
 
@@ -32,9 +37,8 @@ export default async function HomePage() {
   return (
     <HomeContent
       banners={data.banners}
-      featuredProducts={data.featuredProducts}
+      featuredItems={data.featuredItems}
       featuredTraders={data.featuredTraders}
     />
   );
 }
-

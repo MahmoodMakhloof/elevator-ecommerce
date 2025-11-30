@@ -2,7 +2,7 @@
 
 ## Current Status: November 17, 2025
 
-**Backend:** ✅ Running on port 3000  
+**Backend:** ✅ Running on port 4422  
 **Frontend:** ✅ Running on port 3001  
 **Database:** ✅ Connected
 
@@ -716,7 +716,7 @@ describe("ProductCard", () => {
 DATABASE_URL="mysql://user:pass@db-host:3306/elevator_prod"
 JWT_SECRET="long-random-secret-key"
 JWT_EXPIRE="7d"
-PORT=3000
+PORT=4422
 NODE_ENV="production"
 CORS_ORIGIN="https://yourdomain.com"
 CLOUDINARY_CLOUD_NAME="your-cloud"

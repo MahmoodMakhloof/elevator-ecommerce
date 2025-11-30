@@ -45,16 +45,21 @@ export default function LoginPage() {
     try {
       await login(data.email, data.password);
 
+      // Small delay to ensure Zustand persist middleware completes
+      await new Promise((resolve) => setTimeout(resolve, 100));
+
       const { user: loggedInUser } = useAuthStore.getState();
+
+      if (loggedInUser?.role !== "TRADER") {
+        toast.error("Only traders can access this dashboard");
+        useAuthStore.getState().logout();
+        return;
+      }
+
       toast.success(`Welcome back, ${loggedInUser?.name || "User"}!`);
 
-      if (loggedInUser?.role === "TRADER") {
-        router.push("/dashboard");
-      } else {
-        router.push("/login");
-        toast.error("Only traders can access this dashboard");
-      }
-      router.refresh();
+      // Force a hard navigation to ensure fresh state
+      window.location.href = "/dashboard";
     } catch (err: unknown) {
       const errorMessage =
         err instanceof Error ? err.message : "Login failed. Please try again.";
@@ -123,7 +128,9 @@ export default function LoginPage() {
           </form>
 
           <div className="mt-6 text-center text-sm">
-            <span className="text-muted-foreground">Don't have an account? </span>
+            <span className="text-muted-foreground">
+              Don't have an account?{" "}
+            </span>
             <Link
               href="/register"
               className="text-primary hover:underline font-medium"
@@ -136,4 +143,3 @@ export default function LoginPage() {
     </div>
   );
 }
-

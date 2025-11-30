@@ -1,3 +1,5 @@
+export const dynamic = "force-dynamic";
+
 import Link from "next/link";
 import { fetchFromApi } from "@/lib/api/server";
 import type { Category } from "@/lib/types";
@@ -33,10 +35,10 @@ export default async function CategoriesPage() {
                   </p>
                 </div>
                 <Link
-                  href={`/products?category=${category.id}`}
+                  href={`/items?category=${category.id}`}
                   className="text-sm font-medium text-primary"
                 >
-                  View products →
+                  View items →
                 </Link>
               </div>
 
@@ -45,7 +47,7 @@ export default async function CategoriesPage() {
                   {category.children.map((child) => (
                     <Link
                       key={child.id}
-                      href={`/products?subcategory=${child.id}`}
+                      href={`/items?subcategory=${child.id}`}
                       className="rounded-full border border-border px-3 py-1 text-xs text-muted-foreground hover:border-primary hover:text-primary"
                     >
                       {child.name}

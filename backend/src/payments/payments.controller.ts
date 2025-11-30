@@ -1,20 +1,126 @@
-import { Controller, Post, Body, UseGuards } from "@nestjs/common";
+import {
+  Controller,
+  Post,
+  Body,
+  UseGuards,
+  Get,
+  Param,
+  Req,
+  Query,
+  Res,
+  BadRequestException,
+  ForbiddenException,
+  NotFoundException,
+} from "@nestjs/common";
+import { Response } from "express";
 import { ApiTags, ApiBearerAuth, ApiOperation } from "@nestjs/swagger";
 import { PaymentsService } from "./payments.service";
 import { CreatePaymentDto } from "./dto/create-payment.dto";
 import { JwtAuthGuard } from "../common/guards/jwt-auth.guard";
+import { RolesGuard } from "../common/guards/roles.guard";
+import { Roles } from "../common/decorators/roles.decorator";
 
 @ApiTags("payments")
 @Controller("payments")
 export class PaymentsController {
   constructor(private readonly paymentsService: PaymentsService) {}
 
-  @Post("create-intent")
+  @Post("create")
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
-  @ApiOperation({ summary: "Create payment intent (Stripe or mock)" })
-  async createIntent(@Body() dto: CreatePaymentDto) {
-    const currency = dto.currency || "EGP";
-    return this.paymentsService.createPaymentIntent(dto.amount, currency);
+  @ApiOperation({
+    summary: "Create payment via Paymob (handles deposit automatically)",
+  })
+  async createPayment(@Req() req: any, @Body() body: any) {
+    const userId = req.user?.id;
+    const { orderId, billingData } = body;
+
+    return this.paymentsService.createOrderWithPayment({
+      userId,
+      orderId,
+      billingData,
+    });
+  }
+
+  @Get(":id")
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "Get payment by ID" })
+  async getPayment(@Param("id") id: string) {
+    return this.paymentsService.getPayment(id);
+  }
+
+  @Get()
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "List payments (role-based filtering)" })
+  async listPayments(@Req() req: any) {
+    const userId = req.user?.id;
+    const userRole = req.user?.role;
+    return this.paymentsService.listPayments(userId, userRole);
+  }
+
+  @Get("paymob-health")
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "Run Paymob health check (auth→order→key)" })
+  async paymobHealth() {
+    return this.paymentsService.runPaymobHealthCheck();
+  }
+
+  @Get("paymob-diagnose")
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "Diagnose Paymob configuration and test flow" })
+  async paymobDiagnose() {
+    return this.paymentsService.diagnosePaymobConfig();
+  }
+
+  @Get("paymob-verify")
+  @ApiOperation({ summary: "Verify Paymob return (HMAC + update payment)" })
+  async paymobVerify(@Query() query: any) {
+    return this.paymentsService.verifyPaymobReturn(query);
+  }
+
+  @Get("callback/paymob")
+  @ApiOperation({
+    summary: "Handle Paymob browser redirect and forward to frontend",
+  })
+  async paymobCallbackGet(@Req() req: any, @Res() res: Response) {
+    const frontendUrl = process.env.FRONTEND_URL || "http://localhost:3001";
+    const search = new URLSearchParams(req.query || {}).toString();
+    const redirectUrl = `${frontendUrl}/checkout/complete${search ? `?${search}` : ""}`;
+    return res.redirect(302, redirectUrl);
+  }
+
+  @Post("retry/:orderId")
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary: "Retry payment for a failed or pending order",
+  })
+  async retryPayment(
+    @Param("orderId") orderId: string,
+    @Req() req: any,
+    @Body() body: { billingData: any }
+  ) {
+    const userId = req.user?.id;
+    return this.paymentsService.retryPayment({
+      orderId,
+      userId,
+      billingData: body.billingData,
+    });
+  }
+
+  @Get("analytics")
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles("ADMIN")
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary: "Get payment analytics for admin dashboard",
+  })
+  async getAnalytics(@Query() query: { days?: string }) {
+    const days = query.days ? parseInt(query.days) : 30;
+    return this.paymentsService.getPaymentAnalytics({ days });
   }
 }

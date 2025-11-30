@@ -1,0 +1,171 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { useParams, useRouter } from "next/navigation";
+import Image from "next/image";
+import Link from "next/link";
+import { Item } from "@/lib/types";
+import { apiClient } from "@/lib/api/client";
+import { Card, CardContent } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Skeleton } from "@/components/ui/skeleton";
+import { useCartStore } from "@/lib/store/cart.store";
+import { useFavoritesStore } from "@/lib/store/favorites.store";
+import { formatCurrency } from "@/lib/utils";
+import { toast } from "react-hot-toast";
+import { Heart, ArrowLeft, ShoppingCart } from "lucide-react";
+
+export default function ItemDetailsPage() {
+  const params = useParams<{ id: string }>();
+  const router = useRouter();
+  const [item, setItem] = useState<Item | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [activeImage, setActiveImage] = useState(0);
+  const { addItem } = useCartStore();
+  const { isFavorite, toggleFavorite } = useFavoritesStore();
+
+  useEffect(() => {
+    const loadItem = async () => {
+      setLoading(true);
+      try {
+        const data = await apiClient.getItem(params.id);
+        setItem(data);
+      } catch {
+        toast.error("Item not found");
+        router.push("/items");
+      } finally {
+        setLoading(false);
+      }
+    };
+    loadItem();
+  }, [params.id, router]);
+
+  const handleAddToCart = () => {
+    if (!item) return;
+    const price = item.finalPrice || 0;
+    addItem(item, 1, undefined, price);
+    toast.success("Added to cart");
+  };
+
+  const handleFavorite = async () => {
+    if (!item) return;
+    const added = await toggleFavorite(item.id);
+    toast.success(added ? "Added to favorites" : "Removed from favorites");
+  };
+
+  if (loading || !item) {
+    return (
+      <div className="grid gap-8 md:grid-cols-2">
+        <Skeleton className="h-[420px] rounded-3xl" />
+        <Skeleton className="h-[420px] rounded-3xl" />
+      </div>
+    );
+  }
+
+  const images: string[] =
+    Array.isArray(item.images) && item.images.length
+      ? (item.images as string[])
+      : ["/placeholder-product.svg"];
+
+  return (
+    <div className="space-y-8">
+      <Button variant="ghost" className="gap-2" asChild>
+        <Link href="/items">
+          <ArrowLeft className="h-4 w-4" />
+          Back to items
+        </Link>
+      </Button>
+
+      <div className="grid gap-8 md:grid-cols-2">
+        <div className="space-y-4">
+          <div className="relative h-[420px] w-full overflow-hidden rounded-3xl border border-border bg-white">
+            <Image
+              src={images[activeImage]}
+              alt={item.name}
+              fill
+              className="object-contain p-6"
+            />
+            <button
+              className="absolute right-6 top-6 rounded-full bg-white/90 p-2 text-primary shadow"
+              onClick={handleFavorite}
+              aria-label="Toggle favorite"
+            >
+              <Heart
+                className={`h-5 w-5 ${
+                  isFavorite(item.id) ? "fill-red-500 text-red-500" : ""
+                }`}
+              />
+            </button>
+            {item.brand && (
+              <Badge className="absolute left-6 top-6">{item.brand}</Badge>
+            )}
+          </div>
+          <div className="grid grid-cols-4 gap-2">
+            {images.map((img, index) => (
+              <button
+                key={img + index}
+                className={`relative h-20 overflow-hidden rounded-xl border ${
+                  index === activeImage ? "border-primary" : "border-border"
+                }`}
+                onClick={() => setActiveImage(index)}
+              >
+                <Image
+                  src={img}
+                  alt={`${item.name} ${index + 1}`}
+                  fill
+                  className="object-cover"
+                />
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <Card className="border border-border/70">
+          <CardContent className="space-y-5 p-6">
+            <div>
+              <h1 className="text-3xl font-bold">{item.name}</h1>
+              <p className="text-sm text-muted-foreground">
+                {item.category?.name}
+              </p>
+            </div>
+
+            <p className="text-4xl font-semibold text-primary">
+              {formatCurrency(item.finalPrice || 0)}
+            </p>
+
+            <p className="text-sm text-muted-foreground whitespace-pre-line">
+              {item.description}
+            </p>
+
+            <div className="grid gap-3 rounded-2xl border border-border/70 p-4 text-sm">
+              <div className="flex items-center justify-between">
+                <span>Category</span>
+                <span className="font-medium">{item.category?.name}</span>
+              </div>
+              {item.brand && (
+                <div className="flex items-center justify-between">
+                  <span>Brand</span>
+                  <span className="font-medium">{item.brand}</span>
+                </div>
+              )}
+            </div>
+
+            <div className="flex flex-wrap gap-3">
+              <Button
+                size="lg"
+                className="flex-1 gap-2"
+                onClick={handleAddToCart}
+                disabled={!item.stockAvailability?.isAvailable}
+              >
+                <ShoppingCart className="h-5 w-5" />
+                Add to cart
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+    </div>
+  );
+}
+

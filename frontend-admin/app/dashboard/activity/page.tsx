@@ -80,7 +80,7 @@ export default function ActivityPage() {
       case "order":
         return `/dashboard/orders/${activity.entityId}`;
       case "product":
-        return `/dashboard/products/${activity.entityId}`;
+        return `/dashboard/items/${activity.entityId}`;
       case "user":
         return `/dashboard/users/${activity.entityId}`;
       case "trader":
@@ -147,7 +147,7 @@ export default function ActivityPage() {
               <SelectContent>
                 <SelectItem value="all">All Types</SelectItem>
                 <SelectItem value="order">Orders</SelectItem>
-                <SelectItem value="product">Products</SelectItem>
+                <SelectItem value="product">Items</SelectItem>
                 <SelectItem value="user">Users</SelectItem>
                 <SelectItem value="trader">Traders</SelectItem>
                 <SelectItem value="category">Categories</SelectItem>

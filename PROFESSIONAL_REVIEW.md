@@ -488,7 +488,7 @@ const t = (key: string): string => {
    ```bash
    cd backend
    npm run start:dev
-   # Visit http://localhost:3000/api-docs for Swagger UI
+   # Visit http://localhost:4422/api-docs for Swagger UI
    ```
 
 2. **Frontend Setup:**
