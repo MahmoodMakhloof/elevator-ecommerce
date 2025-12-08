@@ -462,3 +462,77 @@ sudo certbot renew --dry-run
 ---
 
 **Ready for Production** 🚀 | **Scalable Architecture** 📈 | **Egypt Market** 🇪🇬
+
+## VPS Deployment (Docker Compose)
+
+This section covers deploying to a Linux VPS using Docker Compose.
+
+### Prerequisites (on VPS)
+
+- Ubuntu 20.04+ (or compatible)
+- Docker and Docker Compose installed
+- Port 80 and 443 open to the server
+- A DNS record pointing your domains to the VPS public IP
+
+### Quick steps
+
+1. **Setup VPS:**
+   On the VPS, run the setup script (interactive):
+   ```bash
+   sudo bash vps-setup.sh
+   ```
+
+2. **Clone Repository:**
+   Clone repository to the target directory (example uses `/var/www/elevator-ecommerce`):
+   ```bash
+   cd /var/www
+   sudo git clone <your-repo-url> elevator-ecommerce
+   sudo chown -R $USER:$USER elevator-ecommerce
+   ```
+
+3. **Configure Environment:**
+   Copy `.env.production.example` to `.env.production` and fill values:
+   ```bash
+   cp .env.production.example .env.production
+   # edit .env.production -- set DB and secrets
+   ```
+
+4. **Nginx Configuration:**
+   Ensure `nginx/conf.d/elevator.conf` has your domain names and cert paths.
+
+5. **Start Services:**
+   ```bash
+   docker compose up -d --build
+   ```
+
+6. **Run Migrations:**
+   ```bash
+   docker compose exec -T backend npm run prisma:migrate:deploy
+   ```
+
+7. **Verify Logs:**
+   ```bash
+   docker compose logs -f backend
+   ```
+
+### GitHub Actions setup
+
+Add these secrets to the repository (Settings → Secrets):
+
+- `VPS_HOST` (IP or hostname of VPS)
+- `VPS_USER` (ssh username)
+- `VPS_SSH_KEY` (private key for SSH login)
+- `VPS_SSH_PORT` (optional, default 22)
+- `VPS_DIR` (path to repo on VPS, e.g. `/var/www/elevator-ecommerce`)
+
+The workflow `deploy-vps.yml` will:
+- Checkout the repo on CI
+- SSH into the VPS
+- Pull latest changes, then run `docker compose up -d --build`
+
+### Notes & Troubleshooting
+
+- If you use `docker compose` plugin (v2) the command `docker compose up` is used. If not, you may need `docker-compose` instead.
+- For Let's Encrypt certs, run certbot on the VPS and ensure `/etc/letsencrypt` is mounted into the nginx container or referenced by your nginx config.
+- If frontends are Next.js, the included Dockerfiles produce production builds.
+
