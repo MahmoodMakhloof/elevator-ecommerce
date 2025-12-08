@@ -16,6 +16,11 @@ const nextConfig: NextConfig = {
         port: "4422",
         pathname: "/uploads/**",
       },
+      {
+        protocol: "https",
+        hostname: "api.montralifts.com",
+        pathname: "/uploads/**",
+      },
     ],
     // Disable image optimization in development to allow localhost images
     unoptimized: process.env.NODE_ENV === "development",
