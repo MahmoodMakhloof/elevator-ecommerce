@@ -45,15 +45,7 @@ export const useAuthStore = create<AuthState>()(
             password,
           })) as AuthResponse;
 
-          const userData: User = {
-            id: response.id,
-            email: response.email,
-            name: response.name,
-            phone: (response as any).phone || "",
-            role: response.role,
-            createdAt: "",
-            updatedAt: "",
-          };
+          const userData: User = response.user;
 
           // Save to localStorage for API client
           if (typeof window !== "undefined") {
@@ -77,15 +69,7 @@ export const useAuthStore = create<AuthState>()(
         try {
           const response = (await apiClient.registerTrader(data)) as AuthResponse;
 
-          const userData: User = {
-            id: response.id,
-            email: response.email,
-            name: response.name,
-            phone: data.phone,
-            role: response.role,
-            createdAt: "",
-            updatedAt: "",
-          };
+          const userData: User = response.user;
 
           // Save to localStorage for API client
           if (typeof window !== "undefined") {

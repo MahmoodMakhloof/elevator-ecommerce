@@ -62,7 +62,9 @@ function CheckoutPayContent() {
 
 export default function CheckoutPayPage() {
   return (
-    <Suspense fallback={<div className="mx-auto max-w-5xl py-8">Loading...</div>}>
+    <Suspense
+      fallback={<div className="mx-auto max-w-5xl py-8">Loading...</div>}
+    >
       <CheckoutPayContent />
     </Suspense>
   );

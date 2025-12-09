@@ -1,5 +1,160 @@
-// Re-export types from shared
-export * from "../../../shared/types";
+// User types
+export type UserRole = "ADMIN" | "TRADER" | "CUSTOMER";
+
+export interface User {
+  id: string;
+  email: string;
+  name: string;
+  phone?: string;
+  role: UserRole;
+  createdAt?: string;
+  updatedAt?: string;
+  isActive?: boolean;
+}
+
+export interface TraderProfile {
+  id: string;
+  userId: string;
+  user?: User;
+  companyName: string;
+  companyNameAr?: string;
+  taxNumber?: string;
+  commercialRegister?: string;
+  address?: string;
+  city?: string;
+  governorate?: string;
+  phone: string;
+  whatsapp?: string;
+  bankName?: string;
+  bankAccountNumber?: string;
+  isVerified: boolean;
+  verifiedAt?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+// Category types
+export interface Category {
+  id: string;
+  name: string;
+  nameAr?: string;
+  description?: string;
+  parentId?: string;
+  parent?: Category;
+  children?: Category[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+// Item types
+export interface Item {
+  id: string;
+  name: string;
+  nameAr?: string;
+  description?: string;
+  descriptionAr?: string;
+  categoryId: string;
+  category?: Category;
+  brand?: string;
+  brandAr?: string;
+  specifications?: Record<string, any>;
+  images?: string[];
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+  finalPrice?: number;
+  stockAvailability?: {
+    totalStock: number;
+    lowestLeadTime: number;
+    isAvailable: boolean;
+  };
+}
+
+// Order types
+export type OrderStatus =
+  | "PENDING"
+  | "CONFIRMED"
+  | "SHIPPED"
+  | "DELIVERED"
+  | "CANCELLED";
+
+export type PaymentMethod =
+  | "CASH_ON_DELIVERY"
+  | "BANK_TRANSFER"
+  | "MOBILE_WALLET";
+
+export interface Address {
+  street: string;
+  city: string;
+  governorate: string;
+  zipCode?: string;
+  phone: string;
+  name: string;
+}
+
+export interface OrderItem {
+  id: string;
+  orderId: string;
+  itemId: string;
+  item: Item;
+  quantity: number;
+  price: number;
+  subtotal: number;
+}
+
+export interface Order {
+  id: string;
+  userId: string;
+  user: User;
+  traderId?: string;
+  status: OrderStatus;
+  paymentMethod: PaymentMethod;
+  shippingCost: number;
+  total: number;
+  shippingAddress: Address;
+  billingAddress?: Address;
+  notes?: string;
+  items: OrderItem[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+// API Error type
+export interface ApiError {
+  message: string;
+  statusCode: number;
+  error?: string;
+}
+
+// Auth types
+export interface LoginDto {
+  email: string;
+  password: string;
+}
+
+export interface RegisterDto {
+  email: string;
+  password: string;
+  name: string;
+  phone: string;
+}
+
+export interface RegisterTraderDto extends RegisterDto {
+  companyName: string;
+  companyNameAr?: string;
+  taxNumber?: string;
+  commercialRegister?: string;
+  address?: string;
+  city?: string;
+  governorate?: string;
+  whatsapp?: string;
+}
+
+export interface AuthResponse {
+  token: string;
+  user: User;
+  traderProfile?: TraderProfile;
+}
 
 // Supplier Listing types
 export interface SupplierListing {
@@ -24,26 +179,5 @@ export interface SupplierListing {
     };
     brand?: string;
     images?: string[];
-  };
-}
-
-// Item types (from client API)
-export interface Item {
-  id: string;
-  name: string;
-  nameAr?: string;
-  description?: string;
-  category: {
-    id: string;
-    name: string;
-  };
-  brand?: string;
-  specifications?: Record<string, any>;
-  images?: string[];
-  finalPrice: number;
-  stockAvailability: {
-    totalStock: number;
-    lowestLeadTime: number;
-    isAvailable: boolean;
   };
 }

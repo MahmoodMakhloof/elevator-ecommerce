@@ -74,7 +74,9 @@ function CheckoutCompleteContent() {
 
 export default function CheckoutCompletePage() {
   return (
-    <Suspense fallback={<div className="mx-auto max-w-lg py-10">Loading...</div>}>
+    <Suspense
+      fallback={<div className="mx-auto max-w-lg py-10">Loading...</div>}
+    >
       <CheckoutCompleteContent />
     </Suspense>
   );

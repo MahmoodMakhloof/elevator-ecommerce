@@ -38,7 +38,9 @@ export function CategorySelect({
         </SelectItem>
         {includeSubcategories &&
           category.children &&
-          category.children.map((child: Category) => renderCategory(child, level + 1))}
+          category.children.map((child: Category) =>
+            renderCategory(child, level + 1)
+          )}
       </div>
     );
   };
@@ -54,4 +56,3 @@ export function CategorySelect({
     </Select>
   );
 }
-
