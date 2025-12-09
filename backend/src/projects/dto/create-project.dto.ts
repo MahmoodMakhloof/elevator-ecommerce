@@ -10,13 +10,34 @@ import {
   ValidateNested,
 } from "class-validator";
 import { Type } from "class-transformer";
-import {
-  DoorType,
-  OriginPreference,
-  MachineType,
-  ControlType,
-  CabinType,
-} from "@prisma/client";
+
+// Local enums to avoid Prisma Client issues in Docker
+export enum DoorTypeEnum {
+  SEMI_AUTOMATIC = "SEMI_AUTOMATIC",
+  AUTOMATIC = "AUTOMATIC",
+}
+
+export enum OriginPreferenceEnum {
+  LOCAL = "LOCAL",
+  IMPORTED = "IMPORTED",
+  ANY = "ANY",
+}
+
+export enum MachineTypeEnum {
+  GEARED = "GEARED",
+  GEARLESS = "GEARLESS",
+}
+
+export enum ControlTypeEnum {
+  PLC = "PLC",
+  MICROPROCESSOR = "MICROPROCESSOR",
+}
+
+export enum CabinTypeEnum {
+  STAINLESS = "STAINLESS",
+  WOOD = "WOOD",
+  CUSTOM = "CUSTOM",
+}
 
 export class CreateProjectSpecificationDto {
   @ApiProperty({ example: 1000 })
@@ -34,27 +55,27 @@ export class CreateProjectSpecificationDto {
   @Min(2)
   stops: number;
 
-  @ApiProperty({ enum: DoorType })
-  @IsEnum(DoorType)
-  doorType: DoorType;
+  @ApiProperty({ enum: DoorTypeEnum })
+  @IsEnum(DoorTypeEnum)
+  doorType: string;
 
-  @ApiPropertyOptional({ enum: OriginPreference })
+  @ApiPropertyOptional({ enum: OriginPreferenceEnum })
   @IsOptional()
-  @IsEnum(OriginPreference)
-  doorOriginPreference?: OriginPreference;
+  @IsEnum(OriginPreferenceEnum)
+  doorOriginPreference?: string;
 
-  @ApiProperty({ enum: MachineType })
-  @IsEnum(MachineType)
-  machineType: MachineType;
+  @ApiProperty({ enum: MachineTypeEnum })
+  @IsEnum(MachineTypeEnum)
+  machineType: string;
 
-  @ApiPropertyOptional({ enum: OriginPreference })
+  @ApiPropertyOptional({ enum: OriginPreferenceEnum })
   @IsOptional()
-  @IsEnum(OriginPreference)
-  machineOriginPreference?: OriginPreference;
+  @IsEnum(OriginPreferenceEnum)
+  machineOriginPreference?: string;
 
-  @ApiProperty({ enum: ControlType })
-  @IsEnum(ControlType)
-  controlType: ControlType;
+  @ApiProperty({ enum: ControlTypeEnum })
+  @IsEnum(ControlTypeEnum)
+  controlType: string;
 
   @ApiPropertyOptional({
     type: [String],
@@ -65,10 +86,10 @@ export class CreateProjectSpecificationDto {
   @IsString({ each: true })
   features?: string[];
 
-  @ApiPropertyOptional({ enum: CabinType })
+  @ApiPropertyOptional({ enum: CabinTypeEnum })
   @IsOptional()
-  @IsEnum(CabinType)
-  cabinType?: CabinType;
+  @IsEnum(CabinTypeEnum)
+  cabinType?: string;
 
   @ApiPropertyOptional()
   @IsOptional()

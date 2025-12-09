@@ -52,6 +52,11 @@ export class OrdersController {
     @Body() dto: UpdateOrderStatusDto,
     @CurrentUser() user: any
   ) {
-    return this.ordersService.updateStatus(id, dto.status as any, user.id, user.role);
+    return this.ordersService.updateStatus(
+      id,
+      dto.status as any,
+      user.id,
+      user.role
+    );
   }
 }
