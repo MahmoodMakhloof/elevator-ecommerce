@@ -67,7 +67,9 @@ export const useAuthStore = create<AuthState>()(
       registerTrader: async (data) => {
         set({ isLoading: true });
         try {
-          const response = (await apiClient.registerTrader(data)) as AuthResponse;
+          const response = (await apiClient.registerTrader(
+            data
+          )) as AuthResponse;
 
           const userData: User = response.user;
 
@@ -119,7 +121,10 @@ export const useAuthStore = create<AuthState>()(
         }
 
         // Ensure token is in localStorage for API client
-        if (typeof window !== "undefined" && token !== localStorage.getItem("token")) {
+        if (
+          typeof window !== "undefined" &&
+          token !== localStorage.getItem("token")
+        ) {
           localStorage.setItem("token", token);
         }
 
@@ -150,7 +155,10 @@ export const useAuthStore = create<AuthState>()(
     }),
     {
       name: "auth-storage",
-      storage: createJSONStorage(() => (typeof window !== "undefined" ? localStorage : undefined) as Storage),
+      storage: createJSONStorage(
+        () =>
+          (typeof window !== "undefined" ? localStorage : undefined) as Storage
+      ),
       partialize: (state) => ({
         user: state.user,
         token: state.token,
@@ -165,4 +173,3 @@ export const useAuthStore = create<AuthState>()(
     }
   )
 );
-

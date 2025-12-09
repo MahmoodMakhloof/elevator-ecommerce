@@ -9,7 +9,12 @@ import {
 } from "class-validator";
 import { ApiProperty } from "@nestjs/swagger";
 import { Type } from "class-transformer";
-import { PaymentMethod } from "@prisma/client";
+
+// Define enum locally to avoid Prisma Client issues in Docker
+export enum PaymentMethodEnum {
+  CASH_ON_DELIVERY = "CASH_ON_DELIVERY",
+  PAYMOB = "PAYMOB",
+}
 
 class OrderItemDto {
   @ApiProperty({ example: "uuid-here", description: "Item ID" })
@@ -29,8 +34,8 @@ export class CreateOrderDto {
   items: OrderItemDto[];
 
   @ApiProperty({ example: "CASH_ON_DELIVERY" })
-  @IsEnum(PaymentMethod)
-  paymentMethod: PaymentMethod;
+  @IsEnum(PaymentMethodEnum)
+  paymentMethod: string;
 
   @ApiProperty({ example: 50, required: false })
   @IsOptional()
