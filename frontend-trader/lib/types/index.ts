@@ -2,7 +2,15 @@
 export * from "../../../shared/types";
 
 // Explicitly re-export commonly used types to ensure they're available
-export type { User, Order, OrderItem, Item, Category, TraderProfile } from "../../../shared/types";
+export type {
+  User,
+  Order,
+  OrderItem,
+  Item,
+  Category,
+  TraderProfile,
+  ApiError,
+} from "../../../shared/types";
 
 // Supplier Listing types
 export interface SupplierListing {
@@ -50,4 +58,3 @@ export interface Item {
     isAvailable: boolean;
   };
 }
-

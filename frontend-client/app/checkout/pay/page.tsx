@@ -1,11 +1,11 @@
 "use client";
 
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, Suspense } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import Image from "next/image";
 
-export default function CheckoutPayPage() {
+function CheckoutPayContent() {
   const params = useSearchParams();
   const router = useRouter();
   const iframeUrl = useMemo(() => {
@@ -57,5 +57,13 @@ export default function CheckoutPayPage() {
         </CardContent>
       </Card>
     </div>
+  );
+}
+
+export default function CheckoutPayPage() {
+  return (
+    <Suspense fallback={<div className="mx-auto max-w-5xl py-8">Loading...</div>}>
+      <CheckoutPayContent />
+    </Suspense>
   );
 }

@@ -1,12 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, Suspense } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { CheckCircle2, XCircle } from "lucide-react";
 
-export default function CheckoutCompletePage() {
+function CheckoutCompleteContent() {
   const params = useSearchParams();
   const router = useRouter();
   const [result, setResult] = useState<{
@@ -69,5 +69,13 @@ export default function CheckoutCompletePage() {
         </CardContent>
       </Card>
     </div>
+  );
+}
+
+export default function CheckoutCompletePage() {
+  return (
+    <Suspense fallback={<div className="mx-auto max-w-lg py-10">Loading...</div>}>
+      <CheckoutCompleteContent />
+    </Suspense>
   );
 }

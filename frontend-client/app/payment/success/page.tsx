@@ -1,8 +1,9 @@
 "use client";
 
 import { useSearchParams } from "next/navigation";
+import { Suspense } from "react";
 
-export default function PaymentSuccessPage() {
+function PaymentSuccessContent() {
   const search = useSearchParams();
   const payment = search.get("payment");
 
@@ -14,5 +15,13 @@ export default function PaymentSuccessPage() {
       <p className="text-gray-700">رقم عملية الدفع: {payment || "غير متوفر"}</p>
       <p className="text-gray-600 mt-4">شكراً لتعاملك معنا.</p>
     </div>
+  );
+}
+
+export default function PaymentSuccessPage() {
+  return (
+    <Suspense fallback={<div>Loading...</div>}>
+      <PaymentSuccessContent />
+    </Suspense>
   );
 }

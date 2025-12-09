@@ -79,8 +79,8 @@ export default function OrderDetailsPage() {
       }
 
       const billingData = {
-        firstName: user.firstName || "Customer",
-        lastName: user.lastName || "User", // Provide default to avoid blank
+        firstName: user.name?.split(" ")[0] || "Customer",
+        lastName: user.name?.split(" ").slice(1).join(" ") || "User", // Provide default to avoid blank
         email: user.email,
         phone: normalizedPhone,
         address: shippingAddr,

@@ -1,8 +1,9 @@
 "use client";
 
 import { useSearchParams } from "next/navigation";
+import { Suspense } from "react";
 
-export default function PaymentFailedPage() {
+function PaymentFailedContent() {
   const search = useSearchParams();
   const payment = search.get("payment");
 
@@ -14,5 +15,13 @@ export default function PaymentFailedPage() {
         برجاء إعادة المحاولة أو استخدام طريقة دفع أخرى.
       </p>
     </div>
+  );
+}
+
+export default function PaymentFailedPage() {
+  return (
+    <Suspense fallback={<div>Loading...</div>}>
+      <PaymentFailedContent />
+    </Suspense>
   );
 }
