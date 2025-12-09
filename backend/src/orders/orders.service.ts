@@ -115,7 +115,7 @@ export class OrdersService {
         orderNumber,
         userId,
         traderId: selectedSupplierId,
-        paymentMethod: dto.paymentMethod,
+        paymentMethod: dto.paymentMethod as any, // Cast to any for Prisma compatibility
         shippingAddress: dto.shippingAddress,
         billingAddress: dto.billingAddress,
         notes: dto.notes,
@@ -226,7 +226,7 @@ export class OrdersService {
 
     // Create notifications
     try {
-      const userName = order.user?.name || "Customer";
+      const userName = (order as any).user?.name || "Customer";
       await this.notificationsService.notifyOrderCreated(
         order.id,
         order.orderNumber,
@@ -239,7 +239,7 @@ export class OrdersService {
 
     // Log activity
     try {
-      const itemsCount = order.orderItems?.length || 0;
+      const itemsCount = (order as any).orderItems?.length || 0;
       await this.activityLogsService.logOrderCreated(
         order.id,
         userId,
@@ -257,10 +257,10 @@ export class OrdersService {
     if (dto.startPayment && dto.paymentMethod !== "CASH_ON_DELIVERY") {
       try {
         const billingData = dto.billingData || {
-          firstName: order.user?.name?.split(" ")[0] || "Customer",
-          lastName: order.user?.name?.split(" ").slice(1).join(" ") || "",
-          email: order.user?.email || "",
-          phone: order.user?.phone || "",
+          firstName: (order as any).user?.name?.split(" ")[0] || "Customer",
+          lastName: (order as any).user?.name?.split(" ").slice(1).join(" ") || "",
+          email: (order as any).user?.email || "",
+          phone: (order as any).user?.phone || "",
           address: dto.shippingAddress?.street || "N/A",
           city: dto.shippingAddress?.city || "Cairo",
         };
