@@ -258,7 +258,8 @@ export class OrdersService {
       try {
         const billingData = dto.billingData || {
           firstName: (order as any).user?.name?.split(" ")[0] || "Customer",
-          lastName: (order as any).user?.name?.split(" ").slice(1).join(" ") || "",
+          lastName:
+            (order as any).user?.name?.split(" ").slice(1).join(" ") || "",
           email: (order as any).user?.email || "",
           phone: (order as any).user?.phone || "",
           address: dto.shippingAddress?.street || "N/A",
