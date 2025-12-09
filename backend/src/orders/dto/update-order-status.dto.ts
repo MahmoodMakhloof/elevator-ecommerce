@@ -1,16 +1,23 @@
 import { IsEnum } from "class-validator";
 import { ApiProperty } from "@nestjs/swagger";
-import { OrderStatus } from "@prisma/client";
+
+export enum OrderStatusEnum {
+  PENDING = "PENDING",
+  CONFIRMED = "CONFIRMED",
+  SHIPPED = "SHIPPED",
+  DELIVERED = "DELIVERED",
+  CANCELLED = "CANCELLED",
+}
 
 export class UpdateOrderStatusDto {
   @ApiProperty({
-    enum: OrderStatus,
+    enum: OrderStatusEnum,
     description: "New order status",
     example: "CONFIRMED",
   })
-  @IsEnum(OrderStatus, {
+  @IsEnum(OrderStatusEnum, {
     message:
       "Status must be one of: PENDING, CONFIRMED, SHIPPED, DELIVERED, CANCELLED",
   })
-  status: OrderStatus;
+  status: string;
 }
