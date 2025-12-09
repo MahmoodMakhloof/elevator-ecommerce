@@ -8,7 +8,24 @@ import {
   IsEnum,
   IsArray,
 } from "class-validator";
-import { BOMCategory, BOMUnit } from "@prisma/client";
+
+export enum BOMCategoryEnum {
+  DOOR_SYSTEM = "DOOR_SYSTEM",
+  MACHINE = "MACHINE",
+  CABIN = "CABIN",
+  CONTROL_SYSTEM = "CONTROL_SYSTEM",
+  SAFETY_SYSTEM = "SAFETY_SYSTEM",
+  ELECTRICAL = "ELECTRICAL",
+  HYDRAULIC = "HYDRAULIC",
+  OTHER = "OTHER",
+}
+
+export enum BOMUnitEnum {
+  PIECE = "PIECE",
+  SET = "SET",
+  METER = "METER",
+  KG = "KG",
+}
 
 export class CreateBomPatternItemDto {
   @ApiProperty({
@@ -19,9 +36,9 @@ export class CreateBomPatternItemDto {
   @IsString()
   label?: string;
 
-  @ApiProperty({ enum: BOMCategory })
-  @IsEnum(BOMCategory)
-  bomCategory: BOMCategory;
+  @ApiProperty({ enum: BOMCategoryEnum })
+  @IsEnum(BOMCategoryEnum)
+  bomCategory: string;
 
   @ApiProperty({ example: "landing-door" })
   @IsString()
@@ -35,9 +52,9 @@ export class CreateBomPatternItemDto {
   @IsString()
   quantityFormula: string;
 
-  @ApiProperty({ enum: BOMUnit })
-  @IsEnum(BOMUnit)
-  unit: BOMUnit;
+  @ApiProperty({ enum: BOMUnitEnum })
+  @IsEnum(BOMUnitEnum)
+  unit: string;
 
   @ApiPropertyOptional({
     description: "Required attributes for matching (JSON object)",
