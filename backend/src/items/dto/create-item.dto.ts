@@ -7,7 +7,6 @@ import {
   MinLength,
   ArrayMinSize,
   ValidateNested,
-  Each,
 } from 'class-validator';
 
 export class CreateItemDto {
@@ -59,7 +58,7 @@ export class CreateItemDto {
   })
   @IsOptional()
   @IsArray()
-  @Each(() => IsString())
+  @IsString({ each: true })
   images?: string[];
 }
 

@@ -1,0 +1,203 @@
+// ============================================
+// LANDING PAGE CMS MODELS
+// ============================================
+
+// Services Model
+model Service {
+  id                String   @id @default(cuid())
+  title             String
+  slug              String   @unique
+  description       String   @db.LongText
+  shortDescription  String?
+  icon              String?
+  image             String?
+  order             Int      @default(0)
+  isActive          Boolean  @default(true)
+  
+  // SEO Fields
+  seoTitle          String?
+  seoDescription    String?
+  seoKeywords       String?
+  seoImage          String?
+  
+  // Timestamps
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+  
+  @@index([slug])
+  @@index([isActive])
+  @@index([order])
+  @@map("services")
+}
+
+// Lift Types Model
+model LiftType {
+  id                String   @id @default(cuid())
+  title             String
+  slug              String   @unique
+  description       String   @db.LongText
+  shortDescription  String?
+  icon              String?
+  image             String?
+  order             Int      @default(0)
+  isActive          Boolean  @default(true)
+  
+  // SEO Fields
+  seoTitle          String?
+  seoDescription    String?
+  seoKeywords       String?
+  seoImage          String?
+  
+  // Timestamps
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+  
+  @@index([slug])
+  @@index([isActive])
+  @@index([order])
+  @@map("lift_types")
+}
+
+// Portfolio Projects Model
+model PortfolioProject {
+  id                String   @id @default(cuid())
+  title             String
+  slug              String   @unique
+  description       String   @db.LongText
+  shortDescription  String?
+  location          String?
+  image             String?
+  gallery           Json?
+  elevatorType      String?
+  details           Json?
+  order             Int      @default(0)
+  isActive          Boolean  @default(true)
+  
+  // SEO Fields
+  seoTitle          String?
+  seoDescription    String?
+  seoKeywords       String?
+  seoImage          String?
+  
+  // Timestamps
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+  
+  @@index([slug])
+  @@index([isActive])
+  @@index([order])
+  @@map("portfolio_projects")
+}
+
+// Blog Posts Model
+model BlogPost {
+  id                String   @id @default(cuid())
+  title             String
+  slug              String   @unique
+  content           String   @db.LongText
+  excerpt           String?
+  featuredImage     String?
+  author            String?
+  tags              Json?
+  published         Boolean  @default(false)
+  publishedAt       DateTime?
+  order             Int      @default(0)
+  
+  // SEO Fields
+  seoTitle          String?
+  seoDescription    String?
+  seoKeywords       String?
+  
+  // Timestamps
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+  
+  @@index([slug])
+  @@index([published])
+  @@index([publishedAt])
+  @@map("blog_posts")
+}
+
+// Clients Model
+model Client {
+  id                String   @id @default(cuid())
+  name              String
+  logo              String?
+  website           String?
+  order             Int      @default(0)
+  isActive          Boolean  @default(true)
+  
+  // Timestamps
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+  
+  @@index([isActive])
+  @@index([order])
+  @@map("clients")
+}
+
+// Company Settings Model
+model CompanySetting {
+  id                String   @id @default(cuid())
+  key               String   @unique
+  value             String?  @db.LongText
+  
+  // Timestamps
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+  
+  @@index([key])
+  @@map("company_settings")
+}
+
+// Hero Section Settings Model
+model HeroSection {
+  id                String   @id @default(cuid())
+  slogan            String
+  description       String?
+  bannerImage       String?
+  ctaText           String?
+  ctaUrl            String?
+  isActive          Boolean  @default(true)
+  
+  // Timestamps
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+  
+  @@map("hero_section")
+}
+
+// Marketplace Settings Model
+model MarketplaceSetting {
+  id                        String   @id @default(cuid())
+  featuredProductsIds       Json?
+  bestSellerCategoryId      String?
+  newArrivalsCount          Int      @default(6)
+  showMarketplaceSection    Boolean  @default(true)
+  marketplaceCta            String?
+  
+  // Timestamps
+  createdAt                 DateTime @default(now())
+  updatedAt                 DateTime @updatedAt
+  
+  @@map("marketplace_settings")
+}
+
+// FAQ Model
+model FAQ {
+  id                String   @id @default(cuid())
+  question          String
+  answer            String   @db.LongText
+  category          String?
+  order             Int      @default(0)
+  isActive          Boolean  @default(true)
+  
+  // Timestamps
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+  
+  @@index([category])
+  @@index([isActive])
+  @@index([order])
+  @@map("faqs")
+}

@@ -27,6 +27,7 @@ import { ClientItemsModule } from "./client-items/client-items.module";
 import { InternalModule } from "./internal/internal.module";
 import { ServicesModule } from "./services/services.module";
 import { SupplierOrdersModule } from "./supplier-orders/supplier-orders.module";
+import { CmsModule } from "./cms/cms.module";
 
 @Module({
   imports: [
@@ -66,6 +67,7 @@ import { SupplierOrdersModule } from "./supplier-orders/supplier-orders.module";
     InternalModule,
     ServicesModule,
     SupplierOrdersModule,
+    CmsModule,
   ],
   providers: [
     {
