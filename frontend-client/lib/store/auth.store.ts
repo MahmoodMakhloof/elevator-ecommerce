@@ -32,13 +32,10 @@ export const useAuthStore = create<AuthState>()(
         set({ isLoading: true });
         try {
           const data: AuthResponse = await apiClient.login({ email, password });
-          const { token, ...userPayload } = data as unknown as User & {
-            token: string;
-          };
           if (typeof window !== "undefined") {
             localStorage.setItem("token", data.token);
           }
-          set({ user: userPayload as User, token });
+          set({ user: data.user, token: data.token });
           await get().fetchUser();
         } finally {
           set({ isLoading: false });
@@ -49,13 +46,10 @@ export const useAuthStore = create<AuthState>()(
         set({ isLoading: true });
         try {
           const data: AuthResponse = await apiClient.register(payload);
-          const { token, ...userPayload } = data as unknown as User & {
-            token: string;
-          };
           if (typeof window !== "undefined") {
             localStorage.setItem("token", data.token);
           }
-          set({ user: userPayload as User, token });
+          set({ user: data.user, token: data.token });
           await get().fetchUser();
         } finally {
           set({ isLoading: false });

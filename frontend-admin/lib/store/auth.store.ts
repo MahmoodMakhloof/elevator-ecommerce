@@ -33,11 +33,11 @@ export const useAuthStore = create<AuthState>()(
           })) as AuthResponse;
 
           const userData: User = {
-            id: response.id,
-            email: response.email,
-            name: response.name,
-            phone: (response as any).phone || "",
-            role: response.role,
+            id: response.user.id,
+            email: response.user.email,
+            name: response.user.name,
+            phone: response.user.phone || "",
+            role: response.user.role,
             createdAt: "",
             updatedAt: "",
           };

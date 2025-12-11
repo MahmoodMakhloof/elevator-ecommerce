@@ -38,6 +38,8 @@ services:
       CLOUDINARY_API_KEY: ${CLOUDINARY_API_KEY}
       CLOUDINARY_API_SECRET: ${CLOUDINARY_API_SECRET}
       NODE_ENV: ${NODE_ENV}
+      BACKEND_URL: ${BACKEND_URL:-https://api.montralifts.com}
+      CORS_ORIGINS: "https://montralifts.com,https://admin.montralifts.com,https://trader.montralifts.com,https://api.montralifts.com,http://localhost:3001,http://localhost:3002,http://localhost:3003,http://127.0.0.1:3001,http://127.0.0.1:3002,http://127.0.0.1:3003"
     ports:
       - "4422:4422"
     depends_on:
@@ -45,8 +47,10 @@ services:
         condition: service_healthy
     networks:
       - elevator-network
+    volumes:
+      - uploads_data:/app/uploads
     healthcheck:
-      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost:4422/health"]
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost:4422/api/v1/items"]
       interval: 30s
       timeout: 10s
       retries: 3
@@ -56,10 +60,13 @@ services:
       context: ./frontend-client
       dockerfile: Dockerfile
       args:
-        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL}
+        NEXT_PUBLIC_API_URL: https://api.montralifts.com/api/v1
         NEXT_PUBLIC_PAYMOB_IFRAME_ID: ${NEXT_PUBLIC_PAYMOB_IFRAME_ID}
     container_name: elevator-client
     restart: unless-stopped
+    environment:
+      API_URL: http://backend:4422/api/v1
+      NEXT_PUBLIC_API_URL: https://api.montralifts.com/api/v1
     ports:
       - "3001:3000"
     depends_on:
@@ -77,9 +84,12 @@ services:
       context: ./frontend-trader
       dockerfile: Dockerfile
       args:
-        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL}
+        NEXT_PUBLIC_API_URL: https://api.montralifts.com/api/v1
     container_name: elevator-trader
     restart: unless-stopped
+    environment:
+      NEXT_PUBLIC_API_URL: https://api.montralifts.com/api/v1
+      API_URL: http://backend:4422/api/v1
     ports:
       - "3002:3000"
     depends_on:
@@ -97,9 +107,12 @@ services:
       context: ./frontend-admin
       dockerfile: Dockerfile
       args:
-        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL}
+        NEXT_PUBLIC_API_URL: https://api.montralifts.com/api/v1
     container_name: elevator-admin
     restart: unless-stopped
+    environment:
+      NEXT_PUBLIC_API_URL: https://api.montralifts.com/api/v1
+      API_URL: http://backend:4422/api/v1
     ports:
       - "3003:3000"
     depends_on:
@@ -146,6 +159,8 @@ volumes:
   certbot-data:
     driver: local
   certbot-certs:
+    driver: local
+  uploads_data:
     driver: local
 
 networks:

@@ -230,6 +230,7 @@ export default function ListingsPage() {
                         }
                         alt={listing.item.name}
                         fill
+                        sizes="96px"
                         className="object-cover"
                       />
                     ) : (

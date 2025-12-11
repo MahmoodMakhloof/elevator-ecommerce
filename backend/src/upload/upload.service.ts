@@ -1,4 +1,4 @@
-import { Injectable, InternalServerErrorException } from "@nestjs/common";
+import { Injectable, InternalServerErrorException, BadRequestException } from "@nestjs/common";
 import { writeFile, mkdir } from "fs/promises";
 import { join } from "path";
 import { randomBytes } from "crypto";
@@ -9,6 +9,11 @@ export class UploadService {
 
   async uploadImage(file: Express.Multer.File) {
     try {
+      // Validate file exists
+      if (!file || !file.buffer) {
+        throw new BadRequestException('No file provided or file has no buffer');
+      }
+
       const uploadsDir = join(process.cwd(), "uploads");
       // ensure uploads directory exists
       await mkdir(uploadsDir, { recursive: true });
@@ -28,7 +33,8 @@ export class UploadService {
       const publicUrl = `${backendHost}/uploads/${filename}`;
       return publicUrl;
     } catch (err) {
-      throw new InternalServerErrorException("Failed to save uploaded file");
+      console.error("Upload error:", err);
+      throw new InternalServerErrorException(`Failed to save uploaded file: ${err.message}`);
     }
   }
 }

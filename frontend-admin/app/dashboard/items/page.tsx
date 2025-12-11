@@ -176,11 +176,12 @@ export default function ItemsPage() {
           {filteredItems.map((item) => (
             <Card key={item.id} className="overflow-hidden">
               <div className="relative h-48 bg-muted">
-                {item.images && item.images.length > 0 ? (
+                {item.images && Array.isArray(item.images) && item.images.length > 0 ? (
                   <Image
-                    src={Array.isArray(item.images) ? item.images[0] : item.images}
+                    src={String(item.images[0])}
                     alt={item.name}
                     fill
+                    sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
                     className="object-cover"
                   />
                 ) : (

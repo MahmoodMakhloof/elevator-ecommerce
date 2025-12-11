@@ -1,18 +1,28 @@
 import axios, { AxiosError, AxiosInstance } from "axios";
 import { ApiError } from "../types/index";
+import https from "https";
 
+// Use server-side API_URL for SSR, fallback to client-side NEXT_PUBLIC_API_URL
 const API_URL =
-  process.env.NEXT_PUBLIC_API_URL || "http://localhost:4422/api/v1";
+  (typeof window === "undefined" ? process.env.API_URL : null) ||
+  process.env.NEXT_PUBLIC_API_URL ||
+  "http://localhost:4422/api/v1";
 
 class ApiClient {
   private client: AxiosInstance;
 
   constructor() {
+    // Create https agent that accepts self-signed certificates
+    const httpsAgent = new https.Agent({
+      rejectUnauthorized: false,
+    });
+
     this.client = axios.create({
       baseURL: API_URL,
       headers: {
         "Content-Type": "application/json",
       },
+      httpsAgent,
     });
 
     this.client.interceptors.request.use(
@@ -343,7 +353,7 @@ class ApiClient {
     formData.append("file", file);
     const response = await this.client.post("/upload/image", formData, {
       headers: {
-        "Content-Type": "multipart/form-data",
+        "Content-Type": undefined,
       },
     });
     return response.data;

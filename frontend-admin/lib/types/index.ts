@@ -200,11 +200,9 @@ export interface RegisterTraderDto {
 }
 
 export interface AuthResponse {
-  id: string;
-  email: string;
-  name: string;
-  role: UserRole;
+  user: User;
   token: string;
+  traderProfile?: TraderProfile;
 }
 
 // Banner types

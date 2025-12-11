@@ -42,9 +42,18 @@ export class AuthService {
       },
     });
 
-    const { password, ...result } = user;
+    const { password, ...userResult } = user;
     return {
-      ...result,
+      user: {
+        id: userResult.id,
+        email: userResult.email,
+        name: userResult.name,
+        phone: userResult.phone,
+        role: userResult.role,
+        createdAt: userResult.createdAt,
+        updatedAt: userResult.updatedAt,
+        isActive: userResult.isActive,
+      },
       token: this.generateToken(user.id, user.email, user.role),
     };
   }
@@ -101,9 +110,19 @@ export class AuthService {
       },
     });
 
-    const { password, ...result } = user;
+    const { password, ...userResult } = user;
     return {
-      ...result,
+      user: {
+        id: userResult.id,
+        email: userResult.email,
+        name: userResult.name,
+        phone: userResult.phone,
+        role: userResult.role,
+        createdAt: userResult.createdAt,
+        updatedAt: userResult.updatedAt,
+        isActive: userResult.isActive,
+      },
+      traderProfile: userResult.traderProfile,
       token: this.generateToken(user.id, user.email, user.role),
     };
   }
@@ -126,9 +145,19 @@ export class AuthService {
       throw new UnauthorizedException('Invalid credentials');
     }
 
-    const { password, ...result } = user;
+    const { password, ...userResult } = user;
     return {
-      ...result,
+      user: {
+        id: userResult.id,
+        email: userResult.email,
+        name: userResult.name,
+        phone: userResult.phone,
+        role: userResult.role,
+        createdAt: userResult.createdAt,
+        updatedAt: userResult.updatedAt,
+        isActive: userResult.isActive,
+      },
+      traderProfile: userResult.traderProfile,
       token: this.generateToken(user.id, user.email, user.role),
     };
   }

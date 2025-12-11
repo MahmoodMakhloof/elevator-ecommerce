@@ -4,16 +4,16 @@ import * as bcrypt from "bcrypt";
 const prisma = new PrismaClient();
 
 async function main() {
-  // Create admin user
-  const adminPassword = await bcrypt.hash("admin123", 10);
+  // Create admin user for production
+  const adminPassword = await bcrypt.hash("Admin@123", 10);
 
   const admin = await prisma.user.upsert({
-    where: { email: "admin@elevatorparts.com" },
-    update: {},
+    where: { email: "admin@montralifts.com" },
+    update: { password: adminPassword },
     create: {
-      email: "admin@elevatorparts.com",
+      email: "admin@montralifts.com",
       password: adminPassword,
-      name: "System Administrator",
+      name: "Admin User",
       phone: "+201234567890",
       role: "ADMIN",
       isActive: true,
@@ -21,6 +21,24 @@ async function main() {
   });
 
   console.log("✅ Admin user created/updated:", admin.email);
+
+  // Create legacy admin user
+  const legacyAdminPassword = await bcrypt.hash("admin123", 10);
+
+  const legacyAdmin = await prisma.user.upsert({
+    where: { email: "admin@elevatorparts.com" },
+    update: {},
+    create: {
+      email: "admin@elevatorparts.com",
+      password: legacyAdminPassword,
+      name: "System Administrator",
+      phone: "+201234567890",
+      role: "ADMIN",
+      isActive: true,
+    },
+  });
+
+  console.log("✅ Legacy admin user created/updated:", legacyAdmin.email);
 
   // Create test trader user
   const traderPassword = await bcrypt.hash("trader123", 10);

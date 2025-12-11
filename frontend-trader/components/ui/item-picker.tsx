@@ -102,6 +102,7 @@ export function ItemPicker({
                 }
                 alt={selectedItem.name}
                 fill
+                sizes="40px"
                 className="object-cover"
               />
             </div>
@@ -150,6 +151,7 @@ export function ItemPicker({
                     src={imgSrc}
                     alt={item.name}
                     fill
+                    sizes="40px"
                     className="object-cover"
                   />
                 </div>

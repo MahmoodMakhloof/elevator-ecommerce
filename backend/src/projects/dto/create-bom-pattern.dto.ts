@@ -8,7 +8,26 @@ import {
   IsEnum,
   IsArray,
 } from "class-validator";
-import { BOMCategory, BOMUnit } from "@prisma/client";
+
+// Define enum values for validation
+export const BOM_CATEGORIES = {
+  DOOR: "DOOR",
+  MACHINE: "MACHINE",
+  CONTROLLER: "CONTROLLER",
+  RAIL: "RAIL",
+  CABLE: "CABLE",
+  ACCESSORY: "ACCESSORY",
+} as const;
+
+export const BOM_UNITS = {
+  PCS: "PCS",
+  SET: "SET",
+  M: "M",
+  KG: "KG",
+} as const;
+
+export type BOMCategory = typeof BOM_CATEGORIES[keyof typeof BOM_CATEGORIES];
+export type BOMUnit = typeof BOM_UNITS[keyof typeof BOM_UNITS];
 
 export class CreateBomPatternItemDto {
   @ApiProperty({
@@ -19,8 +38,8 @@ export class CreateBomPatternItemDto {
   @IsString()
   label?: string;
 
-  @ApiProperty({ enum: BOMCategory })
-  @IsEnum(BOMCategory)
+  @ApiProperty({ enum: BOM_CATEGORIES })
+  @IsEnum(BOM_CATEGORIES)
   bomCategory: BOMCategory;
 
   @ApiProperty({ example: "landing-door" })
@@ -35,8 +54,8 @@ export class CreateBomPatternItemDto {
   @IsString()
   quantityFormula: string;
 
-  @ApiProperty({ enum: BOMUnit })
-  @IsEnum(BOMUnit)
+  @ApiProperty({ enum: BOM_UNITS })
+  @IsEnum(BOM_UNITS)
   unit: BOMUnit;
 
   @ApiPropertyOptional({

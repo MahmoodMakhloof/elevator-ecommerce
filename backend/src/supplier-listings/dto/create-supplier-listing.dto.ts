@@ -1,6 +1,13 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsString, IsNumber, IsEnum, IsOptional, Min } from 'class-validator';
-import { ListingStatus } from '@prisma/client';
+
+// Define enum values for validation - must match Prisma schema
+export const LISTING_STATUS = {
+  ACTIVE: 'ACTIVE',
+  INACTIVE: 'INACTIVE',
+} as const;
+
+export type ListingStatus = typeof LISTING_STATUS[keyof typeof LISTING_STATUS];
 
 export class CreateSupplierListingDto {
   @ApiProperty({ example: 'item-uuid-here' })
@@ -27,9 +34,9 @@ export class CreateSupplierListingDto {
   @Min(0)
   leadTimeDays: number;
 
-  @ApiPropertyOptional({ enum: ListingStatus, default: ListingStatus.ACTIVE })
+  @ApiPropertyOptional({ enum: LISTING_STATUS, default: LISTING_STATUS.ACTIVE })
   @IsOptional()
-  @IsEnum(ListingStatus)
+  @IsEnum(LISTING_STATUS)
   status?: ListingStatus;
 }
 

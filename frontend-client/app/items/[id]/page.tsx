@@ -84,6 +84,7 @@ export default function ItemDetailsPage() {
               src={images[activeImage]}
               alt={item.name}
               fill
+              sizes="(max-width: 768px) 100vw, 50vw"
               className="object-contain p-6"
             />
             <button
@@ -114,6 +115,7 @@ export default function ItemDetailsPage() {
                   src={img}
                   alt={`${item.name} ${index + 1}`}
                   fill
+                  sizes="(max-width: 768px) 25vw, 80px"
                   className="object-cover"
                 />
               </button>

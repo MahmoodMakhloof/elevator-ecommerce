@@ -22,8 +22,8 @@ const nextConfig: NextConfig = {
         pathname: "/uploads/**",
       },
     ],
-    // Disable image optimization in development to allow localhost images
-    unoptimized: process.env.NODE_ENV === "development",
+    // Disable image optimization to serve uploaded images directly
+    unoptimized: true,
   },
 };
 

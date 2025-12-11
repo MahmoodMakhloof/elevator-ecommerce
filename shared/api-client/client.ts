@@ -265,7 +265,7 @@ class ApiClient {
     formData.append("file", file);
     const response = await this.client.post("/upload/image", formData, {
       headers: {
-        "Content-Type": "multipart/form-data",
+        "Content-Type": undefined,
       },
     });
     return response.data;

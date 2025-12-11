@@ -184,17 +184,22 @@ export class SupplierListingsService {
       );
     }
 
+    // Build update data - only include fields that are provided
+    const updateData: any = {};
+    if (dto.minPrice !== undefined) updateData.minPrice = dto.minPrice;
+    if (dto.maxPrice !== undefined) updateData.maxPrice = dto.maxPrice;
+    if (dto.stock !== undefined) updateData.stock = dto.stock;
+    if (dto.leadTimeDays !== undefined) updateData.leadTimeDays = dto.leadTimeDays;
+    if (dto.status !== undefined) updateData.status = dto.status;
+
+    // If no fields to update, return the listing as-is
+    if (Object.keys(updateData).length === 0) {
+      return listing;
+    }
+
     const updated = await this.prisma.supplierListing.update({
       where: { id },
-      data: {
-        ...(dto.minPrice !== undefined && { minPrice: dto.minPrice }),
-        ...(dto.maxPrice !== undefined && { maxPrice: dto.maxPrice }),
-        ...(dto.stock !== undefined && { stock: dto.stock }),
-        ...(dto.leadTimeDays !== undefined && {
-          leadTimeDays: dto.leadTimeDays,
-        }),
-        ...(dto.status !== undefined && { status: dto.status }),
-      },
+      data: updateData,
       include: {
         item: {
           include: {
