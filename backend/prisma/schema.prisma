@@ -1150,3 +1150,6 @@ model FAQ {
   @@index([order])
   @@map("faqs")
 }
+
+
+

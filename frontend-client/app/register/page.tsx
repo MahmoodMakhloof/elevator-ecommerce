@@ -36,7 +36,7 @@ export default function RegisterPage() {
     try {
       await registerUser(data);
       toast.success("Account created");
-      router.push("/items");
+      router.push("/marketplace/items");
     } catch (err: any) {
       toast.error(err?.response?.data?.message || "Registration failed");
     }

@@ -4,7 +4,7 @@ import {
   IsBoolean,
   IsInt,
   MinLength,
-  IsObject,
+  IsArray,
 } from 'class-validator';
 
 export class CreateBlogPostDto {
@@ -33,8 +33,9 @@ export class CreateBlogPostDto {
   author?: string;
 
   @IsOptional()
-  @IsObject()
-  tags?: any;
+  @IsArray()
+  @IsString({ each: true })
+  tags?: string[];
 
   @IsOptional()
   @IsBoolean()
@@ -84,8 +85,9 @@ export class UpdateBlogPostDto {
   author?: string;
 
   @IsOptional()
-  @IsObject()
-  tags?: any;
+  @IsArray()
+  @IsString({ each: true })
+  tags?: string[];
 
   @IsOptional()
   @IsBoolean()

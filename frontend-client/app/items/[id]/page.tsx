@@ -33,7 +33,7 @@ export default function ItemDetailsPage() {
         setItem(data);
       } catch {
         toast.error("Item not found");
-        router.push("/items");
+        router.push("/marketplace/items");
       } finally {
         setLoading(false);
       }

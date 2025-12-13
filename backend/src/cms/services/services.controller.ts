@@ -66,6 +66,13 @@ export class ServicesController {
     return this.servicesService.delete(id);
   }
 
+  @Patch(':id/toggle-status')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('ADMIN')
+  toggleStatus(@Param('id') id: string) {
+    return this.servicesService.toggleStatus(id);
+  }
+
   @Post('reorder')
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles('ADMIN')

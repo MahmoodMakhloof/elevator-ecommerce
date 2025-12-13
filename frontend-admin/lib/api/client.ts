@@ -1,6 +1,5 @@
 import axios, { AxiosError, AxiosInstance } from "axios";
 import { ApiError } from "../types/index";
-import https from "https";
 
 // Use server-side API_URL for SSR, fallback to client-side NEXT_PUBLIC_API_URL
 const API_URL =
@@ -12,18 +11,23 @@ class ApiClient {
   private client: AxiosInstance;
 
   constructor() {
-    // Create https agent that accepts self-signed certificates
-    const httpsAgent = new https.Agent({
-      rejectUnauthorized: false,
-    });
-
-    this.client = axios.create({
+    // Create axios config
+    const axiosConfig: any = {
       baseURL: API_URL,
       headers: {
         "Content-Type": "application/json",
       },
-      httpsAgent,
-    });
+    };
+
+    // Only add https agent in Node.js environment (server-side)
+    if (typeof window === "undefined") {
+      const https = require("https");
+      axiosConfig.httpsAgent = new https.Agent({
+        rejectUnauthorized: false,
+      });
+    }
+
+    this.client = axios.create(axiosConfig);
 
     this.client.interceptors.request.use(
       (config) => {
@@ -541,6 +545,361 @@ class ApiClient {
     const response = await this.client.get(`/invoices/${id}/html`);
     return response.data;
   }
+
+  // CMS Admin Methods - Banners
+  async getAdminBanners(page: number = 1, limit: number = 20, isActive?: boolean) {
+    const params: any = { page, limit };
+    if (isActive !== undefined) params.isActive = isActive;
+    const response = await this.client.get("/cms/banners", { params });
+    return response.data;
+  }
+
+  async getAdminBanner(id: string) {
+    const response = await this.client.get(`/cms/banners/${id}`);
+    return response.data;
+  }
+
+  async createAdminBanner(data: {
+    title: string;
+    titleAr?: string;
+    description?: string;
+    descriptionAr?: string;
+    image: string;
+    link?: string;
+    order?: number;
+    isActive?: boolean;
+  }) {
+    const response = await this.client.post("/cms/banners", data);
+    return response.data;
+  }
+
+  async updateAdminBanner(
+    id: string,
+    data: {
+      title?: string;
+      titleAr?: string;
+      description?: string;
+      descriptionAr?: string;
+      image?: string;
+      link?: string;
+      order?: number;
+      isActive?: boolean;
+    }
+  ) {
+    const response = await this.client.patch(`/cms/banners/${id}`, data);
+    return response.data;
+  }
+
+  async deleteAdminBanner(id: string) {
+    const response = await this.client.delete(`/cms/banners/${id}`);
+    return response.data;
+  }
+
+  async toggleAdminBannerStatus(id: string) {
+    const response = await this.client.patch(`/cms/banners/${id}/toggle-status`);
+    return response.data;
+  }
+
+  async reorderAdminBanner(id: string, newOrder: number) {
+    const response = await this.client.patch(`/cms/banners/${id}/reorder`, {
+      newOrder,
+    });
+    return response.data;
+  }
+
+  // CMS Admin Methods - Lift Types
+  async getAdminLiftTypes(page: number = 1, limit: number = 20, isActive?: boolean) {
+    const params: any = { page, limit };
+    if (isActive !== undefined) params.isActive = isActive;
+    const response = await this.client.get("/cms/lift-types", { params });
+    return response.data;
+  }
+
+  async getAdminLiftType(id: string) {
+    const response = await this.client.get(`/cms/lift-types/${id}`);
+    return response.data;
+  }
+
+  async createAdminLiftType(data: {
+    title: string;
+    slug: string;
+    description: string;
+    shortDescription?: string;
+    icon?: string;
+    image?: string;
+    order?: number;
+    isActive?: boolean;
+    seoTitle?: string;
+    seoDescription?: string;
+    seoKeywords?: string;
+    seoImage?: string;
+  }) {
+    const response = await this.client.post("/cms/lift-types", data);
+    return response.data;
+  }
+
+  async updateAdminLiftType(
+    id: string,
+    data: {
+      title?: string;
+      slug?: string;
+      description?: string;
+      shortDescription?: string;
+      icon?: string;
+      image?: string;
+      order?: number;
+      isActive?: boolean;
+      seoTitle?: string;
+      seoDescription?: string;
+      seoKeywords?: string;
+      seoImage?: string;
+    }
+  ) {
+    const response = await this.client.patch(`/cms/lift-types/${id}`, data);
+    return response.data;
+  }
+
+  async deleteAdminLiftType(id: string) {
+    const response = await this.client.delete(`/cms/lift-types/${id}`);
+    return response.data;
+  }
+
+  async toggleAdminLiftTypeStatus(id: string) {
+    const response = await this.client.patch(`/cms/lift-types/${id}/toggle-status`);
+    return response.data;
+  }
+
+  // CMS Admin Methods - Portfolio
+  async getAdminPortfolio(page: number = 1, limit: number = 20, isActive?: boolean) {
+    const params: any = { page, limit };
+    if (isActive !== undefined) params.isActive = isActive;
+    const response = await this.client.get("/cms/portfolio", { params });
+    return response.data;
+  }
+
+  async getAdminPortfolioProject(id: string) {
+    const response = await this.client.get(`/cms/portfolio/${id}`);
+    return response.data;
+  }
+
+  async createAdminPortfolioProject(data: {
+    title: string;
+    slug: string;
+    description: string;
+    shortDescription?: string;
+    location?: string;
+    image?: string;
+    gallery?: string[] | Record<string, unknown>;
+    elevatorType?: string;
+    details?: Record<string, unknown>;
+    order?: number;
+    isActive?: boolean;
+    seoTitle?: string;
+    seoDescription?: string;
+    seoKeywords?: string;
+    seoImage?: string;
+  }) {
+    const response = await this.client.post("/cms/portfolio", data);
+    return response.data;
+  }
+
+  async updateAdminPortfolioProject(
+    id: string,
+    data: {
+      title?: string;
+      slug?: string;
+      description?: string;
+      shortDescription?: string;
+      location?: string;
+      image?: string;
+      gallery?: string[] | Record<string, unknown>;
+      elevatorType?: string;
+      details?: Record<string, unknown>;
+      order?: number;
+      isActive?: boolean;
+      seoTitle?: string;
+      seoDescription?: string;
+      seoKeywords?: string;
+      seoImage?: string;
+    }
+  ) {
+    const response = await this.client.patch(`/cms/portfolio/${id}`, data);
+    return response.data;
+  }
+
+  async deleteAdminPortfolioProject(id: string) {
+    const response = await this.client.delete(`/cms/portfolio/${id}`);
+    return response.data;
+  }
+
+  async toggleAdminPortfolioStatus(id: string) {
+    const response = await this.client.patch(`/cms/portfolio/${id}/toggle-status`);
+    return response.data;
+  }
+
+  // CMS Admin Methods - Blog
+  async getAdminBlogPosts(page: number = 1, limit: number = 20, published?: boolean) {
+    const params: any = { page, limit };
+    if (published !== undefined) params.published = published;
+    const response = await this.client.get("/cms/blog", { params });
+    return response.data;
+  }
+
+  async getAdminBlogPost(id: string) {
+    const response = await this.client.get(`/cms/blog/${id}`);
+    return response.data;
+  }
+
+  async createAdminBlogPost(data: {
+    title: string;
+    slug: string;
+    content: string;
+    excerpt?: string;
+    featuredImage?: string;
+    author?: string;
+    tags?: string[];
+    published?: boolean;
+    seoTitle?: string;
+    seoDescription?: string;
+    seoKeywords?: string;
+  }) {
+    const response = await this.client.post("/cms/blog", data);
+    return response.data;
+  }
+
+  async updateAdminBlogPost(
+    id: string,
+    data: {
+      title?: string;
+      slug?: string;
+      content?: string;
+      excerpt?: string;
+      featuredImage?: string;
+      author?: string;
+      tags?: string[];
+      published?: boolean;
+      seoTitle?: string;
+      seoDescription?: string;
+      seoKeywords?: string;
+    }
+  ) {
+    const response = await this.client.patch(`/cms/blog/${id}`, data);
+    return response.data;
+  }
+
+  async deleteAdminBlogPost(id: string) {
+    const response = await this.client.delete(`/cms/blog/${id}`);
+    return response.data;
+  }
+
+  async publishAdminBlogPost(id: string) {
+    const response = await this.client.patch(`/cms/blog/${id}/publish`);
+    return response.data;
+  }
+
+  async unpublishAdminBlogPost(id: string) {
+    const response = await this.client.patch(`/cms/blog/${id}/unpublish`);
+    return response.data;
+  }
+
+  // CMS Admin Methods - Clients
+  async getAdminClients(page: number = 1, limit: number = 20, isActive?: boolean) {
+    const params: any = { page, limit };
+    if (isActive !== undefined) params.isActive = isActive;
+    const response = await this.client.get("/cms/clients", { params });
+    return response.data;
+  }
+
+  async getAdminClient(id: string) {
+    const response = await this.client.get(`/cms/clients/${id}`);
+    return response.data;
+  }
+
+  async createAdminClient(data: {
+    name: string;
+    logo?: string;
+    website?: string;
+    isActive?: boolean;
+  }) {
+    const response = await this.client.post("/cms/clients", data);
+    return response.data;
+  }
+
+  async updateAdminClient(
+    id: string,
+    data: {
+      name?: string;
+      logo?: string;
+      website?: string;
+      isActive?: boolean;
+    }
+  ) {
+    const response = await this.client.patch(`/cms/clients/${id}`, data);
+    return response.data;
+  }
+
+  async deleteAdminClient(id: string) {
+    const response = await this.client.delete(`/cms/clients/${id}`);
+    return response.data;
+  }
+
+  async toggleAdminClientStatus(id: string) {
+    const response = await this.client.patch(`/cms/clients/${id}/toggle-status`);
+    return response.data;
+  }
+
+  // CMS Admin Methods - Services
+  async getAdminServices(page: number = 1, limit: number = 20, isActive?: boolean) {
+    const params: any = { skip: (page - 1) * limit, take: limit };
+    if (isActive !== undefined) params.isActive = isActive;
+    const response = await this.client.get("/cms/services", { params });
+    return response.data;
+  }
+
+  async getAdminService(id: string) {
+    const response = await this.client.get(`/cms/services/${id}`);
+    return response.data;
+  }
+
+  async createAdminService(data: {
+    title: string;
+    slug?: string;
+    description: string;
+    shortDescription?: string;
+    icon?: string;
+    image?: string;
+    isActive?: boolean;
+  }) {
+    const response = await this.client.post("/cms/services", data);
+    return response.data;
+  }
+
+  async updateAdminService(
+    id: string,
+    data: {
+      title?: string;
+      slug?: string;
+      description?: string;
+      shortDescription?: string;
+      icon?: string;
+      image?: string;
+      isActive?: boolean;
+    }
+  ) {
+    const response = await this.client.patch(`/cms/services/${id}`, data);
+    return response.data;
+  }
+
+  async deleteAdminService(id: string) {
+    const response = await this.client.delete(`/cms/services/${id}`);
+    return response.data;
+  }
+
+  async toggleAdminServiceStatus(id: string) {
+    const response = await this.client.patch(`/cms/services/${id}/toggle-status`);
+    return response.data;
+  }
 }
 
 export const apiClient = new ApiClient();
+

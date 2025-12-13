@@ -140,24 +140,42 @@ export default function SystemSettingsPage() {
         </p>
       </div>
 
-      <Tabs defaultValue={categories[0] || "general"} className="space-y-6">
-        <TabsList className="w-full">
-          {categories.map((category) => (
-            <TabsTrigger
-              key={category}
-              value={category}
-              className="flex items-center gap-2"
-            >
-              {getCategoryIcon(category)}
-              <span className="hidden sm:inline">
-                {getCategoryTitle(category)}
-              </span>
-            </TabsTrigger>
-          ))}
-        </TabsList>
+      {categories.length === 0 ? (
+        <Card className="border-dashed">
+          <CardContent className="pt-6">
+            <div className="flex flex-col items-center justify-center min-h-[400px] text-center">
+              <Settings className="h-12 w-12 text-muted-foreground mb-4" />
+              <h3 className="text-lg font-semibold mb-2">No System Settings</h3>
+              <p className="text-muted-foreground max-w-md">
+                System settings will appear here once they are configured in the database. 
+                Settings are managed through the backend configuration.
+              </p>
+              <Button variant="outline" onClick={fetchSettings} className="mt-6">
+                Refresh Settings
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      ) : (
+        <>
+          <Tabs defaultValue={categories[0]} className="space-y-6">
+            <TabsList className="w-full">
+              {categories.map((category) => (
+                <TabsTrigger
+                  key={category}
+                  value={category}
+                  className="flex items-center gap-2"
+                >
+                  {getCategoryIcon(category)}
+                  <span className="hidden sm:inline">
+                    {getCategoryTitle(category)}
+                  </span>
+                </TabsTrigger>
+              ))}
+            </TabsList>
 
-        {categories.map((category) => (
-          <TabsContent key={category} value={category} className="space-y-4">
+            {categories.map((category) => (
+              <TabsContent key={category} value={category} className="space-y-4">
             <Card className="border-2">
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
@@ -203,28 +221,30 @@ export default function SystemSettingsPage() {
         ))}
       </Tabs>
 
-      <div className="flex justify-end gap-4">
-        <Button variant="outline" onClick={fetchSettings} disabled={saving}>
-          Reset
-        </Button>
-        <Button
-          onClick={handleSave}
-          disabled={saving}
-          className="min-w-[120px]"
-        >
-          {saving ? (
-            <>
-              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-              Saving...
-            </>
-          ) : (
-            <>
-              <Save className="mr-2 h-4 w-4" />
-              Save All
-            </>
-          )}
-        </Button>
-      </div>
+          <div className="flex justify-end gap-4">
+            <Button variant="outline" onClick={fetchSettings} disabled={saving}>
+              Reset
+            </Button>
+            <Button
+              onClick={handleSave}
+              disabled={saving}
+              className="min-w-[120px]"
+            >
+              {saving ? (
+                <>
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  Saving...
+                </>
+              ) : (
+                <>
+                  <Save className="mr-2 h-4 w-4" />
+                  Save All
+                </>
+              )}
+            </Button>
+          </div>
+        </>
+      )}
     </div>
   );
 }

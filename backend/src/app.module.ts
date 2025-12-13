@@ -12,7 +12,6 @@ import { OrdersModule } from "./orders/orders.module";
 import { ReviewsModule } from "./reviews/reviews.module";
 import { FavoritesModule } from "./favorites/favorites.module";
 import { UploadModule } from "./upload/upload.module";
-import { AdminModule } from "./admin/admin.module";
 import { SupportModule } from "./support/support.module";
 import { PaymentsModule } from "./payments/payments.module";
 import { NotificationsModule } from "./notifications/notifications.module";
@@ -28,6 +27,7 @@ import { InternalModule } from "./internal/internal.module";
 import { ServicesModule } from "./services/services.module";
 import { SupplierOrdersModule } from "./supplier-orders/supplier-orders.module";
 import { CmsModule } from "./cms/cms.module";
+import { AdminModule } from "./admin/admin.module";
 
 @Module({
   imports: [
@@ -52,7 +52,6 @@ import { CmsModule } from "./cms/cms.module";
     ReviewsModule,
     FavoritesModule,
     UploadModule,
-    AdminModule,
     SupportModule,
     PaymentsModule,
     NotificationsModule,
@@ -68,6 +67,7 @@ import { CmsModule } from "./cms/cms.module";
     ServicesModule,
     SupplierOrdersModule,
     CmsModule,
+    AdminModule,
   ],
   providers: [
     {

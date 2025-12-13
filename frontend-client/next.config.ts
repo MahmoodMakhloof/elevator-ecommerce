@@ -1,6 +1,7 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  basePath: "/marketplace",
   output: "standalone",
   experimental: {
     externalDir: true,

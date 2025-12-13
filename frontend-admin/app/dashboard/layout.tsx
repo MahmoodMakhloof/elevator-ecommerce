@@ -24,6 +24,11 @@ import {
   CreditCard,
   FileText,
   TrendingUp,
+  Palette,
+  BookOpen,
+  Building2,
+  Lightbulb,
+  Wrench,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -113,6 +118,21 @@ const navigation = [
     icon: Settings,
     key: "system-settings",
   },
+  // CMS Management Section
+  {
+    name: "CMS",
+    href: "/cms",
+    icon: Palette,
+    key: "cms",
+    submenu: [
+
+      { name: "Services", href: "/cms/services", icon: Wrench, key: "cms-services" },
+      { name: "Lift Types", href: "/cms/lift-types", icon: Lightbulb, key: "cms-lift-types" },
+      { name: "Portfolio", href: "/cms/portfolio", icon: Building2, key: "cms-portfolio" },
+      { name: "Blog Posts", href: "/cms/blog", icon: BookOpen, key: "cms-blog" },
+      { name: "Clients", href: "/cms/clients", icon: Users, key: "cms-clients" },
+    ],
+  },
 ];
 
 export default function DashboardLayout({
@@ -125,6 +145,7 @@ export default function DashboardLayout({
   const { isAuthenticated, isAdmin, logout, user } = useAuthStore();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
+  const [expandedMenu, setExpandedMenu] = useState<string | null>(null);
 
   useEffect(() => {
     if (!isAuthenticated || !isAdmin()) {
@@ -170,10 +191,62 @@ export default function DashboardLayout({
             </div>
           </div>
           <nav className="flex-1 space-y-1 p-4">
-            {navigation.map((item) => {
+            {navigation.map((item: any) => {
               const Icon = item.icon;
               const isActive =
                 pathname === item.href || pathname.startsWith(item.href + "/");
+              const isSubmenuOpen = expandedMenu === item.key;
+              const hasSubmenu = item.submenu && item.submenu.length > 0;
+
+              if (hasSubmenu) {
+                return (
+                  <div key={item.name}>
+                    <button
+                      onClick={() =>
+                        setExpandedMenu(isSubmenuOpen ? null : item.key)
+                      }
+                      className={cn(
+                        "w-full flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
+                        isActive
+                          ? "bg-primary text-primary-foreground"
+                          : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                      )}
+                    >
+                      <Icon className="h-5 w-5" />
+                      {item.name}
+                      <span className="ml-auto text-xs">
+                        {isSubmenuOpen ? "▼" : "▶"}
+                      </span>
+                    </button>
+                    {isSubmenuOpen && (
+                      <div className="ml-4 space-y-1 mt-1 pl-2 border-l">
+                        {item.submenu.map((subitem: any) => {
+                          const SubIcon = subitem.icon;
+                          const isSubActive =
+                            pathname === subitem.href ||
+                            pathname.startsWith(subitem.href + "/");
+                          return (
+                            <Link
+                              key={subitem.name}
+                              href={subitem.href}
+                              className={cn(
+                                "flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
+                                isSubActive
+                                  ? "bg-primary text-primary-foreground"
+                                  : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                              )}
+                            >
+                              <SubIcon className="h-4 w-4" />
+                              {subitem.name}
+                            </Link>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                );
+              }
+
               return (
                 <Link
                   key={item.name}
@@ -229,11 +302,64 @@ export default function DashboardLayout({
         {mobileMenuOpen && (
           <div className="border-b bg-muted/40">
             <nav className="space-y-1 p-4">
-              {navigation.map((item) => {
+              {navigation.map((item: any) => {
                 const Icon = item.icon;
                 const isActive =
                   pathname === item.href ||
                   pathname.startsWith(item.href + "/");
+                const isSubmenuOpen = expandedMenu === item.key;
+                const hasSubmenu = item.submenu && item.submenu.length > 0;
+
+                if (hasSubmenu) {
+                  return (
+                    <div key={item.name}>
+                      <button
+                        onClick={() =>
+                          setExpandedMenu(isSubmenuOpen ? null : item.key)
+                        }
+                        className={cn(
+                          "w-full flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
+                          isActive
+                            ? "bg-primary text-primary-foreground"
+                            : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                        )}
+                      >
+                        <Icon className="h-5 w-5" />
+                        {item.name}
+                        <span className="ml-auto text-xs">
+                          {isSubmenuOpen ? "▼" : "▶"}
+                        </span>
+                      </button>
+                      {isSubmenuOpen && (
+                        <div className="ml-4 space-y-1 mt-1 pl-2 border-l">
+                          {item.submenu.map((subitem: any) => {
+                            const SubIcon = subitem.icon;
+                            const isSubActive =
+                              pathname === subitem.href ||
+                              pathname.startsWith(subitem.href + "/");
+                            return (
+                              <Link
+                                key={subitem.name}
+                                href={subitem.href}
+                                onClick={() => setMobileMenuOpen(false)}
+                                className={cn(
+                                  "flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
+                                  isSubActive
+                                    ? "bg-primary text-primary-foreground"
+                                    : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                                )}
+                              >
+                                <SubIcon className="h-4 w-4" />
+                                {subitem.name}
+                              </Link>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  );
+                }
+
                 return (
                   <Link
                     key={item.name}

@@ -100,6 +100,15 @@ export class ServicesService {
     });
   }
 
+  async toggleStatus(id: string) {
+    const service = await this.findById(id);
+
+    return this.prisma.service.update({
+      where: { id },
+      data: { isActive: !service.isActive },
+    });
+  }
+
   async reorder(services: Array<{ id: string; order: number }>) {
     const updates = services.map((s) =>
       this.prisma.service.update({
