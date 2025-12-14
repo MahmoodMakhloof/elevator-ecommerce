@@ -33,7 +33,7 @@ export function LiftTypesSection() {
 
   if (loading) {
     return (
-      <section className="section-padding bg-white dark:bg-gray-900">
+      <section className="section-padding bg-card">
         <div className="container-custom">
           <div className="text-center mb-12">
             <div className="h-8 bg-gray-200 dark:bg-gray-800 animate-pulse rounded-lg w-64 mx-auto mb-4" />
@@ -57,7 +57,7 @@ export function LiftTypesSection() {
   }
 
   return (
-    <section className="section-padding bg-white dark:bg-gray-900">
+    <section className="section-padding bg-card">
       <div className="container-custom">
         <motion.div
           initial={{ opacity: 0, y: 20 }}
@@ -85,7 +85,7 @@ export function LiftTypesSection() {
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true }}
               transition={{ duration: 0.5, delay: index * 0.1 }}
-              className="group p-6 border-2 border-border/70 rounded-xl hover:border-primary/50 hover:shadow-lg transition-all duration-200 bg-white dark:bg-gray-900"
+              className="group p-6 border-2 border-border/70 rounded-xl hover:border-primary/50 hover:shadow-lg transition-all duration-200 bg-card"
             >
               <div className="flex items-start gap-3 mb-3">
                 <CheckCircle className="h-6 w-6 text-primary flex-shrink-0 mt-0.5" />

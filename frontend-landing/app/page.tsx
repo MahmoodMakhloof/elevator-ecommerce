@@ -6,6 +6,8 @@ import { PortfolioSection } from '@/components/sections/portfolio';
 import { BlogSection } from '@/components/sections/blog';
 import { TestimonialsSection } from '@/components/sections/testimonials';
 import { CTASection } from '@/components/sections/cta';
+import { ItemsSection } from "@/components/sections/items";
+import { WhyMontraSection } from "@/components/sections/why-montra";
 
 export const metadata: Metadata = {
   title: 'Elevator Spare Parts & Maintenance | Montra Lifts',
@@ -20,14 +22,18 @@ export const metadata: Metadata = {
 
 export default async function HomePage() {
   return (
-    <main className="min-h-screen bg-white">
+    <main className="min-h-screen bg-background text-foreground">
       <HeroSection />
       <ServicesSection />
+      <ItemsSection />
+      <CTASection variant="dark" />
       <LiftTypesSection />
+      <WhyMontraSection />
+      <CTASection variant="featured" />
       <PortfolioSection />
       <BlogSection />
       <TestimonialsSection />
-      <CTASection />
+      <CTASection variant="final" />
     </main>
   );
 }

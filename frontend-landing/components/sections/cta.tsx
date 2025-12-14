@@ -3,17 +3,35 @@
 import { motion } from 'framer-motion';
 import { ArrowRight, Mail, Phone } from 'lucide-react';
 
-export function CTASection() {
+interface CTASectionProps {
+  variant?: 'default' | 'dark' | 'featured' | 'final';
+}
+
+export function CTASection({ variant = 'default' }: CTASectionProps) {
+  const bgClass = {
+    default: 'bg-gradient-to-br from-blue-600 via-blue-700 to-blue-600',
+    dark: 'bg-gradient-to-r from-primary/5 to-primary/10 border border-primary/20',
+    featured: 'bg-gradient-to-r from-primary to-primary/80',
+    final: 'bg-gradient-to-br from-primary/10 via-background to-primary/5 border border-primary/20',
+  }[variant];
+
+  const titleClass = {
+    default: 'text-white',
+    dark: 'text-foreground',
+    featured: 'text-primary-foreground',
+    final: 'text-foreground',
+  }[variant];
+
   return (
-    <section id="contact" className="section-padding relative overflow-hidden">
+    <section id="contact" className={`section-padding relative overflow-hidden ${bgClass}`}>
       {/* Background gradient */}
-      <div className="absolute inset-0 bg-gradient-to-br from-blue-600 via-blue-700 to-blue-600" />
+      {variant === 'default' && <div className="absolute inset-0 bg-gradient-to-br from-blue-600 via-blue-700 to-blue-600" />}
       
       {/* Decorative elements */}
-      <div className="absolute inset-0 overflow-hidden pointer-events-none">
+      {variant === 'default' && <div className="absolute inset-0 overflow-hidden pointer-events-none">
         <div className="absolute -top-40 -right-40 w-96 h-96 bg-white/10 rounded-full blur-3xl" />
         <div className="absolute -bottom-40 -left-40 w-96 h-96 bg-white/10 rounded-full blur-3xl" />
-      </div>
+      </div>}
 
       <div className="container-custom relative z-10">
         <motion.div
@@ -23,15 +41,18 @@ export function CTASection() {
           transition={{ duration: 0.6 }}
           className="text-center max-w-4xl mx-auto"
         >
-          <p className="text-sm uppercase tracking-[0.3em] text-blue-100 font-semibold mb-4">
-            Get Started Today
-          </p>
-          <h2 className="text-3xl md:text-4xl lg:text-5xl font-bold text-white mb-6">
-            Ready to Transform Your Elevator Operations?
+          {variant !== 'final' && <p className="text-sm uppercase tracking-[0.3em] text-primary font-semibold mb-4">
+            {variant === 'featured' ? 'Special Offer' : 'Get Started Today'}
+          </p>}
+          <h2 className={`text-3xl md:text-4xl lg:text-5xl font-bold ${titleClass} mb-6`}>
+            {variant === 'dark' && 'احسب احتياجاتك'}
+            {variant === 'featured' && 'حل واحد لكل احتياجات المصاعد'}
+            {variant === 'final' && 'اتصل بنا اليوم'}
+            {variant === 'default' && 'Ready to Transform Your Elevator Operations?'}
           </h2>
-          <p className="text-lg md:text-xl text-blue-50 mb-10 max-w-2xl mx-auto leading-relaxed">
-            Join hundreds of businesses that trust us for their elevator parts and maintenance needs. 
-            Get competitive quotes from verified suppliers today.
+          <p className={`text-lg md:text-xl ${variant === 'default' ? 'text-blue-50' : 'text-muted-foreground'} mb-10 max-w-2xl mx-auto leading-relaxed`}>
+            {variant === 'default' && 'Join hundreds of businesses that trust us for their elevator parts and maintenance needs. Get competitive quotes from verified suppliers today.'}
+            {variant !== 'default' && 'تواصل معنا اليوم واحصل على استشارة مجانية من خبرائنا المتخصصين'}
           </p>
 
           {/* CTA Buttons */}

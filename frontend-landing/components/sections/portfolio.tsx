@@ -10,7 +10,7 @@ interface Project {
   id: string;
   title: string;
   description: string;
-  imageUrl?: string;
+  image?: string;
   completed_at?: string;
 }
 
@@ -54,7 +54,7 @@ export function PortfolioSection() {
 
   if (loading) {
     return (
-      <section className="section-padding bg-gradient-to-b from-blue-50/30 to-white dark:from-blue-950/10 dark:to-gray-900">
+      <section className="section-padding bg-gradient-to-b from-blue-950/20 to-[#0a0a0a]">
         <div className="container-custom">
           <div className="text-center mb-12">
             <div className="h-8 bg-gray-200 dark:bg-gray-800 animate-pulse rounded-lg w-48 mx-auto mb-4" />
@@ -81,7 +81,7 @@ export function PortfolioSection() {
   }
 
   return (
-    <section id="portfolio" className="section-padding bg-gradient-to-b from-blue-50/30 to-white dark:from-blue-950/10 dark:to-gray-900">
+    <section id="portfolio" className="section-padding bg-gradient-to-b from-blue-950/20 to-[#0a0a0a]">
       <div className="container-custom">
         <motion.div
           initial={{ opacity: 0, y: 20 }}
@@ -109,12 +109,12 @@ export function PortfolioSection() {
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true }}
               transition={{ duration: 0.5, delay: index * 0.1 }}
-              className="group rounded-2xl overflow-hidden border border-border/70 bg-white dark:bg-gray-900 hover:shadow-2xl transition-all duration-300 hover:-translate-y-1"
+              className="group rounded-2xl overflow-hidden border border-border/70 bg-card hover:shadow-2xl transition-all duration-300 hover:-translate-y-1"
             >
-              {project.imageUrl ? (
+              {project.image ? (
                 <div className="relative h-56 w-full bg-gradient-to-br from-primary/10 to-blue-500/10 overflow-hidden">
                   <Image
-                    src={project.imageUrl}
+                    src={project.image}
                     alt={project.title}
                     fill
                     className="object-cover group-hover:scale-110 transition-transform duration-500"

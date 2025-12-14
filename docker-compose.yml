@@ -125,6 +125,29 @@ services:
       timeout: 10s
       retries: 3
 
+  frontend-landing:
+    build:
+      context: ./frontend-landing
+      dockerfile: Dockerfile
+      args:
+        NEXT_PUBLIC_API_URL: https://api.montralifts.com/api/v1
+    container_name: elevator-landing
+    restart: unless-stopped
+    environment:
+      NEXT_PUBLIC_API_URL: https://api.montralifts.com/api/v1
+      API_URL: http://backend:4422/api/v1
+    ports:
+      - "3004:3000"
+    depends_on:
+      - backend
+    networks:
+      - elevator-network
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost:3000"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
   nginx:
     image: nginx:alpine
     container_name: elevator-nginx
@@ -142,6 +165,7 @@ services:
       - frontend-client
       - frontend-trader
       - frontend-admin
+      - frontend-landing
     networks:
       - elevator-network
 

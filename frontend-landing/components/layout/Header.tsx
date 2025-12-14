@@ -16,7 +16,11 @@ const navigationLinks = [
   { href: "#contact", label: "Contact" },
 ];
 
-export function Header() {
+type HeaderProps = {
+  locale?: "ar" | "en";
+};
+
+export function Header({ locale = "ar" }: HeaderProps) {
   const pathname = usePathname();
   const { isDark, toggleTheme } = useThemeStore();
 
@@ -31,11 +35,11 @@ export function Header() {
   };
 
   return (
-    <header className="sticky top-0 z-50 border-b border-border/60 bg-background/70 backdrop-blur-xl">
-      <div className="container mx-auto px-4 sm:px-6 lg:px-8">
+    <header className="sticky top-0 z-50 border-b border-border bg-background/95 backdrop-blur-md">
+      <div className="container-custom">
         <div className="flex h-16 items-center justify-between gap-4">
           <Link href="/" className="flex items-center gap-2">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-500/15 text-blue-600 dark:text-blue-400">
+            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/15 text-primary">
               <PackageOpen className="h-6 w-6" />
             </div>
             <div>
@@ -53,8 +57,8 @@ export function Header() {
                 href={link.href}
                 onClick={(e) => handleNavClick(e, link.href)}
                 className={cn(
-                  "rounded-full px-4 py-2 text-sm font-medium text-muted-foreground transition-all hover:text-blue-600 dark:hover:text-blue-400",
-                  pathname === link.href && "bg-blue-500/10 text-blue-600 dark:text-blue-400"
+                  "rounded-full px-4 py-2 text-sm font-medium text-muted-foreground transition-all hover:text-primary",
+                  pathname === link.href && "bg-primary/10 text-primary"
                 )}
               >
                 {link.label}
@@ -76,11 +80,18 @@ export function Header() {
               )}
             </Button>
 
+            {/* Language Switcher */}
+            <Button variant="ghost" size="sm" asChild>
+              <Link href={pathname.startsWith("/en") || locale === "en" ? "/ar" : "/en"}>
+                {locale === "en" ? "العربية" : "English"}
+              </Link>
+            </Button>
+
             <div className="hidden items-center gap-2 sm:flex">
-              <Button variant="ghost" asChild>
+              <Button variant="outline" asChild>
                 <Link href="https://montralifts.com/marketplace">Browse Marketplace</Link>
               </Button>
-              <Button className="bg-blue-600 hover:bg-blue-700 text-white" asChild>
+              <Button className="bg-primary hover:bg-primary/90 text-primary-foreground" asChild>
                 <Link href="https://montralifts.com/marketplace">Get Started</Link>
               </Button>
             </div>

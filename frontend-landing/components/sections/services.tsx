@@ -14,9 +14,10 @@ import {
 
 interface Service {
   id: string;
-  name: string;
+  title: string;
   description: string;
   icon?: string;
+  image?: string;
 }
 
 const defaultIcons = [Wrench, Package, HeadphonesIcon, Shield, Truck, ClipboardCheck];
@@ -55,24 +56,24 @@ export function ServicesSection() {
         } else {
           // Fallback data
           setServices([
-            { id: '1', name: 'Spare Parts Supply', description: 'Premium quality elevator spare parts from leading manufacturers with fast delivery and competitive pricing.' },
-            { id: '2', name: 'Maintenance Services', description: 'Preventive and corrective maintenance to keep your elevators running smoothly and safely 24/7.' },
-            { id: '3', name: 'Technical Consultation', description: 'Expert advice on elevator systems, upgrades, and modernization projects from certified professionals.' },
-            { id: '4', name: 'Emergency Support', description: '24/7 emergency support and rapid response for critical elevator issues and breakdowns.' },
-            { id: '5', name: 'Installation Services', description: 'Professional installation of elevator systems and components by certified technicians.' },
-            { id: '6', name: 'Modernization', description: 'Upgrade aging elevator systems with modern technology and improved energy efficiency.' },
+            { id: '1', title: 'Spare Parts Supply', description: 'Premium quality elevator spare parts from leading manufacturers with fast delivery and competitive pricing.' },
+            { id: '2', title: 'Maintenance Services', description: 'Preventive and corrective maintenance to keep your elevators running smoothly and safely 24/7.' },
+            { id: '3', title: 'Technical Consultation', description: 'Expert advice on elevator systems, upgrades, and modernization projects from certified professionals.' },
+            { id: '4', title: 'Emergency Support', description: '24/7 emergency support and rapid response for critical elevator issues and breakdowns.' },
+            { id: '5', title: 'Installation Services', description: 'Professional installation of elevator systems and components by certified technicians.' },
+            { id: '6', title: 'Modernization', description: 'Upgrade aging elevator systems with modern technology and improved energy efficiency.' },
           ]);
         }
       } catch (error) {
         console.error('Failed to fetch services:', error);
         // Fallback data on error
         setServices([
-          { id: '1', name: 'Spare Parts Supply', description: 'Premium quality elevator spare parts from leading manufacturers with fast delivery and competitive pricing.' },
-          { id: '2', name: 'Maintenance Services', description: 'Preventive and corrective maintenance to keep your elevators running smoothly and safely 24/7.' },
-          { id: '3', name: 'Technical Consultation', description: 'Expert advice on elevator systems, upgrades, and modernization projects from certified professionals.' },
-          { id: '4', name: 'Emergency Support', description: '24/7 emergency support and rapid response for critical elevator issues and breakdowns.' },
-          { id: '5', name: 'Installation Services', description: 'Professional installation of elevator systems and components by certified technicians.' },
-          { id: '6', name: 'Modernization', description: 'Upgrade aging elevator systems with modern technology and improved energy efficiency.' },
+          { id: '1', title: 'Spare Parts Supply', description: 'Premium quality elevator spare parts from leading manufacturers with fast delivery and competitive pricing.' },
+          { id: '2', title: 'Maintenance Services', description: 'Preventive and corrective maintenance to keep your elevators running smoothly and safely 24/7.' },
+          { id: '3', title: 'Technical Consultation', description: 'Expert advice on elevator systems, upgrades, and modernization projects from certified professionals.' },
+          { id: '4', title: 'Emergency Support', description: '24/7 emergency support and rapid response for critical elevator issues and breakdowns.' },
+          { id: '5', title: 'Installation Services', description: 'Professional installation of elevator systems and components by certified technicians.' },
+          { id: '6', title: 'Modernization', description: 'Upgrade aging elevator systems with modern technology and improved energy efficiency.' },
         ]);
       } finally {
         setLoading(false);
@@ -84,7 +85,7 @@ export function ServicesSection() {
 
   if (loading) {
     return (
-      <section className="section-padding bg-gradient-to-b from-white to-blue-50/30 dark:from-gray-900 dark:to-blue-950/10">
+      <section className="section-padding bg-gradient-to-b from-[#0a0a0a] to-blue-950/20">
         <div className="container-custom">
           <div className="text-center mb-16">
             <div className="h-8 bg-gray-200 dark:bg-gray-800 animate-pulse rounded-lg w-48 mx-auto mb-4" />
@@ -92,7 +93,7 @@ export function ServicesSection() {
           </div>
           <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
             {[1, 2, 3, 4, 5, 6].map((i) => (
-              <div key={i} className="p-8 bg-white dark:bg-gray-900 border border-border/70 rounded-2xl shadow-lg">
+              <div key={i} className="p-8 bg-card border border-border/70 rounded-2xl shadow-lg">
                 <div className="h-12 w-12 bg-gray-200 dark:bg-gray-800 animate-pulse rounded-xl mb-4" />
                 <div className="h-6 bg-gray-200 dark:bg-gray-800 animate-pulse rounded-lg w-3/4 mb-3" />
                 <div className="h-4 bg-gray-200 dark:bg-gray-800 animate-pulse rounded-lg w-full mb-2" />
@@ -110,7 +111,7 @@ export function ServicesSection() {
   }
 
   return (
-    <section id="services" className="section-padding bg-gradient-to-b from-white to-blue-50/30 dark:from-gray-900 dark:to-blue-950/10">
+    <section id="services" className="section-padding bg-gradient-to-b from-[#0a0a0a] to-blue-950/20">
       <div className="container-custom">
         <motion.div
           initial={{ opacity: 0, y: 20 }}
@@ -143,18 +144,33 @@ export function ServicesSection() {
               <motion.div
                 key={service.id}
                 variants={itemVariants}
-                className="group relative p-8 bg-white dark:bg-gray-900 border border-border/70 rounded-2xl shadow-lg hover:shadow-xl transition-all duration-300 hover:-translate-y-1 overflow-hidden"
+                className="group relative p-8 bg-card border border-border/70 rounded-2xl shadow-lg hover:shadow-xl transition-all duration-300 hover:-translate-y-1 overflow-hidden"
               >
                 {/* Background gradient on hover */}
                 <div className="absolute inset-0 bg-gradient-to-br from-primary/5 to-blue-500/5 opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
                 
-                <div className="relative z-10">
-                  <div className="w-14 h-14 rounded-xl bg-primary/10 flex items-center justify-center mb-5 group-hover:bg-primary/15 transition-colors">
-                    <IconComponent className="h-7 w-7 text-primary" />
+                {/* Service Image or Icon */}
+                {service.image ? (
+                  <div className="relative z-10 mb-5">
+                    <div className="w-full h-48 rounded-xl overflow-hidden">
+                      <img
+                        src={service.image}
+                        alt={service.title}
+                        className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-300"
+                      />
+                    </div>
                   </div>
-                  
+                ) : (
+                  <div className="relative z-10">
+                    <div className="w-14 h-14 rounded-xl bg-primary/10 flex items-center justify-center mb-5 group-hover:bg-primary/15 transition-colors">
+                      <IconComponent className="h-7 w-7 text-primary" />
+                    </div>
+                  </div>
+                )}
+                
+                <div className="relative z-10">
                   <h3 className="text-xl font-bold mb-3 group-hover:text-primary transition-colors">
-                    {service.name}
+                    {service.title}
                   </h3>
                   
                   <p className="text-muted-foreground leading-relaxed">

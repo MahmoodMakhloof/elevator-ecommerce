@@ -8,8 +8,8 @@ import { Quote, Star } from 'lucide-react';
 interface Client {
   id: string;
   name: string;
-  testimonial: string;
-  imageUrl?: string;
+  testimonial?: string;
+  logo?: string;
 }
 
 export function TestimonialsSection() {
@@ -46,14 +46,14 @@ export function TestimonialsSection() {
 
   if (loading) {
     return (
-      <section className="section-padding bg-white dark:bg-gray-900">
+      <section className="section-padding bg-[#0a0a0a]">
         <div className="container-custom">
           <div className="text-center mb-12">
             <div className="h-8 bg-gray-200 dark:bg-gray-800 animate-pulse rounded-lg w-64 mx-auto" />
           </div>
           <div className="grid md:grid-cols-3 gap-8">
             {[1, 2, 3].map((i) => (
-              <div key={i} className="p-8 bg-white dark:bg-gray-900 border border-border/70 rounded-2xl">
+              <div key={i} className="p-8 bg-card border border-border/70 rounded-2xl">
                 <div className="h-20 bg-gray-200 dark:bg-gray-800 animate-pulse rounded-lg mb-4" />
                 <div className="h-6 bg-gray-200 dark:bg-gray-800 animate-pulse rounded-lg w-1/2" />
               </div>
@@ -69,7 +69,7 @@ export function TestimonialsSection() {
   }
 
   return (
-    <section id="testimonials" className="section-padding bg-white dark:bg-gray-900">
+    <section id="testimonials" className="section-padding bg-[#0a0a0a]">
       <div className="container-custom">
         <motion.div
           initial={{ opacity: 0, y: 20 }}
@@ -97,7 +97,7 @@ export function TestimonialsSection() {
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true }}
               transition={{ duration: 0.5, delay: index * 0.1 }}
-              className="relative p-8 bg-white dark:bg-gray-900 border border-border/70 rounded-2xl hover:shadow-xl transition-all duration-300"
+              className="relative p-8 bg-card border border-border/70 rounded-2xl hover:shadow-xl transition-all duration-300"
             >
               <Quote className="absolute top-6 right-6 h-8 w-8 text-primary/20" />
               
@@ -108,16 +108,16 @@ export function TestimonialsSection() {
               </div>
 
               <p className="text-muted-foreground italic mb-6 leading-relaxed">
-                "{client.testimonial}"
+                "{client.testimonial || 'Trusted partner for elevator solutions'}"
               </p>
 
               <div className="flex items-center gap-3">
-                {client.imageUrl ? (
-                  <div className="w-12 h-12 rounded-full overflow-hidden">
+                {client.logo ? (
+                  <div className="w-16 h-16 rounded-lg overflow-hidden bg-white/5 p-2">
                     <img
-                      src={client.imageUrl}
+                      src={client.logo}
                       alt={client.name}
-                      className="w-full h-full object-cover"
+                      className="w-full h-full object-contain"
                     />
                   </div>
                 ) : (
@@ -129,7 +129,7 @@ export function TestimonialsSection() {
                 )}
                 <div>
                   <p className="font-semibold">{client.name}</p>
-                  <p className="text-sm text-muted-foreground">Verified Client</p>
+                  <p className="text-sm text-muted-foreground">Trusted Client</p>
                 </div>
               </div>
             </motion.div>
