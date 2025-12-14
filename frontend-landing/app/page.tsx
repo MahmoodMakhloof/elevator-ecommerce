@@ -10,30 +10,72 @@ import { ItemsSection } from "@/components/sections/items";
 import { WhyMontraSection } from "@/components/sections/why-montra";
 
 export const metadata: Metadata = {
-  title: 'Elevator Spare Parts & Maintenance | Montra Lifts',
-  description: 'Premium quality elevator spare parts, maintenance, and consultation services. Your trusted partner for elevator solutions.',
-  keywords: 'elevator parts, spare parts, maintenance, elevators',
+  title: 'Elevator Spare Parts & Maintenance | Montra Lifts - Egypt',
+  description: 'Premium quality elevator spare parts, professional maintenance, and expert consultation services. Your trusted partner for elevator solutions in Egypt. Fast delivery & reliable support.',
+  keywords: [
+    'elevator spare parts',
+    'lift maintenance',
+    'elevator components',
+    'professional service',
+    'Egypt',
+  ],
   openGraph: {
     title: 'Elevator Spare Parts & Maintenance | Montra Lifts',
     description: 'Premium quality elevator spare parts, maintenance, and consultation services.',
     type: 'website',
+    url: 'https://montralifts.com',
+  },
+  alternates: {
+    canonical: 'https://montralifts.com',
   },
 };
 
 export default async function HomePage() {
+  const schemaData = {
+    '@context': 'https://schema.org',
+    '@type': 'LocalBusiness',
+    name: 'MontraLifts',
+    url: 'https://montralifts.com',
+    logo: 'https://montralifts.com/logo.png',
+    description: 'Premium elevator spare parts and maintenance services',
+    address: {
+      '@type': 'PostalAddress',
+      addressCountry: 'EG',
+    },
+    sameAs: [
+      'https://www.facebook.com/montralifts',
+      'https://www.linkedin.com/company/montralifts',
+    ],
+    priceRange: '$$',
+    areaServed: 'EG',
+    serviceType: [
+      'Elevator Parts Supply',
+      'Maintenance Services',
+      'Technical Consultation',
+    ],
+  };
+
   return (
-    <main className="min-h-screen bg-background text-foreground">
-      <HeroSection />
-      <ServicesSection />
-      <ItemsSection />
-      <CTASection variant="dark" />
-      <LiftTypesSection />
-      <WhyMontraSection />
-      <CTASection variant="featured" />
-      <PortfolioSection />
-      <BlogSection />
-      <TestimonialsSection />
-      <CTASection variant="final" />
-    </main>
+    <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify(schemaData),
+        }}
+      />
+      <main className="min-h-screen bg-background text-foreground">
+        <HeroSection />
+        <ServicesSection />
+        <ItemsSection />
+        <CTASection variant="dark" />
+        <LiftTypesSection />
+        <WhyMontraSection />
+        <CTASection variant="featured" />
+        <PortfolioSection />
+        <BlogSection />
+        <TestimonialsSection />
+        <CTASection variant="final" />
+      </main>
+    </>
   );
 }

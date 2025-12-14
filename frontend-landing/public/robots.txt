@@ -1,0 +1,10 @@
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /_next/
+Disallow: /admin/
+
+Sitemap: https://montralifts.com/sitemap.xml
+
+# Crawl delay for search engines (in seconds)
+Crawl-delay: 1
