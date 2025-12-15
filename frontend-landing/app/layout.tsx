@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { inter, cairo, tajawal, playfair } from '@/lib/fonts';
+import { tajawal, inter } from '@/lib/fonts';
 import './globals.css';
 import { AppProvider } from '@/components/providers/app-provider';
 import { Header } from '@/components/layout/Header';
@@ -7,8 +7,8 @@ import { Footer } from '@/components/layout/Footer';
 
 export const metadata: Metadata = {
   metadataBase: new URL('https://montralifts.com'),
-  title: 'MontraLifts - Elevator Spare Parts, Maintenance & Services | Egypt',
-  description: 'Premium quality elevator spare parts, professional maintenance services, and expert consultation. Trusted supplier for elevators in Egypt. Fast delivery & reliable support.',
+  title: 'أفضل حلول المصاعد في مصر | لتوريد وتركيب وصيانة المصاعد والسلالم المتحركة',
+  description: 'احصل على أفضل حلول المصاعد بأعلى معايير الأمان والكفاءة. مصاعد مونترا تقدم لك الجودة والسعر المناسب. تواصل معنا الآن!',
   keywords: [
     'elevator spare parts',
     'elevator maintenance',
@@ -33,11 +33,11 @@ export const metadata: Metadata = {
   },
   openGraph: {
     type: 'website',
-    locale: 'en_US',
+    locale: 'ar_AR',
     url: 'https://montralifts.com',
-    siteName: 'MontraLifts',
-    title: 'MontraLifts - Elevator Spare Parts & Services',
-    description: 'Premium quality elevator spare parts, professional maintenance services, and expert consultation.',
+    siteName: 'مصاعد مونترا',
+    title: 'أفضل حلول المصاعد في مصر | لتوريد وتركيب وصيانة المصاعد والسلالم المتحركة',
+    description: 'احصل على أفضل حلول المصاعد بأعلى معايير الأمان والكفاءة. مصاعد مونترا تقدم لك الجودة والسعر المناسب. تواصل معنا الآن!',
     images: [
       {
         url: '/og-image.png',
@@ -74,9 +74,10 @@ export default function RootLayout({
 }) {
   return (
     <html
-      lang="en"
+      lang="ar"
+      dir="rtl"
       suppressHydrationWarning
-      className={`${inter.variable} ${cairo.variable} ${tajawal.variable} ${playfair.variable}`}
+      className={`${tajawal.variable} ${inter.variable}`}
     >
       <head>
         <meta charSet="utf-8" />

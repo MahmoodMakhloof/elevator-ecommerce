@@ -88,10 +88,10 @@ export function HeroSection() {
               transition={{ duration: 0.6, delay: 0.1 }}
             >
               <p className="text-sm uppercase tracking-[0.3em] text-primary font-semibold mb-4">
-                B2B Elevator Marketplace
+                سوق المصاعد B2B
               </p>
-              <h1 className="text-4xl md:text-5xl lg:text-6xl font-bold leading-tight bg-gradient-to-r from-gray-900 via-gray-800 to-gray-900 dark:from-white dark:via-gray-100 dark:to-white bg-clip-text text-transparent">
-                {hero?.title || 'Elevator Solutions for Modern Buildings'}
+              <h1 className="text-4xl md:text-5xl lg:text-6xl font-bold leading-tight bg-gradient-to-r from-[#222222] via-[#0F172A] to-[#222222] dark:from-white dark:via-gray-100 dark:to-white bg-clip-text text-transparent">
+                {hero?.title || 'حلول مصاعد متكاملة للمباني الحديثة'}
               </h1>
             </motion.div>
 
@@ -101,7 +101,7 @@ export function HeroSection() {
               transition={{ duration: 0.6, delay: 0.2 }}
               className="text-lg md:text-xl text-muted-foreground leading-relaxed"
             >
-              {hero?.subtitle || 'Premium spare parts, professional maintenance, and expert consultation'}
+              {hero?.subtitle || 'قطع غيار عالية الجودة وخدمات صيانة احترافية واستشارات فنية'}
             </motion.p>
 
             <motion.div
@@ -112,16 +112,16 @@ export function HeroSection() {
             >
               <a
                 href={hero?.cta_link || '/marketplace'}
-                className="group inline-flex items-center gap-2 px-8 py-4 bg-primary text-primary-foreground rounded-xl hover:bg-primary/90 transition-all duration-200 font-semibold shadow-lg shadow-primary/25 hover:shadow-xl hover:shadow-primary/30 hover:-translate-y-0.5"
+                className="group inline-flex items-center gap-2 px-8 py-4 bg-white text-primary rounded-xl hover:bg-primary/5 transition-all duration-200 font-semibold shadow-xl hover:shadow-2xl"
               >
-                {hero?.cta_text || 'Get Started'}
+                {hero?.cta_text || 'ابدأ الآن'}
                 <ArrowRight className="h-5 w-5 group-hover:translate-x-1 transition-transform" />
               </a>
               <a
                 href="/marketplace"
-                className="inline-flex items-center gap-2 px-8 py-4 border-2 border-border bg-white/50 dark:bg-gray-900/50 backdrop-blur-sm text-foreground rounded-xl hover:bg-white dark:hover:bg-gray-900 transition-all duration-200 font-semibold hover:-translate-y-0.5"
+                className="inline-flex items-center gap-2 px-8 py-4 border-2 border-white text-white rounded-xl hover:bg-white/10 transition-all duration-200 font-semibold backdrop-blur-sm"
               >
-                Browse Catalog
+                تصفح السوق
               </a>
             </motion.div>
 

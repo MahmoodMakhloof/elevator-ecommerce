@@ -65,4 +65,46 @@ export function generateSEOMetadata(props: SEOMetaProps): Metadata {
   };
 }
 
-interface StructuredDataProps {\n  '@context': string;\n  '@type': string;\n  [key: string]: any;\n}\n\nexport function generateStructuredData(data: StructuredDataProps): string {\n  return JSON.stringify(data);\n}\n\nexport const structuredDataTypes = {\n  organization: {\n    '@context': 'https://schema.org',\n    '@type': 'Organization',\n    name: 'MontraLifts',\n    url: 'https://montralifts.com',\n    logo: 'https://montralifts.com/logo.png',\n    description: 'Premium elevator spare parts and maintenance services',\n    sameAs: [\n      'https://www.facebook.com/montralifts',\n      'https://www.linkedin.com/company/montralifts',\n    ],\n    contactPoint: {\n      '@type': 'ContactPoint',\n      contactType: 'Customer Service',\n      email: 'info@montralifts.com',\n    },\n  },\n  localBusiness: {\n    '@context': 'https://schema.org',\n    '@type': 'LocalBusiness',\n    name: 'MontraLifts',\n    url: 'https://montralifts.com',\n    logo: 'https://montralifts.com/logo.png',\n    description: 'Premium elevator spare parts and maintenance services',\n    address: {\n      '@type': 'PostalAddress',\n      addressCountry: 'EG',\n    },\n    areaServed: 'EG',\n    priceRange: '$$',\n  },\n};\n
+interface StructuredDataProps {
+  '@context': string;
+  '@type': string;
+  [key: string]: any;
+}
+
+export function generateStructuredData(data: StructuredDataProps): string {
+  return JSON.stringify(data);
+}
+
+export const structuredDataTypes = {
+  organization: {
+    '@context': 'https://schema.org',
+    '@type': 'Organization',
+    name: 'MontraLifts',
+    url: 'https://montralifts.com',
+    logo: 'https://montralifts.com/logo.png',
+    description: 'Premium elevator spare parts and maintenance services',
+    sameAs: [
+      'https://www.facebook.com/montralifts',
+      'https://www.linkedin.com/company/montralifts',
+    ],
+    contactPoint: {
+      '@type': 'ContactPoint',
+      contactType: 'Customer Service',
+      email: 'info@montralifts.com',
+    },
+  },
+  localBusiness: {
+    '@context': 'https://schema.org',
+    '@type': 'LocalBusiness',
+    name: 'MontraLifts',
+    url: 'https://montralifts.com',
+    logo: 'https://montralifts.com/logo.png',
+    description: 'Premium elevator spare parts and maintenance services',
+    address: {
+      '@type': 'PostalAddress',
+      addressCountry: 'EG',
+    },
+    areaServed: 'EG',
+    priceRange: '$$',
+  },
+};

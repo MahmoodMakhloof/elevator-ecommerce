@@ -1,1 +1,63 @@
-/**\n * SEO Meta Tags Component\n * Use this component in page heads for consistent SEO metadata\n */\n\ninterface MetaTagsProps {\n  title: string;\n  description: string;\n  canonical?: string;\n  ogImage?: string;\n  ogType?: string;\n  ogUrl?: string;\n  twitterCard?: string;\n}\n\nexport function MetaTags({\n  title,\n  description,\n  canonical = 'https://montralifts.com',\n  ogImage = '/og-image.png',\n  ogType = 'website',\n  ogUrl = 'https://montralifts.com',\n  twitterCard = 'summary_large_image',\n}: MetaTagsProps) {\n  return (\n    <>\n      {/* Primary Meta Tags */}\n      <meta charSet=\"UTF-8\" />\n      <meta httpEquiv=\"X-UA-Compatible\" content=\"IE=edge\" />\n      <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\" />\n      <meta name=\"description\" content={description} />\n      <meta name=\"robots\" content=\"index, follow\" />\n      <meta name=\"language\" content=\"English\" />\n      <meta name=\"revisit-after\" content=\"7 days\" />\n      <meta name=\"author\" content=\"MontraLifts\" />\n      <link rel=\"canonical\" href={canonical} />\n\n      {/* Open Graph / Facebook */}\n      <meta property=\"og:type\" content={ogType} />\n      <meta property=\"og:url\" content={ogUrl} />\n      <meta property=\"og:title\" content={title} />\n      <meta property=\"og:description\" content={description} />\n      <meta property=\"og:image\" content={ogImage} />\n      <meta property=\"og:image:width\" content=\"1200\" />\n      <meta property=\"og:image:height\" content=\"630\" />\n      <meta property=\"og:locale\" content=\"en_US\" />\n\n      {/* Twitter */}\n      <meta property=\"twitter:card\" content={twitterCard} />\n      <meta property=\"twitter:url\" content={ogUrl} />\n      <meta property=\"twitter:title\" content={title} />\n      <meta property=\"twitter:description\" content={description} />\n      <meta property=\"twitter:image\" content={ogImage} />\n      <meta name=\"twitter:creator\" content=\"@montralifts\" />\n\n      {/* Additional SEO Tags */}\n      <meta name=\"keywords\" content=\"elevator spare parts, maintenance, services\" />\n      <meta name=\"subject\" content=\"Elevator Spare Parts & Services\" />\n      <meta name=\"distribution\" content=\"global\" />\n      <meta name=\"rating\" content=\"General\" />\n    </>\n  );\n}\n
+/**
+ * SEO Meta Tags Component
+ * Use this component in page heads for consistent SEO metadata
+ */
+
+interface MetaTagsProps {
+  title: string;
+  description: string;
+  canonical?: string;
+  ogImage?: string;
+  ogType?: string;
+  ogUrl?: string;
+  twitterCard?: string;
+}
+
+export function MetaTags({
+  title,
+  description,
+  canonical = 'https://montralifts.com',
+  ogImage = '/og-image.png',
+  ogType = 'website',
+  ogUrl = 'https://montralifts.com',
+  twitterCard = 'summary_large_image',
+}: MetaTagsProps) {
+  return (
+    <>
+      {/* Primary Meta Tags */}
+      <meta charSet="UTF-8" />
+      <meta httpEquiv="X-UA-Compatible" content="IE=edge" />
+      <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+      <meta name="description" content={description} />
+      <meta name="robots" content="index, follow" />
+      <meta name="language" content="English" />
+      <meta name="revisit-after" content="7 days" />
+      <meta name="author" content="MontraLifts" />
+      <link rel="canonical" href={canonical} />
+
+      {/* Open Graph / Facebook */}
+      <meta property="og:type" content={ogType} />
+      <meta property="og:url" content={ogUrl} />
+      <meta property="og:title" content={title} />
+      <meta property="og:description" content={description} />
+      <meta property="og:image" content={ogImage} />
+      <meta property="og:image:width" content="1200" />
+      <meta property="og:image:height" content="630" />
+      <meta property="og:locale" content="en_US" />
+
+      {/* Twitter */}
+      <meta property="twitter:card" content={twitterCard} />
+      <meta property="twitter:url" content={ogUrl} />
+      <meta property="twitter:title" content={title} />
+      <meta property="twitter:description" content={description} />
+      <meta property="twitter:image" content={ogImage} />
+      <meta name="twitter:creator" content="@montralifts" />
+
+      {/* Additional SEO Tags */}
+      <meta name="keywords" content="elevator spare parts, maintenance, services" />
+      <meta name="subject" content="Elevator Spare Parts & Services" />
+      <meta name="distribution" content="global" />
+      <meta name="rating" content="General" />
+    </>
+  );
+}

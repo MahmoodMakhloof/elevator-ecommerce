@@ -121,13 +121,13 @@ export function ServicesSection() {
           className="text-center mb-16"
         >
           <p className="text-sm uppercase tracking-[0.3em] text-primary font-semibold mb-2">
-            What We Offer
+            خدماتنا
           </p>
           <h2 className="text-3xl md:text-4xl lg:text-5xl font-bold mb-4">
-            Professional Elevator Solutions
+            حلول مصاعد احترافية
           </h2>
           <p className="text-lg text-muted-foreground max-w-2xl mx-auto">
-            Comprehensive services to keep your elevators running smoothly and safely
+            باقة متكاملة من الخدمات لضمان عمل المصاعد بكفاءة وأمان
           </p>
         </motion.div>
 
@@ -147,7 +147,7 @@ export function ServicesSection() {
                 className="group relative p-8 bg-card border border-border/70 rounded-2xl shadow-lg hover:shadow-xl transition-all duration-300 hover:-translate-y-1 overflow-hidden"
               >
                 {/* Background gradient on hover */}
-                <div className="absolute inset-0 bg-gradient-to-br from-primary/5 to-blue-500/5 opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
+                <div className="absolute inset-0 bg-gradient-to-br from-primary/10 to-primary/5 opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
                 
                 {/* Service Image or Icon */}
                 {service.image ? (
@@ -195,21 +195,11 @@ export function ServicesSection() {
         >
           <a
             href="/marketplace"
-            className="inline-flex items-center gap-2 px-8 py-4 bg-primary text-primary-foreground rounded-xl hover:bg-primary/90 transition-all duration-200 font-semibold shadow-lg shadow-primary/25 hover:shadow-xl hover:shadow-primary/30"
+            className="group inline-flex items-center gap-2 px-8 py-4 bg-white text-primary rounded-xl hover:bg-primary/5 transition-all duration-200 font-semibold shadow-xl hover:shadow-2xl"
           >
-            Explore Our Services
-            <svg
-              className="w-5 h-5"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M17 8l4 4m0 0l-4 4m4-4H3"
-              />
+            تصفح خدماتنا
+            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 8l4 4m0 0l-4 4m4-4H3" />
             </svg>
           </a>
         </motion.div>

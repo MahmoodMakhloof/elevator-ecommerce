@@ -9,11 +9,11 @@ import { useThemeStore } from "@/lib/store/theme.store";
 import { cn } from "@/lib/utils";
 
 const navigationLinks = [
-  { href: "/", label: "Home" },
-  { href: "#services", label: "Services" },
-  { href: "#portfolio", label: "Portfolio" },
-  { href: "#testimonials", label: "Testimonials" },
-  { href: "#contact", label: "Contact" },
+  { href: "/", label: "الرئيسية" },
+  { href: "#services", label: "الخدمات" },
+  { href: "#portfolio", label: "الأعمال" },
+  { href: "#testimonials", label: "آراء العملاء" },
+  { href: "#contact", label: "تواصل" },
 ];
 
 type HeaderProps = {
@@ -45,7 +45,7 @@ export function Header({ locale = "ar" }: HeaderProps) {
             <div>
               <p className="text-lg font-bold leading-tight">MontraLifts</p>
               <p className="text-xs text-muted-foreground">
-                Elevator Solutions
+                حلول المصاعد
               </p>
             </div>
           </Link>
@@ -89,10 +89,10 @@ export function Header({ locale = "ar" }: HeaderProps) {
 
             <div className="hidden items-center gap-2 sm:flex">
               <Button variant="outline" asChild>
-                <Link href="https://montralifts.com/marketplace">Browse Marketplace</Link>
+                <Link href="https://montralifts.com/marketplace">تصفح السوق</Link>
               </Button>
               <Button className="bg-primary hover:bg-primary/90 text-primary-foreground" asChild>
-                <Link href="https://montralifts.com/marketplace">Get Started</Link>
+                <Link href="https://montralifts.com/marketplace">ابدأ الآن</Link>
               </Button>
             </div>
 

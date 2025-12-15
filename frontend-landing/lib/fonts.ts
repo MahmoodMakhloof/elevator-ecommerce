@@ -1,1 +1,36 @@
-import { Inter, Cairo, Tajawal, Playfair_Display } from 'next/font/google';\n\n/**\n * Primary font for body text and general UI\n * Includes Latin and Arabic support\n */\nexport const inter = Inter({\n  subsets: ['latin'],\n  display: 'swap',\n  variable: '--font-sans',\n  fallback: ['system-ui', 'sans-serif'],\n});\n\n/**\n * Arabic-optimized font for Arabic content\n * Better readability for RTL text\n */\nexport const cairo = Cairo({\n  subsets: ['arabic', 'latin'],\n  display: 'swap',\n  variable: '--font-cairo',\n  weight: ['400', '500', '600', '700'],\n});\n\n/**\n * Modern Arabic font with good Latin support\n */\nexport const tajawal = Tajawal({\n  subsets: ['arabic', 'latin'],\n  display: 'swap',\n  variable: '--font-tajawal',\n  weight: ['200', '300', '400', '500', '600', '700', '800', '900'],\n});\n\n/**\n * Elegant serif font for headings and emphasis\n */\nexport const playfair = Playfair_Display({\n  subsets: ['latin'],\n  display: 'swap',\n  variable: '--font-playfair',\n  weight: ['400', '500', '600', '700', '800', '900'],\n});\n\n/**\n * Font classes object for easy usage in classNames\n */\nexport const fontClasses = {\n  sans: inter.className,\n  cairo: cairo.className,\n  tajawal: tajawal.className,\n  playfair: playfair.className,\n  heading: playfair.className,\n  body: inter.className,\n  arabic: cairo.className,\n};\n\n/**\n * Font variables for use in CSS\n */\nexport const fontVariables = `\n  ${inter.variable}\n  ${cairo.variable}\n  ${tajawal.variable}\n  ${playfair.variable}\n`;\n
+import { Inter, Tajawal } from 'next/font/google';
+
+/**
+ * Tajawal font - matches WordPress landing (Arabic support)
+ * Primary font for all text including Arabic content
+ */
+export const tajawal = Tajawal({
+  subsets: ['arabic', 'latin'],
+  display: 'swap',
+  variable: '--font-tajawal',
+  weight: ['400', '700'],
+});
+
+/**
+ * Inter font - English fallback
+ */
+export const inter = Inter({
+  subsets: ['latin'],
+  display: 'swap',
+  variable: '--font-sans',
+  weight: ['400', '500', '600', '700'],
+});
+
+/**
+ * Font classes object for easy usage
+ */
+export const fontClasses = {
+  sans: tajawal.className,
+  body: tajawal.className,
+  heading: tajawal.className,
+};
+
+/**
+ * Font variables for use in CSS
+ */
+export const fontVariables = `${tajawal.variable} ${inter.variable}`;
