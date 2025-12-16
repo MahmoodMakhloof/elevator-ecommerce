@@ -3,8 +3,8 @@ name: Build and Deploy
 on:
   push:
     branches:
-      - develop # Test environment
-      - main # Production environment
+      - master   # Production environment
+      - develop  # Test environment (optional)
 
 env:
   REGISTRY: ghcr.io
@@ -24,7 +24,7 @@ jobs:
       - name: Set environment variables
         id: vars
         run: |
-          if [[ "${{ github.ref }}" == "refs/heads/main" ]]; then
+          if [[ "${{ github.ref }}" == "refs/heads/master" ]]; then
             echo "ENVIRONMENT=prod" >> $GITHUB_OUTPUT
             echo "TAG=prod" >> $GITHUB_OUTPUT
           else
