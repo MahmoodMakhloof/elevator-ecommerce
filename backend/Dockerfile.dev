@@ -1,0 +1,21 @@
+# Development Dockerfile - Hot reload with volume mounts
+FROM node:20-alpine
+
+WORKDIR /app
+
+# Install dependencies
+COPY package*.json ./
+RUN npm ci
+
+# Install dev dependencies for hot reload
+RUN npm install -g nodemon
+
+# Prisma
+COPY prisma ./prisma
+RUN npx prisma generate
+
+# Expose port
+EXPOSE 4422
+
+# Development command with hot reload
+CMD ["npm", "run", "start:dev"]

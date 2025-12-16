@@ -1,4 +1,4 @@
-import type { Metadata } from 'next';
+import type { Metadata } from "next";
 
 interface SEOMetaProps {
   title: string;
@@ -17,12 +17,12 @@ export function generateSEOMetadata(props: SEOMetaProps): Metadata {
     title,
     description,
     keywords = [],
-    canonical = 'https://montralifts.com',
-    ogImage = 'https://montralifts.com/og-image.png',
-    ogType = 'website',
-    twitterCard = 'summary_large_image',
-    twitterCreator = '@montralifts',
-    robots = 'index, follow',
+    canonical = "https://montralifts.com",
+    ogImage = "https://montralifts.com/og-image.png",
+    ogType = "website",
+    twitterCard = "summary_large_image",
+    twitterCreator = "@montralifts",
+    robots = "index, follow",
   } = props;
 
   return {
@@ -30,15 +30,15 @@ export function generateSEOMetadata(props: SEOMetaProps): Metadata {
     description,
     keywords,
     robots,
-    authors: [{ name: 'MontraLifts', url: 'https://montralifts.com' }],
-    creator: 'MontraLifts',
-    publisher: 'MontraLifts',
+    authors: [{ name: "MontraLifts", url: "https://montralifts.com" }],
+    creator: "MontraLifts",
+    publisher: "MontraLifts",
     openGraph: {
       title,
       description,
       type: ogType as any,
       url: canonical,
-      siteName: 'MontraLifts',
+      siteName: "MontraLifts",
       images: [
         {
           url: ogImage,
@@ -66,8 +66,8 @@ export function generateSEOMetadata(props: SEOMetaProps): Metadata {
 }
 
 interface StructuredDataProps {
-  '@context': string;
-  '@type': string;
+  "@context": string;
+  "@type": string;
   [key: string]: any;
 }
 
@@ -77,34 +77,34 @@ export function generateStructuredData(data: StructuredDataProps): string {
 
 export const structuredDataTypes = {
   organization: {
-    '@context': 'https://schema.org',
-    '@type': 'Organization',
-    name: 'MontraLifts',
-    url: 'https://montralifts.com',
-    logo: 'https://montralifts.com/logo.png',
-    description: 'Premium elevator spare parts and maintenance services',
+    "@context": "https://schema.org",
+    "@type": "Organization",
+    name: "MontraLifts",
+    url: "https://montralifts.com",
+    logo: "https://montralifts.com/logo.png",
+    description: "Premium elevator spare parts and maintenance services",
     sameAs: [
-      'https://www.facebook.com/montralifts',
-      'https://www.linkedin.com/company/montralifts',
+      "https://www.facebook.com/montralifts",
+      "https://www.linkedin.com/company/montralifts",
     ],
     contactPoint: {
-      '@type': 'ContactPoint',
-      contactType: 'Customer Service',
-      email: 'info@montralifts.com',
+      "@type": "ContactPoint",
+      contactType: "Customer Service",
+      email: "info@montralifts.com",
     },
   },
   localBusiness: {
-    '@context': 'https://schema.org',
-    '@type': 'LocalBusiness',
-    name: 'MontraLifts',
-    url: 'https://montralifts.com',
-    logo: 'https://montralifts.com/logo.png',
-    description: 'Premium elevator spare parts and maintenance services',
+    "@context": "https://schema.org",
+    "@type": "LocalBusiness",
+    name: "MontraLifts",
+    url: "https://montralifts.com",
+    logo: "https://montralifts.com/logo.png",
+    description: "Premium elevator spare parts and maintenance services",
     address: {
-      '@type': 'PostalAddress',
-      addressCountry: 'EG',
+      "@type": "PostalAddress",
+      addressCountry: "EG",
     },
-    areaServed: 'EG',
-    priceRange: '$$',
+    areaServed: "EG",
+    priceRange: "$$",
   },
 };

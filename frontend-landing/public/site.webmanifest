@@ -42,21 +42,34 @@
       "form_factor": "wide"
     }
   ],
-  "categories": ["business", "services"],
+  "categories": [
+    "business",
+    "services"
+  ],
   "shortcuts": [
     {
       "name": "View Products",
       "short_name": "Products",
       "description": "View our elevator spare parts",
       "url": "https://montralifts.com/products",
-      "icons": [{ "src": "/favicon-192x192.png", "sizes": "192x192" }]
+      "icons": [
+        {
+          "src": "/favicon-192x192.png",
+          "sizes": "192x192"
+        }
+      ]
     },
     {
       "name": "Contact Us",
       "short_name": "Contact",
       "description": "Get in touch with our team",
       "url": "https://montralifts.com/contact",
-      "icons": [{ "src": "/favicon-192x192.png", "sizes": "192x192" }]
+      "icons": [
+        {
+          "src": "/favicon-192x192.png",
+          "sizes": "192x192"
+        }
+      ]
     }
   ]
 }

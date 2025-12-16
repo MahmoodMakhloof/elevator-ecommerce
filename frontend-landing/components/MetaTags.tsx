@@ -16,11 +16,11 @@ interface MetaTagsProps {
 export function MetaTags({
   title,
   description,
-  canonical = 'https://montralifts.com',
-  ogImage = '/og-image.png',
-  ogType = 'website',
-  ogUrl = 'https://montralifts.com',
-  twitterCard = 'summary_large_image',
+  canonical = "https://montralifts.com",
+  ogImage = "/og-image.png",
+  ogType = "website",
+  ogUrl = "https://montralifts.com",
+  twitterCard = "summary_large_image",
 }: MetaTagsProps) {
   return (
     <>
@@ -54,7 +54,10 @@ export function MetaTags({
       <meta name="twitter:creator" content="@montralifts" />
 
       {/* Additional SEO Tags */}
-      <meta name="keywords" content="elevator spare parts, maintenance, services" />
+      <meta
+        name="keywords"
+        content="elevator spare parts, maintenance, services"
+      />
       <meta name="subject" content="Elevator Spare Parts & Services" />
       <meta name="distribution" content="global" />
       <meta name="rating" content="General" />

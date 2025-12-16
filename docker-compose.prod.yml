@@ -1,0 +1,201 @@
+version: "3.8"
+
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: elevator-mysql-prod
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: ${MYSQL_DATABASE}
+      MYSQL_USER: ${MYSQL_USER}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+    volumes:
+      - mysql_prod_data:/var/lib/mysql
+    networks:
+      - elevator-network
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      timeout: 20s
+      retries: 10
+
+  backend:
+    image: ${DOCKER_REGISTRY:-ghcr.io}/${DOCKER_USERNAME:-mahmoodmakhloof}/elevator-backend:prod
+    container_name: elevator-backend-prod
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: mysql://${MYSQL_USER}:${MYSQL_PASSWORD}@mysql:3306/${MYSQL_DATABASE}
+      JWT_SECRET: ${JWT_SECRET}
+      PAYMOB_API_KEY: ${PAYMOB_API_KEY}
+      PAYMOB_HMAC_SECRET: ${PAYMOB_HMAC_SECRET}
+      PAYMOB_IFRAME_ID: ${PAYMOB_IFRAME_ID}
+      PAYMOB_INTEGRATION_ID: ${PAYMOB_INTEGRATION_ID}
+      CLOUDINARY_CLOUD_NAME: ${CLOUDINARY_CLOUD_NAME}
+      CLOUDINARY_API_KEY: ${CLOUDINARY_API_KEY}
+      CLOUDINARY_API_SECRET: ${CLOUDINARY_API_SECRET}
+      NODE_ENV: production
+      BACKEND_URL: https://api.montralifts.com
+      CORS_ORIGINS: "https://montralifts.com,https://admin.montralifts.com,https://trader.montralifts.com,https://api.montralifts.com"
+    ports:
+      - "4422:4422"
+    depends_on:
+      mysql:
+        condition: service_healthy
+    networks:
+      - elevator-network
+    volumes:
+      - uploads_prod_data:/app/uploads
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "wget",
+          "--quiet",
+          "--tries=1",
+          "--spider",
+          "http://localhost:4422/api/v1/items",
+        ]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  frontend-client:
+    image: ${DOCKER_REGISTRY:-ghcr.io}/${DOCKER_USERNAME:-mahmoodmakhloof}/elevator-client:prod
+    container_name: elevator-client-prod
+    restart: unless-stopped
+    environment:
+      NEXT_PUBLIC_API_URL: https://api.montralifts.com/api/v1
+    ports:
+      - "3001:3000"
+    depends_on:
+      - backend
+    networks:
+      - elevator-network
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "wget",
+          "--quiet",
+          "--tries=1",
+          "--spider",
+          "http://localhost:3000",
+        ]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  frontend-trader:
+    image: ${DOCKER_REGISTRY:-ghcr.io}/${DOCKER_USERNAME:-mahmoodmakhloof}/elevator-trader:prod
+    container_name: elevator-trader-prod
+    restart: unless-stopped
+    environment:
+      NEXT_PUBLIC_API_URL: https://api.montralifts.com/api/v1
+    ports:
+      - "3002:3000"
+    depends_on:
+      - backend
+    networks:
+      - elevator-network
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "wget",
+          "--quiet",
+          "--tries=1",
+          "--spider",
+          "http://localhost:3000",
+        ]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  frontend-admin:
+    image: ${DOCKER_REGISTRY:-ghcr.io}/${DOCKER_USERNAME:-mahmoodmakhloof}/elevator-admin:prod
+    container_name: elevator-admin-prod
+    restart: unless-stopped
+    environment:
+      NEXT_PUBLIC_API_URL: https://api.montralifts.com/api/v1
+    ports:
+      - "3003:3000"
+    depends_on:
+      - backend
+    networks:
+      - elevator-network
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "wget",
+          "--quiet",
+          "--tries=1",
+          "--spider",
+          "http://localhost:3000",
+        ]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  frontend-landing:
+    image: ${DOCKER_REGISTRY:-ghcr.io}/${DOCKER_USERNAME:-mahmoodmakhloof}/elevator-landing:prod
+    container_name: elevator-landing-prod
+    restart: unless-stopped
+    environment:
+      NEXT_PUBLIC_API_URL: https://api.montralifts.com/api/v1
+    ports:
+      - "3000:3000"
+    depends_on:
+      - backend
+    networks:
+      - elevator-network
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "wget",
+          "--quiet",
+          "--tries=1",
+          "--spider",
+          "http://localhost:3000",
+        ]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  nginx:
+    image: nginx:alpine
+    container_name: elevator-nginx-prod
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx/conf.d:/etc/nginx/conf.d:ro
+      - ./nginx/ssl:/etc/nginx/ssl:ro
+      - certbot_data:/var/www/certbot:ro
+    depends_on:
+      - backend
+      - frontend-client
+      - frontend-trader
+      - frontend-admin
+      - frontend-landing
+    networks:
+      - elevator-network
+
+  certbot:
+    image: certbot/certbot
+    container_name: elevator-certbot-prod
+    volumes:
+      - certbot_data:/var/www/certbot
+      - ./nginx/ssl:/etc/letsencrypt
+    entrypoint: "/bin/sh -c 'trap exit TERM; while :; do certbot renew; sleep 12h & wait $${!}; done;'"
+
+networks:
+  elevator-network:
+    driver: bridge
+
+volumes:
+  mysql_prod_data:
+  uploads_prod_data:
+  certbot_data:

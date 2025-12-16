@@ -1,0 +1,220 @@
+name: Build and Deploy
+
+on:
+  push:
+    branches:
+      - develop # Test environment
+      - main # Production environment
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE_PREFIX: ${{ github.repository_owner }}/elevator
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set environment variables
+        id: vars
+        run: |
+          if [[ "${{ github.ref }}" == "refs/heads/main" ]]; then
+            echo "ENVIRONMENT=prod" >> $GITHUB_OUTPUT
+            echo "TAG=prod" >> $GITHUB_OUTPUT
+          else
+            echo "ENVIRONMENT=test" >> $GITHUB_OUTPUT
+            echo "TAG=test" >> $GITHUB_OUTPUT
+          fi
+          echo "VPS_DIR=/var/www/elevator-ecommerce" >> $GITHUB_OUTPUT
+          echo "COMPOSE_FILE=docker-compose.yml" >> $GITHUB_OUTPUT
+          echo "SHORT_SHA=$(echo ${{ github.sha }} | cut -c1-7)" >> $GITHUB_OUTPUT
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      # Build Backend
+      - name: Build and push backend image
+        uses: docker/build-push-action@v5
+        with:
+          context: ./backend
+          file: ./backend/Dockerfile
+          push: true
+          tags: |
+            ${{ env.REGISTRY }}/${{ env.IMAGE_PREFIX }}-backend:${{ steps.vars.outputs.TAG }}
+            ${{ env.REGISTRY }}/${{ env.IMAGE_PREFIX }}-backend:${{ steps.vars.outputs.TAG }}-${{ steps.vars.outputs.SHORT_SHA }}
+          cache-from: type=registry,ref=${{ env.REGISTRY }}/${{ env.IMAGE_PREFIX }}-backend:${{ steps.vars.outputs.TAG }}
+          cache-to: type=inline
+
+      # Build Frontend Client
+      - name: Build and push frontend-client image
+        uses: docker/build-push-action@v5
+        with:
+          context: ./frontend-client
+          file: ./frontend-client/Dockerfile
+          push: true
+          build-args: |
+            NEXT_PUBLIC_API_URL=${{ steps.vars.outputs.ENVIRONMENT == 'prod' && 'https://api.montralifts.com/api/v1' || 'https://test-api.montralifts.com/api/v1' }}
+          tags: |
+            ${{ env.REGISTRY }}/${{ env.IMAGE_PREFIX }}-client:${{ steps.vars.outputs.TAG }}
+            ${{ env.REGISTRY }}/${{ env.IMAGE_PREFIX }}-client:${{ steps.vars.outputs.TAG }}-${{ steps.vars.outputs.SHORT_SHA }}
+          cache-from: type=registry,ref=${{ env.REGISTRY }}/${{ env.IMAGE_PREFIX }}-client:${{ steps.vars.outputs.TAG }}
+          cache-to: type=inline
+
+      # Build Frontend Trader
+      - name: Build and push frontend-trader image
+        uses: docker/build-push-action@v5
+        with:
+          context: ./frontend-trader
+          file: ./frontend-trader/Dockerfile
+          push: true
+          build-args: |
+            NEXT_PUBLIC_API_URL=${{ steps.vars.outputs.ENVIRONMENT == 'prod' && 'https://api.montralifts.com/api/v1' || 'https://test-api.montralifts.com/api/v1' }}
+          tags: |
+            ${{ env.REGISTRY }}/${{ env.IMAGE_PREFIX }}-trader:${{ steps.vars.outputs.TAG }}
+            ${{ env.REGISTRY }}/${{ env.IMAGE_PREFIX }}-trader:${{ steps.vars.outputs.TAG }}-${{ steps.vars.outputs.SHORT_SHA }}
+          cache-from: type=registry,ref=${{ env.REGISTRY }}/${{ env.IMAGE_PREFIX }}-trader:${{ steps.vars.outputs.TAG }}
+          cache-to: type=inline
+
+      # Build Frontend Admin
+      - name: Build and push frontend-admin image
+        uses: docker/build-push-action@v5
+        with:
+          context: ./frontend-admin
+          file: ./frontend-admin/Dockerfile
+          push: true
+          build-args: |
+            NEXT_PUBLIC_API_URL=${{ steps.vars.outputs.ENVIRONMENT == 'prod' && 'https://api.montralifts.com/api/v1' || 'https://test-api.montralifts.com/api/v1' }}
+          tags: |
+            ${{ env.REGISTRY }}/${{ env.IMAGE_PREFIX }}-admin:${{ steps.vars.outputs.TAG }}
+            ${{ env.REGISTRY }}/${{ env.IMAGE_PREFIX }}-admin:${{ steps.vars.outputs.TAG }}-${{ steps.vars.outputs.SHORT_SHA }}
+          cache-from: type=registry,ref=${{ env.REGISTRY }}/${{ env.IMAGE_PREFIX }}-admin:${{ steps.vars.outputs.TAG }}
+          cache-to: type=inline
+
+      # Build Frontend Landing
+      - name: Build and push frontend-landing image
+        uses: docker/build-push-action@v5
+        with:
+          context: ./frontend-landing
+          file: ./frontend-landing/Dockerfile
+          push: true
+          build-args: |
+            NEXT_PUBLIC_API_URL=${{ steps.vars.outputs.ENVIRONMENT == 'prod' && 'https://api.montralifts.com/api/v1' || 'https://test-api.montralifts.com/api/v1' }}
+          tags: |
+            ${{ env.REGISTRY }}/${{ env.IMAGE_PREFIX }}-landing:${{ steps.vars.outputs.TAG }}
+            ${{ env.REGISTRY }}/${{ env.IMAGE_PREFIX }}-landing:${{ steps.vars.outputs.TAG }}-${{ steps.vars.outputs.SHORT_SHA }}
+          cache-from: type=registry,ref=${{ env.REGISTRY }}/${{ env.IMAGE_PREFIX }}-landing:${{ steps.vars.outputs.TAG }}
+          cache-to: type=inline
+
+      # Deploy to VPS
+      - name: Deploy to VPS
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          key: ${{ secrets.VPS_SSH_KEY }}
+          port: ${{ secrets.VPS_SSH_PORT || '22' }}
+          script: |
+            set -e
+            cd ${{ steps.vars.outputs.VPS_DIR }}
+
+            # Pull latest code
+            git fetch --all
+            git reset --hard origin/master
+
+            # Log in to GitHub Container Registry
+            echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u ${{ github.actor }} --password-stdin
+
+            # Pull latest images
+            export DOCKER_REGISTRY=${{ env.REGISTRY }}
+            export DOCKER_USERNAME=${{ github.repository_owner }}
+            docker compose -f ${{ steps.vars.outputs.COMPOSE_FILE }} pull
+
+            # Stop old containers gracefully
+            docker compose -f ${{ steps.vars.outputs.COMPOSE_FILE }} down --timeout 30
+
+            # Start new containers
+            docker compose -f ${{ steps.vars.outputs.COMPOSE_FILE }} up -d
+
+            # Run database migrations
+            echo "Waiting for backend to be ready..."
+            sleep 10
+            docker compose -f ${{ steps.vars.outputs.COMPOSE_FILE }} exec -T backend npx prisma migrate deploy || echo "Migration skipped or failed"
+
+            # Clean up old images
+            docker image prune -af --filter "until=72h"
+
+            echo "✅ Deployment completed successfully on ${{ steps.vars.outputs.ENVIRONMENT }}"
+            echo "🚀 Deployed commit: ${{ steps.vars.outputs.SHORT_SHA }}"
+
+      # Health Check
+      - name: Health check
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          key: ${{ secrets.VPS_SSH_KEY }}
+          port: ${{ secrets.VPS_SSH_PORT || '22' }}
+          script: |
+            cd ${{ steps.vars.outputs.VPS_DIR }}
+            echo "🔍 Checking service health..."
+            docker compose -f ${{ steps.vars.outputs.COMPOSE_FILE }} ps
+
+            # Wait for backend to be healthy
+            timeout=60
+            until [ "$(docker inspect --format='{{.State.Health.Status}}' elevator-backend-${{ steps.vars.outputs.ENVIRONMENT }} 2>/dev/null)" == "healthy" ] || [ $timeout -le 0 ]; do
+              echo "Waiting for backend to be healthy... ($timeout seconds remaining)"
+              sleep 5
+              timeout=$((timeout - 5))
+            done
+
+            if [ $timeout -le 0 ]; then
+              echo "❌ Backend health check timed out"
+              docker compose -f ${{ steps.vars.outputs.COMPOSE_FILE }} logs backend --tail=50
+              exit 1
+            fi
+
+            echo "✅ All services are healthy"
+
+      # Rollback on failure
+      - name: Rollback on failure
+        if: failure()
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          key: ${{ secrets.VPS_SSH_KEY }}
+          port: ${{ secrets.VPS_SSH_PORT || '22' }}
+          script: |
+            cd ${{ steps.vars.outputs.VPS_DIR }}
+            echo "❌ Deployment failed, initiating rollback..."
+
+            # Get previous commit
+            git reset --hard HEAD~1
+
+            # Pull previous images (assuming they're still tagged)
+            export DOCKER_REGISTRY=${{ env.REGISTRY }}
+            export DOCKER_USERNAME=${{ github.repository_owner }}
+            docker compose -f ${{ steps.vars.outputs.COMPOSE_FILE }} pull
+            docker compose -f ${{ steps.vars.outputs.COMPOSE_FILE }} up -d
+
+            echo "🔄 Rollback completed"
+
+      # Notify on success
+      - name: Deployment success notification
+        if: success()
+        run: |
+          echo "✅ Successfully deployed to ${{ steps.vars.outputs.ENVIRONMENT }}"
+          echo "📦 Images tagged with: ${{ steps.vars.outputs.TAG }}-${{ steps.vars.outputs.SHORT_SHA }}"

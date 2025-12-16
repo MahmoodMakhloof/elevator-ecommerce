@@ -1,0 +1,171 @@
+version: "3.8"
+
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: elevator-mysql-dev
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-elevator_dev}
+      MYSQL_USER: ${MYSQL_USER:-elevator}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-password}
+    volumes:
+      - mysql_dev_data:/var/lib/mysql
+    ports:
+      - "3306:3306"
+    networks:
+      - elevator-network
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      timeout: 20s
+      retries: 10
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile.dev
+    container_name: elevator-backend-dev
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: mysql://${MYSQL_USER:-elevator}:${MYSQL_PASSWORD:-password}@mysql:3306/${MYSQL_DATABASE:-elevator_dev}
+      JWT_SECRET: ${JWT_SECRET:-dev-secret-key-change-in-production}
+      PAYMOB_API_KEY: ${PAYMOB_API_KEY:-}
+      PAYMOB_HMAC_SECRET: ${PAYMOB_HMAC_SECRET:-}
+      PAYMOB_IFRAME_ID: ${PAYMOB_IFRAME_ID:-}
+      PAYMOB_INTEGRATION_ID: ${PAYMOB_INTEGRATION_ID:-}
+      CLOUDINARY_CLOUD_NAME: ${CLOUDINARY_CLOUD_NAME:-}
+      CLOUDINARY_API_KEY: ${CLOUDINARY_API_KEY:-}
+      CLOUDINARY_API_SECRET: ${CLOUDINARY_API_SECRET:-}
+      NODE_ENV: development
+      BACKEND_URL: http://localhost:4422
+      CORS_ORIGINS: "*"
+    ports:
+      - "4422:4422"
+    depends_on:
+      mysql:
+        condition: service_healthy
+    networks:
+      - elevator-network
+    volumes:
+      - ./backend/src:/app/src
+      - ./backend/prisma:/app/prisma
+      - ./backend/uploads:/app/uploads
+      - backend_node_modules:/app/node_modules
+    command: npm run start:dev
+
+  frontend-client:
+    build:
+      context: ./frontend-client
+      dockerfile: Dockerfile
+      target: development
+    container_name: elevator-client-dev
+    restart: unless-stopped
+    environment:
+      NEXT_PUBLIC_API_URL: http://localhost:4422/api/v1
+      NODE_ENV: development
+    ports:
+      - "3001:3000"
+    depends_on:
+      - backend
+    networks:
+      - elevator-network
+    volumes:
+      - ./frontend-client/app:/app/app
+      - ./frontend-client/components:/app/components
+      - ./frontend-client/lib:/app/lib
+      - ./frontend-client/public:/app/public
+      - frontend_client_node_modules:/app/node_modules
+      - frontend_client_next:/app/.next
+    command: npm run dev
+
+  frontend-trader:
+    build:
+      context: ./frontend-trader
+      dockerfile: Dockerfile
+      target: development
+    container_name: elevator-trader-dev
+    restart: unless-stopped
+    environment:
+      NEXT_PUBLIC_API_URL: http://localhost:4422/api/v1
+      NODE_ENV: development
+    ports:
+      - "3002:3000"
+    depends_on:
+      - backend
+    networks:
+      - elevator-network
+    volumes:
+      - ./frontend-trader/app:/app/app
+      - ./frontend-trader/components:/app/components
+      - ./frontend-trader/lib:/app/lib
+      - ./frontend-trader/public:/app/public
+      - frontend_trader_node_modules:/app/node_modules
+      - frontend_trader_next:/app/.next
+    command: npm run dev
+
+  frontend-admin:
+    build:
+      context: ./frontend-admin
+      dockerfile: Dockerfile
+      target: development
+    container_name: elevator-admin-dev
+    restart: unless-stopped
+    environment:
+      NEXT_PUBLIC_API_URL: http://localhost:4422/api/v1
+      NODE_ENV: development
+    ports:
+      - "3003:3000"
+    depends_on:
+      - backend
+    networks:
+      - elevator-network
+    volumes:
+      - ./frontend-admin/app:/app/app
+      - ./frontend-admin/components:/app/components
+      - ./frontend-admin/lib:/app/lib
+      - ./frontend-admin/public:/app/public
+      - frontend_admin_node_modules:/app/node_modules
+      - frontend_admin_next:/app/.next
+    command: npm run dev
+
+  frontend-landing:
+    build:
+      context: ./frontend-landing
+      dockerfile: Dockerfile
+      target: development
+    container_name: elevator-landing-dev
+    restart: unless-stopped
+    environment:
+      NEXT_PUBLIC_API_URL: http://localhost:4422/api/v1
+      NODE_ENV: development
+    ports:
+      - "3000:3000"
+    depends_on:
+      - backend
+    networks:
+      - elevator-network
+    volumes:
+      - ./frontend-landing/app:/app/app
+      - ./frontend-landing/components:/app/components
+      - ./frontend-landing/lib:/app/lib
+      - ./frontend-landing/public:/app/public
+      - frontend_landing_node_modules:/app/node_modules
+      - frontend_landing_next:/app/.next
+    command: npm run dev
+
+networks:
+  elevator-network:
+    driver: bridge
+
+volumes:
+  mysql_dev_data:
+  backend_node_modules:
+  frontend_client_node_modules:
+  frontend_client_next:
+  frontend_trader_node_modules:
+  frontend_trader_next:
+  frontend_admin_node_modules:
+  frontend_admin_next:
+  frontend_landing_node_modules:
+  frontend_landing_next:

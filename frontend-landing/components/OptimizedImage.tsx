@@ -1,5 +1,5 @@
-import Image from 'next/image';
-import { CSSProperties } from 'react';
+import Image from "next/image";
+import { CSSProperties } from "react";
 
 interface OptimizedImageProps {
   src: string;
@@ -25,7 +25,7 @@ export function OptimizedImage({
   width,
   height,
   priority = false,
-  className = '',
+  className = "",
   style,
   sizes,
   fill = false,
@@ -33,16 +33,18 @@ export function OptimizedImage({
   quality = 75,
 }: OptimizedImageProps) {
   // Add CDN URL if using relative path
-  const imageSrc = src.startsWith('http') ? src : `https://res.cloudinary.com/demo/image/fetch/${src}`;
+  const imageSrc = src.startsWith("http")
+    ? src
+    : `https://res.cloudinary.com/demo/image/fetch/${src}`;
 
   const imageProps = {
     src: imageSrc,
-    alt: alt || 'MontraLifts Image',
+    alt: alt || "MontraLifts Image",
     priority,
     quality,
     className,
     style,
-    sizes: sizes || '(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw',
+    sizes: sizes || "(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw",
   };
 
   if (fill) {
@@ -52,8 +54,8 @@ export function OptimizedImage({
         fill
         style={{
           ...style,
-          objectFit: contain ? 'contain' : 'cover',
-          objectPosition: 'center',
+          objectFit: contain ? "contain" : "cover",
+          objectPosition: "center",
         }}
       />
     );
@@ -63,7 +65,7 @@ export function OptimizedImage({
     return (
       <img
         src={imageSrc}
-        alt={alt || 'MontraLifts Image'}
+        alt={alt || "MontraLifts Image"}
         loading="lazy"
         className={className}
         style={style}
@@ -71,13 +73,7 @@ export function OptimizedImage({
     );
   }
 
-  return (
-    <Image
-      {...imageProps}
-      width={width}
-      height={height}
-    />
-  );
+  return <Image {...imageProps} width={width} height={height} />;
 }
 
 interface ResponsiveImageProps {
@@ -95,19 +91,25 @@ interface ResponsiveImageProps {
 export function ResponsiveImage({
   src,
   alt,
-  className = '',
-  sizes = '(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw',
+  className = "",
+  sizes = "(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw",
   priority = false,
 }: ResponsiveImageProps) {
   return (
     <picture>
-      <source media="(min-width: 1024px)" srcSet={`${src}?w=1024&q=80&auto=format`} />
-      <source media="(min-width: 640px)" srcSet={`${src}?w=640&q=80&auto=format`} />
+      <source
+        media="(min-width: 1024px)"
+        srcSet={`${src}?w=1024&q=80&auto=format`}
+      />
+      <source
+        media="(min-width: 640px)"
+        srcSet={`${src}?w=640&q=80&auto=format`}
+      />
       <img
         src={`${src}?w=480&q=80&auto=format`}
         alt={alt}
         className={className}
-        loading={priority ? 'eager' : 'lazy'}
+        loading={priority ? "eager" : "lazy"}
       />
     </picture>
   );

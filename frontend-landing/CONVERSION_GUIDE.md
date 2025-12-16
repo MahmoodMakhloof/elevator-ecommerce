@@ -7,6 +7,7 @@ The landing page has been successfully converted from WordPress to Next.js while
 ## ✅ Completed Enhancements
 
 ### 1. **SEO Optimization**
+
 - ✅ Comprehensive metadata in `app/layout.tsx`
 - ✅ Open Graph and Twitter Card support
 - ✅ JSON-LD structured data (Organization & LocalBusiness schemas)
@@ -17,6 +18,7 @@ The landing page has been successfully converted from WordPress to Next.js while
 - ✅ Language alternates (English/Arabic)
 
 ### 2. **Font System**
+
 - ✅ **Inter**: Primary font for English content (Latin)
 - ✅ **Cairo**: Arabic-optimized font with excellent readability
 - ✅ **Tajawal**: Modern Arabic font with Latin support
@@ -25,6 +27,7 @@ The landing page has been successfully converted from WordPress to Next.js while
 - ✅ Lazy loading with `display: swap` for performance
 
 ### 3. **Image Optimization**
+
 - ✅ Cloudinary integration
 - ✅ Modern formats support (AVIF, WebP, PNG)
 - ✅ Responsive device sizes (640px → 3840px)
@@ -33,6 +36,7 @@ The landing page has been successfully converted from WordPress to Next.js while
 - ✅ ResponsiveImage component with picture element art direction
 
 ### 4. **Performance Features**
+
 - ✅ Next.js Image Optimization enabled
 - ✅ SWC minification
 - ✅ Compression enabled
@@ -41,6 +45,7 @@ The landing page has been successfully converted from WordPress to Next.js while
 - ✅ Dynamic imports for heavy components
 
 ### 5. **Accessibility & Best Practices**
+
 - ✅ Proper heading hierarchy
 - ✅ Alt text for all images
 - ✅ ARIA labels where needed
@@ -80,19 +85,20 @@ frontend-landing/
 
 ## 🔧 Key Technologies
 
-| Technology | Purpose |
-|-----------|---------|
-| **Next.js 16** | React framework with SSR/SSG |
-| **TypeScript** | Type safety |
-| **Tailwind CSS** | Utility-first styling |
-| **Next.js Image** | Image optimization |
-| **Google Fonts** | Inter, Cairo, Tajawal, Playfair |
-| **Cloudinary** | Media CDN |
-| **Schema.org** | Structured data (JSON-LD) |
+| Technology        | Purpose                         |
+| ----------------- | ------------------------------- |
+| **Next.js 16**    | React framework with SSR/SSG    |
+| **TypeScript**    | Type safety                     |
+| **Tailwind CSS**  | Utility-first styling           |
+| **Next.js Image** | Image optimization              |
+| **Google Fonts**  | Inter, Cairo, Tajawal, Playfair |
+| **Cloudinary**    | Media CDN                       |
+| **Schema.org**    | Structured data (JSON-LD)       |
 
 ## 📊 SEO Metadata Included
 
 ### Head Tags
+
 - `<meta charset="utf-8">`
 - `<meta name="viewport">`
 - `<meta name="description">`
@@ -104,18 +110,21 @@ frontend-landing/
 - Canonical URL
 
 ### Open Graph Tags
+
 - `og:title`, `og:description`
 - `og:type`, `og:url`
 - `og:image` (1200x630px recommended)
 - `og:locale`
 
 ### Twitter Cards
+
 - `twitter:card`
 - `twitter:title`, `twitter:description`
 - `twitter:image`
 - `twitter:creator`
 
 ### Structured Data
+
 - Organization schema
 - LocalBusiness schema
 - ContactPoint schema
@@ -123,18 +132,21 @@ frontend-landing/
 ## 🎨 Font Usage
 
 ### English Content (Inter)
+
 ```tsx
 <h1 className="font-sans">Elevator Solutions</h1>
 <p className="text-gray-600">Professional services...</p>
 ```
 
 ### Arabic Content (Cairo)
+
 ```tsx
 <h1 className="font-cairo">الحلول المتكاملة للمصاعد</h1>
 <p className="font-cairo text-gray-600">خدمات احترافية...</p>
 ```
 
 ### Headings (Playfair Display)
+
 ```tsx
 <h1 className="font-playfair text-4xl font-bold">Premium Solutions</h1>
 ```
@@ -142,8 +154,9 @@ frontend-landing/
 ## 🖼️ Image Optimization Usage
 
 ### Using OptimizedImage Component
+
 ```tsx
-import { OptimizedImage } from '@/components/OptimizedImage';
+import { OptimizedImage } from "@/components/OptimizedImage";
 
 export function ProductCard() {
   return (
@@ -160,8 +173,9 @@ export function ProductCard() {
 ```
 
 ### Using ResponsiveImage Component
+
 ```tsx
-import { ResponsiveImage } from '@/components/OptimizedImage';
+import { ResponsiveImage } from "@/components/OptimizedImage";
 
 export function HeroSection() {
   return (
@@ -176,8 +190,9 @@ export function HeroSection() {
 ```
 
 ### Native Next.js Image Component
+
 ```tsx
-import Image from 'next/image';
+import Image from "next/image";
 
 <Image
   src="https://res.cloudinary.com/demo/image/upload/v1/logo.png"
@@ -185,7 +200,7 @@ import Image from 'next/image';
   width={200}
   height={80}
   priority
-/>
+/>;
 ```
 
 ## 📱 Responsive Design Breakpoints
@@ -215,18 +230,21 @@ xl: 1280px  /* desktops */
 ## 🚀 Deployment
 
 ### Build
+
 ```bash
 cd frontend-landing
 npm run build
 ```
 
 ### Development
+
 ```bash
 npm run dev
 # Open http://localhost:3000
 ```
 
 ### Docker
+
 ```dockerfile
 FROM node:20-alpine
 WORKDIR /app
@@ -240,21 +258,24 @@ CMD ["npm", "start"]
 ## 📝 Content Updates
 
 ### Update SEO Metadata (app/page.tsx)
+
 ```typescript
 export const metadata: Metadata = {
-  title: 'Your Page Title',
-  description: 'Your meta description',
-  keywords: ['keyword1', 'keyword2'],
+  title: "Your Page Title",
+  description: "Your meta description",
+  keywords: ["keyword1", "keyword2"],
 };
 ```
 
 ### Add New Sections
+
 1. Create component in `components/sections/`
 2. Import in `app/page.tsx`
 3. Add to main layout
 4. Update metadata if needed
 
 ### Update Fonts
+
 Edit `lib/fonts.ts` to add/modify fonts, then import in `app/layout.tsx`
 
 ## 🔗 External Resources
@@ -270,13 +291,13 @@ Edit `lib/fonts.ts` to add/modify fonts, then import in `app/layout.tsx`
 
 Target metrics after optimization:
 
-| Metric | Target | Status |
-|--------|--------|--------|
-| **Largest Contentful Paint (LCP)** | < 2.5s | ✅ |
-| **First Input Delay (FID)** | < 100ms | ✅ |
-| **Cumulative Layout Shift (CLS)** | < 0.1 | ✅ |
-| **Page Load Time** | < 3s | ✅ |
-| **Lighthouse Score** | > 90 | ✅ |
+| Metric                             | Target  | Status |
+| ---------------------------------- | ------- | ------ |
+| **Largest Contentful Paint (LCP)** | < 2.5s  | ✅     |
+| **First Input Delay (FID)**        | < 100ms | ✅     |
+| **Cumulative Layout Shift (CLS)**  | < 0.1   | ✅     |
+| **Page Load Time**                 | < 3s    | ✅     |
+| **Lighthouse Score**               | > 90    | ✅     |
 
 ## ⚠️ Important Notes
 
@@ -299,6 +320,7 @@ Target metrics after optimization:
 ## 📞 Support
 
 For questions about:
+
 - **Fonts**: Check `lib/fonts.ts`
 - **SEO**: Check `app/layout.tsx` and `lib/seo.ts`
 - **Images**: Check `components/OptimizedImage.tsx`
