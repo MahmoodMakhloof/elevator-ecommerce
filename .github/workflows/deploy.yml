@@ -8,7 +8,7 @@ on:
 
 env:
   REGISTRY: ghcr.io
-  IMAGE_PREFIX: ${{ github.repository_owner }}/elevator
+  IMAGE_PREFIX: mahmoodmakhloof/elevator
 
 jobs:
   build-and-deploy:
@@ -53,9 +53,9 @@ jobs:
           file: ./backend/Dockerfile
           push: true
           tags: |
-            ${{ env.REGISTRY }}/${{ env.IMAGE_PREFIX }}-backend:${{ steps.vars.outputs.TAG }}
-            ${{ env.REGISTRY }}/${{ env.IMAGE_PREFIX }}-backend:${{ steps.vars.outputs.TAG }}-${{ steps.vars.outputs.SHORT_SHA }}
-          cache-from: type=registry,ref=${{ env.REGISTRY }}/${{ env.IMAGE_PREFIX }}-backend:${{ steps.vars.outputs.TAG }}
+            ${{ env.REGISTRY }}/mahmoodmakhloof/elevator-backend:${{ steps.vars.outputs.TAG }}
+            ${{ env.REGISTRY }}/mahmoodmakhloof/elevator-backend:${{ steps.vars.outputs.TAG }}-${{ steps.vars.outputs.SHORT_SHA }}
+          cache-from: type=registry,ref=${{ env.REGISTRY }}/mahmoodmakhloof/elevator-backend:${{ steps.vars.outputs.TAG }}
           cache-to: type=inline
 
       # Build Frontend Client
@@ -68,9 +68,9 @@ jobs:
           build-args: |
             NEXT_PUBLIC_API_URL=${{ steps.vars.outputs.ENVIRONMENT == 'prod' && 'https://api.montralifts.com/api/v1' || 'https://test-api.montralifts.com/api/v1' }}
           tags: |
-            ${{ env.REGISTRY }}/${{ env.IMAGE_PREFIX }}-client:${{ steps.vars.outputs.TAG }}
-            ${{ env.REGISTRY }}/${{ env.IMAGE_PREFIX }}-client:${{ steps.vars.outputs.TAG }}-${{ steps.vars.outputs.SHORT_SHA }}
-          cache-from: type=registry,ref=${{ env.REGISTRY }}/${{ env.IMAGE_PREFIX }}-client:${{ steps.vars.outputs.TAG }}
+            ${{ env.REGISTRY }}/mahmoodmakhloof/elevator-client:${{ steps.vars.outputs.TAG }}
+            ${{ env.REGISTRY }}/mahmoodmakhloof/elevator-client:${{ steps.vars.outputs.TAG }}-${{ steps.vars.outputs.SHORT_SHA }}
+          cache-from: type=registry,ref=${{ env.REGISTRY }}/mahmoodmakhloof/elevator-client:${{ steps.vars.outputs.TAG }}
           cache-to: type=inline
 
       # Build Frontend Trader
@@ -83,9 +83,9 @@ jobs:
           build-args: |
             NEXT_PUBLIC_API_URL=${{ steps.vars.outputs.ENVIRONMENT == 'prod' && 'https://api.montralifts.com/api/v1' || 'https://test-api.montralifts.com/api/v1' }}
           tags: |
-            ${{ env.REGISTRY }}/${{ env.IMAGE_PREFIX }}-trader:${{ steps.vars.outputs.TAG }}
-            ${{ env.REGISTRY }}/${{ env.IMAGE_PREFIX }}-trader:${{ steps.vars.outputs.TAG }}-${{ steps.vars.outputs.SHORT_SHA }}
-          cache-from: type=registry,ref=${{ env.REGISTRY }}/${{ env.IMAGE_PREFIX }}-trader:${{ steps.vars.outputs.TAG }}
+            ${{ env.REGISTRY }}/mahmoodmakhloof/elevator-trader:${{ steps.vars.outputs.TAG }}
+            ${{ env.REGISTRY }}/mahmoodmakhloof/elevator-trader:${{ steps.vars.outputs.TAG }}-${{ steps.vars.outputs.SHORT_SHA }}
+          cache-from: type=registry,ref=${{ env.REGISTRY }}/mahmoodmakhloof/elevator-trader:${{ steps.vars.outputs.TAG }}
           cache-to: type=inline
 
       # Build Frontend Admin
@@ -98,9 +98,9 @@ jobs:
           build-args: |
             NEXT_PUBLIC_API_URL=${{ steps.vars.outputs.ENVIRONMENT == 'prod' && 'https://api.montralifts.com/api/v1' || 'https://test-api.montralifts.com/api/v1' }}
           tags: |
-            ${{ env.REGISTRY }}/${{ env.IMAGE_PREFIX }}-admin:${{ steps.vars.outputs.TAG }}
-            ${{ env.REGISTRY }}/${{ env.IMAGE_PREFIX }}-admin:${{ steps.vars.outputs.TAG }}-${{ steps.vars.outputs.SHORT_SHA }}
-          cache-from: type=registry,ref=${{ env.REGISTRY }}/${{ env.IMAGE_PREFIX }}-admin:${{ steps.vars.outputs.TAG }}
+            ${{ env.REGISTRY }}/mahmoodmakhloof/elevator-admin:${{ steps.vars.outputs.TAG }}
+            ${{ env.REGISTRY }}/mahmoodmakhloof/elevator-admin:${{ steps.vars.outputs.TAG }}-${{ steps.vars.outputs.SHORT_SHA }}
+          cache-from: type=registry,ref=${{ env.REGISTRY }}/mahmoodmakhloof/elevator-admin:${{ steps.vars.outputs.TAG }}
           cache-to: type=inline
 
       # Build Frontend Landing
@@ -113,9 +113,9 @@ jobs:
           build-args: |
             NEXT_PUBLIC_API_URL=${{ steps.vars.outputs.ENVIRONMENT == 'prod' && 'https://api.montralifts.com/api/v1' || 'https://test-api.montralifts.com/api/v1' }}
           tags: |
-            ${{ env.REGISTRY }}/${{ env.IMAGE_PREFIX }}-landing:${{ steps.vars.outputs.TAG }}
-            ${{ env.REGISTRY }}/${{ env.IMAGE_PREFIX }}-landing:${{ steps.vars.outputs.TAG }}-${{ steps.vars.outputs.SHORT_SHA }}
-          cache-from: type=registry,ref=${{ env.REGISTRY }}/${{ env.IMAGE_PREFIX }}-landing:${{ steps.vars.outputs.TAG }}
+            ${{ env.REGISTRY }}/mahmoodmakhloof/elevator-landing:${{ steps.vars.outputs.TAG }}
+            ${{ env.REGISTRY }}/mahmoodmakhloof/elevator-landing:${{ steps.vars.outputs.TAG }}-${{ steps.vars.outputs.SHORT_SHA }}
+          cache-from: type=registry,ref=${{ env.REGISTRY }}/mahmoodmakhloof/elevator-landing:${{ steps.vars.outputs.TAG }}
           cache-to: type=inline
 
       # Deploy to VPS
@@ -139,7 +139,7 @@ jobs:
 
             # Pull latest images
             export DOCKER_REGISTRY=${{ env.REGISTRY }}
-            export DOCKER_USERNAME=${{ github.repository_owner }}
+            export DOCKER_USERNAME=mahmoodmakhloof
             docker compose -f ${{ steps.vars.outputs.COMPOSE_FILE }} pull
 
             # Stop old containers gracefully
@@ -206,7 +206,7 @@ jobs:
 
             # Pull previous images (assuming they're still tagged)
             export DOCKER_REGISTRY=${{ env.REGISTRY }}
-            export DOCKER_USERNAME=${{ github.repository_owner }}
+            export DOCKER_USERNAME=mahmoodmakhloof
             docker compose -f ${{ steps.vars.outputs.COMPOSE_FILE }} pull
             docker compose -f ${{ steps.vars.outputs.COMPOSE_FILE }} up -d
 
