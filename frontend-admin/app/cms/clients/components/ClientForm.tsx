@@ -5,6 +5,8 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Checkbox } from '@/components/ui/checkbox';
+import { useToast } from '@/hooks/use-toast';
+import Image from 'next/image';
 
 interface Client {
   id?: string;
@@ -22,7 +24,10 @@ interface ClientFormProps {
 }
 
 export default function ClientForm({ client, onSubmit, onCancel }: ClientFormProps) {
+  const { toast } = useToast();
   const [loading, setLoading] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [logoPreview, setLogoPreview] = useState<string | null>(client?.logo || null);
   const [formData, setFormData] = useState<Client>({
     name: client?.name || '',
     logo: client?.logo || '',
@@ -30,6 +35,45 @@ export default function ClientForm({ client, onSubmit, onCancel }: ClientFormPro
     active: client?.active !== undefined ? client.active : true,
     order: client?.order || 0,
   });
+
+  const handleLogoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setUploading(true);
+    try {
+      const formDataToSend = new FormData();
+      formDataToSend.append('file', file);
+
+      const response = await fetch('/api/cms/clients/upload-image', {
+        method: 'POST',
+        body: formDataToSend,
+        headers: {
+          Authorization: `Bearer ${localStorage.getItem('token')}`,
+        },
+      });
+
+      if (!response.ok) {
+        throw new Error('Failed to upload logo');
+      }
+
+      const data = await response.json();
+      setFormData({ ...formData, logo: data.url });
+      setLogoPreview(data.url);
+      toast({
+        title: 'Success',
+        description: 'Logo uploaded successfully',
+      });
+    } catch (error) {
+      toast({
+        title: 'Error',
+        description: 'Failed to upload logo',
+        variant: 'destructive',
+      });
+    } finally {
+      setUploading(false);
+    }
+  };
 
   const handleChange = (field: string, value: any) => {
     setFormData((prev) => ({
@@ -69,30 +113,31 @@ export default function ClientForm({ client, onSubmit, onCancel }: ClientFormPro
         />
       </div>
 
-      {/* Logo URL */}
+      {/* Logo */}
       <div>
-        <Label htmlFor="logo">Logo URL</Label>
-        <Input
-          id="logo"
-          value={formData.logo}
-          onChange={(e) => handleChange('logo', e.target.value)}
-          placeholder="https://example.com/logo.png"
-          type="url"
-          required
-        />
-        {formData.logo && (
-          <div className="mt-2">
-            <p className="text-sm text-muted-foreground mb-2">Preview:</p>
-            <img
-              src={formData.logo}
-              alt="Logo preview"
-              className="h-12 w-auto max-w-xs object-cover rounded border"
-              onError={(e) => {
-                e.currentTarget.src = 'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="100" height="50"%3E%3Crect fill="%23f0f0f0" width="100" height="50"/%3E%3Ctext x="50" y="25" text-anchor="middle" dy=".3em" font-size="12" fill="%23999"%3EInvalid URL%3C/text%3E%3C/svg%3E';
-              }}
-            />
-          </div>
-        )}
+        <Label htmlFor="logo">Client Logo *</Label>
+        <div className="space-y-2">
+          <Input
+            id="logo"
+            type="file"
+            accept="image/*"
+            onChange={handleLogoUpload}
+            disabled={uploading}
+          />
+          {logoPreview && (
+            <div className="relative w-full h-24">
+              <Image
+                src={logoPreview}
+                alt="Client logo preview"
+                fill
+                className="object-contain rounded"
+              />
+            </div>
+          )}
+          <p className="text-sm text-muted-foreground">
+            {uploading ? 'Uploading...' : 'Upload client logo (JPG, PNG)'}
+          </p>
+        </div>
       </div>
 
       {/* Website */}

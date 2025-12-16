@@ -52,6 +52,12 @@ export async function getSettings() {
   return res.data;
 }
 
+export async function getCompanySettingsByKeys(keys: string[]) {
+  const query = encodeURIComponent(keys.join(','));
+  const res = await cmsClient.get(`/cms/settings/keys?keys=${query}`);
+  return res.data as Array<{ key: string; value: string }>;
+}
+
 export async function getHeroSection() {
   const res = await cmsClient.get('/cms/settings/hero/section');
   return res.data;

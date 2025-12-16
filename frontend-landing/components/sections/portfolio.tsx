@@ -3,8 +3,9 @@
 import { useEffect, useState } from 'react';
 import { getPortfolio } from '@/lib/api';
 import Image from 'next/image';
+import Link from 'next/link'; // <--- 🛠️ الإصلاح 1: استيراد مكون Link
 import { motion } from 'framer-motion';
-import { ExternalLink } from 'lucide-react';
+import { ExternalLink, Briefcase, ArrowLeft } from 'lucide-react'; // <--- 🛠️ الإصلاح 2: استيراد ArrowLeft
 
 interface Project {
   id: string;
@@ -13,6 +14,31 @@ interface Project {
   image?: string;
   completed_at?: string;
 }
+
+// Variants for staggered entry animation (matching previous sections)
+const containerVariants = {
+  hidden: { opacity: 0 },
+  visible: {
+    opacity: 1,
+    transition: {
+      staggerChildren: 0.1,
+    },
+  },
+};
+
+const itemVariants = {
+  hidden: { opacity: 0, y: 50, scale: 0.95 },
+  visible: {
+    opacity: 1,
+    y: 0,
+    scale: 1,
+    transition: {
+      type: 'spring',
+      stiffness: 100,
+      damping: 12,
+    },
+  },
+};
 
 export function PortfolioSection() {
   const [projects, setProjects] = useState<Project[]>([]);
@@ -25,25 +51,16 @@ export function PortfolioSection() {
         if (Array.isArray(data) && data.length > 0) {
           setProjects(data.slice(0, 6));
         } else {
-          setProjects([
-            { id: '1', title: 'City Mall Tower', description: 'Complete elevator modernization for a 20-story commercial building in downtown Cairo.' },
-            { id: '2', title: 'Residential Complex', description: 'Installation of 8 passenger elevators in a luxury residential project with smart features.' },
-            { id: '3', title: 'Hotel Grand Palace', description: 'High-speed elevator installation and maintenance contract for 5-star hotel.' },
-            { id: '4', title: 'Industrial Warehouse', description: 'Freight elevator installation for logistics facility with heavy load capacity.' },
-            { id: '5', title: 'Medical Center', description: 'Hospital elevator upgrade with backup power systems and emergency protocols.' },
-            { id: '6', title: 'Shopping Complex', description: 'Escalator and elevator installation for major retail center.' },
-          ]);
+         // 🚀 بيانات وهمية للـ Demo/Fallback (افتراضية إذا لم يتم جلب بيانات)
+         setProjects([
+            { id: 'p1', title: 'برج الرواد السكني', description: 'تركيب وصيانة 4 مصاعد فائقة السرعة مع أنظمة تحكم ذكية. تم الانتهاء بنجاح وفق أعلى معايير الأمان.', image: '/images/dummy-tower.jpg', completed_at: '2023-10-15' },
+            { id: 'p2', title: 'مستودعات الخليج اللوجستية', description: 'توريد وتركيب مصاعد بضائع صناعية بحمولة 5 أطنان، مقاومة للصدأ والاستخدام الشاق.', image: '/images/dummy-warehouse.jpg', completed_at: '2024-01-20' },
+            { id: 'p3', title: 'فندق النخيل الفاخر', description: 'تحديث كامل لـ 6 مصاعد بانورامية وتركيب قطع غيار أصلية لضمان تجربة فاخرة للضيوف.', image: '/images/dummy-hotel.jpg', completed_at: '2023-12-01' },
+         ]);
         }
       } catch (error) {
         console.error('Failed to fetch portfolio:', error);
-        setProjects([
-          { id: '1', title: 'City Mall Tower', description: 'Complete elevator modernization for a 20-story commercial building in downtown Cairo.' },
-          { id: '2', title: 'Residential Complex', description: 'Installation of 8 passenger elevators in a luxury residential project with smart features.' },
-          { id: '3', title: 'Hotel Grand Palace', description: 'High-speed elevator installation and maintenance contract for 5-star hotel.' },
-          { id: '4', title: 'Industrial Warehouse', description: 'Freight elevator installation for logistics facility with heavy load capacity.' },
-          { id: '5', title: 'Medical Center', description: 'Hospital elevator upgrade with backup power systems and emergency protocols.' },
-          { id: '6', title: 'Shopping Complex', description: 'Escalator and elevator installation for major retail center.' },
-        ]);
+         setProjects([]);
       } finally {
         setLoading(false);
       }
@@ -53,20 +70,21 @@ export function PortfolioSection() {
   }, []);
 
   if (loading) {
+    // Loading state adapted for dark theme
     return (
-      <section className="section-padding bg-gradient-to-b from-blue-950/20 to-[#0a0a0a]">
+      <section className="py-20 bg-darker-bg">
         <div className="container-custom">
-          <div className="text-center mb-12">
-            <div className="h-8 bg-gray-200 dark:bg-gray-800 animate-pulse rounded-lg w-48 mx-auto mb-4" />
-            <div className="h-6 bg-gray-200 dark:bg-gray-800 animate-pulse rounded-lg w-80 mx-auto" />
-          </div>
-          <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-8">
-            {[1, 2, 3, 4, 5, 6].map((i) => (
-              <div key={i} className="rounded-2xl overflow-hidden border border-border/70">
-                <div className="h-56 bg-gray-200 dark:bg-gray-800 animate-pulse" />
+           <div className="text-center mb-12">
+             <div className="h-8 bg-white/10 animate-pulse rounded-lg w-48 mx-auto mb-4" />
+             <div className="h-6 bg-white/10 animate-pulse rounded-lg w-80 mx-auto" />
+           </div>
+          <div className="grid md:grid-cols-3 lg:grid-cols-4 gap-5">
+            {[1, 2, 3].map((i) => (
+              <div key={i} className="rounded-3xl overflow-hidden border border-white/10 bg-white/5 shadow-xl">
+                <div className="h-56 bg-white/10 animate-pulse" />
                 <div className="p-6">
-                  <div className="h-6 bg-gray-200 dark:bg-gray-800 animate-pulse rounded-lg w-3/4 mb-3" />
-                  <div className="h-4 bg-gray-200 dark:bg-gray-800 animate-pulse rounded-lg w-full" />
+                  <div className="h-6 bg-white/10 animate-pulse rounded-lg w-3/4 mb-3" />
+                  <div className="h-4 bg-white/10 animate-pulse rounded-lg w-full" />
                 </div>
               </div>
             ))}
@@ -81,69 +99,103 @@ export function PortfolioSection() {
   }
 
   return (
-    <section id="portfolio" className="section-padding bg-gradient-to-b from-blue-950/20 to-[#0a0a0a]">
+    <section id="portfolio" className="py-20 bg-darker-bg font-arabic">
       <div className="container-custom">
         <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true }}
-          transition={{ duration: 0.6 }}
-          className="text-center mb-12"
+          variants={containerVariants}
+          initial="hidden"
+          whileInView="visible"
+          viewport={{ once: true, amount: 0.3 }}
+          className="text-center mb-16"
         >
-          <p className="text-sm uppercase tracking-[0.3em] text-primary font-semibold mb-2">
-            Success Stories
-          </p>
-          <h2 className="text-3xl md:text-4xl lg:text-5xl font-bold mb-4">
-            Our Portfolio
-          </h2>
-          <p className="text-lg text-muted-foreground max-w-2xl mx-auto">
-            Explore our successful elevator projects and installations
-          </p>
+          {/* العناوين: تصميم مطابق للـ Hero */}
+          <motion.p 
+            variants={itemVariants}
+            className="text-sm uppercase tracking-widest text-primary font-bold mb-2 inline-flex items-center gap-2"
+          >
+            <Briefcase className="w-4 h-4" />
+            قصص نجاح
+          </motion.p>
+          <motion.h2 
+            variants={itemVariants}
+            className="text-4xl md:text-5xl lg:text-6xl font-extrabold mb-4 text-white leading-snug"
+          >
+            استعرض <span className="text-primary">أعمالنا</span>
+          </motion.h2>
+          <motion.p 
+            variants={itemVariants}
+            className="text-lg text-slate-400 max-w-3xl mx-auto"
+          >
+            اكتشف مشاريعنا الناجحة في تركيب وصيانة وتوريد قطع غيار المصاعد.
+          </motion.p>
         </motion.div>
 
-        <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-8">
+        <motion.div
+          variants={containerVariants}
+          initial="hidden"
+          whileInView="visible"
+          viewport={{ once: true, amount: 0.2 }}
+          className="grid md:grid-cols-3 lg:grid-cols-4 gap-5"
+        >
           {projects.map((project, index) => (
             <motion.div
               key={project.id}
-              initial={{ opacity: 0, y: 20 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true }}
-              transition={{ duration: 0.5, delay: index * 0.1 }}
-              className="group rounded-2xl overflow-hidden border border-border/70 bg-card hover:shadow-2xl transition-all duration-300 hover:-translate-y-1"
+              variants={itemVariants}
+              // تصميم بطاقة Glassmorphism/Glow
+              className="group rounded-3xl overflow-hidden border border-white/10 bg-white/5 backdrop-blur-md shadow-2xl shadow-black/30 transition-all duration-300 hover:border-primary/40 hover:shadow-primary/20 hover:-translate-y-1 cursor-pointer"
             >
-              {project.image ? (
-                <div className="relative h-56 w-full bg-gradient-to-br from-primary/10 to-blue-500/10 overflow-hidden">
-                  <Image
-                    src={project.image}
-                    alt={project.title}
-                    fill
-                    className="object-cover group-hover:scale-110 transition-transform duration-500"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/50 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-end justify-end p-4">
-                    <ExternalLink className="h-6 w-6 text-white" />
+              {/* تم إصلاح استخدام Link هنا */}
+              <Link href={`/portfolio/${project.id}`} className="block">
+                {/* منطقة الصورة */}
+                {project.image ? (
+                  <div className="relative h-56 w-full bg-primary/10 overflow-hidden">
+                    <Image
+                      src={project.image}
+                      alt={project.title}
+                      fill
+                      className="object-cover group-hover:scale-110 transition-transform duration-500"
+                    />
+                    {/* تحسين تدرج التراكب وأيقونة الرؤية */}
+                    <div className="absolute inset-0 bg-gradient-to-t from-darker-bg/70 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-end justify-between p-4">
+                      {/* تاريخ الانجاز */}
+                      {project.completed_at && (
+                        <span className="text-xs text-slate-200 font-medium bg-black/50 px-2 py-1 rounded-full backdrop-blur-sm">
+                           {new Date(project.completed_at).toLocaleDateString('ar-EG', { year: 'numeric', month: 'short', day: 'numeric' })}
+                        </span>
+                      )}
+                      {/* أيقونة التفاصيل */}
+                      <div className="p-2 rounded-full bg-primary text-white shadow-xl shadow-primary/30 transform group-hover:scale-110 transition-transform duration-300">
+                         <ExternalLink className="h-5 w-5" />
+                      </div>
+                    </div>
                   </div>
-                </div>
-              ) : (
-                <div className="relative h-56 w-full bg-gradient-to-br from-primary/10 to-blue-500/10 flex items-center justify-center">
-                  <ExternalLink className="h-12 w-12 text-primary/30" />
-                </div>
-              )}
+                ) : (
+                  <div className="relative h-56 w-full bg-primary/10 flex items-center justify-center">
+                    <Briefcase className="h-12 w-12 text-primary/30" />
+                  </div>
+                )}
+              </Link>
+              
               <div className="p-6">
-                <h3 className="text-xl font-bold mb-2 group-hover:text-primary transition-colors">
+                <h3 className="text-xl font-bold mb-2 text-white group-hover:text-primary transition-colors leading-snug">
                   {project.title}
                 </h3>
-                <p className="text-muted-foreground text-sm leading-relaxed line-clamp-2">
+                <p className="text-slate-400 text-sm leading-relaxed line-clamp-2">
                   {project.description}
                 </p>
-                {project.completed_at && (
-                  <p className="text-xs text-muted-foreground mt-3">
-                    Completed: {new Date(project.completed_at).toLocaleDateString()}
-                  </p>
-                )}
+                {/* رابط عرض التفاصيل (كنص) */}
+                {/* تم إصلاح استخدام Link هنا */}
+                <Link 
+                    href={`/portfolio/${project.id}`} 
+                    className="mt-4 inline-flex items-center gap-2 text-primary font-bold transition-all group-hover:gap-3 text-sm"
+                >
+                    عرض المشروع
+                    <ArrowLeft className="w-4 h-4" />
+                </Link>
               </div>
             </motion.div>
           ))}
-        </div>
+        </motion.div>
       </div>
     </section>
   );

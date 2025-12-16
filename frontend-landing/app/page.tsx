@@ -63,19 +63,21 @@ export default async function HomePage() {
           __html: JSON.stringify(schemaData),
         }}
       />
-      <main className="min-h-screen bg-background text-foreground">
+      <div
+        className="min-h-screen bg-darker-bg text-foreground"
+        style={{ backgroundColor: '#09090b', color: '#e5e7eb' }}
+      >
         <HeroSection />
-        <ServicesSection />
-        <ItemsSection />
-        <CTASection variant="dark" />
-        <LiftTypesSection />
         <WhyMontraSection />
+        <ServicesSection />
+        <LiftTypesSection />
+        <ItemsSection />
         <CTASection variant="featured" />
         <PortfolioSection />
-        <BlogSection />
         <TestimonialsSection />
+        <BlogSection />
         <CTASection variant="final" />
-      </main>
+      </div>
     </>
   );
 }

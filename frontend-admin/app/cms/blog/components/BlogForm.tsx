@@ -7,6 +7,8 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Checkbox } from '@/components/ui/checkbox';
+import { useToast } from '@/hooks/use-toast';
+import Image from 'next/image';
 
 type BlogFormInitialData = {
   id?: string;
@@ -60,7 +62,10 @@ interface BlogFormProps {
 }
 
 export default function BlogForm({ post, onSubmit, onCancel }: BlogFormProps) {
+  const { toast } = useToast();
   const [loading, setLoading] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [imagePreview, setImagePreview] = useState<string | null>(post?.featuredImage || null);
   const [formData, setFormData] = useState<BlogFormState>({
     title: post?.title ?? '',
     slug: post?.slug ?? '',
@@ -85,6 +90,45 @@ export default function BlogForm({ post, onSubmit, onCancel }: BlogFormProps) {
     setFormData((prev: BlogFormState) => ({ ...prev, slug }));
   };
 
+  const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setUploading(true);
+    try {
+      const formDataToSend = new FormData();
+      formDataToSend.append('file', file);
+
+      const response = await fetch('/api/cms/blog/upload-image', {
+        method: 'POST',
+        body: formDataToSend,
+        headers: {
+          Authorization: `Bearer ${localStorage.getItem('token')}`,
+        },
+      });
+
+      if (!response.ok) {
+        throw new Error('Failed to upload image');
+      }
+
+      const data = await response.json();
+      setFormData({ ...formData, featuredImage: data.url });
+      setImagePreview(data.url);
+      toast({
+        title: 'Success',
+        description: 'Image uploaded successfully',
+      });
+    } catch (error) {
+      toast({
+        title: 'Error',
+        description: 'Failed to upload image',
+        variant: 'destructive',
+      });
+    } finally {
+      setUploading(false);
+    }
+  };
+
   const handleChange = <Field extends keyof BlogFormState>(
     field: Field,
     value: BlogFormState[Field]
@@ -97,6 +141,25 @@ export default function BlogForm({ post, onSubmit, onCancel }: BlogFormProps) {
 
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+
+    if (formData.title.length < 3) {
+      toast({
+        title: 'Validation Error',
+        description: 'Title must be at least 3 characters long',
+        variant: 'destructive',
+      });
+      return;
+    }
+
+    if (formData.content.length < 10) {
+      toast({
+        title: 'Validation Error',
+        description: 'Content must be at least 10 characters long',
+        variant: 'destructive',
+      });
+      return;
+    }
+
     setLoading(true);
     try {
       const normalizedTags = formData.tags
@@ -188,15 +251,29 @@ export default function BlogForm({ post, onSubmit, onCancel }: BlogFormProps) {
       </div>
 
       <div>
-        <Label htmlFor="featuredImage">Featured Image URL</Label>
-        <Input
-          id="featuredImage"
-          value={formData.featuredImage}
-          onChange={(e: ChangeEvent<HTMLInputElement>) =>
-            handleChange('featuredImage', e.target.value)
-          }
-          placeholder="https://example.com/image.jpg"
-        />
+        <Label htmlFor="featuredImage">Featured Image *</Label>
+        <div className="space-y-2">
+          <Input
+            id="featuredImage"
+            type="file"
+            accept="image/*"
+            onChange={handleImageUpload}
+            disabled={uploading}
+          />
+          {imagePreview && (
+            <div className="relative w-full h-48">
+              <Image
+                src={imagePreview}
+                alt="Blog featured image preview"
+                fill
+                className="object-cover rounded-lg"
+              />
+            </div>
+          )}
+          <p className="text-sm text-muted-foreground">
+            {uploading ? 'Uploading...' : 'Upload a featured image (JPG, PNG)'}
+          </p>
+        </div>
       </div>
 
       <div className="grid gap-4 md:grid-cols-2">

@@ -13,6 +13,8 @@ import {
   BookOpen,
   Users,
   Wrench,
+  Settings,
+  Zap
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -24,6 +26,8 @@ const cmsNavigation = [
   { name: 'Portfolio', href: '/cms/portfolio', icon: Building2, key: 'portfolio' },
   { name: 'Blog Posts', href: '/cms/blog', icon: BookOpen, key: 'blog' },
   { name: 'Clients', href: '/cms/clients', icon: Users, key: 'clients' },
+  { name: 'Hero', href: '/cms/hero', icon: Zap, key: 'hero' },
+  { name: 'Settings', href: '/cms/settings', icon: Settings, key: 'settings' },
 ];
 
 export default function CMSLayout({

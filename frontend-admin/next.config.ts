@@ -21,6 +21,11 @@ const nextConfig: NextConfig = {
         hostname: "api.montralifts.com",
         pathname: "/uploads/**",
       },
+      {
+        protocol: "https",
+        hostname: "res.cloudinary.com",
+        pathname: "/**",
+      },
     ],
     // Disable image optimization to serve uploaded images directly
     unoptimized: true,

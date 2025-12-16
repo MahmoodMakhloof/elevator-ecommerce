@@ -114,6 +114,29 @@ class ApiClient {
     return response.data;
   }
 
+  // Company settings (CMS)
+  async getCompanySettings(keys?: string[]) {
+    const url = keys && keys.length > 0 ? `/cms/settings/keys?keys=${encodeURIComponent(keys.join(','))}` : "/cms/settings/all";
+    const response = await this.client.get(url);
+    return response.data as Array<{ key: string; value: string }>;
+  }
+
+  async setCompanySettings(settings: Array<{ key: string; value: string }>) {
+    const response = await this.client.post("/cms/settings/batch", settings);
+    return response.data;
+  }
+
+  // Hero section
+  async getHeroSection() {
+    const response = await this.client.get("/cms/settings/hero/section");
+    return response.data;
+  }
+
+  async updateHeroSection(data: { slogan?: string; description?: string; bannerImage?: string; ctaText?: string; ctaUrl?: string; isActive?: boolean; }) {
+    const response = await this.client.patch("/cms/settings/hero/section", data);
+    return response.data;
+  }
+
   // Traders methods
   async getTraders() {
     const response = await this.client.get("/traders/admin/all");

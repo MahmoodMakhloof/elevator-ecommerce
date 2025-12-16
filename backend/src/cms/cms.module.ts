@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { PrismaService } from 'src/prisma/prisma.service';
+import { UploadModule } from 'src/upload/upload.module';
 
 // Services CMS
 import { ServicesService } from './services/services.service';
@@ -26,6 +27,7 @@ import { SettingsService } from './settings/settings.service';
 import { SettingsController } from './settings/settings.controller';
 
 @Module({
+  imports: [UploadModule],
   controllers: [
     ServicesController,
     LiftTypesController,

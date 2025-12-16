@@ -42,6 +42,14 @@ export class CategoriesService {
   }
 
   private generateSlug(name: string): string {
+    // Handle Arabic text by using timestamp for Arabic
+    const isArabic = /[\u0600-\u06FF]/.test(name);
+    
+    if (isArabic) {
+      // For Arabic text, use timestamp + random to ensure uniqueness
+      return `category-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
+    }
+
     return name
       .toLowerCase()
       .trim()

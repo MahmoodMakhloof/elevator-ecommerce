@@ -29,6 +29,7 @@ import {
   Building2,
   Lightbulb,
   Wrench,
+  Zap,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -131,6 +132,9 @@ const navigation = [
       { name: "Portfolio", href: "/cms/portfolio", icon: Building2, key: "cms-portfolio" },
       { name: "Blog Posts", href: "/cms/blog", icon: BookOpen, key: "cms-blog" },
       { name: "Clients", href: "/cms/clients", icon: Users, key: "cms-clients" },
+      { name: "Hero", href: "/cms/hero", icon: Zap, key: "cms-hero" },
+      { name: "Settings", href: "/cms/settings", icon: Settings, key: "cms-settings" },
+
     ],
   },
 ];

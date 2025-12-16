@@ -7,6 +7,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Checkbox } from '@/components/ui/checkbox';
 import { useToast } from '@/hooks/use-toast';
+import Image from 'next/image';
 
 interface LiftTypeFormProps {
   item?: {
@@ -35,6 +36,8 @@ export default function LiftTypeForm({
 }: LiftTypeFormProps) {
   const { toast } = useToast();
   const [loading, setLoading] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [imagePreview, setImagePreview] = useState<string | null>(item?.image || null);
   const [formData, setFormData] = useState({
     title: item?.title || '',
     slug: item?.slug || '',
@@ -49,6 +52,45 @@ export default function LiftTypeForm({
     seoKeywords: item?.seoKeywords || '',
     seoImage: item?.seoImage || '',
   });
+
+  const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setUploading(true);
+    try {
+      const formDataToSend = new FormData();
+      formDataToSend.append('file', file);
+
+      const response = await fetch('/api/cms/lift-types/upload-image', {
+        method: 'POST',
+        body: formDataToSend,
+        headers: {
+          Authorization: `Bearer ${localStorage.getItem('token')}`,
+        },
+      });
+
+      if (!response.ok) {
+        throw new Error('Failed to upload image');
+      }
+
+      const data = await response.json();
+      setFormData({ ...formData, image: data.url });
+      setImagePreview(data.url);
+      toast({
+        title: 'Success',
+        description: 'Image uploaded successfully',
+      });
+    } catch (error) {
+      toast({
+        title: 'Error',
+        description: 'Failed to upload image',
+        variant: 'destructive',
+      });
+    } finally {
+      setUploading(false);
+    }
+  };
 
   const handleChange = (
     e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>
@@ -91,6 +133,15 @@ export default function LiftTypeForm({
       return;
     }
 
+    if (formData.title.length < 3) {
+      toast({
+        title: 'Validation Error',
+        description: 'Title must be at least 3 characters long',
+        variant: 'destructive',
+      });
+      return;
+    }
+
     if (!formData.slug.trim()) {
       toast({
         title: 'Error',
@@ -109,9 +160,29 @@ export default function LiftTypeForm({
       return;
     }
 
+    if (formData.description.length < 10) {
+      toast({
+        title: 'Validation Error',
+        description: 'Description must be at least 10 characters long',
+        variant: 'destructive',
+      });
+      return;
+    }
+
     setLoading(true);
     try {
-      await onSubmit(formData);
+      // Filter out empty strings for optional fields
+      const payload = {
+        ...formData,
+        shortDescription: formData.shortDescription || undefined,
+        icon: formData.icon || undefined,
+        image: formData.image || undefined,
+        seoTitle: formData.seoTitle || undefined,
+        seoDescription: formData.seoDescription || undefined,
+        seoKeywords: formData.seoKeywords || undefined,
+        seoImage: formData.seoImage || undefined,
+      };
+      await onSubmit(payload);
     } finally {
       setLoading(false);
     }
@@ -193,15 +264,29 @@ export default function LiftTypeForm({
         </div>
 
         <div className="space-y-2">
-          <Label htmlFor="image">Image URL</Label>
-          <Input
-            id="image"
-            name="image"
-            type="url"
-            value={formData.image}
-            onChange={handleChange}
-            placeholder="https://example.com/image.jpg"
-          />
+          <Label htmlFor="image">Image *</Label>
+          <div className="space-y-2">
+            <Input
+              id="image"
+              type="file"
+              accept="image/*"
+              onChange={handleImageUpload}
+              disabled={uploading}
+            />
+            {imagePreview && (
+              <div className="relative w-full h-48">
+                <Image
+                  src={imagePreview}
+                  alt="Lift type image preview"
+                  fill
+                  className="object-cover rounded-lg"
+                />
+              </div>
+            )}
+            <p className="text-sm text-muted-foreground">
+              {uploading ? 'Uploading...' : 'Upload a lift type image (JPG, PNG)'}
+            </p>
+          </div>
         </div>
       </div>
 

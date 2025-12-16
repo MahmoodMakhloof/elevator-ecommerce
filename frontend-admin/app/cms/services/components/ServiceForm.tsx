@@ -6,6 +6,9 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Checkbox } from '@/components/ui/checkbox';
+import { useToast } from '@/hooks/use-toast';
+import { apiClient } from '@/lib/api/client';
+import Image from 'next/image';
 
 export interface ServiceFormPayload {
   title: string;
@@ -33,6 +36,7 @@ interface ServiceFormProps {
 }
 
 export default function ServiceForm({ service, onSubmit, onCancel }: ServiceFormProps) {
+  const { toast } = useToast();
   const [formData, setFormData] = useState<ServiceFormPayload>({
     title: service?.title || '',
     slug: service?.slug || '',
@@ -43,12 +47,85 @@ export default function ServiceForm({ service, onSubmit, onCancel }: ServiceForm
     isActive: service?.isActive ?? true,
   });
   const [loading, setLoading] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [imagePreview, setImagePreview] = useState<string | null>(service?.image || null);
+
+  const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setUploading(true);
+    try {
+      const formDataToSend = new FormData();
+      formDataToSend.append('file', file);
+
+      const response = await fetch('/api/cms/services/upload-image', {
+        method: 'POST',
+        body: formDataToSend,
+        headers: {
+          Authorization: `Bearer ${localStorage.getItem('token')}`,
+        },
+      });
+
+      if (!response.ok) {
+        throw new Error('Failed to upload image');
+      }
+
+      const data = await response.json();
+      setFormData({ ...formData, image: data.url });
+      setImagePreview(data.url);
+      toast({
+        title: 'Success',
+        description: 'Image uploaded successfully',
+      });
+    } catch (error) {
+      toast({
+        title: 'Error',
+        description: 'Failed to upload image',
+        variant: 'destructive',
+      });
+    } finally {
+      setUploading(false);
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+
+    if (formData.title.length < 3) {
+      toast({
+        title: 'Validation Error',
+        description: 'Title must be at least 3 characters long',
+        variant: 'destructive',
+      });
+      return;
+    }
+
+    if (formData.description.length < 10) {
+      toast({
+        title: 'Validation Error',
+        description: 'Description must be at least 10 characters long',
+        variant: 'destructive',
+      });
+      return;
+    }
+
     setLoading(true);
     try {
-      await onSubmit(formData);
+      // Filter out empty strings for optional fields to avoid validation errors
+      const payload: ServiceFormPayload = {
+        title: formData.title,
+        description: formData.description,
+      };
+      
+      // Only include optional fields if they have values
+      if (formData.slug) payload.slug = formData.slug;
+      if (formData.shortDescription) payload.shortDescription = formData.shortDescription;
+      if (formData.icon) payload.icon = formData.icon;
+      if (formData.image) payload.image = formData.image;
+      if (formData.isActive !== undefined) payload.isActive = formData.isActive;
+      
+      await onSubmit(payload);
     } finally {
       setLoading(false);
     }
@@ -114,14 +191,29 @@ export default function ServiceForm({ service, onSubmit, onCancel }: ServiceForm
       </div>
 
       <div className="space-y-2">
-        <Label htmlFor="image">Image URL</Label>
-        <Input
-          id="image"
-          type="url"
-          value={formData.image || ''}
-          onChange={(e) => setFormData({ ...formData, image: e.target.value })}
-          placeholder="https://example.com/image.jpg"
-        />
+        <Label htmlFor="image">Service Image *</Label>
+        <div className="space-y-2">
+          <Input
+            id="image"
+            type="file"
+            accept="image/*"
+            onChange={handleImageUpload}
+            disabled={uploading}
+          />
+          {imagePreview && (
+            <div className="relative w-full h-48">
+              <Image
+                src={imagePreview}
+                alt="Service image preview"
+                fill
+                className="object-cover rounded-lg"
+              />
+            </div>
+          )}
+          <p className="text-sm text-muted-foreground">
+            {uploading ? 'Uploading...' : 'Upload a service image (JPG, PNG)'}
+          </p>
+        </div>
       </div>
 
       <div className="flex items-center space-x-2">

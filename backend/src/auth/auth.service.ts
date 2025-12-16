@@ -70,10 +70,19 @@ export class AuthService {
     const hashedPassword = await bcrypt.hash(dto.password, 10);
 
     // Generate company slug
-    const companySlug = dto.companyName
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/(^-|-$)/g, '');
+    // Handle Arabic text by using timestamp for Arabic company names
+    const isArabic = /[\u0600-\u06FF]/.test(dto.companyName);
+    
+    let companySlug: string;
+    if (isArabic) {
+      // For Arabic text, use timestamp + random to ensure uniqueness
+      companySlug = `company-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
+    } else {
+      companySlug = dto.companyName
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/(^-|-$)/g, '');
+    }
 
     // Check if slug exists
     const existingSlug = await this.prisma.traderProfile.findUnique({

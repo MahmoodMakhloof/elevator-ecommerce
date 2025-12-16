@@ -4,22 +4,56 @@ import { useEffect, useState } from 'react';
 import { getHeroSection } from '@/lib/api';
 import Image from 'next/image';
 import { motion } from 'framer-motion';
-import { ArrowRight, Package, TrendingUp, Users } from 'lucide-react';
+import { ArrowRight, Package, TrendingUp, Users, Zap } from 'lucide-react';
 
 interface HeroData {
-  id: string;
-  title: string;
-  subtitle: string;
-  imageUrl?: string;
-  cta_text?: string;
-  cta_link?: string;
+  slogan: string;
+  description?: string;
+  bannerImage?: string;
+  ctaText?: string;
+  ctaUrl?: string;
+  isActive?: boolean;
 }
 
+const fallbackHero: HeroData = {
+  slogan: 'مصاعد مونترا',
+  description:
+    'نقدّم خدمات توريد وتركيب وصيانة المصاعد بأعلى معايير الجودة والسلامة. منذ عام 2020، نفذنا العديد من المشاريع في مختلف القطاعات، ونسعى دائمًا لتقديم حلول مبتكرة تلبي تطلعات عملائنا.',
+  ctaText: 'استكشف الخدمات',
+  ctaUrl: '/marketplace',
+  bannerImage: '',
+  isActive: true,
+};
+
 const stats = [
-  { value: '250+', label: 'Certified Suppliers', icon: Users },
-  { value: '12k+', label: 'SKUs Available', icon: Package },
-  { value: '24h', label: 'Fulfillment SLA', icon: TrendingUp },
+  { value: '+50', label: 'عملائنا من الأفراد', icon: Users },
+  { value: '+15', label: 'عملائنا من المؤسسات الحكومية والشركات', icon: Package },
+  { value: '+100', label: 'مصعد تم تركيبه', icon: TrendingUp },
+  { value: '+65', label: 'مشروع تم تنفيذه', icon: Zap },
 ];
+
+const containerVariants = {
+  hidden: { opacity: 0 },
+  visible: {
+    opacity: 1,
+    transition: {
+      staggerChildren: 0.1,
+    },
+  },
+};
+
+const itemVariants = {
+  hidden: { opacity: 0, y: 30 },
+  visible: {
+    opacity: 1,
+    y: 0,
+    transition: {
+      type: 'spring',
+      damping: 12,
+      stiffness: 100,
+    },
+  },
+};
 
 export function HeroSection() {
   const [hero, setHero] = useState<HeroData | null>(null);
@@ -32,14 +66,7 @@ export function HeroSection() {
         setHero(data);
       } catch (error) {
         console.error('Failed to fetch hero section:', error);
-        // Fallback default hero
-        setHero({
-          id: '1',
-          title: 'Elevator Solutions for Modern Buildings',
-          subtitle: 'Premium spare parts, professional maintenance, and expert consultation',
-          cta_text: 'Explore Services',
-          cta_link: '/marketplace',
-        });
+        setHero(fallbackHero);
       } finally {
         setLoading(false);
       }
@@ -50,155 +77,115 @@ export function HeroSection() {
 
   if (loading) {
     return (
-      <div className="relative min-h-[90vh] bg-gradient-to-br from-blue-50 via-white to-blue-50 dark:from-blue-950/20 dark:via-gray-900 dark:to-blue-950/20">
-        <div className="container-custom py-20 md:py-32">
-          <div className="grid lg:grid-cols-2 gap-12 items-center">
-            <div className="space-y-6">
-              <div className="h-12 bg-gray-200 dark:bg-gray-800 animate-pulse rounded-lg w-3/4" />
-              <div className="h-6 bg-gray-200 dark:bg-gray-800 animate-pulse rounded-lg w-full" />
-              <div className="h-6 bg-gray-200 dark:bg-gray-800 animate-pulse rounded-lg w-5/6" />
-              <div className="h-14 bg-gray-200 dark:bg-gray-800 animate-pulse rounded-lg w-48" />
+      <section className="relative min-h-[90vh] flex items-center justify-center overflow-hidden bg-darker-bg">
+        <div className="container-custom relative z-10">
+          <div className="max-w-4xl mx-auto text-center">
+            <div className="h-12 bg-white/10 animate-pulse rounded-lg w-3/4 mx-auto mb-6" />
+            <div className="h-6 bg-white/10 animate-pulse rounded-lg w-1/2 mx-auto mb-8" />
+            <div className="flex justify-center gap-4">
+              <div className="h-12 w-40 bg-white/10 animate-pulse rounded-xl" />
+              <div className="h-12 w-40 bg-white/10 animate-pulse rounded-xl" />
             </div>
           </div>
         </div>
-      </div>
+      </section>
     );
   }
 
+  const displayHero = hero && hero.isActive !== false ? hero : fallbackHero;
+
   return (
-    <section className="relative min-h-[90vh] bg-gradient-to-br from-blue-50 via-white to-blue-50 dark:from-blue-950/20 dark:via-gray-900 dark:to-blue-950/20 overflow-hidden">
-      {/* Decorative background elements */}
-      <div className="absolute inset-0 overflow-hidden pointer-events-none">
-        <div className="absolute -top-40 -right-40 w-80 h-80 bg-primary/10 rounded-full blur-3xl" />
-        <div className="absolute top-1/2 -left-40 w-80 h-80 bg-blue-300/10 rounded-full blur-3xl" />
+    <section className="relative min-h-[95vh] flex items-center justify-center overflow-hidden bg-darker-bg">
+      <div className="absolute inset-0 z-0 opacity-20">
+        <div className="absolute inset-0 bg-[radial-gradient(#ffffff33_1px,transparent_1px)] [background-size:60px_60px]" />
       </div>
 
-      <div className="container-custom relative z-10 py-20 md:py-32">
-        <div className="grid lg:grid-cols-2 gap-12 items-center">
-          {/* Content */}
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.6 }}
-            className="space-y-8"
-          >
-            <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.6, delay: 0.1 }}
-            >
-              <p className="text-sm uppercase tracking-[0.3em] text-primary font-semibold mb-4">
-                سوق المصاعد B2B
-              </p>
-              <h1 className="text-4xl md:text-5xl lg:text-6xl font-bold leading-tight bg-gradient-to-r from-[#222222] via-[#0F172A] to-[#222222] dark:from-white dark:via-gray-100 dark:to-white bg-clip-text text-transparent">
-                {hero?.title || 'حلول مصاعد متكاملة للمباني الحديثة'}
-              </h1>
-            </motion.div>
-
-            <motion.p
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.6, delay: 0.2 }}
-              className="text-lg md:text-xl text-muted-foreground leading-relaxed"
-            >
-              {hero?.subtitle || 'قطع غيار عالية الجودة وخدمات صيانة احترافية واستشارات فنية'}
-            </motion.p>
-
-            <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.6, delay: 0.3 }}
-              className="flex flex-wrap gap-4"
-            >
-              <a
-                href={hero?.cta_link || '/marketplace'}
-                className="group inline-flex items-center gap-2 px-8 py-4 bg-white text-primary rounded-xl hover:bg-primary/5 transition-all duration-200 font-semibold shadow-xl hover:shadow-2xl"
-              >
-                {hero?.cta_text || 'ابدأ الآن'}
-                <ArrowRight className="h-5 w-5 group-hover:translate-x-1 transition-transform" />
-              </a>
-              <a
-                href="/marketplace"
-                className="inline-flex items-center gap-2 px-8 py-4 border-2 border-white text-white rounded-xl hover:bg-white/10 transition-all duration-200 font-semibold backdrop-blur-sm"
-              >
-                تصفح السوق
-              </a>
-            </motion.div>
-
-            {/* Stats */}
-            <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.6, delay: 0.4 }}
-              className="grid grid-cols-3 gap-4 pt-8"
-            >
-              {stats.map((stat, index) => {
-                const Icon = stat.icon;
-                return (
-                  <div key={index} className="space-y-1">
-                    <div className="flex items-center gap-2">
-                      <Icon className="h-4 w-4 text-primary" />
-                      <p className="text-2xl font-bold text-foreground">{stat.value}</p>
-                    </div>
-                    <p className="text-xs text-muted-foreground">{stat.label}</p>
-                  </div>
-                );
-              })}
-            </motion.div>
-          </motion.div>
-
-          {/* Image/Visual */}
-          <motion.div
-            initial={{ opacity: 0, scale: 0.95 }}
-            animate={{ opacity: 1, scale: 1 }}
-            transition={{ duration: 0.7, delay: 0.2 }}
-            className="relative"
-          >
-            {hero?.imageUrl ? (
-              <div className="relative h-[500px] lg:h-[600px] rounded-2xl overflow-hidden shadow-2xl">
-                <Image
-                  src={hero.imageUrl}
-                  alt="Hero"
-                  fill
-                  className="object-cover"
-                  priority
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-black/20 to-transparent" />
-              </div>
-            ) : (
-              <div className="relative h-[500px] lg:h-[600px] rounded-2xl overflow-hidden glass-panel">
-                <div className="absolute inset-0 flex items-center justify-center">
-                  <div className="text-center space-y-4 p-8">
-                    <div className="w-32 h-32 mx-auto bg-primary/10 rounded-3xl flex items-center justify-center">
-                      <Package className="h-16 w-16 text-primary" />
-                    </div>
-                    <p className="text-lg font-semibold text-muted-foreground">
-                      Trusted by leading construction companies
-                    </p>
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {/* Floating card */}
-            <motion.div
-              initial={{ opacity: 0, x: 20 }}
-              animate={{ opacity: 1, x: 0 }}
-              transition={{ duration: 0.7, delay: 0.5 }}
-              className="absolute -bottom-6 -left-6 glass-panel rounded-xl p-6 shadow-xl"
-            >
-              <div className="flex items-center gap-4">
-                <div className="w-12 h-12 bg-primary/15 rounded-xl flex items-center justify-center">
-                  <TrendingUp className="h-6 w-6 text-primary" />
-                </div>
-                <div>
-                  <p className="text-2xl font-bold">98%</p>
-                  <p className="text-sm text-muted-foreground">Satisfaction Rate</p>
-                </div>
-              </div>
-            </motion.div>
-          </motion.div>
+      {displayHero.bannerImage && (
+        <div className="absolute inset-0 z-10">
+          <Image
+            src={displayHero.bannerImage}
+            alt="Hero Background"
+            fill
+            className="object-cover opacity-30 blur-sm"
+            priority
+          />
+          <div className="absolute inset-0 bg-gradient-to-b from-darker-bg/95 via-darker-bg/80 to-darker-bg/95" />
         </div>
+      )}
+
+      <div className="absolute top-1/4 left-1/4 h-72 w-72 bg-primary/20 rounded-full mix-blend-lighten filter blur-3xl opacity-30 animate-pulse-slow z-10" />
+      <div className="absolute bottom-1/4 right-1/4 h-64 w-64 bg-purple-600/20 rounded-full mix-blend-lighten filter blur-3xl opacity-30 animate-pulse-slow delay-1000 z-10" />
+
+      <div className="container-custom relative z-20 pt-24 pb-32">
+        <motion.div
+          variants={containerVariants}
+          initial="hidden"
+          animate="visible"
+          className="max-w-5xl mx-auto text-center"
+        >
+          <motion.div variants={itemVariants}>
+            <span className="inline-flex items-center gap-2 py-2 px-4 rounded-full bg-primary/10 border border-primary/30 text-primary text-sm font-medium mb-6 backdrop-blur-md shadow-lg shadow-primary/10 font-arabic group cursor-pointer transition-transform hover:scale-[1.02]">
+              <Zap className="w-4 h-4 text-yellow-400 animate-pulse" />
+              أكبر سوق للمصاعد في مصر
+            </span>
+          </motion.div>
+
+          <motion.div variants={itemVariants}>
+            <h1 className="text-5xl md:text-7xl lg:text-8xl font-extrabold text-white mb-6 leading-tight tracking-tighter font-arabic bg-clip-text text-transparent bg-gradient-to-b from-white to-slate-300">
+              {displayHero.slogan || 'حلول المصاعد للمباني الحديثة'}
+            </h1>
+          </motion.div>
+
+          <motion.div variants={itemVariants}>
+            <p className="text-xl md:text-2xl text-slate-400 mb-12 max-w-4xl mx-auto leading-relaxed font-arabic">
+              {displayHero.description || 'قطع غيار متميزة، صيانة احترافية، واستشارات متخصصة'}
+            </p>
+          </motion.div>
+
+          <motion.div
+            variants={itemVariants}
+            className="flex flex-col sm:flex-row items-center justify-center gap-6 mb-20"
+          >
+            <a
+              href={displayHero.ctaUrl || '/marketplace'}
+              className="w-full sm:w-auto px-10 py-4 bg-primary text-white rounded-2xl font-bold shadow-2xl shadow-primary/40 flex items-center justify-center gap-3 group transition-all duration-300 hover:scale-[1.05] hover:shadow-primary/60 transform ring-4 ring-primary/20 hover:ring-primary/40 font-arabic"
+            >
+              {displayHero.ctaText || 'استكشف الخدمات'}
+              <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
+            </a>
+            <a
+              href="/marketplace"
+              className="w-full sm:w-auto px-10 py-4 bg-white/5 text-white border border-white/20 rounded-2xl font-semibold backdrop-blur-lg flex items-center justify-center gap-3 transition-all duration-300 hover:bg-white/10 hover:border-white/40 font-arabic"
+            >
+              تصفح المتجر
+            </a>
+          </motion.div>
+
+          <motion.div
+            variants={containerVariants}
+            initial="hidden"
+            animate="visible"
+            className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8 max-w-6xl mx-auto pt-10"
+          >
+            {stats.map((stat, index) => (
+              <motion.div
+                key={index}
+                variants={itemVariants}
+                className="p-6 rounded-3xl bg-white/5 border border-white/10 backdrop-blur-lg hover:bg-white/10 transition-all duration-300 shadow-xl shadow-black/30 hover:shadow-primary/20 transform hover:scale-[1.02] cursor-default"
+              >
+                <div className="flex items-center justify-center sm:justify-start gap-4">
+                  <div className="p-4 rounded-xl bg-primary/20 text-primary border border-primary/40 shadow-inner shadow-primary/50">
+                    <stat.icon className="w-7 h-7" />
+                  </div>
+                  <div className="text-right sm:text-left">
+                    <div className="text-3xl font-extrabold text-white">{stat.value}</div>
+                    <div className="text-sm text-slate-400 font-arabic">{stat.label}</div>
+                  </div>
+                </div>
+              </motion.div>
+            ))}
+          </motion.div>
+        </motion.div>
       </div>
     </section>
   );

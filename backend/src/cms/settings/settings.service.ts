@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
 import { PrismaService } from 'src/prisma/prisma.service';
 
 @Injectable()
@@ -36,7 +36,13 @@ export class SettingsService {
   }
 
   async setMultipleSettings(settings: Array<{ key: string; value: string }>) {
-    const updates = settings.map((s) =>
+    // Guard against invalid input reaching Prisma
+    const validSettings = settings.filter((s) => s && typeof s.key === 'string');
+    if (validSettings.length === 0) {
+      return [];
+    }
+
+    const updates = validSettings.map((s) =>
       this.prisma.companySetting.upsert({
         where: { key: s.key },
         update: { value: s.value },
@@ -44,7 +50,12 @@ export class SettingsService {
       }),
     );
 
-    return this.prisma.$transaction(updates);
+    try {
+      return await this.prisma.$transaction(updates);
+    } catch (error) {
+      // Surface a 400 to the client instead of a 500 if invalid data slips through
+      throw new BadRequestException('Invalid settings payload');
+    }
   }
 
   async deleteSetting(key: string) {

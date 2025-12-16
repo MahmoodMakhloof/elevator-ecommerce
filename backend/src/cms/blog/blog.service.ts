@@ -117,6 +117,14 @@ export class BlogService {
   }
 
   private generateSlug(title: string): string {
+    // Handle Arabic text by converting to a transliteration or use timestamp for Arabic
+    const isArabic = /[\u0600-\u06FF]/.test(title);
+    
+    if (isArabic) {
+      // For Arabic text, use timestamp + random to ensure uniqueness
+      return `blog-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
+    }
+
     return title
       .toLowerCase()
       .trim()

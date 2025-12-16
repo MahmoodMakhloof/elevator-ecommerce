@@ -8,6 +8,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Checkbox } from '@/components/ui/checkbox';
 import { useToast } from '@/hooks/use-toast';
+import Image from 'next/image';
 
 type PortfolioFormInitialData = {
   id?: string;
@@ -65,6 +66,8 @@ export default function PortfolioForm({
 }: PortfolioFormProps) {
   const { toast } = useToast();
   const [loading, setLoading] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [imagePreview, setImagePreview] = useState<string | null>(item?.image || null);
   const [formData, setFormData] = useState<PortfolioFormValues>({
     title: item?.title ?? '',
     slug: item?.slug ?? '',
@@ -78,6 +81,45 @@ export default function PortfolioForm({
     seoTitle: item?.seoTitle ?? '',
     seoDescription: item?.seoDescription ?? '',
   });
+
+  const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setUploading(true);
+    try {
+      const formDataToSend = new FormData();
+      formDataToSend.append('file', file);
+
+      const response = await fetch('/api/cms/portfolio/upload-image', {
+        method: 'POST',
+        body: formDataToSend,
+        headers: {
+          Authorization: `Bearer ${localStorage.getItem('token')}`,
+        },
+      });
+
+      if (!response.ok) {
+        throw new Error('Failed to upload image');
+      }
+
+      const data = await response.json();
+      setFormData({ ...formData, image: data.url });
+      setImagePreview(data.url);
+      toast({
+        title: 'Success',
+        description: 'Image uploaded successfully',
+      });
+    } catch (error) {
+      toast({
+        title: 'Error',
+        description: 'Failed to upload image',
+        variant: 'destructive',
+      });
+    } finally {
+      setUploading(false);
+    }
+  };
 
   const handleChange = (
     e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>
@@ -120,6 +162,15 @@ export default function PortfolioForm({
       return;
     }
 
+    if (formData.title.length < 3) {
+      toast({
+        title: 'Validation Error',
+        description: 'Title must be at least 3 characters long',
+        variant: 'destructive',
+      });
+      return;
+    }
+
     if (!formData.slug.trim()) {
       toast({
         title: 'Error',
@@ -133,6 +184,15 @@ export default function PortfolioForm({
       toast({
         title: 'Error',
         description: 'Description is required',
+        variant: 'destructive',
+      });
+      return;
+    }
+
+    if (formData.description.length < 10) {
+      toast({
+        title: 'Validation Error',
+        description: 'Description must be at least 10 characters long',
         variant: 'destructive',
       });
       return;
@@ -247,24 +307,29 @@ export default function PortfolioForm({
       </div>
 
       <div className="space-y-2">
-        <Label htmlFor="image">Main Image URL</Label>
-        <Input
-          id="image"
-          name="image"
-          type="url"
-          value={formData.image}
-          onChange={handleChange}
-          placeholder="https://example.com/image.jpg"
-        />
-        {formData.image && (
-          <div className="mt-3 rounded-lg overflow-hidden border border-border">
-            <img
-              src={formData.image}
-              alt="Preview"
-              className="w-full h-48 object-cover"
-            />
-          </div>
-        )}
+        <Label htmlFor="image">Main Image *</Label>
+        <div className="space-y-2">
+          <Input
+            id="image"
+            type="file"
+            accept="image/*"
+            onChange={handleImageUpload}
+            disabled={uploading}
+          />
+          {imagePreview && (
+            <div className="relative w-full h-48">
+              <Image
+                src={imagePreview}
+                alt="Portfolio image preview"
+                fill
+                className="object-cover rounded-lg"
+              />
+            </div>
+          )}
+          <p className="text-sm text-muted-foreground">
+            {uploading ? 'Uploading...' : 'Upload portfolio image (JPG, PNG)'}
+          </p>
+        </div>
       </div>
 
       <div className="border-t pt-6 space-y-4">

@@ -30,7 +30,7 @@ export function MetaTags({
       <meta name="viewport" content="width=device-width, initial-scale=1.0" />
       <meta name="description" content={description} />
       <meta name="robots" content="index, follow" />
-      <meta name="language" content="English" />
+      <meta name="language" content="Arabic" />
       <meta name="revisit-after" content="7 days" />
       <meta name="author" content="MontraLifts" />
       <link rel="canonical" href={canonical} />
@@ -43,7 +43,7 @@ export function MetaTags({
       <meta property="og:image" content={ogImage} />
       <meta property="og:image:width" content="1200" />
       <meta property="og:image:height" content="630" />
-      <meta property="og:locale" content="en_US" />
+      <meta property="og:locale" content="ar_AR" />
 
       {/* Twitter */}
       <meta property="twitter:card" content={twitterCard} />
