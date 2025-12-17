@@ -47,18 +47,11 @@ services:
     volumes:
       - uploads_data:/app/uploads
     healthcheck:
-      test:
-        [
-          "CMD",
-          "wget",
-          "--quiet",
-          "--tries=1",
-          "--spider",
-          "http://localhost:4422/api/v1/items",
-        ]
-      interval: 30s
-      timeout: 10s
-      retries: 3
+      test: ["CMD", "curl", "-fsS", "http://localhost:4422/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 40s
 
   frontend-client:
     image: ${DOCKER_REGISTRY:-ghcr.io}/${DOCKER_USERNAME:-mahmoodmakhloof}/elevator-client:${TAG:?TAG is required}
@@ -74,18 +67,11 @@ services:
     networks:
       - elevator-network
     healthcheck:
-      test:
-        [
-          "CMD",
-          "wget",
-          "--quiet",
-          "--tries=1",
-          "--spider",
-          "http://localhost:3000/marketplace",
-        ]
-      interval: 30s
-      timeout: 10s
-      retries: 3
+      test: ["CMD", "curl", "-fsS", "http://localhost:3000"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 30s
 
   frontend-trader:
     image: ${DOCKER_REGISTRY:-ghcr.io}/${DOCKER_USERNAME:-mahmoodmakhloof}/elevator-trader:${TAG:?TAG is required}
@@ -101,18 +87,11 @@ services:
     networks:
       - elevator-network
     healthcheck:
-      test:
-        [
-          "CMD",
-          "wget",
-          "--quiet",
-          "--tries=1",
-          "--spider",
-          "http://localhost:3000",
-        ]
-      interval: 30s
-      timeout: 10s
-      retries: 3
+      test: ["CMD", "curl", "-fsS", "http://localhost:3000"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 30s
 
   frontend-admin:
     image: ${DOCKER_REGISTRY:-ghcr.io}/${DOCKER_USERNAME:-mahmoodmakhloof}/elevator-admin:${TAG:?TAG is required}
@@ -128,18 +107,11 @@ services:
     networks:
       - elevator-network
     healthcheck:
-      test:
-        [
-          "CMD",
-          "wget",
-          "--quiet",
-          "--tries=1",
-          "--spider",
-          "http://localhost:3000",
-        ]
-      interval: 30s
-      timeout: 10s
-      retries: 3
+      test: ["CMD", "curl", "-fsS", "http://localhost:3000"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 30s
 
   frontend-landing:
     image: ${DOCKER_REGISTRY:-ghcr.io}/${DOCKER_USERNAME:-mahmoodmakhloof}/elevator-landing:${TAG:?TAG is required}
@@ -155,18 +127,11 @@ services:
     networks:
       - elevator-network
     healthcheck:
-      test:
-        [
-          "CMD",
-          "wget",
-          "--quiet",
-          "--tries=1",
-          "--spider",
-          "http://localhost:3000",
-        ]
-      interval: 30s
-      timeout: 10s
-      retries: 3
+      test: ["CMD", "curl", "-fsS", "http://localhost:3000"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 30s
 
   nginx:
     image: nginx:alpine

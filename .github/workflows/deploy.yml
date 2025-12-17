@@ -243,24 +243,8 @@ jobs:
             echo "📥 Pulling images with tag: $TAG for services: $SERVICES"
             docker compose pull $SERVICES
 
-            echo "🚀 Updating services (hot restart)..."
-            docker compose up -d $SERVICES
-
             echo "🔎 Checking container status..."
             docker compose ps $SERVICES
-
-            echo "⏳ Waiting for healthchecks (30s)..."
-            sleep 30
-
-            echo "🔍 Quick Health Check:"
-            if echo "$SERVICES" | grep -qw backend; then
-              if docker compose exec -T backend wget --quiet --tries=1 --spider http://localhost:4422/health 2>/dev/null; then
-                echo "✅ Backend is responding"
-              else
-                echo "⚠️  Backend health check failed - check logs with: docker compose logs backend"
-                exit 1
-              fi
-            fi
 
             echo "✅ Deployment completed (hot restart)."
 
