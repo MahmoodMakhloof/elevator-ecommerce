@@ -21,13 +21,13 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
         with:
-          fetch-depth: 2  # Need 2 commits to detect changes
+          fetch-depth: 2 # Need 2 commits to detect changes
 
       - name: Detect changed services
         id: changes
         run: |
           echo "Detecting which services changed..."
-          
+
           # Check if this is first commit
           if git rev-parse HEAD~1 >/dev/null 2>&1; then
             CHANGED_FILES=$(git diff --name-only HEAD~1 HEAD)
@@ -35,11 +35,11 @@ jobs:
             # First commit, build everything
             CHANGED_FILES=$(git ls-files)
           fi
-          
+
           echo "Changed files:"
           echo "$CHANGED_FILES"
           echo ""
-          
+
           # Detect which services changed
           if echo "$CHANGED_FILES" | grep -q "^backend/"; then
             echo "build_backend=true" >> $GITHUB_OUTPUT
@@ -48,7 +48,7 @@ jobs:
             echo "build_backend=false" >> $GITHUB_OUTPUT
             echo "⏭️  Backend unchanged - skip build"
           fi
-          
+
           if echo "$CHANGED_FILES" | grep -q "^frontend-client/"; then
             echo "build_client=true" >> $GITHUB_OUTPUT
             echo "✅ Client changed - will build"
@@ -56,7 +56,7 @@ jobs:
             echo "build_client=false" >> $GITHUB_OUTPUT
             echo "⏭️  Client unchanged - skip build"
           fi
-          
+
           if echo "$CHANGED_FILES" | grep -q "^frontend-trader/"; then
             echo "build_trader=true" >> $GITHUB_OUTPUT
             echo "✅ Trader changed - will build"
@@ -64,7 +64,7 @@ jobs:
             echo "build_trader=false" >> $GITHUB_OUTPUT
             echo "⏭️  Trader unchanged - skip build"
           fi
-          
+
           if echo "$CHANGED_FILES" | grep -q "^frontend-admin/"; then
             echo "build_admin=true" >> $GITHUB_OUTPUT
             echo "✅ Admin changed - will build"
@@ -72,7 +72,7 @@ jobs:
             echo "build_admin=false" >> $GITHUB_OUTPUT
             echo "⏭️  Admin unchanged - skip build"
           fi
-          
+
           if echo "$CHANGED_FILES" | grep -q "^frontend-landing/"; then
             echo "build_landing=true" >> $GITHUB_OUTPUT
             echo "✅ Landing changed - will build"
@@ -217,7 +217,9 @@ jobs:
             docker rm -f $(docker ps -aq -f name=elevator-mysql) 2>/dev/null || true
 
             echo "🗄️  Starting MySQL..."
-            docker compose up -d mysql            echo "⏳ Waiting for MySQL to be healthy (60s timeout)..."
+            docker compose up -d mysql
+            
+            echo "⏳ Waiting for MySQL to be healthy (60s timeout)..."
             timeout=60
             counter=0
             while [ $counter -lt $timeout ]; do
