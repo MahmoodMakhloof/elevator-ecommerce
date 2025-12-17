@@ -88,6 +88,23 @@ jobs:
             echo "⏭️  Landing unchanged - skip build"
           fi
 
+      - name: Prepare deploy service list
+        id: deploy_services
+        run: |
+          SERVICES=""
+          [[ "${{ steps.changes.outputs.build_backend }}" == "true" ]] && SERVICES+=" backend"
+          [[ "${{ steps.changes.outputs.build_client }}" == "true" ]] && SERVICES+=" frontend-client"
+          [[ "${{ steps.changes.outputs.build_trader }}" == "true" ]] && SERVICES+=" frontend-trader"
+          [[ "${{ steps.changes.outputs.build_admin }}" == "true" ]] && SERVICES+=" frontend-admin"
+          [[ "${{ steps.changes.outputs.build_landing }}" == "true" ]] && SERVICES+=" frontend-landing"
+          SERVICES=$(echo "$SERVICES" | xargs)
+          echo "list=$SERVICES" >> $GITHUB_OUTPUT
+          if [ -z "$SERVICES" ]; then
+            echo "⚪ No services changed; deploy will be a no-op";
+          else
+            echo "Deploying services:$SERVICES";
+          fi
+
       - name: Set environment variables
         id: vars
         run: |
@@ -101,6 +118,9 @@ jobs:
           echo "VPS_DIR=/var/www/elevator-ecommerce" >> $GITHUB_OUTPUT
           echo "COMPOSE_FILE=docker-compose.yml" >> $GITHUB_OUTPUT
           echo "SHORT_SHA=$(echo ${{ github.sha }} | cut -c1-7)" >> $GITHUB_OUTPUT
+          PREV_SHA=$(git rev-parse HEAD~1 2>/dev/null | cut -c1-7 || echo none)
+          echo "PREV_SHA=$PREV_SHA" >> $GITHUB_OUTPUT
+          echo "PREV_TAG=${TAG}-${PREV_SHA}" >> $GITHUB_OUTPUT
 
       - name: Log in to GitHub Container Registry
         uses: docker/login-action@v3
@@ -196,7 +216,7 @@ jobs:
           key: ${{ secrets.VPS_SSH_KEY }}
           port: ${{ secrets.VPS_SSH_PORT || '22' }}
           script: |
-            set -e
+            set -euo pipefail
 
             echo "📦 Navigating to project directory..."
             cd /var/www/elevator-ecommerce
@@ -213,72 +233,36 @@ jobs:
             export DOCKER_REGISTRY=${{ env.REGISTRY }}
             IMAGE_PREFIX="${{ env.IMAGE_PREFIX }}"
             export DOCKER_USERNAME="${IMAGE_PREFIX%%/*}"
-            echo "📥 Pulling images with tag: $TAG"
-            docker compose pull
 
-            echo "🛑 Stopping old containers..."
-            docker compose down --remove-orphans --timeout 30
-
-            echo "🧹 Cleaning up dead containers..."
-            docker system prune -f || true
-
-            echo "🗑️  Removing any existing MySQL container..."
-            docker rm -f $(docker ps -aq -f name=mysql) 2>/dev/null || true
-            docker rm -f $(docker ps -aq -f name=elevator-mysql) 2>/dev/null || true
-
-            echo "🗄️  Starting MySQL..."
-            docker compose up -d mysql
-
-            echo "⏳ Waiting for MySQL to be healthy (60s timeout)..."
-            timeout=60
-            counter=0
-            while [ $counter -lt $timeout ]; do
-              if docker compose ps mysql 2>/dev/null | grep -q "healthy"; then
-                echo "✅ MySQL is healthy!"
-                break
-              fi
-              sleep 2
-              counter=$((counter + 2))
-            done
-
-            if [ $counter -ge $timeout ]; then
-              echo "⚠️  MySQL health check timeout, but continuing..."
+            SERVICES="${{ steps.deploy_services.outputs.list }}"
+            if [ -z "$SERVICES" ]; then
+              echo "⚪ No services changed; nothing to deploy."
+              exit 0
             fi
 
-            echo "🚀 Starting backend..."
-            docker compose up -d backend
+            echo "📥 Pulling images with tag: $TAG for services: $SERVICES"
+            docker compose pull $SERVICES
 
-            echo "⏳ Waiting for backend container to start..."
-            sleep 15
+            echo "🚀 Updating services (hot restart)..."
+            docker compose up -d $SERVICES
 
-            echo "🔄 Running database migrations..."
-            if docker compose exec -T backend npx prisma migrate deploy 2>/dev/null; then
-              echo "✅ Migrations completed"
-            else
-              echo "⚠️  Migration skipped or failed (might be first run)"
-            fi
+            echo "🔎 Checking container status..."
+            docker compose ps $SERVICES
 
-            echo "🌐 Starting all services..."
-            docker compose up -d
+            echo "⏳ Waiting for healthchecks (30s)..."
+            sleep 30
 
-            echo "⏳ Waiting for all services to stabilize..."
-            sleep 10
-
-            echo "🧹 Cleaning up old images..."
-            docker image prune -af --filter "until=72h" || true
-
-            echo ""
-            echo "✅ Deployment completed successfully!"
-            echo "📊 Service Status:"
-            docker compose ps
-
-            echo ""
             echo "🔍 Quick Health Check:"
-            if docker compose exec -T backend curl -f http://localhost:4422/health 2>/dev/null; then
-              echo "✅ Backend is responding"
-            else
-              echo "⚠️  Backend health check failed - check logs with: docker compose logs backend"
+            if echo "$SERVICES" | grep -qw backend; then
+              if docker compose exec -T backend curl -f http://localhost:4422/health 2>/dev/null; then
+                echo "✅ Backend is responding"
+              else
+                echo "⚠️  Backend health check failed - check logs with: docker compose logs backend"
+                exit 1
+              fi
             fi
+
+            echo "✅ Deployment completed (hot restart)."
 
       # Final Health Verification
       - name: Verify Deployment Health
@@ -319,12 +303,12 @@ jobs:
 
             # Login and pull previous images
             echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u ${{ github.actor }} --password-stdin
-            export TAG=${{ steps.vars.outputs.TAG }}
+            export TAG=${{ steps.vars.outputs.PREV_TAG }}
             export DOCKER_REGISTRY=${{ env.REGISTRY }}
             IMAGE_PREFIX="${{ env.IMAGE_PREFIX }}"
-            # Derive username from IMAGE_PREFIX (e.g., mahmoodmakhloof/elevator -> mahmoodmakhloof)
             export DOCKER_USERNAME="${IMAGE_PREFIX%%/*}"
-            docker compose pull
+            echo "🔄 Rolling back with tag: $TAG"
+            docker compose pull || exit 1
             docker compose up -d
 
             echo "🔄 Rollback completed"
