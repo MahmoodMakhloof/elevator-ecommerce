@@ -149,11 +149,13 @@ jobs:
 
             echo "🧹 Cleaning up dead containers..."
             docker system prune -f || true
-
+            
+            echo "🗑️  Removing any existing MySQL container..."
+            docker rm -f $(docker ps -aq -f name=mysql) 2>/dev/null || true
+            docker rm -f $(docker ps -aq -f name=elevator-mysql) 2>/dev/null || true
+            
             echo "🗄️  Starting MySQL..."
-            docker compose up -d mysql
-
-            echo "⏳ Waiting for MySQL to be healthy (60s timeout)..."
+            docker compose up -d mysql            echo "⏳ Waiting for MySQL to be healthy (60s timeout)..."
             timeout=60
             counter=0
             while [ $counter -lt $timeout ]; do
