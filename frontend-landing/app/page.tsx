@@ -1,83 +1,86 @@
-import { Metadata } from 'next';
-import { HeroSection } from '@/components/sections/hero';
-import { ServicesSection } from '@/components/sections/services';
-import { LiftTypesSection } from '@/components/sections/lift-types';
-import { PortfolioSection } from '@/components/sections/portfolio';
-import { BlogSection } from '@/components/sections/blog';
-import { TestimonialsSection } from '@/components/sections/testimonials';
-import { CTASection } from '@/components/sections/cta';
-import { ItemsSection } from "@/components/sections/items";
-import { WhyMontraSection } from "@/components/sections/why-montra";
+import { Metadata } from "next";
+// ... باقي الـ imports
 
 export const metadata: Metadata = {
-  title: 'Elevator Spare Parts & Maintenance | Montra Lifts - Egypt',
-  description: 'Premium quality elevator spare parts, professional maintenance, and expert consultation services. Your trusted partner for elevator solutions in Egypt. Fast delivery & reliable support.',
+  title: "مونترا للمصاعد | صيانة وقطع غيار أسانسيرات - شيراتون، مصر",
+  description:
+    "شركة مونترا للمصاعد بشيراتون. متخصصون في توريد قطع غيار المصاعد، الصيانة الدورية، وتركيب الأسانسيرات بأعلى معايير الأمان. خدمة عملاء مميزة في مصر للتعمير والقاهرة.",
   keywords: [
-    'elevator spare parts',
-    'lift maintenance',
-    'elevator components',
-    'professional service',
-    'Egypt',
+    "شركة مصاعد في شيراتون",
+    "صيانة مصاعد مصر للتعمير",
+    "قطع غيار مصاعد إيطالية",
+    "تركيب أسانسيرات القاهرة",
+    "Montra Lifts Egypt",
+    "Elevator maintenance Sheraton",
+    "مواتير أسانسير إيطالي",
+    "شركات أسانسير في مصر",
   ],
   openGraph: {
-    title: 'Elevator Spare Parts & Maintenance | Montra Lifts',
-    description: 'Premium quality elevator spare parts, maintenance, and consultation services.',
-    type: 'website',
-    url: 'https://montralifts.com',
-  },
-  alternates: {
-    canonical: 'https://montralifts.com',
+    title: "Montra Lifts | مونترا للمصاعد والخدمات الهندسيّة",
+    description:
+      "توريد وتركيب وصيانة المصاعد بأحدث الأنظمة الإيطالية. مقرنا في شيراتون، القاهرة.",
+    type: "website",
+    url: "https://montralifts.com",
   },
 };
 
 export default async function HomePage() {
   const schemaData = {
-    '@context': 'https://schema.org',
-    '@type': 'LocalBusiness',
-    name: 'MontraLifts',
-    url: 'https://montralifts.com',
-    logo: 'https://montralifts.com/logo.png',
-    description: 'Premium elevator spare parts and maintenance services',
+    "@context": "https://schema.org",
+    "@type": "ProfessionalService", // تصنيف دقيق للخدمات الهندسية
+    name: "Montra Lifts - مونترا للمصاعد",
+    image: "https://montralifts.com/logo.png",
+    url: "https://montralifts.com",
+    telephone: "+201016180477",
+    email: "info@montralifts.com",
     address: {
-      '@type': 'PostalAddress',
-      addressCountry: 'EG',
+      "@type": "PostalAddress",
+      streetAddress:
+        "١٣ المنطقة الاولى عمارات مصر للتعمير، امام فندق راديسون بلو، داخل مسار سبيس الدور الخامس",
+      addressLocality: "Sheraton Al Matar, Heliopolis",
+      addressRegion: "Cairo",
+      postalCode: "11799", // كود منطقة شيراتون التقريبي
+      addressCountry: "EG",
+    },
+    geo: {
+      "@type": "GeoCoordinates",
+      latitude: 30.1115, // إحداثيات منطقة شيراتون القريبة من راديسون بلو
+      longitude: 31.3705,
+    },
+    description:
+      "شركة رائدة في مجال المصاعد في مصر، نقدم خدمات التوريد، التركيب، الصيانة، وتوفير قطع الغيار الأصلية.",
+    contactPoint: {
+      "@type": "ContactPoint",
+      telephone: "+201016180477",
+      contactType: "customer service",
+      areaServed: "EG",
+      availableLanguage: ["Arabic", "English"],
     },
     sameAs: [
-      'https://www.facebook.com/montralifts',
-      'https://www.linkedin.com/company/montralifts',
+      "https://www.facebook.com/montralifts",
+      "https://www.linkedin.com/company/montralifts",
     ],
-    priceRange: '$$',
-    areaServed: 'EG',
-    serviceType: [
-      'Elevator Parts Supply',
-      'Maintenance Services',
-      'Technical Consultation',
-    ],
+    priceRange: "$$",
   };
 
   return (
     <>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{
-          __html: JSON.stringify(schemaData),
-        }}
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(schemaData) }}
       />
-      <div
-        className="min-h-screen bg-darker-bg text-foreground"
-        style={{ backgroundColor: '#09090b', color: '#e5e7eb' }}
-      >
+      <main className="min-h-screen bg-[#09090b] text-[#e5e7eb]">
         <HeroSection />
-        <WhyMontraSection />
         <ServicesSection />
         <LiftTypesSection />
+        <WhyMontraSection />
         <ItemsSection />
         <CTASection variant="featured" />
         <PortfolioSection />
         <TestimonialsSection />
         <BlogSection />
         <CTASection variant="final" />
-      </div>
+      </main>
     </>
   );
 }

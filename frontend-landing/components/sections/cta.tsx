@@ -1,23 +1,27 @@
-'use client';
+"use client";
 
-import { motion } from 'framer-motion';
-import { useEffect, useState } from 'react';
-import { getCompanySettingsByKeys } from '@/lib/api';
-import { ArrowLeft, ArrowRight, Mail, Phone, Rocket, MessageCircle } from 'lucide-react';
+import { motion } from "framer-motion";
+import { useEffect, useState } from "react";
+import { getCompanySettingsByKeys } from "@/lib/api";
+import {
+  ArrowLeft,
+  ArrowRight,
+  Mail,
+  Phone,
+  Rocket,
+  MessageCircle,
+  Settings,
+} from "lucide-react";
 
 interface CTASectionProps {
-  // نحتفظ بالمتغيرات لكن نركز على تصميم "final"
-  variant?: 'default' | 'dark' | 'featured' | 'final'; 
+  variant?: "featured" | "final";
 }
 
-// Variants for staggered entry animation
 const containerVariants = {
   hidden: { opacity: 0 },
   visible: {
     opacity: 1,
-    transition: {
-      staggerChildren: 0.1,
-    },
+    transition: { staggerChildren: 0.1 },
   },
 };
 
@@ -26,43 +30,68 @@ const itemVariants = {
   visible: {
     opacity: 1,
     y: 0,
-    transition: {
-      type: 'spring',
-      damping: 12,
-      stiffness: 100,
-    },
+    transition: { type: "spring", damping: 12, stiffness: 100 },
   },
 };
 
-
-export function CTASection({ variant = 'final' }: CTASectionProps) {
+export function CTASection({ variant = "final" }: CTASectionProps) {
   const [settings, setSettings] = useState<Record<string, string>>({});
+  const isFeatured = variant === "featured";
+
   useEffect(() => {
     const load = async () => {
       try {
         const res = await getCompanySettingsByKeys([
-          'company.phone',
-          'company.email',
-          'social.whatsapp',
+          "company.phone",
+          "company.email",
+          "social.whatsapp",
         ]);
         const map: Record<string, string> = {};
-        res.forEach((s) => (map[s.key] = s.value ?? ''));
+        res.forEach((s) => (map[s.key] = s.value ?? ""));
         setSettings(map);
       } catch {}
     };
     load();
   }, []);
-  // 🚀 التغيير 1: تعريف الخلفية الدرامية لـ 'final'
-  const finalBgClass = 'bg-darker-bg'; // الخلفية الأساسية الداكنة
-  const finalTitle = 'خطوتك التالية نحو مستقبل المصاعد';
-  const finalSubtitle = 'تواصل معنا اليوم واحصل على استشارة مجانية من خبرائنا المتخصصين في حلول المصاعد وقطع الغيار المتميزة.';
+
+  // 🎯 تخصيص المحتوى بناءً على الـ Variant لتحسين السيو وتجربة المستخدم
+  const content = {
+    badge: isFeatured ? "تحديث وتطوير" : "اتصل الآن",
+    badgeIcon: isFeatured ? (
+      <Settings className="w-4 h-4" />
+    ) : (
+      <Rocket className="w-4 h-4" />
+    ),
+    title: isFeatured
+      ? "هل تبحث عن أفضل قطع غيار المصاعد الإيطالية؟"
+      : "مونترا للمصاعد.. شريكك الموثوق في شيراتون وكافة أنحاء مصر",
+    subtitle: isFeatured
+      ? "تصفح متجرنا الآن واحصل على تشكيلة واسعة من المواتير، الكنترولات، وأبواب المصاعد بأسعار تنافسية وضمان حقيقي."
+      : "نحن هنا لضمان أمانك. تواصل معنا للحصول على استشارة فنية مجانية أو لطلب فريق الصيانة الطارئة فوراً.",
+    primaryBtn: isFeatured ? "تصفح متجر قطع الغيار" : "اطلب صيانة فورية",
+    secondaryBtn: isFeatured ? "خدماتنا الهندسية" : "راسلنا على واتساب",
+    primaryLink: isFeatured
+      ? "/marketplace"
+      : `tel:${settings["company.phone"] || ""}`,
+    secondaryLink: isFeatured
+      ? "/services"
+      : `https://wa.me/${settings["social.whatsapp"]?.replace(/\D/g, "")}`,
+  };
 
   return (
-    // استخدام finalBgClass كخلفية لدمجها مع الخلفية الرئيسية للصفحة
-    <section id="contact" className={`section-padding relative overflow-hidden ${finalBgClass} font-arabic`}>
-      {/* 🚀 التغيير 2: تأثير التوهج (Glow Effect) حول القسم */}
+    <section
+      id={isFeatured ? "shop-cta" : "contact"}
+      className={`section-padding relative overflow-hidden ${
+        isFeatured ? "bg-white/5" : "bg-darker-bg"
+      } font-arabic`}
+    >
+      {/* تأثير التوهج - الوان مختلفة للتمييز البصري */}
       <div className="absolute inset-0 overflow-hidden pointer-events-none z-0">
-        <div className="absolute top-0 left-1/4 w-1/3 h-1/2 bg-primary/10 rounded-full blur-[100px] opacity-50" />
+        <div
+          className={`absolute top-0 left-1/4 w-1/3 h-1/2 ${
+            isFeatured ? "bg-blue-600/10" : "bg-primary/10"
+          } rounded-full blur-[100px] opacity-50`}
+        />
         <div className="absolute bottom-0 right-1/4 w-1/3 h-1/2 bg-purple-600/10 rounded-full blur-[100px] opacity-40" />
       </div>
 
@@ -74,115 +103,126 @@ export function CTASection({ variant = 'final' }: CTASectionProps) {
           viewport={{ once: true, amount: 0.3 }}
           className="text-center max-w-5xl mx-auto"
         >
-          {/* العنوان الفرعي */}
-          <motion.p 
-            variants={itemVariants} 
-            className="text-sm uppercase tracking-widest text-primary font-bold mb-4 inline-flex items-center gap-2"
+          {/* Badge */}
+          <motion.p
+            variants={itemVariants}
+            className="text-sm uppercase tracking-widest text-primary font-bold mb-4 inline-flex items-center gap-2 bg-primary/10 px-4 py-1 rounded-full"
           >
-            <Rocket className="w-4 h-4" />
-            ابدأ اليوم
+            {content.badgeIcon}
+            {content.badge}
           </motion.p>
 
-          {/* 🚀 التغيير 3: العنوان الرئيسي بتصميم Glow Text */}
-          <motion.h2 
-            variants={itemVariants} 
-            className={`text-4xl md:text-5xl lg:text-6xl font-extrabold text-white mb-6 leading-snug tracking-tighter`}
+          {/* العنوان الرئيسي */}
+          <motion.h2
+            variants={itemVariants}
+            className="text-3xl md:text-5xl lg:text-6xl font-extrabold text-white mb-6 leading-tight tracking-tight"
           >
-            {finalTitle}
+            {content.title}
           </motion.h2>
-          
+
           {/* الوصف */}
-          <motion.p 
-            variants={itemVariants} 
-            className={`text-lg md:text-xl text-slate-400 mb-10 max-w-3xl mx-auto leading-relaxed`}
+          <motion.p
+            variants={itemVariants}
+            className="text-lg md:text-xl text-slate-400 mb-10 max-w-3xl mx-auto leading-relaxed"
           >
-            {finalSubtitle}
+            {content.subtitle}
           </motion.p>
 
-          {/* 🚀 التغيير 4: أزرار CTA مطابقة لتصميم Hero (Glow Buttons) */}
-          <motion.div 
+          {/* الأزرار الديناميكية */}
+          <motion.div
             variants={itemVariants}
             className="flex flex-col sm:flex-row gap-5 justify-center mb-16"
           >
-            {/* الزر الأساسي - ابدأ الآن / استشارة */}
             <motion.a
-              href="/contact" // يمكنك تغيير هذا الرابط إلى نموذج تواصل مخصص
+              href={content.primaryLink}
               whileHover={{ scale: 1.05 }}
               whileTap={{ scale: 0.95 }}
-              className="w-full sm:w-auto px-10 py-4 bg-primary text-white rounded-2xl font-bold shadow-2xl shadow-primary/40 flex items-center justify-center gap-3 group transition-all duration-300 hover:shadow-primary/60 transform ring-4 ring-primary/20 hover:ring-primary/40"
+              className="w-full sm:w-auto px-10 py-4 bg-primary text-white rounded-2xl font-bold shadow-2xl shadow-primary/40 flex items-center justify-center gap-3 group transition-all duration-300"
             >
-              اطلب استشارة مجانية
+              {content.primaryBtn}
               <ArrowLeft className="h-5 w-5 group-hover:-translate-x-1 transition-transform" />
             </motion.a>
-            
-            {/* الزر الثانوي - تصفح السوق */}
+
             <motion.a
-              href="/marketplace"
+              href={content.secondaryLink}
+              target={!isFeatured ? "_blank" : "_self"}
               whileHover={{ scale: 1.05 }}
               whileTap={{ scale: 0.95 }}
-              className="w-full sm:w-auto px-10 py-4 bg-white/5 text-white border border-white/20 rounded-2xl font-semibold backdrop-blur-lg flex items-center justify-center gap-3 transition-all duration-300 hover:bg-white/10 hover:border-white/40"
+              className="w-full sm:w-auto px-10 py-4 bg-white/5 text-white border border-white/20 rounded-2xl font-semibold backdrop-blur-lg flex items-center justify-center gap-3 transition-all duration-300 hover:bg-white/10"
             >
-              <ArrowRight className="h-5 w-5" />
-              تصفح السوق
+              {isFeatured ? (
+                <ArrowRight className="h-5 w-5" />
+              ) : (
+                <MessageCircle className="h-5 w-5 text-green-400" />
+              )}
+              {content.secondaryBtn}
             </motion.a>
           </motion.div>
 
-          {/* 🚀 التغيير 5: بطاقات معلومات الاتصال (Glassmorphism Cards) */}
-          <motion.div
-            variants={containerVariants}
-            initial="hidden"
-            whileInView="visible"
-            viewport={{ once: true, amount: 0.5 }}
-            className="grid sm:grid-cols-3 gap-6 max-w-4xl mx-auto"
-          >
-            <motion.a
-              href={`mailto:${settings['company.email'] || 'info@montralifts.com'}`}
-                variants={itemVariants}
-                className="p-6 rounded-2xl bg-white/5 border border-white/10 backdrop-blur-md text-right transition-all duration-300 hover:border-primary/40 hover:shadow-xl hover:shadow-primary/20 flex items-center gap-4 group cursor-pointer"
+          {/* تظهر بطاقات الاتصال فقط في النسخة النهائية "final" لتركيز التحويل */}
+          {!isFeatured && (
+            <motion.div
+              variants={containerVariants}
+              initial="hidden"
+              whileInView="visible"
+              viewport={{ once: true, amount: 0.5 }}
+              className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6 max-w-4xl mx-auto"
             >
-                <div className="flex-shrink-0 p-3 rounded-xl bg-primary/20 text-primary border border-primary/40 shadow-inner shadow-primary/50">
-                    <Mail className="h-6 w-6" />
-                </div>
-                <div className="text-right">
-                    <p className="text-sm text-slate-400">راسلنا عبر</p>
-                    <p className="text-lg text-white font-semibold transition-colors group-hover:text-primary">{settings['company.email'] || 'info@montralifts.com'}</p>
-                </div>
-            </motion.a>
-
-            <motion.a
-                  href={`tel:${settings['company.phone'] || '+20XXXXXXXXX'}`}
-                variants={itemVariants}
-                className="p-6 rounded-2xl bg-white/5 border border-white/10 backdrop-blur-md text-right transition-all duration-300 hover:border-primary/40 hover:shadow-xl hover:shadow-primary/20 flex items-center gap-4 group cursor-pointer"
-            >
-                <div className="flex-shrink-0 p-3 rounded-xl bg-primary/20 text-primary border border-primary/40 shadow-inner shadow-primary/50">
-                    <Phone className="h-6 w-6" />
-                </div>
-                <div className="text-right">
-                    <p className="text-sm text-slate-400">اتصل بخبرائنا</p>
-                    <p className="text-lg text-white font-semibold transition-colors group-hover:text-primary">{settings['company.phone'] || '+20 XXX XXX XXXX'}</p>
-                </div>
-            </motion.a>
-
-            {settings['social.whatsapp'] && (
-              <motion.a
-                href={`https://wa.me/${settings['social.whatsapp'].replace(/\D/g, '')}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                variants={itemVariants}
-                className="p-6 rounded-2xl bg-white/5 border border-white/10 backdrop-blur-md text-right transition-all duration-300 hover:border-green-400/40 hover:shadow-xl hover:shadow-green-400/20 flex items-center gap-4 group cursor-pointer"
-              >
-                <div className="flex-shrink-0 p-3 rounded-xl bg-green-400/20 text-green-400 border border-green-400/40 shadow-inner shadow-green-400/50">
-                  <MessageCircle className="h-6 w-6" />
-                </div>
-                <div className="text-right">
-                  <p className="text-sm text-slate-400">تحدث معنا عبر</p>
-                  <p className="text-lg text-white font-semibold transition-colors group-hover:text-green-400">WhatsApp</p>
-                </div>
-              </motion.a>
-            )}
-          </motion.div>
+              <ContactCard
+                href={`mailto:${
+                  settings["company.email"] || "info@montralifts.com"
+                }`}
+                icon={<Mail className="h-6 w-6" />}
+                label="راسلنا عبر البريد"
+                value={settings["company.email"] || "info@montralifts.com"}
+              />
+              <ContactCard
+                href={`tel:${settings["company.phone"] || "+201016180477"}`}
+                icon={<Phone className="h-6 w-6" />}
+                label="اتصال مباشر"
+                value={settings["company.phone"] || "01016180477"}
+              />
+              {settings["social.whatsapp"] && (
+                <ContactCard
+                  href={`https://wa.me/${settings["social.whatsapp"].replace(
+                    /\D/g,
+                    ""
+                  )}`}
+                  icon={<MessageCircle className="h-6 w-6" />}
+                  label="تحدث معنا"
+                  value="WhatsApp"
+                  isWhatsapp
+                />
+              )}
+            </motion.div>
+          )}
         </motion.div>
       </div>
     </section>
+  );
+}
+
+// مكون فرعي للبطاقات لتقليل تكرار الكود
+function ContactCard({ href, icon, label, value, isWhatsapp = false }: any) {
+  return (
+    <motion.a
+      href={href}
+      variants={itemVariants}
+      className={`p-6 rounded-2xl bg-white/5 border border-white/10 backdrop-blur-md text-right transition-all duration-300 flex items-center gap-4 group cursor-pointer hover:border-primary/40 hover:shadow-xl ${
+        isWhatsapp ? "hover:shadow-green-400/10" : "hover:shadow-primary/10"
+      }`}
+    >
+      <div
+        className={`flex-shrink-0 p-3 rounded-xl bg-primary/20 text-primary border border-primary/40 shadow-inner`}
+      >
+        {icon}
+      </div>
+      <div className="text-right overflow-hidden">
+        <p className="text-sm text-slate-400">{label}</p>
+        <p className="text-base text-white font-semibold truncate group-hover:text-primary transition-colors">
+          {value}
+        </p>
+      </div>
+    </motion.a>
   );
 }

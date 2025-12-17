@@ -101,7 +101,7 @@ export function Header() {
         <div className="flex h-20 items-center justify-between gap-4">
           {/* 🚀 التغيير 2: تعديل اللوجو ليتناسب مع الجو اللامع (Glow) */}
           <Link href="/" className="flex items-center gap-3">
-            <div className="flex h-14 w-14 items-center justify-center rounded-xl transition-all duration-300 hover:scale-[1.05] overflow-hidden">
+            <div className="flex h-14 w-14 items-center justify-center rounded-xl bg-white border border-primary/30 shadow-lg shadow-primary/20 transition-all duration-300 hover:scale-[1.05] overflow-hidden">
               <Image
                 src={logoSrc}
                 alt={`${branding.name} Logo`}

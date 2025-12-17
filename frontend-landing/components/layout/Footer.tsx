@@ -1,9 +1,9 @@
-'use client';
+"use client";
 
-import Link from 'next/link';
-import Image from 'next/image';
-import { useEffect, useState } from 'react';
-import { getCompanySettingsByKeys } from '@/lib/api';
+import Link from "next/link";
+import Image from "next/image";
+import { useEffect, useState } from "react";
+import { getCompanySettingsByKeys } from "@/lib/api";
 import {
   Mail,
   Phone,
@@ -12,27 +12,29 @@ import {
   Linkedin,
   Instagram,
   ArrowRight, // Added for styling
-} from 'lucide-react';
+} from "lucide-react";
 
 const quickLinks = [
-  { label: 'عن الشركة', href: '#about' },
-  { label: 'الخدمات', href: '#services' },
-  { label: 'الأعمال', href: '#portfolio' },
-  { label: 'تواصل معنا', href: '#contact' },
+  { label: "عن الشركة", href: "#about" },
+  { label: "الخدمات", href: "#services" },
+  { label: "الأعمال", href: "#portfolio" },
+  { label: "تواصل معنا", href: "#contact" },
 ];
 
 export function Footer() {
   const [settings, setSettings] = useState<Record<string, string>>({});
   const [branding, setBranding] = useState({
-    name: 'MontraLifts',
-    logo: '/images/logo.png',
+    name: "MontraLifts",
+    logo: "/images/logo.png",
   });
 
   const normalizeLogoUrl = (logoUrl: string) => {
-    if (!logoUrl) return '/images/logo.png';
-    if (logoUrl.startsWith('http')) return logoUrl;
-    if (logoUrl.startsWith('/uploads/')) {
-      const apiBase = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4422/api/v1').replace(/\/api\/v1$/, '');
+    if (!logoUrl) return "/images/logo.png";
+    if (logoUrl.startsWith("http")) return logoUrl;
+    if (logoUrl.startsWith("/uploads/")) {
+      const apiBase = (
+        process.env.NEXT_PUBLIC_API_URL || "http://localhost:4422/api/v1"
+      ).replace(/\/api\/v1$/, "");
       return `${apiBase}${logoUrl}`;
     }
     return logoUrl;
@@ -42,22 +44,22 @@ export function Footer() {
     const load = async () => {
       try {
         const keys = [
-          'company.name',
-          'company.logo',
-          'company.phone',
-          'company.email',
-          'company.address',
-          'social.facebook',
-          'social.linkedin',
-          'social.instagram',
+          "company.name",
+          "company.logo",
+          "company.phone",
+          "company.email",
+          "company.address",
+          "social.facebook",
+          "social.linkedin",
+          "social.instagram",
         ];
         const res = await getCompanySettingsByKeys(keys);
         const map: Record<string, string> = {};
-        res.forEach((s) => (map[s.key] = s.value ?? ''));
+        res.forEach((s) => (map[s.key] = s.value ?? ""));
         setSettings(map);
         setBranding({
-          name: map['company.name'] || 'MontraLifts',
-          logo: normalizeLogoUrl(map['company.logo'] || '/images/logo.png'),
+          name: map["company.name"] || "MontraLifts",
+          logo: normalizeLogoUrl(map["company.logo"] || "/images/logo.png"),
         });
       } catch (e) {
         // ignore, use fallbacks
@@ -67,9 +69,9 @@ export function Footer() {
   }, []);
   // عناوين ثابتة بالعربية فقط
   const titles = {
-    quickLinks: 'روابط سريعة',
-    contact: 'تواصل معنا',
-    followUs: 'تابعنا',
+    quickLinks: "روابط سريعة",
+    contact: "تواصل معنا",
+    followUs: "تابعنا",
   };
 
   return (
@@ -100,21 +102,24 @@ export function Footer() {
               </p>
             </Link>
             <p className="text-sm text-slate-400 leading-relaxed max-w-sm">
-              حلول مصاعد احترافية للمباني الحديثة. قطع غيار متميزة، صيانة خبراء، وشراكات موثوقة في السوق المصري.
+              حلول مصاعد احترافية للمباني الحديثة. قطع غيار متميزة، صيانة خبراء،
+              وشراكات موثوقة في السوق المصري.
             </p>
             {/* CTA صغير يتناسب مع تصميم الزر */}
-            <Link 
-                href="/marketplace" 
-                className="inline-flex items-center gap-2 text-primary font-medium group text-sm pt-2"
+            <Link
+              href="/marketplace"
+              className="inline-flex items-center gap-2 text-primary font-medium group text-sm pt-2"
             >
-                استكشف خدماتنا
-                <ArrowRight className="h-4 w-4 group-hover:translate-x-1 transition-transform" />
+              استكشف خدماتنا
+              <ArrowRight className="h-4 w-4 group-hover:translate-x-1 transition-transform" />
             </Link>
           </div>
 
           {/* روابط سريعة (العمود الثاني) */}
           <div>
-            <p className="text-lg font-bold text-white mb-5">{titles.quickLinks}</p>
+            <p className="text-lg font-bold text-white mb-5">
+              {titles.quickLinks}
+            </p>
             <ul className="space-y-3 text-sm">
               {quickLinks.map((link) => (
                 <li key={link.href}>
@@ -132,37 +137,46 @@ export function Footer() {
 
           {/* معلومات الاتصال (العمود الثالث) */}
           <div className="space-y-4">
-            <p className="text-lg font-bold text-white mb-5">{titles.contact}</p>
+            <p className="text-lg font-bold text-white mb-5">
+              {titles.contact}
+            </p>
             {/* 🚀 التغيير 3: تصميم أيقونات الاتصال (Glow/Accent) */}
             <div className="space-y-3">
-                <p className="flex items-center gap-3 text-sm text-slate-400">
-                    <span className="p-2 rounded-lg bg-primary/10 text-primary border border-primary/20 flex-shrink-0">
-                      {settings['company.phone'] || '+20 XXX XXX XXXX'}
-                    </span>
-                </p>
-                <p className="flex items-center gap-3 text-sm text-slate-400">
-                    <span className="p-2 rounded-lg bg-primary/10 text-primary border border-primary/20 flex-shrink-0">
-                      {settings['company.email'] || 'info@montralifts.com'}
-                    </span>
-                </p>
-                <p className="flex items-start gap-3 text-sm text-slate-400">
-                  <span className="p-2 rounded-lg bg-primary/10 text-primary border border-primary/20 flex-shrink-0">
-                    <MapPin className="mt-0.5 h-4 w-4" />
-                  </span>
-                  {settings['company.address'] || 'القاهرة، مصر'}
-                </p>
+              <p className="flex items-center gap-3 text-sm text-slate-400">
+                <span className="p-2 rounded-lg bg-primary/10 text-primary border border-primary/20 flex-shrink-0">
+                  {settings["company.phone"] || "+20 XXX XXX XXXX"}
+                </span>
+              </p>
+              <p className="flex items-center gap-3 text-sm text-slate-400">
+                <span className="p-2 rounded-lg bg-primary/10 text-primary border border-primary/20 flex-shrink-0">
+                  {settings["company.email"] || "info@montralifts.com"}
+                </span>
+              </p>
+              <p className="flex items-start gap-3 text-sm text-slate-400">
+                <span className="p-2 rounded-lg bg-primary/10 text-primary border border-primary/20 flex-shrink-0">
+                  <MapPin className="mt-0.5 h-4 w-4" />
+                </span>
+                {settings["company.address"] || "القاهرة، مصر"}
+              </p>
             </div>
           </div>
 
           {/* تابعنا (العمود الرابع) */}
           <div className="space-y-4">
-            <p className="text-lg font-bold text-white mb-5">{titles.followUs}</p>
+            <p className="text-lg font-bold text-white mb-5">
+              {titles.followUs}
+            </p>
             <div className="flex gap-4">
-              {([
-                { Icon: Facebook, href: settings['social.facebook'] || '#' },
-                { Icon: Linkedin, href: settings['social.linkedin'] || '#' },
-                { Icon: Instagram, href: settings['social.instagram'] || '#' },
-              ] as const).map(({ Icon, href }, index) => (
+              {(
+                [
+                  { Icon: Facebook, href: settings["social.facebook"] || "#" },
+                  { Icon: Linkedin, href: settings["social.linkedin"] || "#" },
+                  {
+                    Icon: Instagram,
+                    href: settings["social.instagram"] || "#",
+                  },
+                ] as const
+              ).map(({ Icon, href }, index) => (
                 <a
                   key={index}
                   href={href}
@@ -176,7 +190,7 @@ export function Footer() {
           </div>
         </div>
       </div>
-      
+
       {/* قسم حقوق النشر */}
       <div className="border-t border-white/10">
         <div className="container-custom py-4 text-center text-xs text-slate-500 font-arabic">

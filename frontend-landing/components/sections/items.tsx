@@ -8,6 +8,7 @@ import { ArrowLeft, Package, ShoppingCart } from 'lucide-react';
 type Item = {
   id: string;
   name: string;
+  description?: string;
   image?: string;
   sku?: string;
 };
@@ -66,6 +67,7 @@ export function ItemsSection() {
             itemsArray.slice(0, 10).map((i: any) => ({
               id: i.id,
               name: i.name || i.title,
+              description: i.description || i.descriptionAr || '',
               image: i.images?.[0]?.url || i.image || i.images?.[0],
               sku: i.sku,
             }))
@@ -77,10 +79,10 @@ export function ItemsSection() {
         console.error('Error fetching items:', e);
         // 🚀 بيانات وهمية للـ Demo/Fallback
         setItems([
-            { id: '1', name: 'وحدة تحكم ذكية (PLC)', image: '/images/plc-controller.jpg', sku: 'MC-101' },
-            { id: '2', name: 'حساس نهاية الشوط عالي الدقة', image: '/images/sensor.jpg', sku: 'LS-330' },
-            { id: '3', name: 'بكرة سحب فولاذية مقواة', image: '/images/pulley.jpg', sku: 'RW-400' },
-            { id: '4', name: 'جهاز إنذار الحريق للمصاعد', image: '/images/alarm.jpg', sku: 'FA-100' },
+            { id: '1', name: 'وحدة تحكم ذكية (PLC)', description: 'نظام تحكم متقدم للمصاعد الحديثة', image: '/images/plc-controller.jpg', sku: 'MC-101' },
+            { id: '2', name: 'حساس نهاية الشوط عالي الدقة', description: 'حساس موثوق لتحديد موقع الكابينة', image: '/images/sensor.jpg', sku: 'LS-330' },
+            { id: '3', name: 'بكرة سحب فولاذية مقواة', description: 'بكرة متينة لنقل الحمل بكفاءة', image: '/images/pulley.jpg', sku: 'RW-400' },
+            { id: '4', name: 'جهاز إنذار الحريق للمصاعد', description: 'نظام إنذار ذكي للسلامة', image: '/images/alarm.jpg', sku: 'FA-100' },
         ]);
       } finally {
         setLoading(false);
@@ -168,6 +170,11 @@ export function ItemsSection() {
                         <h3 className="text-xl font-bold text-white line-clamp-2 transition-colors group-hover:text-primary leading-tight">
                             {item.name}
                         </h3>
+                        {item.description && (
+                          <p className="text-sm text-slate-400 mt-2 line-clamp-2 leading-relaxed">
+                            {item.description}
+                          </p>
+                        )}
                         {item.sku && (
                              <p className="text-xs text-slate-500 mt-1">
                                  كود المنتج: <span className="font-mono text-primary/80">{item.sku}</span>
