@@ -28,6 +28,13 @@ jobs:
         run: |
           echo "Detecting which services changed..."
 
+          # Check for force rebuild trigger
+          FORCE_REBUILD=false
+          if [ -f ".trigger-rebuild" ]; then
+            echo "🔄 Force rebuild triggered - will build all services"
+            FORCE_REBUILD=true
+          fi
+
           # Check if this is first commit
           if git rev-parse HEAD~1 >/dev/null 2>&1; then
             CHANGED_FILES=$(git diff --name-only HEAD~1 HEAD)
@@ -41,7 +48,7 @@ jobs:
           echo ""
 
           # Detect which services changed
-          if echo "$CHANGED_FILES" | grep -q "^backend/"; then
+          if echo "$CHANGED_FILES" | grep -q "^backend/" || [ "$FORCE_REBUILD" = true ]; then
             echo "build_backend=true" >> $GITHUB_OUTPUT
             echo "✅ Backend changed - will build"
           else
@@ -49,7 +56,7 @@ jobs:
             echo "⏭️  Backend unchanged - skip build"
           fi
 
-          if echo "$CHANGED_FILES" | grep -q "^frontend-client/"; then
+          if echo "$CHANGED_FILES" | grep -q "^frontend-client/" || [ "$FORCE_REBUILD" = true ]; then
             echo "build_client=true" >> $GITHUB_OUTPUT
             echo "✅ Client changed - will build"
           else
@@ -57,7 +64,7 @@ jobs:
             echo "⏭️  Client unchanged - skip build"
           fi
 
-          if echo "$CHANGED_FILES" | grep -q "^frontend-trader/"; then
+          if echo "$CHANGED_FILES" | grep -q "^frontend-trader/" || [ "$FORCE_REBUILD" = true ]; then
             echo "build_trader=true" >> $GITHUB_OUTPUT
             echo "✅ Trader changed - will build"
           else
@@ -65,7 +72,7 @@ jobs:
             echo "⏭️  Trader unchanged - skip build"
           fi
 
-          if echo "$CHANGED_FILES" | grep -q "^frontend-admin/"; then
+          if echo "$CHANGED_FILES" | grep -q "^frontend-admin/" || [ "$FORCE_REBUILD" = true ]; then
             echo "build_admin=true" >> $GITHUB_OUTPUT
             echo "✅ Admin changed - will build"
           else
@@ -73,7 +80,7 @@ jobs:
             echo "⏭️  Admin unchanged - skip build"
           fi
 
-          if echo "$CHANGED_FILES" | grep -q "^frontend-landing/"; then
+          if echo "$CHANGED_FILES" | grep -q "^frontend-landing/" || [ "$FORCE_REBUILD" = true ]; then
             echo "build_landing=true" >> $GITHUB_OUTPUT
             echo "✅ Landing changed - will build"
           else
