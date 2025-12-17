@@ -3,7 +3,7 @@
 import { motion } from 'framer-motion';
 import { useEffect, useState } from 'react';
 import { getCompanySettingsByKeys } from '@/lib/api';
-import { ArrowLeft, ArrowRight, Mail, Phone, Rocket } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Mail, Phone, Rocket, MessageCircle } from 'lucide-react';
 
 interface CTASectionProps {
   // نحتفظ بالمتغيرات لكن نركز على تصميم "final"
@@ -133,7 +133,7 @@ export function CTASection({ variant = 'final' }: CTASectionProps) {
             initial="hidden"
             whileInView="visible"
             viewport={{ once: true, amount: 0.5 }}
-            className="grid sm:grid-cols-2 gap-6 max-w-3xl mx-auto"
+            className="grid sm:grid-cols-3 gap-6 max-w-4xl mx-auto"
           >
             <motion.a
               href={`mailto:${settings['company.email'] || 'info@montralifts.com'}`}
@@ -162,6 +162,24 @@ export function CTASection({ variant = 'final' }: CTASectionProps) {
                     <p className="text-lg text-white font-semibold transition-colors group-hover:text-primary">{settings['company.phone'] || '+20 XXX XXX XXXX'}</p>
                 </div>
             </motion.a>
+
+            {settings['social.whatsapp'] && (
+              <motion.a
+                href={`https://wa.me/${settings['social.whatsapp'].replace(/\D/g, '')}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                variants={itemVariants}
+                className="p-6 rounded-2xl bg-white/5 border border-white/10 backdrop-blur-md text-right transition-all duration-300 hover:border-green-400/40 hover:shadow-xl hover:shadow-green-400/20 flex items-center gap-4 group cursor-pointer"
+              >
+                <div className="flex-shrink-0 p-3 rounded-xl bg-green-400/20 text-green-400 border border-green-400/40 shadow-inner shadow-green-400/50">
+                  <MessageCircle className="h-6 w-6" />
+                </div>
+                <div className="text-right">
+                  <p className="text-sm text-slate-400">تحدث معنا عبر</p>
+                  <p className="text-lg text-white font-semibold transition-colors group-hover:text-green-400">WhatsApp</p>
+                </div>
+              </motion.a>
+            )}
           </motion.div>
         </motion.div>
       </div>
