@@ -218,7 +218,7 @@ jobs:
 
             echo "🗄️  Starting MySQL..."
             docker compose up -d mysql
-            
+
             echo "⏳ Waiting for MySQL to be healthy (60s timeout)..."
             timeout=60
             counter=0

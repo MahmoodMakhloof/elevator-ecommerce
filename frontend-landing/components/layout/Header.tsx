@@ -1,18 +1,19 @@
-'use client';
+"use client";
 
-import React from 'react';
-import Link from 'next/link';
-import { usePathname } from 'next/navigation';
-import { Menu, PackageOpen, Zap } from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import { cn } from '@/lib/utils';
+import React from "react";
+import Link from "next/link";
+import Image from "next/image";
+import { usePathname } from "next/navigation";
+import { Menu, PackageOpen, Zap } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 
 const navigationLinks = [
-  { href: '/', label: 'الرئيسية' },
-  { href: '#services', label: 'الخدمات' },
-  { href: '#portfolio', label: 'الأعمال' },
-  { href: '#testimonials', label: 'آراء العملاء' },
-  { href: '#contact', label: 'تواصل' },
+  { href: "/", label: "الرئيسية" },
+  { href: "#services", label: "الخدمات" },
+  { href: "#portfolio", label: "الأعمال" },
+  { href: "#testimonials", label: "آراء العملاء" },
+  { href: "#contact", label: "تواصل" },
 ];
 
 export function Header() {
@@ -22,34 +23,40 @@ export function Header() {
     e: React.MouseEvent<HTMLAnchorElement>,
     href: string
   ) => {
-    if (href.startsWith('#')) {
+    if (href.startsWith("#")) {
       e.preventDefault();
       const element = document.querySelector(href);
       if (element) {
-        element.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        element.scrollIntoView({ behavior: "smooth", block: "start" });
       }
     }
   };
 
   // تحديد ما إذا كان الهيدر يقع في الصفحة الرئيسية (لتفعيل الشفافية)
-  const isHomePage = pathname === '/';
+  const isHomePage = pathname === "/";
 
   return (
     <header
       className={cn(
-        'sticky top-0 z-50 transition-all duration-300',
+        "sticky top-0 z-50 transition-all duration-300",
         // 🚀 التغيير 1: إعداد الخلفية ليناسب تصميم الهيرو الداكن والشفاف
         isHomePage
-          ? 'bg-transparent border-b border-white/10 backdrop-blur-sm' // شفاف في الهوم بيج
-          : 'bg-darker-bg/90 border-b border-primary/20 backdrop-blur-md' // خلفية معتمة قليلاً في باقي الصفحات
+          ? "bg-transparent border-b border-white/10 backdrop-blur-sm" // شفاف في الهوم بيج
+          : "bg-darker-bg/90 border-b border-primary/20 backdrop-blur-md" // خلفية معتمة قليلاً في باقي الصفحات
       )}
     >
       <div className="container-custom">
         <div className="flex h-20 items-center justify-between gap-4">
           {/* 🚀 التغيير 2: تعديل اللوجو ليتناسب مع الجو اللامع (Glow) */}
           <Link href="/" className="flex items-center gap-3">
-            <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary/10 text-primary border border-primary/30 shadow-lg shadow-primary/20 transition-all duration-300 hover:scale-[1.05]">
-              <PackageOpen className="h-6 w-6" />
+            <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary/10 border border-primary/30 shadow-lg shadow-primary/20 transition-all duration-300 hover:scale-[1.05] overflow-hidden">
+              <Image
+                src="/images/logo.png"
+                alt="MontraLifts Logo"
+                width={48}
+                height={48}
+                className="object-contain"
+              />
             </div>
             <div>
               {/* تدرج لون خفيف على اسم العلامة التجارية */}
@@ -72,10 +79,10 @@ export function Header() {
                   href={link.href}
                   onClick={(e) => handleNavClick(e, link.href)}
                   className={cn(
-                    'rounded-full px-5 py-2 text-sm font-medium transition-all duration-200 font-arabic',
+                    "rounded-full px-5 py-2 text-sm font-medium transition-all duration-200 font-arabic",
                     isActive
-                      ? 'bg-primary text-white shadow-md shadow-primary/40' // الزر النشط يتميز بلون `primary` كامل
-                      : 'text-slate-300 hover:text-primary hover:bg-white/10' // الأزرار غير النشطة شفافة ولامعة
+                      ? "bg-primary text-white shadow-md shadow-primary/40" // الزر النشط يتميز بلون `primary` كامل
+                      : "text-slate-300 hover:text-primary hover:bg-white/10" // الأزرار غير النشطة شفافة ولامعة
                   )}
                 >
                   {link.label}
@@ -87,8 +94,8 @@ export function Header() {
           <div className="flex items-center gap-2">
             <div className="hidden items-center gap-3 sm:flex">
               {/* 🚀 التغيير 4: تصميم زر CTA الأساسي (Primary Button) مطابق لزر الهيرو */}
-              <Button 
-                className="bg-primary text-white rounded-2xl font-bold shadow-lg shadow-primary/30 flex items-center gap-2 group transition-all duration-300 hover:scale-[1.05] hover:shadow-primary/50 transform ring-4 ring-primary/20 hover:ring-primary/30 h-11 px-6 font-arabic" 
+              <Button
+                className="bg-primary text-white rounded-2xl font-bold shadow-lg shadow-primary/30 flex items-center gap-2 group transition-all duration-300 hover:scale-[1.05] hover:shadow-primary/50 transform ring-4 ring-primary/20 hover:ring-primary/30 h-11 px-6 font-arabic"
                 asChild
               >
                 <Link href="https://montralifts.com/marketplace">
