@@ -20,7 +20,8 @@ services:
       retries: 10
 
   backend:
-    image: ${DOCKER_REGISTRY:-ghcr.io}/${DOCKER_USERNAME:-mahmoodmakhloof}/elevator-backend:${TAG:-latest}
+    # Tag comes from CI (prod for master, test for develop); fail fast if missing
+    image: ${DOCKER_REGISTRY:-ghcr.io}/${DOCKER_USERNAME:-mahmoodmakhloof}/elevator-backend:${TAG:?TAG is required}
     container_name: elevator-backend
     restart: unless-stopped
     environment:
@@ -60,7 +61,7 @@ services:
       retries: 3
 
   frontend-client:
-    image: ${DOCKER_REGISTRY:-ghcr.io}/${DOCKER_USERNAME:-mahmoodmakhloof}/elevator-client:${TAG:-latest}
+    image: ${DOCKER_REGISTRY:-ghcr.io}/${DOCKER_USERNAME:-mahmoodmakhloof}/elevator-client:${TAG:?TAG is required}
     container_name: elevator-client
     restart: unless-stopped
     environment:
@@ -87,7 +88,7 @@ services:
       retries: 3
 
   frontend-trader:
-    image: ${DOCKER_REGISTRY:-ghcr.io}/${DOCKER_USERNAME:-mahmoodmakhloof}/elevator-trader:${TAG:-latest}
+    image: ${DOCKER_REGISTRY:-ghcr.io}/${DOCKER_USERNAME:-mahmoodmakhloof}/elevator-trader:${TAG:?TAG is required}
     container_name: elevator-trader
     restart: unless-stopped
     environment:
@@ -114,7 +115,7 @@ services:
       retries: 3
 
   frontend-admin:
-    image: ${DOCKER_REGISTRY:-ghcr.io}/${DOCKER_USERNAME:-mahmoodmakhloof}/elevator-admin:${TAG:-latest}
+    image: ${DOCKER_REGISTRY:-ghcr.io}/${DOCKER_USERNAME:-mahmoodmakhloof}/elevator-admin:${TAG:?TAG is required}
     container_name: elevator-admin
     restart: unless-stopped
     environment:
@@ -141,7 +142,7 @@ services:
       retries: 3
 
   frontend-landing:
-    image: ${DOCKER_REGISTRY:-ghcr.io}/${DOCKER_USERNAME:-mahmoodmakhloof}/elevator-landing:${TAG:-latest}
+    image: ${DOCKER_REGISTRY:-ghcr.io}/${DOCKER_USERNAME:-mahmoodmakhloof}/elevator-landing:${TAG:?TAG is required}
     container_name: elevator-landing
     restart: unless-stopped
     environment:
