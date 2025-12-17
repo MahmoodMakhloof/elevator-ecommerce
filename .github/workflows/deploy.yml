@@ -211,8 +211,8 @@ jobs:
             # Export tag/registry so compose never falls back to :latest
             export TAG=${{ steps.vars.outputs.TAG }}
             export DOCKER_REGISTRY=${{ env.REGISTRY }}
-            echo "📥 Pulling latest images..."
-            export DOCKER_USERNAME=${{ env.IMAGE_PREFIX%%/* }}
+            IMAGE_PREFIX="${{ env.IMAGE_PREFIX }}"
+            export DOCKER_USERNAME="${IMAGE_PREFIX%%/*}"
             echo "📥 Pulling images with tag: $TAG"
             docker compose pull
 
@@ -321,7 +321,9 @@ jobs:
             echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u ${{ github.actor }} --password-stdin
             export TAG=${{ steps.vars.outputs.TAG }}
             export DOCKER_REGISTRY=${{ env.REGISTRY }}
-            export DOCKER_USERNAME=${{ env.IMAGE_PREFIX%%/* }}
+            IMAGE_PREFIX="${{ env.IMAGE_PREFIX }}"
+            # Derive username from IMAGE_PREFIX (e.g., mahmoodmakhloof/elevator -> mahmoodmakhloof)
+            export DOCKER_USERNAME="${IMAGE_PREFIX%%/*}"
             docker compose pull
             docker compose up -d
 
