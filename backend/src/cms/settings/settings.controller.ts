@@ -48,18 +48,6 @@ export class SettingsController {
     return this.settingsService.getSettings(keyArray);
   }
 
-  @Get(':key')
-  getSetting(@Query('key') key: string) {
-    return this.settingsService.getSetting(key);
-  }
-
-  @Post(':key')
-  @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles('ADMIN')
-  setSetting(@Query('key') key: string, @Body('value') value: string) {
-    return this.settingsService.setSetting(key, value);
-  }
-
   @Post('batch')
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles('ADMIN')
@@ -99,6 +87,18 @@ export class SettingsController {
       this.logger.error(`Failed to persist batch settings: ${error?.message ?? error}`);
       throw error;
     }
+  }
+
+  @Get(':key')
+  getSetting(@Query('key') key: string) {
+    return this.settingsService.getSetting(key);
+  }
+
+  @Post(':key')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('ADMIN')
+  setSetting(@Query('key') key: string, @Body('value') value: string) {
+    return this.settingsService.setSetting(key, value);
   }
 
   // Hero Section
