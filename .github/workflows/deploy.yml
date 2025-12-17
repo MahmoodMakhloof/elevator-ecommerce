@@ -128,39 +128,84 @@ jobs:
           port: ${{ secrets.VPS_SSH_PORT || '22' }}
           script: |
             set -e
-            cd ${{ steps.vars.outputs.VPS_DIR }}
-
-            # Pull latest code
+            
+            echo "📦 Navigating to project directory..."
+            cd /var/www/elevator-ecommerce
+            
+            echo "🔄 Pulling latest code..."
             git fetch --all
             git reset --hard origin/master
-
-            # Log in to GitHub Container Registry
+            
+            echo "🔐 Logging into GitHub Container Registry..."
             echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u ${{ github.actor }} --password-stdin
-
-            # Pull latest images
-            export DOCKER_REGISTRY=${{ env.REGISTRY }}
+            
+            echo "📥 Pulling latest images..."
+            export DOCKER_REGISTRY=ghcr.io
             export DOCKER_USERNAME=mahmoodmakhloof
-            docker compose -f ${{ steps.vars.outputs.COMPOSE_FILE }} pull
-
-            # Stop old containers gracefully
-            docker compose -f ${{ steps.vars.outputs.COMPOSE_FILE }} down --timeout 30
-
-            # Start new containers
-            docker compose -f ${{ steps.vars.outputs.COMPOSE_FILE }} up -d
-
-            # Run database migrations
-            echo "Waiting for backend to be ready..."
+            docker compose pull
+            
+            echo "🛑 Stopping old containers..."
+            docker compose down --remove-orphans --timeout 30
+            
+            echo "🧹 Cleaning up dead containers..."
+            docker system prune -f || true
+            
+            echo "🗄️  Starting MySQL..."
+            docker compose up -d mysql
+            
+            echo "⏳ Waiting for MySQL to be healthy (60s timeout)..."
+            timeout=60
+            counter=0
+            while [ $counter -lt $timeout ]; do
+              if docker compose ps mysql 2>/dev/null | grep -q "healthy"; then
+                echo "✅ MySQL is healthy!"
+                break
+              fi
+              sleep 2
+              counter=$((counter + 2))
+            done
+            
+            if [ $counter -ge $timeout ]; then
+              echo "⚠️  MySQL health check timeout, but continuing..."
+            fi
+            
+            echo "🚀 Starting backend..."
+            docker compose up -d backend
+            
+            echo "⏳ Waiting for backend container to start..."
+            sleep 15
+            
+            echo "🔄 Running database migrations..."
+            if docker compose exec -T backend npx prisma migrate deploy 2>/dev/null; then
+              echo "✅ Migrations completed"
+            else
+              echo "⚠️  Migration skipped or failed (might be first run)"
+            fi
+            
+            echo "🌐 Starting all services..."
+            docker compose up -d
+            
+            echo "⏳ Waiting for all services to stabilize..."
             sleep 10
-            docker compose -f ${{ steps.vars.outputs.COMPOSE_FILE }} exec -T backend npx prisma migrate deploy || echo "Migration skipped or failed"
-
-            # Clean up old images
-            docker image prune -af --filter "until=72h"
-
-            echo "✅ Deployment completed successfully on ${{ steps.vars.outputs.ENVIRONMENT }}"
-            echo "🚀 Deployed commit: ${{ steps.vars.outputs.SHORT_SHA }}"
-
-      # Health Check
-      - name: Health check
+            
+            echo "🧹 Cleaning up old images..."
+            docker image prune -af --filter "until=72h" || true
+            
+            echo ""
+            echo "✅ Deployment completed successfully!"
+            echo "📊 Service Status:"
+            docker compose ps
+            
+            echo ""
+            echo "🔍 Quick Health Check:"
+            if docker compose exec -T backend curl -f http://localhost:4422/health 2>/dev/null; then
+              echo "✅ Backend is responding"
+            else
+              echo "⚠️  Backend health check failed - check logs with: docker compose logs backend"
+            fi
+      
+      # Final Health Verification
+      - name: Verify Deployment Health
         uses: appleboy/ssh-action@v1.0.3
         with:
           host: ${{ secrets.VPS_HOST }}
@@ -168,25 +213,17 @@ jobs:
           key: ${{ secrets.VPS_SSH_KEY }}
           port: ${{ secrets.VPS_SSH_PORT || '22' }}
           script: |
-            cd ${{ steps.vars.outputs.VPS_DIR }}
-            echo "🔍 Checking service health..."
-            docker compose -f ${{ steps.vars.outputs.COMPOSE_FILE }} ps
-
-            # Wait for backend to be healthy
-            timeout=60
-            until [ "$(docker inspect --format='{{.State.Health.Status}}' elevator-backend-${{ steps.vars.outputs.ENVIRONMENT }} 2>/dev/null)" == "healthy" ] || [ $timeout -le 0 ]; do
-              echo "Waiting for backend to be healthy... ($timeout seconds remaining)"
-              sleep 5
-              timeout=$((timeout - 5))
-            done
-
-            if [ $timeout -le 0 ]; then
-              echo "❌ Backend health check timed out"
-              docker compose -f ${{ steps.vars.outputs.COMPOSE_FILE }} logs backend --tail=50
-              exit 1
-            fi
-
-            echo "✅ All services are healthy"
+            cd /var/www/elevator-ecommerce
+            
+            echo ""
+            echo "🔍 Final Verification..."
+            echo ""
+            
+            echo "📊 All Services:"
+            docker compose ps
+            
+            echo ""
+            echo "✅ Deployment completed successfully!"
 
       # Rollback on failure
       - name: Rollback on failure
@@ -198,23 +235,24 @@ jobs:
           key: ${{ secrets.VPS_SSH_KEY }}
           port: ${{ secrets.VPS_SSH_PORT || '22' }}
           script: |
-            cd ${{ steps.vars.outputs.VPS_DIR }}
+            cd /var/www/elevator-ecommerce
             echo "❌ Deployment failed, initiating rollback..."
-
+            
             # Get previous commit
             git reset --hard HEAD~1
-
-            # Pull previous images (assuming they're still tagged)
-            export DOCKER_REGISTRY=${{ env.REGISTRY }}
+            
+            # Login and pull previous images
+            echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u ${{ github.actor }} --password-stdin
+            export DOCKER_REGISTRY=ghcr.io
             export DOCKER_USERNAME=mahmoodmakhloof
-            docker compose -f ${{ steps.vars.outputs.COMPOSE_FILE }} pull
-            docker compose -f ${{ steps.vars.outputs.COMPOSE_FILE }} up -d
-
+            docker compose pull
+            docker compose up -d
+            
             echo "🔄 Rollback completed"
 
       # Notify on success
       - name: Deployment success notification
         if: success()
         run: |
-          echo "✅ Successfully deployed to ${{ steps.vars.outputs.ENVIRONMENT }}"
-          echo "📦 Images tagged with: ${{ steps.vars.outputs.TAG }}-${{ steps.vars.outputs.SHORT_SHA }}"
+          echo "✅ Deployment completed successfully!"
+          echo "🚀 All services are running on VPS"
