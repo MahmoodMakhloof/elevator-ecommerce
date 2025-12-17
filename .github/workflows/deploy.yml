@@ -137,7 +137,6 @@ jobs:
       # Build Frontend Trader
       - name: Build and push frontend-trader image
         if: steps.changes.outputs.build_trader == 'true'
-        uses: docker/build-push-action@v5der image
         uses: docker/build-push-action@v5
         with:
           context: ./frontend-trader
@@ -153,7 +152,6 @@ jobs:
       # Build Frontend Admin
       - name: Build and push frontend-admin image
         if: steps.changes.outputs.build_admin == 'true'
-        uses: docker/build-push-action@v5in image
         uses: docker/build-push-action@v5
         with:
           context: ./frontend-admin
@@ -169,7 +167,6 @@ jobs:
       # Build Frontend Landing
       - name: Build and push frontend-landing image
         if: steps.changes.outputs.build_landing == 'true'
-        uses: docker/build-push-action@v5ding image
         uses: docker/build-push-action@v5
         with:
           context: ./frontend-landing
