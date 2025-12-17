@@ -3,8 +3,8 @@ name: Build and Deploy
 on:
   push:
     branches:
-      - master   # Production environment
-      - develop  # Test environment (optional)
+      - master # Production environment
+      - develop # Test environment (optional)
 
 env:
   REGISTRY: ghcr.io

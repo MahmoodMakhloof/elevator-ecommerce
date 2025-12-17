@@ -119,6 +119,7 @@ chmod 700 ~/.ssh
 ```
 
 **On GitHub:**
+
 - Paste PRIVATE key as `VPS_SSH_KEY` secret
 
 ---
@@ -136,6 +137,7 @@ git push origin master
 ```
 
 GitHub Actions will:
+
 1. Build Docker images
 2. Push to GitHub Container Registry
 3. SSH to VPS
