@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import Image from 'next/image';
 import { useEffect, useState } from 'react';
 import { getCompanySettingsByKeys } from '@/lib/api';
 import {
@@ -10,7 +11,6 @@ import {
   Facebook,
   Linkedin,
   Instagram,
-  PackageOpen, // Added for Logo
   ArrowRight, // Added for styling
 } from 'lucide-react';
 
@@ -23,11 +23,27 @@ const quickLinks = [
 
 export function Footer() {
   const [settings, setSettings] = useState<Record<string, string>>({});
+  const [branding, setBranding] = useState({
+    name: 'MontraLifts',
+    logo: '/images/logo.png',
+  });
+
+  const normalizeLogoUrl = (logoUrl: string) => {
+    if (!logoUrl) return '/images/logo.png';
+    if (logoUrl.startsWith('http')) return logoUrl;
+    if (logoUrl.startsWith('/uploads/')) {
+      const apiBase = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4422/api/v1').replace(/\/api\/v1$/, '');
+      return `${apiBase}${logoUrl}`;
+    }
+    return logoUrl;
+  };
 
   useEffect(() => {
     const load = async () => {
       try {
         const keys = [
+          'company.name',
+          'company.logo',
           'company.phone',
           'company.email',
           'company.address',
@@ -39,6 +55,10 @@ export function Footer() {
         const map: Record<string, string> = {};
         res.forEach((s) => (map[s.key] = s.value ?? ''));
         setSettings(map);
+        setBranding({
+          name: map['company.name'] || 'MontraLifts',
+          logo: normalizeLogoUrl(map['company.logo'] || '/images/logo.png'),
+        });
       } catch (e) {
         // ignore, use fallbacks
       }
@@ -64,11 +84,19 @@ export function Footer() {
           <div className="space-y-4 lg:col-span-2">
             {/* 🚀 التغيير 2: لوجو مطابق للـ Header */}
             <Link href="/" className="flex items-center gap-3">
-              <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary/10 text-primary border border-primary/30 shadow-lg shadow-primary/20">
-                <PackageOpen className="h-6 w-6" />
+              <div className="flex h-12 w-12 items-center justify-center rounded-xl overflow-hidden">
+                <Image
+                  src={branding.logo}
+                  alt={`${branding.name} Logo`}
+                  width={48}
+                  height={48}
+                  sizes="48px"
+                  className="object-contain"
+                  unoptimized
+                />
               </div>
               <p className="text-xl font-extrabold leading-tight tracking-tight bg-clip-text text-transparent bg-gradient-to-r from-white to-slate-300">
-                MontraLifts
+                {branding.name}
               </p>
             </Link>
             <p className="text-sm text-slate-400 leading-relaxed max-w-sm">
@@ -111,13 +139,11 @@ export function Footer() {
                     <span className="p-2 rounded-lg bg-primary/10 text-primary border border-primary/20 flex-shrink-0">
                       {settings['company.phone'] || '+20 XXX XXX XXXX'}
                     </span>
-                    +20 XXX XXX XXXX
                 </p>
                 <p className="flex items-center gap-3 text-sm text-slate-400">
                     <span className="p-2 rounded-lg bg-primary/10 text-primary border border-primary/20 flex-shrink-0">
                       {settings['company.email'] || 'info@montralifts.com'}
                     </span>
-                    info@montralifts.com
                 </p>
                 <p className="flex items-start gap-3 text-sm text-slate-400">
                   <span className="p-2 rounded-lg bg-primary/10 text-primary border border-primary/20 flex-shrink-0">
