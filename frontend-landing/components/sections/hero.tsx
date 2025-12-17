@@ -26,10 +26,10 @@ const fallbackHero: HeroData = {
 };
 
 const stats = [
-  { value: '+50', label: 'عملائنا من الأفراد', icon: Users },
-  { value: '+15', label: 'عملائنا من المؤسسات الحكومية والشركات', icon: Package },
+  { value: '+50', label: 'عملائنا', icon: Users },
+  { value: '+10', label: 'موردين', icon: Package },
   { value: '+100', label: 'مصعد تم تركيبه', icon: TrendingUp },
-  { value: '+65', label: 'مشروع تم تنفيذه', icon: Zap },
+  { value: '+45', label: 'مشروع تم تنفيذه', icon: Zap },
 ];
 
 const containerVariants = {

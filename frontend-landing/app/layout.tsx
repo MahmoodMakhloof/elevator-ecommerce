@@ -4,89 +4,137 @@ import "./globals.css";
 import { AppProvider } from "@/components/providers/app-provider";
 import { Header } from "@/components/layout/Header";
 import { Footer } from "@/components/layout/Footer";
+import { getCompanySettingsByKeys } from "@/lib/api";
 
-// 🛠️ تم تحديث Metadata لتكون مثالية للـ SEO العربي
+const DEFAULT_TITLE =
+  "أفضل حلول المصاعد في مصر | لتوريد وتركيب وصيانة المصاعد والسلالم المتحركة";
+const DEFAULT_DESCRIPTION =
+  "احصل على أفضل حلول المصاعد بأعلى معايير الأمان والكفاءة. مصاعد مونترا تقدم لك الجودة والسعر المناسب. تواصل معنا الآن لخدمات التركيب والصيانة وتوريد قطع الغيار.";
+const DEFAULT_NAME = "مصاعد مونترا";
+const DEFAULT_LOGO = "https://montralifts.com/logo.png";
 
-export const metadata: Metadata = {
-  metadataBase: new URL("https://montralifts.com"),
-
-  // 🚀 عناوين ووصف عربي محسن
-  title:
-    "أفضل حلول المصاعد في مصر | لتوريد وتركيب وصيانة المصاعد والسلالم المتحركة",
-  description:
-    "احصل على أفضل حلول المصاعد بأعلى معايير الأمان والكفاءة. مصاعد مونترا تقدم لك الجودة والسعر المناسب. تواصل معنا الآن لخدمات التركيب والصيانة وتوريد قطع الغيار.",
-
-  // 🚀 كلمات مفتاحية عربية وموجهة
-  keywords: [
-    "مصاعد في مصر",
-    "توريد مصاعد",
-    "تركيب مصاعد",
-    "صيانة مصاعد",
-    "قطع غيار مصاعد",
-    "سلالم متحركة",
-    "أفضل شركات المصاعد",
-    "مونترا للمصاعد",
-  ],
-
-  authors: [{ name: "MontraLifts", url: "https://montralifts.com" }],
-  creator: "MontraLifts",
-  publisher: "MontraLifts",
-  robots: {
-    index: true,
-    follow: true,
-    googleBot: {
-      index: true,
-      follow: true,
-      "max-video-preview": -1,
-      "max-image-preview": "large",
-      "max-snippet": -1,
-    },
-  },
-
-  // 🚀 OpenGraph معرب
-  openGraph: {
-    type: "website",
-    locale: "ar_AR",
-    url: "https://montralifts.com",
-    siteName: "مصاعد مونترا",
-    title:
-      "أفضل حلول المصاعد في مصر | لتوريد وتركيب وصيانة المصاعد والسلالم المتحركة",
-    description:
-      "احصل على أفضل حلول المصاعد بأعلى معايير الأمان والكفاءة. مصاعد مونترا تقدم لك الجودة والسعر المناسب. تواصل معنا الآن لخدمات التركيب والصيانة وتوريد قطع الغيار.",
-    images: [
-      {
-        url: "/og-image.png",
-        width: 1200,
-        height: 630,
-        alt: "مصاعد مونترا - حلول المصاعد وقطع الغيار", // تعريب النص البديل
-        type: "image/png",
-      },
-    ],
-  },
-
-  // 🚀 Twitter Card معرب
-  twitter: {
-    card: "summary_large_image",
-    title: "مصاعد مونترا - توريد و صيانة وقطع غيار المصاعد",
-    description:
-      "أعلى جودة لقطع غيار المصاعد، خدمات صيانة احترافية، واستشارات الخبراء في مصر.",
-    images: ["/twitter-image.png"],
-  },
-
-  alternates: {
-    canonical: "https://montralifts.com",
-  },
-  formatDetection: {
-    email: false,
-    telephone: false,
-  },
+const normalizeAssetUrl = (url?: string) => {
+  if (!url) return DEFAULT_LOGO;
+  if (url.startsWith("http")) return url;
+  if (url.startsWith("/uploads/")) {
+    const apiBase = (
+      process.env.NEXT_PUBLIC_API_URL || "http://localhost:4422/api/v1"
+    ).replace(/\/api\/v1$/, "");
+    return `${apiBase}${url}`;
+  }
+  if (url.startsWith("/")) {
+    return `https://montralifts.com${url}`;
+  }
+  return url;
 };
 
-export default function RootLayout({
+async function loadBrandSettings() {
+  try {
+    const res = await getCompanySettingsByKeys([
+      "site.title",
+      "site.description",
+      "company.name",
+      "company.logo",
+      "company.phone",
+      "company.email",
+    ]);
+    const map: Record<string, string> = {};
+    res.forEach((s) => {
+      map[s.key] = s.value ?? "";
+    });
+
+    return {
+      title: map["site.title"] || DEFAULT_TITLE,
+      description: map["site.description"] || DEFAULT_DESCRIPTION,
+      name: map["company.name"] || DEFAULT_NAME,
+      logo: normalizeAssetUrl(map["company.logo"] || DEFAULT_LOGO),
+      phone: map["company.phone"] || "+20-XXX-XXX-XXXX",
+      email: map["company.email"] || "info@montralifts.com",
+    };
+  } catch (error) {
+    console.error("Failed to load branding metadata", error);
+    return {
+      title: DEFAULT_TITLE,
+      description: DEFAULT_DESCRIPTION,
+      name: DEFAULT_NAME,
+      logo: DEFAULT_LOGO,
+      phone: "+20-XXX-XXX-XXXX",
+      email: "info@montralifts.com",
+    };
+  }
+}
+
+export async function generateMetadata(): Promise<Metadata> {
+  const { title, description, name, logo } = await loadBrandSettings();
+
+  return {
+    metadataBase: new URL("https://montralifts.com"),
+    title,
+    description,
+    keywords: [
+      "مصاعد في مصر",
+      "توريد مصاعد",
+      "تركيب مصاعد",
+      "صيانة مصاعد",
+      "قطع غيار مصاعد",
+      "سلالم متحركة",
+      "أفضل شركات المصاعد",
+      "مونترا للمصاعد",
+    ],
+    authors: [{ name, url: "https://montralifts.com" }],
+    creator: name,
+    publisher: name,
+    robots: {
+      index: true,
+      follow: true,
+      googleBot: {
+        index: true,
+        follow: true,
+        "max-video-preview": -1,
+        "max-image-preview": "large",
+        "max-snippet": -1,
+      },
+    },
+    openGraph: {
+      type: "website",
+      locale: "ar_AR",
+      url: "https://montralifts.com",
+      siteName: name,
+      title,
+      description,
+      images: [
+        {
+          url: logo,
+          width: 1200,
+          height: 630,
+          alt: `${name} - حلول المصاعد وقطع الغيار`,
+          type: "image/png",
+        },
+      ],
+    },
+    twitter: {
+      card: "summary_large_image",
+      title,
+      description,
+      images: [logo],
+    },
+    alternates: {
+      canonical: "https://montralifts.com",
+    },
+    formatDetection: {
+      email: false,
+      telephone: false,
+    },
+  };
+}
+
+export default async function RootLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
+  const brand = await loadBrandSettings();
+
   return (
     <html
       lang="ar"
@@ -131,11 +179,12 @@ export default function RootLayout({
             __html: JSON.stringify({
               "@context": "https://schema.org",
               "@type": "Organization",
-              name: "MontraLifts",
+              name: brand.name || "MontraLifts",
               url: "https://montralifts.com",
-              logo: "https://montralifts.com/logo.png",
+              logo: brand.logo,
               // 🛠️ وصف معرّب
               description:
+                brand.description ||
                 "توريد وتركيب وصيانة قطع غيار المصاعد والسلالم المتحركة بأعلى معايير الجودة",
               sameAs: [
                 "https://www.facebook.com/montralifts",
@@ -144,8 +193,8 @@ export default function RootLayout({
               contactPoint: {
                 "@type": "ContactPoint",
                 contactType: "Customer Service",
-                telephone: "+20-XXX-XXX-XXXX",
-                email: "info@montralifts.com",
+                telephone: brand.phone,
+                email: brand.email,
               },
             }),
           }}

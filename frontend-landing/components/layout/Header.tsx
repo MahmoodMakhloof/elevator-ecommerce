@@ -1,12 +1,13 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
-import { Menu, PackageOpen, Zap } from "lucide-react";
+import { Menu, Zap } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { getCompanySettingsByKeys } from "@/lib/api";
 
 const navigationLinks = [
   { href: "/", label: "الرئيسية" },
@@ -16,8 +17,59 @@ const navigationLinks = [
   { href: "#contact", label: "تواصل" },
 ];
 
+type BrandingState = {
+  name: string;
+  tagline: string;
+  logo: string;
+};
+
 export function Header() {
   const pathname = usePathname();
+  const [branding, setBranding] = useState<BrandingState>({
+    name: "مصاعد مونترا",
+    tagline: "راحة وأمان",
+    logo: "/images/logo.png",
+  });
+
+  useEffect(() => {
+    const loadBranding = async () => {
+      try {
+        const res = await getCompanySettingsByKeys([
+          "company.name",
+          "company.tagline",
+          "company.logo",
+        ]);
+        const map: Record<string, string> = {};
+        res.forEach((s) => {
+          map[s.key] = s.value ?? "";
+        });
+
+        setBranding({
+          name: map["company.name"] || "مصاعد مونترا",
+          tagline: map["company.tagline"] || "راحة وأمان",
+          logo: map["company.logo"] || "/images/logo.png",
+        });
+      } catch (error) {
+        console.error("Failed to load branding settings", error);
+      }
+    };
+
+    loadBranding();
+  }, []);
+
+  const normalizeLogoUrl = (logoUrl: string) => {
+    if (!logoUrl) return "/images/logo.png";
+    if (logoUrl.startsWith("http")) return logoUrl;
+    if (logoUrl.startsWith("/uploads/")) {
+      const apiBase = (
+        process.env.NEXT_PUBLIC_API_URL || "http://localhost:4422/api/v1"
+      ).replace(/\/api\/v1$/, "");
+      return `${apiBase}${logoUrl}`;
+    }
+    return logoUrl;
+  };
+
+  const logoSrc = normalizeLogoUrl(branding.logo);
 
   const handleNavClick = (
     e: React.MouseEvent<HTMLAnchorElement>,
@@ -51,22 +103,23 @@ export function Header() {
           <Link href="/" className="flex items-center gap-3">
             <div className="flex h-14 w-14 items-center justify-center rounded-xl bg-white border border-primary/30 shadow-lg shadow-primary/20 transition-all duration-300 hover:scale-[1.05] overflow-hidden">
               <Image
-                src="/images/logo.png"
-                alt="MontraLifts Logo"
+                src={logoSrc}
+                alt={`${branding.name} Logo`}
                 width={64}
                 height={64}
                 sizes="64px"
                 priority
                 className="object-contain"
+                unoptimized
               />
             </div>
             <div>
               {/* تدرج لون خفيف على اسم العلامة التجارية */}
               <p className="text-xl font-extrabold leading-tight tracking-tight bg-clip-text text-transparent bg-gradient-to-r from-white to-slate-300">
-                مصاعد مونترا
+                {branding.name || "مصاعد مونترا"}
               </p>
               <p className="text-xs text-slate-400 font-arabic">
-                ثقة، راحة، امان
+                {branding.tagline || "راحة وأمان"}
               </p>
             </div>
           </Link>

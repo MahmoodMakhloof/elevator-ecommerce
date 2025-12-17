@@ -7,6 +7,11 @@ import { apiClient } from "@/lib/api/client";
 type Setting = { key: string; value: string };
 
 const DEFAULT_KEYS = [
+  "company.name",
+  "company.tagline",
+  "company.logo",
+  "site.title",
+  "site.description",
   "company.phone",
   "company.email",
   "company.address",
@@ -21,6 +26,8 @@ export default function SettingsPage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [settings, setSettings] = useState<Record<string, string>>({});
+  const [logoFile, setLogoFile] = useState<File | null>(null);
+  const [logoPreview, setLogoPreview] = useState<string>("");
   const router = useRouter();
 
   useEffect(() => {
@@ -30,6 +37,9 @@ export default function SettingsPage() {
         const map: Record<string, string> = {};
         list.forEach((s: Setting) => (map[s.key] = s.value ?? ""));
         setSettings(map);
+        if (map["company.logo"]) {
+          setLogoPreview(map["company.logo"]);
+        }
       } catch (e) {
         console.error("Failed to load settings", e);
       } finally {
@@ -46,7 +56,24 @@ export default function SettingsPage() {
   const onSave = async () => {
     setSaving(true);
     try {
-      const payload: Setting[] = DEFAULT_KEYS.map((k) => ({ key: k, value: settings[k] || "" }));
+      let logoUrl = settings["company.logo"] || "";
+
+      if (logoFile) {
+        try {
+          const uploadResult = await apiClient.uploadImage(logoFile);
+          logoUrl = uploadResult?.url || uploadResult;
+          setSettings((prev) => ({ ...prev, "company.logo": logoUrl }));
+        } catch (uploadError) {
+          console.error("Failed to upload logo", uploadError);
+          alert("Failed to upload logo");
+          return;
+        }
+      }
+
+      const payload: Setting[] = DEFAULT_KEYS.map((k) => ({
+        key: k,
+        value: k === "company.logo" ? logoUrl : settings[k] || "",
+      }));
       await apiClient.setCompanySettings(payload);
       alert("Settings saved");
       router.refresh();
@@ -67,19 +94,117 @@ export default function SettingsPage() {
       <h1 className="text-2xl font-bold">Company Settings</h1>
 
       <section className="space-y-4">
+        <h2 className="text-xl font-semibold">Brand</h2>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <label className="space-y-2">
+            <span className="text-sm text-slate-600">Name</span>
+            <input
+              className="border rounded p-2 w-full"
+              value={settings["company.name"] || ""}
+              onChange={(e) => updateField("company.name", e.target.value)}
+            />
+          </label>
+          <label className="space-y-2">
+            <span className="text-sm text-slate-600">Tagline</span>
+            <input
+              className="border rounded p-2 w-full"
+              value={settings["company.tagline"] || ""}
+              onChange={(e) => updateField("company.tagline", e.target.value)}
+            />
+          </label>
+        </div>
+        <div className="space-y-2">
+          <span className="text-sm text-slate-600">Logo</span>
+          <div className="flex items-center gap-4">
+            <div className="h-16 w-16 rounded border border-dashed flex items-center justify-center overflow-hidden bg-white">
+              {logoPreview ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={logoPreview}
+                  alt="Logo preview"
+                  className="h-full w-full object-contain"
+                />
+              ) : (
+                <span className="text-xs text-slate-400">No logo</span>
+              )}
+            </div>
+            <input
+              type="file"
+              accept="image/*"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (!file) return;
+                setLogoFile(file);
+                setLogoPreview(URL.createObjectURL(file));
+              }}
+              className="border rounded p-2"
+            />
+            {logoPreview && (
+              <button
+                type="button"
+                className="text-sm text-red-600"
+                onClick={() => {
+                  setLogoPreview("");
+                  setLogoFile(null);
+                  setSettings((prev) => ({ ...prev, "company.logo": "" }));
+                }}
+              >
+                Remove
+              </button>
+            )}
+          </div>
+        </div>
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold">Site Meta</h2>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <label className="space-y-2 md:col-span-2">
+            <span className="text-sm text-slate-600">Site Title</span>
+            <input
+              className="border rounded p-2 w-full"
+              value={settings["site.title"] || ""}
+              onChange={(e) => updateField("site.title", e.target.value)}
+            />
+          </label>
+          <label className="space-y-2 md:col-span-2">
+            <span className="text-sm text-slate-600">Site Description</span>
+            <textarea
+              className="border rounded p-2 w-full"
+              rows={3}
+              value={settings["site.description"] || ""}
+              onChange={(e) => updateField("site.description", e.target.value)}
+            />
+          </label>
+        </div>
+      </section>
+
+      <section className="space-y-4">
         <h2 className="text-xl font-semibold">Contact</h2>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <label className="space-y-2">
             <span className="text-sm text-slate-600">Phone</span>
-            <input className="border rounded p-2 w-full" value={settings["company.phone"] || ""} onChange={(e) => updateField("company.phone", e.target.value)} />
+            <input
+              className="border rounded p-2 w-full"
+              value={settings["company.phone"] || ""}
+              onChange={(e) => updateField("company.phone", e.target.value)}
+            />
           </label>
           <label className="space-y-2">
             <span className="text-sm text-slate-600">Email</span>
-            <input className="border rounded p-2 w-full" value={settings["company.email"] || ""} onChange={(e) => updateField("company.email", e.target.value)} />
+            <input
+              className="border rounded p-2 w-full"
+              value={settings["company.email"] || ""}
+              onChange={(e) => updateField("company.email", e.target.value)}
+            />
           </label>
           <label className="space-y-2 md:col-span-2">
             <span className="text-sm text-slate-600">Address</span>
-            <input className="border rounded p-2 w-full" value={settings["company.address"] || ""} onChange={(e) => updateField("company.address", e.target.value)} />
+            <input
+              className="border rounded p-2 w-full"
+              value={settings["company.address"] || ""}
+              onChange={(e) => updateField("company.address", e.target.value)}
+            />
           </label>
         </div>
       </section>
@@ -96,13 +221,21 @@ export default function SettingsPage() {
           ].map(({ key, label }) => (
             <label key={key} className="space-y-2">
               <span className="text-sm text-slate-600">{label}</span>
-              <input className="border rounded p-2 w-full" value={settings[key] || ""} onChange={(e) => updateField(key, e.target.value)} />
+              <input
+                className="border rounded p-2 w-full"
+                value={settings[key] || ""}
+                onChange={(e) => updateField(key, e.target.value)}
+              />
             </label>
           ))}
         </div>
       </section>
 
-      <button disabled={saving} onClick={onSave} className="px-4 py-2 rounded bg-blue-600 text-white disabled:opacity-50">
+      <button
+        disabled={saving}
+        onClick={onSave}
+        className="px-4 py-2 rounded bg-blue-600 text-white disabled:opacity-50"
+      >
         {saving ? "Saving..." : "Save Settings"}
       </button>
     </div>
