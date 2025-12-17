@@ -28,6 +28,7 @@ import { ServicesModule } from "./services/services.module";
 import { SupplierOrdersModule } from "./supplier-orders/supplier-orders.module";
 import { CmsModule } from "./cms/cms.module";
 import { AdminModule } from "./admin/admin.module";
+import { HealthModule } from "./health/health.module";
 
 @Module({
   imports: [
@@ -44,6 +45,7 @@ import { AdminModule } from "./admin/admin.module";
       ],
     }),
     PrismaModule,
+    HealthModule,
     AuthModule,
     UsersModule,
     TradersModule,
