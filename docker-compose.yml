@@ -20,9 +20,7 @@ services:
       retries: 10
 
   backend:
-    build:
-      context: ./backend
-      dockerfile: Dockerfile
+    image: ${DOCKER_REGISTRY:-ghcr.io}/${DOCKER_USERNAME:-mahmoodmakhloof}/elevator-backend:${TAG:-latest}
     container_name: elevator-backend
     restart: unless-stopped
     environment:
@@ -62,12 +60,7 @@ services:
       retries: 3
 
   frontend-client:
-    build:
-      context: ./frontend-client
-      dockerfile: Dockerfile
-      args:
-        NEXT_PUBLIC_API_URL: https://api.montralifts.com/api/v1
-        NEXT_PUBLIC_PAYMOB_IFRAME_ID: ${NEXT_PUBLIC_PAYMOB_IFRAME_ID}
+    image: ${DOCKER_REGISTRY:-ghcr.io}/${DOCKER_USERNAME:-mahmoodmakhloof}/elevator-client:${TAG:-latest}
     container_name: elevator-client
     restart: unless-stopped
     environment:
@@ -94,11 +87,7 @@ services:
       retries: 3
 
   frontend-trader:
-    build:
-      context: ./frontend-trader
-      dockerfile: Dockerfile
-      args:
-        NEXT_PUBLIC_API_URL: https://api.montralifts.com/api/v1
+    image: ${DOCKER_REGISTRY:-ghcr.io}/${DOCKER_USERNAME:-mahmoodmakhloof}/elevator-trader:${TAG:-latest}
     container_name: elevator-trader
     restart: unless-stopped
     environment:
@@ -125,11 +114,7 @@ services:
       retries: 3
 
   frontend-admin:
-    build:
-      context: ./frontend-admin
-      dockerfile: Dockerfile
-      args:
-        NEXT_PUBLIC_API_URL: https://api.montralifts.com/api/v1
+    image: ${DOCKER_REGISTRY:-ghcr.io}/${DOCKER_USERNAME:-mahmoodmakhloof}/elevator-admin:${TAG:-latest}
     container_name: elevator-admin
     restart: unless-stopped
     environment:
@@ -156,11 +141,7 @@ services:
       retries: 3
 
   frontend-landing:
-    build:
-      context: ./frontend-landing
-      dockerfile: Dockerfile
-      args:
-        NEXT_PUBLIC_API_URL: https://api.montralifts.com/api/v1
+    image: ${DOCKER_REGISTRY:-ghcr.io}/${DOCKER_USERNAME:-mahmoodmakhloof}/elevator-landing:${TAG:-latest}
     container_name: elevator-landing
     restart: unless-stopped
     environment:
