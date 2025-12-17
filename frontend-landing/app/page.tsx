@@ -1,5 +1,13 @@
 import { Metadata } from "next";
-// ... باقي الـ imports
+import { HeroSection } from "@/components/sections/hero";
+import { ServicesSection } from "@/components/sections/services";
+import { LiftTypesSection } from "@/components/sections/lift-types";
+import { WhyMontraSection } from "@/components/sections/why-montra";
+import { ItemsSection } from "@/components/sections/items";
+import { CTASection } from "@/components/sections/cta";
+import { PortfolioSection } from "@/components/sections/portfolio";
+import { TestimonialsSection } from "@/components/sections/testimonials";
+import { BlogSection } from "@/components/sections/blog";
 
 export const metadata: Metadata = {
   title: "مونترا للمصاعد | صيانة وقطع غيار أسانسيرات - شيراتون، مصر",
