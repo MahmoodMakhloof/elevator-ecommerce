@@ -243,6 +243,9 @@ jobs:
             echo "📥 Pulling images with tag: $TAG for services: $SERVICES"
             docker compose pull $SERVICES
 
+            echo "🔄 Restarting services: $SERVICES"
+            docker compose up -d $SERVICES
+
             echo "🔎 Checking container status..."
             docker compose ps $SERVICES
 
