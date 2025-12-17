@@ -254,7 +254,7 @@ jobs:
 
             echo "🔍 Quick Health Check:"
             if echo "$SERVICES" | grep -qw backend; then
-              if docker compose exec -T backend curl -f http://localhost:4422/health 2>/dev/null; then
+              if docker compose exec -T backend wget --quiet --tries=1 --spider http://localhost:4422/health 2>/dev/null; then
                 echo "✅ Backend is responding"
               else
                 echo "⚠️  Backend health check failed - check logs with: docker compose logs backend"
