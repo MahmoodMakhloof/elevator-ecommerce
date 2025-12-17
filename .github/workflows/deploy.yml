@@ -20,6 +20,66 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 2  # Need 2 commits to detect changes
+
+      - name: Detect changed services
+        id: changes
+        run: |
+          echo "Detecting which services changed..."
+          
+          # Check if this is first commit
+          if git rev-parse HEAD~1 >/dev/null 2>&1; then
+            CHANGED_FILES=$(git diff --name-only HEAD~1 HEAD)
+          else
+            # First commit, build everything
+            CHANGED_FILES=$(git ls-files)
+          fi
+          
+          echo "Changed files:"
+          echo "$CHANGED_FILES"
+          echo ""
+          
+          # Detect which services changed
+          if echo "$CHANGED_FILES" | grep -q "^backend/"; then
+            echo "build_backend=true" >> $GITHUB_OUTPUT
+            echo "✅ Backend changed - will build"
+          else
+            echo "build_backend=false" >> $GITHUB_OUTPUT
+            echo "⏭️  Backend unchanged - skip build"
+          fi
+          
+          if echo "$CHANGED_FILES" | grep -q "^frontend-client/"; then
+            echo "build_client=true" >> $GITHUB_OUTPUT
+            echo "✅ Client changed - will build"
+          else
+            echo "build_client=false" >> $GITHUB_OUTPUT
+            echo "⏭️  Client unchanged - skip build"
+          fi
+          
+          if echo "$CHANGED_FILES" | grep -q "^frontend-trader/"; then
+            echo "build_trader=true" >> $GITHUB_OUTPUT
+            echo "✅ Trader changed - will build"
+          else
+            echo "build_trader=false" >> $GITHUB_OUTPUT
+            echo "⏭️  Trader unchanged - skip build"
+          fi
+          
+          if echo "$CHANGED_FILES" | grep -q "^frontend-admin/"; then
+            echo "build_admin=true" >> $GITHUB_OUTPUT
+            echo "✅ Admin changed - will build"
+          else
+            echo "build_admin=false" >> $GITHUB_OUTPUT
+            echo "⏭️  Admin unchanged - skip build"
+          fi
+          
+          if echo "$CHANGED_FILES" | grep -q "^frontend-landing/"; then
+            echo "build_landing=true" >> $GITHUB_OUTPUT
+            echo "✅ Landing changed - will build"
+          else
+            echo "build_landing=false" >> $GITHUB_OUTPUT
+            echo "⏭️  Landing unchanged - skip build"
+          fi
 
       - name: Set environment variables
         id: vars
@@ -47,6 +107,7 @@ jobs:
 
       # Build Backend
       - name: Build and push backend image
+        if: steps.changes.outputs.build_backend == 'true'
         uses: docker/build-push-action@v5
         with:
           context: ./backend
@@ -60,6 +121,7 @@ jobs:
 
       # Build Frontend Client
       - name: Build and push frontend-client image
+        if: steps.changes.outputs.build_client == 'true'
         uses: docker/build-push-action@v5
         with:
           context: ./frontend-client
@@ -72,9 +134,10 @@ jobs:
             ${{ env.REGISTRY }}/mahmoodmakhloof/elevator-client:${{ steps.vars.outputs.TAG }}-${{ steps.vars.outputs.SHORT_SHA }}
           cache-from: type=registry,ref=${{ env.REGISTRY }}/mahmoodmakhloof/elevator-client:${{ steps.vars.outputs.TAG }}
           cache-to: type=inline
-
       # Build Frontend Trader
       - name: Build and push frontend-trader image
+        if: steps.changes.outputs.build_trader == 'true'
+        uses: docker/build-push-action@v5der image
         uses: docker/build-push-action@v5
         with:
           context: ./frontend-trader
@@ -87,9 +150,10 @@ jobs:
             ${{ env.REGISTRY }}/mahmoodmakhloof/elevator-trader:${{ steps.vars.outputs.TAG }}-${{ steps.vars.outputs.SHORT_SHA }}
           cache-from: type=registry,ref=${{ env.REGISTRY }}/mahmoodmakhloof/elevator-trader:${{ steps.vars.outputs.TAG }}
           cache-to: type=inline
-
       # Build Frontend Admin
       - name: Build and push frontend-admin image
+        if: steps.changes.outputs.build_admin == 'true'
+        uses: docker/build-push-action@v5in image
         uses: docker/build-push-action@v5
         with:
           context: ./frontend-admin
@@ -102,9 +166,10 @@ jobs:
             ${{ env.REGISTRY }}/mahmoodmakhloof/elevator-admin:${{ steps.vars.outputs.TAG }}-${{ steps.vars.outputs.SHORT_SHA }}
           cache-from: type=registry,ref=${{ env.REGISTRY }}/mahmoodmakhloof/elevator-admin:${{ steps.vars.outputs.TAG }}
           cache-to: type=inline
-
       # Build Frontend Landing
       - name: Build and push frontend-landing image
+        if: steps.changes.outputs.build_landing == 'true'
+        uses: docker/build-push-action@v5ding image
         uses: docker/build-push-action@v5
         with:
           context: ./frontend-landing
@@ -149,11 +214,11 @@ jobs:
 
             echo "🧹 Cleaning up dead containers..."
             docker system prune -f || true
-            
+
             echo "🗑️  Removing any existing MySQL container..."
             docker rm -f $(docker ps -aq -f name=mysql) 2>/dev/null || true
             docker rm -f $(docker ps -aq -f name=elevator-mysql) 2>/dev/null || true
-            
+
             echo "🗄️  Starting MySQL..."
             docker compose up -d mysql            echo "⏳ Waiting for MySQL to be healthy (60s timeout)..."
             timeout=60
