@@ -128,31 +128,31 @@ jobs:
           port: ${{ secrets.VPS_SSH_PORT || '22' }}
           script: |
             set -e
-            
+
             echo "📦 Navigating to project directory..."
             cd /var/www/elevator-ecommerce
-            
+
             echo "🔄 Pulling latest code..."
             git fetch --all
             git reset --hard origin/master
-            
+
             echo "🔐 Logging into GitHub Container Registry..."
             echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u ${{ github.actor }} --password-stdin
-            
+
             echo "📥 Pulling latest images..."
             export DOCKER_REGISTRY=ghcr.io
             export DOCKER_USERNAME=mahmoodmakhloof
             docker compose pull
-            
+
             echo "🛑 Stopping old containers..."
             docker compose down --remove-orphans --timeout 30
-            
+
             echo "🧹 Cleaning up dead containers..."
             docker system prune -f || true
-            
+
             echo "🗄️  Starting MySQL..."
             docker compose up -d mysql
-            
+
             echo "⏳ Waiting for MySQL to be healthy (60s timeout)..."
             timeout=60
             counter=0
@@ -164,38 +164,38 @@ jobs:
               sleep 2
               counter=$((counter + 2))
             done
-            
+
             if [ $counter -ge $timeout ]; then
               echo "⚠️  MySQL health check timeout, but continuing..."
             fi
-            
+
             echo "🚀 Starting backend..."
             docker compose up -d backend
-            
+
             echo "⏳ Waiting for backend container to start..."
             sleep 15
-            
+
             echo "🔄 Running database migrations..."
             if docker compose exec -T backend npx prisma migrate deploy 2>/dev/null; then
               echo "✅ Migrations completed"
             else
               echo "⚠️  Migration skipped or failed (might be first run)"
             fi
-            
+
             echo "🌐 Starting all services..."
             docker compose up -d
-            
+
             echo "⏳ Waiting for all services to stabilize..."
             sleep 10
-            
+
             echo "🧹 Cleaning up old images..."
             docker image prune -af --filter "until=72h" || true
-            
+
             echo ""
             echo "✅ Deployment completed successfully!"
             echo "📊 Service Status:"
             docker compose ps
-            
+
             echo ""
             echo "🔍 Quick Health Check:"
             if docker compose exec -T backend curl -f http://localhost:4422/health 2>/dev/null; then
@@ -203,7 +203,7 @@ jobs:
             else
               echo "⚠️  Backend health check failed - check logs with: docker compose logs backend"
             fi
-      
+
       # Final Health Verification
       - name: Verify Deployment Health
         uses: appleboy/ssh-action@v1.0.3
@@ -214,14 +214,14 @@ jobs:
           port: ${{ secrets.VPS_SSH_PORT || '22' }}
           script: |
             cd /var/www/elevator-ecommerce
-            
+
             echo ""
             echo "🔍 Final Verification..."
             echo ""
-            
+
             echo "📊 All Services:"
             docker compose ps
-            
+
             echo ""
             echo "✅ Deployment completed successfully!"
 
@@ -237,17 +237,17 @@ jobs:
           script: |
             cd /var/www/elevator-ecommerce
             echo "❌ Deployment failed, initiating rollback..."
-            
+
             # Get previous commit
             git reset --hard HEAD~1
-            
+
             # Login and pull previous images
             echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u ${{ github.actor }} --password-stdin
             export DOCKER_REGISTRY=ghcr.io
             export DOCKER_USERNAME=mahmoodmakhloof
             docker compose pull
             docker compose up -d
-            
+
             echo "🔄 Rollback completed"
 
       # Notify on success
