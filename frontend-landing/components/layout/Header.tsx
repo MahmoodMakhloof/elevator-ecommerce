@@ -61,10 +61,10 @@ export function Header() {
             <div>
               {/* تدرج لون خفيف على اسم العلامة التجارية */}
               <p className="text-xl font-extrabold leading-tight tracking-tight bg-clip-text text-transparent bg-gradient-to-r from-white to-slate-300">
-                MontraLifts
+                مصاعد مونترا
               </p>
               <p className="text-xs text-slate-400 font-arabic">
-                حلول المصاعد المتقدمة
+                ثقة، راحة، امان
               </p>
             </div>
           </Link>
