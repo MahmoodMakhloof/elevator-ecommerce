@@ -8,7 +8,7 @@ import { Zap } from "lucide-react"; // تم الإبقاء على Zap فقط ل�
 
 interface LiftType {
   id: string;
-  name: string;
+  title: string;
   description: string;
   image?: string;
 }
@@ -55,28 +55,28 @@ export function LiftTypesSection() {
         setLiftTypes([
           {
             id: "1",
-            name: "المصاعد السكنية",
+            title: "المصاعد السكنية",
             description:
               "حلول متكاملة للمباني السكنية والشقق، مع التركيز على الأمان والهدوء.",
             image: "/images/dummy-residental.jpg",
           },
           {
             id: "2",
-            name: "مصاعد المستشفيات",
+            title: "مصاعد المستشفيات",
             description:
               "مصاعد طبية متخصصة (نقالات) مع قدرة تحمل عالية وأنظمة تحكم دقيقة وسريعة.",
             image: "/images/dummy-hospital.jpg",
           },
           {
             id: "3",
-            name: "مصاعد البضائع والمصانع",
+            title: "مصاعد البضائع والمصانع",
             description:
               "أنظمة رفع قوية مخصصة لنقل الأحمال الثقيلة في المستودعات والمراكز اللوجستية.",
             image: "/images/dummy-cargo.jpg",
           },
           {
             id: "4",
-            name: "المصاعد البانورامية",
+            title: "المصاعد البانورامية",
             description:
               "تصميمات زجاجية فاخرة تعزز الجمالية وتوفر رؤية خارجية للمراكز التجارية والفنادق.",
             image: "/images/dummy-panoramic.jpg",
@@ -174,7 +174,7 @@ export function LiftTypesSection() {
                     // 🚀 حالة وجود الصورة
                     <img
                       src={liftType.image}
-                      alt={liftType.name}
+                      alt={liftType.title}
                       //  - يتم عرض الصورة الفعلية هنا
                       className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                     />
@@ -191,7 +191,7 @@ export function LiftTypesSection() {
 
                 <div className="p-6 flex-1 flex flex-col">
                   <h3 className="text-xl font-bold mb-2 text-white group-hover:text-primary transition-colors font-arabic leading-snug">
-                    {liftType.name}
+                    {liftType.title}
                   </h3>
                   <p className="text-slate-400 text-sm leading-relaxed font-arabic line-clamp-3">
                     {liftType.description || "وصف غير متوفر حاليًا"}
