@@ -4,7 +4,7 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
-import { Menu, Zap } from "lucide-react";
+import { Menu, Zap, PhoneCall } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { getCompanySettingsByKeys } from "@/lib/api";
@@ -12,24 +12,26 @@ import { getCompanySettingsByKeys } from "@/lib/api";
 const navigationLinks = [
   { href: "/", label: "الرئيسية" },
   { href: "#services", label: "الخدمات" },
-  { href: "#portfolio", label: "الأعمال" },
-  { href: "#testimonials", label: "آراء العملاء" },
-  { href: "#contact", label: "تواصل" },
+  { href: "#items", label: "قطع الغيار" }, // إضافة قطع الغيار للسيو
+  { href: "#portfolio", label: "أعمالنا" },
+  { href: "#contact", label: "تواصل معنا" },
 ];
-
-type BrandingState = {
-  name: string;
-  tagline: string;
-  logo: string;
-};
 
 export function Header() {
   const pathname = usePathname();
-  const [branding, setBranding] = useState<BrandingState>({
+  const [isScrolled, setIsScrolled] = useState(false);
+  const [branding, setBranding] = useState({
     name: "مصاعد مونترا",
-    tagline: "راحة وأمان",
+    tagline: "حلول ذكية للمصاعد",
     logo: "/images/logo.png",
   });
+
+  // مراقبة السكرول لتغيير شكل الهيدر
+  useEffect(() => {
+    const handleScroll = () => setIsScrolled(window.scrollY > 20);
+    window.addEventListener("scroll", handleScroll);
+    return () => window.removeEventListener("scroll", handleScroll);
+  }, []);
 
   useEffect(() => {
     const loadBranding = async () => {
@@ -40,20 +42,14 @@ export function Header() {
           "company.logo",
         ]);
         const map: Record<string, string> = {};
-        res.forEach((s) => {
-          map[s.key] = s.value ?? "";
-        });
-
+        res.forEach((s) => (map[s.key] = s.value ?? ""));
         setBranding({
-          name: map["company.name"] || "مصاعد مونترا",
-          tagline: map["company.tagline"] || "راحة وأمان",
+          name: map["company.name"] || "مونترا للمصاعد",
+          tagline: map["company.tagline"] || "خبراء قطع الغيار والصيانة",
           logo: map["company.logo"] || "/images/logo.png",
         });
-      } catch (error) {
-        console.error("Failed to load branding settings", error);
-      }
+      } catch (error) {}
     };
-
     loadBranding();
   }, []);
 
@@ -69,8 +65,6 @@ export function Header() {
     return logoUrl;
   };
 
-  const logoSrc = normalizeLogoUrl(branding.logo);
-
   const handleNavClick = (
     e: React.MouseEvent<HTMLAnchorElement>,
     href: string
@@ -78,94 +72,93 @@ export function Header() {
     if (href.startsWith("#")) {
       e.preventDefault();
       const element = document.querySelector(href);
-      if (element) {
+      if (element)
         element.scrollIntoView({ behavior: "smooth", block: "start" });
-      }
     }
   };
-
-  // تحديد ما إذا كان الهيدر يقع في الصفحة الرئيسية (لتفعيل الشفافية)
-  const isHomePage = pathname === "/";
 
   return (
     <header
       className={cn(
-        "sticky top-0 z-50 transition-all duration-300",
-        // 🚀 التغيير 1: إعداد الخلفية ليناسب تصميم الهيرو الداكن والشفاف
-        isHomePage
-          ? "bg-transparent border-b border-white/10 backdrop-blur-sm" // شفاف في الهوم بيج
-          : "bg-darker-bg/90 border-b border-primary/20 backdrop-blur-md" // خلفية معتمة قليلاً في باقي الصفحات
+        "fixed top-0 left-0 right-0 z-[100] transition-all duration-500",
+        isScrolled
+          ? "bg-black/60 backdrop-blur-xl border-b border-white/5 py-3 shadow-2xl"
+          : "bg-transparent py-5"
       )}
     >
-      <div className="container-custom">
-        <div className="flex h-20 items-center justify-between gap-4">
-          {/* 🚀 التغيير 2: تعديل اللوجو ليتناسب مع الجو اللامع (Glow) */}
-          <Link href="/" className="flex items-center gap-3">
-            <div className="flex h-14 w-14 items-center justify-center rounded-xl bg-white border border-primary/30 shadow-lg shadow-primary/20 transition-all duration-300 hover:scale-[1.05] overflow-hidden">
+      <div className="container-custom font-arabic">
+        <div className="flex items-center justify-between gap-4">
+          {/* 🚀 اللوجو: تم إزالة الخلفية البيضاء وإضافة Glow خفيف */}
+          <Link href="/" className="flex items-center gap-4 group">
+            <div className="relative h-12 w-12 md:h-14 md:w-14 transition-transform duration-300 group-hover:scale-110">
+              {/* تأثير هالة ضوئية خلف اللوجو */}
+              <div className="absolute inset-0 bg-primary/20 blur-xl rounded-full opacity-0 group-hover:opacity-100 transition-opacity" />
               <Image
-                src={logoSrc}
-                alt={`${branding.name} Logo`}
-                width={64}
-                height={64}
-                sizes="64px"
+                src={normalizeLogoUrl(branding.logo)}
+                alt={branding.name}
+                fill
                 priority
-                className="object-contain"
+                className="object-contain drop-shadow-[0_0_8px_rgba(var(--primary),0.5)]"
                 unoptimized
               />
             </div>
-            <div>
-              {/* تدرج لون خفيف على اسم العلامة التجارية */}
-              <p className="text-xl font-extrabold leading-tight tracking-tight bg-clip-text text-transparent bg-gradient-to-r from-white to-slate-300">
-                {branding.name || "مصاعد مونترا"}
-              </p>
-              <p className="text-xs text-slate-400 font-arabic">
-                {branding.tagline || "راحة وأمان"}
+            <div className="hidden sm:block">
+              <h1 className="text-xl font-black text-white leading-none tracking-tight">
+                {branding.name}
+              </h1>
+              <p className="text-[10px] text-primary font-bold tracking-[0.2em] uppercase mt-1 opacity-80">
+                {branding.tagline}
               </p>
             </div>
           </Link>
 
-          {/* 🚀 التغيير 3: تصميم عناصر التنقل كأقراص شفافة (Pill-like navigation) */}
-          <nav className="hidden items-center gap-1 md:flex p-1 rounded-full bg-white/5 border border-white/10 backdrop-blur-sm shadow-xl shadow-black/20">
-            {navigationLinks.map((link) => {
-              const isActive = pathname === link.href;
-              return (
-                <Link
-                  key={link.href}
-                  href={link.href}
-                  onClick={(e) => handleNavClick(e, link.href)}
-                  className={cn(
-                    "rounded-full px-5 py-2 text-sm font-medium transition-all duration-200 font-arabic",
-                    isActive
-                      ? "bg-primary text-white shadow-md shadow-primary/40" // الزر النشط يتميز بلون `primary` كامل
-                      : "text-slate-300 hover:text-primary hover:bg-white/10" // الأزرار غير النشطة شفافة ولامعة
-                  )}
-                >
-                  {link.label}
-                </Link>
-              );
-            })}
+          {/* 🚀 المنيو الوسطى: تصميم Floating Pill */}
+          <nav className="hidden lg:flex items-center bg-white/5 border border-white/10 p-1 rounded-2xl backdrop-blur-md">
+            {navigationLinks.map((link) => (
+              <Link
+                key={link.href}
+                href={link.href}
+                onClick={(e) => handleNavClick(e, link.href)}
+                className={cn(
+                  "px-6 py-2 text-sm font-bold transition-all duration-300 rounded-xl",
+                  pathname === link.href
+                    ? "bg-primary text-white shadow-lg shadow-primary/25"
+                    : "text-slate-300 hover:text-white hover:bg-white/5"
+                )}
+              >
+                {link.label}
+              </Link>
+            ))}
           </nav>
 
-          <div className="flex items-center gap-2">
-            <div className="hidden items-center gap-3 sm:flex">
-              {/* 🚀 التغيير 4: تصميم زر CTA الأساسي (Primary Button) مطابق لزر الهيرو */}
-              <Button
-                className="bg-primary text-white rounded-2xl font-bold shadow-lg shadow-primary/30 flex items-center gap-2 group transition-all duration-300 hover:scale-[1.05] hover:shadow-primary/50 transform ring-4 ring-primary/20 hover:ring-primary/30 h-11 px-6 font-arabic"
-                asChild
-              >
-                <Link href="https://montralifts.com/marketplace">
-                  ابدأ الآن
-                  <Zap className="w-4 h-4" />
-                </Link>
-              </Button>
-            </div>
+          {/* 🚀 أزرار الأكشن: تصميم عصري ولامع */}
+          <div className="flex items-center gap-3">
+            <Link
+              href="tel:01016180477"
+              className="hidden xl:flex items-center gap-2 text-slate-300 hover:text-primary transition-colors ml-4 text-sm font-bold"
+            >
+              <div className="p-2 rounded-full bg-primary/10 border border-primary/20">
+                <PhoneCall className="w-4 h-4 text-primary" />
+              </div>
+              <span>01016180477</span>
+            </Link>
+
+            <Button
+              className="bg-primary hover:bg-primary/90 text-white rounded-xl font-bold px-6 h-11 shadow-lg shadow-primary/20 transition-all active:scale-95 flex items-center gap-2 border-t border-white/20"
+              asChild
+            >
+              <Link href="/marketplace">
+                <span>تصفح المتجر</span>
+                <Zap className="w-4 h-4 fill-white" />
+              </Link>
+            </Button>
 
             <Button
               variant="ghost"
               size="icon"
-              className="md:hidden text-white hover:bg-white/10"
+              className="lg:hidden text-white hover:bg-white/10 rounded-xl"
             >
-              <Menu className="h-5 w-5" />
+              <Menu className="h-6 w-6" />
             </Button>
           </div>
         </div>
