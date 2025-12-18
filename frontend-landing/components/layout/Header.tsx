@@ -3,58 +3,133 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
+import { usePathname } from "next/navigation";
 import { Menu, Phone } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { getCompanySettingsByKeys } from "@/lib/api";
 
+const navigationLinks = [
+  { href: "/", label: "الرئيسية" },
+  { href: "#services", label: "الخدمات" },
+  { href: "#items", label: "قطع الغيار" },
+  { href: "#portfolio", label: "المشاريع" },
+  { href: "#contact", label: "تواصل معنا" },
+];
+
 export function Header() {
-  const [branding, setBranding] = useState({ name: "مونترا", tagline: "للمصاعد", logo: "/images/logo.png" });
+  const pathname = usePathname();
+  const [branding, setBranding] = useState({
+    name: "مونترا",
+    tagline: "للمصاعد",
+    logo: "/images/logo.png",
+  });
 
   useEffect(() => {
-    const load = async () => {
+    const loadBranding = async () => {
       try {
-        const res = await getCompanySettingsByKeys(["company.name", "company.tagline", "company.logo"]);
+        const res = await getCompanySettingsByKeys([
+          "company.name",
+          "company.tagline",
+          "company.logo",
+        ]);
+
         const map: Record<string, string> = {};
         res.forEach((s) => (map[s.key] = s.value ?? ""));
+
         setBranding({
           name: map["company.name"] || "مونترا",
           tagline: map["company.tagline"] || "للمصاعد",
           logo: map["company.logo"] || "/images/logo.png",
         });
-      } catch (e) {}
+      } catch (error) {
+        console.error("Error loading branding:", error);
+      }
     };
-    load();
+    loadBranding();
   }, []);
 
+  const handleNavClick = (
+    e: React.MouseEvent<HTMLAnchorElement>,
+    href: string
+  ) => {
+    if (href.startsWith("#")) {
+      e.preventDefault();
+      const element = document.querySelector(href);
+      if (element) {
+        window.scrollTo({
+          top: element.getBoundingClientRect().top + window.scrollY - 80,
+          behavior: "smooth",
+        });
+      }
+    }
+  };
+
   return (
-    <header className="fixed top-0 left-0 right-0 z-[100] bg-[#0c0c0e]/90 backdrop-blur-md border-b border-white/5 h-20 flex items-center">
-      <div className="container-custom flex justify-between items-center w-full font-arabic">
-        
-        {/* اللوجو والاسم مدمجين بشكل بسيط */}
-        <Link href="/" className="flex items-center gap-3">
-          <Image src={branding.logo} alt="Logo" width={45} height={45} className="object-contain" unoptimized />
+    // تغيير الخلفية لتكون أفتح قليلاً من الأسود الصريح لتعطي لمسة احترافية
+    <header className="fixed top-0 left-0 right-0 z-[100] font-arabic bg-[#0c0c0e]/95 backdrop-blur-md border-b border-white/5 h-20 flex items-center">
+      <div className="container-custom flex justify-between items-center w-full">
+        {/* Branding: تم دمج الاسم والـ Tagline بجانب اللوجو ببساطة */}
+        <Link
+          href="/"
+          className="flex items-center gap-3 transition-opacity hover:opacity-90"
+        >
+          <div className="relative h-11 w-11">
+            <Image
+              src={branding.logo}
+              alt={branding.name}
+              fill
+              priority
+              className="object-contain"
+              unoptimized
+            />
+          </div>
           <div className="flex flex-col leading-tight border-r border-white/10 pr-3">
-            <span className="text-lg font-bold text-white uppercase">{branding.name}</span>
-            <span className="text-[10px] text-primary font-bold tracking-widest">{branding.tagline}</span>
+            <span className="text-lg font-bold text-white tracking-tighter uppercase">
+              {branding.name}
+            </span>
+            <span className="text-[10px] text-primary font-bold tracking-widest uppercase opacity-90">
+              {branding.tagline}
+            </span>
           </div>
         </Link>
 
-        {/* المنيو مختصرة جداً */}
+        {/* Navigation: مسافات متوازنة وبدون خلفيات زاحمة */}
         <nav className="hidden lg:flex items-center gap-8">
-          {["الرئيسية", "الخدمات", "المشاريع", "اتصل بنا"].map((item, i) => (
-            <Link key={i} href="#" className="text-sm font-semibold text-slate-400 hover:text-white transition-colors">
-              {item}
+          {navigationLinks.map((link) => (
+            <Link
+              key={link.href}
+              href={link.href}
+              onClick={(e) => handleNavClick(e, link.href)}
+              className={cn(
+                "text-sm font-semibold transition-colors duration-200",
+                pathname === link.href
+                  ? "text-primary"
+                  : "text-slate-400 hover:text-white"
+              )}
+            >
+              {link.label}
             </Link>
           ))}
         </nav>
 
-        {/* زر الاتصال فقط */}
-        <div className="flex items-center gap-4">
-          <a href="tel:01016180477" className="hidden sm:flex items-center gap-2 bg-primary/10 text-primary px-4 py-2 rounded-lg border border-primary/20 hover:bg-primary hover:text-white transition-all">
+        {/* Action: زر اتصال مباشر فقط (Compact & Pro) */}
+        <div className="flex items-center">
+          <a
+            href="tel:01016180477"
+            className="flex items-center gap-2 bg-primary/10 text-primary border border-primary/20 px-5 py-2 rounded-lg hover:bg-primary hover:text-white transition-all duration-300 font-sans font-bold text-sm"
+          >
             <Phone className="h-4 w-4" />
-            <span className="text-sm font-bold font-sans">01016180477</span>
+            <span>01016180477</span>
           </a>
-          <Button variant="ghost" size="icon" className="lg:hidden text-white"><Menu /></Button>
+
+          <Button
+            variant="ghost"
+            size="icon"
+            className="lg:hidden text-white ml-2"
+          >
+            <Menu className="h-6 w-6" />
+          </Button>
         </div>
       </div>
     </header>
