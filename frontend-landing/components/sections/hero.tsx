@@ -4,13 +4,7 @@ import { useEffect, useState } from "react";
 import { getHeroSection } from "@/lib/api";
 import Image from "next/image";
 import { motion } from "framer-motion";
-import {
-  ArrowLeft,
-  TrendingUp,
-  Users,
-  Zap,
-  Award,
-} from "lucide-react";
+import { ArrowLeft, TrendingUp, Users, Zap, Award } from "lucide-react";
 
 interface HeroData {
   slogan: string;
@@ -74,25 +68,30 @@ export function HeroSection() {
   return (
     // 🚀 تم تغيير الخلفية لدرجة رمادي داكن (#121214) بدلاً من الأسود الصريح
     <section className="relative min-h-screen flex items-center justify-center overflow-hidden bg-[#121214] pt-20">
-      
-      {/* 🚀 إضاءة خلفية (Gradient) لتفتيح سعة الرؤية */}
-      <div className="absolute inset-0 z-0">
-        <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_-20%,rgba(255,255,255,0.05),transparent_70%)]" />
-        <div className="absolute inset-0 bg-[linear-gradient(to_right,#ffffff03_1px,transparent_1px),linear-gradient(to_bottom,#ffffff03_1px,transparent_1px)] bg-[size:60px_60px]" />
-      </div>
+      {/* ===== Hero Background Layer ===== */}
+      <div className="absolute inset-0 z-0 overflow-hidden">
+        {/* 🌌 إضاءة خلفية (Radial Light) */}
+        <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_-20%,rgba(255,255,255,0.04),transparent_70%)]" />
 
-      {displayHero.bannerImage && (
-        <div className="absolute inset-0 z-0">
-          <Image
-            src={displayHero.bannerImage}
-            alt="Montra Lifts"
-            fill
-            className="object-cover opacity-[0.15] grayscale"
-            priority
-          />
-          <div className="absolute inset-0 bg-gradient-to-b from-[#121214] via-transparent to-[#121214]" />
-        </div>
-      )}
+        {/* 🧩 Grid خفيف جدًا */}
+        <div className="absolute inset-0 bg-[linear-gradient(to_right,#ffffff05_1px,transparent_1px),linear-gradient(to_bottom,#ffffff05_1px,transparent_1px)] bg-[size:60px_60px] opacity-40" />
+
+        {/* 🖼️ صورة الخلفية (ملونة) */}
+        {displayHero.bannerImage && (
+          <div className="absolute inset-0">
+            <Image
+              src={displayHero.bannerImage}
+              alt="Montra Lifts"
+              fill
+              priority
+              className="object-cover opacity-[0.18] saturate-90 brightness-90"
+            />
+
+            {/* 🎭 Overlay سينمائي */}
+            <div className="absolute inset-0 bg-gradient-to-b from-[#121214] via-transparent to-[#121214]" />
+          </div>
+        )}
+      </div>
 
       <div className="container-custom relative z-20 py-20">
         <motion.div
