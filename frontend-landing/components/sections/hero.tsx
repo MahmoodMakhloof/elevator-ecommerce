@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { getHeroSection } from '@/lib/api';
 import Image from 'next/image';
 import { motion } from 'framer-motion';
-import { ArrowRight, Package, TrendingUp, Users, Zap } from 'lucide-react';
+import { ArrowLeft, Package, TrendingUp, Users, Zap, Award } from 'lucide-react';
 
 interface HeroData {
   slogan: string;
@@ -15,43 +15,24 @@ interface HeroData {
   isActive?: boolean;
 }
 
-const fallbackHero: HeroData = {
-  slogan: 'مصاعد مونترا',
-  description:
-    'نقدّم خدمات توريد وتركيب وصيانة المصاعد بأعلى معايير الجودة والسلامة. منذ عام 2020، نفذنا العديد من المشاريع في مختلف القطاعات، ونسعى دائمًا لتقديم حلول مبتكرة تلبي تطلعات عملائنا.',
-  ctaText: 'استكشف الخدمات',
-  ctaUrl: '/marketplace',
-  bannerImage: '',
-  isActive: true,
-};
-
 const stats = [
-  { value: '+50', label: 'عملائنا', icon: Users },
-  { value: '+10', label: 'موردين', icon: Package },
   { value: '+100', label: 'مصعد تم تركيبه', icon: TrendingUp },
-  { value: '+45', label: 'مشروع تم تنفيذه', icon: Zap },
+  { value: '+45', label: 'مشروع هندسي', icon: Award },
+  { value: '+50', label: 'عميل نعتز بهم', icon: Users },
+  { value: '24/7', label: 'دعم فني وطوارئ', icon: Zap },
 ];
 
 const containerVariants = {
   hidden: { opacity: 0 },
-  visible: {
-    opacity: 1,
-    transition: {
-      staggerChildren: 0.1,
-    },
-  },
+  visible: { opacity: 1, transition: { staggerChildren: 0.15 } },
 };
 
 const itemVariants = {
-  hidden: { opacity: 0, y: 30 },
-  visible: {
-    opacity: 1,
-    y: 0,
-    transition: {
-      type: 'spring',
-      damping: 12,
-      stiffness: 100,
-    },
+  hidden: { opacity: 0, y: 20 },
+  visible: { 
+    opacity: 1, 
+    y: 0, 
+    transition: { type: 'spring', damping: 20, stiffness: 100 } 
   },
 };
 
@@ -65,121 +46,114 @@ export function HeroSection() {
         const data = await getHeroSection();
         setHero(data);
       } catch (error) {
-        console.error('Failed to fetch hero section:', error);
-        setHero(fallbackHero);
+        setHero(null);
       } finally {
         setLoading(false);
       }
     };
-
     fetchHero();
   }, []);
 
-  if (loading) {
-    return (
-      <section className="relative min-h-[90vh] flex items-center justify-center overflow-hidden bg-darker-bg">
-        <div className="container-custom relative z-10">
-          <div className="max-w-4xl mx-auto text-center">
-            <div className="h-12 bg-white/10 animate-pulse rounded-lg w-3/4 mx-auto mb-6" />
-            <div className="h-6 bg-white/10 animate-pulse rounded-lg w-1/2 mx-auto mb-8" />
-            <div className="flex justify-center gap-4">
-              <div className="h-12 w-40 bg-white/10 animate-pulse rounded-xl" />
-              <div className="h-12 w-40 bg-white/10 animate-pulse rounded-xl" />
-            </div>
-          </div>
-        </div>
-      </section>
-    );
-  }
-
-  const displayHero = hero && hero.isActive !== false ? hero : fallbackHero;
+  const displayHero = hero && hero.isActive !== false ? hero : {
+    slogan: 'الريادة في حلول المصاعد الذكية',
+    description: 'شركة مونترا للمصاعد: خبرة هندسية في توريد وتركيب وصيانة المصاعد الإيطالية بأعلى معايير الأمان العالمية في مصر.',
+    ctaText: 'ابدأ مشروعك معنا',
+    ctaUrl: '#contact'
+  };
 
   return (
-    <section className="relative min-h-[95vh] flex items-center justify-center overflow-hidden bg-darker-bg">
-      <div className="absolute inset-0 z-0 opacity-20">
-        <div className="absolute inset-0 bg-[radial-gradient(#ffffff33_1px,transparent_1px)] [background-size:60px_60px]" />
+    <section className="relative min-h-screen flex items-center justify-center overflow-hidden bg-[#09090b] pt-20">
+      {/* 🚀 تأثيرات الخلفية Enterprise Style */}
+      <div className="absolute inset-0 z-0">
+        <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_50%,rgba(var(--primary-rgb),0.05),transparent_70%)]" />
+        {/* خطوط الشبكة الهندسية المطورة */}
+        <div className="absolute inset-0 bg-[linear-gradient(to_right,#8080800a_1px,transparent_1px),linear-gradient(to_bottom,#8080800a_1px,transparent_1px)] bg-[size:40px_40px] [mask-image:radial-gradient(ellipse_60%_50%_at_50%_0%,#000_70%,transparent_100%)]" />
       </div>
 
       {displayHero.bannerImage && (
-        <div className="absolute inset-0 z-10">
+        <div className="absolute inset-0 z-0">
           <Image
             src={displayHero.bannerImage}
-            alt="Hero Background"
+            alt="Montra Lifts"
             fill
-            className="object-cover opacity-30 blur-sm"
+            className="object-cover opacity-10 grayscale"
             priority
           />
-          <div className="absolute inset-0 bg-gradient-to-b from-darker-bg/95 via-darker-bg/80 to-darker-bg/95" />
+          <div className="absolute inset-0 bg-gradient-to-t from-[#09090b] via-transparent to-[#09090b]" />
         </div>
       )}
 
-      <div className="absolute top-1/4 left-1/4 h-72 w-72 bg-primary/20 rounded-full mix-blend-lighten filter blur-3xl opacity-30 animate-pulse-slow z-10" />
-      <div className="absolute bottom-1/4 right-1/4 h-64 w-64 bg-purple-600/20 rounded-full mix-blend-lighten filter blur-3xl opacity-30 animate-pulse-slow delay-1000 z-10" />
-
-      <div className="container-custom relative z-20 pt-24 pb-32">
+      <div className="container-custom relative z-20 py-20">
         <motion.div
           variants={containerVariants}
           initial="hidden"
           animate="visible"
-          className="max-w-5xl mx-auto text-center"
+          className="max-w-6xl mx-auto text-center"
         >
-          <motion.div variants={itemVariants}>
-            <span className="inline-flex items-center gap-2 py-2 px-4 rounded-full bg-primary/10 border border-primary/30 text-primary text-sm font-medium mb-6 backdrop-blur-md shadow-lg shadow-primary/10 font-arabic group cursor-pointer transition-transform hover:scale-[1.02]">
-              <Zap className="w-4 h-4 text-yellow-400 animate-pulse" />
-              أكبر سوق للمصاعد في مصر
+          {/* Badge */}
+          <motion.div variants={itemVariants} className="mb-8">
+            <span className="inline-flex items-center gap-2 py-2 px-5 rounded-full bg-white/5 border border-white/10 text-primary text-xs font-bold uppercase tracking-widest backdrop-blur-sm">
+              <span className="relative flex h-2 w-2">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary opacity-75"></span>
+                <span className="relative inline-flex rounded-full h-2 w-2 bg-primary"></span>
+              </span>
+              نعمل في كافة أنحاء الجمهورية
             </span>
           </motion.div>
 
-          <motion.div variants={itemVariants}>
-            <h1 className="text-5xl md:text-7xl lg:text-8xl font-extrabold text-white mb-6 leading-tight tracking-tighter font-arabic bg-clip-text text-transparent bg-gradient-to-b from-white to-slate-300">
-              {displayHero.slogan || 'حلول المصاعد للمباني الحديثة'}
-            </h1>
-          </motion.div>
+          {/* العنوان الرئيسي بتقنية التدرج اللوني الرزين */}
+          <motion.h1 
+            variants={itemVariants}
+            className="text-4xl md:text-6xl lg:text-8xl font-black text-white mb-8 leading-[1.1] tracking-tight font-arabic"
+          >
+            {displayHero.slogan}
+          </h1 >
 
-          <motion.div variants={itemVariants}>
-            <p className="text-xl md:text-2xl text-slate-400 mb-12 max-w-4xl mx-auto leading-relaxed font-arabic">
-              {displayHero.description || 'قطع غيار متميزة، صيانة احترافية، واستشارات متخصصة'}
-            </p>
-          </motion.div>
+          <motion.p 
+            variants={itemVariants}
+            className="text-lg md:text-xl text-slate-400 mb-12 max-w-3xl mx-auto leading-relaxed font-arabic"
+          >
+            {displayHero.description}
+          </motion.p>
 
+          {/* الأزرار المطابقة للهيدر */}
           <motion.div
             variants={itemVariants}
-            className="flex flex-col sm:flex-row items-center justify-center gap-6 mb-20"
+            className="flex flex-col sm:flex-row items-center justify-center gap-5 mb-24"
           >
             <a
-              href={displayHero.ctaUrl || '/marketplace'}
-              className="w-full sm:w-auto px-10 py-4 bg-primary text-white rounded-2xl font-bold shadow-2xl shadow-primary/40 flex items-center justify-center gap-3 group transition-all duration-300 hover:scale-[1.05] hover:shadow-primary/60 transform ring-4 ring-primary/20 hover:ring-primary/40 font-arabic"
+              href={displayHero.ctaUrl}
+              className="w-full sm:w-auto px-12 py-4 bg-primary text-white rounded-xl font-bold shadow-xl shadow-primary/20 flex items-center justify-center gap-3 transition-all hover:bg-primary/90 hover:-translate-y-1 active:scale-95 font-arabic"
             >
-              {displayHero.ctaText || 'استكشف الخدمات'}
-              <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
+              {displayHero.ctaText}
+              <ArrowLeft className="w-5 h-5" />
             </a>
             <a
-              href="/marketplace"
-              className="w-full sm:w-auto px-10 py-4 bg-white/5 text-white border border-white/20 rounded-2xl font-semibold backdrop-blur-lg flex items-center justify-center gap-3 transition-all duration-300 hover:bg-white/10 hover:border-white/40 font-arabic"
+              href="#services"
+              className="w-full sm:w-auto px-12 py-4 bg-white/5 text-white border border-white/10 rounded-xl font-bold backdrop-blur-lg hover:bg-white/10 transition-all font-arabic"
             >
-              تصفح المتجر
+              خدمات الصيانة
             </a>
           </motion.div>
 
+          {/* الإحصائيات - Enterprise Look */}
           <motion.div
             variants={containerVariants}
-            initial="hidden"
-            animate="visible"
-            className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8 max-w-6xl mx-auto pt-10"
+            className="grid grid-cols-2 lg:grid-cols-4 gap-4 md:gap-8"
           >
             {stats.map((stat, index) => (
               <motion.div
                 key={index}
                 variants={itemVariants}
-                className="p-6 rounded-3xl bg-white/5 border border-white/10 backdrop-blur-lg hover:bg-white/10 transition-all duration-300 shadow-xl shadow-black/30 hover:shadow-primary/20 transform hover:scale-[1.02] cursor-default"
+                className="relative p-6 rounded-2xl bg-[#111113] border border-white/5 group hover:border-primary/30 transition-all"
               >
-                <div className="flex items-center justify-center sm:justify-start gap-4">
-                  <div className="p-4 rounded-xl bg-primary/20 text-primary border border-primary/40 shadow-inner shadow-primary/50">
-                    <stat.icon className="w-7 h-7" />
-                  </div>
-                  <div className="text-right sm:text-left">
-                    <div className="text-3xl font-extrabold text-white">{stat.value}</div>
-                    <div className="text-sm text-slate-400 font-arabic">{stat.label}</div>
+                <div className="absolute top-0 right-0 p-3 opacity-5 group-hover:opacity-10 transition-opacity">
+                   <stat.icon className="w-12 h-12 text-white" />
+                </div>
+                <div className="relative z-10 text-right">
+                  <div className="text-3xl md:text-4xl font-black text-white mb-1">{stat.value}</div>
+                  <div className="text-xs md:text-sm text-slate-500 font-bold uppercase tracking-wide font-arabic">
+                    {stat.label}
                   </div>
                 </div>
               </motion.div>
