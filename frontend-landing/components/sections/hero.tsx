@@ -1,10 +1,17 @@
-'use client';
+"use client";
 
-import { useEffect, useState } from 'react';
-import { getHeroSection } from '@/lib/api';
-import Image from 'next/image';
-import { motion } from 'framer-motion';
-import { ArrowLeft, Package, TrendingUp, Users, Zap, Award } from 'lucide-react';
+import { useEffect, useState } from "react";
+import { getHeroSection } from "@/lib/api";
+import Image from "next/image";
+import { motion } from "framer-motion";
+import {
+  ArrowLeft,
+  Package,
+  TrendingUp,
+  Users,
+  Zap,
+  Award,
+} from "lucide-react";
 
 interface HeroData {
   slogan: string;
@@ -16,10 +23,10 @@ interface HeroData {
 }
 
 const stats = [
-  { value: '+100', label: 'مصعد تم تركيبه', icon: TrendingUp },
-  { value: '+45', label: 'مشروع هندسي', icon: Award },
-  { value: '+50', label: 'عميل نعتز بهم', icon: Users },
-  { value: '24/7', label: 'دعم فني وطوارئ', icon: Zap },
+  { value: "+100", label: "مصعد تم تركيبه", icon: TrendingUp },
+  { value: "+45", label: "مشروع هندسي", icon: Award },
+  { value: "+50", label: "عميل نعتز بهم", icon: Users },
+  { value: "24/7", label: "دعم فني وطوارئ", icon: Zap },
 ];
 
 const containerVariants = {
@@ -29,10 +36,10 @@ const containerVariants = {
 
 const itemVariants = {
   hidden: { opacity: 0, y: 20 },
-  visible: { 
-    opacity: 1, 
-    y: 0, 
-    transition: { type: 'spring', damping: 20, stiffness: 100 } 
+  visible: {
+    opacity: 1,
+    y: 0,
+    transition: { type: "spring", damping: 20, stiffness: 100 },
   },
 };
 
@@ -54,12 +61,16 @@ export function HeroSection() {
     fetchHero();
   }, []);
 
-  const displayHero = hero && hero.isActive !== false ? hero : {
-    slogan: 'الريادة في حلول المصاعد الذكية',
-    description: 'شركة مونترا للمصاعد: خبرة هندسية في توريد وتركيب وصيانة المصاعد الإيطالية بأعلى معايير الأمان العالمية في مصر.',
-    ctaText: 'ابدأ مشروعك معنا',
-    ctaUrl: '#contact'
-  };
+  const displayHero =
+    hero && hero.isActive !== false
+      ? hero
+      : {
+          slogan: "الريادة في حلول المصاعد الذكية",
+          description:
+            "شركة مونترا للمصاعد: خبرة هندسية في توريد وتركيب وصيانة المصاعد الإيطالية بأعلى معايير الأمان العالمية في مصر.",
+          ctaText: "ابدأ مشروعك معنا",
+          ctaUrl: "#contact",
+        };
 
   return (
     <section className="relative min-h-screen flex items-center justify-center overflow-hidden bg-[#09090b] pt-20">
@@ -101,15 +112,14 @@ export function HeroSection() {
             </span>
           </motion.div>
 
-          {/* العنوان الرئيسي بتقنية التدرج اللوني الرزين */}
-          <motion.h1 
-            variants={itemVariants}
-            className="text-4xl md:text-6xl lg:text-8xl font-black text-white mb-8 leading-[1.1] tracking-tight font-arabic"
-          >
-            {displayHero.slogan}
-          </h1 >
+          {/* العنوان الرئيسي */}
+          <motion.div variants={itemVariants}>
+            <h1 className="text-4xl md:text-6xl lg:text-8xl font-black text-white mb-8 leading-[1.1] tracking-tight font-arabic">
+              {displayHero.slogan}
+            </h1>
+          </motion.div>
 
-          <motion.p 
+          <motion.p
             variants={itemVariants}
             className="text-lg md:text-xl text-slate-400 mb-12 max-w-3xl mx-auto leading-relaxed font-arabic"
           >
@@ -148,10 +158,12 @@ export function HeroSection() {
                 className="relative p-6 rounded-2xl bg-[#111113] border border-white/5 group hover:border-primary/30 transition-all"
               >
                 <div className="absolute top-0 right-0 p-3 opacity-5 group-hover:opacity-10 transition-opacity">
-                   <stat.icon className="w-12 h-12 text-white" />
+                  <stat.icon className="w-12 h-12 text-white" />
                 </div>
                 <div className="relative z-10 text-right">
-                  <div className="text-3xl md:text-4xl font-black text-white mb-1">{stat.value}</div>
+                  <div className="text-3xl md:text-4xl font-black text-white mb-1">
+                    {stat.value}
+                  </div>
                   <div className="text-xs md:text-sm text-slate-500 font-bold uppercase tracking-wide font-arabic">
                     {stat.label}
                   </div>
