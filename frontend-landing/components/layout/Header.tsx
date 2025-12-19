@@ -1,130 +1,137 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { getHeroSection } from "@/lib/api";
+import React, { useEffect, useState } from "react";
+import Link from "next/link";
 import Image from "next/image";
-import { motion } from "framer-motion";
-import { ArrowLeft, TrendingUp, Users, Zap, Award } from "lucide-react";
+import { usePathname } from "next/navigation";
+import { Menu, Phone } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+import { getCompanySettingsByKeys } from "@/lib/api";
 
-interface HeroData {
-  slogan: string;
-  description?: string;
-  bannerImage?: string;
-  ctaText?: string;
-  ctaUrl?: string;
-  isActive?: boolean;
-}
-
-const stats = [
-  { value: "+100", label: "مصعد تم تركيبه", icon: TrendingUp },
-  { value: "+45", label: "مشروع هندسي", icon: Award },
-  { value: "+50", label: "عميل نعتز بهم", icon: Users },
-  { value: "24/7", label: "دعم فني وطوارئ", icon: Zap },
+const navigationLinks = [
+  { href: "/", label: "الرئيسية" },
+  { href: "#services", label: "الخدمات" },
+  { href: "#items", label: "قطع الغيار" },
+  { href: "#portfolio", label: "المشاريع" },
+  { href: "#contact", label: "تواصل معنا" },
 ];
 
-const containerVariants = {
-  hidden: { opacity: 0 },
-  visible: { opacity: 1, transition: { staggerChildren: 0.1 } },
-};
-
-const itemVariants = {
-  hidden: { opacity: 0, y: 20 },
-  visible: {
-    opacity: 1,
-    y: 0,
-    transition: { type: "spring", damping: 25, stiffness: 100 },
-  },
-};
-
-export function HeroSection() {
-  const [hero, setHero] = useState<HeroData | null>(null);
-  const [loading, setLoading] = useState(true);
+export function Header() {
+  const pathname = usePathname();
+  const [branding, setBranding] = useState({
+    name: "مونترا",
+    tagline: "للمصاعد",
+    logo: "/images/logo.png",
+  });
 
   useEffect(() => {
-    const fetchHero = async () => {
+    const loadBranding = async () => {
       try {
-        const data = await getHeroSection();
-        setHero(data);
+        const res = await getCompanySettingsByKeys([
+          "company.name",
+          "company.tagline",
+          "company.logo",
+        ]);
+
+        const map: Record<string, string> = {};
+        res.forEach((s) => (map[s.key] = s.value ?? ""));
+
+        setBranding({
+          name: map["company.name"] || "مونترا",
+          tagline: map["company.tagline"] || "للمصاعد",
+          logo: map["company.logo"] || "/images/logo.png",
+        });
       } catch (error) {
-        setHero(null);
-      } finally {
-        setLoading(false);
+        console.error("Error loading branding:", error);
       }
     };
-    fetchHero();
+    loadBranding();
   }, []);
 
-  const displayHero = hero && hero.isActive !== false ? hero : {
-    slogan: "الريادة في حلول المصاعد الذكية",
-    description: "شركة مونترا للمصاعد: خبرة هندسية في توريد وتركيب وصيانة المصاعد الإيطالية بأعلى معايير الأمان العالمية في مصر.",
-    ctaText: "ابدأ مشروعك معنا",
-    ctaUrl: "#contact",
+  const handleNavClick = (
+    e: React.MouseEvent<HTMLAnchorElement>,
+    href: string
+  ) => {
+    if (href.startsWith("#")) {
+      e.preventDefault();
+      const element = document.querySelector(href);
+      if (element) {
+        window.scrollTo({
+          top: element.getBoundingClientRect().top + window.scrollY - 80,
+          behavior: "smooth",
+        });
+      }
+    }
   };
 
   return (
-    <section className="relative min-h-screen flex items-center justify-center overflow-hidden bg-[#121214] pt-20">
-      <div className="absolute inset-0 z-0">
-        <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_-20%,rgba(255,255,255,0.05),transparent_70%)]" />
-        <div className="absolute inset-0 bg-[linear-gradient(to_right,#ffffff03_1px,transparent_1px),linear-gradient(to_bottom,#ffffff03_1px,transparent_1px)] bg-[size:60px_60px]" />
-      </div>
-
-      {displayHero.bannerImage && (
-        <div className="absolute inset-0 z-0">
-          <Image
-            src={displayHero.bannerImage}
-            alt="Hero Banner"
-            fill
-            className="object-cover opacity-[0.35]" // تم حذف grayscale وزيادة الوضوح للألوان
-            priority
-          />
-          <div className="absolute inset-0 bg-gradient-to-b from-[#121214] via-transparent to-[#121214]" />
-        </div>
-      )}
-
-      <div className="container-custom relative z-20 py-20">
-        <motion.div variants={containerVariants} initial="hidden" animate="visible" className="max-w-6xl mx-auto text-center">
-          <motion.div variants={itemVariants} className="mb-6">
-            <span className="inline-flex items-center gap-2 py-1.5 px-4 rounded-lg bg-white/5 border border-white/10 text-primary text-[11px] font-bold uppercase tracking-[0.2em]">
-              <span className="flex h-2 w-2 rounded-full bg-primary animate-pulse" />
-              أعلى معايير الأمان الإيطالية
+    // تغيير الخلفية لتكون أفتح قليلاً من الأسود الصريح لتعطي لمسة احترافية
+    <header className="fixed top-0 left-0 right-0 z-[100] font-arabic bg-[#0c0c0e]/95 backdrop-blur-md border-b border-white/5 h-20 flex items-center">
+      <div className="container-custom flex justify-between items-center w-full">
+        {/* Branding: تم دمج الاسم والـ Tagline بجانب اللوجو ببساطة */}
+        <Link
+          href="/"
+          className="flex items-center gap-3 transition-opacity hover:opacity-90"
+        >
+          <div className="relative h-11 w-11">
+            <Image
+              src={branding.logo}
+              alt={branding.name}
+              fill
+              priority
+              className="object-contain"
+              unoptimized
+            />
+          </div>
+          <div className="flex flex-col leading-tight border-r border-white/10 pr-3">
+            <span className="text-lg font-bold text-white tracking-tighter uppercase">
+              {branding.name}
             </span>
-          </motion.div>
+            <span className="text-[10px] text-primary font-bold tracking-widest uppercase opacity-90">
+              {branding.tagline}
+            </span>
+          </div>
+        </Link>
 
-          <motion.h1 variants={itemVariants} className="text-5xl md:text-7xl lg:text-8xl font-black text-white mb-8 leading-[1.1] tracking-tighter font-arabic">
-            {displayHero.slogan}
-          </motion.h1>
+        {/* Navigation: مسافات متوازنة وبدون خلفيات زاحمة */}
+        <nav className="hidden lg:flex items-center gap-8">
+          {navigationLinks.map((link) => (
+            <Link
+              key={link.href}
+              href={link.href}
+              onClick={(e) => handleNavClick(e, link.href)}
+              className={cn(
+                "text-sm font-semibold transition-colors duration-200",
+                pathname === link.href
+                  ? "text-primary"
+                  : "text-slate-400 hover:text-white"
+              )}
+            >
+              {link.label}
+            </Link>
+          ))}
+        </nav>
 
-          <motion.p variants={itemVariants} className="text-lg md:text-xl text-slate-400 mb-12 max-w-3xl mx-auto leading-relaxed font-arabic">
-            {displayHero.description}
-          </motion.p>
+        {/* Action: زر اتصال مباشر فقط (Compact & Pro) */}
+        <div className="flex items-center">
+          <a
+            href="tel:01016180477"
+            className="flex items-center gap-2 bg-primary/10 text-primary border border-primary/20 px-5 py-2 rounded-lg hover:bg-primary hover:text-white transition-all duration-300 font-sans font-bold text-sm"
+          >
+            <Phone className="h-4 w-4" />
+            <span>01016180477</span>
+          </a>
 
-          <motion.div variants={itemVariants} className="flex flex-col sm:flex-row items-center justify-center gap-4 mb-24">
-            <a href={displayHero.ctaUrl} className="w-full sm:w-auto px-10 py-4 bg-primary text-white rounded-lg font-bold shadow-lg shadow-primary/20 flex items-center justify-center gap-3 transition-all hover:bg-primary/90 active:scale-95 font-arabic">
-              {displayHero.ctaText}
-              <ArrowLeft className="w-5 h-5" />
-            </a>
-            <a href="#services" className="w-full sm:w-auto px-10 py-4 bg-white/5 text-white border border-white/10 rounded-lg font-bold hover:bg-white/10 transition-all font-arabic">
-              خدمات الصيانة
-            </a>
-          </motion.div>
-
-          <motion.div variants={containerVariants} className="grid grid-cols-2 lg:grid-cols-4 gap-4 md:gap-6">
-            {stats.map((stat, index) => (
-              <motion.div key={index} variants={itemVariants} className="relative p-6 rounded-xl bg-[#1a1a1c] border border-white/5 flex flex-col items-center text-center group hover:border-primary/40 transition-all">
-                <div className="mb-4 p-3 rounded-lg bg-primary/10 text-primary border border-primary/20 transition-transform group-hover:scale-110">
-                  <stat.icon className="w-6 h-6" />
-                </div>
-                <div className="text-3xl md:text-4xl font-black text-white mb-1 tracking-tight">
-                  {stat.value}
-                </div>
-                <div className="text-[11px] text-slate-500 font-bold uppercase tracking-widest font-arabic leading-tight">
-                  {stat.label}
-                </div>
-              </motion.div>
-            ))}
-          </motion.div>
-        </motion.div>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="lg:hidden text-white ml-2"
+          >
+            <Menu className="h-6 w-6" />
+          </Button>
+        </div>
       </div>
-    </section>
+    </header>
   );
 }
