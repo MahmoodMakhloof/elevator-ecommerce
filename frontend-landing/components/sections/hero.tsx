@@ -66,9 +66,8 @@ export function HeroSection() {
         };
 
   return (
-    // 🚀 تم تغيير الخلفية لدرجة رمادي داكن (#121214) بدلاً من الأسود الصريح
     <section className="relative min-h-screen flex items-center justify-center overflow-hidden bg-[#121214] pt-20">
-      {/* 🚀 إضاءة خلفية (Gradient) لتفتيح سعة الرؤية */}
+      {/* إضاءة خلفية */}
       <div className="absolute inset-0 z-0">
         <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_-20%,rgba(255,255,255,0.05),transparent_70%)]" />
         <div className="absolute inset-0 bg-[linear-gradient(to_right,#ffffff03_1px,transparent_1px),linear-gradient(to_bottom,#ffffff03_1px,transparent_1px)] bg-[size:60px_60px]" />
@@ -78,9 +77,10 @@ export function HeroSection() {
         <div className="absolute inset-0 z-0">
           <Image
             src={displayHero.bannerImage}
-            alt="Montra Lifts"
+            alt="Montra Lifts Banner"
             fill
-            className="object-cover opacity-[0.15] grayscale"
+            /* ✅ تم حذف كلاس grayscale وزيادة الـ opacity لتظهر الألوان بوضوح */
+            className="object-cover opacity-[0.35]" 
             priority
           />
           <div className="absolute inset-0 bg-gradient-to-b from-[#121214] via-transparent to-[#121214]" />
@@ -102,7 +102,7 @@ export function HeroSection() {
             </span>
           </motion.div>
 
-          {/* العنوان الرئيسي: رزين وفخم */}
+          {/* العنوان الرئيسي */}
           <motion.div variants={itemVariants}>
             <h1 className="text-5xl md:text-7xl lg:text-8xl font-black text-white mb-8 leading-[1.1] tracking-tighter font-arabic">
               {displayHero.slogan}
@@ -116,7 +116,7 @@ export function HeroSection() {
             {displayHero.description}
           </motion.p>
 
-          {/* الأزرار: تصميم Enterprise صلب */}
+          {/* الأزرار */}
           <motion.div
             variants={itemVariants}
             className="flex flex-col sm:flex-row items-center justify-center gap-4 mb-24"
@@ -136,7 +136,7 @@ export function HeroSection() {
             </a>
           </motion.div>
 
-          {/* 🚀 الإحصائيات: تم إظهار الأيقونات بشكل واضح واحترافي */}
+          {/* الإحصائيات مع الأيقونات */}
           <motion.div
             variants={containerVariants}
             className="grid grid-cols-2 lg:grid-cols-4 gap-4 md:gap-6"
