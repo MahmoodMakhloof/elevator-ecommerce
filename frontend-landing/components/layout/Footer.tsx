@@ -15,11 +15,11 @@ import {
 } from "lucide-react";
 
 const quickLinks = [
-  { href: "/", label: "الرئيسية" },
-  { href: "#services", label: "الخدمات" },
-  { href: "#items", label: "قطع الغيار" },
-  { href: "#portfolio", label: "المشاريع" },
-  { href: "#contact", label: "تواصل معنا" },
+  { label: "عن الشركة", href: "#about" },
+  { label: "الخدمات", href: "#services" },
+  { label: "قطع الغيار", href: "#items" },
+  { label: "الأعمال", href: "#portfolio" },
+  { label: "تواصل معنا", href: "#contact" },
 ];
 
 export function Footer() {
