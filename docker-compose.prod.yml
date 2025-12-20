@@ -35,7 +35,7 @@ services:
       CLOUDINARY_API_SECRET: ${CLOUDINARY_API_SECRET}
       NODE_ENV: production
       BACKEND_URL: https://api.montralifts.com
-      CORS_ORIGINS: "https://montralifts.com,https://admin.montralifts.com,https://trader.montralifts.com,https://api.montralifts.com"
+      CORS_ORIGINS: "https://montralifts.com,https://www.montralifts.com,https://admin.montralifts.com,https://trader.montralifts.com,https://api.montralifts.com"
     ports:
       - "4422:4422"
     depends_on:
