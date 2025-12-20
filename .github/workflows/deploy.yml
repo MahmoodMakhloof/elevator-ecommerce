@@ -3,12 +3,13 @@ name: Build and Deploy
 on:
   push:
     branches:
-      - master # Production environment
-      - develop # Test environment (optional)
+      - master
+      - develop
 
 env:
   REGISTRY: ghcr.io
   IMAGE_PREFIX: mahmoodmakhloof/elevator
+  VPS_DIR: /var/www/elevator-ecommerce
 
 jobs:
   build-and-deploy:
@@ -18,291 +19,165 @@ jobs:
       packages: write
 
     steps:
+      # -------------------------
+      # Checkout
+      # -------------------------
       - name: Checkout code
         uses: actions/checkout@v4
         with:
-          fetch-depth: 2 # Need 2 commits to detect changes
+          fetch-depth: 2
 
+      # -------------------------
+      # Detect changed services
+      # -------------------------
       - name: Detect changed services
         id: changes
         run: |
-          echo "Detecting which services changed..."
-
-          # Check for force rebuild trigger
           FORCE_REBUILD=false
-          if [ -f ".trigger-rebuild" ]; then
-            echo "🔄 Force rebuild triggered - will build all services"
-            FORCE_REBUILD=true
-          fi
+          [ -f ".trigger-rebuild" ] && FORCE_REBUILD=true
 
-          # Check if this is first commit
           if git rev-parse HEAD~1 >/dev/null 2>&1; then
-            CHANGED_FILES=$(git diff --name-only HEAD~1 HEAD)
+            CHANGED=$(git diff --name-only HEAD~1 HEAD)
           else
-            # First commit, build everything
-            CHANGED_FILES=$(git ls-files)
+            CHANGED=$(git ls-files)
           fi
 
-          echo "Changed files:"
-          echo "$CHANGED_FILES"
-          echo ""
+          echo "build_backend=$(echo "$CHANGED" | grep -q '^backend/' && echo true || echo false)" >> $GITHUB_OUTPUT
+          echo "build_client=$(echo "$CHANGED" | grep -q '^frontend-client/' && echo true || echo false)" >> $GITHUB_OUTPUT
+          echo "build_trader=$(echo "$CHANGED" | grep -q '^frontend-trader/' && echo true || echo false)" >> $GITHUB_OUTPUT
+          echo "build_admin=$(echo "$CHANGED" | grep -q '^frontend-admin/' && echo true || echo false)" >> $GITHUB_OUTPUT
+          echo "build_landing=$(echo "$CHANGED" | grep -q '^frontend-landing/' && echo true || echo false)" >> $GITHUB_OUTPUT
 
-          # Detect which services changed
-          if echo "$CHANGED_FILES" | grep -q "^backend/" || [ "$FORCE_REBUILD" = true ]; then
+          if [ "$FORCE_REBUILD" = true ]; then
             echo "build_backend=true" >> $GITHUB_OUTPUT
-            echo "✅ Backend changed - will build"
-          else
-            echo "build_backend=false" >> $GITHUB_OUTPUT
-            echo "⏭️  Backend unchanged - skip build"
-          fi
-
-          if echo "$CHANGED_FILES" | grep -q "^frontend-client/" || [ "$FORCE_REBUILD" = true ]; then
             echo "build_client=true" >> $GITHUB_OUTPUT
-            echo "✅ Client changed - will build"
-          else
-            echo "build_client=false" >> $GITHUB_OUTPUT
-            echo "⏭️  Client unchanged - skip build"
-          fi
-
-          if echo "$CHANGED_FILES" | grep -q "^frontend-trader/" || [ "$FORCE_REBUILD" = true ]; then
             echo "build_trader=true" >> $GITHUB_OUTPUT
-            echo "✅ Trader changed - will build"
-          else
-            echo "build_trader=false" >> $GITHUB_OUTPUT
-            echo "⏭️  Trader unchanged - skip build"
-          fi
-
-          if echo "$CHANGED_FILES" | grep -q "^frontend-admin/" || [ "$FORCE_REBUILD" = true ]; then
             echo "build_admin=true" >> $GITHUB_OUTPUT
-            echo "✅ Admin changed - will build"
-          else
-            echo "build_admin=false" >> $GITHUB_OUTPUT
-            echo "⏭️  Admin unchanged - skip build"
-          fi
-
-          if echo "$CHANGED_FILES" | grep -q "^frontend-landing/" || [ "$FORCE_REBUILD" = true ]; then
             echo "build_landing=true" >> $GITHUB_OUTPUT
-            echo "✅ Landing changed - will build"
-          else
-            echo "build_landing=false" >> $GITHUB_OUTPUT
-            echo "⏭️  Landing unchanged - skip build"
           fi
 
-      - name: Prepare deploy service list
-        id: deploy_services
-        run: |
-          SERVICES=""
-          [[ "${{ steps.changes.outputs.build_backend }}" == "true" ]] && SERVICES+=" backend"
-          [[ "${{ steps.changes.outputs.build_client }}" == "true" ]] && SERVICES+=" frontend-client"
-          [[ "${{ steps.changes.outputs.build_trader }}" == "true" ]] && SERVICES+=" frontend-trader"
-          [[ "${{ steps.changes.outputs.build_admin }}" == "true" ]] && SERVICES+=" frontend-admin"
-          [[ "${{ steps.changes.outputs.build_landing }}" == "true" ]] && SERVICES+=" frontend-landing"
-          SERVICES=$(echo "$SERVICES" | xargs)
-          echo "list=$SERVICES" >> $GITHUB_OUTPUT
-          if [ -z "$SERVICES" ]; then
-            echo "⚪ No services changed; deploy will be a no-op";
-          else
-            echo "Deploying services:$SERVICES";
-          fi
-
-      - name: Set environment variables
+      # -------------------------
+      # Set ENV + TAG
+      # -------------------------
+      - name: Set variables
         id: vars
         run: |
           if [[ "${{ github.ref }}" == "refs/heads/master" ]]; then
-            echo "ENVIRONMENT=prod" >> $GITHUB_OUTPUT
+            echo "ENV=prod" >> $GITHUB_OUTPUT
             echo "TAG=prod" >> $GITHUB_OUTPUT
+            echo "API_URL=https://api.montralifts.com/api/v1" >> $GITHUB_OUTPUT
           else
-            echo "ENVIRONMENT=test" >> $GITHUB_OUTPUT
+            echo "ENV=test" >> $GITHUB_OUTPUT
             echo "TAG=test" >> $GITHUB_OUTPUT
+            echo "API_URL=https://test-api.montralifts.com/api/v1" >> $GITHUB_OUTPUT
           fi
-          echo "VPS_DIR=/var/www/elevator-ecommerce" >> $GITHUB_OUTPUT
-          echo "COMPOSE_FILE=docker-compose.yml" >> $GITHUB_OUTPUT
-          echo "SHORT_SHA=$(echo ${{ github.sha }} | cut -c1-7)" >> $GITHUB_OUTPUT
-          PREV_SHA=$(git rev-parse HEAD~1 2>/dev/null | cut -c1-7 || echo none)
-          echo "PREV_SHA=$PREV_SHA" >> $GITHUB_OUTPUT
-          echo "PREV_TAG=${TAG}-${PREV_SHA}" >> $GITHUB_OUTPUT
 
-      - name: Log in to GitHub Container Registry
+          echo "SHORT_SHA=$(echo ${{ github.sha }} | cut -c1-7)" >> $GITHUB_OUTPUT
+
+      # -------------------------
+      # Login Registry
+      # -------------------------
+      - name: Login GHCR
         uses: docker/login-action@v3
         with:
-          registry: ${{ env.REGISTRY }}
+          registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Set up Docker Buildx
+      - name: Setup buildx
         uses: docker/setup-buildx-action@v3
 
+      # -------------------------
       # Build Backend
-      - name: Build and push backend image
+      # -------------------------
+      - name: Build backend
         if: steps.changes.outputs.build_backend == 'true'
         uses: docker/build-push-action@v5
         with:
           context: ./backend
-          file: ./backend/Dockerfile
           push: true
           tags: |
-            ${{ env.REGISTRY }}/mahmoodmakhloof/elevator-backend:${{ steps.vars.outputs.TAG }}
-            ${{ env.REGISTRY }}/mahmoodmakhloof/elevator-backend:${{ steps.vars.outputs.TAG }}-${{ steps.vars.outputs.SHORT_SHA }}
-          cache-from: type=registry,ref=${{ env.REGISTRY }}/mahmoodmakhloof/elevator-backend:${{ steps.vars.outputs.TAG }}
-          cache-to: type=inline
+            ghcr.io/mahmoodmakhloof/elevator-backend:${{ steps.vars.outputs.TAG }}
 
-      # Build Frontend Client
-      - name: Build and push frontend-client image
+      # -------------------------
+      # Build Client
+      # -------------------------
+      - name: Build frontend-client
         if: steps.changes.outputs.build_client == 'true'
         uses: docker/build-push-action@v5
         with:
           context: ./frontend-client
-          file: ./frontend-client/Dockerfile
           push: true
           build-args: |
-            NEXT_PUBLIC_API_URL=${{ steps.vars.outputs.ENVIRONMENT == 'prod' && 'https://api.montralifts.com/api/v1' || 'https://test-api.montralifts.com/api/v1' }}
+            NEXT_PUBLIC_API_URL=${{ steps.vars.outputs.API_URL }}
           tags: |
-            ${{ env.REGISTRY }}/mahmoodmakhloof/elevator-client:${{ steps.vars.outputs.TAG }}
-            ${{ env.REGISTRY }}/mahmoodmakhloof/elevator-client:${{ steps.vars.outputs.TAG }}-${{ steps.vars.outputs.SHORT_SHA }}
-          cache-from: type=registry,ref=${{ env.REGISTRY }}/mahmoodmakhloof/elevator-client:${{ steps.vars.outputs.TAG }}
-          cache-to: type=inline
-      # Build Frontend Trader
-      - name: Build and push frontend-trader image
+            ghcr.io/mahmoodmakhloof/elevator-client:${{ steps.vars.outputs.TAG }}
+
+      # -------------------------
+      # Build Trader
+      # -------------------------
+      - name: Build frontend-trader
         if: steps.changes.outputs.build_trader == 'true'
         uses: docker/build-push-action@v5
         with:
           context: ./frontend-trader
-          file: ./frontend-trader/Dockerfile
           push: true
           build-args: |
-            NEXT_PUBLIC_API_URL=${{ steps.vars.outputs.ENVIRONMENT == 'prod' && 'https://api.montralifts.com/api/v1' || 'https://test-api.montralifts.com/api/v1' }}
+            NEXT_PUBLIC_API_URL=${{ steps.vars.outputs.API_URL }}
           tags: |
-            ${{ env.REGISTRY }}/mahmoodmakhloof/elevator-trader:${{ steps.vars.outputs.TAG }}
-            ${{ env.REGISTRY }}/mahmoodmakhloof/elevator-trader:${{ steps.vars.outputs.TAG }}-${{ steps.vars.outputs.SHORT_SHA }}
-          cache-from: type=registry,ref=${{ env.REGISTRY }}/mahmoodmakhloof/elevator-trader:${{ steps.vars.outputs.TAG }}
-          cache-to: type=inline
-      # Build Frontend Admin
-      - name: Build and push frontend-admin image
+            ghcr.io/mahmoodmakhloof/elevator-trader:${{ steps.vars.outputs.TAG }}
+
+      # -------------------------
+      # Build Admin
+      # -------------------------
+      - name: Build frontend-admin
         if: steps.changes.outputs.build_admin == 'true'
         uses: docker/build-push-action@v5
         with:
           context: ./frontend-admin
-          file: ./frontend-admin/Dockerfile
           push: true
           build-args: |
-            NEXT_PUBLIC_API_URL=${{ steps.vars.outputs.ENVIRONMENT == 'prod' && 'https://api.montralifts.com/api/v1' || 'https://test-api.montralifts.com/api/v1' }}
+            NEXT_PUBLIC_API_URL=${{ steps.vars.outputs.API_URL }}
           tags: |
-            ${{ env.REGISTRY }}/mahmoodmakhloof/elevator-admin:${{ steps.vars.outputs.TAG }}
-            ${{ env.REGISTRY }}/mahmoodmakhloof/elevator-admin:${{ steps.vars.outputs.TAG }}-${{ steps.vars.outputs.SHORT_SHA }}
-          cache-from: type=registry,ref=${{ env.REGISTRY }}/mahmoodmakhloof/elevator-admin:${{ steps.vars.outputs.TAG }}
-          cache-to: type=inline
-      # Build Frontend Landing
-      - name: Build and push frontend-landing image
+            ghcr.io/mahmoodmakhloof/elevator-admin:${{ steps.vars.outputs.TAG }}
+
+      # -------------------------
+      # Build Landing
+      # -------------------------
+      - name: Build frontend-landing
         if: steps.changes.outputs.build_landing == 'true'
         uses: docker/build-push-action@v5
         with:
           context: ./frontend-landing
-          file: ./frontend-landing/Dockerfile
           push: true
           build-args: |
-            NEXT_PUBLIC_API_URL=${{ steps.vars.outputs.ENVIRONMENT == 'prod' && 'https://api.montralifts.com/api/v1' || 'https://test-api.montralifts.com/api/v1' }}
+            NEXT_PUBLIC_API_URL=${{ steps.vars.outputs.API_URL }}
           tags: |
-            ${{ env.REGISTRY }}/mahmoodmakhloof/elevator-landing:${{ steps.vars.outputs.TAG }}
-            ${{ env.REGISTRY }}/mahmoodmakhloof/elevator-landing:${{ steps.vars.outputs.TAG }}-${{ steps.vars.outputs.SHORT_SHA }}
-          cache-from: type=registry,ref=${{ env.REGISTRY }}/mahmoodmakhloof/elevator-landing:${{ steps.vars.outputs.TAG }}
-          cache-to: type=inline
+            ghcr.io/mahmoodmakhloof/elevator-landing:${{ steps.vars.outputs.TAG }}
 
+      # -------------------------
       # Deploy to VPS
+      # -------------------------
       - name: Deploy to VPS
         uses: appleboy/ssh-action@v1.0.3
         with:
           host: ${{ secrets.VPS_HOST }}
           username: ${{ secrets.VPS_USER }}
           key: ${{ secrets.VPS_SSH_KEY }}
-          port: ${{ secrets.VPS_SSH_PORT || '22' }}
           script: |
-            set -euo pipefail
+            set -e
+            cd ${{ env.VPS_DIR }}
 
-            echo "📦 Navigating to project directory..."
-            cd /var/www/elevator-ecommerce
-
-            echo "🔄 Pulling latest code..."
-            git fetch --all
+            git fetch origin
             git reset --hard origin/master
 
-            echo "🔐 Logging into GitHub Container Registry..."
             echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u ${{ github.actor }} --password-stdin
 
-            # Export tag/registry so compose never falls back to :latest
             export TAG=${{ steps.vars.outputs.TAG }}
-            export DOCKER_REGISTRY=${{ env.REGISTRY }}
-            IMAGE_PREFIX="${{ env.IMAGE_PREFIX }}"
-            export DOCKER_USERNAME="${IMAGE_PREFIX%%/*}"
 
-            SERVICES="${{ steps.deploy_services.outputs.list }}"
-            if [ -z "$SERVICES" ]; then
-              echo "⚪ No services changed; nothing to deploy."
-              exit 0
-            fi
-
-            echo "📥 Pulling images with tag: $TAG for services: $SERVICES"
-            docker compose pull $SERVICES
-
-            echo "🔄 Restarting services: $SERVICES"
-            docker compose up -d $SERVICES
-
-            echo "🔎 Checking container status..."
-            docker compose ps $SERVICES
-
-            echo "✅ Deployment completed (hot restart)."
-
-      # Final Health Verification
-      - name: Verify Deployment Health
-        uses: appleboy/ssh-action@v1.0.3
-        with:
-          host: ${{ secrets.VPS_HOST }}
-          username: ${{ secrets.VPS_USER }}
-          key: ${{ secrets.VPS_SSH_KEY }}
-          port: ${{ secrets.VPS_SSH_PORT || '22' }}
-          script: |
-            cd /var/www/elevator-ecommerce
-
-            echo ""
-            echo "🔍 Final Verification..."
-            echo ""
-
-            echo "📊 All Services:"
-            docker compose ps
-
-            echo ""
-            echo "✅ Deployment completed successfully!"
-
-      # Rollback on failure
-      - name: Rollback on failure
-        if: failure()
-        uses: appleboy/ssh-action@v1.0.3
-        with:
-          host: ${{ secrets.VPS_HOST }}
-          username: ${{ secrets.VPS_USER }}
-          key: ${{ secrets.VPS_SSH_KEY }}
-          port: ${{ secrets.VPS_SSH_PORT || '22' }}
-          script: |
-            cd /var/www/elevator-ecommerce
-            echo "❌ Deployment failed, initiating rollback..."
-
-            # Get previous commit
-            git reset --hard HEAD~1
-
-            # Login and pull previous images
-            echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u ${{ github.actor }} --password-stdin
-            export TAG=${{ steps.vars.outputs.PREV_TAG }}
-            export DOCKER_REGISTRY=${{ env.REGISTRY }}
-            IMAGE_PREFIX="${{ env.IMAGE_PREFIX }}"
-            export DOCKER_USERNAME="${IMAGE_PREFIX%%/*}"
-            echo "🔄 Rolling back with tag: $TAG"
-            docker compose pull || exit 1
+            docker compose pull
             docker compose up -d
 
-            echo "🔄 Rollback completed"
+            docker compose exec -T nginx nginx -s reload
 
-      # Notify on success
-      - name: Deployment success notification
-        if: success()
-        run: |
-          echo "✅ Deployment completed successfully!"
-          echo "🚀 All services are running on VPS"
+            docker compose ps
