@@ -24,10 +24,10 @@ import { useCartStore } from "@/lib/store/cart.store";
 import { cn } from "@/lib/utils";
 
 const baseLinks = [
-  { href: "/", label: "Home" },
-  { href: "/items", label: "Items" },
-  { href: "/categories", label: "Categories" },
-  { href: "/traders", label: "Suppliers" },
+  { href: "/", label: "الرئيسية" },
+  { href: "/items", label: "المنتجات" },
+  { href: "/categories", label: "التصنيفات" },
+  { href: "/traders", label: "الموردين" },
 ];
 
 export function Header() {
