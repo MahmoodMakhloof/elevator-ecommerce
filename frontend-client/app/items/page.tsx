@@ -132,16 +132,16 @@ function ItemsContent() {
             filters.categoryId ||
             filters.priceRange[0] > 0 ||
             filters.priceRange[1] < 100000) && (
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => setFilters(DEFAULT_FILTERS)}
-              className="gap-2 text-sm text-gray-300 hover:text-white hover:bg-white/10"
-            >
-              <X className="h-4 w-4" />
-              Reset
-            </Button>
-          )}
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setFilters(DEFAULT_FILTERS)}
+                className="gap-2 text-sm text-gray-300 hover:text-white hover:bg-white/10"
+              >
+                <X className="h-4 w-4" />
+                Reset
+              </Button>
+            )}
         </div>
 
         <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-4">
@@ -274,7 +274,7 @@ function ItemsContent() {
           <Slider
             defaultValue={filters.priceRange}
             min={0}
-            max={100000}
+            max={1000000}
             step={1000}
             onValueChange={(value) =>
               setFilters((prev) => ({
@@ -286,7 +286,7 @@ function ItemsContent() {
           />
           <div className="flex justify-between text-xs text-gray-400">
             <span>Min: {formatCurrency(0)}</span>
-            <span>Max: {formatCurrency(100000)}</span>
+            <span>Max: {formatCurrency(1000000)}</span>
           </div>
         </div>
       </div>
