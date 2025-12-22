@@ -15,7 +15,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { toast } from "react-hot-toast";
 import { AlertCircle, InfoIcon } from "lucide-react";
 
-type PaymentMethod = "CASH_ON_DELIVERY" | "CARD";
+type PaymentMethod = "CASH_ON_DELIVERY" | "PAYMOB";
 
 interface DepositRequirement {
   required: boolean;
@@ -68,7 +68,7 @@ export default function CheckoutPage() {
 
         // If deposit is required, force CARD payment
         if (result.required) {
-          setPaymentMethod("CARD");
+          setPaymentMethod("PAYMOB");
         }
       } catch (error) {
         console.error("Failed to calculate deposit:", error);
@@ -116,22 +116,22 @@ export default function CheckoutPage() {
         shippingCost: 0,
         depositAmount,
         depositPercentage: depositReq?.percentage || 30,
-        startPayment: paymentMethod === "CARD",
+        startPayment: paymentMethod === "PAYMOB",
         billingData:
-          paymentMethod === "CARD"
+          paymentMethod === "PAYMOB"
             ? {
-                firstName: formData.fullName.split(" ")[0] || "Customer",
-                lastName: formData.fullName.split(" ").slice(1).join(" ") || "",
-                email: formData.email,
-                phone: formData.phone,
-                address: formData.street,
-                city: formData.city,
-                apartment: "1",
-                floor: "1",
-                building: "1",
-                postalCode: formData.postalCode || "11511",
-                state: formData.governorate,
-              }
+              firstName: formData.fullName.split(" ")[0] || "Customer",
+              lastName: formData.fullName.split(" ").slice(1).join(" ") || "",
+              email: formData.email,
+              phone: formData.phone,
+              address: formData.street,
+              city: formData.city,
+              apartment: "1",
+              floor: "1",
+              building: "1",
+              postalCode: formData.postalCode || "11511",
+              state: formData.governorate,
+            }
             : undefined,
       });
 
@@ -294,7 +294,7 @@ export default function CheckoutPage() {
                         disabled={depositReq?.required}
                       />
                       <RadioGroupItem
-                        value="CARD"
+                        value="PAYMOB"
                         label={
                           depositReq?.required
                             ? `Pay ${depositReq.percentage}% deposit now`
@@ -302,11 +302,10 @@ export default function CheckoutPage() {
                         }
                         description={
                           depositReq?.required
-                            ? `Required for orders ${
-                                depositReq.reason.includes("100,000")
-                                  ? "over 100,000 EGP"
-                                  : "of this value"
-                              }`
+                            ? `Required for orders ${depositReq.reason.includes("100,000")
+                              ? "over 100,000 EGP"
+                              : "of this value"
+                            }`
                             : "Secure the order with card. Remaining on delivery."
                         }
                       />
@@ -347,10 +346,10 @@ export default function CheckoutPage() {
                 {loading
                   ? "Processing..."
                   : depositReq?.required
-                  ? `Pay ${formatCurrency(depositAmount)} deposit now`
-                  : paymentMethod === "CARD"
-                  ? `Pay ${formatCurrency(depositAmount)} deposit`
-                  : "Place order"}
+                    ? `Pay ${formatCurrency(depositAmount)} deposit now`
+                    : paymentMethod === "PAYMOB"
+                      ? `Pay ${formatCurrency(depositAmount)} deposit`
+                      : "Place order"}
               </Button>
             </form>
           </CardContent>
@@ -382,7 +381,7 @@ export default function CheckoutPage() {
               <span className="font-semibold">Total</span>
               <span className="font-semibold">{formatCurrency(total)}</span>
             </div>
-            {(depositReq?.required || paymentMethod === "CARD") && (
+            {(depositReq?.required || paymentMethod === "PAYMOB") && (
               <>
                 <div className="flex justify-between text-primary">
                   <span>

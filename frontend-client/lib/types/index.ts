@@ -84,7 +84,7 @@ export type OrderStatus =
   | "CANCELLED";
 export type PaymentMethod =
   | "CASH_ON_DELIVERY"
-  | "CARD"
+  | "PAYMOB"
   | "BANK_TRANSFER"
   | "MOBILE_WALLET";
 

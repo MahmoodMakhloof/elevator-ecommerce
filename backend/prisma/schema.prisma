@@ -38,6 +38,7 @@ enum PaymentMethod {
   BANK_TRANSFER
   MOBILE_WALLET
   CARD
+  PAYMOB
 }
 
 // RFQ / Projects Enums
