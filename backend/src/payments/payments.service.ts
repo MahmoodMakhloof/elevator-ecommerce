@@ -187,111 +187,77 @@ export class PaymentsService {
   /**
    * Verify Paymob return (HMAC) and update payment/order accordingly
    */
-  async verifyPaymobReturn(query: any) {
-    try {
-      const mapped = {
-        amount_cents: query.amount_cents,
-        created_at: query.created_at,
-        currency: query.currency,
-        error_occured: query.error_occured,
-        has_parent_transaction: query.has_parent_transaction,
-        id: query.id,
-        integration_id: query.integration_id,
-        is_3d_secure: query.is_3d_secure,
-        is_auth: query.is_auth,
-        is_capture: query.is_capture,
-        is_refunded: query.is_refunded,
-        is_standalone_payment: query.is_standalone_payment,
-        is_voided: query.is_voided,
-        order: query.order,
-        owner: query.owner,
-        pending: query.pending,
-        source_data_pan: query["source_data.pan"],
-        source_data_sub_type: query["source_data.sub_type"],
-        source_data_type: query["source_data.type"],
-        success: query.success,
-        hmac: query.hmac,
-      } as any;
+  async verifyPaymobReturn(data: any) {
+  try {
+    this.logger.log("Paymob callback received");
+    this.logger.debug(data);
 
-      const isValid = this.paymobService.validateHMAC(mapped);
+    const mapped = {
+      amount_cents: data.amount_cents,
+      created_at: data.created_at,
+      currency: data.currency,
+      error_occured: data.error_occured,
+      has_parent_transaction: data.has_parent_transaction,
+      id: data.id,
+      integration_id: data.integration_id,
+      is_3d_secure: data.is_3d_secure,
+      is_auth: data.is_auth,
+      is_capture: data.is_capture,
+      is_refunded: data.is_refunded,
+      is_standalone_payment: data.is_standalone_payment,
+      is_voided: data.is_voided,
+      order: data.order,
+      owner: data.owner,
+      pending: data.pending,
+      success: data.success,
+      source_data_pan: data.source_data?.pan,
+      source_data_sub_type: data.source_data?.sub_type,
+      source_data_type: data.source_data?.type,
+      hmac: data.hmac,
+    };
 
-      const paymobOrderId = (query.order || "").toString();
-      const paymobTransactionId = (query.id || "").toString();
+    const isValid = this.paymobService.validateHMAC(mapped);
 
-      if (!paymobOrderId) {
-        return {
-          success: false,
-          message: "Missing Paymob order id",
-          hmacValid: isValid,
-        };
-      }
-
-      const payment = await this.prisma.payment.findFirst({
-        where: { paymobOrderId },
-        include: { order: true },
-      });
-
-      if (!payment) {
-        return {
-          success: false,
-          message: "Payment not found",
-          hmacValid: isValid,
-        };
-      }
-
-      const successFlag = query.success === "true" || query.success === true;
-
-      if (!isValid) {
-        await this.prisma.payment.update({
-          where: { id: payment.id },
-          data: {
-            hmacValidated: false,
-            callbackReceived: true,
-            callbackData: query,
-          },
-        });
-        return { success: false, message: "Invalid HMAC", hmacValid: false };
-      }
-
-      if (successFlag) {
-        await this.handlePaymentSuccess({
-          paymentId: payment.id,
-          paymobTransactionId,
-          paymobOrderId,
-        });
-      } else {
-        await this.prisma.payment.update({
-          where: { id: payment.id },
-          data: {
-            status: "FAILED",
-            paymobTransactionId,
-            hmacValidated: true,
-            callbackReceived: true,
-            callbackData: query,
-            failedAt: new Date(),
-            errorMessage: query["data.message"] || "Payment failed",
-          },
-        });
-        await this.prisma.order.update({
-          where: { id: payment.orderId },
-          data: { paymentStatus: "FAILED" },
-        });
-      }
-
-      return {
-        success: successFlag,
-        hmacValid: true,
-        paymentId: payment.id,
-        orderId: payment.orderId,
-        orderNumber: payment.order?.orderNumber,
-        paymobOrderId,
-        paymobTransactionId,
-      };
-    } catch (error) {
-      this.logger.error("verifyPaymobReturn failed:", error);
-      return { success: false, message: "Verification error" };
+    if (!isValid) {
+      this.logger.error("Invalid Paymob HMAC");
+      return { success: false };
     }
+
+    const paymobOrderId = String(data.order);
+    const paymobTransactionId = String(data.id);
+
+    const payment = await this.prisma.payment.findFirst({
+      where: { paymobOrderId },
+    });
+
+    if (!payment) {
+      return { success: false, message: "Payment not found" };
+    }
+
+    if (data.success === true || data.success === "true") {
+      await this.handlePaymentSuccess({
+        paymentId: payment.id,
+        paymobTransactionId,
+        paymobOrderId,
+      });
+    } else {
+      await this.prisma.payment.update({
+        where: { id: payment.id },
+        data: {
+          status: "FAILED",
+          callbackReceived: true,
+          callbackData: data,
+          failedAt: new Date(),
+        },
+      });
+    }
+
+    return { success: true };
+  } catch (e) {
+    this.logger.error("verifyPaymobReturn error", e);
+    return { success: false };
   }
+}
 
   /**
    * Get payment by ID
