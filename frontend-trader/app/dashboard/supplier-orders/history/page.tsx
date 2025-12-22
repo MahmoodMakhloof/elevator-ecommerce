@@ -27,6 +27,7 @@ import {
   Clock,
   History,
 } from "lucide-react";
+import Link from "next/link";
 
 interface Assignment {
   id: string;
@@ -188,7 +189,7 @@ export default function AssignmentHistoryPage() {
                 </div>
               </CardHeader>
               <CardContent>
-                <div className="grid grid-cols-3 gap-4 text-sm">
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-sm">
                   <div>
                     <span className="text-muted-foreground">Assigned At:</span>
                     <p className="font-medium">
@@ -205,11 +206,20 @@ export default function AssignmentHistoryPage() {
                       </p>
                     </div>
                   )}
-                  <div>
-                    <span className="text-muted-foreground">Timeout Was:</span>
-                    <p className="font-medium">
-                      {new Date(assignment.timeoutAt).toLocaleString()}
-                    </p>
+                  <div className="flex items-center justify-between col-span-1 md:col-start-3">
+                    <div>
+                      <span className="text-muted-foreground">Timeout Was:</span>
+                      <p className="font-medium">
+                        {new Date(assignment.timeoutAt).toLocaleString()}
+                      </p>
+                    </div>
+                    {assignment.status === "ACCEPTED" && (
+                      <Link href={`/dashboard/orders/${assignment.orderId}`}>
+                        <Button variant="ghost" size="sm" className="text-primary truncate">
+                          View Order
+                        </Button>
+                      </Link>
+                    )}
                   </div>
                 </div>
               </CardContent>
