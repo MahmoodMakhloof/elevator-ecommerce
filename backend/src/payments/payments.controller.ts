@@ -76,7 +76,7 @@ export class PaymentsController {
     return this.paymentsService.diagnosePaymobConfig();
   }
 
-  @Get("paymob-verify")
+  @Post("paymob-verify")
   @ApiOperation({ summary: "Verify Paymob return (HMAC + update payment)" })
   async paymobVerify(@Query() query: any) {
     return this.paymentsService.verifyPaymobReturn(query);
