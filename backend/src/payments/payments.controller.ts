@@ -87,7 +87,7 @@ export class PaymentsController {
     summary: "Handle Paymob browser redirect and forward to frontend",
   })
   async paymobCallbackGet(@Req() req: any, @Res() res: Response) {
-    const frontendUrl = process.env.FRONTEND_URL || "http://localhost:3001";
+    const frontendUrl = process.env.FRONTEND_URL || "https://montralifts.com/marketplace" || "http://localhost:3001";
     const search = new URLSearchParams(req.query || {}).toString();
     const redirectUrl = `${frontendUrl}/checkout/complete${search ? `?${search}` : ""}`;
     return res.redirect(302, redirectUrl);

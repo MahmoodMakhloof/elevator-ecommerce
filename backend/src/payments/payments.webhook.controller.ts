@@ -247,7 +247,7 @@ export class PaymentsWebhookController {
       }
 
       // Redirect to frontend with status
-      const frontendUrl = process.env.FRONTEND_URL || "http://localhost:3001";
+      const frontendUrl = process.env.FRONTEND_URL || "https://montralifts.com/marketplace" || "http://localhost:3001";
       const redirectUrl = callbackData.success
         ? `${frontendUrl}/checkout/complete?payment=${payment?.id}&success=true`
         : `${frontendUrl}/checkout/complete?payment=${payment?.id}&success=false`;
@@ -256,7 +256,7 @@ export class PaymentsWebhookController {
       return res.redirect(redirectUrl);
     } catch (error) {
       this.logger.error("Error processing Paymob callback:", error);
-      const frontendUrl = process.env.FRONTEND_URL || "http://localhost:3001";
+      const frontendUrl = process.env.FRONTEND_URL || "https://montralifts.com/marketplace" || "http://localhost:3001";
       return res.redirect(`${frontendUrl}/payment/error`);
     }
   }
