@@ -216,6 +216,8 @@ export class PaymentsService {
       hmac: data.hmac,
     };
 
+    this.logger.log(mapped);
+
     const isValid = this.paymobService.validateHMAC(mapped);
 
     if (!isValid) {
