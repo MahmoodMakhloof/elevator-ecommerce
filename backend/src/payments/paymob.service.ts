@@ -227,6 +227,30 @@ export class PaymobService {
         hmac,
       } = data;
 
+      this.logger.log("Validating HMAC with data:", {
+        amount_cents,
+        created_at,
+        currency,
+        error_occured,
+        has_parent_transaction,
+        id,
+        integration_id,
+        is_3d_secure,
+        is_auth,
+        is_capture,
+        is_refunded,
+        is_standalone_payment,
+        is_voided,
+        order,
+        owner,
+        pending,
+        source_data_pan,
+        source_data_sub_type,
+        source_data_type,
+        success,
+        hmac_present: !!hmac,
+      });
+
       // Concatenate fields in exact order as per Paymob documentation
       const concatenatedString = [
         amount_cents,
