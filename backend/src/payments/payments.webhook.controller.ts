@@ -34,13 +34,26 @@ export class PaymentsWebhookController {
     this.logger.debug(`Webhook payload: ${JSON.stringify(payload)}`);
 
     try {
-      // Validate HMAC (skip in dev mode if configured)
+      // Paymob sometimes wraps the payload as { type, obj } and `obj` may be
+      // already an object or a JSON string. Extract the actual data first.
+      let dataToValidate: any = payload?.obj ?? payload;
+      if (typeof dataToValidate === "string") {
+        try {
+          dataToValidate = JSON.parse(dataToValidate);
+        } catch (err) {
+          this.logger.debug(
+            "Failed to JSON.parse payload.obj; using raw string"
+          );
+        }
+      }
+
+      // Validate HMAC on the ACTUAL data (not the wrapper)
       const skipHmac =
         process.env.PAYMOB_WEBHOOK_ALWAYS_OK === "true" ||
         (process.env.NODE_ENV !== "production" &&
           process.env.PAYMOB_ENFORCE_WEBHOOK !== "true");
 
-      const isValidHmac = skipHmac || this.paymobService.validateHMAC(payload);
+      const isValidHmac = skipHmac || this.paymobService.validateHMAC(dataToValidate);
 
       if (!isValidHmac) {
         this.logger.error("Invalid HMAC signature");
@@ -55,25 +68,8 @@ export class PaymentsWebhookController {
         );
       }
 
-      // Paymob sometimes wraps the payload as { type, obj } and `obj` may be
-      // already an object or a JSON string. Prefer the inner `obj` when present
-      // and parse it if necessary.
-      this.logger.debug(
-        `Incoming Content-Type: ${req.headers["content-type"]}`
-      );
-      let dataToProcess: any = payload?.obj ?? payload;
-      if (typeof dataToProcess === "string") {
-        try {
-          dataToProcess = JSON.parse(dataToProcess);
-        } catch (err) {
-          this.logger.debug(
-            "Failed to JSON.parse payload.obj; using raw string"
-          );
-        }
-      }
-
-      // Process callback data
-      const callbackData = this.paymobService.processCallback(dataToProcess);
+      // Use the same dataToValidate for processing
+      const callbackData = this.paymobService.processCallback(dataToValidate);
 
       if (!callbackData.orderId) {
         this.logger.warn("Missing order ID in webhook");
