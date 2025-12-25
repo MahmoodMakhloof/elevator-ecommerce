@@ -33,9 +33,9 @@ export class CreateOrderDto {
   @Type(() => OrderItemDto)
   items: OrderItemDto[];
 
-  @ApiProperty({ example: "CASH_ON_DELIVERY", required: false })
+  @ApiProperty({ example: "CASH_ON_DELIVERY", required: false, enum: PaymentMethodEnum })
   @IsOptional()
-  @IsEnum(PaymentMethodEnum)
+  @IsEnum(PaymentMethodEnum, { message: "paymentMethod must be one of the following values: CASH_ON_DELIVERY, ONLINE" })
   paymentMethod?: string;
 
   @ApiProperty({ example: 50, required: false })

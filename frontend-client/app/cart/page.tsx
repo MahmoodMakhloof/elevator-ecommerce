@@ -6,6 +6,7 @@ import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useCartStore } from "@/lib/store/cart.store";
 import { useAuthStore } from "@/lib/store/auth.store";
+import { apiClient } from "@/lib/api/client";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -19,16 +20,62 @@ import { Badge } from "@/components/ui/badge";
 import { formatCurrency } from "@/lib/utils";
 import { Trash2, ShoppingBag, Store } from "lucide-react";
 
+interface DepositRequirement {
+  required: boolean;
+  percentage: number;
+  amount: number;
+  reason: string;
+}
+
 export default function CartPage() {
   const router = useRouter();
   const [mounted, setMounted] = useState(false);
   const { items, removeItem, updateQuantity, clearCart, getTotal, error } =
     useCartStore();
   const { user } = useAuthStore();
+  const [depositReq, setDepositReq] = useState<DepositRequirement | null>(null);
+  const [loadingDeposit, setLoadingDeposit] = useState(false);
 
   useEffect(() => {
     setMounted(true);
   }, []);
+
+  const total = getTotal();
+
+  // Fetch deposit requirement when total changes
+  useEffect(() => {
+    const fetchDepositReq = async () => {
+      if (!user || total === 0) {
+        // Fallback to 30% default if no user or empty cart
+        setDepositReq({
+          required: false,
+          percentage: 30,
+          amount: total * 0.3,
+          reason: "Default deposit calculation",
+        });
+        return;
+      }
+
+      setLoadingDeposit(true);
+      try {
+        const result = await apiClient.calculateDeposit(total);
+        setDepositReq(result);
+      } catch (error) {
+        console.error("Failed to calculate deposit:", error);
+        // Fallback to 30% default
+        setDepositReq({
+          required: false,
+          percentage: 30,
+          amount: total * 0.3,
+          reason: "Default deposit calculation",
+        });
+      } finally {
+        setLoadingDeposit(false);
+      }
+    };
+
+    fetchDepositReq();
+  }, [total, user]);
 
   // Prevent hydration mismatch
   if (!mounted) {
@@ -39,8 +86,8 @@ export default function CartPage() {
     );
   }
 
-  const total = getTotal();
-  const depositAmount = total * 0.3;
+  const depositAmount = depositReq?.amount || total * 0.3;
+  const depositPercentage = depositReq?.percentage || 30;
 
   const handleCheckout = () => {
     if (!user) {
@@ -151,7 +198,7 @@ export default function CartPage() {
               <span className="font-semibold">{formatCurrency(total)}</span>
             </div>
             <div className="flex justify-between">
-              <span>Deposit (30%)</span>
+              <span>Deposit ({depositPercentage}%)</span>
               <span className="font-semibold text-primary">
                 {formatCurrency(depositAmount)}
               </span>

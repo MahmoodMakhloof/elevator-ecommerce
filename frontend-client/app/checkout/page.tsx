@@ -105,33 +105,36 @@ export default function CheckoutPage() {
     setLoading(true);
     const toastId = toast.loading("Creating order…");
     try {
+      // Ensure paymentMethod is valid enum value
+      const validPaymentMethod: PaymentMethod = paymentMethod === "ONLINE" ? "ONLINE" : "CASH_ON_DELIVERY";
+      
       const response = await apiClient.createOrder({
         items: items.map((ci) => ({
           itemId: ci.item.id,
           quantity: ci.quantity,
         })),
-        paymentMethod,
+        paymentMethod: validPaymentMethod,
         shippingAddress: formData,
         billingAddress: formData,
         shippingCost: 0,
         depositAmount,
         depositPercentage: depositReq?.percentage || 30,
-        startPayment: paymentMethod === "ONLINE",
+        startPayment: validPaymentMethod === "ONLINE",
         billingData:
-          paymentMethod === "ONLINE"
+          validPaymentMethod === "ONLINE"
             ? {
-              firstName: formData.fullName.split(" ")[0] || "Customer",
-              lastName: formData.fullName.split(" ").slice(1).join(" ") || "",
-              email: formData.email,
-              phone: formData.phone,
-              address: formData.street,
-              city: formData.city,
-              apartment: "1",
-              floor: "1",
-              building: "1",
-              postalCode: formData.postalCode || "11511",
-              state: formData.governorate,
-            }
+                firstName: formData.fullName.split(" ")[0] || "Customer",
+                lastName: formData.fullName.split(" ").slice(1).join(" ") || "",
+                email: formData.email,
+                phone: formData.phone,
+                address: formData.street,
+                city: formData.city,
+                apartment: "1",
+                floor: "1",
+                building: "1",
+                postalCode: formData.postalCode || "11511",
+                state: formData.governorate,
+              }
             : undefined,
       });
 
