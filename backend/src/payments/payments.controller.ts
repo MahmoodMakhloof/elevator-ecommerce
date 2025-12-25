@@ -122,7 +122,20 @@ async paymobVerify(@Body() body: any) {
   async getAnalytics(@Query() query: { days?: string }) {
     try {
       const days = query.days ? parseInt(query.days) : 30;
+      
+      // Log query parameters
+      console.log(`[Payment Analytics] Requested days: ${days}`);
+      
       const analytics = await this.paymentsService.getPaymentAnalytics({ days });
+      
+      // Log analytics summary
+      console.log(`[Payment Analytics] Response:`, {
+        totalPayments: analytics?.overview?.totalPayments,
+        successfulPayments: analytics?.overview?.successfulPayments,
+        totalRevenue: analytics?.overview?.totalRevenue,
+        trendsCount: analytics?.trends?.length,
+        paymentMethodsCount: analytics?.paymentMethods?.length,
+      });
       
       // Ensure we always return a valid object structure
       if (!analytics || typeof analytics !== 'object') {

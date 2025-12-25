@@ -846,6 +846,9 @@ export class PaymentsService {
       params?.startDate || new Date(Date.now() - days * 24 * 60 * 60 * 1000);
     const endDate = params?.endDate || new Date();
 
+    // Log date range for debugging
+    this.logger.log(`Payment Analytics: Fetching payments from ${startDate.toISOString()} to ${endDate.toISOString()} (${days} days)`);
+
     // Get all payments in date range
     const payments = await this.prisma.payment.findMany({
       where: {
@@ -869,6 +872,8 @@ export class PaymentsService {
       orderBy: { createdAt: "desc" },
     });
 
+    this.logger.log(`Payment Analytics: Found ${payments.length} payments in date range`);
+
     // Get all deposits in date range
     const deposits = await this.prisma.deposit.findMany({
       where: {
@@ -878,6 +883,8 @@ export class PaymentsService {
         },
       },
     });
+
+    this.logger.log(`Payment Analytics: Found ${deposits.length} deposits in date range`);
 
     // Calculate overview metrics
     const successfulPayments = payments.filter((p) => p.status === "COMPLETED");
@@ -1016,7 +1023,7 @@ export class PaymentsService {
       customerEmail: p.order?.user?.email || "N/A",
     }));
 
-    return {
+    const result = {
       overview: {
         totalPayments: payments.length,
         successfulPayments: successfulPayments.length,
@@ -1046,5 +1053,9 @@ export class PaymentsService {
       paymentMethods,
       recentFailures,
     };
+
+    this.logger.log(`Payment Analytics: Returning analytics with ${result.overview.totalPayments} total payments, ${result.overview.successfulPayments} successful`);
+
+    return result;
   }
 }
