@@ -275,41 +275,49 @@ export default function CheckoutPage() {
                         </AlertDescription>
                       </Alert>
                     )}
-                    <RadioGroup
-                      value={paymentMethod}
-                      onValueChange={(value: PaymentMethod) =>
-                        setPaymentMethod(value)
-                      }
-                      className="grid gap-3 md:grid-cols-2"
-                      disabled={depositReq?.required}
-                    >
-                      <RadioGroupItem
-                        value="CASH_ON_DELIVERY"
-                        label="Cash on delivery"
-                        description={
-                          depositReq?.required
-                            ? "Not available for this order"
-                            : "Pay the full amount when shipment arrives."
+                    {depositReq?.required ? (
+                      // If deposit required, show only online payment option
+                      <div className="rounded-lg border-2 border-primary bg-primary/5 p-4">
+                        <div className="flex items-start gap-3">
+                          <div className="rounded-full bg-primary p-1">
+                            <svg className="h-4 w-4 text-primary-foreground" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                            </svg>
+                          </div>
+                          <div className="flex-1">
+                            <h4 className="font-semibold text-foreground">
+                              Pay {depositReq.percentage}% deposit now (Required)
+                            </h4>
+                            <p className="mt-1 text-sm text-muted-foreground">
+                              {depositReq.reason || `Deposit payment of ${formatCurrency(depositReq.amount)} is required for this order.`}
+                            </p>
+                            <p className="mt-2 text-sm font-medium text-primary">
+                              Deposit: {formatCurrency(depositReq.amount)} • Remaining on delivery: {formatCurrency(total - depositReq.amount)}
+                            </p>
+                          </div>
+                        </div>
+                      </div>
+                    ) : (
+                      // If no deposit required, show all payment options
+                      <RadioGroup
+                        value={paymentMethod}
+                        onValueChange={(value: PaymentMethod) =>
+                          setPaymentMethod(value)
                         }
-                        disabled={depositReq?.required}
-                      />
-                      <RadioGroupItem
-                        value="PAYMOB"
-                        label={
-                          depositReq?.required
-                            ? `Pay ${depositReq.percentage}% deposit now`
-                            : "Pay deposit online"
-                        }
-                        description={
-                          depositReq?.required
-                            ? `Required for orders ${depositReq.reason.includes("100,000")
-                              ? "over 100,000 EGP"
-                              : "of this value"
-                            }`
-                            : "Secure the order with card. Remaining on delivery."
-                        }
-                      />
-                    </RadioGroup>
+                        className="grid gap-3 md:grid-cols-2"
+                      >
+                        <RadioGroupItem
+                          value="CASH_ON_DELIVERY"
+                          label="Cash on delivery"
+                          description="Pay the full amount when shipment arrives."
+                        />
+                        <RadioGroupItem
+                          value="PAYMOB"
+                          label="Pay online"
+                          description="Pay securely with your credit/debit card."
+                        />
+                      </RadioGroup>
+                    )}
                   </>
                 )}
               </div>
