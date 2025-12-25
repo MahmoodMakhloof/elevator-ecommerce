@@ -71,6 +71,18 @@ export class PaymentsWebhookController {
       // Use the same dataToValidate for processing
       const callbackData = this.paymobService.processCallback(dataToValidate);
 
+      // Log the raw webhook data for debugging
+      this.logger.debug("Webhook callback data:", {
+        success: callbackData.success,
+        transactionId: callbackData.transactionId,
+        orderId: callbackData.orderId,
+        rawWebhookData: {
+          order: dataToValidate.order,
+          id: dataToValidate.id,
+          merchant_order_id: dataToValidate.merchant_order_id,
+        },
+      });
+
       if (!callbackData.orderId) {
         this.logger.warn("Missing order ID in webhook");
         return res.status(HttpStatus.BAD_REQUEST).json({
@@ -80,24 +92,34 @@ export class PaymentsWebhookController {
 
       // Build robust matching candidates for Paymob order / merchant order id
       const rawOrderId = String(callbackData.orderId);
+      const transactionId = String(callbackData.transactionId);
       const numericId = /^[0-9]+$/.test(rawOrderId)
         ? String(parseInt(rawOrderId, 10))
+        : undefined;
+      const numericTransactionId = /^[0-9]+$/.test(transactionId)
+        ? transactionId
         : undefined;
       const containsCandidate = rawOrderId
         .replace(/[^0-9A-Za-z-]/g, "")
         .slice(0, 64);
 
       this.logger.debug(
-        `Searching payment for orderId='${rawOrderId}', numericId=${numericId}, contains='${containsCandidate}'`
+        `Searching payment for orderId='${rawOrderId}', transactionId='${transactionId}', numericId=${numericId}`
       );
 
-      // Find payment by multiple heuristics: exact paymobOrderId, numeric paymob id,
-      // exact order.orderNumber, or contains match on order.orderNumber
+      // Find payment by multiple heuristics:
+      // 1. Paymob transaction ID (most reliable)
+      // 2. Paymob order ID (numeric)
+      // 3. Merchant order ID (orderNumber match)
       const payment = await this.prisma.payment.findFirst({
         where: {
           OR: [
-            { paymobOrderId: rawOrderId },
+            // Try transaction ID first (most reliable match)
+            ...(numericTransactionId ? [{ paymobTransactionId: numericTransactionId }] : []),
+            // Try Paymob order ID
             ...(numericId ? [{ paymobOrderId: numericId }] : []),
+            { paymobOrderId: rawOrderId },
+            // Try merchant order ID (orderNumber)
             { order: { orderNumber: rawOrderId } },
             { order: { orderNumber: { contains: containsCandidate } } },
           ],
@@ -107,8 +129,15 @@ export class PaymentsWebhookController {
 
       if (!payment) {
         this.logger.error(
-          `Payment not found for order: ${callbackData.orderId}`
+          `Payment not found for orderId='${callbackData.orderId}', transactionId='${callbackData.transactionId}'`
         );
+        this.logger.debug("Search criteria:", {
+          rawOrderId,
+          transactionId,
+          numericId,
+          numericTransactionId,
+          containsCandidate,
+        });
         return res.status(HttpStatus.NOT_FOUND).json({
           message: "Payment not found",
         });
