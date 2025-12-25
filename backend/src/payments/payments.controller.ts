@@ -123,9 +123,46 @@ async paymobVerify(@Body() body: any) {
     try {
       const days = query.days ? parseInt(query.days) : 30;
       const analytics = await this.paymentsService.getPaymentAnalytics({ days });
+      
+      // Ensure we always return a valid object structure
+      if (!analytics || typeof analytics !== 'object') {
+        console.error("Invalid analytics response:", analytics);
+        return {
+          overview: {
+            totalPayments: 0,
+            successfulPayments: 0,
+            failedPayments: 0,
+            pendingPayments: 0,
+            totalRevenue: 0,
+            successRate: 0,
+          },
+          deposits: {
+            totalDepositsRequired: 0,
+            depositsPaid: 0,
+            depositsExpired: 0,
+            depositsPending: 0,
+            depositConversionRate: 0,
+            averageDepositAmount: 0,
+            totalDepositRevenue: 0,
+          },
+          retries: {
+            totalRetries: 0,
+            successfulRetries: 0,
+            failedRetries: 0,
+            retrySuccessRate: 0,
+            averageRetriesPerOrder: 0,
+            ordersRequiringRetry: 0,
+          },
+          trends: [],
+          paymentMethods: [],
+          recentFailures: [],
+        };
+      }
+      
       return analytics;
     } catch (error) {
       console.error("Error in getAnalytics:", error);
+      console.error("Error stack:", error instanceof Error ? error.stack : 'No stack');
       throw error;
     }
   }

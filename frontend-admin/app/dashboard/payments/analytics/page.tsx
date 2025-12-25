@@ -103,11 +103,24 @@ export default function PaymentAnalyticsPage() {
     try {
       const response = await apiClient.getPaymentAnalytics(parseInt(timeRange));
       console.log("Payment analytics raw response:", response);
+      console.log("Response type:", typeof response);
+      console.log("Is array?", Array.isArray(response));
       
-      // Extract data - API client already extracts response.data
-      const data = response && typeof response === 'object' && !Array.isArray(response) 
-        ? response 
-        : {};
+      // Handle response - API client already extracts response.data
+      // Response should be the analytics object directly
+      let data: any = response;
+      
+      // If response doesn't have expected structure, try to extract it
+      if (!data || typeof data !== 'object' || Array.isArray(data)) {
+        console.warn("Unexpected response format, using empty object");
+        data = {};
+      }
+      
+      // Validate that data has at least one expected key
+      if (!data.overview && !data.deposits && !data.trends) {
+        console.warn("Response missing expected keys, using defaults");
+        data = {};
+      }
       
       console.log("Payment analytics extracted data:", data);
       

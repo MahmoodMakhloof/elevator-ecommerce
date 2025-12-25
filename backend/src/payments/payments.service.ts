@@ -856,8 +856,7 @@ export class PaymentsService {
       },
       include: {
         order: {
-          select: {
-            orderNumber: true,
+          include: {
             user: {
               select: {
                 email: true,
