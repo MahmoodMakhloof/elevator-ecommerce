@@ -224,10 +224,12 @@ export default function OrderDetailsPage() {
                   <h4 className="font-semibold text-yellow-900 dark:text-yellow-100">
                     {paymentStatus === "FAILED"
                       ? "Payment Failed - Retry Required"
-                      : "Deposit Payment Pending"}
+                      : deposit?.required
+                        ? "Deposit Payment Pending"
+                        : "Payment Pending"}
                   </h4>
                   <p className="text-sm text-yellow-700 dark:text-yellow-300 mt-1">
-                    {deposit?.required
+                    {deposit?.required && deposit?.amount
                       ? `Pay ${formatCurrency(
                           deposit.amount
                         )} deposit to reserve your order`
@@ -256,8 +258,15 @@ export default function OrderDetailsPage() {
               ) : (
                 <>
                   <CreditCard className="mr-2 h-4 w-4" />
-                  Pay {deposit?.required ? "Deposit" : "Now"} (
-                  {formatCurrency(deposit?.amount || order.total)})
+                  {deposit?.required && deposit?.amount ? (
+                    <>
+                      Pay Deposit ({formatCurrency(deposit.amount)})
+                    </>
+                  ) : (
+                    <>
+                      Pay Now ({formatCurrency(order.total)})
+                    </>
+                  )}
                 </>
               )}
             </Button>
