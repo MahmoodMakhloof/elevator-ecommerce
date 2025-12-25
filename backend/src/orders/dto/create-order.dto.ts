@@ -13,7 +13,7 @@ import { Type } from "class-transformer";
 // Define enum locally to avoid Prisma Client issues in Docker
 export enum PaymentMethodEnum {
   CASH_ON_DELIVERY = "CASH_ON_DELIVERY",
-  PAYMOB = "PAYMOB",
+  ONLINE = "ONLINE", // Online payment gateway (Paymob, Fawry, etc.)
 }
 
 class OrderItemDto {

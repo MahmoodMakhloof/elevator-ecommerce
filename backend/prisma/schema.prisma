@@ -38,7 +38,7 @@ enum PaymentMethod {
   BANK_TRANSFER
   MOBILE_WALLET
   CARD
-  PAYMOB
+  ONLINE // Online payment gateway (Paymob, Fawry, etc.)
 }
 
 // RFQ / Projects Enums
@@ -396,14 +396,14 @@ model Order {
   updatedAt             DateTime       @updatedAt
 
   // Relations
-  trader     TraderProfile? @relation(fields: [traderId], references: [id])
-  user       User           @relation(fields: [userId], references: [id])
-  orderItems OrderItem[]
-  assignments OrderAssignment[]
+  trader        TraderProfile?    @relation(fields: [traderId], references: [id])
+  user          User              @relation(fields: [userId], references: [id])
+  orderItems    OrderItem[]
+  assignments   OrderAssignment[]
   // Financial relations
-  payments   Payment[]
-  deposit    Deposit?
-  invoices   Invoice[]
+  payments      Payment[]
+  deposit       Deposit?
+  invoices      Invoice[]
   ledgerEntries LedgerEntry[]
 
   @@index([userId])
@@ -427,8 +427,8 @@ model OrderItem {
   createdAt             DateTime @default(now())
 
   // Relations
-  order   Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  item    Item? @relation(fields: [itemId], references: [id])
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  item  Item? @relation(fields: [itemId], references: [id])
 
   @@index([orderId])
   @@index([itemId])
@@ -675,13 +675,13 @@ model Item {
   updatedAt      DateTime @updatedAt
 
   // Relations
-  category         Category               @relation(fields: [categoryId], references: [id])
-  supplierListings SupplierListing[]
-  orderItems       OrderItem[]
-  bomItems         BillOfMaterialItem[]
-  assignments      OrderAssignment[]
-  reviews          Review[]
-  favorites        Favorite[]
+  category           Category             @relation(fields: [categoryId], references: [id])
+  supplierListings   SupplierListing[]
+  orderItems         OrderItem[]
+  bomItems           BillOfMaterialItem[]
+  assignments        OrderAssignment[]
+  reviews            Review[]
+  favorites          Favorite[]
   supplierOfferItems SupplierOfferItem[]
 
   @@index([categoryId])
@@ -691,21 +691,21 @@ model Item {
 
 // Supplier Listing Model (Partner app - suppliers create listings for items)
 model SupplierListing {
-  id           String        @id @default(uuid())
-  itemId       String
-  supplierId   String // traderId (FK to TraderProfile)
-  minPrice     Float // Hidden from clients
-  maxPrice     Float // Hidden from clients
-  stock        Int           @default(0)
-  reservedStock Int          @default(0) // Stock reserved for pending assignments
-  shippingCost Float         @default(0) // Per-item shipping cost
-  leadTimeDays Int           @default(0)
-  reliabilityScore Int       @default(80)
-  returnRate      Float     @default(0)
-  supplierScore   Float     @default(0)
-  status       ListingStatus @default(ACTIVE)
-  createdAt    DateTime      @default(now())
-  updatedAt    DateTime      @updatedAt
+  id               String        @id @default(uuid())
+  itemId           String
+  supplierId       String // traderId (FK to TraderProfile)
+  minPrice         Float // Hidden from clients
+  maxPrice         Float // Hidden from clients
+  stock            Int           @default(0)
+  reservedStock    Int           @default(0) // Stock reserved for pending assignments
+  shippingCost     Float         @default(0) // Per-item shipping cost
+  leadTimeDays     Int           @default(0)
+  reliabilityScore Int           @default(80)
+  returnRate       Float         @default(0)
+  supplierScore    Float         @default(0)
+  status           ListingStatus @default(ACTIVE)
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
 
   // Relations
   item     Item          @relation(fields: [itemId], references: [id], onDelete: Cascade)
@@ -737,15 +737,15 @@ model PricingRule {
 
 // System Settings Model (for admin-configurable values like commission rate)
 model SystemSetting {
-  id        String   @id @default(uuid())
-  key       String   @unique
-  value     String   @db.Text // JSON string or plain value
-  category  String   @default("general") // e.g., "pricing", "general", "payment"
-  label     String? // Human-readable label for admin UI
-  description String? @db.Text // Help text for admin
-  updatedBy String? // Admin user ID who last updated
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id          String   @id @default(uuid())
+  key         String   @unique
+  value       String   @db.Text // JSON string or plain value
+  category    String   @default("general") // e.g., "pricing", "general", "payment"
+  label       String? // Human-readable label for admin UI
+  description String?  @db.Text // Help text for admin
+  updatedBy   String? // Admin user ID who last updated
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
 
   @@index([category])
   @@map("system_settings")
@@ -753,18 +753,18 @@ model SystemSetting {
 
 // Order Assignment Tracking (for supplier timeout + fallback)
 model OrderAssignment {
-  id                String   @id @default(uuid())
-  orderId           String
-  itemId            String?
-  supplierId        String   // traderId
-  supplierScore     Float    @default(0)
-  attemptOrder      Int      @default(1) // 1st, 2nd, 3rd supplier
-  status            String   @default("PENDING") // PENDING, ACCEPTED, REJECTED, TIMEOUT
-  assignedAt        DateTime @default(now())
-  respondedAt       DateTime?
-  timeoutAt         DateTime // When timeout expires
-  createdAt         DateTime @default(now())
-  updatedAt         DateTime @updatedAt
+  id            String    @id @default(uuid())
+  orderId       String
+  itemId        String?
+  supplierId    String // traderId
+  supplierScore Float     @default(0)
+  attemptOrder  Int       @default(1) // 1st, 2nd, 3rd supplier
+  status        String    @default("PENDING") // PENDING, ACCEPTED, REJECTED, TIMEOUT
+  assignedAt    DateTime  @default(now())
+  respondedAt   DateTime?
+  timeoutAt     DateTime // When timeout expires
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
 
   // Relations
   order    Order         @relation(fields: [orderId], references: [id], onDelete: Cascade)
@@ -784,53 +784,53 @@ model OrderAssignment {
 
 // Payment Transaction Model (Paymob Integration)
 model Payment {
-  id                    String            @id @default(uuid())
-  
+  id String @id @default(uuid())
+
   // Order & User Relations
-  orderId               String
-  order                 Order             @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  userId                String
-  user                  User              @relation(fields: [userId], references: [id])
-  
+  orderId String
+  order   Order  @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  userId  String
+  user    User   @relation(fields: [userId], references: [id])
+
   // Payment Details
-  amount                Float             // Amount in EGP
-  currency              String            @default("EGP")
-  paymentType           String            @default("FULL") // FULL, DEPOSIT, REMAINING
-  paymentMethod         String?           // card, wallet, kiosk, valu, cash
-  
+  amount        Float // Amount in EGP
+  currency      String  @default("EGP")
+  paymentType   String  @default("FULL") // FULL, DEPOSIT, REMAINING
+  paymentMethod String? // card, wallet, kiosk, valu, cash
+
   // Paymob Integration Fields
-  paymobOrderId         String?           @unique // Paymob merchant order ID
-  paymobTransactionId   String?           @unique // Paymob transaction ID
-  paymobPaymentKey      String?           @db.Text // Payment token
-  paymobIframeUrl       String?           @db.Text
-  paymobIntegrationId   String?           // Integration ID used
-  
+  paymobOrderId       String? @unique // Paymob merchant order ID
+  paymobTransactionId String? @unique // Paymob transaction ID
+  paymobPaymentKey    String? @db.Text // Payment token
+  paymobIframeUrl     String? @db.Text
+  paymobIntegrationId String? // Integration ID used
+
   // Status & Validation
-  status                String            @default("PENDING") // PENDING, COMPLETED, FAILED, REFUNDED
-  hmacValidated         Boolean           @default(false)
-  idempotencyKey        String            @unique // Prevent duplicate charges
-  
+  status         String  @default("PENDING") // PENDING, COMPLETED, FAILED, REFUNDED
+  hmacValidated  Boolean @default(false)
+  idempotencyKey String  @unique // Prevent duplicate charges
+
   // Callback & Webhook Data
-  callbackReceived      Boolean           @default(false)
-  callbackData          Json?             // Raw Paymob callback
-  webhookReceived       Boolean           @default(false)
-  webhookData           Json?             // Raw Paymob webhook
-  
+  callbackReceived Boolean @default(false)
+  callbackData     Json? // Raw Paymob callback
+  webhookReceived  Boolean @default(false)
+  webhookData      Json? // Raw Paymob webhook
+
   // Metadata
-  errorMessage          String?           @db.Text
-  notes                 String?           @db.Text
-  
+  errorMessage String? @db.Text
+  notes        String? @db.Text
+
   // Timestamps
-  createdAt             DateTime          @default(now())
-  updatedAt             DateTime          @updatedAt
-  paidAt                DateTime?
-  failedAt              DateTime?
-  completedAt           DateTime?         // Payment completion timestamp
-  
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  paidAt      DateTime?
+  failedAt    DateTime?
+  completedAt DateTime? // Payment completion timestamp
+
   // Relations
-  ledgerEntries         LedgerEntry[]
-  invoices              Invoice[]
-  
+  ledgerEntries LedgerEntry[]
+  invoices      Invoice[]
+
   @@index([orderId])
   @@index([userId])
   @@index([status])
@@ -841,39 +841,39 @@ model Payment {
 
 // Deposit Management Model
 model Deposit {
-  id                    String            @id @default(uuid())
-  
+  id String @id @default(uuid())
+
   // Order & User Relations
-  orderId               String            @unique
-  order                 Order             @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  userId                String
-  user                  User              @relation(fields: [userId], references: [id])
-  
+  orderId String @unique
+  order   Order  @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  userId  String
+  user    User   @relation(fields: [userId], references: [id])
+
   // Deposit Configuration
-  required              Boolean           @default(false)
-  percentage            Float?            // e.g., 10, 15, 20, 30
-  amount                Float             // Calculated deposit amount
-  orderTotal            Float             // Total order value
-  
+  required   Boolean @default(false)
+  percentage Float? // e.g., 10, 15, 20, 30
+  amount     Float // Calculated deposit amount
+  orderTotal Float // Total order value
+
   // Payment Reference
-  paymentId             String?
-  paymobOrderId         String?
-  
+  paymentId     String?
+  paymobOrderId String?
+
   // Status & Expiry
-  status                String            @default("PENDING") // PENDING, PAID, EXPIRED, CANCELLED, WAIVED
-  expiresAt             DateTime?
-  paidAt                DateTime?
-  cancelledAt           DateTime?
-  
+  status      String    @default("PENDING") // PENDING, PAID, EXPIRED, CANCELLED, WAIVED
+  expiresAt   DateTime?
+  paidAt      DateTime?
+  cancelledAt DateTime?
+
   // Bypass Logic
-  bypassReason          String?           // "trusted_user", "small_order", "admin_override"
-  bypassedBy            String?           // Admin user ID
-  
+  bypassReason String? // "trusted_user", "small_order", "admin_override"
+  bypassedBy   String? // Admin user ID
+
   // Metadata
-  notes                 String?           @db.Text
-  createdAt             DateTime          @default(now())
-  updatedAt             DateTime          @updatedAt
-  
+  notes     String?  @db.Text
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
   @@index([userId])
   @@index([status])
   @@index([expiresAt])
@@ -882,51 +882,51 @@ model Deposit {
 
 // Invoice Model (Basic - Client Invoices)
 model Invoice {
-  id                    String            @id @default(uuid())
-  
+  id String @id @default(uuid())
+
   // Invoice Identification
-  invoiceNumber         String            @unique // INV-2025-001234
-  invoiceType           String            @default("CLIENT") // CLIENT, SUPPLIER_INTERNAL, COMMISSION
-  
+  invoiceNumber String @unique // INV-2025-001234
+  invoiceType   String @default("CLIENT") // CLIENT, SUPPLIER_INTERNAL, COMMISSION
+
   // Relations
-  orderId               String
-  order                 Order             @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  userId                String?
-  user                  User?             @relation(fields: [userId], references: [id])
-  paymentId             String?
-  payment               Payment?          @relation(fields: [paymentId], references: [id])
-  
+  orderId   String
+  order     Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id])
+  paymentId String?
+  payment   Payment? @relation(fields: [paymentId], references: [id])
+
   // Invoice Amounts
-  subtotal              Float
-  platformFee           Float             @default(0) // Platform commission
-  vatAmount             Float             @default(0)
-  vatPercentage         Float             @default(14) // Egypt VAT
-  total                 Float
-  
+  subtotal      Float
+  platformFee   Float @default(0) // Platform commission
+  vatAmount     Float @default(0)
+  vatPercentage Float @default(14) // Egypt VAT
+  total         Float
+
   // Invoice Items (JSON for immutability)
-  items                 Json              // Array of invoice line items
-  
+  items Json // Array of invoice line items
+
   // Client Details
-  clientName            String?
-  clientPhone           String?
-  clientAddress         String?           @db.Text
-  
+  clientName    String?
+  clientPhone   String?
+  clientAddress String? @db.Text
+
   // PDF & Export
-  pdfUrl                String?           @db.Text
-  pdfGeneratedAt        DateTime?
-  htmlContent           String?           @db.LongText
-  
+  pdfUrl         String?   @db.Text
+  pdfGeneratedAt DateTime?
+  htmlContent    String?   @db.LongText
+
   // Status
-  status                String            @default("DRAFT") // DRAFT, ISSUED, PAID, CANCELLED
-  issuedAt              DateTime?
-  paidAt                DateTime?
-  dueDate               DateTime?
-  
+  status   String    @default("DRAFT") // DRAFT, ISSUED, PAID, CANCELLED
+  issuedAt DateTime?
+  paidAt   DateTime?
+  dueDate  DateTime?
+
   // Metadata
-  notes                 String?           @db.Text
-  createdAt             DateTime          @default(now())
-  updatedAt             DateTime          @updatedAt
-  
+  notes     String?  @db.Text
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
   @@index([orderId])
   @@index([userId])
   @@index([invoiceType])
@@ -937,44 +937,44 @@ model Invoice {
 
 // Ledger Entry Model (Audit Trail)
 model LedgerEntry {
-  id                    String            @id @default(uuid())
-  
+  id String @id @default(uuid())
+
   // Entry Classification
-  entryType             String            // PAYMENT_RECEIVED, DEPOSIT_PAID, REFUND_ISSUED, etc.
-  description           String            @db.Text
-  
+  entryType   String // PAYMENT_RECEIVED, DEPOSIT_PAID, REFUND_ISSUED, etc.
+  description String @db.Text
+
   // Financial Impact
-  amount                Float
-  currency              String            @default("EGP")
-  direction             String            // CREDIT (money in), DEBIT (money out)
-  
+  amount    Float
+  currency  String @default("EGP")
+  direction String // CREDIT (money in), DEBIT (money out)
+
   // Balance Tracking
-  balanceBefore         Float             @default(0)
-  balanceAfter          Float             @default(0)
-  
+  balanceBefore Float @default(0)
+  balanceAfter  Float @default(0)
+
   // Relations
-  orderId               String?
-  order                 Order?            @relation(fields: [orderId], references: [id])
-  userId                String?
-  user                  User?             @relation(fields: [userId], references: [id])
-  paymentId             String?
-  payment               Payment?          @relation(fields: [paymentId], references: [id])
-  
+  orderId   String?
+  order     Order?   @relation(fields: [orderId], references: [id])
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id])
+  paymentId String?
+  payment   Payment? @relation(fields: [paymentId], references: [id])
+
   // Reference & Traceability
-  transactionRef        String?           // External ref (Paymob txn ID, etc.)
-  relatedEntityId       String?           // Generic relation to other entities
-  relatedEntityType     String?           // "deposit", "invoice", etc.
-  
+  transactionRef    String? // External ref (Paymob txn ID, etc.)
+  relatedEntityId   String? // Generic relation to other entities
+  relatedEntityType String? // "deposit", "invoice", etc.
+
   // Tamper-Proof
-  checksum              String            // SHA256 hash
-  
+  checksum String // SHA256 hash
+
   // Audit Trail
-  createdBy             String?           // User/Admin who triggered
-  metadata              Json?             // Additional context
-  
+  createdBy String? // User/Admin who triggered
+  metadata  Json? // Additional context
+
   // Timestamps
-  createdAt             DateTime          @default(now())
-  
+  createdAt DateTime @default(now())
+
   @@index([orderId])
   @@index([userId])
   @@index([paymentId])
@@ -988,22 +988,22 @@ model LedgerEntry {
 // ============================================
 
 model Service {
-  id                String   @id @default(cuid())
-  title             String
-  slug              String   @unique
-  description       String   @db.LongText
-  shortDescription  String?
-  icon              String?
-  image             String?
-  order             Int      @default(0)
-  isActive          Boolean  @default(true)
-  seoTitle          String?
-  seoDescription    String?
-  seoKeywords       String?
-  seoImage          String?
-  createdAt         DateTime @default(now())
-  updatedAt         DateTime @updatedAt
-  
+  id               String   @id @default(cuid())
+  title            String
+  slug             String   @unique
+  description      String   @db.LongText
+  shortDescription String?
+  icon             String?
+  image            String?
+  order            Int      @default(0)
+  isActive         Boolean  @default(true)
+  seoTitle         String?
+  seoDescription   String?
+  seoKeywords      String?
+  seoImage         String?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
   @@index([slug])
   @@index([isActive])
   @@index([order])
@@ -1011,22 +1011,22 @@ model Service {
 }
 
 model LiftType {
-  id                String   @id @default(cuid())
-  title             String
-  slug              String   @unique
-  description       String   @db.LongText
-  shortDescription  String?
-  icon              String?
-  image             String?
-  order             Int      @default(0)
-  isActive          Boolean  @default(true)
-  seoTitle          String?
-  seoDescription    String?
-  seoKeywords       String?
-  seoImage          String?
-  createdAt         DateTime @default(now())
-  updatedAt         DateTime @updatedAt
-  
+  id               String   @id @default(cuid())
+  title            String
+  slug             String   @unique
+  description      String   @db.LongText
+  shortDescription String?
+  icon             String?
+  image            String?
+  order            Int      @default(0)
+  isActive         Boolean  @default(true)
+  seoTitle         String?
+  seoDescription   String?
+  seoKeywords      String?
+  seoImage         String?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
   @@index([slug])
   @@index([isActive])
   @@index([order])
@@ -1034,25 +1034,25 @@ model LiftType {
 }
 
 model PortfolioProject {
-  id                String   @id @default(cuid())
-  title             String
-  slug              String   @unique
-  description       String   @db.LongText
-  shortDescription  String?
-  location          String?
-  image             String?
-  gallery           Json?
-  elevatorType      String?
-  details           Json?
-  order             Int      @default(0)
-  isActive          Boolean  @default(true)
-  seoTitle          String?
-  seoDescription    String?
-  seoKeywords       String?
-  seoImage          String?
-  createdAt         DateTime @default(now())
-  updatedAt         DateTime @updatedAt
-  
+  id               String   @id @default(cuid())
+  title            String
+  slug             String   @unique
+  description      String   @db.LongText
+  shortDescription String?
+  location         String?
+  image            String?
+  gallery          Json?
+  elevatorType     String?
+  details          Json?
+  order            Int      @default(0)
+  isActive         Boolean  @default(true)
+  seoTitle         String?
+  seoDescription   String?
+  seoKeywords      String?
+  seoImage         String?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
   @@index([slug])
   @@index([isActive])
   @@index([order])
@@ -1060,23 +1060,23 @@ model PortfolioProject {
 }
 
 model BlogPost {
-  id                String   @id @default(cuid())
-  title             String
-  slug              String   @unique
-  content           String   @db.LongText
-  excerpt           String?
-  featuredImage     String?
-  author            String?
-  tags              Json?
-  published         Boolean  @default(false)
-  publishedAt       DateTime?
-  order             Int      @default(0)
-  seoTitle          String?
-  seoDescription    String?
-  seoKeywords       String?
-  createdAt         DateTime @default(now())
-  updatedAt         DateTime @updatedAt
-  
+  id             String    @id @default(cuid())
+  title          String
+  slug           String    @unique
+  content        String    @db.LongText
+  excerpt        String?
+  featuredImage  String?
+  author         String?
+  tags           Json?
+  published      Boolean   @default(false)
+  publishedAt    DateTime?
+  order          Int       @default(0)
+  seoTitle       String?
+  seoDescription String?
+  seoKeywords    String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
   @@index([slug])
   @@index([published])
   @@index([publishedAt])
@@ -1084,73 +1084,70 @@ model BlogPost {
 }
 
 model Client {
-  id                String   @id @default(cuid())
-  name              String
-  logo              String?
-  website           String?
-  order             Int      @default(0)
-  isActive          Boolean  @default(true)
-  createdAt         DateTime @default(now())
-  updatedAt         DateTime @updatedAt
-  
+  id        String   @id @default(cuid())
+  name      String
+  logo      String?
+  website   String?
+  order     Int      @default(0)
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
   @@index([isActive])
   @@index([order])
   @@map("clients")
 }
 
 model CompanySetting {
-  id                String   @id @default(cuid())
-  key               String   @unique
-  value             String?  @db.LongText
-  createdAt         DateTime @default(now())
-  updatedAt         DateTime @updatedAt
-  
+  id        String   @id @default(cuid())
+  key       String   @unique
+  value     String?  @db.LongText
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
   @@index([key])
   @@map("company_settings")
 }
 
 model HeroSection {
-  id                String   @id @default(cuid())
-  slogan            String
-  description       String?
-  bannerImage       String?
-  ctaText           String?
-  ctaUrl            String?
-  isActive          Boolean  @default(true)
-  createdAt         DateTime @default(now())
-  updatedAt         DateTime @updatedAt
-  
+  id          String   @id @default(cuid())
+  slogan      String
+  description String?
+  bannerImage String?
+  ctaText     String?
+  ctaUrl      String?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
   @@map("hero_section")
 }
 
 model MarketplaceSetting {
-  id                        String   @id @default(cuid())
-  featuredProductsIds       Json?
-  bestSellerCategoryId      String?
-  newArrivalsCount          Int      @default(6)
-  showMarketplaceSection    Boolean  @default(true)
-  marketplaceCta            String?
-  createdAt                 DateTime @default(now())
-  updatedAt                 DateTime @updatedAt
-  
+  id                     String   @id @default(cuid())
+  featuredProductsIds    Json?
+  bestSellerCategoryId   String?
+  newArrivalsCount       Int      @default(6)
+  showMarketplaceSection Boolean  @default(true)
+  marketplaceCta         String?
+  createdAt              DateTime @default(now())
+  updatedAt              DateTime @updatedAt
+
   @@map("marketplace_settings")
 }
 
 model FAQ {
-  id                String   @id @default(cuid())
-  question          String
-  answer            String   @db.LongText
-  category          String?
-  order             Int      @default(0)
-  isActive          Boolean  @default(true)
-  createdAt         DateTime @default(now())
-  updatedAt         DateTime @updatedAt
-  
+  id        String   @id @default(cuid())
+  question  String
+  answer    String   @db.LongText
+  category  String?
+  order     Int      @default(0)
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
   @@index([category])
   @@index([isActive])
   @@index([order])
   @@map("faqs")
 }
-
-
-

@@ -35,6 +35,8 @@ export default function OrderDetailsPage() {
     setLoading(true);
     try {
       const data = await apiClient.getOrder(id);
+      console.log("Order data:", data);
+      console.log("Order items:", (data as any)?.orderItems);
       setOrder(data);
     } catch (error) {
       console.error("Error loading order:", error);
@@ -341,31 +343,51 @@ export default function OrderDetailsPage() {
           <CardTitle>Order Items</CardTitle>
         </CardHeader>
         <CardContent>
-          <div className="space-y-4">
-            {order.items?.map((item) => (
-              <div
-                key={item.id}
-                className="flex items-center justify-between border-b pb-4 last:border-0"
-              >
-                <div>
-                  <p className="font-medium">{item.product?.name}</p>
-                  <p className="text-sm text-muted-foreground">
-                    Quantity: {item.quantity} ×{" "}
-                    {new Intl.NumberFormat("ar-EG", {
-                      style: "currency",
-                      currency: "EGP",
-                    }).format(item.price || 0)}
-                  </p>
+          {((order as any).orderItems && (order as any).orderItems.length > 0) ||
+          (order.items && order.items.length > 0) ? (
+            <div className="space-y-4">
+              {((order as any).orderItems || order.items || []).map((item: any) => (
+                <div
+                  key={item.id}
+                  className="flex items-center justify-between border-b pb-4 last:border-0"
+                >
+                  <div className="flex-1">
+                    <p className="font-medium">
+                      {item.item?.name ||
+                        item.product?.name ||
+                        "Unknown Item"}
+                    </p>
+                    <p className="text-sm text-muted-foreground">
+                      Quantity: {item.quantity} ×{" "}
+                      {new Intl.NumberFormat("ar-EG", {
+                        style: "currency",
+                        currency: "EGP",
+                      }).format(item.price || 0)}
+                    </p>
+                    {item.item?.category && (
+                      <p className="text-xs text-muted-foreground">
+                        Category: {item.item.category.name}
+                      </p>
+                    )}
+                  </div>
+                  <div className="text-right">
+                    <p className="font-bold">
+                      {new Intl.NumberFormat("ar-EG", {
+                        style: "currency",
+                        currency: "EGP",
+                      }).format(
+                        item.subtotal || item.price * item.quantity || 0
+                      )}
+                    </p>
+                  </div>
                 </div>
-                <p className="font-bold">
-                  {new Intl.NumberFormat("ar-EG", {
-                    style: "currency",
-                    currency: "EGP",
-                  }).format(item.subtotal || 0)}
-                </p>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          ) : (
+            <p className="text-muted-foreground text-center py-8">
+              No items found in this order
+            </p>
+          )}
         </CardContent>
       </Card>
     </div>

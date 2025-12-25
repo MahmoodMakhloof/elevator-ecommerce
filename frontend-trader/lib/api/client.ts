@@ -201,6 +201,18 @@ class ApiClient {
   }
 
   async updateOrderStatus(id: string, status: string) {
+    const response = await this.client.patch(`/orders/${id}/status`, { status });
+    return response.data;
+  }
+
+  async confirmCashPayment(orderId: string, amount: number) {
+    const response = await this.client.post(`/payments/confirm-cash/${orderId}`, {
+      amount,
+    });
+    return response.data;
+  }
+
+  async updateOrderStatus(id: string, status: string) {
     const response = await this.client.patch(`/orders/${id}/status`, {
       status,
     });

@@ -19,7 +19,10 @@ import {
     CheckCircle2,
     Clock,
     Calendar,
-    DollarSign
+    DollarSign,
+    Printer,
+    Download,
+    CreditCard
 } from "lucide-react";
 import { formatCurrency } from "@/lib/utils";
 
@@ -34,6 +37,15 @@ interface OrderItem {
         brand?: string;
         images?: string[];
     };
+}
+
+interface Payment {
+    id: string;
+    amount: number;
+    status: string;
+    paymentType: string;
+    paymentMethod: string;
+    createdAt: string;
 }
 
 interface Order {
@@ -51,6 +63,12 @@ interface Order {
         phone?: string;
     };
     orderItems: OrderItem[];
+    payments?: Payment[];
+    deposit?: {
+        amount: number;
+        status: string;
+        required: boolean;
+    } | null;
 }
 
 const statusColors: Record<string, string> = {
@@ -101,6 +119,148 @@ export default function OrderDetailsPage() {
         }
     };
 
+    const handleConfirmCashPayment = async () => {
+        if (!order) return;
+        
+        const totalPaid = order.payments?.reduce((sum, p) => sum + (p.status === "COMPLETED" ? p.amount : 0), 0) || 0;
+        const remaining = order.total - totalPaid;
+
+        if (remaining <= 0) {
+            toast.error("الطلب مدفوع بالكامل بالفعل");
+            return;
+        }
+
+        if (!confirm(`هل تريد تأكيد استلام ${formatCurrency(remaining)} نقداً من العميل؟`)) {
+            return;
+        }
+
+        try {
+            setUpdating(true);
+            await apiClient.confirmCashPayment(order.id, remaining);
+            toast.success("تم تأكيد استلام الدفع النقدي بنجاح");
+            fetchOrder();
+        } catch (error: any) {
+            console.error("Error confirming cash payment:", error);
+            toast.error(error?.response?.data?.message || "فشل تأكيد استلام الدفع");
+        } finally {
+            setUpdating(false);
+        }
+    };
+
+    const handlePrint = () => {
+        window.print();
+    };
+
+    const handleExport = () => {
+        if (!order) return;
+        
+        const content = generateOrderPrintContent(order);
+        const printWindow = window.open("", "_blank");
+        if (printWindow) {
+            printWindow.document.write(content);
+            printWindow.document.close();
+            printWindow.print();
+        }
+    };
+
+    const generateOrderPrintContent = (order: Order) => {
+        const shipping = typeof order.shippingAddress === 'string'
+            ? JSON.parse(order.shippingAddress)
+            : order.shippingAddress;
+        
+        const totalPaid = order.payments?.reduce((sum, p) => sum + (p.status === "COMPLETED" ? p.amount : 0), 0) || 0;
+        const remaining = order.total - totalPaid;
+
+        // Helper function to format currency in print content
+        const formatCurrencyPrint = (amount: number) => {
+            return new Intl.NumberFormat("ar-EG", {
+                style: "currency",
+                currency: "EGP",
+            }).format(amount);
+        };
+
+        return `
+<!DOCTYPE html>
+<html dir="rtl" lang="ar">
+<head>
+    <meta charset="UTF-8">
+    <title>طلب ${order.orderNumber}</title>
+    <style>
+        body { font-family: Arial, sans-serif; padding: 20px; direction: rtl; }
+        .header { text-align: center; margin-bottom: 30px; border-bottom: 2px solid #000; padding-bottom: 20px; }
+        .section { margin-bottom: 25px; }
+        .section-title { font-weight: bold; font-size: 18px; margin-bottom: 10px; border-bottom: 1px solid #ccc; padding-bottom: 5px; }
+        .info-row { display: flex; justify-content: space-between; margin-bottom: 8px; }
+        .items-table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+        .items-table th, .items-table td { border: 1px solid #ddd; padding: 8px; text-align: right; }
+        .items-table th { background-color: #f2f2f2; }
+        .total-row { font-weight: bold; font-size: 16px; }
+        @media print { .no-print { display: none; } }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>تفاصيل الطلب</h1>
+        <p>رقم الطلب: ${order.orderNumber}</p>
+        <p>التاريخ: ${new Date(order.createdAt).toLocaleString("ar-EG")}</p>
+    </div>
+
+    <div class="section">
+        <div class="section-title">معلومات العميل</div>
+        <div class="info-row"><span>الاسم:</span><span>${order.user.name}</span></div>
+        <div class="info-row"><span>البريد الإلكتروني:</span><span>${order.user.email}</span></div>
+        <div class="info-row"><span>رقم الهاتف:</span><span>${order.user.phone || shipping?.phone || "غير متوفر"}</span></div>
+    </div>
+
+    <div class="section">
+        <div class="section-title">عنوان الشحن</div>
+        <div>${shipping?.fullName || ""}</div>
+        <div>${shipping?.street || ""}, ${shipping?.city || ""}, ${shipping?.governorate || ""}</div>
+    </div>
+
+    <div class="section">
+        <div class="section-title">المنتجات</div>
+        <table class="items-table">
+            <thead>
+                <tr>
+                    <th>المنتج</th>
+                    <th>الكمية</th>
+                    <th>السعر</th>
+                    <th>الإجمالي</th>
+                </tr>
+            </thead>
+            <tbody>
+                ${order.orderItems.map(item => `
+                    <tr>
+                        <td>${item.item?.name || "منتج"}</td>
+                        <td>${item.quantity}</td>
+                        <td>${formatCurrencyPrint(item.price)}</td>
+                        <td>${formatCurrencyPrint(item.subtotal)}</td>
+                    </tr>
+                `).join("")}
+                                <tr class="total-row">
+                    <td colspan="3">الإجمالي الكلي</td>
+                    <td>${formatCurrencyPrint(order.total)}</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <div class="section">
+        <div class="section-title">معلومات الدفع</div>
+        <div class="info-row"><span>وسيلة الدفع:</span><span>${order.paymentMethod}</span></div>
+        <div class="info-row"><span>حالة الدفع:</span><span>${order.paymentStatus}</span></div>
+        <div class="info-row"><span>المبلغ المدفوع:</span><span>${formatCurrencyPrint(totalPaid)}</span></div>
+        <div class="info-row"><span>المبلغ المتبقي:</span><span>${formatCurrencyPrint(remaining)}</span></div>
+        ${order.deposit ? `
+            <div class="info-row"><span>العربون:</span><span>${formatCurrencyPrint(order.deposit.amount)}</span></div>
+        ` : ""}
+    </div>
+</body>
+</html>
+        `;
+    };
+
     if (loading) {
         return (
             <div className="flex items-center justify-center min-h-[400px]">
@@ -149,6 +309,26 @@ export default function OrderDetailsPage() {
                     </div>
                 </div>
                 <div className="flex items-center gap-2">
+                    <div className="flex gap-2 no-print">
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={handlePrint}
+                            disabled={updating}
+                        >
+                            <Printer className="h-4 w-4 mr-2" />
+                            طباعة
+                        </Button>
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={handleExport}
+                            disabled={updating}
+                        >
+                            <Download className="h-4 w-4 mr-2" />
+                            تصدير
+                        </Button>
+                    </div>
                     <Badge className={`${statusColors[order.status]} text-white px-3 py-1`}>
                         {order.status}
                     </Badge>
@@ -316,7 +496,7 @@ export default function OrderDetailsPage() {
                         <CardHeader>
                             <CardTitle className="text-lg flex items-center gap-2">
                                 <DollarSign className="h-5 w-5 text-primary" />
-                                الدفع
+                                معلومات الدفع
                             </CardTitle>
                         </CardHeader>
                         <CardContent className="space-y-3">
@@ -333,6 +513,60 @@ export default function OrderDetailsPage() {
                                     {order.paymentStatus}
                                 </Badge>
                             </div>
+                            <div className="border-t pt-3 space-y-2">
+                                {(() => {
+                                    const totalPaid = order.payments?.reduce((sum, p) => sum + (p.status === "COMPLETED" ? p.amount : 0), 0) || 0;
+                                    const remaining = order.total - totalPaid;
+                                    return (
+                                        <>
+                                            <div className="flex justify-between items-center">
+                                                <span className="text-sm font-medium">إجمالي الطلب:</span>
+                                                <span className="text-sm font-bold">{formatCurrency(order.total)}</span>
+                                            </div>
+                                            <div className="flex justify-between items-center text-green-600">
+                                                <span className="text-sm font-medium">المدفوع:</span>
+                                                <span className="text-sm font-bold">{formatCurrency(totalPaid)}</span>
+                                            </div>
+                                            {remaining > 0 && (
+                                                <div className="flex justify-between items-center text-orange-600">
+                                                    <span className="text-sm font-medium">الباقي:</span>
+                                                    <span className="text-sm font-bold">{formatCurrency(remaining)}</span>
+                                                </div>
+                                            )}
+                                            {order.deposit && order.deposit.required && (
+                                                <div className="flex justify-between items-center text-sm text-muted-foreground">
+                                                    <span>العربون:</span>
+                                                    <span>{formatCurrency(order.deposit.amount)}</span>
+                                                </div>
+                                            )}
+                                        </>
+                                    );
+                                })()}
+                            </div>
+                            {(() => {
+                                const totalPaid = order.payments?.reduce((sum, p) => sum + (p.status === "COMPLETED" ? p.amount : 0), 0) || 0;
+                                const remaining = order.total - totalPaid;
+                                // All orders are Cash on Delivery, so always show button if there's remaining amount and order is shipped
+                                const needsPayment = remaining > 0 && (order.status === "SHIPPED" || order.status === "CONFIRMED");
+                                
+                                if (needsPayment) {
+                                    return (
+                                        <Button
+                                            onClick={handleConfirmCashPayment}
+                                            disabled={updating}
+                                            className="w-full mt-4 bg-green-600 hover:bg-green-700"
+                                        >
+                                            {updating ? (
+                                                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                                            ) : (
+                                                <CreditCard className="h-4 w-4 mr-2" />
+                                            )}
+                                            تأكيد استلام {formatCurrency(remaining)} نقداً
+                                        </Button>
+                                    );
+                                }
+                                return null;
+                            })()}
                         </CardContent>
                     </Card>
                 </div>

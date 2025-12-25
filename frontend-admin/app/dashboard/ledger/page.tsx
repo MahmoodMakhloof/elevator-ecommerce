@@ -117,8 +117,7 @@ export default function LedgerPage() {
 
   const getEntryTypeBadge = (entryType: string) => {
     const colors: Record<string, string> = {
-      PAYMENT_RECEIVED: "bg-green-500",
-      DEPOSIT_PAID: "bg-blue-500",
+      PAYMENT_RECEIVED: "bg-green-600",
       COMMISSION_DEDUCTED: "bg-orange-500",
       REFUND: "bg-red-500",
     };
@@ -127,9 +126,17 @@ export default function LedgerPage() {
 
   const getDirectionBadge = (direction: string) => {
     if (direction === "IN") {
-      return <Badge className="bg-green-500">Credit</Badge>;
+      return <Badge className="bg-green-600">Credit</Badge>;
     }
-    return <Badge className="bg-red-500">Debit</Badge>;
+    return <Badge className="bg-red-600">Debit</Badge>;
+  };
+
+  const formatEntryType = (entryType: string) => {
+    // Format entry type for display
+    return entryType
+      .replace(/_/g, " ")
+      .toLowerCase()
+      .replace(/\b\w/g, (l) => l.toUpperCase());
   };
 
   if (loading) {
@@ -208,7 +215,22 @@ export default function LedgerPage() {
       {/* Filters */}
       <Card className="border-2 shadow-lg">
         <CardHeader>
-          <CardTitle>Filters</CardTitle>
+          <div className="flex items-center justify-between">
+            <CardTitle>Filters & Search</CardTitle>
+            {(searchQuery || entryTypeFilter !== "all" || directionFilter !== "all") && (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  setSearchQuery("");
+                  setEntryTypeFilter("all");
+                  setDirectionFilter("all");
+                }}
+              >
+                Clear Filters
+              </Button>
+            )}
+          </div>
         </CardHeader>
         <CardContent>
           <div className="grid gap-4 md:grid-cols-3">
@@ -229,7 +251,6 @@ export default function LedgerPage() {
               <SelectContent>
                 <SelectItem value="all">All Types</SelectItem>
                 <SelectItem value="PAYMENT_RECEIVED">Payment Received</SelectItem>
-                <SelectItem value="DEPOSIT_PAID">Deposit Paid</SelectItem>
                 <SelectItem value="COMMISSION_DEDUCTED">Commission Deducted</SelectItem>
                 <SelectItem value="REFUND">Refund</SelectItem>
               </SelectContent>
@@ -254,9 +275,14 @@ export default function LedgerPage() {
         <CardHeader>
           <div className="flex items-center justify-between">
             <div>
-              <CardTitle>Ledger Entries</CardTitle>
+              <CardTitle>Transaction History</CardTitle>
               <CardDescription>
                 Showing {filteredEntries.length} of {entries.length} entries
+                {(searchQuery || entryTypeFilter !== "all" || directionFilter !== "all") && (
+                  <span className="ml-2 text-xs">
+                    (filtered)
+                  </span>
+                )}
               </CardDescription>
             </div>
             <Button onClick={loadLedgerEntries} variant="outline" size="sm">
@@ -266,79 +292,96 @@ export default function LedgerPage() {
           </div>
         </CardHeader>
         <CardContent>
-          <div className="overflow-x-auto">
+          <div className="overflow-x-auto rounded-md border">
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Date</TableHead>
-                  <TableHead>Type</TableHead>
-                  <TableHead>Description</TableHead>
-                  <TableHead>Direction</TableHead>
-                  <TableHead>Amount</TableHead>
-                  <TableHead>Balance Before</TableHead>
-                  <TableHead>Balance After</TableHead>
-                  <TableHead>User</TableHead>
-                  <TableHead>Order</TableHead>
+                  <TableHead className="min-w-[150px]">Date & Time</TableHead>
+                  <TableHead className="min-w-[120px]">Type</TableHead>
+                  <TableHead className="min-w-[200px]">Description</TableHead>
+                  <TableHead className="min-w-[100px]">Direction</TableHead>
+                  <TableHead className="text-right min-w-[120px]">Amount</TableHead>
+                  <TableHead className="text-right min-w-[130px]">Balance Before</TableHead>
+                  <TableHead className="text-right min-w-[130px]">Balance After</TableHead>
+                  <TableHead className="min-w-[150px]">User</TableHead>
+                  <TableHead className="min-w-[150px]">Order</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {filteredEntries.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={9} className="text-center py-8 text-muted-foreground">
-                      No ledger entries found
+                    <TableCell colSpan={9} className="text-center py-12 text-muted-foreground">
+                      <div className="flex flex-col items-center gap-2">
+                        <BookOpen className="h-12 w-12 text-muted-foreground/50" />
+                        <p className="font-medium">No ledger entries found</p>
+                        {(searchQuery || entryTypeFilter !== "all" || directionFilter !== "all") && (
+                          <p className="text-sm">
+                            Try adjusting your filters or search terms
+                          </p>
+                        )}
+                      </div>
                     </TableCell>
                   </TableRow>
                 ) : (
                   filteredEntries.map((entry) => (
-                    <TableRow key={entry.id}>
-                      <TableCell>
-                        {new Date(entry.createdAt).toLocaleString()}
+                    <TableRow key={entry.id} className="hover:bg-muted/50">
+                      <TableCell className="font-mono text-xs">
+                        <div>{new Date(entry.createdAt).toLocaleDateString()}</div>
+                        <div className="text-muted-foreground">
+                          {new Date(entry.createdAt).toLocaleTimeString()}
+                        </div>
                       </TableCell>
                       <TableCell>
                         <Badge className={getEntryTypeBadge(entry.entryType)}>
-                          {entry.entryType.replace(/_/g, " ")}
+                          {formatEntryType(entry.entryType)}
                         </Badge>
                       </TableCell>
-                      <TableCell className="max-w-xs truncate">
-                        {entry.description}
+                      <TableCell className="max-w-xs">
+                        <div className="truncate" title={entry.description}>
+                          {entry.description}
+                        </div>
                       </TableCell>
                       <TableCell>{getDirectionBadge(entry.direction)}</TableCell>
                       <TableCell
-                        className={
+                        className={`text-right font-semibold ${
                           entry.direction === "IN"
-                            ? "text-green-600 font-semibold"
-                            : "text-red-600 font-semibold"
-                        }
+                            ? "text-green-600"
+                            : "text-red-600"
+                        }`}
                       >
                         {entry.direction === "IN" ? "+" : "-"}
                         {formatCurrency(entry.amount)}
                       </TableCell>
-                      <TableCell>{formatCurrency(entry.balanceBefore)}</TableCell>
-                      <TableCell className="font-semibold">
+                      <TableCell className="text-right text-muted-foreground">
+                        {formatCurrency(entry.balanceBefore)}
+                      </TableCell>
+                      <TableCell className="text-right font-semibold text-primary">
                         {formatCurrency(entry.balanceAfter)}
                       </TableCell>
                       <TableCell>
                         {entry.user ? (
                           <div className="text-sm">
                             <div className="font-medium">{entry.user.name}</div>
-                            <div className="text-muted-foreground text-xs">
+                            <div className="text-muted-foreground text-xs truncate max-w-[150px]">
                               {entry.user.email}
                             </div>
                           </div>
                         ) : (
-                          <span className="text-muted-foreground">-</span>
+                          <span className="text-muted-foreground text-sm">-</span>
                         )}
                       </TableCell>
                       <TableCell>
                         {entry.order ? (
                           <div className="text-sm">
-                            <div className="font-medium">{entry.order.orderNumber}</div>
+                            <div className="font-medium font-mono">
+                              {entry.order.orderNumber}
+                            </div>
                             <div className="text-muted-foreground text-xs">
                               {formatCurrency(entry.order.total)}
                             </div>
                           </div>
                         ) : (
-                          <span className="text-muted-foreground">-</span>
+                          <span className="text-muted-foreground text-sm">-</span>
                         )}
                       </TableCell>
                     </TableRow>

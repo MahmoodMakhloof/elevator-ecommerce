@@ -104,19 +104,10 @@ export class OrdersService {
       orderTotal: total,
     });
 
-    // Determine payment method automatically based on deposit requirement
-    let paymentMethod: PaymentMethod = PaymentMethod.CASH_ON_DELIVERY;
-    
-    // If deposit is required AND user explicitly wants to pay online (startPayment = true) AND paymentMethod is PAYMOB
-    if (
-      depositRequirement.required &&
-      dto.startPayment === true &&
-      dto.paymentMethod === "PAYMOB"
-    ) {
-      paymentMethod = PaymentMethod.PAYMOB;
-    }
-    // Otherwise, always use CASH_ON_DELIVERY (including when deposit not required)
-    // This ensures that if deposit is not required, payment is always COD
+    // Always use CASH_ON_DELIVERY for the order payment method
+    // Deposit (if required) is paid separately via Paymob
+    // Remaining amount is paid cash on delivery
+    const paymentMethod: PaymentMethod = PaymentMethod.CASH_ON_DELIVERY;
 
     // Calculate deposit amount based on requirement
     const depositAmount = depositRequirement.required ? depositRequirement.amount : null;
@@ -271,8 +262,8 @@ export class OrdersService {
       console.error("Failed to log activity:", error);
     }
 
-    // Auto-start payment if payment method is PAYMOB and deposit is required
-    if (paymentMethod === PaymentMethod.PAYMOB && depositRequirement.required) {
+    // Auto-start payment if payment method is ONLINE and deposit is required
+    if (paymentMethod === PaymentMethod.ONLINE && depositRequirement.required) {
       try {
         const billingData = dto.billingData || {
           firstName: (order as any).user?.name?.split(" ")[0] || "Customer",

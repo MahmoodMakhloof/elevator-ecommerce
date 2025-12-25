@@ -253,21 +253,22 @@ export default function OrdersPage() {
                     </div>
 
                     {/* Order Items */}
-                    {order.items && order.items.length > 0 && (
+                    {((order as any).orderItems && (order as any).orderItems.length > 0) ||
+                    (order.items && order.items.length > 0) ? (
                       <div className="border-t pt-4">
                         <h4 className="text-sm font-medium mb-3">
                           Order Items:
                         </h4>
                         <div className="space-y-2">
-                          {order.items.map((item: any) => (
+                          {((order as any).orderItems || order.items || []).map((item: any) => (
                             <div
                               key={item.id}
                               className="flex items-center justify-between text-sm bg-muted/50 p-2 rounded"
                             >
                               <div className="flex-1">
                                 <p className="font-medium">
-                                  {item.product?.name ||
-                                    item.item?.name ||
+                                  {item.item?.name ||
+                                    item.product?.name ||
                                     "Unknown Item"}
                                 </p>
                                 <p className="text-xs text-muted-foreground">
@@ -286,14 +287,16 @@ export default function OrdersPage() {
                                   {new Intl.NumberFormat("ar-EG", {
                                     style: "currency",
                                     currency: "EGP",
-                                  }).format(item.subtotal || 0)}
+                                  }).format(
+                                    item.subtotal || item.price * item.quantity || 0
+                                  )}
                                 </p>
                               </div>
                             </div>
                           ))}
                         </div>
                       </div>
-                    )}
+                    ) : null}
 
                     {/* Order Total */}
                     <div className="border-t pt-3 flex items-center justify-between">

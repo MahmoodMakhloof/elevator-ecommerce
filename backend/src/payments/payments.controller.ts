@@ -129,4 +129,23 @@ async paymobVerify(@Body() body: any) {
       throw error;
     }
   }
+
+  @Post("confirm-cash/:orderId")
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary: "Confirm cash on delivery payment (for traders)",
+  })
+  async confirmCashPayment(
+    @Param("orderId") orderId: string,
+    @Req() req: any,
+    @Body() body: { amount: number }
+  ) {
+    const userId = req.user?.id;
+    return this.paymentsService.confirmCashPayment({
+      orderId,
+      userId,
+      amount: body.amount,
+    });
+  }
 }

@@ -90,6 +90,11 @@ export class PaymentsService {
     const merchantOrderId = `${order.orderNumber}-${Date.now()}`;
 
     // Create payment record
+    // Deposit payments use ONLINE gateway, others use CASH_ON_DELIVERY
+    // Note: Order.paymentMethod is always CASH_ON_DELIVERY
+    // Payment.paymentMethod indicates how THIS specific payment is made (String from gateway)
+    const paymentMethod = paymentType === "DEPOSIT" ? "online" : "cash_on_delivery";
+    
     const payment = await this.prisma.payment.create({
       data: {
         orderId,
@@ -97,6 +102,7 @@ export class PaymentsService {
         amount,
         currency: "EGP",
         paymentType,
+        paymentMethod,
         status: "PENDING",
         idempotencyKey,
         hmacValidated: false,
@@ -362,6 +368,109 @@ export class PaymentsService {
   }
 
   /**
+   * Confirm cash on delivery payment (called by trader)
+   */
+  async confirmCashPayment(params: {
+    orderId: string;
+    userId: string; // Trader user ID
+    amount: number;
+  }) {
+    const { orderId, userId: traderUserId, amount } = params;
+
+    // Get order with payments
+    const order = await this.prisma.order.findUnique({
+      where: { id: orderId },
+      include: {
+        payments: {
+          where: { status: "COMPLETED" },
+          orderBy: { createdAt: "desc" },
+        },
+        deposit: true,
+      },
+    });
+
+    if (!order) {
+      throw new NotFoundException("Order not found");
+    }
+
+    // Calculate total paid so far
+    const totalPaid = order.payments.reduce((sum, p) => sum + p.amount, 0);
+    const remaining = order.total - totalPaid;
+
+    // Validate amount matches remaining
+    if (Math.abs(amount - remaining) > 0.01) {
+      throw new BadRequestException(
+        `Payment amount ${amount} does not match remaining balance ${remaining}`
+      );
+    }
+
+    // Check if already fully paid
+    if (totalPaid >= order.total) {
+      throw new BadRequestException("Order is already fully paid");
+    }
+
+    // Create cash payment record
+    const payment = await this.prisma.payment.create({
+      data: {
+        orderId,
+        userId: order.userId,
+        amount,
+        currency: "EGP",
+        paymentType: totalPaid > 0 ? "REMAINING" : "FULL",
+        paymentMethod: "CASH_ON_DELIVERY",
+        status: "COMPLETED",
+        paidAt: new Date(),
+        completedAt: new Date(),
+        idempotencyKey: `cash-${orderId}-${Date.now()}`,
+        notes: `Cash payment confirmed by trader`,
+      },
+    });
+
+    // Update order payment status
+    const newPaymentStatus = totalPaid + amount >= order.total ? "PAID" : "DEPOSIT_PAID";
+
+    await this.prisma.order.update({
+      where: { id: orderId },
+      data: {
+        paymentStatus: newPaymentStatus,
+      },
+    });
+
+    // Log payment received in ledger
+    await this.ledgerService.logPaymentReceived({
+      userId: order.userId,
+      orderId,
+      paymentId: payment.id,
+      amount,
+      description: `Cash on delivery payment confirmed (${payment.paymentType})`,
+    });
+
+    // Update invoice status if exists
+    if (newPaymentStatus === "PAID") {
+      await this.invoiceService.updateInvoiceStatusByOrder(orderId);
+    } else {
+      // Create or update invoice for partial payment
+      await this.invoiceService.createClientInvoice({
+        orderId,
+        userId: order.userId,
+        paymentId: payment.id,
+      });
+    }
+
+    this.logger.log(
+      `Cash payment confirmed: ${amount} EGP for order ${orderId} by trader ${traderUserId}`
+    );
+
+    return {
+      payment,
+      order: await this.prisma.order.findUnique({
+        where: { id: orderId },
+        include: { payments: true },
+      }),
+    };
+  }
+
+  /**
    * Handle successful payment (called from webhook)
    */
   async handlePaymentSuccess(params: {
@@ -416,7 +525,7 @@ export class PaymentsService {
             },
           });
 
-          // Create REMAINING payment record for the balance
+          // Create REMAINING payment record for the balance (will be paid cash on delivery)
           const remainingAmount = payment.order.total - payment.amount;
           if (remainingAmount > 0) {
             await tx.payment.create({
@@ -426,13 +535,14 @@ export class PaymentsService {
                 amount: remainingAmount,
                 currency: "EGP",
                 paymentType: "REMAINING",
+                paymentMethod: "CASH_ON_DELIVERY",
                 status: "PENDING",
                 idempotencyKey: uuidv4(),
                 hmacValidated: false,
               },
             });
             this.logger.log(
-              `Created REMAINING payment (${remainingAmount} EGP) for order ${payment.orderId}`
+              `Created REMAINING payment (${remainingAmount} EGP) for order ${payment.orderId} - to be paid cash on delivery`
             );
           }
         }
@@ -492,18 +602,13 @@ export class PaymentsService {
               paymentId,
               paymobOrderId
             );
-
-            // Log ledger entry for deposit
-            await this.ledgerService.logDepositPaid({
-              userId: payment.userId,
-              orderId: payment.orderId,
-              depositId: deposit.id,
-              amount: payment.amount,
-            });
+            // Note: DEPOSIT_PAID ledger entry removed - PAYMENT_RECEIVED is sufficient
+            // and prevents duplicate entries for the same amount
           }
         }
 
         // Log payment received in ledger (async, can fail silently)
+        // This covers all payment types: DEPOSIT, FULL, REMAINING
         await this.ledgerService.logPaymentReceived({
           userId: payment.userId,
           orderId: payment.orderId,

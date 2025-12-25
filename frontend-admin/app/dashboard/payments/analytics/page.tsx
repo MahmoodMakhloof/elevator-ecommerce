@@ -101,17 +101,19 @@ export default function PaymentAnalyticsPage() {
     setLoading(true);
     setError(null);
     try {
-      const data = await apiClient.getPaymentAnalytics(parseInt(timeRange));
-      console.log("Payment analytics data:", data);
+      const response = await apiClient.getPaymentAnalytics(parseInt(timeRange));
+      console.log("Payment analytics raw response:", response);
       
-      // Check if data is valid
-      if (!data || typeof data !== 'object') {
-        throw new Error("Invalid response format");
-      }
+      // Extract data - API client already extracts response.data
+      const data = response && typeof response === 'object' && !Array.isArray(response) 
+        ? response 
+        : {};
       
-      // Ensure all required fields exist with defaults
+      console.log("Payment analytics extracted data:", data);
+      
+      // Build analytics data with safe defaults
       const analyticsData: PaymentAnalytics = {
-        overview: data.overview || {
+        overview: (data as any)?.overview || {
           totalPayments: 0,
           successfulPayments: 0,
           failedPayments: 0,
@@ -119,7 +121,7 @@ export default function PaymentAnalyticsPage() {
           totalRevenue: 0,
           successRate: 0,
         },
-        deposits: data.deposits || {
+        deposits: (data as any)?.deposits || {
           totalDepositsRequired: 0,
           depositsPaid: 0,
           depositsExpired: 0,
@@ -128,7 +130,7 @@ export default function PaymentAnalyticsPage() {
           averageDepositAmount: 0,
           totalDepositRevenue: 0,
         },
-        retries: data.retries || {
+        retries: (data as any)?.retries || {
           totalRetries: 0,
           successfulRetries: 0,
           failedRetries: 0,
@@ -136,16 +138,22 @@ export default function PaymentAnalyticsPage() {
           averageRetriesPerOrder: 0,
           ordersRequiringRetry: 0,
         },
-        trends: data.trends || [],
-        paymentMethods: data.paymentMethods || [],
-        recentFailures: data.recentFailures || [],
+        trends: Array.isArray((data as any)?.trends) ? (data as any).trends : [],
+        paymentMethods: Array.isArray((data as any)?.paymentMethods) ? (data as any).paymentMethods : [],
+        recentFailures: Array.isArray((data as any)?.recentFailures) ? (data as any).recentFailures : [],
       };
       
+      console.log("Payment analytics processed data:", analyticsData);
       setAnalytics(analyticsData);
     } catch (error: any) {
       const errorMsg =
         error?.response?.data?.message || error?.message || "Failed to load payment analytics";
-      console.error("Failed to load analytics:", error);
+      console.error("Failed to load analytics - Full error:", error);
+      console.error("Error details:", {
+        message: error?.message,
+        response: error?.response?.data,
+        status: error?.response?.status,
+      });
       setError(errorMsg);
       toast.error(errorMsg);
     } finally {

@@ -15,7 +15,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { toast } from "react-hot-toast";
 import { AlertCircle, InfoIcon } from "lucide-react";
 
-type PaymentMethod = "CASH_ON_DELIVERY" | "PAYMOB";
+type PaymentMethod = "CASH_ON_DELIVERY" | "ONLINE";
 
 interface DepositRequirement {
   required: boolean;
@@ -68,7 +68,7 @@ export default function CheckoutPage() {
 
         // If deposit is required, force CARD payment
         if (result.required) {
-          setPaymentMethod("PAYMOB");
+          setPaymentMethod("ONLINE");
         }
       } catch (error) {
         console.error("Failed to calculate deposit:", error);
@@ -116,9 +116,9 @@ export default function CheckoutPage() {
         shippingCost: 0,
         depositAmount,
         depositPercentage: depositReq?.percentage || 30,
-        startPayment: paymentMethod === "PAYMOB",
+        startPayment: paymentMethod === "ONLINE",
         billingData:
-          paymentMethod === "PAYMOB"
+          paymentMethod === "ONLINE"
             ? {
               firstName: formData.fullName.split(" ")[0] || "Customer",
               lastName: formData.fullName.split(" ").slice(1).join(" ") || "",
@@ -312,7 +312,7 @@ export default function CheckoutPage() {
                           description="Pay the full amount when shipment arrives."
                         />
                         <RadioGroupItem
-                          value="PAYMOB"
+                          value="ONLINE"
                           label="Pay online"
                           description="Pay securely with your credit/debit card."
                         />
@@ -355,7 +355,7 @@ export default function CheckoutPage() {
                   ? "Processing..."
                   : depositReq?.required
                     ? `Pay ${formatCurrency(depositAmount)} deposit now`
-                    : paymentMethod === "PAYMOB"
+                    : paymentMethod === "ONLINE"
                       ? `Pay ${formatCurrency(depositAmount)} deposit`
                       : "Place order"}
               </Button>
@@ -389,7 +389,7 @@ export default function CheckoutPage() {
               <span className="font-semibold">Total</span>
               <span className="font-semibold">{formatCurrency(total)}</span>
             </div>
-            {(depositReq?.required || paymentMethod === "PAYMOB") && (
+            {(depositReq?.required || paymentMethod === "ONLINE") && (
               <>
                 <div className="flex justify-between text-primary">
                   <span>
