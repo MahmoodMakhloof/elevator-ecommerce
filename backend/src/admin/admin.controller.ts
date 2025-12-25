@@ -1,4 +1,4 @@
-import { Controller, Get, UseGuards, Query, Patch, Body } from "@nestjs/common";
+import { Controller, Get, UseGuards, Query, Patch, Body, Param } from "@nestjs/common";
 import {
   ApiTags,
   ApiOperation,
@@ -29,6 +29,33 @@ export class AdminController {
   @ApiOperation({ summary: "Get analytics data (Admin only)" })
   getAnalytics() {
     return this.adminService.getAnalytics();
+  }
+
+  @Get("ledger/entries")
+  @ApiOperation({ summary: "Get ledger entries (Admin only)" })
+  @ApiQuery({ name: "userId", required: false })
+  @ApiQuery({ name: "orderId", required: false })
+  @ApiQuery({ name: "entryType", required: false })
+  @ApiQuery({ name: "startDate", required: false })
+  @ApiQuery({ name: "endDate", required: false })
+  @ApiQuery({ name: "limit", required: false })
+  @ApiQuery({ name: "offset", required: false })
+  getLedgerEntries(@Query() query: any) {
+    return this.adminService.getLedgerEntries({
+      userId: query.userId,
+      orderId: query.orderId,
+      entryType: query.entryType,
+      startDate: query.startDate,
+      endDate: query.endDate,
+      limit: query.limit ? parseInt(query.limit) : 50,
+      offset: query.offset ? parseInt(query.offset) : 0,
+    });
+  }
+
+  @Get("ledger/user/:userId/balance")
+  @ApiOperation({ summary: "Get user ledger balance (Admin only)" })
+  getUserLedgerBalance(@Param("userId") userId: string) {
+    return this.adminService.getUserLedgerBalance(userId);
   }
 
   @Get("webhook-events")

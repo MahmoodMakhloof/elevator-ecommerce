@@ -1,0 +1,108 @@
+// ═══════════════════════════════════════════════════════════════════════
+// INSTALLMENT SYSTEM - Future Enhancement Example
+// ═══════════════════════════════════════════════════════════════════════
+// 
+// This is an example schema for adding installment support to the system.
+// To implement:
+// 1. Copy relevant models to your main schema.prisma
+// 2. Create migration: npx prisma migrate dev --name add_installments
+// 3. Update Payment.paymentType enum to include "INSTALLMENT"
+// 4. Implement InstallmentService similar to DepositService
+
+// Installment Plan Model (Defines the payment schedule)
+model InstallmentPlan {
+  id                    String            @id @default(uuid())
+  
+  // Order & User Relations
+  orderId               String            @unique
+  order                 Order             @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  userId                String
+  user                  User              @relation(fields: [userId], references: [id])
+  
+  // Plan Configuration
+  totalAmount           Float             // Total order amount
+  numberOfInstallments  Int               // e.g., 3, 6, 12 months
+  installmentAmount     Float             // Amount per installment
+  downPayment           Float?            // Initial down payment (optional)
+  downPaymentPaid       Boolean           @default(false)
+  
+  // Schedule
+  startDate             DateTime          // First installment date
+  frequency             String            @default("MONTHLY") // MONTHLY, WEEKLY, BIWEEKLY
+  
+  // Status
+  status                String            @default("ACTIVE") // ACTIVE, COMPLETED, CANCELLED, DEFAULTED
+  paidInstallments      Int               @default(0)
+  remainingInstallments Int
+  
+  // Metadata
+  notes                 String?           @db.Text
+  createdAt             DateTime          @default(now())
+  updatedAt             DateTime          @updatedAt
+  completedAt           DateTime?
+  
+  // Relations
+  installments          Installment[]
+  
+  @@index([userId])
+  @@index([orderId])
+  @@index([status])
+  @@map("installment_plans")
+}
+
+// Individual Installment Payment Record
+model Installment {
+  id                    String            @id @default(uuid())
+  
+  // Relations
+  installmentPlanId     String
+  installmentPlan       InstallmentPlan   @relation(fields: [installmentPlanId], references: [id], onDelete: Cascade)
+  orderId               String
+  order                 Order             @relation(fields: [orderId], references: [id])
+  userId                String
+  user                  User              @relation(fields: [userId], references: [id])
+  paymentId             String?           @unique // Linked Payment record
+  payment               Payment?          @relation(fields: [paymentId], references: [id])
+  
+  // Installment Details
+  installmentNumber     Int               // 1, 2, 3, etc.
+  amount                Float             // Amount for this installment
+  dueDate               DateTime          // When payment is due
+  paidAt                DateTime?
+  
+  // Status
+  status                String            @default("PENDING") // PENDING, PAID, OVERDUE, FAILED, WAIVED
+  isOverdue             Boolean           @default(false)
+  
+  // Late Fees (if applicable)
+  lateFee               Float             @default(0)
+  lateFeePaid           Boolean           @default(false)
+  
+  // Reminders & Notifications
+  reminderSent          Boolean           @default(false)
+  reminderSentAt        DateTime?
+  
+  // Metadata
+  notes                 String?           @db.Text
+  createdAt             DateTime          @default(now())
+  updatedAt             DateTime          @updatedAt
+  
+  @@index([installmentPlanId])
+  @@index([orderId])
+  @@index([userId])
+  @@index([status])
+  @@index([dueDate])
+  @@map("installments")
+}
+
+// Add to User model:
+// installments      Installment[]
+// installmentPlans  InstallmentPlan[]
+
+// Add to Order model:
+// installmentPlan   InstallmentPlan?
+// installments      Installment[]
+
+// Add to Payment model:
+// installment       Installment?        @relation(fields: [id], references: [paymentId])
+

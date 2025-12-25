@@ -120,7 +120,13 @@ async paymobVerify(@Body() body: any) {
     summary: "Get payment analytics for admin dashboard",
   })
   async getAnalytics(@Query() query: { days?: string }) {
-    const days = query.days ? parseInt(query.days) : 30;
-    return this.paymentsService.getPaymentAnalytics({ days });
+    try {
+      const days = query.days ? parseInt(query.days) : 30;
+      const analytics = await this.paymentsService.getPaymentAnalytics({ days });
+      return analytics;
+    } catch (error) {
+      console.error("Error in getAnalytics:", error);
+      throw error;
+    }
   }
 }

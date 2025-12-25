@@ -91,6 +91,26 @@ class ApiClient {
     return response.data;
   }
 
+  async getLedgerEntries(params?: {
+    userId?: string;
+    orderId?: string;
+    entryType?: string;
+    startDate?: string;
+    endDate?: string;
+    limit?: number;
+    offset?: number;
+  }) {
+    const response = await this.client.get("/admin/ledger/entries", {
+      params,
+    });
+    return response.data;
+  }
+
+  async getUserLedgerBalance(userId: string) {
+    const response = await this.client.get(`/admin/ledger/user/${userId}/balance`);
+    return response.data;
+  }
+
   async getAdminPricingSettings() {
     const response = await this.client.get("/admin/settings/pricing");
     return response.data;

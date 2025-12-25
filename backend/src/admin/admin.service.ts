@@ -256,6 +256,125 @@ export class AdminService {
     return { events };
   }
 
+  async getLedgerEntries(params: {
+    userId?: string;
+    orderId?: string;
+    entryType?: string;
+    startDate?: string;
+    endDate?: string;
+    limit?: number;
+    offset?: number;
+  }) {
+    const where: any = {};
+
+    if (params.userId) {
+      where.userId = params.userId;
+    }
+    if (params.orderId) {
+      where.orderId = params.orderId;
+    }
+    if (params.entryType) {
+      where.entryType = params.entryType;
+    }
+    if (params.startDate || params.endDate) {
+      where.createdAt = {};
+      if (params.startDate) {
+        where.createdAt.gte = new Date(params.startDate);
+      }
+      if (params.endDate) {
+        where.createdAt.lte = new Date(params.endDate);
+      }
+    }
+
+    const [entries, total] = await Promise.all([
+      this.prisma.ledgerEntry.findMany({
+        where,
+        include: {
+          user: {
+            select: {
+              id: true,
+              name: true,
+              email: true,
+            },
+          },
+          order: {
+            select: {
+              id: true,
+              orderNumber: true,
+              total: true,
+            },
+          },
+          payment: {
+            select: {
+              id: true,
+              status: true,
+              amount: true,
+            },
+          },
+        },
+        orderBy: { createdAt: "desc" },
+        take: params.limit || 50,
+        skip: params.offset || 0,
+      }),
+      this.prisma.ledgerEntry.count({ where }),
+    ]);
+
+    // Calculate summary
+    const allEntriesForSummary = await this.prisma.ledgerEntry.findMany({
+      where,
+      select: {
+        amount: true,
+        direction: true,
+      },
+    });
+
+    const summary = {
+      totalCredits: allEntriesForSummary
+        .filter((e) => e.direction === "IN")
+        .reduce((sum, e) => sum + e.amount, 0),
+      totalDebits: allEntriesForSummary
+        .filter((e) => e.direction === "OUT")
+        .reduce((sum, e) => sum + e.amount, 0),
+      netBalance: 0,
+      totalEntries: total,
+    };
+
+    summary.netBalance = summary.totalCredits - summary.totalDebits;
+
+    return {
+      entries,
+      summary,
+      pagination: {
+        total,
+        limit: params.limit || 50,
+        offset: params.offset || 0,
+      },
+    };
+  }
+
+  async getUserLedgerBalance(userId: string) {
+    const lastEntry = await this.prisma.ledgerEntry.findFirst({
+      where: { userId },
+      orderBy: { createdAt: "desc" },
+      include: {
+        user: {
+          select: {
+            id: true,
+            name: true,
+            email: true,
+          },
+        },
+      },
+    });
+
+    return {
+      userId,
+      currentBalance: lastEntry?.balanceAfter || 0,
+      lastEntryDate: lastEntry?.createdAt || null,
+      user: lastEntry?.user || null,
+    };
+  }
+
   /**
    * Get commission pricing settings
    */

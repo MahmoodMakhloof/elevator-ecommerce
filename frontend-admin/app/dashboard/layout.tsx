@@ -76,6 +76,12 @@ const navigation = [
     key: "invoices",
   },
   {
+    name: "Ledger",
+    href: "/dashboard/ledger",
+    icon: BookOpen,
+    key: "ledger",
+  },
+  {
     name: "Categories",
     href: "/dashboard/categories",
     icon: FolderTree,

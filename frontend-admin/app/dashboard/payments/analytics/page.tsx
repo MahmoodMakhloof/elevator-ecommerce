@@ -103,10 +103,48 @@ export default function PaymentAnalyticsPage() {
     try {
       const data = await apiClient.getPaymentAnalytics(parseInt(timeRange));
       console.log("Payment analytics data:", data);
-      setAnalytics(data);
+      
+      // Check if data is valid
+      if (!data || typeof data !== 'object') {
+        throw new Error("Invalid response format");
+      }
+      
+      // Ensure all required fields exist with defaults
+      const analyticsData: PaymentAnalytics = {
+        overview: data.overview || {
+          totalPayments: 0,
+          successfulPayments: 0,
+          failedPayments: 0,
+          pendingPayments: 0,
+          totalRevenue: 0,
+          successRate: 0,
+        },
+        deposits: data.deposits || {
+          totalDepositsRequired: 0,
+          depositsPaid: 0,
+          depositsExpired: 0,
+          depositsPending: 0,
+          depositConversionRate: 0,
+          averageDepositAmount: 0,
+          totalDepositRevenue: 0,
+        },
+        retries: data.retries || {
+          totalRetries: 0,
+          successfulRetries: 0,
+          failedRetries: 0,
+          retrySuccessRate: 0,
+          averageRetriesPerOrder: 0,
+          ordersRequiringRetry: 0,
+        },
+        trends: data.trends || [],
+        paymentMethods: data.paymentMethods || [],
+        recentFailures: data.recentFailures || [],
+      };
+      
+      setAnalytics(analyticsData);
     } catch (error: any) {
       const errorMsg =
-        error?.response?.data?.message || "Failed to load payment analytics";
+        error?.response?.data?.message || error?.message || "Failed to load payment analytics";
       console.error("Failed to load analytics:", error);
       setError(errorMsg);
       toast.error(errorMsg);

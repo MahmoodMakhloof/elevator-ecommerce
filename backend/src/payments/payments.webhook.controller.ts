@@ -33,6 +33,48 @@ export class PaymentsWebhookController {
     this.logger.log("Paymob webhook received");
     this.logger.debug(`Webhook payload: ${JSON.stringify(payload)}`);
 
+    // Extract order ID from payload for webhook event logging
+    let extractedOrderId: string | undefined;
+    try {
+      const dataToExtract = payload?.obj ?? payload;
+      const parsedData = typeof dataToExtract === "string" 
+        ? JSON.parse(dataToExtract) 
+        : dataToExtract;
+      
+      if (parsedData?.order) {
+        extractedOrderId = typeof parsedData.order === "object" 
+          ? String(parsedData.order.id || parsedData.order.merchant_order_id || "")
+          : String(parsedData.order);
+      } else if (parsedData?.merchant_order_id) {
+        extractedOrderId = String(parsedData.merchant_order_id);
+      }
+    } catch (err) {
+      // Ignore extraction errors, continue with webhook processing
+    }
+
+    // Save webhook event to database for audit trail (async, don't block processing)
+    try {
+      const prismaAny = this.prisma as any;
+      if (prismaAny.webhookEvent && typeof prismaAny.webhookEvent.create === "function") {
+        await prismaAny.webhookEvent.create({
+          data: {
+            provider: "PAYMOB",
+            eventType: payload?.type || "PAYMENT_CALLBACK",
+            orderId: extractedOrderId || null,
+            payload: payload,
+            headers: {
+              "user-agent": req.headers["user-agent"],
+              "content-type": req.headers["content-type"],
+              "x-forwarded-for": req.headers["x-forwarded-for"],
+            },
+          },
+        });
+      }
+    } catch (webhookEventError) {
+      // Log error but don't fail webhook processing
+      this.logger.warn("Failed to save webhook event to database:", webhookEventError);
+    }
+
     try {
       // Paymob sometimes wraps the payload as { type, obj } and `obj` may be
       // already an object or a JSON string. Extract the actual data first.
@@ -218,6 +260,32 @@ export class PaymentsWebhookController {
       });
     } catch (error) {
       this.logger.error("Error processing Paymob webhook:", error);
+
+      // Save failed webhook event to database for debugging
+      try {
+        const prismaAny = this.prisma as any;
+        if (prismaAny.webhookEvent && typeof prismaAny.webhookEvent.create === "function") {
+          await prismaAny.webhookEvent.create({
+            data: {
+              provider: "PAYMOB",
+              eventType: "ERROR",
+              orderId: extractedOrderId || null,
+              payload: {
+                ...payload,
+                error: String(error),
+                errorStack: error instanceof Error ? error.stack : undefined,
+              },
+              headers: {
+                "user-agent": req.headers["user-agent"],
+                "content-type": req.headers["content-type"],
+              },
+            },
+          });
+        }
+      } catch (webhookEventError) {
+        // Ignore if saving failed event also fails
+        this.logger.warn("Failed to save error webhook event:", webhookEventError);
+      }
 
       if (process.env.NODE_ENV !== "production") {
         return res.status(HttpStatus.OK).json({

@@ -437,19 +437,34 @@ export class PaymentsService {
           }
         }
 
-        // If full payment or deposit, update order payment status
-        if (payment.paymentType === "FULL" || payment.paymentType === "DEPOSIT") {
+        // Update order payment status based on payment type
+        if (payment.paymentType === "FULL") {
+          // Full payment - mark as PAID
           await tx.order.update({
             where: { id: payment.orderId },
             data: {
-              paymentStatus:
-                payment.paymentType === "FULL" ? "PAID" : "DEPOSIT_PAID",
+              paymentStatus: "PAID",
+            },
+          });
+        } else if (payment.paymentType === "DEPOSIT") {
+          // Deposit payment - mark as DEPOSIT_PAID
+          await tx.order.update({
+            where: { id: payment.orderId },
+            data: {
+              paymentStatus: "DEPOSIT_PAID",
               // Auto-confirm order when deposit is paid (reserves the order)
               status:
-                payment.paymentType === "DEPOSIT" &&
                 payment.order.status === "PENDING"
                   ? "CONFIRMED"
                   : payment.order.status,
+            },
+          });
+        } else if (payment.paymentType === "REMAINING") {
+          // Remaining payment - mark order as fully PAID
+          await tx.order.update({
+            where: { id: payment.orderId },
+            data: {
+              paymentStatus: "PAID",
             },
           });
         }
@@ -497,18 +512,31 @@ export class PaymentsService {
           description: `${payment.paymentType} payment successful`,
         });
 
-        // Generate client invoice (async, can fail silently)
-        const invoice = await this.invoiceService.createClientInvoice({
-          orderId: payment.orderId,
-          userId: payment.userId,
-          paymentId: payment.id,
-        });
+        // Generate or update client invoice (async, can fail silently)
+        // For REMAINING payments, update existing invoice status instead of creating new one
+        let invoice;
+        if (payment.paymentType === "REMAINING") {
+          // Update existing invoice status to PAID
+          invoice = await this.invoiceService.updateInvoiceStatusByOrder(
+            payment.orderId
+          );
+        } else {
+          // Create or update invoice for DEPOSIT or FULL payments
+          invoice = await this.invoiceService.createClientInvoice({
+            orderId: payment.orderId,
+            userId: payment.userId,
+            paymentId: payment.id,
+          });
+        }
 
-        this.logger.log(
-          `Payment ${paymentId} processed successfully. Invoice: ${invoice.invoiceNumber}`
-        );
+        if (invoice) {
+          this.logger.log(
+            `Payment ${paymentId} processed successfully. Invoice: ${invoice.invoiceNumber}`
+          );
+          return { payment, invoice };
+        }
 
-        return { payment, invoice };
+        return { payment };
       } catch (error) {
         // Log error but don't fail - payment is already processed
         this.logger.error(

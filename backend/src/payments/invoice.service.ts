@@ -32,7 +32,8 @@ export class InvoiceService {
   }
 
   /**
-   * Create client invoice (Invoice Type A - for customer)
+   * Create or update client invoice (Invoice Type A - for customer)
+   * Single invoice per order - updates status based on payment progress
    */
   async createClientInvoice(params: {
     orderId: string;
@@ -40,6 +41,11 @@ export class InvoiceService {
     paymentId?: string;
   }) {
     const { orderId, userId, paymentId } = params;
+
+    // Check if invoice already exists for this order
+    const existingInvoice = await this.prisma.invoice.findFirst({
+      where: { orderId },
+    });
 
     // Get order details with items
     const order = await this.prisma.order.findUnique({
@@ -71,10 +77,37 @@ export class InvoiceService {
       subtotal: item.quantity * item.price,
     }));
 
-    // Generate invoice number
+    // Determine invoice status based on payment status
+    let invoiceStatus = "ISSUED"; // Default: invoice issued but not fully paid
+    if (order.paymentStatus === "PAID") {
+      invoiceStatus = "PAID";
+    } else if (order.paymentStatus === "DEPOSIT_PAID") {
+      invoiceStatus = "ISSUED"; // Issued but partially paid (deposit only)
+    }
+
+    // If invoice exists, update it (especially status and paymentId)
+    if (existingInvoice) {
+      const updatedInvoice = await this.prisma.invoice.update({
+        where: { id: existingInvoice.id },
+        data: {
+          status: invoiceStatus,
+          paymentId: paymentId || existingInvoice.paymentId,
+          paidAt: invoiceStatus === "PAID" ? new Date() : existingInvoice.paidAt,
+          updatedAt: new Date(),
+        },
+      });
+
+      this.logger.log(
+        `Client invoice updated: ${updatedInvoice.invoiceNumber} for order ${orderId}, status: ${invoiceStatus}`
+      );
+
+      return updatedInvoice;
+    }
+
+    // Generate invoice number for new invoice
     const invoiceNumber = await this.generateInvoiceNumber();
 
-    // Create invoice
+    // Create new invoice
     const invoice = await this.prisma.invoice.create({
       data: {
         invoiceNumber,
@@ -86,14 +119,15 @@ export class InvoiceService {
         platformFee: platformCommission,
         total,
         items: JSON.stringify(invoiceItems),
-        status: order.paymentStatus === "PAID" ? "PAID" : "PENDING",
+        status: invoiceStatus,
+        issuedAt: new Date(),
         dueDate: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000), // 7 days from now
-        notes: `Client invoice for order ${order.id}`,
+        notes: `Client invoice for order ${order.orderNumber || order.id}`,
       },
     });
 
     this.logger.log(
-      `Client invoice created: ${invoiceNumber} for order ${orderId}`
+      `Client invoice created: ${invoiceNumber} for order ${orderId}, status: ${invoiceStatus}`
     );
 
     return invoice;
@@ -166,10 +200,71 @@ export class InvoiceService {
   }
 
   /**
+   * Update invoice status based on order payment status
+   * Used when order payment status changes (e.g., REMAINING payment completes)
+   */
+  async updateInvoiceStatusByOrder(orderId: string) {
+    const order = await this.prisma.order.findUnique({
+      where: { id: orderId },
+    });
+
+    if (!order) {
+      throw new NotFoundException("Order not found");
+    }
+
+    const invoice = await this.prisma.invoice.findFirst({
+      where: { orderId },
+    });
+
+    if (!invoice) {
+      this.logger.warn(`No invoice found for order ${orderId}`);
+      return null;
+    }
+
+    // Determine new status based on order payment status
+    let newStatus = invoice.status;
+    if (order.paymentStatus === "PAID" && invoice.status !== "PAID") {
+      newStatus = "PAID";
+    } else if (
+      order.paymentStatus === "DEPOSIT_PAID" &&
+      invoice.status !== "ISSUED"
+    ) {
+      newStatus = "ISSUED";
+    }
+
+    // Only update if status changed
+    if (newStatus !== invoice.status) {
+      const updatedInvoice = await this.prisma.invoice.update({
+        where: { id: invoice.id },
+        data: {
+          status: newStatus,
+          paidAt: newStatus === "PAID" ? new Date() : invoice.paidAt,
+          updatedAt: new Date(),
+        },
+      });
+
+      this.logger.log(
+        `Invoice ${invoice.invoiceNumber} status updated to ${newStatus} for order ${orderId}`
+      );
+
+      return updatedInvoice;
+    }
+
+    return invoice;
+  }
+
+  /**
    * Generate HTML invoice (basic template)
    */
   async generateInvoiceHTML(invoiceId: string): Promise<string> {
     const invoice = await this.getInvoice(invoiceId);
+
+    // Get order to check payment status and deposit info
+    const order = invoice.order;
+    const isPartiallyPaid =
+      invoice.status === "ISSUED" && order.paymentStatus === "DEPOSIT_PAID";
+    const depositAmount = order.depositAmount || 0;
+    const remainingAmount = invoice.total - depositAmount;
 
     // Handle items - could be array, string, or empty
     let items: Array<{
@@ -229,7 +324,22 @@ export class InvoiceService {
     <p><strong>رقم الفاتورة:</strong> ${invoice.invoiceNumber}</p>
     <p><strong>تاريخ الإصدار:</strong> ${new Date(invoice.createdAt).toLocaleDateString("ar-EG")}</p>
     <p><strong>تاريخ الاستحقاق:</strong> ${new Date(invoice.dueDate).toLocaleDateString("ar-EG")}</p>
-    <p><strong>الحالة:</strong> ${invoice.status === "PAID" ? "مدفوعة" : "معلقة"}</p>
+    <p><strong>الحالة:</strong> ${
+      invoice.status === "PAID"
+        ? "مدفوعة بالكامل"
+        : invoice.status === "ISSUED" && isPartiallyPaid
+        ? "مدفوعة جزئياً (عربون)"
+        : "معلقة"
+    }</p>
+    ${
+      isPartiallyPaid
+        ? `<p><strong>العربون المدفوع:</strong> ${depositAmount.toFixed(
+            2
+          )} جنيه</p><p><strong>المبلغ المتبقي:</strong> ${remainingAmount.toFixed(
+            2
+          )} جنيه</p>`
+        : ""
+    }
     <p><strong>اسم العميل:</strong> ${invoice.order.user.name}</p>
     <p><strong>البريد الإلكتروني:</strong> ${invoice.order.user.email}</p>
   </div>
@@ -265,6 +375,14 @@ export class InvoiceService {
     <p>المجموع الفرعي: ${invoice.subtotal.toFixed(2)} جنيه</p>
     <p>رسوم المنصة (${((invoice.platformFee / invoice.subtotal) * 100).toFixed(1)}%): ${invoice.platformFee.toFixed(2)} جنيه</p>
     <p class="total">الإجمالي النهائي: ${invoice.total.toFixed(2)} جنيه</p>
+    ${
+      isPartiallyPaid
+        ? `
+    <p style="color: #2196F3; font-weight: bold; margin-top: 10px;">العربون المدفوع: ${depositAmount.toFixed(2)} جنيه</p>
+    <p style="color: #FF9800; font-weight: bold;">المبلغ المتبقي: ${remainingAmount.toFixed(2)} جنيه (يتم دفعه عند الاستلام)</p>
+    `
+        : ""
+    }
   </div>
 
   <div class="footer">
