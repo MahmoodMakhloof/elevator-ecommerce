@@ -93,33 +93,50 @@ export class PaymentsWebhookController {
       // Build robust matching candidates for Paymob order / merchant order id
       const rawOrderId = String(callbackData.orderId);
       const transactionId = String(callbackData.transactionId);
+      
+      // Extract Paymob order ID directly from webhook data (may be nested in dataToValidate.order.id)
+      let paymobOrderIdFromWebhook: string | undefined;
+      if (dataToValidate.order) {
+        if (typeof dataToValidate.order === "object" && dataToValidate.order.id) {
+          paymobOrderIdFromWebhook = String(dataToValidate.order.id);
+        } else if (typeof dataToValidate.order === "string" || typeof dataToValidate.order === "number") {
+          paymobOrderIdFromWebhook = String(dataToValidate.order);
+        }
+      }
+      
       const numericId = /^[0-9]+$/.test(rawOrderId)
         ? String(parseInt(rawOrderId, 10))
         : undefined;
       const numericTransactionId = /^[0-9]+$/.test(transactionId)
         ? transactionId
         : undefined;
+      const numericPaymobOrderId = paymobOrderIdFromWebhook && /^[0-9]+$/.test(paymobOrderIdFromWebhook)
+        ? paymobOrderIdFromWebhook
+        : undefined;
       const containsCandidate = rawOrderId
         .replace(/[^0-9A-Za-z-]/g, "")
         .slice(0, 64);
 
       this.logger.debug(
-        `Searching payment for orderId='${rawOrderId}', transactionId='${transactionId}', numericId=${numericId}`
+        `Searching payment for orderId='${rawOrderId}', transactionId='${transactionId}', paymobOrderIdFromWebhook='${paymobOrderIdFromWebhook}', numericId=${numericId}, numericPaymobOrderId=${numericPaymobOrderId}`
       );
 
       // Find payment by multiple heuristics:
-      // 1. Paymob transaction ID (most reliable)
-      // 2. Paymob order ID (numeric)
-      // 3. Merchant order ID (orderNumber match)
+      // 1. Paymob transaction ID (most reliable - unique per transaction)
+      // 2. Paymob order ID from webhook (direct from data.order.id)
+      // 3. Processed order ID (may be merchant order ID)
+      // 4. Merchant order ID (orderNumber match)
       const payment = await this.prisma.payment.findFirst({
         where: {
           OR: [
-            // Try transaction ID first (most reliable match)
+            // Try transaction ID first (most reliable match - unique per payment)
             ...(numericTransactionId ? [{ paymobTransactionId: numericTransactionId }] : []),
-            // Try Paymob order ID
+            // Try Paymob order ID from webhook (direct extraction)
+            ...(numericPaymobOrderId ? [{ paymobOrderId: numericPaymobOrderId }] : []),
+            // Try processed order ID (numeric)
             ...(numericId ? [{ paymobOrderId: numericId }] : []),
             { paymobOrderId: rawOrderId },
-            // Try merchant order ID (orderNumber)
+            // Try merchant order ID (orderNumber match)
             { order: { orderNumber: rawOrderId } },
             { order: { orderNumber: { contains: containsCandidate } } },
           ],
