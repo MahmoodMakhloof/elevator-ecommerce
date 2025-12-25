@@ -371,120 +371,153 @@ export class PaymentsService {
   }) {
     const { paymentId, paymobTransactionId, paymobOrderId } = params;
 
-    return this.prisma.$transaction(async (tx) => {
-      // Get payment details
-      const payment = await tx.payment.findUnique({
-        where: { id: paymentId },
-        include: { order: true },
-      });
+    // Use longer timeout (30 seconds) for complex transaction with multiple operations
+    return this.prisma.$transaction(
+      async (tx) => {
+        // Get payment details
+        const payment = await tx.payment.findUnique({
+          where: { id: paymentId },
+          include: { order: true },
+        });
 
-      if (!payment) {
-        throw new NotFoundException("Payment not found");
-      }
-
-      // Update payment status
-      await tx.payment.update({
-        where: { id: paymentId },
-        data: {
-          status: "COMPLETED",
-          paymobTransactionId,
-          paymobOrderId,
-          completedAt: new Date(),
-          paidAt: new Date(),
-        },
-      });
-
-      // If this is a deposit payment
-      if (payment.paymentType === "DEPOSIT") {
-        const deposit = await this.depositService.getDepositByOrder(
-          payment.orderId
-        );
-
-        if (deposit) {
-          // Mark deposit as paid
-          await this.depositService.markDepositPaid(
-            deposit.id,
-            paymentId,
-            paymobOrderId
-          );
-
-          // Log ledger entry
-          await this.ledgerService.logDepositPaid({
-            userId: payment.userId,
-            orderId: payment.orderId,
-            depositId: deposit.id,
-            amount: payment.amount,
-          });
+        if (!payment) {
+          throw new NotFoundException("Payment not found");
         }
 
-        // Update order with deposit paid
-        await tx.order.update({
-          where: { id: payment.orderId },
+        // Update payment status
+        await tx.payment.update({
+          where: { id: paymentId },
           data: {
-            depositPaid: true,
-            depositAmount: payment.amount,
+            status: "COMPLETED",
+            paymobTransactionId,
+            paymobOrderId,
+            completedAt: new Date(),
+            paidAt: new Date(),
           },
         });
 
-        // Create REMAINING payment record for the balance
-        const remainingAmount = payment.order.total - payment.amount;
-        if (remainingAmount > 0) {
-          await tx.payment.create({
+        // If this is a deposit payment
+        if (payment.paymentType === "DEPOSIT") {
+          const deposit = await this.depositService.getDepositByOrder(
+            payment.orderId
+          );
+
+          if (deposit) {
+            // Mark deposit as paid (this uses its own transaction, so run outside tx)
+            // We'll do this after transaction commits
+          }
+
+          // Update order with deposit paid
+          await tx.order.update({
+            where: { id: payment.orderId },
             data: {
-              orderId: payment.orderId,
-              userId: payment.userId,
-              amount: remainingAmount,
-              currency: "EGP",
-              paymentType: "REMAINING",
-              status: "PENDING",
-              idempotencyKey: uuidv4(),
-              hmacValidated: false,
+              depositPaid: true,
+              depositAmount: payment.amount,
             },
           });
-          this.logger.log(
-            `Created REMAINING payment (${remainingAmount} EGP) for order ${payment.orderId}`
-          );
+
+          // Create REMAINING payment record for the balance
+          const remainingAmount = payment.order.total - payment.amount;
+          if (remainingAmount > 0) {
+            await tx.payment.create({
+              data: {
+                orderId: payment.orderId,
+                userId: payment.userId,
+                amount: remainingAmount,
+                currency: "EGP",
+                paymentType: "REMAINING",
+                status: "PENDING",
+                idempotencyKey: uuidv4(),
+                hmacValidated: false,
+              },
+            });
+            this.logger.log(
+              `Created REMAINING payment (${remainingAmount} EGP) for order ${payment.orderId}`
+            );
+          }
         }
-      }
 
-      // If full payment or deposit, update order payment status
-      if (payment.paymentType === "FULL" || payment.paymentType === "DEPOSIT") {
-        await tx.order.update({
-          where: { id: payment.orderId },
-          data: {
-            paymentStatus:
-              payment.paymentType === "FULL" ? "PAID" : "DEPOSIT_PAID",
-            // Auto-confirm order when deposit is paid (reserves the order)
-            status:
-              payment.paymentType === "DEPOSIT" &&
-              payment.order.status === "PENDING"
-                ? "CONFIRMED"
-                : payment.order.status,
-          },
+        // If full payment or deposit, update order payment status
+        if (payment.paymentType === "FULL" || payment.paymentType === "DEPOSIT") {
+          await tx.order.update({
+            where: { id: payment.orderId },
+            data: {
+              paymentStatus:
+                payment.paymentType === "FULL" ? "PAID" : "DEPOSIT_PAID",
+              // Auto-confirm order when deposit is paid (reserves the order)
+              status:
+                payment.paymentType === "DEPOSIT" &&
+                payment.order.status === "PENDING"
+                  ? "CONFIRMED"
+                  : payment.order.status,
+            },
+          });
+        }
+
+        // Return payment for post-transaction operations
+        return { payment };
+      },
+      {
+        maxWait: 10000, // Maximum time to wait for transaction (10 seconds)
+        timeout: 30000, // Maximum time transaction can run (30 seconds)
+      }
+    ).then(async (result) => {
+      const { payment } = result;
+
+      // Post-transaction operations (can fail without affecting payment status)
+      try {
+        // If deposit payment, mark deposit as paid (outside transaction)
+        if (payment.paymentType === "DEPOSIT") {
+          const deposit = await this.depositService.getDepositByOrder(
+            payment.orderId
+          );
+          if (deposit) {
+            await this.depositService.markDepositPaid(
+              deposit.id,
+              paymentId,
+              paymobOrderId
+            );
+
+            // Log ledger entry for deposit
+            await this.ledgerService.logDepositPaid({
+              userId: payment.userId,
+              orderId: payment.orderId,
+              depositId: deposit.id,
+              amount: payment.amount,
+            });
+          }
+        }
+
+        // Log payment received in ledger (async, can fail silently)
+        await this.ledgerService.logPaymentReceived({
+          userId: payment.userId,
+          orderId: payment.orderId,
+          paymentId: payment.id,
+          amount: payment.amount,
+          description: `${payment.paymentType} payment successful`,
         });
+
+        // Generate client invoice (async, can fail silently)
+        const invoice = await this.invoiceService.createClientInvoice({
+          orderId: payment.orderId,
+          userId: payment.userId,
+          paymentId: payment.id,
+        });
+
+        this.logger.log(
+          `Payment ${paymentId} processed successfully. Invoice: ${invoice.invoiceNumber}`
+        );
+
+        return { payment, invoice };
+      } catch (error) {
+        // Log error but don't fail - payment is already processed
+        this.logger.error(
+          `Error in post-transaction operations for payment ${paymentId}:`,
+          error
+        );
+        // Return payment even if ledger/invoice failed
+        return { payment };
       }
-
-      // Log payment received in ledger
-      await this.ledgerService.logPaymentReceived({
-        userId: payment.userId,
-        orderId: payment.orderId,
-        paymentId: payment.id,
-        amount: payment.amount,
-        description: `${payment.paymentType} payment successful`,
-      });
-
-      // Generate client invoice
-      const invoice = await this.invoiceService.createClientInvoice({
-        orderId: payment.orderId,
-        userId: payment.userId,
-        paymentId: payment.id,
-      });
-
-      this.logger.log(
-        `Payment ${paymentId} processed successfully. Invoice: ${invoice.invoiceNumber}`
-      );
-
-      return { payment, invoice };
     });
   }
 
