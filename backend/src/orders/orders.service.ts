@@ -5,7 +5,7 @@ import {
 } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
 import { CreateOrderDto } from "./dto/create-order.dto";
-import { OrderStatus } from "@prisma/client";
+import { OrderStatus, PaymentMethod } from "@prisma/client";
 import { NotificationsService } from "../notifications/notifications.service";
 import { ActivityLogsService } from "../activity-logs/activity-logs.service";
 import { PricingEngineService } from "../pricing-engine/pricing-engine.service";
@@ -98,10 +98,28 @@ export class OrdersService {
     // Add shipping cost
     total += dto.shippingCost || 0;
 
-    // Calculate deposit amount (default 30%)
-    const depositPercentage = dto.depositPercentage ?? 30;
-    const depositAmount =
-      dto.depositAmount ?? total * (depositPercentage / 100);
+    // Calculate deposit requirement
+    const depositRequirement = await this.depositService.calculateDepositRequirement({
+      userId,
+      orderTotal: total,
+    });
+
+    // Determine payment method automatically based on deposit requirement
+    let paymentMethod: PaymentMethod = PaymentMethod.CASH_ON_DELIVERY;
+    
+    // If deposit is required AND user explicitly wants to pay online (startPayment = true) AND paymentMethod is PAYMOB
+    if (
+      depositRequirement.required &&
+      dto.startPayment === true &&
+      dto.paymentMethod === "PAYMOB"
+    ) {
+      paymentMethod = PaymentMethod.PAYMOB;
+    }
+    // Otherwise, always use CASH_ON_DELIVERY (including when deposit not required)
+    // This ensures that if deposit is not required, payment is always COD
+
+    // Calculate deposit amount based on requirement
+    const depositAmount = depositRequirement.required ? depositRequirement.amount : null;
 
     // Calculate admin margin
     const adminMargin = total - totalInternalSupplierPrice;
@@ -115,13 +133,13 @@ export class OrdersService {
         orderNumber,
         userId,
         traderId: selectedSupplierId,
-        paymentMethod: dto.paymentMethod as any, // Cast to any for Prisma compatibility
+        paymentMethod: paymentMethod,
         shippingAddress: dto.shippingAddress,
         billingAddress: dto.billingAddress,
         notes: dto.notes,
         shippingCost: dto.shippingCost || 0,
         depositAmount,
-        depositPaid: false,
+        depositPaid: !depositRequirement.required, // Mark as "paid" if deposit not required
         status: "PENDING",
         paymentStatus: "PENDING",
         total,
@@ -253,8 +271,8 @@ export class OrdersService {
       console.error("Failed to log activity:", error);
     }
 
-    // Auto-start payment if requested and payment method is not CASH_ON_DELIVERY
-    if (dto.startPayment && dto.paymentMethod !== "CASH_ON_DELIVERY") {
+    // Auto-start payment if payment method is PAYMOB and deposit is required
+    if (paymentMethod === PaymentMethod.PAYMOB && depositRequirement.required) {
       try {
         const billingData = dto.billingData || {
           firstName: (order as any).user?.name?.split(" ")[0] || "Customer",
@@ -282,11 +300,24 @@ export class OrdersService {
         };
       } catch (err) {
         // Return order anyway but include paymentError for UI to optionally retry
-        return { order, paymentError: (err as Error).message };
+        return { 
+          order, 
+          paymentError: (err as Error).message,
+          requiresDeposit: depositRequirement.required,
+          depositAmount: depositRequirement.amount,
+          depositPercentage: depositRequirement.percentage,
+        };
       }
     }
 
-    return order;
+    // Return order with deposit requirement info for frontend
+    return {
+      order,
+      requiresDeposit: depositRequirement.required,
+      depositAmount: depositRequirement.amount,
+      depositPercentage: depositRequirement.percentage,
+      paymentMethod: paymentMethod,
+    };
   }
 
   // Heuristic planner: prefer single supplier who can fulfill all items.
