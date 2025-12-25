@@ -321,13 +321,16 @@ export class PaymentsService {
         orderTotal,
       });
 
-    // Step 2: Create deposit record
-    const deposit = await this.depositService.createDeposit({
-      userId,
-      orderId,
-      orderTotal,
-      expiryHours: 48,
-    });
+    // Step 2: Create deposit record ONLY if required
+    let deposit = null;
+    if (depositRequirement.required) {
+      deposit = await this.depositService.createDeposit({
+        userId,
+        orderId,
+        orderTotal,
+        expiryHours: 48,
+      });
+    }
 
     // Step 3: Determine payment amount (deposit or full)
     const paymentAmount = depositRequirement.required
@@ -335,7 +338,7 @@ export class PaymentsService {
       : orderTotal;
     const paymentType = depositRequirement.required ? "DEPOSIT" : "FULL";
 
-    // Step 4: Create payment via Paymob
+    // Step 4: Create payment via Paymob (always create payment)
     const paymentResult = await this.createPayment({
       orderId,
       userId,
@@ -345,11 +348,11 @@ export class PaymentsService {
     });
 
     this.logger.log(
-      `Order ${orderId} created with ${paymentType} payment: ${paymentAmount} EGP`
+      `Order ${orderId} created with ${paymentType} payment: ${paymentAmount} EGP${depositRequirement.required ? ' (deposit required)' : ' (full payment, no deposit)'}`
     );
 
     return {
-      deposit,
+      deposit, // null if not required
       payment: paymentResult,
       requiresDeposit: depositRequirement.required,
       depositAmount: depositRequirement.amount,
