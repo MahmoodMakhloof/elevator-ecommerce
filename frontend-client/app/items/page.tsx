@@ -31,7 +31,7 @@ const DEFAULT_FILTERS: Filters = {
   search: "",
   categoryId: "",
   sort: "latest",
-  priceRange: [0, 100000],
+  priceRange: [0, 1000000],
 };
 
 function ItemsContent() {
@@ -131,7 +131,7 @@ function ItemsContent() {
           {(filters.search ||
             filters.categoryId ||
             filters.priceRange[0] > 0 ||
-            filters.priceRange[1] < 100000) && (
+            filters.priceRange[1] < 1000000) && (
               <Button
                 variant="ghost"
                 size="sm"

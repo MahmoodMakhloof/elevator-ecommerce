@@ -213,8 +213,8 @@ export default function OrderDetailsPage() {
         </CardContent>
       </Card>
 
-      {/* Retry Payment Section */}
-      {(paymentStatus === "PENDING" || paymentStatus === "FAILED") && (
+      {/* Retry Payment Section - Only show if deposit is required */}
+      {deposit?.required && deposit?.amount && (paymentStatus === "PENDING" || paymentStatus === "FAILED") && (
         <Card className="border-yellow-200 dark:border-yellow-900">
           <CardContent className="pt-6">
             <div className="rounded-lg bg-yellow-50 dark:bg-yellow-900/20 p-4 mb-4">
@@ -224,16 +224,10 @@ export default function OrderDetailsPage() {
                   <h4 className="font-semibold text-yellow-900 dark:text-yellow-100">
                     {paymentStatus === "FAILED"
                       ? "Payment Failed - Retry Required"
-                      : deposit?.required
-                        ? "Deposit Payment Pending"
-                        : "Payment Pending"}
+                      : "Deposit Payment Pending"}
                   </h4>
                   <p className="text-sm text-yellow-700 dark:text-yellow-300 mt-1">
-                    {deposit?.required && deposit?.amount
-                      ? `Pay ${formatCurrency(
-                          deposit.amount
-                        )} deposit to reserve your order`
-                      : "Complete payment to process your order"}
+                    Pay {formatCurrency(deposit.amount)} deposit to reserve your order
                   </p>
                   {deposit?.expiresAt && (
                     <p className="text-xs text-yellow-600 dark:text-yellow-400 mt-2">
@@ -258,15 +252,7 @@ export default function OrderDetailsPage() {
               ) : (
                 <>
                   <CreditCard className="mr-2 h-4 w-4" />
-                  {deposit?.required && deposit?.amount ? (
-                    <>
-                      Pay Deposit ({formatCurrency(deposit.amount)})
-                    </>
-                  ) : (
-                    <>
-                      Pay Now ({formatCurrency(order.total)})
-                    </>
-                  )}
+                  Pay Deposit ({formatCurrency(deposit.amount)})
                 </>
               )}
             </Button>
