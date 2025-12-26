@@ -206,45 +206,54 @@ export class ReturnsService {
    * Get trader returns
    */
   async getTraderReturns(traderId: string, filters?: { status?: ReturnStatus }) {
-    const where: any = { traderId };
-    if (filters?.status) {
-      where.status = filters.status;
-    }
+    try {
+      const where: any = { traderId };
+      if (filters?.status) {
+        where.status = filters.status;
+      }
 
-    return this.prisma.returnRequest.findMany({
-      where,
-      include: {
-        order: {
-          include: {
-            orderItems: {
-              include: { item: true },
+      return await this.prisma.returnRequest.findMany({
+        where,
+        include: {
+          order: {
+            include: {
+              orderItems: {
+                include: { item: true },
+              },
             },
-            user: {
-              select: { id: true, name: true, email: true, phone: true },
+          },
+          returnItems: {
+            include: {
+              orderItem: {
+                include: { item: true },
+              },
+              exchangeItem: true,
+            },
+          },
+          user: {
+            select: { id: true, name: true, email: true, phone: true },
+          },
+          trader: {
+            include: {
+              user: {
+                select: { id: true, name: true, email: true },
+              },
+            },
+          },
+          exchangeOrder: {
+            include: {
+              orderItems: {
+                include: { item: true },
+              },
             },
           },
         },
-        returnItems: {
-          include: {
-            orderItem: {
-              include: { item: true },
-            },
-            exchangeItem: true,
-          },
-        },
-        user: {
-          select: { id: true, name: true, email: true, phone: true },
-        },
-        exchangeOrder: {
-          include: {
-            orderItems: {
-              include: { item: true },
-            },
-          },
-        },
-      },
-      orderBy: { requestedAt: "desc" },
-    });
+        orderBy: { requestedAt: "desc" },
+      });
+    } catch (error) {
+      this.logger.error(`Error getting trader returns for traderId ${traderId}:`, error);
+      throw error;
+    }
   }
 
   /**
