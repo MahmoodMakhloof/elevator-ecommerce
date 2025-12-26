@@ -1,7 +1,16 @@
 # Development Dockerfile - Hot reload with volume mounts
-FROM node:20-alpine
+FROM node:20-slim
 
 WORKDIR /app
+
+# Install build dependencies for native modules (bcrypt, etc.)
+RUN apt-get update && apt-get install -y \
+    python3 \
+    python3-pip \
+    make \
+    g++ \
+    build-essential \
+    && rm -rf /var/lib/apt/lists/*
 
 # Install dependencies
 COPY package*.json ./

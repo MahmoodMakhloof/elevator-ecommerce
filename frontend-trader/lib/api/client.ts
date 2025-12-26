@@ -240,13 +240,6 @@ class ApiClient {
     return orderInvoice;
   }
 
-  async updateOrderStatus(id: string, status: string) {
-    const response = await this.client.patch(`/orders/${id}/status`, {
-      status,
-    });
-    return response.data;
-  }
-
   // Notifications methods
   async getNotifications(unreadOnly?: boolean) {
     const params = unreadOnly ? { unreadOnly: "true" } : {};
