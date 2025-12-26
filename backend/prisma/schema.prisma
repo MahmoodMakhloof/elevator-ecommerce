@@ -569,6 +569,8 @@ enum NotificationType {
   PRODUCT_LOW_STOCK
   PAYMENT_RECEIVED
   SYSTEM_ALERT
+  RETURN_REQUESTED
+  RETURN_STATUS_UPDATED
 }
 
 model Notification {
