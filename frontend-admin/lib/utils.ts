@@ -15,3 +15,11 @@ export function formatCurrency(
     minimumFractionDigits: 2,
   }).format(amount);
 }
+
+export function formatDate(input?: string | Date): string {
+  if (!input) return "";
+  return new Intl.DateTimeFormat("en-GB", {
+    dateStyle: "medium",
+    timeStyle: "short"
+  }).format(new Date(input));
+}

@@ -11,3 +11,11 @@ export function formatCurrency(amount: number): string {
     currency: "EGP",
   }).format(amount);
 }
+
+export function formatDate(input?: string | Date): string {
+  if (!input) return "";
+  return new Intl.DateTimeFormat("en-GB", {
+    dateStyle: "medium",
+    timeStyle: "short"
+  }).format(new Date(input));
+}
