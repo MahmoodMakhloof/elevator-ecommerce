@@ -28,6 +28,7 @@ import { ServicesModule } from "./services/services.module";
 import { SupplierOrdersModule } from "./supplier-orders/supplier-orders.module";
 import { CmsModule } from "./cms/cms.module";
 import { AdminModule } from "./admin/admin.module";
+import { ReturnsModule } from "./returns/returns.module";
 import { HealthModule } from "./health/health.module";
 
 @Module({
@@ -70,6 +71,7 @@ import { HealthModule } from "./health/health.module";
     SupplierOrdersModule,
     CmsModule,
     AdminModule,
+    ReturnsModule,
   ],
   providers: [
     {

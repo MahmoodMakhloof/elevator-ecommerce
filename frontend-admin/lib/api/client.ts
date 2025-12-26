@@ -942,6 +942,42 @@ class ApiClient {
     const response = await this.client.patch(`/cms/services/${id}/toggle-status`);
     return response.data;
   }
+
+  // Returns methods
+  async getAllReturns(filters?: {
+    status?: string;
+    traderId?: string;
+    startDate?: string;
+    endDate?: string;
+  }) {
+    const params: any = {};
+    if (filters?.status) params.status = filters.status;
+    if (filters?.traderId) params.traderId = filters.traderId;
+    if (filters?.startDate) params.startDate = filters.startDate;
+    if (filters?.endDate) params.endDate = filters.endDate;
+    const response = await this.client.get("/returns/admin/all", { params });
+    return response.data;
+  }
+
+  async getReturnsAnalytics(params?: {
+    days?: number;
+    startDate?: string;
+    endDate?: string;
+  }) {
+    const queryParams: any = {};
+    if (params?.days) queryParams.days = params.days.toString();
+    if (params?.startDate) queryParams.startDate = params.startDate;
+    if (params?.endDate) queryParams.endDate = params.endDate;
+    const response = await this.client.get("/returns/admin/analytics", {
+      params: queryParams,
+    });
+    return response.data;
+  }
+
+  async getReturn(id: string) {
+    const response = await this.client.get(`/returns/${id}`);
+    return response.data;
+  }
 }
 
 export const apiClient = new ApiClient();

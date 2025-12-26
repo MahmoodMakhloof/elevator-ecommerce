@@ -349,6 +349,43 @@ class ApiClient {
     const response = await this.client.get(`/invoices/${id}/html`);
     return response.data;
   }
+
+  // Returns methods
+  async createReturnRequest(data: {
+    orderId: string;
+    reason: string;
+    isShippingError?: boolean;
+    items: Array<{
+      orderItemId: string;
+      quantity: number;
+      reason?: string;
+      exchangeItemId?: string;
+      exchangeQuantity?: number;
+    }>;
+  }) {
+    const response = await this.client.post("/returns", data);
+    return response.data;
+  }
+
+  async getMyReturns() {
+    const response = await this.client.get("/returns");
+    return response.data;
+  }
+
+  async getReturn(id: string) {
+    const response = await this.client.get(`/returns/${id}`);
+    return response.data;
+  }
+
+  async getReturnsByOrder(orderId: string) {
+    const response = await this.client.get(`/returns/order/${orderId}`);
+    return response.data;
+  }
+
+  async getPublicInvoice(invoiceId: string) {
+    const response = await this.client.get(`/invoices/public/${invoiceId}`);
+    return response.data;
+  }
 }
 
 export const apiClient = new ApiClient();

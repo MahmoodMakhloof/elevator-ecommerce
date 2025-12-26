@@ -30,6 +30,7 @@ import {
   Lightbulb,
   Wrench,
   Zap,
+  RotateCcw,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -56,6 +57,12 @@ const navigation = [
     href: "/dashboard/orders",
     icon: ShoppingBag,
     key: "orders",
+  },
+  {
+    name: "Returns",
+    href: "/dashboard/returns",
+    icon: RotateCcw,
+    key: "returns",
   },
   {
     name: "Payments",

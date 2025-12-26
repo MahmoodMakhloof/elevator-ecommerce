@@ -228,6 +228,11 @@ class ApiClient {
     return response.data;
   }
 
+  async sendInvoiceToCustomer(invoiceId: string) {
+    const response = await this.client.post(`/invoices/${invoiceId}/send`);
+    return response.data;
+  }
+
   async getOrderInvoice(orderId: string) {
     // Get invoices for the order
     const invoices = await this.getInvoices();
@@ -416,6 +421,23 @@ class ApiClient {
       `/supplier/orders/${assignmentId}/reject`,
       { reason }
     );
+    return response.data;
+  }
+
+  // Returns methods
+  async getTraderReturns(status?: string) {
+    const params = status ? { status } : {};
+    const response = await this.client.get("/returns/trader", { params });
+    return response.data;
+  }
+
+  async getReturn(id: string) {
+    const response = await this.client.get(`/returns/${id}`);
+    return response.data;
+  }
+
+  async updateReturnStatus(id: string, data: { status: string; notes?: string }) {
+    const response = await this.client.patch(`/returns/${id}/status`, data);
     return response.data;
   }
 }

@@ -41,6 +41,21 @@ enum PaymentMethod {
   ONLINE // Online payment gateway (Paymob, Fawry, etc.)
 }
 
+enum ReturnStatus {
+  REQUESTED          // طلب من العميل
+  UNDER_REVIEW       // قيد المراجعة من المورد
+  APPROVED           // موافق عليه
+  REJECTED           // مرفوض
+  PROCESSING         // قيد المعالجة (جاري استلام المنتج)
+  COMPLETED          // مكتمل (تم الاستبدال)
+  CANCELLED          // ملغي
+}
+
+enum ReturnType {
+  EXCHANGE           // استبدال (افتراضي)
+  REFUND_ONLY        // إرجاع بدون استبدال (فقط للشحن الخاطئ)
+}
+
 // RFQ / Projects Enums
 enum ProjectStatus {
   DRAFT
@@ -124,6 +139,8 @@ model User {
   deposits       Deposit[]
   invoices       Invoice[]
   ledgerEntries  LedgerEntry[]
+  // Returns relations
+  returnRequests ReturnRequest[]
 
   @@map("users")
 }
@@ -160,6 +177,7 @@ model TraderProfile {
   notifications    Notification[]
   activityLogs     ActivityLog[]
   supplierOffers   SupplierOffer[]
+  returnRequests   ReturnRequest[]
   supplierListings SupplierListing[] @relation("SupplierListings")
   assignments      OrderAssignment[] @relation("SupplierAssignments")
 
@@ -405,6 +423,9 @@ model Order {
   deposit       Deposit?
   invoices      Invoice[]
   ledgerEntries LedgerEntry[]
+  // Returns relations
+  returnRequests ReturnRequest[]
+  exchangeReturnRequests ReturnRequest[] @relation("ExchangeOrders")
 
   @@index([userId])
   @@index([status])
@@ -429,6 +450,7 @@ model OrderItem {
   // Relations
   order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
   item  Item? @relation(fields: [itemId], references: [id])
+  returnRequestItems ReturnRequestItem[]
 
   @@index([orderId])
   @@index([itemId])
@@ -683,6 +705,7 @@ model Item {
   reviews            Review[]
   favorites          Favorite[]
   supplierOfferItems SupplierOfferItem[]
+  exchangeReturnItems ReturnRequestItem[]
 
   @@index([categoryId])
   @@index([name])
@@ -776,6 +799,61 @@ model OrderAssignment {
   @@index([status])
   @@index([timeoutAt])
   @@map("order_assignments")
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+// RETURNS AND EXCHANGES SYSTEM
+// ═══════════════════════════════════════════════════════════════════════
+
+model ReturnRequest {
+  id                  String       @id @default(uuid())
+  returnNumber        String       @unique // RET-2025-000001
+  orderId             String
+  traderId            String       // المورد المسؤول
+  userId              String       // العميل
+  returnType          ReturnType   @default(EXCHANGE)
+  status              ReturnStatus @default(REQUESTED)
+  reason              String       @db.Text // سبب المرتجع
+  isShippingError     Boolean      @default(false) // شحن خاطئ
+  notes               String?      @db.Text // ملاحظات المورد
+  requestedAt         DateTime     @default(now())
+  reviewedAt          DateTime?    // تاريخ مراجعة المورد
+  approvedAt          DateTime?   // تاريخ الموافقة
+  completedAt         DateTime?   // تاريخ الإكمال
+  exchangeOrderId     String?     // طلب الاستبدال (إن وُجد)
+  
+  // Relations
+  order               Order        @relation(fields: [orderId], references: [id])
+  trader              TraderProfile @relation(fields: [traderId], references: [id])
+  user                User         @relation(fields: [userId], references: [id])
+  exchangeOrder       Order?       @relation("ExchangeOrders", fields: [exchangeOrderId], references: [id])
+  returnItems         ReturnRequestItem[]
+  
+  @@index([orderId])
+  @@index([traderId])
+  @@index([userId])
+  @@index([status])
+  @@index([returnNumber])
+  @@map("return_requests")
+}
+
+model ReturnRequestItem {
+  id                  String        @id @default(uuid())
+  returnRequestId     String
+  orderItemId         String        // المنتج المراد إرجاعه
+  quantity            Int           // الكمية المراد إرجاعها
+  reason              String?       @db.Text // سبب إرجاع هذا المنتج
+  exchangeItemId     String?       // المنتج البديل (إن وُجد)
+  exchangeQuantity   Int?          // كمية المنتج البديل
+  
+  // Relations
+  returnRequest       ReturnRequest @relation(fields: [returnRequestId], references: [id], onDelete: Cascade)
+  orderItem           OrderItem    @relation(fields: [orderItemId], references: [id])
+  exchangeItem        Item?        @relation(fields: [exchangeItemId], references: [id])
+  
+  @@index([returnRequestId])
+  @@index([orderItemId])
+  @@map("return_request_items")
 }
 
 // ═══════════════════════════════════════════════════════════════════════
