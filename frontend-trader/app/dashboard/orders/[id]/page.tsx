@@ -22,7 +22,9 @@ import {
     DollarSign,
     Printer,
     Download,
-    CreditCard
+    CreditCard,
+    FileText,
+    Eye
 } from "lucide-react";
 import { formatCurrency } from "@/lib/utils";
 
@@ -85,17 +87,45 @@ export default function OrderDetailsPage() {
     const [order, setOrder] = useState<Order | null>(null);
     const [loading, setLoading] = useState(true);
     const [updating, setUpdating] = useState(false);
+    const [invoice, setInvoice] = useState<any>(null);
+    const [loadingInvoice, setLoadingInvoice] = useState(false);
 
     const fetchOrder = async () => {
         try {
             setLoading(true);
             const data = await apiClient.getOrder(params.id as string);
             setOrder(data);
+            
+            // Fetch invoice if order is paid
+            if (data.paymentStatus === "PAID" || data.paymentStatus === "DEPOSIT_PAID") {
+                fetchInvoice(data.id);
+            }
         } catch (error) {
             console.error("Error fetching order:", error);
             toast.error("فشل تحميل بيانات الطلب");
         } finally {
             setLoading(false);
+        }
+    };
+
+    const fetchInvoice = async (orderId?: string) => {
+        const targetOrderId = orderId || order?.id;
+        if (!targetOrderId) return;
+        try {
+            setLoadingInvoice(true);
+            const invoices = await apiClient.getInvoices();
+            const orderInvoice = invoices.find((inv: any) => 
+                inv.order?.id === targetOrderId || 
+                inv.orderId === targetOrderId ||
+                (inv.order?.orderNumber === order?.orderNumber)
+            );
+            if (orderInvoice) {
+                setInvoice(orderInvoice);
+            }
+        } catch (error) {
+            console.error("Error fetching invoice:", error);
+        } finally {
+            setLoadingInvoice(false);
         }
     };
 
@@ -136,14 +166,87 @@ export default function OrderDetailsPage() {
 
         try {
             setUpdating(true);
-            await apiClient.confirmCashPayment(order.id, remaining);
-            toast.success("تم تأكيد استلام الدفع النقدي بنجاح");
-            fetchOrder();
+            const result = await apiClient.confirmCashPayment(order.id, remaining);
+            
+            // Check if order is now fully paid
+            const newTotalPaid = totalPaid + remaining;
+            const isFullyPaid = newTotalPaid >= order.total;
+            
+            await fetchOrder();
+            // Fetch invoice after payment confirmation
+            setTimeout(async () => {
+                await fetchInvoice();
+                
+                // If invoice exists, send it to customer
+                if (invoice) {
+                    try {
+                        const sendResult = await apiClient.sendInvoiceToCustomer(invoice.id);
+                        if (sendResult.invoiceLink) {
+                            // Show invoice link to trader so they can share it with customer
+                            const shareMessage = `تم إنشاء رابط الفاتورة للعميل:\n${sendResult.invoiceLink}\n\nيمكنك مشاركة هذا الرابط مع العميل عبر WhatsApp أو SMS`;
+                            if (confirm(`${shareMessage}\n\nهل تريد نسخ الرابط؟`)) {
+                                navigator.clipboard.writeText(sendResult.invoiceLink);
+                                toast.success("تم نسخ رابط الفاتورة");
+                            }
+                        }
+                    } catch (error) {
+                        console.error("Error sending invoice:", error);
+                    }
+                }
+            }, 1500);
+            
+            if (isFullyPaid) {
+                toast.success("✅ تم تأكيد استلام الدفع النقدي بنجاح - الطلب مكتمل الآن");
+            } else {
+                toast.success("✅ تم تأكيد استلام الدفع النقدي بنجاح");
+            }
         } catch (error: any) {
             console.error("Error confirming cash payment:", error);
             toast.error(error?.response?.data?.message || "فشل تأكيد استلام الدفع");
         } finally {
             setUpdating(false);
+        }
+    };
+
+    const handleViewInvoice = async () => {
+        if (!invoice) {
+            toast.error("الفاتورة غير متوفرة");
+            return;
+        }
+
+        try {
+            const html = await apiClient.getInvoiceHTML(invoice.id);
+            const printWindow = window.open("", "_blank");
+            if (printWindow) {
+                printWindow.document.write(html);
+                printWindow.document.close();
+            }
+        } catch (error) {
+            console.error("Error loading invoice:", error);
+            toast.error("فشل تحميل الفاتورة");
+        }
+    };
+
+    const handleDownloadInvoice = async () => {
+        if (!invoice) {
+            toast.error("الفاتورة غير متوفرة");
+            return;
+        }
+
+        try {
+            const html = await apiClient.getInvoiceHTML(invoice.id);
+            const blob = new Blob([html], { type: "text/html" });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement("a");
+            a.href = url;
+            a.download = `invoice-${invoice.invoiceNumber || invoice.id}.html`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+        } catch (error) {
+            console.error("Error downloading invoice:", error);
+            toast.error("فشل تحميل الفاتورة");
         }
     };
 
@@ -184,77 +287,155 @@ export default function OrderDetailsPage() {
 <html dir="rtl" lang="ar">
 <head>
     <meta charset="UTF-8">
-    <title>طلب ${order.orderNumber}</title>
+    <title>طلب ${order.orderNumber} - للدليفري</title>
     <style>
-        body { font-family: Arial, sans-serif; padding: 20px; direction: rtl; }
-        .header { text-align: center; margin-bottom: 30px; border-bottom: 2px solid #000; padding-bottom: 20px; }
-        .section { margin-bottom: 25px; }
-        .section-title { font-weight: bold; font-size: 18px; margin-bottom: 10px; border-bottom: 1px solid #ccc; padding-bottom: 5px; }
-        .info-row { display: flex; justify-content: space-between; margin-bottom: 8px; }
-        .items-table { width: 100%; border-collapse: collapse; margin-top: 10px; }
-        .items-table th, .items-table td { border: 1px solid #ddd; padding: 8px; text-align: right; }
-        .items-table th { background-color: #f2f2f2; }
-        .total-row { font-weight: bold; font-size: 16px; }
-        @media print { .no-print { display: none; } }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Arial', 'Tahoma', sans-serif; padding: 30px; direction: rtl; background: #f5f5f5; }
+        .container { max-width: 800px; margin: 0 auto; background: white; padding: 40px; box-shadow: 0 0 20px rgba(0,0,0,0.1); }
+        .header { text-align: center; margin-bottom: 40px; border-bottom: 3px solid #2563eb; padding-bottom: 20px; }
+        .header h1 { color: #1e40af; font-size: 28px; margin-bottom: 10px; }
+        .header p { color: #64748b; font-size: 14px; margin: 5px 0; }
+        .delivery-badge { background: #fef3c7; border: 2px solid #f59e0b; padding: 10px 20px; border-radius: 8px; text-align: center; margin-bottom: 30px; }
+        .delivery-badge strong { color: #d97706; font-size: 18px; }
+        .section { margin-bottom: 30px; padding: 20px; background: #f8fafc; border-radius: 8px; border-right: 4px solid #2563eb; }
+        .section-title { font-weight: bold; font-size: 20px; margin-bottom: 15px; color: #1e40af; border-bottom: 2px solid #cbd5e1; padding-bottom: 8px; }
+        .info-row { display: flex; justify-content: space-between; margin-bottom: 10px; padding: 8px 0; border-bottom: 1px dotted #cbd5e1; }
+        .info-row span:first-child { font-weight: bold; color: #475569; }
+        .info-row span:last-child { color: #1e293b; font-size: 16px; }
+        .phone-highlight { background: #dbeafe; padding: 5px 10px; border-radius: 4px; font-weight: bold; color: #1e40af; }
+        .address-box { background: white; padding: 15px; border-radius: 6px; border: 2px solid #e2e8f0; margin-top: 10px; }
+        .address-box p { margin: 5px 0; font-size: 15px; }
+        .items-table { width: 100%; border-collapse: collapse; margin-top: 15px; background: white; }
+        .items-table th { background-color: #2563eb; color: white; padding: 12px; text-align: right; font-weight: bold; }
+        .items-table td { border: 1px solid #e2e8f0; padding: 10px; text-align: right; }
+        .items-table tr:nth-child(even) { background-color: #f8fafc; }
+        .total-row { font-weight: bold; font-size: 18px; background-color: #dbeafe !important; color: #1e40af; }
+        .payment-summary { background: #ecfdf5; border: 2px solid #10b981; padding: 15px; border-radius: 8px; margin-top: 15px; }
+        .payment-summary .info-row { border-bottom: none; }
+        .payment-summary .paid { color: #059669; font-weight: bold; }
+        .payment-summary .remaining { color: #dc2626; font-weight: bold; font-size: 18px; }
+        @media print { 
+            body { background: white; padding: 0; }
+            .no-print { display: none; }
+            .container { box-shadow: none; padding: 20px; }
+            .delivery-badge { page-break-inside: avoid; }
+        }
     </style>
 </head>
 <body>
-    <div class="header">
-        <h1>تفاصيل الطلب</h1>
-        <p>رقم الطلب: ${order.orderNumber}</p>
-        <p>التاريخ: ${new Date(order.createdAt).toLocaleString("ar-EG")}</p>
-    </div>
+    <div class="container">
+        <div class="header">
+            <h1>📦 تفاصيل الطلب للدليفري</h1>
+            <p><strong>رقم الطلب:</strong> ${order.orderNumber}</p>
+            <p><strong>التاريخ:</strong> ${new Date(order.createdAt).toLocaleString("ar-EG", { 
+                year: 'numeric', 
+                month: 'long', 
+                day: 'numeric',
+                hour: '2-digit',
+                minute: '2-digit'
+            })}</p>
+            <p><strong>الحالة:</strong> ${order.status}</p>
+        </div>
 
-    <div class="section">
-        <div class="section-title">معلومات العميل</div>
-        <div class="info-row"><span>الاسم:</span><span>${order.user.name}</span></div>
-        <div class="info-row"><span>البريد الإلكتروني:</span><span>${order.user.email}</span></div>
-        <div class="info-row"><span>رقم الهاتف:</span><span>${order.user.phone || shipping?.phone || "غير متوفر"}</span></div>
-    </div>
+        <div class="delivery-badge">
+            <strong>⚠️ مهم للدليفري:</strong> تأكد من استلام المبلغ المتبقي قبل التسليم
+        </div>
 
-    <div class="section">
-        <div class="section-title">عنوان الشحن</div>
-        <div>${shipping?.fullName || ""}</div>
-        <div>${shipping?.street || ""}, ${shipping?.city || ""}, ${shipping?.governorate || ""}</div>
-    </div>
+        <div class="section">
+            <div class="section-title">📞 معلومات العميل</div>
+            <div class="info-row">
+                <span>الاسم الكامل:</span>
+                <span style="font-size: 18px; font-weight: bold;">${order.user.name}</span>
+            </div>
+            <div class="info-row">
+                <span>رقم الهاتف:</span>
+                <span class="phone-highlight">${order.user.phone || shipping?.phone || "غير متوفر"}</span>
+            </div>
+            <div class="info-row">
+                <span>البريد الإلكتروني:</span>
+                <span>${order.user.email}</span>
+            </div>
+        </div>
 
-    <div class="section">
-        <div class="section-title">المنتجات</div>
-        <table class="items-table">
-            <thead>
-                <tr>
-                    <th>المنتج</th>
-                    <th>الكمية</th>
-                    <th>السعر</th>
-                    <th>الإجمالي</th>
-                </tr>
-            </thead>
-            <tbody>
-                ${order.orderItems.map(item => `
+        <div class="section">
+            <div class="section-title">📍 عنوان الشحن والتوصيل</div>
+            <div class="address-box">
+                <p><strong>الاسم:</strong> ${shipping?.fullName || order.user.name || "غير متوفر"}</p>
+                <p><strong>الشارع:</strong> ${shipping?.street || "غير متوفر"}</p>
+                <p><strong>المدينة:</strong> ${shipping?.city || "غير متوفر"}</p>
+                <p><strong>المحافظة:</strong> ${shipping?.governorate || "غير متوفر"}</p>
+                ${shipping?.postalCode ? `<p><strong>الرمز البريدي:</strong> ${shipping.postalCode}</p>` : ""}
+            </div>
+        </div>
+
+        <div class="section">
+            <div class="section-title">📋 تفاصيل المنتجات والأصناف</div>
+            <table class="items-table">
+                <thead>
                     <tr>
-                        <td>${item.item?.name || "منتج"}</td>
-                        <td>${item.quantity}</td>
-                        <td>${formatCurrencyPrint(item.price)}</td>
-                        <td>${formatCurrencyPrint(item.subtotal)}</td>
+                        <th style="width: 40%;">اسم المنتج</th>
+                        <th style="width: 15%;">الكمية</th>
+                        <th style="width: 20%;">سعر الوحدة</th>
+                        <th style="width: 25%;">الإجمالي</th>
                     </tr>
-                `).join("")}
-                                <tr class="total-row">
-                    <td colspan="3">الإجمالي الكلي</td>
-                    <td>${formatCurrencyPrint(order.total)}</td>
-                </tr>
-            </tbody>
-        </table>
-    </div>
+                </thead>
+                <tbody>
+                    ${order.orderItems.map((item, index) => `
+                        <tr>
+                            <td><strong>${item.item?.name || "منتج غير معروف"}</strong>${item.item?.brand ? `<br/><small style="color: #64748b;">العلامة التجارية: ${item.item.brand}</small>` : ""}</td>
+                            <td style="font-weight: bold; font-size: 16px;">${item.quantity}</td>
+                            <td>${formatCurrencyPrint(item.price)}</td>
+                            <td><strong>${formatCurrencyPrint(item.subtotal)}</strong></td>
+                        </tr>
+                    `).join("")}
+                    <tr class="total-row">
+                        <td colspan="3" style="text-align: left; padding-right: 20px;"><strong>الإجمالي الكلي</strong></td>
+                        <td><strong>${formatCurrencyPrint(order.total)}</strong></td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
 
-    <div class="section">
-        <div class="section-title">معلومات الدفع</div>
-        <div class="info-row"><span>وسيلة الدفع:</span><span>${order.paymentMethod}</span></div>
-        <div class="info-row"><span>حالة الدفع:</span><span>${order.paymentStatus}</span></div>
-        <div class="info-row"><span>المبلغ المدفوع:</span><span>${formatCurrencyPrint(totalPaid)}</span></div>
-        <div class="info-row"><span>المبلغ المتبقي:</span><span>${formatCurrencyPrint(remaining)}</span></div>
-        ${order.deposit ? `
-            <div class="info-row"><span>العربون:</span><span>${formatCurrencyPrint(order.deposit.amount)}</span></div>
-        ` : ""}
+        <div class="section">
+            <div class="section-title">💰 معلومات الدفع والمالية</div>
+            <div class="payment-summary">
+                <div class="info-row">
+                    <span>وسيلة الدفع:</span>
+                    <span>${order.paymentMethod === "CASH_ON_DELIVERY" ? "الدفع عند الاستلام" : order.paymentMethod}</span>
+                </div>
+                <div class="info-row">
+                    <span>حالة الدفع:</span>
+                    <span style="font-weight: bold; color: ${order.paymentStatus === "PAID" ? "#059669" : order.paymentStatus === "DEPOSIT_PAID" ? "#f59e0b" : "#dc2626"};">
+                        ${order.paymentStatus === "PAID" ? "✅ مدفوع بالكامل" : order.paymentStatus === "DEPOSIT_PAID" ? "⚠️ مدفوع جزئياً (عربون)" : "❌ غير مدفوع"}
+                    </span>
+                </div>
+                <div class="info-row">
+                    <span>إجمالي قيمة الطلب:</span>
+                    <span style="font-size: 18px;"><strong>${formatCurrencyPrint(order.total)}</strong></span>
+                </div>
+                <div class="info-row">
+                    <span class="paid">المبلغ المدفوع:</span>
+                    <span class="paid" style="font-size: 18px;"><strong>${formatCurrencyPrint(totalPaid)}</strong></span>
+                </div>
+                ${remaining > 0 ? `
+                <div class="info-row" style="background: #fee2e2; padding: 10px; border-radius: 6px; margin-top: 10px;">
+                    <span class="remaining">⚠️ المبلغ المتبقي (يجب استلامه):</span>
+                    <span class="remaining" style="font-size: 20px;"><strong>${formatCurrencyPrint(remaining)}</strong></span>
+                </div>
+                ` : ""}
+                ${order.deposit && order.deposit.required ? `
+                <div class="info-row">
+                    <span>العربون المدفوع:</span>
+                    <span><strong>${formatCurrencyPrint(order.deposit.amount)}</strong></span>
+                </div>
+                ` : ""}
+            </div>
+        </div>
+
+        <div style="text-align: center; margin-top: 40px; padding-top: 20px; border-top: 2px solid #e2e8f0; color: #64748b; font-size: 12px;">
+            <p>📄 تم إنشاء هذه الوثيقة تلقائياً من نظام إدارة الطلبات</p>
+            <p>📞 للاستفسارات: support@montralifts.com</p>
+        </div>
     </div>
 </body>
 </html>
@@ -313,21 +494,37 @@ export default function OrderDetailsPage() {
                         <Button
                             variant="outline"
                             size="sm"
-                            onClick={handlePrint}
-                            disabled={updating}
-                        >
-                            <Printer className="h-4 w-4 mr-2" />
-                            طباعة
-                        </Button>
-                        <Button
-                            variant="outline"
-                            size="sm"
                             onClick={handleExport}
                             disabled={updating}
+                            className="bg-blue-50 hover:bg-blue-100 border-blue-300"
                         >
-                            <Download className="h-4 w-4 mr-2" />
-                            تصدير
+                            <Printer className="h-4 w-4 mr-2" />
+                            طباعة للدليفري
                         </Button>
+                        {(order.paymentStatus === "PAID" || order.paymentStatus === "DEPOSIT_PAID") && invoice && (
+                            <>
+                                <Button
+                                    variant="outline"
+                                    size="sm"
+                                    onClick={handleViewInvoice}
+                                    disabled={loadingInvoice}
+                                    className="bg-green-50 hover:bg-green-100 border-green-300"
+                                >
+                                    <Eye className="h-4 w-4 mr-2" />
+                                    عرض فاتورة العميل
+                                </Button>
+                                <Button
+                                    variant="outline"
+                                    size="sm"
+                                    onClick={handleDownloadInvoice}
+                                    disabled={loadingInvoice}
+                                    className="bg-blue-50 hover:bg-blue-100 border-blue-300"
+                                >
+                                    <FileText className="h-4 w-4 mr-2" />
+                                    تحميل الفاتورة
+                                </Button>
+                            </>
+                        )}
                     </div>
                     <Badge className={`${statusColors[order.status]} text-white px-3 py-1`}>
                         {order.status}
@@ -546,8 +743,8 @@ export default function OrderDetailsPage() {
                             {(() => {
                                 const totalPaid = order.payments?.reduce((sum, p) => sum + (p.status === "COMPLETED" ? p.amount : 0), 0) || 0;
                                 const remaining = order.total - totalPaid;
-                                // All orders are Cash on Delivery, so always show button if there's remaining amount and order is shipped
-                                const needsPayment = remaining > 0 && (order.status === "SHIPPED" || order.status === "CONFIRMED");
+                                // All orders are Cash on Delivery, so always show button if there's remaining amount and order is shipped or confirmed
+                                const needsPayment = remaining > 0 && (order.status === "SHIPPED" || order.status === "CONFIRMED" || order.status === "DELIVERED");
                                 
                                 if (needsPayment) {
                                     return (
@@ -561,10 +758,41 @@ export default function OrderDetailsPage() {
                                             ) : (
                                                 <CreditCard className="h-4 w-4 mr-2" />
                                             )}
-                                            تأكيد استلام {formatCurrency(remaining)} نقداً
+                                            تأكيد استلام {formatCurrency(remaining)} نقداً من العميل
                                         </Button>
                                     );
                                 }
+                                
+                                // Show invoice buttons if payment is complete
+                                if ((order.paymentStatus === "PAID" || order.paymentStatus === "DEPOSIT_PAID") && invoice) {
+                                    return (
+                                        <div className="space-y-2 mt-4">
+                                            <Button
+                                                onClick={handleViewInvoice}
+                                                disabled={loadingInvoice}
+                                                variant="outline"
+                                                className="w-full bg-green-50 hover:bg-green-100 border-green-300"
+                                            >
+                                                {loadingInvoice ? (
+                                                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                                                ) : (
+                                                    <Eye className="h-4 w-4 mr-2" />
+                                                )}
+                                                عرض فاتورة العميل
+                                            </Button>
+                                            <Button
+                                                onClick={handleDownloadInvoice}
+                                                disabled={loadingInvoice}
+                                                variant="outline"
+                                                className="w-full bg-blue-50 hover:bg-blue-100 border-blue-300"
+                                            >
+                                                <FileText className="h-4 w-4 mr-2" />
+                                                تحميل الفاتورة
+                                            </Button>
+                                        </div>
+                                    );
+                                }
+                                
                                 return null;
                             })()}
                         </CardContent>

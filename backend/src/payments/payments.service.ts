@@ -377,7 +377,7 @@ export class PaymentsService {
   }) {
     const { orderId, userId: traderUserId, amount } = params;
 
-    // Get order with payments
+    // Get order with payments and trader info
     const order = await this.prisma.order.findUnique({
       where: { id: orderId },
       include: {
@@ -386,11 +386,35 @@ export class PaymentsService {
           orderBy: { createdAt: "desc" },
         },
         deposit: true,
+        trader: {
+          include: {
+            user: {
+              select: {
+                id: true,
+              },
+            },
+          },
+        },
       },
     });
 
     if (!order) {
       throw new NotFoundException("Order not found");
+    }
+
+    // Verify trader has permission (order must be assigned to this trader)
+    const trader = await this.prisma.traderProfile.findUnique({
+      where: { userId: traderUserId },
+    });
+
+    if (!trader) {
+      throw new ForbiddenException("Trader profile not found");
+    }
+
+    if (!order.traderId || order.traderId !== trader.id) {
+      throw new ForbiddenException(
+        "You are not authorized to confirm payment for this order"
+      );
     }
 
     // Calculate total paid so far
@@ -428,11 +452,15 @@ export class PaymentsService {
 
     // Update order payment status
     const newPaymentStatus = totalPaid + amount >= order.total ? "PAID" : "DEPOSIT_PAID";
+    
+    // If order is fully paid, mark it as DELIVERED (completed)
+    const shouldMarkAsDelivered = newPaymentStatus === "PAID" && order.status !== "DELIVERED" && order.status !== "CANCELLED";
 
     await this.prisma.order.update({
       where: { id: orderId },
       data: {
         paymentStatus: newPaymentStatus,
+        ...(shouldMarkAsDelivered && { status: "DELIVERED" }),
       },
     });
 
@@ -445,16 +473,61 @@ export class PaymentsService {
       description: `Cash on delivery payment confirmed (${payment.paymentType})`,
     });
 
-    // Update invoice status if exists
+    // Update client invoice status if exists
+    let clientInvoice;
     if (newPaymentStatus === "PAID") {
       await this.invoiceService.updateInvoiceStatusByOrder(orderId);
+      
+      // Get the updated invoice to send to customer
+      const invoices = await this.prisma.invoice.findMany({
+        where: { orderId, invoiceType: "CLIENT" },
+        orderBy: { createdAt: "desc" },
+        take: 1,
+      });
+      clientInvoice = invoices[0];
+
+      // Create supplier invoice when order is fully paid
+      if (order.traderId && order.trader) {
+        try {
+          await this.invoiceService.createSupplierInvoice({
+            orderId,
+            traderId: order.traderId,
+            paymentId: payment.id,
+          });
+          this.logger.log(
+            `Supplier invoice created for order ${orderId}, trader ${order.traderId}`
+          );
+        } catch (error) {
+          // Log error but don't fail the payment confirmation
+          this.logger.error(
+            `Failed to create supplier invoice for order ${orderId}:`,
+            error
+          );
+        }
+      }
     } else {
       // Create or update invoice for partial payment
-      await this.invoiceService.createClientInvoice({
+      clientInvoice = await this.invoiceService.createClientInvoice({
         orderId,
         userId: order.userId,
         paymentId: payment.id,
       });
+    }
+
+    // Send invoice to customer (async, don't block payment confirmation)
+    if (clientInvoice) {
+      try {
+        const invoiceLink = await this.invoiceService.sendInvoiceToCustomer(clientInvoice.id);
+        this.logger.log(
+          `Invoice link generated for customer: ${invoiceLink.invoiceLink}`
+        );
+      } catch (error) {
+        // Log error but don't fail payment confirmation
+        this.logger.error(
+          `Failed to send invoice to customer for order ${orderId}:`,
+          error
+        );
+      }
     }
 
     this.logger.log(

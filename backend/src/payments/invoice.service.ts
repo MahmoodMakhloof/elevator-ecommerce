@@ -1,5 +1,6 @@
-import { Injectable, Logger, NotFoundException } from "@nestjs/common";
+import { Injectable, Logger, NotFoundException, BadRequestException } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
+import { ConfigService } from "@nestjs/config";
 import * as fs from "fs";
 import * as path from "path";
 
@@ -7,7 +8,10 @@ import * as path from "path";
 export class InvoiceService {
   private readonly logger = new Logger(InvoiceService.name);
 
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private prisma: PrismaService,
+    private configService: ConfigService
+  ) {}
 
   /**
    * Generate invoice number (format: INV-2025-000001)
@@ -131,6 +135,212 @@ export class InvoiceService {
     );
 
     return invoice;
+  }
+
+  /**
+   * Create supplier invoice (Invoice Type B - for supplier/trader)
+   * Created when order is fully paid and supplier needs invoice for their records
+   */
+  async createSupplierInvoice(params: {
+    orderId: string;
+    traderId: string;
+    paymentId?: string;
+  }) {
+    const { orderId, traderId, paymentId } = params;
+
+    // Check if supplier invoice already exists for this order and trader
+    const existingInvoice = await this.prisma.invoice.findFirst({
+      where: {
+        orderId,
+        invoiceType: "SUPPLIER_INTERNAL",
+      },
+    });
+
+    // Get order details with items and trader
+    const order = await this.prisma.order.findUnique({
+      where: { id: orderId },
+      include: {
+        orderItems: {
+          include: { item: true },
+        },
+        assignments: {
+          where: {
+            supplierId: traderId,
+          },
+        },
+        trader: {
+          include: {
+            user: {
+              select: {
+                id: true,
+                name: true,
+                email: true,
+                phone: true,
+              },
+            },
+          },
+        },
+      },
+    });
+
+    if (!order) {
+      throw new NotFoundException("Order not found");
+    }
+
+    if (!order.traderId || order.traderId !== traderId) {
+      throw new BadRequestException(
+        `Order ${orderId} does not belong to trader ${traderId}`
+      );
+    }
+
+    if (!order.trader) {
+      throw new NotFoundException("Trader not found for this order");
+    }
+
+    // Calculate supplier total
+    // Use order.internalSupplierPrice if available (represents total supplier cost for the entire order)
+    // Otherwise, calculate from orderItems assigned to this trader
+    const assignedItemIds = new Set(order.assignments.map((a) => a.itemId));
+    const assignedOrderItems = order.orderItems.filter((item) =>
+      item.itemId && assignedItemIds.has(item.itemId)
+    );
+
+    const subtotal =
+      order.internalSupplierPrice ||
+      assignedOrderItems.reduce(
+        (sum, item) => sum + (item.internalSupplierPrice || item.price) * item.quantity,
+        0
+      );
+
+    // Platform commission (already deducted in internalSupplierPrice calculation)
+    const platformCommission = order.adminMargin || 0;
+    const total = subtotal;
+
+    // Prepare invoice items (all order items if internalSupplierPrice is available, otherwise only assigned items)
+    const itemsToInvoice = order.internalSupplierPrice
+      ? order.orderItems
+      : assignedOrderItems;
+    
+    const invoiceItems = itemsToInvoice.map((item) => ({
+      name: item.item?.name || "Unknown Item",
+      sku: item.itemId || "N/A",
+      quantity: item.quantity,
+      unitPrice: item.internalSupplierPrice || item.price,
+      subtotal: (item.internalSupplierPrice || item.price) * item.quantity,
+    }));
+
+    // Supplier invoice is always PAID when created (payment was confirmed)
+    const invoiceStatus = "PAID";
+
+    // If invoice exists, update it
+    if (existingInvoice) {
+      const updatedInvoice = await this.prisma.invoice.update({
+        where: { id: existingInvoice.id },
+        data: {
+          status: invoiceStatus,
+          paymentId: paymentId || existingInvoice.paymentId,
+          paidAt: new Date(),
+          updatedAt: new Date(),
+        },
+      });
+
+      this.logger.log(
+        `Supplier invoice updated: ${updatedInvoice.invoiceNumber} for order ${orderId}, trader ${traderId}`
+      );
+
+      return updatedInvoice;
+    }
+
+    // Generate invoice number for new invoice (supplier invoices use SUP prefix)
+    const invoiceNumber = await this.generateSupplierInvoiceNumber();
+
+    // Get trader user ID
+    const traderUserId = order.trader.userId;
+
+    // Create new supplier invoice
+    const invoice = await this.prisma.invoice.create({
+      data: {
+        invoiceNumber,
+        invoiceType: "SUPPLIER_INTERNAL",
+        orderId,
+        userId: traderUserId, // Trader's user ID
+        paymentId,
+        subtotal,
+        platformFee: platformCommission,
+        total,
+        items: JSON.stringify(invoiceItems),
+        status: invoiceStatus,
+        issuedAt: new Date(),
+        paidAt: new Date(),
+        notes: `Supplier invoice for order ${order.orderNumber || order.id}`,
+      },
+    });
+
+    this.logger.log(
+      `Supplier invoice created: ${invoiceNumber} for order ${orderId}, trader ${traderId}`
+    );
+
+    return invoice;
+  }
+
+  /**
+   * Generate supplier invoice number (format: SUP-2025-000001)
+   */
+  private async generateSupplierInvoiceNumber(): Promise<string> {
+    const currentYear = new Date().getFullYear();
+    const prefix = `SUP-${currentYear}-`;
+
+    // Get last supplier invoice of current year
+    const lastInvoice = await this.prisma.invoice.findFirst({
+      where: {
+        invoiceNumber: { startsWith: prefix },
+        invoiceType: "SUPPLIER_INTERNAL",
+      },
+      orderBy: { createdAt: "desc" },
+    });
+
+    let sequence = 1;
+    if (lastInvoice) {
+      const lastSequence = parseInt(lastInvoice.invoiceNumber.split("-")[2]);
+      sequence = lastSequence + 1;
+    }
+
+    return `${prefix}${sequence.toString().padStart(6, "0")}`;
+  }
+
+  /**
+   * Send invoice to customer via email (placeholder - implement email service)
+   */
+  async sendInvoiceToCustomer(invoiceId: string) {
+    const invoice = await this.getInvoice(invoiceId);
+    const order = invoice.order;
+    const customerEmail = order.user.email;
+    const customerName = order.user.name;
+
+    // Generate invoice HTML
+    const invoiceHTML = await this.generateInvoiceHTML(invoiceId);
+
+    // Generate public invoice link
+    const frontendUrl = this.configService.get<string>("FRONTEND_CLIENT_URL") || "https://montralifts.com";
+    const invoiceLink = `${frontendUrl}/invoice/${invoice.id}`;
+
+    // TODO: Implement email service (nodemailer, SendGrid, etc.)
+    // For now, just log the action
+    this.logger.log(
+      `Invoice ${invoice.invoiceNumber} should be sent to ${customerEmail}`
+    );
+    this.logger.log(`Invoice link: ${invoiceLink}`);
+
+    // Return invoice link for manual sharing or future email implementation
+    return {
+      invoiceId: invoice.id,
+      invoiceNumber: invoice.invoiceNumber,
+      customerEmail,
+      customerName,
+      invoiceLink,
+      invoiceHTML,
+      sent: false, // Will be true when email service is implemented
+    };
   }
 
   /**

@@ -212,6 +212,29 @@ class ApiClient {
     return response.data;
   }
 
+  // Invoice methods
+  async getInvoices() {
+    const response = await this.client.get("/invoices");
+    return response.data;
+  }
+
+  async getInvoice(invoiceId: string) {
+    const response = await this.client.get(`/invoices/${invoiceId}`);
+    return response.data;
+  }
+
+  async getInvoiceHTML(invoiceId: string) {
+    const response = await this.client.get(`/invoices/${invoiceId}/html`);
+    return response.data;
+  }
+
+  async getOrderInvoice(orderId: string) {
+    // Get invoices for the order
+    const invoices = await this.getInvoices();
+    const orderInvoice = invoices.find((inv: any) => inv.order?.id === orderId || inv.orderId === orderId);
+    return orderInvoice;
+  }
+
   async updateOrderStatus(id: string, status: string) {
     const response = await this.client.patch(`/orders/${id}/status`, {
       status,
