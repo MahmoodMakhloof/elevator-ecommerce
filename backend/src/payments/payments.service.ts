@@ -5,12 +5,15 @@ import {
   NotFoundException,
   BadRequestException,
   ForbiddenException,
+  Inject,
+  forwardRef,
 } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
 import { PaymobService } from "./paymob.service";
 import { DepositService } from "./deposit.service";
 import { InvoiceService } from "./invoice.service";
 import { LedgerService } from "./ledger.service";
+import { OrdersService } from "../orders/orders.service";
 import { v4 as uuidv4 } from "uuid";
 
 @Injectable()
@@ -22,7 +25,9 @@ export class PaymentsService {
     private paymobService: PaymobService,
     private depositService: DepositService,
     private invoiceService: InvoiceService,
-    private ledgerService: LedgerService
+    private ledgerService: LedgerService,
+    @Inject(forwardRef(() => OrdersService))
+    private ordersService: OrdersService
   ) {}
 
   /**
@@ -118,52 +123,77 @@ export class PaymentsService {
         quantity: item.quantity,
       }));
 
-      // Normalize phone number for Paymob (must start with 01 for Egypt)
-      let normalizedPhone = billingData.phone.replace(/\s+/g, "");
-      if (normalizedPhone.startsWith("+20")) {
-        normalizedPhone = "0" + normalizedPhone.substring(3);
-      } else if (!normalizedPhone.startsWith("0")) {
-        normalizedPhone = "0" + normalizedPhone;
+      // In development, skip Paymob API and use simulation page
+      const isDevelopment = process.env.NODE_ENV !== "production";
+      let iframeUrl: string;
+
+      if (isDevelopment) {
+        // Dev mode: Skip Paymob API call, redirect to simulation page
+        const frontendUrl = process.env.FRONTEND_URL || process.env.CLIENT_APP_URL || "http://localhost:3001";
+        iframeUrl = `${frontendUrl}/marketplace/dev/simulate-payment?orderId=${orderId}&paymentId=${payment.id}`;
+        
+        // Save dev data (no real Paymob call)
+        await this.prisma.payment.update({
+          where: { id: payment.id },
+          data: {
+            paymobOrderId: `DEV-${Date.now()}`,
+            paymobPaymentKey: `DEV-KEY-${payment.id}`,
+            paymobIframeUrl: iframeUrl,
+            paymobIntegrationId: "DEV",
+          },
+        });
+
+        this.logger.log(`[DEV] Payment created with simulation URL: ${payment.id} for order ${orderId}`);
+      } else {
+        // Production: Use real Paymob API
+        // Normalize phone number for Paymob (must start with 01 for Egypt)
+        let normalizedPhone = billingData.phone.replace(/\s+/g, "");
+        if (normalizedPhone.startsWith("+20")) {
+          normalizedPhone = "0" + normalizedPhone.substring(3);
+        } else if (!normalizedPhone.startsWith("0")) {
+          normalizedPhone = "0" + normalizedPhone;
+        }
+
+        // Initiate Paymob payment
+        const paymobResult = await this.paymobService.initiatePayment({
+          merchantOrderId,
+          amountCents: Math.round(amount * 100),
+          currency: "EGP",
+          billingData: {
+            first_name: billingData.firstName,
+            last_name: billingData.lastName,
+            email: billingData.email,
+            phone_number: normalizedPhone,
+            street: billingData.address || "NA",
+            city: billingData.city || "Cairo",
+            country: "EG",
+            apartment: (billingData as any).apartment || "1",
+            floor: (billingData as any).floor || "1",
+            building: (billingData as any).building || "1",
+            postal_code: billingData.postalCode || "11511",
+            state: billingData.state || billingData.city || "Cairo",
+          },
+          items,
+        });
+
+        // Update payment with Paymob data
+        await this.prisma.payment.update({
+          where: { id: payment.id },
+          data: {
+            paymobOrderId: paymobResult.paymobOrderId.toString(),
+            paymobPaymentKey: paymobResult.paymentKey,
+            paymobIframeUrl: paymobResult.iframeUrl,
+            paymobIntegrationId: process.env.PAYMOB_INTEGRATION_ID,
+          },
+        });
+
+        this.logger.log(`Payment created: ${payment.id} for order ${orderId}`);
+        iframeUrl = paymobResult.iframeUrl;
       }
-
-      // Initiate Paymob payment
-      const paymobResult = await this.paymobService.initiatePayment({
-        merchantOrderId,
-        amountCents: Math.round(amount * 100),
-        currency: "EGP",
-        billingData: {
-          first_name: billingData.firstName,
-          last_name: billingData.lastName,
-          email: billingData.email,
-          phone_number: normalizedPhone,
-          street: billingData.address || "NA",
-          city: billingData.city || "Cairo",
-          country: "EG",
-          apartment: (billingData as any).apartment || "1",
-          floor: (billingData as any).floor || "1",
-          building: (billingData as any).building || "1",
-          postal_code: billingData.postalCode || "11511",
-          state: billingData.state || billingData.city || "Cairo",
-        },
-        items,
-      });
-
-      // Update payment with Paymob data
-      const updatedPayment = await this.prisma.payment.update({
-        where: { id: payment.id },
-        data: {
-          paymobOrderId: paymobResult.paymobOrderId.toString(),
-          paymobPaymentKey: paymobResult.paymentKey,
-          paymobIframeUrl: paymobResult.iframeUrl,
-          paymobIntegrationId: process.env.PAYMOB_INTEGRATION_ID,
-        },
-      });
-
-      this.logger.log(`Payment created: ${payment.id} for order ${orderId}`);
 
       return {
         paymentId: payment.id,
-        iframeUrl: paymobResult.iframeUrl,
+        iframeUrl,
         amount,
         currency: "EGP",
       };
@@ -664,7 +694,7 @@ export class PaymentsService {
 
       // Post-transaction operations (can fail without affecting payment status)
       try {
-        // If deposit payment, mark deposit as paid (outside transaction)
+        // If deposit payment, mark deposit as paid and create assignments
         if (payment.paymentType === "DEPOSIT") {
           const deposit = await this.depositService.getDepositByOrder(
             payment.orderId
@@ -677,6 +707,20 @@ export class PaymentsService {
             );
             // Note: DEPOSIT_PAID ledger entry removed - PAYMENT_RECEIVED is sufficient
             // and prevents duplicate entries for the same amount
+
+            // Create assignments for order now that deposit is paid
+            try {
+              await this.ordersService.createAssignmentsForOrder(payment.orderId);
+              this.logger.log(
+                `Assignments created for order ${payment.orderId} after deposit payment`
+              );
+            } catch (assignError) {
+              this.logger.error(
+                `Failed to create assignments for order ${payment.orderId} after deposit payment:`,
+                assignError
+              );
+              // Don't fail payment processing if assignment creation fails
+            }
           }
         }
 

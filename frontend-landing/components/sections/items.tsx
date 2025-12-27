@@ -183,7 +183,7 @@ export function ItemsSection() {
                   className="group p-5 rounded-3xl border border-white/10 bg-white/5 backdrop-blur-md shadow-2xl shadow-black/30 transition-all duration-300 hover:border-primary/40 hover:shadow-primary/20 cursor-pointer flex flex-col h-full min-w-[260px]"
                 >
                   <Link
-                    href={`/marketplace/item/${item.id}`}
+                    href={`/marketplace/items/${item.id}`}
                     className="block h-full"
                   >
                     {/* منطقة الصورة */}

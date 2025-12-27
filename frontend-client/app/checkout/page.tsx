@@ -119,7 +119,7 @@ export default function CheckoutPage() {
         shippingCost: 0,
         depositAmount,
         depositPercentage: depositReq?.percentage || 30,
-        startPayment: validPaymentMethod === "ONLINE",
+        startPayment: depositReq?.required ? true : validPaymentMethod === "ONLINE", // Always start payment if deposit is required
         billingData:
           validPaymentMethod === "ONLINE"
             ? {

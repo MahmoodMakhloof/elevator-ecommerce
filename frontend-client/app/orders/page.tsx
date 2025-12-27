@@ -31,38 +31,85 @@ const getItems = (order: any) => order.items ?? order.orderItems ?? [];
 
 export default function OrdersPage() {
   const router = useRouter();
-  const { user } = useAuthStore();
+  const { user, token, fetchUser } = useAuthStore();
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
+  const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
-    if (!user) {
+    setMounted(true);
+  }, []);
+
+  useEffect(() => {
+    // Wait for hydration from localStorage
+    if (!mounted) return;
+    
+    // If no token, user is definitely not logged in
+    if (!token) {
       router.push("/login?redirect=/orders");
       return;
     }
 
-    const loadOrders = async () => {
-      setLoading(true);
-      try {
-        const data = await apiClient.getOrders();
-        setOrders(data.data ?? data);
-      } finally {
-        setLoading(false);
-      }
-    };
+    // If token exists but no user, try to fetch user
+    if (token && !user) {
+      fetchUser().catch(() => {
+        // If fetch fails, token is invalid, redirect to login
+        router.push("/login?redirect=/orders");
+      });
+      return;
+    }
 
-    loadOrders();
-  }, [user, router]);
+    // User is logged in, load orders
+    if (user) {
+      const loadOrders = async () => {
+        setLoading(true);
+        try {
+          const data = await apiClient.getOrders();
+          setOrders(data.data ?? data);
+        } finally {
+          setLoading(false);
+        }
+      };
 
-  if (!user) return null;
+      loadOrders();
+    }
+  }, [mounted, user, token, router, fetchUser]);
+
+  if (!mounted) {
+    return (
+      <div className="flex min-h-[60vh] items-center justify-center">
+        <div className="text-muted-foreground">Loading...</div>
+      </div>
+    );
+  }
+
+  if (!token) {
+    return null; // Will redirect to login
+  }
+
+  if (!user) {
+    return (
+      <div className="flex min-h-[60vh] items-center justify-center">
+        <div className="text-muted-foreground">Loading user...</div>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
-      <div>
-        <p className="text-xs uppercase tracking-[0.3em] text-primary">
-          Orders
-        </p>
-        <h1 className="text-3xl font-semibold">Track fulfillment</h1>
+      <div className="flex items-center justify-between">
+        <div>
+          <p className="text-xs uppercase tracking-[0.3em] text-primary">
+            Orders
+          </p>
+          <h1 className="text-3xl font-semibold">Track fulfillment</h1>
+        </div>
+        <Button variant="outline" asChild>
+          <Link href="/returns">
+            <PackageX className="mr-2 h-4 w-4" />
+            My Returns
+          </Link>
+        </Button>
       </div>
 
       {loading ? (

@@ -1,0 +1,1 @@
+1- recalculate deposit when any change in cart items quantitis.

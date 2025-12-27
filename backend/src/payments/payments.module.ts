@@ -1,9 +1,10 @@
-import { Module } from "@nestjs/common";
+import { Module, forwardRef } from "@nestjs/common";
 import { PaymentsService } from "./payments.service";
 import { PaymentsController } from "./payments.controller";
 import { PaymentsWebhookController } from "./payments.webhook.controller";
 import { InvoiceController } from "./invoice.controller";
 import { PrismaModule } from "../prisma/prisma.module";
+import { OrdersModule } from "../orders/orders.module";
 import { PaymobService } from "./paymob.service";
 import { DepositService } from "./deposit.service";
 import { InvoiceService } from "./invoice.service";
@@ -12,7 +13,7 @@ import { ConfigModule } from "@nestjs/config";
 import { RolesGuard } from "../common/guards/roles.guard";
 
 @Module({
-  imports: [PrismaModule, ConfigModule],
+  imports: [PrismaModule, ConfigModule, forwardRef(() => OrdersModule)],
   providers: [
     PaymentsService,
     PaymobService,

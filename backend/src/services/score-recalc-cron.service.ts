@@ -47,18 +47,18 @@ export class ScoreRecalcCronService {
     // Find pending assignments that have expired
     // Check if order_assignments table exists before querying
     try {
-      const expired = await this.prisma.orderAssignment.findMany({
-        where: {
-          status: "PENDING",
-          timeoutAt: { lt: now },
-        },
-        orderBy: { assignedAt: "asc" },
-        take: 50, // safety limit per run
-      });
+    const expired = await this.prisma.orderAssignment.findMany({
+      where: {
+        status: "PENDING",
+        timeoutAt: { lt: now },
+      },
+      orderBy: { assignedAt: "asc" },
+      take: 50, // safety limit per run
+    });
 
-      if (!expired.length) return;
+    if (!expired.length) return;
 
-      for (const a of expired) {
+    for (const a of expired) {
       try {
         // Mark current assignment as TIMEOUT
         await this.prisma.orderAssignment.update({

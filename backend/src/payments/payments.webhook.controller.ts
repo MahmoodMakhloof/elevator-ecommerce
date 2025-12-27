@@ -4,6 +4,7 @@ import {
   Get,
   Req,
   Res,
+  Body,
   HttpStatus,
   Logger,
 } from "@nestjs/common";
@@ -379,5 +380,113 @@ export class PaymentsWebhookController {
   async handleWebhook(@Req() req: Request, @Res() res: Response) {
     this.logger.warn("Legacy Fawry webhook called - redirecting to Paymob");
     return this.handlePaymobWebhook(req, res);
+  }
+
+  /**
+   * Simulate payment webhook (DEV ONLY)
+   * Used for testing payment flows in development
+   */
+  @Post("/simulate-webhook")
+  async simulateWebhook(
+    @Req() req: Request,
+    @Res() res: Response,
+    @Body() body: { paymentId: string; success: boolean }
+  ) {
+    // Only allow in development
+    if (process.env.NODE_ENV === "production") {
+      return res.status(HttpStatus.FORBIDDEN).json({
+        message: "Simulation only available in development",
+      });
+    }
+
+    const { paymentId, success } = body;
+
+    if (!paymentId) {
+      return res.status(HttpStatus.BAD_REQUEST).json({
+        message: "paymentId is required",
+      });
+    }
+
+    try {
+      // Find payment
+      const payment = await this.prisma.payment.findUnique({
+        where: { id: paymentId },
+        include: { order: true },
+      });
+
+      if (!payment) {
+        return res.status(HttpStatus.NOT_FOUND).json({
+          message: "Payment not found",
+        });
+      }
+
+      // Prevent duplicate processing
+      if (payment.status === "COMPLETED" || payment.status === "FAILED") {
+        return res.status(HttpStatus.OK).json({
+          message: "Payment already processed",
+          paymentId: payment.id,
+          currentStatus: payment.status,
+        });
+      }
+
+      if (success) {
+        // Simulate successful payment
+        this.logger.log(
+          `[DEV] Simulating successful payment: ${payment.id} for order: ${payment.orderId}`
+        );
+
+        const result = await this.paymentsService.handlePaymentSuccess({
+          paymentId: payment.id,
+          paymobTransactionId: `SIM-${Date.now()}`,
+          paymobOrderId: payment.paymobOrderId?.toString() || `SIM-${Date.now()}`,
+        });
+
+        this.logger.log(
+          `[DEV] Payment simulation successful: ${payment.id}, Invoice: ${result.invoice.invoiceNumber}`
+        );
+
+        return res.status(HttpStatus.OK).json({
+          message: "Payment simulated successfully",
+          paymentId: payment.id,
+          orderId: payment.orderId,
+          status: "COMPLETED",
+          invoice: result.invoice,
+        });
+      } else {
+        // Simulate failed payment
+        await this.prisma.payment.update({
+          where: { id: payment.id },
+          data: {
+            status: "FAILED",
+            paymobTransactionId: `SIM-FAILED-${Date.now()}`,
+            hmacValidated: true,
+            webhookReceived: true,
+            failedAt: new Date(),
+            errorMessage: "Simulated payment failure (DEV)",
+          },
+        });
+
+        // Update order payment status
+        await this.prisma.order.update({
+          where: { id: payment.orderId },
+          data: { paymentStatus: "FAILED" },
+        });
+
+        this.logger.log(`[DEV] Payment simulation failed: ${payment.id}`);
+
+        return res.status(HttpStatus.OK).json({
+          message: "Payment simulated as failed",
+          paymentId: payment.id,
+          orderId: payment.orderId,
+          status: "FAILED",
+        });
+      }
+    } catch (error) {
+      this.logger.error("[DEV] Error simulating payment webhook:", error);
+      return res.status(HttpStatus.INTERNAL_SERVER_ERROR).json({
+        message: "Error simulating webhook",
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
   }
 }

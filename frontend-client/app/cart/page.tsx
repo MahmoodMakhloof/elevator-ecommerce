@@ -169,12 +169,20 @@ export default function CartPage() {
                         type="number"
                         min={1}
                         value={cartItem.quantity}
-                        onChange={(e) =>
-                          updateQuantity(
-                            cartItem.item.id,
-                            Number(e.target.value)
-                          )
-                        }
+                        onChange={(e) => {
+                          const value = Number(e.target.value);
+                          // Only update if value is valid and >= 1
+                          if (value >= 1 && !isNaN(value)) {
+                            updateQuantity(cartItem.item.id, value);
+                          }
+                        }}
+                        onBlur={(e) => {
+                          // Ensure value is at least 1 on blur
+                          const value = Number(e.target.value);
+                          if (value < 1 || isNaN(value)) {
+                            updateQuantity(cartItem.item.id, 1);
+                          }
+                        }}
                         className="ml-2 w-16 rounded-xl border border-border bg-transparent px-2 py-1 text-center text-foreground"
                       />
                     </span>

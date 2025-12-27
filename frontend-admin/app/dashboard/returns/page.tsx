@@ -41,14 +41,14 @@ const statusLabels: Record<string, string> = {
 export default function ReturnsPage() {
   const [returns, setReturns] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
-  const [statusFilter, setStatusFilter] = useState<string>("");
+  const [statusFilter, setStatusFilter] = useState<string>("all");
   const [search, setSearch] = useState("");
 
   const fetchReturns = async () => {
     try {
       setLoading(true);
       const data = await apiClient.getAllReturns({
-        status: statusFilter || undefined,
+        status: statusFilter === "all" ? undefined : statusFilter,
       });
       setReturns(Array.isArray(data) ? data : data.data || []);
     } catch (error) {
@@ -119,7 +119,7 @@ export default function ReturnsPage() {
                   <SelectValue placeholder="جميع الحالات" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="">جميع الحالات</SelectItem>
+                  <SelectItem value="all">جميع الحالات</SelectItem>
                   {Object.entries(statusLabels).map(([value, label]) => (
                     <SelectItem key={value} value={value}>
                       {label}

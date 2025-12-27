@@ -58,17 +58,17 @@ elif [ "$MODE" == "logs" ]; then
     docker compose -f docker-compose.dev.yml up --build
     exit 0
 else
-    # Remove any orphaned containers first
+# Remove any orphaned containers first
     echo -e "${YELLOW}🧹 Cleaning up orphaned containers...${NC}"
-    docker compose -f docker-compose.dev.yml down 2>/dev/null || true
+docker compose -f docker-compose.dev.yml down 2>/dev/null || true
 
     # Build images if needed (only if they don't exist)
     echo -e "${BLUE}🔨 Building/updating images if needed...${NC}"
-    docker compose -f docker-compose.dev.yml build
+docker compose -f docker-compose.dev.yml build
 
-    # Start all services
+# Start all services
     echo -e "${BLUE}📦 Starting all services...${NC}"
-    docker compose -f docker-compose.dev.yml up -d
+docker compose -f docker-compose.dev.yml up -d
 
     # Wait for services to be ready
     echo -e "${BLUE}⏳ Waiting for services to initialize...${NC}"
@@ -76,9 +76,9 @@ else
 
     # Check service health
     echo -e "${BLUE}🔍 Checking service health...${NC}"
-    docker compose -f docker-compose.dev.yml ps
+docker compose -f docker-compose.dev.yml ps
 
-    echo ""
+echo ""
     echo -e "${GREEN}✅ Development environment started with hot reload!${NC}"
     echo ""
     echo -e "${GREEN}🌐 Services available at:${NC}"
@@ -93,14 +93,14 @@ else
     echo -e "   • Changes to code will automatically reload"
     echo -e "   • Backend: Changes in ${BLUE}backend/src${NC} auto-restart server"
     echo -e "   • Frontend: Changes auto-reload in browser"
-    echo ""
+echo ""
     echo -e "${YELLOW}📝 Useful Commands:${NC}"
     echo -e "   • View logs:     ${BLUE}docker compose -f docker-compose.dev.yml logs -f [service]${NC}"
     echo -e "   • View all logs: ${BLUE}docker compose -f docker-compose.dev.yml logs -f${NC}"
     echo -e "   • Restart service: ${BLUE}docker compose -f docker-compose.dev.yml restart [service]${NC}"
     echo -e "   • Stop services: ${BLUE}docker compose -f docker-compose.dev.yml down${NC}"
     echo -e "   • Rebuild:       ${BLUE}./start-dev-env.sh --rebuild${NC}"
-    echo ""
+echo ""
     echo -e "${YELLOW}🔄 To see logs in real-time, run:${NC}"
     echo -e "   ${BLUE}docker compose -f docker-compose.dev.yml logs -f${NC}"
 fi

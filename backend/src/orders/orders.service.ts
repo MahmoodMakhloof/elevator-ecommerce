@@ -169,66 +169,74 @@ export class OrdersService {
     });
 
     // Create supplier assignments per item based on grouped plan
-    try {
-      // Fetch accept timeout setting once
-      const timeoutSetting = await this.prisma.systemSetting.findUnique({
-        where: { key: "supplier_accept_timeout_minutes" },
-      });
-      const timeoutMinutes = timeoutSetting
-        ? parseInt(timeoutSetting.value, 10)
-        : 30;
+    // IMPORTANT: Only create assignments if deposit is NOT required, OR if deposit is already paid
+    // If deposit is required and not paid, assignments will be created after deposit payment
+    const shouldCreateAssignments = !depositRequirement.required;
+    
+    if (shouldCreateAssignments) {
+      try {
+        // Fetch accept timeout setting once
+        const timeoutSetting = await this.prisma.systemSetting.findUnique({
+          where: { key: "supplier_accept_timeout_minutes" },
+        });
+        const timeoutMinutes = timeoutSetting
+          ? parseInt(timeoutSetting.value, 10)
+          : 30;
 
-      console.log("📦 Creating assignments for order:", order.id);
-      console.log("📦 Items to assign:", itemBasedOrders.length);
-      console.log("📦 Grouped plan size:", groupedPlan.size);
+        console.log("📦 Creating assignments for order:", order.id);
+        console.log("📦 Items to assign:", itemBasedOrders.length);
+        console.log("📦 Grouped plan size:", groupedPlan.size);
 
-      for (const item of itemBasedOrders) {
-        if (!item.itemId) continue;
-        const chosen = groupedPlan.get(item.itemId);
-        if (!chosen) {
-          console.log("⚠️  No supplier chosen for item:", item.itemId);
-          continue;
+        for (const item of itemBasedOrders) {
+          if (!item.itemId) continue;
+          const chosen = groupedPlan.get(item.itemId);
+          if (!chosen) {
+            console.log("⚠️  No supplier chosen for item:", item.itemId);
+            continue;
+          }
+
+          console.log(
+            "✅ Creating assignment for item:",
+            item.itemId,
+            "to supplier:",
+            chosen.supplierId
+          );
+
+          const timeoutAt = new Date();
+          timeoutAt.setMinutes(timeoutAt.getMinutes() + timeoutMinutes);
+
+          const assignment = await this.prisma.orderAssignment.create({
+            data: {
+              orderId: order.id,
+              itemId: item.itemId,
+              supplierId: chosen.supplierId,
+              supplierScore: chosen.supplierScore || 0,
+              attemptOrder: 1,
+              status: "PENDING",
+              timeoutAt,
+            },
+          });
+
+          console.log("✅ Assignment created:", assignment.id);
+
+          // Reserve stock for this pending assignment
+          await this.prisma.supplierListing.updateMany({
+            where: {
+              itemId: item.itemId,
+              supplierId: chosen.supplierId,
+            },
+            data: {
+              reservedStock: { increment: item.quantity },
+            },
+          });
+
+          console.log("✅ Stock reserved for supplier:", chosen.supplierId);
         }
-
-        console.log(
-          "✅ Creating assignment for item:",
-          item.itemId,
-          "to supplier:",
-          chosen.supplierId
-        );
-
-        const timeoutAt = new Date();
-        timeoutAt.setMinutes(timeoutAt.getMinutes() + timeoutMinutes);
-
-        const assignment = await this.prisma.orderAssignment.create({
-          data: {
-            orderId: order.id,
-            itemId: item.itemId,
-            supplierId: chosen.supplierId,
-            supplierScore: chosen.supplierScore || 0,
-            attemptOrder: 1,
-            status: "PENDING",
-            timeoutAt,
-          },
-        });
-
-        console.log("✅ Assignment created:", assignment.id);
-
-        // Reserve stock for this pending assignment
-        await this.prisma.supplierListing.updateMany({
-          where: {
-            itemId: item.itemId,
-            supplierId: chosen.supplierId,
-          },
-          data: {
-            reservedStock: { increment: item.quantity },
-          },
-        });
-
-        console.log("✅ Stock reserved for supplier:", chosen.supplierId);
+      } catch (err) {
+        console.error("Failed to create assignments from grouped plan:", err);
       }
-    } catch (err) {
-      console.error("Failed to create assignments from grouped plan:", err);
+    } else {
+      console.log("⏸️  Skipping assignment creation - deposit required and not paid yet. Assignments will be created after deposit payment.");
     }
 
     // Do NOT decrement stock here; decrement on supplier acceptance for best practice
@@ -262,9 +270,9 @@ export class OrdersService {
       console.error("Failed to log activity:", error);
     }
 
-    // Auto-start payment if user wants to pay deposit online (dto.paymentMethod === "ONLINE")
-    // Note: Order.paymentMethod is always CASH_ON_DELIVERY, but deposit can be paid online
-    if (dto.paymentMethod === "ONLINE" && dto.startPayment === true && depositRequirement.required) {
+    // Auto-start payment if deposit is required (must pay deposit to proceed)
+    // Note: Order.paymentMethod is always CASH_ON_DELIVERY, but deposit must be paid online if required
+    if (depositRequirement.required && dto.startPayment === true) {
       try {
         const billingData = dto.billingData || {
           firstName: (order as any).user?.name?.split(" ")[0] || "Customer",
@@ -704,5 +712,97 @@ export class OrdersService {
       userId,
       orderTotal,
     });
+  }
+
+  /**
+   * Create assignments for order after deposit is paid
+   * This method is called from PaymentsService.handlePaymentSuccess when deposit payment succeeds
+   */
+  async createAssignmentsForOrder(orderId: string) {
+    // Get order with items
+    const order = await this.prisma.order.findUnique({
+      where: { id: orderId },
+      include: {
+        orderItems: {
+          include: { item: true },
+        },
+      },
+    });
+
+    if (!order) {
+      throw new NotFoundException("Order not found");
+    }
+
+    // Check if assignments already exist
+    const existingAssignments = await this.prisma.orderAssignment.findMany({
+      where: { orderId },
+    });
+
+    if (existingAssignments.length > 0) {
+      console.log(`⏭️  Assignments already exist for order ${orderId}, skipping creation`);
+      return;
+    }
+
+    // Build items list for planning
+    const itemsForPlan = order.orderItems.map((oi) => ({
+      itemId: oi.itemId,
+      quantity: oi.quantity,
+    }));
+
+    // Plan suppliers for order items
+    const groupedPlan = await this.planSuppliersForOrder(itemsForPlan);
+
+    // Create assignments
+    try {
+      const timeoutSetting = await this.prisma.systemSetting.findUnique({
+        where: { key: "supplier_accept_timeout_minutes" },
+      });
+      const timeoutMinutes = timeoutSetting
+        ? parseInt(timeoutSetting.value, 10)
+        : 30;
+
+      console.log("📦 Creating assignments for order after deposit payment:", orderId);
+
+      for (const orderItem of order.orderItems) {
+        const chosen = groupedPlan.get(orderItem.itemId);
+        if (!chosen) {
+          console.log("⚠️  No supplier chosen for item:", orderItem.itemId);
+          continue;
+        }
+
+        const timeoutAt = new Date();
+        timeoutAt.setMinutes(timeoutAt.getMinutes() + timeoutMinutes);
+
+        const assignment = await this.prisma.orderAssignment.create({
+          data: {
+            orderId: order.id,
+            itemId: orderItem.itemId,
+            supplierId: chosen.supplierId,
+            supplierScore: chosen.supplierScore || 0,
+            attemptOrder: 1,
+            status: "PENDING",
+            timeoutAt,
+          },
+        });
+
+        console.log("✅ Assignment created:", assignment.id);
+
+        // Reserve stock for this pending assignment
+        await this.prisma.supplierListing.updateMany({
+          where: {
+            itemId: orderItem.itemId,
+            supplierId: chosen.supplierId,
+          },
+          data: {
+            reservedStock: { increment: orderItem.quantity },
+          },
+        });
+
+        console.log("✅ Stock reserved for supplier:", chosen.supplierId);
+      }
+    } catch (err) {
+      console.error("Failed to create assignments after deposit payment:", err);
+      throw err;
+    }
   }
 }

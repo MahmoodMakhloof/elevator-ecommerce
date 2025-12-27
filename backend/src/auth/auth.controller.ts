@@ -55,7 +55,7 @@ export class AuthController {
   @ApiResponse({ status: 200, description: 'Current user information' })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
   async getMe(@CurrentUser() user: any) {
-    return user;
+    return this.authService.getCurrentUser(user.id);
   }
 
   @Patch('me')

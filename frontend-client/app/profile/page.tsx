@@ -18,20 +18,60 @@ export default function ProfilePage() {
     email: "",
   });
   const [loading, setLoading] = useState(false);
+  const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
-    if (!user) {
+    setMounted(true);
+  }, []);
+
+  useEffect(() => {
+    // Wait for hydration from localStorage
+    if (!mounted) return;
+    
+    // If no token, user is definitely not logged in
+    if (!token) {
       router.push("/login?redirect=/profile");
       return;
     }
-    setFormData({
-      name: user.name || "",
-      phone: user.phone || "",
-      email: user.email || "",
-    });
-  }, [user, router]);
 
-  if (!user) return null;
+    // If token exists but no user, try to fetch user
+    if (token && !user) {
+      fetchUser().catch(() => {
+        // If fetch fails, token is invalid, redirect to login
+        router.push("/login?redirect=/profile");
+      });
+      return;
+    }
+
+    // User is logged in, set form data
+    if (user) {
+      setFormData({
+        name: user.name || "",
+        phone: user.phone || "",
+        email: user.email || "",
+      });
+    }
+  }, [mounted, user, token, router, fetchUser]);
+
+  if (!mounted) {
+    return (
+      <div className="flex min-h-[60vh] items-center justify-center">
+        <div className="text-muted-foreground">Loading...</div>
+      </div>
+    );
+  }
+
+  if (!token) {
+    return null; // Will redirect to login
+  }
+
+  if (!user) {
+    return (
+      <div className="flex min-h-[60vh] items-center justify-center">
+        <div className="text-muted-foreground">Loading user...</div>
+      </div>
+    );
+  }
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target;
@@ -44,7 +84,7 @@ export default function ProfilePage() {
     try {
       const API_BASE =
         process.env.NEXT_PUBLIC_API_URL || "http://localhost:4422/api/v1";
-      await fetch(`${API_BASE}/auth/me`, {
+      const response = await fetch(`${API_BASE}/auth/me`, {
         method: "PATCH",
         headers: {
           "Content-Type": "application/json",
@@ -55,9 +95,16 @@ export default function ProfilePage() {
           phone: formData.phone,
         }),
       });
+      
+      if (!response.ok) {
+        throw new Error("Failed to update profile");
+      }
+      
+      // Fetch updated user data
       await fetchUser();
       toast.success("Profile updated");
-    } catch {
+    } catch (error) {
+      console.error("Profile update error:", error);
       toast.error("Failed to update profile");
     } finally {
       setLoading(false);

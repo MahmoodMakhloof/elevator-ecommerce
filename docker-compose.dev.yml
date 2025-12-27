@@ -61,6 +61,8 @@ services:
       - ./backend/package.json:/app/package.json:ro
       - ./backend/tsconfig.json:/app/tsconfig.json:ro
       - ./backend/nest-cli.json:/app/nest-cli.json:ro
+      # Mount uploads directory for persistent file storage
+      - ./backend/uploads:/app/uploads
       # Exclude node_modules to use container's installed packages
       - backend_node_modules:/app/node_modules
     command: npm run start:dev
@@ -77,8 +79,9 @@ services:
       API_URL: http://backend:4422/api/v1
       NODE_ENV: development
       WATCHPACK_POLLING: "true"
-    ports:
-      - "3001:3001"
+    # No port mapping needed - accessed via Docker network only (proxied through landing)
+    expose:
+      - "3004"
     depends_on:
       - backend
     networks:
@@ -151,10 +154,12 @@ services:
       API_URL: http://backend:4422/api/v1
       NODE_ENV: development
       WATCHPACK_POLLING: "true"
+      CLIENT_APP_URL: http://elevator-client-dev:3004
     ports:
-      - "3000:3000"
+      - "3001:3001"
     depends_on:
       - backend
+      - frontend-client
     networks:
       - elevator-network
     volumes:

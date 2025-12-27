@@ -52,7 +52,15 @@ export default function PayOrderPage({
           throw new Error(data?.message || "فشل إنشاء الدفع");
         }
 
-        setIframeUrl(data?.iframeUrl || data?.payment?.iframeUrl || "");
+        const url = data?.iframeUrl || data?.payment?.iframeUrl || "";
+        
+        // In dev mode, iframeUrl points to simulation page - redirect directly
+        if (url.includes("/dev/simulate-payment")) {
+          window.location.href = url;
+          return;
+        }
+
+        setIframeUrl(url);
         setLoading(false);
       } catch (e: any) {
         setError(e.message || "حدث خطأ غير متوقع");

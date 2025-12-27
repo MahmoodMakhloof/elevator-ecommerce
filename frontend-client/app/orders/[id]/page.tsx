@@ -12,7 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuthStore } from "@/lib/store/auth.store";
 import { toast } from "sonner";
-import { AlertCircle, CreditCard, Loader2 } from "lucide-react";
+import { AlertCircle, CreditCard, Loader2, PackageX, ArrowRight } from "lucide-react";
 
 export default function OrderDetailsPage() {
   const params = useParams<{ id: string }>();
@@ -20,6 +20,8 @@ export default function OrderDetailsPage() {
   const [order, setOrder] = useState<Order | null>(null);
   const [loading, setLoading] = useState(true);
   const [isRetrying, setIsRetrying] = useState(false);
+  const [returns, setReturns] = useState<any[]>([]);
+  const [loadingReturns, setLoadingReturns] = useState(false);
   const user = useAuthStore((state) => state.user);
 
   useEffect(() => {
@@ -36,6 +38,22 @@ export default function OrderDetailsPage() {
     };
     loadOrder();
   }, [params.id, router]);
+
+  useEffect(() => {
+    const loadReturns = async () => {
+      if (!order) return;
+      setLoadingReturns(true);
+      try {
+        const data = await apiClient.getReturnsByOrder(order.id);
+        setReturns(Array.isArray(data) ? data : []);
+      } catch (error) {
+        console.error("Error loading returns:", error);
+      } finally {
+        setLoadingReturns(false);
+      }
+    };
+    loadReturns();
+  }, [order]);
 
   if (loading) {
     return <Skeleton className="h-64 rounded-3xl" />;
@@ -256,6 +274,100 @@ export default function OrderDetailsPage() {
                 </>
               )}
             </Button>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Returns Section - Show for delivered orders */}
+      {order.status === "DELIVERED" && (
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between">
+            <CardTitle className="flex items-center gap-2">
+              <PackageX className="h-5 w-5" />
+              Returns & Exchanges
+            </CardTitle>
+            <Button asChild variant="outline">
+              <Link href={`/returns/new/${order.id}`}>
+                Request Return
+                <ArrowRight className="ml-2 h-4 w-4" />
+              </Link>
+            </Button>
+          </CardHeader>
+          <CardContent>
+            {loadingReturns ? (
+              <Skeleton className="h-24 rounded-xl" />
+            ) : returns.length === 0 ? (
+              <div className="text-center py-6 text-muted-foreground">
+                <PackageX className="mx-auto h-12 w-12 mb-3 opacity-50" />
+                <p>No return requests for this order</p>
+                <p className="text-sm mt-1">You can request a return within 7 days of delivery</p>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {returns.map((returnRequest) => {
+                  const getStatusColor = (status: string) => {
+                    switch (status) {
+                      case "APPROVED":
+                      case "COMPLETED":
+                        return "bg-green-500 hover:bg-green-600 text-white";
+                      case "REJECTED":
+                      case "CANCELLED":
+                        return "bg-red-500 hover:bg-red-600 text-white";
+                      case "UNDER_REVIEW":
+                      case "PROCESSING":
+                        return "bg-blue-500 hover:bg-blue-600 text-white";
+                      default:
+                        return "bg-orange-500 hover:bg-orange-600 text-white";
+                    }
+                  };
+
+                  const getStatusLabel = (status: string) => {
+                    const labels: Record<string, string> = {
+                      REQUESTED: "Requested",
+                      UNDER_REVIEW: "Under Review",
+                      APPROVED: "Approved",
+                      REJECTED: "Rejected",
+                      PROCESSING: "Processing",
+                      COMPLETED: "Completed",
+                      CANCELLED: "Cancelled",
+                    };
+                    return labels[status] || status;
+                  };
+
+                  return (
+                    <div
+                      key={returnRequest.id}
+                      className="flex items-center justify-between rounded-xl border border-border/60 p-4"
+                    >
+                      <div className="flex-1">
+                        <div className="flex items-center gap-3 mb-2">
+                          <Badge className={getStatusColor(returnRequest.status)}>
+                            {getStatusLabel(returnRequest.status)}
+                          </Badge>
+                          <span className="text-sm font-medium">
+                            {returnRequest.returnNumber}
+                          </span>
+                        </div>
+                        <p className="text-sm text-muted-foreground">
+                          Requested: {formatDate(returnRequest.requestedAt)}
+                        </p>
+                        {returnRequest.reason && (
+                          <p className="text-sm text-muted-foreground mt-1 line-clamp-1">
+                            {returnRequest.reason}
+                          </p>
+                        )}
+                      </div>
+                      <Button variant="ghost" asChild>
+                        <Link href={`/returns/${returnRequest.id}`}>
+                          View Details
+                          <ArrowRight className="ml-2 h-4 w-4" />
+                        </Link>
+                      </Button>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </CardContent>
         </Card>
       )}

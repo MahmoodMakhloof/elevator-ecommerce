@@ -73,9 +73,10 @@ export const useCartStore = create<CartState>()(
       },
 
       updateQuantity: (itemId, quantity) => {
-        if (quantity <= 0) {
-          get().removeItem(itemId);
-          return;
+        // Prevent quantity from being less than 1 (don't auto-remove)
+        if (quantity <= 0 || isNaN(quantity)) {
+          // Set to minimum of 1 instead of removing
+          quantity = 1;
         }
         set({
           items: get().items.map((cartItem) =>

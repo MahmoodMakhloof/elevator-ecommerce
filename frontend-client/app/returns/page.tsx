@@ -27,32 +27,71 @@ const getStatusBadge = (status: string) => {
 
 export default function ReturnsPage() {
   const router = useRouter();
-  const { user } = useAuthStore();
+  const { user, token, fetchUser } = useAuthStore();
   const [returns, setReturns] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
-    if (!user) {
+    setMounted(true);
+  }, []);
+
+  useEffect(() => {
+    // Wait for hydration from localStorage
+    if (!mounted) return;
+    
+    // If no token, user is definitely not logged in
+    if (!token) {
       router.push("/login?redirect=/returns");
       return;
     }
 
-    const loadReturns = async () => {
-      setLoading(true);
-      try {
-        const data = await apiClient.getMyReturns();
-        setReturns(Array.isArray(data) ? data : data.data || []);
-      } catch (error) {
-        console.error("Error loading returns:", error);
-      } finally {
-        setLoading(false);
-      }
-    };
+    // If token exists but no user, try to fetch user
+    if (token && !user) {
+      fetchUser().catch(() => {
+        // If fetch fails, token is invalid, redirect to login
+        router.push("/login?redirect=/returns");
+      });
+      return;
+    }
 
-    loadReturns();
-  }, [user, router]);
+    // User is logged in, load returns
+    if (user) {
+      const loadReturns = async () => {
+        setLoading(true);
+        try {
+          const data = await apiClient.getMyReturns();
+          setReturns(Array.isArray(data) ? data : data.data || []);
+        } catch (error) {
+          console.error("Error loading returns:", error);
+        } finally {
+          setLoading(false);
+        }
+      };
 
-  if (!user) return null;
+      loadReturns();
+    }
+  }, [mounted, user, token, router, fetchUser]);
+
+  if (!mounted) {
+    return (
+      <div className="flex min-h-[60vh] items-center justify-center">
+        <div className="text-muted-foreground">Loading...</div>
+      </div>
+    );
+  }
+
+  if (!token) {
+    return null; // Will redirect to login
+  }
+
+  if (!user) {
+    return (
+      <div className="flex min-h-[60vh] items-center justify-center">
+        <div className="text-muted-foreground">Loading user...</div>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
@@ -100,7 +139,15 @@ export default function ReturnsPage() {
                 <CardContent className="space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-3 text-sm text-muted-foreground">
                     <div className="space-y-1">
-                      <p>طلب: {returnRequest.order?.orderNumber || returnRequest.orderId.slice(-6)}</p>
+                      <p>
+                        طلب:{" "}
+                        <Link
+                          href={`/orders/${returnRequest.orderId}`}
+                          className="text-primary hover:underline"
+                        >
+                          {returnRequest.order?.orderNumber || returnRequest.orderId.slice(-6)}
+                        </Link>
+                      </p>
                       <p>تاريخ الطلب: {formatDate(returnRequest.requestedAt)}</p>
                       <p className="text-xs">
                         {returnRequest.returnType === "EXCHANGE" ? "استبدال" : "إرجاع"}
