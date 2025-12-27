@@ -45,18 +45,20 @@ export class ScoreRecalcCronService {
 
     const now = new Date();
     // Find pending assignments that have expired
-    const expired = await this.prisma.orderAssignment.findMany({
-      where: {
-        status: "PENDING",
-        timeoutAt: { lt: now },
-      },
-      orderBy: { assignedAt: "asc" },
-      take: 50, // safety limit per run
-    });
+    // Check if order_assignments table exists before querying
+    try {
+      const expired = await this.prisma.orderAssignment.findMany({
+        where: {
+          status: "PENDING",
+          timeoutAt: { lt: now },
+        },
+        orderBy: { assignedAt: "asc" },
+        take: 50, // safety limit per run
+      });
 
-    if (!expired.length) return;
+      if (!expired.length) return;
 
-    for (const a of expired) {
+      for (const a of expired) {
       try {
         // Mark current assignment as TIMEOUT
         await this.prisma.orderAssignment.update({
@@ -142,6 +144,17 @@ export class ScoreRecalcCronService {
           `Failed fallback reassignment for order ${a.orderId} item ${a.itemId}: ${err?.message || err}`
         );
       }
+    }
+    } catch (error: any) {
+      // Handle case where order_assignments table doesn't exist yet
+      if (error?.code === 'P2021' || error?.message?.includes('does not exist')) {
+        this.logger.debug('order_assignments table does not exist yet, skipping timeout check');
+        return;
+      }
+      this.logger.error(
+        `Failed to check supplier timeouts: ${error?.message || error}`,
+        error.stack
+      );
     }
   }
 }

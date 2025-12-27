@@ -2,7 +2,8 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   basePath: "/marketplace",
-  output: "standalone",
+  // Disable standalone mode in development for faster hot reload
+  ...(process.env.NODE_ENV === "production" && { output: "standalone" }),
   experimental: {
     externalDir: true,
   },

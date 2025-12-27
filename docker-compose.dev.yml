@@ -1,10 +1,12 @@
-# Docker Compose version is now optional in newer versions
+# Docker Compose Development Configuration
+# Optimized for hot reload and fast development
 
 services:
   mysql:
     image: mysql:8.0
     container_name: elevator-mysql-dev
     restart: unless-stopped
+    command: --default-authentication-plugin=mysql_native_password
     environment:
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root}
       MYSQL_DATABASE: ${MYSQL_DATABASE:-elevator_dev}
@@ -20,6 +22,8 @@ services:
       test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
       timeout: 20s
       retries: 10
+      interval: 5s
+      start_period: 30s
 
   backend:
     build:
@@ -28,7 +32,10 @@ services:
     container_name: elevator-backend-dev
     restart: unless-stopped
     environment:
+      # Use root for migrations, regular user for app
       DATABASE_URL: mysql://${MYSQL_USER:-elevator}:${MYSQL_PASSWORD:-password}@mysql:3306/${MYSQL_DATABASE:-elevator_dev}
+      # Root connection for migrations (shadow database)
+      DATABASE_ROOT_URL: mysql://root:${MYSQL_ROOT_PASSWORD:-root}@mysql:3306/${MYSQL_DATABASE:-elevator_dev}
       JWT_SECRET: ${JWT_SECRET:-dev-secret-key-change-in-production}
       PAYMOB_API_KEY: ${PAYMOB_API_KEY:-}
       PAYMOB_HMAC_SECRET: ${PAYMOB_HMAC_SECRET:-}
@@ -48,7 +55,13 @@ services:
     networks:
       - elevator-network
     volumes:
-      - ./backend:/app
+      # Mount source code for hot reload
+      - ./backend/src:/app/src:delegated
+      - ./backend/prisma:/app/prisma:delegated
+      - ./backend/package.json:/app/package.json:ro
+      - ./backend/tsconfig.json:/app/tsconfig.json:ro
+      - ./backend/nest-cli.json:/app/nest-cli.json:ro
+      # Exclude node_modules to use container's installed packages
       - backend_node_modules:/app/node_modules
     command: npm run start:dev
 
@@ -61,7 +74,9 @@ services:
     restart: unless-stopped
     environment:
       NEXT_PUBLIC_API_URL: http://localhost:4422/api/v1
+      API_URL: http://backend:4422/api/v1
       NODE_ENV: development
+      WATCHPACK_POLLING: "true"
     ports:
       - "3001:3001"
     depends_on:
@@ -69,9 +84,11 @@ services:
     networks:
       - elevator-network
     volumes:
-      - ./frontend-client:/app
-      - /app/node_modules
-      - /app/.next
+      # Mount source code for hot reload
+      - ./frontend-client:/app:delegated
+      # Exclude node_modules and .next to use container's installed packages
+      - client_node_modules:/app/node_modules
+      - client_next_cache:/app/.next
     command: npm run dev
 
   frontend-trader:
@@ -83,17 +100,19 @@ services:
     restart: unless-stopped
     environment:
       NEXT_PUBLIC_API_URL: http://localhost:4422/api/v1
+      API_URL: http://backend:4422/api/v1
       NODE_ENV: development
+      WATCHPACK_POLLING: "true"
     ports:
-      - "3002:3000"
+      - "3002:3002"
     depends_on:
       - backend
     networks:
       - elevator-network
     volumes:
-      - ./frontend-trader:/app
-      - /app/node_modules
-      - /app/.next
+      - ./frontend-trader:/app:delegated
+      - trader_node_modules:/app/node_modules
+      - trader_next_cache:/app/.next
     command: npm run dev
 
   frontend-admin:
@@ -105,17 +124,19 @@ services:
     restart: unless-stopped
     environment:
       NEXT_PUBLIC_API_URL: http://localhost:4422/api/v1
+      API_URL: http://backend:4422/api/v1
       NODE_ENV: development
+      WATCHPACK_POLLING: "true"
     ports:
-      - "3003:3000"
+      - "3003:3003"
     depends_on:
       - backend
     networks:
       - elevator-network
     volumes:
-      - ./frontend-admin:/app
-      - /app/node_modules
-      - /app/.next
+      - ./frontend-admin:/app:delegated
+      - admin_node_modules:/app/node_modules
+      - admin_next_cache:/app/.next
     command: npm run dev
 
   frontend-landing:
@@ -127,7 +148,9 @@ services:
     restart: unless-stopped
     environment:
       NEXT_PUBLIC_API_URL: http://localhost:4422/api/v1
+      API_URL: http://backend:4422/api/v1
       NODE_ENV: development
+      WATCHPACK_POLLING: "true"
     ports:
       - "3000:3000"
     depends_on:
@@ -135,9 +158,9 @@ services:
     networks:
       - elevator-network
     volumes:
-      - ./frontend-landing:/app
-      - /app/node_modules
-      - /app/.next
+      - ./frontend-landing:/app:delegated
+      - landing_node_modules:/app/node_modules
+      - landing_next_cache:/app/.next
     command: npm run dev
 
 networks:
@@ -147,3 +170,11 @@ networks:
 volumes:
   mysql_dev_data:
   backend_node_modules:
+  client_node_modules:
+  client_next_cache:
+  trader_node_modules:
+  trader_next_cache:
+  admin_node_modules:
+  admin_next_cache:
+  landing_node_modules:
+  landing_next_cache:

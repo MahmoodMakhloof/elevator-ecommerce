@@ -1,3 +1,7 @@
+# Docker Compose for Production/Test
+# Uses TAG environment variable (prod for master, test for develop)
+# Used by GitHub Actions CI/CD
+
 services:
   mysql:
     image: mysql:8.0
@@ -10,14 +14,14 @@ services:
       MYSQL_PASSWORD: ${MYSQL_PASSWORD}
     volumes:
       - mysql_data:/var/lib/mysql
-    ports:
-      - "3306:3306"
     networks:
       - elevator-network
     healthcheck:
       test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
       timeout: 20s
       retries: 10
+      interval: 5s
+      start_period: 30s
 
   backend:
     # Tag comes from CI (prod for master, test for develop); fail fast if missing
@@ -36,7 +40,7 @@ services:
       CLOUDINARY_API_SECRET: ${CLOUDINARY_API_SECRET}
       NODE_ENV: ${NODE_ENV}
       BACKEND_URL: ${BACKEND_URL:-https://api.montralifts.com}
-      CORS_ORIGINS: "https://montralifts.com,https://www.montralifts.com,https://admin.montralifts.com,https://trader.montralifts.com,https://api.montralifts.com,http://localhost:3001,http://localhost:3002,http://localhost:3003,http://127.0.0.1:3001,http://127.0.0.1:3002,http://127.0.0.1:3003"
+      CORS_ORIGINS: ${CORS_ORIGINS:-https://montralifts.com,https://www.montralifts.com,https://admin.montralifts.com,https://trader.montralifts.com,https://api.montralifts.com}
     ports:
       - "4422:4422"
     depends_on:
@@ -58,12 +62,13 @@ services:
     container_name: elevator-client
     restart: unless-stopped
     environment:
+      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-https://api.montralifts.com/api/v1}
       API_URL: http://backend:4422/api/v1
-      NEXT_PUBLIC_API_URL: https://api.montralifts.com/api/v1
     ports:
       - "3001:3000"
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy
     networks:
       - elevator-network
     healthcheck:
@@ -78,12 +83,13 @@ services:
     container_name: elevator-trader
     restart: unless-stopped
     environment:
-      NEXT_PUBLIC_API_URL: https://api.montralifts.com/api/v1
+      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-https://api.montralifts.com/api/v1}
       API_URL: http://backend:4422/api/v1
     ports:
       - "3002:3000"
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy
     networks:
       - elevator-network
     healthcheck:
@@ -98,12 +104,13 @@ services:
     container_name: elevator-admin
     restart: unless-stopped
     environment:
-      NEXT_PUBLIC_API_URL: https://api.montralifts.com/api/v1
+      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-https://api.montralifts.com/api/v1}
       API_URL: http://backend:4422/api/v1
     ports:
       - "3003:3000"
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy
     networks:
       - elevator-network
     healthcheck:
@@ -118,12 +125,13 @@ services:
     container_name: elevator-landing
     restart: unless-stopped
     environment:
-      NEXT_PUBLIC_API_URL: https://api.montralifts.com/api/v1
+      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-https://api.montralifts.com/api/v1}
       API_URL: http://backend:4422/api/v1
     ports:
       - "3004:3000"
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy
     networks:
       - elevator-network
     healthcheck:
@@ -146,17 +154,23 @@ services:
       - certbot-data:/var/www/certbot:ro
       - certbot-certs:/etc/letsencrypt:ro
     depends_on:
-      - backend
-      - frontend-client
-      - frontend-trader
-      - frontend-admin
-      - frontend-landing
+      backend:
+        condition: service_healthy
+      frontend-client:
+        condition: service_healthy
+      frontend-trader:
+        condition: service_healthy
+      frontend-admin:
+        condition: service_healthy
+      frontend-landing:
+        condition: service_healthy
     networks:
       - elevator-network
 
   certbot:
     image: certbot/certbot
     container_name: elevator-certbot
+    restart: unless-stopped
     volumes:
       - certbot-data:/var/www/certbot
       - certbot-certs:/etc/letsencrypt

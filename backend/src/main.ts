@@ -31,12 +31,18 @@ async function bootstrap() {
   const corsOriginsEnv =
     process.env.CORS_ORIGINS ||
     process.env.CORS_ORIGIN ||
-    "http://localhost:3001,http://127.0.0.1:3001,http://localhost:3002,http://127.0.0.1:3002,http://localhost:3003,http://127.0.0.1:3003";
+    "http://localhost:3001,http://127.0.0.1:3001,http://localhost:3002,http://127.0.0.1:3002,http://localhost:3003,http://127.0.0.1:3003,http://localhost:3000,http://127.0.0.1:3000";
+  
+  // Handle wildcard "*" for development
+  const allowAllOrigins = corsOriginsEnv.trim() === "*";
+  
   // Start with provided origins (comma-separated)
-  const baseOrigins = corsOriginsEnv
-    .split(",")
-    .map((s) => s.trim())
-    .filter(Boolean);
+  const baseOrigins = allowAllOrigins
+    ? []
+    : corsOriginsEnv
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean);
 
   // Expand localhost <-> 127.0.0.1 equivalents to avoid common dev mismatches
   const expanded = new Set<string>();
@@ -60,10 +66,18 @@ async function bootstrap() {
   const allowedOrigins = Array.from(expanded);
 
   // Log allowed origins for debugging
-  console.log("🌐 Allowed CORS origins:", allowedOrigins);
+  if (allowAllOrigins) {
+    console.log("🌐 CORS: Allowing all origins (*)");
+  } else {
+    console.log("🌐 Allowed CORS origins:", allowedOrigins);
+  }
 
   app.enableCors({
     origin: (origin, callback) => {
+      // Allow all origins if CORS_ORIGINS is "*"
+      if (allowAllOrigins) {
+        return callback(null, true);
+      }
       // Allow server-to-server or tools without Origin header
       if (!origin) return callback(null, true);
       if (allowedOrigins.includes(origin)) {

@@ -45,125 +45,84 @@ A professional multi-vendor marketplace platform for elevator spare parts in Egy
 ## 📁 Project Structure
 
 ```
-elevator-marketplace/
-├── backend/          # NestJS Backend API
-├── frontend/         # Next.js 14 Frontend
-├── docs/            # Documentation
-├── ARCHITECTURE.md  # System architecture
-└── API.md           # API documentation
+elevator-ecommerce/
+├── backend/              # NestJS Backend API
+├── frontend-client/       # Customer marketplace (Next.js)
+├── frontend-trader/       # Trader dashboard (Next.js)
+├── frontend-admin/        # Admin panel (Next.js)
+├── frontend-landing/      # Landing page (Next.js)
+├── docs/                 # Documentation
+├── scripts/               # Deployment & utility scripts
+└── docker-compose.*.yml   # Docker configurations
 ```
 
 ## 🚀 Quick Start
 
-### Prerequisites
+### التطوير المحلي (Local Development)
 
-- Node.js 18+
-- MySQL 8.0+ or MariaDB 10.5+
-- npm or yarn
+**الطريقة الموصى بها - Docker مع Hot Reload:**
 
-### Backend Setup
+```bash
+# بدء بيئة التطوير الكاملة
+./start-dev-env.sh
 
-1. **Navigate to backend directory:**
+# أو مع عرض الـ logs
+./start-dev-env.sh --logs
+
+# إعادة بناء كاملة
+./start-dev-env.sh --rebuild
+```
+
+**الخدمات المتاحة:**
+- Backend API: http://localhost:4422
+- Frontend Client: http://localhost:3001
+- Frontend Trader: http://localhost:3002
+- Frontend Admin: http://localhost:3003
+- Frontend Landing: http://localhost:3000
+
+**للمزيد من التفاصيل:** راجع [DEV_QUICK_START.md](./DEV_QUICK_START.md)
+
+### التطوير بدون Docker (اختياري)
+
+<details>
+<summary>إعداد Backend</summary>
 
 ```bash
 cd backend
-```
-
-2. **Install dependencies:**
-
-```bash
 npm install
-```
-
-3. **Set up environment variables:**
-
-```bash
 cp .env.example .env
-```
-
-Edit `.env` with your configuration:
-
-```env
-DATABASE_URL="mysql://root:password@localhost:3306/elevator_marketplace"
-JWT_SECRET=your-super-secret-jwt-key
-JWT_EXPIRE=7d
-PORT=4422
-CLOUDINARY_CLOUD_NAME=your-cloud-name
-CLOUDINARY_API_KEY=your-api-key
-CLOUDINARY_API_SECRET=your-api-secret
-```
-
-**Note:** Replace `root` and `password` with your MySQL/MariaDB credentials. See [backend/DATABASE_SETUP.md](./backend/DATABASE_SETUP.md) for detailed setup instructions.
-
-4. **Set up database:**
-
-```bash
-# Generate Prisma Client
+# عدل .env بالقيم المناسبة
 npm run prisma:generate
-
-# Run migrations
 npm run prisma:migrate
-
-# (Optional) Open Prisma Studio
-npm run prisma:studio
-```
-
-5. **Start the server:**
-
-```bash
-# Development
 npm run start:dev
-
-# Production
-npm run build
-npm run start:prod
 ```
+</details>
 
-The API will be available at `http://localhost:4422`
-Swagger docs at `http://localhost:4422/api-docs`
-
-### Frontend Setup
-
-1. **Navigate to frontend directory:**
+<details>
+<summary>إعداد Frontend</summary>
 
 ```bash
-cd frontend
-```
-
-2. **Install dependencies:**
-
-```bash
+cd frontend-client  # أو frontend-trader, frontend-admin
 npm install
-```
-
-3. **Set up environment variables:**
-
-```bash
-cp .env.local.example .env.local
-```
-
-Edit `.env.local`:
-
-```env
-NEXT_PUBLIC_API_URL=http://localhost:4422/api/v1
-```
-
-4. **Start the development server:**
-
-```bash
+# عدل .env.local
 npm run dev
 ```
-
-The frontend will be available at `http://localhost:3001`
+</details>
 
 ## 📚 Documentation
 
-- [Architecture Documentation](./ARCHITECTURE.md) - System architecture and design decisions
-- [API Documentation](./API.md) - Complete API reference
-- [Deployment Guide](./DEPLOYMENT.md) - Production deployment instructions
-- [Project Status](./PROJECT_STATUS.md) - Current status and progress
-- [Backend README](./backend/README.md) - Backend-specific documentation
-- [Database Setup](./backend/DATABASE_SETUP.md) - MySQL/MariaDB setup guide
+### البدء السريع
+- **[DEV_QUICK_START.md](./DEV_QUICK_START.md)** - دليل التطوير المحلي مع Hot Reload
+- **[START_HERE.md](./START_HERE.md)** - نظرة عامة على المشروع
+
+### الوثائق الأساسية
+- **[docs/API.md](./docs/API.md)** - وثائق API الكاملة
+- **[docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md)** - هيكل النظام والتصميم
+- **[docs/DATABASE_SETUP.md](./docs/DATABASE_SETUP.md)** - إعداد قاعدة البيانات
+- **[DEPLOYMENT.md](./DEPLOYMENT.md)** - دليل النشر للإنتاج
+
+### للمزيد
+- **[docs/README.md](./docs/README.md)** - فهرس شامل لجميع الوثائق
 
 ## 🔐 Authentication
 
@@ -237,38 +196,17 @@ npm run test:e2e
 
 ## 🚢 Deployment
 
-### Backend Deployment
+النشر يتم تلقائياً عبر **GitHub Actions** عند الـ push على `master`.
 
-1. **Build the application:**
+### النشر اليدوي (عند الحاجة)
 
-```bash
-npm run build
-```
+راجع [DEPLOYMENT.md](./DEPLOYMENT.md) للتفاصيل الكاملة.
 
-2. **Set production environment variables**
-
-3. **Deploy to:**
-   - Railway
-   - Render
-   - AWS
-   - DigitalOcean
-
-### Frontend Deployment
-
-1. **Build the application:**
-
-```bash
-npm run build
-```
-
-2. **Deploy to:**
-   - Vercel (recommended for Next.js)
-   - Netlify
-   - AWS Amplify
-
-### Database
-
-- **Production**: Use managed MySQL/MariaDB (AWS RDS, DigitalOcean, PlanetScale, or Railway)
+**ملاحظة:** الإنتاج يعمل على VPS مع Docker Compose. جميع النطاقات محمية بـ SSL:
+- montralifts.com
+- api.montralifts.com
+- admin.montralifts.com
+- trader.montralifts.com
 
 ## 📝 Environment Variables
 

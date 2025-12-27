@@ -1,7 +1,8 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  output: "standalone",
+  // Disable standalone mode in development for faster hot reload
+  ...(process.env.NODE_ENV === "production" && { output: "standalone" }),
   images: {
     remotePatterns: [
       {

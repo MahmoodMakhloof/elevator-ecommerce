@@ -1,6 +1,10 @@
 import axios from 'axios';
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'https://api.montralifts.com/api/v1';
+// Use API_URL for server-side (Docker internal), NEXT_PUBLIC_API_URL for client-side
+const API_BASE_URL = 
+  process.env.API_URL || 
+  process.env.NEXT_PUBLIC_API_URL || 
+  'https://api.montralifts.com/api/v1';
 
 export const cmsClient = axios.create({
   baseURL: API_BASE_URL,
