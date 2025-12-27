@@ -4,10 +4,16 @@ import type { NextRequest } from 'next/server';
 // Force no-store caching for all landing pages to avoid stale HTML/light mode from edge caches.
 // Also proxy /marketplace/* requests to the client app in development.
 export async function middleware(req: NextRequest) {
-  // Proxy /marketplace/* requests to the client app in development
+  // Proxy /marketplace/* requests (including _next assets) to the client app in development
   if (process.env.NODE_ENV === 'development' && req.nextUrl.pathname.startsWith('/marketplace')) {
     const clientUrl = process.env.CLIENT_APP_URL || 'http://elevator-client-dev:3004';
-    const url = new URL(req.nextUrl.pathname + req.nextUrl.search, clientUrl);
+    
+    // Keep the full path including /marketplace since client app has basePath: "/marketplace"
+    // /marketplace/items -> /marketplace/items
+    // /marketplace -> /marketplace
+    const clientPath = req.nextUrl.pathname;
+    
+    const url = new URL(clientPath + req.nextUrl.search, clientUrl);
     
     try {
       const response = await fetch(url.toString(), {
@@ -49,5 +55,5 @@ export async function middleware(req: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/((?!_next/static|_next/image|favicon.ico|robots.txt|sitemap.xml).*)'],
+  matcher: ['/marketplace/:path*'],
 };

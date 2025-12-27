@@ -27,31 +27,65 @@ interface DepositRequirement {
 export default function CheckoutPage() {
   const router = useRouter();
   const { items, getTotal, clearCart } = useCartStore();
-  const { user } = useAuthStore();
+  const { user, token, fetchUser } = useAuthStore();
+  const [mounted, setMounted] = useState(false);
   const [paymentMethod, setPaymentMethod] =
     useState<PaymentMethod>("CASH_ON_DELIVERY");
   const [loading, setLoading] = useState(false);
   const [depositReq, setDepositReq] = useState<DepositRequirement | null>(null);
   const [loadingDeposit, setLoadingDeposit] = useState(true);
+  const [orderSubmitted, setOrderSubmitted] = useState(false); // Track if order was just submitted
   const [formData, setFormData] = useState({
-    fullName: user?.name || "",
-    phone: user?.phone || "",
-    email: user?.email || "",
+    fullName: "",
+    phone: "",
+    email: "",
     street: "",
     city: "",
     governorate: "",
     postalCode: "",
   });
 
+  // Update form data when user is loaded
   useEffect(() => {
-    if (!items.length) {
+    if (user) {
+      setFormData((prev) => ({
+        ...prev,
+        fullName: user.name || prev.fullName,
+        phone: user.phone || prev.phone,
+        email: user.email || prev.email,
+      }));
+    }
+  }, [user]);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  // Wait for hydration before checking auth/items
+  useEffect(() => {
+    if (!mounted) return;
+    
+    // Check if user is logged in (check token first)
+    if (!token) {
+      router.push("/login?redirect=/checkout");
+      return;
+    }
+
+    // If token exists but no user, try to fetch user
+    if (token && !user) {
+      fetchUser().catch(() => {
+        router.push("/login?redirect=/checkout");
+      });
+      return;
+    }
+
+    // Check if cart is empty (only after mounted and user is loaded)
+    // Don't redirect if order was just submitted (cart will be cleared)
+    if (user && items.length === 0 && !orderSubmitted) {
       router.replace("/cart");
       return;
     }
-    if (!user) {
-      router.push("/login?redirect=/checkout");
-    }
-  }, [items.length, user, router]);
+  }, [mounted, items.length, user, token, router, fetchUser, orderSubmitted]);
 
   const total = getTotal();
   const depositAmount = depositReq?.amount || total * 0.3;
@@ -87,7 +121,17 @@ export default function CheckoutPage() {
     fetchDepositReq();
   }, [total, user]);
 
-  if (!items.length || !user) {
+  // Show loading while hydrating
+  if (!mounted) {
+    return (
+      <div className="flex min-h-[60vh] items-center justify-center">
+        <div className="text-muted-foreground">Loading...</div>
+      </div>
+    );
+  }
+
+  // Show loading while checking auth or if cart is empty
+  if (!token || (token && !user) || items.length === 0) {
     return (
       <div className="flex min-h-[60vh] items-center justify-center">
         <div className="text-muted-foreground">Loading...</div>
@@ -103,6 +147,7 @@ export default function CheckoutPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
+    setOrderSubmitted(true); // Mark that order is being submitted
     const toastId = toast.loading("Creating order…");
     try {
       // Ensure paymentMethod is valid enum value
@@ -120,8 +165,9 @@ export default function CheckoutPage() {
         depositAmount,
         depositPercentage: depositReq?.percentage || 30,
         startPayment: depositReq?.required ? true : validPaymentMethod === "ONLINE", // Always start payment if deposit is required
+        // Always include billingData when starting payment (required for payment initiation)
         billingData:
-          validPaymentMethod === "ONLINE"
+          depositReq?.required || validPaymentMethod === "ONLINE"
             ? {
                 firstName: formData.fullName.split(" ")[0] || "Customer",
                 lastName: formData.fullName.split(" ").slice(1).join(" ") || "",
@@ -139,15 +185,16 @@ export default function CheckoutPage() {
       });
 
       toast.success("Order created successfully", { id: toastId });
-      clearCart();
+      clearCart(); // Clear cart after successful order creation
 
-      // If payment was initiated, open embedded payment iframe page
+      // If payment was initiated, redirect to payment page
       if (response.iframeUrl) {
-        // Redirect directly to Paymob iframe (classic flow)
-        if (typeof window !== "undefined") {
+        // Redirect to payment page (will handle both dev simulation and production Paymob)
+        // Use window.location.href for absolute URLs (like Paymob iframe) or router.push for relative paths
+        if (response.iframeUrl.startsWith("http")) {
           window.location.href = response.iframeUrl;
         } else {
-          router.replace(response.iframeUrl);
+          router.push(response.iframeUrl);
         }
       } else {
         // Surface payment errors clearly if payment couldn't start
@@ -159,6 +206,7 @@ export default function CheckoutPage() {
         router.push("/orders");
       }
     } catch (error: any) {
+      setOrderSubmitted(false); // Reset flag on error
       toast.error(error?.response?.data?.message || "Failed to create order", {
         id: toastId,
       });

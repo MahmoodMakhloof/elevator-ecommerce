@@ -1,5 +1,6 @@
 "use client";
 
+import { useState, useEffect } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -34,7 +35,15 @@ export function Header() {
   const pathname = usePathname();
   const router = useRouter();
   const { user, logout } = useAuthStore();
-  const { getItemCount } = useCartStore();
+  const { items } = useCartStore();
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+  
+  // Calculate item count from items to avoid hydration mismatch
+  const itemCount = mounted ? items.reduce((count, cartItem) => count + cartItem.quantity, 0) : 0;
 
   const handleLogout = () => {
     logout();
@@ -93,9 +102,9 @@ export function Header() {
             <Button variant="ghost" size="icon" asChild className="relative">
               <Link href="/cart" aria-label="Cart">
                 <ShoppingCart className="h-5 w-5" />
-                {getItemCount() > 0 && (
+                {itemCount > 0 && (
                   <Badge className="absolute -top-1 -right-1 h-5 min-w-[1.3rem] justify-center px-1 text-[10px]">
-                    {getItemCount()}
+                    {itemCount}
                   </Badge>
                 )}
               </Link>

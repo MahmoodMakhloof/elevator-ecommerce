@@ -16,13 +16,6 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { useAuthStore } from "@/lib/store/auth.store";
 import { toast } from "sonner";
 import { ArrowLeft, Loader2, AlertCircle } from "lucide-react";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 
 export default function CreateReturnPage() {
   const params = useParams<{ orderId: string }>();
@@ -32,9 +25,7 @@ export default function CreateReturnPage() {
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [reason, setReason] = useState("");
-  const [isShippingError, setIsShippingError] = useState(false);
-  const [selectedItems, setSelectedItems] = useState<Record<string, { quantity: number; reason?: string; exchangeItemId?: string; exchangeQuantity?: number }>>({});
-  const [availableItems, setAvailableItems] = useState<any[]>([]);
+  const [selectedItems, setSelectedItems] = useState<Record<string, { quantity: number; reason?: string }>>({});
 
   useEffect(() => {
     const loadOrder = async () => {
@@ -52,14 +43,6 @@ export default function CreateReturnPage() {
           initial[item.id] = { quantity: item.quantity };
         });
         setSelectedItems(initial);
-
-        // Load available items for exchange
-        try {
-          const itemsRes = await apiClient.getItems({ limit: 100 });
-          setAvailableItems(itemsRes.items || []);
-        } catch (error) {
-          console.error("Error loading items:", error);
-        }
       } catch (error) {
         console.error("Error loading order:", error);
         toast.error("فشل تحميل الطلب");
@@ -99,19 +82,26 @@ export default function CreateReturnPage() {
 
   const handleSubmit = async () => {
     if (!reason.trim()) {
-      toast.error("يرجى إدخال سبب المرتجع");
+      toast.error("يرجى إدخال سبب الاستبدال");
       return;
     }
 
     const selectedItemsList = Object.entries(selectedItems)
       .filter(([_, data]) => data.quantity > 0)
-      .map(([orderItemId, data]) => ({
-        orderItemId,
-        quantity: data.quantity,
-        reason: data.reason,
-        exchangeItemId: data.exchangeItemId,
-        exchangeQuantity: data.exchangeQuantity,
-      }));
+      .map(([orderItemId, data]) => {
+        // Find the original order item to get the item ID
+        const orderItem = items.find((item: any) => item.id === orderItemId);
+        const itemId = orderItem?.item?.id || orderItem?.itemId;
+        
+        return {
+          orderItemId,
+          quantity: data.quantity,
+          reason: data.reason,
+          // Exchange with the same item (same product)
+          exchangeItemId: itemId,
+          exchangeQuantity: data.quantity, // Same quantity
+        };
+      });
 
     if (selectedItemsList.length === 0) {
       toast.error("يرجى اختيار منتج واحد على الأقل");
@@ -123,14 +113,14 @@ export default function CreateReturnPage() {
       await apiClient.createReturnRequest({
         orderId: params.orderId,
         reason,
-        isShippingError,
+        isShippingError: false, // Always false - only exchanges allowed
         items: selectedItemsList,
       });
-      toast.success("تم إنشاء طلب المرتجع بنجاح");
+      toast.success("تم إنشاء طلب الاستبدال بنجاح");
       router.push("/returns");
     } catch (error: any) {
       console.error("Error creating return:", error);
-      toast.error(error?.response?.data?.message || "فشل إنشاء طلب المرتجع");
+      toast.error(error?.response?.data?.message || "فشل إنشاء طلب الاستبدال");
     } finally {
       setSubmitting(false);
     }
@@ -151,9 +141,9 @@ export default function CreateReturnPage() {
             <div className="flex items-start gap-3">
               <AlertCircle className="h-5 w-5 text-red-600 mt-0.5" />
               <div>
-                <h3 className="font-semibold text-red-900">لا يمكن طلب مرتجع</h3>
+                <h3 className="font-semibold text-red-900">لا يمكن طلب استبدال</h3>
                 <p className="text-sm text-red-700 mt-1">
-                  يمكن طلب المرتجع فقط للطلبات التي تم تسليمها. حالة الطلب الحالية: {order.status}
+                  يمكن طلب الاستبدال فقط للطلبات التي تم تسليمها. حالة الطلب الحالية: {order.status}
                 </p>
                 <Button variant="outline" className="mt-4" asChild>
                   <Link href={`/orders/${order.id}`}>العودة للطلب</Link>
@@ -173,9 +163,9 @@ export default function CreateReturnPage() {
       <div className="flex items-center justify-between">
         <div>
           <p className="text-xs uppercase tracking-[0.3em] text-primary">
-            Create Return
+            Create Exchange
           </p>
-          <h1 className="text-3xl font-semibold">طلب مرتجع جديد</h1>
+          <h1 className="text-3xl font-semibold">طلب استبدال جديد</h1>
         </div>
         <Button variant="outline" asChild>
           <Link href={`/orders/${order.id}`}>
@@ -207,7 +197,10 @@ export default function CreateReturnPage() {
 
       <Card>
         <CardHeader>
-          <CardTitle>اختر المنتجات المراد إرجاعها</CardTitle>
+          <CardTitle>اختر المنتجات المراد استبدالها</CardTitle>
+          <p className="text-sm text-muted-foreground mt-2">
+            يمكنك استبدال المنتج بنفس المنتج فقط (مثلاً منتج تالف بنفس المنتج جديد)
+          </p>
         </CardHeader>
         <CardContent className="space-y-4">
           {items.map((item) => {
@@ -232,9 +225,9 @@ export default function CreateReturnPage() {
                     الكمية المشتراة: {item.quantity}
                   </p>
                   {isSelected && (
-                    <div className="mt-3 space-y-3">
+                    <div className="mt-3">
                       <div>
-                        <Label className="text-xs">الكمية المراد إرجاعها</Label>
+                        <Label className="text-xs">الكمية المراد استبدالها</Label>
                         <Input
                           type="number"
                           min={1}
@@ -248,54 +241,10 @@ export default function CreateReturnPage() {
                           }
                           className="mt-1"
                         />
+                        <p className="text-xs text-muted-foreground mt-1">
+                          سيتم استبدال {itemData?.quantity || 1} قطعة بنفس المنتج
+                        </p>
                       </div>
-                      {!isShippingError && (
-                        <div>
-                          <Label className="text-xs">المنتج البديل (اختياري)</Label>
-                          <Select
-                            value={itemData?.exchangeItemId || ""}
-                            onValueChange={(value) =>
-                              setSelectedItems((prev) => ({
-                                ...prev,
-                                [item.id]: {
-                                  ...prev[item.id],
-                                  exchangeItemId: value,
-                                  exchangeQuantity: prev[item.id]?.exchangeQuantity || 1,
-                                },
-                              }))
-                            }
-                          >
-                            <SelectTrigger className="mt-1">
-                              <SelectValue placeholder="اختر منتج بديل" />
-                            </SelectTrigger>
-                            <SelectContent>
-                              {availableItems.map((avItem) => (
-                                <SelectItem key={avItem.id} value={avItem.id}>
-                                  {avItem.name || avItem.nameAr} - {formatCurrency(avItem.price || 0)}
-                                </SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
-                          {itemData?.exchangeItemId && (
-                            <Input
-                              type="number"
-                              min={1}
-                              placeholder="الكمية"
-                              value={itemData?.exchangeQuantity || 1}
-                              onChange={(e) =>
-                                setSelectedItems((prev) => ({
-                                  ...prev,
-                                  [item.id]: {
-                                    ...prev[item.id],
-                                    exchangeQuantity: parseInt(e.target.value) || 1,
-                                  },
-                                }))
-                              }
-                              className="mt-2"
-                            />
-                          )}
-                        </div>
-                      )}
                     </div>
                   )}
                 </div>
@@ -312,26 +261,16 @@ export default function CreateReturnPage() {
 
       <Card>
         <CardHeader>
-          <CardTitle>سبب المرتجع</CardTitle>
+          <CardTitle>سبب الاستبدال</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
-          <div className="flex items-center space-x-2">
-            <Checkbox
-              id="shipping-error"
-              checked={isShippingError}
-              onCheckedChange={(checked) => setIsShippingError(checked as boolean)}
-            />
-            <Label htmlFor="shipping-error" className="cursor-pointer">
-              شحن خاطئ (يسمح بإرجاع بدون استبدال)
-            </Label>
-          </div>
           <div>
             <Label htmlFor="reason">السبب *</Label>
             <Textarea
               id="reason"
               value={reason}
               onChange={(e) => setReason(e.target.value)}
-              placeholder="يرجى وصف سبب المرتجع..."
+              placeholder="يرجى وصف سبب الاستبدال (مثلاً: منتج تالف، منتج معيب، إلخ)..."
               className="mt-1"
               rows={4}
             />
@@ -352,7 +291,7 @@ export default function CreateReturnPage() {
               جاري الإرسال...
             </>
           ) : (
-            "إرسال طلب المرتجع"
+            "إرسال طلب الاستبدال"
           )}
         </Button>
         <Button variant="outline" asChild>

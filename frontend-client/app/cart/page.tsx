@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
@@ -40,13 +40,34 @@ export default function CartPage() {
     setMounted(true);
   }, []);
 
-  const total = getTotal();
+  // Calculate total from items to ensure reactivity
+  const total = useMemo(() => {
+    return items.reduce(
+      (sum, cartItem) => sum + cartItem.price * cartItem.quantity,
+      0
+    );
+  }, [items]);
 
-  // Fetch deposit requirement when total changes
+  // Calculate deposit amount and percentage reactively - update immediately when total changes
+  const depositPercentage = useMemo(() => {
+    return depositReq?.percentage ?? 30;
+  }, [depositReq]);
+
+  const depositAmount = useMemo(() => {
+    // Calculate deposit based on current total and percentage (updates immediately)
+    if (depositReq?.amount !== undefined && depositReq?.percentage !== undefined) {
+      // Use the amount from API if available
+      return depositReq.amount;
+    }
+    // Fallback: calculate locally based on percentage
+    return total * (depositPercentage / 100);
+  }, [depositReq, total, depositPercentage]);
+
+  // Fetch deposit requirement when total changes - recalculate immediately when quantity changes
   useEffect(() => {
     const fetchDepositReq = async () => {
       if (!user || total === 0) {
-        // Fallback to 30% default if no user or empty cart
+        // Fallback to 30% default if no user or empty cart - update immediately
         setDepositReq({
           required: false,
           percentage: 30,
@@ -55,6 +76,12 @@ export default function CartPage() {
         });
         return;
       }
+
+      // Update deposit immediately with default calculation while API call is in progress
+      setDepositReq((prev) => ({
+        ...prev,
+        amount: total * ((prev?.percentage ?? 30) / 100),
+      }));
 
       setLoadingDeposit(true);
       try {
@@ -85,9 +112,6 @@ export default function CartPage() {
       </div>
     );
   }
-
-  const depositAmount = depositReq?.amount || total * 0.3;
-  const depositPercentage = depositReq?.percentage || 30;
 
   const handleCheckout = () => {
     if (!user) {

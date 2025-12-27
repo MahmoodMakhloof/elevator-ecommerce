@@ -134,17 +134,6 @@ export default function ReturnDetailsPage() {
                 شحن خاطئ
               </Badge>
             )}
-            {returnRequest.exchangeOrderId && (
-              <p>
-                <span className="text-muted-foreground">طلب الاستبدال:</span>{" "}
-                <Link
-                  href={`/orders/${returnRequest.exchangeOrderId}`}
-                  className="text-primary hover:underline"
-                >
-                  {returnRequest.exchangeOrder?.orderNumber || returnRequest.exchangeOrderId.slice(-6)}
-                </Link>
-              </p>
-            )}
           </CardContent>
         </Card>
       </div>

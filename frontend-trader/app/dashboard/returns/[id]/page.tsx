@@ -247,22 +247,6 @@ export default function ReturnDetailsPage() {
         </CardContent>
       </Card>
 
-      {returnRequest.exchangeOrderId && (
-        <Card>
-          <CardHeader>
-            <CardTitle>طلب الاستبدال</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <Link
-              href={`/dashboard/orders/${returnRequest.exchangeOrderId}`}
-              className="text-primary hover:underline"
-            >
-              عرض طلب الاستبدال: {returnRequest.exchangeOrder?.orderNumber || returnRequest.exchangeOrderId.slice(-6)}
-            </Link>
-          </CardContent>
-        </Card>
-      )}
-
       {canUpdate && (
         <Card>
           <CardHeader>
@@ -280,43 +264,46 @@ export default function ReturnDetailsPage() {
                 rows={3}
               />
             </div>
-            <div className="flex gap-4">
-              <Button
-                onClick={() => handleUpdateStatus("APPROVED")}
-                disabled={updating}
-                className="flex-1 bg-green-600 hover:bg-green-700"
-              >
-                {updating ? (
-                  <>
-                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                    جاري المعالجة...
-                  </>
-                ) : (
-                  <>
-                    <CheckCircle2 className="mr-2 h-4 w-4" />
-                    الموافقة
-                  </>
-                )}
-              </Button>
-              <Button
-                onClick={() => handleUpdateStatus("REJECTED")}
-                disabled={updating}
-                variant="destructive"
-                className="flex-1"
-              >
-                {updating ? (
-                  <>
-                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                    جاري المعالجة...
-                  </>
-                ) : (
-                  <>
-                    <XCircle className="mr-2 h-4 w-4" />
-                    الرفض
-                  </>
-                )}
-              </Button>
-            </div>
+            {/* Only show approve/reject buttons if status is REQUESTED or UNDER_REVIEW */}
+            {(returnRequest.status === "REQUESTED" || returnRequest.status === "UNDER_REVIEW") && (
+              <div className="flex gap-4">
+                <Button
+                  onClick={() => handleUpdateStatus("APPROVED")}
+                  disabled={updating}
+                  className="flex-1 bg-green-600 hover:bg-green-700"
+                >
+                  {updating ? (
+                    <>
+                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                      جاري المعالجة...
+                    </>
+                  ) : (
+                    <>
+                      <CheckCircle2 className="mr-2 h-4 w-4" />
+                      الموافقة
+                    </>
+                  )}
+                </Button>
+                <Button
+                  onClick={() => handleUpdateStatus("REJECTED")}
+                  disabled={updating}
+                  variant="destructive"
+                  className="flex-1"
+                >
+                  {updating ? (
+                    <>
+                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                      جاري المعالجة...
+                    </>
+                  ) : (
+                    <>
+                      <XCircle className="mr-2 h-4 w-4" />
+                      الرفض
+                    </>
+                  )}
+                </Button>
+              </div>
+            )}
             {returnRequest.status === "APPROVED" && (
               <Button
                 onClick={() => handleUpdateStatus("PROCESSING")}

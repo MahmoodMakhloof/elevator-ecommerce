@@ -521,15 +521,9 @@ export class ReturnsService {
       updateData.completedAt = new Date();
     }
 
-    // If approved and exchange type, create exchange order
-    let exchangeOrder = null;
-    if (
-      dto.status === ReturnStatus.APPROVED &&
-      returnRequest.returnType === ReturnType.EXCHANGE
-    ) {
-      exchangeOrder = await this.createExchangeOrder(returnRequest);
-      updateData.exchangeOrderId = exchangeOrder.id;
-    }
+    // Note: We don't create an exchange order anymore
+    // Exchange is just replacing the same product with the same product
+    // We only track the return status to manage the exchange process
 
     const updatedReturn = await this.prisma.returnRequest.update({
       where: { id: returnId },
@@ -601,42 +595,10 @@ export class ReturnsService {
   }
 
   /**
-   * Create exchange order
+   * Note: createExchangeOrder method removed
+   * Exchange now means replacing the same product with the same product
+   * No new order is created - we only track the return status
    */
-  private async createExchangeOrder(returnRequest: any) {
-    const order = returnRequest.order;
-    const returnItems = returnRequest.returnItems;
-
-    // Prepare exchange items
-    const exchangeItems = returnItems
-      .filter((ri: any) => ri.exchangeItemId && ri.exchangeQuantity)
-      .map((ri: any) => ({
-        itemId: ri.exchangeItemId,
-        quantity: ri.exchangeQuantity!,
-      }));
-
-    if (exchangeItems.length === 0) {
-      throw new BadRequestException(
-        "No exchange items specified for exchange return"
-      );
-    }
-
-    // Create order using OrdersService
-    const exchangeOrder = await this.ordersService.create(order.userId, {
-      items: exchangeItems,
-      shippingAddress: order.shippingAddress as any,
-      billingAddress: order.billingAddress as any,
-      shippingCost: 0, // Free shipping for exchange
-      notes: `Exchange order for return ${returnRequest.returnNumber}`,
-      paymentMethod: order.paymentMethod || "CASH_ON_DELIVERY",
-    });
-
-    this.logger.log(
-      `Exchange order created: ${exchangeOrder.order.orderNumber} for return ${returnRequest.returnNumber}`
-    );
-
-    return exchangeOrder.order;
-  }
 
   /**
    * Get customer returns

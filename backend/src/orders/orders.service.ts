@@ -270,9 +270,9 @@ export class OrdersService {
       console.error("Failed to log activity:", error);
     }
 
-    // Auto-start payment if deposit is required (must pay deposit to proceed)
+    // Auto-start payment if requested (either deposit is required OR online payment method selected)
     // Note: Order.paymentMethod is always CASH_ON_DELIVERY, but deposit must be paid online if required
-    if (depositRequirement.required && dto.startPayment === true) {
+    if (dto.startPayment === true) {
       try {
         const billingData = dto.billingData || {
           firstName: (order as any).user?.name?.split(" ")[0] || "Customer",
