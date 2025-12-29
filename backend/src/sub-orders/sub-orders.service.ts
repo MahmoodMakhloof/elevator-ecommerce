@@ -381,14 +381,24 @@ export class SubOrdersService {
       throw new NotFoundException("SubOrder not found");
     }
 
-    // Guardrail: Only CONFIRMED or ASSIGNED SubOrders can be assigned/reassigned
-    if (subOrder.status !== SubOrderStatus.CONFIRMED && subOrder.status !== SubOrderStatus.ASSIGNED) {
+    // Guardrail: Only CONFIRMED, ASSIGNED, or REJECTED SubOrders can be assigned/reassigned
+    // REJECTED is only allowed for manual assignment by admin
+    if (
+      subOrder.status !== SubOrderStatus.CONFIRMED &&
+      subOrder.status !== SubOrderStatus.ASSIGNED &&
+      subOrder.status !== SubOrderStatus.REJECTED
+    ) {
       if (subOrder.status === SubOrderStatus.ACCEPTED) {
         throw new BadRequestException("Cannot reassign SubOrder after trader has accepted it");
       }
       throw new BadRequestException(
-        `SubOrder must be CONFIRMED or ASSIGNED before assignment. Current status: ${subOrder.status}`
+        `SubOrder must be CONFIRMED, ASSIGNED, or REJECTED before assignment. Current status: ${subOrder.status}`
       );
+    }
+
+    // REJECTED SubOrders can only be reassigned manually by admin
+    if (subOrder.status === SubOrderStatus.REJECTED && mode !== "manual") {
+      throw new BadRequestException("REJECTED SubOrders can only be reassigned manually by admin");
     }
 
     // Verify trader exists and is active
@@ -428,8 +438,8 @@ export class SubOrdersService {
       }
     }
 
-    // If reassigning (status is ASSIGNED), increment attempt order
-    const attemptOrder = subOrder.status === SubOrderStatus.ASSIGNED
+    // If reassigning (status is ASSIGNED or REJECTED), increment attempt order
+    const attemptOrder = (subOrder.status === SubOrderStatus.ASSIGNED || subOrder.status === SubOrderStatus.REJECTED)
       ? subOrder.rejectionCount + 1
       : 1;
 
@@ -460,14 +470,18 @@ export class SubOrdersService {
       },
     });
 
-    // Update SubOrder
+    // Update SubOrder - clear rejection fields when assigning (whether from REJECTED, ASSIGNED, or CONFIRMED)
+    const updateData: any = {
+      traderId,
+      status: SubOrderStatus.ASSIGNED,
+      assignedAt: new Date(),
+      rejectedAt: null, // Always clear rejection fields when assigning
+      rejectionReason: null,
+    };
+
     await this.prisma.subOrder.update({
       where: { id: subOrderId },
-      data: {
-        traderId,
-        status: SubOrderStatus.ASSIGNED,
-        assignedAt: new Date(),
-      },
+      data: updateData,
     });
 
     this.logger.log(
@@ -615,12 +629,13 @@ export class SubOrdersService {
       throw new BadRequestException("Rejection reason is required");
     }
 
-    // Update SubOrder status
+    // Update SubOrder status - clear traderId so it can be reassigned
     await this.prisma.$transaction(async (tx) => {
       await tx.subOrder.update({
         where: { id: subOrderId },
         data: {
           status: SubOrderStatus.REJECTED,
+          traderId: null, // Clear trader assignment so it can be reassigned
           rejectedAt: new Date(),
           rejectionCount: { increment: 1 },
           rejectionReason: reason,
@@ -659,29 +674,36 @@ export class SubOrdersService {
 
     if (assignmentMode === "automatic") {
       // Try to find and assign next trader
+      this.logger.log(`Attempting automatic reassignment for SubOrder ${subOrderId} after rejection by trader ${traderId}`);
       const nextTrader = await this.findNextTraderForSubOrder(subOrderId, traderId);
 
       if (nextTrader) {
+        this.logger.log(`Found next trader ${nextTrader.traderId} for SubOrder ${subOrderId}, reassigning...`);
         // Reset status to CONFIRMED before reassigning
         await this.prisma.subOrder.update({
           where: { id: subOrderId },
           data: {
             status: SubOrderStatus.CONFIRMED,
             traderId: null,
+            rejectedAt: null, // Clear rejection fields when reassigning
+            rejectionReason: null,
           },
         });
 
         await this.assignSubOrderToTrader(subOrderId, nextTrader.traderId, "automatic");
+        this.logger.log(`Successfully reassigned SubOrder ${subOrderId} to trader ${nextTrader.traderId}`);
       } else {
-        // No more traders available - notify admin
+        // No more traders available - status is already REJECTED with traderId = null from transaction above
+        // Admin can now reassign it manually
         this.logger.warn(
-          `No more traders available for SubOrder ${subOrderId} after rejection. Admin must assign manually.`
+          `No more traders available for SubOrder ${subOrderId} after rejection by trader ${traderId}. Status is REJECTED. Admin must assign manually.`
         );
         // Could add admin notification here
       }
     } else {
-      // Manual mode - notify admin to reassign
-      this.logger.log(`Manual assignment mode - admin must reassign SubOrder ${subOrderId}`);
+      // Manual mode - SubOrder is already REJECTED with traderId = null from transaction above
+      // Admin can now reassign it manually using the assign endpoint
+      this.logger.log(`Manual assignment mode - SubOrder ${subOrderId} is REJECTED. Admin must reassign manually.`);
     }
 
     // Notify admin

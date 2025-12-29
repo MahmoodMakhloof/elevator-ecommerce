@@ -63,7 +63,7 @@ const statusLabels: Record<string, string> = {
 const nextStatusOptions: Record<string, string[]> = {
   ACCEPTED: ["SHIPPED"],
   SHIPPED: ["DELIVERED"],
-  DELIVERED: ["CASH_RECEIVED"],
+  // DELIVERED -> CASH_RECEIVED is handled by confirm cash payment button, not status update
 };
 
 export default function SubOrderDetailsPage() {

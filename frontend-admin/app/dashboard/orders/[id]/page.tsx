@@ -610,13 +610,15 @@ export default function OrderDetailsPage() {
                         </p>
                       )}
                     </div>
-                    {(subOrder.status === "CONFIRMED" || (subOrder.status === "ASSIGNED" && subOrder.traderId)) && (
+                    {(subOrder.status === "CONFIRMED" || 
+                      subOrder.status === "REJECTED" ||
+                      (subOrder.status === "ASSIGNED" && subOrder.traderId)) && (
                       <Button
                         size="sm"
                         onClick={() => handleOpenAssignDialog(subOrder.id)}
                       >
                         <UserPlus className="h-4 w-4 mr-2" />
-                        {subOrder.traderId ? "Change Trader" : "Assign Trader"}
+                        {subOrder.traderId && subOrder.status !== "REJECTED" ? "Change Trader" : "Assign Trader"}
                       </Button>
                     )}
                   </div>
