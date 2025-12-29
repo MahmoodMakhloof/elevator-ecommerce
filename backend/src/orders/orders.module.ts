@@ -1,4 +1,4 @@
-import { Module } from "@nestjs/common";
+import { Module, forwardRef } from "@nestjs/common";
 import { OrdersService } from "./orders.service";
 import { OrdersController } from "./orders.controller";
 import { PrismaModule } from "../prisma/prisma.module";
@@ -16,7 +16,7 @@ import { SubOrdersModule } from "../sub-orders/sub-orders.module";
     ActivityLogsModule,
     PricingEngineModule,
     ServicesModule,
-    PaymentsModule,
+    forwardRef(() => PaymentsModule),
     SubOrdersModule,
   ],
   controllers: [OrdersController],

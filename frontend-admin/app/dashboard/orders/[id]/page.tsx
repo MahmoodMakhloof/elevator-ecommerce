@@ -34,7 +34,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Loader2, ArrowLeft, UserPlus, Users, AlertTriangle } from "lucide-react";
+import { Loader2, ArrowLeft, UserPlus, Users, AlertTriangle, DollarSign } from "lucide-react";
 import { toast } from "react-hot-toast";
 
 export default function OrderDetailsPage() {
@@ -52,6 +52,8 @@ export default function OrderDetailsPage() {
   const [loadingTraders, setLoadingTraders] = useState(false);
   const [selectedTraderId, setSelectedTraderId] = useState<string | null>(null);
   const [pendingAssignmentChange, setPendingAssignmentChange] = useState<{ subOrderId: string; traderId: string } | null>(null);
+  const [financialDetails, setFinancialDetails] = useState<any>(null);
+  const [loadingFinancial, setLoadingFinancial] = useState(false);
 
   useEffect(() => {
     if (id) {
@@ -67,12 +69,26 @@ export default function OrderDetailsPage() {
       console.log("Order items:", (data as any)?.orderItems);
       setOrder(data);
       loadSubOrders();
+      loadFinancialDetails();
     } catch (error) {
       console.error("Error loading order:", error);
       toast.error("Failed to load order details");
       router.push("/dashboard/orders");
     } finally {
       setLoading(false);
+    }
+  };
+
+  const loadFinancialDetails = async () => {
+    setLoadingFinancial(true);
+    try {
+      const data = await apiClient.getOrderFinancialDetails(id);
+      setFinancialDetails(data);
+    } catch (error: any) {
+      console.error("Error loading financial details:", error);
+      // Don't show error toast - financial details are optional
+    } finally {
+      setLoadingFinancial(false);
     }
   };
 
@@ -675,6 +691,130 @@ export default function OrderDetailsPage() {
           )}
         </CardContent>
       </Card>
+
+      {/* Financial Details Section */}
+      {loadingFinancial ? (
+        <Card className="border-2 shadow-lg">
+          <CardContent className="pt-6">
+            <div className="flex items-center justify-center py-8">
+              <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+            </div>
+          </CardContent>
+        </Card>
+      ) : financialDetails ? (
+        <Card className="border-2 shadow-lg">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <DollarSign className="h-5 w-5" />
+              التفاصيل المالية
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-6">
+            {/* Summary */}
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div>
+                <p className="text-sm text-muted-foreground">دفعة العميل</p>
+                <p className="text-2xl font-bold">
+                  {new Intl.NumberFormat("ar-EG", {
+                    style: "currency",
+                    currency: "EGP",
+                  }).format(financialDetails.customerPayment)}
+                </p>
+              </div>
+              <div>
+                <p className="text-sm text-muted-foreground">العربون المستلم</p>
+                <p className="text-2xl font-bold text-green-600">
+                  {new Intl.NumberFormat("ar-EG", {
+                    style: "currency",
+                    currency: "EGP",
+                  }).format(financialDetails.depositReceived)}
+                </p>
+              </div>
+              <div>
+                <p className="text-sm text-muted-foreground">عمولة المنصة</p>
+                <p className="text-2xl font-bold text-blue-600">
+                  {new Intl.NumberFormat("ar-EG", {
+                    style: "currency",
+                    currency: "EGP",
+                  }).format(financialDetails.platformCommission)}
+                </p>
+              </div>
+            </div>
+
+            {/* Per-Trader Breakdown */}
+            {financialDetails.traders && financialDetails.traders.length > 0 && (
+              <div className="border-t pt-4">
+                <p className="text-lg font-semibold mb-4">تفاصيل الموردين</p>
+                <div className="space-y-4">
+                  {financialDetails.traders.map((trader: any) => (
+                    <div key={trader.traderId} className="border rounded-lg p-4 space-y-3">
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <p className="font-medium">{trader.traderName}</p>
+                          <p className="text-sm text-muted-foreground">
+                            SubOrders: {trader.subOrders.length}
+                          </p>
+                        </div>
+                        <div className="flex gap-4">
+                          <div className="text-right">
+                            <p className="text-xs text-muted-foreground">مستحقات (ليه)</p>
+                            <p className="text-lg font-semibold text-green-600">
+                              {new Intl.NumberFormat("ar-EG", {
+                                style: "currency",
+                                currency: "EGP",
+                              }).format(trader.payable)}
+                            </p>
+                          </div>
+                          <div className="text-right">
+                            <p className="text-xs text-muted-foreground">مستحقات (عليه)</p>
+                            <p className="text-lg font-semibold text-red-600">
+                              {new Intl.NumberFormat("ar-EG", {
+                                style: "currency",
+                                currency: "EGP",
+                              }).format(trader.receivable)}
+                            </p>
+                          </div>
+                        </div>
+                      </div>
+                      {trader.subOrders && trader.subOrders.length > 0 && (
+                        <div className="border-t pt-3">
+                          <p className="text-sm font-medium mb-2">SubOrders:</p>
+                          <div className="space-y-2">
+                            {trader.subOrders.map((so: any) => (
+                              <div
+                                key={so.subOrderId}
+                                className="flex items-center justify-between text-sm bg-muted/50 p-2 rounded"
+                              >
+                                <div>
+                                  <p className="font-medium">SubOrder #{so.subOrderId.slice(0, 8)}</p>
+                                  <p className="text-xs text-muted-foreground">
+                                    الإجمالي:{" "}
+                                    {new Intl.NumberFormat("ar-EG", {
+                                      style: "currency",
+                                      currency: "EGP",
+                                    }).format(so.subOrderTotal)}
+                                  </p>
+                                </div>
+                                <Badge variant="outline" className="bg-red-50 text-red-700">
+                                  عمولة:{" "}
+                                  {new Intl.NumberFormat("ar-EG", {
+                                    style: "currency",
+                                    currency: "EGP",
+                                  }).format(so.adminMargin)}
+                                </Badge>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      ) : null}
 
       {/* Assign Trader Dialog */}
       <Dialog open={assignDialogOpen} onOpenChange={setAssignDialogOpen}>

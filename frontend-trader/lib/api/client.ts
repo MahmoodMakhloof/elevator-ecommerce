@@ -160,6 +160,16 @@ class ApiClient {
     return response.data;
   }
 
+  async getMyBalance() {
+    const response = await this.client.get("/traders/me/balance");
+    return response.data;
+  }
+
+  async getMyBalanceBreakdown() {
+    const response = await this.client.get("/traders/me/balance/breakdown");
+    return response.data;
+  }
+
   async updateTraderProfile(data: {
     companyName?: string;
     description?: string;
@@ -456,9 +466,18 @@ class ApiClient {
     return response.data;
   }
 
-  async getSubOrderInvoice(subOrderId: string) {
-    const response = await this.client.get(`/sub-orders/${subOrderId}/invoice`);
+  async getSubOrderInvoice(subOrderId: string, type?: 'client' | 'supplier') {
+    const params = type ? `?type=${type}` : '';
+    const response = await this.client.get(`/sub-orders/${subOrderId}/invoice${params}`);
     return response.data;
+  }
+
+  async getSubOrderClientInvoice(subOrderId: string) {
+    return this.getSubOrderInvoice(subOrderId, 'client');
+  }
+
+  async getSubOrderSupplierInvoice(subOrderId: string) {
+    return this.getSubOrderInvoice(subOrderId, 'supplier');
   }
 
   async generateSubOrderInvoice(subOrderId: string) {

@@ -352,8 +352,9 @@ export class InvoiceService {
   }
 
   /**
-   * Create SubOrder invoice (Invoice Type C - for SubOrder)
+   * Create SubOrder invoices (both CLIENT and SUPPLIER_INTERNAL)
    * Created when SubOrder is delivered or cash payment is received
+   * Returns both invoices
    */
   async createSubOrderInvoice(params: {
     subOrderId: string;
@@ -362,8 +363,15 @@ export class InvoiceService {
   }) {
     const { subOrderId, traderId, paymentId } = params;
 
-    // Check if SubOrder invoice already exists
-    const existingInvoice = await this.prisma.invoice.findFirst({
+    // Check if both invoices already exist
+    const existingClientInvoice = await this.prisma.invoice.findFirst({
+      where: {
+        subOrderId,
+        invoiceType: "CLIENT",
+      },
+    });
+
+    const existingSupplierInvoice = await this.prisma.invoice.findFirst({
       where: {
         subOrderId,
         invoiceType: "SUPPLIER_INTERNAL",
@@ -418,15 +426,6 @@ export class InvoiceService {
       );
     }
 
-    // Calculate totals from SubOrder
-    // If this SubOrder has deposit allocated, deduct deposit from subtotal
-    let subtotal = subOrder.total;
-    if (subOrder.hasDepositAllocated && subOrder.order.depositAmount && subOrder.order.depositAmount > 0) {
-      subtotal = subOrder.total - subOrder.order.depositAmount;
-    }
-    const platformCommission = subOrder.adminMargin || 0;
-    const total = subOrder.internalPrice || subtotal;
-
     // Prepare invoice items
     const invoiceItems = subOrder.subOrderItems.map((soi) => ({
       name: soi.orderItem.item?.name || soi.orderItem.item?.nameAr || "Unknown Item",
@@ -442,10 +441,22 @@ export class InvoiceService {
       invoiceStatus = "PAID";
     }
 
-    // If invoice exists, update it
-    if (existingInvoice) {
-      const updatedInvoice = await this.prisma.invoice.update({
-        where: { id: existingInvoice.id },
+    // Calculate totals for CLIENT invoice
+    const clientSubtotal = subOrder.total;
+    const clientTotal = subOrder.hasDepositAllocated && subOrder.order.depositAmount && subOrder.order.depositAmount > 0
+      ? subOrder.total - subOrder.order.depositAmount
+      : subOrder.total;
+
+    // Calculate totals for SUPPLIER_INTERNAL invoice
+    const supplierSubtotal = subOrder.internalPrice || 0;
+    const platformCommission = subOrder.adminMargin || 0;
+    const supplierTotal = supplierSubtotal;
+
+    // Create or update CLIENT invoice
+    let clientInvoice;
+    if (existingClientInvoice) {
+      clientInvoice = await this.prisma.invoice.update({
+        where: { id: existingClientInvoice.id },
         data: {
           status: invoiceStatus,
           paymentId,
@@ -453,54 +464,96 @@ export class InvoiceService {
           updatedAt: new Date(),
         },
       });
-
       this.logger.log(
-        `SubOrder invoice updated: ${updatedInvoice.invoiceNumber} for SubOrder ${subOrderId}`
+        `Client invoice updated: ${clientInvoice.invoiceNumber} for SubOrder ${subOrderId}`
       );
-
-      return updatedInvoice;
+    } else {
+      const clientInvoiceNumber = await this.generateInvoiceNumber();
+      clientInvoice = await this.prisma.invoice.create({
+        data: {
+          invoiceNumber: clientInvoiceNumber,
+          invoiceType: "CLIENT",
+          orderId: subOrder.orderId,
+          subOrderId,
+          userId: subOrder.order.userId,
+          paymentId,
+          subtotal: clientSubtotal,
+          platformFee: 0, // No platform commission shown to client
+          total: clientTotal,
+          items: JSON.stringify(invoiceItems),
+          status: invoiceStatus,
+          issuedAt: new Date(),
+          paidAt: invoiceStatus === "PAID" ? new Date() : undefined,
+          clientName: subOrder.order.user?.name || undefined,
+          clientPhone: subOrder.order.user?.phone || undefined,
+          notes: `Client invoice for SubOrder ${subOrderId}, Order ${subOrder.order.orderNumber}`,
+        },
+      });
+      this.logger.log(
+        `Client invoice created: ${clientInvoiceNumber} for SubOrder ${subOrderId}`
+      );
     }
 
-    // Generate invoice number
-    const invoiceNumber = await this.generateSubOrderInvoiceNumber();
+    // Create or update SUPPLIER_INTERNAL invoice
+    let supplierInvoice;
+    if (existingSupplierInvoice) {
+      supplierInvoice = await this.prisma.invoice.update({
+        where: { id: existingSupplierInvoice.id },
+        data: {
+          status: invoiceStatus,
+          paymentId,
+          paidAt: invoiceStatus === "PAID" ? new Date() : undefined,
+          updatedAt: new Date(),
+        },
+      });
+      this.logger.log(
+        `Supplier invoice updated: ${supplierInvoice.invoiceNumber} for SubOrder ${subOrderId}`
+      );
+    } else {
+      const supplierInvoiceNumber = await this.generateSubOrderInvoiceNumber();
+      supplierInvoice = await this.prisma.invoice.create({
+        data: {
+          invoiceNumber: supplierInvoiceNumber,
+          invoiceType: "SUPPLIER_INTERNAL",
+          orderId: subOrder.orderId,
+          subOrderId,
+          userId: subOrder.trader?.userId,
+          paymentId,
+          subtotal: supplierSubtotal,
+          platformFee: platformCommission,
+          total: supplierTotal,
+          items: JSON.stringify(invoiceItems),
+          status: invoiceStatus,
+          issuedAt: new Date(),
+          paidAt: invoiceStatus === "PAID" ? new Date() : undefined,
+          clientName: subOrder.order.user?.name || undefined,
+          clientPhone: subOrder.order.user?.phone || undefined,
+          notes: `Supplier invoice for SubOrder ${subOrderId}, Order ${subOrder.order.orderNumber}`,
+        },
+      });
+      this.logger.log(
+        `Supplier invoice created: ${supplierInvoiceNumber} for SubOrder ${subOrderId}, trader ${traderId}`
+      );
+    }
 
-    // Create new invoice
-    const invoice = await this.prisma.invoice.create({
-      data: {
-        invoiceNumber,
-        invoiceType: "SUPPLIER_INTERNAL",
-        orderId: subOrder.orderId,
-        subOrderId,
-        userId: subOrder.trader?.userId,
-        paymentId,
-        subtotal,
-        platformFee: platformCommission,
-        total,
-        items: JSON.stringify(invoiceItems),
-        status: invoiceStatus,
-        issuedAt: new Date(),
-        paidAt: invoiceStatus === "PAID" ? new Date() : undefined,
-        clientName: subOrder.order.user?.name || undefined,
-        clientPhone: subOrder.order.user?.phone || undefined,
-        notes: `SubOrder invoice for SubOrder ${subOrderId}, Order ${subOrder.order.orderNumber}`,
-      },
-    });
-
-    this.logger.log(
-      `SubOrder invoice created: ${invoiceNumber} for SubOrder ${subOrderId}, trader ${traderId}`
-    );
-
-    return invoice;
+    return {
+      clientInvoice,
+      supplierInvoice,
+    };
   }
 
   /**
    * Get invoice for SubOrder
+   * @param subOrderId SubOrder ID
+   * @param type 'client' for CLIENT invoice, 'supplier' for SUPPLIER_INTERNAL invoice (default: 'supplier')
    */
-  async getSubOrderInvoice(subOrderId: string) {
+  async getSubOrderInvoice(subOrderId: string, type: 'client' | 'supplier' = 'supplier') {
+    const invoiceType = type === 'client' ? 'CLIENT' : 'SUPPLIER_INTERNAL';
+    
     const invoice = await this.prisma.invoice.findFirst({
       where: {
         subOrderId,
-        invoiceType: "SUPPLIER_INTERNAL",
+        invoiceType,
       },
       include: {
         subOrder: {
@@ -526,7 +579,7 @@ export class InvoiceService {
     });
 
     if (!invoice) {
-      throw new NotFoundException("Invoice not found for this SubOrder");
+      throw new NotFoundException(`${invoiceType} invoice not found for this SubOrder`);
     }
 
     return invoice;
@@ -703,7 +756,13 @@ export class InvoiceService {
 
     // Handle SubOrder invoices
     if (invoice.subOrderId && invoice.subOrder) {
-      return this.generateSubOrderInvoiceHTML(invoice);
+      if (invoice.invoiceType === "CLIENT") {
+        return this.generateClientInvoiceHTML(invoice);
+      } else if (invoice.invoiceType === "SUPPLIER_INTERNAL") {
+        return this.generateSupplierInvoiceHTML(invoice);
+      }
+      // Fallback to supplier invoice for backward compatibility
+      return this.generateSupplierInvoiceHTML(invoice);
     }
 
     // Get order with payments to check payment status and deposit info
@@ -933,9 +992,10 @@ export class InvoiceService {
   }
 
   /**
-   * Generate HTML for SubOrder invoice
+   * Generate HTML for SubOrder CLIENT invoice (customer-facing)
+   * No platform fee, no trader information
    */
-  private async generateSubOrderInvoiceHTML(invoice: any): Promise<string> {
+  private async generateClientInvoiceHTML(invoice: any): Promise<string> {
     const supportEmail = await this.getSupportEmail();
     const subOrder = invoice.subOrder;
     const order = subOrder.order;
@@ -1057,9 +1117,8 @@ export class InvoiceService {
 <body>
   <div class="invoice-container">
     <div class="header">
-      <h1>فاتورة SubOrder</h1>
+      <h1>فاتورة العميل</h1>
       <p>رقم الفاتورة: ${invoice.invoiceNumber}</p>
-      <p>رقم SubOrder: ${subOrder.id.slice(0, 8)}</p>
       <p>رقم الطلب: ${order.orderNumber}</p>
     </div>
 
@@ -1110,6 +1169,209 @@ export class InvoiceService {
         <span>-${order.depositAmount.toFixed(2)} جنيه</span>
       </div>
       ` : ""}
+      <div class="total-row final">
+        <span>الإجمالي:</span>
+        <span>${invoice.total.toFixed(2)} جنيه</span>
+      </div>
+    </div>
+
+    ${invoice.notes ? `
+    <div style="margin-top: 30px; padding: 15px; background: #f9fafb; border-radius: 5px;">
+      <strong>ملاحظات:</strong>
+      <p>${invoice.notes}</p>
+    </div>
+    ` : ""}
+
+    <div class="footer">
+      <p>للاستفسارات، يرجى التواصل معنا على: ${supportEmail}</p>
+      <p>شكراً لعملك معنا</p>
+    </div>
+  </div>
+</body>
+</html>
+`;
+    return html;
+  }
+
+  /**
+   * Generate HTML for SubOrder SUPPLIER_INTERNAL invoice (platform-to-supplier)
+   * Includes all details: trader info, customer info, platform fee
+   */
+  private async generateSupplierInvoiceHTML(invoice: any): Promise<string> {
+    const supportEmail = await this.getSupportEmail();
+    const subOrder = invoice.subOrder;
+    const order = subOrder.order;
+
+    // Handle items
+    let items: Array<{
+      name: string;
+      sku: string;
+      quantity: number;
+      unitPrice: number;
+      subtotal: number;
+    }> = [];
+
+    if (invoice.items) {
+      if (typeof invoice.items === "string") {
+        try {
+          items = invoice.items ? JSON.parse(invoice.items) : [];
+        } catch (e) {
+          items = [];
+        }
+      } else if (Array.isArray(invoice.items)) {
+        items = invoice.items;
+      }
+    }
+
+    const html = `
+<!DOCTYPE html>
+<html dir="rtl" lang="ar">
+<head>
+  <meta charset="UTF-8">
+  <title>فاتورة ${invoice.invoiceNumber}</title>
+  <style>
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      direction: rtl;
+      margin: 0;
+      padding: 20px;
+      background: #f5f5f5;
+    }
+    .invoice-container {
+      max-width: 800px;
+      margin: 0 auto;
+      background: white;
+      padding: 40px;
+      box-shadow: 0 0 10px rgba(0,0,0,0.1);
+    }
+    .header {
+      border-bottom: 3px solid #2563eb;
+      padding-bottom: 20px;
+      margin-bottom: 30px;
+    }
+    .header h1 {
+      color: #2563eb;
+      margin: 0;
+      font-size: 32px;
+    }
+    .invoice-info {
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 30px;
+    }
+    .info-section {
+      flex: 1;
+    }
+    .info-section h3 {
+      color: #374151;
+      margin-bottom: 10px;
+    }
+    .info-section p {
+      margin: 5px 0;
+      color: #6b7280;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 30px 0;
+    }
+    th, td {
+      padding: 12px;
+      text-align: right;
+      border-bottom: 1px solid #e5e7eb;
+    }
+    th {
+      background: #f9fafb;
+      font-weight: bold;
+      color: #374151;
+    }
+    .total-section {
+      margin-top: 30px;
+      text-align: left;
+    }
+    .total-row {
+      display: flex;
+      justify-content: space-between;
+      padding: 10px 0;
+      border-bottom: 1px solid #e5e7eb;
+    }
+    .total-row.final {
+      font-size: 20px;
+      font-weight: bold;
+      color: #2563eb;
+      border-bottom: 3px solid #2563eb;
+      margin-top: 10px;
+    }
+    .footer {
+      margin-top: 40px;
+      padding-top: 20px;
+      border-top: 1px solid #e5e7eb;
+      text-align: center;
+      color: #6b7280;
+      font-size: 14px;
+    }
+    @media print {
+      body { background: white; }
+      .invoice-container { box-shadow: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="invoice-container">
+    <div class="header">
+      <h1>فاتورة المورد</h1>
+      <p>رقم الفاتورة: ${invoice.invoiceNumber}</p>
+      <p>رقم SubOrder: ${subOrder.id.slice(0, 8)}</p>
+      <p>رقم الطلب: ${order.orderNumber}</p>
+    </div>
+
+    <div class="invoice-info">
+      <div class="info-section">
+        <h3>معلومات المورد</h3>
+        <p><strong>الاسم:</strong> ${subOrder.trader?.user?.name || "غير متاح"}</p>
+        <p><strong>البريد الإلكتروني:</strong> ${subOrder.trader?.user?.email || "غير متاح"}</p>
+        <p><strong>الهاتف:</strong> ${subOrder.trader?.user?.phone || "غير متاح"}</p>
+      </div>
+      <div class="info-section">
+        <h3>معلومات العميل</h3>
+        <p><strong>الاسم:</strong> ${order.user?.name || "غير متاح"}</p>
+        <p><strong>البريد الإلكتروني:</strong> ${order.user?.email || "غير متاح"}</p>
+        <p><strong>الهاتف:</strong> ${order.user?.phone || "غير متاح"}</p>
+      </div>
+      <div class="info-section">
+        <h3>معلومات الفاتورة</h3>
+        <p><strong>تاريخ الإصدار:</strong> ${new Date(invoice.issuedAt || invoice.createdAt).toLocaleDateString("ar-EG")}</p>
+        <p><strong>الحالة:</strong> ${invoice.status === "PAID" ? "مدفوعة" : "غير مدفوعة"}</p>
+        ${invoice.paidAt ? `<p><strong>تاريخ الدفع:</strong> ${new Date(invoice.paidAt).toLocaleDateString("ar-EG")}</p>` : ""}
+      </div>
+    </div>
+
+    <table>
+      <thead>
+        <tr>
+          <th>المنتج</th>
+          <th>الكمية</th>
+          <th>السعر</th>
+          <th>الإجمالي</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${items.map(item => `
+          <tr>
+            <td>${item.name}</td>
+            <td>${item.quantity}</td>
+            <td>${item.unitPrice.toFixed(2)} جنيه</td>
+            <td>${item.subtotal.toFixed(2)} جنيه</td>
+          </tr>
+        `).join("")}
+      </tbody>
+    </table>
+
+    <div class="total-section">
+      <div class="total-row">
+        <span>المجموع الفرعي:</span>
+        <span>${invoice.subtotal.toFixed(2)} جنيه</span>
+      </div>
       ${invoice.platformFee > 0 ? `
       <div class="total-row">
         <span>عمولة المنصة:</span>

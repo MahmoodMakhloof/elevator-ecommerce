@@ -1,4 +1,4 @@
-import { Controller, Get, UseGuards, Query, Patch, Body, Param } from "@nestjs/common";
+import { Controller, Get, UseGuards, Query, Patch, Body, Param, ParseUUIDPipe } from "@nestjs/common";
 import {
   ApiTags,
   ApiOperation,
@@ -6,6 +6,7 @@ import {
   ApiQuery,
 } from "@nestjs/swagger";
 import { AdminService } from "./admin.service";
+import { FinancialService } from "../payments/financial.service";
 import { JwtAuthGuard } from "../common/guards/jwt-auth.guard";
 import { RolesGuard } from "../common/guards/roles.guard";
 import { Roles } from "../common/decorators/roles.decorator";
@@ -17,7 +18,10 @@ import { CurrentUser } from "../common/decorators/current-user.decorator";
 @Roles("ADMIN")
 @ApiBearerAuth()
 export class AdminController {
-  constructor(private readonly adminService: AdminService) {}
+  constructor(
+    private readonly adminService: AdminService,
+    private readonly financialService: FinancialService
+  ) {}
 
   @Get("stats")
   @ApiOperation({ summary: "Get platform statistics (Admin only)" })
@@ -103,5 +107,29 @@ export class AdminController {
     @Body() settings: Array<{ key: string; value: string }>
   ) {
     return this.adminService.updateSystemSettings(settings, user.id);
+  }
+
+  @Get("financial/traders")
+  @ApiOperation({ summary: "Get all traders balances (Admin only)" })
+  getTradersBalances() {
+    return this.financialService.getAllTradersBalances();
+  }
+
+  @Get("financial/traders/:traderId")
+  @ApiOperation({ summary: "Get trader balance details (Admin only)" })
+  getTraderBalance(@Param("traderId", ParseUUIDPipe) traderId: string) {
+    return this.financialService.getTraderBalance(traderId);
+  }
+
+  @Get("financial/traders/:traderId/breakdown")
+  @ApiOperation({ summary: "Get trader balance breakdown by SubOrder (Admin only)" })
+  getTraderBalanceBreakdown(@Param("traderId", ParseUUIDPipe) traderId: string) {
+    return this.financialService.getTraderBalanceBreakdown(traderId);
+  }
+
+  @Get("financial/orders/:orderId")
+  @ApiOperation({ summary: "Get order financial details (Admin only)" })
+  getOrderFinancialDetails(@Param("orderId", ParseUUIDPipe) orderId: string) {
+    return this.financialService.getOrderFinancialDetails(orderId);
   }
 }

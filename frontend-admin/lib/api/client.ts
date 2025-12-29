@@ -106,6 +106,27 @@ class ApiClient {
     return response.data;
   }
 
+  // Financial methods
+  async getTradersBalances() {
+    const response = await this.client.get("/admin/financial/traders");
+    return response.data;
+  }
+
+  async getTraderBalanceDetails(traderId: string) {
+    const response = await this.client.get(`/admin/financial/traders/${traderId}`);
+    return response.data;
+  }
+
+  async getTraderBalanceBreakdown(traderId: string) {
+    const response = await this.client.get(`/admin/financial/traders/${traderId}/breakdown`);
+    return response.data;
+  }
+
+  async getOrderFinancialDetails(orderId: string) {
+    const response = await this.client.get(`/admin/financial/orders/${orderId}`);
+    return response.data;
+  }
+
   async getUserLedgerBalance(userId: string) {
     const response = await this.client.get(`/admin/ledger/user/${userId}/balance`);
     return response.data;

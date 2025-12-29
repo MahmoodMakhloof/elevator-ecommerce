@@ -9,6 +9,7 @@ import { PaymobService } from "./paymob.service";
 import { DepositService } from "./deposit.service";
 import { InvoiceService } from "./invoice.service";
 import { LedgerService } from "./ledger.service";
+import { FinancialService } from "./financial.service";
 import { ConfigModule } from "@nestjs/config";
 import { RolesGuard } from "../common/guards/roles.guard";
 
@@ -20,6 +21,7 @@ import { RolesGuard } from "../common/guards/roles.guard";
     DepositService,
     InvoiceService,
     LedgerService,
+    FinancialService,
     RolesGuard,
   ],
   controllers: [
@@ -33,6 +35,7 @@ import { RolesGuard } from "../common/guards/roles.guard";
     DepositService,
     InvoiceService,
     LedgerService,
+    FinancialService,
   ],
 })
 export class PaymentsModule {}

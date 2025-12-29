@@ -30,6 +30,7 @@ export default function DashboardPage() {
   const [error, setError] = useState<Error | null>(null);
   const [traderLogo, setTraderLogo] = useState<string | null>(null);
   const [companyName, setCompanyName] = useState<string>("");
+  const [balance, setBalance] = useState<{ payable: number; receivable: number; netBalance: number } | null>(null);
 
   // Debug: Log component mount
   useEffect(() => {
@@ -80,6 +81,16 @@ export default function DashboardPage() {
         (sum: number, subOrder: any) => sum + (subOrder.total || 0),
         0
       );
+
+      // Get balance
+      try {
+        const balanceData = await apiClient.getMyBalance();
+        setBalance(balanceData);
+      } catch (error: any) {
+        console.warn("Failed to load balance:", error);
+        // Set default balance if error
+        setBalance({ payable: 0, receivable: 0, netBalance: 0 });
+      }
 
       setStats({
         totalListings: listings.length,
@@ -205,6 +216,37 @@ export default function DashboardPage() {
 
       {/* Stats Grid */}
       <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-4">
+        {/* Balance Card */}
+        <Card className="border-2 hover:border-red-500/50 transition-colors shadow-md hover:shadow-lg">
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">الرصيد المالي</CardTitle>
+            <div className="p-2 rounded-lg bg-red-500/10">
+              <DollarSign className="h-5 w-5 text-red-600" />
+            </div>
+          </CardHeader>
+          <CardContent>
+            {balance ? (
+              <>
+                <div className="text-2xl font-bold text-red-600">
+                  {new Intl.NumberFormat("ar-EG", {
+                    style: "currency",
+                    currency: "EGP",
+                  }).format(balance.receivable)}
+                </div>
+                <p className="text-xs text-muted-foreground mt-1">
+                  مستحقات للمنصة (عليه)
+                </p>
+                <Link href="/dashboard/balance">
+                  <Button variant="link" className="p-0 h-auto mt-2 text-xs">
+                    عرض التفاصيل →
+                  </Button>
+                </Link>
+              </>
+            ) : (
+              <div className="text-lg text-muted-foreground">جارٍ التحميل...</div>
+            )}
+          </CardContent>
+        </Card>
         <Card className="border-2 hover:border-primary/50 transition-all duration-300 shadow-md hover:shadow-xl hover:scale-[1.02]">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">

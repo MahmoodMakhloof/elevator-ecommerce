@@ -137,18 +137,26 @@ export default function SubOrderDetailsPage() {
     }
   };
 
-  const handlePrintInvoice = async () => {
+  const handlePrintInvoice = async (type: 'client' | 'supplier' = 'supplier') => {
     if (!subOrder) return;
 
     setGeneratingInvoice(true);
     try {
-      // First, try to get existing invoice
+      // Generate both invoices if they don't exist
+      try {
+        await apiClient.generateSubOrderInvoice(subOrder.id);
+      } catch (error) {
+        // Invoices might already exist, continue
+      }
+
+      // Get the requested invoice type
       let invoice;
       try {
-        invoice = await apiClient.getSubOrderInvoice(subOrder.id);
+        invoice = await apiClient.getSubOrderInvoice(subOrder.id, type);
       } catch (error) {
-        // If no invoice exists, generate one
-        invoice = await apiClient.generateSubOrderInvoice(subOrder.id);
+        // If invoice doesn't exist, try to generate again
+        await apiClient.generateSubOrderInvoice(subOrder.id);
+        invoice = await apiClient.getSubOrderInvoice(subOrder.id, type);
       }
 
       // Get invoice HTML
@@ -423,7 +431,7 @@ export default function SubOrderDetailsPage() {
             )}
 
             <Button
-              onClick={handlePrintInvoice}
+              onClick={() => handlePrintInvoice('client')}
               disabled={generatingInvoice}
               variant="outline"
               className="flex items-center gap-2"
@@ -433,7 +441,21 @@ export default function SubOrderDetailsPage() {
               ) : (
                 <Receipt className="h-4 w-4" />
               )}
-              طباعة الفاتورة
+              طباعة فاتورة العميل
+            </Button>
+
+            <Button
+              onClick={() => handlePrintInvoice('supplier')}
+              disabled={generatingInvoice}
+              variant="outline"
+              className="flex items-center gap-2"
+            >
+              {generatingInvoice ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Receipt className="h-4 w-4" />
+              )}
+              طباعة فاتورة المورد
             </Button>
 
             <Button

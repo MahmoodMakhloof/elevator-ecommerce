@@ -89,6 +89,12 @@ const navigation = [
     key: "ledger",
   },
   {
+    name: "Financial",
+    href: "/dashboard/financial/traders",
+    icon: CreditCard,
+    key: "financial",
+  },
+  {
     name: "Categories",
     href: "/dashboard/categories",
     icon: FolderTree,

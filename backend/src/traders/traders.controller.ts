@@ -9,6 +9,7 @@ import {
 } from "@nestjs/common";
 import { ApiTags, ApiOperation, ApiBearerAuth } from "@nestjs/swagger";
 import { TradersService } from "./traders.service";
+import { FinancialService } from "../payments/financial.service";
 import { UpdateTraderDto } from "./dto/update-trader.dto";
 import { JwtAuthGuard } from "../common/guards/jwt-auth.guard";
 import { RolesGuard } from "../common/guards/roles.guard";
@@ -18,7 +19,10 @@ import { CurrentUser } from "../common/decorators/current-user.decorator";
 @ApiTags("traders")
 @Controller("traders")
 export class TradersController {
-  constructor(private readonly tradersService: TradersService) {}
+  constructor(
+    private readonly tradersService: TradersService,
+    private readonly financialService: FinancialService
+  ) {}
 
   @Get()
   @ApiOperation({ summary: "Get all traders" })
@@ -48,6 +52,26 @@ export class TradersController {
   @ApiOperation({ summary: "Get analytics for my trader profile" })
   getMyAnalytics(@CurrentUser() user: any) {
     return this.tradersService.getMyAnalytics(user.id);
+  }
+
+  @Get("me/balance")
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles("TRADER")
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "Get my financial balance (Trader only)" })
+  async getMyBalance(@CurrentUser() user: any) {
+    const trader = await this.tradersService.getMyProfile(user.id);
+    return this.financialService.getTraderBalance(trader.id);
+  }
+
+  @Get("me/balance/breakdown")
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles("TRADER")
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "Get my financial balance breakdown (Trader only)" })
+  async getMyBalanceBreakdown(@CurrentUser() user: any) {
+    const trader = await this.tradersService.getMyProfile(user.id);
+    return this.financialService.getTraderBalanceBreakdown(trader.id);
   }
 
   @Get(":id")

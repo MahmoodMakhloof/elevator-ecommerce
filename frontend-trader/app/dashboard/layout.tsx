@@ -15,6 +15,7 @@ import {
   BarChart3,
   MessageSquare,
   RotateCcw,
+  DollarSign,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -50,6 +51,12 @@ const navigation = [
     href: "/dashboard/listings",
     icon: Package,
     key: "listings",
+  },
+  {
+    name: "Balance",
+    href: "/dashboard/balance",
+    icon: DollarSign,
+    key: "balance",
   },
   {
     name: "Support",

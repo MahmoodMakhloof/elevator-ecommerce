@@ -4,6 +4,8 @@ import {
   BadRequestException,
   Logger,
   ForbiddenException,
+  Inject,
+  forwardRef,
 } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
 import { SubOrderStatus } from "@prisma/client";
@@ -20,6 +22,7 @@ export class SubOrdersService {
     private prisma: PrismaService,
     private notificationsService: NotificationsService,
     private activityLogsService: ActivityLogsService,
+    @Inject(forwardRef(() => PaymentsService))
     private paymentsService: PaymentsService,
     private invoiceService: InvoiceService
   ) {}

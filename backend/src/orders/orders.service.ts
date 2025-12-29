@@ -3,6 +3,8 @@ import {
   NotFoundException,
   BadRequestException,
   Logger,
+  Inject,
+  forwardRef,
 } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
 import { CreateOrderDto } from "./dto/create-order.dto";
@@ -25,6 +27,7 @@ export class OrdersService {
     private activityLogsService: ActivityLogsService,
     private pricingEngine: PricingEngineService,
     private supplierAssign: SupplierAssignService,
+    @Inject(forwardRef(() => PaymentsService))
     private paymentsService: PaymentsService,
     private depositService: DepositService,
     private subOrdersService: SubOrdersService

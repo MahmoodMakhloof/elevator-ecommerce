@@ -4,10 +4,12 @@ import {
   Post,
   Patch,
   Param,
+  Query,
   Body,
   UseGuards,
   ParseUUIDPipe,
   NotFoundException,
+  ForbiddenException,
 } from "@nestjs/common";
 import { ApiTags, ApiOperation, ApiBearerAuth, ApiResponse } from "@nestjs/swagger";
 import { SubOrdersService } from "./sub-orders.service";
@@ -174,10 +176,22 @@ export class SubOrdersController {
   @ApiResponse({ status: 404, description: "Invoice not found" })
   async getSubOrderInvoice(
     @Param("id", ParseUUIDPipe) id: string,
-    @CurrentUser() user: any
+    @Query("type") type?: "client" | "supplier",
+    @CurrentUser() user?: any
   ) {
-    // Validate trader owns the SubOrder
-    if (user.role === "TRADER") {
+    // Default to supplier for backward compatibility
+    const invoiceType = type || "supplier";
+
+    // Validate access based on user role
+    if (user?.role === "CUSTOMER" || user?.role === "USER") {
+      // Customers can only access client invoices
+      if (invoiceType !== "client") {
+        throw new ForbiddenException("Customers can only access client invoices");
+      }
+    }
+
+    // Validate trader owns the SubOrder for trader role
+    if (user?.role === "TRADER") {
       const trader = await this.prisma.traderProfile.findUnique({
         where: { userId: user.id },
       });
@@ -192,7 +206,7 @@ export class SubOrdersController {
       }
     }
 
-    return this.invoiceService.getSubOrderInvoice(id);
+    return this.invoiceService.getSubOrderInvoice(id, invoiceType);
   }
 
   @Post(":id/invoice/generate")
