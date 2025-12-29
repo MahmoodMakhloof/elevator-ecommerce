@@ -1,2 +1,3 @@
 1- recalculate deposit when any change in cart items quantitis.
 2- price of items throw year. in september was 5000 
+3- order with no need to deposit is confirmed but no suborders or assignment created? why?

@@ -828,23 +828,24 @@ enum SubOrderStatus {
 
 // SubOrder Model - Groups items by trader for assignment
 model SubOrder {
-  id              String         @id @default(uuid())
-  orderId         String
-  traderId        String? // Assigned trader (null until assigned)
-  status          SubOrderStatus @default(PENDING_PAYMENT)
-  total           Float // Total price for this SubOrder
-  internalPrice   Float? // Internal supplier price
-  adminMargin     Float? // Admin margin
-  assignedAt      DateTime? // When assigned to trader
-  acceptedAt      DateTime? // When trader accepted
-  shippedAt       DateTime? // When trader shipped items
-  deliveredAt     DateTime? // When items were delivered to customer
-  cashReceivedAt  DateTime? // When cash payment was received
-  rejectedAt      DateTime? // When trader rejected
-  rejectionCount  Int            @default(0) // Count of rejections for reassignment logic
-  rejectionReason String?        @db.Text // Last rejection reason
-  createdAt       DateTime       @default(now())
-  updatedAt       DateTime       @updatedAt
+  id                  String         @id @default(uuid())
+  orderId             String
+  traderId            String? // Assigned trader (null until assigned)
+  status              SubOrderStatus @default(PENDING_PAYMENT)
+  total               Float // Total price for this SubOrder
+  internalPrice       Float? // Internal supplier price
+  adminMargin         Float? // Admin margin
+  hasDepositAllocated Boolean        @default(false) // True if this SubOrder has the deposit allocated to it (first SubOrder only)
+  assignedAt          DateTime? // When assigned to trader
+  acceptedAt          DateTime? // When trader accepted
+  shippedAt           DateTime? // When trader shipped items
+  deliveredAt         DateTime? // When items were delivered to customer
+  cashReceivedAt      DateTime? // When cash payment was received
+  rejectedAt          DateTime? // When trader rejected
+  rejectionCount      Int            @default(0) // Count of rejections for reassignment logic
+  rejectionReason     String?        @db.Text // Last rejection reason
+  createdAt           DateTime       @default(now())
+  updatedAt           DateTime       @updatedAt
 
   // Relations
   order             Order                @relation(fields: [orderId], references: [id], onDelete: Cascade)

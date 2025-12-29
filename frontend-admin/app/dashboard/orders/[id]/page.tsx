@@ -277,14 +277,28 @@ export default function OrderDetailsPage() {
                 {order.paymentStatus}
               </Badge>
             </div>
-            {(order as any).depositPaid && (
-              <div>
-                <p className="text-sm text-muted-foreground">Deposit Status</p>
-                <Badge variant="default" className="bg-green-600">
-                  ✓ Deposit Paid
-                </Badge>
-              </div>
-            )}
+            {(() => {
+              const depositAmount = (order as any).depositAmount;
+              const depositRequired = (order as any).deposit?.required ?? false;
+              const depositPaid = (order as any).depositPaid;
+              
+              // Only show deposit status if deposit is required
+              if (!depositRequired || depositAmount === null || depositAmount === undefined) {
+                return null; // Don't show deposit status if no deposit required
+              }
+              
+              return (
+                <div>
+                  <p className="text-sm text-muted-foreground">Deposit Status</p>
+                  <Badge 
+                    variant={depositPaid ? "default" : "secondary"} 
+                    className={depositPaid ? "bg-green-600" : ""}
+                  >
+                    {depositPaid ? "✓ Deposit Paid" : "Deposit Pending"}
+                  </Badge>
+                </div>
+              );
+            })()}
           </CardContent>
         </Card>
 

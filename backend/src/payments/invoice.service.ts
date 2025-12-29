@@ -139,7 +139,7 @@ export class InvoiceService {
         userId,
         paymentId,
         subtotal,
-        platformFee: platformCommission,
+        platformFee: 0, // No platform commission in client invoice
         total,
         items: JSON.stringify(invoiceItems),
         status: invoiceStatus,
@@ -419,7 +419,11 @@ export class InvoiceService {
     }
 
     // Calculate totals from SubOrder
-    const subtotal = subOrder.total;
+    // If this SubOrder has deposit allocated, deduct deposit from subtotal
+    let subtotal = subOrder.total;
+    if (subOrder.hasDepositAllocated && subOrder.order.depositAmount && subOrder.order.depositAmount > 0) {
+      subtotal = subOrder.total - subOrder.order.depositAmount;
+    }
     const platformCommission = subOrder.adminMargin || 0;
     const total = subOrder.internalPrice || subtotal;
 
@@ -702,8 +706,22 @@ export class InvoiceService {
       return this.generateSubOrderInvoiceHTML(invoice);
     }
 
-    // Get order to check payment status and deposit info
-    const order = invoice.order;
+    // Get order with payments to check payment status and deposit info
+    const order = await this.prisma.order.findUnique({
+      where: { id: invoice.orderId },
+      include: {
+        payments: {
+          where: { status: "COMPLETED" },
+          orderBy: { createdAt: "asc" },
+        },
+        user: true,
+      },
+    });
+
+    if (!order) {
+      throw new NotFoundException("Order not found");
+    }
+
     const isPartiallyPaid =
       invoice.status === "ISSUED" && order.paymentStatus === "DEPOSIT_PAID";
     const depositAmount = order.depositAmount || 0;
@@ -765,26 +783,22 @@ export class InvoiceService {
 
   <div class="invoice-info">
     <p><strong>رقم الفاتورة:</strong> ${invoice.invoiceNumber}</p>
-    <p><strong>تاريخ الإصدار:</strong> ${new Date(invoice.createdAt).toLocaleDateString("ar-EG")}</p>
-    <p><strong>تاريخ الاستحقاق:</strong> ${new Date(invoice.dueDate).toLocaleDateString("ar-EG")}</p>
+    <p><strong>رقم الطلب:</strong> ${order.orderNumber}</p>
+    <p><strong>تاريخ الإصدار:</strong> ${new Date(invoice.issuedAt || invoice.createdAt).toLocaleDateString("ar-EG")}</p>
     <p><strong>الحالة:</strong> ${
       invoice.status === "PAID"
-        ? "مدفوعة بالكامل"
+        ? "مدفوعة"
         : invoice.status === "ISSUED" && isPartiallyPaid
-        ? "مدفوعة جزئياً (عربون)"
+        ? "مدفوعة جزئياً"
         : "معلقة"
     }</p>
-    ${
-      isPartiallyPaid
-        ? `<p><strong>العربون المدفوع:</strong> ${depositAmount.toFixed(
-            2
-          )} جنيه</p><p><strong>المبلغ المتبقي:</strong> ${remainingAmount.toFixed(
-            2
-          )} جنيه</p>`
-        : ""
-    }
-    <p><strong>اسم العميل:</strong> ${invoice.order.user.name}</p>
-    <p><strong>البريد الإلكتروني:</strong> ${invoice.order.user.email}</p>
+    ${invoice.paidAt ? `<p><strong>تاريخ الدفع:</strong> ${new Date(invoice.paidAt).toLocaleDateString("ar-EG")}</p>` : ""}
+    <div style="margin-top: 15px; padding-top: 15px; border-top: 1px solid #ddd;">
+      <h3 style="margin-top: 0;">معلومات العميل:</h3>
+      <p><strong>الاسم:</strong> ${order.user.name}</p>
+      <p><strong>البريد الإلكتروني:</strong> ${order.user.email}</p>
+      ${order.user.phone ? `<p><strong>الهاتف:</strong> ${order.user.phone}</p>` : ""}
+    </div>
   </div>
 
   <table>
@@ -816,16 +830,23 @@ export class InvoiceService {
 
   <div class="totals">
     <p>المجموع الفرعي: ${invoice.subtotal.toFixed(2)} جنيه</p>
-    <p>رسوم المنصة (${((invoice.platformFee / invoice.subtotal) * 100).toFixed(1)}%): ${invoice.platformFee.toFixed(2)} جنيه</p>
+    ${depositAmount > 0 ? `
+    <p>العربون: ${depositAmount.toFixed(2)} جنيه</p>
+    ` : ""}
     <p class="total">الإجمالي النهائي: ${invoice.total.toFixed(2)} جنيه</p>
-    ${
-      isPartiallyPaid
-        ? `
-    <p style="color: #2196F3; font-weight: bold; margin-top: 10px;">العربون المدفوع: ${depositAmount.toFixed(2)} جنيه</p>
-    <p style="color: #FF9800; font-weight: bold;">المبلغ المتبقي: ${remainingAmount.toFixed(2)} جنيه (يتم دفعه عند الاستلام)</p>
-    `
-        : ""
-    }
+    ${order.payments && order.payments.length > 0 ? `
+    <div style="margin-top: 20px; padding: 15px; background: #f9fafb; border-radius: 5px;">
+      <h3 style="margin-top: 0;">معلومات الدفع:</h3>
+      ${order.payments.map((payment: any) => `
+        <p style="margin: 5px 0;">
+          <strong>${payment.paymentType === "DEPOSIT" ? "عربون" : payment.paymentType === "REMAINING" ? "المبلغ المتبقي" : "دفعة كاملة"}:</strong> 
+          ${payment.amount.toFixed(2)} جنيه 
+          - طريقة الدفع: ${payment.paymentMethod === "CASH_ON_DELIVERY" ? "الدفع عند الاستلام" : payment.paymentMethod || "غير محدد"}
+          ${payment.paidAt ? ` - تاريخ الدفع: ${new Date(payment.paidAt).toLocaleDateString("ar-EG")}` : ""}
+        </p>
+      `).join("")}
+    </div>
+    ` : ""}
   </div>
 
   <div class="footer">
@@ -1081,8 +1102,14 @@ export class InvoiceService {
     <div class="total-section">
       <div class="total-row">
         <span>المجموع الفرعي:</span>
-        <span>${invoice.subtotal.toFixed(2)} جنيه</span>
+        <span>${subOrder.total.toFixed(2)} جنيه</span>
       </div>
+      ${subOrder.hasDepositAllocated && order.depositAmount && order.depositAmount > 0 ? `
+      <div class="total-row">
+        <span>خصم العربون:</span>
+        <span>-${order.depositAmount.toFixed(2)} جنيه</span>
+      </div>
+      ` : ""}
       ${invoice.platformFee > 0 ? `
       <div class="total-row">
         <span>عمولة المنصة:</span>

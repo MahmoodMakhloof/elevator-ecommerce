@@ -140,12 +140,23 @@ export class SubOrdersService {
       group.adminMargin += (orderItem.price - traderInfo.internalPrice) * orderItem.quantity;
     }
 
+    // Validate that we have at least one trader group
+    if (traderItemsMap.size === 0) {
+      throw new BadRequestException(
+        `No traders available for order ${orderId}. Cannot create SubOrders.`
+      );
+    }
+
     // Create SubOrders for each trader group
     const initialStatus = order.depositPaid
       ? SubOrderStatus.CONFIRMED
       : SubOrderStatus.PENDING_PAYMENT;
 
+    let subOrderCount = 0;
+
     for (const [traderId, group] of traderItemsMap.entries()) {
+      const isFirstSubOrder = subOrderCount === 0; // First SubOrder gets deposit allocation
+      
       const subOrder = await this.prisma.subOrder.create({
         data: {
           orderId,
@@ -154,6 +165,7 @@ export class SubOrdersService {
           total: Math.round(group.total),
           internalPrice: Math.round(group.internalPrice),
           adminMargin: Math.round(group.adminMargin),
+          hasDepositAllocated: Boolean(isFirstSubOrder && order.depositAmount && order.depositAmount > 0), // Only first SubOrder gets deposit if deposit exists
           subOrderItems: {
             create: group.orderItemIds.map((orderItemId) => ({
               orderItemId,
@@ -162,14 +174,20 @@ export class SubOrdersService {
         },
       });
 
+      subOrderCount++;
+
       this.logger.log(
-        `Created SubOrder ${subOrder.id} for order ${orderId} with ${group.orderItemIds.length} items (trader group: ${traderId})`
+        `Created SubOrder ${subOrder.id} for order ${orderId} with ${group.orderItemIds.length} items (trader group: ${traderId})${isFirstSubOrder && order.depositAmount && order.depositAmount > 0 ? ' [DEPOSIT ALLOCATED]' : ''}`
       );
     }
 
-    // If order is already confirmed (no deposit required), trigger assignment
-    if (initialStatus === SubOrderStatus.CONFIRMED) {
+    // If order is already confirmed (no deposit required) and we created SubOrders, trigger assignment
+    if (initialStatus === SubOrderStatus.CONFIRMED && subOrderCount > 0) {
       await this.assignConfirmedSubOrders(orderId);
+    } else if (initialStatus === SubOrderStatus.CONFIRMED && subOrderCount === 0) {
+      this.logger.warn(
+        `Order ${orderId} is confirmed but no SubOrders were created. Cannot trigger assignment.`
+      );
     }
   }
 
@@ -1173,8 +1191,15 @@ export class SubOrdersService {
       );
     }
 
-    // Calculate amount (SubOrder total)
-    const amount = subOrder.total;
+    // Calculate amount: if this SubOrder has deposit allocated, deduct deposit from total
+    // Otherwise, trader pays full SubOrder total
+    let amount = subOrder.total;
+    if (subOrder.hasDepositAllocated && subOrder.order.depositAmount && subOrder.order.depositAmount > 0) {
+      amount = subOrder.total - subOrder.order.depositAmount;
+      this.logger.log(
+        `Deposit ${subOrder.order.depositAmount} EGP deducted from SubOrder ${subOrderId} payment. Original total: ${subOrder.total}, Amount after deposit: ${amount}`
+      );
+    }
 
     // Create payment for the order (payment is at order level)
     const payment = await this.prisma.payment.create({
