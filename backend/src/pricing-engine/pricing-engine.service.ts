@@ -106,11 +106,11 @@ export class PricingEngineService {
     );
 
     return {
-      finalPrice: Math.round(finalPrice * 100) / 100,
+      finalPrice: Math.round(finalPrice), // Round to integer (whole number)
       selectedSupplierId: bestSupplier.supplierId,
       internalSupplierPrice: bestSupplier.minPrice,
-      adminMargin: Math.round(adminMargin * 100) / 100,
-      commission: Math.round(commission * 100) / 100,
+      adminMargin: Math.round(adminMargin), // Round to integer
+      commission: Math.round(commission), // Round to integer
       commissionRate: commissionConfig.rate,
       stockAvailability: {
         totalStock,

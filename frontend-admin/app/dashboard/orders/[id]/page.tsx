@@ -15,7 +15,26 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Loader2, ArrowLeft } from "lucide-react";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+  DialogFooter,
+} from "@/components/ui/dialog";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { Loader2, ArrowLeft, UserPlus, Users, AlertTriangle } from "lucide-react";
 import { toast } from "react-hot-toast";
 
 export default function OrderDetailsPage() {
@@ -24,6 +43,15 @@ export default function OrderDetailsPage() {
   const id = params.id as string;
   const [order, setOrder] = useState<Order | null>(null);
   const [loading, setLoading] = useState(true);
+  const [subOrders, setSubOrders] = useState<any[]>([]);
+  const [loadingSubOrders, setLoadingSubOrders] = useState(false);
+  const [assignDialogOpen, setAssignDialogOpen] = useState(false);
+  const [warningDialogOpen, setWarningDialogOpen] = useState(false);
+  const [selectedSubOrderId, setSelectedSubOrderId] = useState<string | null>(null);
+  const [availableTraders, setAvailableTraders] = useState<any[]>([]);
+  const [loadingTraders, setLoadingTraders] = useState(false);
+  const [selectedTraderId, setSelectedTraderId] = useState<string | null>(null);
+  const [pendingAssignmentChange, setPendingAssignmentChange] = useState<{ subOrderId: string; traderId: string } | null>(null);
 
   useEffect(() => {
     if (id) {
@@ -38,12 +66,106 @@ export default function OrderDetailsPage() {
       console.log("Order data:", data);
       console.log("Order items:", (data as any)?.orderItems);
       setOrder(data);
+      loadSubOrders();
     } catch (error) {
       console.error("Error loading order:", error);
       toast.error("Failed to load order details");
       router.push("/dashboard/orders");
     } finally {
       setLoading(false);
+    }
+  };
+
+  const loadSubOrders = async () => {
+    setLoadingSubOrders(true);
+    try {
+      const data = await apiClient.getSubOrdersByOrder(id);
+      setSubOrders(data || []);
+    } catch (error: any) {
+      console.error("Error loading SubOrders:", error);
+      // If 500 error (e.g., Prisma client not regenerated), use empty array
+      if (error.response?.status === 500) {
+        console.warn("SubOrders endpoint returned 500, using empty array. Prisma client may need regeneration.");
+        setSubOrders([]);
+      } else {
+        toast.error("Failed to load SubOrders");
+      }
+    } finally {
+      setLoadingSubOrders(false);
+    }
+  };
+
+  const handleOpenAssignDialog = async (subOrderId: string) => {
+    setSelectedSubOrderId(subOrderId);
+    setAssignDialogOpen(true);
+    setLoadingTraders(true);
+    try {
+      const traders = await apiClient.getAvailableTradersForSubOrder(subOrderId);
+      setAvailableTraders(traders || []);
+    } catch (error: any) {
+      console.error("Error loading traders:", error);
+      toast.error(error?.response?.data?.message || "Failed to load available traders");
+    } finally {
+      setLoadingTraders(false);
+    }
+  };
+
+  const handleAssignTrader = async (traderId: string, showWarning: boolean = false) => {
+    if (!selectedSubOrderId) return;
+    
+    // Find the SubOrder
+    const subOrder = subOrders.find((so: any) => so.id === selectedSubOrderId);
+    if (!subOrder) return;
+    
+    // Check if SubOrder is already ACCEPTED
+    if (subOrder.status === "ACCEPTED") {
+      toast.error("Cannot change assignment after trader has accepted it");
+      setAssignDialogOpen(false);
+      setSelectedSubOrderId(null);
+      return;
+    }
+    
+    // If SubOrder is ASSIGNED and we're trying to change, show warning
+    if (subOrder.status === "ASSIGNED" && subOrder.traderId && showWarning) {
+      setPendingAssignmentChange({ subOrderId: selectedSubOrderId, traderId });
+      setWarningDialogOpen(true);
+      setSelectedTraderId(traderId);
+      return;
+    }
+    
+    // Proceed with assignment
+    try {
+      await apiClient.assignSubOrder(selectedSubOrderId, traderId);
+      toast.success("Trader assigned to SubOrder successfully");
+      setAssignDialogOpen(false);
+      setSelectedSubOrderId(null);
+      setSelectedTraderId(null);
+      loadSubOrders();
+      loadOrder();
+    } catch (error: any) {
+      console.error("Error assigning trader:", error);
+      toast.error(error?.response?.data?.message || "Failed to assign trader");
+    }
+  };
+  
+  const handleConfirmAssignmentChange = async () => {
+    if (!pendingAssignmentChange) return;
+    
+    try {
+      await apiClient.assignSubOrder(pendingAssignmentChange.subOrderId, pendingAssignmentChange.traderId);
+      toast.success("Trader assigned to SubOrder successfully. Previous assignment was cancelled.");
+      setWarningDialogOpen(false);
+      setAssignDialogOpen(false);
+      setSelectedSubOrderId(null);
+      setSelectedTraderId(null);
+      setPendingAssignmentChange(null);
+      loadSubOrders();
+      loadOrder();
+    } catch (error: any) {
+      console.error("Error assigning trader:", error);
+      toast.error(error?.response?.data?.message || "Failed to assign trader");
+      setWarningDialogOpen(false);
+      setPendingAssignmentChange(null);
     }
   };
 
@@ -369,6 +491,35 @@ export default function OrderDetailsPage() {
                         Category: {item.item.category.name}
                       </p>
                     )}
+                    {/* Show SubOrder assignment if exists */}
+                    {(() => {
+                      // Find SubOrder that contains this item
+                      const subOrderWithItem = subOrders.find((so: any) =>
+                        so.subOrderItems?.some((soi: any) => soi.orderItem?.itemId === item.itemId)
+                      );
+                      if (subOrderWithItem?.trader) {
+                        return (
+                          <div className="mt-2">
+                            <p className="text-xs text-muted-foreground">
+                              In SubOrder assigned to: <span className="font-medium text-foreground">{subOrderWithItem.trader.user?.name || "Unknown"}</span>
+                            </p>
+                            <Badge
+                              variant={
+                                subOrderWithItem.status === "ACCEPTED"
+                                  ? "default"
+                                  : subOrderWithItem.status === "ASSIGNED"
+                                  ? "secondary"
+                                  : "outline"
+                              }
+                              className="mt-1"
+                            >
+                              {subOrderWithItem.status}
+                            </Badge>
+                          </div>
+                        );
+                      }
+                      return null;
+                    })()}
                   </div>
                   <div className="text-right">
                     <p className="font-bold">
@@ -390,6 +541,203 @@ export default function OrderDetailsPage() {
           )}
         </CardContent>
       </Card>
+
+      {/* SubOrders Section */}
+      <Card className="border-2 shadow-lg">
+        <CardHeader className="flex flex-row items-center justify-between">
+          <CardTitle className="flex items-center gap-2">
+            <Users className="h-5 w-5" />
+            SubOrders
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          {loadingSubOrders ? (
+            <div className="flex items-center justify-center py-8">
+              <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+            </div>
+          ) : subOrders.length === 0 ? (
+            <div className="text-center py-8">
+              <p className="text-muted-foreground mb-4">No SubOrders yet</p>
+              <p className="text-sm text-muted-foreground">
+                SubOrders will be created when order is confirmed
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-4">
+              {subOrders.map((subOrder: any) => (
+                <div
+                  key={subOrder.id}
+                  className="border rounded-lg p-4 space-y-3"
+                >
+                  <div className="flex items-start justify-between">
+                    <div className="flex-1">
+                      <div className="flex items-center gap-2 mb-2">
+                        <p className="font-medium">SubOrder #{subOrder.id.slice(0, 8)}</p>
+                        <Badge
+                          variant={
+                            subOrder.status === "ACCEPTED"
+                              ? "default"
+                              : subOrder.status === "REJECTED"
+                              ? "destructive"
+                              : subOrder.status === "CANCELLED"
+                              ? "destructive"
+                              : subOrder.status === "ASSIGNED"
+                              ? "secondary"
+                              : subOrder.status === "CONFIRMED"
+                              ? "outline"
+                              : "secondary"
+                          }
+                        >
+                          {subOrder.status}
+                        </Badge>
+                      </div>
+                      <p className="text-sm text-muted-foreground">
+                        Total: {subOrder.total.toFixed(2)} EGP
+                      </p>
+                      {subOrder.trader && (
+                        <>
+                          <p className="text-sm text-muted-foreground mt-1">
+                            Trader: {subOrder.trader?.user?.name || "Unknown"}
+                          </p>
+                          <p className="text-xs text-muted-foreground">
+                            Email: {subOrder.trader?.user?.email || "N/A"}
+                          </p>
+                        </>
+                      )}
+                      {subOrder.assignedAt && (
+                        <p className="text-xs text-muted-foreground mt-1">
+                          Assigned: {new Date(subOrder.assignedAt).toLocaleString()}
+                        </p>
+                      )}
+                    </div>
+                    {(subOrder.status === "CONFIRMED" || (subOrder.status === "ASSIGNED" && subOrder.traderId)) && (
+                      <Button
+                        size="sm"
+                        onClick={() => handleOpenAssignDialog(subOrder.id)}
+                      >
+                        <UserPlus className="h-4 w-4 mr-2" />
+                        {subOrder.traderId ? "Change Trader" : "Assign Trader"}
+                      </Button>
+                    )}
+                  </div>
+                  
+                  {/* Items in SubOrder */}
+                  {subOrder.subOrderItems && subOrder.subOrderItems.length > 0 && (
+                    <div className="border-t pt-3 mt-3">
+                      <p className="text-sm font-medium mb-2">Items ({subOrder.subOrderItems.length}):</p>
+                      <ul className="space-y-1">
+                        {subOrder.subOrderItems.map((soi: any, idx: number) => (
+                          <li key={idx} className="text-sm text-muted-foreground flex justify-between">
+                            <span>{soi.orderItem?.item?.name || soi.orderItem?.item?.nameAr || "Unknown Item"}</span>
+                            <span className="font-medium">Qty: {soi.orderItem?.quantity || 0}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+
+                  {/* Assignment History */}
+                  {subOrder.assignmentHistory && subOrder.assignmentHistory.length > 0 && (
+                    <div className="border-t pt-3 mt-3">
+                      <p className="text-sm font-medium mb-2">Assignment History:</p>
+                      <div className="space-y-2">
+                        {subOrder.assignmentHistory.map((hist: any, idx: number) => (
+                          <div key={idx} className="text-xs text-muted-foreground flex justify-between items-center">
+                            <span>{hist.trader?.user?.name || "Unknown"} - {hist.status}</span>
+                            <span>{new Date(hist.assignedAt).toLocaleDateString()}</span>
+                            {hist.rejectionReason && (
+                              <span className="text-red-600 ml-2">({hist.rejectionReason})</span>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Assign Trader Dialog */}
+      <Dialog open={assignDialogOpen} onOpenChange={setAssignDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Assign Trader to SubOrder</DialogTitle>
+            <DialogDescription>
+              Select a trader to assign to this SubOrder. The trader must be able to fulfill all items in the SubOrder.
+            </DialogDescription>
+          </DialogHeader>
+          {loadingTraders ? (
+            <div className="flex items-center justify-center py-8">
+              <Loader2 className="h-6 w-6 animate-spin" />
+            </div>
+          ) : availableTraders.length === 0 ? (
+            <p className="text-center py-8 text-muted-foreground">
+              No available traders for this SubOrder
+            </p>
+          ) : (
+            <div className="space-y-2 max-h-[400px] overflow-y-auto">
+              {availableTraders.map((trader: any) => (
+                <div
+                  key={trader.id}
+                  className="flex items-center justify-between border rounded-lg p-3 hover:bg-muted/50 cursor-pointer"
+                  onClick={() => {
+                    const subOrder = subOrders.find((so: any) => so.id === selectedSubOrderId);
+                    const showWarning = subOrder?.status === "ASSIGNED" && subOrder?.traderId;
+                    handleAssignTrader(trader.id, showWarning);
+                  }}
+                >
+                  <div>
+                    <p className="font-medium">{trader.user?.name || "Unknown"}</p>
+                    <p className="text-sm text-muted-foreground">
+                      {trader.user?.email || "N/A"}
+                    </p>
+                    {trader.avgScore !== undefined && (
+                      <p className="text-xs text-muted-foreground">
+                        Avg Score: {trader.avgScore.toFixed(1)}
+                      </p>
+                    )}
+                  </div>
+                  {trader.avgScore !== undefined && (
+                    <Badge variant="outline">
+                      Score: {trader.avgScore.toFixed(1)}
+                    </Badge>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Warning Dialog for Changing Assignment */}
+      <AlertDialog open={warningDialogOpen} onOpenChange={setWarningDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle className="flex items-center gap-2">
+              <AlertTriangle className="h-5 w-5 text-amber-500" />
+              Change Assignment?
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              This will replace the current trader assignment for this SubOrder. The previous trader will be notified and the assignment will be cancelled. Are you sure you want to continue?
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel onClick={() => {
+              setWarningDialogOpen(false);
+              setPendingAssignmentChange(null);
+              setSelectedTraderId(null);
+            }}>
+              Cancel
+            </AlertDialogCancel>
+            <AlertDialogAction onClick={handleConfirmAssignmentChange}>
+              Continue
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

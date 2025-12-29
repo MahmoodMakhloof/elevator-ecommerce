@@ -5,7 +5,9 @@ import {
   Body,
   Param,
   Patch,
+  Query,
   UseGuards,
+  ForbiddenException,
 } from "@nestjs/common";
 import { ApiTags, ApiOperation, ApiBearerAuth } from "@nestjs/swagger";
 import { OrdersService } from "./orders.service";
@@ -57,6 +59,49 @@ export class OrdersController {
       dto.status as any,
       user.id,
       user.role
+    );
+  }
+
+  @Get(":id/assignments")
+  @ApiOperation({ summary: "Get order assignments (admin only)" })
+  async getOrderAssignments(@Param("id") id: string, @CurrentUser() user: any) {
+    if (user.role !== "ADMIN") {
+      throw new ForbiddenException("Only admins can view order assignments");
+    }
+    return this.ordersService.getOrderAssignments(id);
+  }
+
+  @Post(":id/assignments/manual")
+  @ApiOperation({ summary: "Manually assign trader to order item (admin only)" })
+  async manuallyAssignTrader(
+    @Param("id") orderId: string,
+    @Body() body: { itemId: string; traderId: string },
+    @CurrentUser() user: any
+  ) {
+    if (user.role !== "ADMIN") {
+      throw new ForbiddenException("Only admins can manually assign traders");
+    }
+    return this.ordersService.manuallyAssignTrader(
+      orderId,
+      body.itemId,
+      body.traderId,
+      user.id
+    );
+  }
+
+  @Get("items/:itemId/available-traders")
+  @ApiOperation({ summary: "Get available traders for an item (admin only)" })
+  async getAvailableTraders(
+    @Param("itemId") itemId: string,
+    @Query("quantity") quantity?: string,
+    @CurrentUser() user?: any
+  ) {
+    if (!user || user.role !== "ADMIN") {
+      throw new ForbiddenException("Only admins can view available traders");
+    }
+    return this.ordersService.getAvailableTradersForItem(
+      itemId,
+      quantity ? parseInt(quantity, 10) : 1
     );
   }
 }

@@ -14,6 +14,25 @@ export class InvoiceService {
   ) {}
 
   /**
+   * Get support email from system settings (fallback to default)
+   */
+  private async getSupportEmail(): Promise<string> {
+    try {
+      // Try to get from system settings first
+      const setting = await this.prisma.systemSetting.findUnique({
+        where: { key: "support_email" },
+      });
+      if (setting?.value) {
+        return setting.value;
+      }
+    } catch (error) {
+      this.logger.warn("Failed to get support email from settings, using default");
+    }
+    // Fallback to default
+    return "support@elevator-parts.com";
+  }
+
+  /**
    * Generate invoice number (format: INV-2025-000001)
    */
   private async generateInvoiceNumber(): Promise<string> {
@@ -309,6 +328,207 @@ export class InvoiceService {
   }
 
   /**
+   * Generate SubOrder invoice number (format: SUB-INV-2025-000001)
+   */
+  private async generateSubOrderInvoiceNumber(): Promise<string> {
+    const currentYear = new Date().getFullYear();
+    const prefix = `SUB-INV-${currentYear}-`;
+
+    // Get last SubOrder invoice of current year
+    const lastInvoice = await this.prisma.invoice.findFirst({
+      where: {
+        invoiceNumber: { startsWith: prefix },
+      },
+      orderBy: { createdAt: "desc" },
+    });
+
+    let sequence = 1;
+    if (lastInvoice) {
+      const lastSequence = parseInt(lastInvoice.invoiceNumber.split("-")[3]);
+      sequence = lastSequence + 1;
+    }
+
+    return `${prefix}${sequence.toString().padStart(6, "0")}`;
+  }
+
+  /**
+   * Create SubOrder invoice (Invoice Type C - for SubOrder)
+   * Created when SubOrder is delivered or cash payment is received
+   */
+  async createSubOrderInvoice(params: {
+    subOrderId: string;
+    traderId: string;
+    paymentId?: string;
+  }) {
+    const { subOrderId, traderId, paymentId } = params;
+
+    // Check if SubOrder invoice already exists
+    const existingInvoice = await this.prisma.invoice.findFirst({
+      where: {
+        subOrderId,
+        invoiceType: "SUPPLIER_INTERNAL",
+      },
+    });
+
+    // Get SubOrder details with items and order
+    const subOrder = await this.prisma.subOrder.findUnique({
+      where: { id: subOrderId },
+      include: {
+        subOrderItems: {
+          include: {
+            orderItem: {
+              include: { item: true },
+            },
+          },
+        },
+        order: {
+          include: {
+            user: {
+              select: {
+                id: true,
+                name: true,
+                email: true,
+                phone: true,
+              },
+            },
+          },
+        },
+        trader: {
+          include: {
+            user: {
+              select: {
+                id: true,
+                name: true,
+                email: true,
+                phone: true,
+              },
+            },
+          },
+        },
+      },
+    });
+
+    if (!subOrder) {
+      throw new NotFoundException("SubOrder not found");
+    }
+
+    if (subOrder.traderId !== traderId) {
+      throw new BadRequestException(
+        `SubOrder ${subOrderId} does not belong to trader ${traderId}`
+      );
+    }
+
+    // Calculate totals from SubOrder
+    const subtotal = subOrder.total;
+    const platformCommission = subOrder.adminMargin || 0;
+    const total = subOrder.internalPrice || subtotal;
+
+    // Prepare invoice items
+    const invoiceItems = subOrder.subOrderItems.map((soi) => ({
+      name: soi.orderItem.item?.name || soi.orderItem.item?.nameAr || "Unknown Item",
+      sku: soi.orderItem.itemId || "N/A",
+      quantity: soi.orderItem.quantity,
+      unitPrice: soi.orderItem.price,
+      subtotal: soi.orderItem.subtotal,
+    }));
+
+    // Determine invoice status based on SubOrder status
+    let invoiceStatus = "ISSUED";
+    if (subOrder.status === "CASH_RECEIVED") {
+      invoiceStatus = "PAID";
+    }
+
+    // If invoice exists, update it
+    if (existingInvoice) {
+      const updatedInvoice = await this.prisma.invoice.update({
+        where: { id: existingInvoice.id },
+        data: {
+          status: invoiceStatus,
+          paymentId,
+          paidAt: invoiceStatus === "PAID" ? new Date() : undefined,
+          updatedAt: new Date(),
+        },
+      });
+
+      this.logger.log(
+        `SubOrder invoice updated: ${updatedInvoice.invoiceNumber} for SubOrder ${subOrderId}`
+      );
+
+      return updatedInvoice;
+    }
+
+    // Generate invoice number
+    const invoiceNumber = await this.generateSubOrderInvoiceNumber();
+
+    // Create new invoice
+    const invoice = await this.prisma.invoice.create({
+      data: {
+        invoiceNumber,
+        invoiceType: "SUPPLIER_INTERNAL",
+        orderId: subOrder.orderId,
+        subOrderId,
+        userId: subOrder.trader?.userId,
+        paymentId,
+        subtotal,
+        platformFee: platformCommission,
+        total,
+        items: JSON.stringify(invoiceItems),
+        status: invoiceStatus,
+        issuedAt: new Date(),
+        paidAt: invoiceStatus === "PAID" ? new Date() : undefined,
+        clientName: subOrder.order.user?.name || undefined,
+        clientPhone: subOrder.order.user?.phone || undefined,
+        notes: `SubOrder invoice for SubOrder ${subOrderId}, Order ${subOrder.order.orderNumber}`,
+      },
+    });
+
+    this.logger.log(
+      `SubOrder invoice created: ${invoiceNumber} for SubOrder ${subOrderId}, trader ${traderId}`
+    );
+
+    return invoice;
+  }
+
+  /**
+   * Get invoice for SubOrder
+   */
+  async getSubOrderInvoice(subOrderId: string) {
+    const invoice = await this.prisma.invoice.findFirst({
+      where: {
+        subOrderId,
+        invoiceType: "SUPPLIER_INTERNAL",
+      },
+      include: {
+        subOrder: {
+          include: {
+            order: {
+              include: {
+                orderItems: { include: { item: true } },
+                user: true,
+              },
+            },
+          },
+        },
+        order: {
+          include: {
+            orderItems: { include: { item: true } },
+            user: true,
+          },
+        },
+        user: true,
+        payment: true,
+      },
+      orderBy: { createdAt: "desc" },
+    });
+
+    if (!invoice) {
+      throw new NotFoundException("Invoice not found for this SubOrder");
+    }
+
+    return invoice;
+  }
+
+  /**
    * Send invoice to customer via email (placeholder - implement email service)
    */
   async sendInvoiceToCustomer(invoiceId: string) {
@@ -352,6 +572,13 @@ export class InvoiceService {
       include: {
         order: {
           include: { orderItems: { include: { item: true } }, user: true },
+        },
+        subOrder: {
+          include: {
+            order: {
+              include: { orderItems: { include: { item: true } }, user: true },
+            },
+          },
         },
         user: true,
         payment: true,
@@ -468,6 +695,12 @@ export class InvoiceService {
    */
   async generateInvoiceHTML(invoiceId: string): Promise<string> {
     const invoice = await this.getInvoice(invoiceId);
+    const supportEmail = await this.getSupportEmail();
+
+    // Handle SubOrder invoices
+    if (invoice.subOrderId && invoice.subOrder) {
+      return this.generateSubOrderInvoiceHTML(invoice);
+    }
 
     // Get order to check payment status and deposit info
     const order = invoice.order;
@@ -597,7 +830,7 @@ export class InvoiceService {
 
   <div class="footer">
     <p>شكراً لتعاملكم معنا | سوق قطع غيار المصاعد</p>
-    <p>للاستفسارات: support@elevator-parts.com</p>
+    <p>للاستفسارات: ${supportEmail}</p>
   </div>
 </body>
 </html>
@@ -676,5 +909,207 @@ export class InvoiceService {
       },
       orderBy: { createdAt: "desc" },
     });
+  }
+
+  /**
+   * Generate HTML for SubOrder invoice
+   */
+  private async generateSubOrderInvoiceHTML(invoice: any): Promise<string> {
+    const supportEmail = await this.getSupportEmail();
+    const subOrder = invoice.subOrder;
+    const order = subOrder.order;
+
+    // Handle items
+    let items: Array<{
+      name: string;
+      sku: string;
+      quantity: number;
+      unitPrice: number;
+      subtotal: number;
+    }> = [];
+
+    if (invoice.items) {
+      if (typeof invoice.items === "string") {
+        try {
+          items = invoice.items ? JSON.parse(invoice.items) : [];
+        } catch (e) {
+          items = [];
+        }
+      } else if (Array.isArray(invoice.items)) {
+        items = invoice.items;
+      }
+    }
+
+    const html = `
+<!DOCTYPE html>
+<html dir="rtl" lang="ar">
+<head>
+  <meta charset="UTF-8">
+  <title>فاتورة ${invoice.invoiceNumber}</title>
+  <style>
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      direction: rtl;
+      margin: 0;
+      padding: 20px;
+      background: #f5f5f5;
+    }
+    .invoice-container {
+      max-width: 800px;
+      margin: 0 auto;
+      background: white;
+      padding: 40px;
+      box-shadow: 0 0 10px rgba(0,0,0,0.1);
+    }
+    .header {
+      border-bottom: 3px solid #2563eb;
+      padding-bottom: 20px;
+      margin-bottom: 30px;
+    }
+    .header h1 {
+      color: #2563eb;
+      margin: 0;
+      font-size: 32px;
+    }
+    .invoice-info {
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 30px;
+    }
+    .info-section {
+      flex: 1;
+    }
+    .info-section h3 {
+      color: #374151;
+      margin-bottom: 10px;
+    }
+    .info-section p {
+      margin: 5px 0;
+      color: #6b7280;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 30px 0;
+    }
+    th, td {
+      padding: 12px;
+      text-align: right;
+      border-bottom: 1px solid #e5e7eb;
+    }
+    th {
+      background: #f9fafb;
+      font-weight: bold;
+      color: #374151;
+    }
+    .total-section {
+      margin-top: 30px;
+      text-align: left;
+    }
+    .total-row {
+      display: flex;
+      justify-content: space-between;
+      padding: 10px 0;
+      border-bottom: 1px solid #e5e7eb;
+    }
+    .total-row.final {
+      font-size: 20px;
+      font-weight: bold;
+      color: #2563eb;
+      border-bottom: 3px solid #2563eb;
+      margin-top: 10px;
+    }
+    .footer {
+      margin-top: 40px;
+      padding-top: 20px;
+      border-top: 1px solid #e5e7eb;
+      text-align: center;
+      color: #6b7280;
+      font-size: 14px;
+    }
+    @media print {
+      body { background: white; }
+      .invoice-container { box-shadow: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="invoice-container">
+    <div class="header">
+      <h1>فاتورة SubOrder</h1>
+      <p>رقم الفاتورة: ${invoice.invoiceNumber}</p>
+      <p>رقم SubOrder: ${subOrder.id.slice(0, 8)}</p>
+      <p>رقم الطلب: ${order.orderNumber}</p>
+    </div>
+
+    <div class="invoice-info">
+      <div class="info-section">
+        <h3>معلومات العميل</h3>
+        <p><strong>الاسم:</strong> ${order.user?.name || "غير متاح"}</p>
+        <p><strong>البريد الإلكتروني:</strong> ${order.user?.email || "غير متاح"}</p>
+        <p><strong>الهاتف:</strong> ${order.user?.phone || "غير متاح"}</p>
+      </div>
+      <div class="info-section">
+        <h3>معلومات الفاتورة</h3>
+        <p><strong>تاريخ الإصدار:</strong> ${new Date(invoice.issuedAt || invoice.createdAt).toLocaleDateString("ar-EG")}</p>
+        <p><strong>الحالة:</strong> ${invoice.status === "PAID" ? "مدفوعة" : "غير مدفوعة"}</p>
+        ${invoice.paidAt ? `<p><strong>تاريخ الدفع:</strong> ${new Date(invoice.paidAt).toLocaleDateString("ar-EG")}</p>` : ""}
+      </div>
+    </div>
+
+    <table>
+      <thead>
+        <tr>
+          <th>المنتج</th>
+          <th>الكمية</th>
+          <th>السعر</th>
+          <th>الإجمالي</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${items.map(item => `
+          <tr>
+            <td>${item.name}</td>
+            <td>${item.quantity}</td>
+            <td>${item.unitPrice.toFixed(2)} جنيه</td>
+            <td>${item.subtotal.toFixed(2)} جنيه</td>
+          </tr>
+        `).join("")}
+      </tbody>
+    </table>
+
+    <div class="total-section">
+      <div class="total-row">
+        <span>المجموع الفرعي:</span>
+        <span>${invoice.subtotal.toFixed(2)} جنيه</span>
+      </div>
+      ${invoice.platformFee > 0 ? `
+      <div class="total-row">
+        <span>عمولة المنصة:</span>
+        <span>${invoice.platformFee.toFixed(2)} جنيه</span>
+      </div>
+      ` : ""}
+      <div class="total-row final">
+        <span>الإجمالي:</span>
+        <span>${invoice.total.toFixed(2)} جنيه</span>
+      </div>
+    </div>
+
+    ${invoice.notes ? `
+    <div style="margin-top: 30px; padding: 15px; background: #f9fafb; border-radius: 5px;">
+      <strong>ملاحظات:</strong>
+      <p>${invoice.notes}</p>
+    </div>
+    ` : ""}
+
+    <div class="footer">
+      <p>للاستفسارات، يرجى التواصل معنا على: ${supportEmail}</p>
+      <p>شكراً لعملك معنا</p>
+    </div>
+  </div>
+</body>
+</html>
+`;
+    return html;
   }
 }

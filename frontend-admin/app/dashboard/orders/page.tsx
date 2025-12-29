@@ -57,10 +57,45 @@ export default function OrdersPage() {
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage, setItemsPerPage] = useState(10);
+  const [assignmentMode, setAssignmentMode] = useState<"automatic" | "manual">("automatic");
+  const [loadingMode, setLoadingMode] = useState(false);
 
   useEffect(() => {
     loadOrders();
+    loadAssignmentMode();
   }, []);
+
+  const loadAssignmentMode = async () => {
+    try {
+      const settings = await apiClient.getSystemSettings();
+      const ordersSettings = (settings as any)?.orders || [];
+      const modeSetting = ordersSettings.find(
+        (s: any) => s.key === "order_assignment_mode"
+      );
+      setAssignmentMode(modeSetting?.value || "automatic");
+    } catch (error) {
+      console.error("Error loading assignment mode:", error);
+    }
+  };
+
+  const handleToggleAssignmentMode = async () => {
+    const newMode = assignmentMode === "automatic" ? "manual" : "automatic";
+    setLoadingMode(true);
+    try {
+      await apiClient.updateSystemSettings([
+        { key: "order_assignment_mode", value: newMode },
+      ]);
+      setAssignmentMode(newMode);
+      toast.success(
+        `Assignment mode changed to ${newMode === "automatic" ? "Automatic" : "Manual"}`
+      );
+    } catch (error) {
+      console.error("Error updating assignment mode:", error);
+      toast.error("Failed to update assignment mode");
+    } finally {
+      setLoadingMode(false);
+    }
+  };
 
   const loadOrders = async () => {
     setLoading(true);
@@ -128,13 +163,39 @@ export default function OrdersPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-3xl md:text-4xl font-bold tracking-tight bg-gradient-to-r from-foreground to-foreground/70 bg-clip-text text-transparent">
-          Orders Management
-        </h1>
-        <p className="text-muted-foreground text-base md:text-lg mt-2">
-          Manage all orders on the platform
-        </p>
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-3xl md:text-4xl font-bold tracking-tight bg-gradient-to-r from-foreground to-foreground/70 bg-clip-text text-transparent">
+            Orders Management
+          </h1>
+          <p className="text-muted-foreground text-base md:text-lg mt-2">
+            Manage all orders on the platform
+          </p>
+        </div>
+        <Card className="border-2">
+          <CardContent className="p-4">
+            <div className="flex items-center gap-3">
+              <div>
+                <p className="text-sm text-muted-foreground">Assignment Mode</p>
+                <p className="text-sm font-medium">
+                  {assignmentMode === "automatic" ? "Automatic" : "Manual"}
+                </p>
+              </div>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleToggleAssignmentMode}
+                disabled={loadingMode}
+              >
+                {loadingMode ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  `Switch to ${assignmentMode === "automatic" ? "Manual" : "Automatic"}`
+                )}
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
       </div>
 
       <Card className="border-2 shadow-lg">

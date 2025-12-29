@@ -373,25 +373,19 @@ export default function CheckoutPage() {
                 )}
               </div>
 
-              {!depositReq?.required && (
+              {!depositReq?.required && paymentMethod === "ONLINE" && (
                 <Alert>
                   <InfoIcon className="h-4 w-4" />
                   <AlertDescription>
-                    {depositReq?.percentage ? (
-                      <>
-                        Optional: Pay a {depositReq.percentage}% deposit (
-                        {formatCurrency(depositAmount)}) online to secure your
-                        order faster. The remaining balance will be collected on
-                        delivery.
-                      </>
-                    ) : (
-                      <>
-                        Orders require a 30% deposit (
-                        {formatCurrency(depositAmount)}) to schedule
-                        fulfillment. The remaining balance is collected from the
-                        same supplier on delivery.
-                      </>
-                    )}
+                    You can pay the full amount ({formatCurrency(total)}) online now, or choose cash on delivery to pay when your order arrives.
+                  </AlertDescription>
+                </Alert>
+              )}
+              {!depositReq?.required && paymentMethod === "CASH_ON_DELIVERY" && (
+                <Alert>
+                  <InfoIcon className="h-4 w-4" />
+                  <AlertDescription>
+                    No deposit required for this order. You can pay the full amount ({formatCurrency(total)}) when your order arrives, or choose online payment to pay now.
                   </AlertDescription>
                 </Alert>
               )}
@@ -407,7 +401,7 @@ export default function CheckoutPage() {
                   : depositReq?.required
                     ? `Pay ${formatCurrency(depositAmount)} deposit now`
                     : paymentMethod === "ONLINE"
-                      ? `Pay ${formatCurrency(depositAmount)} deposit`
+                      ? `Pay ${formatCurrency(total)} online` // Full payment, not deposit
                       : "Place order"}
               </Button>
             </form>
@@ -440,12 +434,11 @@ export default function CheckoutPage() {
               <span className="font-semibold">Total</span>
               <span className="font-semibold">{formatCurrency(total)}</span>
             </div>
-            {(depositReq?.required || paymentMethod === "ONLINE") && (
+            {depositReq?.required && (
               <>
                 <div className="flex justify-between text-primary">
                   <span>
-                    {depositReq?.required ? "Required " : ""}Deposit (
-                    {depositReq?.percentage || 30}%)
+                    Required Deposit ({depositReq.percentage}%)
                   </span>
                   <span className="font-semibold">
                     {formatCurrency(depositAmount)}
@@ -456,6 +449,14 @@ export default function CheckoutPage() {
                   <span>{formatCurrency(total - depositAmount)}</span>
                 </div>
               </>
+            )}
+            {!depositReq?.required && paymentMethod === "ONLINE" && (
+              <div className="flex justify-between text-primary">
+                <span>Total to pay online</span>
+                <span className="font-semibold">
+                  {formatCurrency(total)}
+                </span>
+              </div>
             )}
             {depositReq?.required && (
               <Alert className="mt-3 border-blue-200 bg-blue-50 dark:border-blue-900 dark:bg-blue-950">

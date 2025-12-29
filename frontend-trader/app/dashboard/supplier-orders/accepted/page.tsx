@@ -9,59 +9,63 @@ import { toast } from "react-hot-toast";
 import { Loader2, Package, User, DollarSign } from "lucide-react";
 import Link from "next/link";
 
-interface Order {
+interface SubOrder {
   id: string;
-  orderNumber: string;
   status: string;
   total: number;
   createdAt: string;
-  user: {
-    name: string;
-    email: string;
-  };
-  orderItems?: Array<{
-    id: string;
-    quantity: number;
-    price: number;
-    item?: {
+  acceptedAt: string;
+  order: {
+    orderNumber: string;
+    user: {
       name: string;
+      email: string;
+    };
+  };
+  subOrderItems?: Array<{
+    orderItem: {
+      id: string;
+      quantity: number;
+      price: number;
+      item?: {
+        name: string;
+        nameAr?: string;
+      };
     };
   }>;
 }
 
 const statusColors: Record<string, string> = {
-  PENDING: "bg-yellow-500",
+  PENDING_PAYMENT: "bg-yellow-500",
   CONFIRMED: "bg-blue-500",
+  ASSIGNED: "bg-orange-500",
+  ACCEPTED: "bg-green-500",
   SHIPPED: "bg-purple-500",
-  DELIVERED: "bg-green-500",
-  CANCELLED: "bg-red-500",
+  DELIVERED: "bg-indigo-500",
+  CASH_RECEIVED: "bg-green-600",
+  REJECTED: "bg-red-500",
+  CANCELLED: "bg-gray-500",
 };
 
 export default function AcceptedOrdersPage() {
-  const [orders, setOrders] = useState<Order[]>([]);
+  const [subOrders, setSubOrders] = useState<SubOrder[]>([]);
   const [loading, setLoading] = useState(true);
 
-  const fetchOrders = async () => {
+  const fetchSubOrders = async () => {
     try {
       setLoading(true);
-      const allOrders = await apiClient.getOrders();
-      const acceptedOrders = allOrders.filter(
-        (order: Order) =>
-          order.status === "CONFIRMED" ||
-          order.status === "SHIPPED" ||
-          order.status === "DELIVERED"
-      );
-      setOrders(acceptedOrders);
+      const acceptedSubOrders = await apiClient.getAcceptedSubOrders();
+      setSubOrders(acceptedSubOrders || []);
     } catch (error) {
-      console.error("Error fetching orders:", error);
-      toast.error("Failed to load orders");
+      console.error("Error fetching accepted SubOrders:", error);
+      toast.error("Failed to load accepted SubOrders");
     } finally {
       setLoading(false);
     }
   };
 
   useEffect(() => {
-    fetchOrders();
+    fetchSubOrders();
   }, []);
 
   if (loading) {
@@ -75,18 +79,18 @@ export default function AcceptedOrdersPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-3xl font-bold tracking-tight">طلباتي المقبولة</h1>
+        <h1 className="text-3xl font-bold tracking-tight">SubOrders المقبولة</h1>
         <p className="text-muted-foreground mt-2">
-          الطلبات التي قبلتها وتقوم بمعالجتها
+          SubOrders التي قبلتها وتقوم بمعالجتها
         </p>
       </div>
 
-      {orders.length === 0 ? (
+      {subOrders.length === 0 ? (
         <Card>
           <CardContent className="flex flex-col items-center justify-center py-12">
             <Package className="h-12 w-12 text-muted-foreground mb-4" />
             <p className="text-lg font-medium text-muted-foreground">
-              لا توجد طلبات مقبولة بعد
+              لا توجد SubOrders مقبولة بعد
             </p>
             <p className="text-sm text-muted-foreground mt-2">
               اقبل الطلبات المعلقة لرؤيتها هنا
@@ -95,24 +99,27 @@ export default function AcceptedOrdersPage() {
         </Card>
       ) : (
         <div className="grid gap-4">
-          {orders.map((order) => (
-            <Card key={order.id} className="hover:shadow-lg transition-shadow">
+          {subOrders.map((subOrder) => (
+            <Card key={subOrder.id} className="hover:shadow-lg transition-shadow">
               <CardHeader>
                 <div className="flex items-start justify-between">
                   <div>
                     <CardTitle className="text-xl">
-                      {order.orderNumber}
+                      SubOrder #{subOrder.id.slice(0, 8)}
                     </CardTitle>
                     <p className="text-sm text-muted-foreground mt-1">
-                      {new Date(order.createdAt).toLocaleDateString("ar-EG", {
+                      Order: {subOrder.order?.orderNumber || "N/A"}
+                    </p>
+                    <p className="text-xs text-muted-foreground mt-1">
+                      Accepted: {new Date(subOrder.acceptedAt || subOrder.createdAt).toLocaleDateString("ar-EG", {
                         year: "numeric",
                         month: "long",
                         day: "numeric",
                       })}
                     </p>
                   </div>
-                  <Badge className={statusColors[order.status]}>
-                    {order.status}
+                  <Badge className={statusColors[subOrder.status] || "bg-gray-500"}>
+                    {subOrder.status}
                   </Badge>
                 </div>
               </CardHeader>
@@ -121,9 +128,9 @@ export default function AcceptedOrdersPage() {
                   <div className="flex items-center gap-2">
                     <User className="h-4 w-4 text-muted-foreground" />
                     <div>
-                      <p className="text-sm font-medium">{order.user.name}</p>
+                      <p className="text-sm font-medium">{subOrder.order?.user?.name || "N/A"}</p>
                       <p className="text-xs text-muted-foreground">
-                        {order.user.email}
+                        {subOrder.order?.user?.email || "N/A"}
                       </p>
                     </div>
                   </div>
@@ -131,11 +138,11 @@ export default function AcceptedOrdersPage() {
                     <Package className="h-4 w-4 text-muted-foreground" />
                     <div>
                       <p className="text-sm font-medium">
-                        {order.orderItems?.length || 0} منتجات
+                        {subOrder.subOrderItems?.length || 0} منتجات
                       </p>
                       <p className="text-xs text-muted-foreground">
-                        {order.orderItems?.reduce(
-                          (sum, item) => sum + item.quantity,
+                        {subOrder.subOrderItems?.reduce(
+                          (sum, soi) => sum + (soi.orderItem?.quantity || 0),
                           0
                         ) || 0}{" "}
                         قطعة
@@ -146,39 +153,36 @@ export default function AcceptedOrdersPage() {
                     <DollarSign className="h-4 w-4 text-muted-foreground" />
                     <div>
                       <p className="text-sm font-medium">
-                        {order.total.toFixed(2)} جنيه
+                        {subOrder.total.toFixed(2)} جنيه
                       </p>
                       <p className="text-xs text-muted-foreground">الإجمالي</p>
                     </div>
                   </div>
                 </div>
 
-                {order.orderItems && order.orderItems.length > 0 && (
+                {subOrder.subOrderItems && subOrder.subOrderItems.length > 0 && (
                   <div className="border-t pt-4">
                     <p className="text-sm font-medium mb-2">المنتجات:</p>
                     <div className="space-y-1">
-                      {order.orderItems.map((item) => (
+                      {subOrder.subOrderItems.map((soi) => (
                         <div
-                          key={item.id}
+                          key={soi.orderItem.id}
                           className="flex justify-between text-sm"
                         >
                           <span className="text-muted-foreground">
-                            {item.item?.name || "منتج"} x{item.quantity}
+                            {soi.orderItem.item?.name || soi.orderItem.item?.nameAr || "منتج"} x{soi.orderItem.quantity}
                           </span>
-                          <span>{item.price.toFixed(2)} جنيه</span>
+                          <span>{soi.orderItem.price.toFixed(2)} جنيه</span>
                         </div>
                       ))}
                     </div>
                   </div>
                 )}
 
-                <div className="flex gap-2 pt-2">
-                  <Link
-                    href={`/dashboard/orders/${order.id}`}
-                    className="flex-1"
-                  >
+                <div className="border-t pt-4 mt-4">
+                  <Link href={`/dashboard/sub-orders/${subOrder.id}`}>
                     <Button variant="outline" className="w-full">
-                      عرض التفاصيل
+                      عرض تفاصيل SubOrder
                     </Button>
                   </Link>
                 </div>

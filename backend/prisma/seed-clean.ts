@@ -1,0 +1,190 @@
+import { PrismaClient } from "@prisma/client";
+
+const prisma = new PrismaClient();
+
+/**
+ * Clean seed script - Deletes all data from the database
+ * 
+ * WARNING: This will delete ALL data from the database!
+ * Use with caution. This is useful for:
+ * - Resetting development environment
+ * - Cleaning test data
+ * - Starting fresh
+ * 
+ * Usage:
+ *   npx ts-node prisma/seed-clean.ts
+ *   or
+ *   npm run prisma:seed:clean
+ */
+async function main() {
+  console.log("🧹 Starting database cleanup...");
+  console.log("⚠️  WARNING: This will delete ALL data from the database!\n");
+
+  try {
+    // Delete in order to respect foreign key constraints
+    // Start with dependent tables, then parent tables
+
+    console.log("🗑️  Deleting dependent records...");
+
+    // Financial & Payment related
+    await prisma.ledgerEntry.deleteMany();
+    console.log("   ✅ Deleted ledger entries");
+
+    await prisma.invoice.deleteMany();
+    console.log("   ✅ Deleted invoices");
+
+    await prisma.payment.deleteMany();
+    console.log("   ✅ Deleted payments");
+
+    await prisma.deposit.deleteMany();
+    console.log("   ✅ Deleted deposits");
+
+    // Returns & Exchanges
+    await prisma.returnRequestItem.deleteMany();
+    console.log("   ✅ Deleted return request items");
+
+    await prisma.returnRequest.deleteMany();
+    console.log("   ✅ Deleted return requests");
+
+    // Orders & Assignments
+    await prisma.orderAssignment.deleteMany();
+    console.log("   ✅ Deleted order assignments");
+
+    await prisma.orderItem.deleteMany();
+    console.log("   ✅ Deleted order items");
+
+    await prisma.order.deleteMany();
+    console.log("   ✅ Deleted orders");
+
+    // Projects & BOM
+    await prisma.supplierOfferItem.deleteMany();
+    console.log("   ✅ Deleted supplier offer items");
+
+    await prisma.supplierOffer.deleteMany();
+    console.log("   ✅ Deleted supplier offers");
+
+    await prisma.billOfMaterialItem.deleteMany();
+    console.log("   ✅ Deleted BOM items");
+
+    await prisma.projectSpecification.deleteMany();
+    console.log("   ✅ Deleted project specifications");
+
+    await prisma.project.deleteMany();
+    console.log("   ✅ Deleted projects");
+
+    await prisma.bomPatternItem.deleteMany();
+    console.log("   ✅ Deleted BOM pattern items");
+
+    await prisma.bomPattern.deleteMany();
+    console.log("   ✅ Deleted BOM patterns");
+
+    // Supplier Listings
+    await prisma.supplierListing.deleteMany();
+    console.log("   ✅ Deleted supplier listings");
+
+    // Items & Products
+    await prisma.item.deleteMany();
+    console.log("   ✅ Deleted items");
+
+    // Reviews & Favorites
+    await prisma.review.deleteMany();
+    console.log("   ✅ Deleted reviews");
+
+    await prisma.favorite.deleteMany();
+    console.log("   ✅ Deleted favorites");
+
+    // Notifications & Activity Logs
+    await prisma.notification.deleteMany();
+    console.log("   ✅ Deleted notifications");
+
+    await prisma.activityLog.deleteMany();
+    console.log("   ✅ Deleted activity logs");
+
+    // Addresses & Support
+    await prisma.address.deleteMany();
+    console.log("   ✅ Deleted addresses");
+
+    await prisma.supportTicket.deleteMany();
+    console.log("   ✅ Deleted support tickets");
+
+    await prisma.webhookEvent.deleteMany();
+    console.log("   ✅ Deleted webhook events");
+
+    // Banners & Pricing Rules
+    await prisma.banner.deleteMany();
+    console.log("   ✅ Deleted banners");
+
+    await prisma.pricingRule.deleteMany();
+    console.log("   ✅ Deleted pricing rules");
+
+    // Services & Lift Types
+    await prisma.service.deleteMany();
+    console.log("   ✅ Deleted services");
+
+    await prisma.liftType.deleteMany();
+    console.log("   ✅ Deleted lift types");
+
+    // CMS Content
+    await prisma.fAQ.deleteMany();
+    console.log("   ✅ Deleted FAQs");
+
+    await prisma.marketplaceSetting.deleteMany();
+    console.log("   ✅ Deleted marketplace settings");
+
+    await prisma.heroSection.deleteMany();
+    console.log("   ✅ Deleted hero sections");
+
+    await prisma.client.deleteMany();
+    console.log("   ✅ Deleted clients");
+
+    await prisma.blogPost.deleteMany();
+    console.log("   ✅ Deleted blog posts");
+
+    await prisma.portfolioProject.deleteMany();
+    console.log("   ✅ Deleted portfolio projects");
+
+    await prisma.companySetting.deleteMany();
+    console.log("   ✅ Deleted company settings");
+
+    // System Settings
+    await prisma.systemSetting.deleteMany();
+    console.log("   ✅ Deleted system settings");
+
+    // Categories (delete children first, then parents)
+    await prisma.category.deleteMany({
+      where: { parentId: { not: null } },
+    });
+    console.log("   ✅ Deleted subcategories");
+
+    await prisma.category.deleteMany();
+    console.log("   ✅ Deleted categories");
+
+    // Trader Profiles (must be deleted before users)
+    await prisma.traderProfile.deleteMany();
+    console.log("   ✅ Deleted trader profiles");
+
+    // Users (delete last as it's referenced by many tables)
+    await prisma.user.deleteMany();
+    console.log("   ✅ Deleted users");
+
+    console.log("\n" + "=".repeat(50));
+    console.log("✅ Database cleanup completed successfully!");
+    console.log("=".repeat(50));
+    console.log("\n💡 Next steps:");
+    console.log("   Run 'npm run prisma:seed' to populate with fresh data");
+    console.log("\n");
+  } catch (error) {
+    console.error("\n❌ Error during cleanup:", error);
+    throw error;
+  }
+}
+
+main()
+  .catch((e) => {
+    console.error("❌ Cleanup error:", e);
+    process.exit(1);
+  })
+  .finally(async () => {
+    await prisma.$disconnect();
+  });
+

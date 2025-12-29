@@ -282,6 +282,61 @@ class ApiClient {
     return response.data;
   }
 
+  // SubOrder methods (new system)
+  async getSubOrdersByOrder(orderId: string) {
+    try {
+      const response = await this.client.get(`/sub-orders/order/${orderId}`);
+      return response.data;
+    } catch (error: any) {
+      // If endpoint returns 500 (e.g., Prisma client not regenerated), return empty array
+      if (error.response?.status === 500) {
+        console.warn("SubOrders endpoint returned 500, returning empty array. Prisma client may need regeneration.");
+        return [];
+      }
+      throw error;
+    }
+  }
+
+  async getSubOrder(subOrderId: string) {
+    const response = await this.client.get(`/sub-orders/${subOrderId}`);
+    return response.data;
+  }
+
+  async getAvailableTradersForSubOrder(subOrderId: string) {
+    const response = await this.client.get(`/sub-orders/${subOrderId}/available-traders`);
+    return response.data;
+  }
+
+  async assignSubOrder(subOrderId: string, traderId: string) {
+    const response = await this.client.post(`/sub-orders/${subOrderId}/assign`, {
+      traderId,
+    });
+    return response.data;
+  }
+
+  // Legacy methods (for backward compatibility - but will need to be updated)
+  async getOrderAssignments(orderId: string) {
+    // Return SubOrders instead of assignments
+    return this.getSubOrdersByOrder(orderId);
+  }
+
+  async manuallyAssignTrader(orderId: string, itemId: string, traderId: string) {
+    // This endpoint is deprecated - use assignSubOrder instead
+    // Keeping for backward compatibility but should be updated
+    const response = await this.client.post(`/orders/${orderId}/assignments/manual`, {
+      itemId,
+      traderId,
+    });
+    return response.data;
+  }
+
+  async getAvailableTradersForItem(itemId: string, quantity: number = 1) {
+    // This is item-level, but now we work with SubOrders
+    // Keeping for backward compatibility but should be updated
+    const response = await this.client.get(`/orders/items/${itemId}/available-traders?quantity=${quantity}`);
+    return response.data;
+  }
+
   // Categories methods
   async getCategories(includeChildren: boolean = true) {
     const endpoint = includeChildren ? "/categories" : "/categories/flat";

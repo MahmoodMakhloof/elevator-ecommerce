@@ -1,1 +1,2 @@
 1- recalculate deposit when any change in cart items quantitis.
+2- price of items throw year. in september was 5000 

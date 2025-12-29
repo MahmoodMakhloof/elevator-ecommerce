@@ -360,11 +360,11 @@ export class PaymentsService {
     // Step 2: Create deposit record ONLY if required
     let deposit = null;
     if (depositRequirement.required) {
+      // Create deposit with expiry from settings (will use default if not provided)
       deposit = await this.depositService.createDeposit({
         userId,
         orderId,
         orderTotal,
-        expiryHours: 48,
       });
     }
 
@@ -708,19 +708,35 @@ export class PaymentsService {
             // Note: DEPOSIT_PAID ledger entry removed - PAYMENT_RECEIVED is sufficient
             // and prevents duplicate entries for the same amount
 
-            // Create assignments for order now that deposit is paid
+            // Confirm SubOrders for order now that deposit is paid
+            // SubOrders will move from PENDING_PAYMENT to CONFIRMED and trigger assignment
             try {
               await this.ordersService.createAssignmentsForOrder(payment.orderId);
               this.logger.log(
-                `Assignments created for order ${payment.orderId} after deposit payment`
+                `SubOrders confirmed for order ${payment.orderId} after deposit payment. Ready for assignment.`
               );
             } catch (assignError) {
               this.logger.error(
-                `Failed to create assignments for order ${payment.orderId} after deposit payment:`,
+                `Failed to confirm SubOrders for order ${payment.orderId} after deposit payment:`,
                 assignError
               );
-              // Don't fail payment processing if assignment creation fails
+              // Don't fail payment processing if SubOrder confirmation fails
             }
+          }
+        } else if (payment.paymentType === "FULL") {
+          // For FULL payment (no deposit case), confirm SubOrders after payment success
+          // Order should already be CONFIRMED, but confirm SubOrders if needed
+          try {
+            await this.ordersService.createAssignmentsForOrder(payment.orderId);
+            this.logger.log(
+              `SubOrders confirmed for order ${payment.orderId} after full payment. Ready for assignment.`
+            );
+          } catch (assignError) {
+            this.logger.error(
+              `Failed to confirm SubOrders for order ${payment.orderId} after full payment:`,
+              assignError
+            );
+            // Don't fail payment processing if SubOrder confirmation fails
           }
         }
 

@@ -6,6 +6,7 @@ import {
   Body,
   Get,
   Query,
+  BadRequestException,
 } from "@nestjs/common";
 import { ApiTags, ApiOperation, ApiBearerAuth } from "@nestjs/swagger";
 import { SupplierOrdersService } from "./supplier-orders.service";
@@ -44,30 +45,27 @@ export class SupplierOrdersController {
   }
 
   @Post(":assignmentId/accept")
-  @ApiOperation({ summary: "Accept order assignment" })
-  acceptOrder(
+  @ApiOperation({ summary: "Accept SubOrder (legacy endpoint - redirects to SubOrders)" })
+  async acceptOrder(
     @Param("assignmentId") assignmentId: string,
     @CurrentUser() user: any,
     @Body() body: { notes?: string }
   ) {
-    return this.supplierOrdersService.acceptOrder(
-      assignmentId,
-      user.id,
-      body.notes
-    );
+    // Redirect to SubOrder accept endpoint
+    return this.supplierOrdersService.acceptSubOrder(assignmentId, user.id);
   }
 
   @Post(":assignmentId/reject")
-  @ApiOperation({ summary: "Reject order assignment" })
-  rejectOrder(
+  @ApiOperation({ summary: "Reject SubOrder (legacy endpoint - redirects to SubOrders)" })
+  async rejectOrder(
     @Param("assignmentId") assignmentId: string,
     @CurrentUser() user: any,
     @Body() body: { reason?: string }
   ) {
-    return this.supplierOrdersService.rejectOrder(
-      assignmentId,
-      user.id,
-      body.reason
-    );
+    // Redirect to SubOrder reject endpoint
+    if (!body.reason || body.reason.trim().length === 0) {
+      throw new BadRequestException("Rejection reason is required");
+    }
+    return this.supplierOrdersService.rejectSubOrder(assignmentId, user.id, body.reason);
   }
 }

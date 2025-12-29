@@ -2,6 +2,7 @@ import {
   Injectable,
   NotFoundException,
   BadRequestException,
+  Logger,
 } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
 import { CreateOrderDto } from "./dto/create-order.dto";
@@ -12,9 +13,12 @@ import { PricingEngineService } from "../pricing-engine/pricing-engine.service";
 import { SupplierAssignService } from "../services/supplier-assign.service";
 import { PaymentsService } from "../payments/payments.service";
 import { DepositService } from "../payments/deposit.service";
+import { SubOrdersService } from "../sub-orders/sub-orders.service";
 
 @Injectable()
 export class OrdersService {
+  private readonly logger = new Logger(OrdersService.name);
+
   constructor(
     private prisma: PrismaService,
     private notificationsService: NotificationsService,
@@ -22,7 +26,8 @@ export class OrdersService {
     private pricingEngine: PricingEngineService,
     private supplierAssign: SupplierAssignService,
     private paymentsService: PaymentsService,
-    private depositService: DepositService
+    private depositService: DepositService,
+    private subOrdersService: SubOrdersService
   ) {}
 
   async create(userId: string, dto: CreateOrderDto) {
@@ -76,7 +81,7 @@ export class OrdersService {
         );
       }
 
-      const subtotal = pricing.finalPrice * item.quantity;
+      const subtotal = Math.round(pricing.finalPrice * item.quantity); // Round to integer
       total += subtotal;
       supplierIds.add(chosen.supplierId);
       if (!selectedSupplierId) {
@@ -95,8 +100,8 @@ export class OrdersService {
       });
     }
 
-    // Add shipping cost
-    total += dto.shippingCost || 0;
+    // Add shipping cost and round total to integer
+    total = Math.round(total + (dto.shippingCost || 0));
 
     // Calculate deposit requirement
     const depositRequirement = await this.depositService.calculateDepositRequirement({
@@ -112,11 +117,17 @@ export class OrdersService {
     // Calculate deposit amount based on requirement
     const depositAmount = depositRequirement.required ? depositRequirement.amount : null;
 
-    // Calculate admin margin
-    const adminMargin = total - totalInternalSupplierPrice;
+    // Calculate admin margin (round to integer)
+    const adminMargin = Math.round(total - totalInternalSupplierPrice);
 
     // Generate order number
     const orderNumber = `ORD-${Date.now()}-${Math.random().toString(36).substr(2, 9).toUpperCase()}`;
+
+    // Determine initial order status:
+    // - If deposit is NOT required → CONFIRMED (order is ready to proceed)
+    // - If deposit is required → PENDING (wait for deposit payment)
+    const initialOrderStatus = depositRequirement.required ? "PENDING" : "CONFIRMED";
+    const initialPaymentStatus = depositRequirement.required ? "PENDING" : "PENDING"; // Payment status stays PENDING until full payment
 
     // Create order with items in a transaction
     const order = await this.prisma.order.create({
@@ -131,8 +142,8 @@ export class OrdersService {
         shippingCost: dto.shippingCost || 0,
         depositAmount,
         depositPaid: !depositRequirement.required, // Mark as "paid" if deposit not required
-        status: "PENDING",
-        paymentStatus: "PENDING",
+        status: initialOrderStatus,
+        paymentStatus: initialPaymentStatus,
         total,
         internalSupplierPrice:
           totalInternalSupplierPrice > 0 ? totalInternalSupplierPrice : null,
@@ -168,75 +179,14 @@ export class OrdersService {
       },
     });
 
-    // Create supplier assignments per item based on grouped plan
-    // IMPORTANT: Only create assignments if deposit is NOT required, OR if deposit is already paid
-    // If deposit is required and not paid, assignments will be created after deposit payment
-    const shouldCreateAssignments = !depositRequirement.required;
-    
-    if (shouldCreateAssignments) {
-      try {
-        // Fetch accept timeout setting once
-        const timeoutSetting = await this.prisma.systemSetting.findUnique({
-          where: { key: "supplier_accept_timeout_minutes" },
-        });
-        const timeoutMinutes = timeoutSetting
-          ? parseInt(timeoutSetting.value, 10)
-          : 30;
-
-        console.log("📦 Creating assignments for order:", order.id);
-        console.log("📦 Items to assign:", itemBasedOrders.length);
-        console.log("📦 Grouped plan size:", groupedPlan.size);
-
-        for (const item of itemBasedOrders) {
-          if (!item.itemId) continue;
-          const chosen = groupedPlan.get(item.itemId);
-          if (!chosen) {
-            console.log("⚠️  No supplier chosen for item:", item.itemId);
-            continue;
-          }
-
-          console.log(
-            "✅ Creating assignment for item:",
-            item.itemId,
-            "to supplier:",
-            chosen.supplierId
-          );
-
-          const timeoutAt = new Date();
-          timeoutAt.setMinutes(timeoutAt.getMinutes() + timeoutMinutes);
-
-          const assignment = await this.prisma.orderAssignment.create({
-            data: {
-              orderId: order.id,
-              itemId: item.itemId,
-              supplierId: chosen.supplierId,
-              supplierScore: chosen.supplierScore || 0,
-              attemptOrder: 1,
-              status: "PENDING",
-              timeoutAt,
-            },
-          });
-
-          console.log("✅ Assignment created:", assignment.id);
-
-          // Reserve stock for this pending assignment
-          await this.prisma.supplierListing.updateMany({
-            where: {
-              itemId: item.itemId,
-              supplierId: chosen.supplierId,
-            },
-            data: {
-              reservedStock: { increment: item.quantity },
-            },
-          });
-
-          console.log("✅ Stock reserved for supplier:", chosen.supplierId);
-        }
-      } catch (err) {
-        console.error("Failed to create assignments from grouped plan:", err);
-      }
-    } else {
-      console.log("⏸️  Skipping assignment creation - deposit required and not paid yet. Assignments will be created after deposit payment.");
+    // Create SubOrders for this order
+    // SubOrders will be in PENDING_PAYMENT if deposit is required, or CONFIRMED if not
+    try {
+      await this.subOrdersService.createSubOrdersForOrder(order.id);
+      this.logger.log(`SubOrders created for order ${order.id}`);
+    } catch (err) {
+      this.logger.error(`Failed to create SubOrders for order ${order.id}:`, err);
+      // Don't fail order creation if SubOrder creation fails
     }
 
     // Do NOT decrement stock here; decrement on supplier acceptance for best practice
@@ -715,94 +665,251 @@ export class OrdersService {
   }
 
   /**
-   * Create assignments for order after deposit is paid
+   * Create/confirm SubOrders for order after deposit is paid
    * This method is called from PaymentsService.handlePaymentSuccess when deposit payment succeeds
+   * It ensures SubOrders are created (if not already) and confirms them
    */
   async createAssignmentsForOrder(orderId: string) {
-    // Get order with items
+    try {
+      // First, ensure SubOrders are created (if not already)
+      await this.subOrdersService.createSubOrdersForOrder(orderId);
+      
+      // Then confirm them (move from PENDING_PAYMENT to CONFIRMED and trigger assignment)
+      await this.subOrdersService.confirmSubOrdersForOrder(orderId);
+      
+      this.logger.log(`SubOrders created and confirmed for order ${orderId} after deposit payment`);
+    } catch (err) {
+      this.logger.error(`Failed to create/confirm SubOrders for order ${orderId} after deposit payment:`, err);
+      throw err;
+    }
+  }
+
+  /**
+   * Get all assignments for an order
+   */
+  async getOrderAssignments(orderId: string) {
+    const assignments = await this.prisma.orderAssignment.findMany({
+      where: { orderId },
+      include: {
+        supplier: {
+          include: {
+            user: {
+              select: { id: true, name: true, email: true },
+            },
+          },
+        },
+        item: true,
+      },
+      orderBy: { createdAt: "desc" },
+    });
+
+    return assignments;
+  }
+
+  /**
+   * Manually assign a trader to an order item (admin only)
+   */
+  async manuallyAssignTrader(
+    orderId: string,
+    itemId: string,
+    traderId: string,
+    adminId: string
+  ) {
+    // Verify order exists
     const order = await this.prisma.order.findUnique({
       where: { id: orderId },
-      include: {
-        orderItems: {
-          include: { item: true },
-        },
-      },
+      include: { orderItems: true },
     });
 
     if (!order) {
       throw new NotFoundException("Order not found");
     }
 
-    // Check if assignments already exist
-    const existingAssignments = await this.prisma.orderAssignment.findMany({
-      where: { orderId },
+    // Find the order item
+    const orderItem = order.orderItems.find((oi) => oi.itemId === itemId);
+    if (!orderItem) {
+      throw new NotFoundException(
+        `Order item with itemId ${itemId} not found in order ${orderId}`
+      );
+    }
+
+    // Verify trader exists and has a listing for this item
+    const trader = await this.prisma.traderProfile.findUnique({
+      where: { id: traderId },
+      include: {
+        user: {
+          select: { id: true, name: true, email: true },
+        },
+        supplierListings: {
+          where: { itemId, status: "ACTIVE" },
+        },
+      },
     });
 
-    if (existingAssignments.length > 0) {
-      console.log(`⏭️  Assignments already exist for order ${orderId}, skipping creation`);
-      return;
+    if (!trader) {
+      throw new NotFoundException("Trader not found");
     }
 
-    // Build items list for planning
-    const itemsForPlan = order.orderItems.map((oi) => ({
-      itemId: oi.itemId,
-      quantity: oi.quantity,
-    }));
+    if (trader.supplierListings.length === 0) {
+      throw new BadRequestException(
+        `Trader does not have an active listing for item ${itemId}`
+      );
+    }
 
-    // Plan suppliers for order items
-    const groupedPlan = await this.planSuppliersForOrder(itemsForPlan);
+    const listing = trader.supplierListings[0];
 
-    // Create assignments
-    try {
-      const timeoutSetting = await this.prisma.systemSetting.findUnique({
-        where: { key: "supplier_accept_timeout_minutes" },
+    // Check if assignment already exists for this order item
+    const existingAssignment = await this.prisma.orderAssignment.findFirst({
+      where: {
+        orderId,
+        itemId,
+        status: { in: ["PENDING", "ACCEPTED"] },
+      },
+      include: {
+        supplier: {
+          include: {
+            user: {
+              select: { id: true, name: true, email: true },
+            },
+          },
+        },
+      },
+    });
+
+    // If assignment exists and is ACCEPTED, cannot change
+    if (existingAssignment?.status === "ACCEPTED") {
+      throw new BadRequestException(
+        "Cannot change assignment after trader has accepted it"
+      );
+    }
+
+    // If assignment exists and is PENDING, reject old assignment and create new one
+    let wasChanged = false;
+    if (existingAssignment && existingAssignment.status === "PENDING") {
+      wasChanged = true;
+
+      // Unreserve stock from old trader
+      await this.prisma.supplierListing.updateMany({
+        where: {
+          itemId: itemId,
+          supplierId: existingAssignment.supplierId,
+        },
+        data: {
+          reservedStock: { decrement: orderItem.quantity },
+        },
       });
-      const timeoutMinutes = timeoutSetting
-        ? parseInt(timeoutSetting.value, 10)
-        : 30;
 
-      console.log("📦 Creating assignments for order after deposit payment:", orderId);
+      // Mark old assignment as REJECTED
+      await this.prisma.orderAssignment.update({
+        where: { id: existingAssignment.id },
+        data: {
+          status: "REJECTED",
+          respondedAt: new Date(),
+        },
+      });
 
-      for (const orderItem of order.orderItems) {
-        const chosen = groupedPlan.get(orderItem.itemId);
-        if (!chosen) {
-          console.log("⚠️  No supplier chosen for item:", orderItem.itemId);
-          continue;
-        }
-
-        const timeoutAt = new Date();
-        timeoutAt.setMinutes(timeoutAt.getMinutes() + timeoutMinutes);
-
-        const assignment = await this.prisma.orderAssignment.create({
-          data: {
-            orderId: order.id,
-            itemId: orderItem.itemId,
-            supplierId: chosen.supplierId,
-            supplierScore: chosen.supplierScore || 0,
-            attemptOrder: 1,
-            status: "PENDING",
-            timeoutAt,
-          },
-        });
-
-        console.log("✅ Assignment created:", assignment.id);
-
-        // Reserve stock for this pending assignment
-        await this.prisma.supplierListing.updateMany({
-          where: {
-            itemId: orderItem.itemId,
-            supplierId: chosen.supplierId,
-          },
-          data: {
-            reservedStock: { increment: orderItem.quantity },
-          },
-        });
-
-        console.log("✅ Stock reserved for supplier:", chosen.supplierId);
-      }
-    } catch (err) {
-      console.error("Failed to create assignments after deposit payment:", err);
-      throw err;
+      this.logger.log(
+        `Admin ${adminId} changed assignment for order ${orderId}, item ${itemId} from trader ${existingAssignment.supplierId} to ${traderId}`
+      );
     }
+
+    // Check stock availability
+    if ((listing.stock || 0) < orderItem.quantity) {
+      throw new BadRequestException(
+        `Insufficient stock. Available: ${listing.stock}, Required: ${orderItem.quantity}`
+      );
+    }
+
+    // Get timeout setting
+    const timeoutSetting = await this.prisma.systemSetting.findUnique({
+      where: { key: "supplier_accept_timeout_minutes" },
+    });
+    const timeoutMinutes = timeoutSetting
+      ? parseInt(timeoutSetting.value, 10)
+      : 60; // default 60 minutes
+
+    const timeoutAt = new Date();
+    timeoutAt.setMinutes(timeoutAt.getMinutes() + timeoutMinutes);
+
+    // Create assignment
+    const assignment = await this.prisma.orderAssignment.create({
+      data: {
+        orderId,
+        itemId,
+        supplierId: traderId,
+        supplierScore: listing.supplierScore || 0,
+        attemptOrder: 1,
+        status: "PENDING",
+        timeoutAt,
+      },
+      include: {
+        supplier: {
+          include: {
+            user: {
+              select: { id: true, name: true, email: true },
+            },
+          },
+        },
+        item: true,
+      },
+    });
+
+    // Reserve stock
+    await this.prisma.supplierListing.update({
+      where: { id: listing.id },
+      data: {
+        reservedStock: { increment: orderItem.quantity },
+      },
+    });
+
+    this.logger.log(
+      `Manually assigned trader ${traderId} to order ${orderId}, item ${itemId} by admin ${adminId}`
+    );
+
+    return {
+      assignment,
+      wasChanged,
+      warning: wasChanged
+        ? "Previous assignment was replaced. The previous trader has been notified."
+        : undefined,
+    };
+  }
+
+  /**
+   * Get available traders for an item with stock and pricing
+   */
+  async getAvailableTradersForItem(itemId: string, quantity: number = 1) {
+    const listings = await this.prisma.supplierListing.findMany({
+      where: {
+        itemId,
+        status: "ACTIVE",
+        stock: { gte: quantity },
+      },
+      include: {
+        supplier: {
+          include: {
+            user: {
+              select: { id: true, name: true, email: true },
+            },
+          },
+        },
+      },
+      orderBy: [
+        { supplierScore: "desc" },
+        { minPrice: "asc" },
+      ],
+    });
+
+    return listings.map((listing) => ({
+      id: listing.supplierId,
+      user: listing.supplier.user,
+      stock: listing.stock,
+      minPrice: listing.minPrice,
+      maxPrice: listing.maxPrice,
+      leadTimeDays: listing.leadTimeDays,
+      shippingCost: listing.shippingCost,
+      supplierScore: listing.supplierScore || 0, // supplierScore is on the listing, not the trader
+      listingId: listing.id,
+    }));
   }
 }

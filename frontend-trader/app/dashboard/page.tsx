@@ -10,17 +10,16 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "react-hot-toast";
-import { Order } from "@/lib/types";
 import { ErrorFallback } from "@/components/ui/error-boundary";
 import Image from "next/image";
 
 interface DashboardStats {
   totalListings: number;
   activeListings: number;
-  acceptedOrders: number;
+  acceptedSubOrders: number;
   pendingAssignments: number;
   totalRevenue: number;
-  recentOrders: Order[];
+  recentSubOrders: any[]; // SubOrders instead of Orders
 }
 
 export default function DashboardPage() {
@@ -56,25 +55,29 @@ export default function DashboardPage() {
       // Get supplier listings
       const listings = await apiClient.getListings();
 
-      // Get accepted orders (assigned to this trader)
-      const allOrders = await apiClient.getOrders();
-      const acceptedOrders = allOrders.filter((o: any) => o.traderId);
-      const confirmedOrders = acceptedOrders.filter(
-        (o: any) =>
-          o.status === "CONFIRMED" ||
-          o.status === "SHIPPED" ||
-          o.status === "DELIVERED"
-      );
+      // Get accepted SubOrders (assigned and accepted by this trader)
+      let acceptedSubOrders = [];
+      try {
+        acceptedSubOrders = await apiClient.getAcceptedSubOrders();
+      } catch (error: any) {
+        // If endpoint fails, default to empty array
+        console.warn("Failed to load accepted SubOrders, using empty array:", error);
+        acceptedSubOrders = [];
+      }
 
-      // Get pending assignments
-      const pendingAssignments = await apiClient.getPendingAssignments();
+      // Get pending assignments (handle errors gracefully)
+      let pendingAssignments = [];
+      try {
+        pendingAssignments = await apiClient.getPendingAssignments();
+      } catch (assignError: any) {
+        // If SubOrders endpoint fails (e.g., Prisma not regenerated), default to empty array
+        console.warn("Failed to load pending assignments, using empty array:", assignError);
+        pendingAssignments = [];
+      }
 
-      // Calculate revenue from delivered orders
-      const deliveredOrders = acceptedOrders.filter(
-        (o: any) => o.status === "DELIVERED"
-      );
-      const totalRevenue = deliveredOrders.reduce(
-        (sum: number, order: any) => sum + (order.total || 0),
+      // Calculate revenue from accepted SubOrders
+      const totalRevenue = acceptedSubOrders.reduce(
+        (sum: number, subOrder: any) => sum + (subOrder.total || 0),
         0
       );
 
@@ -83,15 +86,17 @@ export default function DashboardPage() {
         activeListings: listings.filter(
           (l: { isActive: boolean }) => l.isActive
         ).length,
-        acceptedOrders: confirmedOrders.length,
+        acceptedSubOrders: acceptedSubOrders.length,
         pendingAssignments: pendingAssignments.length,
         totalRevenue,
-        recentOrders: confirmedOrders.slice(0, 5).map((o: any) => ({
-          id: o.id,
-          total: o.total,
-          createdAt: o.createdAt,
-          status: o.status,
-        })) as Order[],
+        recentSubOrders: acceptedSubOrders.slice(0, 5).map((so: any) => ({
+          id: so.id,
+          total: so.total,
+          createdAt: so.createdAt,
+          acceptedAt: so.acceptedAt,
+          status: so.status,
+          orderNumber: so.order?.orderNumber,
+        })),
       });
     } catch (err) {
       const error = err as Error;
@@ -222,7 +227,7 @@ export default function DashboardPage() {
         <Card className="border-2 hover:border-primary/50 transition-colors shadow-md hover:shadow-lg">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">
-              Accepted Orders
+              Accepted SubOrders
             </CardTitle>
             <div className="p-2 rounded-lg bg-blue-500/10">
               <ShoppingBag className="h-5 w-5 text-blue-500" />
@@ -230,10 +235,10 @@ export default function DashboardPage() {
           </CardHeader>
           <CardContent>
             <div className="text-3xl font-bold text-blue-600">
-              {stats.acceptedOrders}
+              {stats.acceptedSubOrders}
             </div>
             <p className="text-xs text-muted-foreground mt-1">
-              Orders you accepted
+              SubOrders you accepted
             </p>
           </CardContent>
         </Card>
@@ -253,7 +258,7 @@ export default function DashboardPage() {
               }).format(stats.totalRevenue)}
             </div>
             <p className="text-xs text-muted-foreground mt-1">
-              From delivered orders
+              From accepted SubOrders
             </p>
           </CardContent>
         </Card>
@@ -282,7 +287,7 @@ export default function DashboardPage() {
       <Card className="shadow-lg border-2">
         <CardHeader className="pb-4 border-b">
           <div className="flex items-center justify-between">
-            <CardTitle className="text-2xl">Recent Accepted Orders</CardTitle>
+            <CardTitle className="text-2xl">Recent Accepted SubOrders</CardTitle>
             <Button
               variant="outline"
               size="sm"
@@ -294,23 +299,23 @@ export default function DashboardPage() {
           </div>
         </CardHeader>
         <CardContent>
-          {stats.recentOrders.length === 0 ? (
+          {stats.recentSubOrders.length === 0 ? (
             <p className="text-center text-muted-foreground py-12 text-lg">
-              No orders yet
+              No accepted SubOrders yet
             </p>
           ) : (
             <div className="space-y-4">
-              {stats.recentOrders.map((order) => (
+              {stats.recentSubOrders.map((subOrder: any) => (
                 <div
-                  key={order.id}
+                  key={subOrder.id}
                   className="flex items-center justify-between border-b pb-4 last:border-0 hover:bg-muted/50 p-3 rounded-lg transition-colors"
                 >
                   <div>
                     <p className="font-semibold text-base">
-                      Order #{order.id.slice(0, 8)}
+                      SubOrder #{subOrder.id.slice(0, 8)}
                     </p>
                     <p className="text-sm text-muted-foreground">
-                      Status: {order.status}
+                      Order: {subOrder.orderNumber || "N/A"}
                     </p>
                   </div>
                   <div className="text-right">
@@ -318,10 +323,10 @@ export default function DashboardPage() {
                       {new Intl.NumberFormat("ar-EG", {
                         style: "currency",
                         currency: "EGP",
-                      }).format(order.total)}
+                      }).format(subOrder.total)}
                     </p>
                     <span className="inline-flex items-center rounded-full bg-primary/10 text-primary px-3 py-1 text-xs font-semibold mt-1">
-                      {order.status}
+                      {subOrder.status}
                     </span>
                   </div>
                 </div>

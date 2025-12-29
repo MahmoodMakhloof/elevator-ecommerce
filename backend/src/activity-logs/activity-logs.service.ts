@@ -381,4 +381,101 @@ export class ActivityLogsService {
       metadata,
     });
   }
+
+  async logSubOrderAssigned(subOrderId: string, adminId: string, traderId: string) {
+    const subOrder = await this.prisma.subOrder.findUnique({
+      where: { id: subOrderId },
+      include: {
+        order: {
+          select: { orderNumber: true },
+        },
+        trader: {
+          select: { companyName: true },
+        },
+      },
+    });
+
+    if (subOrder) {
+      return this.create({
+        userId: adminId === "system" ? undefined : adminId,
+        traderId,
+        type: ActivityType.ORDER_UPDATED,
+        entityType: "sub_order",
+        entityId: subOrderId,
+        action: "assigned",
+        description: `SubOrder for order #${subOrder.order.orderNumber} assigned to ${subOrder.trader?.companyName || traderId}`,
+        metadata: { subOrderId, orderId: subOrder.orderId, traderId },
+      });
+    }
+  }
+
+  async logSubOrderAccepted(subOrderId: string, traderId: string) {
+    const subOrder = await this.prisma.subOrder.findUnique({
+      where: { id: subOrderId },
+      include: {
+        order: {
+          select: { orderNumber: true },
+        },
+        trader: {
+          select: { companyName: true },
+        },
+      },
+    });
+
+    if (subOrder) {
+      return this.create({
+        traderId,
+        type: ActivityType.ORDER_UPDATED,
+        entityType: "sub_order",
+        entityId: subOrderId,
+        action: "accepted",
+        description: `SubOrder for order #${subOrder.order.orderNumber} accepted by ${subOrder.trader?.companyName || traderId}`,
+        metadata: { subOrderId, orderId: subOrder.orderId },
+      });
+    }
+  }
+
+  async logSubOrderRejected(subOrderId: string, traderId: string, reason: string) {
+    const subOrder = await this.prisma.subOrder.findUnique({
+      where: { id: subOrderId },
+      include: {
+        order: {
+          select: { orderNumber: true },
+        },
+        trader: {
+          select: { companyName: true },
+        },
+      },
+    });
+
+    if (subOrder) {
+      return this.create({
+        traderId,
+        type: ActivityType.ORDER_UPDATED,
+        entityType: "sub_order",
+        entityId: subOrderId,
+        action: "rejected",
+        description: `SubOrder for order #${subOrder.order.orderNumber} rejected by ${subOrder.trader?.companyName || traderId}. Reason: ${reason}`,
+        metadata: { subOrderId, orderId: subOrder.orderId, reason },
+      });
+    }
+  }
+
+  async logSubOrderStatusChanged(
+    subOrderId: string,
+    userId: string,
+    oldStatus: string,
+    newStatus: string,
+    metadata?: any
+  ) {
+    return this.create({
+      userId,
+      type: ActivityType.SYSTEM_EVENT,
+      entityType: "subOrder",
+      entityId: subOrderId,
+      action: "status_changed",
+      description: `SubOrder ${subOrderId} status changed from ${oldStatus} to ${newStatus}`,
+      metadata: { ...metadata, oldStatus, newStatus },
+    });
+  }
 }

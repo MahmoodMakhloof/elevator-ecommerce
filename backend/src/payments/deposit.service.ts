@@ -9,6 +9,47 @@ export class DepositService {
   constructor(private prisma: PrismaService) {}
 
   /**
+   * Get deposit configuration from system settings
+   */
+  private async getDepositConfig(): Promise<{
+    expiryHours: number;
+    largeOrderThreshold: number;
+    largeOrderPercentage: number;
+    mediumOrderThresholdMin: number;
+    mediumOrderThresholdMax: number;
+    mediumOrderPercentage: number;
+    trustedUserMonths: number;
+  }> {
+    const [
+      expiryHours,
+      largeOrderThreshold,
+      largeOrderPercentage,
+      mediumOrderThresholdMin,
+      mediumOrderThresholdMax,
+      mediumOrderPercentage,
+      trustedUserMonths,
+    ] = await Promise.all([
+      this.prisma.systemSetting.findUnique({ where: { key: "deposit_expiry_hours" } }),
+      this.prisma.systemSetting.findUnique({ where: { key: "deposit_large_order_threshold" } }),
+      this.prisma.systemSetting.findUnique({ where: { key: "deposit_large_order_percentage" } }),
+      this.prisma.systemSetting.findUnique({ where: { key: "deposit_medium_order_threshold_min" } }),
+      this.prisma.systemSetting.findUnique({ where: { key: "deposit_medium_order_threshold_max" } }),
+      this.prisma.systemSetting.findUnique({ where: { key: "deposit_medium_order_percentage" } }),
+      this.prisma.systemSetting.findUnique({ where: { key: "trusted_user_months" } }),
+    ]);
+
+    return {
+      expiryHours: expiryHours ? parseInt(expiryHours.value, 10) : 48,
+      largeOrderThreshold: largeOrderThreshold ? parseFloat(largeOrderThreshold.value) : 100000,
+      largeOrderPercentage: largeOrderPercentage ? parseFloat(largeOrderPercentage.value) : 20,
+      mediumOrderThresholdMin: mediumOrderThresholdMin ? parseFloat(mediumOrderThresholdMin.value) : 20000,
+      mediumOrderThresholdMax: mediumOrderThresholdMax ? parseFloat(mediumOrderThresholdMax.value) : 100000,
+      mediumOrderPercentage: mediumOrderPercentage ? parseFloat(mediumOrderPercentage.value) : 15,
+      trustedUserMonths: trustedUserMonths ? parseInt(trustedUserMonths.value, 10) : 6,
+    };
+  }
+
+  /**
    * Calculate if deposit is required for order
    */
   async calculateDepositRequirement(params: {
@@ -22,6 +63,9 @@ export class DepositService {
   }> {
     const { orderTotal, userId } = params;
 
+    // Get deposit configuration from system settings
+    const config = await this.getDepositConfig();
+
     // Get user trust level
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
@@ -32,34 +76,31 @@ export class DepositService {
       throw new BadRequestException("User not found");
     }
 
-    // Rules:
-    // 1. Orders > 100,000 EGP always require deposit (20%)
-    // 2. Orders 20,000 - 100,000 EGP require deposit for new users (15%)
-    // 3. Orders < 20,000 EGP no deposit required
-    // 4. Trusted users (> 6 months + successful orders) can bypass small/medium deposits
-
+    // Calculate trusted user threshold (in milliseconds)
+    const trustedUserThreshold = config.trustedUserMonths * 30 * 24 * 60 * 60 * 1000; // Approximate months to milliseconds
     const isNewUser =
-      new Date().getTime() - new Date(user.createdAt).getTime() <
-      180 * 24 * 60 * 60 * 1000; // 6 months
+      new Date().getTime() - new Date(user.createdAt).getTime() < trustedUserThreshold;
 
     // Large orders always require deposit
-    if (orderTotal > 100000) {
+    if (orderTotal > config.largeOrderThreshold) {
+      const percentage = config.largeOrderPercentage;
       return {
         required: true,
-        percentage: 20,
-        amount: Math.round(orderTotal * 0.2 * 100) / 100,
-        reason: "Large order (> 100,000 EGP) requires 20% deposit",
+        percentage,
+        amount: Math.round(orderTotal * (percentage / 100)), // Round to integer (whole number)
+        reason: `Large order (> ${config.largeOrderThreshold.toLocaleString()} EGP) requires ${percentage}% deposit`,
       };
     }
 
     // Medium orders require deposit for new/untrusted users
-    if (orderTotal >= 20000 && orderTotal <= 100000) {
+    if (orderTotal >= config.mediumOrderThresholdMin && orderTotal <= config.mediumOrderThresholdMax) {
       if (isNewUser) {
+        const percentage = config.mediumOrderPercentage;
         return {
           required: true,
-          percentage: 15,
-          amount: Math.round(orderTotal * 0.15 * 100) / 100,
-          reason: "New user ordering medium-value order (20k-100k EGP)",
+          percentage,
+          amount: Math.round(orderTotal * (percentage / 100)), // Round to integer (whole number)
+          reason: `New user ordering medium-value order (${config.mediumOrderThresholdMin.toLocaleString()}-${config.mediumOrderThresholdMax.toLocaleString()} EGP)`,
         };
       }
 
@@ -76,7 +117,7 @@ export class DepositService {
       required: false,
       percentage: 0,
       amount: 0,
-      reason: "Small order (< 20,000 EGP) - no deposit required",
+      reason: `Small order (< ${config.mediumOrderThresholdMin.toLocaleString()} EGP) - no deposit required`,
     };
   }
 
@@ -89,7 +130,11 @@ export class DepositService {
     orderTotal: number;
     expiryHours?: number;
   }) {
-    const { orderId, userId, orderTotal, expiryHours = 48 } = params;
+    const { orderId, userId, orderTotal, expiryHours } = params;
+
+    // Get expiry hours from settings if not provided
+    const config = await this.getDepositConfig();
+    const finalExpiryHours = expiryHours ?? config.expiryHours;
 
     // Calculate deposit requirement
     const depositReq = await this.calculateDepositRequirement({
@@ -116,7 +161,7 @@ export class DepositService {
 
     // Calculate expiry time
     const expiresAt = new Date();
-    expiresAt.setHours(expiresAt.getHours() + expiryHours);
+    expiresAt.setHours(expiresAt.getHours() + finalExpiryHours);
 
     // Create deposit
     const deposit = await this.prisma.deposit.create({

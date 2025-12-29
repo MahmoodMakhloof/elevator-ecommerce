@@ -175,5 +175,111 @@ export class NotificationsService {
       metadata: { ticketId, userId },
     });
   }
+
+  async notifySubOrderAssigned(subOrderId: string, traderId: string) {
+    const subOrder = await this.prisma.subOrder.findUnique({
+      where: { id: subOrderId },
+      include: {
+        order: {
+          select: { orderNumber: true },
+        },
+      },
+    });
+
+    if (subOrder) {
+      await this.create({
+        traderId,
+        type: NotificationType.ORDER_CREATED,
+        title: 'New SubOrder Assigned',
+        message: `You have been assigned a new SubOrder for order #${subOrder.order.orderNumber}`,
+        link: `/dashboard/sub-orders/${subOrderId}`,
+        metadata: { subOrderId, orderId: subOrder.orderId },
+      });
+    }
+  }
+
+  async notifySubOrderAccepted(subOrderId: string, traderId: string) {
+    const subOrder = await this.prisma.subOrder.findUnique({
+      where: { id: subOrderId },
+      include: {
+        order: {
+          select: { orderNumber: true, userId: true },
+        },
+        trader: {
+          select: { companyName: true },
+        },
+      },
+    });
+
+    if (subOrder && subOrder.order) {
+      // Notify admin
+      await this.create({
+        type: NotificationType.ORDER_STATUS_CHANGED,
+        title: 'SubOrder Accepted',
+        message: `SubOrder for order #${subOrder.order.orderNumber} has been accepted by ${subOrder.trader?.companyName || 'trader'}`,
+        link: `/dashboard/orders/${subOrder.orderId}`,
+        metadata: { subOrderId, orderId: subOrder.orderId, traderId },
+      });
+    }
+  }
+
+  async notifySubOrderStatusChanged(
+    subOrderId: string,
+    userId: string,
+    status: string,
+    orderNumber?: string
+  ) {
+    const statusMessages: Record<string, { title: string; message: string }> = {
+      SHIPPED: {
+        title: "SubOrder Shipped",
+        message: `Your SubOrder has been shipped. Order: ${orderNumber || subOrderId}`,
+      },
+      DELIVERED: {
+        title: "SubOrder Delivered",
+        message: `Your SubOrder has been delivered. Order: ${orderNumber || subOrderId}`,
+      },
+      CASH_RECEIVED: {
+        title: "Payment Received",
+        message: `Cash payment has been received for your SubOrder. Order: ${orderNumber || subOrderId}`,
+      },
+    };
+
+    const statusInfo = statusMessages[status];
+    if (!statusInfo) return;
+
+    await this.create({
+      userId,
+      type: NotificationType.ORDER_STATUS_CHANGED,
+      title: statusInfo.title,
+      message: statusInfo.message,
+      link: `/orders/${subOrderId}`,
+      metadata: { subOrderId, status, orderNumber },
+    });
+  }
+
+  async notifySubOrderRejected(subOrderId: string, traderId: string, reason: string) {
+    const subOrder = await this.prisma.subOrder.findUnique({
+      where: { id: subOrderId },
+      include: {
+        order: {
+          select: { orderNumber: true },
+        },
+        trader: {
+          select: { companyName: true },
+        },
+      },
+    });
+
+    if (subOrder) {
+      // Notify admin
+      await this.create({
+        type: NotificationType.ORDER_STATUS_CHANGED,
+        title: 'SubOrder Rejected',
+        message: `SubOrder for order #${subOrder.order.orderNumber} has been rejected. Reason: ${reason}`,
+        link: `/dashboard/orders/${subOrder.orderId}`,
+        metadata: { subOrderId, orderId: subOrder.orderId, traderId, reason },
+      });
+    }
+  }
 }
 

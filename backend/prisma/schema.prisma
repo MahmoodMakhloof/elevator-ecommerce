@@ -20,6 +20,7 @@ enum UserRole {
 enum OrderStatus {
   PENDING
   CONFIRMED
+  PROCESSING
   SHIPPED
   DELIVERED
   CANCELLED
@@ -42,18 +43,18 @@ enum PaymentMethod {
 }
 
 enum ReturnStatus {
-  REQUESTED          // طلب من العميل
-  UNDER_REVIEW       // قيد المراجعة من المورد
-  APPROVED           // موافق عليه
-  REJECTED           // مرفوض
-  PROCESSING         // قيد المعالجة (جاري استلام المنتج)
-  COMPLETED          // مكتمل (تم الاستبدال)
-  CANCELLED          // ملغي
+  REQUESTED // طلب من العميل
+  UNDER_REVIEW // قيد المراجعة من المورد
+  APPROVED // موافق عليه
+  REJECTED // مرفوض
+  PROCESSING // قيد المعالجة (جاري استلام المنتج)
+  COMPLETED // مكتمل (تم الاستبدال)
+  CANCELLED // ملغي
 }
 
 enum ReturnType {
-  EXCHANGE           // استبدال (افتراضي)
-  REFUND_ONLY        // إرجاع بدون استبدال (فقط للشحن الخاطئ)
+  EXCHANGE // استبدال (افتراضي)
+  REFUND_ONLY // إرجاع بدون استبدال (فقط للشحن الخاطئ)
 }
 
 // RFQ / Projects Enums
@@ -171,15 +172,18 @@ model TraderProfile {
   updatedAt        DateTime @updatedAt
 
   // Relations
-  user             User              @relation(fields: [userId], references: [id], onDelete: Cascade)
-  reviews          Review[]
-  orders           Order[]
-  notifications    Notification[]
-  activityLogs     ActivityLog[]
-  supplierOffers   SupplierOffer[]
-  returnRequests   ReturnRequest[]
-  supplierListings SupplierListing[] @relation("SupplierListings")
-  assignments      OrderAssignment[] @relation("SupplierAssignments")
+  user                User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  reviews             Review[]
+  orders              Order[]
+  notifications       Notification[]
+  activityLogs        ActivityLog[]
+  supplierOffers      SupplierOffer[]
+  returnRequests      ReturnRequest[]
+  supplierListings    SupplierListing[]    @relation("SupplierListings")
+  assignments         OrderAssignment[]    @relation("SupplierAssignments")
+  subOrders           SubOrder[]           @relation("SubOrderAssignments")
+  subOrderAssignments SubOrderAssignment[] @relation("SubOrderAssignmentHistory")
+  deliveryNotes       DeliveryNote[]
 
   @@index([companySlug])
   @@index([isActive])
@@ -414,18 +418,20 @@ model Order {
   updatedAt             DateTime       @updatedAt
 
   // Relations
-  trader        TraderProfile?    @relation(fields: [traderId], references: [id])
-  user          User              @relation(fields: [userId], references: [id])
-  orderItems    OrderItem[]
-  assignments   OrderAssignment[]
+  trader                 TraderProfile?    @relation(fields: [traderId], references: [id])
+  user                   User              @relation(fields: [userId], references: [id])
+  orderItems             OrderItem[]
+  assignments            OrderAssignment[]
+  subOrders              SubOrder[] // SubOrder-level groupings
+  deliveryNotes          DeliveryNote[]
   // Financial relations
-  payments      Payment[]
-  deposit       Deposit?
-  invoices      Invoice[]
-  ledgerEntries LedgerEntry[]
+  payments               Payment[]
+  deposit                Deposit?
+  invoices               Invoice[]
+  ledgerEntries          LedgerEntry[]
   // Returns relations
-  returnRequests ReturnRequest[]
-  exchangeReturnRequests ReturnRequest[] @relation("ExchangeOrders")
+  returnRequests         ReturnRequest[]
+  exchangeReturnRequests ReturnRequest[]   @relation("ExchangeOrders")
 
   @@index([userId])
   @@index([status])
@@ -448,9 +454,10 @@ model OrderItem {
   createdAt             DateTime @default(now())
 
   // Relations
-  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  item  Item? @relation(fields: [itemId], references: [id])
+  order              Order               @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  item               Item?               @relation(fields: [itemId], references: [id])
   returnRequestItems ReturnRequestItem[]
+  subOrderItem       SubOrderItem? // Link to SubOrder (immutable after creation)
 
   @@index([orderId])
   @@index([itemId])
@@ -699,14 +706,14 @@ model Item {
   updatedAt      DateTime @updatedAt
 
   // Relations
-  category           Category             @relation(fields: [categoryId], references: [id])
-  supplierListings   SupplierListing[]
-  orderItems         OrderItem[]
-  bomItems           BillOfMaterialItem[]
-  assignments        OrderAssignment[]
-  reviews            Review[]
-  favorites          Favorite[]
-  supplierOfferItems SupplierOfferItem[]
+  category            Category             @relation(fields: [categoryId], references: [id])
+  supplierListings    SupplierListing[]
+  orderItems          OrderItem[]
+  bomItems            BillOfMaterialItem[]
+  assignments         OrderAssignment[]
+  reviews             Review[]
+  favorites           Favorite[]
+  supplierOfferItems  SupplierOfferItem[]
   exchangeReturnItems ReturnRequestItem[]
 
   @@index([categoryId])
@@ -804,33 +811,150 @@ model OrderAssignment {
 }
 
 // ═══════════════════════════════════════════════════════════════════════
+// SUBORDER SYSTEM (SubOrder-level assignment)
+// ═══════════════════════════════════════════════════════════════════════
+
+enum SubOrderStatus {
+  PENDING_PAYMENT // Waiting for deposit/payment
+  CONFIRMED // Payment confirmed, ready for assignment
+  ASSIGNED // Assigned to a trader (waiting for trader response)
+  ACCEPTED // Trader accepted the SubOrder
+  SHIPPED // Items shipped by trader
+  DELIVERED // Items delivered to customer
+  CASH_RECEIVED // Cash payment received (final status for COD)
+  REJECTED // Trader rejected the SubOrder
+  CANCELLED // SubOrder cancelled (admin or system)
+}
+
+// SubOrder Model - Groups items by trader for assignment
+model SubOrder {
+  id              String         @id @default(uuid())
+  orderId         String
+  traderId        String? // Assigned trader (null until assigned)
+  status          SubOrderStatus @default(PENDING_PAYMENT)
+  total           Float // Total price for this SubOrder
+  internalPrice   Float? // Internal supplier price
+  adminMargin     Float? // Admin margin
+  assignedAt      DateTime? // When assigned to trader
+  acceptedAt      DateTime? // When trader accepted
+  shippedAt       DateTime? // When trader shipped items
+  deliveredAt     DateTime? // When items were delivered to customer
+  cashReceivedAt  DateTime? // When cash payment was received
+  rejectedAt      DateTime? // When trader rejected
+  rejectionCount  Int            @default(0) // Count of rejections for reassignment logic
+  rejectionReason String?        @db.Text // Last rejection reason
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+
+  // Relations
+  order             Order                @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  trader            TraderProfile?       @relation("SubOrderAssignments", fields: [traderId], references: [id])
+  subOrderItems     SubOrderItem[]
+  assignmentHistory SubOrderAssignment[]
+  invoices          Invoice[]
+  deliveryNotes     DeliveryNote[]
+
+  @@index([orderId])
+  @@index([traderId])
+  @@index([status])
+  @@index([orderId, status])
+  @@map("sub_orders")
+}
+
+// SubOrderItem - Links SubOrder to OrderItems (immutable after creation)
+model SubOrderItem {
+  id          String   @id @default(uuid())
+  subOrderId  String
+  orderItemId String   @unique // One-to-one with OrderItem (immutable)
+  createdAt   DateTime @default(now())
+
+  // Relations
+  subOrder  SubOrder  @relation(fields: [subOrderId], references: [id], onDelete: Cascade)
+  orderItem OrderItem @relation(fields: [orderItemId], references: [id], onDelete: Cascade)
+
+  @@index([subOrderId])
+  @@index([orderItemId])
+  @@map("sub_order_items")
+}
+
+// SubOrderAssignment - Tracks assignment history for SubOrders
+model SubOrderAssignment {
+  id              String    @id @default(uuid())
+  subOrderId      String
+  traderId        String
+  supplierScore   Float     @default(0)
+  attemptOrder    Int       @default(1) // 1st, 2nd, 3rd trader attempt
+  status          String    @default("PENDING") // PENDING, ACCEPTED, REJECTED, TIMEOUT
+  assignedAt      DateTime  @default(now())
+  respondedAt     DateTime?
+  timeoutAt       DateTime? // When timeout expires
+  rejectionReason String?   @db.Text
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  // Relations
+  subOrder SubOrder      @relation(fields: [subOrderId], references: [id], onDelete: Cascade)
+  trader   TraderProfile @relation("SubOrderAssignmentHistory", fields: [traderId], references: [id])
+
+  @@index([subOrderId])
+  @@index([traderId])
+  @@index([status])
+  @@index([timeoutAt])
+  @@map("sub_order_assignments")
+}
+
+// Delivery Note Model - For physical delivery documentation
+model DeliveryNote {
+  id                 String    @id @default(uuid())
+  deliveryNoteNumber String    @unique // DN-2025-000001
+  subOrderId         String
+  orderId            String? // Optional reference to parent order
+  items              Json // Array of items (without prices)
+  customerDetails    Json // Customer name, address, phone
+  deliveredAt        DateTime?
+  deliveredBy        String? // traderId who delivered
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  // Relations
+  subOrder SubOrder       @relation(fields: [subOrderId], references: [id], onDelete: Cascade)
+  order    Order?         @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  trader   TraderProfile? @relation(fields: [deliveredBy], references: [id], onDelete: SetNull)
+
+  @@index([subOrderId])
+  @@index([orderId])
+  @@index([deliveredBy])
+  @@map("delivery_notes")
+}
+
+// ═══════════════════════════════════════════════════════════════════════
 // RETURNS AND EXCHANGES SYSTEM
 // ═══════════════════════════════════════════════════════════════════════
 
 model ReturnRequest {
-  id                  String       @id @default(uuid())
-  returnNumber        String       @unique // RET-2025-000001
-  orderId             String
-  traderId            String       // المورد المسؤول
-  userId              String       // العميل
-  returnType          ReturnType   @default(EXCHANGE)
-  status              ReturnStatus @default(REQUESTED)
-  reason              String       @db.Text // سبب المرتجع
-  isShippingError     Boolean      @default(false) // شحن خاطئ
-  notes               String?      @db.Text // ملاحظات المورد
-  requestedAt         DateTime     @default(now())
-  reviewedAt          DateTime?    // تاريخ مراجعة المورد
-  approvedAt          DateTime?   // تاريخ الموافقة
-  completedAt         DateTime?   // تاريخ الإكمال
-  exchangeOrderId     String?     // طلب الاستبدال (إن وُجد)
-  
+  id              String       @id @default(uuid())
+  returnNumber    String       @unique // RET-2025-000001
+  orderId         String
+  traderId        String // المورد المسؤول
+  userId          String // العميل
+  returnType      ReturnType   @default(EXCHANGE)
+  status          ReturnStatus @default(REQUESTED)
+  reason          String       @db.Text // سبب المرتجع
+  isShippingError Boolean      @default(false) // شحن خاطئ
+  notes           String?      @db.Text // ملاحظات المورد
+  requestedAt     DateTime     @default(now())
+  reviewedAt      DateTime? // تاريخ مراجعة المورد
+  approvedAt      DateTime? // تاريخ الموافقة
+  completedAt     DateTime? // تاريخ الإكمال
+  exchangeOrderId String? // طلب الاستبدال (إن وُجد)
+
   // Relations
-  order               Order        @relation(fields: [orderId], references: [id])
-  trader              TraderProfile @relation(fields: [traderId], references: [id])
-  user                User         @relation(fields: [userId], references: [id])
-  exchangeOrder       Order?       @relation("ExchangeOrders", fields: [exchangeOrderId], references: [id])
-  returnItems         ReturnRequestItem[]
-  
+  order         Order               @relation(fields: [orderId], references: [id])
+  trader        TraderProfile       @relation(fields: [traderId], references: [id])
+  user          User                @relation(fields: [userId], references: [id])
+  exchangeOrder Order?              @relation("ExchangeOrders", fields: [exchangeOrderId], references: [id])
+  returnItems   ReturnRequestItem[]
+
   @@index([orderId])
   @@index([traderId])
   @@index([userId])
@@ -840,19 +964,19 @@ model ReturnRequest {
 }
 
 model ReturnRequestItem {
-  id                  String        @id @default(uuid())
-  returnRequestId     String
-  orderItemId         String        // المنتج المراد إرجاعه
-  quantity            Int           // الكمية المراد إرجاعها
-  reason              String?       @db.Text // سبب إرجاع هذا المنتج
-  exchangeItemId     String?       // المنتج البديل (إن وُجد)
-  exchangeQuantity   Int?          // كمية المنتج البديل
-  
+  id               String  @id @default(uuid())
+  returnRequestId  String
+  orderItemId      String // المنتج المراد إرجاعه
+  quantity         Int // الكمية المراد إرجاعها
+  reason           String? @db.Text // سبب إرجاع هذا المنتج
+  exchangeItemId   String? // المنتج البديل (إن وُجد)
+  exchangeQuantity Int? // كمية المنتج البديل
+
   // Relations
-  returnRequest       ReturnRequest @relation(fields: [returnRequestId], references: [id], onDelete: Cascade)
-  orderItem           OrderItem    @relation(fields: [orderItemId], references: [id])
-  exchangeItem        Item?        @relation(fields: [exchangeItemId], references: [id])
-  
+  returnRequest ReturnRequest @relation(fields: [returnRequestId], references: [id], onDelete: Cascade)
+  orderItem     OrderItem     @relation(fields: [orderItemId], references: [id])
+  exchangeItem  Item?         @relation(fields: [exchangeItemId], references: [id])
+
   @@index([returnRequestId])
   @@index([orderItemId])
   @@map("return_request_items")
@@ -969,12 +1093,14 @@ model Invoice {
   invoiceType   String @default("CLIENT") // CLIENT, SUPPLIER_INTERNAL, COMMISSION
 
   // Relations
-  orderId   String
-  order     Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  userId    String?
-  user      User?    @relation(fields: [userId], references: [id])
-  paymentId String?
-  payment   Payment? @relation(fields: [paymentId], references: [id])
+  orderId    String?
+  order      Order?    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  subOrderId String?
+  subOrder   SubOrder? @relation(fields: [subOrderId], references: [id], onDelete: Cascade)
+  userId     String?
+  user       User?     @relation(fields: [userId], references: [id])
+  paymentId  String?
+  payment    Payment?  @relation(fields: [paymentId], references: [id])
 
   // Invoice Amounts
   subtotal      Float
@@ -1008,6 +1134,7 @@ model Invoice {
   updatedAt DateTime @updatedAt
 
   @@index([orderId])
+  @@index([subOrderId])
   @@index([userId])
   @@index([invoiceType])
   @@index([status])

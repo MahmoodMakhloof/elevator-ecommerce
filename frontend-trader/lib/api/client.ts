@@ -190,14 +190,16 @@ class ApiClient {
     return response.data;
   }
 
+  // Deprecated: Traders should not see orders, only SubOrders
   async getOrders() {
-    const response = await this.client.get("/orders");
-    return response.data;
+    console.warn("getOrders() is deprecated for traders. Use getAcceptedSubOrders() instead.");
+    return [];
   }
 
+  // Deprecated: Traders should not see orders, only SubOrders
   async getOrder(id: string) {
-    const response = await this.client.get(`/orders/${id}`);
-    return response.data;
+    console.warn("getOrder() is deprecated for traders. Use getSubOrder() instead.");
+    throw new Error("Traders cannot view orders. Use SubOrders instead.");
   }
 
   async updateOrderStatus(id: string, status: string) {
@@ -384,11 +386,21 @@ class ApiClient {
   }
 
   // Supplier Orders methods (assignment workflow)
+  // Note: getPendingAssignments now uses SubOrders endpoint
   async getPendingAssignments(params?: { page?: number; limit?: number }) {
-    const response = await this.client.get("/supplier/orders/pending", {
-      params,
-    });
-    return response.data;
+    try {
+      const response = await this.client.get("/supplier/orders/pending", {
+        params,
+      });
+      return response.data;
+    } catch (error: any) {
+      // If endpoint returns 500 (e.g., Prisma client not regenerated), return empty array
+      if (error.response?.status === 500) {
+        console.warn("SubOrders endpoint returned 500, returning empty array. Prisma client may need regeneration.");
+        return [];
+      }
+      throw error;
+    }
   }
 
   async getAssignmentHistory(params?: {
@@ -402,19 +414,95 @@ class ApiClient {
     return response.data;
   }
 
-  async acceptAssignment(assignmentId: string) {
-    const response = await this.client.post(
-      `/supplier/orders/${assignmentId}/accept`
-    );
+  // SubOrder methods (new system)
+  async getPendingSubOrders() {
+    // Alias for getPendingAssignments for clarity
+    return this.getPendingAssignments();
+  }
+
+  async getAcceptedSubOrders() {
+    try {
+      const response = await this.client.get("/sub-orders/trader/accepted");
+      return response.data;
+    } catch (error: any) {
+      // If endpoint returns 500, return empty array
+      if (error.response?.status === 500) {
+        console.warn("Accepted SubOrders endpoint returned 500, returning empty array.");
+        return [];
+      }
+      throw error;
+    }
+  }
+
+  async getSubOrder(subOrderId: string) {
+    const response = await this.client.get(`/sub-orders/${subOrderId}`);
     return response.data;
   }
 
-  async rejectAssignment(assignmentId: string, reason?: string) {
-    const response = await this.client.post(
-      `/supplier/orders/${assignmentId}/reject`,
-      { reason }
-    );
+  async acceptSubOrder(subOrderId: string) {
+    const response = await this.client.post(`/sub-orders/${subOrderId}/accept`);
     return response.data;
+  }
+
+  async rejectSubOrder(subOrderId: string, reason: string) {
+    const response = await this.client.post(`/sub-orders/${subOrderId}/reject`, {
+      reason,
+    });
+    return response.data;
+  }
+
+  async updateSubOrderStatus(subOrderId: string, status: "SHIPPED" | "DELIVERED" | "CASH_RECEIVED") {
+    const response = await this.client.patch(`/sub-orders/${subOrderId}/status`, { status });
+    return response.data;
+  }
+
+  async getSubOrderInvoice(subOrderId: string) {
+    const response = await this.client.get(`/sub-orders/${subOrderId}/invoice`);
+    return response.data;
+  }
+
+  async generateSubOrderInvoice(subOrderId: string) {
+    const response = await this.client.post(`/sub-orders/${subOrderId}/invoice/generate`);
+    return response.data;
+  }
+
+  async getSubOrderDeliveryNote(subOrderId: string) {
+    const response = await this.client.get(`/sub-orders/${subOrderId}/delivery-note`);
+    return response.data;
+  }
+
+  async getSubOrderDeliveryNoteHTML(subOrderId: string) {
+    const response = await this.client.get(`/sub-orders/${subOrderId}/delivery-note/html`);
+    return response.data.html || response.data;
+  }
+
+  async generateSubOrderDeliveryNote(subOrderId: string) {
+    const response = await this.client.post(`/sub-orders/${subOrderId}/delivery-note/generate`);
+    return response.data;
+  }
+
+  async confirmCashPaymentForSubOrder(subOrderId: string) {
+    const response = await this.client.post(`/sub-orders/${subOrderId}/confirm-cash-payment`);
+    return response.data;
+  }
+
+  async getInvoiceHTML(invoiceId: string) {
+    const response = await this.client.get(`/invoices/${invoiceId}/html`);
+    return response.data;
+  }
+
+  // Legacy methods (kept for backward compatibility, but use SubOrder methods)
+  async acceptAssignment(assignmentId: string) {
+    // assignmentId is actually subOrderId now
+    return this.acceptSubOrder(assignmentId);
+  }
+
+  async rejectAssignment(assignmentId: string, reason?: string) {
+    // assignmentId is actually subOrderId now
+    if (!reason) {
+      throw new Error("Rejection reason is required");
+    }
+    return this.rejectSubOrder(assignmentId, reason);
   }
 
   // Returns methods

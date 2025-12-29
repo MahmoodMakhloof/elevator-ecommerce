@@ -34,10 +34,10 @@ const navigation = [
     key: "pending-assignments",
   },
   {
-    name: "My Orders",
+    name: "Accepted SubOrders",
     href: "/dashboard/supplier-orders/accepted",
     icon: Package,
-    key: "my-orders",
+    key: "accepted-suborders",
   },
   {
     name: "Returns",

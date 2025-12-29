@@ -26,6 +26,8 @@ import { ClientItemsModule } from "./client-items/client-items.module";
 import { InternalModule } from "./internal/internal.module";
 import { ServicesModule } from "./services/services.module";
 import { SupplierOrdersModule } from "./supplier-orders/supplier-orders.module";
+import { SubOrdersModule } from "./sub-orders/sub-orders.module";
+import { DeliveryNotesModule } from "./delivery-notes/delivery-notes.module";
 import { CmsModule } from "./cms/cms.module";
 import { AdminModule } from "./admin/admin.module";
 import { ReturnsModule } from "./returns/returns.module";
@@ -69,6 +71,8 @@ import { HealthModule } from "./health/health.module";
     InternalModule,
     ServicesModule,
     SupplierOrdersModule,
+    SubOrdersModule,
+    DeliveryNotesModule,
     CmsModule,
     AdminModule,
     ReturnsModule,
