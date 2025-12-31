@@ -674,11 +674,45 @@ export default function OrderDetailsPage() {
                       <p className="text-sm font-medium mb-2">Assignment History:</p>
                       <div className="space-y-2">
                         {subOrder.assignmentHistory.map((hist: any, idx: number) => (
-                          <div key={idx} className="text-xs text-muted-foreground flex justify-between items-center">
-                            <span>{hist.trader?.user?.name || "Unknown"} - {hist.status}</span>
-                            <span>{new Date(hist.assignedAt).toLocaleDateString()}</span>
+                          <div key={idx} className="text-xs border rounded p-2 bg-muted/30">
+                            <div className="flex justify-between items-start mb-1">
+                              <div className="flex items-center gap-2">
+                                <span className="font-medium">{hist.trader?.user?.name || "Unknown"}</span>
+                                <Badge 
+                                  variant={
+                                    hist.status === "ACCEPTED" ? "default" :
+                                    hist.status === "REJECTED" ? "destructive" :
+                                    hist.status === "TIMEOUT" ? "destructive" :
+                                    "secondary"
+                                  }
+                                  className="text-xs"
+                                >
+                                  {hist.status}
+                                </Badge>
+                                {hist.attemptOrder > 1 && (
+                                  <Badge variant="outline" className="text-xs">
+                                    Attempt #{hist.attemptOrder}
+                                  </Badge>
+                                )}
+                              </div>
+                              <span className="text-muted-foreground">
+                                {new Date(hist.assignedAt).toLocaleString()}
+                              </span>
+                            </div>
+                            {hist.supplierScore && (
+                              <p className="text-xs text-muted-foreground">
+                                Score: {hist.supplierScore.toFixed(2)}
+                              </p>
+                            )}
                             {hist.rejectionReason && (
-                              <span className="text-red-600 ml-2">({hist.rejectionReason})</span>
+                              <p className="text-xs text-red-600 mt-1">
+                                Reason: {hist.rejectionReason}
+                              </p>
+                            )}
+                            {hist.respondedAt && (
+                              <p className="text-xs text-muted-foreground mt-1">
+                                Responded: {new Date(hist.respondedAt).toLocaleString()}
+                              </p>
                             )}
                           </div>
                         ))}

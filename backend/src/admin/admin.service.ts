@@ -511,18 +511,25 @@ export class AdminService {
 
   /**
    * Update multiple system settings at once
+   * Creates settings if they don't exist (upsert)
    */
   async updateSystemSettings(
     settings: Array<{ key: string; value: string }>,
     adminUserId: string
   ) {
     const updates = settings.map((setting) =>
-      this.prisma.systemSetting.update({
+      this.prisma.systemSetting.upsert({
         where: { key: setting.key },
-        data: {
+        update: {
           value: setting.value,
           updatedBy: adminUserId,
           updatedAt: new Date(),
+        },
+        create: {
+          key: setting.key,
+          value: setting.value,
+          updatedBy: adminUserId,
+          category: this.getCategoryForKey(setting.key),
         },
       })
     );
@@ -530,5 +537,21 @@ export class AdminService {
     await Promise.all(updates);
 
     return this.getSystemSettings();
+  }
+
+  /**
+   * Determine category for a setting key
+   */
+  private getCategoryForKey(key: string): string {
+    if (key.includes("assignment") || key.includes("order_assignment")) {
+      return "orders";
+    }
+    if (key.includes("commission") || key.includes("pricing")) {
+      return "pricing";
+    }
+    if (key.includes("supplier") || key.includes("timeout")) {
+      return "orders";
+    }
+    return "general";
   }
 }
