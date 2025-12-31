@@ -143,7 +143,7 @@ export default function ReturnsPage() {
                     <CardTitle>مرتجع #{returnRequest.returnNumber}</CardTitle>
                     {isSplit && (
                       <Badge variant="outline" className="text-xs">
-                        {returnRequest.splitCount} مورد
+                        {returnRequest.splitCount} طلب فرعي
                       </Badge>
                     )}
                   </div>
@@ -170,10 +170,10 @@ export default function ReturnsPage() {
                       </p>
                       {isSplit && returnRequest.splitReturns && (
                         <div className="mt-2 space-y-1">
-                          <p className="text-xs font-medium">حالة الموردين:</p>
-                          {returnRequest.splitReturns.map((split: any) => (
+                          <p className="text-xs font-medium">حالة الطلبات الفرعية:</p>
+                          {returnRequest.splitReturns.map((split: any, index: number) => (
                             <p key={split.id} className="text-xs">
-                              • {split.traderName}: {getStatusBadge(split.status).label}
+                              • طلب فرعي #{index + 1} ({split.returnNumber}): {getStatusBadge(split.status).label}
                             </p>
                           ))}
                         </div>

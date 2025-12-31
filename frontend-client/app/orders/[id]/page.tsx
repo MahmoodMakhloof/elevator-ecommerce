@@ -361,7 +361,7 @@ export default function OrderDetailsPage() {
                           </span>
                           {isSplit && (
                             <Badge variant="outline" className="text-xs">
-                              {returnRequest.splitCount} traders
+                              {returnRequest.splitCount} sub-requests
                             </Badge>
                           )}
                         </div>
@@ -375,9 +375,9 @@ export default function OrderDetailsPage() {
                         )}
                         {isSplit && returnRequest.splitReturns && (
                           <div className="mt-2 space-y-1">
-                            {returnRequest.splitReturns.map((split: any) => (
+                            {returnRequest.splitReturns.map((split: any, index: number) => (
                               <p key={split.id} className="text-xs text-muted-foreground">
-                                • {split.traderName}: {getStatusLabel(split.status)}
+                                • Sub-request #{index + 1} ({split.returnNumber}): {getStatusLabel(split.status)}
                               </p>
                             ))}
                           </div>

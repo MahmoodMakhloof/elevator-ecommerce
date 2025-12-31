@@ -89,7 +89,7 @@ export default function ReturnDetailsPage() {
               حالة المرتجع
               {isSplit && (
                 <Badge variant="outline" className="ml-2 text-xs">
-                  {returnRequest.splitCount} مورد
+                  {returnRequest.splitCount} طلب فرعي
                 </Badge>
               )}
             </CardTitle>
@@ -162,7 +162,7 @@ export default function ReturnDetailsPage() {
       {returnRequest.notes && (
         <Card>
           <CardHeader>
-            <CardTitle>ملاحظات المورد</CardTitle>
+            <CardTitle>ملاحظات</CardTitle>
           </CardHeader>
           <CardContent>
             <p className="text-sm">{returnRequest.notes}</p>
@@ -173,11 +173,11 @@ export default function ReturnDetailsPage() {
       {isSplit && returnRequest.splitReturns && (
         <Card>
           <CardHeader>
-            <CardTitle>تفاصيل الموردين</CardTitle>
+            <CardTitle>تفاصيل الطلبات الفرعية</CardTitle>
           </CardHeader>
           <CardContent>
             <div className="space-y-4">
-              {returnRequest.splitReturns.map((split: any) => {
+              {returnRequest.splitReturns.map((split: any, index: number) => {
                 const splitStatusBadge = getStatusBadge(split.status);
                 return (
                   <div
@@ -186,7 +186,7 @@ export default function ReturnDetailsPage() {
                   >
                     <div className="flex items-center justify-between">
                       <div>
-                        <p className="font-medium">{split.traderName}</p>
+                        <p className="font-medium">طلب فرعي #{index + 1}</p>
                         <p className="text-xs text-muted-foreground">
                           رقم المرتجع: {split.returnNumber}
                         </p>
