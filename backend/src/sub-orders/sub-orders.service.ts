@@ -1949,6 +1949,12 @@ export class SubOrdersService {
     rejectedTraderId: string,
     orderId: string
   ): Promise<void> {
+    // Check assignment mode at the start of the function
+    const assignmentModeSetting = await this.prisma.systemSetting.findUnique({
+      where: { key: "order_assignment_mode" },
+    });
+    const assignmentMode = assignmentModeSetting?.value || "automatic";
+
     // Get items from rejected SubOrder
     const rejectedSubOrder = await this.prisma.subOrder.findUnique({
       where: { id: rejectedSubOrderId },
@@ -2082,8 +2088,19 @@ export class SubOrdersService {
       `Created new SubOrder ${newSubOrder.id} for order ${orderId} with ${bestTrader.orderItemIds.length} items from rejected SubOrder ${rejectedSubOrderId} (trader: ${bestTrader.traderId})`
     );
 
-    // Assign immediately
-    await this.assignSubOrderToTrader(newSubOrder.id, bestTrader.traderId, "automatic");
+    // Only assign automatically if mode is automatic
+    if (assignmentMode === "automatic") {
+      // Assign immediately in automatic mode
+      await this.assignSubOrderToTrader(newSubOrder.id, bestTrader.traderId, "automatic");
+      this.logger.log(
+        `Automatically assigned SubOrder ${newSubOrder.id} to trader ${bestTrader.traderId} (automatic mode)`
+      );
+    } else {
+      // In manual mode, leave SubOrder in CONFIRMED status for admin to assign manually
+      this.logger.log(
+        `SubOrder ${newSubOrder.id} created in CONFIRMED status. Waiting for manual assignment (manual mode)`
+      );
+    }
 
     // Check if there are remaining items from the rejected SubOrder that weren't assigned
     const assignedItemIds = new Set(bestTrader.orderItemIds);
@@ -2167,7 +2184,19 @@ export class SubOrdersService {
           `Created additional SubOrder ${remainingSubOrder.id} for ${remainingTrader.orderItemIds.length} remaining items from rejected SubOrder ${rejectedSubOrderId} (trader: ${remainingTrader.traderId})`
         );
 
-        await this.assignSubOrderToTrader(remainingSubOrder.id, remainingTrader.traderId, "automatic");
+        // Check assignment mode - only assign automatically if mode is automatic
+        if (assignmentMode === "automatic") {
+          // Assign immediately in automatic mode
+          await this.assignSubOrderToTrader(remainingSubOrder.id, remainingTrader.traderId, "automatic");
+          this.logger.log(
+            `Automatically assigned SubOrder ${remainingSubOrder.id} to trader ${remainingTrader.traderId} (automatic mode)`
+          );
+        } else {
+          // In manual mode, leave SubOrder in CONFIRMED status for admin to assign manually
+          this.logger.log(
+            `SubOrder ${remainingSubOrder.id} created in CONFIRMED status. Waiting for manual assignment (manual mode)`
+          );
+        }
       } else {
         this.logger.warn(
           `No trader found for ${remainingItems.length} remaining items from rejected SubOrder ${rejectedSubOrderId}. These items remain in the rejected SubOrder.`
@@ -2293,10 +2322,26 @@ export class SubOrdersService {
       `Created SubOrder ${subOrder.id} for order ${orderId} with ${bestTrader.orderItemIds.length} remaining items (trader: ${bestTrader.traderId})`
     );
 
-    // Assign immediately
-    await this.assignSubOrderToTrader(subOrder.id, bestTrader.traderId, "automatic");
+    // Check assignment mode - only assign automatically if mode is automatic
+    const assignmentModeSetting = await this.prisma.systemSetting.findUnique({
+      where: { key: "order_assignment_mode" },
+    });
+    const assignmentMode = assignmentModeSetting?.value || "automatic";
 
-    // Recursively assign any remaining items
+    if (assignmentMode === "automatic") {
+      // Assign immediately in automatic mode
+      await this.assignSubOrderToTrader(subOrder.id, bestTrader.traderId, "automatic");
+      this.logger.log(
+        `Automatically assigned SubOrder ${subOrder.id} to trader ${bestTrader.traderId} (automatic mode)`
+      );
+    } else {
+      // In manual mode, leave SubOrder in CONFIRMED status for admin to assign manually
+      this.logger.log(
+        `SubOrder ${subOrder.id} created in CONFIRMED status. Waiting for manual assignment (manual mode)`
+      );
+    }
+
+    // Recursively assign any remaining items (will respect assignment mode)
     await this.assignRemainingItems(orderId);
   }
 }

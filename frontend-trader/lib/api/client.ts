@@ -1,6 +1,5 @@
 import axios, { AxiosError, AxiosInstance } from "axios";
 import { ApiError } from "../types/index";
-import https from "https";
 
 // Use server-side API_URL for SSR, fallback to client-side NEXT_PUBLIC_API_URL
 const API_URL =
@@ -12,17 +11,27 @@ class ApiClient {
   private client: AxiosInstance;
 
   constructor() {
-    // Create https agent that accepts self-signed certificates
-    const httpsAgent = new https.Agent({
-      rejectUnauthorized: false,
-    });
+    // Only create https agent in Node.js environment (server-side)
+    let httpsAgent = undefined;
+    if (typeof window === "undefined") {
+      // Server-side only: import and use https module
+      try {
+        const https = require("https");
+        httpsAgent = new https.Agent({
+          rejectUnauthorized: false,
+        });
+      } catch (error) {
+        // https module not available, continue without it
+        console.warn("https module not available, continuing without httpsAgent");
+      }
+    }
 
     this.client = axios.create({
       baseURL: API_URL,
       headers: {
         "Content-Type": "application/json",
       },
-      httpsAgent,
+      ...(httpsAgent && { httpsAgent }),
     });
 
     this.client.interceptors.request.use(
