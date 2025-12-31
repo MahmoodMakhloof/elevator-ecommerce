@@ -305,14 +305,23 @@ export default function OrderDetailsPage() {
             ) : (
               <div className="space-y-3">
                 {returns.map((returnRequest) => {
+                  // Use aggregateStatus if available, otherwise use status
+                  const displayStatus = returnRequest.aggregateStatus || returnRequest.status;
+                  const isSplit = returnRequest.splitCount && returnRequest.splitCount > 1;
+                  
                   const getStatusColor = (status: string) => {
                     switch (status) {
                       case "APPROVED":
                       case "COMPLETED":
                         return "bg-green-500 hover:bg-green-600 text-white";
+                      case "PARTIALLY_APPROVED":
+                      case "PARTIALLY_COMPLETED":
+                        return "bg-green-400 hover:bg-green-500 text-white";
                       case "REJECTED":
                       case "CANCELLED":
                         return "bg-red-500 hover:bg-red-600 text-white";
+                      case "PARTIALLY_REJECTED":
+                        return "bg-red-400 hover:bg-red-500 text-white";
                       case "UNDER_REVIEW":
                       case "PROCESSING":
                         return "bg-blue-500 hover:bg-blue-600 text-white";
@@ -330,6 +339,9 @@ export default function OrderDetailsPage() {
                       PROCESSING: "Processing",
                       COMPLETED: "Completed",
                       CANCELLED: "Cancelled",
+                      PARTIALLY_APPROVED: "Partially Approved",
+                      PARTIALLY_REJECTED: "Partially Rejected",
+                      PARTIALLY_COMPLETED: "Partially Completed",
                     };
                     return labels[status] || status;
                   };
@@ -341,12 +353,17 @@ export default function OrderDetailsPage() {
                     >
                       <div className="flex-1">
                         <div className="flex items-center gap-3 mb-2">
-                          <Badge className={getStatusColor(returnRequest.status)}>
-                            {getStatusLabel(returnRequest.status)}
+                          <Badge className={getStatusColor(displayStatus)}>
+                            {getStatusLabel(displayStatus)}
                           </Badge>
                           <span className="text-sm font-medium">
                             {returnRequest.returnNumber}
                           </span>
+                          {isSplit && (
+                            <Badge variant="outline" className="text-xs">
+                              {returnRequest.splitCount} traders
+                            </Badge>
+                          )}
                         </div>
                         <p className="text-sm text-muted-foreground">
                           Requested: {formatDate(returnRequest.requestedAt)}
@@ -355,6 +372,15 @@ export default function OrderDetailsPage() {
                           <p className="text-sm text-muted-foreground mt-1 line-clamp-1">
                             {returnRequest.reason}
                           </p>
+                        )}
+                        {isSplit && returnRequest.splitReturns && (
+                          <div className="mt-2 space-y-1">
+                            {returnRequest.splitReturns.map((split: any) => (
+                              <p key={split.id} className="text-xs text-muted-foreground">
+                                • {split.traderName}: {getStatusLabel(split.status)}
+                              </p>
+                            ))}
+                          </div>
                         )}
                       </div>
                       <Button variant="ghost" asChild>

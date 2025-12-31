@@ -48,15 +48,101 @@ export class ReturnsService {
   }
 
   /**
+   * Calculate aggregate status from a group of returns
+   */
+  private calculateAggregateStatus(returns: any[]): any {
+    if (returns.length === 0) return "REQUESTED";
+
+    const statusCounts = returns.reduce((acc, r) => {
+      acc[r.status] = (acc[r.status] || 0) + 1;
+      return acc;
+    }, {} as Record<string, number>);
+
+    const total = returns.length;
+
+    // Check if all are CANCELLED
+    if (statusCounts["CANCELLED"] === total) return "CANCELLED";
+
+    // Check if all are COMPLETED
+    if (statusCounts["COMPLETED"] === total) return "COMPLETED";
+
+    // Check if any is PROCESSING
+    if (statusCounts["PROCESSING"] > 0) return "PROCESSING";
+
+    // Check if partially completed
+    if (statusCounts["COMPLETED"] > 0 && statusCounts["COMPLETED"] < total) {
+      return "PARTIALLY_COMPLETED";
+    }
+
+    // Check if all are REJECTED
+    if (statusCounts["REJECTED"] === total) return "REJECTED";
+
+    // Check if partially rejected
+    if (statusCounts["REJECTED"] > 0 && statusCounts["REJECTED"] < total) {
+      return "PARTIALLY_REJECTED";
+    }
+
+    // Check if all are APPROVED
+    if (statusCounts["APPROVED"] === total) return "APPROVED";
+
+    // Check if partially approved
+    if (statusCounts["APPROVED"] > 0 && statusCounts["APPROVED"] < total) {
+      return "PARTIALLY_APPROVED";
+    }
+
+    // Check if any is UNDER_REVIEW
+    if (statusCounts["UNDER_REVIEW"] > 0) return "UNDER_REVIEW";
+
+    // Default to REQUESTED if all are REQUESTED
+    if (statusCounts["REQUESTED"] === total) return "REQUESTED";
+
+    // Fallback
+    return "REQUESTED";
+  }
+
+  /**
    * Create return request
    */
   async createReturnRequest(userId: string, dto: CreateReturnDto) {
-    // Get order with items
+    // Get order with items, subOrders, and subOrderItems
     const order = await this.prisma.order.findUnique({
       where: { id: dto.orderId },
       include: {
         orderItems: {
-          include: { item: true },
+          include: { 
+            item: true,
+            subOrderItem: {
+              include: {
+                subOrder: {
+                  include: {
+                    trader: {
+                      include: {
+                        user: {
+                          select: { id: true, name: true, email: true },
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+        subOrders: {
+          include: {
+            subOrderItems: {
+              include: {
+                orderItem: true,
+              },
+            },
+            trader: {
+              include: {
+                user: {
+                  select: { id: true, name: true, email: true },
+                },
+              },
+            },
+          },
         },
         user: true,
         trader: true,
@@ -89,15 +175,42 @@ export class ReturnsService {
       );
     }
 
-    // Verify trader exists
-    if (!order.traderId) {
-      throw new BadRequestException("Order has no assigned trader");
+    // Verify order has subOrders
+    if (!(order as any).subOrders || (order as any).subOrders.length === 0) {
+      throw new BadRequestException("Order has no subOrders. Cannot process return.");
     }
 
-    // Validate return items
-    const returnItemsData = [];
+    // Validate return items and map to subOrders
+    const orderItemToSubOrderMap = new Map<string, { subOrder: any; traderId: string }>();
+
+    // Build map of orderItem -> subOrder
+    for (const subOrder of (order as any).subOrders) {
+      for (const subOrderItem of subOrder.subOrderItems) {
+        orderItemToSubOrderMap.set(subOrderItem.orderItemId, {
+          subOrder,
+          traderId: subOrder.traderId || subOrder.trader?.id,
+        });
+      }
+    }
+
+    // Validate return items and group by trader
+    const traderReturnItemsMap = new Map<
+      string,
+      {
+        traderId: string;
+        trader: any;
+        returnItems: Array<{
+          orderItemId: string;
+          quantity: number;
+          reason?: string;
+          exchangeItemId?: string;
+          exchangeQuantity?: number;
+        }>;
+      }
+    >();
+
     for (const item of dto.items) {
-      const orderItem = order.orderItems.find((oi) => oi.id === item.orderItemId);
+      const orderItem = (order as any).orderItems.find((oi: any) => oi.id === item.orderItemId);
       if (!orderItem) {
         throw new BadRequestException(
           `Order item ${item.orderItemId} not found in order`
@@ -106,7 +219,15 @@ export class ReturnsService {
 
       if (item.quantity > orderItem.quantity) {
         throw new BadRequestException(
-          `Return quantity (${item.quantity}) exceeds purchased quantity (${orderItem.quantity}) for item ${orderItem.item?.name || item.orderItemId}`
+          `Return quantity (${item.quantity}) exceeds purchased quantity (${orderItem.quantity}) for item ${orderItem.items?.name || item.orderItemId}`
+        );
+      }
+
+      // Find which SubOrder this orderItem belongs to
+      const subOrderInfo = orderItemToSubOrderMap.get(item.orderItemId);
+      if (!subOrderInfo || !subOrderInfo.traderId) {
+        throw new BadRequestException(
+          `Order item ${item.orderItemId} is not associated with any SubOrder or trader`
         );
       }
 
@@ -117,7 +238,16 @@ export class ReturnsService {
         );
       }
 
-      returnItemsData.push({
+      // Group by trader
+      if (!traderReturnItemsMap.has(subOrderInfo.traderId)) {
+        traderReturnItemsMap.set(subOrderInfo.traderId, {
+          traderId: subOrderInfo.traderId,
+          trader: subOrderInfo.subOrder.trader,
+          returnItems: [],
+        });
+      }
+
+      traderReturnItemsMap.get(subOrderInfo.traderId)!.returnItems.push({
         orderItemId: item.orderItemId,
         quantity: item.quantity,
         reason: item.reason || dto.reason,
@@ -126,80 +256,122 @@ export class ReturnsService {
       });
     }
 
+    if (traderReturnItemsMap.size === 0) {
+      throw new BadRequestException("No valid return items found");
+    }
+
     // Determine return type
     const returnType = dto.isShippingError
       ? ReturnType.REFUND_ONLY
       : ReturnType.EXCHANGE;
 
-    // Generate return number
-    const returnNumber = await this.generateReturnNumber();
+    // Generate returnGroupId (UUID for grouping all split returns)
+    const returnGroupId = require("crypto").randomUUID();
 
-    // Create return request
-    const returnRequest = await this.prisma.returnRequest.create({
-      data: {
-        returnNumber,
-        orderId: dto.orderId,
-        traderId: order.traderId!,
-        userId,
-        returnType,
-        status: ReturnStatus.REQUESTED,
-        reason: dto.reason,
-        isShippingError: dto.isShippingError || false,
-        returnItems: {
-          create: returnItemsData,
-        },
-      },
-      include: {
-        order: {
-          include: {
-            orderItems: {
-              include: { item: true },
-            },
-          },
-        },
-        returnItems: {
-          include: {
-            orderItem: {
-              include: { item: true },
-            },
-            exchangeItem: true,
-          },
-        },
-        trader: {
-          include: {
-            user: {
-              select: { id: true, name: true, email: true },
-            },
-          },
-        },
-        user: {
-          select: { id: true, name: true, email: true },
-        },
-      },
-    });
+    // Create return requests for each trader
+    const createdReturns = [];
+    const tradersToNotify = new Set<string>();
 
-    // Send notification to trader
-    try {
-      await this.notificationsService.create({
-        traderId: order.traderId!,
-        type: "RETURN_REQUESTED",
-        title: "طلب مرتجع جديد",
-        message: `طلب مرتجع جديد ${returnNumber} للطلب ${order.orderNumber}`,
-        link: `/dashboard/returns/${returnRequest.id}`,
-        metadata: {
-          returnId: returnRequest.id,
-          orderId: order.id,
+    for (const [traderId, traderData] of traderReturnItemsMap.entries()) {
+      // Generate unique return number for each split return
+      const returnNumber = await this.generateReturnNumber();
+
+      const returnRequest = await this.prisma.returnRequest.create({
+        data: {
+          returnNumber,
+          orderId: dto.orderId,
+          traderId,
+          userId,
+          returnType,
+          status: ReturnStatus.REQUESTED,
+          reason: dto.reason,
+          isShippingError: dto.isShippingError || false,
+          returnGroupId, // Link all split returns together
+          returnItems: {
+            create: traderData.returnItems,
+          },
+        },
+        include: {
+          order: {
+            include: {
+              orderItems: {
+                include: { item: true },
+              },
+            },
+          },
+          returnItems: {
+            include: {
+              orderItem: {
+                include: { item: true },
+              },
+              exchangeItem: true,
+            },
+          },
+          trader: {
+            include: {
+              user: {
+                select: { id: true, name: true, email: true },
+              },
+            },
+          },
+          user: {
+            select: { id: true, name: true, email: true },
+          },
         },
       });
-    } catch (error) {
-      this.logger.error("Failed to send notification to trader:", error);
+
+      createdReturns.push(returnRequest);
+      tradersToNotify.add(traderId);
+
+      // Send notification to trader
+      try {
+        await this.notificationsService.create({
+          traderId,
+          type: "RETURN_REQUESTED",
+          title: "طلب مرتجع جديد",
+          message: `طلب مرتجع جديد ${returnNumber} للطلب ${order.orderNumber}`,
+          link: `/dashboard/returns/${returnRequest.id}`,
+          metadata: {
+            returnId: returnRequest.id,
+            orderId: order.id,
+          },
+        });
+      } catch (error) {
+        this.logger.error(`Failed to send notification to trader ${traderId}:`, error);
+      }
     }
 
+    // Calculate aggregate status
+    const aggregateStatus = this.calculateAggregateStatus(createdReturns);
+
+    // Prepare aggregated response (return the first return with additional info)
+    const primaryReturn = createdReturns[0];
+    const aggregatedResponse = {
+      ...primaryReturn,
+      aggregateStatus,
+      returnGroupId,
+      splitCount: createdReturns.length,
+      splitReturns: createdReturns.map((r) => ({
+        id: r.id,
+        returnNumber: r.returnNumber,
+        traderId: r.traderId,
+        traderName: r.trader?.user?.name || r.trader?.companyName || "Unknown",
+        status: r.status,
+        returnItems: r.returnItems,
+        notes: r.notes,
+        reviewedAt: r.reviewedAt,
+        approvedAt: r.approvedAt,
+        completedAt: r.completedAt,
+      })),
+      // Combine all returnItems from all split returns
+      returnItems: createdReturns.flatMap((r) => r.returnItems),
+    };
+
     this.logger.log(
-      `Return request created: ${returnNumber} for order ${order.orderNumber}`
+      `Return request(s) created: ${createdReturns.length} return(s) for order ${order.orderNumber} (group: ${returnGroupId})`
     );
 
-    return returnRequest;
+    return aggregatedResponse;
   }
 
   /**
@@ -257,7 +429,7 @@ export class ReturnsService {
   }
 
   /**
-   * Get all returns (Admin)
+   * Get all returns (Admin) - aggregated by returnGroupId
    */
   async getAllReturns(filters?: {
     status?: ReturnStatus;
@@ -282,7 +454,7 @@ export class ReturnsService {
       }
     }
 
-    return this.prisma.returnRequest.findMany({
+    const allReturns = await this.prisma.returnRequest.findMany({
       where,
       include: {
         order: {
@@ -323,6 +495,66 @@ export class ReturnsService {
       },
       orderBy: { requestedAt: "desc" },
     });
+
+    // Group returns by returnGroupId
+    const groupedReturns = new Map<string, any[]>();
+    const ungroupedReturns: any[] = [];
+
+    for (const returnRequest of allReturns) {
+      if (returnRequest.returnGroupId) {
+        if (!groupedReturns.has(returnRequest.returnGroupId)) {
+          groupedReturns.set(returnRequest.returnGroupId, []);
+        }
+        groupedReturns.get(returnRequest.returnGroupId)!.push(returnRequest);
+      } else {
+        ungroupedReturns.push(returnRequest);
+      }
+    }
+
+    // Build aggregated response
+    const aggregatedReturns: any[] = [];
+
+    // Process grouped returns (create aggregated view)
+    for (const [groupId, groupReturns] of groupedReturns.entries()) {
+      // Sort by requestedAt to get the first one as primary
+      groupReturns.sort((a, b) => 
+        new Date(a.requestedAt).getTime() - new Date(b.requestedAt).getTime()
+      );
+
+      const primaryReturn = groupReturns[0];
+      const aggregateStatus = this.calculateAggregateStatus(groupReturns);
+
+      aggregatedReturns.push({
+        ...primaryReturn,
+        aggregateStatus,
+        returnGroupId: groupId,
+        splitCount: groupReturns.length,
+        splitReturns: groupReturns.map((r) => ({
+          id: r.id,
+          returnNumber: r.returnNumber,
+          traderId: r.traderId,
+          traderName: r.trader?.user?.name || r.trader?.companyName || "Unknown",
+          status: r.status,
+          returnItems: r.returnItems,
+          notes: r.notes,
+          reviewedAt: r.reviewedAt,
+          approvedAt: r.approvedAt,
+          completedAt: r.completedAt,
+        })),
+        // Combine all returnItems from all split returns
+        returnItems: groupReturns.flatMap((r) => r.returnItems),
+      });
+    }
+
+    // Add ungrouped returns (standalone returns)
+    aggregatedReturns.push(...ungroupedReturns);
+
+    // Sort by requestedAt descending
+    aggregatedReturns.sort((a, b) => 
+      new Date(b.requestedAt).getTime() - new Date(a.requestedAt).getTime()
+    );
+
+    return aggregatedReturns;
   }
 
   /**
@@ -345,18 +577,18 @@ export class ReturnsService {
           lte: endDate,
         },
       },
-      include: {
-        trader: {
-          include: {
-            user: {
-              select: { name: true },
+        include: {
+          trader: {
+            include: {
+              user: {
+                select: { name: true },
+              },
             },
           },
+          order: {
+            select: { total: true },
+          },
         },
-        order: {
-          select: { total: true },
-        },
-      },
     });
 
     // Calculate statistics
@@ -563,6 +795,46 @@ export class ReturnsService {
       },
     });
 
+    // If this return is part of a group, get all returns in the group and calculate aggregate status
+    let aggregateStatus = updatedReturn.status;
+    let splitReturns = null;
+    
+    if (updatedReturn.returnGroupId) {
+      const groupReturns = await this.prisma.returnRequest.findMany({
+        where: { returnGroupId: updatedReturn.returnGroupId },
+        include: {
+          trader: {
+            include: {
+              user: {
+                select: { id: true, name: true, email: true },
+              },
+            },
+          },
+          returnItems: {
+            include: {
+              orderItem: {
+                include: { item: true },
+              },
+            },
+          },
+        },
+      });
+
+      aggregateStatus = this.calculateAggregateStatus(groupReturns) as any;
+      splitReturns = groupReturns.map((r) => ({
+        id: r.id,
+        returnNumber: r.returnNumber,
+        traderId: r.traderId,
+        traderName: r.trader?.user?.name || r.trader?.companyName || "Unknown",
+        status: r.status,
+        returnItems: r.returnItems,
+        notes: r.notes,
+        reviewedAt: r.reviewedAt,
+        approvedAt: r.approvedAt,
+        completedAt: r.completedAt,
+      }));
+    }
+
     // Send notification to customer
     try {
       const statusMessages = {
@@ -591,6 +863,16 @@ export class ReturnsService {
       `Return ${returnRequest.returnNumber} status updated to ${dto.status} by trader ${traderId}`
     );
 
+    // Return updated return with aggregate info if part of a group
+    if (updatedReturn.returnGroupId && splitReturns) {
+      return {
+        ...updatedReturn,
+        aggregateStatus,
+        splitCount: splitReturns.length,
+        splitReturns,
+      };
+    }
+
     return updatedReturn;
   }
 
@@ -601,10 +883,10 @@ export class ReturnsService {
    */
 
   /**
-   * Get customer returns
+   * Get customer returns (aggregated by returnGroupId)
    */
   async getCustomerReturns(userId: string) {
-    return this.prisma.returnRequest.findMany({
+    const allReturns = await this.prisma.returnRequest.findMany({
       where: { userId },
       include: {
         order: {
@@ -639,6 +921,66 @@ export class ReturnsService {
       },
       orderBy: { requestedAt: "desc" },
     });
+
+    // Group returns by returnGroupId
+    const groupedReturns = new Map<string, any[]>();
+    const ungroupedReturns: any[] = [];
+
+    for (const returnRequest of allReturns) {
+      if (returnRequest.returnGroupId) {
+        if (!groupedReturns.has(returnRequest.returnGroupId)) {
+          groupedReturns.set(returnRequest.returnGroupId, []);
+        }
+        groupedReturns.get(returnRequest.returnGroupId)!.push(returnRequest);
+      } else {
+        ungroupedReturns.push(returnRequest);
+      }
+    }
+
+    // Build aggregated response
+    const aggregatedReturns: any[] = [];
+
+    // Process grouped returns (create aggregated view)
+    for (const [groupId, groupReturns] of groupedReturns.entries()) {
+      // Sort by requestedAt to get the first one as primary
+      groupReturns.sort((a, b) => 
+        new Date(a.requestedAt).getTime() - new Date(b.requestedAt).getTime()
+      );
+
+      const primaryReturn = groupReturns[0];
+      const aggregateStatus = this.calculateAggregateStatus(groupReturns);
+
+      aggregatedReturns.push({
+        ...primaryReturn,
+        aggregateStatus,
+        returnGroupId: groupId,
+        splitCount: groupReturns.length,
+        splitReturns: groupReturns.map((r) => ({
+          id: r.id,
+          returnNumber: r.returnNumber,
+          traderId: r.traderId,
+          traderName: r.trader?.user?.name || r.trader?.companyName || "Unknown",
+          status: r.status,
+          returnItems: r.returnItems,
+          notes: r.notes,
+          reviewedAt: r.reviewedAt,
+          approvedAt: r.approvedAt,
+          completedAt: r.completedAt,
+        })),
+        // Combine all returnItems from all split returns
+        returnItems: groupReturns.flatMap((r) => r.returnItems),
+      });
+    }
+
+    // Add ungrouped returns (standalone returns)
+    aggregatedReturns.push(...ungroupedReturns);
+
+    // Sort by requestedAt descending
+    aggregatedReturns.sort((a, b) => 
+      new Date(b.requestedAt).getTime() - new Date(a.requestedAt).getTime()
+    );
+
+    return aggregatedReturns;
   }
 
   /**
@@ -693,7 +1035,7 @@ export class ReturnsService {
     // Verify access (user can only see their own returns, unless admin)
     if (userId && returnRequest.userId !== userId) {
       // Check if user is admin or trader
-      const user = await this.prisma.user.findUnique({
+        const user = await this.prisma.user.findUnique({
         where: { id: userId },
         select: { role: true },
       });
@@ -712,14 +1054,61 @@ export class ReturnsService {
       }
     }
 
+    // If this return is part of a group, get all returns in the group
+    if (returnRequest.returnGroupId) {
+      const groupReturns = await this.prisma.returnRequest.findMany({
+        where: { returnGroupId: returnRequest.returnGroupId },
+        include: {
+          trader: {
+            include: {
+              user: {
+                select: { id: true, name: true, email: true },
+              },
+            },
+          },
+          returnItems: {
+            include: {
+              orderItem: {
+                include: { item: true },
+              },
+              exchangeItem: true,
+            },
+          },
+        },
+      });
+
+      const aggregateStatus = this.calculateAggregateStatus(groupReturns);
+
+      return {
+        ...returnRequest,
+        aggregateStatus,
+        returnGroupId: returnRequest.returnGroupId,
+        splitCount: groupReturns.length,
+        splitReturns: groupReturns.map((r) => ({
+          id: r.id,
+          returnNumber: r.returnNumber,
+          traderId: r.traderId,
+          traderName: r.trader?.user?.name || r.trader?.companyName || "Unknown",
+          status: r.status,
+          returnItems: r.returnItems,
+          notes: r.notes,
+          reviewedAt: r.reviewedAt,
+          approvedAt: r.approvedAt,
+          completedAt: r.completedAt,
+        })),
+        // Combine all returnItems from all split returns
+        returnItems: groupReturns.flatMap((r) => r.returnItems),
+      };
+    }
+
     return returnRequest;
   }
 
   /**
-   * Get returns for a specific order
+   * Get returns for a specific order (aggregated by returnGroupId)
    */
   async getReturnsByOrder(orderId: string) {
-    return this.prisma.returnRequest.findMany({
+    const allReturns = await this.prisma.returnRequest.findMany({
       where: { orderId },
       include: {
         returnItems: {
@@ -747,6 +1136,66 @@ export class ReturnsService {
       },
       orderBy: { requestedAt: "desc" },
     });
+
+    // Group returns by returnGroupId
+    const groupedReturns = new Map<string, any[]>();
+    const ungroupedReturns: any[] = [];
+
+    for (const returnRequest of allReturns) {
+      if (returnRequest.returnGroupId) {
+        if (!groupedReturns.has(returnRequest.returnGroupId)) {
+          groupedReturns.set(returnRequest.returnGroupId, []);
+        }
+        groupedReturns.get(returnRequest.returnGroupId)!.push(returnRequest);
+      } else {
+        ungroupedReturns.push(returnRequest);
+      }
+    }
+
+    // Build aggregated response
+    const aggregatedReturns: any[] = [];
+
+    // Process grouped returns (create aggregated view)
+    for (const [groupId, groupReturns] of groupedReturns.entries()) {
+      // Sort by requestedAt to get the first one as primary
+      groupReturns.sort((a, b) => 
+        new Date(a.requestedAt).getTime() - new Date(b.requestedAt).getTime()
+      );
+
+      const primaryReturn = groupReturns[0];
+      const aggregateStatus = this.calculateAggregateStatus(groupReturns);
+
+      aggregatedReturns.push({
+        ...primaryReturn,
+        aggregateStatus,
+        returnGroupId: groupId,
+        splitCount: groupReturns.length,
+        splitReturns: groupReturns.map((r) => ({
+          id: r.id,
+          returnNumber: r.returnNumber,
+          traderId: r.traderId,
+          traderName: r.trader?.user?.name || r.trader?.companyName || "Unknown",
+          status: r.status,
+          returnItems: r.returnItems,
+          notes: r.notes,
+          reviewedAt: r.reviewedAt,
+          approvedAt: r.approvedAt,
+          completedAt: r.completedAt,
+        })),
+        // Combine all returnItems from all split returns
+        returnItems: groupReturns.flatMap((r) => r.returnItems),
+      });
+    }
+
+    // Add ungrouped returns (standalone returns)
+    aggregatedReturns.push(...ungroupedReturns);
+
+    // Sort by requestedAt descending
+    aggregatedReturns.sort((a, b) => 
+      new Date(b.requestedAt).getTime() - new Date(a.requestedAt).getTime()
+    );
+
+    return aggregatedReturns;
   }
 }
 

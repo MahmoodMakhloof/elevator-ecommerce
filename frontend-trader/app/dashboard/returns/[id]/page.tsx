@@ -115,9 +115,16 @@ export default function ReturnDetailsPage() {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-3xl font-bold tracking-tight">تفاصيل المرتجع</h1>
-          <p className="text-muted-foreground mt-2">
-            {returnRequest.returnNumber}
-          </p>
+          <div className="flex items-center gap-2 mt-2">
+            <p className="text-muted-foreground">
+              {returnRequest.returnNumber}
+            </p>
+            {returnRequest.returnGroupId && (
+              <Badge variant="outline" className="text-xs">
+                جزء من طلب مقسّم
+              </Badge>
+            )}
+          </div>
         </div>
         <Button variant="outline" asChild>
           <Link href="/dashboard/returns">
@@ -126,6 +133,24 @@ export default function ReturnDetailsPage() {
           </Link>
         </Button>
       </div>
+
+      {returnRequest.returnGroupId && (
+        <Card className="bg-blue-50 dark:bg-blue-950 border-blue-200 dark:border-blue-800">
+          <CardContent className="pt-6">
+            <div className="flex items-start gap-3">
+              <AlertCircle className="h-5 w-5 text-blue-600 dark:text-blue-400 mt-0.5 flex-shrink-0" />
+              <div className="flex-1">
+                <p className="text-sm text-blue-900 dark:text-blue-100 font-medium mb-1">
+                  طلب إرجاع مقسّم
+                </p>
+                <p className="text-sm text-blue-700 dark:text-blue-300">
+                  هذا المرتجع جزء من طلب إرجاع أكبر تم تقسيمه حسب الموردين. أنت ترى فقط الجزء المتعلق بمنتجاتك.
+                </p>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      )}
 
       <div className="grid gap-6 md:grid-cols-2">
         <Card>

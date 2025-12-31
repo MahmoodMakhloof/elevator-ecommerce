@@ -26,6 +26,9 @@ const statusColors: Record<string, string> = {
   PROCESSING: "bg-purple-500",
   COMPLETED: "bg-green-600",
   CANCELLED: "bg-gray-500",
+  PARTIALLY_APPROVED: "bg-green-400",
+  PARTIALLY_REJECTED: "bg-red-400",
+  PARTIALLY_COMPLETED: "bg-green-500",
 };
 
 const statusLabels: Record<string, string> = {
@@ -36,6 +39,9 @@ const statusLabels: Record<string, string> = {
   PROCESSING: "قيد المعالجة",
   COMPLETED: "مكتمل",
   CANCELLED: "ملغي",
+  PARTIALLY_APPROVED: "موافق عليه جزئياً",
+  PARTIALLY_REJECTED: "مرفوض جزئياً",
+  PARTIALLY_COMPLETED: "مكتمل جزئياً",
 };
 
 export default function ReturnsPage() {
@@ -140,62 +146,83 @@ export default function ReturnsPage() {
             </div>
           ) : (
             <div className="space-y-4">
-              {filteredReturns.map((returnRequest) => (
-                <Card key={returnRequest.id} className="hover:shadow-lg transition-shadow">
-                  <CardHeader>
-                    <div className="flex items-start justify-between">
-                      <div>
-                        <CardTitle className="text-xl">
-                          {returnRequest.returnNumber}
-                        </CardTitle>
-                        <p className="text-sm text-muted-foreground mt-1">
-                          طلب: {returnRequest.order?.orderNumber || returnRequest.orderId.slice(-6)}
+              {filteredReturns.map((returnRequest) => {
+                const displayStatus = returnRequest.aggregateStatus || returnRequest.status;
+                const isSplit = returnRequest.splitCount && returnRequest.splitCount > 1;
+                
+                return (
+                  <Card key={returnRequest.id} className="hover:shadow-lg transition-shadow">
+                    <CardHeader>
+                      <div className="flex items-start justify-between">
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <CardTitle className="text-xl">
+                              {returnRequest.returnNumber}
+                            </CardTitle>
+                            {isSplit && (
+                              <Badge variant="outline" className="text-xs">
+                                {returnRequest.splitCount} مورد
+                              </Badge>
+                            )}
+                          </div>
+                          <p className="text-sm text-muted-foreground mt-1">
+                            طلب: {returnRequest.order?.orderNumber || returnRequest.orderId.slice(-6)}
+                          </p>
+                        </div>
+                        <Badge className={statusColors[displayStatus] || "bg-gray-500"}>
+                          {statusLabels[displayStatus] || displayStatus}
+                        </Badge>
+                      </div>
+                    </CardHeader>
+                    <CardContent className="space-y-4">
+                      <div className="grid grid-cols-1 md:grid-cols-4 gap-4 text-sm">
+                        <div>
+                          <p className="text-muted-foreground">العميل</p>
+                          <p className="font-medium">{returnRequest.user?.name || "غير معروف"}</p>
+                          <p className="text-xs text-muted-foreground">{returnRequest.user?.email}</p>
+                        </div>
+                        <div>
+                          <p className="text-muted-foreground">المورد</p>
+                          <p className="font-medium">
+                            {isSplit ? `${returnRequest.splitCount} مورد(ين)` : (returnRequest.trader?.user?.name || returnRequest.trader?.companyName || "غير معروف")}
+                          </p>
+                          {isSplit && returnRequest.splitReturns && (
+                            <div className="text-xs text-muted-foreground mt-1">
+                              {returnRequest.splitReturns.map((split: any, idx: number) => (
+                                <p key={split.id}>
+                                  • {split.traderName}: {statusLabels[split.status] || split.status}
+                                </p>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                        <div>
+                          <p className="text-muted-foreground">النوع</p>
+                          <p className="font-medium">
+                            {returnRequest.returnType === "EXCHANGE" ? "استبدال" : "إرجاع"}
+                          </p>
+                        </div>
+                        <div>
+                          <p className="text-muted-foreground">التاريخ</p>
+                          <p className="font-medium">{formatDate(returnRequest.requestedAt)}</p>
+                        </div>
+                      </div>
+                      {returnRequest.reason && (
+                        <p className="text-sm text-muted-foreground line-clamp-2">
+                          {returnRequest.reason}
                         </p>
+                      )}
+                      <div className="flex justify-end">
+                        <Button asChild variant="outline">
+                          <Link href={`/dashboard/returns/${returnRequest.id}`}>
+                            عرض التفاصيل
+                          </Link>
+                        </Button>
                       </div>
-                      <Badge className={statusColors[returnRequest.status]}>
-                        {statusLabels[returnRequest.status] || returnRequest.status}
-                      </Badge>
-                    </div>
-                  </CardHeader>
-                  <CardContent className="space-y-4">
-                    <div className="grid grid-cols-1 md:grid-cols-4 gap-4 text-sm">
-                      <div>
-                        <p className="text-muted-foreground">العميل</p>
-                        <p className="font-medium">{returnRequest.user?.name || "غير معروف"}</p>
-                        <p className="text-xs text-muted-foreground">{returnRequest.user?.email}</p>
-                      </div>
-                      <div>
-                        <p className="text-muted-foreground">المورد</p>
-                        <p className="font-medium">
-                          {returnRequest.trader?.user?.name || returnRequest.trader?.companyName || "غير معروف"}
-                        </p>
-                      </div>
-                      <div>
-                        <p className="text-muted-foreground">النوع</p>
-                        <p className="font-medium">
-                          {returnRequest.returnType === "EXCHANGE" ? "استبدال" : "إرجاع"}
-                        </p>
-                      </div>
-                      <div>
-                        <p className="text-muted-foreground">التاريخ</p>
-                        <p className="font-medium">{formatDate(returnRequest.requestedAt)}</p>
-                      </div>
-                    </div>
-                    {returnRequest.reason && (
-                      <p className="text-sm text-muted-foreground line-clamp-2">
-                        {returnRequest.reason}
-                      </p>
-                    )}
-                    <div className="flex justify-end">
-                      <Button asChild variant="outline">
-                        <Link href={`/dashboard/returns/${returnRequest.id}`}>
-                          عرض التفاصيل
-                        </Link>
-                      </Button>
-                    </div>
-                  </CardContent>
-                </Card>
-              ))}
+                    </CardContent>
+                  </Card>
+                );
+              })}
             </div>
           )}
         </CardContent>

@@ -19,6 +19,9 @@ const statusColors: Record<string, string> = {
   PROCESSING: "bg-purple-500",
   COMPLETED: "bg-green-600",
   CANCELLED: "bg-gray-500",
+  PARTIALLY_APPROVED: "bg-green-400",
+  PARTIALLY_REJECTED: "bg-red-400",
+  PARTIALLY_COMPLETED: "bg-green-500",
 };
 
 const statusLabels: Record<string, string> = {
@@ -29,6 +32,9 @@ const statusLabels: Record<string, string> = {
   PROCESSING: "قيد المعالجة",
   COMPLETED: "مكتمل",
   CANCELLED: "ملغي",
+  PARTIALLY_APPROVED: "موافق عليه جزئياً",
+  PARTIALLY_REJECTED: "مرفوض جزئياً",
+  PARTIALLY_COMPLETED: "مكتمل جزئياً",
 };
 
 export default function ReturnDetailsPage() {
@@ -65,12 +71,21 @@ export default function ReturnDetailsPage() {
 
   if (!returnRequest) return null;
 
+  // Use aggregateStatus if available, otherwise use status
+  const displayStatus = returnRequest.aggregateStatus || returnRequest.status;
+  const isSplit = returnRequest.splitCount && returnRequest.splitCount > 1;
+
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-3xl font-bold tracking-tight">تفاصيل المرتجع</h1>
           <p className="text-muted-foreground mt-2">{returnRequest.returnNumber}</p>
+          {isSplit && (
+            <Badge variant="outline" className="mt-2">
+              {returnRequest.splitCount} مورد
+            </Badge>
+          )}
         </div>
         <Button variant="outline" asChild>
           <Link href="/dashboard/returns">
@@ -84,11 +99,23 @@ export default function ReturnDetailsPage() {
         <Card>
           <CardHeader>
             <CardTitle>حالة المرتجع</CardTitle>
+            {isSplit && (
+              <p className="text-xs text-muted-foreground mt-1">
+                حالة إجمالية لـ {returnRequest.splitCount} مورد
+              </p>
+            )}
           </CardHeader>
           <CardContent className="space-y-4">
-            <Badge className={statusColors[returnRequest.status]}>
-              {statusLabels[returnRequest.status] || returnRequest.status}
-            </Badge>
+            <div className="flex items-center gap-2">
+              <Badge className={`${statusColors[displayStatus] || statusColors[returnRequest.status]} text-base px-3 py-1`}>
+                {statusLabels[displayStatus] || statusLabels[returnRequest.status] || displayStatus || returnRequest.status}
+              </Badge>
+              {isSplit && returnRequest.status !== displayStatus && (
+                <Badge variant="outline" className="text-xs">
+                  الحالة الفردية: {statusLabels[returnRequest.status] || returnRequest.status}
+                </Badge>
+              )}
+            </div>
             <div className="space-y-2 text-sm">
               <p>
                 <span className="text-muted-foreground">تاريخ الطلب:</span>{" "}
@@ -131,18 +158,209 @@ export default function ReturnDetailsPage() {
             <CardTitle>معلومات المورد</CardTitle>
           </CardHeader>
           <CardContent className="space-y-2 text-sm">
-            <p className="font-medium">
-              {returnRequest.trader?.user?.name || returnRequest.trader?.companyName || "غير معروف"}
-            </p>
-            <Link
-              href={`/dashboard/traders/${returnRequest.traderId}`}
-              className="text-primary hover:underline text-xs"
-            >
-              عرض المورد
-            </Link>
+            {isSplit ? (
+              <div className="space-y-3">
+                <div className="flex items-center gap-2">
+                  <PackageX className="h-4 w-4 text-muted-foreground" />
+                  <p className="font-medium">
+                    طلب مقسّم على {returnRequest.splitCount} مورد
+                  </p>
+                </div>
+                {returnRequest.splitReturns && returnRequest.splitReturns.length > 0 && (
+                  <div className="space-y-2 pt-2 border-t">
+                    <p className="text-xs font-semibold text-muted-foreground mb-2">الموردين:</p>
+                    {returnRequest.splitReturns.map((split: any, idx: number) => (
+                      <div key={split.id || idx} className="flex items-center justify-between text-xs">
+                        <div className="flex items-center gap-2">
+                          <span className="w-5 h-5 rounded-full bg-primary/10 text-primary flex items-center justify-center text-[10px] font-bold">
+                            {idx + 1}
+                          </span>
+                          <span className="font-medium">
+                            {split.traderName || "مورد غير معروف"}
+                          </span>
+                        </div>
+                        <Badge 
+                          variant="outline" 
+                          className={`text-[10px] ${statusColors[split.status] || "bg-gray-500"}`}
+                        >
+                          {statusLabels[split.status] || split.status}
+                        </Badge>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            ) : (
+              <>
+                <p className="font-medium">
+                  {returnRequest.trader?.user?.name || returnRequest.trader?.companyName || "غير معروف"}
+                </p>
+                {returnRequest.traderId && (
+                  <Link
+                    href={`/dashboard/traders/${returnRequest.traderId}`}
+                    className="text-primary hover:underline text-xs flex items-center gap-1"
+                  >
+                    <User className="h-3 w-3" />
+                    عرض المورد
+                  </Link>
+                )}
+              </>
+            )}
           </CardContent>
         </Card>
       </div>
+
+      {/* Split Returns Section - Enhanced */}
+      {isSplit && returnRequest.splitReturns && returnRequest.splitReturns.length > 0 && (
+        <Card>
+          <CardHeader>
+            <div className="flex items-center justify-between">
+              <CardTitle>تفاصيل الموردين ({returnRequest.splitCount} مورد)</CardTitle>
+              <Badge variant="outline" className="text-sm">
+                الحالة الإجمالية: {statusLabels[displayStatus] || displayStatus}
+              </Badge>
+            </div>
+          </CardHeader>
+          <CardContent>
+            <div className="space-y-6">
+              {returnRequest.splitReturns.map((split: any, idx: number) => (
+                <div
+                  key={split.id || idx}
+                  className="border rounded-lg p-5 space-y-4 bg-card"
+                >
+                  {/* Header with Trader Info and Status */}
+                  <div className="flex items-start justify-between border-b pb-3">
+                    <div className="flex-1">
+                      <div className="flex items-center gap-3">
+                        <div className="flex items-center justify-center w-10 h-10 rounded-full bg-primary/10 text-primary font-bold">
+                          {idx + 1}
+                        </div>
+                        <div>
+                          <p className="font-semibold text-lg">
+                            {split.traderName || split.trader?.user?.name || split.trader?.companyName || `مورد ${idx + 1}`}
+                          </p>
+                          <p className="text-sm text-muted-foreground">
+                            رقم المرتجع: <span className="font-mono">{split.returnNumber}</span>
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+                    <div className="flex flex-col items-end gap-2">
+                      <Badge className={statusColors[split.status] || "bg-gray-500"} variant="default">
+                        {statusLabels[split.status] || split.status}
+                      </Badge>
+                      {split.traderId && (
+                        <Link
+                          href={`/dashboard/traders/${split.traderId}`}
+                          className="text-primary hover:underline text-xs flex items-center gap-1"
+                        >
+                          <User className="h-3 w-3" />
+                          عرض المورد
+                        </Link>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Products for this trader */}
+                  {split.returnItems && split.returnItems.length > 0 && (
+                    <div className="space-y-2">
+                      <p className="text-sm font-semibold text-muted-foreground mb-2">المنتجات المراد إرجاعها:</p>
+                      <div className="space-y-2">
+                        {split.returnItems.map((item: any) => (
+                          <div 
+                            key={item.id} 
+                            className="flex items-center justify-between text-sm bg-muted/50 p-3 rounded-lg border"
+                          >
+                            <div className="flex-1">
+                              <p className="font-medium">
+                                {item.orderItem?.item?.name || item.orderItem?.item?.nameAr || "منتج"}
+                              </p>
+                              <div className="flex items-center gap-4 mt-1 text-xs text-muted-foreground">
+                                <span>الكمية: {item.quantity}</span>
+                                {item.reason && (
+                                  <span className="text-xs">• السبب: {item.reason}</span>
+                                )}
+                              </div>
+                              {/* Exchange item if exists */}
+                              {item.exchangeItem && (
+                                <div className="mt-2 p-2 bg-primary/5 rounded border-r-2 border-primary">
+                                  <p className="text-xs font-medium text-primary mb-1">المنتج البديل:</p>
+                                  <p className="text-sm">
+                                    {item.exchangeItem.name || item.exchangeItem.nameAr} × {item.exchangeQuantity || 1}
+                                  </p>
+                                </div>
+                              )}
+                            </div>
+                            <div className="text-right ml-4">
+                              <p className="font-semibold">
+                                {formatCurrency(item.orderItem?.price || 0)}
+                              </p>
+                              <p className="text-xs text-muted-foreground">
+                                المجموع: {formatCurrency((item.orderItem?.price || 0) * item.quantity)}
+                              </p>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Trader notes */}
+                  {split.notes && (
+                    <div className="mt-3 p-3 bg-blue-50 dark:bg-blue-950/20 rounded-lg border border-blue-200 dark:border-blue-800">
+                      <p className="text-xs font-semibold text-blue-700 dark:text-blue-300 mb-1">ملاحظات المورد:</p>
+                      <p className="text-sm text-blue-900 dark:text-blue-200">{split.notes}</p>
+                    </div>
+                  )}
+
+                  {/* Timestamps - Enhanced */}
+                  <div className="grid grid-cols-2 md:grid-cols-4 gap-3 pt-3 border-t">
+                    {split.requestedAt && (
+                      <div className="text-xs">
+                        <p className="text-muted-foreground">تاريخ الطلب:</p>
+                        <p className="font-medium">{formatDate(split.requestedAt)}</p>
+                      </div>
+                    )}
+                    {split.reviewedAt && (
+                      <div className="text-xs">
+                        <p className="text-muted-foreground">تاريخ المراجعة:</p>
+                        <p className="font-medium">{formatDate(split.reviewedAt)}</p>
+                      </div>
+                    )}
+                    {split.approvedAt && (
+                      <div className="text-xs">
+                        <p className="text-muted-foreground flex items-center gap-1">
+                          <CheckCircle className="h-3 w-3 text-green-500" />
+                          موافق عليه:
+                        </p>
+                        <p className="font-medium">{formatDate(split.approvedAt)}</p>
+                      </div>
+                    )}
+                    {split.completedAt && (
+                      <div className="text-xs">
+                        <p className="text-muted-foreground flex items-center gap-1">
+                          <CheckCircle className="h-3 w-3 text-green-600" />
+                          مكتمل:
+                        </p>
+                        <p className="font-medium">{formatDate(split.completedAt)}</p>
+                      </div>
+                    )}
+                    {split.rejectedAt && (
+                      <div className="text-xs">
+                        <p className="text-muted-foreground flex items-center gap-1">
+                          <XCircle className="h-3 w-3 text-red-500" />
+                          مرفوض:
+                        </p>
+                        <p className="font-medium">{formatDate(split.rejectedAt)}</p>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+      )}
 
       <Card>
         <CardHeader>
@@ -204,6 +422,11 @@ export default function ReturnDetailsPage() {
       <Card>
         <CardHeader>
           <CardTitle>المنتجات المراد إرجاعها</CardTitle>
+          {isSplit && (
+            <p className="text-xs text-muted-foreground mt-1">
+              ملاحظة: المنتجات موزعة على {returnRequest.splitCount} مورد. راجع قسم "تفاصيل الموردين" أدناه للتفاصيل الكاملة.
+            </p>
+          )}
         </CardHeader>
         <CardContent>
           <div className="space-y-4">

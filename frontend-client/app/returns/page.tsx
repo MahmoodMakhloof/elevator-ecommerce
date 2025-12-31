@@ -21,6 +21,10 @@ const getStatusBadge = (status: string) => {
     PROCESSING: { label: "قيد المعالجة", className: "bg-purple-500 hover:bg-purple-600 text-white" },
     COMPLETED: { label: "مكتمل", className: "bg-green-600 hover:bg-green-700 text-white" },
     CANCELLED: { label: "ملغي", className: "bg-gray-500 hover:bg-gray-600 text-white" },
+    // Aggregate statuses
+    PARTIALLY_APPROVED: { label: "موافق عليه جزئياً", className: "bg-green-400 hover:bg-green-500 text-white" },
+    PARTIALLY_REJECTED: { label: "مرفوض جزئياً", className: "bg-red-400 hover:bg-red-500 text-white" },
+    PARTIALLY_COMPLETED: { label: "مكتمل جزئياً", className: "bg-green-500 hover:bg-green-600 text-white" },
   };
   return statusConfig[status] || { label: status, className: "bg-gray-500 text-white" };
 };
@@ -127,11 +131,22 @@ export default function ReturnsPage() {
       ) : (
         <div className="space-y-4">
           {returns.map((returnRequest) => {
-            const statusBadge = getStatusBadge(returnRequest.status);
+            // Use aggregateStatus if available, otherwise use status
+            const displayStatus = returnRequest.aggregateStatus || returnRequest.status;
+            const statusBadge = getStatusBadge(displayStatus);
+            const isSplit = returnRequest.splitCount && returnRequest.splitCount > 1;
+            
             return (
               <Card key={returnRequest.id} className="transition hover:border-primary/50">
                 <CardHeader className="flex flex-row items-center justify-between">
-                  <CardTitle>مرتجع #{returnRequest.returnNumber}</CardTitle>
+                  <div className="flex items-center gap-2">
+                    <CardTitle>مرتجع #{returnRequest.returnNumber}</CardTitle>
+                    {isSplit && (
+                      <Badge variant="outline" className="text-xs">
+                        {returnRequest.splitCount} مورد
+                      </Badge>
+                    )}
+                  </div>
                   <Badge className={statusBadge.className}>
                     {statusBadge.label}
                   </Badge>
@@ -153,6 +168,16 @@ export default function ReturnsPage() {
                         {returnRequest.returnType === "EXCHANGE" ? "استبدال" : "إرجاع"}
                         {returnRequest.isShippingError && " - شحن خاطئ"}
                       </p>
+                      {isSplit && returnRequest.splitReturns && (
+                        <div className="mt-2 space-y-1">
+                          <p className="text-xs font-medium">حالة الموردين:</p>
+                          {returnRequest.splitReturns.map((split: any) => (
+                            <p key={split.id} className="text-xs">
+                              • {split.traderName}: {getStatusBadge(split.status).label}
+                            </p>
+                          ))}
+                        </div>
+                      )}
                     </div>
                     <Link href={`/returns/${returnRequest.id}`} className="text-primary">
                       عرض التفاصيل →

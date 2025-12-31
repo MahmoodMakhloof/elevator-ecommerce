@@ -21,6 +21,10 @@ const getStatusBadge = (status: string) => {
     PROCESSING: { label: "قيد المعالجة", className: "bg-purple-500 text-white", icon: Clock },
     COMPLETED: { label: "مكتمل", className: "bg-green-600 text-white", icon: CheckCircle },
     CANCELLED: { label: "ملغي", className: "bg-gray-500 text-white", icon: XCircle },
+    // Aggregate statuses
+    PARTIALLY_APPROVED: { label: "موافق عليه جزئياً", className: "bg-green-400 text-white", icon: CheckCircle },
+    PARTIALLY_REJECTED: { label: "مرفوض جزئياً", className: "bg-red-400 text-white", icon: XCircle },
+    PARTIALLY_COMPLETED: { label: "مكتمل جزئياً", className: "bg-green-500 text-white", icon: CheckCircle },
   };
   return statusConfig[status] || { label: status, className: "bg-gray-500 text-white", icon: Package };
 };
@@ -54,8 +58,11 @@ export default function ReturnDetailsPage() {
 
   if (!returnRequest) return null;
 
-  const statusBadge = getStatusBadge(returnRequest.status);
+  // Use aggregateStatus if available, otherwise use status
+  const displayStatus = returnRequest.aggregateStatus || returnRequest.status;
+  const statusBadge = getStatusBadge(displayStatus);
   const StatusIcon = statusBadge.icon;
+  const isSplit = returnRequest.splitCount && returnRequest.splitCount > 1;
 
   return (
     <div className="space-y-6">
@@ -80,6 +87,11 @@ export default function ReturnDetailsPage() {
             <CardTitle className="flex items-center gap-2">
               <StatusIcon className="h-5 w-5" />
               حالة المرتجع
+              {isSplit && (
+                <Badge variant="outline" className="ml-2 text-xs">
+                  {returnRequest.splitCount} مورد
+                </Badge>
+              )}
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
@@ -154,6 +166,52 @@ export default function ReturnDetailsPage() {
           </CardHeader>
           <CardContent>
             <p className="text-sm">{returnRequest.notes}</p>
+          </CardContent>
+        </Card>
+      )}
+
+      {isSplit && returnRequest.splitReturns && (
+        <Card>
+          <CardHeader>
+            <CardTitle>تفاصيل الموردين</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="space-y-4">
+              {returnRequest.splitReturns.map((split: any) => {
+                const splitStatusBadge = getStatusBadge(split.status);
+                return (
+                  <div
+                    key={split.id}
+                    className="border rounded-lg p-4 space-y-3"
+                  >
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <p className="font-medium">{split.traderName}</p>
+                        <p className="text-xs text-muted-foreground">
+                          رقم المرتجع: {split.returnNumber}
+                        </p>
+                      </div>
+                      <Badge className={splitStatusBadge.className}>
+                        {splitStatusBadge.label}
+                      </Badge>
+                    </div>
+                    <div className="space-y-2">
+                      <p className="text-sm font-medium">المنتجات:</p>
+                      {split.returnItems?.map((item: any) => (
+                        <div key={item.id} className="text-sm text-muted-foreground">
+                          • {item.orderItem?.item?.name || item.orderItem?.item?.nameAr || "منتج"} × {item.quantity}
+                        </div>
+                      ))}
+                    </div>
+                    {split.notes && (
+                      <p className="text-sm text-muted-foreground">
+                        ملاحظات: {split.notes}
+                      </p>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
           </CardContent>
         </Card>
       )}

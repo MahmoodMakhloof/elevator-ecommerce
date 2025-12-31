@@ -948,6 +948,7 @@ model ReturnRequest {
   approvedAt      DateTime? // تاريخ الموافقة
   completedAt     DateTime? // تاريخ الإكمال
   exchangeOrderId String? // طلب الاستبدال (إن وُجد)
+  returnGroupId   String? // معرف المجموعة للمرتجعات المجمعة
 
   // Relations
   order         Order               @relation(fields: [orderId], references: [id])
@@ -961,6 +962,7 @@ model ReturnRequest {
   @@index([userId])
   @@index([status])
   @@index([returnNumber])
+  @@index([returnGroupId])
   @@map("return_requests")
 }
 

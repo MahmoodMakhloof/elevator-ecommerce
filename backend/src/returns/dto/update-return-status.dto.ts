@@ -6,7 +6,7 @@ export class UpdateReturnStatusDto {
   @ApiProperty({ 
     description: "New status", 
     enum: ReturnStatus,
-    example: ReturnStatus.APPROVED
+    example: "APPROVED"
   })
   @IsEnum(ReturnStatus)
   status: ReturnStatus;

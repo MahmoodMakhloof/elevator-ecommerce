@@ -164,9 +164,16 @@ export default function ReturnsPage() {
                   <CardHeader>
                     <div className="flex items-start justify-between">
                       <div>
-                        <CardTitle className="text-xl">
-                          {returnRequest.returnNumber}
-                        </CardTitle>
+                        <div className="flex items-center gap-2">
+                          <CardTitle className="text-xl">
+                            {returnRequest.returnNumber}
+                          </CardTitle>
+                          {returnRequest.returnGroupId && (
+                            <Badge variant="outline" className="text-xs">
+                              جزء من طلب مقسّم
+                            </Badge>
+                          )}
+                        </div>
                         <p className="text-sm text-muted-foreground mt-1">
                           طلب: {returnRequest.order?.orderNumber || returnRequest.orderId.slice(-6)}
                         </p>
