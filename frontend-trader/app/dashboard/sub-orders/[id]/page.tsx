@@ -227,6 +227,8 @@ export default function SubOrderDetailsPage() {
   const canConfirmCash =
     subOrder.status === "DELIVERED" && subOrder.order?.paymentMethod === "CASH_ON_DELIVERY";
   const nextStatus = nextStatusOptions[subOrder.status]?.[0];
+  // Show print actions only after suborder is accepted
+  const canPrintDocuments = ["ACCEPTED", "SHIPPED", "DELIVERED", "CASH_RECEIVED"].includes(subOrder.status);
 
   return (
     <div className="space-y-6">
@@ -401,79 +403,81 @@ export default function SubOrderDetailsPage() {
         </CardContent>
       </Card>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>الإجراءات</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="flex flex-wrap gap-3">
-            {canUpdateStatus && (
+      {canPrintDocuments && (
+        <Card>
+          <CardHeader>
+            <CardTitle>الإجراءات</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="flex flex-wrap gap-3">
+              {canUpdateStatus && (
+                <Button
+                  onClick={() => setShowStatusDialog(true)}
+                  disabled={updating}
+                  className="flex items-center gap-2"
+                >
+                  <Truck className="h-4 w-4" />
+                  تحديث الحالة إلى {statusLabels[nextStatus || ""]}
+                </Button>
+              )}
+
+              {canConfirmCash && (
+                <Button
+                  onClick={() => setShowCashDialog(true)}
+                  disabled={updating}
+                  variant="default"
+                  className="flex items-center gap-2 bg-green-600 hover:bg-green-700"
+                >
+                  <CheckCircle className="h-4 w-4" />
+                  تأكيد استلام النقدية
+                </Button>
+              )}
+
               <Button
-                onClick={() => setShowStatusDialog(true)}
-                disabled={updating}
+                onClick={() => handlePrintInvoice('client')}
+                disabled={generatingInvoice}
+                variant="outline"
                 className="flex items-center gap-2"
               >
-                <Truck className="h-4 w-4" />
-                تحديث الحالة إلى {statusLabels[nextStatus || ""]}
+                {generatingInvoice ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Receipt className="h-4 w-4" />
+                )}
+                طباعة فاتورة العميل
               </Button>
-            )}
 
-            {canConfirmCash && (
               <Button
-                onClick={() => setShowCashDialog(true)}
-                disabled={updating}
-                variant="default"
-                className="flex items-center gap-2 bg-green-600 hover:bg-green-700"
+                onClick={() => handlePrintInvoice('supplier')}
+                disabled={generatingInvoice}
+                variant="outline"
+                className="flex items-center gap-2"
               >
-                <CheckCircle className="h-4 w-4" />
-                تأكيد استلام النقدية
+                {generatingInvoice ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Receipt className="h-4 w-4" />
+                )}
+                طباعة فاتورة المورد
               </Button>
-            )}
 
-            <Button
-              onClick={() => handlePrintInvoice('client')}
-              disabled={generatingInvoice}
-              variant="outline"
-              className="flex items-center gap-2"
-            >
-              {generatingInvoice ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <Receipt className="h-4 w-4" />
-              )}
-              طباعة فاتورة العميل
-            </Button>
-
-            <Button
-              onClick={() => handlePrintInvoice('supplier')}
-              disabled={generatingInvoice}
-              variant="outline"
-              className="flex items-center gap-2"
-            >
-              {generatingInvoice ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <Receipt className="h-4 w-4" />
-              )}
-              طباعة فاتورة المورد
-            </Button>
-
-            <Button
-              onClick={handlePrintDeliveryNote}
-              disabled={generatingDeliveryNote}
-              variant="outline"
-              className="flex items-center gap-2"
-            >
-              {generatingDeliveryNote ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <FileText className="h-4 w-4" />
-              )}
-              طباعة إذن التسليم
-            </Button>
-          </div>
-        </CardContent>
-      </Card>
+              <Button
+                onClick={handlePrintDeliveryNote}
+                disabled={generatingDeliveryNote}
+                variant="outline"
+                className="flex items-center gap-2"
+              >
+                {generatingDeliveryNote ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <FileText className="h-4 w-4" />
+                )}
+                طباعة إذن التسليم
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      )}
 
       {/* Status Update Dialog */}
       <Dialog open={showStatusDialog} onOpenChange={setShowStatusDialog}>

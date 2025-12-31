@@ -369,8 +369,9 @@ export class SubOrdersService {
 
   /**
    * Assign CONFIRMED SubOrders based on assignment mode
+   * Public method to allow cron jobs and other services to trigger reassignment
    */
-  private async assignConfirmedSubOrders(orderId: string): Promise<void> {
+  async assignConfirmedSubOrders(orderId: string): Promise<void> {
     const assignmentModeSetting = await this.prisma.systemSetting.findUnique({
       where: { key: "order_assignment_mode" },
     });
@@ -698,6 +699,47 @@ export class SubOrdersService {
       throw new ForbiddenException("This SubOrder is not assigned to you");
     }
 
+    // Check if assignment has expired
+    const latestAssignment = await this.prisma.subOrderAssignment.findFirst({
+      where: {
+        subOrderId,
+        traderId,
+        status: "PENDING",
+      },
+      orderBy: { assignedAt: "desc" },
+    });
+
+    if (!latestAssignment) {
+      throw new BadRequestException(
+        "No pending assignment found for this SubOrder. It may have already been processed or expired."
+      );
+    }
+
+    // Check if assignment has expired
+    if (latestAssignment.timeoutAt && new Date(latestAssignment.timeoutAt) < new Date()) {
+      // Mark assignment as TIMEOUT
+      await this.prisma.subOrderAssignment.update({
+        where: { id: latestAssignment.id },
+        data: {
+          status: "TIMEOUT",
+          respondedAt: new Date(),
+        },
+      });
+
+      // Update SubOrder status to CONFIRMED so it can be reassigned
+      await this.prisma.subOrder.update({
+        where: { id: subOrderId },
+        data: {
+          status: SubOrderStatus.CONFIRMED,
+          traderId: null,
+        },
+      });
+
+      throw new BadRequestException(
+        "This assignment has expired. The SubOrder will be reassigned to another trader."
+      );
+    }
+
     // Update SubOrder status
     await this.prisma.$transaction(async (tx) => {
       await tx.subOrder.update({
@@ -799,6 +841,47 @@ export class SubOrdersService {
       throw new BadRequestException("Rejection reason is required");
     }
 
+    // Check if assignment has expired
+    const latestAssignment = await this.prisma.subOrderAssignment.findFirst({
+      where: {
+        subOrderId,
+        traderId,
+        status: "PENDING",
+      },
+      orderBy: { assignedAt: "desc" },
+    });
+
+    if (!latestAssignment) {
+      throw new BadRequestException(
+        "No pending assignment found for this SubOrder. It may have already been processed or expired."
+      );
+    }
+
+    // Check if assignment has expired
+    if (latestAssignment.timeoutAt && new Date(latestAssignment.timeoutAt) < new Date()) {
+      // Mark assignment as TIMEOUT
+      await this.prisma.subOrderAssignment.update({
+        where: { id: latestAssignment.id },
+        data: {
+          status: "TIMEOUT",
+          respondedAt: new Date(),
+        },
+      });
+
+      // Update SubOrder status to CONFIRMED so it can be reassigned
+      await this.prisma.subOrder.update({
+        where: { id: subOrderId },
+        data: {
+          status: SubOrderStatus.CONFIRMED,
+          traderId: null,
+        },
+      });
+
+      throw new BadRequestException(
+        "This assignment has expired. The SubOrder will be reassigned to another trader."
+      );
+    }
+
     // Update SubOrder status - clear traderId so it can be reassigned
     await this.prisma.$transaction(async (tx) => {
       await tx.subOrder.update({
@@ -850,7 +933,15 @@ export class SubOrdersService {
     if (assignmentMode === "automatic") {
       if (assignmentStrategy === "most_availability") {
         // For most availability strategy, create new SubOrder with subset of items
-        await this.handleRejectionWithMostAvailabilityStrategy(subOrderId, traderId, subOrder.orderId);
+        try {
+          await this.handleRejectionWithMostAvailabilityStrategy(subOrderId, traderId, subOrder.orderId);
+        } catch (error) {
+          this.logger.error(
+            `Failed to handle rejection with most availability strategy for SubOrder ${subOrderId}:`,
+            error
+          );
+          // Don't throw - rejection was successful, reassignment can be retried manually
+        }
       } else {
         // For best per item strategy, use existing logic (try to reassign same SubOrder)
         this.logger.log(`Attempting automatic reassignment for SubOrder ${subOrderId} after rejection by trader ${traderId}`);
@@ -1515,6 +1606,73 @@ export class SubOrdersService {
   }
 
   /**
+   * Get all SubOrders for a trader with optional status filter
+   */
+  async getSubOrdersForTrader(traderId: string, status?: SubOrderStatus): Promise<any[]> {
+    const where: any = {
+      traderId,
+    };
+
+    // If status is provided, filter by it; otherwise get all suborders assigned to this trader
+    // (excluding PENDING_PAYMENT and CONFIRMED as they're not yet assigned)
+    if (status) {
+      where.status = status;
+    } else {
+      // Get all suborders that have been assigned to the trader (not just accepted)
+      where.status = {
+        in: [
+          SubOrderStatus.ASSIGNED,
+          SubOrderStatus.ACCEPTED,
+          SubOrderStatus.SHIPPED,
+          SubOrderStatus.DELIVERED,
+          SubOrderStatus.CASH_RECEIVED,
+          SubOrderStatus.REJECTED,
+        ],
+      };
+    }
+
+    return this.prisma.subOrder.findMany({
+      where,
+      include: {
+        order: {
+          include: {
+            user: {
+              select: { id: true, name: true, email: true },
+            },
+          },
+        },
+        subOrderItems: {
+          include: {
+            orderItem: {
+              include: {
+                item: {
+                  include: {
+                    category: true,
+                  },
+                },
+              },
+            },
+          },
+        },
+        assignmentHistory: {
+          orderBy: { assignedAt: "desc" },
+          take: 1,
+          include: {
+            trader: {
+              include: {
+                user: {
+                  select: { id: true, name: true, email: true },
+                },
+              },
+            },
+          },
+        },
+      },
+      orderBy: { createdAt: "desc" },
+    });
+  }
+
+  /**
    * Calculate timeout for assignment (from system settings)
    */
   private calculateTimeout(): Date {
@@ -1847,17 +2005,20 @@ export class SubOrdersService {
             id: { in: bestTrader.orderItemIds },
           },
         },
-        subOrders: {
-          where: {
-            status: SubOrderStatus.ACCEPTED,
-          },
-        },
       },
     });
 
     if (!order) {
       throw new NotFoundException("Order not found");
     }
+
+    // Check if there are any ACCEPTED SubOrders for deposit allocation
+    const acceptedSubOrders = await this.prisma.subOrder.findMany({
+      where: {
+        orderId,
+        status: SubOrderStatus.ACCEPTED,
+      },
+    });
 
     // Calculate totals for the new SubOrder
     let total = 0;
@@ -1897,7 +2058,7 @@ export class SubOrdersService {
     }
 
     // Check if this should get deposit allocation (if it's the first SubOrder)
-    const hasDepositAllocated = order.subOrders.length === 0 && order.depositAmount && order.depositAmount > 0;
+    const hasDepositAllocated = acceptedSubOrders.length === 0 && order.depositAmount && order.depositAmount > 0;
 
     // Create new SubOrder with subset of items
     const newSubOrder = await this.prisma.subOrder.create({
@@ -1941,6 +2102,14 @@ export class SubOrdersService {
       );
 
       if (remainingTrader) {
+        // Get order items for remaining trader
+        const remainingOrderItems = await this.prisma.orderItem.findMany({
+          where: {
+            id: { in: remainingTrader.orderItemIds },
+            orderId,
+          },
+        });
+
         // Create another SubOrder for remaining items
         let remainingTotal = 0;
         let remainingInternalPrice = 0;
@@ -1948,7 +2117,7 @@ export class SubOrdersService {
 
         const remainingItemTraderMap = new Map<string, { internalPrice: number }>();
 
-        for (const orderItem of order.orderItems) {
+        for (const orderItem of remainingOrderItems) {
           if (!remainingTrader.orderItemIds.includes(orderItem.id)) continue;
           if (!orderItem.itemId) continue;
 
@@ -2047,17 +2216,20 @@ export class SubOrdersService {
             id: { in: bestTrader.orderItemIds },
           },
         },
-        subOrders: {
-          where: {
-            status: SubOrderStatus.ACCEPTED,
-          },
-        },
       },
     });
 
     if (!order) {
       throw new NotFoundException("Order not found");
     }
+
+    // Check if there are any ACCEPTED SubOrders for deposit allocation
+    const acceptedSubOrders = await this.prisma.subOrder.findMany({
+      where: {
+        orderId,
+        status: SubOrderStatus.ACCEPTED,
+      },
+    });
 
     // Calculate totals for the new SubOrder
     let total = 0;
@@ -2097,7 +2269,7 @@ export class SubOrdersService {
     }
 
     // Check if this should get deposit allocation (if it's the first SubOrder)
-    const hasDepositAllocated = order.subOrders.length === 0 && order.depositAmount && order.depositAmount > 0;
+    const hasDepositAllocated = acceptedSubOrders.length === 0 && order.depositAmount && order.depositAmount > 0;
 
     // Create new SubOrder
     const subOrder = await this.prisma.subOrder.create({

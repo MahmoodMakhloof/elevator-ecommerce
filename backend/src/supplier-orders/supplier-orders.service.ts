@@ -70,15 +70,43 @@ export class SupplierOrdersService {
       orderBy: { assignedAt: "desc" },
     });
 
-    return pendingSubOrders.map((subOrder) => {
-      // Get timeout from latest assignment history
-      const latestAssignment = subOrder.assignmentHistory[0];
-      const timeoutAt = latestAssignment?.timeoutAt || subOrder.assignedAt;
-      const timeout = timeoutAt ? new Date(timeoutAt) : new Date();
-      const remainingMinutes = Math.max(
-        0,
-        Math.floor((timeout.getTime() - new Date().getTime()) / 60000)
-      );
+    const now = new Date();
+
+    // Filter out expired assignments and map to response format
+    return pendingSubOrders
+      .filter((subOrder) => {
+        // Get timeout from latest assignment history
+        const latestAssignment = subOrder.assignmentHistory[0];
+        if (!latestAssignment) {
+          // No assignment history - check assignedAt as fallback
+          if (subOrder.assignedAt) {
+            const timeoutAt = new Date(subOrder.assignedAt);
+            timeoutAt.setMinutes(timeoutAt.getMinutes() + 30); // Default 30 minutes
+            return timeoutAt > now;
+          }
+          return false;
+        }
+
+        // Check if assignment has expired
+        const timeoutAt = latestAssignment.timeoutAt ? new Date(latestAssignment.timeoutAt) : null;
+        if (!timeoutAt) {
+          // No timeout set - use assignedAt + 30 minutes as fallback
+          const fallbackTimeout = new Date(latestAssignment.assignedAt);
+          fallbackTimeout.setMinutes(fallbackTimeout.getMinutes() + 30);
+          return fallbackTimeout > now;
+        }
+
+        return timeoutAt > now; // Only include if not expired
+      })
+      .map((subOrder) => {
+        // Get timeout from latest assignment history
+        const latestAssignment = subOrder.assignmentHistory[0];
+        const timeoutAt = latestAssignment?.timeoutAt || subOrder.assignedAt;
+        const timeout = timeoutAt ? new Date(timeoutAt) : new Date();
+        const remainingMinutes = Math.max(
+          0,
+          Math.floor((timeout.getTime() - new Date().getTime()) / 60000)
+        );
 
       // Get items from SubOrder
       const items = subOrder.subOrderItems.map((soi) => ({

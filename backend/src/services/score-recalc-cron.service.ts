@@ -1,7 +1,8 @@
-import { Injectable, Logger } from "@nestjs/common";
+import { Injectable, Logger, Inject, forwardRef } from "@nestjs/common";
 import { Cron, CronExpression } from "@nestjs/schedule";
 import { SupplierAssignService } from "./supplier-assign.service";
 import { PrismaService } from "../prisma/prisma.service";
+import { SubOrdersService } from "../sub-orders/sub-orders.service";
 
 @Injectable()
 export class ScoreRecalcCronService {
@@ -9,7 +10,9 @@ export class ScoreRecalcCronService {
 
   constructor(
     private readonly supplierAssign: SupplierAssignService,
-    private readonly prisma: PrismaService
+    private readonly prisma: PrismaService,
+    @Inject(forwardRef(() => SubOrdersService))
+    private readonly subOrdersService: SubOrdersService
   ) {}
 
   /**
@@ -153,6 +156,104 @@ export class ScoreRecalcCronService {
       }
       this.logger.error(
         `Failed to check supplier timeouts: ${error?.message || error}`,
+        error.stack
+      );
+    }
+  }
+
+  /**
+   * Check for expired SubOrder assignment timeouts every 5 minutes
+   */
+  @Cron(CronExpression.EVERY_5_MINUTES, {
+    name: "check-suborder-timeouts",
+  })
+  async handleSubOrderTimeoutCheck() {
+    this.logger.debug("Checking for expired SubOrder assignment timeouts...");
+
+    const now = new Date();
+    try {
+      // Find pending SubOrder assignments that have expired
+      const expiredAssignments = await this.prisma.subOrderAssignment.findMany({
+        where: {
+          status: "PENDING",
+          timeoutAt: { lt: now },
+        },
+        include: {
+          subOrder: {
+            include: {
+              order: true,
+            },
+          },
+        },
+        orderBy: { assignedAt: "asc" },
+        take: 50, // safety limit per run
+      });
+
+      if (!expiredAssignments.length) return;
+
+      this.logger.log(`Found ${expiredAssignments.length} expired SubOrder assignments`);
+
+      for (const assignment of expiredAssignments) {
+        try {
+          // Mark assignment as TIMEOUT
+          await this.prisma.subOrderAssignment.update({
+            where: { id: assignment.id },
+            data: {
+              status: "TIMEOUT",
+              respondedAt: new Date(),
+            },
+          });
+
+          // Update SubOrder status to CONFIRMED so it can be reassigned
+          await this.prisma.subOrder.update({
+            where: { id: assignment.subOrderId },
+            data: {
+              status: "CONFIRMED",
+              traderId: null, // Clear trader assignment
+            },
+          });
+
+          this.logger.log(
+            `Marked SubOrder ${assignment.subOrderId} assignment as TIMEOUT. SubOrder status updated to CONFIRMED for reassignment.`
+          );
+
+          // Try automatic reassignment if enabled
+          const assignmentModeSetting = await this.prisma.systemSetting.findUnique({
+            where: { key: "order_assignment_mode" },
+          });
+          const assignmentMode = assignmentModeSetting?.value || "automatic";
+
+          if (assignmentMode === "automatic") {
+            try {
+              // Trigger automatic reassignment for the order (will reassign all CONFIRMED SubOrders)
+              await this.subOrdersService.assignConfirmedSubOrders(assignment.subOrder.orderId);
+              this.logger.log(
+                `SubOrder ${assignment.subOrderId} automatically reassigned after timeout (automatic mode enabled)`
+              );
+            } catch (error) {
+              this.logger.error(
+                `Failed to automatically reassign SubOrder ${assignment.subOrderId} after timeout:`,
+                error
+              );
+              // Don't throw - SubOrder is marked as CONFIRMED and can be reassigned manually
+            }
+          }
+        } catch (err) {
+          this.logger.error(
+            `Failed to process expired SubOrder assignment ${assignment.id}: ${err?.message || err}`
+          );
+        }
+      }
+
+      this.logger.log(`Processed ${expiredAssignments.length} expired SubOrder assignments`);
+    } catch (error: any) {
+      // Handle case where sub_order_assignments table doesn't exist yet
+      if (error?.code === 'P2021' || error?.message?.includes('does not exist')) {
+        this.logger.debug('sub_order_assignments table does not exist yet, skipping timeout check');
+        return;
+      }
+      this.logger.error(
+        `Failed to check SubOrder timeouts: ${error?.message || error}`,
         error.stack
       );
     }

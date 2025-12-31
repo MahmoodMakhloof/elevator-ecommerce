@@ -444,6 +444,21 @@ class ApiClient {
     }
   }
 
+  async getTraderSubOrders(status?: string) {
+    try {
+      const params = status ? { status } : {};
+      const response = await this.client.get("/sub-orders/trader", { params });
+      return response.data;
+    } catch (error: any) {
+      // If endpoint returns 500, return empty array
+      if (error.response?.status === 500) {
+        console.warn("Trader SubOrders endpoint returned 500, returning empty array.");
+        return [];
+      }
+      throw error;
+    }
+  }
+
   async getSubOrder(subOrderId: string) {
     const response = await this.client.get(`/sub-orders/${subOrderId}`);
     return response.data;

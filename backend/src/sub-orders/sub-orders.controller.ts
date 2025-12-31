@@ -50,6 +50,23 @@ export class SubOrdersController {
     return this.subOrdersService.getAcceptedSubOrdersForTrader(trader.id);
   }
 
+  @Get("trader")
+  @Roles("TRADER")
+  @ApiOperation({ summary: "Get all SubOrders for current trader with optional status filter" })
+  @ApiResponse({ status: 200, description: "SubOrders retrieved successfully" })
+  async getTraderSubOrders(
+    @CurrentUser() user: any,
+    @Query("status") status?: string
+  ) {
+    const trader = await this.prisma.traderProfile.findUnique({
+      where: { userId: user.id },
+    });
+    if (!trader) {
+      throw new NotFoundException("Trader profile not found");
+    }
+    return this.subOrdersService.getSubOrdersForTrader(trader.id, status as any);
+  }
+
   @Get("order/:orderId")
   @Roles("ADMIN", "TRADER", "CUSTOMER")
   @ApiOperation({ summary: "Get all SubOrders for an order" })

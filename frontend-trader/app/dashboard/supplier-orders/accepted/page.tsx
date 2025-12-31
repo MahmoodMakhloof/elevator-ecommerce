@@ -4,6 +4,13 @@ import { useState, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { apiClient } from "@/lib/api/client";
 import { toast } from "react-hot-toast";
 import { Loader2, Package, User, DollarSign } from "lucide-react";
@@ -14,7 +21,7 @@ interface SubOrder {
   status: string;
   total: number;
   createdAt: string;
-  acceptedAt: string;
+  acceptedAt?: string | null;
   order: {
     orderNumber: string;
     user: {
@@ -47,26 +54,39 @@ const statusColors: Record<string, string> = {
   CANCELLED: "bg-gray-500",
 };
 
+const statusOptions = [
+  { value: "ALL", label: "جميع الحالات" },
+  { value: "ASSIGNED", label: "مُسند" },
+  { value: "ACCEPTED", label: "مقبول" },
+  { value: "SHIPPED", label: "تم الشحن" },
+  { value: "DELIVERED", label: "تم التسليم" },
+  { value: "CASH_RECEIVED", label: "تم استلام النقد" },
+  { value: "REJECTED", label: "مرفوض" },
+];
+
 export default function AcceptedOrdersPage() {
   const [subOrders, setSubOrders] = useState<SubOrder[]>([]);
   const [loading, setLoading] = useState(true);
+  const [statusFilter, setStatusFilter] = useState<string>("ALL");
 
-  const fetchSubOrders = async () => {
+  const fetchSubOrders = async (status?: string) => {
     try {
       setLoading(true);
-      const acceptedSubOrders = await apiClient.getAcceptedSubOrders();
-      setSubOrders(acceptedSubOrders || []);
+      // If status is "ALL", don't pass any status filter
+      const filterStatus = status === "ALL" ? undefined : status;
+      const traderSubOrders = await apiClient.getTraderSubOrders(filterStatus);
+      setSubOrders(traderSubOrders || []);
     } catch (error) {
-      console.error("Error fetching accepted SubOrders:", error);
-      toast.error("Failed to load accepted SubOrders");
+      console.error("Error fetching SubOrders:", error);
+      toast.error("Failed to load SubOrders");
     } finally {
       setLoading(false);
     }
   };
 
   useEffect(() => {
-    fetchSubOrders();
-  }, []);
+    fetchSubOrders(statusFilter);
+  }, [statusFilter]);
 
   if (loading) {
     return (
@@ -78,11 +98,28 @@ export default function AcceptedOrdersPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-3xl font-bold tracking-tight">SubOrders المقبولة</h1>
-        <p className="text-muted-foreground mt-2">
-          SubOrders التي قبلتها وتقوم بمعالجتها
-        </p>
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-3xl font-bold tracking-tight">SubOrders الخاصة بي</h1>
+          <p className="text-muted-foreground mt-2">
+            جميع SubOrders المُسندة إليك
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          <label className="text-sm text-muted-foreground">فلترة حسب الحالة:</label>
+          <Select value={statusFilter} onValueChange={setStatusFilter}>
+            <SelectTrigger className="w-[180px]">
+              <SelectValue placeholder="جميع الحالات" />
+            </SelectTrigger>
+            <SelectContent>
+              {statusOptions.map((option) => (
+                <SelectItem key={option.value} value={option.value}>
+                  {option.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
       </div>
 
       {subOrders.length === 0 ? (
@@ -90,10 +127,14 @@ export default function AcceptedOrdersPage() {
           <CardContent className="flex flex-col items-center justify-center py-12">
             <Package className="h-12 w-12 text-muted-foreground mb-4" />
             <p className="text-lg font-medium text-muted-foreground">
-              لا توجد SubOrders مقبولة بعد
+              {statusFilter !== "ALL"
+                ? `لا توجد SubOrders بالحالة المحددة`
+                : "لا توجد SubOrders مُسندة إليك بعد"}
             </p>
             <p className="text-sm text-muted-foreground mt-2">
-              اقبل الطلبات المعلقة لرؤيتها هنا
+              {statusFilter !== "ALL"
+                ? "جرب اختيار حالة أخرى أو اختر 'جميع الحالات' لعرض جميع SubOrders"
+                : "سيتم إرسال SubOrders إليك عند توفرها"}
             </p>
           </CardContent>
         </Card>
@@ -110,8 +151,17 @@ export default function AcceptedOrdersPage() {
                     <p className="text-sm text-muted-foreground mt-1">
                       Order: {subOrder.order?.orderNumber || "N/A"}
                     </p>
+                    {subOrder.acceptedAt && (
+                      <p className="text-xs text-muted-foreground mt-1">
+                        Accepted: {new Date(subOrder.acceptedAt).toLocaleDateString("ar-EG", {
+                          year: "numeric",
+                          month: "long",
+                          day: "numeric",
+                        })}
+                      </p>
+                    )}
                     <p className="text-xs text-muted-foreground mt-1">
-                      Accepted: {new Date(subOrder.acceptedAt || subOrder.createdAt).toLocaleDateString("ar-EG", {
+                      Created: {new Date(subOrder.createdAt).toLocaleDateString("ar-EG", {
                         year: "numeric",
                         month: "long",
                         day: "numeric",
