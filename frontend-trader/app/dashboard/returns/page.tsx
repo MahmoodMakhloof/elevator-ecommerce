@@ -175,7 +175,9 @@ export default function ReturnsPage() {
                           )}
                         </div>
                         <p className="text-sm text-muted-foreground mt-1">
-                          طلب: {returnRequest.order?.orderNumber || returnRequest.orderId.slice(-6)}
+                          {returnRequest.subOrder 
+                            ? `طلب فرعي: ${returnRequest.subOrder.subOrderNumber || returnRequest.subOrder.id.slice(-6)}`
+                            : `طلب: ${returnRequest.order?.orderNumber || returnRequest.orderId.slice(-6)}`}
                         </p>
                       </div>
                       <Badge className={statusColors[returnRequest.status]}>

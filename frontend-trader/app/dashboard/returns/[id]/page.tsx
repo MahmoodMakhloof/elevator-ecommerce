@@ -199,12 +199,18 @@ export default function ReturnDetailsPage() {
             <div className="flex items-center gap-2 mt-4">
               <Calendar className="h-4 w-4 text-muted-foreground" />
               <div>
-                <p className="font-medium">طلب: {returnRequest.order?.orderNumber || returnRequest.orderId.slice(-6)}</p>
+                <p className="font-medium">
+                  {returnRequest.subOrder 
+                    ? `طلب فرعي: ${returnRequest.subOrder.subOrderNumber || returnRequest.subOrder.id.slice(-6)}`
+                    : `طلب: ${returnRequest.order?.orderNumber || returnRequest.orderId.slice(-6)}`}
+                </p>
                 <Link
-                  href={`/dashboard/orders/${returnRequest.orderId}`}
+                  href={returnRequest.subOrder 
+                    ? `/dashboard/sub-orders/${returnRequest.subOrder.id}`
+                    : `/dashboard/orders/${returnRequest.orderId}`}
                   className="text-primary hover:underline text-xs"
                 >
-                  عرض الطلب
+                  {returnRequest.subOrder ? "عرض الطلب الفرعي" : "عرض الطلب"}
                 </Link>
               </div>
             </div>

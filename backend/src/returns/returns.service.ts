@@ -413,7 +413,7 @@ export class ReturnsService {
         where.status = filters.status;
       }
 
-      return await this.prisma.returnRequest.findMany({
+      const returns = await this.prisma.returnRequest.findMany({
         where,
         include: {
           order: {
@@ -451,6 +451,37 @@ export class ReturnsService {
         },
         orderBy: { requestedAt: "desc" },
       });
+
+      // For each return, find the associated suborder and add it to the response
+      const returnsWithSubOrders = await Promise.all(
+        returns.map(async (returnRequest) => {
+          // Find suborder for this trader and order
+          const subOrder = await this.prisma.subOrder.findFirst({
+            where: {
+              orderId: returnRequest.orderId,
+              traderId: returnRequest.traderId,
+            },
+            include: {
+              subOrderItems: {
+                include: {
+                  orderItem: {
+                    include: { item: true },
+                  },
+                },
+              },
+            },
+          });
+
+          return {
+            ...returnRequest,
+            subOrder, // Add suborder information
+            // Only show returnItems for THIS return, not from the group
+            returnItems: returnRequest.returnItems,
+          };
+        })
+      );
+
+      return returnsWithSubOrders;
     } catch (error) {
       this.logger.error(`Error getting trader returns for traderId ${traderId}:`, error);
       throw error;
@@ -1020,12 +1051,23 @@ export class ReturnsService {
   async getReturnById(returnId: string, userId?: string) {
     // Check if user is a customer (not admin or trader)
     let isCustomer = false;
+    let isTrader = false;
+    let traderId: string | null = null;
     if (userId) {
       const user = await this.prisma.user.findUnique({
         where: { id: userId },
         select: { role: true },
       });
       isCustomer = user?.role === "CUSTOMER";
+      isTrader = user?.role === "TRADER";
+      
+      if (isTrader) {
+        const trader = await this.prisma.traderProfile.findUnique({
+          where: { userId },
+          select: { id: true },
+        });
+        traderId = trader?.id || null;
+      }
     }
 
     const returnRequest = await this.prisma.returnRequest.findUnique({
@@ -1126,6 +1168,32 @@ export class ReturnsService {
 
       const aggregateStatus = this.calculateAggregateStatus(groupReturns);
 
+      // For traders, only show returnItems for THIS return, not all from the group
+      // For customers/admins, show all items from the group
+      const returnItemsToShow = isTrader 
+        ? returnRequest.returnItems // Only this trader's returnItems
+        : groupReturns.flatMap((r) => r.returnItems); // All items from group
+
+      // Find suborder for traders
+      let subOrder = null;
+      if (isTrader && returnRequest.orderId && returnRequest.traderId) {
+        subOrder = await this.prisma.subOrder.findFirst({
+          where: {
+            orderId: returnRequest.orderId,
+            traderId: returnRequest.traderId,
+          },
+          include: {
+            subOrderItems: {
+              include: {
+                orderItem: {
+                  include: { item: true },
+                },
+              },
+            },
+          },
+        });
+      }
+
       const result = {
         ...returnRequest,
         aggregateStatus,
@@ -1146,16 +1214,44 @@ export class ReturnsService {
           approvedAt: r.approvedAt,
           completedAt: r.completedAt,
         })),
-        // Combine all returnItems from all split returns
-        returnItems: groupReturns.flatMap((r) => r.returnItems),
+        // Use filtered returnItems based on user type
+        returnItems: returnItemsToShow,
+        // Add suborder for traders
+        ...(isTrader && subOrder ? { subOrder } : {}),
       };
 
       // Sanitize for customers
       return isCustomer ? this.sanitizeReturnForClient(result) : result;
     }
 
+    // For non-grouped returns, also find suborder for traders
+    let subOrder = null;
+    if (isTrader && returnRequest.orderId && returnRequest.traderId) {
+      subOrder = await this.prisma.subOrder.findFirst({
+        where: {
+          orderId: returnRequest.orderId,
+          traderId: returnRequest.traderId,
+        },
+        include: {
+          subOrderItems: {
+            include: {
+              orderItem: {
+                include: { item: true },
+              },
+            },
+          },
+        },
+      });
+    }
+
+    const result = {
+      ...returnRequest,
+      // Add suborder for traders
+      ...(isTrader && subOrder ? { subOrder } : {}),
+    };
+
     // Sanitize for customers
-    return isCustomer ? this.sanitizeReturnForClient(returnRequest) : returnRequest;
+    return isCustomer ? this.sanitizeReturnForClient(result) : result;
   }
 
   /**
