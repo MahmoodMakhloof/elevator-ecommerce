@@ -48,6 +48,31 @@ export class ReturnsService {
   }
 
   /**
+   * Sanitize return data for client frontend (remove trader/supplier information)
+   */
+  private sanitizeReturnForClient(returnData: any): any {
+    const sanitized = { ...returnData };
+    
+    // Remove trader information
+    delete sanitized.trader;
+    delete sanitized.traderId;
+    delete sanitized.traderName;
+    
+    // If it has splitReturns, sanitize those too
+    if (sanitized.splitReturns && Array.isArray(sanitized.splitReturns)) {
+      sanitized.splitReturns = sanitized.splitReturns.map((split: any) => {
+        const clean = { ...split };
+        delete clean.trader;
+        delete clean.traderId;
+        delete clean.traderName;
+        return clean;
+      });
+    }
+    
+    return sanitized;
+  }
+
+  /**
    * Calculate aggregate status from a group of returns
    */
   private calculateAggregateStatus(returns: any[]): any {
@@ -354,8 +379,7 @@ export class ReturnsService {
       splitReturns: createdReturns.map((r) => ({
         id: r.id,
         returnNumber: r.returnNumber,
-        traderId: r.traderId,
-        traderName: r.trader?.user?.name || r.trader?.companyName || "Unknown",
+        // Exclude traderId and traderName for client
         status: r.status,
         returnItems: r.returnItems,
         notes: r.notes,
@@ -367,11 +391,16 @@ export class ReturnsService {
       returnItems: createdReturns.flatMap((r) => r.returnItems),
     };
 
+    // Remove trader information from primary return
+    delete aggregatedResponse.trader;
+    delete aggregatedResponse.traderId;
+
     this.logger.log(
       `Return request(s) created: ${createdReturns.length} return(s) for order ${order.orderNumber} (group: ${returnGroupId})`
     );
 
-    return aggregatedResponse;
+    // Sanitize response for client (remove trader information)
+    return this.sanitizeReturnForClient(aggregatedResponse);
   }
 
   /**
@@ -904,13 +933,7 @@ export class ReturnsService {
             exchangeItem: true,
           },
         },
-        trader: {
-          include: {
-            user: {
-              select: { id: true, name: true, email: true },
-            },
-          },
-        },
+        // Don't include trader information for client frontend
         exchangeOrder: {
           include: {
             orderItems: {
@@ -950,7 +973,8 @@ export class ReturnsService {
       const primaryReturn = groupReturns[0];
       const aggregateStatus = this.calculateAggregateStatus(groupReturns);
 
-      aggregatedReturns.push({
+      // Create sanitized return without trader information
+      const sanitizedReturn = {
         ...primaryReturn,
         aggregateStatus,
         returnGroupId: groupId,
@@ -958,8 +982,7 @@ export class ReturnsService {
         splitReturns: groupReturns.map((r) => ({
           id: r.id,
           returnNumber: r.returnNumber,
-          traderId: r.traderId,
-          traderName: r.trader?.user?.name || r.trader?.companyName || "Unknown",
+          // Exclude traderId and traderName for client
           status: r.status,
           returnItems: r.returnItems,
           notes: r.notes,
@@ -969,11 +992,19 @@ export class ReturnsService {
         })),
         // Combine all returnItems from all split returns
         returnItems: groupReturns.flatMap((r) => r.returnItems),
-      });
+      };
+
+      // Remove trader information from primary return
+      delete sanitizedReturn.trader;
+      delete sanitizedReturn.traderId;
+
+      aggregatedReturns.push(this.sanitizeReturnForClient(sanitizedReturn));
     }
 
-    // Add ungrouped returns (standalone returns)
-    aggregatedReturns.push(...ungroupedReturns);
+    // Add ungrouped returns (standalone returns) - sanitize them too
+    for (const ungroupedReturn of ungroupedReturns) {
+      aggregatedReturns.push(this.sanitizeReturnForClient(ungroupedReturn));
+    }
 
     // Sort by requestedAt descending
     aggregatedReturns.sort((a, b) => 
@@ -987,6 +1018,16 @@ export class ReturnsService {
    * Get return by ID
    */
   async getReturnById(returnId: string, userId?: string) {
+    // Check if user is a customer (not admin or trader)
+    let isCustomer = false;
+    if (userId) {
+      const user = await this.prisma.user.findUnique({
+        where: { id: userId },
+        select: { role: true },
+      });
+      isCustomer = user?.role === "CUSTOMER";
+    }
+
     const returnRequest = await this.prisma.returnRequest.findUnique({
       where: { id: returnId },
       include: {
@@ -1008,13 +1049,16 @@ export class ReturnsService {
             exchangeItem: true,
           },
         },
-        trader: {
-          include: {
-            user: {
-              select: { id: true, name: true, email: true },
+        // Only include trader if user is not a customer
+        ...(isCustomer ? {} : {
+          trader: {
+            include: {
+              user: {
+                select: { id: true, name: true, email: true },
+              },
             },
           },
-        },
+        }),
         user: {
           select: { id: true, name: true, email: true, phone: true },
         },
@@ -1059,13 +1103,16 @@ export class ReturnsService {
       const groupReturns = await this.prisma.returnRequest.findMany({
         where: { returnGroupId: returnRequest.returnGroupId },
         include: {
-          trader: {
-            include: {
-              user: {
-                select: { id: true, name: true, email: true },
+          // Only include trader if user is not a customer
+          ...(isCustomer ? {} : {
+            trader: {
+              include: {
+                user: {
+                  select: { id: true, name: true, email: true },
+                },
               },
             },
-          },
+          }),
           returnItems: {
             include: {
               orderItem: {
@@ -1079,7 +1126,7 @@ export class ReturnsService {
 
       const aggregateStatus = this.calculateAggregateStatus(groupReturns);
 
-      return {
+      const result = {
         ...returnRequest,
         aggregateStatus,
         returnGroupId: returnRequest.returnGroupId,
@@ -1087,8 +1134,11 @@ export class ReturnsService {
         splitReturns: groupReturns.map((r) => ({
           id: r.id,
           returnNumber: r.returnNumber,
-          traderId: r.traderId,
-          traderName: r.trader?.user?.name || r.trader?.companyName || "Unknown",
+          // Exclude trader info for customers
+          ...(isCustomer ? {} : {
+            traderId: r.traderId,
+            traderName: r.trader?.user?.name || r.trader?.companyName || "Unknown",
+          }),
           status: r.status,
           returnItems: r.returnItems,
           notes: r.notes,
@@ -1099,13 +1149,18 @@ export class ReturnsService {
         // Combine all returnItems from all split returns
         returnItems: groupReturns.flatMap((r) => r.returnItems),
       };
+
+      // Sanitize for customers
+      return isCustomer ? this.sanitizeReturnForClient(result) : result;
     }
 
-    return returnRequest;
+    // Sanitize for customers
+    return isCustomer ? this.sanitizeReturnForClient(returnRequest) : returnRequest;
   }
 
   /**
    * Get returns for a specific order (aggregated by returnGroupId)
+   * Note: This is typically used by clients, so trader info is excluded
    */
   async getReturnsByOrder(orderId: string) {
     const allReturns = await this.prisma.returnRequest.findMany({
@@ -1119,13 +1174,7 @@ export class ReturnsService {
             exchangeItem: true,
           },
         },
-        trader: {
-          include: {
-            user: {
-              select: { id: true, name: true, email: true },
-            },
-          },
-        },
+        // Don't include trader information for client frontend
         exchangeOrder: {
           include: {
             orderItems: {
@@ -1165,7 +1214,8 @@ export class ReturnsService {
       const primaryReturn = groupReturns[0];
       const aggregateStatus = this.calculateAggregateStatus(groupReturns);
 
-      aggregatedReturns.push({
+      // Create sanitized return without trader information
+      const sanitizedReturn = {
         ...primaryReturn,
         aggregateStatus,
         returnGroupId: groupId,
@@ -1173,8 +1223,7 @@ export class ReturnsService {
         splitReturns: groupReturns.map((r) => ({
           id: r.id,
           returnNumber: r.returnNumber,
-          traderId: r.traderId,
-          traderName: r.trader?.user?.name || r.trader?.companyName || "Unknown",
+          // Exclude traderId and traderName for client
           status: r.status,
           returnItems: r.returnItems,
           notes: r.notes,
@@ -1184,11 +1233,19 @@ export class ReturnsService {
         })),
         // Combine all returnItems from all split returns
         returnItems: groupReturns.flatMap((r) => r.returnItems),
-      });
+      };
+
+      // Remove trader information from primary return
+      delete sanitizedReturn.trader;
+      delete sanitizedReturn.traderId;
+
+      aggregatedReturns.push(this.sanitizeReturnForClient(sanitizedReturn));
     }
 
-    // Add ungrouped returns (standalone returns)
-    aggregatedReturns.push(...ungroupedReturns);
+    // Add ungrouped returns (standalone returns) - sanitize them too
+    for (const ungroupedReturn of ungroupedReturns) {
+      aggregatedReturns.push(this.sanitizeReturnForClient(ungroupedReturn));
+    }
 
     // Sort by requestedAt descending
     aggregatedReturns.sort((a, b) => 
