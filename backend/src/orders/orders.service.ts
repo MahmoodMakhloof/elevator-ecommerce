@@ -223,8 +223,22 @@ export class OrdersService {
       console.error("Failed to log activity:", error);
     }
 
-    // Auto-start payment if requested (either deposit is required OR online payment method selected)
-    // Note: Order.paymentMethod is always CASH_ON_DELIVERY, but deposit must be paid online if required
+    // Create deposit record if required (but don't create payment yet)
+    // Payment will be created when customer explicitly initiates payment
+    let deposit = null;
+    if (depositRequirement.required) {
+      try {
+        deposit = await this.paymentsService.createOrderWithPayment({
+          userId,
+          orderId: order.id,
+        });
+      } catch (err) {
+        // Log error but don't fail order creation
+        console.error("Failed to create deposit record:", err);
+      }
+    }
+
+    // If customer wants to start payment immediately, initiate payment
     if (dto.startPayment === true) {
       try {
         const billingData = dto.billingData || {
@@ -237,9 +251,9 @@ export class OrdersService {
           city: dto.shippingAddress?.city || "Cairo",
         };
 
-        const paymentInit = await this.paymentsService.createOrderWithPayment({
-          userId,
+        const paymentInit = await this.paymentsService.initiatePaymentForOrder({
           orderId: order.id,
+          userId,
           billingData,
         });
 

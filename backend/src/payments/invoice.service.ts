@@ -175,16 +175,22 @@ export class InvoiceService {
       },
     });
 
-    // Get order details with items and trader
+    // Get order details with SubOrders for this trader
     const order = await this.prisma.order.findUnique({
       where: { id: orderId },
       include: {
-        orderItems: {
-          include: { item: true },
-        },
-        assignments: {
+        subOrders: {
           where: {
-            supplierId: traderId,
+            traderId: traderId,
+          },
+          include: {
+            subOrderItems: {
+              include: {
+                orderItem: {
+                  include: { item: true },
+                },
+              },
+            },
           },
         },
         trader: {
@@ -206,9 +212,12 @@ export class InvoiceService {
       throw new NotFoundException("Order not found");
     }
 
-    if (!order.traderId || order.traderId !== traderId) {
+    // Get all SubOrders for this trader
+    const traderSubOrders = order.subOrders.filter((so) => so.traderId === traderId);
+
+    if (traderSubOrders.length === 0) {
       throw new BadRequestException(
-        `Order ${orderId} does not belong to trader ${traderId}`
+        `No SubOrders found for trader ${traderId} in order ${orderId}`
       );
     }
 
@@ -216,37 +225,85 @@ export class InvoiceService {
       throw new NotFoundException("Trader not found for this order");
     }
 
-    // Calculate supplier total
-    // Use order.internalSupplierPrice if available (represents total supplier cost for the entire order)
-    // Otherwise, calculate from orderItems assigned to this trader
-    const assignedItemIds = new Set(order.assignments.map((a) => a.itemId));
-    const assignedOrderItems = order.orderItems.filter((item) =>
-      item.itemId && assignedItemIds.has(item.itemId)
+    // Calculate supplier total from SubOrders
+    // Sum internalPrice from all SubOrders for this trader
+    const subtotal = traderSubOrders.reduce(
+      (sum, so) => sum + (so.internalPrice || 0),
+      0
     );
 
-    const subtotal =
-      order.internalSupplierPrice ||
-      assignedOrderItems.reduce(
-        (sum, item) => sum + (item.internalSupplierPrice || item.price) * item.quantity,
-        0
-      );
+    // Platform commission is sum of adminMargin from all SubOrders
+    const platformCommission = traderSubOrders.reduce(
+      (sum, so) => sum + (so.adminMargin || 0),
+      0
+    );
 
-    // Platform commission (already deducted in internalSupplierPrice calculation)
-    const platformCommission = order.adminMargin || 0;
-    const total = subtotal;
+    // Prepare invoice items from all SubOrders
+    // Group items by itemId to combine quantities from multiple SubOrders
+    const itemsMap = new Map<string, {
+      name: string;
+      sku: string;
+      quantity: number;
+      totalInternalPrice: number;
+    }>();
 
-    // Prepare invoice items (all order items if internalSupplierPrice is available, otherwise only assigned items)
-    const itemsToInvoice = order.internalSupplierPrice
-      ? order.orderItems
-      : assignedOrderItems;
+    // Collect items from all SubOrders
+    for (const subOrder of traderSubOrders) {
+      const subOrderInternalPrice = subOrder.internalPrice || 0;
+      const subOrderTotal = subOrder.total || 0;
+      
+      for (const subOrderItem of subOrder.subOrderItems) {
+        const orderItem = subOrderItem.orderItem;
+        const item = orderItem.item;
+        const itemId = orderItem.itemId || "unknown";
+        const itemSubtotal = orderItem.subtotal || 0;
+        
+        // Calculate internal price for this item proportionally
+        const itemInternalPrice = subOrderTotal > 0 && itemSubtotal > 0
+          ? (subOrderInternalPrice * itemSubtotal) / subOrderTotal
+          : 0;
+
+        if (itemsMap.has(itemId)) {
+          const existing = itemsMap.get(itemId)!;
+          existing.quantity += orderItem.quantity;
+          existing.totalInternalPrice += itemInternalPrice;
+        } else {
+          itemsMap.set(itemId, {
+            name: item?.name || item?.nameAr || "Unknown Item",
+            sku: itemId,
+            quantity: orderItem.quantity,
+            totalInternalPrice: itemInternalPrice,
+          });
+        }
+      }
+    }
+
+    // Convert map to invoice items array
+    const invoiceItems = Array.from(itemsMap.values()).map((item) => {
+      const unitPrice = item.quantity > 0 
+        ? item.totalInternalPrice / item.quantity 
+        : 0;
+      
+      return {
+        name: item.name,
+        sku: item.sku,
+        quantity: item.quantity,
+        unitPrice: unitPrice,
+        subtotal: item.totalInternalPrice,
+      };
+    });
+
+    // Recalculate subtotal from invoice items to ensure accuracy
+    const recalculatedSubtotal = invoiceItems.reduce(
+      (sum, item) => sum + item.subtotal,
+      0
+    );
     
-    const invoiceItems = itemsToInvoice.map((item) => ({
-      name: item.item?.name || "Unknown Item",
-      sku: item.itemId || "N/A",
-      quantity: item.quantity,
-      unitPrice: item.internalSupplierPrice || item.price,
-      subtotal: (item.internalSupplierPrice || item.price) * item.quantity,
-    }));
+    // Use recalculated subtotal if it's more accurate
+    const finalSubtotal = Math.abs(recalculatedSubtotal - subtotal) < 0.01 
+      ? subtotal 
+      : recalculatedSubtotal;
+    const finalTotal = finalSubtotal;
 
     // Supplier invoice is always PAID when created (payment was confirmed)
     const invoiceStatus = "PAID";
@@ -284,9 +341,9 @@ export class InvoiceService {
         orderId,
         userId: traderUserId, // Trader's user ID
         paymentId,
-        subtotal,
+        subtotal: finalSubtotal,
         platformFee: platformCommission,
-        total,
+        total: finalTotal,
         items: JSON.stringify(invoiceItems),
         status: invoiceStatus,
         issuedAt: new Date(),
@@ -426,14 +483,40 @@ export class InvoiceService {
       );
     }
 
-    // Prepare invoice items
-    const invoiceItems = subOrder.subOrderItems.map((soi) => ({
+    // Prepare invoice items for CLIENT invoice (use customer prices)
+    const clientInvoiceItems = subOrder.subOrderItems.map((soi) => ({
       name: soi.orderItem.item?.name || soi.orderItem.item?.nameAr || "Unknown Item",
       sku: soi.orderItem.itemId || "N/A",
       quantity: soi.orderItem.quantity,
       unitPrice: soi.orderItem.price,
       subtotal: soi.orderItem.subtotal,
     }));
+
+    // Prepare invoice items for SUPPLIER_INTERNAL invoice (use internal prices)
+    const subOrderInternalPrice = subOrder.internalPrice || 0;
+    const subOrderTotal = subOrder.total || 0;
+    
+    const supplierInvoiceItems = subOrder.subOrderItems.map((soi) => {
+      const orderItem = soi.orderItem;
+      const itemSubtotal = orderItem.subtotal || 0;
+      
+      // Calculate internal price for this item proportionally
+      const itemInternalPrice = subOrderTotal > 0 && itemSubtotal > 0
+        ? (subOrderInternalPrice * itemSubtotal) / subOrderTotal
+        : 0;
+      
+      const unitPrice = orderItem.quantity > 0
+        ? itemInternalPrice / orderItem.quantity
+        : 0;
+      
+      return {
+        name: orderItem.item?.name || orderItem.item?.nameAr || "Unknown Item",
+        sku: orderItem.itemId || "N/A",
+        quantity: orderItem.quantity,
+        unitPrice: unitPrice,
+        subtotal: itemInternalPrice,
+      };
+    });
 
     // Determine invoice status based on SubOrder status
     let invoiceStatus = "ISSUED";
@@ -480,7 +563,7 @@ export class InvoiceService {
           subtotal: clientSubtotal,
           platformFee: 0, // No platform commission shown to client
           total: clientTotal,
-          items: JSON.stringify(invoiceItems),
+          items: JSON.stringify(clientInvoiceItems),
           status: invoiceStatus,
           issuedAt: new Date(),
           paidAt: invoiceStatus === "PAID" ? new Date() : undefined,
@@ -522,7 +605,7 @@ export class InvoiceService {
           subtotal: supplierSubtotal,
           platformFee: platformCommission,
           total: supplierTotal,
-          items: JSON.stringify(invoiceItems),
+          items: JSON.stringify(supplierInvoiceItems),
           status: invoiceStatus,
           issuedAt: new Date(),
           paidAt: invoiceStatus === "PAID" ? new Date() : undefined,
@@ -558,6 +641,18 @@ export class InvoiceService {
       include: {
         subOrder: {
           include: {
+            trader: {
+              include: {
+                user: {
+                  select: {
+                    id: true,
+                    name: true,
+                    email: true,
+                    phone: true,
+                  },
+                },
+              },
+            },
             order: {
               include: {
                 orderItems: { include: { item: true } },
@@ -1223,6 +1318,11 @@ export class InvoiceService {
       }
     }
 
+    // Calculate subtotal from items if available (more accurate)
+    const calculatedSubtotal = items.reduce((sum, item) => sum + item.subtotal, 0);
+    const displaySubtotal = calculatedSubtotal > 0 ? calculatedSubtotal : (invoice.subtotal || 0);
+    const displayTotal = invoice.total || displaySubtotal;
+
     const html = `
 <!DOCTYPE html>
 <html dir="rtl" lang="ar">
@@ -1370,7 +1470,7 @@ export class InvoiceService {
     <div class="total-section">
       <div class="total-row">
         <span>المجموع الفرعي:</span>
-        <span>${invoice.subtotal.toFixed(2)} جنيه</span>
+        <span>${displaySubtotal.toFixed(2)} جنيه</span>
       </div>
       ${invoice.platformFee > 0 ? `
       <div class="total-row">
@@ -1380,7 +1480,7 @@ export class InvoiceService {
       ` : ""}
       <div class="total-row final">
         <span>الإجمالي:</span>
-        <span>${invoice.total.toFixed(2)} جنيه</span>
+        <span>${displayTotal.toFixed(2)} جنيه</span>
       </div>
     </div>
 

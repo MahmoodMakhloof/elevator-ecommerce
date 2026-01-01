@@ -321,13 +321,14 @@ export class PaymentsService {
   }
 
   /**
-   * Create order with deposit check and payment initiation
-   * This is the main method for order creation flow
+   * Create order with deposit check (no automatic payment creation)
+   * This method only creates deposit record if required, but does NOT create payment
+   * Payment should be created separately when customer explicitly initiates payment
    */
   async createOrderWithPayment(params: {
     userId: string;
     orderId: string;
-    billingData: {
+    billingData?: {
       firstName: string;
       lastName: string;
       email: string;
@@ -336,7 +337,7 @@ export class PaymentsService {
       city?: string;
     };
   }) {
-    const { userId, orderId, billingData } = params;
+    const { userId, orderId } = params;
 
     // Load order and compute totals
     const order = await this.prisma.order.findUnique({
@@ -366,15 +367,90 @@ export class PaymentsService {
         orderId,
         orderTotal,
       });
+      this.logger.log(
+        `Deposit record created for order ${orderId}: ${depositRequirement.amount} EGP (${depositRequirement.percentage}%)`
+      );
     }
 
-    // Step 3: Determine payment amount (deposit or full)
-    const paymentAmount = depositRequirement.required
-      ? depositRequirement.amount
-      : orderTotal;
-    const paymentType = depositRequirement.required ? "DEPOSIT" : "FULL";
+    // Return deposit info - payment will be created separately when customer initiates payment
+    return {
+      deposit, // null if not required
+      requiresDeposit: depositRequirement.required,
+      depositAmount: depositRequirement.amount,
+      totalAmount: orderTotal,
+    };
+  }
 
-    // Step 4: Create payment via Paymob (always create payment)
+  /**
+   * Initiate payment for order (called when customer explicitly requests payment)
+   * Creates payment via Paymob and returns iframe URL
+   */
+  async initiatePaymentForOrder(params: {
+    orderId: string;
+    userId: string;
+    billingData: {
+      firstName: string;
+      lastName: string;
+      email: string;
+      phone: string;
+      address?: string;
+      city?: string;
+    };
+  }) {
+    const { orderId, userId, billingData } = params;
+
+    // Load order
+    const order = await this.prisma.order.findUnique({
+      where: { id: orderId },
+      include: { orderItems: true, payments: true },
+    });
+
+    if (!order) {
+      throw new NotFoundException("Order not found");
+    }
+
+    // Check if deposit is required
+    const depositRequirement =
+      await this.depositService.calculateDepositRequirement({
+        userId,
+        orderTotal: order.total,
+      });
+
+    // Calculate total paid so far
+    const totalPaid = order.payments
+      .filter((p) => p.status === "COMPLETED")
+      .reduce((sum, p) => sum + p.amount, 0);
+
+    // Determine payment amount and type
+    let paymentAmount: number;
+    let paymentType: "FULL" | "DEPOSIT" | "REMAINING";
+
+    if (depositRequirement.required) {
+      // If deposit is required, check if deposit was already paid
+      if (order.depositPaid) {
+        // Deposit already paid, this is a REMAINING payment
+        const remaining = order.total - totalPaid;
+        if (remaining <= 0) {
+          throw new BadRequestException("Order is already fully paid");
+        }
+        paymentAmount = remaining;
+        paymentType = "REMAINING";
+      } else {
+        // Deposit not paid yet, create deposit payment
+        paymentAmount = depositRequirement.amount;
+        paymentType = "DEPOSIT";
+      }
+    } else {
+      // No deposit required, check if order is already paid
+      if (totalPaid >= order.total) {
+        throw new BadRequestException("Order is already fully paid");
+      }
+      // Full payment
+      paymentAmount = order.total - totalPaid;
+      paymentType = totalPaid > 0 ? "REMAINING" : "FULL";
+    }
+
+    // Create payment via Paymob
     const paymentResult = await this.createPayment({
       orderId,
       userId,
@@ -384,16 +460,62 @@ export class PaymentsService {
     });
 
     this.logger.log(
-      `Order ${orderId} created with ${paymentType} payment: ${paymentAmount} EGP${depositRequirement.required ? ' (deposit required)' : ' (full payment, no deposit)'}`
+      `Payment initiated for order ${orderId}: ${paymentType} payment of ${paymentAmount} EGP`
     );
 
     return {
-      deposit, // null if not required
       payment: paymentResult,
+      paymentType,
+      paymentAmount,
       requiresDeposit: depositRequirement.required,
       depositAmount: depositRequirement.amount,
-      totalAmount: orderTotal,
+      totalAmount: order.total,
       iframeUrl: paymentResult.iframeUrl,
+    };
+  }
+
+  /**
+   * Calculate order payment status based on sum of all completed payments
+   * Returns "PAID" if sum >= order.total, "DEPOSIT_PAID" if deposit was paid but not full, "PENDING" otherwise
+   */
+  private async calculateOrderPaymentStatus(orderId: string): Promise<{
+    status: "PAID" | "DEPOSIT_PAID" | "PENDING";
+    totalPaid: number;
+    orderTotal: number;
+    remaining: number;
+  }> {
+    const order = await this.prisma.order.findUnique({
+      where: { id: orderId },
+      include: {
+        payments: {
+          where: { status: "COMPLETED" },
+        },
+      },
+    });
+
+    if (!order) {
+      throw new NotFoundException("Order not found");
+    }
+
+    // Calculate sum of all completed payments
+    const totalPaid = order.payments.reduce((sum, p) => sum + p.amount, 0);
+    const remaining = order.total - totalPaid;
+
+    // Determine payment status
+    let status: "PAID" | "DEPOSIT_PAID" | "PENDING";
+    if (totalPaid >= order.total) {
+      status = "PAID";
+    } else if (order.depositPaid && totalPaid > 0) {
+      status = "DEPOSIT_PAID";
+    } else {
+      status = "PENDING";
+    }
+
+    return {
+      status,
+      totalPaid,
+      orderTotal: order.total,
+      remaining,
     };
   }
 
@@ -480,16 +602,16 @@ export class PaymentsService {
       },
     });
 
-    // Update order payment status
-    const newPaymentStatus = totalPaid + amount >= order.total ? "PAID" : "DEPOSIT_PAID";
+    // Calculate new payment status using helper method
+    const paymentStatusInfo = await this.calculateOrderPaymentStatus(orderId);
     
     // If order is fully paid, mark it as DELIVERED (completed)
-    const shouldMarkAsDelivered = newPaymentStatus === "PAID" && order.status !== "DELIVERED" && order.status !== "CANCELLED";
+    const shouldMarkAsDelivered = paymentStatusInfo.status === "PAID" && order.status !== "DELIVERED" && order.status !== "CANCELLED";
 
     await this.prisma.order.update({
       where: { id: orderId },
       data: {
-        paymentStatus: newPaymentStatus,
+        paymentStatus: paymentStatusInfo.status,
         ...(shouldMarkAsDelivered && { status: "DELIVERED" }),
       },
     });
@@ -505,7 +627,7 @@ export class PaymentsService {
 
     // Update client invoice status if exists
     let clientInvoice;
-    if (newPaymentStatus === "PAID") {
+    if (paymentStatusInfo.status === "PAID") {
       await this.invoiceService.updateInvoiceStatusByOrder(orderId);
       
       // Get the updated invoice to send to customer
@@ -608,17 +730,8 @@ export class PaymentsService {
           },
         });
 
-        // If this is a deposit payment
+        // If this is a deposit payment, mark deposit as paid
         if (payment.paymentType === "DEPOSIT") {
-          const deposit = await this.depositService.getDepositByOrder(
-            payment.orderId
-          );
-
-          if (deposit) {
-            // Mark deposit as paid (this uses its own transaction, so run outside tx)
-            // We'll do this after transaction commits
-          }
-
           // Update order with deposit paid
           await tx.order.update({
             where: { id: payment.orderId },
@@ -627,60 +740,54 @@ export class PaymentsService {
               depositAmount: payment.amount,
             },
           });
+        }
 
-          // Create REMAINING payment record for the balance (will be paid cash on delivery)
-          const remainingAmount = payment.order.total - payment.amount;
-          if (remainingAmount > 0) {
-            await tx.payment.create({
-              data: {
-                orderId: payment.orderId,
-                userId: payment.userId,
-                amount: remainingAmount,
-                currency: "EGP",
-                paymentType: "REMAINING",
-                paymentMethod: "CASH_ON_DELIVERY",
-                status: "PENDING",
-                idempotencyKey: uuidv4(),
-                hmacValidated: false,
-              },
-            });
-            this.logger.log(
-              `Created REMAINING payment (${remainingAmount} EGP) for order ${payment.orderId} - to be paid cash on delivery`
-            );
+        // Calculate payment status based on sum of all completed payments
+        const allCompletedPayments = await tx.payment.findMany({
+          where: {
+            orderId: payment.orderId,
+            status: "COMPLETED",
+          },
+        });
+
+        const totalPaid = allCompletedPayments.reduce((sum, p) => sum + p.amount, 0);
+        const orderTotal = payment.order.total;
+
+        // Determine payment status based on sum
+        let newPaymentStatus: "PAID" | "DEPOSIT_PAID" | "PENDING";
+        if (totalPaid >= orderTotal) {
+          newPaymentStatus = "PAID";
+        } else {
+          // Check if deposit was paid
+          const orderAfterDeposit = await tx.order.findUnique({
+            where: { id: payment.orderId },
+            select: { depositPaid: true },
+          });
+          if (orderAfterDeposit?.depositPaid && totalPaid > 0) {
+            newPaymentStatus = "DEPOSIT_PAID";
+          } else {
+            newPaymentStatus = "PENDING";
           }
         }
 
-        // Update order payment status based on payment type
-        if (payment.paymentType === "FULL") {
-          // Full payment - mark as PAID
-          await tx.order.update({
-            where: { id: payment.orderId },
-            data: {
-              paymentStatus: "PAID",
-            },
-          });
-        } else if (payment.paymentType === "DEPOSIT") {
-          // Deposit payment - mark as DEPOSIT_PAID
-          await tx.order.update({
-            where: { id: payment.orderId },
-            data: {
-              paymentStatus: "DEPOSIT_PAID",
-              // Auto-confirm order when deposit is paid (reserves the order)
-              status:
-                payment.order.status === "PENDING"
-                  ? "CONFIRMED"
-                  : payment.order.status,
-            },
-          });
-        } else if (payment.paymentType === "REMAINING") {
-          // Remaining payment - mark order as fully PAID
-          await tx.order.update({
-            where: { id: payment.orderId },
-            data: {
-              paymentStatus: "PAID",
-            },
-          });
+        // Update order payment status and auto-confirm if deposit was paid
+        const updateData: any = {
+          paymentStatus: newPaymentStatus,
+        };
+
+        // Auto-confirm order when deposit is paid (reserves the order)
+        if (payment.paymentType === "DEPOSIT" && payment.order.status === "PENDING") {
+          updateData.status = "CONFIRMED";
         }
+
+        await tx.order.update({
+          where: { id: payment.orderId },
+          data: updateData,
+        });
+
+        this.logger.log(
+          `Order ${payment.orderId} payment status updated to ${newPaymentStatus} (Total paid: ${totalPaid}/${orderTotal})`
+        );
 
         // Return payment for post-transaction operations
         return { payment };

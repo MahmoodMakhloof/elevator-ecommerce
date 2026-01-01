@@ -35,9 +35,9 @@ export class PaymentsController {
     const userId = req.user?.id;
     const { orderId, billingData } = body;
 
-    return this.paymentsService.createOrderWithPayment({
-      userId,
+    return this.paymentsService.initiatePaymentForOrder({
       orderId,
+      userId,
       billingData,
     });
   }
