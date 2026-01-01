@@ -1,9 +1,15 @@
 import { Injectable, BadRequestException } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
+import { LedgerService } from "../payments/ledger.service";
+import { FinancialService } from "../payments/financial.service";
 
 @Injectable()
 export class AdminService {
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private prisma: PrismaService,
+    private ledgerService: LedgerService,
+    private financialService: FinancialService
+  ) {}
 
   async getStats() {
     const [users, traders, items, listings, orders] = await Promise.all([
@@ -372,6 +378,107 @@ export class AdminService {
       currentBalance: lastEntry?.balanceAfter || 0,
       lastEntryDate: lastEntry?.createdAt || null,
       user: lastEntry?.user || null,
+    };
+  }
+
+  /**
+   * Get comprehensive ledger analytics
+   */
+  async getLedgerAnalytics(startDate?: string, endDate?: Date) {
+    const start = startDate ? new Date(startDate) : undefined;
+    const end = endDate || undefined;
+
+    // Get platform revenue summary
+    const platformRevenue = await this.ledgerService.getPlatformRevenueSummary(
+      start,
+      end
+    );
+
+    // Get all traders with balances
+    const tradersBalances = await this.financialService.getAllTradersBalances();
+
+    // Calculate customer balances (aggregate from ledger)
+    const customerEntries = await this.prisma.ledgerEntry.findMany({
+      where: {
+        ...(start || end
+          ? {
+              createdAt: {
+                ...(start ? { gte: start } : {}),
+                ...(end ? { lte: end } : {}),
+              },
+            }
+          : {}),
+        entryType: {
+          in: ["PAYMENT_RECEIVED", "DEPOSIT_PAID", "REFUND"],
+        },
+      },
+      select: {
+        userId: true,
+        entryType: true,
+        amount: true,
+        direction: true,
+      },
+    });
+
+    // Aggregate customer balances
+    const customerBalancesMap = new Map<string, number>();
+    customerEntries.forEach((entry) => {
+      if (!entry.userId) return;
+      const current = customerBalancesMap.get(entry.userId) || 0;
+      if (entry.direction === "IN") {
+        customerBalancesMap.set(entry.userId, current + entry.amount);
+      } else {
+        customerBalancesMap.set(entry.userId, current - entry.amount);
+      }
+    });
+
+    const customerBalances = Array.from(customerBalancesMap.entries()).map(
+      ([userId, balance]) => ({
+        userId,
+        balance,
+      })
+    );
+
+    // Get top customers by balance
+    const topCustomers = customerBalances
+      .sort((a, b) => b.balance - a.balance)
+      .slice(0, 10);
+
+    // Get user details for top customers
+    const customerDetails = await Promise.all(
+      topCustomers.map(async (customer) => {
+        const user = await this.prisma.user.findUnique({
+          where: { id: customer.userId },
+          select: { id: true, name: true, email: true },
+        });
+        return {
+          ...customer,
+          user,
+        };
+      })
+    );
+
+    return {
+      platformRevenue,
+      traders: {
+        total: tradersBalances.length,
+        totalPayable: tradersBalances.reduce((sum, t) => sum + t.payable, 0),
+        totalReceivable: tradersBalances.reduce(
+          (sum, t) => sum + t.receivable,
+          0
+        ),
+        netBalance: tradersBalances.reduce((sum, t) => sum + t.netBalance, 0),
+        traders: tradersBalances.slice(0, 20), // Top 20 traders
+      },
+      customers: {
+        total: customerBalances.length,
+        totalBalance: customerBalances.reduce((sum, c) => sum + c.balance, 0),
+        topCustomers: customerDetails,
+      },
+      period: {
+        startDate: start || null,
+        endDate: end || null,
+      },
     };
   }
 

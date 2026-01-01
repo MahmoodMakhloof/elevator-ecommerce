@@ -205,6 +205,55 @@ export class LedgerService {
   }
 
   /**
+   * Create ledger entry for commission received (platform revenue)
+   */
+  async logCommissionReceived(params: {
+    userId: string;
+    orderId: string;
+    subOrderId?: string;
+    amount: number;
+    commissionRate: number;
+  }) {
+    const { userId, orderId, subOrderId, amount, commissionRate } = params;
+
+    const balanceBefore = await this.getUserBalance(userId);
+    const balanceAfter = balanceBefore + amount;
+    const timestamp = new Date();
+
+    const checksum = this.calculateChecksum({
+      entryType: "COMMISSION_RECEIVED",
+      userId,
+      orderId,
+      amount,
+      direction: "IN",
+      balanceBefore,
+      balanceAfter,
+      timestamp,
+    });
+
+    return this.prisma.ledgerEntry.create({
+      data: {
+        entryType: "COMMISSION_RECEIVED",
+        userId,
+        orderId,
+        amount,
+        direction: "IN",
+        balanceBefore,
+        balanceAfter,
+        checksum,
+        description: `Platform commission received (${commissionRate}%) for order ${orderId}${subOrderId ? `, sub-order ${subOrderId}` : ""}`,
+        relatedEntityId: subOrderId,
+        relatedEntityType: subOrderId ? "subOrder" : undefined,
+        metadata: JSON.stringify({
+          commissionRate,
+          subOrderId: subOrderId || null,
+          timestamp: timestamp.toISOString(),
+        }),
+      },
+    });
+  }
+
+  /**
    * Create ledger entry for refund
    */
   async logRefund(params: {
@@ -424,6 +473,177 @@ export class LedgerService {
     }
 
     summary.netRevenue = summary.totalCommissions - summary.totalRefunds;
+
+    return summary;
+  }
+
+  /**
+   * Log commission for a SubOrder (convenience method)
+   */
+  async logSubOrderCommission(params: {
+    subOrderId: string;
+    orderId: string;
+    userId: string;
+    adminMargin: number;
+    commissionRate: number;
+  }) {
+    const { subOrderId, orderId, userId, adminMargin, commissionRate } = params;
+
+    if (adminMargin <= 0) {
+      this.logger.warn(
+        `Skipping commission logging for SubOrder ${subOrderId}: adminMargin is 0 or negative`
+      );
+      return null;
+    }
+
+    return this.logCommissionDeducted({
+      userId,
+      orderId,
+      amount: adminMargin,
+      commissionRate,
+    });
+  }
+
+  /**
+   * Log trader payout for a SubOrder (convenience method)
+   */
+  async logSubOrderPayout(params: {
+    subOrderId: string;
+    orderId: string;
+    traderUserId: string;
+    internalPrice: number;
+  }) {
+    const { subOrderId, orderId, traderUserId, internalPrice } = params;
+
+    if (internalPrice <= 0) {
+      this.logger.warn(
+        `Skipping payout logging for SubOrder ${subOrderId}: internalPrice is 0 or negative`
+      );
+      return null;
+    }
+
+    return this.logTraderPayout({
+      userId: traderUserId,
+      orderId,
+      amount: internalPrice,
+      payoutMethod: "CASH_RECEIVED",
+    });
+  }
+
+  /**
+   * Get platform revenue summary (enhanced version of getPlatformSummary)
+   */
+  async getPlatformRevenueSummary(startDate?: Date, endDate?: Date) {
+    const where: any = {};
+    if (startDate || endDate) {
+      where.createdAt = {};
+      if (startDate) where.createdAt.gte = startDate;
+      if (endDate) where.createdAt.lte = endDate;
+    }
+
+    const entries = await this.prisma.ledgerEntry.findMany({ where });
+
+    const summary = {
+      // Revenue (money in)
+      totalPaymentsReceived: 0,
+      totalDeposits: 0,
+      
+      // Platform earnings
+      totalCommissions: 0,
+      
+      // Expenses (money out)
+      totalRefunds: 0,
+      totalPayouts: 0,
+      
+      // Calculations
+      totalRevenue: 0, // Payments + Deposits
+      totalExpenses: 0, // Refunds + Payouts
+      netPlatformBalance: 0, // Revenue - Expenses
+      netRevenue: 0, // Commissions - Refunds (pure profit)
+      
+      // Counts
+      paymentCount: 0,
+      depositCount: 0,
+      commissionCount: 0,
+      refundCount: 0,
+      payoutCount: 0,
+    };
+
+    for (const entry of entries) {
+      switch (entry.entryType) {
+        case "PAYMENT_RECEIVED":
+          summary.totalPaymentsReceived += entry.amount;
+          summary.paymentCount++;
+          break;
+        case "DEPOSIT_PAID":
+          summary.totalDeposits += entry.amount;
+          summary.depositCount++;
+          break;
+        case "COMMISSION_DEDUCTED":
+          summary.totalCommissions += entry.amount;
+          summary.commissionCount++;
+          break;
+        case "REFUND":
+          summary.totalRefunds += entry.amount;
+          summary.refundCount++;
+          break;
+        case "TRADER_PAYOUT":
+          summary.totalPayouts += entry.amount;
+          summary.payoutCount++;
+          break;
+      }
+    }
+
+    summary.totalRevenue = summary.totalPaymentsReceived + summary.totalDeposits;
+    summary.totalExpenses = summary.totalRefunds + summary.totalPayouts;
+    summary.netPlatformBalance = summary.totalRevenue - summary.totalExpenses;
+    summary.netRevenue = summary.totalCommissions - summary.totalRefunds;
+
+    return summary;
+  }
+
+  /**
+   * Get trader financial summary
+   */
+  async getTraderFinancialSummary(
+    traderUserId: string,
+    startDate?: Date,
+    endDate?: Date
+  ) {
+    const where: any = { userId: traderUserId };
+    if (startDate || endDate) {
+      where.createdAt = {};
+      if (startDate) where.createdAt.gte = startDate;
+      if (endDate) where.createdAt.lte = endDate;
+    }
+
+    const entries = await this.prisma.ledgerEntry.findMany({ where });
+
+    const summary = {
+      traderUserId,
+      totalPayouts: 0,
+      totalDeposits: 0,
+      netBalance: 0,
+      payoutCount: 0,
+      depositCount: 0,
+    };
+
+    for (const entry of entries) {
+      switch (entry.entryType) {
+        case "TRADER_PAYOUT":
+          summary.totalPayouts += entry.amount;
+          summary.payoutCount++;
+          break;
+        case "DEPOSIT_PAID":
+          // Deposits that trader owes (payable)
+          summary.totalDeposits += entry.amount;
+          summary.depositCount++;
+          break;
+      }
+    }
+
+    // Net balance: Payouts - Deposits (negative means trader owes platform)
+    summary.netBalance = summary.totalPayouts - summary.totalDeposits;
 
     return summary;
   }

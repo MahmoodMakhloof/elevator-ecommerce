@@ -13,6 +13,7 @@ import { NotificationsService } from "../notifications/notifications.service";
 import { ActivityLogsService } from "../activity-logs/activity-logs.service";
 import { PaymentsService } from "../payments/payments.service";
 import { InvoiceService } from "../payments/invoice.service";
+import { LedgerService } from "../payments/ledger.service";
 
 @Injectable()
 export class SubOrdersService {
@@ -24,7 +25,8 @@ export class SubOrdersService {
     private activityLogsService: ActivityLogsService,
     @Inject(forwardRef(() => PaymentsService))
     private paymentsService: PaymentsService,
-    private invoiceService: InvoiceService
+    private invoiceService: InvoiceService,
+    private ledgerService: LedgerService
   ) {}
 
   /**
@@ -1375,6 +1377,74 @@ export class SubOrdersService {
       },
     });
 
+    // Log financial transactions when cash is received
+    // Note: PAYMENT_RECEIVED should be logged in confirmCashPaymentForSubOrder before calling this method
+    // This method only logs COMMISSION_RECEIVED and TRADER_PAYOUT
+    if (newStatus === "CASH_RECEIVED") {
+      try {
+        const adminMargin = updatedSubOrder.adminMargin || 0;
+        const internalPrice = updatedSubOrder.internalPrice || 0;
+
+        // Get commission rate from system settings for logging
+        const commissionRateConfig = await this.prisma.systemSetting.findUnique({
+          where: { key: "commission_rate" },
+        });
+        const commissionRate = commissionRateConfig
+          ? parseFloat(commissionRateConfig.value)
+          : 0.03; // Default 3%
+
+        // Log platform commission received (adminMargin) - IN for platform
+        if (adminMargin > 0) {
+          try {
+            // Note: Using order.userId for now, but commission is platform revenue
+            // TODO: Implement platform user ID support for ledger entries
+            await this.ledgerService.logCommissionReceived({
+              userId: updatedSubOrder.order.userId, // Temporary: should be platform user ID
+              orderId: updatedSubOrder.orderId,
+              subOrderId: subOrderId,
+              amount: adminMargin,
+              commissionRate: commissionRate,
+            });
+            this.logger.log(
+              `Commission received logged in ledger: ${adminMargin} EGP for SubOrder ${subOrderId}`
+            );
+          } catch (commissionError) {
+            this.logger.error(
+              `Failed to log commission received in ledger for SubOrder ${subOrderId}:`,
+              commissionError
+            );
+          }
+        }
+
+        // Log trader payout (internalPrice) - OUT from platform balance
+        // This should be OUT from platform balance (order.userId), not trader balance
+        if (internalPrice > 0 && updatedSubOrder.trader?.user) {
+          try {
+            await this.ledgerService.logTraderPayout({
+              userId: updatedSubOrder.order.userId, // Platform balance (OUT from platform)
+              orderId: updatedSubOrder.orderId,
+              amount: internalPrice,
+              payoutMethod: "CASH_RECEIVED",
+            });
+            this.logger.log(
+              `Trader payout logged in ledger: ${internalPrice} EGP for SubOrder ${subOrderId}, trader ${traderId} (OUT from platform balance)`
+            );
+          } catch (payoutError) {
+            this.logger.error(
+              `Failed to log trader payout in ledger for SubOrder ${subOrderId}:`,
+              payoutError
+            );
+          }
+        }
+      } catch (financialError) {
+        this.logger.error(
+          `Failed to log financial transactions for SubOrder ${subOrderId}:`,
+          financialError
+        );
+        // Don't fail status update if financial logging fails
+      }
+    }
+
     // Log activity
     try {
       await this.activityLogsService.logSubOrderStatusChanged(
@@ -1487,16 +1557,7 @@ export class SubOrdersService {
       },
     });
 
-    // Update SubOrder status to CASH_RECEIVED
-    await this.prisma.subOrder.update({
-      where: { id: subOrderId },
-      data: {
-        status: SubOrderStatus.CASH_RECEIVED,
-        cashReceivedAt: new Date(),
-      },
-    });
-
-    // Generate invoice for SubOrder
+    // Generate invoice for SubOrder (before status update)
     try {
       await this.invoiceService.createSubOrderInvoice({
         subOrderId,
@@ -1507,6 +1568,30 @@ export class SubOrdersService {
       this.logger.error(`Failed to generate invoice for SubOrder ${subOrderId}:`, error);
     }
 
+    // Log PAYMENT_RECEIVED for the full amount (subOrder.total) - IN for platform
+    // This is the total amount received from customer (cash on delivery)
+    try {
+      await this.ledgerService.logPaymentReceived({
+        userId: subOrder.order.userId,
+        orderId: subOrder.orderId,
+        paymentId: payment.id,
+        amount: subOrder.total, // Full SubOrder total, not the payment amount (which may exclude deposit)
+        description: `Cash payment received for SubOrder ${subOrderId} (total: ${subOrder.total} EGP)`,
+      });
+      this.logger.log(
+        `Payment received logged in ledger: ${subOrder.total} EGP for SubOrder ${subOrderId}`
+      );
+    } catch (paymentError) {
+      this.logger.error(
+        `Failed to log payment received in ledger for SubOrder ${subOrderId}:`,
+        paymentError
+      );
+      // Don't fail the process if payment logging fails
+    }
+
+    // Update SubOrder status to CASH_RECEIVED (this will also log commission, payout, activity, and send notification)
+    await this.updateSubOrderStatus(subOrderId, traderId, "CASH_RECEIVED", userId);
+
     // Check if all SubOrders for the order are paid (CASH_RECEIVED or have payments)
     const allSubOrders = subOrder.order.subOrders;
     const allPaid = allSubOrders.every((so) => {
@@ -1516,43 +1601,30 @@ export class SubOrdersService {
       return false;
     });
 
-    // Calculate total payments for order
-    const totalPaid = subOrder.order.payments.reduce((sum, p) => sum + p.amount, 0);
-    const orderTotal = subOrder.order.total;
-
-    // Update order payment status if fully paid
-    if (totalPaid >= orderTotal) {
-      await this.prisma.order.update({
-        where: { id: subOrder.orderId },
-        data: {
-          paymentStatus: "PAID",
-          status: "DELIVERED",
+    // Calculate total payments for order (re-fetch to get updated data)
+    const updatedOrder = await this.prisma.order.findUnique({
+      where: { id: subOrder.orderId },
+      include: {
+        payments: {
+          where: { status: "COMPLETED" },
         },
-      });
-    }
+      },
+    });
 
-    // Log activity
-    try {
-      await this.activityLogsService.logSubOrderStatusChanged(
-        subOrderId,
-        userId,
-        "DELIVERED",
-        "CASH_RECEIVED"
-      );
-    } catch (error) {
-      this.logger.error("Failed to log SubOrder cash payment activity:", error);
-    }
+    if (updatedOrder) {
+      const totalPaid = updatedOrder.payments.reduce((sum, p) => sum + p.amount, 0);
+      const orderTotal = updatedOrder.total;
 
-    // Send notification
-    try {
-      await this.notificationsService.notifySubOrderStatusChanged(
-        subOrderId,
-        subOrder.order.userId,
-        "CASH_RECEIVED",
-        subOrder.order.orderNumber
-      );
-    } catch (error) {
-      this.logger.error("Failed to send notification:", error);
+      // Update order payment status if fully paid
+      if (totalPaid >= orderTotal) {
+        await this.prisma.order.update({
+          where: { id: subOrder.orderId },
+          data: {
+            paymentStatus: "PAID",
+            status: "DELIVERED",
+          },
+        });
+      }
     }
 
     this.logger.log(

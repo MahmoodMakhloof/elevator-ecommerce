@@ -132,6 +132,16 @@ class ApiClient {
     return response.data;
   }
 
+  async getLedgerAnalytics(params?: {
+    startDate?: string;
+    endDate?: string;
+  }) {
+    const response = await this.client.get("/admin/ledger/analytics", {
+      params,
+    });
+    return response.data;
+  }
+
   async getAdminPricingSettings() {
     const response = await this.client.get("/admin/settings/pricing");
     return response.data;

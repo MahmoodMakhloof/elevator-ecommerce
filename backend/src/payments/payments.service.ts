@@ -812,8 +812,25 @@ export class PaymentsService {
               paymentId,
               paymobOrderId
             );
-            // Note: DEPOSIT_PAID ledger entry removed - PAYMENT_RECEIVED is sufficient
-            // and prevents duplicate entries for the same amount
+
+            // Log deposit paid in ledger (separate entry for deposit tracking)
+            try {
+              await this.ledgerService.logDepositPaid({
+                userId: payment.userId,
+                orderId: payment.orderId,
+                depositId: deposit.id,
+                amount: deposit.amount,
+              });
+              this.logger.log(
+                `Deposit paid logged in ledger: ${deposit.amount} EGP for order ${payment.orderId}`
+              );
+            } catch (ledgerError) {
+              this.logger.error(
+                `Failed to log deposit paid in ledger for order ${payment.orderId}:`,
+                ledgerError
+              );
+              // Don't fail payment processing if ledger logging fails
+            }
 
             // Confirm SubOrders for order now that deposit is paid
             // SubOrders will move from PENDING_PAYMENT to CONFIRMED and trigger assignment
@@ -848,14 +865,16 @@ export class PaymentsService {
         }
 
         // Log payment received in ledger (async, can fail silently)
-        // This covers all payment types: DEPOSIT, FULL, REMAINING
-        await this.ledgerService.logPaymentReceived({
-          userId: payment.userId,
-          orderId: payment.orderId,
-          paymentId: payment.id,
-          amount: payment.amount,
-          description: `${payment.paymentType} payment successful`,
-        });
+        // Note: DEPOSIT payments are logged separately as DEPOSIT_PAID, so we skip them here
+        if (payment.paymentType !== "DEPOSIT") {
+          await this.ledgerService.logPaymentReceived({
+            userId: payment.userId,
+            orderId: payment.orderId,
+            paymentId: payment.id,
+            amount: payment.amount,
+            description: `${payment.paymentType} payment successful`,
+          });
+        }
 
         // Generate or update client invoice (async, can fail silently)
         // For REMAINING payments, update existing invoice status instead of creating new one

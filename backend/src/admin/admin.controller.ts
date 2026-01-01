@@ -62,6 +62,18 @@ export class AdminController {
     return this.adminService.getUserLedgerBalance(userId);
   }
 
+  @Get("ledger/analytics")
+  @ApiOperation({ summary: "Get comprehensive ledger analytics (Admin only)" })
+  @ApiQuery({ name: "startDate", required: false, type: String })
+  @ApiQuery({ name: "endDate", required: false, type: String })
+  getLedgerAnalytics(
+    @Query("startDate") startDate?: string,
+    @Query("endDate") endDate?: string
+  ) {
+    const end = endDate ? new Date(endDate) : undefined;
+    return this.adminService.getLedgerAnalytics(startDate, end);
+  }
+
   @Get("webhook-events")
   @ApiOperation({ summary: "Get webhook events log (Admin only)" })
   @ApiQuery({ name: "provider", required: false })
