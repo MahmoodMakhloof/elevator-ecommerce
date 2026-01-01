@@ -18,8 +18,8 @@ class ApiClient {
       try {
         const https = require("https");
         httpsAgent = new https.Agent({
-          rejectUnauthorized: false,
-        });
+      rejectUnauthorized: false,
+    });
       } catch (error) {
         // https module not available, continue without it
         console.warn("https module not available, continuing without httpsAgent");

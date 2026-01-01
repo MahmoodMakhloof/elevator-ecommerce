@@ -59,13 +59,9 @@ export default function OrdersPage() {
   const [itemsPerPage, setItemsPerPage] = useState(10);
   const [assignmentMode, setAssignmentMode] = useState<"automatic" | "manual">("automatic");
   const [loadingMode, setLoadingMode] = useState(false);
-  const [assignmentStrategy, setAssignmentStrategy] = useState<"best_per_item" | "most_availability">("best_per_item");
-  const [loadingStrategy, setLoadingStrategy] = useState(false);
-
   useEffect(() => {
     loadOrders();
     loadAssignmentMode();
-    loadAssignmentStrategy();
   }, []);
 
   const loadAssignmentMode = async () => {
@@ -78,19 +74,6 @@ export default function OrdersPage() {
       setAssignmentMode(modeSetting?.value || "automatic");
     } catch (error) {
       console.error("Error loading assignment mode:", error);
-    }
-  };
-
-  const loadAssignmentStrategy = async () => {
-    try {
-      const settings = await apiClient.getSystemSettings();
-      const ordersSettings = (settings as any)?.orders || [];
-      const strategySetting = ordersSettings.find(
-        (s: any) => s.key === "assignment_strategy"
-      );
-      setAssignmentStrategy(strategySetting?.value || "best_per_item");
-    } catch (error) {
-      console.error("Error loading assignment strategy:", error);
     }
   };
 
@@ -110,25 +93,6 @@ export default function OrdersPage() {
       toast.error("Failed to update assignment mode");
     } finally {
       setLoadingMode(false);
-    }
-  };
-
-  const handleToggleAssignmentStrategy = async () => {
-    const newStrategy = assignmentStrategy === "best_per_item" ? "most_availability" : "best_per_item";
-    setLoadingStrategy(true);
-    try {
-      await apiClient.updateSystemSettings([
-        { key: "assignment_strategy", value: newStrategy },
-      ]);
-      setAssignmentStrategy(newStrategy);
-      toast.success(
-        `Assignment strategy changed to ${newStrategy === "most_availability" ? "Most Availability" : "Best Per Item"}`
-      );
-    } catch (error) {
-      console.error("Error updating assignment strategy:", error);
-      toast.error("Failed to update assignment strategy");
-    } finally {
-      setLoadingStrategy(false);
     }
   };
 
@@ -208,54 +172,35 @@ export default function OrdersPage() {
           </p>
         </div>
         <div className="flex gap-4">
-          <Card className="border-2">
-            <CardContent className="p-4">
-              <div className="flex items-center gap-3">
-                <div>
-                  <p className="text-sm text-muted-foreground">Assignment Mode</p>
-                  <p className="text-sm font-medium">
-                    {assignmentMode === "automatic" ? "Automatic" : "Manual"}
+        <Card className="border-2">
+          <CardContent className="p-4">
+            <div className="flex items-center gap-3">
+                <div className="flex-1">
+                <p className="text-sm text-muted-foreground">Assignment Mode</p>
+                <p className="text-sm font-medium">
+                  {assignmentMode === "automatic" ? "Automatic" : "Manual"}
+                </p>
+                  <p className="text-xs text-muted-foreground mt-1">
+                    📊 Smart Assignment: Prioritizes Availability (70%) then Price/Quality (30%)
+                    <br />
+                    🔄 Always creates new SubOrders after rejection with excluded traders
                   </p>
-                </div>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={handleToggleAssignmentMode}
-                  disabled={loadingMode}
-                >
-                  {loadingMode ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                  ) : (
-                    `Switch to ${assignmentMode === "automatic" ? "Manual" : "Automatic"}`
-                  )}
-                </Button>
               </div>
-            </CardContent>
-          </Card>
-          <Card className="border-2">
-            <CardContent className="p-4">
-              <div className="flex items-center gap-3">
-                <div>
-                  <p className="text-sm text-muted-foreground">Assignment Strategy</p>
-                  <p className="text-sm font-medium">
-                    {assignmentStrategy === "most_availability" ? "Most Availability" : "Best Per Item"}
-                  </p>
-                </div>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={handleToggleAssignmentStrategy}
-                  disabled={loadingStrategy}
-                >
-                  {loadingStrategy ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                  ) : (
-                    `Switch to ${assignmentStrategy === "best_per_item" ? "Most Availability" : "Best Per Item"}`
-                  )}
-                </Button>
-              </div>
-            </CardContent>
-          </Card>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleToggleAssignmentMode}
+                disabled={loadingMode}
+              >
+                {loadingMode ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  `Switch to ${assignmentMode === "automatic" ? "Manual" : "Automatic"}`
+                )}
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
         </div>
       </div>
 

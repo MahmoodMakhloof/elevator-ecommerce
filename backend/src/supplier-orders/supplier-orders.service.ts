@@ -99,14 +99,14 @@ export class SupplierOrdersService {
         return timeoutAt > now; // Only include if not expired
       })
       .map((subOrder) => {
-        // Get timeout from latest assignment history
-        const latestAssignment = subOrder.assignmentHistory[0];
-        const timeoutAt = latestAssignment?.timeoutAt || subOrder.assignedAt;
-        const timeout = timeoutAt ? new Date(timeoutAt) : new Date();
-        const remainingMinutes = Math.max(
-          0,
-          Math.floor((timeout.getTime() - new Date().getTime()) / 60000)
-        );
+      // Get timeout from latest assignment history
+      const latestAssignment = subOrder.assignmentHistory[0];
+      const timeoutAt = latestAssignment?.timeoutAt || subOrder.assignedAt;
+      const timeout = timeoutAt ? new Date(timeoutAt) : new Date();
+      const remainingMinutes = Math.max(
+        0,
+        Math.floor((timeout.getTime() - new Date().getTime()) / 60000)
+      );
 
       // Get items from SubOrder
       const items = subOrder.subOrderItems.map((soi) => ({

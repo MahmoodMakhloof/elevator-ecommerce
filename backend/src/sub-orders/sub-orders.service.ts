@@ -8,7 +8,7 @@ import {
   forwardRef,
 } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
-import { SubOrderStatus } from "@prisma/client";
+import { SubOrderStatus, OrderStatus } from "@prisma/client";
 import { NotificationsService } from "../notifications/notifications.service";
 import { ActivityLogsService } from "../activity-logs/activity-logs.service";
 import { PaymentsService } from "../payments/payments.service";
@@ -65,11 +65,13 @@ export class SubOrdersService {
       ? SubOrderStatus.CONFIRMED
       : SubOrderStatus.PENDING_PAYMENT;
 
-    if (assignmentStrategy === "most_availability") {
-      // Use most availability strategy - creates only first SubOrder and assigns it immediately
+    if (assignmentStrategy === "most_availability" || assignmentStrategy === "hybrid") {
+      // Use most availability strategy (or hybrid which starts with most availability)
+      // Creates only first SubOrder and assigns it immediately
       await this.createSubOrdersWithMostAvailabilityStrategy(orderId, order, initialStatus);
       // Note: First SubOrder is assigned immediately in createSubOrdersWithMostAvailabilityStrategy
       // Subsequent SubOrders will be created sequentially after acceptance via assignRemainingItems()
+      // For hybrid: remaining items will use best_per_item strategy (handled in assignRemainingItems)
     } else {
       // Use best per item strategy (existing logic)
       await this.createSubOrdersWithBestPerItemStrategy(orderId, order, initialStatus);
@@ -664,6 +666,14 @@ export class SubOrdersService {
     } catch (error) {
       this.logger.error(`Failed to log SubOrder assignment activity:`, error);
     }
+
+    // Update main Order status based on SubOrder statuses
+    try {
+      await this.updateOrderStatusBasedOnSubOrders(subOrder.orderId);
+    } catch (error) {
+      this.logger.error(`Failed to update order status after SubOrder ${subOrderId} assignment:`, error);
+      // Don't throw - assignment was successful, order status update can be retried
+    }
   }
 
   /**
@@ -810,6 +820,14 @@ export class SubOrdersService {
       this.logger.error(`Failed to assign remaining items after SubOrder ${subOrderId} acceptance:`, error);
       // Don't throw - acceptance was successful, remaining items assignment can be retried
     }
+
+    // Update main Order status based on SubOrder statuses
+    try {
+      await this.updateOrderStatusBasedOnSubOrders(subOrder.orderId);
+    } catch (error) {
+      this.logger.error(`Failed to update order status after SubOrder ${subOrderId} acceptance:`, error);
+      // Don't throw - acceptance was successful, order status update can be retried
+    }
   }
 
   /**
@@ -918,6 +936,12 @@ export class SubOrdersService {
     });
 
     this.logger.log(`Trader ${traderId} rejected SubOrder ${subOrderId}: ${reason}`);
+    
+    // Verify the SubOrder was updated correctly
+    const updatedSubOrder = await this.prisma.subOrder.findUnique({
+      where: { id: subOrderId },
+    });
+    this.logger.log(`SubOrder ${subOrderId} status after rejection: ${updatedSubOrder?.status}, traderId: ${updatedSubOrder?.traderId}`);
 
     // Check assignment strategy and mode
     const assignmentStrategySetting = await this.prisma.systemSetting.findUnique({
@@ -930,51 +954,35 @@ export class SubOrdersService {
     });
     const assignmentMode = assignmentModeSetting?.value || "automatic";
 
-    if (assignmentMode === "automatic") {
-      if (assignmentStrategy === "most_availability") {
-        // For most availability strategy, create new SubOrder with subset of items
-        try {
-          await this.handleRejectionWithMostAvailabilityStrategy(subOrderId, traderId, subOrder.orderId);
-        } catch (error) {
-          this.logger.error(
-            `Failed to handle rejection with most availability strategy for SubOrder ${subOrderId}:`,
-            error
-          );
-          // Don't throw - rejection was successful, reassignment can be retried manually
-        }
-      } else {
-        // For best per item strategy, use existing logic (try to reassign same SubOrder)
-        this.logger.log(`Attempting automatic reassignment for SubOrder ${subOrderId} after rejection by trader ${traderId}`);
-        const nextTrader = await this.findNextTraderForSubOrder(subOrderId, traderId);
-
-        if (nextTrader) {
-          this.logger.log(`Found next trader ${nextTrader.traderId} for SubOrder ${subOrderId}, reassigning...`);
-          // Reset status to CONFIRMED before reassigning
-          await this.prisma.subOrder.update({
-            where: { id: subOrderId },
-            data: {
-              status: SubOrderStatus.CONFIRMED,
-              traderId: null,
-              rejectedAt: null, // Clear rejection fields when reassigning
-              rejectionReason: null,
-            },
-          });
-
-          await this.assignSubOrderToTrader(subOrderId, nextTrader.traderId, "automatic");
-          this.logger.log(`Successfully reassigned SubOrder ${subOrderId} to trader ${nextTrader.traderId}`);
-        } else {
-          // No more traders available - status is already REJECTED with traderId = null from transaction above
-          // Admin can now reassign it manually
-          this.logger.warn(
-            `No more traders available for SubOrder ${subOrderId} after rejection by trader ${traderId}. Status is REJECTED. Admin must assign manually.`
-          );
-          // Could add admin notification here
-        }
+    // For ALL strategies, always create new SubOrders after rejection (regardless of assignment mode)
+    // This ensures rejected traders are excluded and new SubOrders are created for unassigned items
+    try {
+      this.logger.log(
+        `Handling rejection with ${assignmentStrategy} strategy for SubOrder ${subOrderId} (order: ${subOrder.orderId}, trader: ${traderId})`
+      );
+      await this.handleRejectionWithMostAvailabilityStrategy(subOrderId, traderId, subOrder.orderId);
+      this.logger.log(
+        `Successfully processed rejection for SubOrder ${subOrderId}. New SubOrders should have been created.`
+      );
+    } catch (error) {
+      this.logger.error(
+        `Failed to handle rejection with ${assignmentStrategy} strategy for SubOrder ${subOrderId}:`,
+        error
+      );
+      // Log the full error for debugging
+      if (error instanceof Error) {
+        this.logger.error(`Error message: ${error.message}`);
+        this.logger.error(`Error stack: ${error.stack}`);
       }
-    } else {
-      // Manual mode - SubOrder is already REJECTED with traderId = null from transaction above
-      // Admin can now reassign it manually using the assign endpoint
-      this.logger.log(`Manual assignment mode - SubOrder ${subOrderId} is REJECTED. Admin must reassign manually.`);
+      // Don't throw - rejection was successful, reassignment can be retried manually
+    }
+
+    // Update main Order status based on SubOrder statuses
+    try {
+      await this.updateOrderStatusBasedOnSubOrders(subOrder.orderId);
+    } catch (error) {
+      this.logger.error(`Failed to update order status after SubOrder ${subOrderId} rejection:`, error);
+      // Don't throw - rejection was successful, order status update can be retried
     }
 
     // Notify admin
@@ -1395,6 +1403,14 @@ export class SubOrdersService {
       `SubOrder ${subOrderId} status updated from ${subOrder.status} to ${newStatus} by trader ${traderId}`
     );
 
+    // Update main Order status based on SubOrder statuses
+    try {
+      await this.updateOrderStatusBasedOnSubOrders(subOrder.orderId);
+    } catch (error) {
+      this.logger.error(`Failed to update order status after SubOrder ${subOrderId} status update:`, error);
+      // Don't throw - status update was successful, order status update can be retried
+    }
+
     return updatedSubOrder;
   }
 
@@ -1724,7 +1740,8 @@ export class SubOrdersService {
     }
 
     // Return order items that are not assigned
-    return order.orderItems.filter((item) => !assignedOrderItemIds.has(item.id));
+    const unassignedItems = order.orderItems.filter((item) => !assignedOrderItemIds.has(item.id));
+    return unassignedItems;
   }
 
   /**
@@ -1825,6 +1842,8 @@ export class SubOrdersService {
     }
 
     // Get assignment strategy weights from system settings
+    // Priority: Availability (70%) then Price/Quality (30%)
+    // الأولوية: التوفر (70%) ثم السعر/الجودة (30%)
     const availabilityWeightSetting = await this.prisma.systemSetting.findUnique({
       where: { key: "assignment_availability_weight" },
     });
@@ -1832,8 +1851,8 @@ export class SubOrdersService {
       where: { key: "assignment_quality_weight" },
     });
 
-    const weightCount = availabilityWeightSetting ? parseFloat(availabilityWeightSetting.value) : 0.6;
-    const weightQuality = qualityWeightSetting ? parseFloat(qualityWeightSetting.value) : 0.4;
+    const weightCount = availabilityWeightSetting ? parseFloat(availabilityWeightSetting.value) : 0.7;
+    const weightQuality = qualityWeightSetting ? parseFloat(qualityWeightSetting.value) : 0.3;
 
     // Build item quantities map
     const itemQuantities = new Map<string, number>();
@@ -1942,6 +1961,129 @@ export class SubOrdersService {
   }
 
   /**
+   * Find best trader for each item using best_per_item strategy
+   * Groups items by trader to create minimal SubOrders
+   * Returns array of { traderId, orderItemIds, itemCount, avgScore }
+   */
+  private async findTradersForItemsUsingBestPerItem(
+    orderItems: Array<{ id: string; itemId: string | null; quantity: number; price: number; subtotal: number }>,
+    excludeTraderIds: string[] = []
+  ): Promise<Array<{
+    traderId: string;
+    orderItemIds: string[];
+    itemIds: string[];
+    itemCount: number;
+    avgScore: number;
+  }>> {
+    if (orderItems.length === 0) {
+      return [];
+    }
+
+    // For each item, find the best trader (highest supplierScore)
+    const itemTraderMap = new Map<string, string>(); // itemId -> bestTraderId
+    const itemOrderItemMap = new Map<string, string[]>(); // itemId -> orderItemIds
+
+    // Build itemId to orderItemIds map
+    for (const orderItem of orderItems) {
+      if (!orderItem.itemId) continue;
+
+      if (!itemOrderItemMap.has(orderItem.itemId)) {
+        itemOrderItemMap.set(orderItem.itemId, []);
+      }
+      itemOrderItemMap.get(orderItem.itemId)!.push(orderItem.id);
+    }
+
+    const itemIds = Array.from(itemOrderItemMap.keys());
+
+    // Get all listings for these items
+    const allListings = await this.prisma.supplierListing.findMany({
+      where: {
+        itemId: { in: itemIds },
+        status: "ACTIVE",
+        supplierId: excludeTraderIds.length > 0 ? { notIn: excludeTraderIds } : undefined,
+        supplier: {
+          isActive: true,
+        },
+      },
+      include: {
+        supplier: true,
+      },
+      orderBy: {
+        supplierScore: "desc", // Get best scores first
+      },
+    });
+
+    // For each item, find the best trader (highest score with sufficient stock)
+    for (const itemId of itemIds) {
+      // Get required quantity for this item
+      const requiredQty = orderItems
+        .filter(oi => oi.itemId === itemId)
+        .reduce((sum, oi) => sum + oi.quantity, 0);
+
+      // Find best listing for this item with sufficient stock
+      const bestListing = allListings.find(
+        listing => listing.itemId === itemId && listing.stock >= requiredQty
+      );
+
+      if (bestListing) {
+        itemTraderMap.set(itemId, bestListing.supplierId);
+      }
+    }
+
+    // Group items by trader
+    const traderItemsMap = new Map<string, string[]>(); // traderId -> itemIds
+    const traderOrderItemsMap = new Map<string, string[]>(); // traderId -> orderItemIds
+
+    for (const [itemId, traderId] of itemTraderMap.entries()) {
+      if (!traderItemsMap.has(traderId)) {
+        traderItemsMap.set(traderId, []);
+        traderOrderItemsMap.set(traderId, []);
+      }
+
+      traderItemsMap.get(traderId)!.push(itemId);
+      
+      // Add all orderItemIds for this itemId
+      const oids = itemOrderItemMap.get(itemId) || [];
+      traderOrderItemsMap.get(traderId)!.push(...oids);
+    }
+
+    // Calculate avgScore for each trader
+    const result: Array<{
+      traderId: string;
+      orderItemIds: string[];
+      itemIds: string[];
+      itemCount: number;
+      avgScore: number;
+    }> = [];
+
+    for (const [traderId, itemIds] of traderItemsMap.entries()) {
+      const orderItemIds = traderOrderItemsMap.get(traderId) || [];
+
+      // Get listings for this trader to calculate avgScore
+      const traderListings = allListings.filter(
+        l => l.supplierId === traderId && itemIds.includes(l.itemId)
+      );
+
+      const avgScore = traderListings.length > 0
+        ? traderListings.reduce((sum, l) => sum + (l.supplierScore || 0), 0) / traderListings.length
+        : 0;
+
+      result.push({
+        traderId,
+        orderItemIds,
+        itemIds,
+        itemCount: itemIds.length,
+        avgScore,
+      });
+    }
+
+    // Sort by avgScore (desc) for priority assignment
+    result.sort((a, b) => b.avgScore - a.avgScore);
+
+    return result;
+  }
+
+  /**
    * Handle rejection using most availability strategy - create new SubOrder with subset
    */
   private async handleRejectionWithMostAvailabilityStrategy(
@@ -1956,6 +2098,7 @@ export class SubOrdersService {
     const assignmentMode = assignmentModeSetting?.value || "automatic";
 
     // Get all rejected traders for this order (from all REJECTED SubOrders)
+    // Query all REJECTED SubOrders and their assignment history
     const rejectedSubOrders = await this.prisma.subOrder.findMany({
       where: {
         orderId,
@@ -1971,8 +2114,23 @@ export class SubOrdersService {
       },
     });
 
+    // Also get rejected assignments directly from SubOrderAssignment table
+    // First get all REJECTED SubOrders for this order, then get their assignments
+    const rejectedSubOrderIds = rejectedSubOrders.map(so => so.id);
+    const rejectedAssignments = rejectedSubOrderIds.length > 0 ? await this.prisma.subOrderAssignment.findMany({
+      where: {
+        subOrderId: {
+          in: rejectedSubOrderIds,
+        },
+        status: "REJECTED",
+      },
+      select: { traderId: true },
+    }) : [];
+
     // Collect all rejected trader IDs (including the one who just rejected)
     const rejectedTraderIds = new Set<string>([rejectedTraderId]);
+    
+    // Add from SubOrder assignment history
     for (const subOrder of rejectedSubOrders) {
       for (const assignment of subOrder.assignmentHistory) {
         if (assignment.traderId) {
@@ -1980,10 +2138,33 @@ export class SubOrdersService {
         }
       }
     }
+    
+    // Add from direct SubOrderAssignment query
+    for (const assignment of rejectedAssignments) {
+      if (assignment.traderId) {
+        rejectedTraderIds.add(assignment.traderId);
+      }
+    }
 
     this.logger.log(
-      `Processing rejection for SubOrder ${rejectedSubOrderId}. Excluding ${rejectedTraderIds.size} rejected trader(s) from future assignments.`
+      `Processing rejection for SubOrder ${rejectedSubOrderId}. Excluding ${rejectedTraderIds.size} rejected trader(s) from future assignments: ${Array.from(rejectedTraderIds).join(", ")}`
     );
+
+    // CRITICAL: Delete SubOrderItems from all REJECTED SubOrders before creating new ones
+    // This is required because orderItemId has a unique constraint - each orderItemId can only be in one SubOrderItem at a time
+    if (rejectedSubOrderIds.length > 0) {
+      const deletedItems = await this.prisma.subOrderItem.deleteMany({
+        where: {
+          subOrderId: {
+            in: rejectedSubOrderIds,
+          },
+        },
+      });
+      
+      this.logger.log(
+        `Deleted ${deletedItems.count} SubOrderItems from ${rejectedSubOrderIds.length} REJECTED SubOrder(s) to allow reassignment`
+      );
+    }
 
     // Recursively process unassigned items
     await this.processUnassignedItemsAfterRejection(orderId, Array.from(rejectedTraderIds), assignmentMode);
@@ -2000,24 +2181,78 @@ export class SubOrdersService {
     // Get all unassigned items from the order (items from REJECTED SubOrders are considered unassigned)
     const unassignedItems = await this.getUnassignedOrderItems(orderId);
 
+    // Debug: Get all SubOrders to see what's happening
+    const allSubOrders = await this.prisma.subOrder.findMany({
+      where: { orderId },
+      include: {
+        subOrderItems: {
+          select: { orderItemId: true },
+        },
+      },
+    });
+    
+    this.logger.log(
+      `[DEBUG] Order ${orderId} has ${allSubOrders.length} total SubOrders: ${allSubOrders.map(so => `${so.id} (${so.status})`).join(", ")}`
+    );
+    
+    const acceptedSubOrdersCount = allSubOrders.filter(so => so.status === SubOrderStatus.ACCEPTED).length;
+    const rejectedSubOrdersCount = allSubOrders.filter(so => so.status === SubOrderStatus.REJECTED).length;
+    this.logger.log(
+      `[DEBUG] Order ${orderId} has ${acceptedSubOrdersCount} ACCEPTED SubOrders and ${rejectedSubOrdersCount} REJECTED SubOrders`
+    );
+
+    this.logger.log(
+      `Checking unassigned items for order ${orderId}. Found ${unassignedItems.length} unassigned items. Excluding traders: ${excludedTraderIds.join(", ")}`
+    );
+    
+    if (unassignedItems.length > 0) {
+      this.logger.log(
+        `[DEBUG] Unassigned items: ${unassignedItems.map(item => `Item ${item.id} (Qty: ${item.quantity})`).join(", ")}`
+      );
+    }
+
     if (unassignedItems.length === 0) {
-      this.logger.log(`All items for order ${orderId} are already assigned`);
+      this.logger.warn(
+        `All items for order ${orderId} are already assigned. This might be incorrect if there are REJECTED SubOrders.`
+      );
       return;
     }
 
     this.logger.log(
-      `Processing ${unassignedItems.length} unassigned items for order ${orderId} (excluding ${excludedTraderIds.length} rejected trader(s))`
+      `Processing ${unassignedItems.length} unassigned items for order ${orderId} (excluding ${excludedTraderIds.length} rejected trader(s): ${excludedTraderIds.join(", ")})`
     );
 
-    // Find trader with most availability for unassigned items (excluding rejected traders)
+    // Get assignment strategy to determine how to process unassigned items
+    const assignmentStrategySetting = await this.prisma.systemSetting.findUnique({
+      where: { key: "assignment_strategy" },
+    });
+    const assignmentStrategy = assignmentStrategySetting?.value || "best_per_item";
+
+    // For hybrid strategy, use best_per_item for remaining items after rejection
+    if (assignmentStrategy === "hybrid") {
+      this.logger.log(
+        `Using best_per_item strategy for ${unassignedItems.length} unassigned items after rejection (hybrid mode)`
+      );
+      await this.processUnassignedItemsUsingBestPerItem(orderId, unassignedItems, excludedTraderIds, assignmentMode);
+      return;
+    }
+
+    // For most_availability strategy, find trader with most availability for unassigned items (excluding rejected traders)
     const bestTrader = await this.findTraderWithMostAvailability(unassignedItems, excludedTraderIds);
 
     if (!bestTrader) {
       this.logger.warn(
-        `No trader found for ${unassignedItems.length} unassigned items in order ${orderId}. Admin must assign manually.`
+        `No trader found for ${unassignedItems.length} unassigned items in order ${orderId} after excluding ${excludedTraderIds.length} rejected trader(s). Creating SubOrder without trader assignment for manual assignment.`
       );
+      // Even if no trader found, create SubOrder in CONFIRMED status for manual assignment
+      // حتى لو لم نجد تاجر، ننشئ SubOrder في حالة CONFIRMED للتعيين اليدوي
+      await this.createSubOrderForUnassignedItemsWithoutTrader(orderId, unassignedItems);
       return;
     }
+
+    this.logger.log(
+      `Found best trader ${bestTrader.traderId} for ${bestTrader.orderItemIds.length} items (item count: ${bestTrader.itemCount}, avg score: ${bestTrader.avgScore.toFixed(2)}, combined score: ${bestTrader.combinedScore.toFixed(2)})`
+    );
 
     // Get order for pricing calculations
     const order = await this.prisma.order.findUnique({
@@ -2084,43 +2319,304 @@ export class SubOrdersService {
     const hasDepositAllocated = acceptedSubOrders.length === 0 && order.depositAmount && order.depositAmount > 0;
 
     // Create new SubOrder with items the trader can fulfill
-    const newSubOrder = await this.prisma.subOrder.create({
-      data: {
-        orderId,
-        traderId: null,
-        status: SubOrderStatus.CONFIRMED,
-        total: Math.round(total),
-        internalPrice: Math.round(internalPrice),
-        adminMargin: Math.round(adminMargin),
-        hasDepositAllocated: Boolean(hasDepositAllocated),
-        subOrderItems: {
-          create: bestTrader.orderItemIds.map((orderItemId) => ({
-            orderItemId,
-          })),
+    this.logger.log(
+      `[DEBUG] About to create SubOrder for order ${orderId} with ${bestTrader.orderItemIds.length} items. Total: ${Math.round(total)}, Internal: ${Math.round(internalPrice)}, Margin: ${Math.round(adminMargin)}`
+    );
+    
+    try {
+      const newSubOrder = await this.prisma.subOrder.create({
+        data: {
+          orderId,
+          traderId: null,
+          status: SubOrderStatus.CONFIRMED,
+          total: Math.round(total),
+          internalPrice: Math.round(internalPrice),
+          adminMargin: Math.round(adminMargin),
+          hasDepositAllocated: Boolean(hasDepositAllocated),
+          subOrderItems: {
+            create: bestTrader.orderItemIds.map((orderItemId) => ({
+              orderItemId,
+            })),
+          },
+        },
+      });
+
+      this.logger.log(
+        `✅ Successfully created new SubOrder ${newSubOrder.id} for order ${orderId} with ${bestTrader.orderItemIds.length} unassigned items (trader: ${bestTrader.traderId})`
+      );
+
+      // Only assign automatically if mode is automatic
+      if (assignmentMode === "automatic") {
+        // Assign immediately in automatic mode
+        this.logger.log(
+          `[DEBUG] Assignment mode is automatic, assigning SubOrder ${newSubOrder.id} to trader ${bestTrader.traderId}`
+        );
+        await this.assignSubOrderToTrader(newSubOrder.id, bestTrader.traderId, "automatic");
+        this.logger.log(
+          `✅ Automatically assigned SubOrder ${newSubOrder.id} to trader ${bestTrader.traderId} (automatic mode)`
+        );
+      } else {
+        // In manual mode, leave SubOrder in CONFIRMED status for admin to assign manually
+        this.logger.log(
+          `SubOrder ${newSubOrder.id} created in CONFIRMED status. Waiting for manual assignment (manual mode)`
+        );
+      }
+
+      // Recursively process any remaining unassigned items
+      this.logger.log(
+        `[DEBUG] Recursively processing remaining unassigned items for order ${orderId}`
+      );
+      await this.processUnassignedItemsAfterRejection(orderId, excludedTraderIds, assignmentMode);
+    } catch (error) {
+      this.logger.error(
+        `❌ Failed to create SubOrder for order ${orderId} with trader ${bestTrader.traderId}:`,
+        error
+      );
+      if (error instanceof Error) {
+        this.logger.error(`Error message: ${error.message}`);
+        this.logger.error(`Error stack: ${error.stack}`);
+      }
+      throw error; // Re-throw to be caught by the caller
+    }
+  }
+
+  /**
+   * Create SubOrder for unassigned items without trader assignment (for manual assignment)
+   * ينشئ طلب فرعي للمنتجات غير المعينة بدون تاجر (للتعيين اليدوي)
+   */
+  private async createSubOrderForUnassignedItemsWithoutTrader(
+    orderId: string,
+    unassignedItems: Array<{ id: string; itemId: string | null; quantity: number; price: number; subtotal: number }>
+  ): Promise<void> {
+    this.logger.log(
+      `Creating SubOrder for ${unassignedItems.length} unassigned items without trader assignment (manual assignment required)`
+    );
+
+    // Get order for pricing calculations
+    const order = await this.prisma.order.findUnique({
+      where: { id: orderId },
+      include: {
+        orderItems: {
+          where: {
+            id: { in: unassignedItems.map(item => item.id) },
+          },
         },
       },
     });
 
-    this.logger.log(
-      `Created new SubOrder ${newSubOrder.id} for order ${orderId} with ${bestTrader.orderItemIds.length} unassigned items (trader: ${bestTrader.traderId})`
-    );
-
-    // Only assign automatically if mode is automatic
-    if (assignmentMode === "automatic") {
-      // Assign immediately in automatic mode
-      await this.assignSubOrderToTrader(newSubOrder.id, bestTrader.traderId, "automatic");
-      this.logger.log(
-        `Automatically assigned SubOrder ${newSubOrder.id} to trader ${bestTrader.traderId} (automatic mode)`
-      );
-    } else {
-      // In manual mode, leave SubOrder in CONFIRMED status for admin to assign manually
-      this.logger.log(
-        `SubOrder ${newSubOrder.id} created in CONFIRMED status. Waiting for manual assignment (manual mode)`
-      );
+    if (!order) {
+      throw new NotFoundException("Order not found");
     }
 
-    // Recursively process any remaining unassigned items
-    await this.processUnassignedItemsAfterRejection(orderId, excludedTraderIds, assignmentMode);
+    // Check if there are any ACCEPTED SubOrders for deposit allocation
+    const acceptedSubOrders = await this.prisma.subOrder.findMany({
+      where: {
+        orderId,
+        status: SubOrderStatus.ACCEPTED,
+      },
+    });
+
+    // Calculate totals for the new SubOrder
+    let total = 0;
+    let internalPrice = 0;
+    let adminMargin = 0;
+
+    for (const orderItem of order.orderItems) {
+      total += orderItem.subtotal;
+      // For unassigned items without trader, we can't calculate internal price
+      // We'll set it to 0 and admin can update it later
+      internalPrice += 0;
+      adminMargin += orderItem.subtotal; // Full amount as margin for now
+    }
+
+    // Check if this should get deposit allocation (only first SubOrder and no accepted ones yet)
+    const hasDepositAllocated = acceptedSubOrders.length === 0 && order.depositAmount && order.depositAmount > 0;
+
+    // Create SubOrder without trader assignment
+    try {
+      const newSubOrder = await this.prisma.subOrder.create({
+        data: {
+          orderId,
+          traderId: null, // No trader assigned
+          status: SubOrderStatus.CONFIRMED, // CONFIRMED status for manual assignment
+          total: Math.round(total),
+          internalPrice: Math.round(internalPrice),
+          adminMargin: Math.round(adminMargin),
+          hasDepositAllocated: Boolean(hasDepositAllocated),
+          subOrderItems: {
+            create: unassignedItems.map((item) => ({
+              orderItemId: item.id,
+            })),
+          },
+        },
+      });
+
+      this.logger.log(
+        `✅ Created SubOrder ${newSubOrder.id} for order ${orderId} with ${unassignedItems.length} unassigned items (no trader assigned - manual assignment required)`
+      );
+    } catch (error) {
+      this.logger.error(
+        `❌ Failed to create SubOrder for order ${orderId} without trader:`,
+        error
+      );
+      if (error instanceof Error) {
+        this.logger.error(`Error message: ${error.message}`);
+        this.logger.error(`Error stack: ${error.stack}`);
+      }
+      throw error;
+    }
+  }
+
+  /**
+   * Process unassigned items after rejection using best_per_item strategy (for hybrid mode)
+   */
+  private async processUnassignedItemsUsingBestPerItem(
+    orderId: string,
+    unassignedItems: Array<{ id: string; itemId: string | null; quantity: number; price: number; subtotal: number }>,
+    excludedTraderIds: string[],
+    assignmentMode: string
+  ): Promise<void> {
+    this.logger.log(
+      `Processing ${unassignedItems.length} unassigned items using best_per_item strategy (excluding ${excludedTraderIds.length} rejected traders)`
+    );
+
+    // Get best traders for items using best_per_item strategy (excluding rejected traders)
+    const traderGroups = await this.findTradersForItemsUsingBestPerItem(unassignedItems, excludedTraderIds);
+
+    if (traderGroups.length === 0) {
+      this.logger.warn(
+        `No traders found for ${unassignedItems.length} unassigned items in order ${orderId} after excluding ${excludedTraderIds.length} rejected trader(s). Creating SubOrder without trader assignment for manual assignment.`
+      );
+      
+      // Even if no trader found, create SubOrder in CONFIRMED status for manual assignment
+      // حتى لو لم نجد تاجر، ننشئ SubOrder في حالة CONFIRMED للتعيين اليدوي
+      await this.createSubOrderForUnassignedItemsWithoutTrader(orderId, unassignedItems);
+      return;
+    }
+
+    this.logger.log(
+      `Found ${traderGroups.length} trader group(s) for unassigned items: ${traderGroups.map(g => `Trader ${g.traderId} (${g.itemCount} items, avg score: ${g.avgScore.toFixed(2)})`).join(", ")}`
+    );
+
+    // Get order for pricing calculations
+    const order = await this.prisma.order.findUnique({
+      where: { id: orderId },
+      include: {
+        orderItems: true,
+      },
+    });
+
+    if (!order) {
+      throw new NotFoundException("Order not found");
+    }
+
+    // Check if there are any ACCEPTED SubOrders for deposit allocation
+    const acceptedSubOrders = await this.prisma.subOrder.findMany({
+      where: {
+        orderId,
+        status: SubOrderStatus.ACCEPTED,
+      },
+    });
+
+    // Process only the first trader group (best quality)
+    // After acceptance, we'll recursively process remaining items
+    const traderGroup = traderGroups[0];
+    const { traderId, orderItemIds, itemCount, avgScore } = traderGroup;
+
+    // Calculate totals for this SubOrder
+    let total = 0;
+    let internalPrice = 0;
+    let adminMargin = 0;
+
+    const itemTraderMap = new Map<string, { internalPrice: number }>();
+
+    for (const orderItem of order.orderItems) {
+      if (!orderItemIds.includes(orderItem.id)) continue;
+      if (!orderItem.itemId) continue;
+
+      total += orderItem.subtotal;
+
+      // Get internal price from listing
+      if (!itemTraderMap.has(orderItem.itemId)) {
+        const listing = await this.prisma.supplierListing.findFirst({
+          where: {
+            itemId: orderItem.itemId,
+            supplierId: traderId,
+            status: "ACTIVE",
+          },
+        });
+
+        if (listing) {
+          itemTraderMap.set(orderItem.itemId, {
+            internalPrice: listing.minPrice,
+          });
+        }
+      }
+
+      const traderInfo = itemTraderMap.get(orderItem.itemId);
+      if (traderInfo) {
+        internalPrice += traderInfo.internalPrice * orderItem.quantity;
+        adminMargin += (orderItem.price - traderInfo.internalPrice) * orderItem.quantity;
+      }
+    }
+
+    // Check if this should get deposit allocation (only first SubOrder and no accepted ones yet)
+    const hasDepositAllocated = acceptedSubOrders.length === 0 && order.depositAmount && order.depositAmount > 0;
+
+    // Create SubOrder
+    try {
+      const newSubOrder = await this.prisma.subOrder.create({
+        data: {
+          orderId,
+          traderId: null,
+          status: SubOrderStatus.CONFIRMED,
+          total: Math.round(total),
+          internalPrice: Math.round(internalPrice),
+          adminMargin: Math.round(adminMargin),
+          hasDepositAllocated: Boolean(hasDepositAllocated),
+          subOrderItems: {
+            create: orderItemIds.map((orderItemId) => ({
+              orderItemId,
+            })),
+          },
+        },
+      });
+
+      this.logger.log(
+        `✅ Created new SubOrder ${newSubOrder.id} for order ${orderId} with ${orderItemIds.length} items (trader: ${traderId}, avg score: ${avgScore.toFixed(2)}) after rejection`
+      );
+
+      // Only assign automatically if mode is automatic
+      if (assignmentMode === "automatic") {
+        await this.assignSubOrderToTrader(newSubOrder.id, traderId, "automatic");
+        this.logger.log(
+          `✅ Automatically assigned SubOrder ${newSubOrder.id} to trader ${traderId} (automatic mode)`
+        );
+      } else {
+        this.logger.log(
+          `SubOrder ${newSubOrder.id} created in CONFIRMED status. Waiting for manual assignment (manual mode)`
+        );
+      }
+
+      // Recursively process any remaining unassigned items
+      const stillUnassignedItems = await this.getUnassignedOrderItems(orderId);
+      if (stillUnassignedItems.length > 0) {
+        this.logger.log(
+          `[DEBUG] Recursively processing ${stillUnassignedItems.length} remaining unassigned items for order ${orderId}`
+        );
+        await this.processUnassignedItemsUsingBestPerItem(orderId, stillUnassignedItems, excludedTraderIds, assignmentMode);
+      }
+    } catch (error) {
+      this.logger.error(
+        `❌ Failed to create SubOrder for order ${orderId} with trader ${traderId}:`,
+        error
+      );
+      if (error instanceof Error) {
+        this.logger.error(`Error message: ${error.message}`);
+        this.logger.error(`Error stack: ${error.stack}`);
+      }
+      throw error;
+    }
   }
 
   /**
@@ -2132,8 +2628,8 @@ export class SubOrdersService {
     });
     const assignmentStrategy = assignmentStrategySetting?.value || "best_per_item";
 
-    // Only use most availability strategy if configured
-    if (assignmentStrategy !== "most_availability") {
+    // Only use most_availability or hybrid strategy
+    if (assignmentStrategy !== "most_availability" && assignmentStrategy !== "hybrid") {
       return;
     }
 
@@ -2144,9 +2640,17 @@ export class SubOrdersService {
       return;
     }
 
-    this.logger.log(`Assigning remaining ${unassignedItems.length} items for order ${orderId}`);
+    this.logger.log(`Assigning remaining ${unassignedItems.length} items for order ${orderId} using ${assignmentStrategy} strategy`);
 
-    // Find trader with most availability for remaining items
+    // For hybrid strategy, use best_per_item for remaining items
+    // For most_availability, continue with most_availability
+    if (assignmentStrategy === "hybrid") {
+      // Use best_per_item strategy for remaining items
+      await this.assignRemainingItemsUsingBestPerItem(orderId, unassignedItems);
+      return;
+    }
+
+    // Most availability strategy - find trader with most availability for remaining items
     const bestTrader = await this.findTraderWithMostAvailability(unassignedItems);
 
     if (!bestTrader) {
@@ -2261,6 +2765,277 @@ export class SubOrdersService {
 
     // Recursively assign any remaining items (will respect assignment mode)
     await this.assignRemainingItems(orderId);
+  }
+
+  /**
+   * Assign remaining items using best_per_item strategy (for hybrid mode)
+   * Creates SubOrders for each trader-item grouping sequentially
+   */
+  private async assignRemainingItemsUsingBestPerItem(
+    orderId: string,
+    unassignedItems: Array<{ id: string; itemId: string | null; quantity: number; price: number; subtotal: number }>
+  ): Promise<void> {
+    this.logger.log(`Using best_per_item strategy for ${unassignedItems.length} remaining items in order ${orderId}`);
+
+    // Get best traders for items using best_per_item strategy
+    const traderGroups = await this.findTradersForItemsUsingBestPerItem(unassignedItems);
+
+    if (traderGroups.length === 0) {
+      this.logger.warn(`No traders found for remaining items in order ${orderId} using best_per_item strategy`);
+      return;
+    }
+
+    this.logger.log(
+      `Found ${traderGroups.length} trader group(s) for remaining items: ${traderGroups.map(g => `Trader ${g.traderId} (${g.itemCount} items, avg score: ${g.avgScore.toFixed(2)})`).join(", ")}`
+    );
+
+    // Get order for pricing calculations
+    const order = await this.prisma.order.findUnique({
+      where: { id: orderId },
+      include: {
+        orderItems: true,
+      },
+    });
+
+    if (!order) {
+      throw new NotFoundException("Order not found");
+    }
+
+    // Check assignment mode
+    const assignmentModeSetting = await this.prisma.systemSetting.findUnique({
+      where: { key: "order_assignment_mode" },
+    });
+    const assignmentMode = assignmentModeSetting?.value || "automatic";
+
+    // Check if there are any ACCEPTED SubOrders for deposit allocation
+    const acceptedSubOrders = await this.prisma.subOrder.findMany({
+      where: {
+        orderId,
+        status: SubOrderStatus.ACCEPTED,
+      },
+    });
+
+    // Create SubOrders for each trader group (sequentially, starting with best quality)
+    for (let i = 0; i < traderGroups.length; i++) {
+      const traderGroup = traderGroups[i];
+      const { traderId, orderItemIds, itemCount, avgScore } = traderGroup;
+
+      // Calculate totals for this SubOrder
+      let total = 0;
+      let internalPrice = 0;
+      let adminMargin = 0;
+
+      const itemTraderMap = new Map<string, { internalPrice: number }>();
+
+      for (const orderItem of order.orderItems) {
+        if (!orderItemIds.includes(orderItem.id)) continue;
+        if (!orderItem.itemId) continue;
+
+        total += orderItem.subtotal;
+
+        // Get internal price from listing
+        if (!itemTraderMap.has(orderItem.itemId)) {
+          const listing = await this.prisma.supplierListing.findFirst({
+            where: {
+              itemId: orderItem.itemId,
+              supplierId: traderId,
+              status: "ACTIVE",
+            },
+          });
+
+          if (listing) {
+            itemTraderMap.set(orderItem.itemId, {
+              internalPrice: listing.minPrice,
+            });
+          }
+        }
+
+        const traderInfo = itemTraderMap.get(orderItem.itemId);
+        if (traderInfo) {
+          internalPrice += traderInfo.internalPrice * orderItem.quantity;
+          adminMargin += (orderItem.price - traderInfo.internalPrice) * orderItem.quantity;
+        }
+      }
+
+      // Check if this should get deposit allocation (only first SubOrder and no accepted ones yet)
+      const hasDepositAllocated = acceptedSubOrders.length === 0 && order.depositAmount && order.depositAmount > 0;
+
+      // Create SubOrder
+      const subOrder = await this.prisma.subOrder.create({
+        data: {
+          orderId,
+          traderId: null,
+          status: SubOrderStatus.CONFIRMED,
+          total: Math.round(total),
+          internalPrice: Math.round(internalPrice),
+          adminMargin: Math.round(adminMargin),
+          hasDepositAllocated: Boolean(hasDepositAllocated),
+          subOrderItems: {
+            create: orderItemIds.map((orderItemId) => ({
+              orderItemId,
+            })),
+          },
+        },
+      });
+
+      this.logger.log(
+        `Created SubOrder ${subOrder.id} for order ${orderId} with ${orderItemIds.length} items (trader: ${traderId}, avg score: ${avgScore.toFixed(2)}) [${i + 1}/${traderGroups.length}]`
+      );
+
+      // Only assign the first SubOrder automatically in automatic mode
+      // Others remain CONFIRMED for sequential assignment
+      if (i === 0 && assignmentMode === "automatic") {
+        await this.assignSubOrderToTrader(subOrder.id, traderId, "automatic");
+        this.logger.log(
+          `Automatically assigned SubOrder ${subOrder.id} to trader ${traderId} (automatic mode) [1/${traderGroups.length}]`
+        );
+        // Note: Remaining SubOrders will be assigned after this one is accepted
+        // via acceptSubOrder -> assignRemainingItems
+      } else {
+        this.logger.log(
+          `SubOrder ${subOrder.id} created in CONFIRMED status. ${assignmentMode === "automatic" ? "Waiting for previous SubOrder acceptance" : "Waiting for manual assignment"} [${i + 1}/${traderGroups.length}]`
+        );
+      }
+
+      // Only assign first SubOrder immediately, others will be assigned sequentially
+      if (i === 0) {
+        break;
+      }
+    }
+  }
+
+  /**
+   * Update main Order status based on SubOrder statuses
+   * Updates Order status automatically when SubOrder status changes
+   * تحديث حالة الطلب الرئيسي بناءً على حالة الطلبات الفرعية
+   */
+  private async updateOrderStatusBasedOnSubOrders(orderId: string): Promise<void> {
+    try {
+      // Get all SubOrders for this order
+      const subOrders = await this.prisma.subOrder.findMany({
+        where: { orderId },
+        select: { status: true },
+      });
+
+      if (subOrders.length === 0) {
+        this.logger.warn(`No SubOrders found for order ${orderId}`);
+        return;
+      }
+
+      // Get current order status
+      const order = await this.prisma.order.findUnique({
+        where: { id: orderId },
+        select: { status: true, orderNumber: true },
+      });
+
+      if (!order) {
+        this.logger.warn(`Order ${orderId} not found`);
+        return;
+      }
+
+      // Count SubOrders by status
+      const statusCounts = {
+        PENDING_PAYMENT: 0,
+        CONFIRMED: 0,
+        ASSIGNED: 0,
+        ACCEPTED: 0,
+        SHIPPED: 0,
+        DELIVERED: 0,
+        CASH_RECEIVED: 0,
+        REJECTED: 0,
+        CANCELLED: 0,
+      };
+
+      for (const subOrder of subOrders) {
+        statusCounts[subOrder.status as keyof typeof statusCounts]++;
+      }
+
+      const totalSubOrders = subOrders.length;
+      const activeSubOrders = totalSubOrders - statusCounts.REJECTED - statusCounts.CANCELLED;
+
+      // Determine new Order status based on SubOrder statuses
+      let newOrderStatus: OrderStatus = order.status;
+
+      // If all SubOrders are REJECTED or CANCELLED, cancel the order
+      if (activeSubOrders === 0 && totalSubOrders > 0) {
+        newOrderStatus = OrderStatus.CANCELLED;
+      }
+      // If all SubOrders are DELIVERED or CASH_RECEIVED, order is DELIVERED
+      else if (
+        statusCounts.DELIVERED + statusCounts.CASH_RECEIVED === activeSubOrders &&
+        activeSubOrders > 0
+      ) {
+        newOrderStatus = OrderStatus.DELIVERED;
+      }
+      // If all active SubOrders are SHIPPED or higher, order is SHIPPED
+      else if (
+        statusCounts.SHIPPED + statusCounts.DELIVERED + statusCounts.CASH_RECEIVED === activeSubOrders &&
+        activeSubOrders > 0
+      ) {
+        newOrderStatus = OrderStatus.SHIPPED;
+      }
+      // If any SubOrder is ACCEPTED or higher (SHIPPED, DELIVERED, CASH_RECEIVED), order is PROCESSING
+      else if (
+        statusCounts.ACCEPTED + statusCounts.SHIPPED + statusCounts.DELIVERED + statusCounts.CASH_RECEIVED > 0
+      ) {
+        newOrderStatus = OrderStatus.PROCESSING;
+      }
+      // If all SubOrders are CONFIRMED or ASSIGNED, order remains CONFIRMED
+      else if (
+        statusCounts.CONFIRMED + statusCounts.ASSIGNED === activeSubOrders &&
+        activeSubOrders > 0
+      ) {
+        newOrderStatus = OrderStatus.CONFIRMED;
+      }
+      // If any SubOrder is PENDING_PAYMENT, order remains CONFIRMED (waiting for payment)
+      else if (statusCounts.PENDING_PAYMENT > 0) {
+        newOrderStatus = OrderStatus.CONFIRMED;
+      }
+
+      // Only update if status changed
+      if (newOrderStatus !== order.status) {
+        await this.prisma.order.update({
+          where: { id: orderId },
+          data: { status: newOrderStatus },
+        });
+
+        this.logger.log(
+          `Order ${orderId} status updated from ${order.status} to ${newOrderStatus} based on SubOrder statuses (${totalSubOrders} total, ${activeSubOrders} active)`
+        );
+
+        // Notify customer about order status change
+        try {
+          const orderWithUser = await this.prisma.order.findUnique({
+            where: { id: orderId },
+            select: { userId: true, orderNumber: true },
+          });
+
+          if (orderWithUser) {
+            await this.notificationsService.notifyOrderStatusChanged(
+              orderId,
+              orderWithUser.orderNumber,
+              newOrderStatus,
+              orderWithUser.userId,
+              undefined
+            );
+
+            // Log activity
+            await this.activityLogsService.logOrderStatusChanged(
+              orderId,
+              "system",
+              orderWithUser.orderNumber,
+              order.status,
+              newOrderStatus
+            );
+          }
+        } catch (error) {
+          this.logger.error(`Failed to send order status change notification or log activity:`, error);
+        }
+      }
+    } catch (error) {
+      this.logger.error(`Failed to update order status for order ${orderId}:`, error);
+      // Don't throw - this is a background update, shouldn't fail the main operation
+    }
   }
 }
 
