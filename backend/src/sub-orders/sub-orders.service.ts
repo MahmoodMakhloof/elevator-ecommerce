@@ -1396,10 +1396,8 @@ export class SubOrdersService {
         // Log platform commission received (adminMargin) - IN for platform
         if (adminMargin > 0) {
           try {
-            // Note: Using order.userId for now, but commission is platform revenue
-            // TODO: Implement platform user ID support for ledger entries
             await this.ledgerService.logCommissionReceived({
-              userId: updatedSubOrder.order.userId, // Temporary: should be platform user ID
+              platformUserId: undefined, // Uses system platform user ID
               orderId: updatedSubOrder.orderId,
               subOrderId: subOrderId,
               amount: adminMargin,
@@ -1416,26 +1414,10 @@ export class SubOrdersService {
           }
         }
 
-        // Log trader payout (internalPrice) - OUT from platform balance
-        // This should be OUT from platform balance (order.userId), not trader balance
-        if (internalPrice > 0 && updatedSubOrder.trader?.user) {
-          try {
-            await this.ledgerService.logTraderPayout({
-              userId: updatedSubOrder.order.userId, // Platform balance (OUT from platform)
-              orderId: updatedSubOrder.orderId,
-              amount: internalPrice,
-              payoutMethod: "CASH_RECEIVED",
-            });
-            this.logger.log(
-              `Trader payout logged in ledger: ${internalPrice} EGP for SubOrder ${subOrderId}, trader ${traderId} (OUT from platform balance)`
-            );
-          } catch (payoutError) {
-            this.logger.error(
-              `Failed to log trader payout in ledger for SubOrder ${subOrderId}:`,
-              payoutError
-            );
-          }
-        }
+        // NOTE: Trader payout is now handled manually via TraderPayoutService
+        // We no longer automatically log TRADER_PAYOUT here
+        // Admins or traders will create payout requests manually
+        // Only commission is logged automatically
       } catch (financialError) {
         this.logger.error(
           `Failed to log financial transactions for SubOrder ${subOrderId}:`,

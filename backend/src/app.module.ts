@@ -32,6 +32,7 @@ import { CmsModule } from "./cms/cms.module";
 import { AdminModule } from "./admin/admin.module";
 import { ReturnsModule } from "./returns/returns.module";
 import { HealthModule } from "./health/health.module";
+import { StockModule } from "./stock/stock.module";
 
 @Module({
   imports: [
@@ -76,6 +77,7 @@ import { HealthModule } from "./health/health.module";
     CmsModule,
     AdminModule,
     ReturnsModule,
+    StockModule,
   ],
   providers: [
     {

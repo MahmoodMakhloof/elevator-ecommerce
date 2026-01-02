@@ -5,8 +5,63 @@ import * as crypto from "crypto";
 @Injectable()
 export class LedgerService {
   private readonly logger = new Logger(LedgerService.name);
+  private platformUserIdCache: string | null = null;
 
   constructor(private prisma: PrismaService) {}
+
+  /**
+   * Get or create platform system user ID for ledger entries
+   * Caches the result for performance
+   */
+  async getPlatformUserId(): Promise<string> {
+    if (this.platformUserIdCache) {
+      return this.platformUserIdCache;
+    }
+
+    // Try to find an existing ADMIN user with system email
+    const systemUser = await this.prisma.user.findFirst({
+      where: {
+        role: "ADMIN",
+        email: {
+          in: ["system@platform", "admin@platform", "platform@system"],
+        },
+      },
+    });
+
+    if (systemUser) {
+      this.platformUserIdCache = systemUser.id;
+      return systemUser.id;
+    }
+
+    // If no system user found, use a constant UUID for platform
+    // In production, you may want to create an actual system user
+    const PLATFORM_SYSTEM_USER_ID = "00000000-0000-0000-0000-000000000000";
+
+    // Verify this UUID doesn't exist as a user (it shouldn't)
+    const existingUser = await this.prisma.user.findUnique({
+      where: { id: PLATFORM_SYSTEM_USER_ID },
+    });
+
+    if (!existingUser) {
+      // Use the constant UUID (ledger entries can have any userId, doesn't need to exist in users table)
+      this.platformUserIdCache = PLATFORM_SYSTEM_USER_ID;
+      return PLATFORM_SYSTEM_USER_ID;
+    }
+
+    // Fallback: use first ADMIN user if constant UUID exists (unlikely)
+    const firstAdmin = await this.prisma.user.findFirst({
+      where: { role: "ADMIN" },
+    });
+
+    if (firstAdmin) {
+      this.platformUserIdCache = firstAdmin.id;
+      return firstAdmin.id;
+    }
+
+    // Last resort: use constant UUID anyway (will work for ledger entries)
+    this.platformUserIdCache = PLATFORM_SYSTEM_USER_ID;
+    return PLATFORM_SYSTEM_USER_ID;
+  }
 
   /**
    * Calculate checksum for ledger entry (SHA256)
@@ -160,7 +215,8 @@ export class LedgerService {
   }
 
   /**
-   * Create ledger entry for commission deduction
+   * @deprecated Use logCommissionReceived instead. Commission is platform revenue (IN), not a deduction (OUT).
+   * This method is kept for backwards compatibility but should not be used in new code.
    */
   async logCommissionDeducted(params: {
     userId: string;
@@ -168,39 +224,15 @@ export class LedgerService {
     amount: number;
     commissionRate: number;
   }) {
-    const { userId, orderId, amount, commissionRate } = params;
-
-    const balanceBefore = await this.getUserBalance(userId);
-    const balanceAfter = balanceBefore - amount;
-    const timestamp = new Date();
-
-    const checksum = this.calculateChecksum({
-      entryType: "COMMISSION_DEDUCTED",
-      userId,
-      orderId,
-      amount,
-      direction: "OUT",
-      balanceBefore,
-      balanceAfter,
-      timestamp,
-    });
-
-    return this.prisma.ledgerEntry.create({
-      data: {
-        entryType: "COMMISSION_DEDUCTED",
-        userId,
-        orderId,
-        amount,
-        direction: "OUT",
-        balanceBefore,
-        balanceAfter,
-        checksum,
-        description: `Platform commission (${commissionRate}%) for order ${orderId}`,
-        metadata: JSON.stringify({
-          commissionRate,
-          timestamp: timestamp.toISOString(),
-        }),
-      },
+    this.logger.warn(
+      `logCommissionDeducted is deprecated. Use logCommissionReceived instead. Called for order ${params.orderId}`
+    );
+    // Convert to logCommissionReceived
+    return this.logCommissionReceived({
+      platformUserId: params.userId,
+      orderId: params.orderId,
+      amount: params.amount,
+      commissionRate: params.commissionRate,
     });
   }
 
@@ -208,13 +240,16 @@ export class LedgerService {
    * Create ledger entry for commission received (platform revenue)
    */
   async logCommissionReceived(params: {
-    userId: string;
+    platformUserId?: string;
     orderId: string;
     subOrderId?: string;
     amount: number;
     commissionRate: number;
   }) {
-    const { userId, orderId, subOrderId, amount, commissionRate } = params;
+    const { platformUserId, orderId, subOrderId, amount, commissionRate } = params;
+
+    // Use platform user ID (defaults to system platform user)
+    const userId = platformUserId || (await this.getPlatformUserId());
 
     const balanceBefore = await this.getUserBalance(userId);
     const balanceAfter = balanceBefore + amount;
@@ -302,14 +337,22 @@ export class LedgerService {
 
   /**
    * Create ledger entry for trader payout
+   * This reduces platform balance (OUT from platform), not trader balance
    */
   async logTraderPayout(params: {
-    userId: string;
+    platformUserId?: string;
+    traderUserId?: string;
+    traderId?: string;
     orderId?: string;
+    subOrderId?: string;
+    paymentId?: string; // Payment ID for manual payouts
     amount: number;
     payoutMethod: string;
   }) {
-    const { userId, orderId, amount, payoutMethod } = params;
+    const { platformUserId, traderUserId, traderId, orderId, subOrderId, paymentId, amount, payoutMethod } = params;
+
+    // Use platform user ID for balance calculation (OUT from platform)
+    const userId = platformUserId || (await this.getPlatformUserId());
 
     const balanceBefore = await this.getUserBalance(userId);
     const balanceAfter = balanceBefore - amount;
@@ -326,19 +369,35 @@ export class LedgerService {
       timestamp,
     });
 
+    // Build description with trader info if available
+    let description = `Trader payout via ${payoutMethod}`;
+    if (traderId) {
+      description += ` (trader: ${traderId})`;
+    }
+    if (paymentId) {
+      description += ` [Payment: ${paymentId}]`;
+    }
+
     return this.prisma.ledgerEntry.create({
       data: {
         entryType: "TRADER_PAYOUT",
-        userId,
+        userId, // Platform balance (OUT from platform)
         orderId,
+        paymentId, // Link to Payment record
         amount,
         direction: "OUT",
         balanceBefore,
         balanceAfter,
         checksum,
-        description: `Trader payout via ${payoutMethod}`,
+        description,
+        relatedEntityId: traderId || subOrderId || paymentId,
+        relatedEntityType: paymentId ? "payment" : traderId ? "trader" : subOrderId ? "subOrder" : undefined,
         metadata: JSON.stringify({
           payoutMethod,
+          traderUserId: traderUserId || null,
+          traderId: traderId || null,
+          subOrderId: subOrderId || null,
+          paymentId: paymentId || null,
           timestamp: timestamp.toISOString(),
         }),
       },
@@ -460,6 +519,10 @@ export class LedgerService {
         case "DEPOSIT_PAID":
           summary.totalDeposits += entry.amount;
           break;
+        case "COMMISSION_RECEIVED":
+          summary.totalCommissions += entry.amount;
+          break;
+        // Legacy support for COMMISSION_DEDUCTED (should not be used in new code)
         case "COMMISSION_DEDUCTED":
           summary.totalCommissions += entry.amount;
           break;
@@ -472,7 +535,14 @@ export class LedgerService {
       }
     }
 
-    summary.netRevenue = summary.totalCommissions - summary.totalRefunds;
+    // Platform net revenue = Total income - Total payouts - Refunds
+    // Total income = Deposits + Payments + Commissions
+    summary.netRevenue =
+      summary.totalDeposits +
+      summary.totalPaymentsReceived +
+      summary.totalCommissions -
+      summary.totalPayouts -
+      summary.totalRefunds;
 
     return summary;
   }
@@ -483,11 +553,11 @@ export class LedgerService {
   async logSubOrderCommission(params: {
     subOrderId: string;
     orderId: string;
-    userId: string;
+    platformUserId?: string;
     adminMargin: number;
     commissionRate: number;
   }) {
-    const { subOrderId, orderId, userId, adminMargin, commissionRate } = params;
+    const { subOrderId, orderId, platformUserId, adminMargin, commissionRate } = params;
 
     if (adminMargin <= 0) {
       this.logger.warn(
@@ -496,9 +566,10 @@ export class LedgerService {
       return null;
     }
 
-    return this.logCommissionDeducted({
-      userId,
+    return this.logCommissionReceived({
+      platformUserId,
       orderId,
+      subOrderId,
       amount: adminMargin,
       commissionRate,
     });
@@ -511,9 +582,11 @@ export class LedgerService {
     subOrderId: string;
     orderId: string;
     traderUserId: string;
+    traderId?: string;
+    platformUserId?: string;
     internalPrice: number;
   }) {
-    const { subOrderId, orderId, traderUserId, internalPrice } = params;
+    const { subOrderId, orderId, traderUserId, traderId, platformUserId, internalPrice } = params;
 
     if (internalPrice <= 0) {
       this.logger.warn(
@@ -523,8 +596,11 @@ export class LedgerService {
     }
 
     return this.logTraderPayout({
-      userId: traderUserId,
+      platformUserId,
+      traderUserId,
+      traderId,
       orderId,
+      subOrderId,
       amount: internalPrice,
       payoutMethod: "CASH_RECEIVED",
     });
@@ -579,6 +655,16 @@ export class LedgerService {
           summary.totalDeposits += entry.amount;
           summary.depositCount++;
           break;
+        case "COMMISSION_RECEIVED":
+          summary.totalCommissions += entry.amount;
+          summary.commissionCount++;
+          break;
+        // Legacy support for COMMISSION_DEDUCTED (should not be used in new code)
+        case "COMMISSION_RECEIVED":
+          summary.totalCommissions += entry.amount;
+          summary.commissionCount++;
+          break;
+        // Legacy support for COMMISSION_DEDUCTED (should not be used in new code)
         case "COMMISSION_DEDUCTED":
           summary.totalCommissions += entry.amount;
           summary.commissionCount++;
@@ -594,10 +680,12 @@ export class LedgerService {
       }
     }
 
-    summary.totalRevenue = summary.totalPaymentsReceived + summary.totalDeposits;
+    // Total revenue = Payments + Deposits + Commissions (all income)
+    summary.totalRevenue = summary.totalPaymentsReceived + summary.totalDeposits + summary.totalCommissions;
     summary.totalExpenses = summary.totalRefunds + summary.totalPayouts;
     summary.netPlatformBalance = summary.totalRevenue - summary.totalExpenses;
-    summary.netRevenue = summary.totalCommissions - summary.totalRefunds;
+    // Net revenue = Commissions (platform's actual revenue)
+    summary.netRevenue = summary.totalCommissions;
 
     return summary;
   }

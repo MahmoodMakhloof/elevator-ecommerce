@@ -48,6 +48,7 @@ export class ItemsService {
         brand: dto.brand,
         specifications: dto.specifications || null,
         images: dto.images ? (dto.images as any) : null,
+        minStock: dto.minStock ?? 10,
       },
       include: {
         category: true,
@@ -136,6 +137,7 @@ export class ItemsService {
           specifications: dto.specifications,
         }),
         ...(dto.images !== undefined && { images: dto.images as any }),
+        ...(dto.minStock !== undefined && { minStock: dto.minStock }),
       },
       include: {
         category: true,

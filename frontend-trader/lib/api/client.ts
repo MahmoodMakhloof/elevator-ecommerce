@@ -564,6 +564,50 @@ class ApiClient {
     const response = await this.client.patch(`/returns/${id}/status`, data);
     return response.data;
   }
+
+  // Trader Payout methods
+  async getMyPayoutBalance() {
+    // Get trader profile first to get traderId
+    const profile = await this.getMyTraderProfile();
+    if (!profile?.id) {
+      throw new Error("Trader profile not found");
+    }
+    const response = await this.client.get(`/payments/traders/${profile.id}/balance`);
+    return response.data;
+  }
+
+  async getMyPayouts() {
+    // Get trader profile first to get traderId
+    const profile = await this.getMyTraderProfile();
+    if (!profile?.id) {
+      throw new Error("Trader profile not found");
+    }
+    const response = await this.client.get(`/payments/traders/${profile.id}/payouts`);
+    return response.data;
+  }
+
+  async requestPayout(amount: number, notes?: string) {
+    // Get trader profile first to get traderId
+    const profile = await this.getMyTraderProfile();
+    if (!profile?.id) {
+      throw new Error("Trader profile not found");
+    }
+    const response = await this.client.post(`/payments/traders/${profile.id}/payouts/request`, {
+      amount,
+      notes,
+    });
+    return response.data;
+  }
+
+  async confirmPayout(paymentId: string) {
+    const response = await this.client.post(`/payments/payouts/${paymentId}/confirm`);
+    return response.data;
+  }
+
+  async getPayoutInvoice(paymentId: string) {
+    const response = await this.client.get(`/payments/payouts/${paymentId}/invoice`);
+    return response.data;
+  }
 }
 
 export const apiClient = new ApiClient();

@@ -16,6 +16,7 @@ import {
   MessageSquare,
   RotateCcw,
   DollarSign,
+  Wallet,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -57,6 +58,12 @@ const navigation = [
     href: "/dashboard/balance",
     icon: DollarSign,
     key: "balance",
+  },
+  {
+    name: "Payouts",
+    href: "/dashboard/payouts",
+    icon: Wallet,
+    key: "payouts",
   },
   {
     name: "Support",

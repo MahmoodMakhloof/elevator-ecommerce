@@ -10,11 +10,13 @@ import { DepositService } from "./deposit.service";
 import { InvoiceService } from "./invoice.service";
 import { LedgerService } from "./ledger.service";
 import { FinancialService } from "./financial.service";
+import { TraderPayoutService } from "./trader-payout.service";
+import { UploadModule } from "../upload/upload.module";
 import { ConfigModule } from "@nestjs/config";
 import { RolesGuard } from "../common/guards/roles.guard";
 
 @Module({
-  imports: [PrismaModule, ConfigModule, forwardRef(() => OrdersModule)],
+  imports: [PrismaModule, ConfigModule, UploadModule, forwardRef(() => OrdersModule)],
   providers: [
     PaymentsService,
     PaymobService,
@@ -22,6 +24,7 @@ import { RolesGuard } from "../common/guards/roles.guard";
     InvoiceService,
     LedgerService,
     FinancialService,
+    TraderPayoutService,
     RolesGuard,
   ],
   controllers: [
@@ -36,6 +39,7 @@ import { RolesGuard } from "../common/guards/roles.guard";
     InvoiceService,
     LedgerService,
     FinancialService,
+    TraderPayoutService,
   ],
 })
 export class PaymentsModule {}

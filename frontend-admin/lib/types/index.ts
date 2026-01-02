@@ -286,6 +286,26 @@ export interface Item {
   brand?: string;
   specifications?: Record<string, any>;
   images?: string[];
+  minStock?: number;
   createdAt: string;
   updatedAt: string;
+}
+
+// Stock management types
+export interface StockSummaryItem {
+  itemId: string;
+  itemName: string;
+  itemNameAr?: string;
+  categoryId: string;
+  categoryName: string;
+  brand?: string;
+  images?: string[];
+  minStock: number;
+  totalStock: number;
+  availableStock: number;
+  averageMinPrice: number;
+  averageMaxPrice: number;
+  averageMargin: number;
+  traderCount: number;
+  status: 'EMPTY' | 'LOW' | 'OK';
 }

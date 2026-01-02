@@ -15,15 +15,29 @@ import {
 import { Response } from "express";
 import { ApiTags, ApiBearerAuth, ApiOperation } from "@nestjs/swagger";
 import { PaymentsService } from "./payments.service";
+import { TraderPayoutService } from "./trader-payout.service";
+import { FinancialService } from "./financial.service";
+import { InvoiceService } from "./invoice.service";
+import { UploadService } from "../upload/upload.service";
+import { PrismaService } from "../prisma/prisma.service";
 import { CreatePaymentDto } from "./dto/create-payment.dto";
 import { JwtAuthGuard } from "../common/guards/jwt-auth.guard";
 import { RolesGuard } from "../common/guards/roles.guard";
 import { Roles } from "../common/decorators/roles.decorator";
+import { UseInterceptors, UploadedFile } from "@nestjs/common";
+import { FileInterceptor } from "@nestjs/platform-express";
 
 @ApiTags("payments")
 @Controller("payments")
 export class PaymentsController {
-  constructor(private readonly paymentsService: PaymentsService) {}
+  constructor(
+    private readonly paymentsService: PaymentsService,
+    private readonly traderPayoutService: TraderPayoutService,
+    private readonly financialService: FinancialService,
+    private readonly invoiceService: InvoiceService,
+    private readonly uploadService: UploadService,
+    private readonly prisma: PrismaService
+  ) {}
 
   @Post("create")
   @UseGuards(JwtAuthGuard)
@@ -197,5 +211,171 @@ async paymobVerify(@Body() body: any) {
       userId,
       amount: body.amount,
     });
+  }
+
+  // ========== Trader Payout Endpoints ==========
+
+  @Get("traders/:traderId/balance")
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "Get trader balance (payable - receivable)" })
+  async getTraderBalance(@Param("traderId") traderId: string, @Req() req: any) {
+    const userRole = req.user?.role;
+    const userId = req.user?.id;
+
+    // Traders can only see their own balance
+    if (userRole === "TRADER") {
+      const trader = await this.prisma.traderProfile.findUnique({
+        where: { userId },
+      });
+      if (!trader || trader.id !== traderId) {
+        throw new ForbiddenException("You can only view your own balance");
+      }
+    }
+
+    return this.traderPayoutService.calculateTraderBalance(traderId);
+  }
+
+  @Get("traders/:traderId/payouts")
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "Get trader payout history" })
+  async getTraderPayouts(@Param("traderId") traderId: string, @Req() req: any) {
+    const userRole = req.user?.role;
+    const userId = req.user?.id;
+
+    // Traders can only see their own payouts
+    if (userRole === "TRADER") {
+      const trader = await this.prisma.traderProfile.findUnique({
+        where: { userId },
+      });
+      if (!trader || trader.id !== traderId) {
+        throw new ForbiddenException("You can only view your own payouts");
+      }
+    }
+
+    return this.traderPayoutService.getTraderPayoutHistory(traderId);
+  }
+
+  @Post("traders/:traderId/payouts")
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles("ADMIN")
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "Create payout to trader (admin only)" })
+  async createPayout(
+    @Param("traderId") traderId: string,
+    @Req() req: any,
+    @Body() body: { amount: number; receiptImage?: string; notes?: string }
+  ) {
+    const createdBy = req.user?.id;
+    return this.traderPayoutService.createPayoutByAdmin({
+      traderId,
+      amount: body.amount,
+      receiptImage: body.receiptImage,
+      notes: body.notes,
+      createdBy,
+    });
+  }
+
+  @Post("traders/:traderId/payouts/request")
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "Request payout (trader only)" })
+  async requestPayout(
+    @Param("traderId") traderId: string,
+    @Req() req: any,
+    @Body() body: { amount: number; notes?: string }
+  ) {
+    const requestedBy = req.user?.id;
+    return this.traderPayoutService.requestPayoutByTrader({
+      traderId,
+      amount: body.amount,
+      notes: body.notes,
+      requestedBy,
+    });
+  }
+
+  @Post("payouts/:paymentId/confirm")
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "Confirm payout (trader only)" })
+  async confirmPayout(@Param("paymentId") paymentId: string, @Req() req: any) {
+    const confirmedBy = req.user?.id;
+
+    // Get payment to find traderId
+    const payment: any = await this.prisma.payment.findUnique({
+      where: { id: paymentId },
+    });
+
+    if (!payment || !payment.isTraderPayout) {
+      throw new NotFoundException("Payout not found");
+    }
+
+    if (!payment.traderId) {
+      throw new BadRequestException("Invalid payout");
+    }
+
+    return this.traderPayoutService.confirmPayoutByTrader({
+      paymentId,
+      traderId: payment.traderId,
+      confirmedBy,
+    });
+  }
+
+  @Post("payouts/:paymentId/upload-receipt")
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles("ADMIN")
+  @UseInterceptors(FileInterceptor("file"))
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "Upload receipt image for payout (admin only)" })
+  async uploadReceipt(
+    @Param("paymentId") paymentId: string,
+    @UploadedFile() file: Express.Multer.File
+  ) {
+    if (!file) {
+      throw new BadRequestException("No file uploaded");
+    }
+
+    const receiptImageUrl = await this.uploadService.uploadImage(file);
+    return this.traderPayoutService.uploadReceiptImage(paymentId, receiptImageUrl);
+  }
+
+  @Get("payouts/pending")
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles("ADMIN")
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "Get pending payouts (admin only)" })
+  async getPendingPayouts() {
+    return this.traderPayoutService.getPendingPayouts();
+  }
+
+  @Get("payouts/statistics")
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles("ADMIN")
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "Get payout statistics (admin only)" })
+  async getPayoutStatistics() {
+    return this.financialService.getPayoutStatistics();
+  }
+
+  @Get("payouts/:paymentId/invoice")
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "Get payout invoice" })
+  async getPayoutInvoice(@Param("paymentId") paymentId: string) {
+    // Find invoice by paymentId
+    const invoice = await this.prisma.invoice.findFirst({
+      where: { paymentId },
+      include: {
+        payment: true,
+        user: true,
+      },
+    });
+
+    if (!invoice) {
+      throw new NotFoundException("Invoice not found for this payout");
+    }
+
+    return invoice;
   }
 }

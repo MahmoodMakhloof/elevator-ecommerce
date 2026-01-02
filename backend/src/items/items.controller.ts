@@ -62,5 +62,16 @@ export class ItemsController {
   remove(@CurrentUser('id') userId: string, @Param('id') id: string) {
     return this.itemsService.remove(userId, id);
   }
+
+  @Patch(':id/min-stock')
+  @Roles('ADMIN')
+  @ApiOperation({ summary: 'Update minimum stock threshold for an item' })
+  updateMinStock(
+    @CurrentUser('id') userId: string,
+    @Param('id') id: string,
+    @Body() body: { minStock: number },
+  ) {
+    return this.itemsService.update(userId, id, { minStock: body.minStock });
+  }
 }
 

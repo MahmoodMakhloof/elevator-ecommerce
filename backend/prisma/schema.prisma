@@ -28,6 +28,7 @@ enum OrderStatus {
 
 enum PaymentStatus {
   PENDING
+  PENDING_CONFIRMATION // Waiting for trader confirmation
   DEPOSIT_PAID
   PAID
   FAILED
@@ -184,6 +185,7 @@ model TraderProfile {
   subOrders           SubOrder[]           @relation("SubOrderAssignments")
   subOrderAssignments SubOrderAssignment[] @relation("SubOrderAssignmentHistory")
   deliveryNotes       DeliveryNote[]
+  payouts             Payment[]           @relation("TraderPayouts")
 
   @@index([companySlug])
   @@index([isActive])
@@ -702,6 +704,7 @@ model Item {
   brand          String?
   specifications Json? // JSON field for flexible specs
   images         Json? // Array of image URLs
+  minStock       Int      @default(10) // Minimum stock threshold for low stock warnings
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 
@@ -1034,6 +1037,14 @@ model Payment {
   failedAt    DateTime?
   completedAt DateTime? // Payment completion timestamp
 
+  // Trader Payout Fields (Manual Payout System)
+  receiptImage      String?   // Receipt/invoice image URL
+  confirmedBy       String?   // User ID of trader who confirmed the payout
+  confirmedAt       DateTime? // Confirmation timestamp
+  isTraderPayout    Boolean   @default(false) // true if this is a payout to trader
+  traderId          String?   // Trader ID (if this is a trader payout)
+  trader            TraderProfile? @relation("TraderPayouts", fields: [traderId], references: [id])
+
   // Relations
   ledgerEntries LedgerEntry[]
   invoices      Invoice[]
@@ -1043,6 +1054,8 @@ model Payment {
   @@index([status])
   @@index([paymobOrderId])
   @@index([createdAt])
+  @@index([traderId])
+  @@index([isTraderPayout])
   @@map("payments")
 }
 

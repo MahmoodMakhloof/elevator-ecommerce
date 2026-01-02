@@ -31,6 +31,8 @@ import {
   Wrench,
   Zap,
   RotateCcw,
+  Warehouse,
+  Wallet,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -52,6 +54,12 @@ const navigation = [
   },
   { name: "Traders", href: "/dashboard/traders", icon: Users, key: "traders" },
   { name: "Items", href: "/dashboard/items", icon: Package, key: "items" },
+  {
+    name: "Stock",
+    href: "/dashboard/stock",
+    icon: Warehouse,
+    key: "stock",
+  },
   {
     name: "Orders",
     href: "/dashboard/orders",
@@ -93,6 +101,12 @@ const navigation = [
     href: "/dashboard/financial/traders",
     icon: CreditCard,
     key: "financial",
+  },
+  {
+    name: "Payouts",
+    href: "/dashboard/payouts",
+    icon: Wallet,
+    key: "payouts",
   },
   {
     name: "Categories",

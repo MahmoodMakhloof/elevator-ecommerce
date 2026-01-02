@@ -4,6 +4,8 @@ import {
   IsOptional,
   IsObject,
   IsArray,
+  IsInt,
+  Min,
   MinLength,
   ArrayMinSize,
   ValidateNested,
@@ -60,5 +62,11 @@ export class CreateItemDto {
   @IsArray()
   @IsString({ each: true })
   images?: string[];
+
+  @ApiPropertyOptional({ example: 10, description: 'Minimum stock threshold for low stock warnings', default: 10 })
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  minStock?: number;
 }
 

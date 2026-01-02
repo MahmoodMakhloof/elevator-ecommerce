@@ -312,5 +312,104 @@ export class FinancialService {
     // Sort by receivable (descending) - highest debt first
     return traderBalances.sort((a, b) => b.receivable - a.receivable);
   }
+
+  /**
+   * Get trader payout history
+   */
+  async getTraderPayoutHistory(traderId: string): Promise<any[]> {
+    return this.prisma.payment.findMany({
+      where: {
+        isTraderPayout: true,
+        traderId,
+      },
+      include: {
+        trader: {
+          include: {
+            user: {
+              select: {
+                id: true,
+                name: true,
+                email: true,
+              },
+            },
+          },
+        },
+        invoices: true,
+      },
+      orderBy: {
+        createdAt: "desc",
+      },
+    });
+  }
+
+  /**
+   * Get pending payouts (for admins)
+   */
+  async getPendingPayouts(): Promise<any[]> {
+    return this.prisma.payment.findMany({
+      where: {
+        isTraderPayout: true,
+        status: {
+          in: ["PENDING", "PENDING_CONFIRMATION"],
+        },
+      },
+      include: {
+        trader: {
+          include: {
+            user: {
+              select: {
+                id: true,
+                name: true,
+                email: true,
+              },
+            },
+          },
+        },
+      },
+      orderBy: {
+        createdAt: "desc",
+      },
+    });
+  }
+
+  /**
+   * Get payout statistics
+   */
+  async getPayoutStatistics(): Promise<{
+    totalPayouts: number;
+    totalAmount: number;
+    pendingPayouts: number;
+    pendingAmount: number;
+    completedPayouts: number;
+    completedAmount: number;
+  }> {
+    const allPayouts = await this.prisma.payment.findMany({
+      where: {
+        isTraderPayout: true,
+      },
+    });
+
+    const totalPayouts = allPayouts.length;
+    const totalAmount = allPayouts.reduce((sum, p) => sum + p.amount, 0);
+
+    const pendingPayouts = allPayouts.filter(
+      (p) => p.status === "PENDING" || p.status === "PENDING_CONFIRMATION"
+    );
+    const pendingAmount = pendingPayouts.reduce((sum, p) => sum + p.amount, 0);
+
+    const completedPayouts = allPayouts.filter(
+      (p) => p.status === "COMPLETED" || p.status === "PAID"
+    );
+    const completedAmount = completedPayouts.reduce((sum, p) => sum + p.amount, 0);
+
+    return {
+      totalPayouts,
+      totalAmount,
+      pendingPayouts: pendingPayouts.length,
+      pendingAmount,
+      completedPayouts: completedPayouts.length,
+      completedAmount,
+    };
+  }
 }
 

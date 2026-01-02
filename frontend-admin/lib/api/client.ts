@@ -643,6 +643,23 @@ class ApiClient {
     return response.data;
   }
 
+  // Stock management methods
+  async getStockSummary(params?: {
+    search?: string;
+    categoryId?: string;
+    status?: 'EMPTY' | 'LOW' | 'OK';
+  }) {
+    const response = await this.client.get("/admin/stock", { params });
+    return response.data;
+  }
+
+  async updateItemMinStock(itemId: string, minStock: number) {
+    const response = await this.client.patch(`/items/${itemId}/min-stock`, {
+      minStock,
+    });
+    return response.data;
+  }
+
   // Payment methods
   async getPayments() {
     const response = await this.client.get("/payments");
@@ -1062,6 +1079,65 @@ class ApiClient {
 
   async getReturn(id: string) {
     const response = await this.client.get(`/returns/${id}`);
+    return response.data;
+  }
+
+  // Trader Payout methods
+  async getTraderBalance(traderId: string) {
+    const response = await this.client.get(`/payments/traders/${traderId}/balance`);
+    return response.data;
+  }
+
+  async getTraderPayouts(traderId: string) {
+    const response = await this.client.get(`/payments/traders/${traderId}/payouts`);
+    return response.data;
+  }
+
+  async createPayout(traderId: string, data: {
+    amount: number;
+    receiptImage?: string;
+    notes?: string;
+  }) {
+    const response = await this.client.post(`/payments/traders/${traderId}/payouts`, data);
+    return response.data;
+  }
+
+  async requestPayout(traderId: string, data: {
+    amount: number;
+    notes?: string;
+  }) {
+    const response = await this.client.post(`/payments/traders/${traderId}/payouts/request`, data);
+    return response.data;
+  }
+
+  async confirmPayout(paymentId: string) {
+    const response = await this.client.post(`/payments/payouts/${paymentId}/confirm`);
+    return response.data;
+  }
+
+  async uploadReceipt(paymentId: string, file: File) {
+    const formData = new FormData();
+    formData.append("file", file);
+    const response = await this.client.post(`/payments/payouts/${paymentId}/upload-receipt`, formData, {
+      headers: {
+        "Content-Type": undefined,
+      },
+    });
+    return response.data;
+  }
+
+  async getPendingPayouts() {
+    const response = await this.client.get("/payments/payouts/pending");
+    return response.data;
+  }
+
+  async getPayoutStatistics() {
+    const response = await this.client.get("/payments/payouts/statistics");
+    return response.data;
+  }
+
+  async getPayoutInvoice(paymentId: string) {
+    const response = await this.client.get(`/payments/payouts/${paymentId}/invoice`);
     return response.data;
   }
 }

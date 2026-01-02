@@ -1501,4 +1501,125 @@ export class InvoiceService {
 `;
     return html;
   }
+
+  /**
+   * Create payout invoice for trader payout
+   */
+  async createPayoutInvoice(params: {
+    paymentId: string;
+    traderId: string;
+  }): Promise<any> {
+    const { paymentId, traderId } = params;
+
+    // Get payment with trader info
+    const payment: any = await this.prisma.payment.findUnique({
+      where: { id: paymentId },
+    });
+
+    if (!payment) {
+      throw new NotFoundException("Payment not found");
+    }
+
+    // Get trader info separately
+    const trader = await this.prisma.traderProfile.findUnique({
+      where: { id: traderId },
+      include: {
+        user: {
+          select: {
+            id: true,
+            name: true,
+            email: true,
+            phone: true,
+          },
+        },
+      },
+    });
+
+    if (!trader) {
+      throw new NotFoundException("Trader not found");
+    }
+
+    if (!payment.isTraderPayout || payment.traderId !== traderId) {
+      throw new BadRequestException("Invalid payout payment");
+    }
+
+    // Check if invoice already exists
+    const existingInvoice = await this.prisma.invoice.findFirst({
+      where: { paymentId },
+    });
+
+    if (existingInvoice) {
+      this.logger.log(`Invoice already exists for payout ${paymentId}`);
+      return existingInvoice;
+    }
+
+    // Get trader balance breakdown
+    // Import FinancialService dynamically to avoid circular dependency
+    const { FinancialService: FinancialServiceClass } = await import("./financial.service");
+    const financialService = new FinancialServiceClass(this.prisma);
+    const balance = await financialService.getTraderBalance(traderId);
+    const breakdown = await financialService.getTraderBalanceBreakdown(traderId);
+
+    // Generate invoice number
+    const invoiceNumber = await this.generatePayoutInvoiceNumber();
+
+    // Prepare invoice items from breakdown
+    const invoiceItems = breakdown.map((item) => ({
+      name: `SubOrder ${item.orderNumber}`,
+      sku: item.subOrderId,
+      quantity: 1,
+      unitPrice: item.depositAmount - item.adminMargin,
+      subtotal: item.depositAmount - item.adminMargin,
+    }));
+
+    // Create invoice
+    const invoice = await this.prisma.invoice.create({
+      data: {
+        invoiceNumber,
+        invoiceType: "TRADER_PAYOUT",
+        orderId: payment.orderId,
+        userId: trader.userId,
+        paymentId: payment.id,
+        subtotal: balance.payable,
+        platformFee: balance.receivable, // Commission owed
+        total: payment.amount,
+        items: JSON.stringify(invoiceItems),
+        status: "PAID",
+        issuedAt: new Date(),
+        paidAt: new Date(),
+        notes: `Payout invoice for trader ${trader.user?.name || traderId}. Receipt: ${payment.receiptImage || "N/A"}`,
+      },
+    });
+
+    this.logger.log(
+      `Payout invoice created: ${invoiceNumber} for payment ${paymentId}, trader ${traderId}`
+    );
+
+    return invoice;
+  }
+
+  /**
+   * Generate payout invoice number (format: PAYOUT-2025-000001)
+   */
+  private async generatePayoutInvoiceNumber(): Promise<string> {
+    const currentYear = new Date().getFullYear();
+    const prefix = `PAYOUT-${currentYear}-`;
+
+    // Get last payout invoice of current year
+    const lastInvoice = await this.prisma.invoice.findFirst({
+      where: {
+        invoiceNumber: { startsWith: prefix },
+        invoiceType: "TRADER_PAYOUT",
+      },
+      orderBy: { createdAt: "desc" },
+    });
+
+    let sequence = 1;
+    if (lastInvoice) {
+      const lastSequence = parseInt(lastInvoice.invoiceNumber.split("-")[2]);
+      sequence = lastSequence + 1;
+    }
+
+    return `${prefix}${sequence.toString().padStart(6, "0")}`;
+  }
 }
