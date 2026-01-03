@@ -118,23 +118,26 @@ export class LedgerService {
    * Create ledger entry for payment received
    */
   async logPaymentReceived(params: {
-    userId: string;
     orderId: string;
     paymentId: string;
     amount: number;
     description?: string;
+    payerUserId?: string; // customer paying
+    collectorUserId?: string; // trader who collected cash (if any)
   }) {
-    const { userId, orderId, paymentId, amount, description } = params;
+    const { orderId, paymentId, amount, description, payerUserId, collectorUserId } = params;
 
-    // Get current balance
-    const balanceBefore = await this.getUserBalance(userId);
+    const platformUserId = await this.getPlatformUserId();
+
+    // Get current balance for platform escrow
+    const balanceBefore = await this.getUserBalance(platformUserId);
     const balanceAfter = balanceBefore + amount;
     const timestamp = new Date();
 
     // Calculate checksum
     const checksum = this.calculateChecksum({
       entryType: "PAYMENT_RECEIVED",
-      userId,
+      userId: platformUserId,
       orderId,
       amount,
       direction: "IN",
@@ -147,7 +150,7 @@ export class LedgerService {
     const entry = await this.prisma.ledgerEntry.create({
       data: {
         entryType: "PAYMENT_RECEIVED",
-        userId,
+        userId: platformUserId,
         orderId,
         paymentId,
         amount,
@@ -158,13 +161,15 @@ export class LedgerService {
         description: description || `Payment received for order ${orderId}`,
         metadata: JSON.stringify({
           paymentId,
+          payerUserId: payerUserId || null,
+          collectorUserId: collectorUserId || null,
           timestamp: timestamp.toISOString(),
         }),
       },
     });
 
     this.logger.log(
-      `Ledger entry created: PAYMENT_RECEIVED - ${amount} EGP for user ${userId}`
+      `Ledger entry created: PAYMENT_RECEIVED - ${amount} EGP to platform for order ${orderId}`
     );
     return entry;
   }
@@ -173,20 +178,22 @@ export class LedgerService {
    * Create ledger entry for deposit paid
    */
   async logDepositPaid(params: {
-    userId: string;
     orderId: string;
     depositId: string;
     amount: number;
+    payerUserId?: string;
   }) {
-    const { userId, orderId, depositId, amount } = params;
+    const { orderId, depositId, amount, payerUserId } = params;
 
-    const balanceBefore = await this.getUserBalance(userId);
+    const platformUserId = await this.getPlatformUserId();
+
+    const balanceBefore = await this.getUserBalance(platformUserId);
     const balanceAfter = balanceBefore + amount;
     const timestamp = new Date();
 
     const checksum = this.calculateChecksum({
       entryType: "DEPOSIT_PAID",
-      userId,
+      userId: platformUserId,
       orderId,
       amount,
       direction: "IN",
@@ -198,7 +205,7 @@ export class LedgerService {
     return this.prisma.ledgerEntry.create({
       data: {
         entryType: "DEPOSIT_PAID",
-        userId,
+        userId: platformUserId,
         orderId,
         amount,
         direction: "IN",
@@ -208,6 +215,7 @@ export class LedgerService {
         description: `Deposit paid for order ${orderId}`,
         metadata: JSON.stringify({
           depositId,
+          payerUserId: payerUserId || null,
           timestamp: timestamp.toISOString(),
         }),
       },
@@ -408,7 +416,7 @@ export class LedgerService {
   }
 
   /**
-   * Create ledger entry for trader-to-platform payment (commission)
+   * Create ledger entry for trader-to-platform payment (PAYIN)
    * This increases platform balance (IN to platform), decreases trader balance (OUT from trader)
    */
   async logTraderToPlatformPayment(params: {
@@ -444,7 +452,7 @@ export class LedgerService {
     const platformBalanceAfter = platformBalanceBefore + amount;
 
     const platformChecksum = this.calculateChecksum({
-      entryType: "COMMISSION_PAID",
+      entryType: "PAYIN",
       userId: platformUserId_final,
       orderId,
       amount,
@@ -456,14 +464,14 @@ export class LedgerService {
 
     const platformDescription =
       customDescription ||
-      `Commission payment from trader${traderId ? ` ${traderId}` : ""}${commissionAmount ? ` (${commissionAmount} EGP)` : ""}`;
+      `Trader pay-in to platform${traderId ? ` ${traderId}` : ""}${commissionAmount ? ` (commission ${commissionAmount} EGP)` : ""}`;
 
     // Log trader side (OUT from trader)
     const traderBalanceBefore = await this.getUserBalance(traderUserId);
     const traderBalanceAfter = traderBalanceBefore - amount;
 
     const traderChecksum = this.calculateChecksum({
-      entryType: "COMMISSION_PAID",
+      entryType: "PAYIN",
       userId: traderUserId,
       orderId,
       amount,
@@ -475,14 +483,14 @@ export class LedgerService {
 
     const traderDescription =
       customDescription ||
-      `Commission payment to platform${commissionAmount ? ` (${commissionAmount} EGP)` : ""}`;
+      `Pay-in to platform${commissionAmount ? ` (${commissionAmount} EGP)` : ""}`;
 
     // Create both ledger entries in a transaction
     return this.prisma.$transaction(async (tx) => {
       // Platform entry (IN)
       const platformEntry = await tx.ledgerEntry.create({
         data: {
-          entryType: "COMMISSION_PAID",
+          entryType: "PAYIN",
           userId: platformUserId_final,
           orderId,
           paymentId,
@@ -510,7 +518,7 @@ export class LedgerService {
       // Trader entry (OUT)
       const traderEntry = await tx.ledgerEntry.create({
         data: {
-          entryType: "COMMISSION_PAID",
+          entryType: "PAYIN",
           userId: traderUserId,
           orderId,
           paymentId,
@@ -699,6 +707,7 @@ export class LedgerService {
     const summary = {
       totalPaymentsReceived: 0,
       totalDeposits: 0,
+      totalPayins: 0,
       totalCommissions: 0,
       totalRefunds: 0,
       totalPayouts: 0,
@@ -716,6 +725,9 @@ export class LedgerService {
         case "COMMISSION_RECEIVED":
           summary.totalCommissions += entry.amount;
           break;
+        case "PAYIN":
+          summary.totalPayins += entry.amount;
+          break;
         // Legacy support for COMMISSION_DEDUCTED (should not be used in new code)
         case "COMMISSION_DEDUCTED":
           summary.totalCommissions += entry.amount;
@@ -730,10 +742,11 @@ export class LedgerService {
     }
 
     // Platform net revenue = Total income - Total payouts - Refunds
-    // Total income = Deposits + Payments + Commissions
+    // Total income = Deposits + Payments + Payins + Commissions
     summary.netRevenue =
       summary.totalDeposits +
       summary.totalPaymentsReceived +
+      summary.totalPayins +
       summary.totalCommissions -
       summary.totalPayouts -
       summary.totalRefunds;
@@ -817,6 +830,7 @@ export class LedgerService {
       // Revenue (money in)
       totalPaymentsReceived: 0,
       totalDeposits: 0,
+      totalPayins: 0,
       
       // Platform earnings
       totalCommissions: 0,
@@ -826,7 +840,7 @@ export class LedgerService {
       totalPayouts: 0,
       
       // Calculations
-      totalRevenue: 0, // Payments + Deposits
+      totalRevenue: 0, // Payments + Deposits + Payins
       totalExpenses: 0, // Refunds + Payouts
       netPlatformBalance: 0, // Revenue - Expenses
       netRevenue: 0, // Commissions - Refunds (pure profit)
@@ -834,6 +848,7 @@ export class LedgerService {
       // Counts
       paymentCount: 0,
       depositCount: 0,
+      payinCount: 0,
       commissionCount: 0,
       refundCount: 0,
       payoutCount: 0,
@@ -848,6 +863,10 @@ export class LedgerService {
         case "DEPOSIT_PAID":
           summary.totalDeposits += entry.amount;
           summary.depositCount++;
+          break;
+        case "PAYIN":
+          summary.totalPayins += entry.amount;
+          summary.payinCount++;
           break;
         case "COMMISSION_RECEIVED":
           summary.totalCommissions += entry.amount;
@@ -875,7 +894,7 @@ export class LedgerService {
     }
 
     // Total revenue = Payments + Deposits + Commissions (all income)
-    summary.totalRevenue = summary.totalPaymentsReceived + summary.totalDeposits + summary.totalCommissions;
+    summary.totalRevenue = summary.totalPaymentsReceived + summary.totalDeposits + summary.totalPayins + summary.totalCommissions;
     summary.totalExpenses = summary.totalRefunds + summary.totalPayouts;
     summary.netPlatformBalance = summary.totalRevenue - summary.totalExpenses;
     // Net revenue = Commissions (platform's actual revenue)
@@ -905,9 +924,11 @@ export class LedgerService {
       traderUserId,
       totalPayouts: 0,
       totalDeposits: 0,
+      totalPayins: 0,
       netBalance: 0,
       payoutCount: 0,
       depositCount: 0,
+      payinCount: 0,
     };
 
     for (const entry of entries) {
@@ -921,11 +942,15 @@ export class LedgerService {
           summary.totalDeposits += entry.amount;
           summary.depositCount++;
           break;
+        case "PAYIN":
+          summary.totalPayins += entry.amount;
+          summary.payinCount++;
+          break;
       }
     }
 
-    // Net balance: Payouts - Deposits (negative means trader owes platform)
-    summary.netBalance = summary.totalPayouts - summary.totalDeposits;
+    // Net balance: Payouts - Deposits - Payins (negative means trader owes platform)
+    summary.netBalance = summary.totalPayouts - summary.totalDeposits - summary.totalPayins;
 
     return summary;
   }
