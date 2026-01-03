@@ -317,6 +317,13 @@ export class AdminService {
               amount: true,
             },
           },
+          financialTransfer: {
+            select: {
+              id: true,
+              direction: true,
+              status: true,
+            },
+          },
         },
         orderBy: { createdAt: "desc" },
         take: params.limit || 50,

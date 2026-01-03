@@ -348,8 +348,9 @@ export class LedgerService {
     paymentId?: string; // Payment ID for manual payouts
     amount: number;
     payoutMethod: string;
+    financialTransferId?: string; // Link to financial transfer
   }) {
-    const { platformUserId, traderUserId, traderId, orderId, subOrderId, paymentId, amount, payoutMethod } = params;
+    const { platformUserId, traderUserId, traderId, orderId, subOrderId, paymentId, amount, payoutMethod, financialTransferId } = params;
 
     // Use platform user ID for balance calculation (OUT from platform)
     const userId = platformUserId || (await this.getPlatformUserId());
@@ -384,6 +385,7 @@ export class LedgerService {
         userId, // Platform balance (OUT from platform)
         orderId,
         paymentId, // Link to Payment record
+        financialTransferId: params.financialTransferId, // Link to Financial Transfer
         amount,
         direction: "OUT",
         balanceBefore,
@@ -398,6 +400,7 @@ export class LedgerService {
           traderId: traderId || null,
           subOrderId: subOrderId || null,
           paymentId: paymentId || null,
+          financialTransferId: params.financialTransferId || null,
           timestamp: timestamp.toISOString(),
         }),
       },
@@ -418,6 +421,7 @@ export class LedgerService {
     amount: number;
     commissionAmount?: number;
     description?: string;
+    financialTransferId?: string; // Link to financial transfer
   }) {
     const {
       platformUserId,
@@ -429,6 +433,7 @@ export class LedgerService {
       amount,
       commissionAmount,
       description: customDescription,
+      financialTransferId,
     } = params;
 
     const timestamp = new Date();
@@ -481,6 +486,7 @@ export class LedgerService {
           userId: platformUserId_final,
           orderId,
           paymentId,
+          financialTransferId, // Link to financial transfer
           amount,
           direction: "IN",
           balanceBefore: platformBalanceBefore,
@@ -495,6 +501,7 @@ export class LedgerService {
             subOrderId: subOrderId || null,
             paymentId: paymentId || null,
             commissionAmount: commissionAmount || null,
+            financialTransferId: financialTransferId || null,
             timestamp: timestamp.toISOString(),
           }),
         },
@@ -507,6 +514,7 @@ export class LedgerService {
           userId: traderUserId,
           orderId,
           paymentId,
+          financialTransferId, // Link to financial transfer
           amount,
           direction: "OUT",
           balanceBefore: traderBalanceBefore,
@@ -521,6 +529,7 @@ export class LedgerService {
             subOrderId: subOrderId || null,
             paymentId: paymentId || null,
             commissionAmount: commissionAmount || null,
+            financialTransferId: financialTransferId || null,
             timestamp: timestamp.toISOString(),
           }),
         },

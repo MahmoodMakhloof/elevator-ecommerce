@@ -1222,7 +1222,8 @@ model LedgerEntry {
   paymentId String?
   payment   Payment? @relation(fields: [paymentId], references: [id])
   // Financial transfer
-  financialTransfer FinancialTransfer?
+  financialTransferId String?
+  financialTransfer   FinancialTransfer? @relation(fields: [financialTransferId], references: [id])
 
   // Reference & Traceability
   transactionRef    String? // External ref (Paymob txn ID, etc.)
@@ -1243,6 +1244,7 @@ model LedgerEntry {
   @@index([userId])
   @@index([paymentId])
   @@index([entryType])
+  @@index([financialTransferId])
   @@index([createdAt])
   @@map("ledger_entries")
 }
@@ -1288,9 +1290,8 @@ model FinancialTransfer {
   // Invoice Links (many-to-many)
   invoiceLinks FinancialTransferInvoice[]
 
-  // Ledger Entry (created on confirmation)
-  ledgerEntryId String? @unique
-  ledgerEntry LedgerEntry? @relation(fields: [ledgerEntryId], references: [id])
+  // Ledger Entries (created on confirmation - can be multiple for two-way transactions)
+  ledgerEntries LedgerEntry[]
 
   // Audit Logs
   auditLogs FinancialAuditLog[]

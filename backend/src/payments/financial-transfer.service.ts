@@ -65,12 +65,25 @@ export class FinancialTransferService {
     }
 
     const platformUser = await this.ledgerService.getPlatformUserId();
+    
+    // Verify platform user exists, if not use first admin user
+    let platformUserId = platformUser;
     const platformUserRecord = await this.prisma.user.findUnique({
       where: { id: platformUser },
     });
 
     if (!platformUserRecord) {
-      throw new NotFoundException("Platform user not found");
+      // Fallback: use first admin user
+      const firstAdmin = await this.prisma.user.findFirst({
+        where: { role: "ADMIN" },
+      });
+      
+      if (!firstAdmin) {
+        throw new NotFoundException("No admin user found. Please create an admin user first.");
+      }
+      
+      platformUserId = firstAdmin.id;
+      this.logger.warn(`Platform user ${platformUser} not found, using admin user ${platformUserId} instead`);
     }
 
     // Validate invoices if provided
@@ -105,7 +118,7 @@ export class FinancialTransferService {
           status: "PENDING_CONFIRMATION",
           initiatedBy: "ADMIN",
           initiatedByUserId,
-          fromUserId: platformUser,
+          fromUserId: platformUserId,
           toUserId: trader.userId,
           traderId,
         },
@@ -215,7 +228,26 @@ export class FinancialTransferService {
     }
 
     // Get platform user
-    const platformUser = await this.ledgerService.getPlatformUserId();
+    let platformUser = await this.ledgerService.getPlatformUserId();
+    
+    // Verify platform user exists, if not use first admin user
+    const platformUserRecord = await this.prisma.user.findUnique({
+      where: { id: platformUser },
+    });
+
+    if (!platformUserRecord) {
+      // Fallback: use first admin user
+      const firstAdmin = await this.prisma.user.findFirst({
+        where: { role: "ADMIN" },
+      });
+      
+      if (!firstAdmin) {
+        throw new NotFoundException("No admin user found. Please create an admin user first.");
+      }
+      
+      platformUser = firstAdmin.id;
+      this.logger.warn(`Platform user not found, using admin user ${platformUser} instead`);
+    }
 
     // Validate invoices if provided
     if (invoiceIds && invoiceIds.length > 0) {
@@ -358,43 +390,33 @@ export class FinancialTransferService {
       },
     });
 
-    // Step 2: Create ledger entry based on direction (outside transaction)
-    let ledgerEntryId: string | undefined;
-    
+    // Step 2: Create ledger entries based on direction
     if (transfer.direction === "PAYOUT") {
       // Platform → Trader: OUT from platform
-      const ledgerEntry = await this.ledgerService.logTraderPayout({
+      await this.ledgerService.logTraderPayout({
         platformUserId: transfer.fromUserId,
         traderUserId: transfer.toUserId,
         traderId: transfer.traderId || undefined,
         paymentId: undefined,
         amount: transfer.amount,
         payoutMethod: `TRANSFER_${transfer.method}`,
+        financialTransferId: transferId, // Link to transfer
       });
-      ledgerEntryId = ledgerEntry.id;
     } else {
       // Trader → Platform: IN to platform, OUT from trader
-      const ledgerResult = await this.ledgerService.logTraderToPlatformPayment({
+      await this.ledgerService.logTraderToPlatformPayment({
         platformUserId: transfer.toUserId,
         traderUserId: transfer.fromUserId,
         traderId: transfer.traderId || undefined,
         paymentId: undefined,
         amount: transfer.amount,
         description: `PAYIN transfer confirmed: ${transfer.referenceNote || ""}`,
+        financialTransferId: transferId, // Link both entries to transfer
       });
-      // Use platform entry ID (the IN entry)
-      ledgerEntryId = ledgerResult.platformEntry?.id;
     }
 
-    // Step 3: Link ledger entry to transfer and update invoices
+    // Step 3: Update invoices
     await this.prisma.$transaction(async (tx: any) => {
-      // Link ledger entry to transfer
-      if (ledgerEntryId) {
-        await tx.financialTransfer.update({
-          where: { id: transferId },
-          data: { ledgerEntryId },
-        });
-      }
 
       // Update invoice statuses if linked
       if (transfer.invoiceLinks.length > 0) {
@@ -562,7 +584,7 @@ export class FinancialTransferService {
             },
           },
         },
-        ledgerEntry: true,
+        ledgerEntries: true,
         auditLogs: {
           include: {
             performedByUser: {
