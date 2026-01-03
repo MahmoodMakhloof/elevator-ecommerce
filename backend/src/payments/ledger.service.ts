@@ -405,6 +405,191 @@ export class LedgerService {
   }
 
   /**
+   * Create ledger entry for trader-to-platform payment (commission)
+   * This increases platform balance (IN to platform), decreases trader balance (OUT from trader)
+   */
+  async logTraderToPlatformPayment(params: {
+    platformUserId?: string;
+    traderUserId: string;
+    traderId?: string;
+    orderId?: string;
+    subOrderId?: string;
+    paymentId?: string;
+    amount: number;
+    commissionAmount?: number;
+    description?: string;
+  }) {
+    const {
+      platformUserId,
+      traderUserId,
+      traderId,
+      orderId,
+      subOrderId,
+      paymentId,
+      amount,
+      commissionAmount,
+      description: customDescription,
+    } = params;
+
+    const timestamp = new Date();
+
+    // Log platform side (IN to platform)
+    const platformUserId_final = platformUserId || (await this.getPlatformUserId());
+    const platformBalanceBefore = await this.getUserBalance(platformUserId_final);
+    const platformBalanceAfter = platformBalanceBefore + amount;
+
+    const platformChecksum = this.calculateChecksum({
+      entryType: "COMMISSION_PAID",
+      userId: platformUserId_final,
+      orderId,
+      amount,
+      direction: "IN",
+      balanceBefore: platformBalanceBefore,
+      balanceAfter: platformBalanceAfter,
+      timestamp,
+    });
+
+    const platformDescription =
+      customDescription ||
+      `Commission payment from trader${traderId ? ` ${traderId}` : ""}${commissionAmount ? ` (${commissionAmount} EGP)` : ""}`;
+
+    // Log trader side (OUT from trader)
+    const traderBalanceBefore = await this.getUserBalance(traderUserId);
+    const traderBalanceAfter = traderBalanceBefore - amount;
+
+    const traderChecksum = this.calculateChecksum({
+      entryType: "COMMISSION_PAID",
+      userId: traderUserId,
+      orderId,
+      amount,
+      direction: "OUT",
+      balanceBefore: traderBalanceBefore,
+      balanceAfter: traderBalanceAfter,
+      timestamp,
+    });
+
+    const traderDescription =
+      customDescription ||
+      `Commission payment to platform${commissionAmount ? ` (${commissionAmount} EGP)` : ""}`;
+
+    // Create both ledger entries in a transaction
+    return this.prisma.$transaction(async (tx) => {
+      // Platform entry (IN)
+      const platformEntry = await tx.ledgerEntry.create({
+        data: {
+          entryType: "COMMISSION_PAID",
+          userId: platformUserId_final,
+          orderId,
+          paymentId,
+          amount,
+          direction: "IN",
+          balanceBefore: platformBalanceBefore,
+          balanceAfter: platformBalanceAfter,
+          checksum: platformChecksum,
+          description: platformDescription,
+          relatedEntityId: traderId || subOrderId || paymentId,
+          relatedEntityType: paymentId ? "payment" : traderId ? "trader" : subOrderId ? "subOrder" : undefined,
+          metadata: JSON.stringify({
+            traderUserId,
+            traderId: traderId || null,
+            subOrderId: subOrderId || null,
+            paymentId: paymentId || null,
+            commissionAmount: commissionAmount || null,
+            timestamp: timestamp.toISOString(),
+          }),
+        },
+      });
+
+      // Trader entry (OUT)
+      const traderEntry = await tx.ledgerEntry.create({
+        data: {
+          entryType: "COMMISSION_PAID",
+          userId: traderUserId,
+          orderId,
+          paymentId,
+          amount,
+          direction: "OUT",
+          balanceBefore: traderBalanceBefore,
+          balanceAfter: traderBalanceAfter,
+          checksum: traderChecksum,
+          description: traderDescription,
+          relatedEntityId: traderId || subOrderId || paymentId,
+          relatedEntityType: paymentId ? "payment" : traderId ? "trader" : subOrderId ? "subOrder" : undefined,
+          metadata: JSON.stringify({
+            platformUserId: platformUserId_final,
+            traderId: traderId || null,
+            subOrderId: subOrderId || null,
+            paymentId: paymentId || null,
+            commissionAmount: commissionAmount || null,
+            timestamp: timestamp.toISOString(),
+          }),
+        },
+      });
+
+      return { platformEntry, traderEntry };
+    });
+  }
+
+  /**
+   * Log two-way transaction atomically (both platform and trader sides)
+   * Ensures balance consistency across both accounts
+   */
+  async logTwoWayTransaction(params: {
+    platformUserId?: string;
+    traderUserId: string;
+    traderId?: string;
+    orderId?: string;
+    subOrderId?: string;
+    paymentId?: string;
+    amount: number;
+    direction: "PLATFORM_TO_TRADER" | "TRADER_TO_PLATFORM";
+    payoutMethod?: string;
+    commissionAmount?: number;
+    description?: string;
+  }) {
+    const {
+      platformUserId,
+      traderUserId,
+      traderId,
+      orderId,
+      subOrderId,
+      paymentId,
+      amount,
+      direction,
+      payoutMethod,
+      commissionAmount,
+      description: customDescription,
+    } = params;
+
+    if (direction === "PLATFORM_TO_TRADER") {
+      // Platform pays trader (deposit payout)
+      return this.logTraderPayout({
+        platformUserId,
+        traderUserId,
+        traderId,
+        orderId,
+        subOrderId,
+        paymentId,
+        amount,
+        payoutMethod: payoutMethod || "MANUAL",
+      });
+    } else {
+      // Trader pays platform (commission)
+      return this.logTraderToPlatformPayment({
+        platformUserId,
+        traderUserId,
+        traderId,
+        orderId,
+        subOrderId,
+        paymentId,
+        amount,
+        commissionAmount,
+        description: customDescription,
+      });
+    }
+  }
+
+  /**
    * Get ledger entries for user
    */
   async getUserLedger(userId: string, limit = 50) {

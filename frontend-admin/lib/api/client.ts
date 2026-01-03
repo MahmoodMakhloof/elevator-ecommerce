@@ -1140,6 +1140,105 @@ class ApiClient {
     const response = await this.client.get(`/payments/payouts/${paymentId}/invoice`);
     return response.data;
   }
+
+  // Financial Transfer methods
+  async createPayoutTransfer(data: {
+    traderId: string;
+    amount: number;
+    currency?: string;
+    method: "BANK_TRANSFER" | "CASH" | "MOBILE_WALLET" | "OTHER";
+    referenceNote?: string;
+    file: File; // File object instead of attachmentUrl
+    invoiceIds?: string[];
+  }) {
+    const formData = new FormData();
+    formData.append("traderId", data.traderId);
+    formData.append("amount", data.amount.toString());
+    if (data.currency) formData.append("currency", data.currency);
+    formData.append("method", data.method);
+    if (data.referenceNote) formData.append("referenceNote", data.referenceNote);
+    if (data.invoiceIds && data.invoiceIds.length > 0) {
+      formData.append("invoiceIds", data.invoiceIds.join(","));
+    }
+    formData.append("file", data.file);
+
+    const response = await this.client.post("/financial-transfers/payout", formData, {
+      headers: {
+        "Content-Type": "multipart/form-data",
+      },
+    });
+    return response.data;
+  }
+
+  async createPayinTransfer(data: {
+    traderId?: string; // Optional for Admin, required for Trader
+    amount: number;
+    currency?: string;
+    method: "BANK_TRANSFER" | "CASH" | "MOBILE_WALLET" | "OTHER";
+    referenceNote?: string;
+    file: File; // File object instead of attachmentUrl
+    invoiceIds?: string[];
+  }) {
+    const formData = new FormData();
+    if (data.traderId) formData.append("traderId", data.traderId);
+    formData.append("amount", data.amount.toString());
+    if (data.currency) formData.append("currency", data.currency);
+    formData.append("method", data.method);
+    if (data.referenceNote) formData.append("referenceNote", data.referenceNote);
+    if (data.invoiceIds && data.invoiceIds.length > 0) {
+      formData.append("invoiceIds", data.invoiceIds.join(","));
+    }
+    formData.append("file", data.file);
+
+    const response = await this.client.post("/financial-transfers/payin", formData, {
+      headers: {
+        "Content-Type": "multipart/form-data",
+      },
+    });
+    return response.data;
+  }
+
+  async getTransfer(transferId: string) {
+    const response = await this.client.get(`/financial-transfers/${transferId}`);
+    return response.data;
+  }
+
+  async confirmTransfer(transferId: string, notes?: string) {
+    const response = await this.client.post(`/financial-transfers/${transferId}/confirm`, { notes });
+    return response.data;
+  }
+
+  async rejectTransfer(transferId: string, rejectionReason: string) {
+    const response = await this.client.post(`/financial-transfers/${transferId}/reject`, { rejectionReason });
+    return response.data;
+  }
+
+  async getTraderTransfers(traderId: string, filters?: {
+    direction?: "PAYOUT" | "PAYIN";
+    status?: "PENDING_CONFIRMATION" | "CONFIRMED" | "REJECTED";
+  }) {
+    const params: any = {};
+    if (filters?.direction) params.direction = filters.direction;
+    if (filters?.status) params.status = filters.status;
+    const response = await this.client.get(`/financial-transfers/traders/${traderId}/transfers`, { params });
+    return response.data;
+  }
+
+  async getPendingTransfers() {
+    const response = await this.client.get("/financial-transfers/pending");
+    return response.data;
+  }
+
+  async uploadTransferAttachment(file: File) {
+    const formData = new FormData();
+    formData.append("file", file);
+    const response = await this.client.post("/upload/image", formData, {
+      headers: {
+        "Content-Type": undefined,
+      },
+    });
+    return response.data;
+  }
 }
 
 export const apiClient = new ApiClient();

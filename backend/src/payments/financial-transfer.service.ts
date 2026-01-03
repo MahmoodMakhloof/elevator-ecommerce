@@ -1,0 +1,696 @@
+import {
+  Injectable,
+  Logger,
+  NotFoundException,
+  BadRequestException,
+  ForbiddenException,
+} from "@nestjs/common";
+import { PrismaService } from "../prisma/prisma.service";
+import { LedgerService } from "./ledger.service";
+import { InvoiceService } from "./invoice.service";
+
+@Injectable()
+export class FinancialTransferService {
+  private readonly logger = new Logger(FinancialTransferService.name);
+
+  constructor(
+    private prisma: PrismaService,
+    private ledgerService: LedgerService,
+    private invoiceService: InvoiceService
+  ) {}
+
+  /**
+   * Create PAYOUT transfer (Platform → Trader)
+   * Admin initiates, Trader must confirm
+   */
+  async createPayoutTransfer(params: {
+    traderId: string;
+    amount: number;
+    currency?: string;
+    method: "BANK_TRANSFER" | "CASH" | "MOBILE_WALLET" | "OTHER";
+    referenceNote?: string;
+    attachmentUrl?: string;
+    invoiceIds?: string[]; // Optional: link to invoices
+    initiatedByUserId: string;
+  }) {
+    const {
+      traderId,
+      amount,
+      currency = "EGP",
+      method,
+      referenceNote,
+      attachmentUrl,
+      invoiceIds,
+      initiatedByUserId,
+    } = params;
+
+    // Validate amount
+    if (amount <= 0) {
+      throw new BadRequestException("Amount must be greater than 0");
+    }
+
+    // Validate attachment is provided
+    if (!attachmentUrl) {
+      throw new BadRequestException("Attachment (receipt/invoice) is required");
+    }
+
+    // Get trader and platform user
+    const trader = await this.prisma.traderProfile.findUnique({
+      where: { id: traderId },
+      include: { user: true },
+    });
+
+    if (!trader) {
+      throw new NotFoundException("Trader not found");
+    }
+
+    const platformUser = await this.ledgerService.getPlatformUserId();
+    const platformUserRecord = await this.prisma.user.findUnique({
+      where: { id: platformUser },
+    });
+
+    if (!platformUserRecord) {
+      throw new NotFoundException("Platform user not found");
+    }
+
+    // Validate invoices if provided
+    if (invoiceIds && invoiceIds.length > 0) {
+      const invoices = await this.prisma.invoice.findMany({
+        where: { id: { in: invoiceIds } },
+      });
+
+      if (invoices.length !== invoiceIds.length) {
+        throw new NotFoundException("One or more invoices not found");
+      }
+
+      // Validate invoice totals don't exceed transfer amount
+      const totalInvoiceAmount = invoices.reduce((sum, inv) => sum + inv.total, 0);
+      if (totalInvoiceAmount > amount) {
+        throw new BadRequestException(
+          `Invoice total (${totalInvoiceAmount}) exceeds transfer amount (${amount})`
+        );
+      }
+    }
+
+    // Create transfer
+    const transfer = await this.prisma.$transaction(async (tx: any) => {
+      const newTransfer = await tx.financialTransfer.create({
+        data: {
+          direction: "PAYOUT",
+          amount,
+          currency,
+          method,
+          referenceNote,
+          attachmentUrl,
+          status: "PENDING_CONFIRMATION",
+          initiatedBy: "ADMIN",
+          initiatedByUserId,
+          fromUserId: platformUser,
+          toUserId: trader.userId,
+          traderId,
+        },
+      });
+
+      // Create invoice links if provided
+      if (invoiceIds && invoiceIds.length > 0) {
+        const invoiceLinks = invoiceIds.map((invoiceId) => ({
+          transferId: newTransfer.id,
+          invoiceId,
+          amount: 0, // Will be calculated or set explicitly
+        }));
+
+        // Get invoice amounts for proper allocation
+        const invoices = await tx.invoice.findMany({
+          where: { id: { in: invoiceIds } },
+        });
+
+        // Allocate amounts proportionally or use invoice total
+        for (const link of invoiceLinks) {
+          const invoice = invoices.find((inv) => inv.id === link.invoiceId);
+          if (invoice) {
+            link.amount = invoice.total;
+          }
+        }
+
+        await tx.financialTransferInvoice.createMany({
+          data: invoiceLinks,
+        });
+      }
+
+      // Create audit log
+      await tx.financialAuditLog.create({
+        data: {
+          transferId: newTransfer.id,
+          action: "CREATED",
+          performedBy: initiatedByUserId,
+          newStatus: "PENDING_CONFIRMATION",
+          notes: `PAYOUT transfer created: ${amount} ${currency} to trader ${trader.companyName}`,
+        },
+      });
+
+      return newTransfer;
+    });
+
+    this.logger.log(
+      `PAYOUT transfer created: ${transfer.id}, amount: ${amount} ${currency}, trader: ${traderId}`
+    );
+
+    // TODO: Send notification to trader
+
+    return this.getTransferById(transfer.id);
+  }
+
+  /**
+   * Create PAYIN transfer (Trader → Platform)
+   * Trader initiates, Admin must confirm
+   */
+  async createPayinTransfer(params: {
+    traderId: string;
+    amount: number;
+    currency?: string;
+    method: "BANK_TRANSFER" | "CASH" | "MOBILE_WALLET" | "OTHER";
+    referenceNote?: string;
+    attachmentUrl?: string;
+    invoiceIds?: string[]; // Optional: link to invoices (commission invoices)
+    initiatedByUserId: string;
+  }) {
+    const {
+      traderId,
+      amount,
+      currency = "EGP",
+      method,
+      referenceNote,
+      attachmentUrl,
+      invoiceIds,
+      initiatedByUserId,
+    } = params;
+
+    // Validate amount
+    if (amount <= 0) {
+      throw new BadRequestException("Amount must be greater than 0");
+    }
+
+    // Validate attachment is provided
+    if (!attachmentUrl) {
+      throw new BadRequestException("Attachment (receipt) is required");
+    }
+
+    // Get trader
+    const trader = await this.prisma.traderProfile.findUnique({
+      where: { id: traderId },
+      include: { user: true },
+    });
+
+    if (!trader) {
+      throw new NotFoundException("Trader not found");
+    }
+
+    // Verify user is the trader (unless admin)
+    const initiatedByUser = await this.prisma.user.findUnique({
+      where: { id: initiatedByUserId },
+    });
+
+    if (initiatedByUser?.role !== "ADMIN" && trader.userId !== initiatedByUserId) {
+      throw new ForbiddenException("You can only create transfers for your own account");
+    }
+
+    // Get platform user
+    const platformUser = await this.ledgerService.getPlatformUserId();
+
+    // Validate invoices if provided
+    if (invoiceIds && invoiceIds.length > 0) {
+      const invoices = await this.prisma.invoice.findMany({
+        where: { id: { in: invoiceIds } },
+      });
+
+      if (invoices.length !== invoiceIds.length) {
+        throw new NotFoundException("One or more invoices not found");
+      }
+
+      // Validate invoice totals don't exceed transfer amount
+      const totalInvoiceAmount = invoices.reduce((sum, inv) => sum + inv.total, 0);
+      if (totalInvoiceAmount > amount) {
+        throw new BadRequestException(
+          `Invoice total (${totalInvoiceAmount}) exceeds transfer amount (${amount})`
+        );
+      }
+    }
+
+    // Create transfer
+    const transfer = await this.prisma.$transaction(async (tx: any) => {
+      const newTransfer = await tx.financialTransfer.create({
+        data: {
+          direction: "PAYIN",
+          amount,
+          currency,
+          method,
+          referenceNote,
+          attachmentUrl,
+          status: "PENDING_CONFIRMATION",
+          initiatedBy: initiatedByUser?.role === "ADMIN" ? "ADMIN" : "TRADER",
+          initiatedByUserId,
+          fromUserId: trader.userId,
+          toUserId: platformUser,
+          traderId,
+        },
+      });
+
+      // Create invoice links if provided
+      if (invoiceIds && invoiceIds.length > 0) {
+        const invoices = await tx.invoice.findMany({
+          where: { id: { in: invoiceIds } },
+        });
+
+        const invoiceLinks = invoiceIds.map((invoiceId) => {
+          const invoice = invoices.find((inv) => inv.id === invoiceId);
+          return {
+            transferId: newTransfer.id,
+            invoiceId,
+            amount: invoice?.total || 0,
+          };
+        });
+
+        await tx.financialTransferInvoice.createMany({
+          data: invoiceLinks,
+        });
+      }
+
+      // Create audit log
+      await tx.financialAuditLog.create({
+        data: {
+          transferId: newTransfer.id,
+          action: "CREATED",
+          performedBy: initiatedByUserId,
+          newStatus: "PENDING_CONFIRMATION",
+          notes: `PAYIN transfer created: ${amount} ${currency} from trader ${trader.companyName}`,
+        },
+      });
+
+      return newTransfer;
+    });
+
+    this.logger.log(
+      `PAYIN transfer created: ${transfer.id}, amount: ${amount} ${currency}, trader: ${traderId}`
+    );
+
+    // TODO: Send notification to admin
+
+    return this.getTransferById(transfer.id);
+  }
+
+  /**
+   * Confirm transfer (by receiver)
+   * This is where financial impact happens
+   */
+  async confirmTransfer(params: {
+    transferId: string;
+    confirmedByUserId: string;
+    notes?: string;
+  }) {
+    const { transferId, confirmedByUserId, notes } = params;
+
+    const transfer = await (this.prisma as any).financialTransfer.findUnique({
+      where: { id: transferId },
+      include: {
+        fromUser: true,
+        toUser: true,
+        trader: { include: { user: true } },
+        invoiceLinks: { include: { invoice: true } },
+      },
+    });
+
+    if (!transfer) {
+      throw new NotFoundException("Transfer not found");
+    }
+
+    // Validate status
+    if (transfer.status !== "PENDING_CONFIRMATION") {
+      throw new BadRequestException(
+        `Transfer cannot be confirmed. Current status: ${transfer.status}`
+      );
+    }
+
+    // Validate user is the receiver
+    if (transfer.toUserId !== confirmedByUserId) {
+      throw new ForbiddenException("Only the receiver can confirm this transfer");
+    }
+
+    // Prevent self-confirmation (unless admin override)
+    const confirmedByUser = await this.prisma.user.findUnique({
+      where: { id: confirmedByUserId },
+    });
+
+    if (
+      transfer.initiatedByUserId === confirmedByUserId &&
+      confirmedByUser?.role !== "ADMIN"
+    ) {
+      throw new ForbiddenException("You cannot confirm your own transfer");
+    }
+
+    // Confirm transfer and create ledger entry
+    // Step 1: Update transfer status
+    const updated = await (this.prisma as any).financialTransfer.update({
+      where: { id: transferId },
+      data: {
+        status: "CONFIRMED",
+        confirmedBy: confirmedByUserId,
+        confirmedAt: new Date(),
+      },
+    });
+
+    // Step 2: Create ledger entry based on direction (outside transaction)
+    let ledgerEntryId: string | undefined;
+    
+    if (transfer.direction === "PAYOUT") {
+      // Platform → Trader: OUT from platform
+      const ledgerEntry = await this.ledgerService.logTraderPayout({
+        platformUserId: transfer.fromUserId,
+        traderUserId: transfer.toUserId,
+        traderId: transfer.traderId || undefined,
+        paymentId: undefined,
+        amount: transfer.amount,
+        payoutMethod: `TRANSFER_${transfer.method}`,
+      });
+      ledgerEntryId = ledgerEntry.id;
+    } else {
+      // Trader → Platform: IN to platform, OUT from trader
+      const ledgerResult = await this.ledgerService.logTraderToPlatformPayment({
+        platformUserId: transfer.toUserId,
+        traderUserId: transfer.fromUserId,
+        traderId: transfer.traderId || undefined,
+        paymentId: undefined,
+        amount: transfer.amount,
+        description: `PAYIN transfer confirmed: ${transfer.referenceNote || ""}`,
+      });
+      // Use platform entry ID (the IN entry)
+      ledgerEntryId = ledgerResult.platformEntry?.id;
+    }
+
+    // Step 3: Link ledger entry to transfer and update invoices
+    await this.prisma.$transaction(async (tx: any) => {
+      // Link ledger entry to transfer
+      if (ledgerEntryId) {
+        await tx.financialTransfer.update({
+          where: { id: transferId },
+          data: { ledgerEntryId },
+        });
+      }
+
+      // Update invoice statuses if linked
+      if (transfer.invoiceLinks.length > 0) {
+        for (const link of transfer.invoiceLinks) {
+          const invoice = link.invoice;
+          const amountPaid = link.amount;
+
+          // Check if invoice is fully paid
+          const remainingAmount = invoice.total - amountPaid;
+          if (remainingAmount <= 0.01) {
+            // Fully paid
+            await tx.invoice.update({
+              where: { id: invoice.id },
+              data: {
+                status: "PAID",
+                paidAt: new Date(),
+              },
+            });
+          } else {
+            // Partially paid - update status to ISSUED if not already
+            if (invoice.status === "DRAFT") {
+              await tx.invoice.update({
+                where: { id: invoice.id },
+                data: { status: "ISSUED" },
+              });
+            }
+          }
+        }
+      }
+
+      // Create audit log
+      await tx.financialAuditLog.create({
+        data: {
+          transferId: transferId,
+          action: "CONFIRMED",
+          performedBy: confirmedByUserId,
+          oldStatus: "PENDING_CONFIRMATION",
+          newStatus: "CONFIRMED",
+          notes: notes || `Transfer confirmed by receiver`,
+        },
+      });
+
+      return updated;
+    });
+
+    this.logger.log(
+      `Transfer confirmed: ${transferId}, amount: ${transfer.amount} ${transfer.currency}, direction: ${transfer.direction}`
+    );
+
+    // TODO: Send notification to initiator
+
+    return this.getTransferById(transferId);
+  }
+
+  /**
+   * Reject transfer (by receiver)
+   * No financial impact
+   */
+  async rejectTransfer(params: {
+    transferId: string;
+    rejectedByUserId: string;
+    rejectionReason: string;
+  }) {
+    const { transferId, rejectedByUserId, rejectionReason } = params;
+
+    const transfer = await (this.prisma as any).financialTransfer.findUnique({
+      where: { id: transferId },
+    });
+
+    if (!transfer) {
+      throw new NotFoundException("Transfer not found");
+    }
+
+    // Validate status
+    if (transfer.status !== "PENDING_CONFIRMATION") {
+      throw new BadRequestException(
+        `Transfer cannot be rejected. Current status: ${transfer.status}`
+      );
+    }
+
+    // Validate user is the receiver
+    if (transfer.toUserId !== rejectedByUserId) {
+      throw new ForbiddenException("Only the receiver can reject this transfer");
+    }
+
+    // Reject transfer
+    const rejectedTransfer = await this.prisma.$transaction(async (tx: any) => {
+      const updated = await tx.financialTransfer.update({
+        where: { id: transferId },
+        data: {
+          status: "REJECTED",
+          rejectedBy: rejectedByUserId,
+          rejectedAt: new Date(),
+          rejectionReason,
+        },
+      });
+
+      // Create audit log
+      await tx.financialAuditLog.create({
+        data: {
+          transferId: transferId,
+          action: "REJECTED",
+          performedBy: rejectedByUserId,
+          oldStatus: "PENDING_CONFIRMATION",
+          newStatus: "REJECTED",
+          notes: rejectionReason,
+        },
+      });
+
+      return updated;
+    });
+
+    this.logger.log(
+      `Transfer rejected: ${transferId}, reason: ${rejectionReason}`
+    );
+
+    // TODO: Send notification to initiator
+
+    return this.getTransferById(transferId);
+  }
+
+  /**
+   * Get transfer by ID
+   */
+  async getTransferById(transferId: string) {
+    const transfer = await (this.prisma as any).financialTransfer.findUnique({
+      where: { id: transferId },
+      include: {
+        fromUser: {
+          select: {
+            id: true,
+            name: true,
+            email: true,
+            role: true,
+          },
+        },
+        toUser: {
+          select: {
+            id: true,
+            name: true,
+            email: true,
+            role: true,
+          },
+        },
+        trader: {
+          include: {
+            user: {
+              select: {
+                id: true,
+                name: true,
+                email: true,
+              },
+            },
+          },
+        },
+        invoiceLinks: {
+          include: {
+            invoice: {
+              select: {
+                id: true,
+                invoiceNumber: true,
+                total: true,
+                status: true,
+              },
+            },
+          },
+        },
+        ledgerEntry: true,
+        auditLogs: {
+          include: {
+            performedByUser: {
+              select: {
+                id: true,
+                name: true,
+                email: true,
+              },
+            },
+          },
+          orderBy: { createdAt: "desc" },
+        },
+      },
+    });
+
+    if (!transfer) {
+      throw new NotFoundException("Transfer not found");
+    }
+
+    return transfer;
+  }
+
+  /**
+   * Get transfers for a trader
+   */
+  async getTraderTransfers(traderId: string, filters?: {
+    direction?: "PAYOUT" | "PAYIN";
+    status?: "PENDING_CONFIRMATION" | "CONFIRMED" | "REJECTED";
+  }) {
+    const where: any = { traderId };
+
+    if (filters?.direction) {
+      where.direction = filters.direction;
+    }
+
+    if (filters?.status) {
+      where.status = filters.status;
+    }
+
+    return (this.prisma as any).financialTransfer.findMany({
+      where,
+      include: {
+        fromUser: {
+          select: {
+            id: true,
+            name: true,
+            email: true,
+          },
+        },
+        toUser: {
+          select: {
+            id: true,
+            name: true,
+            email: true,
+          },
+        },
+        invoiceLinks: {
+          include: {
+            invoice: {
+              select: {
+                id: true,
+                invoiceNumber: true,
+                total: true,
+              },
+            },
+          },
+        },
+      },
+      orderBy: { createdAt: "desc" },
+    });
+  }
+
+  /**
+   * Get pending transfers (for admins)
+   */
+  async getPendingTransfers(filters?: {
+    direction?: "PAYOUT" | "PAYIN";
+  }) {
+    const where: any = {
+      status: "PENDING_CONFIRMATION",
+    };
+
+    if (filters?.direction) {
+      where.direction = filters.direction;
+    }
+
+    return (this.prisma as any).financialTransfer.findMany({
+      where,
+      include: {
+        fromUser: {
+          select: {
+            id: true,
+            name: true,
+            email: true,
+          },
+        },
+        toUser: {
+          select: {
+            id: true,
+            name: true,
+            email: true,
+          },
+        },
+        trader: {
+          include: {
+            user: {
+              select: {
+                id: true,
+                name: true,
+                email: true,
+              },
+            },
+          },
+        },
+        invoiceLinks: {
+          include: {
+            invoice: {
+              select: {
+                id: true,
+                invoiceNumber: true,
+                total: true,
+              },
+            },
+          },
+        },
+      },
+      orderBy: { createdAt: "desc" },
+    });
+  }
+}
+

@@ -124,6 +124,12 @@ const ENTRY_TYPE_CONFIG: Record<
     color: "text-purple-700",
     bgColor: "bg-purple-100 dark:bg-purple-900/30",
   },
+  COMMISSION_PAID: {
+    label: "Commission Paid",
+    icon: TrendingDown,
+    color: "text-amber-700",
+    bgColor: "bg-amber-100 dark:bg-amber-900/30",
+  },
   REFUND: {
     label: "Refund",
     icon: ArrowDownRight,
@@ -462,6 +468,7 @@ export default function LedgerPage() {
                 <SelectItem value="DEPOSIT_PAID">Deposit Paid</SelectItem>
                 <SelectItem value="COMMISSION_RECEIVED">Commission Received</SelectItem>
                 <SelectItem value="COMMISSION_DEDUCTED">Commission Deducted</SelectItem>
+                <SelectItem value="COMMISSION_PAID">Commission Paid</SelectItem>
                 <SelectItem value="TRADER_PAYOUT">Trader Payout</SelectItem>
                 <SelectItem value="REFUND">Refund</SelectItem>
               </SelectContent>

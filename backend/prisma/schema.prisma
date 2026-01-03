@@ -41,6 +41,35 @@ enum PaymentMethod {
   MOBILE_WALLET
   CARD
   ONLINE // Online payment gateway (Paymob, Fawry, etc.)
+  MANUAL // Manual payment (for payouts)
+}
+
+enum PayoutDirection {
+  PLATFORM_TO_TRADER // Platform pays trader (deposit payout)
+  TRADER_TO_PLATFORM // Trader pays platform (commission payment)
+}
+
+enum TransferDirection {
+  PAYOUT // Platform → Trader
+  PAYIN  // Trader → Platform
+}
+
+enum TransferMethod {
+  BANK_TRANSFER
+  CASH
+  MOBILE_WALLET
+  OTHER
+}
+
+enum TransferStatus {
+  PENDING_CONFIRMATION
+  CONFIRMED
+  REJECTED
+}
+
+enum TransferInitiator {
+  ADMIN
+  TRADER
 }
 
 enum ReturnStatus {
@@ -141,6 +170,10 @@ model User {
   deposits       Deposit[]
   invoices       Invoice[]
   ledgerEntries  LedgerEntry[]
+  // Financial transfers
+  transfersFrom  FinancialTransfer[] @relation("TransferFrom")
+  transfersTo    FinancialTransfer[] @relation("TransferTo")
+  auditLogs      FinancialAuditLog[]
   // Returns relations
   returnRequests ReturnRequest[]
 
@@ -186,6 +219,7 @@ model TraderProfile {
   subOrderAssignments SubOrderAssignment[] @relation("SubOrderAssignmentHistory")
   deliveryNotes       DeliveryNote[]
   payouts             Payment[]           @relation("TraderPayouts")
+  financialTransfers  FinancialTransfer[]
 
   @@index([companySlug])
   @@index([isActive])
@@ -1044,6 +1078,8 @@ model Payment {
   isTraderPayout    Boolean   @default(false) // true if this is a payout to trader
   traderId          String?   // Trader ID (if this is a trader payout)
   trader            TraderProfile? @relation("TraderPayouts", fields: [traderId], references: [id])
+  payoutDirection   PayoutDirection? // Direction of payout transaction
+  commissionAmount  Float? // Commission amount (for TRADER_TO_PLATFORM transactions)
 
   // Relations
   ledgerEntries LedgerEntry[]
@@ -1056,6 +1092,7 @@ model Payment {
   @@index([createdAt])
   @@index([traderId])
   @@index([isTraderPayout])
+  @@index([payoutDirection])
   @@map("payments")
 }
 
@@ -1117,6 +1154,8 @@ model Invoice {
   user       User?     @relation(fields: [userId], references: [id])
   paymentId  String?
   payment    Payment?  @relation(fields: [paymentId], references: [id])
+  // Financial transfer links
+  transferLinks FinancialTransferInvoice[]
 
   // Invoice Amounts
   subtotal      Float
@@ -1182,6 +1221,8 @@ model LedgerEntry {
   user      User?    @relation(fields: [userId], references: [id])
   paymentId String?
   payment   Payment? @relation(fields: [paymentId], references: [id])
+  // Financial transfer
+  financialTransfer FinancialTransfer?
 
   // Reference & Traceability
   transactionRef    String? // External ref (Paymob txn ID, etc.)
@@ -1204,6 +1245,116 @@ model LedgerEntry {
   @@index([entryType])
   @@index([createdAt])
   @@map("ledger_entries")
+}
+
+// ============================================
+// FINANCIAL TRANSFER SYSTEM (Two-way confirmation-based transfers)
+// ============================================
+
+// Financial Transfer Model (Two-way confirmation-based transfers)
+model FinancialTransfer {
+  id String @id @default(uuid())
+
+  // Transfer Details
+  direction TransferDirection // PAYOUT (Platform → Trader) or PAYIN (Trader → Platform)
+  amount Float
+  currency String @default("EGP")
+  method TransferMethod
+  referenceNote String? @db.Text
+  attachmentUrl String? @db.Text // Receipt/invoice image or PDF URL
+
+  // Status & Confirmation
+  status TransferStatus @default(PENDING_CONFIRMATION)
+  initiatedBy TransferInitiator
+  initiatedByUserId String // User ID who created the transfer
+
+  // Parties
+  fromUserId String // Sender user ID
+  fromUser User @relation("TransferFrom", fields: [fromUserId], references: [id])
+  toUserId String // Receiver user ID
+  toUser User @relation("TransferTo", fields: [toUserId], references: [id])
+
+  // Trader relation (if applicable)
+  traderId String?
+  trader TraderProfile? @relation(fields: [traderId], references: [id])
+
+  // Confirmation
+  confirmedBy String? // User ID who confirmed
+  confirmedAt DateTime?
+  rejectedBy String? // User ID who rejected
+  rejectedAt DateTime?
+  rejectionReason String? @db.Text
+
+  // Invoice Links (many-to-many)
+  invoiceLinks FinancialTransferInvoice[]
+
+  // Ledger Entry (created on confirmation)
+  ledgerEntryId String? @unique
+  ledgerEntry LedgerEntry? @relation(fields: [ledgerEntryId], references: [id])
+
+  // Audit Logs
+  auditLogs FinancialAuditLog[]
+
+  // Timestamps
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([direction])
+  @@index([status])
+  @@index([fromUserId])
+  @@index([toUserId])
+  @@index([traderId])
+  @@index([initiatedBy])
+  @@index([createdAt])
+  @@map("financial_transfers")
+}
+
+// Many-to-many relationship between Transfers and Invoices
+model FinancialTransferInvoice {
+  id String @id @default(uuid())
+
+  transferId String
+  transfer FinancialTransfer @relation(fields: [transferId], references: [id], onDelete: Cascade)
+
+  invoiceId String
+  invoice Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+
+  amount Float // Amount applied to this invoice (for partial payments)
+
+  createdAt DateTime @default(now())
+
+  @@unique([transferId, invoiceId])
+  @@index([transferId])
+  @@index([invoiceId])
+  @@map("financial_transfer_invoices")
+}
+
+// Financial Audit Log Model
+model FinancialAuditLog {
+  id String @id @default(uuid())
+
+  transferId String
+  transfer FinancialTransfer @relation(fields: [transferId], references: [id], onDelete: Cascade)
+
+  action String // CREATED, CONFIRMED, REJECTED, UPDATED, CANCELLED
+  performedBy String // User ID
+  performedByUser User @relation(fields: [performedBy], references: [id])
+
+  oldStatus String?
+  newStatus String?
+  changes Json? // Detailed changes
+
+  notes String? @db.Text
+  ipAddress String?
+  userAgent String?
+
+  createdAt DateTime @default(now())
+
+  @@index([transferId])
+  @@index([performedBy])
+  @@index([action])
+  @@index([createdAt])
+  @@map("financial_audit_logs")
 }
 
 // ============================================

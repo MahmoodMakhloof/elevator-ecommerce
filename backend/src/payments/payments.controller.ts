@@ -378,4 +378,151 @@ async paymobVerify(@Body() body: any) {
 
     return invoice;
   }
+
+  // ========== Commission Payment Endpoints ==========
+
+  @Get("traders/:traderId/commission-owed")
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "Get commission owed by trader" })
+  async getTraderCommissionOwed(@Param("traderId") traderId: string, @Req() req: any) {
+    const userRole = req.user?.role;
+    const userId = req.user?.id;
+
+    // Traders can only see their own commission
+    if (userRole === "TRADER") {
+      const trader = await this.prisma.traderProfile.findUnique({
+        where: { userId },
+      });
+      if (!trader || trader.id !== traderId) {
+        throw new ForbiddenException("You can only view your own commission");
+      }
+    }
+
+    return this.financialService.getTraderCommissionOwed(traderId);
+  }
+
+  @Post("traders/:traderId/commission-payment")
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles("ADMIN")
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "Create commission payment from trader to platform (admin only)" })
+  async createCommissionPayment(
+    @Param("traderId") traderId: string,
+    @Req() req: any,
+    @Body()
+    body: {
+      amount: number;
+      commissionAmount: number;
+      orderId?: string;
+      subOrderId?: string;
+      receiptImage?: string;
+      notes?: string;
+    }
+  ) {
+    const createdBy = req.user?.id;
+    return this.traderPayoutService.createTraderToPlatformPayment({
+      traderId,
+      amount: body.amount,
+      commissionAmount: body.commissionAmount,
+      orderId: body.orderId,
+      subOrderId: body.subOrderId,
+      receiptImage: body.receiptImage,
+      notes: body.notes,
+      createdBy,
+    });
+  }
+
+  @Post("traders/:traderId/commission-payment/request")
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "Request commission payment (trader only)" })
+  async requestCommissionPayment(
+    @Param("traderId") traderId: string,
+    @Req() req: any,
+    @Body()
+    body: {
+      amount: number;
+      commissionAmount: number;
+      orderId?: string;
+      subOrderId?: string;
+      receiptImage?: string;
+      notes?: string;
+    }
+  ) {
+    const requestedBy = req.user?.id;
+    return this.traderPayoutService.requestCommissionPaymentByTrader({
+      traderId,
+      amount: body.amount,
+      commissionAmount: body.commissionAmount,
+      orderId: body.orderId,
+      subOrderId: body.subOrderId,
+      receiptImage: body.receiptImage,
+      notes: body.notes,
+      requestedBy,
+    });
+  }
+
+  @Post("traders/:traderId/commission-payment/process")
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles("ADMIN")
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "Process commission payment for SubOrders (admin only)" })
+  async processCommissionPayment(
+    @Param("traderId") traderId: string,
+    @Req() req: any,
+    @Body()
+    body: {
+      subOrderIds?: string[];
+      receiptImage?: string;
+      notes?: string;
+    }
+  ) {
+    const createdBy = req.user?.id;
+    return this.traderPayoutService.processCommissionPayment({
+      traderId,
+      subOrderIds: body.subOrderIds,
+      receiptImage: body.receiptImage,
+      notes: body.notes,
+      createdBy,
+    });
+  }
+
+  @Get("traders/:traderId/transactions")
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "Get all transactions for trader (both directions)" })
+  async getTraderTransactions(@Param("traderId") traderId: string, @Req() req: any) {
+    const userRole = req.user?.role;
+    const userId = req.user?.id;
+
+    // Traders can only see their own transactions
+    if (userRole === "TRADER") {
+      const trader = await this.prisma.traderProfile.findUnique({
+        where: { userId },
+      });
+      if (!trader || trader.id !== traderId) {
+        throw new ForbiddenException("You can only view your own transactions");
+      }
+    }
+
+    return this.financialService.getTraderPaymentHistory(traderId);
+  }
+
+  @Get("commission/summary")
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles("ADMIN")
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "Get platform commission summary (admin only)" })
+  async getPlatformCommissionSummary(
+    @Query("startDate") startDate?: string,
+    @Query("endDate") endDate?: string,
+    @Query("traderId") traderId?: string
+  ) {
+    return this.financialService.getPlatformCommissionSummary({
+      startDate: startDate ? new Date(startDate) : undefined,
+      endDate: endDate ? new Date(endDate) : undefined,
+      traderId,
+    });
+  }
 }

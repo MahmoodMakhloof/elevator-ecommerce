@@ -339,7 +339,7 @@ export class FinancialService {
       orderBy: {
         createdAt: "desc",
       },
-    });
+    }) as any; // Type assertion needed until Prisma types are fully regenerated
   }
 
   /**
@@ -409,6 +409,309 @@ export class FinancialService {
       pendingAmount,
       completedPayouts: completedPayouts.length,
       completedAmount,
+    };
+  }
+
+  /**
+   * Get trader commission owed (total commission from CASH_RECEIVED SubOrders)
+   */
+  async getTraderCommissionOwed(
+    traderId: string,
+    subOrderIds?: string[]
+  ): Promise<{
+    totalOwed: number;
+    breakdown: Array<{
+      subOrderId: string;
+      orderId: string;
+      orderNumber: string;
+      commissionAmount: number;
+      cashReceivedAt: Date | null;
+    }>;
+  }> {
+    const where: any = {
+      traderId,
+      status: "CASH_RECEIVED",
+    };
+
+    if (subOrderIds && subOrderIds.length > 0) {
+      where.id = { in: subOrderIds };
+    }
+
+    const subOrders = await this.prisma.subOrder.findMany({
+      where,
+      include: {
+        order: {
+          select: {
+            id: true,
+            orderNumber: true,
+          },
+        },
+      },
+      orderBy: {
+        cashReceivedAt: "desc",
+      },
+    });
+
+    const breakdown = subOrders.map((so) => ({
+      subOrderId: so.id,
+      orderId: so.orderId,
+      orderNumber: so.order.orderNumber,
+      commissionAmount: so.adminMargin || 0,
+      cashReceivedAt: so.cashReceivedAt,
+    }));
+
+    const totalOwed = breakdown.reduce((sum, item) => sum + item.commissionAmount, 0);
+
+    return {
+      totalOwed,
+      breakdown,
+    };
+  }
+
+  /**
+   * Get trader commission breakdown (alias for getTraderCommissionOwed)
+   */
+  async getTraderCommissionBreakdown(
+    traderId: string,
+    subOrderIds?: string[]
+  ): Promise<
+    Array<{
+      subOrderId: string;
+      orderId: string;
+      orderNumber: string;
+      commissionAmount: number;
+      cashReceivedAt: Date | null;
+    }>
+  > {
+    const result = await this.getTraderCommissionOwed(traderId, subOrderIds);
+    return result.breakdown;
+  }
+
+  /**
+   * Get trader payment history (both directions)
+   */
+  async getTraderPaymentHistory(traderId: string): Promise<{
+    payouts: any[];
+    commissionPayments: any[];
+    all: any[];
+  }> {
+    const allPayments = await this.prisma.payment.findMany({
+      where: {
+        isTraderPayout: true,
+        traderId,
+      },
+      include: {
+        trader: {
+          include: {
+            user: {
+              select: {
+                id: true,
+                name: true,
+                email: true,
+              },
+            },
+          },
+        },
+        invoices: true,
+      },
+      orderBy: {
+        createdAt: "desc",
+      },
+    }) as any[]; // Type assertion needed until Prisma types are fully regenerated
+
+    const payouts = allPayments.filter(
+      (p) => !(p as any).payoutDirection || (p as any).payoutDirection === "PLATFORM_TO_TRADER"
+    );
+    const commissionPayments = allPayments.filter(
+      (p) => (p as any).payoutDirection === "TRADER_TO_PLATFORM"
+    );
+
+    return {
+      payouts,
+      commissionPayments,
+      all: allPayments,
+    };
+  }
+
+  /**
+   * Get platform commission summary
+   */
+  async getPlatformCommissionSummary(params?: {
+    startDate?: Date;
+    endDate?: Date;
+    traderId?: string;
+  }): Promise<{
+    totalCommission: number;
+    totalPaid: number;
+    totalOwed: number;
+    byTrader: Array<{
+      traderId: string;
+      traderName: string;
+      totalOwed: number;
+      totalPaid: number;
+      netOwed: number;
+    }>;
+    byPeriod: Array<{
+      period: string;
+      commissionOwed: number;
+      commissionPaid: number;
+    }>;
+  }> {
+    const { startDate, endDate, traderId } = params || {};
+
+    // Get all SubOrders with commission
+    const subOrderWhere: any = {
+      status: "CASH_RECEIVED",
+    };
+
+    if (traderId) {
+      subOrderWhere.traderId = traderId;
+    }
+
+    if (startDate || endDate) {
+      subOrderWhere.cashReceivedAt = {};
+      if (startDate) subOrderWhere.cashReceivedAt.gte = startDate;
+      if (endDate) subOrderWhere.cashReceivedAt.lte = endDate;
+    }
+
+    const subOrders = await this.prisma.subOrder.findMany({
+      where: subOrderWhere,
+      include: {
+        trader: {
+          include: {
+            user: {
+              select: {
+                name: true,
+              },
+            },
+          },
+        },
+        order: {
+          select: {
+            orderNumber: true,
+          },
+        },
+      },
+    });
+
+    // Calculate total commission owed
+    const totalCommission = subOrders.reduce(
+      (sum, so) => sum + (so.adminMargin || 0),
+      0
+    );
+
+    // Get commission payments
+    const paymentWhere: any = {
+      isTraderPayout: true,
+      payoutDirection: "TRADER_TO_PLATFORM",
+      status: { in: ["COMPLETED", "PAID"] },
+    };
+
+    if (traderId) {
+      paymentWhere.traderId = traderId;
+    }
+
+    if (startDate || endDate) {
+      paymentWhere.completedAt = {};
+      if (startDate) paymentWhere.completedAt.gte = startDate;
+      if (endDate) paymentWhere.completedAt.lte = endDate;
+    }
+
+    const commissionPayments = await this.prisma.payment.findMany({
+      where: paymentWhere,
+    }) as any[]; // Type assertion needed until Prisma types are fully regenerated
+
+    const totalPaid = commissionPayments.reduce((sum, p) => sum + ((p as any).commissionAmount || p.amount), 0);
+    const totalOwed = totalCommission - totalPaid;
+
+    // Group by trader
+    const traderMap = new Map<
+      string,
+      {
+        traderId: string;
+        traderName: string;
+        totalOwed: number;
+        totalPaid: number;
+      }
+    >();
+
+    for (const so of subOrders) {
+      if (!so.traderId) continue;
+
+      const id = so.traderId;
+      const name =
+        so.trader?.user?.name || so.trader?.companyName || "Unknown Trader";
+
+      if (!traderMap.has(id)) {
+        traderMap.set(id, {
+          traderId: id,
+          traderName: name,
+          totalOwed: 0,
+          totalPaid: 0,
+        });
+      }
+
+      const trader = traderMap.get(id)!;
+      trader.totalOwed += so.adminMargin || 0;
+    }
+
+    // Add paid amounts
+    for (const payment of commissionPayments) {
+      const paymentAny = payment as any;
+      if (!paymentAny.traderId) continue;
+
+      const trader = traderMap.get(paymentAny.traderId);
+      if (trader) {
+        trader.totalPaid += paymentAny.commissionAmount || payment.amount;
+      }
+    }
+
+    const byTrader = Array.from(traderMap.values()).map((trader) => ({
+      ...trader,
+      netOwed: trader.totalOwed - trader.totalPaid,
+    }));
+
+    // Group by period (monthly)
+    const periodMap = new Map<string, { commissionOwed: number; commissionPaid: number }>();
+
+    for (const so of subOrders) {
+      if (!so.cashReceivedAt) continue;
+      const period = so.cashReceivedAt.toISOString().substring(0, 7); // YYYY-MM
+
+      if (!periodMap.has(period)) {
+        periodMap.set(period, { commissionOwed: 0, commissionPaid: 0 });
+      }
+
+      const periodData = periodMap.get(period)!;
+      periodData.commissionOwed += so.adminMargin || 0;
+    }
+
+    for (const payment of commissionPayments) {
+      const paymentAny = payment as any;
+      if (!paymentAny.completedAt) continue;
+      const period = paymentAny.completedAt.toISOString().substring(0, 7); // YYYY-MM
+
+      if (!periodMap.has(period)) {
+        periodMap.set(period, { commissionOwed: 0, commissionPaid: 0 });
+      }
+
+      const periodData = periodMap.get(period)!;
+      periodData.commissionPaid += paymentAny.commissionAmount || payment.amount;
+    }
+
+    const byPeriod = Array.from(periodMap.entries())
+      .map(([period, data]) => ({
+        period,
+        ...data,
+      }))
+      .sort((a, b) => b.period.localeCompare(a.period));
+
+    return {
+      totalCommission,
+      totalPaid,
+      totalOwed,
+      byTrader,
+      byPeriod,
     };
   }
 }
