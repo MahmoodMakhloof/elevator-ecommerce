@@ -1304,7 +1304,8 @@ export class SubOrdersService {
     subOrderId: string,
     traderId: string,
     newStatus: "SHIPPED" | "DELIVERED" | "CASH_RECEIVED",
-    userId?: string
+    userId?: string,
+    options?: { skipFinancialLogging?: boolean }
   ): Promise<any> {
     const subOrder = await this.prisma.subOrder.findUnique({
       where: { id: subOrderId },
@@ -1380,7 +1381,7 @@ export class SubOrdersService {
     // Log financial transactions when cash is received
     // Note: PAYMENT_RECEIVED should be logged in confirmCashPaymentForSubOrder before calling this method
     // This method only logs COMMISSION_RECEIVED and TRADER_PAYOUT
-    if (newStatus === "CASH_RECEIVED") {
+    if (newStatus === "CASH_RECEIVED" && !options?.skipFinancialLogging) {
       try {
         const adminMargin = updatedSubOrder.adminMargin || 0;
         const internalPrice = updatedSubOrder.internalPrice || 0;
@@ -1521,6 +1522,7 @@ export class SubOrdersService {
         `Deposit ${subOrder.order.depositAmount} EGP deducted from SubOrder ${subOrderId} payment. Original total: ${subOrder.total}, Amount after deposit: ${amount}`
       );
     }
+    const cashAmount = amount;
 
     // Create payment for the order (payment is at order level)
     const payment = await this.prisma.payment.create({
@@ -1550,18 +1552,18 @@ export class SubOrdersService {
       this.logger.error(`Failed to generate invoice for SubOrder ${subOrderId}:`, error);
     }
 
-    // Log PAYMENT_RECEIVED for the full amount (subOrder.total) - IN for platform
-    // This is the total amount received from customer (cash on delivery)
+    // Log PAYMENT_RECEIVED for the cash amount collected by trader (platform money)
     try {
       await this.ledgerService.logPaymentReceived({
-        userId: subOrder.order.userId,
+        payerUserId: subOrder.order.userId,
+        collectorUserId: subOrder.trader?.user?.id,
         orderId: subOrder.orderId,
         paymentId: payment.id,
-        amount: subOrder.total, // Full SubOrder total, not the payment amount (which may exclude deposit)
-        description: `Cash payment received for SubOrder ${subOrderId} (total: ${subOrder.total} EGP)`,
+        amount: cashAmount,
+        description: `Cash payment received for SubOrder ${subOrderId} (cash: ${cashAmount} EGP, total: ${subOrder.total} EGP)`,
       });
       this.logger.log(
-        `Payment received logged in ledger: ${subOrder.total} EGP for SubOrder ${subOrderId}`
+        `Payment received logged in ledger: ${cashAmount} EGP for SubOrder ${subOrderId}`
       );
     } catch (paymentError) {
       this.logger.error(
@@ -1571,8 +1573,59 @@ export class SubOrdersService {
       // Don't fail the process if payment logging fails
     }
 
+    // Commission and trader payout logging (atomic ordering)
+    try {
+      const adminMargin = subOrder.adminMargin || 0;
+      const internalPrice = subOrder.internalPrice || subOrder.total - adminMargin;
+      const traderUserId = subOrder.trader?.user?.id;
+
+      // Get commission rate from settings (fallback 3%)
+      const commissionRateConfig = await this.prisma.systemSetting.findUnique({
+        where: { key: "commission_rate" },
+      });
+      const commissionRate = commissionRateConfig
+        ? parseFloat(commissionRateConfig.value)
+        : 0.03;
+
+      if (adminMargin > 0) {
+        await this.ledgerService.logCommissionReceived({
+          orderId: subOrder.orderId,
+          subOrderId,
+          amount: adminMargin,
+          commissionRate,
+        });
+        this.logger.log(
+          `Commission received logged in ledger: ${adminMargin} EGP for SubOrder ${subOrderId}`
+        );
+      }
+
+      if (internalPrice > 0 && traderUserId) {
+        await this.ledgerService.logSubOrderPayout({
+          subOrderId,
+          orderId: subOrder.orderId,
+          traderUserId,
+          traderId: subOrder.traderId,
+          internalPrice,
+        });
+        this.logger.log(
+          `Trader payout logged in ledger: ${internalPrice} EGP for SubOrder ${subOrderId}`
+        );
+      } else if (!traderUserId) {
+        this.logger.warn(
+          `Skipping trader payout logging for SubOrder ${subOrderId}: missing trader user id`
+        );
+      }
+    } catch (financialError) {
+      this.logger.error(
+        `Failed to log commission/payout for SubOrder ${subOrderId}:`,
+        financialError
+      );
+    }
+
     // Update SubOrder status to CASH_RECEIVED (this will also log commission, payout, activity, and send notification)
-    await this.updateSubOrderStatus(subOrderId, traderId, "CASH_RECEIVED", userId);
+    await this.updateSubOrderStatus(subOrderId, traderId, "CASH_RECEIVED", userId, {
+      skipFinancialLogging: true,
+    });
 
     // Check if all SubOrders for the order are paid (CASH_RECEIVED or have payments)
     const allSubOrders = subOrder.order.subOrders;

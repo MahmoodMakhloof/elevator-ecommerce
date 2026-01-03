@@ -27,7 +27,7 @@ export class FinancialTransferService {
     traderId: string;
     amount: number;
     currency?: string;
-    method: "BANK_TRANSFER" | "CASH" | "MOBILE_WALLET" | "OTHER";
+    method?: "BANK_TRANSFER" | "CASH" | "MOBILE_WALLET" | "OTHER";
     referenceNote?: string;
     attachmentUrl?: string;
     invoiceIds?: string[]; // Optional: link to invoices
@@ -37,7 +37,7 @@ export class FinancialTransferService {
       traderId,
       amount,
       currency = "EGP",
-      method,
+      method = "CASH",
       referenceNote,
       attachmentUrl,
       invoiceIds,
@@ -47,11 +47,6 @@ export class FinancialTransferService {
     // Validate amount
     if (amount <= 0) {
       throw new BadRequestException("Amount must be greater than 0");
-    }
-
-    // Validate attachment is provided
-    if (!attachmentUrl) {
-      throw new BadRequestException("Attachment (receipt/invoice) is required");
     }
 
     // Get trader and platform user
@@ -181,7 +176,7 @@ export class FinancialTransferService {
     traderId: string;
     amount: number;
     currency?: string;
-    method: "BANK_TRANSFER" | "CASH" | "MOBILE_WALLET" | "OTHER";
+    method?: "BANK_TRANSFER" | "CASH" | "MOBILE_WALLET" | "OTHER";
     referenceNote?: string;
     attachmentUrl?: string;
     invoiceIds?: string[]; // Optional: link to invoices (commission invoices)
@@ -191,7 +186,7 @@ export class FinancialTransferService {
       traderId,
       amount,
       currency = "EGP",
-      method,
+      method = "CASH",
       referenceNote,
       attachmentUrl,
       invoiceIds,
@@ -201,11 +196,6 @@ export class FinancialTransferService {
     // Validate amount
     if (amount <= 0) {
       throw new BadRequestException("Amount must be greater than 0");
-    }
-
-    // Validate attachment is provided
-    if (!attachmentUrl) {
-      throw new BadRequestException("Attachment (receipt) is required");
     }
 
     // Get trader
@@ -362,16 +352,16 @@ export class FinancialTransferService {
       );
     }
 
-    // Validate user is the receiver
-    if (transfer.toUserId !== confirmedByUserId) {
-      throw new ForbiddenException("Only the receiver can confirm this transfer");
-    }
-
-    // Prevent self-confirmation (unless admin override)
     const confirmedByUser = await this.prisma.user.findUnique({
       where: { id: confirmedByUserId },
     });
 
+    // Validate user is the receiver (admins can override)
+    if (transfer.toUserId !== confirmedByUserId && confirmedByUser?.role !== "ADMIN") {
+      throw new ForbiddenException("Only the receiver can confirm this transfer");
+    }
+
+    // Prevent self-confirmation (unless admin override)
     if (
       transfer.initiatedByUserId === confirmedByUserId &&
       confirmedByUser?.role !== "ADMIN"
@@ -536,6 +526,35 @@ export class FinancialTransferService {
     // TODO: Send notification to initiator
 
     return this.getTransferById(transferId);
+  }
+
+  /**
+   * Update attachment (receipt/invoice) for an existing transfer
+   */
+  async updateTransferAttachment(transferId: string, attachmentUrl: string) {
+    const transfer = await (this.prisma as any).financialTransfer.findUnique({
+      where: { id: transferId },
+    });
+
+    if (!transfer) {
+      throw new NotFoundException("Transfer not found");
+    }
+
+    const updated = await (this.prisma as any).financialTransfer.update({
+      where: { id: transferId },
+      data: { attachmentUrl },
+    });
+
+    await (this.prisma as any).financialAuditLog.create({
+      data: {
+        transferId,
+        action: "UPDATED",
+        performedBy: transfer.initiatedByUserId,
+        notes: "Attachment updated",
+      },
+    });
+
+    return updated;
   }
 
   /**

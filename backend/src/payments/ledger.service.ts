@@ -124,20 +124,22 @@ export class LedgerService {
     description?: string;
     payerUserId?: string; // customer paying
     collectorUserId?: string; // trader who collected cash (if any)
+    userId?: string; // legacy compatibility
   }) {
     const { orderId, paymentId, amount, description, payerUserId, collectorUserId } = params;
 
     const platformUserId = await this.getPlatformUserId();
+    const balanceUserId = params.userId || platformUserId;
 
     // Get current balance for platform escrow
-    const balanceBefore = await this.getUserBalance(platformUserId);
+    const balanceBefore = await this.getUserBalance(balanceUserId);
     const balanceAfter = balanceBefore + amount;
     const timestamp = new Date();
 
     // Calculate checksum
     const checksum = this.calculateChecksum({
       entryType: "PAYMENT_RECEIVED",
-      userId: platformUserId,
+      userId: balanceUserId,
       orderId,
       amount,
       direction: "IN",
@@ -150,7 +152,7 @@ export class LedgerService {
     const entry = await this.prisma.ledgerEntry.create({
       data: {
         entryType: "PAYMENT_RECEIVED",
-        userId: platformUserId,
+        userId: balanceUserId,
         orderId,
         paymentId,
         amount,
@@ -163,6 +165,7 @@ export class LedgerService {
           paymentId,
           payerUserId: payerUserId || null,
           collectorUserId: collectorUserId || null,
+          platformUserId,
           timestamp: timestamp.toISOString(),
         }),
       },
@@ -182,18 +185,20 @@ export class LedgerService {
     depositId: string;
     amount: number;
     payerUserId?: string;
+    userId?: string; // legacy compatibility
   }) {
     const { orderId, depositId, amount, payerUserId } = params;
 
     const platformUserId = await this.getPlatformUserId();
+    const balanceUserId = params.userId || platformUserId;
 
-    const balanceBefore = await this.getUserBalance(platformUserId);
+    const balanceBefore = await this.getUserBalance(balanceUserId);
     const balanceAfter = balanceBefore + amount;
     const timestamp = new Date();
 
     const checksum = this.calculateChecksum({
       entryType: "DEPOSIT_PAID",
-      userId: platformUserId,
+      userId: balanceUserId,
       orderId,
       amount,
       direction: "IN",
@@ -205,7 +210,7 @@ export class LedgerService {
     return this.prisma.ledgerEntry.create({
       data: {
         entryType: "DEPOSIT_PAID",
-        userId: platformUserId,
+        userId: balanceUserId,
         orderId,
         amount,
         direction: "IN",
@@ -216,6 +221,7 @@ export class LedgerService {
         metadata: JSON.stringify({
           depositId,
           payerUserId: payerUserId || null,
+          platformUserId,
           timestamp: timestamp.toISOString(),
         }),
       },

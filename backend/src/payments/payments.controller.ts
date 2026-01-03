@@ -299,25 +299,12 @@ async paymobVerify(@Body() body: any) {
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @ApiOperation({ summary: "Confirm payout (trader only)" })
-  async confirmPayout(@Param("paymentId") paymentId: string, @Req() req: any) {
+  async confirmPayout(@Param("paymentId") transferId: string, @Req() req: any) {
     const confirmedBy = req.user?.id;
 
-    // Get payment to find traderId
-    const payment: any = await this.prisma.payment.findUnique({
-      where: { id: paymentId },
-    });
-
-    if (!payment || !payment.isTraderPayout) {
-      throw new NotFoundException("Payout not found");
-    }
-
-    if (!payment.traderId) {
-      throw new BadRequestException("Invalid payout");
-    }
-
+    // transferId here refers to FinancialTransfer id (PAYOUT)
     return this.traderPayoutService.confirmPayoutByTrader({
-      paymentId,
-      traderId: payment.traderId,
+      transferId,
       confirmedBy,
     });
   }
@@ -329,7 +316,7 @@ async paymobVerify(@Body() body: any) {
   @ApiBearerAuth()
   @ApiOperation({ summary: "Upload receipt image for payout (admin only)" })
   async uploadReceipt(
-    @Param("paymentId") paymentId: string,
+    @Param("paymentId") transferId: string,
     @UploadedFile() file: Express.Multer.File
   ) {
     if (!file) {
@@ -337,7 +324,7 @@ async paymobVerify(@Body() body: any) {
     }
 
     const receiptImageUrl = await this.uploadService.uploadImage(file);
-    return this.traderPayoutService.uploadReceiptImage(paymentId, receiptImageUrl);
+    return this.traderPayoutService.uploadReceiptImage(transferId, receiptImageUrl);
   }
 
   @Get("payouts/pending")

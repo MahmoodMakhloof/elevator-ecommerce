@@ -112,12 +112,6 @@ const ENTRY_TYPE_CONFIG: Record<
     color: "text-blue-700",
     bgColor: "bg-blue-100 dark:bg-blue-900/30",
   },
-  COMMISSION_DEDUCTED: {
-    label: "Commission Deducted",
-    icon: TrendingDown,
-    color: "text-orange-700",
-    bgColor: "bg-orange-100 dark:bg-orange-900/30",
-  },
   COMMISSION_RECEIVED: {
     label: "Commission Received",
     icon: TrendingUp,
@@ -135,6 +129,18 @@ const ENTRY_TYPE_CONFIG: Record<
     icon: TrendingDown,
     color: "text-amber-700",
     bgColor: "bg-amber-100 dark:bg-amber-900/30",
+  },
+  PAYIN: {
+    label: "Pay-in (Trader → Platform)",
+    icon: ArrowDownCircle,
+    color: "text-sky-700",
+    bgColor: "bg-sky-100 dark:bg-sky-900/30",
+  },
+  PAYOUT: {
+    label: "Payout (Platform → Trader)",
+    icon: ArrowUpCircle,
+    color: "text-purple-700",
+    bgColor: "bg-purple-100 dark:bg-purple-900/30",
   },
   REFUND: {
     label: "Refund",
@@ -434,7 +440,7 @@ export default function LedgerPage() {
                 {formatCurrency(summary.netBalance)}
               </div>
               <p className="text-xs text-muted-foreground mt-1">
-                {summary.netBalance >= 0 ? "Positive balance" : "Negative balance"}
+                Platform balance = Payments + Deposits + Commissions - Trader Payouts
               </p>
             </CardContent>
           </Card>
@@ -497,9 +503,10 @@ export default function LedgerPage() {
                 <SelectItem value="PAYMENT_RECEIVED">Payment Received</SelectItem>
                 <SelectItem value="DEPOSIT_PAID">Deposit Paid</SelectItem>
                 <SelectItem value="COMMISSION_RECEIVED">Commission Received</SelectItem>
-                <SelectItem value="COMMISSION_DEDUCTED">Commission Deducted</SelectItem>
                 <SelectItem value="COMMISSION_PAID">Commission Paid</SelectItem>
                 <SelectItem value="TRADER_PAYOUT">Trader Payout</SelectItem>
+                <SelectItem value="PAYIN">Pay-in (Trader → Platform)</SelectItem>
+                <SelectItem value="PAYOUT">Payout (Platform → Trader)</SelectItem>
                 <SelectItem value="REFUND">Refund</SelectItem>
               </SelectContent>
             </Select>
