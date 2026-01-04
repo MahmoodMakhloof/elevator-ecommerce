@@ -17,6 +17,7 @@ interface SubOrderBreakdown {
   subOrderTotal: number;
   adminMargin: number;
   depositAmount: number;
+  depositShare?: number;
   status: string;
   cashReceivedAt: Date | null;
 }
@@ -200,7 +201,7 @@ export default function TraderBalanceDetailsPage() {
                 <tr className="border-b">
                   <th className="text-right p-3 font-semibold">رقم الطلب</th>
                   <th className="text-right p-3 font-semibold">إجمالي SubOrder</th>
-                  <th className="text-right p-3 font-semibold">العربون (ليه)</th>
+                  <th className="text-right p-3 font-semibold">العربون الموزع (ليه)</th>
                   <th className="text-right p-3 font-semibold">عمولة المنصة</th>
                   <th className="text-right p-3 font-semibold">تاريخ الاستلام</th>
                   <th className="text-right p-3 font-semibold">الحالة</th>
@@ -220,9 +221,9 @@ export default function TraderBalanceDetailsPage() {
                       <td className="p-3">{item.orderNumber}</td>
                       <td className="p-3">{formatCurrency(item.subOrderTotal)}</td>
                       <td className="p-3">
-                        {item.depositAmount > 0 ? (
+                        {(item.depositShare ?? item.depositAmount) > 0 ? (
                           <Badge variant="outline" className="bg-green-50 text-green-700">
-                            {formatCurrency(item.depositAmount)}
+                            {formatCurrency(item.depositShare ?? item.depositAmount)}
                           </Badge>
                         ) : (
                           <span className="text-muted-foreground">-</span>

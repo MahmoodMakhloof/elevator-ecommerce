@@ -1,5 +1,6 @@
 import { Injectable, Logger, NotFoundException } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
+import { getSubOrderDepositShare } from "../common/utils/deposit-allocation";
 
 @Injectable()
 export class FinancialService {
@@ -34,23 +35,38 @@ export class FinancialService {
     const subOrdersWithDeposit = await this.prisma.subOrder.findMany({
       where: {
         traderId,
-        hasDepositAllocated: true,
       },
       include: {
         order: {
           select: {
+            total: true,
             depositPaid: true,
             depositAmount: true,
+            subOrders: {
+              select: {
+                id: true,
+                total: true,
+                createdAt: true,
+              },
+            },
           },
         },
       },
     });
 
     const payable = subOrdersWithDeposit.reduce((sum, so) => {
-      if (so.order.depositPaid && so.order.depositAmount) {
-        return sum + so.order.depositAmount;
-      }
-      return sum;
+      if (!so.order.depositPaid || !so.order.depositAmount) return sum;
+      const depositShare = getSubOrderDepositShare(
+        so.id,
+        so.order.subOrders.map((sub) => ({
+          id: sub.id,
+          total: sub.total,
+          createdAt: sub.createdAt,
+        })),
+        so.order.total || 0,
+        so.order.depositAmount || 0
+      );
+      return sum + depositShare;
     }, 0);
 
     const netBalance = payable - receivable; // Negative means trader owes platform
@@ -73,6 +89,7 @@ export class FinancialService {
       subOrderTotal: number;
       adminMargin: number;
       depositAmount: number;
+      depositShare?: number;
       status: string;
       cashReceivedAt: Date | null;
     }>
@@ -87,8 +104,16 @@ export class FinancialService {
           select: {
             id: true,
             orderNumber: true,
+            total: true,
             depositPaid: true,
             depositAmount: true,
+            subOrders: {
+              select: {
+                id: true,
+                total: true,
+                createdAt: true,
+              },
+            },
           },
         },
       },
@@ -97,16 +122,33 @@ export class FinancialService {
       },
     });
 
-    return subOrders.map((so) => ({
-      subOrderId: so.id,
-      orderId: so.orderId,
-      orderNumber: so.order.orderNumber,
-      subOrderTotal: so.total,
-      adminMargin: so.adminMargin || 0,
-      depositAmount: so.hasDepositAllocated && so.order.depositPaid && so.order.depositAmount ? so.order.depositAmount : 0,
-      status: so.status,
-      cashReceivedAt: so.cashReceivedAt,
-    }));
+    return subOrders.map((so) => {
+      const depositShare =
+        so.order.depositPaid && so.order.depositAmount
+          ? getSubOrderDepositShare(
+              so.id,
+              so.order.subOrders.map((sub) => ({
+                id: sub.id,
+                total: sub.total,
+                createdAt: sub.createdAt,
+              })),
+              so.order.total || 0,
+              so.order.depositAmount || 0
+            )
+          : 0;
+
+      return {
+        subOrderId: so.id,
+        orderId: so.orderId,
+        orderNumber: so.order.orderNumber,
+        subOrderTotal: so.total,
+        adminMargin: so.adminMargin || 0,
+        depositAmount: depositShare,
+        depositShare,
+        status: so.status,
+        cashReceivedAt: so.cashReceivedAt,
+      };
+    });
   }
 
   /**
@@ -122,11 +164,13 @@ export class FinancialService {
       traderId: string;
       traderName: string;
       payable: number;
+      depositShare?: number;
       receivable: number;
       subOrders: Array<{
         subOrderId: string;
         subOrderTotal: number;
         adminMargin: number;
+        depositShare?: number;
         status: string;
         cashReceivedAt: Date | null;
       }>;
@@ -146,6 +190,9 @@ export class FinancialService {
                 },
               },
             },
+          },
+          orderBy: {
+            createdAt: "asc",
           },
         },
         deposit: true,
@@ -171,6 +218,27 @@ export class FinancialService {
     const customerPayment = order.total;
     const depositReceived = order.depositPaid && order.depositAmount ? order.depositAmount : 0;
 
+    // Precompute deposit allocations per SubOrder if deposit exists and is paid
+    const depositAllocations =
+      order.depositPaid && order.depositAmount
+        ? order.subOrders.length > 0
+          ? order.subOrders.reduce<Record<string, number>>((acc, so) => {
+              const share = getSubOrderDepositShare(
+                so.id,
+                order.subOrders.map((sub) => ({
+                  id: sub.id,
+                  total: sub.total,
+                  createdAt: sub.createdAt,
+                })),
+                order.total || 0,
+                order.depositAmount || 0
+              );
+              acc[so.id] = share;
+              return acc;
+            }, {})
+          : {}
+        : {};
+
     // Group SubOrders by trader
     const traderMap = new Map<
       string,
@@ -181,6 +249,7 @@ export class FinancialService {
           subOrderId: string;
           subOrderTotal: number;
           adminMargin: number;
+          depositShare: number;
           status: string;
           cashReceivedAt: Date | null;
           hasDepositAllocated: boolean;
@@ -208,6 +277,7 @@ export class FinancialService {
         subOrderId: subOrder.id,
         subOrderTotal: subOrder.total,
         adminMargin: subOrder.adminMargin || 0,
+        depositShare: depositAllocations[subOrder.id] || 0,
         status: subOrder.status,
         cashReceivedAt: subOrder.cashReceivedAt,
         hasDepositAllocated: subOrder.hasDepositAllocated,
@@ -220,19 +290,13 @@ export class FinancialService {
         .filter((so) => so.status === "CASH_RECEIVED")
         .reduce((sum, so) => sum + so.adminMargin, 0);
 
-      // Calculate payable: deposit allocated to this trader's SubOrders
-      const payable = trader.subOrders
-        .filter((so) => so.hasDepositAllocated)
-        .reduce((sum) => {
-          if (order.depositPaid && order.depositAmount) {
-            return sum + order.depositAmount;
-          }
-          return sum;
-        }, 0);
+      // Calculate payable: sum of deposit shares allocated to this trader's SubOrders
+      const payable = trader.subOrders.reduce((sum, so) => sum + (so.depositShare || 0), 0);
 
       return {
         ...trader,
         payable,
+        depositShare: payable,
         receivable,
       };
     });

@@ -638,12 +638,12 @@ export default function OrderDetailsPage() {
                           </p>
                         </div>
                         <div className="text-right">
-                          <p className="text-xs text-muted-foreground">Payable</p>
+                          <p className="text-xs text-muted-foreground">Payable (Deposit)</p>
                           <p className="text-lg font-bold text-green-600">
                             {new Intl.NumberFormat("ar-EG", {
                               style: "currency",
                               currency: "EGP",
-                            }).format(trader.payable)}
+                            }).format(trader.payable ?? trader.depositShare ?? 0)}
                           </p>
                         </div>
                       </div>
@@ -658,7 +658,10 @@ export default function OrderDetailsPage() {
                                 {new Intl.NumberFormat("ar-EG", {
                                   style: "currency",
                                   currency: "EGP",
-                                }).format(so.subOrderTotal)} (Commission: {new Intl.NumberFormat("ar-EG", {
+                                }).format(so.subOrderTotal)} (Deposit: {new Intl.NumberFormat("ar-EG", {
+                                  style: "currency",
+                                  currency: "EGP",
+                                }).format(so.depositShare ?? 0)} | Commission: {new Intl.NumberFormat("ar-EG", {
                                   style: "currency",
                                   currency: "EGP",
                                 }).format(so.adminMargin)})

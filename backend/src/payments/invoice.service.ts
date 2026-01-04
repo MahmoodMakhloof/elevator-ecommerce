@@ -3,6 +3,7 @@ import { PrismaService } from "../prisma/prisma.service";
 import { ConfigService } from "@nestjs/config";
 import * as fs from "fs";
 import * as path from "path";
+import { getSubOrderDepositShare } from "../common/utils/deposit-allocation";
 
 @Injectable()
 export class InvoiceService {
@@ -456,6 +457,13 @@ export class InvoiceService {
                 phone: true,
               },
             },
+            subOrders: {
+              select: {
+                id: true,
+                total: true,
+                createdAt: true,
+              },
+            },
           },
         },
         trader: {
@@ -482,6 +490,19 @@ export class InvoiceService {
         `SubOrder ${subOrderId} does not belong to trader ${traderId}`
       );
     }
+
+    const subOrderDepositShare = subOrder.hasDepositAllocated
+      ? getSubOrderDepositShare(
+          subOrderId,
+          (subOrder.order.subOrders || []).map((so) => ({
+            id: so.id,
+            total: so.total,
+            createdAt: so.createdAt,
+          })),
+          subOrder.order.total || 0,
+          subOrder.order.depositAmount || 0
+        )
+      : 0;
 
     // Prepare invoice items for CLIENT invoice (use customer prices)
     const clientInvoiceItems = subOrder.subOrderItems.map((soi) => ({
@@ -526,8 +547,8 @@ export class InvoiceService {
 
     // Calculate totals for CLIENT invoice
     const clientSubtotal = subOrder.total;
-    const clientTotal = subOrder.hasDepositAllocated && subOrder.order.depositAmount && subOrder.order.depositAmount > 0
-      ? subOrder.total - subOrder.order.depositAmount
+    const clientTotal = subOrder.hasDepositAllocated && subOrderDepositShare > 0
+      ? Math.max(0, subOrder.total - subOrderDepositShare)
       : subOrder.total;
 
     // Calculate totals for SUPPLIER_INTERNAL invoice
@@ -541,6 +562,8 @@ export class InvoiceService {
       clientInvoice = await this.prisma.invoice.update({
         where: { id: existingClientInvoice.id },
         data: {
+          subtotal: clientSubtotal,
+          total: clientTotal,
           status: invoiceStatus,
           paymentId,
           paidAt: invoiceStatus === "PAID" ? new Date() : undefined,
@@ -723,12 +746,25 @@ export class InvoiceService {
       where: { id: invoiceId },
       include: {
         order: {
-          include: { orderItems: { include: { item: true } }, user: true },
+          include: {
+            orderItems: { include: { item: true } },
+            user: true,
+          },
         },
         subOrder: {
           include: {
             order: {
-              include: { orderItems: { include: { item: true } }, user: true },
+              include: {
+                orderItems: { include: { item: true } },
+                user: true,
+                subOrders: {
+                  select: {
+                    id: true,
+                    total: true,
+                    createdAt: true,
+                  },
+                },
+              },
             },
           },
         },
@@ -1094,6 +1130,18 @@ export class InvoiceService {
     const supportEmail = await this.getSupportEmail();
     const subOrder = invoice.subOrder;
     const order = subOrder.order;
+    const depositShare = subOrder.hasDepositAllocated
+      ? getSubOrderDepositShare(
+          subOrder.id,
+          (order.subOrders || []).map((so) => ({
+            id: so.id,
+            total: so.total,
+            createdAt: so.createdAt,
+          })),
+          order.total || 0,
+          order.depositAmount || 0
+        )
+      : 0;
 
     // Handle items
     let items: Array<{
@@ -1258,10 +1306,10 @@ export class InvoiceService {
         <span>المجموع الفرعي:</span>
         <span>${subOrder.total.toFixed(2)} جنيه</span>
       </div>
-      ${subOrder.hasDepositAllocated && order.depositAmount && order.depositAmount > 0 ? `
+      ${subOrder.hasDepositAllocated && depositShare > 0 ? `
       <div class="total-row">
         <span>خصم العربون:</span>
-        <span>-${order.depositAmount.toFixed(2)} جنيه</span>
+        <span>-${depositShare.toFixed(2)} جنيه</span>
       </div>
       ` : ""}
       <div class="total-row final">
