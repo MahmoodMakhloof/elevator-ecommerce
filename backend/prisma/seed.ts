@@ -27,83 +27,125 @@ async function main() {
   });
   console.log("✅ Admin created:", admin.email);
 
-  // Trader 1
-  const trader1Password = await bcrypt.hash("trader123", 10);
-  let trader1 = await prisma.user.upsert({
-    where: { email: "trader1@elevatorparts.com" },
-    update: {},
-    create: {
-      email: "trader1@elevatorparts.com",
-      password: trader1Password,
-      name: "Ahmed Elevator Supplies",
-      phone: "+201234567891",
-      role: "TRADER",
-      isActive: true,
-      traderProfile: {
-        create: {
-          companyName: "Ahmed Elevator Supplies Co.",
-          companySlug: "ahmed-elevator-supplies",
-          description: "Leading supplier of elevator spare parts and components",
-          descriptionAr: "مورد رائد لقطع غيار المصاعد والمكونات",
-          phone: "+201234567891",
-          city: "Cairo",
-          governorate: "Cairo",
-          country: "Egypt",
-          isVerified: true,
-          isActive: true,
+  // Helper function to create traders
+  const createTrader = async (data: {
+    email: string;
+    name: string;
+    companyName: string;
+    companySlug: string;
+    description: string;
+    descriptionAr: string;
+    phone: string;
+    city: string;
+    governorate: string;
+  }) => {
+    const password = await bcrypt.hash("trader123", 10);
+    let trader = await prisma.user.upsert({
+      where: { email: data.email },
+      update: {},
+      create: {
+        email: data.email,
+        password,
+        name: data.name,
+        phone: data.phone,
+        role: "TRADER",
+        isActive: true,
+        traderProfile: {
+          create: {
+            companyName: data.companyName,
+            companySlug: data.companySlug,
+            description: data.description,
+            descriptionAr: data.descriptionAr,
+            phone: data.phone,
+            city: data.city,
+            governorate: data.governorate,
+            country: "Egypt",
+            isVerified: true,
+            isActive: true,
+          },
         },
       },
-    },
-    include: { traderProfile: true },
-  });
-  
-  // Ensure trader profile exists (fetch if not included in upsert)
-  if (!trader1.traderProfile) {
-    trader1 = await prisma.user.findUniqueOrThrow({
-      where: { email: "trader1@elevatorparts.com" },
       include: { traderProfile: true },
     });
-  }
+
+    if (!trader.traderProfile) {
+      trader = await prisma.user.findUniqueOrThrow({
+        where: { email: data.email },
+        include: { traderProfile: true },
+      });
+    }
+    return trader;
+  };
+
+  // Trader 1 - Ahmed Elevator Supplies (Cairo)
+  const trader1 = await createTrader({
+    email: "trader1@elevatorparts.com",
+    name: "Ahmed Elevator Supplies",
+    companyName: "Ahmed Elevator Supplies Co.",
+    companySlug: "ahmed-elevator-supplies",
+    description: "Leading supplier of elevator spare parts and components. Specializing in motors and control systems.",
+    descriptionAr: "مورد رائد لقطع غيار المصاعد والمكونات. متخصص في المحركات وأنظمة التحكم.",
+    phone: "+201234567891",
+    city: "Cairo",
+    governorate: "Cairo",
+  });
   console.log("✅ Trader 1 created:", trader1.email);
 
-  // Trader 2
-  const trader2Password = await bcrypt.hash("trader123", 10);
-  let trader2 = await prisma.user.upsert({
-    where: { email: "trader2@elevatorparts.com" },
-    update: {},
-    create: {
-      email: "trader2@elevatorparts.com",
-      password: trader2Password,
-      name: "Mohamed Elevator Solutions",
-      phone: "+201234567892",
-      role: "TRADER",
-      isActive: true,
-      traderProfile: {
-        create: {
-          companyName: "Mohamed Elevator Solutions",
-          companySlug: "mohamed-elevator-solutions",
-          description: "Premium elevator components and systems",
-          descriptionAr: "مكونات وأنظمة مصاعد فاخرة",
-          phone: "+201234567892",
-          city: "Alexandria",
-          governorate: "Alexandria",
-          country: "Egypt",
-          isVerified: true,
-          isActive: true,
-        },
-      },
-    },
-    include: { traderProfile: true },
+  // Trader 2 - Mohamed Elevator Solutions (Alexandria)
+  const trader2 = await createTrader({
+    email: "trader2@elevatorparts.com",
+    name: "Mohamed Elevator Solutions",
+    companyName: "Mohamed Elevator Solutions",
+    companySlug: "mohamed-elevator-solutions",
+    description: "Premium elevator components and systems. Expert in door systems and safety equipment.",
+    descriptionAr: "مكونات وأنظمة مصاعد فاخرة. خبير في أنظمة الأبواب ومعدات السلامة.",
+    phone: "+201234567892",
+    city: "Alexandria",
+    governorate: "Alexandria",
   });
-  
-  // Ensure trader profile exists (fetch if not included in upsert)
-  if (!trader2.traderProfile) {
-    trader2 = await prisma.user.findUniqueOrThrow({
-      where: { email: "trader2@elevatorparts.com" },
-      include: { traderProfile: true },
-    });
-  }
   console.log("✅ Trader 2 created:", trader2.email);
+
+  // Trader 3 - Nile Elevator Parts (Giza)
+  const trader3 = await createTrader({
+    email: "trader3@elevatorparts.com",
+    name: "Nile Elevator Parts",
+    companyName: "Nile Elevator Parts & Services",
+    companySlug: "nile-elevator-parts",
+    description: "Comprehensive elevator parts supplier. Specializing in cables, ropes, and mechanical components.",
+    descriptionAr: "مورد شامل لقطع غيار المصاعد. متخصص في الكابلات والحبال والمكونات الميكانيكية.",
+    phone: "+201234567893",
+    city: "Giza",
+    governorate: "Giza",
+  });
+  console.log("✅ Trader 3 created:", trader3.email);
+
+  // Trader 4 - Delta Lift Components (Mansoura)
+  const trader4 = await createTrader({
+    email: "trader4@elevatorparts.com",
+    name: "Delta Lift Components",
+    companyName: "Delta Lift Components Ltd.",
+    companySlug: "delta-lift-components",
+    description: "Quality elevator components at competitive prices. Focus on buttons, panels, and electrical parts.",
+    descriptionAr: "مكونات مصاعد عالية الجودة بأسعار تنافسية. التركيز على الأزرار واللوحات والأجزاء الكهربائية.",
+    phone: "+201234567894",
+    city: "Mansoura",
+    governorate: "Dakahlia",
+  });
+  console.log("✅ Trader 4 created:", trader4.email);
+
+  // Trader 5 - Pharaoh Elevators Trading (Luxor)
+  const trader5 = await createTrader({
+    email: "trader5@elevatorparts.com",
+    name: "Pharaoh Elevators Trading",
+    companyName: "Pharaoh Elevators Trading Co.",
+    companySlug: "pharaoh-elevators-trading",
+    description: "Import and distribution of international elevator brands. Complete solutions provider.",
+    descriptionAr: "استيراد وتوزيع ماركات المصاعد العالمية. مزود حلول شاملة.",
+    phone: "+201234567895",
+    city: "Luxor",
+    governorate: "Luxor",
+  });
+  console.log("✅ Trader 5 created:", trader5.email);
 
   // Customer
   const customerPassword = await bcrypt.hash("customer123", 10);
@@ -114,7 +156,7 @@ async function main() {
       email: "customer@elevatorparts.com",
       password: customerPassword,
       name: "Test Customer",
-      phone: "+201234567893",
+      phone: "+201234567896",
       role: "CUSTOMER",
       isActive: true,
     },
@@ -197,6 +239,20 @@ async function main() {
     },
   });
 
+  const safetyEquipmentCategory = await prisma.category.upsert({
+    where: { slug: "safety-equipment" },
+    update: {},
+    create: {
+      name: "Safety Equipment",
+      nameAr: "معدات السلامة",
+      slug: "safety-equipment",
+      description: "Elevator safety equipment and devices",
+      descriptionAr: "معدات وأجهزة سلامة المصاعد",
+      isActive: true,
+      order: 6,
+    },
+  });
+
   const accessoriesCategory = await prisma.category.upsert({
     where: { slug: "accessories" },
     update: {},
@@ -207,7 +263,7 @@ async function main() {
       description: "Elevator accessories and spare parts",
       descriptionAr: "إكسسوارات المصاعد وقطع الغيار",
       isActive: true,
-      order: 6,
+      order: 7,
     },
   });
 
@@ -304,7 +360,7 @@ async function main() {
     },
   });
 
-  console.log("✅ Categories created (6 main + 6 subcategories)");
+  console.log("✅ Categories created (7 main + 6 subcategories)");
 
   // ============================================
   // 3. ITEMS (Products)
@@ -312,185 +368,454 @@ async function main() {
   console.log("\n📦 Creating items...");
 
   const items = [
-    // Motors
+    // ========== MOTORS (Gearless) ==========
     {
-      name: "Gearless Traction Motor 1000kg",
-      nameAr: "محرك جر بدون تروس 1000 كجم",
-      description: "High-efficiency gearless motor for 1000kg capacity elevators",
-      descriptionAr: "محرك بدون تروس عالي الكفاءة للمصاعد بسعة 1000 كجم",
+      name: "Kone Gearless Motor 1000kg",
+      nameAr: "محرك كوني بدون تروس 1000 كجم",
+      description: "High-efficiency Kone gearless motor for 1000kg capacity elevators with energy-saving features",
+      descriptionAr: "محرك كوني بدون تروس عالي الكفاءة للمصاعد بسعة 1000 كجم مع ميزات توفير الطاقة",
       categoryId: gearlessMotors.id,
       brand: "Kone",
-      specifications: {
-        machineType: "GEARLESS",
-        capacity: 1000,
-        speed: 1.5,
-        power: "7.5kW",
-        origin: "ITALY",
-      },
-      images: [
-        "https://images.unsplash.com/photo-1581092918056-0c4c3acd3789?w=800",
-      ],
+      specifications: { machineType: "GEARLESS", capacity: 1000, speed: 1.5, power: "7.5kW", origin: "ITALY" },
+      images: ["https://images.unsplash.com/photo-1581092918056-0c4c3acd3789?w=800"],
     },
     {
-      name: "Geared Traction Motor 630kg",
-      nameAr: "محرك جر بتروس 630 كجم",
-      description: "Standard geared motor for 630kg capacity elevators",
-      descriptionAr: "محرك بتروس قياسي للمصاعد بسعة 630 كجم",
-      categoryId: gearedMotors.id,
-      brand: "Mitsubishi",
-      specifications: {
-        machineType: "GEARED",
-        capacity: 630,
-        speed: 1.0,
-        power: "5.5kW",
-        origin: "CHINA",
-      },
-      images: [
-        "https://images.unsplash.com/photo-1581092160607-ee22621dd758?w=800",
-      ],
-    },
-    {
-      name: "Gearless Motor 1600kg",
-      nameAr: "محرك بدون تروس 1600 كجم",
-      description: "Premium gearless motor for high-capacity elevators",
-      descriptionAr: "محرك بدون تروس فاخر للمصاعد عالية السعة",
+      name: "Otis Gearless Motor 1600kg",
+      nameAr: "محرك أوتيس بدون تروس 1600 كجم",
+      description: "Premium Otis gearless motor for high-capacity elevators up to 1600kg",
+      descriptionAr: "محرك أوتيس بدون تروس فاخر للمصاعد عالية السعة حتى 1600 كجم",
       categoryId: gearlessMotors.id,
       brand: "Otis",
-      specifications: {
-        machineType: "GEARLESS",
-        capacity: 1600,
-        speed: 2.0,
-        power: "11kW",
-        origin: "EUROPE",
-      },
-      images: [
-        "https://images.unsplash.com/photo-1581092918056-0c4c3acd3789?w=800",
-      ],
+      specifications: { machineType: "GEARLESS", capacity: 1600, speed: 2.0, power: "11kW", origin: "EUROPE" },
+      images: ["https://images.unsplash.com/photo-1581092918056-0c4c3acd3789?w=800"],
     },
-    // Doors
     {
-      name: "Automatic Door System 900mm",
-      nameAr: "نظام باب أوتوماتيك 900 مم",
-      description: "Full automatic door system with sensors and safety features",
-      descriptionAr: "نظام باب أوتوماتيك كامل مع مستشعرات وميزات السلامة",
+      name: "Schindler Gearless Motor 800kg",
+      nameAr: "محرك شيندلر بدون تروس 800 كجم",
+      description: "Compact Schindler gearless motor ideal for residential buildings, 800kg capacity",
+      descriptionAr: "محرك شيندلر بدون تروس مدمج مثالي للمباني السكنية، سعة 800 كجم",
+      categoryId: gearlessMotors.id,
+      brand: "Schindler",
+      specifications: { machineType: "GEARLESS", capacity: 800, speed: 1.0, power: "5.5kW", origin: "EUROPE" },
+      images: ["https://images.unsplash.com/photo-1581092918056-0c4c3acd3789?w=800"],
+    },
+    {
+      name: "Mitsubishi Gearless Motor 2000kg",
+      nameAr: "محرك ميتسوبيشي بدون تروس 2000 كجم",
+      description: "Heavy-duty Mitsubishi gearless motor for commercial applications, 2000kg capacity",
+      descriptionAr: "محرك ميتسوبيشي بدون تروس للخدمة الشاقة للتطبيقات التجارية، سعة 2000 كجم",
+      categoryId: gearlessMotors.id,
+      brand: "Mitsubishi",
+      specifications: { machineType: "GEARLESS", capacity: 2000, speed: 2.5, power: "15kW", origin: "JAPAN" },
+      images: ["https://images.unsplash.com/photo-1581092918056-0c4c3acd3789?w=800"],
+    },
+    
+    // ========== MOTORS (Geared) ==========
+    {
+      name: "Mitsubishi Geared Motor 630kg",
+      nameAr: "محرك ميتسوبيشي بتروس 630 كجم",
+      description: "Reliable Mitsubishi geared motor for 630kg capacity elevators",
+      descriptionAr: "محرك ميتسوبيشي بتروس موثوق للمصاعد بسعة 630 كجم",
+      categoryId: gearedMotors.id,
+      brand: "Mitsubishi",
+      specifications: { machineType: "GEARED", capacity: 630, speed: 1.0, power: "5.5kW", origin: "CHINA" },
+      images: ["https://images.unsplash.com/photo-1581092160607-ee22621dd758?w=800"],
+    },
+    {
+      name: "ThyssenKrupp Geared Motor 1000kg",
+      nameAr: "محرك تيسين كروب بتروس 1000 كجم",
+      description: "German-engineered geared motor with superior durability, 1000kg capacity",
+      descriptionAr: "محرك بتروس ألماني الصنع ذو متانة فائقة، سعة 1000 كجم",
+      categoryId: gearedMotors.id,
+      brand: "ThyssenKrupp",
+      specifications: { machineType: "GEARED", capacity: 1000, speed: 1.5, power: "7.5kW", origin: "GERMANY" },
+      images: ["https://images.unsplash.com/photo-1581092160607-ee22621dd758?w=800"],
+    },
+    {
+      name: "Generic Geared Motor 450kg",
+      nameAr: "محرك عام بتروس 450 كجم",
+      description: "Budget-friendly geared motor for small residential elevators, 450kg capacity",
+      descriptionAr: "محرك بتروس اقتصادي للمصاعد السكنية الصغيرة، سعة 450 كجم",
+      categoryId: gearedMotors.id,
+      brand: "Generic",
+      specifications: { machineType: "GEARED", capacity: 450, speed: 0.63, power: "4kW", origin: "CHINA" },
+      images: ["https://images.unsplash.com/photo-1581092160607-ee22621dd758?w=800"],
+    },
+
+    // ========== DOORS (Automatic) ==========
+    {
+      name: "Schindler Automatic Door 900mm",
+      nameAr: "باب شيندلر أوتوماتيك 900 مم",
+      description: "Full automatic Schindler door system with infrared sensors and safety edge",
+      descriptionAr: "نظام باب شيندلر أوتوماتيك كامل مع مستشعرات الأشعة تحت الحمراء وحافة السلامة",
       categoryId: automaticDoors.id,
       brand: "Schindler",
-      specifications: {
-        doorType: "AUTOMATIC",
-        width: "900mm",
-        height: "2100mm",
-        material: "Stainless Steel",
-        origin: "EUROPE",
-      },
-      images: [
-        "https://images.unsplash.com/photo-1600607687644-c7171b42498b?w=800",
-      ],
+      specifications: { doorType: "AUTOMATIC", width: "900mm", height: "2100mm", material: "Stainless Steel", origin: "EUROPE" },
+      images: ["https://images.unsplash.com/photo-1600607687644-c7171b42498b?w=800"],
     },
     {
-      name: "Semi-Automatic Door System 800mm",
-      nameAr: "نظام باب نصف أوتوماتيك 800 مم",
-      description: "Complete semi-automatic door system with operators",
-      descriptionAr: "نظام باب نصف أوتوماتيك كامل مع المشغلات",
-      categoryId: semiAutomaticDoors.id,
+      name: "Kone Automatic Door 1000mm",
+      nameAr: "باب كوني أوتوماتيك 1000 مم",
+      description: "Wide Kone automatic door system for commercial buildings with high traffic",
+      descriptionAr: "نظام باب كوني أوتوماتيك واسع للمباني التجارية ذات الحركة العالية",
+      categoryId: automaticDoors.id,
+      brand: "Kone",
+      specifications: { doorType: "AUTOMATIC", width: "1000mm", height: "2200mm", material: "Stainless Steel", origin: "ITALY" },
+      images: ["https://images.unsplash.com/photo-1600607687644-c7171b42498b?w=800"],
+    },
+    {
+      name: "Otis Automatic Door 800mm",
+      nameAr: "باب أوتيس أوتوماتيك 800 مم",
+      description: "Standard Otis automatic door for residential and light commercial use",
+      descriptionAr: "باب أوتيس أوتوماتيك قياسي للاستخدام السكني والتجاري الخفيف",
+      categoryId: automaticDoors.id,
       brand: "Otis",
-      specifications: {
-        doorType: "SEMI_AUTOMATIC",
-        width: "800mm",
-        height: "2000mm",
-        material: "Stainless Steel",
-        origin: "TURKEY",
-      },
-      images: [
-        "https://images.unsplash.com/photo-1586023492125-27b2c045efd7?w=800",
-      ],
+      specifications: { doorType: "AUTOMATIC", width: "800mm", height: "2000mm", material: "Painted Steel", origin: "USA" },
+      images: ["https://images.unsplash.com/photo-1600607687644-c7171b42498b?w=800"],
     },
-    // Control Panels
     {
-      name: "PLC Control Panel 20 Floors",
-      nameAr: "لوحة تحكم PLC 20 طابق",
-      description: "Advanced PLC-based elevator control system for up to 20 floors",
-      descriptionAr: "نظام تحكم مصعد متقدم يعتمد على PLC حتى 20 طابق",
+      name: "Selcom Automatic Door 1200mm",
+      nameAr: "باب سيلكوم أوتوماتيك 1200 مم",
+      description: "Extra-wide Selcom automatic door for freight elevators and accessibility",
+      descriptionAr: "باب سيلكوم أوتوماتيك عريض جداً لمصاعد الشحن وسهولة الوصول",
+      categoryId: automaticDoors.id,
+      brand: "Selcom",
+      specifications: { doorType: "AUTOMATIC", width: "1200mm", height: "2400mm", material: "Stainless Steel", origin: "ITALY" },
+      images: ["https://images.unsplash.com/photo-1600607687644-c7171b42498b?w=800"],
+    },
+
+    // ========== DOORS (Semi-Automatic) ==========
+    {
+      name: "Semi-Auto Door System 800mm",
+      nameAr: "نظام باب نصف أوتوماتيك 800 مم",
+      description: "Complete semi-automatic door system with manual opening, automatic closing",
+      descriptionAr: "نظام باب نصف أوتوماتيك كامل مع فتح يدوي وإغلاق أوتوماتيكي",
+      categoryId: semiAutomaticDoors.id,
+      brand: "Generic",
+      specifications: { doorType: "SEMI_AUTOMATIC", width: "800mm", height: "2000mm", material: "Painted Steel", origin: "TURKEY" },
+      images: ["https://images.unsplash.com/photo-1586023492125-27b2c045efd7?w=800"],
+    },
+    {
+      name: "Semi-Auto Door System 700mm",
+      nameAr: "نظام باب نصف أوتوماتيك 700 مم",
+      description: "Compact semi-automatic door for small residential elevators",
+      descriptionAr: "باب نصف أوتوماتيك مدمج للمصاعد السكنية الصغيرة",
+      categoryId: semiAutomaticDoors.id,
+      brand: "Generic",
+      specifications: { doorType: "SEMI_AUTOMATIC", width: "700mm", height: "2000mm", material: "Steel", origin: "CHINA" },
+      images: ["https://images.unsplash.com/photo-1586023492125-27b2c045efd7?w=800"],
+    },
+
+    // ========== CONTROL PANELS (PLC) ==========
+    {
+      name: "Siemens PLC Panel 20 Floors",
+      nameAr: "لوحة تحكم سيمنز PLC 20 طابق",
+      description: "Advanced Siemens PLC elevator control system for up to 20 floors with voice announcement",
+      descriptionAr: "نظام تحكم سيمنز PLC متقدم للمصاعد حتى 20 طابق مع الإعلان الصوتي",
       categoryId: plcPanels.id,
       brand: "Siemens",
-      specifications: {
-        controlType: "PLC",
-        floors: 20,
-        features: ["Voice Announcement", "Energy Saving", "Fire Return"],
-        voltage: "380V",
-      },
-      images: [
-        "https://images.unsplash.com/photo-1581092160562-40aa08e78837?w=800",
-      ],
+      specifications: { controlType: "PLC", floors: 20, features: ["Voice Announcement", "Energy Saving", "Fire Return"], voltage: "380V" },
+      images: ["https://images.unsplash.com/photo-1581092160562-40aa08e78837?w=800"],
     },
     {
-      name: "Microprocessor Control Panel 10 Floors",
-      nameAr: "لوحة تحكم ميكروبروسيسور 10 طوابق",
-      description: "Standard microprocessor control panel for elevators up to 10 floors",
-      descriptionAr: "لوحة تحكم ميكروبروسيسور قياسية للمصاعد حتى 10 طوابق",
+      name: "Schneider PLC Panel 30 Floors",
+      nameAr: "لوحة تحكم شنايدر PLC 30 طابق",
+      description: "Premium Schneider PLC system for high-rise buildings up to 30 floors",
+      descriptionAr: "نظام شنايدر PLC فاخر للمباني الشاهقة حتى 30 طابق",
+      categoryId: plcPanels.id,
+      brand: "Schneider",
+      specifications: { controlType: "PLC", floors: 30, features: ["Touch Screen", "Remote Monitoring", "Energy Management"], voltage: "380V" },
+      images: ["https://images.unsplash.com/photo-1581092160562-40aa08e78837?w=800"],
+    },
+    {
+      name: "Mitsubishi PLC Panel 15 Floors",
+      nameAr: "لوحة تحكم ميتسوبيشي PLC 15 طابق",
+      description: "Reliable Mitsubishi PLC control panel for mid-rise buildings",
+      descriptionAr: "لوحة تحكم ميتسوبيشي PLC موثوقة للمباني متوسطة الارتفاع",
+      categoryId: plcPanels.id,
+      brand: "Mitsubishi",
+      specifications: { controlType: "PLC", floors: 15, features: ["LCD Display", "Group Control", "Fire Mode"], voltage: "380V" },
+      images: ["https://images.unsplash.com/photo-1581092160562-40aa08e78837?w=800"],
+    },
+
+    // ========== CONTROL PANELS (Microprocessor) ==========
+    {
+      name: "Monarch Microprocessor Panel 10 Floors",
+      nameAr: "لوحة تحكم مونارك ميكروبروسيسور 10 طوابق",
+      description: "Standard Monarch microprocessor control panel for elevators up to 10 floors",
+      descriptionAr: "لوحة تحكم مونارك ميكروبروسيسور قياسية للمصاعد حتى 10 طوابق",
       categoryId: microprocessorPanels.id,
       brand: "Monarch",
-      specifications: {
-        controlType: "MICROPROCESSOR",
-        floors: 10,
-        features: ["Basic Display", "Emergency Stop"],
-        voltage: "220V",
-      },
-      images: [
-        "https://images.unsplash.com/photo-1581092162384-8987c1d64718?w=800",
-      ],
+      specifications: { controlType: "MICROPROCESSOR", floors: 10, features: ["Basic Display", "Emergency Stop"], voltage: "220V" },
+      images: ["https://images.unsplash.com/photo-1581092162384-8987c1d64718?w=800"],
     },
-    // Cables
+    {
+      name: "Generic Microprocessor Panel 8 Floors",
+      nameAr: "لوحة تحكم عامة ميكروبروسيسور 8 طوابق",
+      description: "Budget-friendly microprocessor panel for small residential buildings",
+      descriptionAr: "لوحة ميكروبروسيسور اقتصادية للمباني السكنية الصغيرة",
+      categoryId: microprocessorPanels.id,
+      brand: "Generic",
+      specifications: { controlType: "MICROPROCESSOR", floors: 8, features: ["LED Display", "Overload Protection"], voltage: "220V" },
+      images: ["https://images.unsplash.com/photo-1581092162384-8987c1d64718?w=800"],
+    },
+    {
+      name: "Dewhurst Microprocessor Panel 12 Floors",
+      nameAr: "لوحة تحكم ديهيرست ميكروبروسيسور 12 طابق",
+      description: "UK-made Dewhurst microprocessor panel with enhanced safety features",
+      descriptionAr: "لوحة ديهيرست ميكروبروسيسور بريطانية الصنع مع ميزات سلامة محسّنة",
+      categoryId: microprocessorPanels.id,
+      brand: "Dewhurst",
+      specifications: { controlType: "MICROPROCESSOR", floors: 12, features: ["Safety Circuit", "Emergency Lighting"], voltage: "220V" },
+      images: ["https://images.unsplash.com/photo-1581092162384-8987c1d64718?w=800"],
+    },
+
+    // ========== CABLES ==========
     {
       name: "Steel Suspension Cable 12mm",
       nameAr: "كابل تعليق فولاذي 12 مم",
-      description: "High-strength steel suspension cable, 12mm diameter",
-      descriptionAr: "كابل تعليق فولاذي عالي القوة، قطر 12 مم",
+      description: "High-tensile steel suspension cable, 12mm diameter, for heavy-duty applications",
+      descriptionAr: "كابل تعليق فولاذي عالي الشد، قطر 12 مم، للتطبيقات الشاقة",
       categoryId: cablesCategory.id,
-      brand: "Generic",
-      specifications: {
-        diameter: "12mm",
-        material: "Steel",
-        tensileStrength: "1960 MPa",
-        unit: "meter",
-      },
-      images: [
-        "https://images.unsplash.com/photo-1558618666-fcd25c85cd64?w=800",
-      ],
+      brand: "Gustav Wolf",
+      specifications: { diameter: "12mm", material: "Steel", tensileStrength: "1960 MPa", unit: "meter" },
+      images: ["https://images.unsplash.com/photo-1558618666-fcd25c85cd64?w=800"],
     },
     {
       name: "Steel Suspension Cable 10mm",
       nameAr: "كابل تعليق فولاذي 10 مم",
-      description: "Standard steel suspension cable, 10mm diameter",
-      descriptionAr: "كابل تعليق فولاذي قياسي، قطر 10 مم",
+      description: "Standard steel suspension cable, 10mm diameter, for medium-duty elevators",
+      descriptionAr: "كابل تعليق فولاذي قياسي، قطر 10 مم، للمصاعد متوسطة الحمل",
       categoryId: cablesCategory.id,
       brand: "Generic",
-      specifications: {
-        diameter: "10mm",
-        material: "Steel",
-        tensileStrength: "1770 MPa",
-        unit: "meter",
-      },
-      images: [
-        "https://images.unsplash.com/photo-1558618666-fcd25c85cd64?w=800",
-      ],
+      specifications: { diameter: "10mm", material: "Steel", tensileStrength: "1770 MPa", unit: "meter" },
+      images: ["https://images.unsplash.com/photo-1558618666-fcd25c85cd64?w=800"],
     },
-    // Rails
     {
-      name: "Guide Rail T89",
-      nameAr: "قضيب توجيه T89",
-      description: "Standard T89 guide rail for elevator cars and counterweights",
-      descriptionAr: "قضيب توجيه T89 قياسي لعربات المصاعد والأوزان الموازنة",
+      name: "Steel Suspension Cable 8mm",
+      nameAr: "كابل تعليق فولاذي 8 مم",
+      description: "Light-duty steel suspension cable, 8mm diameter, for residential elevators",
+      descriptionAr: "كابل تعليق فولاذي خفيف، قطر 8 مم، للمصاعد السكنية",
+      categoryId: cablesCategory.id,
+      brand: "Generic",
+      specifications: { diameter: "8mm", material: "Steel", tensileStrength: "1570 MPa", unit: "meter" },
+      images: ["https://images.unsplash.com/photo-1558618666-fcd25c85cd64?w=800"],
+    },
+    {
+      name: "Traveling Cable 24 Core",
+      nameAr: "كابل متحرك 24 نواة",
+      description: "24-core traveling cable for elevator car to controller communication",
+      descriptionAr: "كابل متحرك 24 نواة لاتصال عربة المصعد بوحدة التحكم",
+      categoryId: cablesCategory.id,
+      brand: "Draka",
+      specifications: { cores: 24, diameter: "18mm", material: "Copper", unit: "meter" },
+      images: ["https://images.unsplash.com/photo-1558618666-fcd25c85cd64?w=800"],
+    },
+    {
+      name: "Compensation Chain 5kg/m",
+      nameAr: "سلسلة تعويض 5 كجم/متر",
+      description: "Compensation chain for high-speed elevators, 5kg per meter",
+      descriptionAr: "سلسلة تعويض للمصاعد عالية السرعة، 5 كجم لكل متر",
+      categoryId: cablesCategory.id,
+      brand: "Generic",
+      specifications: { weight: "5kg/m", material: "Steel", maxSpeed: "4m/s", unit: "meter" },
+      images: ["https://images.unsplash.com/photo-1558618666-fcd25c85cd64?w=800"],
+    },
+
+    // ========== RAILS ==========
+    {
+      name: "Guide Rail T89 Standard",
+      nameAr: "قضيب توجيه T89 قياسي",
+      description: "Standard T89 guide rail for elevator cars and counterweights, 5-meter length",
+      descriptionAr: "قضيب توجيه T89 قياسي لعربات المصاعد والأوزان الموازنة، طول 5 متر",
+      categoryId: railsCategory.id,
+      brand: "Fermator",
+      specifications: { type: "T89", material: "Steel", length: "5000mm", weight: "8.5 kg/m" },
+      images: ["https://images.unsplash.com/photo-1581092162384-8987c1d64718?w=800"],
+    },
+    {
+      name: "Guide Rail T70 Light",
+      nameAr: "قضيب توجيه T70 خفيف",
+      description: "Lightweight T70 guide rail for residential elevators and low-speed applications",
+      descriptionAr: "قضيب توجيه T70 خفيف الوزن للمصاعد السكنية والتطبيقات منخفضة السرعة",
       categoryId: railsCategory.id,
       brand: "Generic",
-      specifications: {
-        type: "T89",
-        material: "Steel",
-        length: "5000mm",
-        weight: "8.5 kg/m",
-      },
-      images: [
-        "https://images.unsplash.com/photo-1581092162384-8987c1d64718?w=800",
-      ],
+      specifications: { type: "T70", material: "Steel", length: "5000mm", weight: "6.5 kg/m" },
+      images: ["https://images.unsplash.com/photo-1581092162384-8987c1d64718?w=800"],
+    },
+    {
+      name: "Guide Rail T127 Heavy-Duty",
+      nameAr: "قضيب توجيه T127 للخدمة الشاقة",
+      description: "Heavy-duty T127 guide rail for high-speed and freight elevators",
+      descriptionAr: "قضيب توجيه T127 للخدمة الشاقة للمصاعد عالية السرعة ومصاعد الشحن",
+      categoryId: railsCategory.id,
+      brand: "ThyssenKrupp",
+      specifications: { type: "T127", material: "Steel", length: "5000mm", weight: "15.6 kg/m" },
+      images: ["https://images.unsplash.com/photo-1581092162384-8987c1d64718?w=800"],
+    },
+    {
+      name: "Rail Brackets T89 Set",
+      nameAr: "طقم حوامل قضيب T89",
+      description: "Complete bracket set for T89 guide rails, includes bolts and fishplates",
+      descriptionAr: "طقم حوامل كامل لقضبان التوجيه T89، يشمل البراغي والصفائح",
+      categoryId: railsCategory.id,
+      brand: "Generic",
+      specifications: { compatibleWith: "T89", material: "Steel", quantity: "10 brackets per set" },
+      images: ["https://images.unsplash.com/photo-1581092162384-8987c1d64718?w=800"],
+    },
+
+    // ========== SAFETY EQUIPMENT ==========
+    {
+      name: "Progressive Safety Gear",
+      nameAr: "جهاز أمان تدريجي",
+      description: "Progressive safety gear for gradual stopping, suitable for speeds up to 1m/s",
+      descriptionAr: "جهاز أمان تدريجي للتوقف التدريجي، مناسب للسرعات حتى 1 م/ث",
+      categoryId: safetyEquipmentCategory.id,
+      brand: "Wittur",
+      specifications: { type: "Progressive", maxSpeed: "1 m/s", capacity: "1600kg" },
+      images: ["https://images.unsplash.com/photo-1581092160562-40aa08e78837?w=800"],
+    },
+    {
+      name: "Instantaneous Safety Gear",
+      nameAr: "جهاز أمان فوري",
+      description: "Instantaneous safety gear for immediate stopping in emergencies",
+      descriptionAr: "جهاز أمان فوري للتوقف الفوري في حالات الطوارئ",
+      categoryId: safetyEquipmentCategory.id,
+      brand: "Dynatech",
+      specifications: { type: "Instantaneous", maxSpeed: "0.63 m/s", capacity: "1000kg" },
+      images: ["https://images.unsplash.com/photo-1581092160562-40aa08e78837?w=800"],
+    },
+    {
+      name: "Overspeed Governor",
+      nameAr: "منظم السرعة الزائدة",
+      description: "Mechanical overspeed governor with adjustable trip speed",
+      descriptionAr: "منظم ميكانيكي للسرعة الزائدة مع سرعة تفعيل قابلة للتعديل",
+      categoryId: safetyEquipmentCategory.id,
+      brand: "Fermator",
+      specifications: { type: "Mechanical", tripSpeed: "Adjustable", maxSpeed: "2.5 m/s" },
+      images: ["https://images.unsplash.com/photo-1581092160562-40aa08e78837?w=800"],
+    },
+    {
+      name: "Buffer Oil Type 1000kg",
+      nameAr: "مخمد زيتي 1000 كجم",
+      description: "Hydraulic oil buffer for smooth deceleration, 1000kg capacity",
+      descriptionAr: "مخمد زيتي هيدروليكي للتباطؤ السلس، سعة 1000 كجم",
+      categoryId: safetyEquipmentCategory.id,
+      brand: "Wittur",
+      specifications: { type: "Oil", capacity: "1000kg", stroke: "400mm" },
+      images: ["https://images.unsplash.com/photo-1581092160562-40aa08e78837?w=800"],
+    },
+    {
+      name: "Buffer Spring Type 630kg",
+      nameAr: "مخمد نابضي 630 كجم",
+      description: "Spring buffer for low-speed elevators, 630kg capacity",
+      descriptionAr: "مخمد نابضي للمصاعد منخفضة السرعة، سعة 630 كجم",
+      categoryId: safetyEquipmentCategory.id,
+      brand: "Generic",
+      specifications: { type: "Spring", capacity: "630kg", maxSpeed: "1 m/s" },
+      images: ["https://images.unsplash.com/photo-1581092160562-40aa08e78837?w=800"],
+    },
+
+    // ========== ACCESSORIES ==========
+    {
+      name: "Car Operating Panel Stainless Steel",
+      nameAr: "لوحة تشغيل العربة ستانلس ستيل",
+      description: "Premium stainless steel car operating panel with LCD display and Braille buttons",
+      descriptionAr: "لوحة تشغيل العربة ستانلس ستيل فاخرة مع شاشة LCD وأزرار بطريقة برايل",
+      categoryId: accessoriesCategory.id,
+      brand: "Schindler",
+      specifications: { material: "Stainless Steel", display: "LCD", buttons: "20 floors" },
+      images: ["https://images.unsplash.com/photo-1581092162384-8987c1d64718?w=800"],
+    },
+    {
+      name: "Landing Operating Panel",
+      nameAr: "لوحة تشغيل الطابق",
+      description: "Standard landing operating panel with up/down buttons and floor indicator",
+      descriptionAr: "لوحة تشغيل الطابق قياسية مع أزرار صعود/هبوط ومؤشر الطابق",
+      categoryId: accessoriesCategory.id,
+      brand: "Generic",
+      specifications: { material: "Plastic", display: "LED", buttons: "Up/Down" },
+      images: ["https://images.unsplash.com/photo-1581092162384-8987c1d64718?w=800"],
+    },
+    {
+      name: "Emergency Alarm Bell",
+      nameAr: "جرس إنذار الطوارئ",
+      description: "Loud emergency alarm bell for elevator car, 90dB output",
+      descriptionAr: "جرس إنذار طوارئ عالي الصوت لعربة المصعد، خرج 90 ديسيبل",
+      categoryId: accessoriesCategory.id,
+      brand: "Generic",
+      specifications: { volume: "90dB", voltage: "24V DC", type: "Bell" },
+      images: ["https://images.unsplash.com/photo-1581092162384-8987c1d64718?w=800"],
+    },
+    {
+      name: "Position Encoder",
+      nameAr: "مشفر الموضع",
+      description: "High-precision position encoder for accurate floor leveling",
+      descriptionAr: "مشفر موضع عالي الدقة لتسوية الطابق الدقيقة",
+      categoryId: accessoriesCategory.id,
+      brand: "Leine & Linde",
+      specifications: { resolution: "1024 PPR", voltage: "24V DC", accuracy: "±0.5mm" },
+      images: ["https://images.unsplash.com/photo-1581092162384-8987c1d64718?w=800"],
+    },
+    {
+      name: "Door Operator VVVF",
+      nameAr: "مشغل الباب VVVF",
+      description: "Variable voltage variable frequency door operator for smooth operation",
+      descriptionAr: "مشغل باب بجهد وتردد متغيرين لتشغيل سلس",
+      categoryId: accessoriesCategory.id,
+      brand: "Selcom",
+      specifications: { type: "VVVF", power: "370W", speed: "Adjustable" },
+      images: ["https://images.unsplash.com/photo-1581092162384-8987c1d64718?w=800"],
+    },
+    {
+      name: "Light Curtain Safety Device",
+      nameAr: "جهاز أمان الستارة الضوئية",
+      description: "Infrared light curtain for door safety detection",
+      descriptionAr: "ستارة ضوئية بالأشعة تحت الحمراء لاكتشاف سلامة الباب",
+      categoryId: accessoriesCategory.id,
+      brand: "Wittur",
+      specifications: { beams: 32, height: "1800mm", range: "3m" },
+      images: ["https://images.unsplash.com/photo-1581092162384-8987c1d64718?w=800"],
+    },
+    {
+      name: "ARD (Automatic Rescue Device)",
+      nameAr: "جهاز الإنقاذ الأوتوماتيكي",
+      description: "Automatic rescue device to bring car to nearest floor during power failure",
+      descriptionAr: "جهاز إنقاذ أوتوماتيكي لإحضار العربة إلى أقرب طابق أثناء انقطاع التيار",
+      categoryId: accessoriesCategory.id,
+      brand: "Ziehl-Abegg",
+      specifications: { voltage: "24V DC", batteryCapacity: "100Ah", trips: "Up to 20" },
+      images: ["https://images.unsplash.com/photo-1581092162384-8987c1d64718?w=800"],
+    },
+    {
+      name: "Floor Indicator LED Display",
+      nameAr: "شاشة LED مؤشر الطابق",
+      description: "Large LED floor indicator for car and landing",
+      descriptionAr: "مؤشر طابق LED كبير للعربة والطابق",
+      categoryId: accessoriesCategory.id,
+      brand: "Generic",
+      specifications: { size: "3 inch", color: "Red", voltage: "24V DC" },
+      images: ["https://images.unsplash.com/photo-1581092162384-8987c1d64718?w=800"],
+    },
+    {
+      name: "Counterweight Guide Shoe",
+      nameAr: "حذاء توجيه الوزن الموازن",
+      description: "Polyurethane guide shoes for counterweight, low noise and smooth operation",
+      descriptionAr: "أحذية توجيه بوليوريثان للوزن الموازن، ضوضاء منخفضة وتشغيل سلس",
+      categoryId: accessoriesCategory.id,
+      brand: "Generic",
+      specifications: { material: "Polyurethane", rail: "T89/T70", quantity: "4 per set" },
+      images: ["https://images.unsplash.com/photo-1581092162384-8987c1d64718?w=800"],
+    },
+    {
+      name: "Car Top Inspection Box",
+      nameAr: "صندوق فحص سطح العربة",
+      description: "Car top inspection station with emergency stop and directional control",
+      descriptionAr: "محطة فحص سطح العربة مع إيقاف الطوارئ والتحكم الاتجاهي",
+      categoryId: accessoriesCategory.id,
+      brand: "Generic",
+      specifications: { voltage: "24V DC", controls: "Up/Down/Stop", emergencyStop: "Yes" },
+      images: ["https://images.unsplash.com/photo-1581092162384-8987c1d64718?w=800"],
     },
   ];
 
@@ -531,28 +856,181 @@ async function main() {
   console.log("\n🏪 Creating supplier listings...");
   
   // Verify trader profiles exist before creating listings
-  if (!trader1.traderProfile) {
-    throw new Error("Trader 1 profile not found. Cannot create supplier listings.");
-  }
-  if (!trader2.traderProfile) {
-    throw new Error("Trader 2 profile not found. Cannot create supplier listings.");
+  const traders = [trader1, trader2, trader3, trader4, trader5];
+  for (const trader of traders) {
+    if (!trader.traderProfile) {
+      throw new Error(`Trader profile not found for ${trader.email}. Cannot create supplier listings.`);
+    }
   }
 
+  // Comprehensive supplier listings - distribute items across all 5 traders
+  // Each item should have 2-4 suppliers for competition
   const supplierListings = [
-    // Trader 1 listings
-    { item: createdItems[0], supplier: trader1.traderProfile, price: 45000, stock: 15 },
-    { item: createdItems[1], supplier: trader1.traderProfile, price: 28000, stock: 25 },
-    { item: createdItems[3], supplier: trader1.traderProfile, price: 25000, stock: 30 },
-    { item: createdItems[4], supplier: trader1.traderProfile, price: 15000, stock: 50 },
-    { item: createdItems[5], supplier: trader1.traderProfile, price: 18000, stock: 20 },
-    { item: createdItems[7], supplier: trader1.traderProfile, price: 150, stock: 500 },
-    { item: createdItems[9], supplier: trader1.traderProfile, price: 200, stock: 300 },
-    // Trader 2 listings
-    { item: createdItems[2], supplier: trader2.traderProfile, price: 55000, stock: 10 },
-    { item: createdItems[5], supplier: trader2.traderProfile, price: 20000, stock: 15 },
-    { item: createdItems[6], supplier: trader2.traderProfile, price: 12000, stock: 35 },
-    { item: createdItems[8], supplier: trader2.traderProfile, price: 140, stock: 400 },
-    { item: createdItems[9], supplier: trader2.traderProfile, price: 180, stock: 350 },
+    // Motors - Gearless
+    { item: createdItems[0], supplier: trader1.traderProfile!, price: 45000, stock: 15 },
+    { item: createdItems[0], supplier: trader2.traderProfile!, price: 46500, stock: 12 },
+    { item: createdItems[0], supplier: trader5.traderProfile!, price: 44000, stock: 20 },
+    
+    { item: createdItems[1], supplier: trader1.traderProfile!, price: 55000, stock: 10 },
+    { item: createdItems[1], supplier: trader3.traderProfile!, price: 53000, stock: 8 },
+    { item: createdItems[1], supplier: trader5.traderProfile!, price: 56000, stock: 15 },
+    
+    { item: createdItems[2], supplier: trader2.traderProfile!, price: 35000, stock: 20 },
+    { item: createdItems[2], supplier: trader3.traderProfile!, price: 34500, stock: 25 },
+    { item: createdItems[2], supplier: trader4.traderProfile!, price: 36000, stock: 18 },
+    
+    { item: createdItems[3], supplier: trader1.traderProfile!, price: 75000, stock: 5 },
+    { item: createdItems[3], supplier: trader5.traderProfile!, price: 73000, stock: 8 },
+    
+    // Motors - Geared
+    { item: createdItems[4], supplier: trader2.traderProfile!, price: 28000, stock: 25 },
+    { item: createdItems[4], supplier: trader3.traderProfile!, price: 27500, stock: 30 },
+    { item: createdItems[4], supplier: trader4.traderProfile!, price: 29000, stock: 20 },
+    
+    { item: createdItems[5], supplier: trader1.traderProfile!, price: 42000, stock: 12 },
+    { item: createdItems[5], supplier: trader3.traderProfile!, price: 41000, stock: 15 },
+    { item: createdItems[5], supplier: trader5.traderProfile!, price: 43500, stock: 10 },
+    
+    { item: createdItems[6], supplier: trader2.traderProfile!, price: 18000, stock: 40 },
+    { item: createdItems[6], supplier: trader4.traderProfile!, price: 17500, stock: 45 },
+    
+    // Doors - Automatic
+    { item: createdItems[7], supplier: trader2.traderProfile!, price: 25000, stock: 30 },
+    { item: createdItems[7], supplier: trader3.traderProfile!, price: 24500, stock: 35 },
+    { item: createdItems[7], supplier: trader5.traderProfile!, price: 26000, stock: 25 },
+    
+    { item: createdItems[8], supplier: trader1.traderProfile!, price: 28000, stock: 20 },
+    { item: createdItems[8], supplier: trader2.traderProfile!, price: 27500, stock: 25 },
+    { item: createdItems[8], supplier: trader4.traderProfile!, price: 29000, stock: 18 },
+    
+    { item: createdItems[9], supplier: trader2.traderProfile!, price: 22000, stock: 28 },
+    { item: createdItems[9], supplier: trader3.traderProfile!, price: 21500, stock: 32 },
+    { item: createdItems[9], supplier: trader5.traderProfile!, price: 23000, stock: 24 },
+    
+    { item: createdItems[10], supplier: trader1.traderProfile!, price: 35000, stock: 10 },
+    { item: createdItems[10], supplier: trader5.traderProfile!, price: 34000, stock: 12 },
+    
+    // Doors - Semi-Automatic
+    { item: createdItems[11], supplier: trader3.traderProfile!, price: 12000, stock: 50 },
+    { item: createdItems[11], supplier: trader4.traderProfile!, price: 11500, stock: 55 },
+    { item: createdItems[11], supplier: trader5.traderProfile!, price: 12500, stock: 45 },
+    
+    { item: createdItems[12], supplier: trader2.traderProfile!, price: 9500, stock: 60 },
+    { item: createdItems[12], supplier: trader3.traderProfile!, price: 9000, stock: 70 },
+    { item: createdItems[12], supplier: trader4.traderProfile!, price: 10000, stock: 50 },
+    
+    // Control Panels - PLC
+    { item: createdItems[13], supplier: trader1.traderProfile!, price: 18000, stock: 20 },
+    { item: createdItems[13], supplier: trader2.traderProfile!, price: 17500, stock: 25 },
+    { item: createdItems[13], supplier: trader5.traderProfile!, price: 19000, stock: 15 },
+    
+    { item: createdItems[14], supplier: trader1.traderProfile!, price: 25000, stock: 10 },
+    { item: createdItems[14], supplier: trader5.traderProfile!, price: 24000, stock: 12 },
+    
+    { item: createdItems[15], supplier: trader2.traderProfile!, price: 20000, stock: 18 },
+    { item: createdItems[15], supplier: trader3.traderProfile!, price: 19500, stock: 20 },
+    
+    // Control Panels - Microprocessor
+    { item: createdItems[16], supplier: trader3.traderProfile!, price: 12000, stock: 35 },
+    { item: createdItems[16], supplier: trader4.traderProfile!, price: 11500, stock: 40 },
+    { item: createdItems[16], supplier: trader5.traderProfile!, price: 12500, stock: 30 },
+    
+    { item: createdItems[17], supplier: trader2.traderProfile!, price: 8500, stock: 45 },
+    { item: createdItems[17], supplier: trader3.traderProfile!, price: 8000, stock: 50 },
+    { item: createdItems[17], supplier: trader4.traderProfile!, price: 9000, stock: 40 },
+    
+    { item: createdItems[18], supplier: trader1.traderProfile!, price: 14000, stock: 25 },
+    { item: createdItems[18], supplier: trader4.traderProfile!, price: 13500, stock: 30 },
+    
+    // Cables
+    { item: createdItems[19], supplier: trader1.traderProfile!, price: 150, stock: 500 },
+    { item: createdItems[19], supplier: trader3.traderProfile!, price: 145, stock: 600 },
+    { item: createdItems[19], supplier: trader4.traderProfile!, price: 155, stock: 450 },
+    
+    { item: createdItems[20], supplier: trader1.traderProfile!, price: 120, stock: 600 },
+    { item: createdItems[20], supplier: trader2.traderProfile!, price: 115, stock: 700 },
+    { item: createdItems[20], supplier: trader3.traderProfile!, price: 125, stock: 550 },
+    
+    { item: createdItems[21], supplier: trader2.traderProfile!, price: 95, stock: 800 },
+    { item: createdItems[21], supplier: trader3.traderProfile!, price: 90, stock: 900 },
+    { item: createdItems[21], supplier: trader4.traderProfile!, price: 100, stock: 750 },
+    
+    { item: createdItems[22], supplier: trader1.traderProfile!, price: 85, stock: 400 },
+    { item: createdItems[22], supplier: trader4.traderProfile!, price: 80, stock: 450 },
+    { item: createdItems[22], supplier: trader5.traderProfile!, price: 88, stock: 380 },
+    
+    { item: createdItems[23], supplier: trader2.traderProfile!, price: 200, stock: 300 },
+    { item: createdItems[23], supplier: trader3.traderProfile!, price: 195, stock: 350 },
+    
+    // Rails
+    { item: createdItems[24], supplier: trader1.traderProfile!, price: 4500, stock: 100 },
+    { item: createdItems[24], supplier: trader3.traderProfile!, price: 4300, stock: 120 },
+    { item: createdItems[24], supplier: trader4.traderProfile!, price: 4600, stock: 90 },
+    
+    { item: createdItems[25], supplier: trader2.traderProfile!, price: 3500, stock: 150 },
+    { item: createdItems[25], supplier: trader3.traderProfile!, price: 3400, stock: 160 },
+    { item: createdItems[25], supplier: trader5.traderProfile!, price: 3600, stock: 140 },
+    
+    { item: createdItems[26], supplier: trader1.traderProfile!, price: 7500, stock: 60 },
+    { item: createdItems[26], supplier: trader5.traderProfile!, price: 7300, stock: 70 },
+    
+    { item: createdItems[27], supplier: trader3.traderProfile!, price: 450, stock: 200 },
+    { item: createdItems[27], supplier: trader4.traderProfile!, price: 430, stock: 220 },
+    
+    // Safety Equipment
+    { item: createdItems[28], supplier: trader1.traderProfile!, price: 8500, stock: 25 },
+    { item: createdItems[28], supplier: trader2.traderProfile!, price: 8300, stock: 30 },
+    { item: createdItems[28], supplier: trader5.traderProfile!, price: 8700, stock: 22 },
+    
+    { item: createdItems[29], supplier: trader2.traderProfile!, price: 6500, stock: 35 },
+    { item: createdItems[29], supplier: trader3.traderProfile!, price: 6300, stock: 40 },
+    
+    { item: createdItems[30], supplier: trader1.traderProfile!, price: 5500, stock: 30 },
+    { item: createdItems[30], supplier: trader4.traderProfile!, price: 5300, stock: 35 },
+    { item: createdItems[30], supplier: trader5.traderProfile!, price: 5700, stock: 28 },
+    
+    { item: createdItems[31], supplier: trader2.traderProfile!, price: 12000, stock: 18 },
+    { item: createdItems[31], supplier: trader3.traderProfile!, price: 11800, stock: 20 },
+    
+    { item: createdItems[32], supplier: trader3.traderProfile!, price: 4500, stock: 50 },
+    { item: createdItems[32], supplier: trader4.traderProfile!, price: 4300, stock: 55 },
+    { item: createdItems[32], supplier: trader5.traderProfile!, price: 4600, stock: 45 },
+    
+    // Accessories
+    { item: createdItems[33], supplier: trader1.traderProfile!, price: 3500, stock: 40 },
+    { item: createdItems[33], supplier: trader2.traderProfile!, price: 3400, stock: 45 },
+    { item: createdItems[33], supplier: trader5.traderProfile!, price: 3600, stock: 38 },
+    
+    { item: createdItems[34], supplier: trader3.traderProfile!, price: 850, stock: 100 },
+    { item: createdItems[34], supplier: trader4.traderProfile!, price: 820, stock: 110 },
+    
+    { item: createdItems[35], supplier: trader2.traderProfile!, price: 450, stock: 150 },
+    { item: createdItems[35], supplier: trader3.traderProfile!, price: 430, stock: 160 },
+    { item: createdItems[35], supplier: trader4.traderProfile!, price: 460, stock: 140 },
+    
+    { item: createdItems[36], supplier: trader1.traderProfile!, price: 2800, stock: 35 },
+    { item: createdItems[36], supplier: trader5.traderProfile!, price: 2700, stock: 40 },
+    
+    { item: createdItems[37], supplier: trader2.traderProfile!, price: 4500, stock: 30 },
+    { item: createdItems[37], supplier: trader3.traderProfile!, price: 4400, stock: 32 },
+    { item: createdItems[37], supplier: trader5.traderProfile!, price: 4600, stock: 28 },
+    
+    { item: createdItems[38], supplier: trader1.traderProfile!, price: 3200, stock: 25 },
+    { item: createdItems[38], supplier: trader2.traderProfile!, price: 3100, stock: 28 },
+    
+    { item: createdItems[39], supplier: trader3.traderProfile!, price: 15000, stock: 12 },
+    { item: createdItems[39], supplier: trader4.traderProfile!, price: 14500, stock: 15 },
+    { item: createdItems[39], supplier: trader5.traderProfile!, price: 15500, stock: 10 },
+    
+    { item: createdItems[40], supplier: trader4.traderProfile!, price: 750, stock: 80 },
+    { item: createdItems[40], supplier: trader5.traderProfile!, price: 730, stock: 85 },
+    
+    { item: createdItems[41], supplier: trader2.traderProfile!, price: 1200, stock: 60 },
+    { item: createdItems[41], supplier: trader3.traderProfile!, price: 1150, stock: 65 },
+    { item: createdItems[41], supplier: trader4.traderProfile!, price: 1250, stock: 55 },
+    
+    { item: createdItems[42], supplier: trader1.traderProfile!, price: 2500, stock: 35 },
+    { item: createdItems[42], supplier: trader4.traderProfile!, price: 2400, stock: 40 },
   ];
 
   for (const listing of supplierListings) {
@@ -675,6 +1153,13 @@ async function main() {
       category: "orders",
       label: "Order Assignment Mode",
       description: "Order assignment mode: 'automatic' or 'manual'",
+    },
+    {
+      key: "assignment_strategy",
+      value: "most_availability",
+      category: "orders",
+      label: "Assignment Strategy",
+      description: "SubOrder assignment strategy: 'most_availability' (biggest first), 'best_per_item' (quality first), or 'hybrid'",
     },
     // General
     {
@@ -1443,8 +1928,8 @@ Consider long-term maintenance costs when choosing an elevator system.
   console.log("✅ Database seeding completed successfully!");
   console.log("=".repeat(50));
   console.log("\n📊 Summary:");
-  console.log(`   👥 Users: 1 Admin, 2 Traders, 1 Customer`);
-  console.log(`   📁 Categories: 6 main + 6 subcategories`);
+  console.log(`   👥 Users: 1 Admin, 5 Traders, 1 Customer`);
+  console.log(`   📁 Categories: 7 main + 6 subcategories`);
   console.log(`   📦 Items: ${createdItems.length}`);
   console.log(`   🏪 Supplier Listings: ${supplierListings.length}`);
   console.log(`   ⚙️ System Settings: ${systemSettings.length}`);
@@ -1460,13 +1945,20 @@ Consider long-term maintenance costs when choosing an elevator system.
   console.log(`   ❓ FAQs: ${faqs.length}`);
   console.log("\n🔑 Credentials:");
   console.log("   Admin: admin@montralifts.com / Admin@123");
-  console.log("   Trader 1: trader1@elevatorparts.com / trader123");
-  console.log("   Trader 2: trader2@elevatorparts.com / trader123");
+  console.log("   Trader 1 (Cairo): trader1@elevatorparts.com / trader123");
+  console.log("   Trader 2 (Alexandria): trader2@elevatorparts.com / trader123");
+  console.log("   Trader 3 (Giza): trader3@elevatorparts.com / trader123");
+  console.log("   Trader 4 (Mansoura): trader4@elevatorparts.com / trader123");
+  console.log("   Trader 5 (Luxor): trader5@elevatorparts.com / trader123");
   console.log("   Customer: customer@elevatorparts.com / customer123");
   
   console.log("\n📦 Sample Item IDs (for testing orders):");
-  for (let i = 0; i < Math.min(5, createdItems.length); i++) {
-    console.log(`   ${i + 1}. ${createdItems[i].name} (${createdItems[i].sku}): ${createdItems[i].id}`);
+  const sampleIndices = [0, 4, 7, 13, 19, 24, 28, 33]; // Motors, Doors, Control, Cables, Rails, Safety, Accessories
+  for (let i = 0; i < Math.min(8, sampleIndices.length); i++) {
+    const idx = sampleIndices[i];
+    if (idx < createdItems.length) {
+      console.log(`   ${i + 1}. ${createdItems[idx].name}: ${createdItems[idx].id}`);
+    }
   }
   console.log("\n");
 }

@@ -89,13 +89,13 @@ Remaining Items: Use Best Per Item
 - **Result**: 3-4 SubOrders, balanced quality + speed
 - **Best For**: Most orders (default)
 
-### Assignment Flow
+### Assignment Flow (Sequential Creation) 🔄
 ```
-Order Confirmed
+Order Confirmed (Payment Received)
     ↓
 Select Strategy (Best Per Item | Most Availability | Hybrid)
     ↓
-Create SubOrders (group items by trader)
+[WORKFLOW] Create ONLY FIRST SubOrder (not all at once)
     ↓
 Check Assignment Mode
     ├─→ Automatic: Assign to trader immediately
@@ -104,6 +104,17 @@ Check Assignment Mode
 Notify Trader
     ↓
 Wait for Trader Response (Accept/Reject)
+    ↓
+    ├─→ ACCEPTED: Create NEXT SubOrder for remaining items
+    │       ↓
+    │   Repeat process for next SubOrder
+    │
+    └─→ REJECTED: Create NEXT SubOrder with different trader
+            ↓
+        Repeat process for next SubOrder
+
+📌 **KEY CHANGE**: SubOrders are created SEQUENTIALLY, not all at once.
+   Each SubOrder must be accepted/rejected before the next one is created.
 ```
 
 ### SubOrder Statuses
@@ -136,7 +147,7 @@ Stock Reserved in SupplierListing
 Trader Prepares Items for Shipment
 ```
 
-### Reject Flow
+### Reject Flow 🔄
 ```
 Trader Receives Notification
     ↓
@@ -148,8 +159,16 @@ SubOrder Status: ASSIGNED → REJECTED
     ↓
 Log Rejection (rejectionCount++, rejectionReason)
     ↓
-Trigger Reassignment Workflow
+[WORKFLOW] Create NEXT SubOrder for remaining items
+    ↓
+Assign to different trader (exclude rejected traders)
+    ↓
+Notify new trader
+    ↓
+Continue sequential assignment process
 ```
+
+📌 **Sequential Creation**: After rejection, a new SubOrder is created for the next trader.
 
 ### Rejection Reasons (Common)
 - Out of stock
@@ -160,15 +179,17 @@ Trigger Reassignment Workflow
 
 ---
 
-## 4. REJECTION & REASSIGNMENT
+## 4. REJECTION & SEQUENTIAL REASSIGNMENT 🔄
 
 **Visual Reference**: See `/workflows/rejection_orders_workflow.png`
 
-### Flow
+### Flow (Updated for Sequential Creation)
 ```
 Trader Rejects SubOrder
     ↓
 Mark SubOrder as REJECTED
+    ↓
+[WORKFLOW] Trigger createNextSubOrder()
     ↓
 Get All Unassigned Items from Order
     ↓
@@ -185,8 +206,9 @@ Any Unassigned Items? ───┐
                         YES         NO
                          │           │
                          ↓           ↓
-                  Create New     Admin Must
+                  Create Next    Admin Must
                    SubOrder      Assign Manually
+                  (CONFIRMED)
                          ↓
                   Automatic Mode? ───┐
                          │           │
@@ -197,16 +219,21 @@ Any Unassigned Items? ───┐
                          ↓
                   Notify Trader
                          ↓
-                  Wait for Response
+                  Wait for Accept/Reject
+                         ↓
+                  Repeat Process Sequentially
 ```
 
-### Key Features
+### Key Features 🔄
+- ✅ **Sequential Creation**: Only ONE SubOrder active at a time
 - ✅ Automatically excludes rejected traders
-- ✅ Uses best strategy for remaining items (Hybrid default)
-- ✅ Recursive until all items assigned
+- ✅ Uses same strategy for next SubOrder
+- ✅ Next SubOrder created AFTER Accept/Reject (not all at once)
 - ✅ Supports manual override by admin
 - ✅ Tracks rejection count per SubOrder
 - ✅ Logs rejection reasons for analytics
+
+📌 **Important**: SubOrders are now created **one at a time**, not all at once after order confirmation.
 
 ---
 
