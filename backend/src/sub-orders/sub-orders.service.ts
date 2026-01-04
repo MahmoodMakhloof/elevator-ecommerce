@@ -327,21 +327,21 @@ export class SubOrdersService {
     const [firstTraderId, firstGroup] = firstTraderEntry;
     
     const firstSubOrder = await this.prisma.subOrder.create({
-      data: {
-        orderId,
-        traderId: null, // Will be assigned later (no assignment at creation)
-        status: initialStatus,
+        data: {
+          orderId,
+          traderId: null, // Will be assigned later (no assignment at creation)
+          status: initialStatus,
         total: Math.round(firstGroup.total),
         internalPrice: Math.round(firstGroup.internalPrice),
         adminMargin: Math.round(firstGroup.adminMargin),
         hasDepositAllocated: Boolean(order.depositAmount && order.depositAmount > 0), // First SubOrder gets deposit if deposit exists
-        subOrderItems: {
+          subOrderItems: {
           create: firstGroup.orderItemIds.map((orderItemId) => ({
-            orderItemId,
-          })),
+              orderItemId,
+            })),
+          },
         },
-      },
-    });
+      });
 
     this.logger.log(
       `[WORKFLOW] Created FIRST SubOrder ${firstSubOrder.id} for order ${orderId} | Status: ${initialStatus} | Items: ${firstGroup.orderItemIds.length} | Total: ${Math.round(firstGroup.total)} EGP | Internal Price: ${Math.round(firstGroup.internalPrice)} EGP | Admin Margin (Commission): ${Math.round(firstGroup.adminMargin)} EGP | Target Trader Group: ${firstTraderId}${order.depositAmount && order.depositAmount > 0 ? ` | DEPOSIT ALLOCATED: ${order.depositAmount} EGP` : ''}`
@@ -361,7 +361,7 @@ export class SubOrdersService {
    * Called after previous SubOrder is accepted or rejected
    * ALWAYS uses "Most Availability" strategy (BIGGEST ORDER FIRST)
    */
-  async createNextSubOrder(orderId: string): Promise<void> {
+  async createNextSubOrder(orderId: string, extraExcludedTraderIds: string[] = []): Promise<void> {
     this.logger.log(`[WORKFLOW] ===== Creating next SubOrder for order ${orderId} =====`);
 
     // Get all order items and their SubOrder assignments
@@ -419,16 +419,53 @@ export class SubOrdersService {
       return;
     }
 
+    // Free previous rejected/cancelled links so we can recreate SubOrderItems without hitting the unique constraint
+    const unassignedOrderItemIds = unassignedOrderItems.map((item: any) => item.id);
+    if (unassignedOrderItemIds.length > 0) {
+      await this.prisma.subOrderItem.deleteMany({
+        where: {
+          orderItemId: { in: unassignedOrderItemIds },
+          subOrder: {
+            status: {
+              in: [SubOrderStatus.REJECTED, SubOrderStatus.CANCELLED],
+            },
+          },
+        },
+      });
+    }
+
     this.logger.log(
-      `[WORKFLOW] Found ${unassignedOrderItems.length} unassigned items for order ${orderId}. Items: ${unassignedOrderItems.map((i: any) => i.item?.name || i.id).join(", ")}`
+      `[WORKFLOW] Found ${unassignedOrderItems.length} unassigned items for order ${orderId}. Items: ${unassignedOrderItems
+        .map((i: any) => i.item?.name || i.id)
+        .join(", ")}`
     );
 
-    // Get traders who have rejected SubOrders (to exclude them)
-    const rejectedTraderIds = order.subOrders
-      .filter(so => so.status === SubOrderStatus.REJECTED && so.traderId)
-      .map(so => so.traderId as string);
-    
-    this.logger.log(`[WORKFLOW] Excluding ${rejectedTraderIds.length} rejected traders: ${rejectedTraderIds.join(", ")}`);
+    // Build exclusion list: explicitly passed trader + any trader who rejected for this order
+    const excludedTraderIds = new Set<string>(extraExcludedTraderIds.filter(Boolean));
+
+    const rejectedTraderIdsFromSubOrders = order.subOrders
+      .filter((so) => so.status === SubOrderStatus.REJECTED && so.traderId)
+      .map((so) => so.traderId as string);
+    rejectedTraderIdsFromSubOrders.forEach((id) => excludedTraderIds.add(id));
+
+    const rejectedAssignments = await this.prisma.subOrderAssignment.findMany({
+      where: {
+        subOrder: { orderId },
+        status: "REJECTED",
+      },
+      select: { traderId: true },
+    });
+    rejectedAssignments.forEach((assignment) => {
+      if (assignment.traderId) {
+        excludedTraderIds.add(assignment.traderId);
+      }
+    });
+
+    const rejectedTraderIds = Array.from(excludedTraderIds);
+
+    this.logger.log(
+      `[WORKFLOW] Excluding ${rejectedTraderIds.length} rejected traders: ${rejectedTraderIds.join(", ")}`
+    );
 
     // ALWAYS use "Most Availability" strategy (BIGGEST ORDER FIRST to minimize SubOrder count)
     await this.createNextSubOrderWithMostAvailability(orderId, order, unassignedOrderItems, rejectedTraderIds);
@@ -1065,6 +1102,8 @@ export class SubOrdersService {
       throw new NotFoundException("SubOrder not found");
     }
 
+    const rejectingTraderId = subOrder.traderId;
+
     // Guardrail: Only ASSIGNED SubOrders can be rejected
     if (subOrder.status !== SubOrderStatus.ASSIGNED) {
       throw new BadRequestException(
@@ -1158,27 +1197,31 @@ export class SubOrdersService {
       }
     });
 
-    this.logger.log(`Trader ${traderId} rejected SubOrder ${subOrderId}: ${reason}`);
+    this.logger.log(`[WORKFLOW] ✅ Trader ${traderId} rejected SubOrder ${subOrderId}: ${reason}`);
     
     // Verify the SubOrder was updated correctly
     const updatedSubOrder = await this.prisma.subOrder.findUnique({
       where: { id: subOrderId },
     });
-    this.logger.log(`SubOrder ${subOrderId} status after rejection: ${updatedSubOrder?.status}, traderId: ${updatedSubOrder?.traderId}`);
+    this.logger.log(
+      `[WORKFLOW] SubOrder ${subOrderId} status after rejection: ${updatedSubOrder?.status}, traderId: ${updatedSubOrder?.traderId || 'null'}`
+    );
 
-    // [WORKFLOW] Create next SubOrder for remaining items (sequential creation)
-    // After rejection, create a new SubOrder for the same items with a different trader
+    // [WORKFLOW] CRITICAL: Create next SubOrder BEFORE updating order status
+    // This ensures the order won't be cancelled if there are items to reassign
+    let nextSubOrderCreated = false;
     try {
       this.logger.log(
-        `[WORKFLOW] SubOrder ${subOrderId} rejected by trader ${traderId}. Creating next SubOrder for order ${subOrder.orderId}...`
+        `[WORKFLOW] 🔄 SubOrder ${subOrderId} rejected by trader ${traderId}. Creating next SubOrder for order ${subOrder.orderId}...`
       );
-      await this.createNextSubOrder(subOrder.orderId);
+      await this.createNextSubOrder(subOrder.orderId, rejectingTraderId ? [rejectingTraderId] : []);
+      nextSubOrderCreated = true;
       this.logger.log(
-        `[WORKFLOW] Successfully created next SubOrder after rejection of SubOrder ${subOrderId}`
+        `[WORKFLOW] ✅ Successfully created next SubOrder after rejection of SubOrder ${subOrderId}`
       );
     } catch (error) {
       this.logger.error(
-        `[WORKFLOW] Failed to create next SubOrder after rejection of SubOrder ${subOrderId}:`,
+        `[WORKFLOW] ❌ Failed to create next SubOrder after rejection of SubOrder ${subOrderId}:`,
         error
       );
       // Log the full error for debugging
@@ -1189,11 +1232,14 @@ export class SubOrdersService {
       // Don't throw - rejection was successful, next SubOrder creation can be retried manually
     }
 
-    // Update main Order status based on SubOrder statuses
+    // Update main Order status based on SubOrder statuses (AFTER creating next SubOrder)
     try {
+      this.logger.log(
+        `[WORKFLOW] Updating order ${subOrder.orderId} status (next SubOrder created: ${nextSubOrderCreated})`
+      );
       await this.updateOrderStatusBasedOnSubOrders(subOrder.orderId);
     } catch (error) {
-      this.logger.error(`Failed to update order status after SubOrder ${subOrderId} rejection:`, error);
+      this.logger.error(`[WORKFLOW] ❌ Failed to update order status after SubOrder ${subOrderId} rejection:`, error);
       // Don't throw - rejection was successful, order status update can be retried
     }
 
@@ -3269,10 +3315,22 @@ export class SubOrdersService {
         return;
       }
 
-      // Get current order status
+      // Get current order status and order items
       const order = await this.prisma.order.findUnique({
         where: { id: orderId },
-        select: { status: true, orderNumber: true },
+        select: { 
+          status: true, 
+          orderNumber: true,
+          orderItems: {
+            include: {
+              subOrderItem: {
+                include: {
+                  subOrder: true,
+                },
+              },
+            },
+          },
+        },
       });
 
       if (!order) {
@@ -3303,9 +3361,30 @@ export class SubOrdersService {
       // Determine new Order status based on SubOrder statuses
       let newOrderStatus: OrderStatus = order.status;
 
-      // If all SubOrders are REJECTED or CANCELLED, cancel the order
+      // Check if there are any unassigned items (items with no active SubOrder)
+      const hasUnassignedItems = order.orderItems.some((orderItem: any) => {
+        if (!orderItem.subOrderItem) {
+          return true; // No SubOrder assigned yet
+        }
+        // Check if current SubOrder is rejected or cancelled
+        const subOrderStatus = orderItem.subOrderItem.subOrder.status;
+        return subOrderStatus === SubOrderStatus.REJECTED || subOrderStatus === SubOrderStatus.CANCELLED;
+      });
+
+      // If all SubOrders are REJECTED or CANCELLED, check if there are items that can be reassigned
       if (activeSubOrders === 0 && totalSubOrders > 0) {
+        if (hasUnassignedItems) {
+          this.logger.log(
+            `[WORKFLOW] Order ${orderId} has rejected SubOrders but still has items that can be reassigned. Keeping order CONFIRMED.`
+          );
+          newOrderStatus = OrderStatus.CONFIRMED; // Keep order active for reassignment
+        } else {
+          // All items have been processed and all SubOrders are rejected/cancelled
+          this.logger.warn(
+            `[WORKFLOW] Order ${orderId}: All SubOrders rejected/cancelled and no items to reassign. Cancelling order.`
+          );
         newOrderStatus = OrderStatus.CANCELLED;
+        }
       }
       // If all SubOrders are DELIVERED or CASH_RECEIVED, order is DELIVERED
       else if (
