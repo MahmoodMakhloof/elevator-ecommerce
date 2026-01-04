@@ -872,6 +872,7 @@ model SubOrder {
   total               Float // Total price for this SubOrder
   internalPrice       Float? // Internal supplier price
   adminMargin         Float? // Admin margin
+  depositShare        Float          @default(0) // Deposit portion allocated to this SubOrder at creation
   hasDepositAllocated Boolean        @default(false) // True if this SubOrder has the deposit allocated to it (first SubOrder only)
   assignedAt          DateTime? // When assigned to trader
   acceptedAt          DateTime? // When trader accepted

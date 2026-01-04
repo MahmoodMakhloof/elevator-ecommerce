@@ -30,6 +30,12 @@ export class SubOrdersService {
     private ledgerService: LedgerService
   ) {}
 
+  private calculateDepositShare(subTotal: number, orderTotal: number, depositAmount: number): number {
+    if (!orderTotal || orderTotal <= 0 || !depositAmount || depositAmount <= 0) return 0;
+    const rawShare = (subTotal / orderTotal) * depositAmount;
+    return Math.round(rawShare * 100) / 100;
+  }
+
   /**
    * Group order items into SubOrders based on trader availability
    * Uses "most availability" strategy if configured, otherwise uses "best per item" strategy
@@ -163,22 +169,31 @@ export class SubOrdersService {
       }
     }
 
+    const depositShare = this.calculateDepositShare(
+      total,
+      order.total || 0,
+      order.depositAmount || 0
+    );
+
     // Create ONLY the first SubOrder
-    const subOrder = await this.prisma.subOrder.create({
-      data: {
-        orderId,
-        traderId: null, // Will be assigned immediately
-        status: initialStatus,
-        total: Math.round(total),
-        internalPrice: Math.round(internalPrice),
-        adminMargin: Math.round(adminMargin),
-        hasDepositAllocated: Boolean(order.depositAmount && order.depositAmount > 0),
-        subOrderItems: {
-          create: bestTrader.orderItemIds.map((orderItemId) => ({
-            orderItemId,
-          })),
-        },
+    const subOrderData: any = {
+      orderId,
+      traderId: null, // Will be assigned immediately
+      status: initialStatus,
+      total: Math.round(total),
+      internalPrice: Math.round(internalPrice),
+      adminMargin: Math.round(adminMargin),
+      depositShare,
+      hasDepositAllocated: Boolean(order.depositAmount && order.depositAmount > 0),
+      subOrderItems: {
+        create: bestTrader.orderItemIds.map((orderItemId) => ({
+          orderItemId,
+        })),
       },
+    };
+
+    const subOrder = await this.prisma.subOrder.create({
+      data: subOrderData,
     });
 
     this.logger.log(
@@ -327,22 +342,31 @@ export class SubOrdersService {
 
     const [firstTraderId, firstGroup] = firstTraderEntry;
     
+    const depositShare = this.calculateDepositShare(
+      firstGroup.total,
+      order.total || 0,
+      order.depositAmount || 0
+    );
+
+    const firstSubOrderData: any = {
+      orderId,
+      traderId: null, // Will be assigned later (no assignment at creation)
+      status: initialStatus,
+      total: Math.round(firstGroup.total),
+      internalPrice: Math.round(firstGroup.internalPrice),
+      adminMargin: Math.round(firstGroup.adminMargin),
+      depositShare,
+      hasDepositAllocated: Boolean(order.depositAmount && order.depositAmount > 0), // Deposit will be distributed proportionally across all SubOrders
+      subOrderItems: {
+        create: firstGroup.orderItemIds.map((orderItemId) => ({
+          orderItemId,
+        })),
+      },
+    };
+
     const firstSubOrder = await this.prisma.subOrder.create({
-        data: {
-          orderId,
-          traderId: null, // Will be assigned later (no assignment at creation)
-          status: initialStatus,
-        total: Math.round(firstGroup.total),
-        internalPrice: Math.round(firstGroup.internalPrice),
-        adminMargin: Math.round(firstGroup.adminMargin),
-        hasDepositAllocated: Boolean(order.depositAmount && order.depositAmount > 0), // Deposit will be distributed proportionally across all SubOrders
-          subOrderItems: {
-          create: firstGroup.orderItemIds.map((orderItemId) => ({
-              orderItemId,
-            })),
-          },
-        },
-      });
+      data: firstSubOrderData,
+    });
 
     this.logger.log(
       `[WORKFLOW] Created FIRST SubOrder ${firstSubOrder.id} for order ${orderId} | Status: ${initialStatus} | Items: ${firstGroup.orderItemIds.length} | Total: ${Math.round(firstGroup.total)} EGP | Internal Price: ${Math.round(firstGroup.internalPrice)} EGP | Admin Margin (Commission): ${Math.round(firstGroup.adminMargin)} EGP | Target Trader Group: ${firstTraderId}${order.depositAmount && order.depositAmount > 0 ? ` | DEPOSIT ALLOCATED: ${order.depositAmount} EGP` : ''}`
@@ -545,22 +569,31 @@ export class SubOrdersService {
       }
     }
 
+    const depositShare = this.calculateDepositShare(
+      total,
+      order.total || 0,
+      order.depositAmount || 0
+    );
+
     // Create the next SubOrder (status: CONFIRMED, deposit distribution enabled)
-    const subOrder = await this.prisma.subOrder.create({
-      data: {
-        orderId,
-        traderId: null, // Will be assigned
-        status: SubOrderStatus.CONFIRMED, // Next SubOrders are already confirmed
-        total: Math.round(total),
-        internalPrice: Math.round(internalPrice),
-        adminMargin: Math.round(adminMargin),
-        hasDepositAllocated: Boolean(order.depositAmount && order.depositAmount > 0),
-        subOrderItems: {
-          create: bestTrader.orderItemIds.map((orderItemId) => ({
-            orderItemId,
-          })),
-        },
+    const subOrderData: any = {
+      orderId,
+      traderId: null, // Will be assigned
+      status: SubOrderStatus.CONFIRMED, // Next SubOrders are already confirmed
+      total: Math.round(total),
+      internalPrice: Math.round(internalPrice),
+      adminMargin: Math.round(adminMargin),
+      depositShare,
+      hasDepositAllocated: Boolean(order.depositAmount && order.depositAmount > 0),
+      subOrderItems: {
+        create: bestTrader.orderItemIds.map((orderItemId) => ({
+          orderItemId,
+        })),
       },
+    };
+
+    const subOrder = await this.prisma.subOrder.create({
+      data: subOrderData,
     });
 
     this.logger.log(
@@ -1800,7 +1833,7 @@ export class SubOrdersService {
       );
     }
 
-    const depositShare = getSubOrderDepositShare(
+    const computedDepositShare = getSubOrderDepositShare(
       subOrderId,
       (subOrder.order.subOrders || []).map((so) => ({
         id: so.id,
@@ -1810,10 +1843,13 @@ export class SubOrdersService {
       subOrder.order.total || 0,
       subOrder.order.depositAmount || 0
     );
+    const storedDepositShare = (subOrder as any).depositShare || 0;
+    const depositShare =
+      storedDepositShare && storedDepositShare > 0 ? storedDepositShare : computedDepositShare;
 
     // Calculate amount: deduct proportional deposit share when applicable
     let amount = subOrder.total;
-    if (subOrder.hasDepositAllocated && depositShare > 0) {
+    if (depositShare > 0) {
       amount = Math.max(0, subOrder.total - depositShare);
       this.logger.log(
         `Deposit share ${depositShare} EGP deducted from SubOrder ${subOrderId} payment. Original total: ${subOrder.total}, Amount after deposit: ${amount}`
@@ -2721,6 +2757,11 @@ export class SubOrdersService {
 
     // Deposit is distributed proportionally across all SubOrders if present
     const hasDepositAllocated = Boolean(order.depositAmount && order.depositAmount > 0);
+    const depositShare = this.calculateDepositShare(
+      total,
+      order.total || 0,
+      order.depositAmount || 0
+    );
 
     // Create new SubOrder with items the trader can fulfill
     this.logger.log(
@@ -2728,21 +2769,24 @@ export class SubOrdersService {
     );
     
     try {
-      const newSubOrder = await this.prisma.subOrder.create({
-        data: {
-          orderId,
-          traderId: null,
-          status: SubOrderStatus.CONFIRMED,
-          total: Math.round(total),
-          internalPrice: Math.round(internalPrice),
-          adminMargin: Math.round(adminMargin),
-          hasDepositAllocated: Boolean(hasDepositAllocated),
-          subOrderItems: {
-            create: bestTrader.orderItemIds.map((orderItemId) => ({
-              orderItemId,
-            })),
-          },
+      const newSubOrderData: any = {
+        orderId,
+        traderId: null,
+        status: SubOrderStatus.CONFIRMED,
+        total: Math.round(total),
+        internalPrice: Math.round(internalPrice),
+        adminMargin: Math.round(adminMargin),
+        depositShare,
+        hasDepositAllocated: Boolean(hasDepositAllocated),
+        subOrderItems: {
+          create: bestTrader.orderItemIds.map((orderItemId) => ({
+            orderItemId,
+          })),
         },
+      };
+
+      const newSubOrder = await this.prisma.subOrder.create({
+        data: newSubOrderData,
       });
 
       this.logger.log(
@@ -2835,24 +2879,32 @@ export class SubOrdersService {
 
     // Deposit is distributed proportionally across all SubOrders if present
     const hasDepositAllocated = Boolean(order.depositAmount && order.depositAmount > 0);
+    const depositShare = this.calculateDepositShare(
+      total,
+      order.total || 0,
+      order.depositAmount || 0
+    );
 
     // Create SubOrder without trader assignment
     try {
-      const newSubOrder = await this.prisma.subOrder.create({
-        data: {
-          orderId,
-          traderId: null, // No trader assigned
-          status: SubOrderStatus.CONFIRMED, // CONFIRMED status for manual assignment
-          total: Math.round(total),
-          internalPrice: Math.round(internalPrice),
-          adminMargin: Math.round(adminMargin),
-          hasDepositAllocated: Boolean(hasDepositAllocated),
-          subOrderItems: {
-            create: unassignedItems.map((item) => ({
-              orderItemId: item.id,
-            })),
-          },
+      const newSubOrderData: any = {
+        orderId,
+        traderId: null, // No trader assigned
+        status: SubOrderStatus.CONFIRMED, // CONFIRMED status for manual assignment
+        total: Math.round(total),
+        internalPrice: Math.round(internalPrice),
+        adminMargin: Math.round(adminMargin),
+        depositShare,
+        hasDepositAllocated: Boolean(hasDepositAllocated),
+        subOrderItems: {
+          create: unassignedItems.map((item) => ({
+            orderItemId: item.id,
+          })),
         },
+      };
+
+      const newSubOrder = await this.prisma.subOrder.create({
+        data: newSubOrderData,
       });
 
       this.logger.log(
@@ -2966,24 +3018,32 @@ export class SubOrdersService {
 
     // Deposit is distributed proportionally across all SubOrders if present
     const hasDepositAllocated = Boolean(order.depositAmount && order.depositAmount > 0);
+    const depositShare = this.calculateDepositShare(
+      total,
+      order.total || 0,
+      order.depositAmount || 0
+    );
 
     // Create SubOrder
     try {
-      const newSubOrder = await this.prisma.subOrder.create({
-        data: {
-          orderId,
-          traderId: null,
-          status: SubOrderStatus.CONFIRMED,
-          total: Math.round(total),
-          internalPrice: Math.round(internalPrice),
-          adminMargin: Math.round(adminMargin),
-          hasDepositAllocated: Boolean(hasDepositAllocated),
-          subOrderItems: {
-            create: orderItemIds.map((orderItemId) => ({
-              orderItemId,
-            })),
-          },
+      const newSubOrderData: any = {
+        orderId,
+        traderId: null,
+        status: SubOrderStatus.CONFIRMED,
+        total: Math.round(total),
+        internalPrice: Math.round(internalPrice),
+        adminMargin: Math.round(adminMargin),
+        depositShare,
+        hasDepositAllocated: Boolean(hasDepositAllocated),
+        subOrderItems: {
+          create: orderItemIds.map((orderItemId) => ({
+            orderItemId,
+          })),
         },
+      };
+
+      const newSubOrder = await this.prisma.subOrder.create({
+        data: newSubOrderData,
       });
 
       this.logger.log(
@@ -3125,23 +3185,31 @@ export class SubOrdersService {
 
     // Deposit is distributed proportionally across all SubOrders if present
     const hasDepositAllocated = Boolean(order.depositAmount && order.depositAmount > 0);
+    const depositShare = this.calculateDepositShare(
+      total,
+      order.total || 0,
+      order.depositAmount || 0
+    );
 
     // Create new SubOrder
-    const subOrder = await this.prisma.subOrder.create({
-      data: {
-        orderId,
-        traderId: null, // Will be assigned immediately
-        status: SubOrderStatus.CONFIRMED,
-        total: Math.round(total),
-        internalPrice: Math.round(internalPrice),
-        adminMargin: Math.round(adminMargin),
-        hasDepositAllocated: Boolean(hasDepositAllocated),
-        subOrderItems: {
-          create: bestTrader.orderItemIds.map((orderItemId) => ({
-            orderItemId,
-          })),
-        },
+    const subOrderData: any = {
+      orderId,
+      traderId: null, // Will be assigned immediately
+      status: SubOrderStatus.CONFIRMED,
+      total: Math.round(total),
+      internalPrice: Math.round(internalPrice),
+      adminMargin: Math.round(adminMargin),
+      depositShare,
+      hasDepositAllocated: Boolean(hasDepositAllocated),
+      subOrderItems: {
+        create: bestTrader.orderItemIds.map((orderItemId) => ({
+          orderItemId,
+        })),
       },
+    };
+
+    const subOrder = await this.prisma.subOrder.create({
+      data: subOrderData,
     });
 
     this.logger.log(
@@ -3263,23 +3331,31 @@ export class SubOrdersService {
 
       // Deposit is distributed proportionally across all SubOrders if present
       const hasDepositAllocated = Boolean(order.depositAmount && order.depositAmount > 0);
+      const depositShare = this.calculateDepositShare(
+        total,
+        order.total || 0,
+        order.depositAmount || 0
+      );
 
       // Create SubOrder
-      const subOrder = await this.prisma.subOrder.create({
-        data: {
-          orderId,
-          traderId: null,
-          status: SubOrderStatus.CONFIRMED,
-          total: Math.round(total),
-          internalPrice: Math.round(internalPrice),
-          adminMargin: Math.round(adminMargin),
-          hasDepositAllocated: Boolean(hasDepositAllocated),
-          subOrderItems: {
-            create: orderItemIds.map((orderItemId) => ({
-              orderItemId,
-            })),
-          },
+      const subOrderData: any = {
+        orderId,
+        traderId: null,
+        status: SubOrderStatus.CONFIRMED,
+        total: Math.round(total),
+        internalPrice: Math.round(internalPrice),
+        adminMargin: Math.round(adminMargin),
+        depositShare,
+        hasDepositAllocated: Boolean(hasDepositAllocated),
+        subOrderItems: {
+          create: orderItemIds.map((orderItemId) => ({
+            orderItemId,
+          })),
         },
+      };
+
+      const subOrder = await this.prisma.subOrder.create({
+        data: subOrderData,
       });
 
       this.logger.log(

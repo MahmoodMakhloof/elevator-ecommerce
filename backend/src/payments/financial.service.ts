@@ -32,7 +32,7 @@ export class FinancialService {
     const receivable = receivableResult._sum.adminMargin || 0;
 
     // Calculate payable: deposits allocated to this trader's SubOrders where deposit was paid
-    const subOrdersWithDeposit = await this.prisma.subOrder.findMany({
+    const subOrdersWithDeposit = (await this.prisma.subOrder.findMany({
       where: {
         traderId,
       },
@@ -46,26 +46,32 @@ export class FinancialService {
               select: {
                 id: true,
                 total: true,
+                // @ts-ignore depositShare column added; regenerate Prisma client to remove ignore
+                depositShare: true,
                 createdAt: true,
               },
             },
           },
         },
       },
-    });
+    })) as any[];
 
     const payable = subOrdersWithDeposit.reduce((sum, so) => {
       if (!so.order.depositPaid || !so.order.depositAmount) return sum;
-      const depositShare = getSubOrderDepositShare(
-        so.id,
-        so.order.subOrders.map((sub) => ({
-          id: sub.id,
-          total: sub.total,
-          createdAt: sub.createdAt,
-        })),
-        so.order.total || 0,
-        so.order.depositAmount || 0
-      );
+      const storedShare = so.depositShare || 0;
+      const depositShare =
+        storedShare > 0
+          ? storedShare
+          : getSubOrderDepositShare(
+              so.id,
+              so.order.subOrders.map((sub) => ({
+                id: sub.id,
+                total: sub.total,
+                createdAt: sub.createdAt,
+              })),
+              so.order.total || 0,
+              so.order.depositAmount || 0
+            );
       return sum + depositShare;
     }, 0);
 
@@ -94,7 +100,7 @@ export class FinancialService {
       cashReceivedAt: Date | null;
     }>
   > {
-    const subOrders = await this.prisma.subOrder.findMany({
+    const subOrders = (await this.prisma.subOrder.findMany({
       where: {
         traderId,
         status: "CASH_RECEIVED",
@@ -111,6 +117,8 @@ export class FinancialService {
               select: {
                 id: true,
                 total: true,
+                // @ts-ignore depositShare column added; regenerate Prisma client to remove ignore
+                depositShare: true,
                 createdAt: true,
               },
             },
@@ -120,10 +128,10 @@ export class FinancialService {
       orderBy: {
         cashReceivedAt: "desc",
       },
-    });
+    })) as any[];
 
     return subOrders.map((so) => {
-      const depositShare =
+      const computedShare =
         so.order.depositPaid && so.order.depositAmount
           ? getSubOrderDepositShare(
               so.id,
@@ -136,6 +144,7 @@ export class FinancialService {
               so.order.depositAmount || 0
             )
           : 0;
+      const depositShare = so.depositShare && so.depositShare > 0 ? so.depositShare : computedShare;
 
       return {
         subOrderId: so.id,
@@ -219,13 +228,14 @@ export class FinancialService {
     const depositReceived = order.depositPaid && order.depositAmount ? order.depositAmount : 0;
 
     // Precompute deposit allocations per SubOrder if deposit exists and is paid
+    const orderSubOrders = order.subOrders as any[];
     const depositAllocations =
       order.depositPaid && order.depositAmount
-        ? order.subOrders.length > 0
-          ? order.subOrders.reduce<Record<string, number>>((acc, so) => {
-              const share = getSubOrderDepositShare(
+        ? orderSubOrders.length > 0
+          ? orderSubOrders.reduce<Record<string, number>>((acc, so) => {
+              const computedShare = getSubOrderDepositShare(
                 so.id,
-                order.subOrders.map((sub) => ({
+                orderSubOrders.map((sub) => ({
                   id: sub.id,
                   total: sub.total,
                   createdAt: sub.createdAt,
@@ -233,7 +243,8 @@ export class FinancialService {
                 order.total || 0,
                 order.depositAmount || 0
               );
-              acc[so.id] = share;
+              acc[so.id] =
+                so.depositShare && so.depositShare > 0 ? so.depositShare : computedShare;
               return acc;
             }, {})
           : {}
