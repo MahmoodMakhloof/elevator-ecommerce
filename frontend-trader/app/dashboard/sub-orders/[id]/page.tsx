@@ -33,6 +33,11 @@ import {
   Receipt,
   FileText,
   Printer,
+  Phone,
+  Mail,
+  MapPin,
+  Home,
+  StickyNote,
 } from "lucide-react";
 import Link from "next/link";
 
@@ -137,43 +142,26 @@ export default function SubOrderDetailsPage() {
     }
   };
 
-  const handlePrintInvoice = async (type: 'client' | 'supplier' = 'supplier') => {
+  const handlePrintOrderDetails = async () => {
     if (!subOrder) return;
 
     setGeneratingInvoice(true);
     try {
-      // Generate both invoices if they don't exist
-      try {
-        await apiClient.generateSubOrderInvoice(subOrder.id);
-      } catch (error) {
-        // Invoices might already exist, continue
-      }
-
-      // Get the requested invoice type
-      let invoice;
-      try {
-        invoice = await apiClient.getSubOrderInvoice(subOrder.id, type);
-      } catch (error) {
-        // If invoice doesn't exist, try to generate again
-        await apiClient.generateSubOrderInvoice(subOrder.id);
-        invoice = await apiClient.getSubOrderInvoice(subOrder.id, type);
-      }
-
-      // Get invoice HTML
-      const invoiceHTML = await apiClient.getInvoiceHTML(invoice.id);
+      // Get order details HTML
+      const orderDetailsHTML = await apiClient.getSubOrderDetailsHTML(subOrder.id);
 
       // Open in new window for printing
       const printWindow = window.open("", "_blank");
       if (printWindow) {
-        printWindow.document.write(invoiceHTML);
+        printWindow.document.write(orderDetailsHTML);
         printWindow.document.close();
         printWindow.onload = () => {
           printWindow.print();
         };
       }
     } catch (error: any) {
-      console.error("Error printing invoice:", error);
-      toast.error("فشل طباعة الفاتورة");
+      console.error("Error printing order details:", error);
+      toast.error("فشل طباعة تفاصيل الطلب");
     } finally {
       setGeneratingInvoice(false);
     }
@@ -223,6 +211,22 @@ export default function SubOrderDetailsPage() {
 
   if (!subOrder) return null;
 
+  // Helper function to format address (handle both string and object formats)
+  const formatAddress = (address: any): string => {
+    if (!address) return "";
+    if (typeof address === "string") return address;
+    if (typeof address === "object") {
+      const parts = [
+        address.street,
+        address.city,
+        address.governorate,
+        address.postalCode,
+      ].filter(Boolean);
+      return parts.join(", ");
+    }
+    return "";
+  };
+
   const canUpdateStatus = nextStatusOptions[subOrder.status]?.length > 0;
   const canConfirmCash =
     subOrder.status === "DELIVERED" && subOrder.order?.paymentMethod === "CASH_ON_DELIVERY";
@@ -232,7 +236,7 @@ export default function SubOrderDetailsPage() {
 
   return (
     <div className="space-y-6">
-      <div>
+      <div className="bg-gradient-to-r from-primary/5 to-primary/10 p-6 rounded-lg border border-primary/20">
         <Button variant="outline" size="sm" asChild className="mb-4">
           <Link href="/dashboard/supplier-orders/accepted">
             <ArrowLeft className="mr-2 h-4 w-4" />
@@ -241,164 +245,358 @@ export default function SubOrderDetailsPage() {
         </Button>
         <div className="flex items-center gap-3">
           <div className="flex-1">
-            <p className="text-sm uppercase tracking-[0.3em] text-primary">
+            <p className="text-sm uppercase tracking-[0.3em] text-primary font-semibold">
               SubOrder #{subOrder.id.slice(0, 8)}
             </p>
-            <h1 className="text-3xl font-semibold">
-              SubOrder للطلب: {subOrder.order?.orderNumber || subOrder.orderId}
+            <h1 className="text-3xl font-bold text-gray-900">
+              طلب رقم: {subOrder.order?.orderNumber || subOrder.orderId}
             </h1>
+            <p className="text-sm text-muted-foreground mt-1">
+              تم الإنشاء في {new Date(subOrder.createdAt).toLocaleDateString("ar-EG", {
+                year: "numeric",
+                month: "long",
+                day: "numeric",
+              })}
+            </p>
           </div>
-          <Badge className={statusColors[subOrder.status]}>
+          <Badge className={`${statusColors[subOrder.status]} text-white px-4 py-2 text-base`}>
             {statusLabels[subOrder.status] || subOrder.status}
           </Badge>
         </div>
       </div>
 
       <div className="grid gap-4 md:grid-cols-2">
-        <Card>
+        <Card className="border-t-4 border-t-green-500">
           <CardHeader>
-            <CardTitle>معلومات SubOrder</CardTitle>
+            <CardTitle className="flex items-center gap-2">
+              <DollarSign className="h-5 w-5" />
+              التفاصيل المالية
+            </CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
-            <div className="flex items-center gap-2">
-              <DollarSign className="h-4 w-4 text-muted-foreground" />
-              <div>
-                <p className="text-sm font-medium">المبلغ الإجمالي</p>
-                <p className="text-2xl font-bold text-primary">
-                  {new Intl.NumberFormat("ar-EG", {
-                    style: "currency",
-                    currency: "EGP",
-                  }).format(subOrder.total)}
-                </p>
+            <div className="space-y-3">
+              <div className="flex items-center gap-2">
+                <DollarSign className="h-4 w-4 text-muted-foreground" />
+                <div className="flex-1">
+                  <p className="text-sm font-medium">الإجمالي (Total)</p>
+                  <p className="text-xl font-bold">
+                    {new Intl.NumberFormat("ar-EG", {
+                      style: "currency",
+                      currency: "EGP",
+                    }).format(subOrder.total)}
+                  </p>
+                </div>
+              </div>
+
+              {subOrder.depositShare > 0 && (
+                <div className="flex items-center gap-2 pl-6">
+                  <div className="flex-1">
+                    <p className="text-sm font-medium text-orange-600">العربون المدفوع (Deposit)</p>
+                    <p className="text-lg font-semibold text-orange-600">
+                      - {new Intl.NumberFormat("ar-EG", {
+                        style: "currency",
+                        currency: "EGP",
+                      }).format(subOrder.depositShare || 0)}
+                    </p>
+                  </div>
+                </div>
+              )}
+
+              <div className="flex items-center gap-2 pl-6 pt-2 border-t">
+                <div className="flex-1">
+                  <p className="text-sm font-medium text-green-600">المبلغ المستحق (Net)</p>
+                  <p className="text-2xl font-bold text-green-600">
+                    {new Intl.NumberFormat("ar-EG", {
+                      style: "currency",
+                      currency: "EGP",
+                    }).format(subOrder.total - (subOrder.depositShare || 0))}
+                  </p>
+                  <p className="text-xs text-muted-foreground mt-1">
+                    المبلغ الذي سيتم استلامه من العميل
+                  </p>
+                </div>
               </div>
             </div>
 
-            {subOrder.acceptedAt && (
-              <div>
-                <p className="text-sm font-medium">تاريخ القبول</p>
-                <p className="text-sm text-muted-foreground">
-                  {new Date(subOrder.acceptedAt).toLocaleDateString("ar-EG", {
-                    year: "numeric",
-                    month: "long",
-                    day: "numeric",
-                    hour: "2-digit",
-                    minute: "2-digit",
-                  })}
-                </p>
-              </div>
-            )}
+            <div className="border-t pt-4 mt-4">
+              <p className="text-sm font-medium mb-3 text-muted-foreground">التواريخ المهمة</p>
+              <div className="space-y-3">
+                {subOrder.acceptedAt && (
+                  <div className="flex items-center gap-2 text-sm">
+                    <CheckCircle className="h-4 w-4 text-green-600" />
+                    <div className="flex-1">
+                      <span className="font-medium">تاريخ القبول:</span>
+                      <span className="text-muted-foreground mr-2">
+                        {new Date(subOrder.acceptedAt).toLocaleDateString("ar-EG", {
+                          year: "numeric",
+                          month: "short",
+                          day: "numeric",
+                          hour: "2-digit",
+                          minute: "2-digit",
+                        })}
+                      </span>
+                    </div>
+                  </div>
+                )}
 
-            {subOrder.shippedAt && (
-              <div>
-                <p className="text-sm font-medium">تاريخ الشحن</p>
-                <p className="text-sm text-muted-foreground">
-                  {new Date(subOrder.shippedAt).toLocaleDateString("ar-EG", {
-                    year: "numeric",
-                    month: "long",
-                    day: "numeric",
-                    hour: "2-digit",
-                    minute: "2-digit",
-                  })}
-                </p>
-              </div>
-            )}
+                {subOrder.shippedAt && (
+                  <div className="flex items-center gap-2 text-sm">
+                    <Truck className="h-4 w-4 text-blue-600" />
+                    <div className="flex-1">
+                      <span className="font-medium">تاريخ الشحن:</span>
+                      <span className="text-muted-foreground mr-2">
+                        {new Date(subOrder.shippedAt).toLocaleDateString("ar-EG", {
+                          year: "numeric",
+                          month: "short",
+                          day: "numeric",
+                          hour: "2-digit",
+                          minute: "2-digit",
+                        })}
+                      </span>
+                    </div>
+                  </div>
+                )}
 
-            {subOrder.deliveredAt && (
-              <div>
-                <p className="text-sm font-medium">تاريخ التوصيل</p>
-                <p className="text-sm text-muted-foreground">
-                  {new Date(subOrder.deliveredAt).toLocaleDateString("ar-EG", {
-                    year: "numeric",
-                    month: "long",
-                    day: "numeric",
-                    hour: "2-digit",
-                    minute: "2-digit",
-                  })}
-                </p>
-              </div>
-            )}
+                {subOrder.deliveredAt && (
+                  <div className="flex items-center gap-2 text-sm">
+                    <Package className="h-4 w-4 text-purple-600" />
+                    <div className="flex-1">
+                      <span className="font-medium">تاريخ التوصيل:</span>
+                      <span className="text-muted-foreground mr-2">
+                        {new Date(subOrder.deliveredAt).toLocaleDateString("ar-EG", {
+                          year: "numeric",
+                          month: "short",
+                          day: "numeric",
+                          hour: "2-digit",
+                          minute: "2-digit",
+                        })}
+                      </span>
+                    </div>
+                  </div>
+                )}
 
-            {subOrder.cashReceivedAt && (
-              <div>
-                <p className="text-sm font-medium">تاريخ استلام النقدية</p>
-                <p className="text-sm text-muted-foreground">
-                  {new Date(subOrder.cashReceivedAt).toLocaleDateString("ar-EG", {
-                    year: "numeric",
-                    month: "long",
-                    day: "numeric",
-                    hour: "2-digit",
-                    minute: "2-digit",
-                  })}
-                </p>
+                {subOrder.cashReceivedAt && (
+                  <div className="flex items-center gap-2 text-sm">
+                    <DollarSign className="h-4 w-4 text-green-600" />
+                    <div className="flex-1">
+                      <span className="font-medium">تاريخ استلام النقدية:</span>
+                      <span className="text-muted-foreground mr-2">
+                        {new Date(subOrder.cashReceivedAt).toLocaleDateString("ar-EG", {
+                          year: "numeric",
+                          month: "short",
+                          day: "numeric",
+                          hour: "2-digit",
+                          minute: "2-digit",
+                        })}
+                      </span>
+                    </div>
+                  </div>
+                )}
               </div>
-            )}
+            </div>
           </CardContent>
         </Card>
 
         <Card>
           <CardHeader>
-            <CardTitle>معلومات العميل</CardTitle>
+            <CardTitle className="flex items-center gap-2">
+              <User className="h-5 w-5" />
+              معلومات العميل
+            </CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
-            <div className="flex items-center gap-2">
-              <User className="h-4 w-4 text-muted-foreground" />
-              <div>
-                <p className="text-sm font-medium">
-                  {subOrder.order?.user?.name || "عميل"}
-                </p>
-                <p className="text-sm text-muted-foreground">
-                  {subOrder.order?.user?.email || "غير متاح"}
+            {/* Customer Name */}
+            <div className="flex items-start gap-3 p-3 bg-muted/50 rounded-lg">
+              <User className="h-5 w-5 text-primary mt-0.5" />
+              <div className="flex-1">
+                <p className="text-xs text-muted-foreground mb-1">اسم العميل</p>
+                <p className="font-medium text-base">
+                  {subOrder.order?.user?.name || "غير متوفر"}
                 </p>
               </div>
+            </div>
+
+            {/* Phone Number */}
+            <div className="flex items-start gap-3 p-3 bg-muted/50 rounded-lg">
+              <Phone className="h-5 w-5 text-green-600 mt-0.5" />
+              <div className="flex-1">
+                <p className="text-xs text-muted-foreground mb-1">رقم الهاتف</p>
+                <p className="font-medium text-base direction-ltr text-right">
+                  {subOrder.order?.user?.phone || "غير متوفر"}
+                </p>
+                {subOrder.order?.user?.phone && (
+                  <a 
+                    href={`tel:${subOrder.order?.user?.phone}`}
+                    className="text-xs text-green-600 hover:underline mt-1 inline-block"
+                  >
+                    اتصال مباشر
+                  </a>
+                )}
+              </div>
+            </div>
+
+            {/* Email */}
+            <div className="flex items-start gap-3 p-3 bg-muted/50 rounded-lg">
+              <Mail className="h-5 w-5 text-blue-600 mt-0.5" />
+              <div className="flex-1">
+                <p className="text-xs text-muted-foreground mb-1">البريد الإلكتروني</p>
+                <p className="font-medium text-sm break-all">
+                  {subOrder.order?.user?.email || "غير متوفر"}
+                </p>
+                {subOrder.order?.user?.email && (
+                  <a 
+                    href={`mailto:${subOrder.order?.user?.email}`}
+                    className="text-xs text-blue-600 hover:underline mt-1 inline-block"
+                  >
+                    إرسال بريد إلكتروني
+                  </a>
+                )}
+              </div>
+            </div>
+
+            {/* Shipping Address */}
+            {subOrder.order?.shippingAddress && formatAddress(subOrder.order?.shippingAddress) && (
+              <div className="flex items-start gap-3 p-3 bg-muted/50 rounded-lg border-r-4 border-orange-500">
+                <MapPin className="h-5 w-5 text-orange-600 mt-0.5" />
+                <div className="flex-1">
+                  <p className="text-xs text-muted-foreground mb-1">عنوان التوصيل</p>
+                  <p className="font-medium text-sm leading-relaxed">
+                    {formatAddress(subOrder.order?.shippingAddress)}
+                  </p>
+                  <a 
+                    href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(formatAddress(subOrder.order?.shippingAddress))}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-xs text-orange-600 hover:underline mt-2 inline-flex items-center gap-1"
+                  >
+                    <MapPin className="h-3 w-3" />
+                    فتح في الخرائط
+                  </a>
+                </div>
+              </div>
+            )}
+
+            {/* Billing Address (if different) */}
+            {subOrder.order?.billingAddress && formatAddress(subOrder.order?.billingAddress) && 
+             formatAddress(subOrder.order?.billingAddress) !== formatAddress(subOrder.order?.shippingAddress) && (
+              <div className="flex items-start gap-3 p-3 bg-muted/50 rounded-lg">
+                <Home className="h-5 w-5 text-purple-600 mt-0.5" />
+                <div className="flex-1">
+                  <p className="text-xs text-muted-foreground mb-1">عنوان الفوترة</p>
+                  <p className="font-medium text-sm leading-relaxed">
+                    {formatAddress(subOrder.order?.billingAddress)}
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {/* Order Notes */}
+            {subOrder.order?.notes && (
+              <div className="flex items-start gap-3 p-3 bg-yellow-50 border border-yellow-200 rounded-lg">
+                <StickyNote className="h-5 w-5 text-yellow-600 mt-0.5" />
+                <div className="flex-1">
+                  <p className="text-xs text-muted-foreground mb-1">ملاحظات العميل</p>
+                  <p className="text-sm leading-relaxed text-yellow-900">
+                    {subOrder.order?.notes}
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {/* Payment Method */}
+            <div className="flex items-center justify-between p-3 bg-muted/50 rounded-lg">
+              <div className="flex items-center gap-2">
+                <DollarSign className="h-5 w-5 text-muted-foreground" />
+                <span className="text-sm text-muted-foreground">طريقة الدفع</span>
+              </div>
+              <span className="font-medium">
+                {subOrder.order?.paymentMethod === "CASH_ON_DELIVERY" ? "الدفع عند الاستلام" : "دفع إلكتروني"}
+              </span>
             </div>
           </CardContent>
         </Card>
       </div>
 
-      <Card>
+      <Card className="border-t-4 border-t-blue-500">
         <CardHeader>
-          <CardTitle>المنتجات</CardTitle>
+          <CardTitle className="flex items-center gap-2">
+            <Package className="h-5 w-5" />
+            المنتجات المطلوبة
+          </CardTitle>
         </CardHeader>
         <CardContent>
           {subOrder.subOrderItems && subOrder.subOrderItems.length > 0 ? (
-            <div className="space-y-4">
+            <div className="space-y-3">
               {subOrder.subOrderItems.map((soi: any, index: number) => (
                 <div
                   key={soi.id || index}
-                  className="flex items-center justify-between border-b pb-4 last:border-0"
+                  className="flex items-start gap-4 p-4 bg-muted/30 rounded-lg border border-muted hover:border-primary/30 transition-colors"
                 >
-                  <div className="flex-1">
-                    <p className="font-medium">
+                  <div className="flex-shrink-0 w-12 h-12 bg-primary/10 rounded-lg flex items-center justify-center">
+                    <Package className="h-6 w-6 text-primary" />
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <p className="font-semibold text-base mb-1">
                       {soi.orderItem?.item?.name ||
                         soi.orderItem?.item?.nameAr ||
                         "منتج غير معروف"}
                     </p>
-                    <p className="text-sm text-muted-foreground">
-                      الكمية: {soi.orderItem?.quantity || 0}
-                    </p>
+                    {soi.orderItem?.item?.sku && (
+                      <p className="text-xs text-muted-foreground mb-2">
+                        رمز المنتج: {soi.orderItem?.item?.sku}
+                      </p>
+                    )}
+                    <div className="flex items-center gap-4 text-sm">
+                      <div className="flex items-center gap-1">
+                        <span className="text-muted-foreground">الكمية:</span>
+                        <span className="font-semibold text-primary">
+                          {soi.orderItem?.quantity || 0}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-1">
+                        <span className="text-muted-foreground">سعر الوحدة:</span>
+                        <span className="font-medium">
+                          {new Intl.NumberFormat("ar-EG", {
+                            style: "currency",
+                            currency: "EGP",
+                          }).format(soi.orderItem?.price || 0)}
+                        </span>
+                      </div>
+                    </div>
                   </div>
-                  <div className="text-right">
-                    <p className="font-medium">
+                  <div className="text-right flex-shrink-0">
+                    <p className="text-xs text-muted-foreground mb-1">الإجمالي</p>
+                    <p className="text-lg font-bold text-primary">
                       {new Intl.NumberFormat("ar-EG", {
                         style: "currency",
                         currency: "EGP",
-                      }).format(soi.orderItem?.price || 0)}
-                    </p>
-                    <p className="text-sm text-muted-foreground">
-                      المجموع:{" "}
-                      {new Intl.NumberFormat("ar-EG", {
-                        style: "currency",
-                        currency: "EGP",
-                      }).format((soi.orderItem?.price || 0) * (soi.orderItem?.quantity || 0))}
+                      }).format(
+                        (soi.orderItem?.price || 0) *
+                          (soi.orderItem?.quantity || 0)
+                      )}
                     </p>
                   </div>
                 </div>
               ))}
+              
+              {/* Total Summary */}
+              <div className="mt-4 pt-4 border-t-2 border-primary/20">
+                <div className="flex justify-between items-center p-4 bg-primary/5 rounded-lg">
+                  <span className="text-lg font-semibold">إجمالي المنتجات</span>
+                  <span className="text-2xl font-bold text-primary">
+                    {new Intl.NumberFormat("ar-EG", {
+                      style: "currency",
+                      currency: "EGP",
+                    }).format(subOrder.total)}
+                  </span>
+                </div>
+              </div>
             </div>
           ) : (
-            <p className="text-center text-muted-foreground py-8">
-              لا توجد منتجات
-            </p>
+            <div className="text-center py-12">
+              <Package className="h-16 w-16 text-muted-foreground/30 mx-auto mb-4" />
+              <p className="text-muted-foreground text-lg">لا توجد منتجات</p>
+            </div>
           )}
         </CardContent>
       </Card>
@@ -434,7 +632,7 @@ export default function SubOrderDetailsPage() {
               )}
 
               <Button
-                onClick={() => handlePrintInvoice('client')}
+                onClick={handlePrintOrderDetails}
                 disabled={generatingInvoice}
                 variant="outline"
                 className="flex items-center gap-2"
@@ -442,23 +640,9 @@ export default function SubOrderDetailsPage() {
                 {generatingInvoice ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
                 ) : (
-                  <Receipt className="h-4 w-4" />
+                  <Printer className="h-4 w-4" />
                 )}
-                طباعة فاتورة العميل
-              </Button>
-
-              <Button
-                onClick={() => handlePrintInvoice('supplier')}
-                disabled={generatingInvoice}
-                variant="outline"
-                className="flex items-center gap-2"
-              >
-                {generatingInvoice ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  <Receipt className="h-4 w-4" />
-                )}
-                طباعة فاتورة المورد
+                طباعة تفاصيل الطلب
               </Button>
 
               <Button
@@ -519,15 +703,44 @@ export default function SubOrderDetailsPage() {
         <DialogContent>
           <DialogHeader>
             <DialogTitle>تأكيد استلام النقدية</DialogTitle>
-            <DialogDescription>
-              هل أنت متأكد من تأكيد استلام النقدية بقيمة{" "}
-              <strong>
-                {new Intl.NumberFormat("ar-EG", {
-                  style: "currency",
-                  currency: "EGP",
-                }).format(subOrder.total)}
-              </strong>
-              ؟
+            <DialogDescription className="space-y-2">
+              <div>
+                هل أنت متأكد من تأكيد استلام النقدية من العميل؟
+              </div>
+              <div className="bg-muted p-3 rounded-md space-y-1 text-right">
+                <div className="flex justify-between">
+                  <span>الإجمالي:</span>
+                  <strong>
+                    {new Intl.NumberFormat("ar-EG", {
+                      style: "currency",
+                      currency: "EGP",
+                    }).format(subOrder.total)}
+                  </strong>
+                </div>
+                {subOrder.depositShare > 0 && (
+                  <div className="flex justify-between text-orange-600">
+                    <span>العربون المدفوع:</span>
+                    <strong>
+                      - {new Intl.NumberFormat("ar-EG", {
+                        style: "currency",
+                        currency: "EGP",
+                      }).format(subOrder.depositShare)}
+                    </strong>
+                  </div>
+                )}
+                <div className="flex justify-between text-green-600 text-lg font-bold pt-2 border-t">
+                  <span>المبلغ المستحق:</span>
+                  <span>
+                    {new Intl.NumberFormat("ar-EG", {
+                      style: "currency",
+                      currency: "EGP",
+                    }).format(subOrder.total - (subOrder.depositShare || 0))}
+                  </span>
+                </div>
+              </div>
+              <div className="text-sm text-muted-foreground">
+                سيتم إنشاء سجلين للدفع: دخول للمنصة ثم خروج للتاجر
+              </div>
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>

@@ -1,6 +1,7 @@
 import { Module, forwardRef } from "@nestjs/common";
 import { SubOrdersService } from "./sub-orders.service";
 import { SubOrdersController } from "./sub-orders.controller";
+import { OrderDetailsService } from "./order-details.service";
 import { PrismaModule } from "../prisma/prisma.module";
 import { NotificationsModule } from "../notifications/notifications.module";
 import { ActivityLogsModule } from "../activity-logs/activity-logs.module";
@@ -16,7 +17,7 @@ import { DeliveryNotesModule } from "../delivery-notes/delivery-notes.module";
     DeliveryNotesModule,
   ],
   controllers: [SubOrdersController],
-  providers: [SubOrdersService],
+  providers: [SubOrdersService, OrderDetailsService],
   exports: [SubOrdersService],
 })
 export class SubOrdersModule {}

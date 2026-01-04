@@ -380,6 +380,9 @@ export class FinancialTransferService {
       },
     });
 
+    // Note: Financial transfers don't create Payment records as they are not order-related
+    // They have their own FinancialTransfer tracking and create ledger entries directly
+    
     // Step 2: Create ledger entries based on direction
     if (transfer.direction === "PAYOUT") {
       // Platform → Trader: OUT from platform
@@ -387,7 +390,7 @@ export class FinancialTransferService {
         platformUserId: transfer.fromUserId,
         traderUserId: transfer.toUserId,
         traderId: transfer.traderId || undefined,
-        paymentId: undefined,
+        paymentId: undefined, // Financial transfers don't have payment records
         amount: transfer.amount,
         payoutMethod: `TRANSFER_${transfer.method}`,
         financialTransferId: transferId, // Link to transfer
@@ -398,7 +401,7 @@ export class FinancialTransferService {
         platformUserId: transfer.toUserId,
         traderUserId: transfer.fromUserId,
         traderId: transfer.traderId || undefined,
-        paymentId: undefined,
+        paymentId: undefined, // Financial transfers don't have payment records
         amount: transfer.amount,
         description: `PAYIN transfer confirmed: ${transfer.referenceNote || ""}`,
         financialTransferId: transferId, // Link both entries to transfer

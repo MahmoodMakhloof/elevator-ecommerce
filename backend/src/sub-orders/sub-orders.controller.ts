@@ -13,6 +13,7 @@ import {
 } from "@nestjs/common";
 import { ApiTags, ApiOperation, ApiBearerAuth, ApiResponse } from "@nestjs/swagger";
 import { SubOrdersService } from "./sub-orders.service";
+import { OrderDetailsService } from "./order-details.service";
 import { AssignSubOrderDto } from "./dto/assign-suborder.dto";
 import { RejectSubOrderDto } from "./dto/reject-suborder.dto";
 import { UpdateSubOrderStatusDto } from "./dto/update-suborder-status.dto";
@@ -33,7 +34,8 @@ export class SubOrdersController {
     private readonly subOrdersService: SubOrdersService,
     private readonly prisma: PrismaService,
     private readonly invoiceService: InvoiceService,
-    private readonly deliveryNotesService: DeliveryNotesService
+    private readonly deliveryNotesService: DeliveryNotesService,
+    private readonly orderDetailsService: OrderDetailsService
   ) {}
 
   @Get("trader/accepted")
@@ -226,37 +228,6 @@ export class SubOrdersController {
     return this.invoiceService.getSubOrderInvoice(id, invoiceType);
   }
 
-  @Post(":id/invoice/generate")
-  @Roles("TRADER")
-  @ApiOperation({ summary: "Generate invoice for SubOrder (trader only)" })
-  @ApiResponse({ status: 200, description: "Invoice generated successfully" })
-  async generateSubOrderInvoice(
-    @Param("id", ParseUUIDPipe) id: string,
-    @CurrentUser() user: any
-  ) {
-    const trader = await this.prisma.traderProfile.findUnique({
-      where: { userId: user.id },
-    });
-
-    if (!trader) {
-      throw new NotFoundException("Trader profile not found");
-    }
-
-    // Validate trader owns the SubOrder
-    const subOrder = await this.prisma.subOrder.findUnique({
-      where: { id },
-    });
-
-    if (!subOrder || subOrder.traderId !== trader.id) {
-      throw new NotFoundException("SubOrder not found or access denied");
-    }
-
-    return this.invoiceService.createSubOrderInvoice({
-      subOrderId: id,
-      traderId: trader.id,
-    });
-  }
-
   @Post(":id/confirm-cash-payment")
   @Roles("TRADER")
   @ApiOperation({ summary: "Confirm cash payment for SubOrder (trader only)" })
@@ -361,6 +332,34 @@ export class SubOrdersController {
     }
 
     return this.deliveryNotesService.createDeliveryNote(id, trader.id);
+  }
+
+  @Get(":id/order-details-html")
+  @Roles("TRADER", "ADMIN")
+  @ApiOperation({ summary: "Get order details HTML for printing (simple, no pricing)" })
+  @ApiResponse({ status: 200, description: "Order details HTML retrieved successfully" })
+  async getOrderDetailsHTML(
+    @Param("id", ParseUUIDPipe) id: string,
+    @CurrentUser() user: any
+  ) {
+    // Validate trader owns the SubOrder
+    if (user.role === "TRADER") {
+      const trader = await this.prisma.traderProfile.findUnique({
+        where: { userId: user.id },
+      });
+      if (!trader) {
+        throw new NotFoundException("Trader profile not found");
+      }
+      const subOrder = await this.prisma.subOrder.findUnique({
+        where: { id },
+      });
+      if (!subOrder || subOrder.traderId !== trader.id) {
+        throw new NotFoundException("SubOrder not found or access denied");
+      }
+    }
+
+    const html = await this.orderDetailsService.generateOrderDetailsHTML(id);
+    return { html };
   }
 }
 

@@ -505,8 +505,8 @@ class ApiClient {
   }
 
   async generateSubOrderInvoice(subOrderId: string) {
-    const response = await this.client.post(`/sub-orders/${subOrderId}/invoice/generate`);
-    return response.data;
+    // DEPRECATED: Manual invoice generation removed - invoices are auto-created on payment
+    throw new Error("Manual invoice generation is no longer supported. Invoices are automatically created on payment confirmation.");
   }
 
   async getSubOrderDeliveryNote(subOrderId: string) {
@@ -522,6 +522,11 @@ class ApiClient {
   async generateSubOrderDeliveryNote(subOrderId: string) {
     const response = await this.client.post(`/sub-orders/${subOrderId}/delivery-note/generate`);
     return response.data;
+  }
+
+  async getSubOrderDetailsHTML(subOrderId: string) {
+    const response = await this.client.get(`/sub-orders/${subOrderId}/order-details-html`);
+    return response.data.html || response.data;
   }
 
   async confirmCashPaymentForSubOrder(subOrderId: string) {

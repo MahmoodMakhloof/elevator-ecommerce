@@ -1847,56 +1847,77 @@ export class SubOrdersService {
     const depositShare =
       storedDepositShare && storedDepositShare > 0 ? storedDepositShare : computedDepositShare;
 
-    // Calculate amount: deduct proportional deposit share when applicable
-    let amount = subOrder.total;
+    // Calculate net amount: deduct proportional deposit share when applicable
+    let netAmount = subOrder.total;
     if (depositShare > 0) {
-      amount = Math.max(0, subOrder.total - depositShare);
+      netAmount = Math.max(0, subOrder.total - depositShare);
       this.logger.log(
-        `Deposit share ${depositShare} EGP deducted from SubOrder ${subOrderId} payment. Original total: ${subOrder.total}, Amount after deposit: ${amount}`
+        `Deposit share ${depositShare} EGP deducted from SubOrder ${subOrderId}. Total: ${subOrder.total}, Deposit: ${depositShare}, Net: ${netAmount}`
       );
     }
-    const cashAmount = amount;
 
-    // Create payment for the order (payment is at order level)
-    const payment = await this.prisma.payment.create({
+    // Create TWO payment records to track money flow through platform:
+    // 1. Client → Platform (INCOMING)
+    const paymentFromClient = await this.prisma.payment.create({
       data: {
         orderId: subOrder.orderId,
-        userId: subOrder.order.userId,
-        amount,
+        userId: subOrder.order.userId, // Client user
+        amount: netAmount,
         currency: "EGP",
         paymentMethod: "CASH_ON_DELIVERY",
-        paymentType: "REMAINING", // Always REMAINING for SubOrder cash payments
+        paymentType: "REMAINING",
         status: "COMPLETED",
         paidAt: new Date(),
         completedAt: new Date(),
-        idempotencyKey: `suborder-cash-${subOrderId}-${Date.now()}`,
-        notes: `Cash payment confirmed for SubOrder ${subOrderId} by trader`,
+        idempotencyKey: `suborder-cash-client-${subOrderId}-${Date.now()}`,
+        notes: `Cash received from client for SubOrder ${subOrderId} (Net: ${netAmount} EGP, Total: ${subOrder.total} EGP, Deposit: ${depositShare} EGP)`,
       },
     });
+
+    // 2. Platform → Trader (OUTGOING - to be paid out)
+    const paymentToTrader = await this.prisma.payment.create({
+      data: {
+        orderId: subOrder.orderId,
+        userId: subOrder.trader?.user?.id || subOrder.order.userId, // Trader user
+        amount: netAmount,
+        currency: "EGP",
+        paymentMethod: "CASH_ON_DELIVERY",
+        paymentType: "FULL", // Full payout to trader
+        status: "COMPLETED",
+        paidAt: new Date(),
+        completedAt: new Date(),
+        idempotencyKey: `suborder-cash-trader-${subOrderId}-${Date.now()}`,
+        notes: `Cash payout to trader for SubOrder ${subOrderId} (Net: ${netAmount} EGP) - to be settled`,
+      },
+    });
+
+    this.logger.log(
+      `Created 2 payment records for SubOrder ${subOrderId}: Client→Platform (${paymentFromClient.id}) and Platform→Trader (${paymentToTrader.id}) - ${netAmount} EGP each`
+    );
 
     // Generate invoice for SubOrder (before status update)
     try {
       await this.invoiceService.createSubOrderInvoice({
         subOrderId,
         traderId,
-        paymentId: payment.id,
+        paymentId: paymentFromClient.id, // Use client payment for invoice
       });
     } catch (error) {
       this.logger.error(`Failed to generate invoice for SubOrder ${subOrderId}:`, error);
     }
 
-    // Log PAYMENT_RECEIVED for the cash amount collected by trader (platform money)
+    // Log PAYMENT_RECEIVED for the net amount collected from client
     try {
       await this.ledgerService.logPaymentReceived({
         payerUserId: subOrder.order.userId,
         collectorUserId: subOrder.trader?.user?.id,
         orderId: subOrder.orderId,
-        paymentId: payment.id,
-        amount: cashAmount,
-        description: `Cash payment received for SubOrder ${subOrderId} (cash: ${cashAmount} EGP, total: ${subOrder.total} EGP)`,
+        paymentId: paymentFromClient.id,
+        amount: netAmount,
+        description: `Cash received from client for SubOrder ${subOrderId} (Net: ${netAmount} EGP, Total: ${subOrder.total} EGP, Deposit: ${depositShare} EGP)`,
       });
       this.logger.log(
-        `Payment received logged in ledger: ${cashAmount} EGP for SubOrder ${subOrderId}`
+        `Payment received logged in ledger: ${netAmount} EGP for SubOrder ${subOrderId}`
       );
     } catch (paymentError) {
       this.logger.error(
@@ -1996,11 +2017,15 @@ export class SubOrdersService {
     }
 
     this.logger.log(
-      `Cash payment confirmed for SubOrder ${subOrderId}: ${amount} EGP by trader ${traderId}`
+      `Cash payment confirmed for SubOrder ${subOrderId}: ${netAmount} EGP by trader ${traderId}`
     );
 
     return {
-      payment,
+      paymentFromClient,
+      paymentToTrader,
+      netAmount,
+      depositShare,
+      total: subOrder.total,
       subOrder: await this.prisma.subOrder.findUnique({
         where: { id: subOrderId },
         include: {
