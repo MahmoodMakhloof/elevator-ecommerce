@@ -1438,14 +1438,15 @@ export class SubOrdersService {
           
           // Import TraderPayoutService dynamically to avoid circular dependency
           const { TraderPayoutService: TraderPayoutServiceClass } = await import("../payments/trader-payout.service");
-          const traderPayoutService = new TraderPayoutServiceClass(
+          const financialService = await import("../payments/financial.service").then(m => new m.FinancialService(this.prisma));
+          const financialTransferService = await import("../payments/financial-transfer.service").then(m => new m.FinancialTransferService(
             this.prisma,
-            await import("../payments/financial.service").then(m => new m.FinancialService(this.prisma)),
-            await import("../payments/financial-transfer.service").then(m => new m.FinancialTransferService(
-              this.prisma,
-              this.ledgerService,
-              this.invoiceService
-            ))
+            this.ledgerService,
+            this.invoiceService
+          ));
+          const traderPayoutService = new TraderPayoutServiceClass(
+            financialService,
+            financialTransferService
           );
 
           // Note: We don't auto-initiate settlement here to avoid creating too many transfers

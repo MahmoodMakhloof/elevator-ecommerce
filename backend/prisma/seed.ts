@@ -1463,6 +1463,11 @@ Consider long-term maintenance costs when choosing an elevator system.
   console.log("   Trader 1: trader1@elevatorparts.com / trader123");
   console.log("   Trader 2: trader2@elevatorparts.com / trader123");
   console.log("   Customer: customer@elevatorparts.com / customer123");
+  
+  console.log("\n📦 Sample Item IDs (for testing orders):");
+  for (let i = 0; i < Math.min(5, createdItems.length); i++) {
+    console.log(`   ${i + 1}. ${createdItems[i].name} (${createdItems[i].sku}): ${createdItems[i].id}`);
+  }
   console.log("\n");
 }
 

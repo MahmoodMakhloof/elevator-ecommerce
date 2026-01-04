@@ -1886,31 +1886,6 @@ export class InvoiceService {
   }
 
   /**
-   * Generate commission invoice number (format: COMM-2025-000001)
-   */
-  private async generateCommissionInvoiceNumber(): Promise<string> {
-    const currentYear = new Date().getFullYear();
-    const prefix = `COMM-${currentYear}-`;
-
-    // Get last commission invoice of current year
-    const lastInvoice = await this.prisma.invoice.findFirst({
-      where: {
-        invoiceNumber: { startsWith: prefix },
-        invoiceType: "TRADER_COMMISSION",
-      },
-      orderBy: { createdAt: "desc" },
-    });
-
-    let sequence = 1;
-    if (lastInvoice) {
-      const lastSequence = parseInt(lastInvoice.invoiceNumber.split("-")[2]);
-      sequence = lastSequence + 1;
-    }
-
-    return `${prefix}${sequence.toString().padStart(6, "0")}`;
-  }
-
-  /**
    * Create invoice for payout (handles both directions)
    */
   async createPayoutInvoiceForDirection(params: {
