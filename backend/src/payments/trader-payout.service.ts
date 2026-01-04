@@ -306,5 +306,106 @@ export class TraderPayoutService {
 
     return transfer;
   }
+
+  /**
+   * SETTLEMENT ORCHESTRATOR
+   * Initiates settlement based on trader balance (following workflow diagram)
+   * - If balance > 0: Trader owes platform → Create PAYIN transfer (admin confirms)
+   * - If balance < 0: Platform owes trader → Create PAYOUT transfer (trader confirms)
+   * - If balance === 0: No settlement needed
+   */
+  async initiateSettlement(params: {
+    traderId: string;
+    notes?: string;
+    initiatedBy: string;
+    attachmentUrl?: string;
+  }): Promise<{
+    settlementNeeded: boolean;
+    direction?: "PAYIN" | "PAYOUT";
+    transfer?: any;
+    balance: {
+      payable: number;
+      receivable: number;
+      netBalance: number;
+    };
+    message: string;
+  }> {
+    const { traderId, notes, initiatedBy, attachmentUrl } = params;
+
+    this.logger.log(`[WORKFLOW - SETTLEMENT] Starting settlement for trader ${traderId}`);
+
+    // Step 1: Calculate trader balance from last settlement
+    const balance = await this.calculateTraderBalance(traderId);
+
+    this.logger.log(
+      `[WORKFLOW - SETTLEMENT] Trader ${traderId} balance calculated | Payable (ليه): ${balance.payable} EGP | Receivable (عليه): ${balance.receivable} EGP | Net Balance: ${balance.netBalance} EGP`
+    );
+
+    // Step 2: Decision tree based on balance
+    if (Math.abs(balance.netBalance) < 0.01) {
+      // Balance is essentially zero (within 1 cent)
+      this.logger.log(`[WORKFLOW - SETTLEMENT] No settlement needed for trader ${traderId} (balance ≈ 0)`);
+      return {
+        settlementNeeded: false,
+        balance,
+        message: "No settlement needed - balance is zero",
+      };
+    }
+
+    let transfer: any;
+    let direction: "PAYIN" | "PAYOUT";
+
+    if (balance.netBalance > 0) {
+      // Trader balance > 0: Platform owes trader → Create PAYOUT transfer
+      direction = "PAYOUT";
+      this.logger.log(
+        `[WORKFLOW - SETTLEMENT] Platform owes trader ${traderId}: ${balance.netBalance} EGP → Creating PAYOUT transfer (trader must confirm)`
+      );
+
+      transfer = await this.financialTransferService.createPayoutTransfer({
+        traderId,
+        amount: balance.netBalance,
+        currency: "EGP",
+        method: "CASH",
+        referenceNote: notes || `Settlement payout for trader (Balance: ${balance.netBalance} EGP)`,
+        attachmentUrl,
+        initiatedByUserId: initiatedBy,
+      });
+
+      this.logger.log(
+        `[WORKFLOW - SETTLEMENT] PAYOUT transfer created: ${transfer.id} | Amount: ${balance.netBalance} EGP | Status: PENDING_CONFIRMATION (awaiting trader confirmation)`
+      );
+    } else {
+      // Trader balance < 0: Trader owes platform → Create PAYIN transfer
+      direction = "PAYIN";
+      const amountOwed = Math.abs(balance.netBalance);
+
+      this.logger.log(
+        `[WORKFLOW - SETTLEMENT] Trader ${traderId} owes platform: ${amountOwed} EGP → Creating PAYIN transfer (admin must confirm)`
+      );
+
+      transfer = await this.financialTransferService.createPayinTransfer({
+        traderId,
+        amount: amountOwed,
+        currency: "EGP",
+        method: "CASH",
+        referenceNote: notes || `Settlement payment from trader (Balance: ${amountOwed} EGP)`,
+        attachmentUrl,
+        initiatedByUserId: initiatedBy,
+      });
+
+      this.logger.log(
+        `[WORKFLOW - SETTLEMENT] PAYIN transfer created: ${transfer.id} | Amount: ${amountOwed} EGP | Status: PENDING_CONFIRMATION (awaiting admin confirmation)`
+      );
+    }
+
+    return {
+      settlementNeeded: true,
+      direction,
+      transfer,
+      balance,
+      message: `Settlement initiated: ${direction} transfer created for ${Math.abs(balance.netBalance)} EGP`,
+    };
+  }
 }
 

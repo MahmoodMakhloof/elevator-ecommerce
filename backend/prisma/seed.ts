@@ -29,7 +29,7 @@ async function main() {
 
   // Trader 1
   const trader1Password = await bcrypt.hash("trader123", 10);
-  const trader1 = await prisma.user.upsert({
+  let trader1 = await prisma.user.upsert({
     where: { email: "trader1@elevatorparts.com" },
     update: {},
     create: {
@@ -56,11 +56,19 @@ async function main() {
     },
     include: { traderProfile: true },
   });
+  
+  // Ensure trader profile exists (fetch if not included in upsert)
+  if (!trader1.traderProfile) {
+    trader1 = await prisma.user.findUniqueOrThrow({
+      where: { email: "trader1@elevatorparts.com" },
+      include: { traderProfile: true },
+    });
+  }
   console.log("✅ Trader 1 created:", trader1.email);
 
   // Trader 2
   const trader2Password = await bcrypt.hash("trader123", 10);
-  const trader2 = await prisma.user.upsert({
+  let trader2 = await prisma.user.upsert({
     where: { email: "trader2@elevatorparts.com" },
     update: {},
     create: {
@@ -87,6 +95,14 @@ async function main() {
     },
     include: { traderProfile: true },
   });
+  
+  // Ensure trader profile exists (fetch if not included in upsert)
+  if (!trader2.traderProfile) {
+    trader2 = await prisma.user.findUniqueOrThrow({
+      where: { email: "trader2@elevatorparts.com" },
+      include: { traderProfile: true },
+    });
+  }
   console.log("✅ Trader 2 created:", trader2.email);
 
   // Customer
@@ -513,21 +529,30 @@ async function main() {
 
   // Create supplier listings for items
   console.log("\n🏪 Creating supplier listings...");
+  
+  // Verify trader profiles exist before creating listings
+  if (!trader1.traderProfile) {
+    throw new Error("Trader 1 profile not found. Cannot create supplier listings.");
+  }
+  if (!trader2.traderProfile) {
+    throw new Error("Trader 2 profile not found. Cannot create supplier listings.");
+  }
+
   const supplierListings = [
     // Trader 1 listings
-    { item: createdItems[0], supplier: trader1.traderProfile!, price: 45000, stock: 15 },
-    { item: createdItems[1], supplier: trader1.traderProfile!, price: 28000, stock: 25 },
-    { item: createdItems[3], supplier: trader1.traderProfile!, price: 25000, stock: 30 },
-    { item: createdItems[4], supplier: trader1.traderProfile!, price: 15000, stock: 50 },
-    { item: createdItems[5], supplier: trader1.traderProfile!, price: 18000, stock: 20 },
-    { item: createdItems[7], supplier: trader1.traderProfile!, price: 150, stock: 500 },
-    { item: createdItems[9], supplier: trader1.traderProfile!, price: 200, stock: 300 },
+    { item: createdItems[0], supplier: trader1.traderProfile, price: 45000, stock: 15 },
+    { item: createdItems[1], supplier: trader1.traderProfile, price: 28000, stock: 25 },
+    { item: createdItems[3], supplier: trader1.traderProfile, price: 25000, stock: 30 },
+    { item: createdItems[4], supplier: trader1.traderProfile, price: 15000, stock: 50 },
+    { item: createdItems[5], supplier: trader1.traderProfile, price: 18000, stock: 20 },
+    { item: createdItems[7], supplier: trader1.traderProfile, price: 150, stock: 500 },
+    { item: createdItems[9], supplier: trader1.traderProfile, price: 200, stock: 300 },
     // Trader 2 listings
-    { item: createdItems[2], supplier: trader2.traderProfile!, price: 55000, stock: 10 },
-    { item: createdItems[5], supplier: trader2.traderProfile!, price: 20000, stock: 15 },
-    { item: createdItems[6], supplier: trader2.traderProfile!, price: 12000, stock: 35 },
-    { item: createdItems[8], supplier: trader2.traderProfile!, price: 140, stock: 400 },
-    { item: createdItems[9], supplier: trader2.traderProfile!, price: 180, stock: 350 },
+    { item: createdItems[2], supplier: trader2.traderProfile, price: 55000, stock: 10 },
+    { item: createdItems[5], supplier: trader2.traderProfile, price: 20000, stock: 15 },
+    { item: createdItems[6], supplier: trader2.traderProfile, price: 12000, stock: 35 },
+    { item: createdItems[8], supplier: trader2.traderProfile, price: 140, stock: 400 },
+    { item: createdItems[9], supplier: trader2.traderProfile, price: 180, stock: 350 },
   ];
 
   for (const listing of supplierListings) {

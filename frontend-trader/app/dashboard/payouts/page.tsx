@@ -1,5 +1,40 @@
 "use client";
 
+import { useEffect } from "react";
+import { useRouter } from "next/navigation";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { ArrowRightLeft } from "lucide-react";
+
+// Deprecated: payouts are handled via Financial Transfers (PAYOUT/PAYIN).
+export default function PayoutsPage() {
+  const router = useRouter();
+
+  useEffect(() => {
+    router.replace("/dashboard/financial-transfers");
+  }, [router]);
+
+  return (
+    <div className="flex items-center justify-center min-h-[400px]">
+      <Card className="max-w-xl w-full">
+        <CardHeader>
+          <CardTitle>الدفعات أصبحت ضمن التحويلات المالية</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          <p className="text-sm text-muted-foreground">
+            استخدم التحويلات المالية (PAYOUT/PAYIN) لكل التسويات. سيتم تحويلك تلقائياً.
+          </p>
+          <Button className="gap-2" onClick={() => router.push("/dashboard/financial-transfers")}>
+            <ArrowRightLeft className="h-4 w-4" />
+            الانتقال إلى التحويلات المالية
+          </Button>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+"use client";
+
 import { useState, useEffect } from "react";
 import { apiClient } from "@/lib/api/client";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";

@@ -1624,6 +1624,152 @@ export class InvoiceService {
   }
 
   /**
+   * Create settlement invoice from financial transfer
+   * Used when transfer is confirmed to generate invoice automatically
+   */
+  async createSettlementInvoice(params: {
+    transferId: string;
+    traderId: string;
+  }): Promise<any> {
+    const { transferId, traderId } = params;
+
+    this.logger.log(`[WORKFLOW - SETTLEMENT] Creating invoice for transfer ${transferId}`);
+
+    // Get transfer details
+    const transfer: any = await this.prisma.financialTransfer.findUnique({
+      where: { id: transferId },
+      include: {
+        trader: {
+          include: {
+            user: {
+              select: {
+                id: true,
+                name: true,
+                email: true,
+                phone: true,
+              },
+            },
+          },
+        },
+        invoiceLinks: {
+          include: {
+            invoice: true,
+          },
+        },
+      },
+    });
+
+    if (!transfer) {
+      throw new NotFoundException("Transfer not found");
+    }
+
+    if (transfer.traderId !== traderId) {
+      throw new BadRequestException("Transfer does not belong to this trader");
+    }
+
+    // Check if invoice already exists for this transfer
+    const existingInvoice = await this.prisma.invoice.findFirst({
+      where: {
+        notes: { contains: `Transfer ID: ${transferId}` },
+      },
+    });
+
+    if (existingInvoice) {
+      this.logger.log(`Invoice already exists for transfer ${transferId}: ${existingInvoice.invoiceNumber}`);
+      return existingInvoice;
+    }
+
+    // Get trader balance breakdown
+    const { FinancialService: FinancialServiceClass } = await import("./financial.service");
+    const financialService = new FinancialServiceClass(this.prisma);
+    const breakdown = await financialService.getTraderBalanceBreakdown(traderId);
+
+    // Generate invoice number based on direction
+    let invoiceNumber: string;
+    let invoiceType: string;
+    let invoiceItems: any[];
+
+    if (transfer.direction === "PAYOUT") {
+      // Platform → Trader: Payout invoice
+      invoiceNumber = await this.generatePayoutInvoiceNumber();
+      invoiceType = "TRADER_PAYOUT";
+      
+      // Items: SubOrders included in payout
+      invoiceItems = breakdown
+        .filter((item) => item.status === "CASH_RECEIVED")
+        .map((item) => ({
+          name: `SubOrder ${item.orderNumber}`,
+          sku: item.subOrderId,
+          quantity: 1,
+          unitPrice: item.depositAmount - item.adminMargin,
+          subtotal: item.depositAmount - item.adminMargin,
+        }));
+    } else {
+      // Trader → Platform: Commission payment invoice
+      invoiceNumber = await this.generateCommissionInvoiceNumber();
+      invoiceType = "TRADER_TO_PLATFORM";
+      
+      // Items: Commission from SubOrders
+      invoiceItems = breakdown
+        .filter((item) => item.status === "CASH_RECEIVED")
+        .map((item) => ({
+          name: `Commission for SubOrder ${item.orderNumber}`,
+          sku: item.subOrderId,
+          quantity: 1,
+          unitPrice: item.adminMargin,
+          subtotal: item.adminMargin,
+        }));
+    }
+
+    // Create invoice
+    const invoice = await this.prisma.invoice.create({
+      data: {
+        invoiceNumber,
+        invoiceType,
+        userId: transfer.trader.userId,
+        subtotal: transfer.amount,
+        total: transfer.amount,
+        items: JSON.stringify(invoiceItems),
+        status: "PAID",
+        issuedAt: new Date(),
+        paidAt: new Date(),
+        notes: `Settlement invoice for ${transfer.direction} transfer. Transfer ID: ${transferId}. ${transfer.referenceNote || ""}`,
+      },
+    });
+
+    this.logger.log(
+      `[WORKFLOW - SETTLEMENT] Invoice created: ${invoiceNumber} | Type: ${invoiceType} | Transfer: ${transferId} | Amount: ${transfer.amount} EGP`
+    );
+
+    return invoice;
+  }
+
+  /**
+   * Generate commission invoice number (format: COMM-2025-000001)
+   */
+  private async generateCommissionInvoiceNumber(): Promise<string> {
+    const currentYear = new Date().getFullYear();
+    const prefix = `COMM-${currentYear}-`;
+
+    // Get last commission invoice of current year
+    const lastInvoice = await this.prisma.invoice.findFirst({
+      where: {
+        invoiceNumber: { startsWith: prefix },
+        invoiceType: "TRADER_TO_PLATFORM",
+      },
+      orderBy: { createdAt: "desc" },
+    });
+
+    let sequence = 1;
+    if (lastInvoice) {
+      const lastSequence = parseInt(lastInvoice.invoiceNumber.split("-")[2]);
+      sequence = lastSequence + 1;
+    }
+
+    return `${prefix}${sequence.toString().padStart(6, "0")}`;
+  }
+
+  /**
    * Create trader-to-platform invoice (commission payment invoice)
    */
   async createTraderToPlatformInvoice(params: {

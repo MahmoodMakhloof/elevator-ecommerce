@@ -61,12 +61,6 @@ const navigation = [
     key: "balance",
   },
   {
-    name: "Payouts",
-    href: "/dashboard/payouts",
-    icon: Wallet,
-    key: "payouts",
-  },
-  {
     name: "Financial Transfers",
     href: "/dashboard/financial-transfers",
     icon: ArrowRightLeft,

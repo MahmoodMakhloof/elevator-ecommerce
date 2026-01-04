@@ -26,7 +26,20 @@ async function main() {
 
     console.log("🗑️  Deleting dependent records...");
 
-    // Financial & Payment related
+    // Financial & Payment related (delete in proper order for foreign keys)
+    
+    // Financial Audit Logs (references User via performedBy - must delete first)
+    await prisma.financialAuditLog.deleteMany();
+    console.log("   ✅ Deleted financial audit logs");
+
+    // Financial Transfer Invoice Links (junction table)
+    await prisma.financialTransferInvoice.deleteMany();
+    console.log("   ✅ Deleted financial transfer invoice links");
+
+    // Financial Transfers
+    await prisma.financialTransfer.deleteMany();
+    console.log("   ✅ Deleted financial transfers");
+
     await prisma.ledgerEntry.deleteMany();
     console.log("   ✅ Deleted ledger entries");
 
@@ -45,6 +58,16 @@ async function main() {
 
     await prisma.returnRequest.deleteMany();
     console.log("   ✅ Deleted return requests");
+
+    // SubOrders (must delete before orders)
+    await prisma.subOrderItem.deleteMany();
+    console.log("   ✅ Deleted sub-order items");
+
+    await prisma.subOrderAssignment.deleteMany();
+    console.log("   ✅ Deleted sub-order assignments");
+
+    await prisma.subOrder.deleteMany();
+    console.log("   ✅ Deleted sub-orders");
 
     // Orders & Assignments
     await prisma.orderAssignment.deleteMany();

@@ -1,12 +1,14 @@
-import { Controller, Get, UseGuards, Query, Patch, Body, Param, ParseUUIDPipe } from "@nestjs/common";
+import { Controller, Get, UseGuards, Query, Patch, Body, Param, ParseUUIDPipe, Post } from "@nestjs/common";
 import {
   ApiTags,
   ApiOperation,
   ApiBearerAuth,
   ApiQuery,
+  ApiResponse,
 } from "@nestjs/swagger";
 import { AdminService } from "./admin.service";
 import { FinancialService } from "../payments/financial.service";
+import { TraderPayoutService } from "../payments/trader-payout.service";
 import { JwtAuthGuard } from "../common/guards/jwt-auth.guard";
 import { RolesGuard } from "../common/guards/roles.guard";
 import { Roles } from "../common/decorators/roles.decorator";
@@ -20,7 +22,8 @@ import { CurrentUser } from "../common/decorators/current-user.decorator";
 export class AdminController {
   constructor(
     private readonly adminService: AdminService,
-    private readonly financialService: FinancialService
+    private readonly financialService: FinancialService,
+    private readonly traderPayoutService: TraderPayoutService
   ) {}
 
   @Get("stats")
@@ -143,5 +146,34 @@ export class AdminController {
   @ApiOperation({ summary: "Get order financial details (Admin only)" })
   getOrderFinancialDetails(@Param("orderId", ParseUUIDPipe) orderId: string) {
     return this.financialService.getOrderFinancialDetails(orderId);
+  }
+
+  @Post("settlements/traders/:traderId")
+  @ApiOperation({ summary: "Initiate settlement for a trader (Admin only)" })
+  @ApiResponse({ status: 200, description: "Settlement initiated successfully" })
+  @ApiResponse({ status: 400, description: "Invalid settlement request" })
+  async initiateTraderSettlement(
+    @Param("traderId", ParseUUIDPipe) traderId: string,
+    @CurrentUser() user: any,
+    @Body() dto: { notes?: string; attachmentUrl?: string }
+  ) {
+    return this.traderPayoutService.initiateSettlement({
+      traderId,
+      notes: dto.notes,
+      initiatedBy: user.id,
+      attachmentUrl: dto.attachmentUrl,
+    });
+  }
+
+  @Get("settlements/pending")
+  @ApiOperation({ summary: "Get all pending settlements (Admin only)" })
+  async getPendingSettlements() {
+    return this.traderPayoutService.getPendingPayouts();
+  }
+
+  @Get("settlements/traders/:traderId/history")
+  @ApiOperation({ summary: "Get settlement history for a trader (Admin only)" })
+  async getTraderSettlementHistory(@Param("traderId", ParseUUIDPipe) traderId: string) {
+    return this.traderPayoutService.getTraderPayoutHistory(traderId);
   }
 }

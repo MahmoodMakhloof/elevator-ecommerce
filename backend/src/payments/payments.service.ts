@@ -786,7 +786,7 @@ export class PaymentsService {
         });
 
         this.logger.log(
-          `Order ${payment.orderId} payment status updated to ${newPaymentStatus} (Total paid: ${totalPaid}/${orderTotal})`
+          `[WORKFLOW] Payment completed for order ${payment.orderId} | Payment Type: ${payment.paymentType} | Amount: ${payment.amount} EGP | Total Paid: ${totalPaid}/${orderTotal} EGP | Payment Status: ${newPaymentStatus} | Order Status: ${updateData.status || payment.order.status}`
         );
 
         // Return payment for post-transaction operations
@@ -835,13 +835,16 @@ export class PaymentsService {
             // Confirm SubOrders for order now that deposit is paid
             // SubOrders will move from PENDING_PAYMENT to CONFIRMED and trigger assignment
             try {
+              this.logger.log(
+                `[WORKFLOW] Deposit payment confirmed for order ${payment.orderId} → Creating/confirming SubOrders`
+              );
               await this.ordersService.createAssignmentsForOrder(payment.orderId);
               this.logger.log(
-                `SubOrders confirmed for order ${payment.orderId} after deposit payment. Ready for assignment.`
+                `[WORKFLOW] SubOrders confirmed for order ${payment.orderId} after deposit payment → Ready for assignment`
               );
             } catch (assignError) {
               this.logger.error(
-                `Failed to confirm SubOrders for order ${payment.orderId} after deposit payment:`,
+                `[WORKFLOW ERROR] Failed to confirm SubOrders for order ${payment.orderId} after deposit payment:`,
                 assignError
               );
               // Don't fail payment processing if SubOrder confirmation fails
@@ -851,13 +854,16 @@ export class PaymentsService {
           // For FULL payment (no deposit case), confirm SubOrders after payment success
           // Order should already be CONFIRMED, but confirm SubOrders if needed
           try {
+            this.logger.log(
+              `[WORKFLOW] Full payment confirmed for order ${payment.orderId} → Creating/confirming SubOrders`
+            );
             await this.ordersService.createAssignmentsForOrder(payment.orderId);
             this.logger.log(
-              `SubOrders confirmed for order ${payment.orderId} after full payment. Ready for assignment.`
+              `[WORKFLOW] SubOrders confirmed for order ${payment.orderId} after full payment → Ready for assignment`
             );
           } catch (assignError) {
             this.logger.error(
-              `Failed to confirm SubOrders for order ${payment.orderId} after full payment:`,
+              `[WORKFLOW ERROR] Failed to confirm SubOrders for order ${payment.orderId} after full payment:`,
               assignError
             );
             // Don't fail payment processing if SubOrder confirmation fails

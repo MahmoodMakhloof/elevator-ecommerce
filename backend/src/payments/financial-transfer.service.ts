@@ -405,7 +405,30 @@ export class FinancialTransferService {
       });
     }
 
-    // Step 3: Update invoices
+    // Step 3: Create settlement invoice automatically
+    let settlementInvoice: any = null;
+    try {
+      this.logger.log(
+        `[WORKFLOW - SETTLEMENT] Transfer ${transferId} confirmed → Creating settlement invoice`
+      );
+      
+      settlementInvoice = await this.invoiceService.createSettlementInvoice({
+        transferId,
+        traderId: transfer.traderId!,
+      });
+
+      this.logger.log(
+        `[WORKFLOW - SETTLEMENT] Settlement invoice created: ${settlementInvoice.invoiceNumber} | Transfer: ${transferId}`
+      );
+    } catch (invoiceError) {
+      this.logger.error(
+        `[WORKFLOW ERROR] Failed to create settlement invoice for transfer ${transferId}:`,
+        invoiceError
+      );
+      // Don't fail confirmation if invoice creation fails - can be created manually later
+    }
+
+    // Step 4: Update invoices and create audit log
     await this.prisma.$transaction(async (tx: any) => {
 
       // Update invoice statuses if linked
@@ -445,7 +468,7 @@ export class FinancialTransferService {
           performedBy: confirmedByUserId,
           oldStatus: "PENDING_CONFIRMATION",
           newStatus: "CONFIRMED",
-          notes: notes || `Transfer confirmed by receiver`,
+          notes: notes || `Transfer confirmed by receiver${settlementInvoice ? ` | Invoice: ${settlementInvoice.invoiceNumber}` : ""}`,
         },
       });
 
@@ -453,7 +476,7 @@ export class FinancialTransferService {
     });
 
     this.logger.log(
-      `Transfer confirmed: ${transferId}, amount: ${transfer.amount} ${transfer.currency}, direction: ${transfer.direction}`
+      `[WORKFLOW - SETTLEMENT] Transfer confirmed: ${transferId} | Direction: ${transfer.direction} | Amount: ${transfer.amount} ${transfer.currency} | Invoice: ${settlementInvoice?.invoiceNumber || "Not created"}`
     );
 
     // TODO: Send notification to initiator

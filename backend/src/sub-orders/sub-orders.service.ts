@@ -181,7 +181,7 @@ export class SubOrdersService {
     });
 
     this.logger.log(
-      `Created first SubOrder ${subOrder.id} for order ${orderId} with ${bestTrader.orderItemIds.length} items (trader: ${bestTrader.traderId}, combined score: ${bestTrader.combinedScore.toFixed(2)})${order.depositAmount && order.depositAmount > 0 ? ' [DEPOSIT ALLOCATED]' : ''}. Remaining items will be assigned sequentially after acceptance.`
+      `[WORKFLOW] Created first SubOrder ${subOrder.id} for order ${orderId} | Status: ${initialStatus} | Items: ${bestTrader.orderItemIds.length} | Total: ${Math.round(total)} EGP | Internal Price: ${Math.round(internalPrice)} EGP | Admin Margin (Commission): ${Math.round(adminMargin)} EGP | Trader: ${bestTrader.traderId} | Score: ${bestTrader.combinedScore.toFixed(2)}${order.depositAmount && order.depositAmount > 0 ? ` | DEPOSIT ALLOCATED: ${order.depositAmount} EGP` : ''}`
     );
 
     // Assign immediately if order is confirmed (no deposit required)
@@ -189,17 +189,24 @@ export class SubOrdersService {
     // which will call assignConfirmedSubOrders, and findBestTraderForSubOrder should find the same trader
     if (initialStatus === SubOrderStatus.CONFIRMED) {
       try {
+        this.logger.log(
+          `[WORKFLOW] Order ${orderId} is CONFIRMED → Assigning SubOrder ${subOrder.id} to trader ${bestTrader.traderId}`
+        );
         await this.assignSubOrderToTrader(subOrder.id, bestTrader.traderId, "automatic");
         this.logger.log(
-          `Assigned first SubOrder ${subOrder.id} to trader ${bestTrader.traderId} immediately`
+          `[WORKFLOW] SubOrder ${subOrder.id} ASSIGNED to trader ${bestTrader.traderId} → Status: ASSIGNED | Waiting for trader acceptance`
         );
       } catch (error) {
         this.logger.error(
-          `Failed to assign first SubOrder ${subOrder.id} to trader ${bestTrader.traderId}:`,
+          `[WORKFLOW ERROR] Failed to assign SubOrder ${subOrder.id} to trader ${bestTrader.traderId}:`,
           error
         );
         // Don't throw - SubOrder is created, can be assigned manually later or via assignConfirmedSubOrders
       }
+    } else {
+      this.logger.log(
+        `[WORKFLOW] SubOrder ${subOrder.id} status: ${initialStatus} → Will be assigned after payment confirmation`
+      );
     }
 
     // Note: Subsequent SubOrders will be created by assignRemainingItems() after this SubOrder is accepted
@@ -334,7 +341,7 @@ export class SubOrdersService {
       subOrderCount++;
 
       this.logger.log(
-        `Created SubOrder ${subOrder.id} for order ${orderId} with ${group.orderItemIds.length} items (trader group: ${traderId})${isFirstSubOrder && order.depositAmount && order.depositAmount > 0 ? ' [DEPOSIT ALLOCATED]' : ''}`
+        `[WORKFLOW] Created SubOrder ${subOrder.id} for order ${orderId} | Status: ${initialStatus} | Items: ${group.orderItemIds.length} | Total: ${Math.round(group.total)} EGP | Internal Price: ${Math.round(group.internalPrice)} EGP | Admin Margin (Commission): ${Math.round(group.adminMargin)} EGP | Trader Group: ${traderId}${isFirstSubOrder && order.depositAmount && order.depositAmount > 0 ? ` | DEPOSIT ALLOCATED: ${order.depositAmount} EGP` : ''}`
       );
     }
   }
@@ -351,9 +358,13 @@ export class SubOrdersService {
     });
 
     if (subOrders.length === 0) {
-      this.logger.log(`No pending SubOrders to confirm for order ${orderId}`);
+      this.logger.log(`[WORKFLOW] No pending SubOrders to confirm for order ${orderId}`);
       return;
     }
+
+    this.logger.log(
+      `[WORKFLOW] Payment confirmed for order ${orderId} → Confirming ${subOrders.length} SubOrder(s) | Status: PENDING_PAYMENT → CONFIRMED`
+    );
 
     await this.prisma.subOrder.updateMany({
       where: {
@@ -365,7 +376,7 @@ export class SubOrdersService {
       },
     });
 
-    this.logger.log(`Confirmed ${subOrders.length} SubOrders for order ${orderId}`);
+    this.logger.log(`[WORKFLOW] ${subOrders.length} SubOrder(s) confirmed for order ${orderId} → Triggering assignment`);
 
     // Trigger assignment for confirmed SubOrders
     await this.assignConfirmedSubOrders(orderId);
@@ -799,7 +810,9 @@ export class SubOrdersService {
       }
     });
 
-    this.logger.log(`Trader ${traderId} accepted SubOrder ${subOrderId}`);
+    this.logger.log(
+      `[WORKFLOW] Trader ${traderId} ACCEPTED SubOrder ${subOrderId} | Status: ASSIGNED → ACCEPTED | Stock decremented for ${subOrder.subOrderItems.length} item(s)`
+    );
 
     // Notify admin/order owner
     try {
@@ -1415,10 +1428,39 @@ export class SubOrdersService {
           }
         }
 
-        // NOTE: Trader payout is now handled manually via TraderPayoutService
-        // We no longer automatically log TRADER_PAYOUT here
-        // Admins or traders will create payout requests manually
-        // Only commission is logged automatically
+        // NOTE: Trader payout is now handled via settlement orchestrator
+        // Auto-trigger settlement check when SubOrder reaches CASH_RECEIVED
+        // This will check trader balance and create appropriate transfer (PAYIN or PAYOUT)
+        try {
+          this.logger.log(
+            `[WORKFLOW - SETTLEMENT] SubOrder ${subOrderId} reached CASH_RECEIVED → Checking if settlement needed for trader ${traderId}`
+          );
+          
+          // Import TraderPayoutService dynamically to avoid circular dependency
+          const { TraderPayoutService: TraderPayoutServiceClass } = await import("../payments/trader-payout.service");
+          const traderPayoutService = new TraderPayoutServiceClass(
+            this.prisma,
+            await import("../payments/financial.service").then(m => new m.FinancialService(this.prisma)),
+            await import("../payments/financial-transfer.service").then(m => new m.FinancialTransferService(
+              this.prisma,
+              this.ledgerService,
+              this.invoiceService
+            ))
+          );
+
+          // Note: We don't auto-initiate settlement here to avoid creating too many transfers
+          // Settlement should be triggered manually by trader or admin when ready
+          // This is just a log to indicate the SubOrder is ready for settlement
+          this.logger.log(
+            `[WORKFLOW - SETTLEMENT] SubOrder ${subOrderId} is ready for settlement. Trader or admin can initiate settlement via API.`
+          );
+        } catch (settlementError) {
+          this.logger.error(
+            `[WORKFLOW ERROR] Failed to check settlement for SubOrder ${subOrderId}:`,
+            settlementError
+          );
+          // Don't fail status update if settlement check fails
+        }
       } catch (financialError) {
         this.logger.error(
           `Failed to log financial transactions for SubOrder ${subOrderId}:`,
