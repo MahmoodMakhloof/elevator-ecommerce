@@ -45,9 +45,6 @@ export class OrderDetailsService {
                 email: true,
               },
             },
-            companyName: true,
-            companyAddress: true,
-            phone: true,
           },
         },
       },
@@ -78,14 +75,14 @@ export class OrderDetailsService {
     };
 
     // Prepare items with pricing
-    const items = subOrder.subOrderItems.map((soi) => ({
+    const items = subOrder.subOrderItems?.map((soi) => ({
       name: soi.orderItem.item?.name || soi.orderItem.item?.nameAr || "Unknown Item",
       nameAr: soi.orderItem.item?.nameAr || soi.orderItem.item?.name || "Unknown Item",
-      sku: soi.orderItem.item?.sku || soi.orderItem.itemId || "N/A",
+      sku: soi.orderItem.itemId?.slice(0, 8) || "N/A",
       quantity: soi.orderItem.quantity,
       unitPrice: soi.orderItem.price,
       total: soi.orderItem.quantity * soi.orderItem.price,
-    }));
+    })) || [];
 
     // Calculate financial details
     const total = subOrder.total;
@@ -99,7 +96,7 @@ export class OrderDetailsService {
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>طلب رقم ${order.orderNumber} - Elevator Marketplace</title>
-  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;900&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;900&display=swap" rel="stylesheet">
   <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.5/dist/JsBarcode.all.min.js"></script>
   <style>
     * {
@@ -109,104 +106,83 @@ export class OrderDetailsService {
     }
 
     body {
-      font-family: 'Cairo', 'Segoe UI', Tahoma, sans-serif;
+      font-family: 'Tajawal', Arial, sans-serif;
       direction: rtl;
-      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      background: #f5f5f5;
       padding: 20px;
-      line-height: 1.6;
+      line-height: 1.8;
+      color: #333;
     }
 
     .document-container {
       max-width: 900px;
       margin: 0 auto;
       background: white;
-      box-shadow: 0 20px 60px rgba(0,0,0,0.3);
-      border-radius: 12px;
-      overflow: hidden;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+      border: 1px solid #ddd;
     }
 
     /* Header Section */
     .document-header {
-      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      background: #2c3e50;
       color: white;
       padding: 40px;
-      position: relative;
-      overflow: hidden;
+      border-bottom: 4px solid #34495e;
     }
 
-    .document-header::before {
-      content: '';
-      position: absolute;
-      top: -50%;
-      right: -50%;
-      width: 200%;
-      height: 200%;
-      background: radial-gradient(circle, rgba(255,255,255,0.1) 0%, transparent 70%);
-      animation: pulse 4s ease-in-out infinite;
-    }
-
-    @keyframes pulse {
-      0%, 100% { transform: scale(1); opacity: 0.5; }
-      50% { transform: scale(1.1); opacity: 0.3; }
-    }
-
-    .header-content {
-      position: relative;
-      z-index: 1;
-    }
-
-    .company-logo {
+    .company-info {
       text-align: center;
-      margin-bottom: 20px;
+      margin-bottom: 30px;
     }
 
-    .company-logo h1 {
-      font-size: 42px;
+    .company-info h1 {
+      font-size: 32px;
       font-weight: 900;
-      margin: 0;
-      text-shadow: 2px 2px 4px rgba(0,0,0,0.2);
+      margin: 0 0 10px 0;
       letter-spacing: 1px;
     }
 
-    .company-logo p {
-      font-size: 16px;
-      opacity: 0.95;
-      margin-top: 5px;
+    .company-info p {
+      font-size: 15px;
+      margin: 0;
+      opacity: 0.9;
     }
 
     .document-title {
       text-align: center;
-      margin: 20px 0;
-      padding: 15px;
-      background: rgba(255,255,255,0.15);
-      border-radius: 8px;
-      backdrop-filter: blur(10px);
+      padding: 20px;
+      background: rgba(255,255,255,0.1);
+      border: 2px solid rgba(255,255,255,0.2);
     }
 
     .document-title h2 {
-      font-size: 28px;
+      font-size: 24px;
       font-weight: 700;
-      margin-bottom: 8px;
+      margin-bottom: 10px;
     }
 
-    .order-number-display {
-      font-size: 20px;
-      font-weight: 600;
+    .order-number {
+      font-size: 18px;
+      font-weight: 700;
       letter-spacing: 2px;
     }
 
     /* Barcode Section */
     .barcode-section {
       text-align: center;
-      padding: 20px;
-      background: white;
-      margin: -10px 20px 20px 20px;
-      border-radius: 8px;
-      box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+      padding: 25px;
+      background: #fafafa;
+      border-bottom: 1px solid #ddd;
     }
 
     #barcode {
       margin: 10px 0;
+    }
+
+    .suborder-id {
+      color: #666;
+      font-size: 12px;
+      margin-top: 10px;
     }
 
     /* Content Section */
@@ -214,7 +190,7 @@ export class OrderDetailsService {
       padding: 40px;
     }
 
-    /* Info Cards Grid */
+    /* Info Grid */
     .info-grid {
       display: grid;
       grid-template-columns: repeat(2, 1fr);
@@ -223,188 +199,178 @@ export class OrderDetailsService {
     }
 
     .info-card {
-      background: linear-gradient(135deg, #f5f7fa 0%, #e8edf3 100%);
-      border-radius: 12px;
+      background: #fafafa;
+      border: 1px solid #e0e0e0;
+      border-right: 3px solid #34495e;
       padding: 25px;
-      border-right: 5px solid #667eea;
-      box-shadow: 0 2px 8px rgba(0,0,0,0.08);
-      transition: transform 0.2s;
-    }
-
-    .info-card:hover {
-      transform: translateY(-2px);
-      box-shadow: 0 4px 12px rgba(0,0,0,0.12);
     }
 
     .info-card h3 {
-      color: #667eea;
-      font-size: 20px;
+      color: #2c3e50;
+      font-size: 18px;
       font-weight: 700;
       margin-bottom: 15px;
-      display: flex;
-      align-items: center;
-      gap: 10px;
-    }
-
-    .info-card h3::before {
-      content: '●';
-      font-size: 24px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid #ddd;
     }
 
     .info-card p {
-      color: #4a5568;
-      margin: 8px 0;
+      color: #555;
+      margin: 10px 0;
       font-size: 15px;
-      display: flex;
-      justify-content: space-between;
+      line-height: 1.8;
     }
 
     .info-card strong {
-      color: #2d3748;
-      font-weight: 600;
+      color: #333;
+      font-weight: 700;
     }
 
     .info-label {
-      color: #718096;
-      font-weight: 600;
+      color: #666;
+      font-weight: 500;
+      display: inline-block;
+      min-width: 100px;
     }
 
-    /* Full Width Cards */
+    /* Full Width Card */
     .full-width-card {
-      background: linear-gradient(135deg, #fef5e7 0%, #fdebd0 100%);
-      border-radius: 12px;
+      background: #fafafa;
+      border: 1px solid #e0e0e0;
+      border-right: 3px solid #34495e;
       padding: 25px;
       margin-bottom: 20px;
-      border-right: 5px solid #f39c12;
     }
 
     .full-width-card h3 {
-      color: #f39c12;
-      font-size: 20px;
+      color: #2c3e50;
+      font-size: 18px;
       font-weight: 700;
       margin-bottom: 15px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid #ddd;
+    }
+
+    .full-width-card.notes {
+      background: #fffbf0;
+      border-right-color: #f39c12;
+    }
+
+    .full-width-card.notes h3 {
+      color: #f39c12;
+    }
+
+    .trader-info-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 15px;
+    }
+
+    /* Section Title */
+    .section-title {
+      font-size: 22px;
+      font-weight: 700;
+      color: #2c3e50;
+      margin: 40px 0 20px 0;
+      padding-bottom: 10px;
+      border-bottom: 2px solid #34495e;
     }
 
     /* Products Table */
-    .products-section {
-      margin-top: 40px;
-    }
-
-    .section-title {
-      font-size: 24px;
-      font-weight: 700;
-      color: #2d3748;
-      margin-bottom: 20px;
-      padding-bottom: 10px;
-      border-bottom: 3px solid #667eea;
-      display: flex;
-      align-items: center;
-      gap: 10px;
-    }
-
-    .section-title::before {
-      content: '📦';
-      font-size: 28px;
-    }
-
     table {
       width: 100%;
-      border-collapse: separate;
-      border-spacing: 0;
+      border-collapse: collapse;
       margin-bottom: 30px;
-      box-shadow: 0 2px 8px rgba(0,0,0,0.08);
-      border-radius: 8px;
-      overflow: hidden;
+      border: 1px solid #ddd;
     }
 
     thead {
-      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      background: #34495e;
       color: white;
     }
 
     th {
-      padding: 18px 15px;
+      padding: 15px;
       text-align: right;
       font-weight: 700;
-      font-size: 16px;
-      text-transform: uppercase;
-      letter-spacing: 0.5px;
+      font-size: 15px;
+      border: 1px solid #2c3e50;
     }
 
     tbody tr {
       background: white;
-      transition: all 0.2s;
     }
 
     tbody tr:nth-child(even) {
-      background: #f7fafc;
-    }
-
-    tbody tr:hover {
-      background: #edf2f7;
-      transform: scale(1.01);
+      background: #fafafa;
     }
 
     td {
-      padding: 18px 15px;
+      padding: 15px;
       text-align: right;
-      border-bottom: 1px solid #e2e8f0;
-      color: #4a5568;
+      border: 1px solid #ddd;
+      color: #555;
       font-size: 15px;
     }
 
     td:first-child {
-      font-weight: 600;
-      color: #2d3748;
+      font-weight: 700;
+      color: #333;
+    }
+
+    td:last-child {
+      font-weight: 700;
+      color: #2c3e50;
     }
 
     /* Financial Summary */
     .financial-summary {
-      background: linear-gradient(135deg, #f0f4ff 0%, #e0e7ff 100%);
-      border-radius: 12px;
+      background: #fafafa;
+      border: 2px solid #34495e;
       padding: 30px;
       margin: 30px 0;
-      border: 2px solid #667eea;
     }
 
     .financial-summary h3 {
-      color: #667eea;
-      font-size: 22px;
+      color: #2c3e50;
+      font-size: 20px;
       font-weight: 700;
       margin-bottom: 20px;
       text-align: center;
+      padding-bottom: 15px;
+      border-bottom: 2px solid #ddd;
     }
 
     .summary-row {
       display: flex;
       justify-content: space-between;
-      padding: 12px 20px;
-      margin: 8px 0;
+      padding: 15px 20px;
+      margin: 10px 0;
       background: white;
-      border-radius: 8px;
+      border: 1px solid #ddd;
       font-size: 16px;
     }
 
     .summary-row.total {
-      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      background: #34495e;
       color: white;
-      font-size: 20px;
+      font-size: 18px;
       font-weight: 700;
       padding: 18px 20px;
+      border: none;
     }
 
     .summary-row.deposit {
-      background: #fef3c7;
-      color: #92400e;
-      font-weight: 600;
+      background: #fff9e6;
+      border-right: 3px solid #f39c12;
+      font-weight: 700;
     }
 
     .summary-row.net {
-      background: #d1fae5;
-      color: #065f46;
+      background: #e8f5e9;
+      border-right: 3px solid #27ae60;
       font-weight: 700;
-      font-size: 18px;
-      border: 2px solid #10b981;
+      font-size: 17px;
     }
 
     .amount {
@@ -414,32 +380,33 @@ export class OrderDetailsService {
 
     /* Footer */
     .document-footer {
-      background: #f7fafc;
+      background: #fafafa;
       padding: 30px;
       text-align: center;
-      border-top: 3px solid #e2e8f0;
+      border-top: 2px solid #ddd;
     }
 
     .footer-info {
-      color: #718096;
+      color: #666;
       font-size: 14px;
       line-height: 1.8;
     }
 
     .footer-info p {
-      margin: 5px 0;
+      margin: 8px 0;
     }
 
     .footer-info strong {
-      color: #2d3748;
+      color: #333;
+      font-weight: 700;
     }
 
     .print-info {
       margin-top: 20px;
       padding-top: 20px;
-      border-top: 1px solid #cbd5e0;
-      font-size: 13px;
-      color: #a0aec0;
+      border-top: 1px solid #ddd;
+      font-size: 12px;
+      color: #999;
     }
 
     /* Print Styles */
@@ -451,16 +418,11 @@ export class OrderDetailsService {
 
       .document-container {
         box-shadow: none;
-        border-radius: 0;
-      }
-
-      .info-card:hover,
-      tbody tr:hover {
-        transform: none;
+        border: none;
       }
 
       @page {
-        margin: 1cm;
+        margin: 1.5cm;
         size: A4;
       }
     }
@@ -468,6 +430,10 @@ export class OrderDetailsService {
     /* Responsive */
     @media (max-width: 768px) {
       .info-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .trader-info-grid {
         grid-template-columns: 1fr;
       }
 
@@ -481,7 +447,7 @@ export class OrderDetailsService {
       }
 
       th, td {
-        padding: 12px 8px;
+        padding: 10px 8px;
       }
     }
   </style>
@@ -490,22 +456,23 @@ export class OrderDetailsService {
   <div class="document-container">
     <!-- Header -->
     <div class="document-header">
-      <div class="header-content">
-        <div class="company-logo">
-          <h1>🏢 ELEVATOR MARKETPLACE</h1>
-          <p>منصة متخصصة في توريد وتركيب المصاعد</p>
-        </div>
-        <div class="document-title">
-          <h2>📋 تفاصيل الطلب</h2>
-          <div class="order-number-display">${order.orderNumber}</div>
-        </div>
+      <div class="company-info">
+        <h1>ELEVATOR MARKETPLACE</h1>
+        <p>منصة متخصصة في توريد وتركيب المصاعد</p>
+      </div>
+      <div class="document-title">
+        <h2>تفاصيل الطلب</h2>
+        <div class="order-number">${order.orderNumber}</div>
       </div>
     </div>
 
     <!-- Barcode -->
     <div class="barcode-section">
-      <svg id="barcode"></svg>
-      <p style="color: #718096; font-size: 12px; margin-top: 5px;">SubOrder ID: ${subOrder.id.slice(0, 8)}</p>
+      <div style="min-height: 100px; display: flex; align-items: center; justify-content: center;">
+        <svg id="barcode"></svg>
+      </div>
+      <p class="suborder-id">رقم الطلب: ${order.orderNumber}</p>
+      <p class="suborder-id">SubOrder ID: ${subOrder.id.slice(0, 8)}</p>
     </div>
 
     <!-- Body Content -->
@@ -513,70 +480,57 @@ export class OrderDetailsService {
       <!-- Customer & Delivery Info -->
       <div class="info-grid">
         <div class="info-card">
-          <h3>👤 معلومات العميل</h3>
+          <h3>معلومات العميل</h3>
           <p><span class="info-label">الاسم:</span> <strong>${customer?.name || "غير متوفر"}</strong></p>
           <p><span class="info-label">الهاتف:</span> <strong>${customer?.phone || "غير متوفر"}</strong></p>
-          <p><span class="info-label">البريد:</span> <strong style="font-size: 13px;">${customer?.email || "غير متوفر"}</strong></p>
+          <p><span class="info-label">البريد الإلكتروني:</span> <strong>${customer?.email || "غير متوفر"}</strong></p>
         </div>
 
         <div class="info-card">
-          <h3>🚚 معلومات التوصيل</h3>
+          <h3>معلومات التوصيل</h3>
           <p><span class="info-label">العنوان:</span></p>
           <p style="margin-right: 20px; line-height: 1.8;"><strong>${formatAddress(order.shippingAddress)}</strong></p>
-          <p><span class="info-label">الحالة:</span> <strong>${this.translateStatus(subOrder.status)}</strong></p>
+          <p style="margin-top: 15px;"><span class="info-label">الحالة:</span> <strong>${this.translateStatus(subOrder.status)}</strong></p>
         </div>
       </div>
 
-      <!-- Trader Info -->
-      ${trader ? `
-      <div class="full-width-card">
-        <h3>🏪 معلومات المورد</h3>
-        <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 15px;">
-          <p><span class="info-label">الشركة:</span> <strong>${trader.companyName || "غير متوفر"}</strong></p>
-          <p><span class="info-label">المسؤول:</span> <strong>${trader.user?.name || "غير متوفر"}</strong></p>
-          <p><span class="info-label">الهاتف:</span> <strong>${trader.phone || "غير متوفر"}</strong></p>
-        </div>
-      </div>
-      ` : ""}
 
       <!-- Notes (if any) -->
       ${order.notes ? `
-      <div class="full-width-card" style="background: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%); border-right-color: #f59e0b;">
-        <h3 style="color: #f59e0b;">📝 ملاحظات هامة</h3>
-        <p style="color: #92400e; font-size: 15px; line-height: 1.8;">${order.notes}</p>
+      <div class="full-width-card notes">
+        <h3>ملاحظات هامة</h3>
+        <p style="color: #555; font-size: 15px; line-height: 1.8;">${order.notes}</p>
       </div>
       ` : ""}
 
       <!-- Products Table -->
-      <div class="products-section">
-        <h3 class="section-title">قائمة المنتجات</h3>
-        <table>
-          <thead>
-            <tr>
-              <th>اسم المنتج</th>
-              <th>رمز المنتج (SKU)</th>
-              <th>الكمية</th>
-              <th>سعر الوحدة</th>
-              <th>الإجمالي</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${items.map((item) => `
-            <tr>
-              <td><strong>${item.nameAr}</strong></td>
-              <td style="color: #718096;">${item.sku}</td>
-              <td><strong style="color: #667eea;">${item.quantity}</strong></td>
-              <td>${item.unitPrice.toLocaleString("ar-EG")} جنيه</td>
-              <td><strong style="color: #10b981;">${item.total.toLocaleString("ar-EG")} جنيه</strong></td>
-            </tr>
-            `).join("")}
-          </tbody>
-        </table>
-      </div>
+      <h3 class="section-title">قائمة المنتجات</h3>
+      <table>
+        <thead>
+          <tr>
+            <th>اسم المنتج</th>
+            <th>رمز المنتج</th>
+            <th>الكمية</th>
+            <th>سعر الوحدة</th>
+            <th>الإجمالي</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${items.map((item) => `
+          <tr>
+            <td><strong>${item.nameAr}</strong></td>
+            <td>${item.sku}</td>
+            <td><strong>${item.quantity}</strong></td>
+            <td>${item.unitPrice.toLocaleString("ar-EG")} جنيه</td>
+            <td><strong>${item.total.toLocaleString("ar-EG")} جنيه</strong></td>
+          </tr>
+          `).join("")}
+        </tbody>
+      </table>
 
       <!-- Financial Summary -->
       <div class="financial-summary">
-        <h3>💰 الملخص المالي</h3>
+        <h3>الملخص المالي</h3>
         <div class="summary-row total">
           <span>إجمالي الطلب (Total)</span>
           <span class="amount">${total.toLocaleString("ar-EG")} جنيه</span>
@@ -597,7 +551,7 @@ export class OrderDetailsService {
     <!-- Footer -->
     <div class="document-footer">
       <div class="footer-info">
-        <p><strong>📅 تاريخ الإصدار:</strong> ${new Date().toLocaleDateString("ar-EG", {
+        <p><strong>تاريخ الإصدار:</strong> ${new Date().toLocaleDateString("ar-EG", {
           weekday: "long",
           year: "numeric",
           month: "long",
@@ -605,8 +559,7 @@ export class OrderDetailsService {
           hour: "2-digit",
           minute: "2-digit",
         })}</p>
-        <p><strong>📞 للاستفسار:</strong> يرجى التواصل مع خدمة العملاء</p>
-        <p style="margin-top: 15px; font-size: 13px;">هذا المستند مُصمم لتسهيل عملية التوصيل والتنفيذ</p>
+        <p><strong>للاستفسار:</strong> يرجى التواصل مع خدمة العملاء</p>
       </div>
       <div class="print-info">
         <p>تم الإنشاء تلقائياً بواسطة نظام Elevator Marketplace</p>
@@ -616,26 +569,47 @@ export class OrderDetailsService {
   </div>
 
   <script>
-    // Generate barcode on page load
-    window.onload = function() {
+    // Generate barcode - multiple attempts for reliability
+    function generateBarcode() {
       try {
-        JsBarcode("#barcode", "${order.orderNumber}", {
-          format: "CODE128",
-          width: 2,
-          height: 60,
-          displayValue: true,
-          fontSize: 14,
-          margin: 10,
-          background: "#ffffff",
-          lineColor: "#000000"
-        });
+        if (typeof JsBarcode !== 'undefined') {
+          JsBarcode("#barcode", "${order.orderNumber}", {
+            format: "CODE128",
+            width: 2,
+            height: 70,
+            displayValue: true,
+            fontSize: 16,
+            margin: 10,
+            background: "#ffffff",
+            lineColor: "#000000",
+            textMargin: 5
+          });
+          console.log("Barcode generated successfully");
+        } else {
+          console.error("JsBarcode library not loaded");
+          // Show order number as text fallback
+          document.getElementById("barcode").innerHTML = '<text style="font-size: 20px; font-weight: bold;">${order.orderNumber}</text>';
+        }
       } catch(e) {
         console.error("Barcode generation failed:", e);
+        // Fallback: show as text
+        document.getElementById("barcode").innerHTML = '<text style="font-size: 20px; font-weight: bold;">${order.orderNumber}</text>';
       }
-    };
+    }
 
-    // Auto print dialog (optional - remove if not needed)
-    // setTimeout(() => window.print(), 500);
+    // Try multiple times to ensure library is loaded
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', function() {
+        setTimeout(generateBarcode, 100);
+      });
+    } else {
+      setTimeout(generateBarcode, 100);
+    }
+
+    // Also try on window load as backup
+    window.addEventListener('load', function() {
+      setTimeout(generateBarcode, 200);
+    });
   </script>
 </body>
 </html>

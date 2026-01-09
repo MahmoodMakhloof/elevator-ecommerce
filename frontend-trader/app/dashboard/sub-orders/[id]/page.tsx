@@ -703,43 +703,46 @@ export default function SubOrderDetailsPage() {
         <DialogContent>
           <DialogHeader>
             <DialogTitle>تأكيد استلام النقدية</DialogTitle>
-            <DialogDescription className="space-y-2">
-              <div>
-                هل أنت متأكد من تأكيد استلام النقدية من العميل؟
-              </div>
-              <div className="bg-muted p-3 rounded-md space-y-1 text-right">
-                <div className="flex justify-between">
-                  <span>الإجمالي:</span>
-                  <strong>
-                    {new Intl.NumberFormat("ar-EG", {
-                      style: "currency",
-                      currency: "EGP",
-                    }).format(subOrder.total)}
-                  </strong>
+            <DialogDescription asChild>
+              <div className="space-y-2">
+                <div>
+                  هل أنت متأكد من تأكيد استلام النقدية من العميل؟
                 </div>
-                {subOrder.depositShare > 0 && (
-                  <div className="flex justify-between text-orange-600">
-                    <span>العربون المدفوع:</span>
+                <div className="bg-muted p-3 rounded-md space-y-1 text-right">
+                  <div className="flex justify-between">
+                    <span>الإجمالي:</span>
                     <strong>
-                      - {new Intl.NumberFormat("ar-EG", {
+                      {new Intl.NumberFormat("ar-EG", {
                         style: "currency",
                         currency: "EGP",
-                      }).format(subOrder.depositShare)}
+                      }).format(subOrder.total)}
                     </strong>
                   </div>
-                )}
-                <div className="flex justify-between text-green-600 text-lg font-bold pt-2 border-t">
-                  <span>المبلغ المستحق:</span>
-                  <span>
-                    {new Intl.NumberFormat("ar-EG", {
-                      style: "currency",
-                      currency: "EGP",
-                    }).format(subOrder.total - (subOrder.depositShare || 0))}
-                  </span>
+                  {subOrder.depositShare > 0 && (
+                    <div className="flex justify-between text-orange-600">
+                      <span>العربون المدفوع:</span>
+                      <strong>
+                        -{" "}
+                        {new Intl.NumberFormat("ar-EG", {
+                          style: "currency",
+                          currency: "EGP",
+                        }).format(subOrder.depositShare)}
+                      </strong>
+                    </div>
+                  )}
+                  <div className="flex justify-between text-green-600 text-lg font-bold pt-2 border-t">
+                    <span>المبلغ المستحق:</span>
+                    <span>
+                      {new Intl.NumberFormat("ar-EG", {
+                        style: "currency",
+                        currency: "EGP",
+                      }).format(subOrder.total - (subOrder.depositShare || 0))}
+                    </span>
+                  </div>
                 </div>
-              </div>
-              <div className="text-sm text-muted-foreground">
-                سيتم إنشاء سجلين للدفع: دخول للمنصة ثم خروج للتاجر
+                <div className="text-sm text-muted-foreground">
+                  سيتم إنشاء سجلين للدفع: دخول للمنصة ثم خروج للتاجر
+                </div>
               </div>
             </DialogDescription>
           </DialogHeader>

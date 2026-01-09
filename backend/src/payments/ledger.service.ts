@@ -118,17 +118,33 @@ export class LedgerService {
    * Create ledger entry for payment received
    */
   async logPaymentReceived(params: {
-    orderId: string;
+    orderId?: string | null;
+    subOrderId?: string | null;
     paymentId: string;
     amount: number;
     description?: string;
     payerUserId?: string; // customer paying
     collectorUserId?: string; // trader who collected cash (if any)
+    fromUserId?: string | null; // explicit from
+    toUserId?: string | null; // explicit to
     userId?: string; // legacy compatibility
+    financialTransferId?: string | null;
   }) {
-    const { orderId, paymentId, amount, description, payerUserId, collectorUserId } = params;
+    const {
+      orderId,
+      subOrderId = null,
+      paymentId,
+      amount,
+      description,
+      payerUserId,
+      collectorUserId,
+      financialTransferId = null,
+    } = params;
 
     const platformUserId = await this.getPlatformUserId();
+    const fromUserId = params.fromUserId ?? payerUserId ?? params.userId ?? null;
+    const toUserId = params.toUserId ?? null; // platform represented as null
+
     const balanceUserId = params.userId || platformUserId;
 
     // Get current balance for platform escrow
@@ -140,7 +156,7 @@ export class LedgerService {
     const checksum = this.calculateChecksum({
       entryType: "PAYMENT_RECEIVED",
       userId: balanceUserId,
-      orderId,
+      orderId: orderId || undefined,
       amount,
       direction: "IN",
       balanceBefore,
@@ -153,14 +169,18 @@ export class LedgerService {
       data: {
         entryType: "PAYMENT_RECEIVED",
         userId: balanceUserId,
-        orderId,
+        fromUserId,
+        toUserId,
+        orderId: orderId || null,
+        subOrderId,
         paymentId,
+        financialTransferId,
         amount,
         direction: "IN",
         balanceBefore,
         balanceAfter,
         checksum,
-        description: description || `Payment received for order ${orderId}`,
+        description: description || (orderId ? `Payment received for order ${orderId}` : "Payment received"),
         metadata: JSON.stringify({
           paymentId,
           payerUserId: payerUserId || null,
@@ -172,7 +192,7 @@ export class LedgerService {
     });
 
     this.logger.log(
-      `Ledger entry created: PAYMENT_RECEIVED - ${amount} EGP to platform for order ${orderId}`
+      `Ledger entry created: PAYMENT_RECEIVED - ${amount} EGP to platform${orderId ? ` for order ${orderId}` : ""}`
     );
     return entry;
   }
@@ -182,15 +202,20 @@ export class LedgerService {
    */
   async logDepositPaid(params: {
     orderId: string;
+    subOrderId?: string | null;
     depositId: string;
     amount: number;
     payerUserId?: string;
+    fromUserId?: string | null;
+    toUserId?: string | null;
     userId?: string; // legacy compatibility
   }) {
-    const { orderId, depositId, amount, payerUserId } = params;
+    const { orderId, depositId, amount, payerUserId, subOrderId = null } = params;
 
     const platformUserId = await this.getPlatformUserId();
     const balanceUserId = params.userId || platformUserId;
+    const fromUserId = params.fromUserId ?? payerUserId ?? params.userId ?? null;
+    const toUserId = params.toUserId ?? null;
 
     const balanceBefore = await this.getUserBalance(balanceUserId);
     const balanceAfter = balanceBefore + amount;
@@ -211,7 +236,10 @@ export class LedgerService {
       data: {
         entryType: "DEPOSIT_PAID",
         userId: balanceUserId,
+        fromUserId,
+        toUserId,
         orderId,
+        subOrderId,
         amount,
         direction: "IN",
         balanceBefore,
@@ -284,6 +312,8 @@ export class LedgerService {
       data: {
         entryType: "COMMISSION_RECEIVED",
         userId,
+        fromUserId: platformUserId || null, // if provided
+        toUserId: userId,
         orderId,
         amount,
         direction: "IN",
@@ -397,6 +427,8 @@ export class LedgerService {
       data: {
         entryType: "TRADER_PAYOUT",
         userId, // Platform balance (OUT from platform)
+        fromUserId: userId,
+        toUserId: traderUserId || null,
         orderId,
         paymentId, // Link to Payment record
         financialTransferId: params.financialTransferId, // Link to Financial Transfer
@@ -498,6 +530,8 @@ export class LedgerService {
         data: {
           entryType: "PAYIN",
           userId: platformUserId_final,
+          fromUserId: traderUserId,
+          toUserId: platformUserId_final,
           orderId,
           paymentId,
           financialTransferId, // Link to financial transfer
@@ -526,6 +560,8 @@ export class LedgerService {
         data: {
           entryType: "PAYIN",
           userId: traderUserId,
+          fromUserId: traderUserId,
+          toUserId: platformUserId_final,
           orderId,
           paymentId,
           financialTransferId, // Link to financial transfer

@@ -34,10 +34,20 @@ export class PaymentsService {
    * Create payment with Paymob (primary method)
    */
   async createPayment(params: {
-    orderId: string;
-    userId: string;
+    orderId?: string;
+    subOrderId?: string;
+    userId: string; // backward compatibility (payer)
+    fromUserId?: string;
+    toUserId?: string | null;
+    financialTransferId?: string | null;
+    traderId?: string | null;
     amount: number;
-    paymentType?: "FULL" | "DEPOSIT" | "REMAINING";
+    paymentType?:
+      | "CUSTOMER_DEPOSIT_PLATFORM"
+      | "CUSTOMER_ORDER_PLATFORM"
+      | "PLATFORM_ORDER_TRADER"
+      | "PLATFORM_TRANSFER_TRADER"
+      | "TRADER_TRANSFER_PLATFORM";
     billingData: {
       firstName: string;
       lastName: string;
@@ -54,11 +64,20 @@ export class PaymentsService {
   }) {
     const {
       orderId,
+      subOrderId,
       userId,
+      fromUserId: fromUserIdParam,
+      toUserId: toUserIdParam,
+      financialTransferId = null,
+      traderId = null,
       amount,
-      paymentType = "FULL",
+      paymentType = "CUSTOMER_ORDER_PLATFORM",
       billingData,
     } = params;
+
+    const platformUserId = await this.ledgerService.getPlatformUserId();
+    const fromUserId = fromUserIdParam || userId;
+    const toUserId = toUserIdParam ?? null;
 
     // Validate required billing fields are not blank
     if (!billingData.firstName?.trim()) {
@@ -80,30 +99,43 @@ export class PaymentsService {
       );
     }
 
-    // Verify order exists
-    const order = await this.prisma.order.findUnique({
-      where: { id: orderId },
-      include: { orderItems: { include: { item: true } } },
-    });
+    // Verify order exists if provided
+    let order: any = null;
+    if (orderId) {
+      order = await this.prisma.order.findUnique({
+        where: { id: orderId },
+        include: { orderItems: { include: { item: true } } },
+      });
 
-    if (!order) {
-      throw new NotFoundException("Order not found");
+      if (!order) {
+        throw new NotFoundException("Order not found");
+      }
     }
 
     // Generate idempotency key
     const idempotencyKey = uuidv4();
-    const merchantOrderId = `${order.orderNumber}-${Date.now()}`;
+    const merchantOrderId = order
+      ? `${order.orderNumber}-${Date.now()}`
+      : `${Date.now()}`;
 
     // Create payment record
     // Deposit payments use ONLINE gateway, others use CASH_ON_DELIVERY
     // Note: Order.paymentMethod is always CASH_ON_DELIVERY
     // Payment.paymentMethod indicates how THIS specific payment is made (String from gateway)
-    const paymentMethod = paymentType === "DEPOSIT" ? "online" : "cash_on_delivery";
+    const paymentMethod =
+      paymentType === "CUSTOMER_DEPOSIT_PLATFORM"
+        ? "online"
+        : "cash_on_delivery";
     
     const payment = await this.prisma.payment.create({
       data: {
-        orderId,
-        userId,
+        orderId: orderId || null,
+        subOrderId: subOrderId || null,
+        userId: fromUserId, // backward compatibility
+        fromUserId,
+        toUserId,
+        financialTransferId,
+        traderId,
         amount,
         currency: "EGP",
         paymentType,
@@ -116,12 +148,14 @@ export class PaymentsService {
 
     try {
       // Prepare items for Paymob
-      const items = order.orderItems.map((item) => ({
-        name: item.item?.name || "Order Item",
-        amount_cents: Math.round(item.price * 100),
-        description: item.item?.description || "",
-        quantity: item.quantity,
-      }));
+      const items = order
+        ? order.orderItems.map((item) => ({
+            name: item.item?.name || "Order Item",
+            amount_cents: Math.round(item.price * 100),
+            description: item.item?.description || "",
+            quantity: item.quantity,
+          }))
+        : [];
 
       // In development, skip Paymob API and use simulation page
       const isDevelopment = process.env.NODE_ENV !== "production";
@@ -423,22 +457,27 @@ export class PaymentsService {
 
     // Determine payment amount and type
     let paymentAmount: number;
-    let paymentType: "FULL" | "DEPOSIT" | "REMAINING";
+    let paymentType:
+      | "CUSTOMER_DEPOSIT_PLATFORM"
+      | "CUSTOMER_ORDER_PLATFORM"
+      | "PLATFORM_ORDER_TRADER"
+      | "PLATFORM_TRANSFER_TRADER"
+      | "TRADER_TRANSFER_PLATFORM";
 
     if (depositRequirement.required) {
       // If deposit is required, check if deposit was already paid
       if (order.depositPaid) {
-        // Deposit already paid, this is a REMAINING payment
+        // Deposit already paid, this is the remaining/full payment
         const remaining = order.total - totalPaid;
         if (remaining <= 0) {
           throw new BadRequestException("Order is already fully paid");
         }
         paymentAmount = remaining;
-        paymentType = "REMAINING";
+        paymentType = "CUSTOMER_ORDER_PLATFORM";
       } else {
         // Deposit not paid yet, create deposit payment
         paymentAmount = depositRequirement.amount;
-        paymentType = "DEPOSIT";
+        paymentType = "CUSTOMER_DEPOSIT_PLATFORM";
       }
     } else {
       // No deposit required, check if order is already paid
@@ -447,7 +486,7 @@ export class PaymentsService {
       }
       // Full payment
       paymentAmount = order.total - totalPaid;
-      paymentType = totalPaid > 0 ? "REMAINING" : "FULL";
+      paymentType = "CUSTOMER_ORDER_PLATFORM";
     }
 
     // Create payment via Paymob
@@ -590,9 +629,11 @@ export class PaymentsService {
       data: {
         orderId,
         userId: order.userId,
+        fromUserId: order.userId,
+        toUserId: null,
         amount,
         currency: "EGP",
-        paymentType: totalPaid > 0 ? "REMAINING" : "FULL",
+        paymentType: "CUSTOMER_ORDER_PLATFORM",
         paymentMethod: "CASH_ON_DELIVERY",
         status: "COMPLETED",
         paidAt: new Date(),
@@ -731,7 +772,9 @@ export class PaymentsService {
         });
 
         // If this is a deposit payment, mark deposit as paid
-        if (payment.paymentType === "DEPOSIT") {
+        if (payment.paymentType === "CUSTOMER_DEPOSIT_PLATFORM") {
+        if (payment.paymentType === "CUSTOMER_DEPOSIT_PLATFORM") {
+        if (payment.paymentType === "CUSTOMER_DEPOSIT_PLATFORM") {
           // Update order with deposit paid
           await tx.order.update({
             where: { id: payment.orderId },
@@ -776,7 +819,10 @@ export class PaymentsService {
         };
 
         // Auto-confirm order when deposit is paid (reserves the order)
-        if (payment.paymentType === "DEPOSIT" && payment.order.status === "PENDING") {
+        if (
+          payment.paymentType === "CUSTOMER_DEPOSIT_PLATFORM" &&
+          payment.order.status === "PENDING"
+        ) {
           updateData.status = "CONFIRMED";
         }
 
@@ -802,7 +848,7 @@ export class PaymentsService {
       // Post-transaction operations (can fail without affecting payment status)
       try {
         // If deposit payment, mark deposit as paid and create assignments
-        if (payment.paymentType === "DEPOSIT") {
+        if (payment.paymentType === "CUSTOMER_DEPOSIT_PLATFORM") {
           const deposit = await this.depositService.getDepositByOrder(
             payment.orderId
           );
@@ -816,10 +862,13 @@ export class PaymentsService {
             // Log deposit paid in ledger (separate entry for deposit tracking)
             try {
               await this.ledgerService.logDepositPaid({
-                userId: payment.userId,
-                orderId: payment.orderId,
+              userId: payment.userId,
+              orderId: payment.orderId,
+              subOrderId: payment.subOrderId || null,
                 depositId: deposit.id,
                 amount: deposit.amount,
+              fromUserId: payment.fromUserId,
+              toUserId: payment.toUserId,
               });
               this.logger.log(
                 `Deposit paid logged in ledger: ${deposit.amount} EGP for order ${payment.orderId}`
@@ -850,7 +899,7 @@ export class PaymentsService {
               // Don't fail payment processing if SubOrder confirmation fails
             }
           }
-        } else if (payment.paymentType === "FULL") {
+        } else if (payment.paymentType === "CUSTOMER_ORDER_PLATFORM") {
           // For FULL payment (no deposit case), confirm SubOrders after payment success
           // Order should already be CONFIRMED, but confirm SubOrders if needed
           try {
@@ -872,26 +921,30 @@ export class PaymentsService {
 
         // Log payment received in ledger (async, can fail silently)
         // Note: DEPOSIT payments are logged separately as DEPOSIT_PAID, so we skip them here
-        if (payment.paymentType !== "DEPOSIT") {
+        if (payment.paymentType !== "CUSTOMER_DEPOSIT_PLATFORM") {
           await this.ledgerService.logPaymentReceived({
             userId: payment.userId,
             orderId: payment.orderId,
+            subOrderId: payment.subOrderId || null,
             paymentId: payment.id,
             amount: payment.amount,
             description: `${payment.paymentType} payment successful`,
+            fromUserId: payment.fromUserId,
+            toUserId: payment.toUserId,
+            financialTransferId: payment.financialTransferId || null,
           });
         }
 
         // Generate or update client invoice (async, can fail silently)
-        // For REMAINING payments, update existing invoice status instead of creating new one
+        // For order payments (non-deposit), update existing invoice status instead of creating new one if needed
         let invoice;
-        if (payment.paymentType === "REMAINING") {
-          // Update existing invoice status to PAID
+        if (payment.paymentType === "CUSTOMER_ORDER_PLATFORM") {
+          // Update existing invoice status to PAID (order-level payment)
           invoice = await this.invoiceService.updateInvoiceStatusByOrder(
             payment.orderId
           );
         } else {
-          // Create or update invoice for DEPOSIT or FULL payments
+          // Create or update invoice for DEPOSIT
           invoice = await this.invoiceService.createClientInvoice({
             orderId: payment.orderId,
             userId: payment.userId,
@@ -953,6 +1006,75 @@ export class PaymentsService {
       },
       orderBy: { createdAt: "desc" },
     });
+  }
+
+  /**
+   * Create payment record from confirmed financial transfer (payout/payin)
+   */
+  async createPaymentFromTransfer(params: {
+    transfer: any;
+    orderId?: string | null;
+    subOrderId?: string | null;
+  }) {
+    const { transfer, orderId = null, subOrderId = null } = params;
+    const isPayout = transfer.direction === "PAYOUT";
+    const paymentType = isPayout
+      ? "PLATFORM_TRANSFER_TRADER"
+      : "TRADER_TRANSFER_PLATFORM";
+
+    const fromUserId: string = transfer.fromUserId;
+    const toUserId: string | null = transfer.toUserId || null;
+    const platformUserId = await this.ledgerService.getPlatformUserId();
+
+    const payment = await this.prisma.payment.create({
+      data: {
+        orderId,
+        subOrderId,
+        userId: fromUserId || platformUserId, // backward compatibility
+        fromUserId: fromUserId || platformUserId,
+        toUserId,
+        financialTransferId: transfer.id,
+        traderId: transfer.traderId || null,
+        amount: transfer.amount,
+        currency: transfer.currency || "EGP",
+        paymentType,
+        paymentMethod: `manual_${(transfer.method || "transfer").toLowerCase?.() || "transfer"}`,
+        status: "COMPLETED",
+        paidAt: new Date(),
+        completedAt: new Date(),
+        idempotencyKey: `transfer-${transfer.id}-${Date.now()}`,
+        hmacValidated: false,
+      },
+    });
+
+    // Log ledger entry based on direction
+    if (isPayout) {
+      await this.ledgerService.logTraderPayout({
+        platformUserId: fromUserId || platformUserId,
+        traderUserId: toUserId || transfer.toUser?.id,
+        traderId: transfer.traderId || null,
+        orderId: orderId || undefined,
+        subOrderId: subOrderId || undefined,
+        paymentId: payment.id,
+        amount: transfer.amount,
+        payoutMethod: `TRANSFER_${transfer.method || "MANUAL"}`,
+        financialTransferId: transfer.id,
+      });
+    } else {
+      await this.ledgerService.logTraderToPlatformPayment({
+        platformUserId: toUserId || platformUserId,
+        traderUserId: fromUserId,
+        traderId: transfer.traderId || null,
+        orderId: orderId || undefined,
+        subOrderId: subOrderId || undefined,
+        paymentId: payment.id,
+        amount: transfer.amount,
+        description: `PAYIN transfer confirmed: ${transfer.referenceNote || ""}`,
+        financialTransferId: transfer.id,
+      });
+    }
+
+    return payment;
   }
 
   async runPaymobHealthCheck() {
@@ -1076,7 +1198,9 @@ export class PaymentsService {
       ? order.deposit.amount
       : order.total;
 
-    const paymentType = order.deposit?.required ? "DEPOSIT" : "FULL";
+    const paymentType = order.deposit?.required
+      ? "CUSTOMER_DEPOSIT_PLATFORM"
+      : "CUSTOMER_ORDER_PLATFORM";
 
     // Create new payment attempt
     const result = await this.createPayment({

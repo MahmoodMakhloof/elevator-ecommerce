@@ -8,6 +8,7 @@ import {
 import { PrismaService } from "../prisma/prisma.service";
 import { LedgerService } from "./ledger.service";
 import { InvoiceService } from "./invoice.service";
+import { PaymentsService } from "./payments.service";
 
 @Injectable()
 export class FinancialTransferService {
@@ -16,7 +17,8 @@ export class FinancialTransferService {
   constructor(
     private prisma: PrismaService,
     private ledgerService: LedgerService,
-    private invoiceService: InvoiceService
+    private invoiceService: InvoiceService,
+    private paymentsService: PaymentsService
   ) {}
 
   /**
@@ -406,6 +408,26 @@ export class FinancialTransferService {
         description: `PAYIN transfer confirmed: ${transfer.referenceNote || ""}`,
         financialTransferId: transferId, // Link both entries to transfer
       });
+    }
+
+    // Step 2.5: Create payment record linked to this transfer (payout/payin)
+    try {
+      const invoiceLink = transfer.invoiceLinks?.find((link: any) => link.invoice);
+      const linkedInvoice = invoiceLink?.invoice;
+      const derivedSubOrderId = linkedInvoice?.subOrderId || null;
+      const derivedOrderId = linkedInvoice?.orderId || null;
+
+      await this.paymentsService.createPaymentFromTransfer({
+        transfer,
+        orderId: derivedOrderId,
+        subOrderId: derivedSubOrderId,
+      });
+    } catch (paymentError) {
+      this.logger.error(
+        `[WORKFLOW ERROR] Failed to create payment for transfer ${transferId}:`,
+        paymentError
+      );
+      // Do not fail confirmation on payment record error
     }
 
     // Step 3: Create settlement invoice automatically

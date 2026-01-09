@@ -1029,7 +1029,11 @@ export class InvoiceService {
       <h3 style="margin-top: 0;">معلومات الدفع:</h3>
       ${order.payments.map((payment: any) => `
         <p style="margin: 5px 0;">
-          <strong>${payment.paymentType === "DEPOSIT" ? "عربون" : payment.paymentType === "REMAINING" ? "المبلغ المتبقي" : "دفعة كاملة"}:</strong> 
+          <strong>${
+            payment.paymentType === "CUSTOMER_DEPOSIT_PLATFORM"
+              ? "عربون"
+              : "دفعة عميل"
+          }:</strong> 
           ${payment.amount.toFixed(2)} جنيه 
           - طريقة الدفع: ${payment.paymentMethod === "CASH_ON_DELIVERY" ? "الدفع عند الاستلام" : payment.paymentMethod || "غير محدد"}
           ${payment.paidAt ? ` - تاريخ الدفع: ${new Date(payment.paidAt).toLocaleDateString("ar-EG")}` : ""}

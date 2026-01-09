@@ -1091,6 +1091,13 @@ async function main() {
     },
     // Payment/Deposit
     {
+      key: "deposit_enabled",
+      value: "false",
+      category: "payment",
+      label: "Deposit System Enabled",
+      description: "Enable or disable the deposit requirement system (true/false)",
+    },
+    {
       key: "deposit_expiry_hours",
       value: "48",
       category: "payment",

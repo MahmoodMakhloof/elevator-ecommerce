@@ -12,6 +12,7 @@ export class DepositService {
    * Get deposit configuration from system settings
    */
   private async getDepositConfig(): Promise<{
+    enabled: boolean;
     expiryHours: number;
     largeOrderThreshold: number;
     largeOrderPercentage: number;
@@ -21,6 +22,7 @@ export class DepositService {
     trustedUserMonths: number;
   }> {
     const [
+      enabled,
       expiryHours,
       largeOrderThreshold,
       largeOrderPercentage,
@@ -29,6 +31,7 @@ export class DepositService {
       mediumOrderPercentage,
       trustedUserMonths,
     ] = await Promise.all([
+      this.prisma.systemSetting.findUnique({ where: { key: "deposit_enabled" } }),
       this.prisma.systemSetting.findUnique({ where: { key: "deposit_expiry_hours" } }),
       this.prisma.systemSetting.findUnique({ where: { key: "deposit_large_order_threshold" } }),
       this.prisma.systemSetting.findUnique({ where: { key: "deposit_large_order_percentage" } }),
@@ -39,6 +42,7 @@ export class DepositService {
     ]);
 
     return {
+      enabled: enabled ? enabled.value.toLowerCase() === "true" : false,
       expiryHours: expiryHours ? parseInt(expiryHours.value, 10) : 48,
       largeOrderThreshold: largeOrderThreshold ? parseFloat(largeOrderThreshold.value) : 100000,
       largeOrderPercentage: largeOrderPercentage ? parseFloat(largeOrderPercentage.value) : 20,
@@ -65,6 +69,16 @@ export class DepositService {
 
     // Get deposit configuration from system settings
     const config = await this.getDepositConfig();
+
+    // Check if deposit system is enabled
+    if (!config.enabled) {
+      return {
+        required: false,
+        percentage: 0,
+        amount: 0,
+        reason: "Deposit system disabled - no deposit required",
+      };
+    }
 
     // Get user trust level
     const user = await this.prisma.user.findUnique({

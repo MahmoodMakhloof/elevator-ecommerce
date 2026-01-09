@@ -1856,16 +1856,21 @@ export class SubOrdersService {
       );
     }
 
+    const platformUserId = await this.ledgerService.getPlatformUserId();
+
     // Create TWO payment records to track money flow through platform:
     // 1. Client → Platform (INCOMING)
     const paymentFromClient = await this.prisma.payment.create({
       data: {
         orderId: subOrder.orderId,
-        userId: subOrder.order.userId, // Client user
+        subOrderId,
+        userId: subOrder.order.userId, // backward compatibility
+        fromUserId: subOrder.order.userId,
+        toUserId: null, // platform (no user)
         amount: netAmount,
         currency: "EGP",
         paymentMethod: "CASH_ON_DELIVERY",
-        paymentType: "REMAINING",
+        paymentType: "CUSTOMER_ORDER_PLATFORM",
         status: "COMPLETED",
         paidAt: new Date(),
         completedAt: new Date(),
@@ -1878,11 +1883,14 @@ export class SubOrdersService {
     const paymentToTrader = await this.prisma.payment.create({
       data: {
         orderId: subOrder.orderId,
-        userId: subOrder.trader?.user?.id || subOrder.order.userId, // Trader user
+        subOrderId,
+        userId: platformUserId, // backward compatibility (platform)
+        fromUserId: platformUserId,
+        toUserId: subOrder.trader?.user?.id || null,
         amount: netAmount,
         currency: "EGP",
         paymentMethod: "CASH_ON_DELIVERY",
-        paymentType: "FULL", // Full payout to trader
+        paymentType: "PLATFORM_ORDER_TRADER", // Payout to trader for order
         status: "COMPLETED",
         paidAt: new Date(),
         completedAt: new Date(),
