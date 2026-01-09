@@ -12,14 +12,13 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuthStore } from "@/lib/store/auth.store";
 import { toast } from "sonner";
-import { AlertCircle, CreditCard, Loader2, PackageX, ArrowRight } from "lucide-react";
+import { PackageX, ArrowRight } from "lucide-react";
 
 export default function OrderDetailsPage() {
   const params = useParams<{ id: string }>();
   const router = useRouter();
   const [order, setOrder] = useState<Order | null>(null);
   const [loading, setLoading] = useState(true);
-  const [isRetrying, setIsRetrying] = useState(false);
   const [returns, setReturns] = useState<any[]>([]);
   const [loadingReturns, setLoadingReturns] = useState(false);
   const user = useAuthStore((state) => state.user);
@@ -65,74 +64,6 @@ export default function OrderDetailsPage() {
     (order as any).items ?? (order as any).orderItems ?? [];
   const paymentStatus = order.paymentStatus || (order as any).paymentStatus;
 
-  const handleRetryPayment = async () => {
-    setIsRetrying(true);
-    try {
-      if (!user) {
-        toast.error("Please log in to continue");
-        return;
-      }
-
-      // Prepare billing data from order shipping address
-      const shippingAddr =
-        typeof order.shippingAddress === "string"
-          ? order.shippingAddress
-          : order.shippingAddress?.street || "";
-
-      // Build phone with sensible fallbacks; Paymob requires non-blank and Egyptian format starting with 01
-      const rawPhone =
-        (typeof order.shippingAddress === "object" &&
-          order.shippingAddress?.phone) ||
-        (order as any).phone ||
-        user.phone ||
-        "01000000000"; // safe default
-
-      // Normalize phone: remove spaces, convert +20XXXXXXXXX to 0XXXXXXXXX, ensure starts with 0
-      let normalizedPhone = String(rawPhone).replace(/\s+/g, "");
-      if (normalizedPhone.startsWith("+20")) {
-        normalizedPhone = "0" + normalizedPhone.substring(3);
-      } else if (!normalizedPhone.startsWith("0")) {
-        normalizedPhone = "0" + normalizedPhone;
-      }
-
-      const billingData = {
-        firstName: user.name?.split(" ")[0] || "Customer",
-        lastName: user.name?.split(" ").slice(1).join(" ") || "User", // Provide default to avoid blank
-        email: user.email,
-        phone: normalizedPhone,
-        address: shippingAddr,
-        city:
-          typeof order.shippingAddress === "object"
-            ? order.shippingAddress?.city || "Cairo"
-            : "Cairo",
-        apartment: "",
-        floor: "",
-        building: "",
-        postalCode: "",
-        state:
-          typeof order.shippingAddress === "object"
-            ? order.shippingAddress?.governorate || "Cairo"
-            : "Cairo",
-      };
-
-      // Full payment
-      const response = await apiClient.retryPayment(order.id, billingData, {
-        paymentType: "FULL",
-        amount: order.total,
-      });
-
-      if (response.iframeUrl) {
-        // Redirect to Paymob payment page
-        window.location.href = response.iframeUrl;
-      } else {
-        toast.error("Failed to initiate payment. Please try again.");
-      }
-    } catch (error: any) {
-      toast.error(error.response?.data?.message || "Failed to retry payment");
-    } finally {
-      setIsRetrying(false);
-    }
-  };
 
   return (
     <>
@@ -220,47 +151,6 @@ export default function OrderDetailsPage() {
         </CardContent>
       </Card>
 
-      {/* Retry Payment Section - Show if payment is pending or failed */}
-      {(paymentStatus === "PENDING" || paymentStatus === "FAILED") && (
-        <Card className="border-yellow-200 dark:border-yellow-900">
-          <CardContent className="pt-6">
-            <div className="rounded-lg bg-yellow-50 dark:bg-yellow-900/20 p-4 mb-4">
-              <div className="flex items-start gap-3">
-                <AlertCircle className="h-5 w-5 text-yellow-600 mt-0.5 flex-shrink-0" />
-                <div className="flex-1">
-                  <h4 className="font-semibold text-yellow-900 dark:text-yellow-100">
-                    {paymentStatus === "FAILED"
-                      ? "Payment Failed - Retry Required"
-                      : "Payment Pending"}
-                  </h4>
-                  <p className="text-sm text-yellow-700 dark:text-yellow-300 mt-1">
-                    Pay {formatCurrency(order.total)} to complete your order
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            <Button
-              onClick={handleRetryPayment}
-              disabled={isRetrying}
-              className="w-full"
-              size="lg"
-            >
-              {isRetrying ? (
-                <>
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  Processing...
-                </>
-              ) : (
-                <>
-                  <CreditCard className="mr-2 h-4 w-4" />
-                  Pay {formatCurrency(order.total)}
-                </>
-              )}
-            </Button>
-          </CardContent>
-        </Card>
-      )}
 
       {/* Returns Section - Show for delivered orders */}
       {order.status === "DELIVERED" && (

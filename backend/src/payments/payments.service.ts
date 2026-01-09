@@ -9,7 +9,6 @@ import {
   forwardRef,
 } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
-import { PaymobService } from "./paymob.service";
 import { InvoiceService } from "./invoice.service";
 import { LedgerService } from "./ledger.service";
 import { OrdersService } from "../orders/orders.service";
@@ -21,7 +20,6 @@ export class PaymentsService {
 
   constructor(
     private prisma: PrismaService,
-    private paymobService: PaymobService,
     private invoiceService: InvoiceService,
     private ledgerService: LedgerService,
     @Inject(forwardRef(() => OrdersService))
@@ -29,7 +27,7 @@ export class PaymentsService {
   ) {}
 
   /**
-   * Create payment with Paymob (primary method)
+   * Create payment record (for cash on delivery tracking)
    */
   async createPayment(params: {
     orderId?: string;
@@ -115,9 +113,7 @@ export class PaymentsService {
       ? `${order.orderNumber}-${Date.now()}`
       : `${Date.now()}`;
 
-    // Create payment record
-    // Note: Order.paymentMethod is always CASH_ON_DELIVERY
-    // Payment.paymentMethod indicates how THIS specific payment is made (String from gateway)
+    // Create payment record for cash on delivery
     const paymentMethod = "cash_on_delivery";
     
     const payment = await this.prisma.payment.create({
@@ -139,190 +135,15 @@ export class PaymentsService {
       },
     });
 
-    try {
-      // Prepare items for Paymob
-      const items = order
-        ? order.orderItems.map((item) => ({
-            name: item.item?.name || "Order Item",
-            amount_cents: Math.round(item.price * 100),
-            description: item.item?.description || "",
-            quantity: item.quantity,
-          }))
-        : [];
+    this.logger.log(`Payment record created: ${payment.id} for order ${orderId}`);
 
-      // In development, skip Paymob API and use simulation page
-      const isDevelopment = process.env.NODE_ENV !== "production";
-      let iframeUrl: string;
-
-      if (isDevelopment) {
-        // Dev mode: Skip Paymob API call, redirect to simulation page
-        const frontendUrl = process.env.FRONTEND_URL || process.env.CLIENT_APP_URL || "http://localhost:3001";
-        iframeUrl = `${frontendUrl}/marketplace/dev/simulate-payment?orderId=${orderId}&paymentId=${payment.id}`;
-        
-        // Save dev data (no real Paymob call)
-        await this.prisma.payment.update({
-          where: { id: payment.id },
-          data: {
-            paymobOrderId: `DEV-${Date.now()}`,
-            paymobPaymentKey: `DEV-KEY-${payment.id}`,
-            paymobIframeUrl: iframeUrl,
-            paymobIntegrationId: "DEV",
-          },
-        });
-
-        this.logger.log(`[DEV] Payment created with simulation URL: ${payment.id} for order ${orderId}`);
-      } else {
-        // Production: Use real Paymob API
-        // Normalize phone number for Paymob (must start with 01 for Egypt)
-        let normalizedPhone = billingData.phone.replace(/\s+/g, "");
-        if (normalizedPhone.startsWith("+20")) {
-          normalizedPhone = "0" + normalizedPhone.substring(3);
-        } else if (!normalizedPhone.startsWith("0")) {
-          normalizedPhone = "0" + normalizedPhone;
-        }
-
-        // Initiate Paymob payment
-        const paymobResult = await this.paymobService.initiatePayment({
-          merchantOrderId,
-          amountCents: Math.round(amount * 100),
-          currency: "EGP",
-          billingData: {
-            first_name: billingData.firstName,
-            last_name: billingData.lastName,
-            email: billingData.email,
-            phone_number: normalizedPhone,
-            street: billingData.address || "NA",
-            city: billingData.city || "Cairo",
-            country: "EG",
-            apartment: (billingData as any).apartment || "1",
-            floor: (billingData as any).floor || "1",
-            building: (billingData as any).building || "1",
-            postal_code: billingData.postalCode || "11511",
-            state: billingData.state || billingData.city || "Cairo",
-          },
-          items,
-        });
-
-        // Update payment with Paymob data
-        await this.prisma.payment.update({
-          where: { id: payment.id },
-          data: {
-            paymobOrderId: paymobResult.paymobOrderId.toString(),
-            paymobPaymentKey: paymobResult.paymentKey,
-            paymobIframeUrl: paymobResult.iframeUrl,
-            paymobIntegrationId: process.env.PAYMOB_INTEGRATION_ID,
-          },
-        });
-
-        this.logger.log(`Payment created: ${payment.id} for order ${orderId}`);
-        iframeUrl = paymobResult.iframeUrl;
-      }
-
-      return {
-        paymentId: payment.id,
-        iframeUrl,
-        amount,
-        currency: "EGP",
-      };
-    } catch (error) {
-      this.logger.error("Failed to create Paymob payment:", error);
-
-      // Update payment as failed with detailed provider response
-      const providerError = (error?.response?.data as any) || {
-        message: error?.message,
-      };
-      await this.prisma.payment.update({
-        where: { id: payment.id },
-        data: {
-          status: "FAILED",
-          errorMessage:
-            typeof providerError === "string"
-              ? providerError
-              : JSON.stringify(providerError),
-          failedAt: new Date(),
-        },
-      });
-
-      throw new InternalServerErrorException("Failed to create payment");
-    }
-  }
-
-  /**
-   * Verify Paymob return (HMAC) and update payment/order accordingly
-   */
-  async verifyPaymobReturn(data: any) {
-  try {
-    this.logger.log("Paymob callback received");
-    this.logger.debug(data);
-
-    const mapped = {
-      amount_cents: data.amount_cents,
-      created_at: data.created_at,
-      currency: data.currency,
-      error_occured: data.error_occured,
-      has_parent_transaction: data.has_parent_transaction,
-      id: data.id,
-      integration_id: data.integration_id,
-      is_3d_secure: data.is_3d_secure,
-      is_auth: data.is_auth,
-      is_capture: data.is_capture,
-      is_refunded: data.is_refunded,
-      is_standalone_payment: data.is_standalone_payment,
-      is_voided: data.is_voided,
-      order: data.order,
-      owner: data.owner,
-      pending: data.pending,
-      success: data.success,
-      source_data_pan: data.source_data?.pan,
-      source_data_sub_type: data.source_data?.sub_type,
-      source_data_type: data.source_data?.type,
-      hmac: data.hmac,
+    return {
+      paymentId: payment.id,
+      amount,
+      currency: "EGP",
     };
-
-    this.logger.log(mapped);
-
-    const isValid = this.paymobService.validateHMAC(mapped);
-
-    if (!isValid) {
-      this.logger.error("Invalid Paymob HMAC");
-      return { success: false };
-    }
-
-    const paymobOrderId = String(data.order);
-    const paymobTransactionId = String(data.id);
-
-    const payment = await this.prisma.payment.findFirst({
-      where: { paymobOrderId },
-    });
-
-    if (!payment) {
-      return { success: false, message: "Payment not found" };
-    }
-
-    if (data.success === true || data.success === "true") {
-      await this.handlePaymentSuccess({
-        paymentId: payment.id,
-        paymobTransactionId,
-        paymobOrderId,
-      });
-    } else {
-      await this.prisma.payment.update({
-        where: { id: payment.id },
-        data: {
-          status: "FAILED",
-          callbackReceived: true,
-          callbackData: data,
-          failedAt: new Date(),
-        },
-      });
-    }
-
-    return { success: true };
-  } catch (e) {
-    this.logger.error("verifyPaymobReturn error", e);
-    return { success: false };
   }
-}
+
 
   /**
    * Get payment by ID
@@ -348,69 +169,6 @@ export class PaymentsService {
   }
 
 
-  /**
-   * Initiate payment for order (called when customer explicitly requests payment)
-   * Creates payment via Paymob and returns iframe URL
-   */
-  async initiatePaymentForOrder(params: {
-    orderId: string;
-    userId: string;
-    billingData: {
-      firstName: string;
-      lastName: string;
-      email: string;
-      phone: string;
-      address?: string;
-      city?: string;
-    };
-  }) {
-    const { orderId, userId, billingData } = params;
-
-    // Load order
-    const order = await this.prisma.order.findUnique({
-      where: { id: orderId },
-      include: { orderItems: true, payments: true },
-    });
-
-    if (!order) {
-      throw new NotFoundException("Order not found");
-    }
-
-    // Calculate total paid so far
-    const totalPaid = order.payments
-      .filter((p) => p.status === "COMPLETED")
-      .reduce((sum, p) => sum + p.amount, 0);
-
-    // Check if order is already paid
-    if (totalPaid >= order.total) {
-      throw new BadRequestException("Order is already fully paid");
-    }
-
-    // Full payment
-    const paymentAmount = order.total - totalPaid;
-    const paymentType = "CUSTOMER_ORDER_PLATFORM";
-
-    // Create payment via Paymob
-    const paymentResult = await this.createPayment({
-      orderId,
-      userId,
-      amount: paymentAmount,
-      paymentType,
-      billingData,
-    });
-
-    this.logger.log(
-      `Payment initiated for order ${orderId}: ${paymentType} payment of ${paymentAmount} EGP`
-    );
-
-    return {
-      payment: paymentResult,
-      paymentType,
-      paymentAmount,
-      totalAmount: order.total,
-      iframeUrl: paymentResult.iframeUrl,
-    };
-  }
 
   /**
    * Calculate order payment status based on sum of all completed payments
@@ -628,14 +386,12 @@ export class PaymentsService {
   }
 
   /**
-   * Handle successful payment (called from webhook)
+   * Handle successful payment
    */
   async handlePaymentSuccess(params: {
     paymentId: string;
-    paymobTransactionId: string;
-    paymobOrderId: string;
   }) {
-    const { paymentId, paymobTransactionId, paymobOrderId } = params;
+    const { paymentId } = params;
 
     // Use longer timeout (30 seconds) for complex transaction with multiple operations
     return this.prisma.$transaction(
@@ -655,8 +411,6 @@ export class PaymentsService {
           where: { id: paymentId },
           data: {
             status: "COMPLETED",
-            paymobTransactionId,
-            paymobOrderId,
             completedAt: new Date(),
             paidAt: new Date(),
           },
@@ -868,150 +622,8 @@ export class PaymentsService {
     return payment;
   }
 
-  async runPaymobHealthCheck() {
-    try {
-      const authToken = await this.paymobService.authenticate();
-      const order = await this.paymobService.createOrder({
-        authToken,
-        merchantOrderId: `HEALTH-${Date.now()}`,
-        amountCents: 1000,
-        currency: "EGP",
-        items: [],
-      });
-      const key = await this.paymobService.generatePaymentKey({
-        authToken,
-        orderId: order.id,
-        amountCents: 1000,
-        currency: "EGP",
-        billingData: {
-          first_name: "Test",
-          last_name: "User",
-          email: "test@example.com",
-          phone_number: "+201234567890",
-          street: "Test Street",
-          city: "Cairo",
-          country: "EG",
-        },
-      });
-      const iframeUrl = this.paymobService.getIframeUrl(key);
-      return { ok: true, orderId: order.id, paymentKey: key, iframeUrl };
-    } catch (error: any) {
-      const providerError = error?.response?.data || error?.message;
-      return { ok: false, error: providerError };
-    }
-  }
 
-  /**
-   * Retry payment for an existing order
-   */
-  async retryPayment(params: {
-    orderId: string;
-    userId: string;
-    billingData: {
-      firstName: string;
-      lastName: string;
-      email: string;
-      phone: string;
-      address?: string;
-      city?: string;
-      apartment?: string;
-      floor?: string;
-      building?: string;
-      postalCode?: string;
-      state?: string;
-    };
-  }) {
-    const { orderId, userId, billingData } = params;
 
-    // Validate required billing fields are not blank
-    if (!billingData.firstName?.trim()) {
-      throw new BadRequestException(
-        "First name is required and cannot be blank"
-      );
-    }
-    if (!billingData.lastName?.trim()) {
-      throw new BadRequestException(
-        "Last name is required and cannot be blank"
-      );
-    }
-    if (!billingData.email?.trim()) {
-      throw new BadRequestException("Email is required and cannot be blank");
-    }
-    if (!billingData.phone?.trim()) {
-      throw new BadRequestException(
-        "Phone number is required and cannot be blank"
-      );
-    }
-
-    // Find the order with payment and deposit info
-    const order = await this.prisma.order.findUnique({
-      where: { id: orderId },
-      include: {
-        orderItems: { include: { item: true } },
-        payments: {
-          orderBy: { createdAt: "desc" },
-          take: 1,
-        },
-        deposit: true,
-      },
-    });
-
-    if (!order) {
-      throw new NotFoundException("Order not found");
-    }
-
-    // Security: Verify user owns this order
-    if (order.userId !== userId) {
-      throw new ForbiddenException("You cannot retry payment for this order");
-    }
-
-    // Validate order is eligible for retry
-    if (order.status === "CANCELLED") {
-      throw new BadRequestException("Cannot retry payment for cancelled order");
-    }
-
-    if (
-      order.paymentStatus === "PAID" ||
-      order.paymentStatus === "DEPOSIT_PAID"
-    ) {
-      throw new BadRequestException("Order payment already completed");
-    }
-
-    // Check if deposit is expired
-    if (order.deposit?.status === "EXPIRED") {
-      throw new BadRequestException(
-        "Deposit period has expired. Please create a new order."
-      );
-    }
-
-    // Determine payment amount (deposit if required, or full amount)
-    const paymentAmount = order.deposit?.required
-      ? order.deposit.amount
-      : order.total;
-
-    const paymentType = order.deposit?.required
-      ? "CUSTOMER_DEPOSIT_PLATFORM"
-      : "CUSTOMER_ORDER_PLATFORM";
-
-    // Create new payment attempt
-    const result = await this.createPayment({
-      orderId,
-      userId,
-      amount: paymentAmount,
-      paymentType,
-      billingData,
-    });
-
-    this.logger.log(
-      `Payment retry initiated for order ${order.orderNumber} (${orderId})`
-    );
-
-    return result;
-  }
-
-  async diagnosePaymobConfig() {
-    return this.paymobService.diagnoseConfiguration();
-  }
 
   /**
    * Get payment analytics for admin dashboard

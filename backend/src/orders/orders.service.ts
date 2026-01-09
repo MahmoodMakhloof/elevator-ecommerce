@@ -205,40 +205,6 @@ export class OrdersService {
       console.error("Failed to log activity:", error);
     }
 
-    // If customer wants to start payment immediately, initiate payment
-    if (dto.startPayment === true) {
-      try {
-        const billingData = dto.billingData || {
-          firstName: (order as any).user?.name?.split(" ")[0] || "Customer",
-          lastName:
-            (order as any).user?.name?.split(" ").slice(1).join(" ") || "",
-          email: (order as any).user?.email || "",
-          phone: (order as any).user?.phone || "",
-          address: dto.shippingAddress?.street || "N/A",
-          city: dto.shippingAddress?.city || "Cairo",
-        };
-
-        const paymentInit = await this.paymentsService.initiatePaymentForOrder({
-          orderId: order.id,
-          userId,
-          billingData,
-        });
-
-        return {
-          order,
-          payment: paymentInit.payment,
-          iframeUrl: paymentInit.iframeUrl,
-          totalAmount: paymentInit.totalAmount,
-        };
-      } catch (err) {
-        // Return order anyway but include paymentError for UI to optionally retry
-        return { 
-          order, 
-          paymentError: (err as Error).message,
-        };
-      }
-    }
-
     // Return order
     return {
       order,

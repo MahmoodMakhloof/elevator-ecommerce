@@ -15,15 +15,13 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { toast } from "react-hot-toast";
 import { InfoIcon } from "lucide-react";
 
-type PaymentMethod = "CASH_ON_DELIVERY" | "ONLINE";
+type PaymentMethod = "CASH_ON_DELIVERY";
 
 export default function CheckoutPage() {
   const router = useRouter();
   const { items, getTotal, clearCart } = useCartStore();
   const { user, token, fetchUser } = useAuthStore();
   const [mounted, setMounted] = useState(false);
-  const [paymentMethod, setPaymentMethod] =
-    useState<PaymentMethod>("CASH_ON_DELIVERY");
   const [loading, setLoading] = useState(false);
   const [orderSubmitted, setOrderSubmitted] = useState(false); // Track if order was just submitted
   const [formData, setFormData] = useState({
@@ -109,59 +107,20 @@ export default function CheckoutPage() {
     setOrderSubmitted(true); // Mark that order is being submitted
     const toastId = toast.loading("Creating order…");
     try {
-      // Ensure paymentMethod is valid enum value
-      const validPaymentMethod: PaymentMethod = paymentMethod === "ONLINE" ? "ONLINE" : "CASH_ON_DELIVERY";
-      
       const response = await apiClient.createOrder({
         items: items.map((ci) => ({
           itemId: ci.item.id,
           quantity: ci.quantity,
         })),
-        paymentMethod: validPaymentMethod,
+        paymentMethod: "CASH_ON_DELIVERY",
         shippingAddress: formData,
         billingAddress: formData,
         shippingCost: 0,
-        startPayment: validPaymentMethod === "ONLINE",
-        // Always include billingData when starting payment (required for payment initiation)
-        billingData:
-          validPaymentMethod === "ONLINE"
-            ? {
-                firstName: formData.fullName.split(" ")[0] || "Customer",
-                lastName: formData.fullName.split(" ").slice(1).join(" ") || "",
-                email: formData.email,
-                phone: formData.phone,
-                address: formData.street,
-                city: formData.city,
-                apartment: "1",
-                floor: "1",
-                building: "1",
-                postalCode: formData.postalCode || "11511",
-                state: formData.governorate,
-              }
-            : undefined,
       });
 
       toast.success("Order created successfully", { id: toastId });
       clearCart(); // Clear cart after successful order creation
-
-      // If payment was initiated, redirect to payment page
-      if (response.iframeUrl) {
-        // Redirect to payment page (will handle both dev simulation and production Paymob)
-        // Use window.location.href for absolute URLs (like Paymob iframe) or router.push for relative paths
-        if (response.iframeUrl.startsWith("http")) {
-          window.location.href = response.iframeUrl;
-        } else {
-          router.push(response.iframeUrl);
-        }
-      } else {
-        // Surface payment errors clearly if payment couldn't start
-        if (response.paymentError) {
-          toast.error(
-            `Payment could not start: ${response.paymentError}. Please contact support or try Cash on Delivery.`
-          );
-        }
-        router.push("/orders");
-      }
+      router.push("/orders");
     } catch (error: any) {
       setOrderSubmitted(false); // Reset flag on error
       toast.error(error?.response?.data?.message || "Failed to create order", {
@@ -265,42 +224,13 @@ export default function CheckoutPage() {
 
               <div className="space-y-2">
                 <Label>Payment method</Label>
-                <RadioGroup
-                  value={paymentMethod}
-                  onValueChange={(value: PaymentMethod) =>
-                    setPaymentMethod(value)
-                  }
-                  className="grid gap-3 md:grid-cols-2"
-                >
-                  <RadioGroupItem
-                    value="CASH_ON_DELIVERY"
-                    label="Cash on delivery"
-                    description="Pay the full amount when shipment arrives."
-                  />
-                  <RadioGroupItem
-                    value="ONLINE"
-                    label="Pay online"
-                    description="Pay securely with your credit/debit card."
-                  />
-                </RadioGroup>
+                <Alert>
+                  <InfoIcon className="h-4 w-4" />
+                  <AlertDescription>
+                    Payment will be collected when your order arrives. Total: {formatCurrency(total)}
+                  </AlertDescription>
+                </Alert>
               </div>
-
-              {paymentMethod === "ONLINE" && (
-                <Alert>
-                  <InfoIcon className="h-4 w-4" />
-                  <AlertDescription>
-                    You can pay the full amount ({formatCurrency(total)}) online now, or choose cash on delivery to pay when your order arrives.
-                  </AlertDescription>
-                </Alert>
-              )}
-              {paymentMethod === "CASH_ON_DELIVERY" && (
-                <Alert>
-                  <InfoIcon className="h-4 w-4" />
-                  <AlertDescription>
-                    You can pay the full amount ({formatCurrency(total)}) when your order arrives, or choose online payment to pay now.
-                  </AlertDescription>
-                </Alert>
-              )}
 
               <Button
                 type="submit"
@@ -308,11 +238,7 @@ export default function CheckoutPage() {
                 className="w-full"
                 disabled={loading}
               >
-                {loading
-                  ? "Processing..."
-                  : paymentMethod === "ONLINE"
-                    ? `Pay ${formatCurrency(total)} online`
-                    : "Place order"}
+                {loading ? "Processing..." : "Place order"}
               </Button>
             </form>
           </CardContent>
@@ -344,14 +270,6 @@ export default function CheckoutPage() {
               <span className="font-semibold">Total</span>
               <span className="font-semibold">{formatCurrency(total)}</span>
             </div>
-            {paymentMethod === "ONLINE" && (
-              <div className="flex justify-between text-primary">
-                <span>Total to pay online</span>
-                <span className="font-semibold">
-                  {formatCurrency(total)}
-                </span>
-              </div>
-            )}
           </CardContent>
         </Card>
       </div>

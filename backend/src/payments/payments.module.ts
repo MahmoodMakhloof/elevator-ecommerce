@@ -6,7 +6,6 @@ import { InvoiceController } from "./invoice.controller";
 import { FinancialTransferController } from "./financial-transfer.controller";
 import { PrismaModule } from "../prisma/prisma.module";
 import { OrdersModule } from "../orders/orders.module";
-import { PaymobService } from "./paymob.service";
 import { InvoiceService } from "./invoice.service";
 import { LedgerService } from "./ledger.service";
 import { FinancialService } from "./financial.service";
@@ -20,7 +19,6 @@ import { RolesGuard } from "../common/guards/roles.guard";
   imports: [PrismaModule, ConfigModule, UploadModule, forwardRef(() => OrdersModule)],
   providers: [
     PaymentsService,
-    PaymobService,
     InvoiceService,
     LedgerService,
     FinancialService,
@@ -36,7 +34,6 @@ import { RolesGuard } from "../common/guards/roles.guard";
   ],
   exports: [
     PaymentsService,
-    PaymobService,
     InvoiceService,
     LedgerService,
     FinancialService,

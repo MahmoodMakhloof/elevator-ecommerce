@@ -310,21 +310,6 @@ class ApiClient {
     return response.data;
   }
 
-  async retryPayment(
-    orderId: string,
-    billingData: any,
-    options?: {
-      paymentType?: "FULL" | "REMAINING";
-      amount?: number;
-    }
-  ) {
-    const response = await this.client.post(`/payments/retry/${orderId}`, {
-      billingData,
-      paymentType: options?.paymentType,
-      amount: options?.amount,
-    });
-    return response.data;
-  }
 
   // Invoice methods
   async getInvoices() {

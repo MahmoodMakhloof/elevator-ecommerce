@@ -39,7 +39,6 @@ enum PaymentMethod {
   BANK_TRANSFER
   MOBILE_WALLET
   CARD
-  ONLINE // Online payment gateway (Paymob, Fawry, etc.)
   MANUAL // Manual payment (for payouts)
 }
 
@@ -1020,7 +1019,7 @@ model ReturnRequestItem {
 // FINANCIAL SYSTEM - Payment, Deposit, Invoice, Ledger
 // ═══════════════════════════════════════════════════════════════════════
 
-// Payment Transaction Model (Paymob Integration)
+// Payment Transaction Model
 model Payment {
   id String @id @default(uuid())
 
@@ -1052,23 +1051,16 @@ model Payment {
   paymentType   String  @default("CUSTOMER_ORDER_PLATFORM") // CUSTOMER_DEPOSIT_PLATFORM, CUSTOMER_ORDER_PLATFORM, PLATFORM_ORDER_TRADER, PLATFORM_TRANSFER_TRADER, TRADER_TRANSFER_PLATFORM
   paymentMethod String? // card, wallet, kiosk, valu, cash, manual
 
-  // Paymob Integration Fields
-  paymobOrderId       String? @unique // Paymob merchant order ID
-  paymobTransactionId String? @unique // Paymob transaction ID
-  paymobPaymentKey    String? @db.Text // Payment token
-  paymobIframeUrl     String? @db.Text
-  paymobIntegrationId String? // Integration ID used
-
   // Status & Validation
   status         String  @default("PENDING") // PENDING, COMPLETED, FAILED, REFUNDED
   hmacValidated  Boolean @default(false)
   idempotencyKey String  @unique // Prevent duplicate charges
 
-  // Callback & Webhook Data
+  // Callback & Webhook Data (deprecated - no online payments)
   callbackReceived Boolean @default(false)
-  callbackData     Json? // Raw Paymob callback
+  callbackData     Json?
   webhookReceived  Boolean @default(false)
-  webhookData      Json? // Raw Paymob webhook
+  webhookData      Json?
 
   // Metadata
   errorMessage String? @db.Text
@@ -1100,7 +1092,6 @@ model Payment {
   @@index([toUserId])
   @@index([userId])
   @@index([status])
-  @@index([paymobOrderId])
   @@index([createdAt])
   @@index([traderId])
   @@index([isTraderPayout])

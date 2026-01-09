@@ -39,22 +39,6 @@ export class PaymentsController {
     private readonly prisma: PrismaService
   ) {}
 
-  @Post("create")
-  @UseGuards(JwtAuthGuard)
-  @ApiBearerAuth()
-  @ApiOperation({
-    summary: "Create payment via Paymob (handles deposit automatically)",
-  })
-  async createPayment(@Req() req: any, @Body() body: any) {
-    const userId = req.user?.id;
-    const { orderId, billingData } = body;
-
-    return this.paymentsService.initiatePaymentForOrder({
-      orderId,
-      userId,
-      billingData,
-    });
-  }
 
   @Get(":id")
   @UseGuards(JwtAuthGuard)
@@ -74,57 +58,6 @@ export class PaymentsController {
     return this.paymentsService.listPayments(userId, userRole);
   }
 
-  @Get("paymob-health")
-  @UseGuards(JwtAuthGuard)
-  @ApiBearerAuth()
-  @ApiOperation({ summary: "Run Paymob health check (auth→order→key)" })
-  async paymobHealth() {
-    return this.paymentsService.runPaymobHealthCheck();
-  }
-
-  @Get("paymob-diagnose")
-  @UseGuards(JwtAuthGuard)
-  @ApiBearerAuth()
-  @ApiOperation({ summary: "Diagnose Paymob configuration and test flow" })
-  async paymobDiagnose() {
-    return this.paymentsService.diagnosePaymobConfig();
-  }
-  
-@Post("paymob-verify")
-@ApiOperation({ summary: "Verify Paymob return (HMAC + update payment)" })
-async paymobVerify(@Body() body: any) {
-  return this.paymentsService.verifyPaymobReturn(body);
-}
-
-  @Get("callback/paymob")
-  @ApiOperation({
-    summary: "Handle Paymob browser redirect and forward to frontend",
-  })
-  async paymobCallbackGet(@Req() req: any, @Res() res: Response) {
-    const frontendUrl = process.env.FRONTEND_URL || "https://montralifts.com/marketplace" || "http://localhost:3001";
-    const search = new URLSearchParams(req.query || {}).toString();
-    const redirectUrl = `${frontendUrl}/checkout/complete${search ? `?${search}` : ""}`;
-    return res.redirect(302, redirectUrl);
-  }
-
-  @Post("retry/:orderId")
-  @UseGuards(JwtAuthGuard)
-  @ApiBearerAuth()
-  @ApiOperation({
-    summary: "Retry payment for a failed or pending order",
-  })
-  async retryPayment(
-    @Param("orderId") orderId: string,
-    @Req() req: any,
-    @Body() body: { billingData: any }
-  ) {
-    const userId = req.user?.id;
-    return this.paymentsService.retryPayment({
-      orderId,
-      userId,
-      billingData: body.billingData,
-    });
-  }
 
   @Get("analytics")
   @UseGuards(JwtAuthGuard, RolesGuard)
