@@ -9,7 +9,7 @@ export class OrderDetailsService {
 
   /**
    * Generate professional HTML for order details with complete information
-   * Includes customer details, pricing, deposit, net amount, and barcode
+   * Includes customer details, pricing, net amount, and barcode
    */
   async generateOrderDetailsHTML(subOrderId: string): Promise<string> {
     const subOrder = await this.prisma.subOrder.findUnique({
@@ -86,8 +86,7 @@ export class OrderDetailsService {
 
     // Calculate financial details
     const total = subOrder.total;
-    const depositShare = subOrder.depositShare || 0;
-    const netAmount = total - depositShare;
+    const netAmount = total;
 
     const html = `
 <!DOCTYPE html>
@@ -535,12 +534,6 @@ export class OrderDetailsService {
           <span>إجمالي الطلب (Total)</span>
           <span class="amount">${total.toLocaleString("ar-EG")} جنيه</span>
         </div>
-        ${depositShare > 0 ? `
-        <div class="summary-row deposit">
-          <span>العربون المدفوع مسبقاً (Deposit)</span>
-          <span class="amount">- ${depositShare.toLocaleString("ar-EG")} جنيه</span>
-        </div>
-        ` : ""}
         <div class="summary-row net">
           <span>المبلغ المستحق عند التوصيل (Net Amount)</span>
           <span class="amount">${netAmount.toLocaleString("ar-EG")} جنيه</span>

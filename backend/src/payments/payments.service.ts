@@ -666,18 +666,6 @@ export class PaymentsService {
 
     this.logger.log(`Payment Analytics: Found ${payments.length} payments in date range`);
 
-    // Get all deposits in date range
-    const deposits = await this.prisma.deposit.findMany({
-      where: {
-        createdAt: {
-          gte: startDate,
-          lte: endDate,
-        },
-      },
-    });
-
-    this.logger.log(`Payment Analytics: Found ${deposits.length} deposits in date range`);
-
     // Calculate overview metrics
     const successfulPayments = payments.filter((p) => p.status === "COMPLETED");
     const failedPayments = payments.filter((p) => p.status === "FAILED");
@@ -692,27 +680,6 @@ export class PaymentsService {
         ? (successfulPayments.length / payments.length) * 100
         : 0;
 
-    // Calculate deposit metrics
-    const depositsRequired = deposits.filter((d) => d.required);
-    const depositsPaid = deposits.filter((d) => d.status === "PAID");
-    const depositsExpired = deposits.filter((d) => d.status === "EXPIRED");
-    const depositsPending = deposits.filter((d) => d.status === "PENDING");
-
-    const depositConversionRate =
-      depositsRequired.length > 0
-        ? (depositsPaid.length / depositsRequired.length) * 100
-        : 0;
-
-    const averageDepositAmount =
-      depositsPaid.length > 0
-        ? depositsPaid.reduce((sum, d) => sum + d.amount, 0) /
-          depositsPaid.length
-        : 0;
-
-    const totalDepositRevenue = depositsPaid.reduce(
-      (sum, d) => sum + d.amount,
-      0
-    );
 
     // Calculate retry metrics
     const orderPaymentCounts = new Map<string, number>();
@@ -823,15 +790,6 @@ export class PaymentsService {
         pendingPayments: pendingPayments.length,
         totalRevenue,
         successRate,
-      },
-      deposits: {
-        totalDepositsRequired: depositsRequired.length,
-        depositsPaid: depositsPaid.length,
-        depositsExpired: depositsExpired.length,
-        depositsPending: depositsPending.length,
-        depositConversionRate,
-        averageDepositAmount,
-        totalDepositRevenue,
       },
       retries: {
         totalRetries,

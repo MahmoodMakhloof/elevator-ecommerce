@@ -3139,8 +3139,8 @@ export class SubOrdersService {
       total: Math.round(total),
       internalPrice: Math.round(internalPrice),
       adminMargin: Math.round(adminMargin),
-      depositShare,
-      hasDepositAllocated: Boolean(hasDepositAllocated),
+      depositShare: 0,
+      hasDepositAllocated: false,
       subOrderItems: {
         create: bestTrader.orderItemIds.map((orderItemId) => ({
           orderItemId,

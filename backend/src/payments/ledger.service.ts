@@ -197,19 +197,6 @@ export class LedgerService {
     return entry;
   }
 
-        balanceBefore,
-        balanceAfter,
-        checksum,
-        description: `Deposit paid for order ${orderId}`,
-        metadata: JSON.stringify({
-          depositId,
-          payerUserId: payerUserId || null,
-          platformUserId,
-          timestamp: timestamp.toISOString(),
-        }),
-      },
-    });
-  }
 
   /**
    * @deprecated Use logCommissionReceived instead. Commission is platform revenue (IN), not a deduction (OUT).
@@ -703,7 +690,6 @@ export class LedgerService {
 
     const summary = {
       totalPaymentsReceived: 0,
-      totalDeposits: 0,
       totalPayins: 0,
       totalCommissions: 0,
       totalRefunds: 0,
@@ -715,9 +701,6 @@ export class LedgerService {
       switch (entry.entryType) {
         case "PAYMENT_RECEIVED":
           summary.totalPaymentsReceived += entry.amount;
-          break;
-        case "DEPOSIT_PAID":
-          summary.totalDeposits += entry.amount;
           break;
         case "COMMISSION_RECEIVED":
           summary.totalCommissions += entry.amount;
@@ -739,9 +722,8 @@ export class LedgerService {
     }
 
     // Platform net revenue = Total income - Total payouts - Refunds
-    // Total income = Deposits + Payments + Payins + Commissions
+    // Total income = Payments + Payins + Commissions
     summary.netRevenue =
-      summary.totalDeposits +
       summary.totalPaymentsReceived +
       summary.totalPayins +
       summary.totalCommissions -
@@ -826,7 +808,6 @@ export class LedgerService {
     const summary = {
       // Revenue (money in)
       totalPaymentsReceived: 0,
-      totalDeposits: 0,
       totalPayins: 0,
       
       // Platform earnings
@@ -837,14 +818,13 @@ export class LedgerService {
       totalPayouts: 0,
       
       // Calculations
-      totalRevenue: 0, // Payments + Deposits + Payins
+      totalRevenue: 0, // Payments + Payins
       totalExpenses: 0, // Refunds + Payouts
       netPlatformBalance: 0, // Revenue - Expenses
       netRevenue: 0, // Commissions - Refunds (pure profit)
       
       // Counts
       paymentCount: 0,
-      depositCount: 0,
       payinCount: 0,
       commissionCount: 0,
       refundCount: 0,
@@ -856,10 +836,6 @@ export class LedgerService {
         case "PAYMENT_RECEIVED":
           summary.totalPaymentsReceived += entry.amount;
           summary.paymentCount++;
-          break;
-        case "DEPOSIT_PAID":
-          summary.totalDeposits += entry.amount;
-          summary.depositCount++;
           break;
         case "PAYIN":
           summary.totalPayins += entry.amount;
@@ -890,8 +866,8 @@ export class LedgerService {
       }
     }
 
-    // Total revenue = Payments + Deposits + Commissions (all income)
-    summary.totalRevenue = summary.totalPaymentsReceived + summary.totalDeposits + summary.totalPayins + summary.totalCommissions;
+    // Total revenue = Payments + Commissions (all income)
+    summary.totalRevenue = summary.totalPaymentsReceived + summary.totalPayins + summary.totalCommissions;
     summary.totalExpenses = summary.totalRefunds + summary.totalPayouts;
     summary.netPlatformBalance = summary.totalRevenue - summary.totalExpenses;
     // Net revenue = Commissions (platform's actual revenue)
@@ -920,11 +896,9 @@ export class LedgerService {
     const summary = {
       traderUserId,
       totalPayouts: 0,
-      totalDeposits: 0,
       totalPayins: 0,
       netBalance: 0,
       payoutCount: 0,
-      depositCount: 0,
       payinCount: 0,
     };
 
@@ -934,11 +908,6 @@ export class LedgerService {
           summary.totalPayouts += entry.amount;
           summary.payoutCount++;
           break;
-        case "DEPOSIT_PAID":
-          // Deposits that trader owes (payable)
-          summary.totalDeposits += entry.amount;
-          summary.depositCount++;
-          break;
         case "PAYIN":
           summary.totalPayins += entry.amount;
           summary.payinCount++;
@@ -946,8 +915,8 @@ export class LedgerService {
       }
     }
 
-    // Net balance: Payouts - Deposits - Payins (negative means trader owes platform)
-    summary.netBalance = summary.totalPayouts - summary.totalDeposits - summary.totalPayins;
+    // Net balance: Payouts - Payins (negative means trader owes platform)
+    summary.netBalance = summary.totalPayouts - summary.totalPayins;
 
     return summary;
   }

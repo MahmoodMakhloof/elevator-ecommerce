@@ -35,11 +35,6 @@ export class OrdersController {
     return this.ordersService.findAll(user.id, user.role);
   }
 
-  @Post("calculate-deposit")
-  @ApiOperation({ summary: "Calculate deposit requirement for cart total" })
-  calculateDeposit(@CurrentUser() user: any, @Body() body: { total: number }) {
-    return this.ordersService.calculateDepositRequirement(user.id, body.total);
-  }
 
   @Get(":id")
   @ApiOperation({ summary: "Get order by ID" })

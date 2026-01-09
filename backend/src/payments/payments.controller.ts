@@ -96,15 +96,6 @@ export class PaymentsController {
             totalRevenue: 0,
             successRate: 0,
           },
-          deposits: {
-            totalDepositsRequired: 0,
-            depositsPaid: 0,
-            depositsExpired: 0,
-            depositsPending: 0,
-            depositConversionRate: 0,
-            averageDepositAmount: 0,
-            totalDepositRevenue: 0,
-          },
           retries: {
             totalRetries: 0,
             successfulRetries: 0,

@@ -21,7 +21,7 @@ export class TraderPayoutService {
     breakdown: Array<{
       subOrderId: string;
       orderNumber: string;
-      depositAmount: number;
+      subOrderTotal: number;
       adminMargin: number;
       internalPrice: number;
       status: string;
@@ -37,7 +37,7 @@ export class TraderPayoutService {
       breakdown: breakdown.map((item) => ({
         subOrderId: item.subOrderId,
         orderNumber: item.orderNumber,
-        depositAmount: item.depositAmount,
+        subOrderTotal: item.subOrderTotal,
         adminMargin: item.adminMargin,
         internalPrice: item.subOrderTotal - item.adminMargin,
         status: item.status,

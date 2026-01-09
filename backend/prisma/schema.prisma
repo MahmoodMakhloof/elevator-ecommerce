@@ -1166,7 +1166,7 @@ model LedgerEntry {
   id String @id @default(uuid())
 
   // Entry Classification
-  entryType   String // PAYMENT_RECEIVED, DEPOSIT_PAID, REFUND_ISSUED, etc.
+  entryType   String // PAYMENT_RECEIVED, REFUND_ISSUED, etc.
   description String @db.Text
 
   // Financial Impact

@@ -3,7 +3,6 @@ import { PrismaService } from "../prisma/prisma.service";
 import { ConfigService } from "@nestjs/config";
 import * as fs from "fs";
 import * as path from "path";
-import { getSubOrderDepositShare } from "../common/utils/deposit-allocation";
 
 @Injectable()
 export class InvoiceService {
@@ -489,18 +488,7 @@ export class InvoiceService {
       );
     }
 
-    const subOrderDepositShare = subOrder.hasDepositAllocated
-      ? getSubOrderDepositShare(
-          subOrderId,
-          (subOrder.order.subOrders || []).map((so) => ({
-            id: so.id,
-            total: so.total,
-            createdAt: so.createdAt,
-          })),
-          subOrder.order.total || 0,
-          subOrder.order.depositAmount || 0
-        )
-      : 0;
+    const subOrderDepositShare = 0;
 
     // Prepare invoice items for CLIENT invoice (use customer prices)
     const clientInvoiceItems = subOrder.subOrderItems.map((soi) => ({
@@ -545,9 +533,7 @@ export class InvoiceService {
 
     // Calculate totals for CLIENT invoice
     const clientSubtotal = subOrder.total;
-    const clientTotal = subOrder.hasDepositAllocated && subOrderDepositShare > 0
-      ? Math.max(0, subOrder.total - subOrderDepositShare)
-      : subOrder.total;
+    const clientTotal = subOrder.total;
 
     // Calculate totals for SUPPLIER_INTERNAL invoice
     const supplierSubtotal = subOrder.internalPrice || 0;
@@ -849,7 +835,7 @@ export class InvoiceService {
     if (order.paymentStatus === "PAID" && invoice.status !== "PAID") {
       newStatus = "PAID";
     } else if (
-      order.paymentStatus === "DEPOSIT_PAID" &&
+      false &&
       invoice.status !== "ISSUED"
     ) {
       newStatus = "ISSUED";
@@ -910,10 +896,8 @@ export class InvoiceService {
       throw new NotFoundException("Order not found");
     }
 
-    const isPartiallyPaid =
-      invoice.status === "ISSUED" && order.paymentStatus === "DEPOSIT_PAID";
-    const depositAmount = order.depositAmount || 0;
-    const remainingAmount = invoice.total - depositAmount;
+    const isPartiallyPaid = false;
+    const remainingAmount = invoice.total;
 
     // Handle items - could be array, string, or empty
     let items: Array<{
@@ -1018,9 +1002,6 @@ export class InvoiceService {
 
   <div class="totals">
     <p>المجموع الفرعي: ${invoice.subtotal.toFixed(2)} جنيه</p>
-    ${depositAmount > 0 ? `
-    <p>العربون: ${depositAmount.toFixed(2)} جنيه</p>
-    ` : ""}
     <p class="total">الإجمالي النهائي: ${invoice.total.toFixed(2)} جنيه</p>
     ${order.payments && order.payments.length > 0 ? `
     <div style="margin-top: 20px; padding: 15px; background: #f9fafb; border-radius: 5px;">
@@ -1028,7 +1009,7 @@ export class InvoiceService {
       ${order.payments.map((payment: any) => `
         <p style="margin: 5px 0;">
           <strong>${
-            payment.paymentType === "CUSTOMER_DEPOSIT_PLATFORM"
+            false
               ? "عربون"
               : "دفعة عميل"
           }:</strong> 
@@ -1132,18 +1113,7 @@ export class InvoiceService {
     const supportEmail = await this.getSupportEmail();
     const subOrder = invoice.subOrder;
     const order = subOrder.order;
-    const depositShare = subOrder.hasDepositAllocated
-      ? getSubOrderDepositShare(
-          subOrder.id,
-          (order.subOrders || []).map((so) => ({
-            id: so.id,
-            total: so.total,
-            createdAt: so.createdAt,
-          })),
-          order.total || 0,
-          order.depositAmount || 0
-        )
-      : 0;
+    const depositShare = 0;
 
     // Handle items
     let items: Array<{
@@ -1308,12 +1278,6 @@ export class InvoiceService {
         <span>المجموع الفرعي:</span>
         <span>${subOrder.total.toFixed(2)} جنيه</span>
       </div>
-      ${subOrder.hasDepositAllocated && depositShare > 0 ? `
-      <div class="total-row">
-        <span>خصم العربون:</span>
-        <span>-${depositShare.toFixed(2)} جنيه</span>
-      </div>
-      ` : ""}
       <div class="total-row final">
         <span>الإجمالي:</span>
         <span>${invoice.total.toFixed(2)} جنيه</span>
@@ -1618,8 +1582,8 @@ export class InvoiceService {
       name: `SubOrder ${item.orderNumber}`,
       sku: item.subOrderId,
       quantity: 1,
-      unitPrice: item.depositAmount - item.adminMargin,
-      subtotal: item.depositAmount - item.adminMargin,
+      unitPrice: item.total - item.adminMargin,
+      subtotal: item.total - item.adminMargin,
     }));
 
     // Create invoice
@@ -1751,8 +1715,8 @@ export class InvoiceService {
           name: `SubOrder ${item.orderNumber}`,
           sku: item.subOrderId,
           quantity: 1,
-          unitPrice: item.depositAmount - item.adminMargin,
-          subtotal: item.depositAmount - item.adminMargin,
+          unitPrice: item.total - item.adminMargin,
+          subtotal: item.total - item.adminMargin,
         }));
     } else {
       // Trader → Platform: Commission payment invoice
