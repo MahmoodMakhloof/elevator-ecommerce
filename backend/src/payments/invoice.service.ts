@@ -105,8 +105,6 @@ export class InvoiceService {
     let invoiceStatus = "ISSUED"; // Default: invoice issued but not fully paid
     if (order.paymentStatus === "PAID") {
       invoiceStatus = "PAID";
-    } else if (order.paymentStatus === "DEPOSIT_PAID") {
-      invoiceStatus = "ISSUED"; // Issued but partially paid (deposit only)
     }
 
     // If invoice exists, update it (especially status and paymentId)

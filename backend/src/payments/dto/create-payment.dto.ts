@@ -35,7 +35,6 @@ export class CreatePaymentDto {
   @IsOptional()
   @IsString()
   paymentType?:
-    | "CUSTOMER_DEPOSIT_PLATFORM"
     | "CUSTOMER_ORDER_PLATFORM"
     | "PLATFORM_ORDER_TRADER"
     | "PLATFORM_TRANSFER_TRADER"

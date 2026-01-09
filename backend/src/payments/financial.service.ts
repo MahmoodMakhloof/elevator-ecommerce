@@ -1,6 +1,5 @@
 import { Injectable, Logger, NotFoundException } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
-import { getSubOrderDepositShare } from "../common/utils/deposit-allocation";
 
 @Injectable()
 export class FinancialService {
@@ -10,7 +9,7 @@ export class FinancialService {
 
   /**
    * Get trader balance (payable and receivable)
-   * Payable (ليه): Sum of deposits from SubOrders with hasDepositAllocated=true and order.depositPaid=true
+   * Payable: 0 (no deposits)
    * Receivable (عليه): Sum of adminMargin from all CASH_RECEIVED SubOrders
    */
   async getTraderBalance(traderId: string): Promise<{
@@ -31,49 +30,8 @@ export class FinancialService {
 
     const receivable = receivableResult._sum.adminMargin || 0;
 
-    // Calculate payable: deposits allocated to this trader's SubOrders where deposit was paid
-    const subOrdersWithDeposit = (await this.prisma.subOrder.findMany({
-      where: {
-        traderId,
-      },
-      include: {
-        order: {
-          select: {
-            total: true,
-            depositPaid: true,
-            depositAmount: true,
-            subOrders: {
-              select: {
-                id: true,
-                total: true,
-                // @ts-ignore depositShare column added; regenerate Prisma client to remove ignore
-                depositShare: true,
-                createdAt: true,
-              },
-            },
-          },
-        },
-      },
-    })) as any[];
-
-    const payable = subOrdersWithDeposit.reduce((sum, so) => {
-      if (!so.order.depositPaid || !so.order.depositAmount) return sum;
-      const storedShare = so.depositShare || 0;
-      const depositShare =
-        storedShare > 0
-          ? storedShare
-          : getSubOrderDepositShare(
-              so.id,
-              so.order.subOrders.map((sub) => ({
-                id: sub.id,
-                total: sub.total,
-                createdAt: sub.createdAt,
-              })),
-              so.order.total || 0,
-              so.order.depositAmount || 0
-            );
-      return sum + depositShare;
-    }, 0);
+    // Payable is always 0 (no deposits)
+    const payable = 0;
 
     const netBalance = payable - receivable; // Negative means trader owes platform
 
@@ -94,8 +52,6 @@ export class FinancialService {
       orderNumber: string;
       subOrderTotal: number;
       adminMargin: number;
-      depositAmount: number;
-      depositShare?: number;
       status: string;
       cashReceivedAt: Date | null;
     }>
@@ -111,14 +67,10 @@ export class FinancialService {
             id: true,
             orderNumber: true,
             total: true,
-            depositPaid: true,
-            depositAmount: true,
             subOrders: {
               select: {
                 id: true,
                 total: true,
-                // @ts-ignore depositShare column added; regenerate Prisma client to remove ignore
-                depositShare: true,
                 createdAt: true,
               },
             },
@@ -131,29 +83,12 @@ export class FinancialService {
     })) as any[];
 
     return subOrders.map((so) => {
-      const computedShare =
-        so.order.depositPaid && so.order.depositAmount
-          ? getSubOrderDepositShare(
-              so.id,
-              so.order.subOrders.map((sub) => ({
-                id: sub.id,
-                total: sub.total,
-                createdAt: sub.createdAt,
-              })),
-              so.order.total || 0,
-              so.order.depositAmount || 0
-            )
-          : 0;
-      const depositShare = so.depositShare && so.depositShare > 0 ? so.depositShare : computedShare;
-
       return {
         subOrderId: so.id,
         orderId: so.orderId,
         orderNumber: so.order.orderNumber,
         subOrderTotal: so.total,
         adminMargin: so.adminMargin || 0,
-        depositAmount: depositShare,
-        depositShare,
         status: so.status,
         cashReceivedAt: so.cashReceivedAt,
       };
@@ -167,19 +102,16 @@ export class FinancialService {
     orderId: string;
     orderNumber: string;
     customerPayment: number;
-    depositReceived: number;
     platformCommission: number;
     traders: Array<{
       traderId: string;
       traderName: string;
       payable: number;
-      depositShare?: number;
       receivable: number;
       subOrders: Array<{
         subOrderId: string;
         subOrderTotal: number;
         adminMargin: number;
-        depositShare?: number;
         status: string;
         cashReceivedAt: Date | null;
       }>;
@@ -204,7 +136,6 @@ export class FinancialService {
             createdAt: "asc",
           },
         },
-        deposit: true,
       },
     });
 
@@ -225,30 +156,7 @@ export class FinancialService {
 
     const platformCommission = commissionResult._sum.adminMargin || 0;
     const customerPayment = order.total;
-    const depositReceived = order.depositPaid && order.depositAmount ? order.depositAmount : 0;
-
-    // Precompute deposit allocations per SubOrder if deposit exists and is paid
-    const orderSubOrders = order.subOrders as any[];
-    const depositAllocations =
-      order.depositPaid && order.depositAmount
-        ? orderSubOrders.length > 0
-          ? orderSubOrders.reduce<Record<string, number>>((acc, so) => {
-              const computedShare = getSubOrderDepositShare(
-                so.id,
-                orderSubOrders.map((sub) => ({
-                  id: sub.id,
-                  total: sub.total,
-                  createdAt: sub.createdAt,
-                })),
-                order.total || 0,
-                order.depositAmount || 0
-              );
-              acc[so.id] =
-                so.depositShare && so.depositShare > 0 ? so.depositShare : computedShare;
-              return acc;
-            }, {})
-          : {}
-        : {};
+    const depositReceived = 0;
 
     // Group SubOrders by trader
     const traderMap = new Map<
@@ -260,10 +168,8 @@ export class FinancialService {
           subOrderId: string;
           subOrderTotal: number;
           adminMargin: number;
-          depositShare: number;
           status: string;
           cashReceivedAt: Date | null;
-          hasDepositAllocated: boolean;
         }>;
       }
     >();
@@ -288,10 +194,8 @@ export class FinancialService {
         subOrderId: subOrder.id,
         subOrderTotal: subOrder.total,
         adminMargin: subOrder.adminMargin || 0,
-        depositShare: depositAllocations[subOrder.id] || 0,
         status: subOrder.status,
         cashReceivedAt: subOrder.cashReceivedAt,
-        hasDepositAllocated: subOrder.hasDepositAllocated,
       });
     }
 
@@ -301,13 +205,12 @@ export class FinancialService {
         .filter((so) => so.status === "CASH_RECEIVED")
         .reduce((sum, so) => sum + so.adminMargin, 0);
 
-      // Calculate payable: sum of deposit shares allocated to this trader's SubOrders
-      const payable = trader.subOrders.reduce((sum, so) => sum + (so.depositShare || 0), 0);
+      // Payable is always 0 (no deposits)
+      const payable = 0;
 
       return {
         ...trader,
         payable,
-        depositShare: payable,
         receivable,
       };
     });

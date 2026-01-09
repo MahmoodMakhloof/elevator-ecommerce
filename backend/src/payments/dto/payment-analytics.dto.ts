@@ -7,15 +7,6 @@ export interface PaymentAnalyticsDto {
     totalRevenue: number;
     successRate: number;
   };
-  deposits: {
-    totalDepositsRequired: number;
-    depositsPaid: number;
-    depositsExpired: number;
-    depositsPending: number;
-    depositConversionRate: number;
-    averageDepositAmount: number;
-    totalDepositRevenue: number;
-  };
   retries: {
     totalRetries: number;
     successfulRetries: number;

@@ -63,7 +63,6 @@ export default function OrderDetailsPage() {
 
   const orderItems: any[] =
     (order as any).items ?? (order as any).orderItems ?? [];
-  const deposit = (order as any).deposit;
   const paymentStatus = order.paymentStatus || (order as any).paymentStatus;
 
   const handleRetryPayment = async () => {
@@ -116,14 +115,10 @@ export default function OrderDetailsPage() {
             : "Cairo",
       };
 
-      // Determine payment type: if deposit is required, pay deposit only; otherwise full payment
-      const isDepositRequired = deposit?.required === true;
-      const paymentType = isDepositRequired ? "DEPOSIT" : "FULL";
-      const amountToPay = isDepositRequired ? deposit.amount : order.total;
-
+      // Full payment
       const response = await apiClient.retryPayment(order.id, billingData, {
-        paymentType,
-        amount: amountToPay,
+        paymentType: "FULL",
+        amount: order.total,
       });
 
       if (response.iframeUrl) {
@@ -191,12 +186,6 @@ export default function OrderDetailsPage() {
               Payment
             </p>
             <p>Method: {order.paymentMethod}</p>
-            {deposit?.required && (
-              <>
-                <p>Deposit: {formatCurrency(deposit.amount)}</p>
-                <p>Balance: {formatCurrency(order.total - deposit.amount)}</p>
-              </>
-            )}
           </div>
         </CardContent>
       </Card>
@@ -231,8 +220,8 @@ export default function OrderDetailsPage() {
         </CardContent>
       </Card>
 
-      {/* Retry Payment Section - Only show if deposit is required */}
-      {deposit?.required && deposit?.amount && (paymentStatus === "PENDING" || paymentStatus === "FAILED") && (
+      {/* Retry Payment Section - Show if payment is pending or failed */}
+      {(paymentStatus === "PENDING" || paymentStatus === "FAILED") && (
         <Card className="border-yellow-200 dark:border-yellow-900">
           <CardContent className="pt-6">
             <div className="rounded-lg bg-yellow-50 dark:bg-yellow-900/20 p-4 mb-4">
@@ -242,16 +231,11 @@ export default function OrderDetailsPage() {
                   <h4 className="font-semibold text-yellow-900 dark:text-yellow-100">
                     {paymentStatus === "FAILED"
                       ? "Payment Failed - Retry Required"
-                      : "Deposit Payment Pending"}
+                      : "Payment Pending"}
                   </h4>
                   <p className="text-sm text-yellow-700 dark:text-yellow-300 mt-1">
-                    Pay {formatCurrency(deposit.amount)} deposit to reserve your order
+                    Pay {formatCurrency(order.total)} to complete your order
                   </p>
-                  {deposit?.expiresAt && (
-                    <p className="text-xs text-yellow-600 dark:text-yellow-400 mt-2">
-                      Expires: {formatDate(deposit.expiresAt)}
-                    </p>
-                  )}
                 </div>
               </div>
             </div>
@@ -270,7 +254,7 @@ export default function OrderDetailsPage() {
               ) : (
                 <>
                   <CreditCard className="mr-2 h-4 w-4" />
-                  Pay Deposit ({formatCurrency(deposit.amount)})
+                  Pay {formatCurrency(order.total)}
                 </>
               )}
             </Button>

@@ -604,15 +604,6 @@ export default function OrderDetailsPage() {
                   }).format(financialDetails.customerPayment)}
                 </p>
               </div>
-              <div className="p-4 bg-green-50 rounded-lg">
-                <p className="text-sm text-muted-foreground mb-1">Deposit Received</p>
-                <p className="text-xl font-bold text-green-600">
-                  {new Intl.NumberFormat("ar-EG", {
-                    style: "currency",
-                    currency: "EGP",
-                  }).format(financialDetails.depositReceived)}
-                </p>
-              </div>
               <div className="p-4 bg-blue-50 rounded-lg">
                 <p className="text-sm text-muted-foreground mb-1">Platform Commission</p>
                 <p className="text-xl font-bold text-blue-600">
@@ -638,12 +629,12 @@ export default function OrderDetailsPage() {
                           </p>
                         </div>
                         <div className="text-right">
-                          <p className="text-xs text-muted-foreground">Payable (Deposit)</p>
+                          <p className="text-xs text-muted-foreground">Payable</p>
                           <p className="text-lg font-bold text-green-600">
                             {new Intl.NumberFormat("ar-EG", {
                               style: "currency",
                               currency: "EGP",
-                            }).format(trader.payable ?? trader.depositShare ?? 0)}
+                            }).format(trader.payable ?? 0)}
                           </p>
                         </div>
                       </div>
@@ -658,10 +649,7 @@ export default function OrderDetailsPage() {
                                 {new Intl.NumberFormat("ar-EG", {
                                   style: "currency",
                                   currency: "EGP",
-                                }).format(so.subOrderTotal)} (Deposit: {new Intl.NumberFormat("ar-EG", {
-                                  style: "currency",
-                                  currency: "EGP",
-                                }).format(so.depositShare ?? 0)} | Commission: {new Intl.NumberFormat("ar-EG", {
+                                }).format(so.subOrderTotal)} (Commission: {new Intl.NumberFormat("ar-EG", {
                                   style: "currency",
                                   currency: "EGP",
                                 }).format(so.adminMargin)})

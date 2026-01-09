@@ -46,7 +46,7 @@ function CheckoutPayContent() {
 
       <Card className="border-border/70">
         <CardHeader>
-          <CardTitle>Pay Deposit</CardTitle>
+          <CardTitle>Pay Order</CardTitle>
         </CardHeader>
         <CardContent>
           <div className="text-muted-foreground">Redirecting to payment…</div>

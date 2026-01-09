@@ -7,7 +7,6 @@ import { FinancialTransferController } from "./financial-transfer.controller";
 import { PrismaModule } from "../prisma/prisma.module";
 import { OrdersModule } from "../orders/orders.module";
 import { PaymobService } from "./paymob.service";
-import { DepositService } from "./deposit.service";
 import { InvoiceService } from "./invoice.service";
 import { LedgerService } from "./ledger.service";
 import { FinancialService } from "./financial.service";
@@ -22,7 +21,6 @@ import { RolesGuard } from "../common/guards/roles.guard";
   providers: [
     PaymentsService,
     PaymobService,
-    DepositService,
     InvoiceService,
     LedgerService,
     FinancialService,
@@ -39,7 +37,6 @@ import { RolesGuard } from "../common/guards/roles.guard";
   exports: [
     PaymentsService,
     PaymobService,
-    DepositService,
     InvoiceService,
     LedgerService,
     FinancialService,

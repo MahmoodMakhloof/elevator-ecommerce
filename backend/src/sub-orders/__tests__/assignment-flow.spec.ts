@@ -101,15 +101,13 @@ describe("Assignment Flow Integration Tests", () => {
   });
 
   describe("SubOrder Creation Flow", () => {
-    it("should create SubOrder with PENDING_PAYMENT status when deposit required", async () => {
+    it("should create SubOrder with CONFIRMED status", async () => {
       const orderId = "order-123";
 
-      // Mock order with deposit required
+      // Mock order
       mockPrisma.order.findUnique.mockResolvedValue({
         id: orderId,
         total: 5000,
-        depositAmount: 750, // 15% deposit
-        depositPaid: false,
         orderItems: [
           {
             id: "item-1",
@@ -152,11 +150,10 @@ describe("Assignment Flow Integration Tests", () => {
         id: "suborder-789",
         orderId,
         traderId: null,
-        status: SubOrderStatus.PENDING_PAYMENT,
+        status: SubOrderStatus.CONFIRMED,
         total: 5000,
         internalPrice: 4000,
         adminMargin: 1000,
-        hasDepositAllocated: true,
       });
 
       await subOrdersService.createSubOrdersForOrder(orderId);
@@ -164,22 +161,19 @@ describe("Assignment Flow Integration Tests", () => {
       expect(mockPrisma.subOrder.create).toHaveBeenCalledWith(
         expect.objectContaining({
           data: expect.objectContaining({
-            status: SubOrderStatus.PENDING_PAYMENT,
-            hasDepositAllocated: true,
+            status: SubOrderStatus.CONFIRMED,
           }),
         })
       );
     });
 
-    it("should create SubOrder with CONFIRMED status when no deposit required", async () => {
+    it("should create SubOrder with CONFIRMED status", async () => {
       const orderId = "order-123";
 
-      // Mock order without deposit
+      // Mock order
       mockPrisma.order.findUnique.mockResolvedValue({
         id: orderId,
         total: 1500,
-        depositAmount: null,
-        depositPaid: true, // No deposit required, so considered "paid"
         orderItems: [
           {
             id: "item-1",
@@ -226,7 +220,6 @@ describe("Assignment Flow Integration Tests", () => {
         total: 1500,
         internalPrice: 1200,
         adminMargin: 300,
-        hasDepositAllocated: false,
       });
 
       // Mock trader profile for assignment
@@ -252,7 +245,6 @@ describe("Assignment Flow Integration Tests", () => {
         expect.objectContaining({
           data: expect.objectContaining({
             status: SubOrderStatus.CONFIRMED,
-            hasDepositAllocated: false,
           }),
         })
       );
@@ -260,7 +252,7 @@ describe("Assignment Flow Integration Tests", () => {
   });
 
   describe("SubOrder Confirmation Flow", () => {
-    it("should transition SubOrders from PENDING_PAYMENT to CONFIRMED after deposit paid", async () => {
+    it("should confirm SubOrders", async () => {
       const orderId = "order-123";
 
       // Mock pending SubOrders

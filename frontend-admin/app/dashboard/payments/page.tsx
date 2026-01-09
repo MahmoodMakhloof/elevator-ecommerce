@@ -110,7 +110,6 @@ export default function PaymentsPage() {
   const getPaymentTypeBadge = (type: string) => {
     const colors: Record<string, string> = {
       FULL: "bg-blue-500",
-      DEPOSIT: "bg-green-500",
       REMAINING: "bg-purple-500",
     };
     return <Badge className={colors[type] || "bg-gray-500"}>{type}</Badge>;

@@ -10,7 +10,6 @@ import {
 } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
 import { PaymobService } from "./paymob.service";
-import { DepositService } from "./deposit.service";
 import { InvoiceService } from "./invoice.service";
 import { LedgerService } from "./ledger.service";
 import { OrdersService } from "../orders/orders.service";
@@ -23,7 +22,6 @@ export class PaymentsService {
   constructor(
     private prisma: PrismaService,
     private paymobService: PaymobService,
-    private depositService: DepositService,
     private invoiceService: InvoiceService,
     private ledgerService: LedgerService,
     @Inject(forwardRef(() => OrdersService))
@@ -43,7 +41,6 @@ export class PaymentsService {
     traderId?: string | null;
     amount: number;
     paymentType?:
-      | "CUSTOMER_DEPOSIT_PLATFORM"
       | "CUSTOMER_ORDER_PLATFORM"
       | "PLATFORM_ORDER_TRADER"
       | "PLATFORM_TRANSFER_TRADER"
@@ -119,13 +116,9 @@ export class PaymentsService {
       : `${Date.now()}`;
 
     // Create payment record
-    // Deposit payments use ONLINE gateway, others use CASH_ON_DELIVERY
     // Note: Order.paymentMethod is always CASH_ON_DELIVERY
     // Payment.paymentMethod indicates how THIS specific payment is made (String from gateway)
-    const paymentMethod =
-      paymentType === "CUSTOMER_DEPOSIT_PLATFORM"
-        ? "online"
-        : "cash_on_delivery";
+    const paymentMethod = "cash_on_delivery";
     
     const payment = await this.prisma.payment.create({
       data: {
@@ -354,66 +347,6 @@ export class PaymentsService {
     });
   }
 
-  /**
-   * Create order with deposit check (no automatic payment creation)
-   * This method only creates deposit record if required, but does NOT create payment
-   * Payment should be created separately when customer explicitly initiates payment
-   */
-  async createOrderWithPayment(params: {
-    userId: string;
-    orderId: string;
-    billingData?: {
-      firstName: string;
-      lastName: string;
-      email: string;
-      phone: string;
-      address?: string;
-      city?: string;
-    };
-  }) {
-    const { userId, orderId } = params;
-
-    // Load order and compute totals
-    const order = await this.prisma.order.findUnique({
-      where: { id: orderId },
-      include: { orderItems: true },
-    });
-
-    if (!order) {
-      throw new NotFoundException("Order not found");
-    }
-
-    const orderTotal = order.total;
-
-    // Step 1: Check if deposit is required
-    const depositRequirement =
-      await this.depositService.calculateDepositRequirement({
-        userId,
-        orderTotal,
-      });
-
-    // Step 2: Create deposit record ONLY if required
-    let deposit = null;
-    if (depositRequirement.required) {
-      // Create deposit with expiry from settings (will use default if not provided)
-      deposit = await this.depositService.createDeposit({
-        userId,
-        orderId,
-        orderTotal,
-      });
-      this.logger.log(
-        `Deposit record created for order ${orderId}: ${depositRequirement.amount} EGP (${depositRequirement.percentage}%)`
-      );
-    }
-
-    // Return deposit info - payment will be created separately when customer initiates payment
-    return {
-      deposit, // null if not required
-      requiresDeposit: depositRequirement.required,
-      depositAmount: depositRequirement.amount,
-      totalAmount: orderTotal,
-    };
-  }
 
   /**
    * Initiate payment for order (called when customer explicitly requests payment)
@@ -443,51 +376,19 @@ export class PaymentsService {
       throw new NotFoundException("Order not found");
     }
 
-    // Check if deposit is required
-    const depositRequirement =
-      await this.depositService.calculateDepositRequirement({
-        userId,
-        orderTotal: order.total,
-      });
-
     // Calculate total paid so far
     const totalPaid = order.payments
       .filter((p) => p.status === "COMPLETED")
       .reduce((sum, p) => sum + p.amount, 0);
 
-    // Determine payment amount and type
-    let paymentAmount: number;
-    let paymentType:
-      | "CUSTOMER_DEPOSIT_PLATFORM"
-      | "CUSTOMER_ORDER_PLATFORM"
-      | "PLATFORM_ORDER_TRADER"
-      | "PLATFORM_TRANSFER_TRADER"
-      | "TRADER_TRANSFER_PLATFORM";
-
-    if (depositRequirement.required) {
-      // If deposit is required, check if deposit was already paid
-      if (order.depositPaid) {
-        // Deposit already paid, this is the remaining/full payment
-        const remaining = order.total - totalPaid;
-        if (remaining <= 0) {
-          throw new BadRequestException("Order is already fully paid");
-        }
-        paymentAmount = remaining;
-        paymentType = "CUSTOMER_ORDER_PLATFORM";
-      } else {
-        // Deposit not paid yet, create deposit payment
-        paymentAmount = depositRequirement.amount;
-        paymentType = "CUSTOMER_DEPOSIT_PLATFORM";
-      }
-    } else {
-      // No deposit required, check if order is already paid
-      if (totalPaid >= order.total) {
-        throw new BadRequestException("Order is already fully paid");
-      }
-      // Full payment
-      paymentAmount = order.total - totalPaid;
-      paymentType = "CUSTOMER_ORDER_PLATFORM";
+    // Check if order is already paid
+    if (totalPaid >= order.total) {
+      throw new BadRequestException("Order is already fully paid");
     }
+
+    // Full payment
+    const paymentAmount = order.total - totalPaid;
+    const paymentType = "CUSTOMER_ORDER_PLATFORM";
 
     // Create payment via Paymob
     const paymentResult = await this.createPayment({
@@ -506,8 +407,6 @@ export class PaymentsService {
       payment: paymentResult,
       paymentType,
       paymentAmount,
-      requiresDeposit: depositRequirement.required,
-      depositAmount: depositRequirement.amount,
       totalAmount: order.total,
       iframeUrl: paymentResult.iframeUrl,
     };
@@ -515,10 +414,10 @@ export class PaymentsService {
 
   /**
    * Calculate order payment status based on sum of all completed payments
-   * Returns "PAID" if sum >= order.total, "DEPOSIT_PAID" if deposit was paid but not full, "PENDING" otherwise
+   * Returns "PAID" if sum >= order.total, "PENDING" otherwise
    */
   private async calculateOrderPaymentStatus(orderId: string): Promise<{
-    status: "PAID" | "DEPOSIT_PAID" | "PENDING";
+    status: "PAID" | "PENDING";
     totalPaid: number;
     orderTotal: number;
     remaining: number;
@@ -541,14 +440,7 @@ export class PaymentsService {
     const remaining = order.total - totalPaid;
 
     // Determine payment status
-    let status: "PAID" | "DEPOSIT_PAID" | "PENDING";
-    if (totalPaid >= order.total) {
-      status = "PAID";
-    } else if (order.depositPaid && totalPaid > 0) {
-      status = "DEPOSIT_PAID";
-    } else {
-      status = "PENDING";
-    }
+    const status: "PAID" | "PENDING" = totalPaid >= order.total ? "PAID" : "PENDING";
 
     return {
       status,
@@ -576,7 +468,6 @@ export class PaymentsService {
           where: { status: "COMPLETED" },
           orderBy: { createdAt: "desc" },
         },
-        deposit: true,
         trader: {
           include: {
             user: {
@@ -771,20 +662,6 @@ export class PaymentsService {
           },
         });
 
-        // If this is a deposit payment, mark deposit as paid
-        if (payment.paymentType === "CUSTOMER_DEPOSIT_PLATFORM") {
-        if (payment.paymentType === "CUSTOMER_DEPOSIT_PLATFORM") {
-        if (payment.paymentType === "CUSTOMER_DEPOSIT_PLATFORM") {
-          // Update order with deposit paid
-          await tx.order.update({
-            where: { id: payment.orderId },
-            data: {
-              depositPaid: true,
-              depositAmount: payment.amount,
-            },
-          });
-        }
-
         // Calculate payment status based on sum of all completed payments
         const allCompletedPayments = await tx.payment.findMany({
           where: {
@@ -797,34 +674,12 @@ export class PaymentsService {
         const orderTotal = payment.order.total;
 
         // Determine payment status based on sum
-        let newPaymentStatus: "PAID" | "DEPOSIT_PAID" | "PENDING";
-        if (totalPaid >= orderTotal) {
-          newPaymentStatus = "PAID";
-        } else {
-          // Check if deposit was paid
-          const orderAfterDeposit = await tx.order.findUnique({
-            where: { id: payment.orderId },
-            select: { depositPaid: true },
-          });
-          if (orderAfterDeposit?.depositPaid && totalPaid > 0) {
-            newPaymentStatus = "DEPOSIT_PAID";
-          } else {
-            newPaymentStatus = "PENDING";
-          }
-        }
+        const newPaymentStatus: "PAID" | "PENDING" = totalPaid >= orderTotal ? "PAID" : "PENDING";
 
-        // Update order payment status and auto-confirm if deposit was paid
+        // Update order payment status
         const updateData: any = {
           paymentStatus: newPaymentStatus,
         };
-
-        // Auto-confirm order when deposit is paid (reserves the order)
-        if (
-          payment.paymentType === "CUSTOMER_DEPOSIT_PLATFORM" &&
-          payment.order.status === "PENDING"
-        ) {
-          updateData.status = "CONFIRMED";
-        }
 
         await tx.order.update({
           where: { id: payment.orderId },
@@ -847,72 +702,19 @@ export class PaymentsService {
 
       // Post-transaction operations (can fail without affecting payment status)
       try {
-        // If deposit payment, mark deposit as paid and create assignments
-        if (payment.paymentType === "CUSTOMER_DEPOSIT_PLATFORM") {
-          const deposit = await this.depositService.getDepositByOrder(
-            payment.orderId
-          );
-          if (deposit) {
-            await this.depositService.markDepositPaid(
-              deposit.id,
-              paymentId,
-              paymobOrderId
-            );
-
-            // Log deposit paid in ledger (separate entry for deposit tracking)
-            try {
-              await this.ledgerService.logDepositPaid({
-              userId: payment.userId,
-              orderId: payment.orderId,
-              subOrderId: payment.subOrderId || null,
-                depositId: deposit.id,
-                amount: deposit.amount,
-              fromUserId: payment.fromUserId,
-              toUserId: payment.toUserId,
-              });
-              this.logger.log(
-                `Deposit paid logged in ledger: ${deposit.amount} EGP for order ${payment.orderId}`
-              );
-            } catch (ledgerError) {
-              this.logger.error(
-                `Failed to log deposit paid in ledger for order ${payment.orderId}:`,
-                ledgerError
-              );
-              // Don't fail payment processing if ledger logging fails
-            }
-
-            // Confirm SubOrders for order now that deposit is paid
-            // SubOrders will move from PENDING_PAYMENT to CONFIRMED and trigger assignment
-            try {
-              this.logger.log(
-                `[WORKFLOW] Deposit payment confirmed for order ${payment.orderId} → Creating/confirming SubOrders`
-              );
-              await this.ordersService.createAssignmentsForOrder(payment.orderId);
-              this.logger.log(
-                `[WORKFLOW] SubOrders confirmed for order ${payment.orderId} after deposit payment → Ready for assignment`
-              );
-            } catch (assignError) {
-              this.logger.error(
-                `[WORKFLOW ERROR] Failed to confirm SubOrders for order ${payment.orderId} after deposit payment:`,
-                assignError
-              );
-              // Don't fail payment processing if SubOrder confirmation fails
-            }
-          }
-        } else if (payment.paymentType === "CUSTOMER_ORDER_PLATFORM") {
-          // For FULL payment (no deposit case), confirm SubOrders after payment success
-          // Order should already be CONFIRMED, but confirm SubOrders if needed
+        // Confirm SubOrders after payment success
+        if (payment.paymentType === "CUSTOMER_ORDER_PLATFORM") {
           try {
             this.logger.log(
-              `[WORKFLOW] Full payment confirmed for order ${payment.orderId} → Creating/confirming SubOrders`
+              `[WORKFLOW] Payment confirmed for order ${payment.orderId} → Creating/confirming SubOrders`
             );
             await this.ordersService.createAssignmentsForOrder(payment.orderId);
             this.logger.log(
-              `[WORKFLOW] SubOrders confirmed for order ${payment.orderId} after full payment → Ready for assignment`
+              `[WORKFLOW] SubOrders confirmed for order ${payment.orderId} after payment → Ready for assignment`
             );
           } catch (assignError) {
             this.logger.error(
-              `[WORKFLOW ERROR] Failed to confirm SubOrders for order ${payment.orderId} after full payment:`,
+              `[WORKFLOW ERROR] Failed to confirm SubOrders for order ${payment.orderId} after payment:`,
               assignError
             );
             // Don't fail payment processing if SubOrder confirmation fails
@@ -920,36 +722,25 @@ export class PaymentsService {
         }
 
         // Log payment received in ledger (async, can fail silently)
-        // Note: DEPOSIT payments are logged separately as DEPOSIT_PAID, so we skip them here
-        if (payment.paymentType !== "CUSTOMER_DEPOSIT_PLATFORM") {
-          await this.ledgerService.logPaymentReceived({
-            userId: payment.userId,
-            orderId: payment.orderId,
-            subOrderId: payment.subOrderId || null,
-            paymentId: payment.id,
-            amount: payment.amount,
-            description: `${payment.paymentType} payment successful`,
-            fromUserId: payment.fromUserId,
-            toUserId: payment.toUserId,
-            financialTransferId: payment.financialTransferId || null,
-          });
-        }
+        await this.ledgerService.logPaymentReceived({
+          userId: payment.userId,
+          orderId: payment.orderId,
+          subOrderId: payment.subOrderId || null,
+          paymentId: payment.id,
+          amount: payment.amount,
+          description: `${payment.paymentType} payment successful`,
+          fromUserId: payment.fromUserId,
+          toUserId: payment.toUserId,
+          financialTransferId: payment.financialTransferId || null,
+        });
 
         // Generate or update client invoice (async, can fail silently)
-        // For order payments (non-deposit), update existing invoice status instead of creating new one if needed
         let invoice;
         if (payment.paymentType === "CUSTOMER_ORDER_PLATFORM") {
           // Update existing invoice status to PAID (order-level payment)
           invoice = await this.invoiceService.updateInvoiceStatusByOrder(
             payment.orderId
           );
-        } else {
-          // Create or update invoice for DEPOSIT
-          invoice = await this.invoiceService.createClientInvoice({
-            orderId: payment.orderId,
-            userId: payment.userId,
-            paymentId: payment.id,
-          });
         }
 
         if (invoice) {

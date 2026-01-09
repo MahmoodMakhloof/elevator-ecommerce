@@ -44,15 +44,6 @@ interface PaymentAnalytics {
     totalRevenue: number;
     successRate: number;
   };
-  deposits: {
-    totalDepositsRequired: number;
-    depositsPaid: number;
-    depositsExpired: number;
-    depositsPending: number;
-    depositConversionRate: number;
-    averageDepositAmount: number;
-    totalDepositRevenue: number;
-  };
   retries: {
     totalRetries: number;
     successfulRetries: number;
@@ -117,7 +108,7 @@ export default function PaymentAnalyticsPage() {
       }
       
       // Validate that data has at least one expected key
-      if (!data.overview && !data.deposits && !data.trends) {
+      if (!data.overview && !data.trends) {
         console.warn("Response missing expected keys, using defaults");
         data = {};
       }
@@ -133,15 +124,6 @@ export default function PaymentAnalyticsPage() {
           pendingPayments: 0,
           totalRevenue: 0,
           successRate: 0,
-        },
-        deposits: (data as any)?.deposits || {
-          totalDepositsRequired: 0,
-          depositsPaid: 0,
-          depositsExpired: 0,
-          depositsPending: 0,
-          depositConversionRate: 0,
-          averageDepositAmount: 0,
-          totalDepositRevenue: 0,
         },
         retries: (data as any)?.retries || {
           totalRetries: 0,
@@ -298,23 +280,6 @@ export default function PaymentAnalyticsPage() {
           </CardContent>
         </Card>
 
-        <Card className="border-2 shadow-lg">
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium">
-              Deposit Conversion
-            </CardTitle>
-            <CheckCircle className="h-4 w-4 text-blue-600" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">
-              {formatPercent(analytics.deposits.depositConversionRate)}
-            </div>
-            <p className="text-xs text-muted-foreground mt-1">
-              {analytics.deposits.depositsPaid} of{" "}
-              {analytics.deposits.totalDepositsRequired} deposits paid
-            </p>
-          </CardContent>
-        </Card>
 
         <Card className="border-2 shadow-lg">
           <CardHeader className="flex flex-row items-center justify-between pb-2">
@@ -457,57 +422,8 @@ export default function PaymentAnalyticsPage() {
         </Card>
       </div>
 
-      {/* Deposit & Retry Stats */}
-      <div className="grid gap-6 lg:grid-cols-2">
-        {/* Deposit Metrics */}
-        <Card className="border-2 shadow-lg">
-          <CardHeader>
-            <CardTitle>Deposit Metrics</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="flex items-center justify-between">
-              <span className="text-sm text-muted-foreground">
-                Total Deposit Revenue
-              </span>
-              <span className="font-semibold">
-                {formatCurrency(analytics.deposits.totalDepositRevenue)}
-              </span>
-            </div>
-            <div className="flex items-center justify-between">
-              <span className="text-sm text-muted-foreground">
-                Average Deposit Amount
-              </span>
-              <span className="font-semibold">
-                {formatCurrency(analytics.deposits.averageDepositAmount)}
-              </span>
-            </div>
-            <div className="flex items-center justify-between">
-              <span className="text-sm text-muted-foreground">
-                Deposits Paid
-              </span>
-              <Badge variant="default" className="bg-green-600">
-                {analytics.deposits.depositsPaid}
-              </Badge>
-            </div>
-            <div className="flex items-center justify-between">
-              <span className="text-sm text-muted-foreground">
-                Deposits Pending
-              </span>
-              <Badge variant="secondary">
-                {analytics.deposits.depositsPending}
-              </Badge>
-            </div>
-            <div className="flex items-center justify-between">
-              <span className="text-sm text-muted-foreground">
-                Deposits Expired
-              </span>
-              <Badge variant="destructive">
-                {analytics.deposits.depositsExpired}
-              </Badge>
-            </div>
-          </CardContent>
-        </Card>
-
+      {/* Retry Stats */}
+      <div className="grid gap-6 lg:grid-cols-1">
         {/* Retry Metrics */}
         <Card className="border-2 shadow-lg">
           <CardHeader>

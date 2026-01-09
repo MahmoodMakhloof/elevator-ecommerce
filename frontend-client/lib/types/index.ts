@@ -125,8 +125,6 @@ export interface Order {
   notes?: string;
   items?: OrderItem[];
   orderItems?: OrderItem[];
-  depositAmount?: number;
-  depositPercentage?: number;
   createdAt?: string;
   updatedAt?: string;
 }

@@ -46,12 +46,10 @@ describe("SubOrdersService.confirmCashPaymentForSubOrder", () => {
       total: 1000,
       adminMargin: 50,
       internalPrice: 950,
-      hasDepositAllocated: true,
       traderId,
       order: {
         id: "order-1",
         userId,
-        depositAmount: 200,
         payments: [],
         subOrders: [],
       },

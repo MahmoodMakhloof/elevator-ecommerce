@@ -20,21 +20,12 @@ import { Badge } from "@/components/ui/badge";
 import { formatCurrency } from "@/lib/utils";
 import { Trash2, ShoppingBag, Store } from "lucide-react";
 
-interface DepositRequirement {
-  required: boolean;
-  percentage: number;
-  amount: number;
-  reason: string;
-}
-
 export default function CartPage() {
   const router = useRouter();
   const [mounted, setMounted] = useState(false);
   const { items, removeItem, updateQuantity, clearCart, getTotal, error } =
     useCartStore();
   const { user } = useAuthStore();
-  const [depositReq, setDepositReq] = useState<DepositRequirement | null>(null);
-  const [loadingDeposit, setLoadingDeposit] = useState(false);
 
   useEffect(() => {
     setMounted(true);
@@ -48,61 +39,6 @@ export default function CartPage() {
     );
   }, [items]);
 
-  // Calculate deposit amount and percentage reactively - update immediately when total changes
-  const depositPercentage = useMemo(() => {
-    return depositReq?.percentage ?? 30;
-  }, [depositReq]);
-
-  const depositAmount = useMemo(() => {
-    // Calculate deposit based on current total and percentage (updates immediately)
-    if (depositReq?.amount !== undefined && depositReq?.percentage !== undefined) {
-      // Use the amount from API if available
-      return depositReq.amount;
-    }
-    // Fallback: calculate locally based on percentage
-    return total * (depositPercentage / 100);
-  }, [depositReq, total, depositPercentage]);
-
-  // Fetch deposit requirement when total changes - recalculate immediately when quantity changes
-  useEffect(() => {
-    const fetchDepositReq = async () => {
-      if (!user || total === 0) {
-        // Fallback to 30% default if no user or empty cart - update immediately
-        setDepositReq({
-          required: false,
-          percentage: 30,
-          amount: total * 0.3,
-          reason: "Default deposit calculation",
-        });
-        return;
-      }
-
-      // Update deposit immediately with default calculation while API call is in progress
-      setDepositReq((prev) => ({
-        ...prev,
-        amount: total * ((prev?.percentage ?? 30) / 100),
-      }));
-
-      setLoadingDeposit(true);
-      try {
-        const result = await apiClient.calculateDeposit(total);
-        setDepositReq(result);
-      } catch (error) {
-        console.error("Failed to calculate deposit:", error);
-        // Fallback to 30% default
-        setDepositReq({
-          required: false,
-          percentage: 30,
-          amount: total * 0.3,
-          reason: "Default deposit calculation",
-        });
-      } finally {
-        setLoadingDeposit(false);
-      }
-    };
-
-    fetchDepositReq();
-  }, [total, user]);
 
   // Prevent hydration mismatch
   if (!mounted) {
@@ -228,16 +164,6 @@ export default function CartPage() {
             <div className="flex justify-between">
               <span>Subtotal</span>
               <span className="font-semibold">{formatCurrency(total)}</span>
-            </div>
-            <div className="flex justify-between">
-              <span>Deposit ({depositPercentage}%)</span>
-              <span className="font-semibold text-primary">
-                {formatCurrency(depositAmount)}
-              </span>
-            </div>
-            <div className="flex justify-between">
-              <span>Balance on delivery</span>
-              <span>{formatCurrency(total - depositAmount)}</span>
             </div>
             <Alert className="mt-4">
               <AlertTitle>Smart supplier selection</AlertTitle>

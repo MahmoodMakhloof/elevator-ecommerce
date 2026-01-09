@@ -14,7 +14,6 @@ import { ActivityLogsService } from "../activity-logs/activity-logs.service";
 import { PricingEngineService } from "../pricing-engine/pricing-engine.service";
 import { SupplierAssignService } from "../services/supplier-assign.service";
 import { PaymentsService } from "../payments/payments.service";
-import { DepositService } from "../payments/deposit.service";
 import { SubOrdersService } from "../sub-orders/sub-orders.service";
 
 @Injectable()
@@ -29,7 +28,6 @@ export class OrdersService {
     private supplierAssign: SupplierAssignService,
     @Inject(forwardRef(() => PaymentsService))
     private paymentsService: PaymentsService,
-    private depositService: DepositService,
     private subOrdersService: SubOrdersService
   ) {}
 
@@ -106,19 +104,8 @@ export class OrdersService {
     // Add shipping cost and round total to integer
     total = Math.round(total + (dto.shippingCost || 0));
 
-    // Calculate deposit requirement
-    const depositRequirement = await this.depositService.calculateDepositRequirement({
-      userId,
-      orderTotal: total,
-    });
-
     // Always use CASH_ON_DELIVERY for the order payment method
-    // Deposit (if required) is paid separately via Paymob
-    // Remaining amount is paid cash on delivery
     const paymentMethod: PaymentMethod = PaymentMethod.CASH_ON_DELIVERY;
-
-    // Calculate deposit amount based on requirement
-    const depositAmount = depositRequirement.required ? depositRequirement.amount : null;
 
     // Calculate admin margin (round to integer)
     const adminMargin = Math.round(total - totalInternalSupplierPrice);
@@ -126,11 +113,9 @@ export class OrdersService {
     // Generate order number
     const orderNumber = `ORD-${Date.now()}-${Math.random().toString(36).substr(2, 9).toUpperCase()}`;
 
-    // Determine initial order status:
-    // - If deposit is NOT required → CONFIRMED (order is ready to proceed)
-    // - If deposit is required → PENDING (wait for deposit payment)
-    const initialOrderStatus = depositRequirement.required ? "PENDING" : "CONFIRMED";
-    const initialPaymentStatus = depositRequirement.required ? "PENDING" : "PENDING"; // Payment status stays PENDING until full payment
+    // Order is always CONFIRMED (no deposit required)
+    const initialOrderStatus = "CONFIRMED";
+    const initialPaymentStatus = "PENDING"; // Payment status stays PENDING until full payment
 
     // Create order with items in a transaction
     const order = await this.prisma.order.create({
@@ -143,8 +128,6 @@ export class OrdersService {
         billingAddress: dto.billingAddress,
         notes: dto.notes,
         shippingCost: dto.shippingCost || 0,
-        depositAmount,
-        depositPaid: !depositRequirement.required, // Mark as "paid" if deposit not required
         status: initialOrderStatus,
         paymentStatus: initialPaymentStatus,
         total,
@@ -183,7 +166,6 @@ export class OrdersService {
     });
 
     // Create SubOrders for this order
-    // SubOrders will be in PENDING_PAYMENT if deposit is required, or CONFIRMED if not
     try {
       await this.subOrdersService.createSubOrdersForOrder(order.id);
       this.logger.log(`SubOrders created for order ${order.id}`);
@@ -223,21 +205,6 @@ export class OrdersService {
       console.error("Failed to log activity:", error);
     }
 
-    // Create deposit record if required (but don't create payment yet)
-    // Payment will be created when customer explicitly initiates payment
-    let deposit = null;
-    if (depositRequirement.required) {
-      try {
-        deposit = await this.paymentsService.createOrderWithPayment({
-          userId,
-          orderId: order.id,
-        });
-      } catch (err) {
-        // Log error but don't fail order creation
-        console.error("Failed to create deposit record:", err);
-      }
-    }
-
     // If customer wants to start payment immediately, initiate payment
     if (dto.startPayment === true) {
       try {
@@ -261,8 +228,6 @@ export class OrdersService {
           order,
           payment: paymentInit.payment,
           iframeUrl: paymentInit.iframeUrl,
-          requiresDeposit: paymentInit.requiresDeposit,
-          depositAmount: paymentInit.depositAmount,
           totalAmount: paymentInit.totalAmount,
         };
       } catch (err) {
@@ -270,19 +235,13 @@ export class OrdersService {
         return { 
           order, 
           paymentError: (err as Error).message,
-          requiresDeposit: depositRequirement.required,
-          depositAmount: depositRequirement.amount,
-          depositPercentage: depositRequirement.percentage,
         };
       }
     }
 
-    // Return order with deposit requirement info for frontend
+    // Return order
     return {
       order,
-      requiresDeposit: depositRequirement.required,
-      depositAmount: depositRequirement.amount,
-      depositPercentage: depositRequirement.percentage,
       paymentMethod: paymentMethod,
     };
   }
@@ -510,13 +469,6 @@ export class OrdersService {
 
       if (trader) {
         where.traderId = trader.id;
-        // Only show orders where deposit is paid (if required)
-        // Hide orders with unpaid deposits to prevent premature fulfillment
-        where.OR = [
-          { deposit: null }, // No deposit requirement
-          { deposit: { required: false } }, // Deposit not required
-          { depositPaid: true }, // Deposit required and paid
-        ];
       }
     }
     // ADMIN sees all
@@ -569,7 +521,6 @@ export class OrdersService {
             phone: true,
           },
         },
-        deposit: true, // Include deposit information
         payments: {
           // Include all payment attempts
           orderBy: { createdAt: "desc" },
@@ -674,29 +625,21 @@ export class OrdersService {
     return { message: "Order status updated successfully" };
   }
 
-  async calculateDepositRequirement(userId: string, orderTotal: number) {
-    return this.depositService.calculateDepositRequirement({
-      userId,
-      orderTotal,
-    });
-  }
-
   /**
-   * Create/confirm SubOrders for order after deposit is paid
-   * This method is called from PaymentsService.handlePaymentSuccess when deposit payment succeeds
-   * It ensures SubOrders are created (if not already) and confirms them
+   * Create/confirm SubOrders for order
+   * This method ensures SubOrders are created (if not already) and confirms them
    */
   async createAssignmentsForOrder(orderId: string) {
     try {
       // First, ensure SubOrders are created (if not already)
       await this.subOrdersService.createSubOrdersForOrder(orderId);
       
-      // Then confirm them (move from PENDING_PAYMENT to CONFIRMED and trigger assignment)
+      // Then confirm them (trigger assignment)
       await this.subOrdersService.confirmSubOrdersForOrder(orderId);
       
-      this.logger.log(`SubOrders created and confirmed for order ${orderId} after deposit payment`);
+      this.logger.log(`SubOrders created and confirmed for order ${orderId}`);
     } catch (err) {
-      this.logger.error(`Failed to create/confirm SubOrders for order ${orderId} after deposit payment:`, err);
+      this.logger.error(`Failed to create/confirm SubOrders for order ${orderId}:`, err);
       throw err;
     }
   }

@@ -68,16 +68,11 @@ describe("Settlement Flow Integration Tests", () => {
       const traderId = "trader-123";
       const userId = "admin-456";
 
-      // Mock trader balance: payable (1000) > receivable (200) = net balance 800 (platform owes trader)
+      // Mock trader balance: receivable (200) = net balance -200 (trader owes platform)
       mockPrisma.subOrder.aggregate.mockResolvedValue({
         _sum: { adminMargin: 200 },
       });
-      mockPrisma.subOrder.findMany.mockResolvedValue([
-        {
-          order: { depositPaid: true, depositAmount: 1000 },
-          hasDepositAllocated: true,
-        },
-      ]);
+      mockPrisma.subOrder.findMany.mockResolvedValue([]);
 
       // Mock trader profile
       mockPrisma.traderProfile.findUnique.mockResolvedValue({
@@ -128,12 +123,7 @@ describe("Settlement Flow Integration Tests", () => {
       mockPrisma.subOrder.aggregate.mockResolvedValue({
         _sum: { adminMargin: 1000 },
       });
-      mockPrisma.subOrder.findMany.mockResolvedValue([
-        {
-          order: { depositPaid: true, depositAmount: 500 },
-          hasDepositAllocated: true,
-        },
-      ]);
+      mockPrisma.subOrder.findMany.mockResolvedValue([]);
 
       // Mock trader profile
       mockPrisma.traderProfile.findUnique.mockResolvedValue({
@@ -184,12 +174,7 @@ describe("Settlement Flow Integration Tests", () => {
       mockPrisma.subOrder.aggregate.mockResolvedValue({
         _sum: { adminMargin: 1000 },
       });
-      mockPrisma.subOrder.findMany.mockResolvedValue([
-        {
-          order: { depositPaid: true, depositAmount: 1000 },
-          hasDepositAllocated: true,
-        },
-      ]);
+      mockPrisma.subOrder.findMany.mockResolvedValue([]);
 
       const result = await traderPayoutService.initiateSettlement({
         traderId,
@@ -356,23 +341,13 @@ describe("Settlement Flow Integration Tests", () => {
         _sum: { adminMargin: 300 },
       });
 
-      // Mock payable (deposits): 1500 EGP from allocated deposits
-      mockPrisma.subOrder.findMany.mockResolvedValue([
-        {
-          order: { depositPaid: true, depositAmount: 1000 },
-          hasDepositAllocated: true,
-        },
-        {
-          order: { depositPaid: true, depositAmount: 500 },
-          hasDepositAllocated: true,
-        },
-      ]);
+      mockPrisma.subOrder.findMany.mockResolvedValue([]);
 
       const balance = await financialService.getTraderBalance(traderId);
 
-      expect(balance.payable).toBe(1500); // Total deposits
+      expect(balance.payable).toBe(0);
       expect(balance.receivable).toBe(300); // Total commission
-      expect(balance.netBalance).toBe(1200); // 1500 - 300 = 1200 (platform owes trader)
+      expect(balance.netBalance).toBe(-300); // -300 (trader owes platform commission)
     });
   });
 });

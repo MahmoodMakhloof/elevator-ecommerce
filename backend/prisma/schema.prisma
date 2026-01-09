@@ -29,7 +29,6 @@ enum OrderStatus {
 enum PaymentStatus {
   PENDING
   PENDING_CONFIRMATION // Waiting for trader confirmation
-  DEPOSIT_PAID
   PAID
   FAILED
   REFUNDED
@@ -167,7 +166,6 @@ model User {
   projects       Project[]
   // Financial relations
   payments       Payment[]
-  deposits       Deposit[]
   invoices       Invoice[]
   ledgerEntries  LedgerEntry[]
   // Financial transfers
@@ -442,8 +440,6 @@ model Order {
   currency              String         @default("EGP")
   shippingCost          Float          @default(0)
   tax                   Float          @default(0)
-  depositAmount         Float? // Partial payment amount (30% default)
-  depositPaid           Boolean        @default(false)
   notes                 String?
   shippingAddress       Json? // Store as JSON
   billingAddress        Json?
@@ -462,7 +458,6 @@ model Order {
   deliveryNotes          DeliveryNote[]
   // Financial relations
   payments               Payment[]
-  deposit                Deposit?
   invoices               Invoice[]
   ledgerEntries          LedgerEntry[]
   // Returns relations
@@ -852,7 +847,7 @@ model OrderAssignment {
 // ═══════════════════════════════════════════════════════════════════════
 
 enum SubOrderStatus {
-  PENDING_PAYMENT // Waiting for deposit/payment
+  PENDING // Waiting for assignment
   CONFIRMED // Payment confirmed, ready for assignment
   ASSIGNED // Assigned to a trader (waiting for trader response)
   ACCEPTED // Trader accepted the SubOrder
@@ -868,12 +863,10 @@ model SubOrder {
   id                  String         @id @default(uuid())
   orderId             String
   traderId            String? // Assigned trader (null until assigned)
-  status              SubOrderStatus @default(PENDING_PAYMENT)
+  status              SubOrderStatus @default(PENDING)
   total               Float // Total price for this SubOrder
   internalPrice       Float? // Internal supplier price
   adminMargin         Float? // Admin margin
-  depositShare        Float          @default(0) // Deposit portion allocated to this SubOrder at creation
-  hasDepositAllocated Boolean        @default(false) // True if this SubOrder has the deposit allocated to it (first SubOrder only)
   assignedAt          DateTime? // When assigned to trader
   acceptedAt          DateTime? // When trader accepted
   shippedAt           DateTime? // When trader shipped items
@@ -1043,7 +1036,7 @@ model Payment {
 
   // Backward compatibility
   userId String?
-  user   User? @relation(fields: [userId], references: [id])
+  user   User? @relation("PaymentUser", fields: [userId], references: [id])
 
   // SubOrder Relation
   subOrderId String?
@@ -1115,47 +1108,6 @@ model Payment {
   @@index([subOrderId])
   @@index([financialTransferId])
   @@map("payments")
-}
-
-// Deposit Management Model
-model Deposit {
-  id String @id @default(uuid())
-
-  // Order & User Relations
-  orderId String @unique
-  order   Order  @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  userId  String
-  user    User   @relation(fields: [userId], references: [id])
-
-  // Deposit Configuration
-  required   Boolean @default(false)
-  percentage Float? // e.g., 10, 15, 20, 30
-  amount     Float // Calculated deposit amount
-  orderTotal Float // Total order value
-
-  // Payment Reference
-  paymentId     String?
-  paymobOrderId String?
-
-  // Status & Expiry
-  status      String    @default("PENDING") // PENDING, PAID, EXPIRED, CANCELLED, WAIVED
-  expiresAt   DateTime?
-  paidAt      DateTime?
-  cancelledAt DateTime?
-
-  // Bypass Logic
-  bypassReason String? // "trusted_user", "small_order", "admin_override"
-  bypassedBy   String? // Admin user ID
-
-  // Metadata
-  notes     String?  @db.Text
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  @@index([userId])
-  @@index([status])
-  @@index([expiresAt])
-  @@map("deposits")
 }
 
 // Invoice Model (Basic - Client Invoices)

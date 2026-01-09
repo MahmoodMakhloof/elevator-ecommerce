@@ -416,7 +416,7 @@ export class AdminService {
             }
           : {}),
         entryType: {
-          in: ["PAYMENT_RECEIVED", "DEPOSIT_PAID", "REFUND"],
+          in: ["PAYMENT_RECEIVED", "REFUND"],
         },
       },
       select: {

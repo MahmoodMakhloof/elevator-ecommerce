@@ -1089,63 +1089,7 @@ async function main() {
       label: "Tax Rate (VAT %)",
       description: "Value Added Tax rate (e.g., 0.14 for 14% VAT)",
     },
-    // Payment/Deposit
-    {
-      key: "deposit_enabled",
-      value: "false",
-      category: "payment",
-      label: "Deposit System Enabled",
-      description: "Enable or disable the deposit requirement system (true/false)",
-    },
-    {
-      key: "deposit_expiry_hours",
-      value: "48",
-      category: "payment",
-      label: "Deposit Expiry Hours",
-      description: "Hours before deposit expires and order is auto-cancelled",
-    },
-    {
-      key: "deposit_large_order_threshold",
-      value: "100000",
-      category: "payment",
-      label: "Large Order Threshold (EGP)",
-      description: "Order amount above which deposit is always required",
-    },
-    {
-      key: "deposit_large_order_percentage",
-      value: "20",
-      category: "payment",
-      label: "Large Order Deposit Percentage",
-      description: "Deposit percentage for large orders (e.g., 20 for 20%)",
-    },
-    {
-      key: "deposit_medium_order_threshold_min",
-      value: "20000",
-      category: "payment",
-      label: "Medium Order Min Threshold (EGP)",
-      description: "Minimum order amount for medium-order deposit rules",
-    },
-    {
-      key: "deposit_medium_order_threshold_max",
-      value: "100000",
-      category: "payment",
-      label: "Medium Order Max Threshold (EGP)",
-      description: "Maximum order amount for medium-order deposit rules",
-    },
-    {
-      key: "deposit_medium_order_percentage",
-      value: "15",
-      category: "payment",
-      label: "Medium Order Deposit Percentage",
-      description: "Deposit percentage for medium orders for new users (e.g., 15 for 15%)",
-    },
-    {
-      key: "trusted_user_months",
-      value: "6",
-      category: "payment",
-      label: "Trusted User Months",
-      description: "Account age in months to be considered trusted user",
-    },
+    // Payment
     // Orders
     {
       key: "supplier_accept_timeout_minutes",

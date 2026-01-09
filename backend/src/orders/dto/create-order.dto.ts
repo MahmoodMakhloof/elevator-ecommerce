@@ -62,23 +62,6 @@ export class CreateOrderDto {
   @IsString()
   notes?: string;
 
-  @ApiProperty({
-    example: 30,
-    required: false,
-    description: "Deposit percentage (default 30%)",
-  })
-  @IsOptional()
-  @IsNumber()
-  depositPercentage?: number;
-
-  @ApiProperty({
-    example: 150.0,
-    required: false,
-    description: "Deposit amount (calculated if not provided)",
-  })
-  @IsOptional()
-  @IsNumber()
-  depositAmount?: number;
 
   @ApiProperty({
     required: false,

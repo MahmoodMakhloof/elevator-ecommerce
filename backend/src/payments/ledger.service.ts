@@ -197,51 +197,6 @@ export class LedgerService {
     return entry;
   }
 
-  /**
-   * Create ledger entry for deposit paid
-   */
-  async logDepositPaid(params: {
-    orderId: string;
-    subOrderId?: string | null;
-    depositId: string;
-    amount: number;
-    payerUserId?: string;
-    fromUserId?: string | null;
-    toUserId?: string | null;
-    userId?: string; // legacy compatibility
-  }) {
-    const { orderId, depositId, amount, payerUserId, subOrderId = null } = params;
-
-    const platformUserId = await this.getPlatformUserId();
-    const balanceUserId = params.userId || platformUserId;
-    const fromUserId = params.fromUserId ?? payerUserId ?? params.userId ?? null;
-    const toUserId = params.toUserId ?? null;
-
-    const balanceBefore = await this.getUserBalance(balanceUserId);
-    const balanceAfter = balanceBefore + amount;
-    const timestamp = new Date();
-
-    const checksum = this.calculateChecksum({
-      entryType: "DEPOSIT_PAID",
-      userId: balanceUserId,
-      orderId,
-      amount,
-      direction: "IN",
-      balanceBefore,
-      balanceAfter,
-      timestamp,
-    });
-
-    return this.prisma.ledgerEntry.create({
-      data: {
-        entryType: "DEPOSIT_PAID",
-        userId: balanceUserId,
-        fromUserId,
-        toUserId,
-        orderId,
-        subOrderId,
-        amount,
-        direction: "IN",
         balanceBefore,
         balanceAfter,
         checksum,

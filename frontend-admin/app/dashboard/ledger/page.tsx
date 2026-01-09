@@ -106,12 +106,6 @@ const ENTRY_TYPE_CONFIG: Record<
     color: "text-green-700",
     bgColor: "bg-green-100 dark:bg-green-900/30",
   },
-  DEPOSIT_PAID: {
-    label: "Deposit Paid",
-    icon: Wallet,
-    color: "text-blue-700",
-    bgColor: "bg-blue-100 dark:bg-blue-900/30",
-  },
   COMMISSION_RECEIVED: {
     label: "Commission Received",
     icon: TrendingUp,
@@ -440,7 +434,7 @@ export default function LedgerPage() {
                 {formatCurrency(summary.netBalance)}
               </div>
               <p className="text-xs text-muted-foreground mt-1">
-                Platform balance = Payments + Deposits + Commissions - Trader Payouts
+                Platform balance = Payments + Commissions - Trader Payouts
               </p>
             </CardContent>
           </Card>
@@ -501,7 +495,6 @@ export default function LedgerPage() {
               <SelectContent>
                 <SelectItem value="all">All Types</SelectItem>
                 <SelectItem value="PAYMENT_RECEIVED">Payment Received</SelectItem>
-                <SelectItem value="DEPOSIT_PAID">Deposit Paid</SelectItem>
                 <SelectItem value="COMMISSION_RECEIVED">Commission Received</SelectItem>
                 <SelectItem value="COMMISSION_PAID">Commission Paid</SelectItem>
                 <SelectItem value="TRADER_PAYOUT">Trader Payout</SelectItem>

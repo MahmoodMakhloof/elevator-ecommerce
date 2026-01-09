@@ -14,7 +14,6 @@ import { ActivityLogsService } from "../activity-logs/activity-logs.service";
 import { PaymentsService } from "../payments/payments.service";
 import { InvoiceService } from "../payments/invoice.service";
 import { LedgerService } from "../payments/ledger.service";
-import { getSubOrderDepositShare } from "../common/utils/deposit-allocation";
 
 @Injectable()
 export class SubOrdersService {
@@ -30,11 +29,6 @@ export class SubOrdersService {
     private ledgerService: LedgerService
   ) {}
 
-  private calculateDepositShare(subTotal: number, orderTotal: number, depositAmount: number): number {
-    if (!orderTotal || orderTotal <= 0 || !depositAmount || depositAmount <= 0) return 0;
-    const rawShare = (subTotal / orderTotal) * depositAmount;
-    return Math.round(rawShare * 100) / 100;
-  }
 
   /**
    * Group order items into SubOrders based on trader availability
@@ -70,9 +64,7 @@ export class SubOrdersService {
     });
     const assignmentStrategy = assignmentStrategySetting?.value || "best_per_item";
 
-    const initialStatus = order.depositPaid
-      ? SubOrderStatus.CONFIRMED
-      : SubOrderStatus.PENDING_PAYMENT;
+    const initialStatus = SubOrderStatus.CONFIRMED;
 
     if (assignmentStrategy === "most_availability" || assignmentStrategy === "hybrid") {
       // Use most availability strategy (or hybrid which starts with most availability)
@@ -85,7 +77,7 @@ export class SubOrdersService {
       // Use best per item strategy (existing logic)
       await this.createSubOrdersWithBestPerItemStrategy(orderId, order, initialStatus);
       
-      // If order is already confirmed (no deposit required) and we created SubOrders, trigger assignment
+      // If we created SubOrders, trigger assignment
       const createdSubOrders = await this.prisma.subOrder.findMany({
         where: { orderId },
       });
@@ -169,12 +161,6 @@ export class SubOrdersService {
       }
     }
 
-    const depositShare = this.calculateDepositShare(
-      total,
-      order.total || 0,
-      order.depositAmount || 0
-    );
-
     // Create ONLY the first SubOrder
     const subOrderData: any = {
       orderId,
@@ -183,8 +169,6 @@ export class SubOrdersService {
       total: Math.round(total),
       internalPrice: Math.round(internalPrice),
       adminMargin: Math.round(adminMargin),
-      depositShare,
-      hasDepositAllocated: Boolean(order.depositAmount && order.depositAmount > 0),
       subOrderItems: {
         create: bestTrader.orderItemIds.map((orderItemId) => ({
           orderItemId,
@@ -197,12 +181,10 @@ export class SubOrdersService {
     });
 
     this.logger.log(
-      `[WORKFLOW] Created first SubOrder ${subOrder.id} for order ${orderId} | Status: ${initialStatus} | Items: ${bestTrader.orderItemIds.length} | Total: ${Math.round(total)} EGP | Internal Price: ${Math.round(internalPrice)} EGP | Admin Margin (Commission): ${Math.round(adminMargin)} EGP | Trader: ${bestTrader.traderId} | Score: ${bestTrader.combinedScore.toFixed(2)}${order.depositAmount && order.depositAmount > 0 ? ` | DEPOSIT ALLOCATED: ${order.depositAmount} EGP` : ''}`
+      `[WORKFLOW] Created first SubOrder ${subOrder.id} for order ${orderId} | Status: ${initialStatus} | Items: ${bestTrader.orderItemIds.length} | Total: ${Math.round(total)} EGP | Internal Price: ${Math.round(internalPrice)} EGP | Admin Margin (Commission): ${Math.round(adminMargin)} EGP | Trader: ${bestTrader.traderId} | Score: ${bestTrader.combinedScore.toFixed(2)}`
     );
 
-    // Assign immediately if order is confirmed (no deposit required)
-    // If deposit is required, assignment will happen after deposit payment via confirmSubOrdersForOrder
-    // which will call assignConfirmedSubOrders, and findBestTraderForSubOrder should find the same trader
+    // Assign immediately
     if (initialStatus === SubOrderStatus.CONFIRMED) {
       try {
         this.logger.log(
@@ -342,12 +324,6 @@ export class SubOrdersService {
 
     const [firstTraderId, firstGroup] = firstTraderEntry;
     
-    const depositShare = this.calculateDepositShare(
-      firstGroup.total,
-      order.total || 0,
-      order.depositAmount || 0
-    );
-
     const firstSubOrderData: any = {
       orderId,
       traderId: null, // Will be assigned later (no assignment at creation)
@@ -355,8 +331,6 @@ export class SubOrdersService {
       total: Math.round(firstGroup.total),
       internalPrice: Math.round(firstGroup.internalPrice),
       adminMargin: Math.round(firstGroup.adminMargin),
-      depositShare,
-      hasDepositAllocated: Boolean(order.depositAmount && order.depositAmount > 0), // Deposit will be distributed proportionally across all SubOrders
       subOrderItems: {
         create: firstGroup.orderItemIds.map((orderItemId) => ({
           orderItemId,
@@ -369,7 +343,7 @@ export class SubOrdersService {
     });
 
     this.logger.log(
-      `[WORKFLOW] Created FIRST SubOrder ${firstSubOrder.id} for order ${orderId} | Status: ${initialStatus} | Items: ${firstGroup.orderItemIds.length} | Total: ${Math.round(firstGroup.total)} EGP | Internal Price: ${Math.round(firstGroup.internalPrice)} EGP | Admin Margin (Commission): ${Math.round(firstGroup.adminMargin)} EGP | Target Trader Group: ${firstTraderId}${order.depositAmount && order.depositAmount > 0 ? ` | DEPOSIT ALLOCATED: ${order.depositAmount} EGP` : ''}`
+      `[WORKFLOW] Created FIRST SubOrder ${firstSubOrder.id} for order ${orderId} | Status: ${initialStatus} | Items: ${firstGroup.orderItemIds.length} | Total: ${Math.round(firstGroup.total)} EGP | Internal Price: ${Math.round(firstGroup.internalPrice)} EGP | Admin Margin (Commission): ${Math.round(firstGroup.adminMargin)} EGP | Target Trader Group: ${firstTraderId}`
     );
 
     // Log remaining items for future SubOrders
@@ -569,22 +543,14 @@ export class SubOrdersService {
       }
     }
 
-    const depositShare = this.calculateDepositShare(
-      total,
-      order.total || 0,
-      order.depositAmount || 0
-    );
-
-    // Create the next SubOrder (status: CONFIRMED, deposit distribution enabled)
+    // Create the next SubOrder
     const subOrderData: any = {
       orderId,
       traderId: null, // Will be assigned
-      status: SubOrderStatus.CONFIRMED, // Next SubOrders are already confirmed
+      status: SubOrderStatus.CONFIRMED,
       total: Math.round(total),
       internalPrice: Math.round(internalPrice),
       adminMargin: Math.round(adminMargin),
-      depositShare,
-      hasDepositAllocated: Boolean(order.depositAmount && order.depositAmount > 0),
       subOrderItems: {
         create: bestTrader.orderItemIds.map((orderItemId) => ({
           orderItemId,
@@ -626,7 +592,7 @@ export class SubOrdersService {
   }
 
   /**
-   * Confirm SubOrders for an order (called when deposit is paid or not required)
+   * Confirm SubOrders for an order
    */
   async confirmSubOrdersForOrder(orderId: string): Promise<void> {
     const subOrders = await this.prisma.subOrder.findMany({
@@ -1833,28 +1799,8 @@ export class SubOrdersService {
       );
     }
 
-    const computedDepositShare = getSubOrderDepositShare(
-      subOrderId,
-      (subOrder.order.subOrders || []).map((so) => ({
-        id: so.id,
-        total: so.total,
-        createdAt: so.createdAt,
-      })),
-      subOrder.order.total || 0,
-      subOrder.order.depositAmount || 0
-    );
-    const storedDepositShare = (subOrder as any).depositShare || 0;
-    const depositShare =
-      storedDepositShare && storedDepositShare > 0 ? storedDepositShare : computedDepositShare;
-
-    // Calculate net amount: deduct proportional deposit share when applicable
-    let netAmount = subOrder.total;
-    if (depositShare > 0) {
-      netAmount = Math.max(0, subOrder.total - depositShare);
-      this.logger.log(
-        `Deposit share ${depositShare} EGP deducted from SubOrder ${subOrderId}. Total: ${subOrder.total}, Deposit: ${depositShare}, Net: ${netAmount}`
-      );
-    }
+    // Net amount is the full SubOrder total (no deposit deduction)
+    const netAmount = subOrder.total;
 
     const platformUserId = await this.ledgerService.getPlatformUserId();
 
@@ -1875,7 +1821,7 @@ export class SubOrdersService {
         paidAt: new Date(),
         completedAt: new Date(),
         idempotencyKey: `suborder-cash-client-${subOrderId}-${Date.now()}`,
-        notes: `Cash received from client for SubOrder ${subOrderId} (Net: ${netAmount} EGP, Total: ${subOrder.total} EGP, Deposit: ${depositShare} EGP)`,
+        notes: `Cash received from client for SubOrder ${subOrderId} (Total: ${subOrder.total} EGP)`,
       },
     });
 
@@ -1922,7 +1868,7 @@ export class SubOrdersService {
         orderId: subOrder.orderId,
         paymentId: paymentFromClient.id,
         amount: netAmount,
-        description: `Cash received from client for SubOrder ${subOrderId} (Net: ${netAmount} EGP, Total: ${subOrder.total} EGP, Deposit: ${depositShare} EGP)`,
+        description: `Cash received from client for SubOrder ${subOrderId} (Total: ${subOrder.total} EGP)`,
       });
       this.logger.log(
         `Payment received logged in ledger: ${netAmount} EGP for SubOrder ${subOrderId}`
@@ -2032,7 +1978,6 @@ export class SubOrdersService {
       paymentFromClient,
       paymentToTrader,
       netAmount,
-      depositShare,
       total: subOrder.total,
       subOrder: await this.prisma.subOrder.findUnique({
         where: { id: subOrderId },
@@ -2788,14 +2733,6 @@ export class SubOrdersService {
       }
     }
 
-    // Deposit is distributed proportionally across all SubOrders if present
-    const hasDepositAllocated = Boolean(order.depositAmount && order.depositAmount > 0);
-    const depositShare = this.calculateDepositShare(
-      total,
-      order.total || 0,
-      order.depositAmount || 0
-    );
-
     // Create new SubOrder with items the trader can fulfill
     this.logger.log(
       `[DEBUG] About to create SubOrder for order ${orderId} with ${bestTrader.orderItemIds.length} items. Total: ${Math.round(total)}, Internal: ${Math.round(internalPrice)}, Margin: ${Math.round(adminMargin)}`
@@ -2809,8 +2746,6 @@ export class SubOrdersService {
         total: Math.round(total),
         internalPrice: Math.round(internalPrice),
         adminMargin: Math.round(adminMargin),
-        depositShare,
-        hasDepositAllocated: Boolean(hasDepositAllocated),
         subOrderItems: {
           create: bestTrader.orderItemIds.map((orderItemId) => ({
             orderItemId,
@@ -2910,14 +2845,6 @@ export class SubOrdersService {
       adminMargin += orderItem.subtotal; // Full amount as margin for now
     }
 
-    // Deposit is distributed proportionally across all SubOrders if present
-    const hasDepositAllocated = Boolean(order.depositAmount && order.depositAmount > 0);
-    const depositShare = this.calculateDepositShare(
-      total,
-      order.total || 0,
-      order.depositAmount || 0
-    );
-
     // Create SubOrder without trader assignment
     try {
       const newSubOrderData: any = {
@@ -2927,8 +2854,6 @@ export class SubOrdersService {
         total: Math.round(total),
         internalPrice: Math.round(internalPrice),
         adminMargin: Math.round(adminMargin),
-        depositShare,
-        hasDepositAllocated: Boolean(hasDepositAllocated),
         subOrderItems: {
           create: unassignedItems.map((item) => ({
             orderItemId: item.id,
@@ -3049,14 +2974,6 @@ export class SubOrdersService {
       }
     }
 
-    // Deposit is distributed proportionally across all SubOrders if present
-    const hasDepositAllocated = Boolean(order.depositAmount && order.depositAmount > 0);
-    const depositShare = this.calculateDepositShare(
-      total,
-      order.total || 0,
-      order.depositAmount || 0
-    );
-
     // Create SubOrder
     try {
       const newSubOrderData: any = {
@@ -3066,8 +2983,6 @@ export class SubOrdersService {
         total: Math.round(total),
         internalPrice: Math.round(internalPrice),
         adminMargin: Math.round(adminMargin),
-        depositShare,
-        hasDepositAllocated: Boolean(hasDepositAllocated),
         subOrderItems: {
           create: orderItemIds.map((orderItemId) => ({
             orderItemId,
@@ -3216,14 +3131,6 @@ export class SubOrdersService {
       }
     }
 
-    // Deposit is distributed proportionally across all SubOrders if present
-    const hasDepositAllocated = Boolean(order.depositAmount && order.depositAmount > 0);
-    const depositShare = this.calculateDepositShare(
-      total,
-      order.total || 0,
-      order.depositAmount || 0
-    );
-
     // Create new SubOrder
     const subOrderData: any = {
       orderId,
@@ -3362,13 +3269,6 @@ export class SubOrdersService {
         }
       }
 
-      // Deposit is distributed proportionally across all SubOrders if present
-      const hasDepositAllocated = Boolean(order.depositAmount && order.depositAmount > 0);
-      const depositShare = this.calculateDepositShare(
-        total,
-        order.total || 0,
-        order.depositAmount || 0
-      );
 
       // Create SubOrder
       const subOrderData: any = {
@@ -3378,8 +3278,6 @@ export class SubOrdersService {
         total: Math.round(total),
         internalPrice: Math.round(internalPrice),
         adminMargin: Math.round(adminMargin),
-        depositShare,
-        hasDepositAllocated: Boolean(hasDepositAllocated),
         subOrderItems: {
           create: orderItemIds.map((orderItemId) => ({
             orderItemId,

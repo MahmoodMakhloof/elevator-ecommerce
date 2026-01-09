@@ -160,8 +160,6 @@ class ApiClient {
     shippingAddress: Record<string, unknown>;
     billingAddress?: Record<string, unknown>;
     notes?: string;
-    depositAmount?: number;
-    depositPercentage?: number;
     startPayment?: boolean;
     billingData?: {
       firstName: string;
@@ -191,12 +189,6 @@ class ApiClient {
     return response.data;
   }
 
-  async calculateDeposit(total: number) {
-    const response = await this.client.post("/orders/calculate-deposit", {
-      total,
-    });
-    return response.data;
-  }
 
   // Favorite methods
   async getFavorites() {
@@ -322,7 +314,7 @@ class ApiClient {
     orderId: string,
     billingData: any,
     options?: {
-      paymentType?: "FULL" | "DEPOSIT" | "REMAINING";
+      paymentType?: "FULL" | "REMAINING";
       amount?: number;
     }
   ) {
