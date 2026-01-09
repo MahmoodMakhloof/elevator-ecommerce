@@ -1,0 +1,277 @@
+// ========================================================
+// ENHANCED DELIVERY NOTE SYSTEM - PRISMA SCHEMA
+// Description: Complete schema changes for DeliveryNote enhancement
+// Author: Senior System Designer
+// Date: 2026-01-09
+// ========================================================
+
+// Add these enums to your existing schema.prisma file
+// ========================================================
+
+// Delivery Note Status
+enum DeliveryNoteStatus {
+  PENDING    // Delivery created, awaiting confirmation
+  CONFIRMED  // Delivery confirmed (triggers commission)
+  REJECTED   // Delivery disputed/rejected
+}
+
+// Confirmation Type (Audit Trail)
+enum DeliveryConfirmationType {
+  AUTO           // System auto-confirmed (e.g., after timeout)
+  VENDOR_CLICK   // Vendor manually confirmed delivery
+  CLIENT_ACK     // Client acknowledged receipt
+  ADMIN_OVERRIDE // Admin manually confirmed
+}
+
+// ========================================================
+// UPDATED DELIVERY NOTE MODEL
+// Replace existing DeliveryNote model with this enhanced version
+// ========================================================
+
+model DeliveryNote {
+  id                   String                     @id @default(uuid())
+  deliveryNoteNumber   String                     @unique // DN-2025-000001
+  
+  // Relations (MANDATORY: SubOrder, OPTIONAL: Order)
+  subOrderId           String                     @unique // ✅ ONE delivery note per SubOrder
+  subOrder             SubOrder                   @relation(fields: [subOrderId], references: [id], onDelete: Cascade)
+  orderId              String?                    // Optional: Parent order reference
+  order                Order?                     @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  
+  // Delivery Details
+  deliveredBy          String?                    // Vendor/Trader ID
+  vendor               TraderProfile?             @relation(fields: [deliveredBy], references: [id], onDelete: SetNull)
+  deliveredAt          DateTime?                  // Actual delivery timestamp
+  
+  // ✅ NEW: Status & Confirmation Tracking
+  status               DeliveryNoteStatus         @default(PENDING)
+  confirmationType     DeliveryConfirmationType?  // How it was confirmed
+  confirmedAt          DateTime?                  // When status changed to CONFIRMED
+  confirmedBy          String?                    // User ID who confirmed (vendor, client, or admin)
+  
+  // Items (NO PRICES - stored as JSON)
+  // Format: [{ itemId, itemName, quantity, unit }]
+  items                Json
+  
+  // Customer Details (JSON)
+  // Format: { name, address, phone, email?, notes? }
+  customerDetails      Json
+  
+  // ✅ NEW: Commission Link (Set when commission is accrued)
+  commissionRecordId   String?                    @unique // One-to-one with CommissionRecord
+  commissionRecord     CommissionRecord?          @relation(fields: [commissionRecordId], references: [id], onDelete: SetNull)
+  
+  // ✅ NEW: Metadata
+  notes                String?                    @db.Text
+  attachments          Json?                      // Optional: photos, signatures (future)
+  
+  // Audit Trail
+  createdAt            DateTime                   @default(now())
+  updatedAt            DateTime                   @updatedAt
+  
+  // Indexes
+  @@index([subOrderId])
+  @@index([orderId])
+  @@index([deliveredBy])
+  @@index([status])
+  @@index([deliveredAt])
+  @@index([confirmedAt])
+  @@index([commissionRecordId])
+  @@map("delivery_notes")
+}
+
+// ========================================================
+// UPDATED COMMISSION RECORD MODEL
+// Add reverse relation to DeliveryNote
+// ========================================================
+
+model CommissionRecord {
+  id               String                 @id @default(uuid())
+  
+  // SubOrder Reference
+  subOrderId       String                 @unique
+  subOrder         SubOrder               @relation(fields: [subOrderId], references: [id], onDelete: Cascade)
+  
+  // Trader Reference
+  traderId         String
+  trader           TraderProfile          @relation(fields: [traderId], references: [id])
+  
+  // Order Reference (for reporting)
+  orderId          String?
+  
+  // Commission Details
+  commissionRate   Float                  // Percentage applied (e.g., 2.5)
+  baseAmount       Float                  // SubOrder total used for calculation
+  commissionAmount Float                  // Calculated commission
+  
+  // Status Tracking
+  status           CommissionStatus       @default(ACCRUED)
+  
+  // Invoice Link
+  invoiceId        String?
+  invoice          CommissionInvoice?     @relation(fields: [invoiceId], references: [id])
+  
+  // ✅ NEW: Reverse relation to DeliveryNote
+  deliveryNote     DeliveryNote?          // One-to-one (optional, set when delivery confirmed)
+  
+  // Timestamps
+  accruedAt        DateTime               @default(now()) // When delivered
+  invoicedAt       DateTime?              // When included in invoice
+  paidAt           DateTime?              // When trader paid
+  
+  // Metadata
+  notes            String?                @db.Text
+  
+  createdAt        DateTime               @default(now())
+  updatedAt        DateTime               @updatedAt
+  
+  @@index([subOrderId])
+  @@index([traderId])
+  @@index([orderId])
+  @@index([status])
+  @@index([accruedAt])
+  @@map("commission_records")
+}
+
+// ========================================================
+// UPDATED SUBORDER MODEL
+// Add reverse relation to DeliveryNote
+// ========================================================
+
+model SubOrder {
+  id                String                @id @default(uuid())
+  orderId           String
+  traderId          String?               // Assigned trader
+  status            SubOrderStatus        @default(PENDING)
+  total             Float                 // Total price for this SubOrder
+  internalPrice     Float?                // Internal supplier price
+  adminMargin       Float?                // Admin margin
+  assignedAt        DateTime?
+  acceptedAt        DateTime?
+  shippedAt         DateTime?
+  deliveredAt       DateTime?
+  cashReceivedAt    DateTime?
+  rejectedAt        DateTime?
+  rejectionCount    Int                   @default(0)
+  rejectionReason   String?               @db.Text
+  createdAt         DateTime              @default(now())
+  updatedAt         DateTime              @updatedAt
+  
+  // Commission Fields
+  commissionRate    Float?                // % rate applied to this SubOrder
+  commissionAmount  Float?                // Calculated commission amount
+  commissionAccrued Boolean               @default(false) // Flag: commission recorded
+  
+  // Relations
+  order             Order                 @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  trader            TraderProfile?        @relation("SubOrderAssignments", fields: [traderId], references: [id])
+  subOrderItems     SubOrderItem[]
+  assignmentHistory SubOrderAssignment[]
+  invoices          Invoice[]
+  payments          Payment[]
+  ledgerEntries     LedgerEntry[]
+  
+  // ✅ NEW: One-to-one relation with DeliveryNote
+  deliveryNote      DeliveryNote?         // Only one delivery note per SubOrder
+  
+  // Commission
+  commissionRecord  CommissionRecord?
+  
+  @@index([orderId])
+  @@index([traderId])
+  @@index([status])
+  @@index([orderId, status])
+  @@map("sub_orders")
+}
+
+// ========================================================
+// UPDATED TRADER PROFILE MODEL
+// Add reverse relation to DeliveryNotes
+// ========================================================
+
+model TraderProfile {
+  id                    String                 @id @default(uuid())
+  userId                String                 @unique
+  companyName           String
+  companySlug           String                 @unique
+  description           String?
+  descriptionAr         String?
+  commercialRecord      String?
+  taxId                 String?
+  logo                  String?
+  coverImage            String?
+  phone                 String?
+  address               String?
+  city                  String?
+  governorate           String?
+  country               String                 @default("Egypt")
+  isVerified            Boolean                @default(false)
+  isActive              Boolean                @default(true)
+  rating                Float                  @default(0)
+  totalSales            Int                    @default(0)
+  totalOrders           Int                    @default(0)
+  createdAt             DateTime               @default(now())
+  updatedAt             DateTime               @updatedAt
+  
+  // Commission Settings
+  defaultCommissionRate Float                  @default(2.5)
+  customCommissionRate  Float?
+  commissionBalance     Float                  @default(0)
+  
+  // Relations
+  user                  User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  reviews               Review[]
+  orders                Order[]
+  notifications         Notification[]
+  activityLogs          ActivityLog[]
+  supplierOffers        SupplierOffer[]
+  returnRequests        ReturnRequest[]
+  supplierListings      SupplierListing[]      @relation("SupplierListings")
+  assignments           OrderAssignment[]      @relation("SupplierAssignments")
+  subOrders             SubOrder[]             @relation("SubOrderAssignments")
+  subOrderAssignments   SubOrderAssignment[]   @relation("SubOrderAssignmentHistory")
+  
+  // ✅ NEW: DeliveryNotes relation
+  deliveryNotes         DeliveryNote[]
+  
+  payouts               Payment[]              @relation("TraderPayouts")
+  financialTransfers    FinancialTransfer[]
+  commissionRecords     CommissionRecord[]
+  commissionInvoices    CommissionInvoice[]
+  traderLedgers         TraderLedger[]
+  
+  @@index([companySlug])
+  @@index([isActive])
+  @@map("trader_profiles")
+}
+
+// ========================================================
+// MIGRATION INSTRUCTIONS
+// ========================================================
+
+/*
+To apply these changes:
+
+1. Copy the enums (DeliveryNoteStatus, DeliveryConfirmationType) 
+   to your main schema.prisma file
+
+2. Replace the existing DeliveryNote model with the enhanced version above
+
+3. Update CommissionRecord model: Add the reverse relation
+   deliveryNote     DeliveryNote?
+
+4. Update SubOrder model: Add the reverse relation
+   deliveryNote      DeliveryNote?
+
+5. Update TraderProfile model: Add the relation
+   deliveryNotes         DeliveryNote[]
+
+6. Run Prisma migration:
+   npx prisma migrate dev --name enhance_delivery_notes
+
+7. Generate Prisma Client:
+   npx prisma generate
+
+8. Deploy to staging/production:
+   npx prisma migrate deploy
+*/
