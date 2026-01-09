@@ -49,7 +49,7 @@ enum PayoutDirection {
 
 enum TransferDirection {
   PAYOUT // Platform → Trader
-  PAYIN  // Trader → Platform
+  PAYIN // Trader → Platform
 }
 
 enum TransferMethod {
@@ -83,6 +83,22 @@ enum ReturnStatus {
 enum ReturnType {
   EXCHANGE // استبدال (افتراضي)
   REFUND_ONLY // إرجاع بدون استبدال (فقط للشحن الخاطئ)
+}
+
+// Commission System Enums
+enum CommissionStatus {
+  ACCRUED  // Commission calculated, not yet invoiced
+  INVOICED // Included in an invoice
+  PAID     // Trader paid the commission
+  WAIVED   // Commission waived (exceptional cases)
+}
+
+enum CommissionInvoiceStatus {
+  DRAFT     // Being prepared
+  ISSUED    // Sent to trader
+  PAID      // Trader paid
+  OVERDUE   // Past due date
+  CANCELLED // Cancelled/voided
 }
 
 // RFQ / Projects Enums
@@ -153,26 +169,30 @@ model User {
   updatedAt DateTime @updatedAt
 
   // Relations
-  traderProfile  TraderProfile?
-  orders         Order[]
-  reviews        Review[]
-  favorites      Favorite[]
-  addresses      Address[]
-  supportTickets SupportTicket[]
-  notifications  Notification[]
-  activityLogs   ActivityLog[]
+  traderProfile     TraderProfile?
+  orders            Order[]
+  reviews           Review[]
+  favorites         Favorite[]
+  addresses         Address[]
+  supportTickets    SupportTicket[]
+  notifications     Notification[]
+  activityLogs      ActivityLog[]
   // RFQ projects owned by this installer/customer
-  projects       Project[]
+  projects          Project[]
   // Financial relations
-  payments       Payment[]
-  invoices       Invoice[]
-  ledgerEntries  LedgerEntry[]
+  paymentsFrom      Payment[]           @relation("PaymentFromUser")
+  paymentsTo        Payment[]           @relation("PaymentToUser")
+  payments          Payment[]           @relation("PaymentUser")
+  invoices          Invoice[]
+  ledgerEntriesFrom LedgerEntry[]       @relation("LedgerFromUser")
+  ledgerEntriesTo   LedgerEntry[]       @relation("LedgerToUser")
+  ledgerEntries     LedgerEntry[]
   // Financial transfers
-  transfersFrom  FinancialTransfer[] @relation("TransferFrom")
-  transfersTo    FinancialTransfer[] @relation("TransferTo")
-  auditLogs      FinancialAuditLog[]
+  transfersFrom     FinancialTransfer[] @relation("TransferFrom")
+  transfersTo       FinancialTransfer[] @relation("TransferTo")
+  auditLogs         FinancialAuditLog[]
   // Returns relations
-  returnRequests ReturnRequest[]
+  returnRequests    ReturnRequest[]
 
   @@map("users")
 }
@@ -202,6 +222,11 @@ model TraderProfile {
   createdAt        DateTime @default(now())
   updatedAt        DateTime @updatedAt
 
+  // Commission Settings
+  defaultCommissionRate Float @default(2.5) // Percentage (2.5%)
+  customCommissionRate  Float? // Override default if VIP/special deal
+  commissionBalance     Float @default(0) // Current outstanding balance
+
   // Relations
   user                User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
   reviews             Review[]
@@ -215,8 +240,12 @@ model TraderProfile {
   subOrders           SubOrder[]           @relation("SubOrderAssignments")
   subOrderAssignments SubOrderAssignment[] @relation("SubOrderAssignmentHistory")
   deliveryNotes       DeliveryNote[]
-  payouts             Payment[]           @relation("TraderPayouts")
+  payouts             Payment[]            @relation("TraderPayouts")
   financialTransfers  FinancialTransfer[]
+  // Commission relations
+  commissionRecords   CommissionRecord[]
+  commissionInvoices  CommissionInvoice[]
+  traderLedgers       TraderLedger[]
 
   @@index([companySlug])
   @@index([isActive])
@@ -859,23 +888,28 @@ enum SubOrderStatus {
 
 // SubOrder Model - Groups items by trader for assignment
 model SubOrder {
-  id                  String         @id @default(uuid())
-  orderId             String
-  traderId            String? // Assigned trader (null until assigned)
-  status              SubOrderStatus @default(PENDING)
-  total               Float // Total price for this SubOrder
-  internalPrice       Float? // Internal supplier price
-  adminMargin         Float? // Admin margin
-  assignedAt          DateTime? // When assigned to trader
-  acceptedAt          DateTime? // When trader accepted
-  shippedAt           DateTime? // When trader shipped items
-  deliveredAt         DateTime? // When items were delivered to customer
-  cashReceivedAt      DateTime? // When cash payment was received
-  rejectedAt          DateTime? // When trader rejected
-  rejectionCount      Int            @default(0) // Count of rejections for reassignment logic
-  rejectionReason     String?        @db.Text // Last rejection reason
-  createdAt           DateTime       @default(now())
-  updatedAt           DateTime       @updatedAt
+  id              String         @id @default(uuid())
+  orderId         String
+  traderId        String? // Assigned trader (null until assigned)
+  status          SubOrderStatus @default(PENDING)
+  total           Float // Total price for this SubOrder
+  internalPrice   Float? // Internal supplier price
+  adminMargin     Float? // Admin margin
+  assignedAt      DateTime? // When assigned to trader
+  acceptedAt      DateTime? // When trader accepted
+  shippedAt       DateTime? // When trader shipped items
+  deliveredAt     DateTime? // When items were delivered to customer
+  cashReceivedAt  DateTime? // When cash payment was received
+  rejectedAt      DateTime? // When trader rejected
+  rejectionCount  Int            @default(0) // Count of rejections for reassignment logic
+  rejectionReason String?        @db.Text // Last rejection reason
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+
+  // Commission Fields
+  commissionRate    Float?  // % rate applied to this SubOrder
+  commissionAmount  Float?  // Calculated commission amount
+  commissionAccrued Boolean @default(false) // Flag: commission recorded
 
   // Relations
   order             Order                @relation(fields: [orderId], references: [id], onDelete: Cascade)
@@ -884,6 +918,9 @@ model SubOrder {
   assignmentHistory SubOrderAssignment[]
   invoices          Invoice[]
   deliveryNotes     DeliveryNote[]
+  payments          Payment[]
+  ledgerEntries     LedgerEntry[]
+  commissionRecord  CommissionRecord?
 
   @@index([orderId])
   @@index([traderId])
@@ -1025,17 +1062,17 @@ model Payment {
 
   // Order & User Relations
   orderId String?
-  order   Order? @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  order   Order?  @relation(fields: [orderId], references: [id], onDelete: Cascade)
 
   // Party Relations (from/to)
   fromUserId String
-  fromUser   User   @relation("PaymentFromUser", fields: [fromUserId], references: [id])
+  fromUser   User    @relation("PaymentFromUser", fields: [fromUserId], references: [id])
   toUserId   String?
-  toUser     User?  @relation("PaymentToUser", fields: [toUserId], references: [id])
+  toUser     User?   @relation("PaymentToUser", fields: [toUserId], references: [id])
 
   // Backward compatibility
   userId String?
-  user   User? @relation("PaymentUser", fields: [userId], references: [id])
+  user   User?   @relation("PaymentUser", fields: [userId], references: [id])
 
   // SubOrder Relation
   subOrderId String?
@@ -1074,14 +1111,14 @@ model Payment {
   completedAt DateTime? // Payment completion timestamp
 
   // Trader Payout Fields (Manual Payout System)
-  receiptImage      String?   // Receipt/invoice image URL
-  confirmedBy       String?   // User ID of trader who confirmed the payout
-  confirmedAt       DateTime? // Confirmation timestamp
-  isTraderPayout    Boolean   @default(false) // true if this is a payout to trader
-  traderId          String?   // Trader ID (if this is a trader payout)
-  trader            TraderProfile? @relation("TraderPayouts", fields: [traderId], references: [id])
-  payoutDirection   PayoutDirection? // Direction of payout transaction
-  commissionAmount  Float? // Commission amount (for TRADER_TO_PLATFORM transactions)
+  receiptImage     String? // Receipt/invoice image URL
+  confirmedBy      String? // User ID of trader who confirmed the payout
+  confirmedAt      DateTime? // Confirmation timestamp
+  isTraderPayout   Boolean          @default(false) // true if this is a payout to trader
+  traderId         String? // Trader ID (if this is a trader payout)
+  trader           TraderProfile?   @relation("TraderPayouts", fields: [traderId], references: [id])
+  payoutDirection  PayoutDirection? // Direction of payout transaction
+  commissionAmount Float? // Commission amount (for TRADER_TO_PLATFORM transactions)
 
   // Relations
   ledgerEntries LedgerEntry[]
@@ -1110,14 +1147,14 @@ model Invoice {
   invoiceType   String @default("CLIENT") // CLIENT, SUPPLIER_INTERNAL, COMMISSION
 
   // Relations
-  orderId    String?
-  order      Order?    @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  subOrderId String?
-  subOrder   SubOrder? @relation(fields: [subOrderId], references: [id], onDelete: Cascade)
-  userId     String?
-  user       User?     @relation(fields: [userId], references: [id])
-  paymentId  String?
-  payment    Payment?  @relation(fields: [paymentId], references: [id])
+  orderId       String?
+  order         Order?                     @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  subOrderId    String?
+  subOrder      SubOrder?                  @relation(fields: [subOrderId], references: [id], onDelete: Cascade)
+  userId        String?
+  user          User?                      @relation(fields: [userId], references: [id])
+  paymentId     String?
+  payment       Payment?                   @relation(fields: [paymentId], references: [id])
   // Financial transfer links
   transferLinks FinancialTransferInvoice[]
 
@@ -1179,18 +1216,18 @@ model LedgerEntry {
   balanceAfter  Float @default(0)
 
   // Relations
-  orderId   String?
-  order     Order?   @relation(fields: [orderId], references: [id])
+  orderId String?
+  order   Order?  @relation(fields: [orderId], references: [id])
 
   // Party Relations (from/to)
   fromUserId String?
-  fromUser   User? @relation("LedgerFromUser", fields: [fromUserId], references: [id])
+  fromUser   User?   @relation("LedgerFromUser", fields: [fromUserId], references: [id])
   toUserId   String?
-  toUser     User? @relation("LedgerToUser", fields: [toUserId], references: [id])
+  toUser     User?   @relation("LedgerToUser", fields: [toUserId], references: [id])
 
   // Backward compatibility
   userId String?
-  user   User? @relation(fields: [userId], references: [id])
+  user   User?   @relation(fields: [userId], references: [id])
 
   paymentId String?
   payment   Payment? @relation(fields: [paymentId], references: [id])
@@ -1239,40 +1276,43 @@ model FinancialTransfer {
   id String @id @default(uuid())
 
   // Transfer Details
-  direction TransferDirection // PAYOUT (Platform → Trader) or PAYIN (Trader → Platform)
-  amount Float
-  currency String @default("EGP")
-  method TransferMethod
-  referenceNote String? @db.Text
-  attachmentUrl String? @db.Text // Receipt/invoice image or PDF URL
+  direction     TransferDirection // PAYOUT (Platform → Trader) or PAYIN (Trader → Platform)
+  amount        Float
+  currency      String            @default("EGP")
+  method        TransferMethod
+  referenceNote String?           @db.Text
+  attachmentUrl String?           @db.Text // Receipt/invoice image or PDF URL
 
   // Status & Confirmation
-  status TransferStatus @default(PENDING_CONFIRMATION)
-  initiatedBy TransferInitiator
+  status            TransferStatus    @default(PENDING_CONFIRMATION)
+  initiatedBy       TransferInitiator
   initiatedByUserId String // User ID who created the transfer
 
   // Parties
   fromUserId String // Sender user ID
-  fromUser User @relation("TransferFrom", fields: [fromUserId], references: [id])
-  toUserId String // Receiver user ID
-  toUser User @relation("TransferTo", fields: [toUserId], references: [id])
+  fromUser   User   @relation("TransferFrom", fields: [fromUserId], references: [id])
+  toUserId   String // Receiver user ID
+  toUser     User   @relation("TransferTo", fields: [toUserId], references: [id])
 
   // Trader relation (if applicable)
   traderId String?
-  trader TraderProfile? @relation(fields: [traderId], references: [id])
+  trader   TraderProfile? @relation(fields: [traderId], references: [id])
 
   // Confirmation
-  confirmedBy String? // User ID who confirmed
-  confirmedAt DateTime?
-  rejectedBy String? // User ID who rejected
-  rejectedAt DateTime?
-  rejectionReason String? @db.Text
+  confirmedBy     String? // User ID who confirmed
+  confirmedAt     DateTime?
+  rejectedBy      String? // User ID who rejected
+  rejectedAt      DateTime?
+  rejectionReason String?   @db.Text
 
   // Invoice Links (many-to-many)
   invoiceLinks FinancialTransferInvoice[]
 
   // Ledger Entries (created on confirmation - can be multiple for two-way transactions)
   ledgerEntries LedgerEntry[]
+
+  // Payments (created from this transfer)
+  payments Payment[]
 
   // Audit Logs
   auditLogs FinancialAuditLog[]
@@ -1296,10 +1336,10 @@ model FinancialTransferInvoice {
   id String @id @default(uuid())
 
   transferId String
-  transfer FinancialTransfer @relation(fields: [transferId], references: [id], onDelete: Cascade)
+  transfer   FinancialTransfer @relation(fields: [transferId], references: [id], onDelete: Cascade)
 
   invoiceId String
-  invoice Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  invoice   Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
 
   amount Float // Amount applied to this invoice (for partial payments)
 
@@ -1316,17 +1356,17 @@ model FinancialAuditLog {
   id String @id @default(uuid())
 
   transferId String
-  transfer FinancialTransfer @relation(fields: [transferId], references: [id], onDelete: Cascade)
+  transfer   FinancialTransfer @relation(fields: [transferId], references: [id], onDelete: Cascade)
 
-  action String // CREATED, CONFIRMED, REJECTED, UPDATED, CANCELLED
-  performedBy String // User ID
-  performedByUser User @relation(fields: [performedBy], references: [id])
+  action          String // CREATED, CONFIRMED, REJECTED, UPDATED, CANCELLED
+  performedBy     String // User ID
+  performedByUser User   @relation(fields: [performedBy], references: [id])
 
   oldStatus String?
   newStatus String?
-  changes Json? // Detailed changes
+  changes   Json? // Detailed changes
 
-  notes String? @db.Text
+  notes     String? @db.Text
   ipAddress String?
   userAgent String?
 
@@ -1337,6 +1377,133 @@ model FinancialAuditLog {
   @@index([action])
   @@index([createdAt])
   @@map("financial_audit_logs")
+}
+
+// ============================================
+// COMMISSION SYSTEM MODELS
+// ============================================
+
+// Commission Record Model - Tracks individual commission obligations
+model CommissionRecord {
+  id String @id @default(uuid())
+
+  // SubOrder Reference
+  subOrderId String   @unique
+  subOrder   SubOrder @relation(fields: [subOrderId], references: [id], onDelete: Cascade)
+
+  // Trader Reference
+  traderId String
+  trader   TraderProfile @relation(fields: [traderId], references: [id])
+
+  // Order Reference (for reporting)
+  orderId String?
+
+  // Commission Details
+  commissionRate   Float // Percentage applied (e.g., 2.5)
+  baseAmount       Float // SubOrder total used for calculation
+  commissionAmount Float // Calculated commission
+
+  // Status Tracking
+  status CommissionStatus @default(ACCRUED)
+
+  // Invoice Link
+  invoiceId String?
+  invoice   CommissionInvoice? @relation(fields: [invoiceId], references: [id])
+
+  // Timestamps
+  accruedAt   DateTime  @default(now()) // When delivered
+  invoicedAt  DateTime? // When included in invoice
+  paidAt      DateTime? // When trader paid
+
+  // Metadata
+  notes String? @db.Text
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([subOrderId])
+  @@index([traderId])
+  @@index([orderId])
+  @@index([status])
+  @@index([accruedAt])
+  @@map("commission_records")
+}
+
+// Commission Invoice Model - Monthly invoices for traders
+model CommissionInvoice {
+  id            String @id @default(uuid())
+  invoiceNumber String @unique // COMM-2026-001
+
+  // Trader Reference
+  traderId String
+  trader   TraderProfile @relation(fields: [traderId], references: [id])
+
+  // Period
+  periodStart DateTime // Start of commission period
+  periodEnd   DateTime // End of commission period
+
+  // Amounts
+  totalCommission Float // Sum of all commissions
+
+  // Commission Records
+  commissionRecords CommissionRecord[]
+
+  // SubOrders List (JSON for display)
+  subOrdersSummary Json? // [{subOrderId, amount, commission}, ...]
+
+  // Status
+  status CommissionInvoiceStatus @default(DRAFT)
+
+  // Dates
+  issuedAt DateTime?
+  dueDate  DateTime? // Payment deadline
+  paidAt   DateTime?
+
+  // PDF Export
+  pdfUrl String? @db.Text
+
+  // Notes
+  notes String? @db.Text
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([traderId])
+  @@index([status])
+  @@index([periodStart, periodEnd])
+  @@index([dueDate])
+  @@map("commission_invoices")
+}
+
+// Trader Ledger Model - Monthly accounting view for traders
+model TraderLedger {
+  id String @id @default(uuid())
+
+  // Trader Reference
+  traderId String
+  trader   TraderProfile @relation(fields: [traderId], references: [id])
+
+  // Period
+  periodStart DateTime // Start of month
+  periodEnd   DateTime // End of month
+  periodLabel String // "January 2026"
+
+  // Balances
+  openingBalance    Float @default(0) // Carried from previous period
+  commissionAccrued Float @default(0) // Commissions earned in period
+  commissionPaid    Float @default(0) // Payments made in period
+  closingBalance    Float @default(0) // openingBalance + accrued - paid
+
+  // Metadata (JSON for detailed breakdown)
+  details Json? // {subOrderCount, invoiceIds, paymentIds}
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([traderId, periodStart])
+  @@index([traderId])
+  @@index([periodStart, periodEnd])
+  @@map("trader_ledgers")
 }
 
 // ============================================

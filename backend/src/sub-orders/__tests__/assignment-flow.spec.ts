@@ -260,12 +260,12 @@ describe("Assignment Flow Integration Tests", () => {
         {
           id: "suborder-1",
           orderId,
-          status: SubOrderStatus.PENDING_PAYMENT,
+          status: SubOrderStatus.PENDING,
         },
         {
           id: "suborder-2",
           orderId,
-          status: SubOrderStatus.PENDING_PAYMENT,
+          status: SubOrderStatus.PENDING,
         },
       ]);
 
@@ -295,7 +295,7 @@ describe("Assignment Flow Integration Tests", () => {
         expect.objectContaining({
           where: {
             orderId,
-            status: SubOrderStatus.PENDING_PAYMENT,
+            status: SubOrderStatus.PENDING,
           },
           data: {
             status: SubOrderStatus.CONFIRMED,
@@ -443,9 +443,9 @@ describe("Assignment Flow Integration Tests", () => {
   });
 
   describe("Status Transitions", () => {
-    it("should follow correct status transition: PENDING_PAYMENT → CONFIRMED → ASSIGNED → ACCEPTED", async () => {
+    it("should follow correct status transition: PENDING → CONFIRMED → ASSIGNED → ACCEPTED", async () => {
       const statuses = [
-        SubOrderStatus.PENDING_PAYMENT,
+        SubOrderStatus.PENDING,
         SubOrderStatus.CONFIRMED,
         SubOrderStatus.ASSIGNED,
         SubOrderStatus.ACCEPTED,
@@ -453,7 +453,7 @@ describe("Assignment Flow Integration Tests", () => {
 
       // Verify this is the expected flow
       expect(statuses).toEqual([
-        SubOrderStatus.PENDING_PAYMENT,
+        SubOrderStatus.PENDING,
         SubOrderStatus.CONFIRMED,
         SubOrderStatus.ASSIGNED,
         SubOrderStatus.ACCEPTED,

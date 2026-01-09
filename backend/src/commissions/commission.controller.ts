@@ -1,0 +1,301 @@
+import {
+  Controller,
+  Get,
+  Post,
+  Patch,
+  Param,
+  Query,
+  Body,
+  UseGuards,
+  ParseUUIDPipe,
+  BadRequestException,
+} from '@nestjs/common';
+import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { RolesGuard } from '../auth/roles.guard';
+import { Roles } from '../auth/roles.decorator';
+import { CommissionService } from './commission.service';
+import { CommissionInvoiceService } from './commission-invoice.service';
+import { TraderLedgerService } from './trader-ledger.service';
+import { CommissionStatus, CommissionInvoiceStatus } from '@prisma/client';
+import { CurrentUser } from '../auth/current-user.decorator';
+
+// DTOs
+class WaiveCommissionDto {
+  reason: string;
+}
+
+class GenerateInvoicesDto {
+  year: number;
+  month: number; // 0-11 (JavaScript month)
+}
+
+class MarkInvoicePaidDto {
+  paymentDate?: Date;
+  receiptUrl?: string;
+}
+
+class CancelInvoiceDto {
+  reason: string;
+}
+
+@Controller('admin/commissions')
+@UseGuards(JwtAuthGuard, RolesGuard)
+@Roles('ADMIN')
+export class CommissionController {
+  constructor(
+    private commissionService: CommissionService,
+    private commissionInvoiceService: CommissionInvoiceService,
+    private traderLedgerService: TraderLedgerService
+  ) {}
+
+  // ============================================
+  // COMMISSION RECORDS ENDPOINTS
+  // ============================================
+
+  /**
+   * Get all commission records
+   */
+  @Get('records')
+  async getAllCommissions(
+    @Query('traderId') traderId?: string,
+    @Query('status') status?: CommissionStatus,
+    @Query('startDate') startDate?: string,
+    @Query('endDate') endDate?: string,
+    @Query('page') page?: string,
+    @Query('limit') limit?: string
+  ) {
+    return this.commissionService.getAllCommissionRecords({
+      traderId,
+      status,
+      startDate: startDate ? new Date(startDate) : undefined,
+      endDate: endDate ? new Date(endDate) : undefined,
+      page: page ? parseInt(page) : undefined,
+      limit: limit ? parseInt(limit) : undefined,
+    });
+  }
+
+  /**
+   * Get specific commission record
+   */
+  @Get('records/:id')
+  async getCommissionRecord(@Param('id', ParseUUIDPipe) id: string) {
+    return this.commissionService.getCommissionRecord(id);
+  }
+
+  /**
+   * Waive commission
+   */
+  @Patch('records/:id/waive')
+  async waiveCommission(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: WaiveCommissionDto,
+    @CurrentUser() user: any
+  ) {
+    return this.commissionService.waiveCommission(id, dto.reason, user.id);
+  }
+
+  /**
+   * Get trader commission summary
+   */
+  @Get('traders/:traderId/summary')
+  async getTraderSummary(
+    @Param('traderId', ParseUUIDPipe) traderId: string,
+    @Query('startDate') startDate?: string,
+    @Query('endDate') endDate?: string
+  ) {
+    return this.commissionService.getTraderCommissionSummary(
+      traderId,
+      startDate ? new Date(startDate) : undefined,
+      endDate ? new Date(endDate) : undefined
+    );
+  }
+
+  // ============================================
+  // INVOICES ENDPOINTS
+  // ============================================
+
+  /**
+   * Get all commission invoices
+   */
+  @Get('invoices')
+  async getAllInvoices(
+    @Query('traderId') traderId?: string,
+    @Query('status') status?: CommissionInvoiceStatus,
+    @Query('startDate') startDate?: string,
+    @Query('endDate') endDate?: string,
+    @Query('page') page?: string,
+    @Query('limit') limit?: string
+  ) {
+    return this.commissionInvoiceService.getAllInvoices({
+      traderId,
+      status,
+      startDate: startDate ? new Date(startDate) : undefined,
+      endDate: endDate ? new Date(endDate) : undefined,
+      page: page ? parseInt(page) : undefined,
+      limit: limit ? parseInt(limit) : undefined,
+    });
+  }
+
+  /**
+   * Get specific invoice
+   */
+  @Get('invoices/:id')
+  async getInvoice(@Param('id', ParseUUIDPipe) id: string) {
+    return this.commissionInvoiceService.getInvoice(id);
+  }
+
+  /**
+   * Generate invoices for a period
+   */
+  @Post('invoices/generate')
+  async generateInvoices(@Body() dto: GenerateInvoicesDto) {
+    if (dto.month < 0 || dto.month > 11) {
+      throw new BadRequestException('Month must be between 0 and 11');
+    }
+    return this.commissionInvoiceService.generateMonthlyInvoices(dto.year, dto.month);
+  }
+
+  /**
+   * Mark invoice as paid
+   */
+  @Patch('invoices/:id/mark-paid')
+  async markInvoicePaid(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: MarkInvoicePaidDto
+  ) {
+    return this.commissionInvoiceService.markInvoicePaid(
+      id,
+      dto.paymentDate ? new Date(dto.paymentDate) : undefined,
+      dto.receiptUrl
+    );
+  }
+
+  /**
+   * Cancel invoice
+   */
+  @Patch('invoices/:id/cancel')
+  async cancelInvoice(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: CancelInvoiceDto
+  ) {
+    return this.commissionInvoiceService.cancelInvoice(id, dto.reason);
+  }
+
+  /**
+   * Export invoice as PDF
+   */
+  @Get('invoices/:id/pdf')
+  async exportInvoicePDF(@Param('id', ParseUUIDPipe) id: string) {
+    return this.commissionInvoiceService.exportInvoicePDF(id);
+  }
+
+  // ============================================
+  // LEDGER ENDPOINTS
+  // ============================================
+
+  /**
+   * Get trader ledger for specific period
+   */
+  @Get('traders/:traderId/ledger')
+  async getTraderLedger(
+    @Param('traderId', ParseUUIDPipe) traderId: string,
+    @Query('year') year?: string,
+    @Query('month') month?: string
+  ) {
+    if (year && month) {
+      return this.traderLedgerService.getLedgerForTrader(
+        traderId,
+        parseInt(year),
+        parseInt(month)
+      );
+    }
+    return this.traderLedgerService.getLedgerHistory(traderId);
+  }
+
+  /**
+   * Get trader balance
+   */
+  @Get('traders/:traderId/balance')
+  async getTraderBalance(@Param('traderId', ParseUUIDPipe) traderId: string) {
+    return this.traderLedgerService.getTraderBalance(traderId);
+  }
+
+  /**
+   * Recalculate all ledgers for a trader
+   */
+  @Post('traders/:traderId/ledger/recalculate')
+  async recalculateLedgers(@Param('traderId', ParseUUIDPipe) traderId: string) {
+    return this.traderLedgerService.recalculateAllLedgers(traderId);
+  }
+
+  /**
+   * Get ledger summary for a period (all traders)
+   */
+  @Get('ledger/summary')
+  async getLedgerSummary(@Query('year') year: string, @Query('month') month: string) {
+    if (!year || !month) {
+      throw new BadRequestException('Year and month are required');
+    }
+    return this.traderLedgerService.getLedgerSummary(parseInt(year), parseInt(month));
+  }
+
+  /**
+   * Generate ledgers for all traders for a month
+   */
+  @Post('ledger/generate')
+  async generateLedgers(@Body() dto: { year: number; month: number }) {
+    if (dto.month < 0 || dto.month > 11) {
+      throw new BadRequestException('Month must be between 0 and 11');
+    }
+    return this.traderLedgerService.generateAllLedgersForMonth(dto.year, dto.month);
+  }
+
+  // ============================================
+  // REPORTS ENDPOINTS
+  // ============================================
+
+  /**
+   * Platform-wide commission summary
+   */
+  @Get('reports/summary')
+  async getPlatformSummary(
+    @Query('startDate') startDate?: string,
+    @Query('endDate') endDate?: string
+  ) {
+    // Get all commission records for the period
+    const { records } = await this.commissionService.getAllCommissionRecords({
+      startDate: startDate ? new Date(startDate) : undefined,
+      endDate: endDate ? new Date(endDate) : undefined,
+      limit: 10000, // Large limit for summary
+    });
+
+    const summary = {
+      totalCommissions: 0,
+      totalAccrued: 0,
+      totalInvoiced: 0,
+      totalPaid: 0,
+      totalWaived: 0,
+      recordCount: records.length,
+    };
+
+    records.forEach((record) => {
+      summary.totalCommissions += record.commissionAmount;
+      switch (record.status) {
+        case CommissionStatus.ACCRUED:
+          summary.totalAccrued += record.commissionAmount;
+          break;
+        case CommissionStatus.INVOICED:
+          summary.totalInvoiced += record.commissionAmount;
+          break;
+        case CommissionStatus.PAID:
+          summary.totalPaid += record.commissionAmount;
+          break;
+        case CommissionStatus.WAIVED:
+          summary.totalWaived += record.commissionAmount;
+          break;
+      }
+    });
+
+    return summary;
+  }
+}

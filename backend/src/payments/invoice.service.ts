@@ -1582,8 +1582,8 @@ export class InvoiceService {
       name: `SubOrder ${item.orderNumber}`,
       sku: item.subOrderId,
       quantity: 1,
-      unitPrice: item.total - item.adminMargin,
-      subtotal: item.total - item.adminMargin,
+      unitPrice: item.subOrderTotal - item.adminMargin,
+      subtotal: item.subOrderTotal - item.adminMargin,
     }));
 
     // Create invoice
@@ -1715,8 +1715,8 @@ export class InvoiceService {
           name: `SubOrder ${item.orderNumber}`,
           sku: item.subOrderId,
           quantity: 1,
-          unitPrice: item.total - item.adminMargin,
-          subtotal: item.total - item.adminMargin,
+          unitPrice: item.subOrderTotal - item.adminMargin,
+          subtotal: item.subOrderTotal - item.adminMargin,
         }));
     } else {
       // Trader → Platform: Commission payment invoice

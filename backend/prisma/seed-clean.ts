@@ -49,8 +49,8 @@ async function main() {
     await prisma.payment.deleteMany();
     console.log("   ✅ Deleted payments");
 
-    await prisma.deposit.deleteMany();
-    console.log("   ✅ Deleted deposits");
+    // Deposits removed from system
+    console.log("   ✅ Deposits removed from system");
 
     // Returns & Exchanges
     await prisma.returnRequestItem.deleteMany();

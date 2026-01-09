@@ -616,7 +616,7 @@ export class OrderDetailsService {
    */
   private translateStatus(status: string): string {
     const statusMap: Record<string, string> = {
-      PENDING_PAYMENT: "في انتظار الدفع",
+      PENDING: "في انتظار التعيين",
       CONFIRMED: "مؤكد",
       ASSIGNED: "مُسند",
       ACCEPTED: "مقبول",

@@ -14,6 +14,7 @@ import { ActivityLogsService } from "../activity-logs/activity-logs.service";
 import { PaymentsService } from "../payments/payments.service";
 import { InvoiceService } from "../payments/invoice.service";
 import { LedgerService } from "../payments/ledger.service";
+import { CommissionService } from "../commissions/commission.service";
 
 @Injectable()
 export class SubOrdersService {
@@ -26,7 +27,8 @@ export class SubOrdersService {
     @Inject(forwardRef(() => PaymentsService))
     private paymentsService: PaymentsService,
     private invoiceService: InvoiceService,
-    private ledgerService: LedgerService
+    private ledgerService: LedgerService,
+    private commissionService: CommissionService
   ) {}
 
 
@@ -598,7 +600,7 @@ export class SubOrdersService {
     const subOrders = await this.prisma.subOrder.findMany({
       where: {
         orderId,
-        status: SubOrderStatus.PENDING_PAYMENT,
+        status: SubOrderStatus.PENDING,
       },
     });
 
@@ -608,13 +610,13 @@ export class SubOrdersService {
     }
 
     this.logger.log(
-      `[WORKFLOW] Payment confirmed for order ${orderId} → Confirming ${subOrders.length} SubOrder(s) | Status: PENDING_PAYMENT → CONFIRMED`
+      `[WORKFLOW] Payment confirmed for order ${orderId} → Confirming ${subOrders.length} SubOrder(s) | Status: PENDING → CONFIRMED`
     );
 
     await this.prisma.subOrder.updateMany({
       where: {
         orderId,
-        status: SubOrderStatus.PENDING_PAYMENT,
+        status: SubOrderStatus.PENDING,
       },
       data: {
         status: SubOrderStatus.CONFIRMED,
@@ -1634,6 +1636,22 @@ export class SubOrdersService {
       },
     });
 
+    // Accrue commission when SubOrder is DELIVERED
+    if (newStatus === "DELIVERED" && !options?.skipFinancialLogging) {
+      try {
+        await this.commissionService.accrueCommission(subOrderId);
+        this.logger.log(
+          `Commission accrued for SubOrder ${subOrderId} upon DELIVERED status`
+        );
+      } catch (commissionError) {
+        this.logger.error(
+          `Failed to accrue commission for SubOrder ${subOrderId}:`,
+          commissionError
+        );
+        // Don't fail the status update if commission accrual fails
+      }
+    }
+
     // Log financial transactions when cash is received
     // Note: PAYMENT_RECEIVED should be logged in confirmCashPaymentForSubOrder before calling this method
     // This method only logs COMMISSION_RECEIVED and TRADER_PAYOUT
@@ -1685,7 +1703,8 @@ export class SubOrdersService {
           const financialTransferService = await import("../payments/financial-transfer.service").then(m => new m.FinancialTransferService(
             this.prisma,
             this.ledgerService,
-            this.invoiceService
+            this.invoiceService,
+            this.paymentsService
           ));
           const traderPayoutService = new TraderPayoutServiceClass(
             financialService,
@@ -2048,7 +2067,7 @@ export class SubOrdersService {
     };
 
     // If status is provided, filter by it; otherwise get all suborders assigned to this trader
-    // (excluding PENDING_PAYMENT and CONFIRMED as they're not yet assigned)
+    // (excluding PENDING and CONFIRMED as they're not yet assigned)
     if (status) {
       where.status = status;
     } else {
@@ -3358,7 +3377,7 @@ export class SubOrdersService {
 
       // Count SubOrders by status
       const statusCounts = {
-        PENDING_PAYMENT: 0,
+        PENDING: 0,
         CONFIRMED: 0,
         ASSIGNED: 0,
         ACCEPTED: 0,
@@ -3431,8 +3450,8 @@ export class SubOrdersService {
       ) {
         newOrderStatus = OrderStatus.CONFIRMED;
       }
-      // If any SubOrder is PENDING_PAYMENT, order remains CONFIRMED (waiting for payment)
-      else if (statusCounts.PENDING_PAYMENT > 0) {
+      // If any SubOrder is PENDING, order remains CONFIRMED (waiting for payment)
+      else if (statusCounts.PENDING > 0) {
         newOrderStatus = OrderStatus.CONFIRMED;
       }
 

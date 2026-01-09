@@ -156,7 +156,6 @@ export class FinancialService {
 
     const platformCommission = commissionResult._sum.adminMargin || 0;
     const customerPayment = order.total;
-    const depositReceived = 0;
 
     // Group SubOrders by trader
     const traderMap = new Map<
@@ -219,7 +218,6 @@ export class FinancialService {
       orderId: order.id,
       orderNumber: order.orderNumber,
       customerPayment,
-      depositReceived,
       platformCommission,
       traders,
     };
