@@ -9,7 +9,7 @@ export class FinancialService {
 
   /**
    * Get trader balance (payable and receivable)
-   * Payable: 0 (no deposits)
+   * Payable: 0
    * Receivable (عليه): Sum of adminMargin from all CASH_RECEIVED SubOrders
    */
   async getTraderBalance(traderId: string): Promise<{
@@ -30,7 +30,7 @@ export class FinancialService {
 
     const receivable = receivableResult._sum.adminMargin || 0;
 
-    // Payable is always 0 (no deposits)
+    // Payable is always 0
     const payable = 0;
 
     const netBalance = payable - receivable; // Negative means trader owes platform
@@ -204,7 +204,7 @@ export class FinancialService {
         .filter((so) => so.status === "CASH_RECEIVED")
         .reduce((sum, so) => sum + so.adminMargin, 0);
 
-      // Payable is always 0 (no deposits)
+      // Payable is always 0
       const payable = 0;
 
       return {

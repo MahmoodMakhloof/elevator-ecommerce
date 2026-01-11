@@ -8,6 +8,7 @@ import { ActivityLogsModule } from "../activity-logs/activity-logs.module";
 import { PaymentsModule } from "../payments/payments.module";
 import { DeliveryNotesModule } from "../delivery-notes/delivery-notes.module";
 import { CommissionsModule } from "../commissions/commissions.module";
+import { CmsModule } from "../cms/cms.module";
 
 @Module({
   imports: [
@@ -17,6 +18,7 @@ import { CommissionsModule } from "../commissions/commissions.module";
     forwardRef(() => PaymentsModule),
     DeliveryNotesModule,
     forwardRef(() => CommissionsModule),
+    CmsModule,
   ],
   controllers: [SubOrdersController],
   providers: [SubOrdersService, OrderDetailsService],

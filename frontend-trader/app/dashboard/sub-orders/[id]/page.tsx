@@ -288,31 +288,17 @@ export default function SubOrderDetailsPage() {
                 </div>
               </div>
 
-              {subOrder.depositShare > 0 && (
-                <div className="flex items-center gap-2 pl-6">
-                  <div className="flex-1">
-                    <p className="text-sm font-medium text-orange-600">العربون المدفوع (Deposit)</p>
-                    <p className="text-lg font-semibold text-orange-600">
-                      - {new Intl.NumberFormat("ar-EG", {
-                        style: "currency",
-                        currency: "EGP",
-                      }).format(subOrder.depositShare || 0)}
-                    </p>
-                  </div>
-                </div>
-              )}
-
               <div className="flex items-center gap-2 pl-6 pt-2 border-t">
                 <div className="flex-1">
-                  <p className="text-sm font-medium text-green-600">المبلغ المستحق (Net)</p>
+                  <p className="text-sm font-medium text-green-600">المبلغ الإجمالي</p>
                   <p className="text-2xl font-bold text-green-600">
                     {new Intl.NumberFormat("ar-EG", {
                       style: "currency",
                       currency: "EGP",
-                    }).format(subOrder.total - (subOrder.depositShare || 0))}
+                    }).format(subOrder.total)}
                   </p>
                   <p className="text-xs text-muted-foreground mt-1">
-                    المبلغ الذي سيتم استلامه من العميل
+                    المبلغ الإجمالي للطلب
                   </p>
                 </div>
               </div>
@@ -718,25 +704,13 @@ export default function SubOrderDetailsPage() {
                       }).format(subOrder.total)}
                     </strong>
                   </div>
-                  {subOrder.depositShare > 0 && (
-                    <div className="flex justify-between text-orange-600">
-                      <span>العربون المدفوع:</span>
-                      <strong>
-                        -{" "}
-                        {new Intl.NumberFormat("ar-EG", {
-                          style: "currency",
-                          currency: "EGP",
-                        }).format(subOrder.depositShare)}
-                      </strong>
-                    </div>
-                  )}
                   <div className="flex justify-between text-green-600 text-lg font-bold pt-2 border-t">
-                    <span>المبلغ المستحق:</span>
+                    <span>المبلغ الإجمالي:</span>
                     <span>
                       {new Intl.NumberFormat("ar-EG", {
                         style: "currency",
                         currency: "EGP",
-                      }).format(subOrder.total - (subOrder.depositShare || 0))}
+                      }).format(subOrder.total)}
                     </span>
                   </div>
                 </div>

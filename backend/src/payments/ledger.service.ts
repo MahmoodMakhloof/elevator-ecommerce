@@ -563,7 +563,7 @@ export class LedgerService {
     } = params;
 
     if (direction === "PLATFORM_TO_TRADER") {
-      // Platform pays trader (deposit payout)
+      // Platform pays trader
       return this.logTraderPayout({
         platformUserId,
         traderUserId,

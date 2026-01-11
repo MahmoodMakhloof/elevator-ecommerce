@@ -113,7 +113,7 @@ export class OrdersService {
     // Generate order number
     const orderNumber = `ORD-${Date.now()}-${Math.random().toString(36).substr(2, 9).toUpperCase()}`;
 
-    // Order is always CONFIRMED (no deposit required)
+    // Order is always CONFIRMED
     const initialOrderStatus = "CONFIRMED";
     const initialPaymentStatus = "PENDING"; // Payment status stays PENDING until full payment
 

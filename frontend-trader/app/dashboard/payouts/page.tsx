@@ -81,7 +81,6 @@ interface Balance {
   breakdown: Array<{
     subOrderId: string;
     orderNumber: string;
-    depositAmount: number;
     adminMargin: number;
     internalPrice: number;
     status: string;

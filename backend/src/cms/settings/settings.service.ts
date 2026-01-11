@@ -37,24 +37,61 @@ export class SettingsService {
 
   async setMultipleSettings(settings: Array<{ key: string; value: string }>) {
     // Guard against invalid input reaching Prisma
-    const validSettings = settings.filter((s) => s && typeof s.key === 'string');
-    if (validSettings.length === 0) {
-      return [];
+    if (!settings || !Array.isArray(settings)) {
+      throw new BadRequestException('Settings must be an array');
     }
 
+    if (settings.length === 0) {
+      throw new BadRequestException('No settings provided');
+    }
+
+    // Validate and filter settings
+    const validSettings = settings.filter((s) => {
+      if (!s || typeof s !== 'object') {
+        return false;
+      }
+      if (typeof s.key !== 'string' || s.key.trim() === '') {
+        return false;
+      }
+      return true;
+    });
+
+    if (validSettings.length === 0) {
+      throw new BadRequestException('No valid settings found. All settings must have a valid key.');
+    }
+
+    // Create upsert operations for each setting
     const updates = validSettings.map((s) =>
       this.prisma.companySetting.upsert({
-        where: { key: s.key },
-        update: { value: s.value },
-        create: { key: s.key, value: s.value },
+        where: { key: s.key.trim() },
+        update: { 
+          value: s.value !== undefined && s.value !== null ? String(s.value) : '',
+          updatedAt: new Date(),
+        },
+        create: { 
+          key: s.key.trim(), 
+          value: s.value !== undefined && s.value !== null ? String(s.value) : '',
+        },
       }),
     );
 
     try {
-      return await this.prisma.$transaction(updates);
-    } catch (error) {
+      // Execute all updates in a transaction
+      const result = await this.prisma.$transaction(updates);
+      return result;
+    } catch (error: any) {
+      // Log the error for debugging
+      console.error('Error saving company settings:', error);
+      
       // Surface a 400 to the client instead of a 500 if invalid data slips through
-      throw new BadRequestException('Invalid settings payload');
+      if (error.code === 'P2002') {
+        // Unique constraint violation (shouldn't happen with upsert, but handle it)
+        throw new BadRequestException(`Setting key conflict: ${error.meta?.target}`);
+      }
+      
+      throw new BadRequestException(
+        `Failed to save settings: ${error?.message || 'Database error'}`
+      );
     }
   }
 
@@ -63,6 +100,35 @@ export class SettingsService {
     return this.prisma.companySetting.delete({
       where: { key },
     });
+  }
+
+  /**
+   * Get company information from settings with fallback values
+   * Used for generating HTML templates (invoices, delivery notes, etc.)
+   */
+  async getCompanyInfo() {
+    const keys = [
+      'company.name',
+      'company.tagline',
+      'company.logo',
+      'company.phone',
+      'company.email',
+      'company.website',
+      'company.address',
+    ];
+
+    const settings = await this.getSettings(keys);
+    const settingsMap = new Map(settings.map(s => [s.key, s.value]));
+
+    return {
+      name: settingsMap.get('company.name') || 'Elevator Marketplace',
+      tagline: settingsMap.get('company.tagline') || 'منصة متخصصة في توريد وتركيب المصاعد',
+      logo: settingsMap.get('company.logo') || '',
+      phone: settingsMap.get('company.phone') || '',
+      email: settingsMap.get('company.email') || '',
+      website: settingsMap.get('company.website') || '',
+      address: settingsMap.get('company.address') || '',
+    };
   }
 
   // Hero Section

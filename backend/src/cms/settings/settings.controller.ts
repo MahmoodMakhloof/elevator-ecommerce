@@ -52,7 +52,7 @@ export class SettingsController {
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles("ADMIN")
   setMultipleSettings(@Body() body: any) {
-    this.logger.log(`Received batch settings payload: ${JSON.stringify(body)}`);
+    this.logger.log(`Received batch settings payload (type: ${typeof body}, isArray: ${Array.isArray(body)})`);
 
     // Accept both { settings: [...] } and bare array payloads for flexibility
     let payload = body;
@@ -67,29 +67,57 @@ export class SettingsController {
 
     const settingsArray = Array.isArray(payload) ? payload : payload?.settings;
     if (!Array.isArray(settingsArray)) {
+      this.logger.error(`Invalid payload format. Expected array or {settings: [...]}, got: ${typeof payload}`);
       throw new BadRequestException(
-        "Payload must be an array or { settings: [...] }"
+        "Payload must be an array of {key, value} objects or { settings: [...] }"
       );
     }
 
-    const normalized = (settingsArray as any[])
-      .filter((s: any) => s && typeof s.key === "string")
-      .map((s: any) => ({ key: String(s.key), value: s?.value ?? "" }));
-
-    if (normalized.length === 0) {
-      this.logger.warn("Batch settings payload contained no valid items");
-      throw new BadRequestException("No valid settings provided");
+    if (settingsArray.length === 0) {
+      this.logger.warn("Empty settings array received");
+      throw new BadRequestException("No settings provided. Please provide at least one setting.");
     }
 
-    this.logger.log(`Normalized settings: ${JSON.stringify(normalized)}`);
+    // Normalize and validate settings
+    const normalized = (settingsArray as any[])
+      .filter((s: any) => {
+        if (!s || typeof s !== "object") {
+          this.logger.warn(`Skipping invalid setting item: ${JSON.stringify(s)}`);
+          return false;
+        }
+        if (typeof s.key !== "string" || s.key.trim() === "") {
+          this.logger.warn(`Skipping setting with invalid key: ${JSON.stringify(s)}`);
+          return false;
+        }
+        return true;
+      })
+      .map((s: any) => ({ 
+        key: String(s.key).trim(), 
+        value: s?.value !== undefined && s?.value !== null ? String(s.value) : "" 
+      }));
+
+    if (normalized.length === 0) {
+      this.logger.warn("No valid settings after normalization");
+      throw new BadRequestException("No valid settings provided. All settings must have a valid key.");
+    }
+
+    this.logger.log(`Saving ${normalized.length} settings: ${normalized.map(s => s.key).join(", ")}`);
 
     try {
-      return this.settingsService.setMultipleSettings(normalized);
-    } catch (error) {
+      const result = this.settingsService.setMultipleSettings(normalized);
+      this.logger.log(`Successfully saved ${normalized.length} settings`);
+      return result;
+    } catch (error: any) {
       this.logger.error(
         `Failed to persist batch settings: ${error?.message ?? error}`
       );
-      throw error;
+      // Re-throw with more context if it's not already a BadRequestException
+      if (error instanceof BadRequestException) {
+        throw error;
+      }
+      throw new BadRequestException(
+        `Failed to save settings: ${error?.message || "Unknown error"}`
+      );
     }
   }
 

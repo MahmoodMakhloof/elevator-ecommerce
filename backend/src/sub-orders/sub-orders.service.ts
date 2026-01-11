@@ -1892,7 +1892,7 @@ export class SubOrdersService {
       );
     }
 
-    // Net amount is the full SubOrder total (no deposit deduction)
+    // Net amount is the full SubOrder total
     const netAmount = subOrder.total;
 
     const platformUserId = await this.ledgerService.getPlatformUserId();
@@ -2944,7 +2944,7 @@ export class SubOrdersService {
       throw new NotFoundException("Order not found");
     }
 
-    // Check if there are any ACCEPTED SubOrders for deposit allocation
+    // Check if there are any ACCEPTED SubOrders
     const acceptedSubOrders = await this.prisma.subOrder.findMany({
       where: {
         orderId,
@@ -3080,7 +3080,7 @@ export class SubOrdersService {
       throw new NotFoundException("Order not found");
     }
 
-    // Check if there are any ACCEPTED SubOrders for deposit allocation
+    // Check if there are any ACCEPTED SubOrders
     const acceptedSubOrders = await this.prisma.subOrder.findMany({
       where: {
         orderId,
@@ -3180,7 +3180,7 @@ export class SubOrdersService {
       throw new NotFoundException("Order not found");
     }
 
-    // Check if there are any ACCEPTED SubOrders for deposit allocation
+    // Check if there are any ACCEPTED SubOrders
     const acceptedSubOrders = await this.prisma.subOrder.findMany({
       where: {
         orderId,
@@ -3342,7 +3342,7 @@ export class SubOrdersService {
       throw new NotFoundException("Order not found");
     }
 
-    // Check if there are any ACCEPTED SubOrders for deposit allocation
+    // Check if there are any ACCEPTED SubOrders
     const acceptedSubOrders = await this.prisma.subOrder.findMany({
       where: {
         orderId,
@@ -3395,8 +3395,6 @@ export class SubOrdersService {
       total: Math.round(total),
       internalPrice: Math.round(internalPrice),
       adminMargin: Math.round(adminMargin),
-      depositShare: 0,
-      hasDepositAllocated: false,
       subOrderItems: {
         create: bestTrader.orderItemIds.map((orderItemId) => ({
           orderItemId,
@@ -3475,7 +3473,7 @@ export class SubOrdersService {
     });
     const assignmentMode = assignmentModeSetting?.value || "automatic";
 
-    // Check if there are any ACCEPTED SubOrders for deposit allocation
+    // Check if there are any ACCEPTED SubOrders
     const acceptedSubOrders = await this.prisma.subOrder.findMany({
       where: {
         orderId,

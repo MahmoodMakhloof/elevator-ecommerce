@@ -21,8 +21,6 @@ interface SubOrderBreakdown {
   orderNumber: string;
   subOrderTotal: number;
   adminMargin: number;
-  depositAmount: number;
-  depositShare?: number;
   status: string;
   cashReceivedAt: Date | null;
 }
@@ -165,7 +163,6 @@ export default function BalancePage() {
                 <tr className="border-b">
                   <th className="text-right p-3 font-semibold">رقم الطلب</th>
                   <th className="text-right p-3 font-semibold">إجمالي SubOrder</th>
-                  <th className="text-right p-3 font-semibold">العربون الموزع (ليه)</th>
                   <th className="text-right p-3 font-semibold">عمولة المنصة</th>
                   <th className="text-right p-3 font-semibold">تاريخ الاستلام</th>
                   <th className="text-right p-3 font-semibold">الحالة</th>
@@ -175,7 +172,7 @@ export default function BalancePage() {
               <tbody>
                 {breakdown.length === 0 ? (
                   <tr>
-                    <td colSpan={7} className="text-center p-8 text-muted-foreground">
+                    <td colSpan={6} className="text-center p-8 text-muted-foreground">
                       لا توجد SubOrders مكتملة
                     </td>
                   </tr>
@@ -184,15 +181,6 @@ export default function BalancePage() {
                     <tr key={item.subOrderId} className="border-b hover:bg-muted/50">
                       <td className="p-3">{item.orderNumber}</td>
                       <td className="p-3">{formatCurrency(item.subOrderTotal)}</td>
-                      <td className="p-3">
-                        {(item.depositShare ?? item.depositAmount) > 0 ? (
-                          <Badge variant="outline" className="bg-green-50 text-green-700">
-                            {formatCurrency(item.depositShare ?? item.depositAmount)}
-                          </Badge>
-                        ) : (
-                          <span className="text-muted-foreground">-</span>
-                        )}
-                      </td>
                       <td className="p-3">
                         <Badge variant="outline" className="bg-red-50 text-red-700">
                           {formatCurrency(item.adminMargin)}

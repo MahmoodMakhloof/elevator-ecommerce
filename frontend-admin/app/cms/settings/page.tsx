@@ -14,6 +14,7 @@ const DEFAULT_KEYS = [
   "site.description",
   "company.phone",
   "company.email",
+  "company.website",
   "company.address",
   "social.facebook",
   "social.linkedin",
@@ -63,23 +64,33 @@ export default function SettingsPage() {
           const uploadResult = await apiClient.uploadImage(logoFile);
           logoUrl = uploadResult?.url || uploadResult;
           setSettings((prev) => ({ ...prev, "company.logo": logoUrl }));
-        } catch (uploadError) {
+        } catch (uploadError: any) {
           console.error("Failed to upload logo", uploadError);
-          alert("Failed to upload logo");
+          alert(`Failed to upload logo: ${uploadError?.message || "Unknown error"}`);
           return;
         }
       }
 
+      // Prepare payload with all settings including company.website
       const payload: Setting[] = DEFAULT_KEYS.map((k) => ({
         key: k,
-        value: k === "company.logo" ? logoUrl : settings[k] || "",
+        value: k === "company.logo" ? logoUrl : (settings[k] || ""),
       }));
+
+      // Validate payload
+      if (!payload || payload.length === 0) {
+        alert("No settings to save");
+        return;
+      }
+
+      // Send to backend
       await apiClient.setCompanySettings(payload);
-      alert("Settings saved");
+      alert("Settings saved successfully!");
       router.refresh();
-    } catch (e) {
+    } catch (e: any) {
       console.error("Failed to save settings", e);
-      alert("Failed to save settings");
+      const errorMessage = e?.response?.data?.message || e?.message || "Unknown error occurred";
+      alert(`Failed to save settings: ${errorMessage}`);
     } finally {
       setSaving(false);
     }
@@ -196,6 +207,15 @@ export default function SettingsPage() {
               className="border rounded p-2 w-full"
               value={settings["company.email"] || ""}
               onChange={(e) => updateField("company.email", e.target.value)}
+            />
+          </label>
+          <label className="space-y-2">
+            <span className="text-sm text-slate-600">Website</span>
+            <input
+              className="border rounded p-2 w-full"
+              value={settings["company.website"] || ""}
+              onChange={(e) => updateField("company.website", e.target.value)}
+              placeholder="https://example.com"
             />
           </label>
           <label className="space-y-2 md:col-span-2">

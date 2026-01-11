@@ -488,8 +488,6 @@ export class InvoiceService {
       );
     }
 
-    const subOrderDepositShare = 0;
-
     // Prepare invoice items for CLIENT invoice (use customer prices)
     const clientInvoiceItems = subOrder.subOrderItems.map((soi) => ({
       name: soi.orderItem.item?.name || soi.orderItem.item?.nameAr || "Unknown Item",
@@ -880,7 +878,7 @@ export class InvoiceService {
       return this.generateSupplierInvoiceHTML(invoice);
     }
 
-    // Get order with payments to check payment status and deposit info
+    // Get order with payments to check payment status
     const order = await this.prisma.order.findUnique({
       where: { id: invoice.orderId },
       include: {
@@ -1113,8 +1111,6 @@ export class InvoiceService {
     const supportEmail = await this.getSupportEmail();
     const subOrder = invoice.subOrder;
     const order = subOrder.order;
-    const depositShare = 0;
-
     // Handle items
     let items: Array<{
       name: string;

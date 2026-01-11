@@ -7,6 +7,7 @@ import {
 import { PrismaService } from "../prisma/prisma.service";
 import { LedgerService } from "../payments/ledger.service";
 import { CommissionService } from "../commissions/commission.service";
+import { SettingsService } from "../cms/settings/settings.service";
 import {
   DeliveryNoteStatus,
   DeliveryConfirmationType,
@@ -20,7 +21,8 @@ export class DeliveryNotesService {
   constructor(
     private prisma: PrismaService,
     private ledgerService: LedgerService,
-    private commissionService: CommissionService
+    private commissionService: CommissionService,
+    private settingsService: SettingsService
   ) {}
 
   /**
@@ -702,6 +704,9 @@ export class DeliveryNotesService {
       }
     }
 
+    // Get company information from settings
+    const companyInfo = await this.settingsService.getCompanyInfo();
+
     const statusText =
       deliveryNote.status === DeliveryNoteStatus.CONFIRMED
         ? "مؤكد"
@@ -709,36 +714,103 @@ export class DeliveryNotesService {
         ? "مرفوض"
         : "قيد الانتظار";
 
+    // Build header with company logo and info
+    const logoHtml = companyInfo.logo 
+      ? `<img src="${companyInfo.logo}" alt="${companyInfo.name}" class="company-logo" />`
+      : '';
+
     const html = `
 <!DOCTYPE html>
 <html dir="rtl" lang="ar">
 <head>
   <meta charset="UTF-8">
-  <title>إذن تسليم ${deliveryNote.deliveryNoteNumber}</title>
-  <style>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>إذن تسليم ${deliveryNote.deliveryNoteNumber}</title>
+    <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;900&display=swap" rel="stylesheet">
+    <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
     body {
-      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      font-family: 'Tajawal', 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
       direction: rtl;
       margin: 0;
       padding: 20px;
       background: #f5f5f5;
+      line-height: 1.8;
     }
     .delivery-container {
-      max-width: 800px;
+      max-width: 900px;
       margin: 0 auto;
       background: white;
       padding: 40px;
-      box-shadow: 0 0 10px rgba(0,0,0,0.1);
+      box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+      border: 1px solid #ddd;
     }
     .header {
-      border-bottom: 3px solid #10b981;
-      padding-bottom: 20px;
-      margin-bottom: 30px;
+      background: linear-gradient(135deg, #2c3e50 0%, #34495e 100%);
+      color: white;
+      padding: 40px;
+      border-bottom: 4px solid #27ae60;
+      margin: -40px -40px 30px -40px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 30px;
+    }
+    .header-left {
+      flex-shrink: 0;
+    }
+    .header-center {
+      flex: 1;
+      text-align: center;
+    }
+    .header-right {
+      flex-shrink: 0;
+      text-align: left;
+      font-size: 12px;
+      opacity: 0.9;
+    }
+    .company-logo {
+      max-height: 80px;
+      max-width: 200px;
+      object-fit: contain;
     }
     .header h1 {
-      color: #10b981;
+      color: white;
+      margin: 0 0 8px 0;
+      font-size: 28px;
+      font-weight: 900;
+    }
+    .header .tagline {
+      font-size: 14px;
+      opacity: 0.9;
       margin: 0;
-      font-size: 32px;
+    }
+    .header .company-contact {
+      line-height: 1.6;
+      margin-top: 10px;
+    }
+    .header .company-contact p {
+      margin: 3px 0;
+      font-size: 11px;
+    }
+    .document-title {
+      padding: 20px 0;
+      border-top: 2px solid rgba(255,255,255,0.2);
+      margin-top: 20px;
+    }
+    .document-title h2 {
+      font-size: 22px;
+      margin-bottom: 10px;
+    }
+    .document-title .delivery-note-number {
+      font-size: 18px;
+      font-weight: 700;
+      color: #27ae60;
+      letter-spacing: 2px;
     }
     .status-badge {
       display: inline-block;
@@ -780,50 +852,178 @@ export class DeliveryNotesService {
       width: 100%;
       border-collapse: collapse;
       margin: 30px 0;
+      border: 1px solid #ddd;
+      page-break-inside: auto;
+    }
+    thead {
+      background: #34495e;
+      color: white;
     }
     th, td {
-      padding: 12px;
+      padding: 15px;
       text-align: right;
-      border-bottom: 1px solid #e5e7eb;
+      border: 1px solid #ddd;
     }
     th {
-      background: #f9fafb;
-      font-weight: bold;
-      color: #374151;
+      background: #34495e;
+      color: white;
+      font-weight: 700;
+      font-size: 15px;
+      border: 1px solid #2c3e50;
+    }
+    tbody tr {
+      background: white;
+      page-break-inside: avoid;
+    }
+    tbody tr:nth-child(even) {
+      background: #fafafa;
+    }
+    td {
+      color: #555;
+      font-size: 15px;
     }
     .signature-section {
-      margin-top: 50px;
+      margin-top: 60px;
       display: flex;
       justify-content: space-between;
+      gap: 30px;
+      page-break-inside: avoid;
     }
     .signature-box {
       width: 45%;
-      border-top: 2px solid #e5e7eb;
-      padding-top: 10px;
+      border-top: 3px solid #34495e;
+      padding-top: 15px;
       text-align: center;
+      min-height: 100px;
+    }
+    .signature-box p {
+      margin: 10px 0;
+      font-weight: 700;
+      color: #2c3e50;
+    }
+    .signature-box .signature-line {
+      margin-top: 40px;
+      border-top: 1px solid #333;
+      padding-top: 5px;
+      font-size: 12px;
+      color: #666;
     }
     .footer {
-      margin-top: 40px;
-      padding-top: 20px;
-      border-top: 1px solid #e5e7eb;
-      text-align: center;
-      color: #6b7280;
+      margin-top: 50px;
+      padding: 30px;
+      background: #f8f9fa;
+      border-top: 3px solid #34495e;
+    }
+    .footer-content {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+      gap: 25px;
+      margin-bottom: 25px;
+    }
+    .footer-section {
+      text-align: right;
+    }
+    .footer-section h4 {
+      color: #2c3e50;
+      font-size: 16px;
+      font-weight: 700;
+      margin-bottom: 12px;
+      padding-bottom: 8px;
+      border-bottom: 2px solid #27ae60;
+    }
+    .footer-section p {
+      color: #555;
       font-size: 14px;
+      margin: 6px 0;
+      line-height: 1.8;
+    }
+    .footer-section a {
+      color: #27ae60;
+      text-decoration: none;
+    }
+    .footer-section a:hover {
+      text-decoration: underline;
+    }
+    .footer-bottom {
+      text-align: center;
+      padding-top: 20px;
+      border-top: 1px solid #ddd;
+      color: #666;
+      font-size: 12px;
+    }
+    .footer-bottom p {
+      margin: 5px 0;
     }
     @media print {
-      body { background: white; }
-      .delivery-container { box-shadow: none; }
+      body { 
+        background: white;
+        padding: 0;
+        margin: 0;
+      }
+      .delivery-container { 
+        box-shadow: none;
+        border: none;
+        max-width: 100%;
+        padding: 20px;
+      }
+      .header {
+        page-break-after: avoid;
+        print-color-adjust: exact;
+        -webkit-print-color-adjust: exact;
+      }
+      table {
+        page-break-inside: auto;
+      }
+      tbody tr {
+        page-break-inside: avoid;
+        page-break-after: auto;
+      }
+      thead {
+        display: table-header-group;
+      }
+      .signature-section {
+        page-break-inside: avoid;
+      }
+      .footer {
+        page-break-before: avoid;
+      }
+      @page {
+        margin: 1.5cm;
+        size: A4;
+      }
+      @page :first {
+        margin-top: 2cm;
+      }
     }
   </style>
 </head>
 <body>
   <div class="delivery-container">
     <div class="header">
-      <h1>إذن تسليم</h1>
-      <p>رقم إذن التسليم: ${deliveryNote.deliveryNoteNumber}</p>
-      <p>رقم SubOrder: ${subOrder.id.slice(0, 8)}</p>
-      <p>رقم الطلب: ${order.orderNumber}</p>
+      <div class="header-left">
+        ${logoHtml ? `<div>${logoHtml}</div>` : ''}
+      </div>
+      <div class="header-center">
+        <h1>${companyInfo.name}</h1>
+        ${companyInfo.tagline ? `<p class="tagline">${companyInfo.tagline}</p>` : ''}
+        <div class="document-title">
+          <h2>إذن تسليم</h2>
+          <div class="delivery-note-number">${deliveryNote.deliveryNoteNumber}</div>
+        </div>
+      </div>
+      <div class="header-right">
+        ${companyInfo.phone ? `<p>📞 ${companyInfo.phone}</p>` : ''}
+        ${companyInfo.email ? `<p>📧 ${companyInfo.email}</p>` : ''}
+        ${companyInfo.website ? `<p>🌐 ${companyInfo.website}</p>` : ''}
+      </div>
+    </div>
+
+    <div style="text-align: center; margin: 20px 0;">
       <span class="status-badge status-${deliveryNote.status.toLowerCase()}">${statusText}</span>
+      <p style="margin-top: 15px; color: #666; font-size: 14px;">
+        <strong>رقم الطلب:</strong> ${order.orderNumber} | 
+        <strong>SubOrder ID:</strong> ${subOrder.id.slice(0, 8)}
+      </p>
     </div>
 
     <div class="delivery-info">
@@ -840,7 +1040,6 @@ export class DeliveryNotesService {
         <p><strong>تاريخ التسليم:</strong> ${deliveryNote.deliveredAt ? new Date(deliveryNote.deliveredAt).toLocaleDateString("ar-EG") : new Date().toLocaleDateString("ar-EG")}</p>
         ${deliveryNote.vendor ? `<p><strong>تم التسليم بواسطة:</strong> ${deliveryNote.vendor.user?.name || deliveryNote.vendor.companyName || "مورد"}</p>` : ""}
         ${deliveryNote.confirmedAt ? `<p><strong>تاريخ التأكيد:</strong> ${new Date(deliveryNote.confirmedAt).toLocaleDateString("ar-EG")}</p>` : ""}
-        ${deliveryNote.confirmationType ? `<p><strong>نوع التأكيد:</strong> ${deliveryNote.confirmationType}</p>` : ""}
       </div>
     </div>
 
@@ -861,30 +1060,48 @@ export class DeliveryNotesService {
       </tbody>
     </table>
 
-    ${deliveryNote.commissionRecord ? `
-    <div class="info-section">
-      <h3>معلومات العمولة</h3>
-      <p><strong>مبلغ العمولة:</strong> ${deliveryNote.commissionRecord.commissionAmount} EGP</p>
-      <p><strong>حالة العمولة:</strong> ${deliveryNote.commissionRecord.status}</p>
-    </div>
-    ` : ""}
-
     <div class="signature-section">
       <div class="signature-box">
         <p><strong>توقيع المستلم</strong></p>
-        <br/><br/>
-        <p>_________________</p>
+        <div class="signature-line">_________________</div>
+        <p style="font-size: 12px; margin-top: 5px; color: #666;">الاسم والتوقيع</p>
       </div>
       <div class="signature-box">
         <p><strong>توقيع المورد</strong></p>
-        <br/><br/>
-        <p>_________________</p>
+        <div class="signature-line">_________________</div>
+        <p style="font-size: 12px; margin-top: 5px; color: #666;">الاسم والتوقيع</p>
       </div>
     </div>
 
     <div class="footer">
-      <p>تم إنشاء هذا الإذن إلكترونياً</p>
-      <p>شكراً لعملك معنا</p>
+      <div class="footer-content">
+        <div class="footer-section">
+          <h4>معلومات الشركة</h4>
+          <p><strong>${companyInfo.name}</strong></p>
+          ${companyInfo.tagline ? `<p>${companyInfo.tagline}</p>` : ''}
+          ${companyInfo.address ? `<p>📍 ${companyInfo.address}</p>` : ''}
+        </div>
+        <div class="footer-section">
+          <h4>اتصل بنا</h4>
+          ${companyInfo.phone ? `<p>📞 ${companyInfo.phone}</p>` : ''}
+          ${companyInfo.email ? `<p>📧 <a href="mailto:${companyInfo.email}">${companyInfo.email}</a></p>` : ''}
+          ${companyInfo.website ? `<p>🌐 <a href="${companyInfo.website}" target="_blank">${companyInfo.website}</a></p>` : ''}
+        </div>
+        <div class="footer-section">
+          <h4>معلومات الإذن</h4>
+          <p><strong>رقم إذن التسليم:</strong> ${deliveryNote.deliveryNoteNumber}</p>
+          <p><strong>رقم الطلب:</strong> ${order.orderNumber}</p>
+          <p><strong>تاريخ الإصدار:</strong> ${new Date(deliveryNote.deliveredAt || deliveryNote.createdAt).toLocaleDateString("ar-EG", {
+            year: "numeric",
+            month: "long",
+            day: "numeric",
+          })}</p>
+        </div>
+      </div>
+      <div class="footer-bottom">
+        <p>تم إنشاء هذا الإذن إلكترونياً بواسطة نظام ${companyInfo.name}</p>
+        <p>جميع الحقوق محفوظة © ${new Date().getFullYear()}</p>
+      </div>
     </div>
   </div>
 </body>
