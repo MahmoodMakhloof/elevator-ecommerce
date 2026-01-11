@@ -28,6 +28,7 @@ export class SubOrdersService {
     private paymentsService: PaymentsService,
     private invoiceService: InvoiceService,
     private ledgerService: LedgerService,
+    @Inject(forwardRef(() => CommissionService))
     private commissionService: CommissionService
   ) {}
 

@@ -16,7 +16,7 @@ import { CommissionsModule } from "../commissions/commissions.module";
     ActivityLogsModule,
     forwardRef(() => PaymentsModule),
     DeliveryNotesModule,
-    CommissionsModule,
+    forwardRef(() => CommissionsModule),
   ],
   controllers: [SubOrdersController],
   providers: [SubOrdersService, OrderDetailsService],

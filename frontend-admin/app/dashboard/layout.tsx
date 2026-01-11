@@ -15,7 +15,6 @@ import {
   X,
   BarChart3,
   MessageSquare,
-  Webhook,
   Shield,
   Bell,
   Activity,
@@ -33,7 +32,6 @@ import {
   RotateCcw,
   Warehouse,
   Wallet,
-  ArrowRightLeft,
   CheckCircle,
   XCircle,
   Clock,
@@ -77,18 +75,6 @@ const navigation = [
     key: "returns",
   },
   {
-    name: "Payments",
-    href: "/dashboard/payments",
-    icon: CreditCard,
-    key: "payments",
-  },
-  {
-    name: "Payment Analytics",
-    href: "/dashboard/payments/analytics",
-    icon: TrendingUp,
-    key: "payment-analytics",
-  },
-  {
     name: "Invoices",
     href: "/dashboard/invoices",
     icon: FileText,
@@ -105,12 +91,6 @@ const navigation = [
     href: "/dashboard/financial/traders",
     icon: CreditCard,
     key: "financial",
-  },
-  {
-    name: "Financial Transfers",
-    href: "/dashboard/financial-transfers",
-    icon: ArrowRightLeft,
-    key: "financial-transfers",
   },
   {
     name: "Categories",
@@ -131,12 +111,6 @@ const navigation = [
     href: "/dashboard/support",
     icon: MessageSquare,
     key: "support",
-  },
-  {
-    name: "Webhooks",
-    href: "/dashboard/webhooks",
-    icon: Webhook,
-    key: "webhooks",
   },
   {
     name: "Notifications",

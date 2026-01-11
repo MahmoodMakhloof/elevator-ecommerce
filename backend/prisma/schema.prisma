@@ -87,18 +87,32 @@ enum ReturnType {
 
 // Commission System Enums
 enum CommissionStatus {
-  ACCRUED  // Commission calculated, not yet invoiced
+  ACCRUED // Commission calculated, not yet invoiced
   INVOICED // Included in an invoice
-  PAID     // Trader paid the commission
-  WAIVED   // Commission waived (exceptional cases)
+  PAID // Trader paid the commission
+  WAIVED // Commission waived (exceptional cases)
 }
 
 enum CommissionInvoiceStatus {
-  DRAFT     // Being prepared
-  ISSUED    // Sent to trader
-  PAID      // Trader paid
-  OVERDUE   // Past due date
+  DRAFT // Being prepared
+  ISSUED // Sent to trader
+  PAID // Trader paid
+  OVERDUE // Past due date
   CANCELLED // Cancelled/voided
+}
+
+// DeliveryNote System Enums
+enum DeliveryNoteStatus {
+  PENDING // Delivery created, awaiting confirmation
+  CONFIRMED // Delivery confirmed (triggers commission)
+  REJECTED // Delivery disputed/rejected
+}
+
+enum DeliveryConfirmationType {
+  AUTO // System auto-confirmed (e.g., after timeout)
+  VENDOR_CLICK // Vendor manually confirmed delivery
+  CLIENT_ACK // Client acknowledged receipt
+  ADMIN_OVERRIDE // Admin manually confirmed
 }
 
 // RFQ / Projects Enums
@@ -223,9 +237,9 @@ model TraderProfile {
   updatedAt        DateTime @updatedAt
 
   // Commission Settings
-  defaultCommissionRate Float @default(2.5) // Percentage (2.5%)
+  defaultCommissionRate Float  @default(2.5) // Percentage (2.5%)
   customCommissionRate  Float? // Override default if VIP/special deal
-  commissionBalance     Float @default(0) // Current outstanding balance
+  commissionBalance     Float  @default(0) // Current outstanding balance
 
   // Relations
   user                User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -907,8 +921,8 @@ model SubOrder {
   updatedAt       DateTime       @updatedAt
 
   // Commission Fields
-  commissionRate    Float?  // % rate applied to this SubOrder
-  commissionAmount  Float?  // Calculated commission amount
+  commissionRate    Float? // % rate applied to this SubOrder
+  commissionAmount  Float? // Calculated commission amount
   commissionAccrued Boolean @default(false) // Flag: commission recorded
 
   // Relations
@@ -917,7 +931,7 @@ model SubOrder {
   subOrderItems     SubOrderItem[]
   assignmentHistory SubOrderAssignment[]
   invoices          Invoice[]
-  deliveryNotes     DeliveryNote[]
+  deliveryNote      DeliveryNote? // One-to-one relation
   payments          Payment[]
   ledgerEntries     LedgerEntry[]
   commissionRecord  CommissionRecord?
@@ -973,25 +987,54 @@ model SubOrderAssignment {
 
 // Delivery Note Model - For physical delivery documentation
 model DeliveryNote {
-  id                 String    @id @default(uuid())
-  deliveryNoteNumber String    @unique // DN-2025-000001
-  subOrderId         String
-  orderId            String? // Optional reference to parent order
-  items              Json // Array of items (without prices)
-  customerDetails    Json // Customer name, address, phone
-  deliveredAt        DateTime?
-  deliveredBy        String? // traderId who delivered
-  createdAt          DateTime  @default(now())
-  updatedAt          DateTime  @updatedAt
+  id                 String @id @default(uuid())
+  deliveryNoteNumber String @unique // DN-2025-000001
 
-  // Relations
-  subOrder SubOrder       @relation(fields: [subOrderId], references: [id], onDelete: Cascade)
-  order    Order?         @relation(fields: [orderId], references: [id], onDelete: SetNull)
-  trader   TraderProfile? @relation(fields: [deliveredBy], references: [id], onDelete: SetNull)
+  // Relations (MANDATORY: SubOrder, OPTIONAL: Order)
+  subOrderId String   @unique // ONE delivery note per SubOrder
+  subOrder   SubOrder @relation(fields: [subOrderId], references: [id], onDelete: Cascade)
+  orderId    String? // Optional: Parent order reference
+  order      Order?   @relation(fields: [orderId], references: [id], onDelete: SetNull)
 
+  // Delivery Details
+  deliveredBy String? // Vendor/Trader ID
+  vendor      TraderProfile? @relation(fields: [deliveredBy], references: [id], onDelete: SetNull)
+  deliveredAt DateTime? // Actual delivery timestamp
+
+  // Status & Confirmation Tracking
+  status           DeliveryNoteStatus        @default(PENDING)
+  confirmationType DeliveryConfirmationType? // How it was confirmed
+  confirmedAt      DateTime? // When status changed to CONFIRMED
+  confirmedBy      String? // User ID who confirmed (vendor, client, or admin)
+
+  // Items (NO PRICES - stored as JSON)
+  // Format: [{ itemId, itemName, quantity, unit }]
+  items Json
+
+  // Customer Details (JSON)
+  // Format: { name, address, phone, email?, notes? }
+  customerDetails Json
+
+  // Commission Link (Set when commission is accrued)
+  commissionRecordId String?           @unique // One-to-one with CommissionRecord
+  commissionRecord   CommissionRecord? @relation(fields: [commissionRecordId], references: [id], onDelete: SetNull)
+
+  // Metadata
+  notes       String? @db.Text
+  attachments Json? // Optional: photos, signatures (future)
+
+  // Audit Trail
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Indexes
   @@index([subOrderId])
   @@index([orderId])
   @@index([deliveredBy])
+  @@index([status])
+  @@index([deliveredAt])
+  @@index([confirmedAt])
+  @@index([commissionRecordId])
   @@map("delivery_notes")
 }
 
@@ -1410,10 +1453,13 @@ model CommissionRecord {
   invoiceId String?
   invoice   CommissionInvoice? @relation(fields: [invoiceId], references: [id])
 
+  // Reverse relation to DeliveryNote
+  deliveryNote DeliveryNote? // One-to-one (optional, set when delivery confirmed)
+
   // Timestamps
-  accruedAt   DateTime  @default(now()) // When delivered
-  invoicedAt  DateTime? // When included in invoice
-  paidAt      DateTime? // When trader paid
+  accruedAt  DateTime  @default(now()) // When delivered
+  invoicedAt DateTime? // When included in invoice
+  paidAt     DateTime? // When trader paid
 
   // Metadata
   notes String? @db.Text

@@ -80,17 +80,6 @@ class ApiClient {
     return response.data;
   }
 
-  async getWebhookEvents(params?: {
-    provider?: string;
-    orderId?: string;
-    limit?: number;
-  }) {
-    const response = await this.client.get("/admin/webhook-events", {
-      params,
-    });
-    return response.data;
-  }
-
   async getLedgerEntries(params?: {
     userId?: string;
     orderId?: string;

@@ -30,6 +30,7 @@ describe("SubOrdersService.confirmCashPaymentForSubOrder", () => {
   const notificationsServiceMock: any = {};
   const activityLogsServiceMock: any = {};
   const paymentsServiceMock: any = {};
+  const commissionServiceMock: any = {};
 
   beforeEach(() => {
     jest.clearAllMocks();
@@ -74,7 +75,8 @@ describe("SubOrdersService.confirmCashPaymentForSubOrder", () => {
       activityLogsServiceMock,
       paymentsServiceMock as any,
       invoiceServiceMock as any,
-      ledgerServiceMock as any
+      ledgerServiceMock as any,
+      commissionServiceMock as any
     );
 
     // Skip status side-effects for this unit test

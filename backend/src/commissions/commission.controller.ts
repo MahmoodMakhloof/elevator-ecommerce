@@ -10,14 +10,14 @@ import {
   ParseUUIDPipe,
   BadRequestException,
 } from '@nestjs/common';
-import { JwtAuthGuard } from '../auth/jwt-auth.guard';
-import { RolesGuard } from '../auth/roles.guard';
-import { Roles } from '../auth/roles.decorator';
+import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
+import { RolesGuard } from '../common/guards/roles.guard';
+import { Roles } from '../common/decorators/roles.decorator';
 import { CommissionService } from './commission.service';
 import { CommissionInvoiceService } from './commission-invoice.service';
 import { TraderLedgerService } from './trader-ledger.service';
 import { CommissionStatus, CommissionInvoiceStatus } from '@prisma/client';
-import { CurrentUser } from '../auth/current-user.decorator';
+import { CurrentUser } from '../common/decorators/current-user.decorator';
 
 // DTOs
 class WaiveCommissionDto {

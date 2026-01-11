@@ -11,11 +11,11 @@ async function main() {
   // ============================================
   console.log("👥 Creating users...");
 
-  // Admin User
+  // Admin User (Main)
   const adminPassword = await bcrypt.hash("Admin@123", 10);
   const admin = await prisma.user.upsert({
     where: { email: "admin@montralifts.com" },
-    update: { password: adminPassword },
+    update: { password: adminPassword, isActive: true },
     create: {
       email: "admin@montralifts.com",
       password: adminPassword,
@@ -26,6 +26,22 @@ async function main() {
     },
   });
   console.log("✅ Admin created:", admin.email);
+
+  // Legacy Admin User (for backward compatibility)
+  const legacyAdminPassword = await bcrypt.hash("admin123", 10);
+  const legacyAdmin = await prisma.user.upsert({
+    where: { email: "admin@elevatorparts.com" },
+    update: { password: legacyAdminPassword, isActive: true },
+    create: {
+      email: "admin@elevatorparts.com",
+      password: legacyAdminPassword,
+      name: "Legacy Admin User",
+      phone: "+201234567890",
+      role: "ADMIN",
+      isActive: true,
+    },
+  });
+  console.log("✅ Legacy Admin created:", legacyAdmin.email);
 
   // Helper function to create traders
   const createTrader = async (data: {
@@ -42,7 +58,7 @@ async function main() {
     const password = await bcrypt.hash("trader123", 10);
     let trader = await prisma.user.upsert({
       where: { email: data.email },
-      update: {},
+      update: { password, isActive: true },
       create: {
         email: data.email,
         password,
@@ -147,11 +163,25 @@ async function main() {
   });
   console.log("✅ Trader 5 created:", trader5.email);
 
+  // Trader - Elevator Parts Co. (for backward compatibility)
+  const trader = await createTrader({
+    email: "trader@elevatorparts.com",
+    name: "Elevator Parts Co.",
+    companyName: "Elevator Parts Co.",
+    companySlug: "elevator-parts-co",
+    description: "Leading supplier of elevator spare parts and components.",
+    descriptionAr: "مورد رائد لقطع غيار المصاعد والمكونات.",
+    phone: "+201234567896",
+    city: "Cairo",
+    governorate: "Cairo",
+  });
+  console.log("✅ Trader (legacy) created:", trader.email);
+
   // Customer
   const customerPassword = await bcrypt.hash("customer123", 10);
   const customer = await prisma.user.upsert({
     where: { email: "customer@elevatorparts.com" },
-    update: {},
+    update: { password: customerPassword, isActive: true },
     create: {
       email: "customer@elevatorparts.com",
       password: customerPassword,
