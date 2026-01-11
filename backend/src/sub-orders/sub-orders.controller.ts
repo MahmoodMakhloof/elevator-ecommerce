@@ -15,7 +15,6 @@ import { ApiTags, ApiOperation, ApiBearerAuth, ApiResponse } from "@nestjs/swagg
 import { SubOrdersService } from "./sub-orders.service";
 import { OrderDetailsService } from "./order-details.service";
 import { AssignSubOrderDto } from "./dto/assign-suborder.dto";
-import { RejectSubOrderDto } from "./dto/reject-suborder.dto";
 import { UpdateSubOrderStatusDto } from "./dto/update-suborder-status.dto";
 import { JwtAuthGuard } from "../common/guards/jwt-auth.guard";
 import { RolesGuard } from "../common/guards/roles.guard";
@@ -112,52 +111,8 @@ export class SubOrdersController {
     return { message: "SubOrder assigned successfully" };
   }
 
-  @Post(":id/accept")
-  @Roles("TRADER")
-  @ApiOperation({ summary: "Accept a SubOrder (trader only)" })
-  @ApiResponse({ status: 200, description: "SubOrder accepted successfully" })
-  @ApiResponse({ status: 400, description: "Invalid acceptance request" })
-  @ApiResponse({ status: 403, description: "Forbidden - SubOrder not assigned to you" })
-  async acceptSubOrder(
-    @Param("id", ParseUUIDPipe) id: string,
-    @CurrentUser() user: any
-  ) {
-    // Get trader ID from user
-    const trader = await this.prisma.traderProfile.findUnique({
-      where: { userId: user.id },
-    });
-
-    if (!trader) {
-      throw new NotFoundException("Trader profile not found");
-    }
-
-    await this.subOrdersService.acceptSubOrder(id, trader.id);
-    return { message: "SubOrder accepted successfully" };
-  }
-
-  @Post(":id/reject")
-  @Roles("TRADER")
-  @ApiOperation({ summary: "Reject a SubOrder (trader only)" })
-  @ApiResponse({ status: 200, description: "SubOrder rejected successfully" })
-  @ApiResponse({ status: 400, description: "Invalid rejection request" })
-  @ApiResponse({ status: 403, description: "Forbidden - SubOrder not assigned to you" })
-  async rejectSubOrder(
-    @Param("id", ParseUUIDPipe) id: string,
-    @Body() dto: RejectSubOrderDto,
-    @CurrentUser() user: any
-  ) {
-    // Get trader ID from user
-    const trader = await this.prisma.traderProfile.findUnique({
-      where: { userId: user.id },
-    });
-
-    if (!trader) {
-      throw new NotFoundException("Trader profile not found");
-    }
-
-    await this.subOrdersService.rejectSubOrder(id, trader.id, dto.reason);
-    return { message: "SubOrder rejected successfully" };
-  }
+  // Accept/Reject endpoints removed - forced assignment automatically accepts when stock is available
+  // Traders cannot manually accept or reject orders
 
   @Patch(":id/status")
   @Roles("TRADER")

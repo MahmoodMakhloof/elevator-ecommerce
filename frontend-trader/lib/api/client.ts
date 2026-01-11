@@ -473,16 +473,14 @@ class ApiClient {
     return response.data;
   }
 
+  // DEPRECATED: Accept/reject endpoints removed - assignments are now automatic
+  // Suborders are automatically accepted when stock is available
   async acceptSubOrder(subOrderId: string) {
-    const response = await this.client.post(`/sub-orders/${subOrderId}/accept`);
-    return response.data;
+    throw new Error("Accept endpoint is no longer available. Assignments are now automatic.");
   }
 
   async rejectSubOrder(subOrderId: string, reason: string) {
-    const response = await this.client.post(`/sub-orders/${subOrderId}/reject`, {
-      reason,
-    });
-    return response.data;
+    throw new Error("Reject endpoint is no longer available. Traders cannot reject orders if stock is available.");
   }
 
   async updateSubOrderStatus(subOrderId: string, status: "SHIPPED" | "DELIVERED" | "CASH_RECEIVED") {
@@ -539,18 +537,13 @@ class ApiClient {
     return response.data;
   }
 
-  // Legacy methods (kept for backward compatibility, but use SubOrder methods)
+  // DEPRECATED: Legacy methods - accept/reject no longer available
   async acceptAssignment(assignmentId: string) {
-    // assignmentId is actually subOrderId now
-    return this.acceptSubOrder(assignmentId);
+    throw new Error("Accept assignment is no longer available. Assignments are now automatic.");
   }
 
   async rejectAssignment(assignmentId: string, reason?: string) {
-    // assignmentId is actually subOrderId now
-    if (!reason) {
-      throw new Error("Rejection reason is required");
-    }
-    return this.rejectSubOrder(assignmentId, reason);
+    throw new Error("Reject assignment is no longer available. Traders cannot reject orders if stock is available.");
   }
 
   // Returns methods

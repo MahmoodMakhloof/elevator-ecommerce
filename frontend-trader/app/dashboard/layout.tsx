@@ -7,7 +7,6 @@ import { useAuthStore } from "@/lib/store/auth.store";
 import {
   LayoutDashboard,
   Package,
-  ShoppingBag,
   Settings,
   LogOut,
   Menu,
@@ -17,7 +16,6 @@ import {
   RotateCcw,
   DollarSign,
   Wallet,
-  ArrowRightLeft,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -29,12 +27,6 @@ const navigation = [
     href: "/dashboard",
     icon: LayoutDashboard,
     key: "overview",
-  },
-  {
-    name: "Pending Assignments",
-    href: "/dashboard/pending-assignments",
-    icon: ShoppingBag,
-    key: "pending-assignments",
   },
   {
     name: "Accepted SubOrders",
@@ -59,12 +51,6 @@ const navigation = [
     href: "/dashboard/balance",
     icon: DollarSign,
     key: "balance",
-  },
-  {
-    name: "Financial Transfers",
-    href: "/dashboard/financial-transfers",
-    icon: ArrowRightLeft,
-    key: "financial-transfers",
   },
   {
     name: "Support",
