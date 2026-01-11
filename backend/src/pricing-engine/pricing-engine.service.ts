@@ -1,4 +1,4 @@
-import { Injectable } from "@nestjs/common";
+import { Injectable, BadRequestException } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
 
 export interface PricingContext {
@@ -187,7 +187,7 @@ export class PricingEngineService {
     });
 
     if (listings.length === 0) {
-      throw new Error("No active supplier listings found for this item");
+      throw new BadRequestException("No active supplier listings found for this item");
     }
 
     // Get client history if clientId provided
