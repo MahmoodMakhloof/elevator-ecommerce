@@ -15,7 +15,7 @@ import { CmsModule } from "../cms/cms.module";
     PrismaModule,
     NotificationsModule,
     ActivityLogsModule,
-    forwardRef(() => PaymentsModule),
+    PaymentsModule, // For InvoiceService
     DeliveryNotesModule,
     forwardRef(() => CommissionsModule),
     CmsModule,

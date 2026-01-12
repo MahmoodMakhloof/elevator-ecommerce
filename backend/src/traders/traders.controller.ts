@@ -11,7 +11,6 @@ import {
 import { ApiTags, ApiOperation, ApiBearerAuth, ApiResponse } from "@nestjs/swagger";
 import { TradersService } from "./traders.service";
 import { FinancialService } from "../payments/financial.service";
-import { TraderPayoutService } from "../payments/trader-payout.service";
 import { UpdateTraderDto } from "./dto/update-trader.dto";
 import { JwtAuthGuard } from "../common/guards/jwt-auth.guard";
 import { RolesGuard } from "../common/guards/roles.guard";
@@ -24,7 +23,6 @@ export class TradersController {
   constructor(
     private readonly tradersService: TradersService,
     private readonly financialService: FinancialService,
-    private readonly traderPayoutService: TraderPayoutService
   ) {}
 
   @Get()
@@ -81,30 +79,31 @@ export class TradersController {
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles("TRADER")
   @ApiBearerAuth()
-  @ApiOperation({ summary: "Initiate settlement for my account (Trader only)" })
-  @ApiResponse({ status: 200, description: "Settlement initiated successfully" })
-  @ApiResponse({ status: 400, description: "Invalid settlement request" })
+  @ApiOperation({ summary: "DEPRECATED: Initiate settlement (Trader only)" })
+  @ApiResponse({ status: 200, description: "Settlements are now handled via commission invoices" })
   async initiateMySettlement(
     @CurrentUser() user: any,
     @Body() dto: { notes?: string; attachmentUrl?: string }
   ) {
     const trader = await this.tradersService.getMyProfile(user.id);
-    return this.traderPayoutService.initiateSettlement({
+    return {
+      message: "Settlement system has been deprecated. Use commission invoices for payments.",
       traderId: trader.id,
-      notes: dto.notes,
-      initiatedBy: user.id,
-      attachmentUrl: dto.attachmentUrl,
-    });
+    };
   }
 
   @Get("me/settlements/history")
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles("TRADER")
   @ApiBearerAuth()
-  @ApiOperation({ summary: "Get my settlement history (Trader only)" })
+  @ApiOperation({ summary: "DEPRECATED: Get my settlement history (Trader only)" })
   async getMySettlementHistory(@CurrentUser() user: any) {
     const trader = await this.tradersService.getMyProfile(user.id);
-    return this.traderPayoutService.getTraderPayoutHistory(trader.id);
+    return {
+      message: "Settlement system has been deprecated. Use commission invoices for payments.",
+      traderId: trader.id,
+      history: [],
+    };
   }
 
   @Get(":id")

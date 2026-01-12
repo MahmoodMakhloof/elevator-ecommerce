@@ -42,34 +42,6 @@ enum PaymentMethod {
   MANUAL // Manual payment (for payouts)
 }
 
-enum PayoutDirection {
-  PLATFORM_TO_TRADER // Platform pays trader (deposit payout)
-  TRADER_TO_PLATFORM // Trader pays platform (commission payment)
-}
-
-enum TransferDirection {
-  PAYOUT // Platform → Trader
-  PAYIN // Trader → Platform
-}
-
-enum TransferMethod {
-  BANK_TRANSFER
-  CASH
-  MOBILE_WALLET
-  OTHER
-}
-
-enum TransferStatus {
-  PENDING_CONFIRMATION
-  CONFIRMED
-  REJECTED
-}
-
-enum TransferInitiator {
-  ADMIN
-  TRADER
-}
-
 enum ReturnStatus {
   REQUESTED // طلب من العميل
   UNDER_REVIEW // قيد المراجعة من المورد
@@ -194,14 +166,7 @@ model User {
   // RFQ projects owned by this installer/customer
   projects          Project[]
   // Financial relations
-  paymentsFrom      Payment[]           @relation("PaymentFromUser")
-  paymentsTo        Payment[]           @relation("PaymentToUser")
-  payments          Payment[]           @relation("PaymentUser")
   invoices          Invoice[]
-  ledgerEntriesFrom LedgerEntry[]       @relation("LedgerFromUser")
-  ledgerEntriesTo   LedgerEntry[]       @relation("LedgerToUser")
-  ledgerEntries     LedgerEntry[]
-  auditLogs         FinancialAuditLog[]
   // Returns relations
   returnRequests    ReturnRequest[]
 
@@ -251,7 +216,6 @@ model TraderProfile {
   subOrders           SubOrder[]           @relation("SubOrderAssignments")
   subOrderAssignments SubOrderAssignment[] @relation("SubOrderAssignmentHistory")
   deliveryNotes       DeliveryNote[]
-  payouts             Payment[]            @relation("TraderPayouts")
   // Commission relations
   commissionRecords   CommissionRecord[]
   commissionInvoices  CommissionInvoice[]
@@ -495,9 +459,7 @@ model Order {
   subOrders              SubOrder[] // SubOrder-level groupings
   deliveryNotes          DeliveryNote[]
   // Financial relations
-  payments               Payment[]
   invoices               Invoice[]
-  ledgerEntries          LedgerEntry[]
   // Returns relations
   returnRequests         ReturnRequest[]
   exchangeReturnRequests ReturnRequest[]   @relation("ExchangeOrders")
@@ -618,22 +580,6 @@ model SupportTicket {
 
   @@index([userId])
   @@map("support_tickets")
-}
-
-// Webhook / Payment Event Model
-// DEPRECATED
-model WebhookEvent {
-  id         String   @id @default(uuid())
-  provider   String
-  eventType  String?
-  orderId    String?
-  payload    Json
-  headers    Json?
-  receivedAt DateTime @default(now())
-
-  @@index([provider])
-  @@index([orderId])
-  @@map("webhook_events")
 }
 
 // Notification Model
@@ -935,8 +881,6 @@ model SubOrder {
   assignmentHistory SubOrderAssignment[]
   invoices          Invoice[]
   deliveryNote      DeliveryNote? // One-to-one relation
-  payments          Payment[]
-  ledgerEntries     LedgerEntry[]
   commissionRecord  CommissionRecord?
 
   @@index([orderId])
@@ -1099,86 +1043,8 @@ model ReturnRequestItem {
 }
 
 // ═══════════════════════════════════════════════════════════════════════
-// FINANCIAL SYSTEM - Payment, Deposit, Invoice, Ledger
+// FINANCIAL SYSTEM - Invoice
 // ═══════════════════════════════════════════════════════════════════════
-
-// Payment Transaction Model
-// DEPRECATED
-model Payment {
-  id String @id @default(uuid())
-
-  // Order & User Relations
-  orderId String?
-  order   Order?  @relation(fields: [orderId], references: [id], onDelete: Cascade)
-
-  // Party Relations (from/to)
-  fromUserId String
-  fromUser   User    @relation("PaymentFromUser", fields: [fromUserId], references: [id])
-  toUserId   String?
-  toUser     User?   @relation("PaymentToUser", fields: [toUserId], references: [id])
-
-  // Backward compatibility
-  userId String?
-  user   User?   @relation("PaymentUser", fields: [userId], references: [id])
-
-  // SubOrder Relation
-  subOrderId String?
-  subOrder   SubOrder? @relation(fields: [subOrderId], references: [id], onDelete: Cascade)
-
-  // Payment Details
-  amount        Float // Amount in EGP
-  currency      String  @default("EGP")
-  paymentType   String  @default("CUSTOMER_ORDER_PLATFORM") // CUSTOMER_DEPOSIT_PLATFORM, CUSTOMER_ORDER_PLATFORM, PLATFORM_ORDER_TRADER, PLATFORM_TRANSFER_TRADER, TRADER_TRANSFER_PLATFORM
-  paymentMethod String? // card, wallet, kiosk, valu, cash, manual
-
-  // Status & Validation
-  status         String  @default("PENDING") // PENDING, COMPLETED, FAILED, REFUNDED
-  hmacValidated  Boolean @default(false)
-  idempotencyKey String  @unique // Prevent duplicate charges
-
-  // Callback & Webhook Data (deprecated - no online payments)
-  callbackReceived Boolean @default(false)
-  callbackData     Json?
-  webhookReceived  Boolean @default(false)
-  webhookData      Json?
-
-  // Metadata
-  errorMessage String? @db.Text
-  notes        String? @db.Text
-
-  // Timestamps
-  createdAt   DateTime  @default(now())
-  updatedAt   DateTime  @updatedAt
-  paidAt      DateTime?
-  failedAt    DateTime?
-  completedAt DateTime? // Payment completion timestamp
-
-  // Trader Payout Fields (Manual Payout System)
-  receiptImage     String? // Receipt/invoice image URL
-  confirmedBy      String? // User ID of trader who confirmed the payout
-  confirmedAt      DateTime? // Confirmation timestamp
-  isTraderPayout   Boolean          @default(false) // true if this is a payout to trader
-  traderId         String? // Trader ID (if this is a trader payout)
-  trader           TraderProfile?   @relation("TraderPayouts", fields: [traderId], references: [id])
-  payoutDirection  PayoutDirection? // Direction of payout transaction
-  commissionAmount Float? // Commission amount (for TRADER_TO_PLATFORM transactions)
-
-  // Relations
-  ledgerEntries LedgerEntry[]
-  invoices      Invoice[]
-
-  @@index([orderId])
-  @@index([fromUserId])
-  @@index([toUserId])
-  @@index([userId])
-  @@index([status])
-  @@index([createdAt])
-  @@index([traderId])
-  @@index([isTraderPayout])
-  @@index([payoutDirection])
-  @@index([subOrderId])
-  @@map("payments")
-}
 
 // Invoice Model (Basic - Client Invoices)
 model Invoice {
@@ -1195,8 +1061,6 @@ model Invoice {
   subOrder      SubOrder?                  @relation(fields: [subOrderId], references: [id], onDelete: Cascade)
   userId        String?
   user          User?                      @relation(fields: [userId], references: [id])
-  paymentId     String?
-  payment       Payment?                   @relation(fields: [paymentId], references: [id])
 
   // Invoice Amounts
   subtotal      Float
@@ -1236,179 +1100,6 @@ model Invoice {
   @@index([status])
   @@index([createdAt])
   @@map("invoices")
-}
-
-// Ledger Entry Model (Audit Trail)
-model LedgerEntry {
-  id String @id @default(uuid())
-
-  // Entry Classification
-  entryType   String // PAYMENT_RECEIVED, REFUND_ISSUED, etc.
-  description String @db.Text
-
-  // Financial Impact
-  amount    Float
-  currency  String @default("EGP")
-  direction String // CREDIT (money in), DEBIT (money out)
-
-  // Balance Tracking
-  balanceBefore Float @default(0)
-  balanceAfter  Float @default(0)
-
-  // Relations
-  orderId String?
-  order   Order?  @relation(fields: [orderId], references: [id])
-
-  // Party Relations (from/to)
-  fromUserId String?
-  fromUser   User?   @relation("LedgerFromUser", fields: [fromUserId], references: [id])
-  toUserId   String?
-  toUser     User?   @relation("LedgerToUser", fields: [toUserId], references: [id])
-
-  // Backward compatibility
-  userId String?
-  user   User?   @relation(fields: [userId], references: [id])
-
-  paymentId String?
-  payment   Payment? @relation(fields: [paymentId], references: [id])
-
-  // SubOrder relation
-  subOrderId String?
-  subOrder   SubOrder? @relation(fields: [subOrderId], references: [id])
-
-  // Reference & Traceability
-  transactionRef    String? // External ref (Paymob txn ID, etc.)
-  relatedEntityId   String? // Generic relation to other entities
-  relatedEntityType String? // "deposit", "invoice", etc.
-
-  // Tamper-Proof
-  checksum String // SHA256 hash
-
-  // Audit Trail
-  createdBy String? // User/Admin who triggered
-  metadata  Json? // Additional context
-
-  // Timestamps
-  createdAt DateTime @default(now())
-
-  @@index([orderId])
-  @@index([fromUserId])
-  @@index([toUserId])
-  @@index([userId])
-  @@index([paymentId])
-  @@index([entryType])
-  @@index([subOrderId])
-  @@index([createdAt])
-  @@map("ledger_entries")
-}
-
-// ============================================
-// FINANCIAL TRANSFER SYSTEM (Two-way confirmation-based transfers) // DEPRECATED
-// ============================================
-
-// Financial Transfer Model (Two-way confirmation-based transfers)
-model FinancialTransfer {
-  id String @id @default(uuid())
-
-  // Transfer Details
-  direction     TransferDirection // PAYOUT (Platform → Trader) or PAYIN (Trader → Platform)
-  amount        Float
-  currency      String            @default("EGP")
-  method        TransferMethod
-  referenceNote String?           @db.Text
-  attachmentUrl String?           @db.Text // Receipt/invoice image or PDF URL
-
-  // Status & Confirmation
-  status            TransferStatus    @default(PENDING_CONFIRMATION)
-  initiatedBy       TransferInitiator
-  initiatedByUserId String // User ID who created the transfer
-
-  // Parties
-  fromUserId String // Sender user ID
-  fromUser   User   @relation("TransferFrom", fields: [fromUserId], references: [id])
-  toUserId   String // Receiver user ID
-  toUser     User   @relation("TransferTo", fields: [toUserId], references: [id])
-
-  // Trader relation (if applicable)
-  traderId String?
-  trader   TraderProfile? @relation(fields: [traderId], references: [id])
-
-  // Confirmation
-  confirmedBy     String? // User ID who confirmed
-  confirmedAt     DateTime?
-  rejectedBy      String? // User ID who rejected
-  rejectedAt      DateTime?
-  rejectionReason String?   @db.Text
-
-  // Invoice Links (many-to-many)
-  invoiceLinks FinancialTransferInvoice[]
-
-  // Ledger Entries (created on confirmation - can be multiple for two-way transactions)
-  ledgerEntries LedgerEntry[]
-
-  // Audit Logs
-  auditLogs FinancialAuditLog[]
-
-  // Timestamps
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  @@index([direction])
-  @@index([status])
-  @@index([fromUserId])
-  @@index([toUserId])
-  @@index([traderId])
-  @@index([initiatedBy])
-  @@index([createdAt])
-  @@map("financial_transfers")
-}
-
-// Many-to-many relationship between Transfers and Invoices
-model FinancialTransferInvoice {
-  id String @id @default(uuid())
-
-  transferId String
-  transfer   FinancialTransfer @relation(fields: [transferId], references: [id], onDelete: Cascade)
-
-  invoiceId String
-  invoice   Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
-
-  amount Float // Amount applied to this invoice (for partial payments)
-
-  createdAt DateTime @default(now())
-
-  @@unique([transferId, invoiceId])
-  @@index([transferId])
-  @@index([invoiceId])
-  @@map("financial_transfer_invoices")
-}
-
-// Financial Audit Log Model
-model FinancialAuditLog {
-  id String @id @default(uuid())
-
-  transferId String
-  transfer   FinancialTransfer @relation(fields: [transferId], references: [id], onDelete: Cascade)
-
-  action          String // CREATED, CONFIRMED, REJECTED, UPDATED, CANCELLED
-  performedBy     String // User ID
-  performedByUser User   @relation(fields: [performedBy], references: [id])
-
-  oldStatus String?
-  newStatus String?
-  changes   Json? // Detailed changes
-
-  notes     String? @db.Text
-  ipAddress String?
-  userAgent String?
-
-  createdAt DateTime @default(now())
-
-  @@index([transferId])
-  @@index([performedBy])
-  @@index([action])
-  @@index([createdAt])
-  @@map("financial_audit_logs")
 }
 
 // ============================================

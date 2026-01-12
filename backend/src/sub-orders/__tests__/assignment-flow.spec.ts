@@ -3,9 +3,8 @@ import { SubOrdersService } from "../sub-orders.service";
 import { PrismaService } from "../../prisma/prisma.service";
 import { NotificationsService } from "../../notifications/notifications.service";
 import { ActivityLogsService } from "../../activity-logs/activity-logs.service";
-import { PaymentsService } from "../../payments/payments.service";
 import { InvoiceService } from "../../payments/invoice.service";
-import { LedgerService } from "../../payments/ledger.service";
+import { CommissionService } from "../../commissions/commission.service";
 import { SubOrderStatus } from "@prisma/client";
 import { BadRequestException } from "@nestjs/common";
 
@@ -57,10 +56,11 @@ describe("Assignment Flow Integration Tests", () => {
     logSubOrderStatusChanged: jest.fn(),
   };
 
-  const mockPaymentsService = {};
-  const mockInvoiceService = {};
-  const mockLedgerService = {
-    logCommissionReceived: jest.fn(),
+  const mockInvoiceService = {
+    createSubOrderInvoice: jest.fn(),
+  };
+  const mockCommissionService = {
+    accrueCommission: jest.fn(),
   };
 
   beforeEach(async () => {
@@ -80,16 +80,12 @@ describe("Assignment Flow Integration Tests", () => {
           useValue: mockActivityLogsService,
         },
         {
-          provide: PaymentsService,
-          useValue: mockPaymentsService,
-        },
-        {
           provide: InvoiceService,
           useValue: mockInvoiceService,
         },
         {
-          provide: LedgerService,
-          useValue: mockLedgerService,
+          provide: CommissionService,
+          useValue: mockCommissionService,
         },
       ],
     }).compile();

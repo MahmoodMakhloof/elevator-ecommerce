@@ -1,13 +1,11 @@
 import { Injectable, BadRequestException } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
-import { LedgerService } from "../payments/ledger.service";
 import { FinancialService } from "../payments/financial.service";
 
 @Injectable()
 export class AdminService {
   constructor(
     private prisma: PrismaService,
-    private ledgerService: LedgerService,
     private financialService: FinancialService
   ) {}
 
@@ -226,42 +224,25 @@ export class AdminService {
     };
   }
 
+  /**
+   * DEPRECATED: WebhookEvent model removed - no online payments
+   */
   async getWebhookEvents(params: {
     provider?: string;
     orderId?: string;
     limit?: number;
   }) {
-    const prismaAny = this.prisma as any;
-
-    // Check if webhookEvent model exists in prisma client
-    if (
-      !prismaAny.webhookEvent ||
-      typeof prismaAny.webhookEvent.findMany !== "function"
-    ) {
-      return {
-        error:
-          "WebhookEvent model not available in Prisma client. Run: npx prisma generate",
-        events: [],
-      };
-    }
-
-    const where: any = {};
-    if (params.provider) {
-      where.provider = params.provider;
-    }
-    if (params.orderId) {
-      where.orderId = params.orderId;
-    }
-
-    const events = await prismaAny.webhookEvent.findMany({
-      where,
-      orderBy: { receivedAt: "desc" },
-      take: params.limit || 50,
-    });
-
-    return { events };
+    // WebhookEvent model has been removed - no online payments
+    return {
+      events: [],
+      message: "WebhookEvent model has been deprecated. No online payments supported.",
+    };
   }
 
+  /**
+   * DEPRECATED: LedgerEntry model removed
+   * Use TraderLedger for commission tracking instead
+   */
   async getLedgerEntries(params: {
     userId?: string;
     orderId?: string;
@@ -271,134 +252,51 @@ export class AdminService {
     limit?: number;
     offset?: number;
   }) {
-    const where: any = {};
-
-    if (params.userId) {
-      where.userId = params.userId;
-    }
-    if (params.orderId) {
-      where.orderId = params.orderId;
-    }
-    if (params.entryType) {
-      where.entryType = params.entryType;
-    }
-    if (params.startDate || params.endDate) {
-      where.createdAt = {};
-      if (params.startDate) {
-        where.createdAt.gte = new Date(params.startDate);
-      }
-      if (params.endDate) {
-        where.createdAt.lte = new Date(params.endDate);
-      }
-    }
-
-    const [entries, total] = await Promise.all([
-      this.prisma.ledgerEntry.findMany({
-        where,
-        include: {
-          user: {
-            select: {
-              id: true,
-              name: true,
-              email: true,
-            },
-          },
-          order: {
-            select: {
-              id: true,
-              orderNumber: true,
-              total: true,
-            },
-          },
-          payment: {
-            select: {
-              id: true,
-              status: true,
-              amount: true,
-            },
-          },
-        },
-        orderBy: { createdAt: "desc" },
-        take: params.limit || 50,
-        skip: params.offset || 0,
-      }),
-      this.prisma.ledgerEntry.count({ where }),
-    ]);
-
-    // Calculate summary
-    const allEntriesForSummary = await this.prisma.ledgerEntry.findMany({
-      where,
-      select: {
-        amount: true,
-        direction: true,
-      },
-    });
-
-    const summary = {
-      totalCredits: allEntriesForSummary
-        .filter((e) => e.direction === "IN")
-        .reduce((sum, e) => sum + e.amount, 0),
-      totalDebits: allEntriesForSummary
-        .filter((e) => e.direction === "OUT")
-        .reduce((sum, e) => sum + e.amount, 0),
-      netBalance: 0,
-      totalEntries: total,
-    };
-
-    summary.netBalance = summary.totalCredits - summary.totalDebits;
-
+    // LedgerEntry model has been removed
+    // Commission tracking is now done via TraderLedger
     return {
-      entries,
-      summary,
+      entries: [],
+      summary: {
+        totalCredits: 0,
+        totalDebits: 0,
+        netBalance: 0,
+        totalEntries: 0,
+      },
       pagination: {
-        total,
+        total: 0,
         limit: params.limit || 50,
         offset: params.offset || 0,
       },
-    };
-  }
-
-  async getUserLedgerBalance(userId: string) {
-    const lastEntry = await this.prisma.ledgerEntry.findFirst({
-      where: { userId },
-      orderBy: { createdAt: "desc" },
-      include: {
-        user: {
-          select: {
-            id: true,
-            name: true,
-            email: true,
-          },
-        },
-      },
-    });
-
-    return {
-      userId,
-      currentBalance: lastEntry?.balanceAfter || 0,
-      lastEntryDate: lastEntry?.createdAt || null,
-      user: lastEntry?.user || null,
+      message: "LedgerEntry model has been deprecated. Use TraderLedger for commission tracking.",
     };
   }
 
   /**
-   * Get comprehensive ledger analytics
+   * DEPRECATED: LedgerEntry model removed
+   */
+  async getUserLedgerBalance(userId: string) {
+    // LedgerEntry model has been removed
+    return {
+      userId,
+      currentBalance: 0,
+      lastEntryDate: null,
+      user: null,
+      message: "LedgerEntry model has been deprecated. Use TraderLedger for commission tracking.",
+    };
+  }
+
+  /**
+   * Get comprehensive financial analytics (simplified - no ledger entries)
    */
   async getLedgerAnalytics(startDate?: string, endDate?: Date) {
     const start = startDate ? new Date(startDate) : undefined;
     const end = endDate || undefined;
 
-    // Get platform revenue summary
-    const platformRevenue = await this.ledgerService.getPlatformRevenueSummary(
-      start,
-      end
-    );
-
     // Get all traders with balances
     const tradersBalances = await this.financialService.getAllTradersBalances();
 
-    // Calculate customer balances (aggregate from ledger)
-    const customerEntries = await this.prisma.ledgerEntry.findMany({
+    // Get platform revenue from commission records
+    const commissionSummary = await this.prisma.commissionRecord.aggregate({
       where: {
         ...(start || end
           ? {
@@ -408,58 +306,20 @@ export class AdminService {
               },
             }
           : {}),
-        entryType: {
-          in: ["PAYMENT_RECEIVED", "REFUND"],
-        },
       },
-      select: {
-        userId: true,
-        entryType: true,
-        amount: true,
-        direction: true,
+      _sum: {
+        commissionAmount: true,
+        baseAmount: true,
       },
+      _count: true,
     });
-
-    // Aggregate customer balances
-    const customerBalancesMap = new Map<string, number>();
-    customerEntries.forEach((entry) => {
-      if (!entry.userId) return;
-      const current = customerBalancesMap.get(entry.userId) || 0;
-      if (entry.direction === "IN") {
-        customerBalancesMap.set(entry.userId, current + entry.amount);
-      } else {
-        customerBalancesMap.set(entry.userId, current - entry.amount);
-      }
-    });
-
-    const customerBalances = Array.from(customerBalancesMap.entries()).map(
-      ([userId, balance]) => ({
-        userId,
-        balance,
-      })
-    );
-
-    // Get top customers by balance
-    const topCustomers = customerBalances
-      .sort((a, b) => b.balance - a.balance)
-      .slice(0, 10);
-
-    // Get user details for top customers
-    const customerDetails = await Promise.all(
-      topCustomers.map(async (customer) => {
-        const user = await this.prisma.user.findUnique({
-          where: { id: customer.userId },
-          select: { id: true, name: true, email: true },
-        });
-        return {
-          ...customer,
-          user,
-        };
-      })
-    );
 
     return {
-      platformRevenue,
+      platformRevenue: {
+        totalCommission: commissionSummary._sum.commissionAmount || 0,
+        totalBaseAmount: commissionSummary._sum.baseAmount || 0,
+        transactionCount: commissionSummary._count || 0,
+      },
       traders: {
         total: tradersBalances.length,
         totalPayable: tradersBalances.reduce((sum, t) => sum + t.payable, 0),
@@ -469,11 +329,6 @@ export class AdminService {
         ),
         netBalance: tradersBalances.reduce((sum, t) => sum + t.netBalance, 0),
         traders: tradersBalances.slice(0, 20), // Top 20 traders
-      },
-      customers: {
-        total: customerBalances.length,
-        totalBalance: customerBalances.reduce((sum, c) => sum + c.balance, 0),
-        topCustomers: customerDetails,
       },
       period: {
         startDate: start || null,

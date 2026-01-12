@@ -8,7 +8,6 @@ import {
 } from "@nestjs/swagger";
 import { AdminService } from "./admin.service";
 import { FinancialService } from "../payments/financial.service";
-import { TraderPayoutService } from "../payments/trader-payout.service";
 import { JwtAuthGuard } from "../common/guards/jwt-auth.guard";
 import { RolesGuard } from "../common/guards/roles.guard";
 import { Roles } from "../common/decorators/roles.decorator";
@@ -23,7 +22,6 @@ export class AdminController {
   constructor(
     private readonly adminService: AdminService,
     private readonly financialService: FinancialService,
-    private readonly traderPayoutService: TraderPayoutService
   ) {}
 
   @Get("stats")
@@ -39,7 +37,7 @@ export class AdminController {
   }
 
   @Get("ledger/entries")
-  @ApiOperation({ summary: "Get ledger entries (Admin only)" })
+  @ApiOperation({ summary: "Get ledger entries - DEPRECATED (Admin only)" })
   @ApiQuery({ name: "userId", required: false })
   @ApiQuery({ name: "orderId", required: false })
   @ApiQuery({ name: "entryType", required: false })
@@ -60,13 +58,13 @@ export class AdminController {
   }
 
   @Get("ledger/user/:userId/balance")
-  @ApiOperation({ summary: "Get user ledger balance (Admin only)" })
+  @ApiOperation({ summary: "Get user ledger balance - DEPRECATED (Admin only)" })
   getUserLedgerBalance(@Param("userId") userId: string) {
     return this.adminService.getUserLedgerBalance(userId);
   }
 
   @Get("ledger/analytics")
-  @ApiOperation({ summary: "Get comprehensive ledger analytics (Admin only)" })
+  @ApiOperation({ summary: "Get comprehensive financial analytics (Admin only)" })
   @ApiQuery({ name: "startDate", required: false, type: String })
   @ApiQuery({ name: "endDate", required: false, type: String })
   getLedgerAnalytics(
@@ -78,7 +76,7 @@ export class AdminController {
   }
 
   @Get("webhook-events")
-  @ApiOperation({ summary: "Get webhook events log (Admin only)" })
+  @ApiOperation({ summary: "Get webhook events log - DEPRECATED (Admin only)" })
   @ApiQuery({ name: "provider", required: false })
   @ApiQuery({ name: "orderId", required: false })
   @ApiQuery({ name: "limit", required: false })
@@ -149,31 +147,35 @@ export class AdminController {
   }
 
   @Post("settlements/traders/:traderId")
-  @ApiOperation({ summary: "Initiate settlement for a trader (Admin only)" })
-  @ApiResponse({ status: 200, description: "Settlement initiated successfully" })
-  @ApiResponse({ status: 400, description: "Invalid settlement request" })
+  @ApiOperation({ summary: "DEPRECATED: Initiate settlement for a trader (Admin only)" })
+  @ApiResponse({ status: 200, description: "Settlements are now handled via commission system" })
   async initiateTraderSettlement(
     @Param("traderId", ParseUUIDPipe) traderId: string,
     @CurrentUser() user: any,
     @Body() dto: { notes?: string; attachmentUrl?: string }
   ) {
-    return this.traderPayoutService.initiateSettlement({
+    return {
+      message: "Settlement system has been deprecated. Use commission invoices for trader payments.",
       traderId,
-      notes: dto.notes,
-      initiatedBy: user.id,
-      attachmentUrl: dto.attachmentUrl,
-    });
+    };
   }
 
   @Get("settlements/pending")
-  @ApiOperation({ summary: "Get all pending settlements (Admin only)" })
+  @ApiOperation({ summary: "DEPRECATED: Get all pending settlements (Admin only)" })
   async getPendingSettlements() {
-    return this.traderPayoutService.getPendingPayouts();
+    return {
+      message: "Settlement system has been deprecated. Use commission invoices for trader payments.",
+      settlements: [],
+    };
   }
 
   @Get("settlements/traders/:traderId/history")
-  @ApiOperation({ summary: "Get settlement history for a trader (Admin only)" })
+  @ApiOperation({ summary: "DEPRECATED: Get settlement history for a trader (Admin only)" })
   async getTraderSettlementHistory(@Param("traderId", ParseUUIDPipe) traderId: string) {
-    return this.traderPayoutService.getTraderPayoutHistory(traderId);
+    return {
+      message: "Settlement system has been deprecated. Use commission invoices for trader payments.",
+      traderId,
+      history: [],
+    };
   }
 }

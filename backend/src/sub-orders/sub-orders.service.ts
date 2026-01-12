@@ -11,9 +11,7 @@ import { PrismaService } from "../prisma/prisma.service";
 import { SubOrderStatus, OrderStatus } from "@prisma/client";
 import { NotificationsService } from "../notifications/notifications.service";
 import { ActivityLogsService } from "../activity-logs/activity-logs.service";
-import { PaymentsService } from "../payments/payments.service";
 import { InvoiceService } from "../payments/invoice.service";
-import { LedgerService } from "../payments/ledger.service";
 import { CommissionService } from "../commissions/commission.service";
 
 @Injectable()
@@ -24,10 +22,7 @@ export class SubOrdersService {
     private prisma: PrismaService,
     private notificationsService: NotificationsService,
     private activityLogsService: ActivityLogsService,
-    @Inject(forwardRef(() => PaymentsService))
-    private paymentsService: PaymentsService,
     private invoiceService: InvoiceService,
-    private ledgerService: LedgerService,
     @Inject(forwardRef(() => CommissionService))
     private commissionService: CommissionService
   ) {}
@@ -1804,6 +1799,7 @@ export class SubOrdersService {
 
   /**
    * Log payment for COD order when DELIVERED (internal helper)
+   * Commission tracking is now handled via CommissionRecord and TraderLedger
    */
   private async logPaymentForDeliveredCOD(
     subOrderId: string,
@@ -1811,13 +1807,9 @@ export class SubOrdersService {
     traderId: string
   ): Promise<void> {
     const netAmount = subOrder.total;
-    const platformUserId = await this.ledgerService.getPlatformUserId();
-
-    // Payment model removed - use ledger entries only
-    const paymentId = `suborder-cod-delivered-${subOrderId}-${Date.now()}`;
 
     this.logger.log(
-      `Auto-logged payment for COD SubOrder ${subOrderId}: Client→Platform and Platform→Trader (${netAmount} EGP) - Using ledger entries only`
+      `SubOrder ${subOrderId} delivered - COD payment: ${netAmount} EGP. Commission tracking via CommissionRecord.`
     );
 
     // Generate invoice
@@ -1825,66 +1817,20 @@ export class SubOrdersService {
       await this.invoiceService.createSubOrderInvoice({
         subOrderId,
         traderId,
-        paymentId: paymentId,
       });
     } catch (error) {
       this.logger.error(`Failed to generate invoice for SubOrder ${subOrderId}:`, error);
     }
 
-    // Log PAYMENT_RECEIVED
-    try {
-      await this.ledgerService.logPaymentReceived({
-        payerUserId: subOrder.order.userId,
-        collectorUserId: subOrder.trader?.user?.id,
-        orderId: subOrder.orderId,
-        paymentId: paymentId,
-        amount: netAmount,
-        description: `Cash received from client for SubOrder ${subOrderId} (Total: ${subOrder.total} EGP) - Auto-logged on DELIVERED`,
-      });
-    } catch (paymentError) {
-      this.logger.error(`Failed to log payment received in ledger for SubOrder ${subOrderId}:`, paymentError);
-    }
-
-    // Log commission and trader payout
-    try {
-      const adminMargin = subOrder.adminMargin || 0;
-      const internalPrice = subOrder.internalPrice || subOrder.total - adminMargin;
-      const traderUserId = subOrder.trader?.user?.id;
-
-      const commissionRateConfig = await this.prisma.systemSetting.findUnique({
-        where: { key: "commission_rate" },
-      });
-      const commissionRate = commissionRateConfig
-        ? parseFloat(commissionRateConfig.value)
-        : 0.03;
-
-      if (adminMargin > 0) {
-        await this.ledgerService.logCommissionReceived({
-          orderId: subOrder.orderId,
-          subOrderId,
-          amount: adminMargin,
-          commissionRate,
-        });
-      }
-
-      if (internalPrice > 0 && traderUserId) {
-        await this.ledgerService.logSubOrderPayout({
-          subOrderId,
-          orderId: subOrder.orderId,
-          traderUserId,
-          traderId: subOrder.traderId,
-          internalPrice,
-        });
-      }
-    } catch (financialError) {
-      this.logger.error(`Failed to log commission/payout for SubOrder ${subOrderId}:`, financialError);
-    }
+    // Commission is now tracked via CommissionRecord (created by DeliveryNotesService when delivery is confirmed)
+    // TraderLedger aggregates monthly commission data
+    // LedgerEntry has been deprecated
   }
 
   /**
    * DEPRECATED: Confirm cash payment for SubOrder (TRADER only)
    * Payment is now automatically logged when status becomes DELIVERED for COD orders
-   * This method is kept for backward compatibility but should not be used in new flows
+   * Commission tracking is now handled via CommissionRecord and TraderLedger
    */
   async confirmCashPaymentForSubOrder(
     subOrderId: string,
@@ -1896,9 +1842,6 @@ export class SubOrdersService {
       include: {
         order: {
           include: {
-            payments: {
-              where: { status: "COMPLETED" },
-            },
             subOrders: true,
           },
         },
@@ -1928,111 +1871,35 @@ export class SubOrdersService {
       );
     }
 
-    // Net amount is the full SubOrder total
     const netAmount = subOrder.total;
 
-    const platformUserId = await this.ledgerService.getPlatformUserId();
-
-    // Payment model removed - use ledger entries only
-    const paymentId = `suborder-cash-client-${subOrderId}-${Date.now()}`;
-
     this.logger.log(
-      `Created payment tracking for SubOrder ${subOrderId}: Client→Platform and Platform→Trader - ${netAmount} EGP each (Using ledger entries only)`
+      `Cash payment confirmation for SubOrder ${subOrderId}: ${netAmount} EGP`
     );
 
-    // Generate invoice for SubOrder (before status update)
+    // Generate invoice for SubOrder
     try {
       await this.invoiceService.createSubOrderInvoice({
         subOrderId,
         traderId,
-        paymentId: paymentId,
       });
     } catch (error) {
       this.logger.error(`Failed to generate invoice for SubOrder ${subOrderId}:`, error);
     }
 
-    // Log PAYMENT_RECEIVED for the net amount collected from client
-    try {
-      await this.ledgerService.logPaymentReceived({
-        payerUserId: subOrder.order.userId,
-        collectorUserId: subOrder.trader?.user?.id,
-        orderId: subOrder.orderId,
-        paymentId: paymentId,
-        amount: netAmount,
-        description: `Cash received from client for SubOrder ${subOrderId} (Total: ${subOrder.total} EGP)`,
-      });
-      this.logger.log(
-        `Payment received logged in ledger: ${netAmount} EGP for SubOrder ${subOrderId}`
-      );
-    } catch (paymentError) {
-      this.logger.error(
-        `Failed to log payment received in ledger for SubOrder ${subOrderId}:`,
-        paymentError
-      );
-      // Don't fail the process if payment logging fails
-    }
+    // Commission tracking is now handled via:
+    // 1. CommissionRecord (created when delivery is confirmed)
+    // 2. TraderLedger (monthly aggregation)
+    // LedgerEntry has been deprecated
 
-    // Commission and trader payout logging (atomic ordering)
-    try {
-      const adminMargin = subOrder.adminMargin || 0;
-      const internalPrice = subOrder.internalPrice || subOrder.total - adminMargin;
-      const traderUserId = subOrder.trader?.user?.id;
-
-      // Get commission rate from settings (fallback 3%)
-      const commissionRateConfig = await this.prisma.systemSetting.findUnique({
-        where: { key: "commission_rate" },
-      });
-      const commissionRate = commissionRateConfig
-        ? parseFloat(commissionRateConfig.value)
-        : 0.03;
-
-      if (adminMargin > 0) {
-        await this.ledgerService.logCommissionReceived({
-          orderId: subOrder.orderId,
-          subOrderId,
-          amount: adminMargin,
-          commissionRate,
-        });
-        this.logger.log(
-          `Commission received logged in ledger: ${adminMargin} EGP for SubOrder ${subOrderId}`
-        );
-      }
-
-      if (internalPrice > 0 && traderUserId) {
-        await this.ledgerService.logSubOrderPayout({
-          subOrderId,
-          orderId: subOrder.orderId,
-          traderUserId,
-          traderId: subOrder.traderId,
-          internalPrice,
-        });
-        this.logger.log(
-          `Trader payout logged in ledger: ${internalPrice} EGP for SubOrder ${subOrderId}`
-        );
-      } else if (!traderUserId) {
-        this.logger.warn(
-          `Skipping trader payout logging for SubOrder ${subOrderId}: missing trader user id`
-        );
-      }
-    } catch (financialError) {
-      this.logger.error(
-        `Failed to log commission/payout for SubOrder ${subOrderId}:`,
-        financialError
-      );
-    }
-
-    // DEPRECATED: Status update to CASH_RECEIVED removed
-    // Payment is now automatically logged when status becomes DELIVERED
-    // This method only logs payment but doesn't change status
     this.logger.warn(
-      `confirmCashPaymentForSubOrder called for SubOrder ${subOrderId} - This method is deprecated. Payment should be logged automatically on DELIVERED status.`
+      `confirmCashPaymentForSubOrder called for SubOrder ${subOrderId} - This method is deprecated. Commission is tracked via CommissionRecord.`
     );
 
-    // Return payment tracking info (for backward compatibility)
     return {
-      paymentFromClient: { id: paymentId },
-      paymentToTrader: { id: paymentId },
-      message: "Payment logged successfully (deprecated method - payment now auto-logged on DELIVERED, using ledger entries only)",
+      message: "DEPRECATED: Cash payment confirmation is no longer needed. Commission tracking is automatic via CommissionRecord.",
+      subOrderId,
+      amount: netAmount,
     };
   }
 

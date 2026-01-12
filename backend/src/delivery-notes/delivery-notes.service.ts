@@ -5,7 +5,6 @@ import {
   BadRequestException,
 } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
-import { LedgerService } from "../payments/ledger.service";
 import { CommissionService } from "../commissions/commission.service";
 import { SettingsService } from "../cms/settings/settings.service";
 import {
@@ -20,7 +19,6 @@ export class DeliveryNotesService {
 
   constructor(
     private prisma: PrismaService,
-    private ledgerService: LedgerService,
     private commissionService: CommissionService,
     private settingsService: SettingsService
   ) {}
@@ -315,13 +313,8 @@ export class DeliveryNotesService {
       },
     });
 
-    // Create ledger entry (COMMISSION_RECEIVED)
-    await this.ledgerService.logCommissionReceived({
-      orderId: subOrder.orderId,
-      subOrderId: subOrder.id,
-      amount: commissionAmount,
-      commissionRate,
-    });
+    // Commission tracking is now handled via CommissionRecord and TraderLedger
+    // LedgerEntry has been deprecated
 
     return commissionRecord;
   }
