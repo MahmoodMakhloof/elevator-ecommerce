@@ -5,7 +5,6 @@ import { OrderDetailsService } from "./order-details.service";
 import { PrismaModule } from "../prisma/prisma.module";
 import { NotificationsModule } from "../notifications/notifications.module";
 import { ActivityLogsModule } from "../activity-logs/activity-logs.module";
-import { PaymentsModule } from "../payments/payments.module";
 import { DeliveryNotesModule } from "../delivery-notes/delivery-notes.module";
 import { CommissionsModule } from "../commissions/commissions.module";
 import { CmsModule } from "../cms/cms.module";
@@ -15,7 +14,6 @@ import { CmsModule } from "../cms/cms.module";
     PrismaModule,
     NotificationsModule,
     ActivityLogsModule,
-    PaymentsModule, // For InvoiceService
     DeliveryNotesModule,
     forwardRef(() => CommissionsModule),
     CmsModule,

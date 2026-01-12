@@ -8,7 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Loader2, Search, Users, X, CheckCircle2, XCircle, Plus } from "lucide-react";
+import { Loader2, Search, Users, X, CheckCircle2, XCircle, Plus, FileText } from "lucide-react";
 import { toast } from "react-hot-toast";
 import Image from "next/image";
 
@@ -19,10 +19,33 @@ export default function TradersPage() {
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage, setItemsPerPage] = useState(10);
+  const [accruedCommissions, setAccruedCommissions] = useState<Record<string, { hasAccrued: boolean; count: number }>>({});
+  const [generatingInvoice, setGeneratingInvoice] = useState<string | null>(null);
 
   useEffect(() => {
     loadTraders();
   }, []);
+
+  useEffect(() => {
+    // Load accrued commissions info for all traders
+    const loadAccruedCommissions = async () => {
+      const accruedMap: Record<string, { hasAccrued: boolean; count: number }> = {};
+      for (const trader of traders) {
+        try {
+          const data = await apiClient.checkTraderHasAccruedCommissions(trader.id);
+          accruedMap[trader.id] = data;
+        } catch (error) {
+          // Ignore errors, just set to false
+          accruedMap[trader.id] = { hasAccrued: false, count: 0 };
+        }
+      }
+      setAccruedCommissions(accruedMap);
+    };
+
+    if (traders.length > 0) {
+      loadAccruedCommissions();
+    }
+  }, [traders]);
 
   const loadTraders = async () => {
     setLoading(true);
@@ -80,6 +103,27 @@ export default function TradersPage() {
     } catch (error: any) {
       const message = error.response?.data?.message || error.message || "Failed to update trader";
       toast.error(message);
+    }
+  };
+
+  const handleGenerateInvoice = async (traderId: string) => {
+    if (!accruedCommissions[traderId]?.hasAccrued) {
+      toast.error("لا توجد مستحقات متاحة لإصدار فاتورة");
+      return;
+    }
+
+    setGeneratingInvoice(traderId);
+    try {
+      const invoice = await apiClient.generateCommissionInvoiceForTrader(traderId);
+      toast.success(`تم إصدار الفاتورة ${invoice.invoiceNumber} بنجاح`);
+      // Reload accrued commissions info
+      const data = await apiClient.checkTraderHasAccruedCommissions(traderId);
+      setAccruedCommissions((prev) => ({ ...prev, [traderId]: data }));
+    } catch (error: any) {
+      const message = error.response?.data?.message || error.message || "فشل إصدار الفاتورة";
+      toast.error(message);
+    } finally {
+      setGeneratingInvoice(null);
     }
   };
 
@@ -213,6 +257,26 @@ export default function TradersPage() {
                             </div>
                           </div>
                           <div className="flex gap-2">
+                            {accruedCommissions[trader.id]?.hasAccrued && (
+                              <Button
+                                variant="default"
+                                size="sm"
+                                onClick={() => handleGenerateInvoice(trader.id)}
+                                disabled={generatingInvoice === trader.id}
+                              >
+                                {generatingInvoice === trader.id ? (
+                                  <>
+                                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                                    جاري الإصدار...
+                                  </>
+                                ) : (
+                                  <>
+                                    <FileText className="mr-2 h-4 w-4" />
+                                    إصدار فاتورة ({accruedCommissions[trader.id]?.count})
+                                  </>
+                                )}
+                              </Button>
+                            )}
                             <Button
                               variant="outline"
                               size="sm"

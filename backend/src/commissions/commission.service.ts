@@ -234,6 +234,18 @@ export class CommissionService {
   }
 
   /**
+   * Count accrued commissions for a trader
+   */
+  async countAccruedCommissions(traderId: string): Promise<number> {
+    return this.prisma.commissionRecord.count({
+      where: {
+        traderId,
+        status: CommissionStatus.ACCRUED,
+      },
+    });
+  }
+
+  /**
    * Waive commission (admin override)
    */
   async waiveCommission(commissionRecordId: string, reason: string, adminUserId: string) {

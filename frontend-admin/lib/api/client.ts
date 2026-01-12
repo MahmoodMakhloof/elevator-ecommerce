@@ -1137,6 +1137,49 @@ class ApiClient {
     return response.data;
   }
 
+  // Commission Invoice methods
+  async generateCommissionInvoiceForTrader(traderId: string) {
+    const response = await this.client.post(`/admin/commissions/invoices/generate-for-trader/${traderId}`);
+    return response.data;
+  }
+
+  async generateCommissionInvoicesForAll() {
+    const response = await this.client.post(`/admin/commissions/invoices/generate-for-all`);
+    return response.data;
+  }
+
+  async checkTraderHasAccruedCommissions(traderId: string) {
+    const response = await this.client.get(`/admin/commissions/traders/${traderId}/has-accrued`);
+    return response.data;
+  }
+
+  async getCommissionInvoices(params?: {
+    traderId?: string;
+    status?: string;
+    startDate?: string;
+    endDate?: string;
+    page?: number;
+    limit?: number;
+  }) {
+    const response = await this.client.get(`/admin/commissions/invoices`, { params });
+    return response.data;
+  }
+
+  async getCommissionInvoiceHTML(invoiceId: string) {
+    const response = await this.client.get(`/admin/commissions/invoices/${invoiceId}/html`, {
+      responseType: 'text',
+    });
+    return response.data;
+  }
+
+  async markCommissionInvoicePaid(invoiceId: string, data: {
+    paymentDate?: string;
+    receiptUrl?: string;
+  }) {
+    const response = await this.client.patch(`/admin/commissions/invoices/${invoiceId}/mark-paid`, data);
+    return response.data;
+  }
+
   // Financial Transfer methods
   async createPayoutTransfer(data: {
     traderId: string;

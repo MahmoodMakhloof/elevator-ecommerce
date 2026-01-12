@@ -110,6 +110,18 @@ export class CommissionController {
     );
   }
 
+  /**
+   * Check if trader has accrued commissions (for manual invoice generation)
+   */
+  @Get('traders/:traderId/has-accrued')
+  async hasAccruedCommissions(@Param('traderId', ParseUUIDPipe) traderId: string) {
+    const count = await this.commissionService.countAccruedCommissions(traderId);
+    return {
+      hasAccrued: count > 0,
+      count,
+    };
+  }
+
   // ============================================
   // INVOICES ENDPOINTS
   // ============================================
@@ -156,6 +168,23 @@ export class CommissionController {
   }
 
   /**
+   * Generate invoices for all traders with ACCRUED commissions (manual, no date filter)
+   */
+  @Post('invoices/generate-for-all')
+  async generateInvoicesForAll() {
+    return this.commissionInvoiceService.generateInvoicesForAllTraders();
+  }
+
+  /**
+   * Generate invoice for a specific trader with all current ACCRUED commissions
+   * Manual invoice generation (doesn't wait for end of month)
+   */
+  @Post('invoices/generate-for-trader/:traderId')
+  async generateInvoiceForTrader(@Param('traderId', ParseUUIDPipe) traderId: string) {
+    return this.commissionInvoiceService.generateInvoiceForTraderNow(traderId);
+  }
+
+  /**
    * Mark invoice as paid
    */
   @Patch('invoices/:id/mark-paid')
@@ -179,6 +208,14 @@ export class CommissionController {
     @Body() dto: CancelInvoiceDto
   ) {
     return this.commissionInvoiceService.cancelInvoice(id, dto.reason);
+  }
+
+  /**
+   * Get invoice HTML
+   */
+  @Get('invoices/:id/html')
+  async getInvoiceHTML(@Param('id', ParseUUIDPipe) id: string) {
+    return this.commissionInvoiceService.generateInvoiceHTML(id);
   }
 
   /**

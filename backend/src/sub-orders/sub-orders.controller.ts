@@ -24,7 +24,6 @@ import { RolesGuard } from "../common/guards/roles.guard";
 import { Roles } from "../common/decorators/roles.decorator";
 import { CurrentUser } from "../common/decorators/current-user.decorator";
 import { PrismaService } from "../prisma/prisma.service";
-import { InvoiceService } from "../payments/invoice.service";
 import { DeliveryNotesService } from "../delivery-notes/delivery-notes.service";
 
 @ApiTags("SubOrders")
@@ -35,7 +34,6 @@ export class SubOrdersController {
   constructor(
     private readonly subOrdersService: SubOrdersService,
     private readonly prisma: PrismaService,
-    private readonly invoiceService: InvoiceService,
     private readonly deliveryNotesService: DeliveryNotesService,
     private readonly orderDetailsService: OrderDetailsService
   ) {}
@@ -144,46 +142,6 @@ export class SubOrdersController {
       user.id
     );
     return { message: "SubOrder status updated successfully" };
-  }
-
-  @Get(":id/invoice")
-  @Roles("TRADER", "ADMIN")
-  @ApiOperation({ summary: "Get invoice for SubOrder" })
-  @ApiResponse({ status: 200, description: "Invoice retrieved successfully" })
-  @ApiResponse({ status: 404, description: "Invoice not found" })
-  async getSubOrderInvoice(
-    @Param("id", ParseUUIDPipe) id: string,
-    @Query("type") type?: "client" | "supplier",
-    @CurrentUser() user?: any
-  ) {
-    // Default to supplier for backward compatibility
-    const invoiceType = type || "supplier";
-
-    // Validate access based on user role
-    if (user?.role === "CUSTOMER" || user?.role === "USER") {
-      // Customers can only access client invoices
-      if (invoiceType !== "client") {
-        throw new ForbiddenException("Customers can only access client invoices");
-      }
-    }
-
-    // Validate trader owns the SubOrder for trader role
-    if (user?.role === "TRADER") {
-      const trader = await this.prisma.traderProfile.findUnique({
-        where: { userId: user.id },
-      });
-      if (!trader) {
-        throw new NotFoundException("Trader profile not found");
-      }
-      const subOrder = await this.prisma.subOrder.findUnique({
-        where: { id },
-      });
-      if (!subOrder || subOrder.traderId !== trader.id) {
-        throw new NotFoundException("SubOrder not found or access denied");
-      }
-    }
-
-    return this.invoiceService.getSubOrderInvoice(id, invoiceType);
   }
 
   @Post(":id/confirm-cash-payment")

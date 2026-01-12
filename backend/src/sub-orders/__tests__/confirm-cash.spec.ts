@@ -1,10 +1,6 @@
 import { SubOrdersService } from "../sub-orders.service";
 
 describe("SubOrdersService.confirmCashPaymentForSubOrder", () => {
-  const invoiceServiceMock = {
-    createSubOrderInvoice: jest.fn(),
-  };
-
   const prismaMock: any = {
     subOrder: {
       findUnique: jest.fn(),
@@ -54,7 +50,6 @@ describe("SubOrdersService.confirmCashPaymentForSubOrder", () => {
       prismaMock as any,
       notificationsServiceMock,
       activityLogsServiceMock,
-      invoiceServiceMock as any,
       commissionServiceMock as any
     );
 
@@ -64,12 +59,6 @@ describe("SubOrdersService.confirmCashPaymentForSubOrder", () => {
     expect(result.message).toContain("DEPRECATED");
     expect(result.subOrderId).toBe(subOrderId);
     expect(result.amount).toBe(1000);
-
-    // Should still create invoice for backward compatibility
-    expect(invoiceServiceMock.createSubOrderInvoice).toHaveBeenCalledWith({
-      subOrderId,
-      traderId,
-    });
   });
 
   it("should reject if SubOrder not DELIVERED", async () => {
@@ -98,7 +87,6 @@ describe("SubOrdersService.confirmCashPaymentForSubOrder", () => {
       prismaMock as any,
       notificationsServiceMock,
       activityLogsServiceMock,
-      invoiceServiceMock as any,
       commissionServiceMock as any
     );
 
@@ -133,7 +121,6 @@ describe("SubOrdersService.confirmCashPaymentForSubOrder", () => {
       prismaMock as any,
       notificationsServiceMock,
       activityLogsServiceMock,
-      invoiceServiceMock as any,
       commissionServiceMock as any
     );
 

@@ -11,7 +11,6 @@ import { PrismaService } from "../prisma/prisma.service";
 import { SubOrderStatus, OrderStatus } from "@prisma/client";
 import { NotificationsService } from "../notifications/notifications.service";
 import { ActivityLogsService } from "../activity-logs/activity-logs.service";
-import { InvoiceService } from "../payments/invoice.service";
 import { CommissionService } from "../commissions/commission.service";
 
 @Injectable()
@@ -22,7 +21,6 @@ export class SubOrdersService {
     private prisma: PrismaService,
     private notificationsService: NotificationsService,
     private activityLogsService: ActivityLogsService,
-    private invoiceService: InvoiceService,
     @Inject(forwardRef(() => CommissionService))
     private commissionService: CommissionService
   ) {}
@@ -1812,18 +1810,9 @@ export class SubOrdersService {
       `SubOrder ${subOrderId} delivered - COD payment: ${netAmount} EGP. Commission tracking via CommissionRecord.`
     );
 
-    // Generate invoice
-    try {
-      await this.invoiceService.createSubOrderInvoice({
-        subOrderId,
-        traderId,
-      });
-    } catch (error) {
-      this.logger.error(`Failed to generate invoice for SubOrder ${subOrderId}:`, error);
-    }
-
     // Commission is now tracked via CommissionRecord (created by DeliveryNotesService when delivery is confirmed)
     // TraderLedger aggregates monthly commission data
+    // Invoices are only used for commission settlement (monthly CommissionInvoice)
     // LedgerEntry has been deprecated
   }
 
@@ -1876,16 +1865,6 @@ export class SubOrdersService {
     this.logger.log(
       `Cash payment confirmation for SubOrder ${subOrderId}: ${netAmount} EGP`
     );
-
-    // Generate invoice for SubOrder
-    try {
-      await this.invoiceService.createSubOrderInvoice({
-        subOrderId,
-        traderId,
-      });
-    } catch (error) {
-      this.logger.error(`Failed to generate invoice for SubOrder ${subOrderId}:`, error);
-    }
 
     // Commission tracking is now handled via:
     // 1. CommissionRecord (created when delivery is confirmed)

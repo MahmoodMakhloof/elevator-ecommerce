@@ -10,6 +10,41 @@ export class CommissionInvoiceService {
   constructor(private prisma: PrismaService) {}
 
   /**
+   * Generate invoices for all traders with ACCRUED commissions (manual, no date filter)
+   * Used for manual invoice generation for all traders at once
+   */
+  async generateInvoicesForAllTraders() {
+    this.logger.log(`Generating commission invoices for all traders with ACCRUED commissions`);
+
+    // Get all traders with accrued commissions (no date filter)
+    const tradersWithCommissions = await this.prisma.commissionRecord.groupBy({
+      by: ['traderId'],
+      where: {
+        status: CommissionStatus.ACCRUED,
+      },
+      _count: true,
+    });
+
+    this.logger.log(`Found ${tradersWithCommissions.length} traders with accrued commissions`);
+
+    const results = [];
+
+    for (const { traderId } of tradersWithCommissions) {
+      try {
+        const invoice = await this.generateInvoiceForTraderNow(traderId);
+        results.push({ traderId, success: true, invoiceId: invoice.id, invoiceNumber: invoice.invoiceNumber });
+      } catch (error) {
+        this.logger.error(`Failed to generate invoice for trader ${traderId}:`, error);
+        results.push({ traderId, success: false, error: error.message });
+      }
+    }
+
+    this.logger.log(`Generated ${results.filter((r) => r.success).length} invoices successfully`);
+
+    return results;
+  }
+
+  /**
    * Generate monthly invoices for all traders with accrued commissions
    * Called by cron job at end of month
    */
@@ -49,6 +84,108 @@ export class CommissionInvoiceService {
     this.logger.log(`Generated ${results.filter((r) => r.success).length} invoices successfully`);
 
     return results;
+  }
+
+  /**
+   * Generate invoice for a specific trader with all current ACCRUED commissions
+   * Used for manual invoice generation (not waiting for end of month)
+   */
+  async generateInvoiceForTraderNow(traderId: string) {
+    this.logger.log(`Generating invoice for trader ${traderId} with all current ACCRUED commissions`);
+
+    // Find all ACCRUED commissions (no date filter)
+    const commissions = await this.prisma.commissionRecord.findMany({
+      where: {
+        traderId,
+        status: CommissionStatus.ACCRUED,
+      },
+      include: {
+        subOrder: {
+          select: {
+            id: true,
+            orderId: true,
+            total: true,
+            deliveredAt: true,
+          },
+        },
+      },
+      orderBy: { accruedAt: 'asc' },
+    });
+
+    if (commissions.length === 0) {
+      throw new BadRequestException(`No accrued commissions found for trader ${traderId}`);
+    }
+
+    // Calculate total commission
+    const totalCommission = commissions.reduce((sum, c) => sum + c.commissionAmount, 0);
+
+    // Generate invoice number
+    const invoiceNumber = await this.generateInvoiceNumber();
+
+    // Build subOrders summary
+    const subOrdersSummary = commissions.map((c) => ({
+      subOrderId: c.subOrderId,
+      orderId: c.subOrder.orderId,
+      baseAmount: c.baseAmount,
+      commissionRate: c.commissionRate,
+      commissionAmount: c.commissionAmount,
+      deliveredAt: c.subOrder.deliveredAt,
+    }));
+
+    // Set period to cover all commissions (from first to last)
+    const periodStart = commissions[0].accruedAt;
+    const periodEnd = commissions[commissions.length - 1].accruedAt;
+
+    // Set due date (30 days from now)
+    const dueDate = addDays(new Date(), 30);
+
+    // Create invoice and update records in transaction
+    const invoice = await this.prisma.$transaction(async (tx) => {
+      // Create invoice (DRAFT)
+      const newInvoice = await tx.commissionInvoice.create({
+        data: {
+          invoiceNumber,
+          traderId,
+          periodStart,
+          periodEnd,
+          totalCommission,
+          subOrdersSummary: subOrdersSummary as any,
+          status: CommissionInvoiceStatus.DRAFT,
+          dueDate,
+        },
+      });
+
+      // Link commission records to invoice and update their status
+      await tx.commissionRecord.updateMany({
+        where: {
+          id: {
+            in: commissions.map((c) => c.id),
+          },
+        },
+        data: {
+          invoiceId: newInvoice.id,
+          status: CommissionStatus.INVOICED,
+          invoicedAt: new Date(),
+        },
+      });
+
+      // Mark invoice as ISSUED
+      const issuedInvoice = await tx.commissionInvoice.update({
+        where: { id: newInvoice.id },
+        data: {
+          status: CommissionInvoiceStatus.ISSUED,
+          issuedAt: new Date(),
+        },
+      });
+
+      return issuedInvoice;
+    });
+
+    this.logger.log(
+      `Invoice ${invoice.invoiceNumber} created for trader ${traderId}: ${totalCommission} EGP (${commissions.length} SubOrders)`
+    );
+
+    return invoice;
   }
 
   /**
@@ -423,6 +560,201 @@ export class CommissionInvoiceService {
     this.logger.log(`Invoice ${invoice.invoiceNumber} cancelled`);
 
     return result;
+  }
+
+  /**
+   * Generate invoice HTML
+   */
+  async generateInvoiceHTML(invoiceId: string): Promise<string> {
+    const invoice = await this.getInvoice(invoiceId);
+
+    const html = `
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>فاتورة العمولة - ${invoice.invoiceNumber}</title>
+  <style>
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      direction: rtl;
+      margin: 0;
+      padding: 20px;
+      background: #f5f5f5;
+    }
+    .invoice-container {
+      max-width: 800px;
+      margin: 0 auto;
+      background: white;
+      padding: 40px;
+      box-shadow: 0 0 10px rgba(0,0,0,0.1);
+    }
+    .header {
+      border-bottom: 3px solid #2563eb;
+      padding-bottom: 20px;
+      margin-bottom: 30px;
+    }
+    .header h1 {
+      color: #2563eb;
+      margin: 0;
+      font-size: 32px;
+    }
+    .invoice-info {
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 30px;
+      flex-wrap: wrap;
+    }
+    .info-section {
+      flex: 1;
+      min-width: 200px;
+      margin-bottom: 20px;
+    }
+    .info-section h3 {
+      color: #374151;
+      margin-bottom: 10px;
+    }
+    .info-section p {
+      margin: 5px 0;
+      color: #6b7280;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 30px 0;
+    }
+    th, td {
+      padding: 12px;
+      text-align: right;
+      border-bottom: 1px solid #e5e7eb;
+    }
+    th {
+      background: #f9fafb;
+      font-weight: bold;
+      color: #374151;
+    }
+    .total-section {
+      margin-top: 30px;
+      text-align: left;
+    }
+    .total-row {
+      display: flex;
+      justify-content: space-between;
+      padding: 10px 0;
+      border-bottom: 1px solid #e5e7eb;
+    }
+    .total-row.final {
+      font-size: 20px;
+      font-weight: bold;
+      color: #2563eb;
+      border-bottom: 3px solid #2563eb;
+      margin-top: 10px;
+    }
+    .footer {
+      margin-top: 40px;
+      padding-top: 20px;
+      border-top: 1px solid #e5e7eb;
+      text-align: center;
+      color: #6b7280;
+      font-size: 14px;
+    }
+    .status-badge {
+      display: inline-block;
+      padding: 4px 12px;
+      border-radius: 12px;
+      font-size: 14px;
+      font-weight: 500;
+    }
+    .status-ISSUED {
+      background: #dbeafe;
+      color: #1e40af;
+    }
+    .status-PAID {
+      background: #d1fae5;
+      color: #065f46;
+    }
+    .status-OVERDUE {
+      background: #fee2e2;
+      color: #991b1b;
+    }
+    @media print {
+      body { background: white; }
+      .invoice-container { box-shadow: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="invoice-container">
+    <div class="header">
+      <h1>فاتورة العمولة</h1>
+      <p>رقم الفاتورة: ${invoice.invoiceNumber}</p>
+      <p>الحالة: <span class="status-badge status-${invoice.status}">${invoice.status}</span></p>
+    </div>
+
+    <div class="invoice-info">
+      <div class="info-section">
+        <h3>معلومات التاجر</h3>
+        <p><strong>اسم الشركة:</strong> ${invoice.trader.companyName || "غير متاح"}</p>
+      </div>
+      <div class="info-section">
+        <h3>معلومات الفاتورة</h3>
+        <p><strong>تاريخ الإصدار:</strong> ${new Date(invoice.issuedAt || invoice.createdAt).toLocaleDateString("ar-EG")}</p>
+        <p><strong>الفترة:</strong> ${new Date(invoice.periodStart).toLocaleDateString("ar-EG")} - ${new Date(invoice.periodEnd).toLocaleDateString("ar-EG")}</p>
+        <p><strong>تاريخ الاستحقاق:</strong> ${new Date(invoice.dueDate).toLocaleDateString("ar-EG")}</p>
+        ${invoice.paidAt ? `<p><strong>تاريخ الدفع:</strong> ${new Date(invoice.paidAt).toLocaleDateString("ar-EG")}</p>` : ""}
+      </div>
+    </div>
+
+    <table>
+      <thead>
+        <tr>
+          <th>رقم الطلب</th>
+          <th>المبلغ الأساسي</th>
+          <th>نسبة العمولة</th>
+          <th>مبلغ العمولة</th>
+          <th>تاريخ التسليم</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${invoice.commissionRecords.map((record: any) => `
+          <tr>
+            <td>${record.subOrder?.orderId?.slice(0, 8) || "N/A"}</td>
+            <td>${record.baseAmount.toFixed(2)} جنيه</td>
+            <td>${record.commissionRate}%</td>
+            <td>${record.commissionAmount.toFixed(2)} جنيه</td>
+            <td>${record.subOrder?.deliveredAt ? new Date(record.subOrder.deliveredAt).toLocaleDateString("ar-EG") : "N/A"}</td>
+          </tr>
+        `).join("")}
+      </tbody>
+    </table>
+
+    <div class="total-section">
+      <div class="total-row">
+        <span>عدد السجلات:</span>
+        <span>${invoice.commissionRecords.length}</span>
+      </div>
+      <div class="total-row final">
+        <span>إجمالي العمولة:</span>
+        <span>${invoice.totalCommission.toFixed(2)} جنيه</span>
+      </div>
+    </div>
+
+    ${invoice.notes ? `
+    <div style="margin-top: 30px; padding: 15px; background: #f9fafb; border-radius: 5px;">
+      <strong>ملاحظات:</strong>
+      <p>${invoice.notes}</p>
+    </div>
+    ` : ""}
+
+    <div class="footer">
+      <p>شكراً لعملك معنا</p>
+    </div>
+  </div>
+</body>
+</html>
+    `;
+    return html;
   }
 
   /**
