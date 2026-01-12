@@ -35,6 +35,7 @@ import {
   CheckCircle,
   XCircle,
   Clock,
+  Receipt,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -80,6 +81,12 @@ const navigation = [
     icon: TrendingUp,
     key: "commissions",
     submenu: [
+      {
+        name: "Records",
+        href: "/dashboard/commissions",
+        icon: Receipt,
+        key: "commission-records",
+      },
       {
         name: "Invoices",
         href: "/dashboard/invoices",

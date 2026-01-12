@@ -1137,6 +1137,24 @@ class ApiClient {
     return response.data;
   }
 
+  // Commission Records methods
+  async getCommissionRecords(params?: {
+    traderId?: string;
+    status?: string;
+    startDate?: string;
+    endDate?: string;
+    page?: number;
+    limit?: number;
+  }) {
+    const response = await this.client.get(`/admin/commissions/records`, { params });
+    return response.data;
+  }
+
+  async getCommissionRecord(id: string) {
+    const response = await this.client.get(`/admin/commissions/records/${id}`);
+    return response.data;
+  }
+
   // Commission Invoice methods
   async generateCommissionInvoiceForTrader(traderId: string) {
     const response = await this.client.post(`/admin/commissions/invoices/generate-for-trader/${traderId}`);
@@ -1190,6 +1208,40 @@ class ApiClient {
     const response = await this.client.get(`/admin/commissions/traders/${traderId}/ledger`, {
       params: queryParams,
     });
+    return response.data;
+  }
+
+  async getTraderLedgerEntries(traderId: string, params?: {
+    page?: number;
+    limit?: number;
+  }) {
+    const queryParams: any = {};
+    if (params?.page !== undefined) queryParams.page = params.page;
+    if (params?.limit !== undefined) queryParams.limit = params.limit;
+    const response = await this.client.get(`/admin/commissions/traders/${traderId}/ledger-entries`, {
+      params: queryParams,
+    });
+    return response.data;
+  }
+
+  async exportLedgerEntries(traderId: string, startDate?: string, endDate?: string): Promise<Blob> {
+    const queryParams: any = {};
+    if (startDate) queryParams.startDate = startDate;
+    if (endDate) queryParams.endDate = endDate;
+    const response = await this.client.get(`/admin/commissions/traders/${traderId}/ledger-entries/export`, {
+      params: queryParams,
+      responseType: 'blob',
+    });
+    return response.data;
+  }
+
+  async verifyLedgerBalance(traderId: string) {
+    const response = await this.client.get(`/admin/commissions/traders/${traderId}/ledger/verify`);
+    return response.data;
+  }
+
+  async getTraderCommissionBalance(traderId: string) {
+    const response = await this.client.get(`/admin/commissions/traders/${traderId}/balance`);
     return response.data;
   }
 

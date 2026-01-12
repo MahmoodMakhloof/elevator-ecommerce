@@ -179,6 +179,23 @@ async function main() {
     await prisma.category.deleteMany();
     console.log("   ✅ Deleted categories");
 
+    // Commission System (must be deleted before trader profiles)
+    await prisma.commissionLedgerEntry.deleteMany();
+    console.log("   ✅ Deleted commission ledger entries");
+
+    await prisma.traderLedger.deleteMany();
+    console.log("   ✅ Deleted trader ledgers");
+
+    await prisma.commissionRecord.deleteMany();
+    console.log("   ✅ Deleted commission records");
+
+    await prisma.commissionInvoice.deleteMany();
+    console.log("   ✅ Deleted commission invoices");
+
+    // Delivery Notes (references commission records)
+    await prisma.deliveryNote.deleteMany();
+    console.log("   ✅ Deleted delivery notes");
+
     // Trader Profiles (must be deleted before users)
     await prisma.traderProfile.deleteMany();
     console.log("   ✅ Deleted trader profiles");

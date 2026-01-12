@@ -356,6 +356,15 @@ export class CommissionInvoiceService {
 
     // Update invoice, commission records, and trader balance in transaction
     const result = await this.prisma.$transaction(async (tx) => {
+      // Get current balance from previous ledger entries (if any)
+      const previousEntry = await tx.commissionLedgerEntry.findFirst({
+        where: { traderId: invoice.traderId },
+        orderBy: { createdAt: 'desc' },
+      });
+
+      const balanceBefore = previousEntry?.balanceAfter || 0;
+      const balanceAfter = balanceBefore - invoice.totalCommission;
+
       // Update invoice
       const updatedInvoice = await tx.commissionInvoice.update({
         where: { id: invoiceId },
@@ -378,9 +387,20 @@ export class CommissionInvoiceService {
       await tx.traderProfile.update({
         where: { id: invoice.traderId },
         data: {
-          commissionBalance: {
-            decrement: invoice.totalCommission,
-          },
+          commissionBalance: balanceAfter,
+        },
+      });
+
+      // Create ledger entry for PAID invoice (-)
+      await tx.commissionLedgerEntry.create({
+        data: {
+          traderId: invoice.traderId,
+          entryType: "PAID",
+          amount: -invoice.totalCommission, // Negative for payment
+          balanceBefore,
+          balanceAfter,
+          invoiceId: invoiceId,
+          description: `Payment for invoice ${invoice.invoiceNumber}`,
         },
       });
 

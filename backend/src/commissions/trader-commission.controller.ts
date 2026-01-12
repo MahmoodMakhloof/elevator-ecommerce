@@ -173,4 +173,26 @@ export class TraderCommissionController {
     const traderId = await this.getTraderIdFromUser(user.id);
     return this.traderLedgerService.getTraderBalance(traderId);
   }
+
+  /**
+   * Get my ledger entries
+   */
+  @Get('ledger-entries')
+  async getMyLedgerEntries(
+    @CurrentUser() user: any,
+    @Query('page') page?: string,
+    @Query('limit') limit?: string
+  ) {
+    const traderId = await this.getTraderIdFromUser(user.id);
+    
+    if (page && limit) {
+      return this.traderLedgerService.getLedgerEntriesPaginated(
+        traderId,
+        parseInt(page),
+        parseInt(limit)
+      );
+    }
+    const limitNum = limit ? parseInt(limit) : 100;
+    return this.traderLedgerService.getLedgerEntries(traderId, limitNum);
+  }
 }

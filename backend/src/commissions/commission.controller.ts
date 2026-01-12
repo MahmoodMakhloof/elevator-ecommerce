@@ -9,7 +9,9 @@ import {
   UseGuards,
   ParseUUIDPipe,
   BadRequestException,
+  Res,
 } from '@nestjs/common';
+import { Response } from 'express';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../common/guards/roles.guard';
 import { Roles } from '../common/decorators/roles.decorator';
@@ -266,6 +268,14 @@ export class CommissionController {
   }
 
   /**
+   * Verify ledger balance integrity
+   */
+  @Get('traders/:traderId/ledger/verify')
+  async verifyLedgerBalance(@Param('traderId', ParseUUIDPipe) traderId: string) {
+    return this.traderLedgerService.verifyLedgerBalance(traderId);
+  }
+
+  /**
    * Get ledger summary for a period (all traders)
    */
   @Get('ledger/summary')
@@ -285,6 +295,48 @@ export class CommissionController {
       throw new BadRequestException('Month must be between 0 and 11');
     }
     return this.traderLedgerService.generateAllLedgersForMonth(dto.year, dto.month);
+  }
+
+  /**
+   * Get all ledger entries for a trader
+   */
+  @Get('traders/:traderId/ledger-entries')
+  async getLedgerEntries(
+    @Param('traderId', ParseUUIDPipe) traderId: string,
+    @Query('page') page?: string,
+    @Query('limit') limit?: string
+  ) {
+    if (page && limit) {
+      return this.traderLedgerService.getLedgerEntriesPaginated(
+        traderId,
+        parseInt(page),
+        parseInt(limit)
+      );
+    }
+    const limitNum = limit ? parseInt(limit) : 100;
+    return this.traderLedgerService.getLedgerEntries(traderId, limitNum);
+  }
+
+  /**
+   * Export ledger entries as CSV
+   */
+  @Get('traders/:traderId/ledger-entries/export')
+  async exportLedgerEntries(
+    @Param('traderId', ParseUUIDPipe) traderId: string,
+    @Res() res: Response,
+    @Query('startDate') startDate?: string,
+    @Query('endDate') endDate?: string
+  ) {
+    const csv = await this.traderLedgerService.exportLedgerEntriesToCSV(
+      traderId,
+      startDate ? new Date(startDate) : undefined,
+      endDate ? new Date(endDate) : undefined
+    );
+
+    const filename = `ledger-entries-${traderId}-${new Date().toISOString().split('T')[0]}.csv`;
+    res.setHeader('Content-Type', 'text/csv');
+    res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+    res.send(csv);
   }
 
   // ============================================

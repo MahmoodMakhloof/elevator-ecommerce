@@ -267,6 +267,59 @@ export class DeliveryNotesService {
           where: { id: deliveryNoteId },
           data: { commissionRecordId: commissionRecord.id },
         });
+
+        // Check if ledger entry exists for this commission record
+        const existingLedgerEntry = await tx.commissionLedgerEntry.findFirst({
+          where: {
+            commissionRecordId: commissionRecord.id,
+            entryType: 'ACCRUED',
+          },
+        });
+
+        // If no ledger entry exists, create one (for backfill scenario)
+        if (!existingLedgerEntry) {
+          const traderProfile = await tx.traderProfile.findUnique({
+            where: { id: commissionRecord.traderId },
+            select: { commissionBalance: true },
+          });
+
+          // Get the last ledger entry to determine balance before
+          const lastEntry = await tx.commissionLedgerEntry.findFirst({
+            where: { traderId: commissionRecord.traderId },
+            orderBy: { createdAt: 'desc' },
+          });
+
+          const balanceBefore = lastEntry?.balanceAfter || traderProfile?.commissionBalance || 0;
+          const balanceAfter = balanceBefore + commissionRecord.commissionAmount;
+
+          // Update trader balance if it's not already updated
+          if (traderProfile && Math.abs(traderProfile.commissionBalance - balanceAfter) > 0.01) {
+            await tx.traderProfile.update({
+              where: { id: commissionRecord.traderId },
+              data: {
+                commissionBalance: balanceAfter,
+              },
+            });
+          }
+
+          // Create ledger entry
+          await tx.commissionLedgerEntry.create({
+            data: {
+              traderId: commissionRecord.traderId,
+              entryType: 'ACCRUED',
+              amount: commissionRecord.commissionAmount,
+              balanceBefore,
+              balanceAfter,
+              commissionRecordId: commissionRecord.id,
+              description: `Commission accrued for SubOrder ${deliveryNote.subOrderId.slice(0, 8)}...`,
+            },
+          });
+
+          this.logger.log(
+            `Created missing ledger entry for existing commission record ${commissionRecord.id}`
+          );
+        }
+
         this.logger.warn(
           `Commission already exists for SubOrder ${deliveryNote.subOrderId}, linked to delivery note`
         );
@@ -324,8 +377,37 @@ export class DeliveryNotesService {
       },
     });
 
-    // Commission tracking is now handled via CommissionRecord and TraderLedger
-    // LedgerEntry has been deprecated
+    // Get current trader balance before adding the commission
+    const traderProfile = await tx.traderProfile.findUnique({
+      where: { id: subOrder.traderId },
+      select: { commissionBalance: true },
+    });
+    
+    const balanceBefore = traderProfile?.commissionBalance || 0;
+    const balanceAfter = balanceBefore + commissionAmount;
+
+    // Update trader balance
+    await tx.traderProfile.update({
+      where: { id: subOrder.traderId },
+      data: {
+        commissionBalance: balanceAfter,
+      },
+    });
+
+    // Create ledger entry for ACCRUED commission (+)
+    await tx.commissionLedgerEntry.create({
+      data: {
+        traderId: subOrder.traderId,
+        entryType: "ACCRUED",
+        amount: commissionAmount,
+        balanceBefore,
+        balanceAfter,
+        commissionRecordId: commissionRecord.id,
+        description: `Commission accrued for SubOrder ${subOrder.id.slice(0, 8)}...`,
+      },
+    });
+
+    // Commission tracking is now handled via CommissionRecord, TraderLedger, and CommissionLedgerEntry
 
     return commissionRecord;
   }

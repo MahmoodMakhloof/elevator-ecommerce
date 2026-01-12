@@ -363,4 +363,241 @@ export class TraderLedgerService {
 
     return results;
   }
+
+  /**
+   * Get all ledger entries for a trader
+   */
+  async getLedgerEntries(traderId: string, limit = 100) {
+    const entries = await this.prisma.commissionLedgerEntry.findMany({
+      where: { traderId },
+      include: {
+        commissionRecord: {
+          select: {
+            id: true,
+            subOrderId: true,
+            commissionAmount: true,
+            baseAmount: true,
+          },
+        },
+        invoice: {
+          select: {
+            id: true,
+            invoiceNumber: true,
+            totalCommission: true,
+          },
+        },
+      },
+      orderBy: { createdAt: 'desc' },
+      take: limit,
+    });
+
+    return entries;
+  }
+
+  /**
+   * Get ledger entries with pagination
+   */
+  async getLedgerEntriesPaginated(
+    traderId: string,
+    page = 1,
+    limit = 50
+  ) {
+    const skip = (page - 1) * limit;
+
+    const [entries, total] = await Promise.all([
+      this.prisma.commissionLedgerEntry.findMany({
+        where: { traderId },
+        include: {
+          commissionRecord: {
+            select: {
+              id: true,
+              subOrderId: true,
+              commissionAmount: true,
+              baseAmount: true,
+              subOrder: {
+                select: {
+                  id: true,
+                  orderId: true,
+                },
+              },
+            },
+          },
+          invoice: {
+            select: {
+              id: true,
+              invoiceNumber: true,
+              totalCommission: true,
+            },
+          },
+        },
+        orderBy: { createdAt: 'desc' },
+        skip,
+        take: limit,
+      }),
+      this.prisma.commissionLedgerEntry.count({
+        where: { traderId },
+      }),
+    ]);
+
+    return {
+      entries,
+      total,
+      page,
+      limit,
+      totalPages: Math.ceil(total / limit),
+    };
+  }
+
+  /**
+   * Export ledger entries to CSV
+   */
+  async exportLedgerEntriesToCSV(
+    traderId: string,
+    startDate?: Date,
+    endDate?: Date
+  ): Promise<string> {
+    const whereClause: any = { traderId };
+    
+    if (startDate || endDate) {
+      whereClause.createdAt = {};
+      if (startDate) {
+        whereClause.createdAt.gte = startDate;
+      }
+      if (endDate) {
+        whereClause.createdAt.lte = endDate;
+      }
+    }
+
+    const entries = await this.prisma.commissionLedgerEntry.findMany({
+      where: whereClause,
+      include: {
+        commissionRecord: {
+          select: {
+            id: true,
+            subOrderId: true,
+            commissionAmount: true,
+            baseAmount: true,
+            subOrder: {
+              select: {
+                id: true,
+                orderId: true,
+              },
+            },
+          },
+        },
+        invoice: {
+          select: {
+            id: true,
+            invoiceNumber: true,
+            totalCommission: true,
+          },
+        },
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+
+    // CSV header
+    const headers = [
+      'Date',
+      'Type',
+      'Amount',
+      'Balance Before',
+      'Balance After',
+      'Description',
+      'SubOrder ID',
+      'Order ID',
+      'Invoice Number',
+    ];
+
+    // CSV rows
+    const rows = entries.map((entry) => {
+      const escapeCSV = (value: any) => {
+        if (value === null || value === undefined) return '';
+        const str = String(value);
+        if (str.includes(',') || str.includes('"') || str.includes('\n')) {
+          return `"${str.replace(/"/g, '""')}"`;
+        }
+        return str;
+      };
+
+      return [
+        new Date(entry.createdAt).toISOString(),
+        entry.entryType,
+        entry.amount.toFixed(2),
+        entry.balanceBefore.toFixed(2),
+        entry.balanceAfter.toFixed(2),
+        entry.description || '',
+        entry.commissionRecord?.subOrderId || '',
+        entry.commissionRecord?.subOrder?.orderId || '',
+        entry.invoice?.invoiceNumber || '',
+      ].map(escapeCSV).join(',');
+    });
+
+    return [headers.join(','), ...rows].join('\n');
+  }
+
+  /**
+   * Verify ledger balance integrity
+   * Checks if calculated balance from ledger entries matches trader balance
+   */
+  async verifyLedgerBalance(traderId: string) {
+    const trader = await this.prisma.traderProfile.findUnique({
+      where: { id: traderId },
+      select: {
+        id: true,
+        companyName: true,
+        commissionBalance: true,
+      },
+    });
+
+    if (!trader) {
+      throw new NotFoundException(`Trader ${traderId} not found`);
+    }
+
+    // Get all ledger entries ordered by creation time
+    const entries = await this.prisma.commissionLedgerEntry.findMany({
+      where: { traderId },
+      orderBy: { createdAt: 'asc' },
+    });
+
+    // Calculate balance from ledger entries
+    let calculatedBalance = 0;
+    const discrepancies: any[] = [];
+
+    for (let i = 0; i < entries.length; i++) {
+      const entry = entries[i];
+      const expectedBalanceAfter = calculatedBalance + entry.amount;
+
+      // Check if balanceAfter matches expected
+      if (Math.abs(entry.balanceAfter - expectedBalanceAfter) > 0.01) {
+        discrepancies.push({
+          entryId: entry.id,
+          entryType: entry.entryType,
+          createdAt: entry.createdAt,
+          expectedBalanceAfter,
+          actualBalanceAfter: entry.balanceAfter,
+          difference: entry.balanceAfter - expectedBalanceAfter,
+        });
+      }
+
+      calculatedBalance = entry.balanceAfter;
+    }
+
+    const storedBalance = trader.commissionBalance;
+    const balanceMatch = Math.abs(calculatedBalance - storedBalance) < 0.01;
+
+    return {
+      trader: {
+        id: trader.id,
+        companyName: trader.companyName,
+      },
+      storedBalance,
+      calculatedBalance,
+      balanceMatch,
+      discrepancy: storedBalance - calculatedBalance,
+      totalEntries: entries.length,
+      discrepancies,
+      integrity: discrepancies.length === 0 && balanceMatch,
+    };
+  }
 }

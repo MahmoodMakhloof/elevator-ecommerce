@@ -60,8 +60,17 @@ export class CommissionService {
       `Calculating commission: ${baseAmount} EGP × ${commissionRate}% = ${commissionAmount} EGP`
     );
 
-    // 5-7. Create CommissionRecord, update SubOrder, and update TraderProfile in a transaction
+    // 5-7. Create CommissionRecord, update SubOrder, update TraderProfile, and create LedgerEntry in a transaction
     const result = await this.prisma.$transaction(async (tx) => {
+      // Get current balance from previous ledger entries (if any)
+      const previousEntry = await tx.commissionLedgerEntry.findFirst({
+        where: { traderId: subOrder.traderId },
+        orderBy: { createdAt: 'desc' },
+      });
+
+      const balanceBefore = previousEntry?.balanceAfter || 0;
+      const balanceAfter = balanceBefore + commissionAmount;
+
       // Create CommissionRecord
       const commissionRecord = await tx.commissionRecord.create({
         data: {
@@ -93,6 +102,19 @@ export class CommissionService {
           commissionBalance: {
             increment: commissionAmount,
           },
+        },
+      });
+
+      // Create Ledger Entry for ACCRUED commission
+      await tx.commissionLedgerEntry.create({
+        data: {
+          traderId: subOrder.traderId,
+          entryType: 'ACCRUED',
+          amount: commissionAmount,
+          balanceBefore,
+          balanceAfter,
+          commissionRecordId: commissionRecord.id,
+          description: `Commission accrued for SubOrder ${subOrderId.slice(0, 8)}...`,
         },
       });
 
