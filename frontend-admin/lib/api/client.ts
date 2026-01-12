@@ -1180,6 +1180,19 @@ class ApiClient {
     return response.data;
   }
 
+  async getTraderLedger(traderId: string, params?: {
+    year?: number;
+    month?: number;
+  }) {
+    const queryParams: any = {};
+    if (params?.year !== undefined) queryParams.year = params.year;
+    if (params?.month !== undefined) queryParams.month = params.month;
+    const response = await this.client.get(`/admin/commissions/traders/${traderId}/ledger`, {
+      params: queryParams,
+    });
+    return response.data;
+  }
+
   // Financial Transfer methods
   async createPayoutTransfer(data: {
     traderId: string;

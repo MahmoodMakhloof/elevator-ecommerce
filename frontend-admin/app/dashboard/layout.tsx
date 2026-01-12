@@ -75,10 +75,24 @@ const navigation = [
     key: "returns",
   },
   {
-    name: "Invoices",
-    href: "/dashboard/invoices",
-    icon: FileText,
-    key: "invoices",
+    name: "Commissions",
+    href: "/dashboard/commissions",
+    icon: TrendingUp,
+    key: "commissions",
+    submenu: [
+      {
+        name: "Invoices",
+        href: "/dashboard/invoices",
+        icon: FileText,
+        key: "commission-invoices",
+      },
+      {
+        name: "Ledger",
+        href: "/dashboard/commissions/ledger",
+        icon: BookOpen,
+        key: "commission-ledger",
+      },
+    ],
   },
   {
     name: "Ledger",

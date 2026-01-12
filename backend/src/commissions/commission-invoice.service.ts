@@ -2,12 +2,16 @@ import { Injectable, Logger, NotFoundException, BadRequestException } from '@nes
 import { PrismaService } from '../prisma/prisma.service';
 import { CommissionStatus, CommissionInvoiceStatus } from '@prisma/client';
 import { startOfMonth, endOfMonth, addDays, format } from 'date-fns';
+import { TraderLedgerService } from './trader-ledger.service';
 
 @Injectable()
 export class CommissionInvoiceService {
   private readonly logger = new Logger(CommissionInvoiceService.name);
 
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private prisma: PrismaService,
+    private traderLedgerService: TraderLedgerService
+  ) {}
 
   /**
    * Generate invoices for all traders with ACCRUED commissions (manual, no date filter)
@@ -387,8 +391,20 @@ export class CommissionInvoiceService {
       `Invoice ${invoice.invoiceNumber} marked as paid: ${invoice.totalCommission} EGP (Trader: ${invoice.trader.companyName})`
     );
 
-    // TODO: Update trader ledger
-    // await this.traderLedgerService.updateLedgerForPayment(...)
+    // Update trader ledger for the payment period
+    try {
+      const paymentPeriodStart = startOfMonth(paidAt);
+      const paymentPeriodEnd = endOfMonth(paidAt);
+      await this.traderLedgerService.updateLedgerForPeriod(
+        invoice.traderId,
+        paymentPeriodStart,
+        paymentPeriodEnd
+      );
+      this.logger.log(`Ledger updated for payment period ${format(paymentPeriodStart, 'yyyy-MM')}`);
+    } catch (error) {
+      this.logger.error(`Failed to update ledger for payment: ${error.message}`);
+      // Don't fail the transaction if ledger update fails
+    }
 
     return result;
   }
