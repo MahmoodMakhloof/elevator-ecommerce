@@ -334,6 +334,13 @@ class ApiClient {
     return response.data;
   }
 
+  async rescheduleFailedDelivery(subOrderId: string, notes?: string) {
+    const response = await this.client.post(`/sub-orders/${subOrderId}/reschedule`, {
+      notes,
+    });
+    return response.data;
+  }
+
   // Legacy methods (for backward compatibility - but will need to be updated)
   async getOrderAssignments(orderId: string) {
     // Return SubOrders instead of assignments

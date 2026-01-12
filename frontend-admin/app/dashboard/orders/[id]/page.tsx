@@ -27,9 +27,21 @@ import {
   User,
   FileText,
   TrendingUp,
-  ShoppingCart
+  ShoppingCart,
+  Calendar,
+  RefreshCw
 } from "lucide-react";
 import { toast } from "react-hot-toast";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Textarea } from "@/components/ui/textarea";
+import { Label } from "@/components/ui/label";
 
 export default function OrderDetailsPage() {
   const params = useParams();
@@ -41,6 +53,10 @@ export default function OrderDetailsPage() {
   const [loadingSubOrders, setLoadingSubOrders] = useState(false);
   const [financialDetails, setFinancialDetails] = useState<any>(null);
   const [loadingFinancial, setLoadingFinancial] = useState(false);
+  const [rescheduleDialogOpen, setRescheduleDialogOpen] = useState(false);
+  const [selectedSubOrderId, setSelectedSubOrderId] = useState<string | null>(null);
+  const [rescheduleNotes, setRescheduleNotes] = useState("");
+  const [rescheduling, setRescheduling] = useState(false);
 
   useEffect(() => {
     if (id) {
@@ -105,6 +121,34 @@ export default function OrderDetailsPage() {
     }
   };
 
+  const handleRescheduleClick = (subOrderId: string) => {
+    setSelectedSubOrderId(subOrderId);
+    setRescheduleNotes("");
+    setRescheduleDialogOpen(true);
+  };
+
+  const handleReschedule = async () => {
+    if (!selectedSubOrderId) return;
+    setRescheduling(true);
+    try {
+      await apiClient.rescheduleFailedDelivery(
+        selectedSubOrderId,
+        rescheduleNotes.trim() || undefined
+      );
+      toast.success("Delivery rescheduled successfully");
+      setRescheduleDialogOpen(false);
+      setSelectedSubOrderId(null);
+      setRescheduleNotes("");
+      loadSubOrders();
+      loadOrder();
+    } catch (error: any) {
+      const message = error.response?.data?.message || error.message || "Failed to reschedule delivery";
+      toast.error(message);
+    } finally {
+      setRescheduling(false);
+    }
+  };
+
   const getStatusIcon = (status: string) => {
     switch (status) {
       case "DELIVERED":
@@ -114,6 +158,10 @@ export default function OrderDetailsPage() {
       case "ASSIGNED":
       case "CONFIRMED":
         return <Clock className="h-4 w-4 text-blue-600" />;
+      case "DELIVERY_FAILED":
+        return <XCircle className="h-4 w-4 text-red-600" />;
+      case "RE_SCHEDULED":
+        return <Calendar className="h-4 w-4 text-yellow-600" />;
       case "CANCELLED":
         return <XCircle className="h-4 w-4 text-red-600" />;
       default:
@@ -130,6 +178,10 @@ export default function OrderDetailsPage() {
       case "ASSIGNED":
       case "CONFIRMED":
         return "bg-blue-100 text-blue-800 border-blue-300";
+      case "DELIVERY_FAILED":
+        return "bg-red-100 text-red-800 border-red-300";
+      case "RE_SCHEDULED":
+        return "bg-yellow-100 text-yellow-800 border-yellow-300";
       case "CANCELLED":
         return "bg-red-100 text-red-800 border-red-300";
       default:
@@ -468,7 +520,7 @@ export default function OrderDetailsPage() {
                 >
                   <div className="flex items-start justify-between">
                     <div className="flex-1 space-y-3">
-                      <div className="flex items-center gap-3">
+                      <div className="flex items-center gap-3 flex-wrap">
                         <span className="font-semibold text-sm">#{subOrder.id.slice(0, 8)}</span>
                         <Badge className={getStatusColor(subOrder.status)}>
                           <span className="flex items-center gap-1">
@@ -484,7 +536,44 @@ export default function OrderDetailsPage() {
                             }).format(subOrder.commissionAmount)}
                           </Badge>
                         )}
+                        {subOrder.status === "DELIVERY_FAILED" && !subOrder.reScheduledAt && (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => handleRescheduleClick(subOrder.id)}
+                            className="ml-auto"
+                          >
+                            <RefreshCw className="h-4 w-4 mr-2" />
+                            Reschedule
+                          </Button>
+                        )}
+                        {subOrder.status === "DELIVERY_FAILED" && subOrder.reScheduledAt && (
+                          <Badge variant="outline" className="ml-auto bg-yellow-50 text-yellow-800 border-yellow-300">
+                            Already Rescheduled Once
+                          </Badge>
+                        )}
                       </div>
+                      
+                      {subOrder.status === "DELIVERY_FAILED" && subOrder.deliveryFailureReason && (
+                        <div className="bg-red-50 border border-red-200 rounded-md p-3 text-sm">
+                          <p className="font-medium text-red-800 mb-1">Delivery Failure Reason:</p>
+                          <p className="text-red-700">
+                            {typeof subOrder.deliveryFailureReason === 'object' 
+                              ? subOrder.deliveryFailureReason.reason || 'N/A'
+                              : subOrder.deliveryFailureReason}
+                          </p>
+                          {typeof subOrder.deliveryFailureReason === 'object' && subOrder.deliveryFailureReason.notes && (
+                            <p className="text-red-600 text-xs mt-1">
+                              Notes: {subOrder.deliveryFailureReason.notes}
+                            </p>
+                          )}
+                          {subOrder.deliveryFailedAt && (
+                            <p className="text-red-600 text-xs mt-1">
+                              Failed at: {new Date(subOrder.deliveryFailedAt).toLocaleString()}
+                            </p>
+                          )}
+                        </div>
+                      )}
                       
                       {subOrder.trader && (
                         <div className="flex items-center gap-2 text-sm">
@@ -674,6 +763,59 @@ export default function OrderDetailsPage() {
           </CardContent>
         </Card>
       )}
+
+      {/* Reschedule Dialog */}
+      <Dialog open={rescheduleDialogOpen} onOpenChange={setRescheduleDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Reschedule Failed Delivery</DialogTitle>
+            <DialogDescription>
+              Reschedule this delivery to retry. The SubOrder will be moved back to ASSIGNED status.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div className="space-y-2">
+              <Label htmlFor="reschedule-notes">Notes (Optional)</Label>
+              <Textarea
+                id="reschedule-notes"
+                placeholder="Add any notes about the reschedule..."
+                value={rescheduleNotes}
+                onChange={(e) => setRescheduleNotes(e.target.value)}
+                rows={4}
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => {
+                setRescheduleDialogOpen(false);
+                setRescheduleNotes("");
+                setSelectedSubOrderId(null);
+              }}
+              disabled={rescheduling}
+            >
+              Cancel
+            </Button>
+            <Button
+              onClick={handleReschedule}
+              disabled={rescheduling}
+            >
+              {rescheduling ? (
+                <>
+                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                  Rescheduling...
+                </>
+              ) : (
+                <>
+                  <RefreshCw className="h-4 w-4 mr-2" />
+                  Reschedule
+                </>
+              )}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

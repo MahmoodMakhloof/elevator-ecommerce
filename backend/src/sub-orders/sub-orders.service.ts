@@ -1950,7 +1950,67 @@ export class SubOrdersService {
       throw new BadRequestException("Delivery failure reason is mandatory");
     }
 
-    // Update SubOrder to DELIVERY_FAILED
+    // If already rescheduled once, cancel the SubOrder instead of marking as DELIVERY_FAILED
+    if (subOrder.reScheduledAt) {
+      const cancelledSubOrder = await this.prisma.subOrder.update({
+        where: { id: subOrderId },
+        data: {
+          status: SubOrderStatus.CANCELLED,
+          cancellationReason: `Cancelled due to customer: Delivery failed after reschedule. Reason: ${reason}${notes ? ` - ${notes}` : ""}`,
+        },
+        include: {
+          order: {
+            include: {
+              user: true,
+            },
+          },
+          trader: {
+            include: {
+              user: true,
+            },
+          },
+        },
+      });
+
+      // Log activity
+      try {
+        await this.activityLogsService.logSubOrderStatusChanged(
+          subOrderId,
+          traderId,
+          subOrder.status,
+          "CANCELLED"
+        );
+      } catch (error) {
+        this.logger.error("Failed to log SubOrder status change:", error);
+      }
+
+      // Send notification to customer
+      try {
+        await this.notificationsService.notifySubOrderStatusChanged(
+          subOrderId,
+          subOrder.order.userId,
+          "CANCELLED",
+          subOrder.order.orderNumber
+        );
+      } catch (error) {
+        this.logger.error("Failed to send notification:", error);
+      }
+
+      this.logger.log(
+        `SubOrder ${subOrderId} CANCELLED due to customer after second delivery failure. Reason: ${reason}`
+      );
+
+      // Update main Order status
+      try {
+        await this.updateOrderStatusBasedOnSubOrders(subOrder.orderId);
+      } catch (error) {
+        this.logger.error(`Failed to update order status after cancellation:`, error);
+      }
+
+      return cancelledSubOrder;
+    }
+
+    // Update SubOrder to DELIVERY_FAILED (first failure - can be rescheduled)
     const updatedSubOrder = await this.prisma.subOrder.update({
       where: { id: subOrderId },
       data: {
@@ -2044,6 +2104,13 @@ export class SubOrdersService {
     if (subOrder.status !== "DELIVERY_FAILED") {
       throw new BadRequestException(
         `SubOrder must be in DELIVERY_FAILED status to reschedule. Current status: ${subOrder.status}`
+      );
+    }
+
+    // Validate that this SubOrder hasn't been rescheduled before (only one reschedule allowed)
+    if (subOrder.reScheduledAt) {
+      throw new BadRequestException(
+        "This SubOrder has already been rescheduled once. Only one reschedule attempt is allowed."
       );
     }
 
