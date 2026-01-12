@@ -15,35 +15,19 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
 import { 
   Loader2, 
   ArrowLeft, 
-  UserPlus, 
   Package, 
-  AlertTriangle, 
   DollarSign,
   CheckCircle2,
   XCircle,
   Clock,
   Truck,
-  User
+  User,
+  FileText,
+  TrendingUp,
+  ShoppingCart
 } from "lucide-react";
 import { toast } from "react-hot-toast";
 
@@ -55,13 +39,6 @@ export default function OrderDetailsPage() {
   const [loading, setLoading] = useState(true);
   const [subOrders, setSubOrders] = useState<any[]>([]);
   const [loadingSubOrders, setLoadingSubOrders] = useState(false);
-  const [assignDialogOpen, setAssignDialogOpen] = useState(false);
-  const [warningDialogOpen, setWarningDialogOpen] = useState(false);
-  const [selectedSubOrderId, setSelectedSubOrderId] = useState<string | null>(null);
-  const [availableTraders, setAvailableTraders] = useState<any[]>([]);
-  const [loadingTraders, setLoadingTraders] = useState(false);
-  const [selectedTraderId, setSelectedTraderId] = useState<string | null>(null);
-  const [pendingAssignmentChange, setPendingAssignmentChange] = useState<{ subOrderId: string; traderId: string } | null>(null);
   const [financialDetails, setFinancialDetails] = useState<any>(null);
   const [loadingFinancial, setLoadingFinancial] = useState(false);
 
@@ -116,76 +93,6 @@ export default function OrderDetailsPage() {
     }
   };
 
-  const handleOpenAssignDialog = async (subOrderId: string) => {
-    setSelectedSubOrderId(subOrderId);
-    setAssignDialogOpen(true);
-    setLoadingTraders(true);
-    try {
-      const traders = await apiClient.getAvailableTradersForSubOrder(subOrderId);
-      setAvailableTraders(traders || []);
-    } catch (error: any) {
-      console.error("Error loading traders:", error);
-      toast.error(error?.response?.data?.message || "Failed to load available traders");
-    } finally {
-      setLoadingTraders(false);
-    }
-  };
-
-  const handleAssignTrader = async (traderId: string, showWarning: boolean = false) => {
-    if (!selectedSubOrderId) return;
-    
-    const subOrder = subOrders.find((so: any) => so.id === selectedSubOrderId);
-    if (!subOrder) return;
-    
-    if (subOrder.status === "ACCEPTED") {
-      toast.error("Cannot change assignment after trader has accepted it");
-      setAssignDialogOpen(false);
-      setSelectedSubOrderId(null);
-      return;
-    }
-    
-    if (subOrder.status === "ASSIGNED" && subOrder.traderId && showWarning) {
-      setPendingAssignmentChange({ subOrderId: selectedSubOrderId, traderId });
-      setWarningDialogOpen(true);
-      setSelectedTraderId(traderId);
-      return;
-    }
-    
-    try {
-      await apiClient.assignSubOrder(selectedSubOrderId, traderId);
-      toast.success("Trader assigned successfully");
-      setAssignDialogOpen(false);
-      setSelectedSubOrderId(null);
-      setSelectedTraderId(null);
-      loadSubOrders();
-      loadOrder();
-    } catch (error: any) {
-      console.error("Error assigning trader:", error);
-      toast.error(error?.response?.data?.message || "Failed to assign trader");
-    }
-  };
-  
-  const handleConfirmAssignmentChange = async () => {
-    if (!pendingAssignmentChange) return;
-    
-    try {
-      await apiClient.assignSubOrder(pendingAssignmentChange.subOrderId, pendingAssignmentChange.traderId);
-      toast.success("Trader assigned successfully");
-      setWarningDialogOpen(false);
-      setAssignDialogOpen(false);
-      setSelectedSubOrderId(null);
-      setSelectedTraderId(null);
-      setPendingAssignmentChange(null);
-      loadSubOrders();
-      loadOrder();
-    } catch (error: any) {
-      console.error("Error assigning trader:", error);
-      toast.error(error?.response?.data?.message || "Failed to assign trader");
-      setWarningDialogOpen(false);
-      setPendingAssignmentChange(null);
-    }
-  };
-
   const handleStatusUpdate = async (newStatus: string) => {
     if (!order) return;
     try {
@@ -200,17 +107,15 @@ export default function OrderDetailsPage() {
 
   const getStatusIcon = (status: string) => {
     switch (status) {
-      case "ACCEPTED":
       case "DELIVERED":
         return <CheckCircle2 className="h-4 w-4 text-green-600" />;
-      case "REJECTED":
-      case "CANCELLED":
-        return <XCircle className="h-4 w-4 text-red-600" />;
+      case "SHIPPED":
+        return <Truck className="h-4 w-4 text-orange-600" />;
       case "ASSIGNED":
       case "CONFIRMED":
         return <Clock className="h-4 w-4 text-blue-600" />;
-      case "SHIPPED":
-        return <Truck className="h-4 w-4 text-orange-600" />;
+      case "CANCELLED":
+        return <XCircle className="h-4 w-4 text-red-600" />;
       default:
         return <Package className="h-4 w-4 text-gray-600" />;
     }
@@ -218,17 +123,15 @@ export default function OrderDetailsPage() {
 
   const getStatusColor = (status: string) => {
     switch (status) {
-      case "ACCEPTED":
       case "DELIVERED":
         return "bg-green-100 text-green-800 border-green-300";
-      case "REJECTED":
-      case "CANCELLED":
-        return "bg-red-100 text-red-800 border-red-300";
+      case "SHIPPED":
+        return "bg-orange-100 text-orange-800 border-orange-300";
       case "ASSIGNED":
       case "CONFIRMED":
         return "bg-blue-100 text-blue-800 border-blue-300";
-      case "SHIPPED":
-        return "bg-orange-100 text-orange-800 border-orange-300";
+      case "CANCELLED":
+        return "bg-red-100 text-red-800 border-red-300";
       default:
         return "bg-gray-100 text-gray-800 border-gray-300";
     }
@@ -254,23 +157,13 @@ export default function OrderDetailsPage() {
   }
 
   // Calculate statistics
-  const acceptedSubOrders = subOrders.filter((so: any) => so.status === "ACCEPTED");
-  const rejectedSubOrders = subOrders.filter((so: any) => so.status === "REJECTED");
-  const pendingSubOrders = subOrders.filter((so: any) => 
+  const deliveredSubOrders = subOrders.filter((so: any) => so.status === "DELIVERED");
+  const shippedSubOrders = subOrders.filter((so: any) => so.status === "SHIPPED");
+  const assignedSubOrders = subOrders.filter((so: any) => 
     ["CONFIRMED", "ASSIGNED"].includes(so.status)
   );
-
-  // Get rejected traders
-  const rejectedTraders = new Set<string>();
-  subOrders.forEach((so: any) => {
-    if (so.assignmentHistory) {
-      so.assignmentHistory.forEach((hist: any) => {
-        if (hist.status === "REJECTED" && hist.trader?.id) {
-          rejectedTraders.add(hist.trader.id);
-        }
-      });
-    }
-  });
+  const totalCommission = subOrders.reduce((sum, so: any) => sum + (so.commissionAmount || 0), 0);
+  const totalSubOrderValue = subOrders.reduce((sum, so: any) => sum + (so.total || 0), 0);
 
   return (
     <div className="space-y-6">
@@ -283,9 +176,15 @@ export default function OrderDetailsPage() {
             </Link>
           </Button>
           <div>
-            <h1 className="text-2xl font-bold">Order #{order.id.slice(0, 8)}</h1>
+            <h1 className="text-2xl font-bold">Order #{order.orderNumber || order.id.slice(0, 8)}</h1>
             <p className="text-sm text-muted-foreground">
-              {new Date(order.createdAt).toLocaleDateString()}
+              Created: {new Date(order.createdAt).toLocaleDateString("en-US", {
+                year: "numeric",
+                month: "long",
+                day: "numeric",
+                hour: "2-digit",
+                minute: "2-digit"
+              })}
             </p>
           </div>
         </div>
@@ -331,8 +230,11 @@ export default function OrderDetailsPage() {
           <CardContent className="pt-6">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-sm text-muted-foreground">Accepted</p>
-                <p className="text-2xl font-bold text-green-600">{acceptedSubOrders.length}</p>
+                <p className="text-sm text-muted-foreground">Delivered</p>
+                <p className="text-2xl font-bold text-green-600">{deliveredSubOrders.length}</p>
+                <p className="text-xs text-muted-foreground mt-1">
+                  of {subOrders.length} SubOrders
+                </p>
               </div>
               <CheckCircle2 className="h-8 w-8 text-green-600" />
             </div>
@@ -342,8 +244,13 @@ export default function OrderDetailsPage() {
           <CardContent className="pt-6">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-sm text-muted-foreground">Pending</p>
-                <p className="text-2xl font-bold text-blue-600">{pendingSubOrders.length}</p>
+                <p className="text-sm text-muted-foreground">In Progress</p>
+                <p className="text-2xl font-bold text-blue-600">
+                  {assignedSubOrders.length + shippedSubOrders.length}
+                </p>
+                <p className="text-xs text-muted-foreground mt-1">
+                  {shippedSubOrders.length} shipped, {assignedSubOrders.length} assigned
+                </p>
               </div>
               <Clock className="h-8 w-8 text-blue-600" />
             </div>
@@ -353,10 +260,18 @@ export default function OrderDetailsPage() {
           <CardContent className="pt-6">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-sm text-muted-foreground">Rejected</p>
-                <p className="text-2xl font-bold text-red-600">{rejectedSubOrders.length}</p>
+                <p className="text-sm text-muted-foreground">Commission</p>
+                <p className="text-2xl font-bold text-purple-600">
+                  {new Intl.NumberFormat("ar-EG", {
+                    style: "currency",
+                    currency: "EGP",
+                  }).format(totalCommission)}
+                </p>
+                <p className="text-xs text-muted-foreground mt-1">
+                  Platform revenue
+                </p>
               </div>
-              <XCircle className="h-8 w-8 text-red-600" />
+              <TrendingUp className="h-8 w-8 text-purple-600" />
             </div>
           </CardContent>
         </Card>
@@ -368,22 +283,22 @@ export default function OrderDetailsPage() {
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <User className="h-5 w-5" />
-              Customer
+              Customer Information
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-3">
             <div>
               <p className="text-sm text-muted-foreground">Name</p>
-              <p className="font-medium">{order.user?.name}</p>
+              <p className="font-medium">{order.user?.name || "N/A"}</p>
             </div>
             <div>
               <p className="text-sm text-muted-foreground">Email</p>
-              <p className="font-medium text-sm">{order.user?.email}</p>
+              <p className="font-medium text-sm break-all">{order.user?.email || "N/A"}</p>
             </div>
-            {order.shippingAddress && (
+            {order.user?.phone && (
               <div>
                 <p className="text-sm text-muted-foreground">Phone</p>
-                <p className="font-medium">{order.shippingAddress.phone || "N/A"}</p>
+                <p className="font-medium">{order.user.phone}</p>
               </div>
             )}
             <div>
@@ -392,6 +307,14 @@ export default function OrderDetailsPage() {
                 {order.paymentStatus}
               </Badge>
             </div>
+            {order.paymentMethod && (
+              <div>
+                <p className="text-sm text-muted-foreground">Payment Method</p>
+                <p className="font-medium text-sm">
+                  {order.paymentMethod === "CASH_ON_DELIVERY" ? "Cash on Delivery" : order.paymentMethod}
+                </p>
+              </div>
+            )}
           </CardContent>
         </Card>
 
@@ -399,13 +322,13 @@ export default function OrderDetailsPage() {
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
-              <Package className="h-5 w-5" />
-              Items ({((order as any).orderItems || []).length})
+              <ShoppingCart className="h-5 w-5" />
+              Order Items ({(order as any).orderItems?.length || 0})
             </CardTitle>
           </CardHeader>
           <CardContent>
             <div className="space-y-3">
-              {((order as any).orderItems || []).slice(0, 3).map((item: any) => {
+              {((order as any).orderItems || []).slice(0, 5).map((item: any) => {
                 const subOrderWithItem = subOrders.find((so: any) =>
                   so.subOrderItems?.some((soi: any) => soi.orderItem?.itemId === item.itemId)
                 );
@@ -425,7 +348,7 @@ export default function OrderDetailsPage() {
                         <div className="flex items-center gap-1 mt-1">
                           {getStatusIcon(subOrderWithItem.status)}
                           <span className="text-xs text-muted-foreground">
-                            {subOrderWithItem.trader?.user?.name || "Unassigned"}
+                            {subOrderWithItem.trader?.user?.name || subOrderWithItem.trader?.companyName || "Unassigned"}
                           </span>
                         </div>
                       )}
@@ -439,59 +362,86 @@ export default function OrderDetailsPage() {
                   </div>
                 );
               })}
-              {((order as any).orderItems || []).length > 3 && (
+              {((order as any).orderItems || []).length > 5 && (
                 <p className="text-xs text-muted-foreground text-center pt-2">
-                  +{((order as any).orderItems || []).length - 3} more items
+                  +{((order as any).orderItems || []).length - 5} more items
                 </p>
               )}
             </div>
           </CardContent>
         </Card>
 
-        {/* Warnings */}
+        {/* Order Summary */}
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
-              <AlertTriangle className="h-5 w-5" />
-              Status
+              <FileText className="h-5 w-5" />
+              Order Summary
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-3">
-            {rejectedTraders.size > 0 && (
-              <div className="p-3 bg-red-50 border border-red-200 rounded-lg">
-                <p className="text-sm font-medium text-red-800">
-                  {rejectedTraders.size} Trader(s) Rejected
-                </p>
-                <p className="text-xs text-red-600 mt-1">
-                  Excluded from future assignments
-                </p>
+            <div className="flex justify-between">
+              <span className="text-sm text-muted-foreground">Subtotal</span>
+              <span className="font-medium">
+                {new Intl.NumberFormat("ar-EG", {
+                  style: "currency",
+                  currency: "EGP",
+                }).format((order.total || 0) - (order.shippingCost || 0) - (order.tax || 0))}
+              </span>
+            </div>
+            {order.shippingCost > 0 && (
+              <div className="flex justify-between">
+                <span className="text-sm text-muted-foreground">Shipping</span>
+                <span className="font-medium">
+                  {new Intl.NumberFormat("ar-EG", {
+                    style: "currency",
+                    currency: "EGP",
+                  }).format(order.shippingCost || 0)}
+                </span>
               </div>
             )}
-            {pendingSubOrders.length > 0 && (
-              <div className="p-3 bg-blue-50 border border-blue-200 rounded-lg">
-                <p className="text-sm font-medium text-blue-800">
-                  {pendingSubOrders.length} Pending Assignment
-                </p>
-                <p className="text-xs text-blue-600 mt-1">
-                  Waiting for trader assignment
-                </p>
+            {order.tax > 0 && (
+              <div className="flex justify-between">
+                <span className="text-sm text-muted-foreground">Tax</span>
+                <span className="font-medium">
+                  {new Intl.NumberFormat("ar-EG", {
+                    style: "currency",
+                    currency: "EGP",
+                  }).format(order.tax || 0)}
+                </span>
               </div>
             )}
-            {acceptedSubOrders.length === subOrders.length && subOrders.length > 0 && (
-              <div className="p-3 bg-green-50 border border-green-200 rounded-lg">
-                <p className="text-sm font-medium text-green-800">
-                  All SubOrders Accepted
-                </p>
-                <p className="text-xs text-green-600 mt-1">
-                  Order is processing
-                </p>
+            <div className="flex justify-between pt-2 border-t">
+              <span className="font-semibold">Total</span>
+              <span className="font-bold text-lg">
+                {new Intl.NumberFormat("ar-EG", {
+                  style: "currency",
+                  currency: "EGP",
+                }).format(order.total || 0)}
+              </span>
+            </div>
+            {subOrders.length > 0 && (
+              <div className="pt-3 border-t">
+                <div className="flex justify-between text-xs text-muted-foreground mb-1">
+                  <span>SubOrders</span>
+                  <span>{subOrders.length}</span>
+                </div>
+                <div className="flex justify-between text-xs text-muted-foreground">
+                  <span>Total Commission</span>
+                  <span className="font-medium text-purple-600">
+                    {new Intl.NumberFormat("ar-EG", {
+                      style: "currency",
+                      currency: "EGP",
+                    }).format(totalCommission)}
+                  </span>
+                </div>
               </div>
             )}
           </CardContent>
         </Card>
       </div>
 
-      {/* SubOrders - Simplified */}
+      {/* SubOrders */}
       <Card>
         <CardHeader>
           <CardTitle>SubOrders ({subOrders.length})</CardTitle>
@@ -503,79 +453,116 @@ export default function OrderDetailsPage() {
             </div>
           ) : subOrders.length === 0 ? (
             <div className="text-center py-8">
-              <p className="text-muted-foreground">No SubOrders yet</p>
+              <Package className="h-12 w-12 text-muted-foreground mx-auto mb-3" />
+              <p className="text-muted-foreground">No SubOrders created yet</p>
+              <p className="text-xs text-muted-foreground mt-1">
+                SubOrders are automatically created when order is confirmed
+              </p>
             </div>
           ) : (
-            <div className="space-y-3">
+            <div className="space-y-4">
               {subOrders.map((subOrder: any) => (
                 <div
                   key={subOrder.id}
                   className="border rounded-lg p-4 hover:bg-muted/50 transition-colors"
                 >
                   <div className="flex items-start justify-between">
-                    <div className="flex-1 space-y-2">
-                      <div className="flex items-center gap-2">
-                        <span className="font-medium">#{subOrder.id.slice(0, 8)}</span>
+                    <div className="flex-1 space-y-3">
+                      <div className="flex items-center gap-3">
+                        <span className="font-semibold text-sm">#{subOrder.id.slice(0, 8)}</span>
                         <Badge className={getStatusColor(subOrder.status)}>
                           <span className="flex items-center gap-1">
                             {getStatusIcon(subOrder.status)}
                             {subOrder.status}
                           </span>
                         </Badge>
+                        {subOrder.commissionAmount && (
+                          <Badge variant="outline" className="text-xs">
+                            Commission: {new Intl.NumberFormat("ar-EG", {
+                              style: "currency",
+                              currency: "EGP",
+                            }).format(subOrder.commissionAmount)}
+                          </Badge>
+                        )}
                       </div>
                       
                       {subOrder.trader && (
                         <div className="flex items-center gap-2 text-sm">
                           <User className="h-4 w-4 text-muted-foreground" />
-                          <span className="font-medium">{subOrder.trader.user?.name}</span>
-                          <span className="text-muted-foreground">
-                            ({subOrder.trader.user?.email})
-                          </span>
+                          <span className="font-medium">{subOrder.trader.companyName || subOrder.trader.user?.name}</span>
+                          {subOrder.trader.user?.email && (
+                            <span className="text-muted-foreground text-xs">
+                              ({subOrder.trader.user.email})
+                            </span>
+                          )}
                         </div>
                       )}
 
                       {subOrder.subOrderItems && subOrder.subOrderItems.length > 0 && (
-                        <div className="text-sm text-muted-foreground">
-                          <span className="font-medium">{subOrder.subOrderItems.length} item(s):</span>{" "}
-                          {subOrder.subOrderItems
-                            .map((soi: any) => `${soi.orderItem?.item?.name} (Qty: ${soi.orderItem?.quantity})`)
-                            .join(", ")}
+                        <div className="text-sm">
+                          <p className="text-muted-foreground mb-1">
+                            <span className="font-medium">{subOrder.subOrderItems.length} item(s):</span>
+                          </p>
+                          <div className="space-y-1">
+                            {subOrder.subOrderItems.map((soi: any, idx: number) => (
+                              <div key={idx} className="text-xs text-muted-foreground pl-4">
+                                • {soi.orderItem?.item?.name || "Unknown"} (Qty: {soi.orderItem?.quantity})
+                              </div>
+                            ))}
+                          </div>
                         </div>
                       )}
 
-                      <div className="flex items-center gap-4 text-xs text-muted-foreground">
-                        <span>Total: {new Intl.NumberFormat("ar-EG", {
-                          style: "currency",
-                          currency: "EGP",
-                        }).format(subOrder.total)}</span>
-                        {subOrder.assignedAt && (
-                          <span>Assigned: {new Date(subOrder.assignedAt).toLocaleDateString()}</span>
+                      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs">
+                        <div>
+                          <p className="text-muted-foreground">Total</p>
+                          <p className="font-semibold">
+                            {new Intl.NumberFormat("ar-EG", {
+                              style: "currency",
+                              currency: "EGP",
+                            }).format(subOrder.total || 0)}
+                          </p>
+                        </div>
+                        {subOrder.internalPrice && (
+                          <div>
+                            <p className="text-muted-foreground">Supplier Price</p>
+                            <p className="font-semibold">
+                              {new Intl.NumberFormat("ar-EG", {
+                                style: "currency",
+                                currency: "EGP",
+                              }).format(subOrder.internalPrice)}
+                            </p>
+                          </div>
                         )}
-                        {subOrder.rejectedAt && (
-                          <span className="text-red-600">
-                            Rejected: {new Date(subOrder.rejectedAt).toLocaleDateString()}
-                          </span>
+                        {subOrder.adminMargin && (
+                          <div>
+                            <p className="text-muted-foreground">Platform Margin</p>
+                            <p className="font-semibold text-purple-600">
+                              {new Intl.NumberFormat("ar-EG", {
+                                style: "currency",
+                                currency: "EGP",
+                              }).format(subOrder.adminMargin)}
+                            </p>
+                          </div>
+                        )}
+                        {subOrder.assignedAt && (
+                          <div>
+                            <p className="text-muted-foreground">Assigned</p>
+                            <p className="font-semibold">
+                              {new Date(subOrder.assignedAt).toLocaleDateString()}
+                            </p>
+                          </div>
+                        )}
+                        {subOrder.deliveredAt && (
+                          <div>
+                            <p className="text-muted-foreground">Delivered</p>
+                            <p className="font-semibold text-green-600">
+                              {new Date(subOrder.deliveredAt).toLocaleDateString()}
+                            </p>
+                          </div>
                         )}
                       </div>
-
-                      {subOrder.rejectionReason && (
-                        <div className="p-2 bg-red-50 border border-red-200 rounded text-xs text-red-700">
-                          <span className="font-medium">Reason:</span> {subOrder.rejectionReason}
-                        </div>
-                      )}
                     </div>
-
-                    {(subOrder.status === "CONFIRMED" || 
-                      (subOrder.status === "ASSIGNED" && subOrder.traderId)) && (
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => handleOpenAssignDialog(subOrder.id)}
-                      >
-                        <UserPlus className="h-4 w-4 mr-2" />
-                        {subOrder.traderId ? "Change" : "Assign"}
-                      </Button>
-                    )}
                   </div>
                 </div>
               ))}
@@ -584,7 +571,7 @@ export default function OrderDetailsPage() {
         </CardContent>
       </Card>
 
-      {/* Financial Details - Simplified */}
+      {/* Financial Details */}
       {financialDetails && (
         <Card>
           <CardHeader>
@@ -596,22 +583,34 @@ export default function OrderDetailsPage() {
           <CardContent>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
               <div className="p-4 bg-muted/50 rounded-lg">
-                <p className="text-sm text-muted-foreground mb-1">Customer Payment</p>
+                <p className="text-sm text-muted-foreground mb-1">Order Total</p>
                 <p className="text-xl font-bold">
                   {new Intl.NumberFormat("ar-EG", {
                     style: "currency",
                     currency: "EGP",
-                  }).format(financialDetails.customerPayment)}
+                  }).format(financialDetails.customerPayment || order.total || 0)}
                 </p>
+                <p className="text-xs text-muted-foreground mt-1">Customer payment</p>
+              </div>
+              <div className="p-4 bg-purple-50 rounded-lg">
+                <p className="text-sm text-muted-foreground mb-1">Platform Commission</p>
+                <p className="text-xl font-bold text-purple-600">
+                  {new Intl.NumberFormat("ar-EG", {
+                    style: "currency",
+                    currency: "EGP",
+                  }).format(financialDetails.platformCommission || totalCommission)}
+                </p>
+                <p className="text-xs text-muted-foreground mt-1">Total commission from all SubOrders</p>
               </div>
               <div className="p-4 bg-blue-50 rounded-lg">
-                <p className="text-sm text-muted-foreground mb-1">Platform Commission</p>
+                <p className="text-sm text-muted-foreground mb-1">SubOrders Value</p>
                 <p className="text-xl font-bold text-blue-600">
                   {new Intl.NumberFormat("ar-EG", {
                     style: "currency",
                     currency: "EGP",
-                  }).format(financialDetails.platformCommission)}
+                  }).format(totalSubOrderValue)}
                 </p>
+                <p className="text-xs text-muted-foreground mt-1">Total SubOrder amounts</p>
               </div>
             </div>
 
@@ -620,40 +619,49 @@ export default function OrderDetailsPage() {
                 <p className="font-semibold mb-3">Trader Breakdown</p>
                 <div className="space-y-3">
                   {financialDetails.traders.map((trader: any) => (
-                    <div key={trader.traderId} className="border rounded-lg p-3">
-                      <div className="flex items-center justify-between mb-2">
+                    <div key={trader.traderId} className="border rounded-lg p-4">
+                      <div className="flex items-center justify-between mb-3">
                         <div>
                           <p className="font-medium">{trader.traderName}</p>
                           <p className="text-xs text-muted-foreground">
-                            {trader.subOrders.length} SubOrder(s)
+                            {trader.subOrders?.length || 0} SubOrder(s)
                           </p>
                         </div>
                         <div className="text-right">
-                          <p className="text-xs text-muted-foreground">Payable</p>
-                          <p className="text-lg font-bold text-green-600">
+                          <p className="text-xs text-muted-foreground">Total Value</p>
+                          <p className="text-lg font-bold">
                             {new Intl.NumberFormat("ar-EG", {
                               style: "currency",
                               currency: "EGP",
-                            }).format(trader.payable ?? 0)}
+                            }).format(
+                              trader.subOrders?.reduce((sum: number, so: any) => 
+                                sum + (so.subOrderTotal || 0), 0
+                              ) || 0
+                            )}
                           </p>
                         </div>
                       </div>
                       {trader.subOrders && trader.subOrders.length > 0 && (
-                        <div className="space-y-1 mt-2 pt-2 border-t">
+                        <div className="space-y-2 mt-3 pt-3 border-t">
                           {trader.subOrders.map((so: any) => (
-                            <div key={so.subOrderId} className="flex justify-between text-xs">
-                              <span className="text-muted-foreground">
-                                #{so.subOrderId.slice(0, 8)}
-                              </span>
-                              <span className="font-medium">
-                                {new Intl.NumberFormat("ar-EG", {
-                                  style: "currency",
-                                  currency: "EGP",
-                                }).format(so.subOrderTotal)} (Commission: {new Intl.NumberFormat("ar-EG", {
-                                  style: "currency",
-                                  currency: "EGP",
-                                }).format(so.adminMargin)})
-                              </span>
+                            <div key={so.subOrderId} className="flex justify-between text-xs bg-muted/30 p-2 rounded">
+                              <div className="flex-1">
+                                <span className="font-medium">#{so.subOrderId.slice(0, 8)}</span>
+                                <span className="text-muted-foreground ml-2">
+                                  {so.subOrderTotal ? new Intl.NumberFormat("ar-EG", {
+                                    style: "currency",
+                                    currency: "EGP",
+                                  }).format(so.subOrderTotal) : "N/A"}
+                                </span>
+                              </div>
+                              {so.adminMargin && (
+                                <span className="text-purple-600 font-medium">
+                                  Commission: {new Intl.NumberFormat("ar-EG", {
+                                    style: "currency",
+                                    currency: "EGP",
+                                  }).format(so.adminMargin)}
+                                </span>
+                              )}
                             </div>
                           ))}
                         </div>
@@ -666,80 +674,6 @@ export default function OrderDetailsPage() {
           </CardContent>
         </Card>
       )}
-
-      {/* Assign Trader Dialog */}
-      <Dialog open={assignDialogOpen} onOpenChange={setAssignDialogOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Assign Trader</DialogTitle>
-            <DialogDescription>
-              Select a trader to assign to this SubOrder
-            </DialogDescription>
-          </DialogHeader>
-          {loadingTraders ? (
-            <div className="flex items-center justify-center py-8">
-              <Loader2 className="h-6 w-6 animate-spin" />
-            </div>
-          ) : availableTraders.length === 0 ? (
-            <p className="text-center py-8 text-muted-foreground">
-              No available traders
-            </p>
-          ) : (
-            <div className="space-y-2 max-h-[400px] overflow-y-auto">
-              {availableTraders.map((trader: any) => (
-                <div
-                  key={trader.id}
-                  className="flex items-center justify-between border rounded-lg p-3 hover:bg-muted/50 cursor-pointer"
-                  onClick={() => {
-                    const subOrder = subOrders.find((so: any) => so.id === selectedSubOrderId);
-                    const showWarning = subOrder?.status === "ASSIGNED" && subOrder?.traderId;
-                    handleAssignTrader(trader.id, showWarning);
-                  }}
-                >
-                  <div>
-                    <p className="font-medium">{trader.user?.name || "Unknown"}</p>
-                    <p className="text-sm text-muted-foreground">
-                      {trader.user?.email || "N/A"}
-                    </p>
-                  </div>
-                  {trader.avgScore !== undefined && (
-                    <Badge variant="outline">
-                      Score: {trader.avgScore.toFixed(1)}
-                    </Badge>
-                  )}
-                </div>
-              ))}
-            </div>
-          )}
-        </DialogContent>
-      </Dialog>
-
-      {/* Warning Dialog */}
-      <AlertDialog open={warningDialogOpen} onOpenChange={setWarningDialogOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle className="flex items-center gap-2">
-              <AlertTriangle className="h-5 w-5 text-amber-500" />
-              Change Assignment?
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              This will replace the current trader assignment. Are you sure?
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel onClick={() => {
-              setWarningDialogOpen(false);
-              setPendingAssignmentChange(null);
-              setSelectedTraderId(null);
-            }}>
-              Cancel
-            </AlertDialogCancel>
-            <AlertDialogAction onClick={handleConfirmAssignmentChange}>
-              Continue
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
     </div>
   );
 }

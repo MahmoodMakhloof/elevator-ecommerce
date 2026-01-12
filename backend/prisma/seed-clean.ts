@@ -28,9 +28,8 @@ async function main() {
 
     // Financial & Payment related (delete in proper order for foreign keys)
     
-    // Financial Audit Logs (references User via performedBy - must delete first)
-    await prisma.financialAuditLog.deleteMany();
-    console.log("   ✅ Deleted financial audit logs");
+    // Financial Audit Logs - Model removed
+    console.log("   ✅ Financial audit logs (model removed)");
 
     // Financial Transfer Invoice Links (junction table) - Model removed
     console.log("   ✅ Financial transfer invoice links (model removed)");
@@ -38,8 +37,8 @@ async function main() {
     // Financial Transfers - Model removed
     console.log("   ✅ Financial transfers (model removed)");
 
-    await prisma.ledgerEntry.deleteMany();
-    console.log("   ✅ Deleted ledger entries");
+    // LedgerEntry - Model removed
+    console.log("   ✅ Ledger entries (model removed)");
 
     await prisma.invoice.deleteMany();
     console.log("   ✅ Deleted invoices");
@@ -128,8 +127,8 @@ async function main() {
     await prisma.supportTicket.deleteMany();
     console.log("   ✅ Deleted support tickets");
 
-    await prisma.webhookEvent.deleteMany();
-    console.log("   ✅ Deleted webhook events");
+    // WebhookEvent - Model removed
+    console.log("   ✅ Webhook events (model removed)");
 
     // Banners & Pricing Rules
     await prisma.banner.deleteMany();

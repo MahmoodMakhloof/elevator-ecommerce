@@ -482,10 +482,6 @@ export class OrdersService {
             phone: true,
           },
         },
-        payments: {
-          // Include all payment attempts
-          orderBy: { createdAt: "desc" },
-        },
         orderItems: {
           include: {
             item: {

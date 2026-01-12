@@ -87,7 +87,18 @@ export class DeliveryNotesService {
             },
           },
         },
-        trader: true,
+        trader: {
+          include: {
+            user: {
+              select: {
+                id: true,
+                name: true,
+                email: true,
+                phone: true,
+              },
+            },
+          },
+        },
       },
     });
 
@@ -392,7 +403,18 @@ export class DeliveryNotesService {
                 },
               },
             },
-            trader: true,
+            trader: {
+              include: {
+                user: {
+                  select: {
+                    id: true,
+                    name: true,
+                    email: true,
+                    phone: true,
+                  },
+                },
+              },
+            },
           },
         },
         vendor: {

@@ -662,7 +662,6 @@ export class InvoiceService {
           },
         },
         user: true,
-        payment: true,
       },
       orderBy: { createdAt: "desc" },
     });
@@ -740,7 +739,6 @@ export class InvoiceService {
           },
         },
         user: true,
-        payment: true,
       },
     });
 
@@ -762,7 +760,6 @@ export class InvoiceService {
           include: { orderItems: { include: { item: true } }, user: true },
         },
         user: true,
-        payment: true,
       },
     });
   }
@@ -775,7 +772,6 @@ export class InvoiceService {
       where: { userId },
       include: {
         order: { select: { id: true, status: true } },
-        payment: { select: { id: true, status: true } },
       },
       orderBy: { createdAt: "desc" },
     });
@@ -866,14 +862,10 @@ export class InvoiceService {
       return this.generateSupplierInvoiceHTML(invoice);
     }
 
-    // Get order with payments to check payment status
+    // Get order with user info
     const order = await this.prisma.order.findUnique({
       where: { id: invoice.orderId },
       include: {
-        payments: {
-          where: { status: "COMPLETED" },
-          orderBy: { createdAt: "asc" },
-        },
         user: true,
       },
     });
@@ -989,21 +981,13 @@ export class InvoiceService {
   <div class="totals">
     <p>المجموع الفرعي: ${invoice.subtotal.toFixed(2)} جنيه</p>
     <p class="total">الإجمالي النهائي: ${invoice.total.toFixed(2)} جنيه</p>
-    ${order.payments && order.payments.length > 0 ? `
+    ${invoice.status === "PAID" ? `
     <div style="margin-top: 20px; padding: 15px; background: #f9fafb; border-radius: 5px;">
       <h3 style="margin-top: 0;">معلومات الدفع:</h3>
-      ${order.payments.map((payment: any) => `
-        <p style="margin: 5px 0;">
-          <strong>${
-            false
-              ? "عربون"
-              : "دفعة عميل"
-          }:</strong> 
-          ${payment.amount.toFixed(2)} جنيه 
-          - طريقة الدفع: ${payment.paymentMethod === "CASH_ON_DELIVERY" ? "الدفع عند الاستلام" : payment.paymentMethod || "غير محدد"}
-          ${payment.paidAt ? ` - تاريخ الدفع: ${new Date(payment.paidAt).toLocaleDateString("ar-EG")}` : ""}
-        </p>
-      `).join("")}
+      <p style="margin: 5px 0;">
+        <strong>طريقة الدفع:</strong> ${order.paymentMethod === "CASH_ON_DELIVERY" ? "الدفع عند الاستلام" : order.paymentMethod || "غير محدد"}
+        ${invoice.paidAt ? ` - تاريخ الدفع: ${new Date(invoice.paidAt).toLocaleDateString("ar-EG")}` : ""}
+      </p>
     </div>
     ` : ""}
   </div>
@@ -1078,12 +1062,6 @@ export class InvoiceService {
           select: {
             name: true,
             email: true,
-          },
-        },
-        payment: {
-          select: {
-            id: true,
-            status: true,
           },
         },
       },
