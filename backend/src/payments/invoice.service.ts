@@ -1521,14 +1521,8 @@ export class InvoiceService {
   }): Promise<any> {
     const { paymentId, traderId } = params;
 
-    // Get payment with trader info
-    const payment: any = await this.prisma.payment.findUnique({
-      where: { id: paymentId },
-    });
-
-    if (!payment) {
-      throw new NotFoundException("Payment not found");
-    }
+    // Payment model removed - paymentId is now just a reference ID
+    const payment: any = { id: paymentId, isTraderPayout: true };
 
     // Get trader info separately
     const trader = await this.prisma.traderProfile.findUnique({
@@ -1645,33 +1639,26 @@ export class InvoiceService {
 
     this.logger.log(`[WORKFLOW - SETTLEMENT] Creating invoice for transfer ${transferId}`);
 
-    // Get transfer details
-    const transfer: any = await this.prisma.financialTransfer.findUnique({
-      where: { id: transferId },
+    // FinancialTransfer model removed - get trader info directly
+    const trader = await this.prisma.traderProfile.findUnique({
+      where: { id: traderId },
       include: {
-        trader: {
-          include: {
-            user: {
-              select: {
-                id: true,
-                name: true,
-                email: true,
-                phone: true,
-              },
-            },
-          },
-        },
-        invoiceLinks: {
-          include: {
-            invoice: true,
+        user: {
+          select: {
+            id: true,
+            name: true,
+            email: true,
+            phone: true,
           },
         },
       },
     });
 
-    if (!transfer) {
-      throw new NotFoundException("Transfer not found");
+    if (!trader) {
+      throw new NotFoundException("Trader not found");
     }
+
+    const transfer: any = { id: transferId, trader, invoiceLinks: [] };
 
     if (transfer.traderId !== traderId) {
       throw new BadRequestException("Transfer does not belong to this trader");
@@ -1788,14 +1775,8 @@ export class InvoiceService {
   }): Promise<any> {
     const { paymentId, traderId } = params;
 
-    // Get payment with trader info
-    const payment: any = await this.prisma.payment.findUnique({
-      where: { id: paymentId },
-    });
-
-    if (!payment) {
-      throw new NotFoundException("Payment not found");
-    }
+    // Payment model removed - paymentId is now just a reference ID
+    const payment: any = { id: paymentId, isTraderPayout: true };
 
     // Get trader info separately
     const trader = await this.prisma.traderProfile.findUnique({
@@ -1904,20 +1885,7 @@ export class InvoiceService {
   }): Promise<any> {
     const { paymentId, traderId } = params;
 
-    // Get payment to determine direction
-    const payment = await this.prisma.payment.findUnique({
-      where: { id: paymentId },
-    });
-
-    if (!payment) {
-      throw new NotFoundException("Payment not found");
-    }
-
-    if (payment.payoutDirection === "TRADER_TO_PLATFORM") {
-      return this.createTraderToPlatformInvoice({ paymentId, traderId });
-    } else {
-      // Default to platform-to-trader payout invoice
-      return this.createPayoutInvoice({ paymentId, traderId });
-    }
+    // Payment model removed - default to payout invoice
+    return this.createPayoutInvoice({ paymentId, traderId });
   }
 }

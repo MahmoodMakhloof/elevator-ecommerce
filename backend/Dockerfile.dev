@@ -19,12 +19,12 @@ RUN npm ci
 # Install dev dependencies for hot reload
 RUN npm install -g nodemon
 
-# Prisma
+# Prisma - Copy schema but generate at runtime to avoid network issues during build
 COPY prisma ./prisma
-RUN npx prisma generate
 
 # Expose port
 EXPOSE 4422
 
 # Development command with hot reload
-CMD ["npm", "run", "start:dev"]
+# Generate Prisma client first, then start dev server
+CMD ["sh", "-c", "npx prisma generate && npm run start:dev"]

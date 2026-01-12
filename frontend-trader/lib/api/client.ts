@@ -527,8 +527,25 @@ class ApiClient {
     return response.data.html || response.data;
   }
 
+  // DEPRECATED: Payment is now automatically logged when status becomes DELIVERED
   async confirmCashPaymentForSubOrder(subOrderId: string) {
     const response = await this.client.post(`/sub-orders/${subOrderId}/confirm-cash-payment`);
+    return response.data;
+  }
+
+  async reportDeliveryFailure(subOrderId: string, reason: string, notes?: string) {
+    const response = await this.client.post(`/sub-orders/${subOrderId}/delivery-failed`, {
+      reason,
+      notes,
+    });
+    return response.data;
+  }
+
+  async rescheduleFailedDelivery(subOrderId: string, newDeliveryDate?: Date, notes?: string) {
+    const response = await this.client.post(`/sub-orders/${subOrderId}/reschedule`, {
+      newDeliveryDate,
+      notes,
+    });
     return response.data;
   }
 
@@ -608,59 +625,7 @@ class ApiClient {
   }
 
   // Financial Transfer methods
-  async createPayinTransfer(data: {
-    amount: number;
-    currency?: string;
-    method: "BANK_TRANSFER" | "CASH" | "MOBILE_WALLET" | "OTHER";
-    referenceNote?: string;
-    file: File;
-    invoiceIds?: string[];
-  }) {
-    const formData = new FormData();
-    formData.append("amount", data.amount.toString());
-    if (data.currency) formData.append("currency", data.currency);
-    formData.append("method", data.method);
-    if (data.referenceNote) formData.append("referenceNote", data.referenceNote);
-    if (data.invoiceIds && data.invoiceIds.length > 0) {
-      formData.append("invoiceIds", data.invoiceIds.join(","));
-    }
-    formData.append("file", data.file);
-
-    const response = await this.client.post("/financial-transfers/payin", formData, {
-      headers: {
-        "Content-Type": "multipart/form-data",
-      },
-    });
-    return response.data;
-  }
-
-  async getTransfer(transferId: string) {
-    const response = await this.client.get(`/financial-transfers/${transferId}`);
-    return response.data;
-  }
-
-  async confirmTransfer(transferId: string, notes?: string) {
-    const response = await this.client.post(`/financial-transfers/${transferId}/confirm`, { notes });
-    return response.data;
-  }
-
-  async rejectTransfer(transferId: string, rejectionReason: string) {
-    const response = await this.client.post(`/financial-transfers/${transferId}/reject`, { rejectionReason });
-    return response.data;
-  }
-
-  async getMyTransfers(filters?: {
-    direction?: "PAYOUT" | "PAYIN";
-    status?: "PENDING_CONFIRMATION" | "CONFIRMED" | "REJECTED";
-  }) {
-    // First get trader profile to get traderId
-    const trader = await this.getMyTraderProfile();
-    const params: any = {};
-    if (filters?.direction) params.direction = filters.direction;
-    if (filters?.status) params.status = filters.status;
-    const response = await this.client.get(`/financial-transfers/traders/${trader.id}/transfers`, { params });
-    return response.data;
-  }
+  // Financial transfer methods removed - use ledger entries instead
 }
 
 export const apiClient = new ApiClient();

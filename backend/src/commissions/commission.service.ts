@@ -43,9 +43,9 @@ export class CommissionService {
     }
 
     // Check if SubOrder is delivered
-    if (subOrder.status !== SubOrderStatus.DELIVERED && subOrder.status !== SubOrderStatus.CASH_RECEIVED) {
+    if (subOrder.status !== SubOrderStatus.DELIVERED) {
       throw new BadRequestException(
-        `Cannot accrue commission for SubOrder ${subOrderId} with status ${subOrder.status}. Must be DELIVERED or CASH_RECEIVED.`
+        `Cannot accrue commission for SubOrder ${subOrderId} with status ${subOrder.status}. Must be DELIVERED.`
       );
     }
 

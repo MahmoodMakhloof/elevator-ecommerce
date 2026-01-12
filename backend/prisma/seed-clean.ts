@@ -32,13 +32,11 @@ async function main() {
     await prisma.financialAuditLog.deleteMany();
     console.log("   ✅ Deleted financial audit logs");
 
-    // Financial Transfer Invoice Links (junction table)
-    await prisma.financialTransferInvoice.deleteMany();
-    console.log("   ✅ Deleted financial transfer invoice links");
+    // Financial Transfer Invoice Links (junction table) - Model removed
+    console.log("   ✅ Financial transfer invoice links (model removed)");
 
-    // Financial Transfers
-    await prisma.financialTransfer.deleteMany();
-    console.log("   ✅ Deleted financial transfers");
+    // Financial Transfers - Model removed
+    console.log("   ✅ Financial transfers (model removed)");
 
     await prisma.ledgerEntry.deleteMany();
     console.log("   ✅ Deleted ledger entries");
@@ -46,8 +44,8 @@ async function main() {
     await prisma.invoice.deleteMany();
     console.log("   ✅ Deleted invoices");
 
-    await prisma.payment.deleteMany();
-    console.log("   ✅ Deleted payments");
+    // Payment model removed
+    console.log("   ✅ Payments (model removed)");
 
     // Deposits removed from system
     console.log("   ✅ Deposits removed from system");

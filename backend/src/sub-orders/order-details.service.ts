@@ -502,10 +502,12 @@ const html = `
       PENDING: "في انتظار التعيين",
       CONFIRMED: "مؤكد",
       ASSIGNED: "مُسند",
-      ACCEPTED: "مقبول",
+      ACCEPTED: "مقبول", // DEPRECATED: kept for backward compatibility
       SHIPPED: "تم الشحن",
       DELIVERED: "تم التوصيل",
-      CASH_RECEIVED: "تم استلام النقدية",
+      DELIVERY_FAILED: "فشل التسليم",
+      RE_SCHEDULED: "إعادة جدولة",
+      CASH_RECEIVED: "تم استلام النقدية", // DEPRECATED: kept for backward compatibility
       REJECTED: "مرفوض",
       CANCELLED: "ملغي",
     };

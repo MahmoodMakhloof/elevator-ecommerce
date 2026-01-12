@@ -18,10 +18,6 @@ export class CreatePaymentDto {
 
   @IsOptional()
   @IsString()
-  financialTransferId?: string;
-
-  @IsOptional()
-  @IsString()
   traderId?: string;
 
   @IsOptional()

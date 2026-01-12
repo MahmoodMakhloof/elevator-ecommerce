@@ -45,10 +45,12 @@ const statusColors: Record<string, string> = {
   PENDING_PAYMENT: "bg-yellow-500",
   CONFIRMED: "bg-blue-500",
   ASSIGNED: "bg-orange-500",
-  ACCEPTED: "bg-green-500",
+  ACCEPTED: "bg-green-500", // DEPRECATED: kept for backward compatibility
   SHIPPED: "bg-purple-500",
   DELIVERED: "bg-indigo-500",
-  CASH_RECEIVED: "bg-green-600",
+  DELIVERY_FAILED: "bg-red-600",
+  RE_SCHEDULED: "bg-yellow-600",
+  CASH_RECEIVED: "bg-green-600", // DEPRECATED: kept for backward compatibility
   REJECTED: "bg-red-500",
   CANCELLED: "bg-gray-500",
 };
@@ -57,18 +59,20 @@ const statusLabels: Record<string, string> = {
   PENDING_PAYMENT: "في انتظار الدفع",
   CONFIRMED: "مؤكد",
   ASSIGNED: "مُسند",
-  ACCEPTED: "مقبول",
+  ACCEPTED: "مقبول", // DEPRECATED: kept for backward compatibility
   SHIPPED: "تم الشحن",
   DELIVERED: "تم التوصيل",
-  CASH_RECEIVED: "تم استلام النقدية",
+  DELIVERY_FAILED: "فشل التسليم",
+  RE_SCHEDULED: "إعادة جدولة",
+  CASH_RECEIVED: "تم استلام النقدية", // DEPRECATED: kept for backward compatibility
   REJECTED: "مرفوض",
   CANCELLED: "ملغي",
 };
 
 const nextStatusOptions: Record<string, string[]> = {
-  ACCEPTED: ["SHIPPED"],
-  SHIPPED: ["DELIVERED"],
-  // DELIVERED -> CASH_RECEIVED is handled by confirm cash payment button, not status update
+  ASSIGNED: ["SHIPPED"], // Forced assignment - can directly ship
+  ACCEPTED: ["SHIPPED"], // DEPRECATED: kept for backward compatibility
+  SHIPPED: ["DELIVERED"], // Can also report delivery failure via separate button
 };
 
 export default function SubOrderDetailsPage() {
@@ -79,7 +83,9 @@ export default function SubOrderDetailsPage() {
   const [updating, setUpdating] = useState(false);
   const [selectedStatus, setSelectedStatus] = useState<string>("");
   const [showStatusDialog, setShowStatusDialog] = useState(false);
-  const [showCashDialog, setShowCashDialog] = useState(false);
+  const [showDeliveryFailureDialog, setShowDeliveryFailureDialog] = useState(false);
+  const [deliveryFailureReason, setDeliveryFailureReason] = useState<string>("");
+  const [deliveryFailureNotes, setDeliveryFailureNotes] = useState<string>("");
   const [generatingInvoice, setGeneratingInvoice] = useState(false);
   const [generatingDeliveryNote, setGeneratingDeliveryNote] = useState(false);
 
@@ -123,19 +129,25 @@ export default function SubOrderDetailsPage() {
     }
   };
 
-  const handleConfirmCashPayment = async () => {
-    if (!subOrder) return;
+  const handleReportDeliveryFailure = async () => {
+    if (!subOrder || !deliveryFailureReason) return;
 
     setUpdating(true);
     try {
-      await apiClient.confirmCashPaymentForSubOrder(subOrder.id);
-      toast.success("تم تأكيد استلام النقدية بنجاح");
-      setShowCashDialog(false);
+      await apiClient.reportDeliveryFailure(
+        subOrder.id,
+        deliveryFailureReason,
+        deliveryFailureNotes || undefined
+      );
+      toast.success("تم الإبلاغ عن فشل التسليم بنجاح");
+      setShowDeliveryFailureDialog(false);
+      setDeliveryFailureReason("");
+      setDeliveryFailureNotes("");
       await fetchSubOrder();
     } catch (error: any) {
-      console.error("Error confirming cash payment:", error);
+      console.error("Error reporting delivery failure:", error);
       toast.error(
-        error?.response?.data?.message || "فشل تأكيد استلام النقدية"
+        error?.response?.data?.message || "فشل الإبلاغ عن فشل التسليم"
       );
     } finally {
       setUpdating(false);
@@ -172,17 +184,26 @@ export default function SubOrderDetailsPage() {
 
     setGeneratingDeliveryNote(true);
     try {
-      // First, try to get existing delivery note
-      let deliveryNote;
+      // Try to get delivery note HTML (endpoint will auto-create if needed)
+      // If that fails, try generating first
+      let deliveryNoteHTML: string;
       try {
-        deliveryNote = await apiClient.getSubOrderDeliveryNote(subOrder.id);
-      } catch (error) {
-        // If no delivery note exists, generate one
-        deliveryNote = await apiClient.generateSubOrderDeliveryNote(subOrder.id);
+        deliveryNoteHTML = await apiClient.getSubOrderDeliveryNoteHTML(subOrder.id);
+      } catch (error: any) {
+        // If HTML endpoint fails, try generating first, then get HTML
+        try {
+          const generateResponse = await apiClient.generateSubOrderDeliveryNote(subOrder.id);
+          // If generate returns HTML, use it; otherwise fetch it
+          if (generateResponse.html) {
+            deliveryNoteHTML = generateResponse.html;
+          } else {
+            deliveryNoteHTML = await apiClient.getSubOrderDeliveryNoteHTML(subOrder.id);
+          }
+        } catch (generateError) {
+          console.error("Error generating delivery note:", generateError);
+          throw error; // Throw original error
+        }
       }
-
-      // Get delivery note HTML
-      const deliveryNoteHTML = await apiClient.getSubOrderDeliveryNoteHTML(subOrder.id);
 
       // Open in new window for printing
       const printWindow = window.open("", "_blank");
@@ -195,7 +216,12 @@ export default function SubOrderDetailsPage() {
       }
     } catch (error: any) {
       console.error("Error printing delivery note:", error);
-      toast.error("فشل طباعة إذن التسليم");
+      const errorMessage = error?.response?.data?.message || error?.message || "فشل طباعة إذن التسليم";
+      if (errorMessage.includes("SHIPPED") || errorMessage.includes("DELIVERED")) {
+        toast.error("لا يمكن طباعة إذن التسليم إلا عندما تكون حالة الطلب: تم الشحن أو تم التوصيل");
+      } else {
+        toast.error(errorMessage);
+      }
     } finally {
       setGeneratingDeliveryNote(false);
     }
@@ -210,6 +236,9 @@ export default function SubOrderDetailsPage() {
   }
 
   if (!subOrder) return null;
+
+  // Check if delivery note can be printed (only for SHIPPED or DELIVERED statuses)
+  const canPrintDeliveryNote = ["SHIPPED", "DELIVERED"].includes(subOrder.status);
 
   // Helper function to format address (handle both string and object formats)
   const formatAddress = (address: any): string => {
@@ -228,11 +257,9 @@ export default function SubOrderDetailsPage() {
   };
 
   const canUpdateStatus = nextStatusOptions[subOrder.status]?.length > 0;
-  const canConfirmCash =
-    subOrder.status === "DELIVERED" && subOrder.order?.paymentMethod === "CASH_ON_DELIVERY";
   const nextStatus = nextStatusOptions[subOrder.status]?.[0];
-  // Show print actions only after suborder is accepted
-  const canPrintDocuments = ["ACCEPTED", "SHIPPED", "DELIVERED", "CASH_RECEIVED"].includes(subOrder.status);
+  // Show print actions only after suborder is assigned (forced assignment)
+  const canPrintDocuments = ["ASSIGNED", "SHIPPED", "DELIVERED"].includes(subOrder.status);
 
   return (
     <div className="space-y-6">
@@ -605,15 +632,15 @@ export default function SubOrderDetailsPage() {
                 </Button>
               )}
 
-              {canConfirmCash && (
+              {subOrder.status === "SHIPPED" && (
                 <Button
-                  onClick={() => setShowCashDialog(true)}
+                  onClick={() => setShowDeliveryFailureDialog(true)}
                   disabled={updating}
-                  variant="default"
-                  className="flex items-center gap-2 bg-green-600 hover:bg-green-700"
+                  variant="destructive"
+                  className="flex items-center gap-2"
                 >
-                  <CheckCircle className="h-4 w-4" />
-                  تأكيد استلام النقدية
+                  <Truck className="h-4 w-4" />
+                  فشل التسليم
                 </Button>
               )}
 
@@ -631,19 +658,21 @@ export default function SubOrderDetailsPage() {
                 طباعة تفاصيل الطلب
               </Button>
 
-              <Button
-                onClick={handlePrintDeliveryNote}
-                disabled={generatingDeliveryNote}
-                variant="outline"
-                className="flex items-center gap-2"
-              >
-                {generatingDeliveryNote ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  <FileText className="h-4 w-4" />
-                )}
-                طباعة إذن التسليم
-              </Button>
+              {canPrintDeliveryNote && (
+                <Button
+                  onClick={handlePrintDeliveryNote}
+                  disabled={generatingDeliveryNote}
+                  variant="outline"
+                  className="flex items-center gap-2"
+                >
+                  {generatingDeliveryNote ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <FileText className="h-4 w-4" />
+                  )}
+                  طباعة إذن التسليم
+                </Button>
+              )}
             </div>
           </CardContent>
         </Card>
@@ -684,38 +713,47 @@ export default function SubOrderDetailsPage() {
         </DialogContent>
       </Dialog>
 
-      {/* Cash Payment Confirmation Dialog */}
-      <Dialog open={showCashDialog} onOpenChange={setShowCashDialog}>
+      {/* Delivery Failure Dialog */}
+      <Dialog open={showDeliveryFailureDialog} onOpenChange={setShowDeliveryFailureDialog}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>تأكيد استلام النقدية</DialogTitle>
+            <DialogTitle>الإبلاغ عن فشل التسليم</DialogTitle>
             <DialogDescription asChild>
-              <div className="space-y-2">
+              <div className="space-y-4">
                 <div>
-                  هل أنت متأكد من تأكيد استلام النقدية من العميل؟
+                  يرجى اختيار سبب فشل التسليم (إلزامي):
                 </div>
-                <div className="bg-muted p-3 rounded-md space-y-1 text-right">
-                  <div className="flex justify-between">
-                    <span>الإجمالي:</span>
-                    <strong>
-                      {new Intl.NumberFormat("ar-EG", {
-                        style: "currency",
-                        currency: "EGP",
-                      }).format(subOrder.total)}
-                    </strong>
+                <Select
+                  value={deliveryFailureReason}
+                  onValueChange={setDeliveryFailureReason}
+                >
+                  <SelectTrigger>
+                    <SelectValue placeholder="اختر سبب فشل التسليم" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="CLIENT_NOT_AVAILABLE">العميل غير متواجد</SelectItem>
+                    <SelectItem value="CLIENT_REFUSED">العميل رفض الاستلام</SelectItem>
+                    <SelectItem value="PAYMENT_NOT_READY">الدفع غير جاهز</SelectItem>
+                    <SelectItem value="SITE_NOT_READY">الموقع غير جاهز</SelectItem>
+                    <SelectItem value="OTHER">أخرى</SelectItem>
+                  </SelectContent>
+                </Select>
+                {(deliveryFailureReason === "OTHER" || deliveryFailureReason) && (
+                  <div className="space-y-2">
+                    <label className="text-sm font-medium">
+                      ملاحظات {deliveryFailureReason === "OTHER" && "(إلزامي)"}:
+                    </label>
+                    <textarea
+                      className="w-full min-h-[100px] p-2 border rounded-md"
+                      value={deliveryFailureNotes}
+                      onChange={(e) => setDeliveryFailureNotes(e.target.value)}
+                      placeholder="أدخل تفاصيل إضافية..."
+                      required={deliveryFailureReason === "OTHER"}
+                    />
                   </div>
-                  <div className="flex justify-between text-green-600 text-lg font-bold pt-2 border-t">
-                    <span>المبلغ الإجمالي:</span>
-                    <span>
-                      {new Intl.NumberFormat("ar-EG", {
-                        style: "currency",
-                        currency: "EGP",
-                      }).format(subOrder.total)}
-                    </span>
-                  </div>
-                </div>
-                <div className="text-sm text-muted-foreground">
-                  سيتم إنشاء سجلين للدفع: دخول للمنصة ثم خروج للتاجر
+                )}
+                <div className="text-sm text-muted-foreground bg-yellow-50 p-3 rounded-md">
+                  ⚠️ ملاحظة: لن يتم حساب عمولة عند فشل التسليم. يمكن للمسؤول إعادة جدولة التسليم لاحقاً.
                 </div>
               </div>
             </DialogDescription>
@@ -723,23 +761,27 @@ export default function SubOrderDetailsPage() {
           <DialogFooter>
             <Button
               variant="outline"
-              onClick={() => setShowCashDialog(false)}
+              onClick={() => {
+                setShowDeliveryFailureDialog(false);
+                setDeliveryFailureReason("");
+                setDeliveryFailureNotes("");
+              }}
               disabled={updating}
             >
               إلغاء
             </Button>
             <Button
-              onClick={handleConfirmCashPayment}
-              disabled={updating}
-              className="bg-green-600 hover:bg-green-700"
+              onClick={handleReportDeliveryFailure}
+              disabled={updating || !deliveryFailureReason || (deliveryFailureReason === "OTHER" && !deliveryFailureNotes.trim())}
+              variant="destructive"
             >
               {updating ? (
                 <>
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  جاري التأكيد...
+                  جاري الإبلاغ...
                 </>
               ) : (
-                "تأكيد"
+                "تأكيد فشل التسليم"
               )}
             </Button>
           </DialogFooter>

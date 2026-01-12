@@ -873,10 +873,10 @@ export class SubOrdersService {
       throw new NotFoundException("SubOrder not found");
     }
 
-    // Guardrail: Only CONFIRMED SubOrders can be assigned (ASSIGNED and REJECTED statuses no longer used)
+    // Guardrail: Only CONFIRMED SubOrders can be assigned
     if (subOrder.status !== SubOrderStatus.CONFIRMED) {
-      if (subOrder.status === SubOrderStatus.ACCEPTED) {
-        throw new BadRequestException("Cannot reassign SubOrder after it has been accepted");
+      if (subOrder.status === SubOrderStatus.ASSIGNED || subOrder.status === SubOrderStatus.ACCEPTED) {
+        throw new BadRequestException("Cannot reassign SubOrder after it has been assigned/accepted");
       }
       throw new BadRequestException(
         `SubOrder must be CONFIRMED before assignment. Current status: ${subOrder.status}`
@@ -940,27 +940,27 @@ export class SubOrdersService {
     // FORCED ASSIGNMENT: Since stock is available, automatically accept the suborder
     // Stock was already verified above, so we can safely accept immediately
     await this.prisma.$transaction(async (tx) => {
-      // Create assignment history record with ACCEPTED status (not PENDING)
+      // Create assignment history record (forced assignment - stock available means auto-acceptance)
       await tx.subOrderAssignment.create({
         data: {
           subOrderId,
           traderId,
           supplierScore: avgScore,
           attemptOrder,
-          status: "ACCEPTED",
+          status: "ACCEPTED", // Keep ACCEPTED in assignment history for tracking
           assignedAt: new Date(),
-          respondedAt: new Date(), // Set immediately since we're accepting
+          respondedAt: new Date(), // Set immediately since we're auto-accepting
         },
       });
 
-      // Update SubOrder to ACCEPTED status (not ASSIGNED) and decrement stock immediately
+      // Update SubOrder to ASSIGNED status (forced assignment - stock available means auto-acceptance)
+      // Trader can now directly move to SHIPPED without ACCEPTED step
       await tx.subOrder.update({
         where: { id: subOrderId },
         data: {
           traderId,
-          status: SubOrderStatus.ACCEPTED,
+          status: SubOrderStatus.ASSIGNED,
           assignedAt: new Date(),
-          acceptedAt: new Date(),
           rejectedAt: null,
           rejectionReason: null,
         },
@@ -984,7 +984,7 @@ export class SubOrdersService {
     });
 
     this.logger.log(
-      `Assigned and automatically accepted SubOrder ${subOrderId} to trader ${traderId} (mode: ${mode}${adminId ? `, admin: ${adminId}` : ""}) | Status: ACCEPTED | Stock decremented`
+      `Assigned SubOrder ${subOrderId} to trader ${traderId} (mode: ${mode}${adminId ? `, admin: ${adminId}` : ""}) | Status: ASSIGNED (forced assignment - stock available) | Stock decremented`
     );
 
     // Notify trader (suborder accepted, not just assigned)
@@ -1084,13 +1084,14 @@ export class SubOrdersService {
       );
     }
 
-    // Update SubOrder status
+    // Update SubOrder status to ASSIGNED (forced assignment means auto-acceptance)
+    // Keep acceptedAt for backward compatibility
     await this.prisma.$transaction(async (tx) => {
       await tx.subOrder.update({
         where: { id: subOrderId },
         data: {
-          status: SubOrderStatus.ACCEPTED,
-          acceptedAt: new Date(),
+          status: SubOrderStatus.ASSIGNED, // Use ASSIGNED instead of ACCEPTED
+          acceptedAt: new Date(), // Keep for backward compatibility
         },
       });
 
@@ -1630,12 +1631,12 @@ export class SubOrdersService {
 
   /**
    * Update SubOrder status (TRADER only)
-   * Valid transitions: ACCEPTED → SHIPPED → DELIVERED → CASH_RECEIVED
+   * Valid transitions: ASSIGNED → SHIPPED → DELIVERED (or DELIVERY_FAILED)
    */
   async updateSubOrderStatus(
     subOrderId: string,
     traderId: string,
-    newStatus: "SHIPPED" | "DELIVERED" | "CASH_RECEIVED",
+    newStatus: "SHIPPED" | "DELIVERED",
     userId?: string,
     options?: { skipFinancialLogging?: boolean }
   ): Promise<any> {
@@ -1666,10 +1667,10 @@ export class SubOrdersService {
 
     // Validate status transitions
     const validTransitions: Record<string, string[]> = {
-      ACCEPTED: ["SHIPPED"],
+      ASSIGNED: ["SHIPPED"], // Forced assignment accepts automatically, so ASSIGNED → SHIPPED
+      ACCEPTED: ["SHIPPED"], // Backward compatibility for old ACCEPTED orders
       SHIPPED: ["DELIVERED"],
-      DELIVERED: ["CASH_RECEIVED"],
-      CASH_RECEIVED: [], // Final status
+      DELIVERED: [], // Final status (payment logged automatically)
     };
 
     const allowedStatuses = validTransitions[subOrder.status] || [];
@@ -1688,8 +1689,6 @@ export class SubOrdersService {
       updateData.shippedAt = new Date();
     } else if (newStatus === "DELIVERED") {
       updateData.deliveredAt = new Date();
-    } else if (newStatus === "CASH_RECEIVED") {
-      updateData.cashReceivedAt = new Date();
     }
 
     // Update SubOrder status
@@ -1710,9 +1709,10 @@ export class SubOrdersService {
       },
     });
 
-    // Accrue commission when SubOrder is DELIVERED
+    // Accrue commission and log payment when SubOrder is DELIVERED
     if (newStatus === "DELIVERED" && !options?.skipFinancialLogging) {
       try {
+        // Accrue commission
         await this.commissionService.accrueCommission(subOrderId);
         this.logger.log(
           `Commission accrued for SubOrder ${subOrderId} upon DELIVERED status`
@@ -1724,88 +1724,44 @@ export class SubOrdersService {
         );
         // Don't fail the status update if commission accrual fails
       }
-    }
 
-    // Log financial transactions when cash is received
-    // Note: PAYMENT_RECEIVED should be logged in confirmCashPaymentForSubOrder before calling this method
-    // This method only logs COMMISSION_RECEIVED and TRADER_PAYOUT
-    if (newStatus === "CASH_RECEIVED" && !options?.skipFinancialLogging) {
+      // Log payment for COD orders (automatic payment logging)
       try {
-        const adminMargin = updatedSubOrder.adminMargin || 0;
-        const internalPrice = updatedSubOrder.internalPrice || 0;
-
-        // Get commission rate from system settings for logging
-        const commissionRateConfig = await this.prisma.systemSetting.findUnique({
-          where: { key: "commission_rate" },
-        });
-        const commissionRate = commissionRateConfig
-          ? parseFloat(commissionRateConfig.value)
-          : 0.03; // Default 3%
-
-        // Log platform commission received (adminMargin) - IN for platform
-        if (adminMargin > 0) {
-          try {
-            await this.ledgerService.logCommissionReceived({
-              platformUserId: undefined, // Uses system platform user ID
-              orderId: updatedSubOrder.orderId,
-              subOrderId: subOrderId,
-              amount: adminMargin,
-              commissionRate: commissionRate,
-            });
-            this.logger.log(
-              `Commission received logged in ledger: ${adminMargin} EGP for SubOrder ${subOrderId}`
-            );
-          } catch (commissionError) {
-            this.logger.error(
-              `Failed to log commission received in ledger for SubOrder ${subOrderId}:`,
-              commissionError
-            );
+        const order = updatedSubOrder.order;
+        if (order && order.paymentMethod === "CASH_ON_DELIVERY") {
+          // Fetch full subOrder with all relations for payment logging
+          const fullSubOrder = await this.prisma.subOrder.findUnique({
+            where: { id: subOrderId },
+            include: {
+              order: {
+                include: {
+                  user: true,
+                },
+              },
+              trader: {
+                include: {
+                  user: {
+                    select: { id: true },
+                  },
+                },
+              },
+            },
+          });
+          if (fullSubOrder) {
+            await this.logPaymentForDeliveredCOD(subOrderId, fullSubOrder, traderId);
           }
         }
-
-        // NOTE: Trader payout is now handled via settlement orchestrator
-        // Auto-trigger settlement check when SubOrder reaches CASH_RECEIVED
-        // This will check trader balance and create appropriate transfer (PAYIN or PAYOUT)
-        try {
-          this.logger.log(
-            `[WORKFLOW - SETTLEMENT] SubOrder ${subOrderId} reached CASH_RECEIVED → Checking if settlement needed for trader ${traderId}`
-          );
-          
-          // Import TraderPayoutService dynamically to avoid circular dependency
-          const { TraderPayoutService: TraderPayoutServiceClass } = await import("../payments/trader-payout.service");
-          const financialService = await import("../payments/financial.service").then(m => new m.FinancialService(this.prisma));
-          const financialTransferService = await import("../payments/financial-transfer.service").then(m => new m.FinancialTransferService(
-            this.prisma,
-            this.ledgerService,
-            this.invoiceService,
-            this.paymentsService
-          ));
-          const traderPayoutService = new TraderPayoutServiceClass(
-            financialService,
-            financialTransferService
-          );
-
-          // Note: We don't auto-initiate settlement here to avoid creating too many transfers
-          // Settlement should be triggered manually by trader or admin when ready
-          // This is just a log to indicate the SubOrder is ready for settlement
-          this.logger.log(
-            `[WORKFLOW - SETTLEMENT] SubOrder ${subOrderId} is ready for settlement. Trader or admin can initiate settlement via API.`
-          );
-        } catch (settlementError) {
-          this.logger.error(
-            `[WORKFLOW ERROR] Failed to check settlement for SubOrder ${subOrderId}:`,
-            settlementError
-          );
-          // Don't fail status update if settlement check fails
-        }
-      } catch (financialError) {
+      } catch (paymentError) {
         this.logger.error(
-          `Failed to log financial transactions for SubOrder ${subOrderId}:`,
-          financialError
+          `Failed to log payment for COD SubOrder ${subOrderId}:`,
+          paymentError
         );
-        // Don't fail status update if financial logging fails
+        // Don't fail the status update if payment logging fails
       }
     }
+
+    // DEPRECATED: Old CASH_RECEIVED logic removed - payment is now logged automatically on DELIVERED
+    // This block removed because newStatus can never be CASH_RECEIVED (it's not in the allowed types)
 
     // Log activity
     try {
@@ -1847,8 +1803,88 @@ export class SubOrdersService {
   }
 
   /**
-   * Confirm cash payment for SubOrder (TRADER only)
-   * Creates payment record, updates SubOrder status, and generates invoice
+   * Log payment for COD order when DELIVERED (internal helper)
+   */
+  private async logPaymentForDeliveredCOD(
+    subOrderId: string,
+    subOrder: any,
+    traderId: string
+  ): Promise<void> {
+    const netAmount = subOrder.total;
+    const platformUserId = await this.ledgerService.getPlatformUserId();
+
+    // Payment model removed - use ledger entries only
+    const paymentId = `suborder-cod-delivered-${subOrderId}-${Date.now()}`;
+
+    this.logger.log(
+      `Auto-logged payment for COD SubOrder ${subOrderId}: Client→Platform and Platform→Trader (${netAmount} EGP) - Using ledger entries only`
+    );
+
+    // Generate invoice
+    try {
+      await this.invoiceService.createSubOrderInvoice({
+        subOrderId,
+        traderId,
+        paymentId: paymentId,
+      });
+    } catch (error) {
+      this.logger.error(`Failed to generate invoice for SubOrder ${subOrderId}:`, error);
+    }
+
+    // Log PAYMENT_RECEIVED
+    try {
+      await this.ledgerService.logPaymentReceived({
+        payerUserId: subOrder.order.userId,
+        collectorUserId: subOrder.trader?.user?.id,
+        orderId: subOrder.orderId,
+        paymentId: paymentId,
+        amount: netAmount,
+        description: `Cash received from client for SubOrder ${subOrderId} (Total: ${subOrder.total} EGP) - Auto-logged on DELIVERED`,
+      });
+    } catch (paymentError) {
+      this.logger.error(`Failed to log payment received in ledger for SubOrder ${subOrderId}:`, paymentError);
+    }
+
+    // Log commission and trader payout
+    try {
+      const adminMargin = subOrder.adminMargin || 0;
+      const internalPrice = subOrder.internalPrice || subOrder.total - adminMargin;
+      const traderUserId = subOrder.trader?.user?.id;
+
+      const commissionRateConfig = await this.prisma.systemSetting.findUnique({
+        where: { key: "commission_rate" },
+      });
+      const commissionRate = commissionRateConfig
+        ? parseFloat(commissionRateConfig.value)
+        : 0.03;
+
+      if (adminMargin > 0) {
+        await this.ledgerService.logCommissionReceived({
+          orderId: subOrder.orderId,
+          subOrderId,
+          amount: adminMargin,
+          commissionRate,
+        });
+      }
+
+      if (internalPrice > 0 && traderUserId) {
+        await this.ledgerService.logSubOrderPayout({
+          subOrderId,
+          orderId: subOrder.orderId,
+          traderUserId,
+          traderId: subOrder.traderId,
+          internalPrice,
+        });
+      }
+    } catch (financialError) {
+      this.logger.error(`Failed to log commission/payout for SubOrder ${subOrderId}:`, financialError);
+    }
+  }
+
+  /**
+   * DEPRECATED: Confirm cash payment for SubOrder (TRADER only)
+   * Payment is now automatically logged when status becomes DELIVERED for COD orders
+   * This method is kept for backward compatibility but should not be used in new flows
    */
   async confirmCashPaymentForSubOrder(
     subOrderId: string,
@@ -1897,49 +1933,11 @@ export class SubOrdersService {
 
     const platformUserId = await this.ledgerService.getPlatformUserId();
 
-    // Create TWO payment records to track money flow through platform:
-    // 1. Client → Platform (INCOMING)
-    const paymentFromClient = await this.prisma.payment.create({
-      data: {
-        orderId: subOrder.orderId,
-        subOrderId,
-        userId: subOrder.order.userId, // backward compatibility
-        fromUserId: subOrder.order.userId,
-        toUserId: null, // platform (no user)
-        amount: netAmount,
-        currency: "EGP",
-        paymentMethod: "CASH_ON_DELIVERY",
-        paymentType: "CUSTOMER_ORDER_PLATFORM",
-        status: "COMPLETED",
-        paidAt: new Date(),
-        completedAt: new Date(),
-        idempotencyKey: `suborder-cash-client-${subOrderId}-${Date.now()}`,
-        notes: `Cash received from client for SubOrder ${subOrderId} (Total: ${subOrder.total} EGP)`,
-      },
-    });
-
-    // 2. Platform → Trader (OUTGOING - to be paid out)
-    const paymentToTrader = await this.prisma.payment.create({
-      data: {
-        orderId: subOrder.orderId,
-        subOrderId,
-        userId: platformUserId, // backward compatibility (platform)
-        fromUserId: platformUserId,
-        toUserId: subOrder.trader?.user?.id || null,
-        amount: netAmount,
-        currency: "EGP",
-        paymentMethod: "CASH_ON_DELIVERY",
-        paymentType: "PLATFORM_ORDER_TRADER", // Payout to trader for order
-        status: "COMPLETED",
-        paidAt: new Date(),
-        completedAt: new Date(),
-        idempotencyKey: `suborder-cash-trader-${subOrderId}-${Date.now()}`,
-        notes: `Cash payout to trader for SubOrder ${subOrderId} (Net: ${netAmount} EGP) - to be settled`,
-      },
-    });
+    // Payment model removed - use ledger entries only
+    const paymentId = `suborder-cash-client-${subOrderId}-${Date.now()}`;
 
     this.logger.log(
-      `Created 2 payment records for SubOrder ${subOrderId}: Client→Platform (${paymentFromClient.id}) and Platform→Trader (${paymentToTrader.id}) - ${netAmount} EGP each`
+      `Created payment tracking for SubOrder ${subOrderId}: Client→Platform and Platform→Trader - ${netAmount} EGP each (Using ledger entries only)`
     );
 
     // Generate invoice for SubOrder (before status update)
@@ -1947,7 +1945,7 @@ export class SubOrdersService {
       await this.invoiceService.createSubOrderInvoice({
         subOrderId,
         traderId,
-        paymentId: paymentFromClient.id, // Use client payment for invoice
+        paymentId: paymentId,
       });
     } catch (error) {
       this.logger.error(`Failed to generate invoice for SubOrder ${subOrderId}:`, error);
@@ -1959,7 +1957,7 @@ export class SubOrdersService {
         payerUserId: subOrder.order.userId,
         collectorUserId: subOrder.trader?.user?.id,
         orderId: subOrder.orderId,
-        paymentId: paymentFromClient.id,
+        paymentId: paymentId,
         amount: netAmount,
         description: `Cash received from client for SubOrder ${subOrderId} (Total: ${subOrder.total} EGP)`,
       });
@@ -2023,72 +2021,250 @@ export class SubOrdersService {
       );
     }
 
-    // Update SubOrder status to CASH_RECEIVED (this will also log commission, payout, activity, and send notification)
-    await this.updateSubOrderStatus(subOrderId, traderId, "CASH_RECEIVED", userId, {
-      skipFinancialLogging: true,
-    });
-
-    // Check if all SubOrders for the order are paid (CASH_RECEIVED or have payments)
-    const allSubOrders = subOrder.order.subOrders;
-    const allPaid = allSubOrders.every((so) => {
-      if (so.status === "CASH_RECEIVED") return true;
-      // Check if there's a payment for this SubOrder
-      // For now, if SubOrder is DELIVERED and order has enough payments, consider it paid
-      return false;
-    });
-
-    // Calculate total payments for order (re-fetch to get updated data)
-    const updatedOrder = await this.prisma.order.findUnique({
-      where: { id: subOrder.orderId },
-      include: {
-        payments: {
-          where: { status: "COMPLETED" },
-        },
-      },
-    });
-
-    if (updatedOrder) {
-      const totalPaid = updatedOrder.payments.reduce((sum, p) => sum + p.amount, 0);
-      const orderTotal = updatedOrder.total;
-
-      // Update order payment status if fully paid
-      if (totalPaid >= orderTotal) {
-        await this.prisma.order.update({
-          where: { id: subOrder.orderId },
-          data: {
-            paymentStatus: "PAID",
-            status: "DELIVERED",
-          },
-        });
-      }
-    }
-
-    this.logger.log(
-      `Cash payment confirmed for SubOrder ${subOrderId}: ${netAmount} EGP by trader ${traderId}`
+    // DEPRECATED: Status update to CASH_RECEIVED removed
+    // Payment is now automatically logged when status becomes DELIVERED
+    // This method only logs payment but doesn't change status
+    this.logger.warn(
+      `confirmCashPaymentForSubOrder called for SubOrder ${subOrderId} - This method is deprecated. Payment should be logged automatically on DELIVERED status.`
     );
 
+    // Return payment tracking info (for backward compatibility)
     return {
-      paymentFromClient,
-      paymentToTrader,
-      netAmount,
-      total: subOrder.total,
-      subOrder: await this.prisma.subOrder.findUnique({
-        where: { id: subOrderId },
-        include: {
-          order: true,
-        },
-      }),
+      paymentFromClient: { id: paymentId },
+      paymentToTrader: { id: paymentId },
+      message: "Payment logged successfully (deprecated method - payment now auto-logged on DELIVERED, using ledger entries only)",
     };
   }
 
   /**
+   * Report delivery failure (TRADER only)
+   * Updates SubOrder status to DELIVERY_FAILED with mandatory reason
+   */
+  async reportDeliveryFailure(
+    subOrderId: string,
+    traderId: string,
+    reason: string,
+    notes?: string
+  ): Promise<any> {
+    const subOrder = await this.prisma.subOrder.findUnique({
+      where: { id: subOrderId },
+      include: {
+        order: {
+          include: {
+            user: true,
+          },
+        },
+        trader: {
+          include: {
+            user: true,
+          },
+        },
+      },
+    });
+
+    if (!subOrder) {
+      throw new NotFoundException("SubOrder not found");
+    }
+
+    // Validate trader owns the SubOrder
+    if (subOrder.traderId !== traderId) {
+      throw new ForbiddenException("You can only report delivery failure for your own SubOrders");
+    }
+
+    // Validate SubOrder is SHIPPED
+    if (subOrder.status !== "SHIPPED") {
+      throw new BadRequestException(
+        `SubOrder must be in SHIPPED status to report delivery failure. Current status: ${subOrder.status}`
+      );
+    }
+
+    // Validate reason is provided
+    if (!reason || reason.trim() === "") {
+      throw new BadRequestException("Delivery failure reason is mandatory");
+    }
+
+    // Update SubOrder to DELIVERY_FAILED
+    const updatedSubOrder = await this.prisma.subOrder.update({
+      where: { id: subOrderId },
+      data: {
+        status: SubOrderStatus.DELIVERY_FAILED,
+        deliveryFailedAt: new Date(),
+        deliveryFailureReason: {
+          reason,
+          notes: notes || null,
+          reportedAt: new Date().toISOString(),
+        },
+      },
+      include: {
+        order: {
+          include: {
+            user: true,
+          },
+        },
+        trader: {
+          include: {
+            user: true,
+          },
+        },
+      },
+    });
+
+    // Log activity
+    try {
+      await this.activityLogsService.logSubOrderStatusChanged(
+        subOrderId,
+        traderId,
+        subOrder.status,
+        "DELIVERY_FAILED"
+      );
+    } catch (error) {
+      this.logger.error("Failed to log SubOrder status change:", error);
+    }
+
+    // Send notification to customer
+    try {
+      await this.notificationsService.notifySubOrderStatusChanged(
+        subOrderId,
+        subOrder.order.userId,
+        "DELIVERY_FAILED",
+        subOrder.order.orderNumber
+      );
+    } catch (error) {
+      this.logger.error("Failed to send notification:", error);
+    }
+
+    this.logger.log(
+      `SubOrder ${subOrderId} marked as DELIVERY_FAILED by trader ${traderId}. Reason: ${reason}`
+    );
+
+    // Update main Order status
+    try {
+      await this.updateOrderStatusBasedOnSubOrders(subOrder.orderId);
+    } catch (error) {
+      this.logger.error(`Failed to update order status after delivery failure:`, error);
+    }
+
+    return updatedSubOrder;
+  }
+
+  /**
+   * Reschedule failed delivery (ADMIN only)
+   * Updates SubOrder from DELIVERY_FAILED to RE_SCHEDULED, then to ASSIGNED for retry
+   */
+  async rescheduleFailedDelivery(
+    subOrderId: string,
+    adminId: string,
+    newDeliveryDate?: Date,
+    notes?: string
+  ): Promise<any> {
+    const subOrder = await this.prisma.subOrder.findUnique({
+      where: { id: subOrderId },
+      include: {
+        order: {
+          include: {
+            user: true,
+          },
+        },
+        trader: true,
+      },
+    });
+
+    if (!subOrder) {
+      throw new NotFoundException("SubOrder not found");
+    }
+
+    // Validate SubOrder is DELIVERY_FAILED
+    if (subOrder.status !== "DELIVERY_FAILED") {
+      throw new BadRequestException(
+        `SubOrder must be in DELIVERY_FAILED status to reschedule. Current status: ${subOrder.status}`
+      );
+    }
+
+    // Update SubOrder to RE_SCHEDULED, then to ASSIGNED for retry
+    const updatedSubOrder = await this.prisma.$transaction(async (tx) => {
+      // First, mark as RE_SCHEDULED
+      const reScheduled = await tx.subOrder.update({
+        where: { id: subOrderId },
+        data: {
+          status: SubOrderStatus.RE_SCHEDULED,
+          reScheduledAt: new Date(),
+        },
+      });
+
+      // Then, move to ASSIGNED for retry (keep same trader or allow reassignment)
+      const assigned = await tx.subOrder.update({
+        where: { id: subOrderId },
+        data: {
+          status: SubOrderStatus.ASSIGNED,
+          assignedAt: new Date(),
+          // Keep traderId - same trader can retry, or admin can reassign manually
+        },
+        include: {
+          order: {
+            include: {
+              user: true,
+            },
+          },
+          trader: {
+            include: {
+              user: true,
+            },
+          },
+        },
+      });
+
+      return assigned;
+    });
+
+    // Log activity
+    try {
+      await this.activityLogsService.logSubOrderStatusChanged(
+        subOrderId,
+        adminId,
+        "DELIVERY_FAILED",
+        "ASSIGNED"
+      );
+    } catch (error) {
+      this.logger.error("Failed to log SubOrder status change:", error);
+    }
+
+    // Send notification
+    try {
+      await this.notificationsService.notifySubOrderStatusChanged(
+        subOrderId,
+        subOrder.order.userId,
+        "ASSIGNED",
+        subOrder.order.orderNumber
+      );
+    } catch (error) {
+      this.logger.error("Failed to send notification:", error);
+    }
+
+    this.logger.log(
+      `SubOrder ${subOrderId} rescheduled from DELIVERY_FAILED to ASSIGNED by admin ${adminId}`
+    );
+
+    // Update main Order status
+    try {
+      await this.updateOrderStatusBasedOnSubOrders(subOrder.orderId);
+    } catch (error) {
+      this.logger.error(`Failed to update order status after reschedule:`, error);
+    }
+
+    return updatedSubOrder;
+  }
+
+  /**
    * Get accepted SubOrders for a trader (TRADER only)
+   * Returns ASSIGNED SubOrders (forced assignment means they're accepted)
    */
   async getAcceptedSubOrdersForTrader(traderId: string): Promise<any[]> {
     return this.prisma.subOrder.findMany({
       where: {
         traderId,
-        status: "ACCEPTED", // Only accepted SubOrders
+        status: {
+          in: ["ASSIGNED", "ACCEPTED"], // ASSIGNED (new flow) or ACCEPTED (backward compatibility)
+        },
       },
       include: {
         order: {
@@ -2869,7 +3045,7 @@ export class SubOrdersService {
       `[DEBUG] Order ${orderId} has ${allSubOrders.length} total SubOrders: ${allSubOrders.map(so => `${so.id} (${so.status})`).join(", ")}`
     );
     
-    const acceptedSubOrdersCount = allSubOrders.filter(so => so.status === SubOrderStatus.ACCEPTED).length;
+    const acceptedSubOrdersCount = allSubOrders.filter(so => so.status === SubOrderStatus.ASSIGNED || so.status === SubOrderStatus.ACCEPTED).length;
     const rejectedSubOrdersCount = allSubOrders.filter(so => so.status === SubOrderStatus.REJECTED).length;
     this.logger.log(
       `[DEBUG] Order ${orderId} has ${acceptedSubOrdersCount} ACCEPTED SubOrders and ${rejectedSubOrdersCount} REJECTED SubOrders`
@@ -3615,10 +3791,12 @@ export class SubOrdersService {
         PENDING: 0,
         CONFIRMED: 0,
         ASSIGNED: 0,
-        ACCEPTED: 0,
+        ACCEPTED: 0, // DEPRECATED: kept for backward compatibility
         SHIPPED: 0,
         DELIVERED: 0,
-        CASH_RECEIVED: 0,
+        DELIVERY_FAILED: 0,
+        RE_SCHEDULED: 0,
+        CASH_RECEIVED: 0, // DEPRECATED: kept for backward compatibility
         REJECTED: 0,
         CANCELLED: 0,
       };
@@ -3658,23 +3836,23 @@ export class SubOrdersService {
         newOrderStatus = OrderStatus.CANCELLED;
         }
       }
-      // If all SubOrders are DELIVERED or CASH_RECEIVED, order is DELIVERED
+      // If all SubOrders are DELIVERED, order is DELIVERED
       else if (
-        statusCounts.DELIVERED + statusCounts.CASH_RECEIVED === activeSubOrders &&
+        statusCounts.DELIVERED === activeSubOrders &&
         activeSubOrders > 0
       ) {
         newOrderStatus = OrderStatus.DELIVERED;
       }
       // If all active SubOrders are SHIPPED or higher, order is SHIPPED
       else if (
-        statusCounts.SHIPPED + statusCounts.DELIVERED + statusCounts.CASH_RECEIVED === activeSubOrders &&
+        statusCounts.SHIPPED + statusCounts.DELIVERED === activeSubOrders &&
         activeSubOrders > 0
       ) {
         newOrderStatus = OrderStatus.SHIPPED;
       }
-      // If any SubOrder is ACCEPTED or higher (SHIPPED, DELIVERED, CASH_RECEIVED), order is PROCESSING
+      // If any SubOrder is ASSIGNED or higher (SHIPPED, DELIVERED), order is PROCESSING
       else if (
-        statusCounts.ACCEPTED + statusCounts.SHIPPED + statusCounts.DELIVERED + statusCounts.CASH_RECEIVED > 0
+        statusCounts.ASSIGNED + statusCounts.ACCEPTED + statusCounts.SHIPPED + statusCounts.DELIVERED > 0
       ) {
         newOrderStatus = OrderStatus.PROCESSING;
       }

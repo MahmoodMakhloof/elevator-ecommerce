@@ -10,18 +10,21 @@ export class FinancialService {
   /**
    * Get trader balance (payable and receivable)
    * Payable: 0
-   * Receivable (عليه): Sum of adminMargin from all CASH_RECEIVED SubOrders
+   * Receivable (عليه): Sum of adminMargin from all DELIVERED SubOrders (COD orders)
    */
   async getTraderBalance(traderId: string): Promise<{
     payable: number;
     receivable: number;
     netBalance: number;
   }> {
-    // Get sum of adminMargin from completed SubOrders
+    // Get sum of adminMargin from DELIVERED SubOrders (payment auto-logged on DELIVERED for COD)
     const receivableResult = await this.prisma.subOrder.aggregate({
       where: {
         traderId,
-        status: "CASH_RECEIVED",
+        status: "DELIVERED",
+        order: {
+          paymentMethod: "CASH_ON_DELIVERY", // Only COD orders
+        },
       },
       _sum: {
         adminMargin: true,
@@ -53,13 +56,16 @@ export class FinancialService {
       subOrderTotal: number;
       adminMargin: number;
       status: string;
-      cashReceivedAt: Date | null;
+      deliveredAt: Date | null;
     }>
   > {
     const subOrders = (await this.prisma.subOrder.findMany({
       where: {
         traderId,
-        status: "CASH_RECEIVED",
+        status: "DELIVERED",
+        order: {
+          paymentMethod: "CASH_ON_DELIVERY", // Only COD orders
+        },
       },
       include: {
         order: {
@@ -78,7 +84,7 @@ export class FinancialService {
         },
       },
       orderBy: {
-        cashReceivedAt: "desc",
+        deliveredAt: "desc",
       },
     })) as any[];
 
@@ -90,7 +96,7 @@ export class FinancialService {
         subOrderTotal: so.total,
         adminMargin: so.adminMargin || 0,
         status: so.status,
-        cashReceivedAt: so.cashReceivedAt,
+        deliveredAt: so.deliveredAt,
       };
     });
   }
@@ -113,7 +119,7 @@ export class FinancialService {
         subOrderTotal: number;
         adminMargin: number;
         status: string;
-        cashReceivedAt: Date | null;
+        deliveredAt: Date | null;
       }>;
     }>;
   }> {
@@ -143,11 +149,14 @@ export class FinancialService {
       throw new NotFoundException("Order not found");
     }
 
-    // Calculate platform commission (sum of adminMargin from all SubOrders)
+    // Calculate platform commission (sum of adminMargin from all DELIVERED SubOrders for COD orders)
     const commissionResult = await this.prisma.subOrder.aggregate({
       where: {
         orderId,
-        status: "CASH_RECEIVED",
+        status: "DELIVERED",
+        order: {
+          paymentMethod: "CASH_ON_DELIVERY",
+        },
       },
       _sum: {
         adminMargin: true,
@@ -168,7 +177,7 @@ export class FinancialService {
           subOrderTotal: number;
           adminMargin: number;
           status: string;
-          cashReceivedAt: Date | null;
+          deliveredAt: Date | null;
         }>;
       }
     >();
@@ -194,14 +203,17 @@ export class FinancialService {
         subOrderTotal: subOrder.total,
         adminMargin: subOrder.adminMargin || 0,
         status: subOrder.status,
-        cashReceivedAt: subOrder.cashReceivedAt,
+        deliveredAt: subOrder.deliveredAt,
       });
     }
 
     // Convert map to array and calculate totals per trader
+    // Note: We need to check order payment method from the order itself, not from trader
     const traders = Array.from(traderMap.values()).map((trader) => {
+      // Get order payment method - all subOrders for a trader belong to the same order in this context
+      const orderPaymentMethod = order.paymentMethod;
       const receivable = trader.subOrders
-        .filter((so) => so.status === "CASH_RECEIVED")
+        .filter((so) => so.status === "DELIVERED" && orderPaymentMethod === "CASH_ON_DELIVERY")
         .reduce((sum, so) => sum + so.adminMargin, 0);
 
       // Payable is always 0
@@ -259,7 +271,10 @@ export class FinancialService {
         },
         subOrders: {
           where: {
-            status: "CASH_RECEIVED",
+            status: "DELIVERED",
+            order: {
+              paymentMethod: "CASH_ON_DELIVERY",
+            },
           },
         },
       },
@@ -291,65 +306,23 @@ export class FinancialService {
 
   /**
    * Get trader payout history
+   * DEPRECATED: Payment model removed from system
    */
   async getTraderPayoutHistory(traderId: string): Promise<any[]> {
-    return this.prisma.payment.findMany({
-      where: {
-        isTraderPayout: true,
-        traderId,
-      },
-      include: {
-        trader: {
-          include: {
-            user: {
-              select: {
-                id: true,
-                name: true,
-                email: true,
-              },
-            },
-          },
-        },
-        invoices: true,
-      },
-      orderBy: {
-        createdAt: "desc",
-      },
-    }) as any; // Type assertion needed until Prisma types are fully regenerated
+    return [];
   }
 
   /**
    * Get pending payouts (for admins)
+   * DEPRECATED: Payment model removed from system
    */
   async getPendingPayouts(): Promise<any[]> {
-    return this.prisma.payment.findMany({
-      where: {
-        isTraderPayout: true,
-        status: {
-          in: ["PENDING", "PENDING_CONFIRMATION"],
-        },
-      },
-      include: {
-        trader: {
-          include: {
-            user: {
-              select: {
-                id: true,
-                name: true,
-                email: true,
-              },
-            },
-          },
-        },
-      },
-      orderBy: {
-        createdAt: "desc",
-      },
-    });
+    return [];
   }
 
   /**
    * Get payout statistics
+   * DEPRECATED: Payment model removed from system
    */
   async getPayoutStatistics(): Promise<{
     totalPayouts: number;
@@ -359,37 +332,18 @@ export class FinancialService {
     completedPayouts: number;
     completedAmount: number;
   }> {
-    const allPayouts = await this.prisma.payment.findMany({
-      where: {
-        isTraderPayout: true,
-      },
-    });
-
-    const totalPayouts = allPayouts.length;
-    const totalAmount = allPayouts.reduce((sum, p) => sum + p.amount, 0);
-
-    const pendingPayouts = allPayouts.filter(
-      (p) => p.status === "PENDING" || p.status === "PENDING_CONFIRMATION"
-    );
-    const pendingAmount = pendingPayouts.reduce((sum, p) => sum + p.amount, 0);
-
-    const completedPayouts = allPayouts.filter(
-      (p) => p.status === "COMPLETED" || p.status === "PAID"
-    );
-    const completedAmount = completedPayouts.reduce((sum, p) => sum + p.amount, 0);
-
     return {
-      totalPayouts,
-      totalAmount,
-      pendingPayouts: pendingPayouts.length,
-      pendingAmount,
-      completedPayouts: completedPayouts.length,
-      completedAmount,
+      totalPayouts: 0,
+      totalAmount: 0,
+      pendingPayouts: 0,
+      pendingAmount: 0,
+      completedPayouts: 0,
+      completedAmount: 0,
     };
   }
 
   /**
-   * Get trader commission owed (total commission from CASH_RECEIVED SubOrders)
+   * Get trader commission owed (total commission from DELIVERED SubOrders for COD orders)
    */
   async getTraderCommissionOwed(
     traderId: string,
@@ -401,12 +355,15 @@ export class FinancialService {
       orderId: string;
       orderNumber: string;
       commissionAmount: number;
-      cashReceivedAt: Date | null;
+      deliveredAt: Date | null;
     }>;
   }> {
     const where: any = {
       traderId,
-      status: "CASH_RECEIVED",
+      status: "DELIVERED",
+      order: {
+        paymentMethod: "CASH_ON_DELIVERY",
+      },
     };
 
     if (subOrderIds && subOrderIds.length > 0) {
@@ -424,7 +381,7 @@ export class FinancialService {
         },
       },
       orderBy: {
-        cashReceivedAt: "desc",
+        deliveredAt: "desc",
       },
     });
 
@@ -433,7 +390,7 @@ export class FinancialService {
       orderId: so.orderId,
       orderNumber: so.order.orderNumber,
       commissionAmount: so.adminMargin || 0,
-      cashReceivedAt: so.cashReceivedAt,
+      deliveredAt: so.deliveredAt,
     }));
 
     const totalOwed = breakdown.reduce((sum, item) => sum + item.commissionAmount, 0);
@@ -456,7 +413,7 @@ export class FinancialService {
       orderId: string;
       orderNumber: string;
       commissionAmount: number;
-      cashReceivedAt: Date | null;
+      deliveredAt: Date | null;
     }>
   > {
     const result = await this.getTraderCommissionOwed(traderId, subOrderIds);
@@ -465,47 +422,17 @@ export class FinancialService {
 
   /**
    * Get trader payment history (both directions)
+   * DEPRECATED: Payment model removed from system
    */
   async getTraderPaymentHistory(traderId: string): Promise<{
     payouts: any[];
     commissionPayments: any[];
     all: any[];
   }> {
-    const allPayments = await this.prisma.payment.findMany({
-      where: {
-        isTraderPayout: true,
-        traderId,
-      },
-      include: {
-        trader: {
-          include: {
-            user: {
-              select: {
-                id: true,
-                name: true,
-                email: true,
-              },
-            },
-          },
-        },
-        invoices: true,
-      },
-      orderBy: {
-        createdAt: "desc",
-      },
-    }) as any[]; // Type assertion needed until Prisma types are fully regenerated
-
-    const payouts = allPayments.filter(
-      (p) => !(p as any).payoutDirection || (p as any).payoutDirection === "PLATFORM_TO_TRADER"
-    );
-    const commissionPayments = allPayments.filter(
-      (p) => (p as any).payoutDirection === "TRADER_TO_PLATFORM"
-    );
-
     return {
-      payouts,
-      commissionPayments,
-      all: allPayments,
+      payouts: [],
+      commissionPayments: [],
+      all: [],
     };
   }
 
@@ -537,7 +464,10 @@ export class FinancialService {
 
     // Get all SubOrders with commission
     const subOrderWhere: any = {
-      status: "CASH_RECEIVED",
+      status: "DELIVERED",
+      order: {
+        paymentMethod: "CASH_ON_DELIVERY",
+      },
     };
 
     if (traderId) {
@@ -545,9 +475,9 @@ export class FinancialService {
     }
 
     if (startDate || endDate) {
-      subOrderWhere.cashReceivedAt = {};
-      if (startDate) subOrderWhere.cashReceivedAt.gte = startDate;
-      if (endDate) subOrderWhere.cashReceivedAt.lte = endDate;
+      subOrderWhere.deliveredAt = {};
+      if (startDate) subOrderWhere.deliveredAt.gte = startDate;
+      if (endDate) subOrderWhere.deliveredAt.lte = endDate;
     }
 
     const subOrders = await this.prisma.subOrder.findMany({
@@ -593,11 +523,10 @@ export class FinancialService {
       if (endDate) paymentWhere.completedAt.lte = endDate;
     }
 
-    const commissionPayments = await this.prisma.payment.findMany({
-      where: paymentWhere,
-    }) as any[]; // Type assertion needed until Prisma types are fully regenerated
+    // Payment model removed - use ledger entries instead
+    const commissionPayments: any[] = [];
 
-    const totalPaid = commissionPayments.reduce((sum, p) => sum + ((p as any).commissionAmount || p.amount), 0);
+    const totalPaid = 0; // Will be calculated from ledger entries
     const totalOwed = totalCommission - totalPaid;
 
     // Group by trader

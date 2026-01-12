@@ -66,12 +66,6 @@ interface LedgerEntry {
   balanceBefore: number;
   balanceAfter: number;
   createdAt: string;
-  financialTransferId?: string;
-  financialTransfer?: {
-    id: string;
-    direction: string;
-    status: string;
-  };
   user?: {
     id: string;
     name: string;
@@ -185,31 +179,8 @@ export default function LedgerPage() {
   }, [entryTypeFilter, timeRange]);
 
   const filteredEntries = useMemo(() => {
-    // Group entries by financialTransferId to identify duplicates
-    const transferGroups = new Map<string, LedgerEntry[]>();
-    entries.forEach((entry) => {
-      if (entry.financialTransferId) {
-        if (!transferGroups.has(entry.financialTransferId)) {
-          transferGroups.set(entry.financialTransferId, []);
-        }
-        transferGroups.get(entry.financialTransferId)!.push(entry);
-      }
-    });
-
-    // Filter entries: For PAYIN transfers, show only the platform entry (IN direction)
-    // For other entries, show all
+    // Filter entries based on search and filters
     return entries.filter((entry) => {
-      // If this entry is part of a PAYIN transfer group
-      if (entry.financialTransferId && entry.financialTransfer?.direction === "PAYIN") {
-        const group = transferGroups.get(entry.financialTransferId);
-        if (group && group.length === 2) {
-          // This is a two-entry transfer, only show the platform entry (IN direction)
-          if (entry.direction !== "IN") {
-            return false; // Hide trader entry (OUT)
-          }
-        }
-      }
-
       if (searchQuery) {
         const searchLower = searchQuery.toLowerCase();
         return (

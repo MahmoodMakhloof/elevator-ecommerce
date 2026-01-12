@@ -10,12 +10,15 @@ import {
   ParseUUIDPipe,
   NotFoundException,
   ForbiddenException,
+  BadRequestException,
 } from "@nestjs/common";
 import { ApiTags, ApiOperation, ApiBearerAuth, ApiResponse } from "@nestjs/swagger";
 import { SubOrdersService } from "./sub-orders.service";
 import { OrderDetailsService } from "./order-details.service";
 import { AssignSubOrderDto } from "./dto/assign-suborder.dto";
 import { UpdateSubOrderStatusDto } from "./dto/update-suborder-status.dto";
+import { ReportDeliveryFailureDto } from "./dto/report-delivery-failure.dto";
+import { RescheduleDeliveryDto } from "./dto/reschedule-delivery.dto";
 import { JwtAuthGuard } from "../common/guards/jwt-auth.guard";
 import { RolesGuard } from "../common/guards/roles.guard";
 import { Roles } from "../common/decorators/roles.decorator";
@@ -185,8 +188,8 @@ export class SubOrdersController {
 
   @Post(":id/confirm-cash-payment")
   @Roles("TRADER")
-  @ApiOperation({ summary: "Confirm cash payment for SubOrder (trader only)" })
-  @ApiResponse({ status: 200, description: "Cash payment confirmed successfully" })
+  @ApiOperation({ summary: "DEPRECATED: Confirm cash payment for SubOrder (payment now auto-logged on DELIVERED)" })
+  @ApiResponse({ status: 200, description: "Payment logged (deprecated method)" })
   @ApiResponse({ status: 400, description: "Invalid payment confirmation" })
   @ApiResponse({ status: 403, description: "Forbidden - SubOrder not assigned to you" })
   async confirmCashPayment(
@@ -201,7 +204,58 @@ export class SubOrdersController {
       throw new NotFoundException("Trader profile not found");
     }
 
+    // DEPRECATED: Payment is now automatically logged when status becomes DELIVERED
     return this.subOrdersService.confirmCashPaymentForSubOrder(id, trader.id, user.id);
+  }
+
+  @Post(":id/delivery-failed")
+  @Roles("TRADER")
+  @ApiOperation({ summary: "Report delivery failure for SubOrder (trader only)" })
+  @ApiResponse({ status: 200, description: "Delivery failure reported successfully" })
+  @ApiResponse({ status: 400, description: "Invalid delivery failure report" })
+  @ApiResponse({ status: 403, description: "Forbidden - SubOrder not assigned to you" })
+  async reportDeliveryFailure(
+    @Param("id", ParseUUIDPipe) id: string,
+    @Body() dto: ReportDeliveryFailureDto,
+    @CurrentUser() user: any
+  ) {
+    const trader = await this.prisma.traderProfile.findUnique({
+      where: { userId: user.id },
+    });
+
+    if (!trader) {
+      throw new NotFoundException("Trader profile not found");
+    }
+
+    // Validate notes if reason is OTHER
+    if (dto.reason === "OTHER" && (!dto.notes || dto.notes.trim() === "")) {
+      throw new BadRequestException("Notes are required when reason is OTHER");
+    }
+
+    return this.subOrdersService.reportDeliveryFailure(
+      id,
+      trader.id,
+      dto.reason,
+      dto.notes
+    );
+  }
+
+  @Post(":id/reschedule")
+  @Roles("ADMIN")
+  @ApiOperation({ summary: "Reschedule failed delivery (admin only)" })
+  @ApiResponse({ status: 200, description: "Delivery rescheduled successfully" })
+  @ApiResponse({ status: 400, description: "Invalid reschedule request" })
+  async rescheduleFailedDelivery(
+    @Param("id", ParseUUIDPipe) id: string,
+    @Body() dto: RescheduleDeliveryDto,
+    @CurrentUser() user: any
+  ) {
+    return this.subOrdersService.rescheduleFailedDelivery(
+      id,
+      user.id,
+      dto.newDeliveryDate,
+      dto.notes
+    );
   }
 
   @Get(":id/delivery-note")
@@ -241,8 +295,9 @@ export class SubOrdersController {
     @CurrentUser() user: any
   ) {
     // Validate trader owns the SubOrder
+    let trader;
     if (user.role === "TRADER") {
-      const trader = await this.prisma.traderProfile.findUnique({
+      trader = await this.prisma.traderProfile.findUnique({
         where: { userId: user.id },
       });
       if (!trader) {
@@ -256,7 +311,19 @@ export class SubOrdersController {
       }
     }
 
-    const deliveryNote = await this.deliveryNotesService.getDeliveryNoteBySubOrder(id);
+    // Try to get existing delivery note, or create one if it doesn't exist
+    let deliveryNote;
+    try {
+      deliveryNote = await this.deliveryNotesService.getDeliveryNoteBySubOrder(id);
+    } catch (error) {
+      // If delivery note doesn't exist, create it (for traders only)
+      if (user.role === "TRADER" && trader) {
+        deliveryNote = await this.deliveryNotesService.createDeliveryNote(id, trader.id);
+      } else {
+        throw error; // Re-throw if admin or if creation fails
+      }
+    }
+
     const html = await this.deliveryNotesService.generateDeliveryNoteHTML(deliveryNote.id);
     return { html };
   }
@@ -286,7 +353,16 @@ export class SubOrdersController {
       throw new NotFoundException("SubOrder not found or access denied");
     }
 
-    return this.deliveryNotesService.createDeliveryNote(id, trader.id);
+    // Create delivery note (or return existing one)
+    const deliveryNote = await this.deliveryNotesService.createDeliveryNote(id, trader.id);
+    
+    // Also generate and return HTML for immediate printing
+    const html = await this.deliveryNotesService.generateDeliveryNoteHTML(deliveryNote.id);
+    
+    return { 
+      deliveryNote,
+      html 
+    };
   }
 
   @Get(":id/order-details-html")

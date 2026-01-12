@@ -28,14 +28,14 @@ export class PaymentsService {
 
   /**
    * Create payment record (for cash on delivery tracking)
+   * DEPRECATED: Payment model removed from system
    */
   async createPayment(params: {
     orderId?: string;
     subOrderId?: string;
-    userId: string; // backward compatibility (payer)
+    userId: string;
     fromUserId?: string;
     toUserId?: string | null;
-    financialTransferId?: string | null;
     traderId?: string | null;
     amount: number;
     paymentType?:
@@ -57,115 +57,23 @@ export class PaymentsService {
       state?: string;
     };
   }) {
-    const {
-      orderId,
-      subOrderId,
-      userId,
-      fromUserId: fromUserIdParam,
-      toUserId: toUserIdParam,
-      financialTransferId = null,
-      traderId = null,
-      amount,
-      paymentType = "CUSTOMER_ORDER_PLATFORM",
-      billingData,
-    } = params;
-
-    const platformUserId = await this.ledgerService.getPlatformUserId();
-    const fromUserId = fromUserIdParam || userId;
-    const toUserId = toUserIdParam ?? null;
-
-    // Validate required billing fields are not blank
-    if (!billingData.firstName?.trim()) {
-      throw new BadRequestException(
-        "First name is required and cannot be blank"
-      );
-    }
-    if (!billingData.lastName?.trim()) {
-      throw new BadRequestException(
-        "Last name is required and cannot be blank"
-      );
-    }
-    if (!billingData.email?.trim()) {
-      throw new BadRequestException("Email is required and cannot be blank");
-    }
-    if (!billingData.phone?.trim()) {
-      throw new BadRequestException(
-        "Phone number is required and cannot be blank"
-      );
-    }
-
-    // Verify order exists if provided
-    let order: any = null;
-    if (orderId) {
-      order = await this.prisma.order.findUnique({
-        where: { id: orderId },
-        include: { orderItems: { include: { item: true } } },
-      });
-
-      if (!order) {
-        throw new NotFoundException("Order not found");
-      }
-    }
-
-    // Generate idempotency key
-    const idempotencyKey = uuidv4();
-    const merchantOrderId = order
-      ? `${order.orderNumber}-${Date.now()}`
-      : `${Date.now()}`;
-
-    // Create payment record for cash on delivery
-    const paymentMethod = "cash_on_delivery";
-    
-    const payment = await this.prisma.payment.create({
-      data: {
-        orderId: orderId || null,
-        subOrderId: subOrderId || null,
-        userId: fromUserId, // backward compatibility
-        fromUserId,
-        toUserId,
-        financialTransferId,
-        traderId,
-        amount,
-        currency: "EGP",
-        paymentType,
-        paymentMethod,
-        status: "PENDING",
-        idempotencyKey,
-        hmacValidated: false,
-      },
-    });
-
-    this.logger.log(`Payment record created: ${payment.id} for order ${orderId}`);
-
-    return {
-      paymentId: payment.id,
-      amount,
-      currency: "EGP",
-    };
+    throw new BadRequestException("Payment model is no longer supported. Use ledger entries instead.");
   }
-
 
   /**
    * Get payment by ID
+   * DEPRECATED: Payment model removed from system
    */
   async getPayment(paymentId: string) {
-    return this.prisma.payment.findUnique({
-      where: { id: paymentId },
-      include: {
-        order: true,
-        user: { select: { id: true, name: true, email: true } },
-      },
-    });
+    throw new NotFoundException("Payment model is no longer supported. Use ledger entries instead.");
   }
 
   /**
    * Get payments for order
+   * DEPRECATED: Payment model removed from system
    */
   async getPaymentsByOrder(orderId: string) {
-    return this.prisma.payment.findMany({
-      where: { orderId },
-      orderBy: { createdAt: "desc" },
-    });
+    return [];
   }
 
 
@@ -273,24 +181,10 @@ export class PaymentsService {
       throw new BadRequestException("Order is already fully paid");
     }
 
-    // Create cash payment record
-    const payment = await this.prisma.payment.create({
-      data: {
-        orderId,
-        userId: order.userId,
-        fromUserId: order.userId,
-        toUserId: null,
-        amount,
-        currency: "EGP",
-        paymentType: "CUSTOMER_ORDER_PLATFORM",
-        paymentMethod: "CASH_ON_DELIVERY",
-        status: "COMPLETED",
-        paidAt: new Date(),
-        completedAt: new Date(),
-        idempotencyKey: `cash-${orderId}-${Date.now()}`,
-        notes: `Cash payment confirmed by trader`,
-      },
-    });
+    // Payment model removed - use ledger entries instead
+    // Create a placeholder payment ID for backward compatibility with ledger
+    const paymentId = `cash-${orderId}-${Date.now()}`;
+    const payment = { id: paymentId, orderId, amount, status: "COMPLETED" };
 
     // Calculate new payment status using helper method
     const paymentStatusInfo = await this.calculateOrderPaymentStatus(orderId);
@@ -387,134 +281,12 @@ export class PaymentsService {
 
   /**
    * Handle successful payment
+   * DEPRECATED: Payment model removed from system
    */
   async handlePaymentSuccess(params: {
     paymentId: string;
   }) {
-    const { paymentId } = params;
-
-    // Use longer timeout (30 seconds) for complex transaction with multiple operations
-    return this.prisma.$transaction(
-      async (tx) => {
-        // Get payment details
-        const payment = await tx.payment.findUnique({
-          where: { id: paymentId },
-          include: { order: true },
-        });
-
-        if (!payment) {
-          throw new NotFoundException("Payment not found");
-        }
-
-        // Update payment status
-        await tx.payment.update({
-          where: { id: paymentId },
-          data: {
-            status: "COMPLETED",
-            completedAt: new Date(),
-            paidAt: new Date(),
-          },
-        });
-
-        // Calculate payment status based on sum of all completed payments
-        const allCompletedPayments = await tx.payment.findMany({
-          where: {
-            orderId: payment.orderId,
-            status: "COMPLETED",
-          },
-        });
-
-        const totalPaid = allCompletedPayments.reduce((sum, p) => sum + p.amount, 0);
-        const orderTotal = payment.order.total;
-
-        // Determine payment status based on sum
-        const newPaymentStatus: "PAID" | "PENDING" = totalPaid >= orderTotal ? "PAID" : "PENDING";
-
-        // Update order payment status
-        const updateData: any = {
-          paymentStatus: newPaymentStatus,
-        };
-
-        await tx.order.update({
-          where: { id: payment.orderId },
-          data: updateData,
-        });
-
-        this.logger.log(
-          `[WORKFLOW] Payment completed for order ${payment.orderId} | Payment Type: ${payment.paymentType} | Amount: ${payment.amount} EGP | Total Paid: ${totalPaid}/${orderTotal} EGP | Payment Status: ${newPaymentStatus} | Order Status: ${updateData.status || payment.order.status}`
-        );
-
-        // Return payment for post-transaction operations
-        return { payment };
-      },
-      {
-        maxWait: 10000, // Maximum time to wait for transaction (10 seconds)
-        timeout: 30000, // Maximum time transaction can run (30 seconds)
-      }
-    ).then(async (result) => {
-      const { payment } = result;
-
-      // Post-transaction operations (can fail without affecting payment status)
-      try {
-        // Confirm SubOrders after payment success
-        if (payment.paymentType === "CUSTOMER_ORDER_PLATFORM") {
-          try {
-            this.logger.log(
-              `[WORKFLOW] Payment confirmed for order ${payment.orderId} → Creating/confirming SubOrders`
-            );
-            await this.ordersService.createAssignmentsForOrder(payment.orderId);
-            this.logger.log(
-              `[WORKFLOW] SubOrders confirmed for order ${payment.orderId} after payment → Ready for assignment`
-            );
-          } catch (assignError) {
-            this.logger.error(
-              `[WORKFLOW ERROR] Failed to confirm SubOrders for order ${payment.orderId} after payment:`,
-              assignError
-            );
-            // Don't fail payment processing if SubOrder confirmation fails
-          }
-        }
-
-        // Log payment received in ledger (async, can fail silently)
-        await this.ledgerService.logPaymentReceived({
-          userId: payment.userId,
-          orderId: payment.orderId,
-          subOrderId: payment.subOrderId || null,
-          paymentId: payment.id,
-          amount: payment.amount,
-          description: `${payment.paymentType} payment successful`,
-          fromUserId: payment.fromUserId,
-          toUserId: payment.toUserId,
-          financialTransferId: payment.financialTransferId || null,
-        });
-
-        // Generate or update client invoice (async, can fail silently)
-        let invoice;
-        if (payment.paymentType === "CUSTOMER_ORDER_PLATFORM") {
-          // Update existing invoice status to PAID (order-level payment)
-          invoice = await this.invoiceService.updateInvoiceStatusByOrder(
-            payment.orderId
-          );
-        }
-
-        if (invoice) {
-          this.logger.log(
-            `Payment ${paymentId} processed successfully. Invoice: ${invoice.invoiceNumber}`
-          );
-          return { payment, invoice };
-        }
-
-        return { payment };
-      } catch (error) {
-        // Log error but don't fail - payment is already processed
-        this.logger.error(
-          `Error in post-transaction operations for payment ${paymentId}:`,
-          error
-        );
-        // Return payment even if ledger/invoice failed
-        return { payment };
-      }
-    });
+    throw new BadRequestException("Payment model is no longer supported. Use ledger entries instead.");
   }
 
   async listPayments(userId: string, userRole: string) {
@@ -533,93 +305,20 @@ export class PaymentsService {
     }
     // ADMIN sees all
 
-    return this.prisma.payment.findMany({
-      where,
-      include: {
-        order: {
-          select: {
-            orderNumber: true,
-            total: true,
-          },
-        },
-        user: {
-          select: {
-            name: true,
-            email: true,
-          },
-        },
-      },
-      orderBy: { createdAt: "desc" },
-    });
+    // Payment model removed - return empty array
+    return [];
   }
 
   /**
    * Create payment record from confirmed financial transfer (payout/payin)
+   * DEPRECATED: Payment and FinancialTransfer models removed from system
    */
   async createPaymentFromTransfer(params: {
     transfer: any;
     orderId?: string | null;
     subOrderId?: string | null;
   }) {
-    const { transfer, orderId = null, subOrderId = null } = params;
-    const isPayout = transfer.direction === "PAYOUT";
-    const paymentType = isPayout
-      ? "PLATFORM_TRANSFER_TRADER"
-      : "TRADER_TRANSFER_PLATFORM";
-
-    const fromUserId: string = transfer.fromUserId;
-    const toUserId: string | null = transfer.toUserId || null;
-    const platformUserId = await this.ledgerService.getPlatformUserId();
-
-    const payment = await this.prisma.payment.create({
-      data: {
-        orderId,
-        subOrderId,
-        userId: fromUserId || platformUserId, // backward compatibility
-        fromUserId: fromUserId || platformUserId,
-        toUserId,
-        financialTransferId: transfer.id,
-        traderId: transfer.traderId || null,
-        amount: transfer.amount,
-        currency: transfer.currency || "EGP",
-        paymentType,
-        paymentMethod: `manual_${(transfer.method || "transfer").toLowerCase?.() || "transfer"}`,
-        status: "COMPLETED",
-        paidAt: new Date(),
-        completedAt: new Date(),
-        idempotencyKey: `transfer-${transfer.id}-${Date.now()}`,
-        hmacValidated: false,
-      },
-    });
-
-    // Log ledger entry based on direction
-    if (isPayout) {
-      await this.ledgerService.logTraderPayout({
-        platformUserId: fromUserId || platformUserId,
-        traderUserId: toUserId || transfer.toUser?.id,
-        traderId: transfer.traderId || null,
-        orderId: orderId || undefined,
-        subOrderId: subOrderId || undefined,
-        paymentId: payment.id,
-        amount: transfer.amount,
-        payoutMethod: `TRANSFER_${transfer.method || "MANUAL"}`,
-        financialTransferId: transfer.id,
-      });
-    } else {
-      await this.ledgerService.logTraderToPlatformPayment({
-        platformUserId: toUserId || platformUserId,
-        traderUserId: fromUserId,
-        traderId: transfer.traderId || null,
-        orderId: orderId || undefined,
-        subOrderId: subOrderId || undefined,
-        paymentId: payment.id,
-        amount: transfer.amount,
-        description: `PAYIN transfer confirmed: ${transfer.referenceNote || ""}`,
-        financialTransferId: transfer.id,
-      });
-    }
-
-    return payment;
+    throw new BadRequestException("Payment and FinancialTransfer models are no longer supported. Use ledger entries instead.");
   }
 
 
@@ -641,28 +340,8 @@ export class PaymentsService {
     // Log date range for debugging
     this.logger.log(`Payment Analytics: Fetching payments from ${startDate.toISOString()} to ${endDate.toISOString()} (${days} days)`);
 
-    // Get all payments in date range
-    const payments = await this.prisma.payment.findMany({
-      where: {
-        createdAt: {
-          gte: startDate,
-          lte: endDate,
-        },
-      },
-      include: {
-        order: {
-          include: {
-            user: {
-              select: {
-                email: true,
-                name: true,
-              },
-            },
-          },
-        },
-      },
-      orderBy: { createdAt: "desc" },
-    });
+    // Payment model removed - return empty array
+    const payments: any[] = [];
 
     this.logger.log(`Payment Analytics: Found ${payments.length} payments in date range`);
 

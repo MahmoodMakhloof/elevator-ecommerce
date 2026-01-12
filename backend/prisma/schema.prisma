@@ -201,9 +201,6 @@ model User {
   ledgerEntriesFrom LedgerEntry[]       @relation("LedgerFromUser")
   ledgerEntriesTo   LedgerEntry[]       @relation("LedgerToUser")
   ledgerEntries     LedgerEntry[]
-  // Financial transfers
-  transfersFrom     FinancialTransfer[] @relation("TransferFrom")
-  transfersTo       FinancialTransfer[] @relation("TransferTo")
   auditLogs         FinancialAuditLog[]
   // Returns relations
   returnRequests    ReturnRequest[]
@@ -255,7 +252,6 @@ model TraderProfile {
   subOrderAssignments SubOrderAssignment[] @relation("SubOrderAssignmentHistory")
   deliveryNotes       DeliveryNote[]
   payouts             Payment[]            @relation("TraderPayouts")
-  financialTransfers  FinancialTransfer[]
   // Commission relations
   commissionRecords   CommissionRecord[]
   commissionInvoices  CommissionInvoice[]
@@ -625,6 +621,7 @@ model SupportTicket {
 }
 
 // Webhook / Payment Event Model
+// DEPRECATED
 model WebhookEvent {
   id         String   @id @default(uuid())
   provider   String
@@ -891,34 +888,40 @@ model OrderAssignment {
 enum SubOrderStatus {
   PENDING // Waiting for assignment
   CONFIRMED // Payment confirmed, ready for assignment
-  ASSIGNED // Assigned to a trader (waiting for trader response)
-  ACCEPTED // Trader accepted the SubOrder
+  ASSIGNED // Assigned to a trader (forced acceptance when stock available)
+  ACCEPTED // DEPRECATED: Trader accepted the SubOrder (kept for backward compatibility)
   SHIPPED // Items shipped by trader
   DELIVERED // Items delivered to customer
-  CASH_RECEIVED // Cash payment received (final status for COD)
+  DELIVERY_FAILED // Delivery failed (client not available, refused, etc.)
+  RE_SCHEDULED // Delivery rescheduled by admin
+  CASH_RECEIVED // DEPRECATED: Cash payment received (kept for backward compatibility)
   REJECTED // Trader rejected the SubOrder
   CANCELLED // SubOrder cancelled (admin or system)
 }
 
 // SubOrder Model - Groups items by trader for assignment
 model SubOrder {
-  id              String         @id @default(uuid())
-  orderId         String
-  traderId        String? // Assigned trader (null until assigned)
-  status          SubOrderStatus @default(PENDING)
-  total           Float // Total price for this SubOrder
-  internalPrice   Float? // Internal supplier price
-  adminMargin     Float? // Admin margin
-  assignedAt      DateTime? // When assigned to trader
-  acceptedAt      DateTime? // When trader accepted
-  shippedAt       DateTime? // When trader shipped items
-  deliveredAt     DateTime? // When items were delivered to customer
-  cashReceivedAt  DateTime? // When cash payment was received
-  rejectedAt      DateTime? // When trader rejected
-  rejectionCount  Int            @default(0) // Count of rejections for reassignment logic
-  rejectionReason String?        @db.Text // Last rejection reason
-  createdAt       DateTime       @default(now())
-  updatedAt       DateTime       @updatedAt
+  id                    String         @id @default(uuid())
+  orderId               String
+  traderId              String? // Assigned trader (null until assigned)
+  status                SubOrderStatus @default(PENDING)
+  total                 Float // Total price for this SubOrder
+  internalPrice         Float? // Internal supplier price
+  adminMargin           Float? // Admin margin
+  assignedAt            DateTime? // When assigned to trader
+  acceptedAt            DateTime? // DEPRECATED: When trader accepted (kept for backward compatibility)
+  shippedAt             DateTime? // When trader shipped items
+  deliveredAt           DateTime? // When items were delivered to customer
+  deliveryFailedAt      DateTime? // When delivery failed
+  deliveryFailureReason Json? // Reason for delivery failure (CLIENT_NOT_AVAILABLE, CLIENT_REFUSED, etc.)
+  reScheduledAt         DateTime? // When delivery was rescheduled
+  cashReceivedAt        DateTime? // DEPRECATED: When cash payment was received (kept for backward compatibility)
+  rejectedAt            DateTime? // When trader rejected
+  rejectionCount        Int            @default(0) // Count of rejections for reassignment logic
+  rejectionReason       String?        @db.Text // Last rejection reason
+  cancellationReason    String?        @db.Text // Reason for cancellation (separate from rejectionReason)
+  createdAt             DateTime       @default(now())
+  updatedAt             DateTime       @updatedAt
 
   // Commission Fields
   commissionRate    Float? // % rate applied to this SubOrder
@@ -1100,6 +1103,7 @@ model ReturnRequestItem {
 // ═══════════════════════════════════════════════════════════════════════
 
 // Payment Transaction Model
+// DEPRECATED
 model Payment {
   id String @id @default(uuid())
 
@@ -1120,10 +1124,6 @@ model Payment {
   // SubOrder Relation
   subOrderId String?
   subOrder   SubOrder? @relation(fields: [subOrderId], references: [id], onDelete: Cascade)
-
-  // Financial Transfer Relation
-  financialTransferId String?
-  financialTransfer   FinancialTransfer? @relation(fields: [financialTransferId], references: [id], onDelete: Cascade)
 
   // Payment Details
   amount        Float // Amount in EGP
@@ -1177,7 +1177,6 @@ model Payment {
   @@index([isTraderPayout])
   @@index([payoutDirection])
   @@index([subOrderId])
-  @@index([financialTransferId])
   @@map("payments")
 }
 
@@ -1198,8 +1197,6 @@ model Invoice {
   user          User?                      @relation(fields: [userId], references: [id])
   paymentId     String?
   payment       Payment?                   @relation(fields: [paymentId], references: [id])
-  // Financial transfer links
-  transferLinks FinancialTransferInvoice[]
 
   // Invoice Amounts
   subtotal      Float
@@ -1275,10 +1272,6 @@ model LedgerEntry {
   paymentId String?
   payment   Payment? @relation(fields: [paymentId], references: [id])
 
-  // Financial transfer
-  financialTransferId String?
-  financialTransfer   FinancialTransfer? @relation(fields: [financialTransferId], references: [id])
-
   // SubOrder relation
   subOrderId String?
   subOrder   SubOrder? @relation(fields: [subOrderId], references: [id])
@@ -1305,13 +1298,12 @@ model LedgerEntry {
   @@index([paymentId])
   @@index([entryType])
   @@index([subOrderId])
-  @@index([financialTransferId])
   @@index([createdAt])
   @@map("ledger_entries")
 }
 
 // ============================================
-// FINANCIAL TRANSFER SYSTEM (Two-way confirmation-based transfers)
+// FINANCIAL TRANSFER SYSTEM (Two-way confirmation-based transfers) // DEPRECATED
 // ============================================
 
 // Financial Transfer Model (Two-way confirmation-based transfers)
@@ -1353,9 +1345,6 @@ model FinancialTransfer {
 
   // Ledger Entries (created on confirmation - can be multiple for two-way transactions)
   ledgerEntries LedgerEntry[]
-
-  // Payments (created from this transfer)
-  payments Payment[]
 
   // Audit Logs
   auditLogs FinancialAuditLog[]
