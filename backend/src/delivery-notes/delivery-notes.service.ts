@@ -380,7 +380,10 @@ export class DeliveryNotesService {
     });
     
     const balanceBefore = traderProfile?.commissionBalance || 0;
-    const balanceAfter = balanceBefore + margin;
+    
+    // Use margin from CommissionRecord to ensure consistency
+    const commissionMargin = commissionRecord.margin;
+    const balanceAfter = balanceBefore + commissionMargin;
 
     // Update trader balance
     await tx.traderProfile.update({
@@ -390,12 +393,12 @@ export class DeliveryNotesService {
       },
     });
 
-    // Create ledger entry for ACCRUED commission (+)
+    // Create ledger entry for ACCRUED commission (+) - use margin from CommissionRecord
     await tx.commissionLedgerEntry.create({
       data: {
         traderId: subOrder.traderId,
         entryType: "ACCRUED",
-        amount: margin,
+        amount: commissionMargin,
         balanceBefore,
         balanceAfter,
         commissionRecordId: commissionRecord.id,

@@ -25,6 +25,10 @@ describe('CommissionService', () => {
       update: jest.fn(),
       count: jest.fn(),
     },
+    commissionLedgerEntry: {
+      findFirst: jest.fn(),
+      create: jest.fn(),
+    },
     $transaction: jest.fn((callback) => callback(mockPrismaService)),
   };
 
@@ -55,6 +59,8 @@ describe('CommissionService', () => {
       orderId: 'order-1',
       traderId: 'trader-1',
       total: 10000,
+      internalPrice: 9000,
+      adminMargin: 1000,
       status: SubOrderStatus.DELIVERED,
       commissionAccrued: false,
       trader: {
@@ -68,26 +74,27 @@ describe('CommissionService', () => {
 
     it('should accrue commission for delivered SubOrder', async () => {
       mockPrismaService.subOrder.findUnique.mockResolvedValue(mockSubOrder);
+      mockPrismaService.commissionLedgerEntry.findFirst.mockResolvedValue(null);
       mockPrismaService.commissionRecord.create.mockResolvedValue({
         id: 'commission-1',
         subOrderId: 'suborder-1',
         traderId: 'trader-1',
-        commissionRate: 2.5,
-        baseAmount: 10000,
-        commissionAmount: 250,
+        supplierPrice: 9000,
+        sellingPrice: 10000,
+        margin: 1000,
         status: CommissionStatus.ACCRUED,
       });
 
       const result = await service.accrueCommission('suborder-1');
 
-      expect(result.commissionAmount).toBe(250);
+      expect(result.margin).toBe(1000);
       expect(result.status).toBe(CommissionStatus.ACCRUED);
       expect(mockPrismaService.commissionRecord.create).toHaveBeenCalledWith(
         expect.objectContaining({
           data: expect.objectContaining({
-            commissionRate: 2.5,
-            baseAmount: 10000,
-            commissionAmount: 250,
+            supplierPrice: 9000,
+            sellingPrice: 10000,
+            margin: 1000,
           }),
         })
       );
@@ -119,7 +126,7 @@ describe('CommissionService', () => {
       mockPrismaService.commissionRecord.findUnique.mockResolvedValue({
         id: 'existing-commission',
         subOrderId: 'suborder-1',
-        commissionAmount: 250,
+        margin: 1000,
       });
 
       const result = await service.accrueCommission('suborder-1');
@@ -128,24 +135,27 @@ describe('CommissionService', () => {
       expect(mockPrismaService.commissionRecord.create).not.toHaveBeenCalled();
     });
 
-    it('should use custom commission rate if available', async () => {
-      const customRateSubOrder = {
+    it('should accrue commission with correct prices', async () => {
+      const testSubOrder = {
         ...mockSubOrder,
-        trader: {
-          ...mockSubOrder.trader,
-          customCommissionRate: 1.5,
-        },
+        total: 12000,
+        internalPrice: 10000,
+        adminMargin: 2000,
       };
-      mockPrismaService.subOrder.findUnique.mockResolvedValue(customRateSubOrder);
+      mockPrismaService.subOrder.findUnique.mockResolvedValue(testSubOrder);
+      mockPrismaService.commissionLedgerEntry.findFirst.mockResolvedValue(null);
       mockPrismaService.commissionRecord.create.mockResolvedValue({
         id: 'commission-1',
-        commissionRate: 1.5,
-        commissionAmount: 150,
+        supplierPrice: 10000,
+        sellingPrice: 12000,
+        margin: 2000,
       });
 
       const result = await service.accrueCommission('suborder-1');
 
-      expect(result.commissionAmount).toBe(150);
+      expect(result.margin).toBe(2000);
+      expect(result.supplierPrice).toBe(10000);
+      expect(result.sellingPrice).toBe(12000);
     });
   });
 
@@ -197,7 +207,7 @@ describe('CommissionService', () => {
       id: 'commission-1',
       subOrderId: 'suborder-1',
       traderId: 'trader-1',
-      commissionAmount: 250,
+      margin: 1000,
       status: CommissionStatus.ACCRUED,
       trader: { companyName: 'Test Trader' },
     };
@@ -222,7 +232,7 @@ describe('CommissionService', () => {
         expect.objectContaining({
           data: {
             commissionBalance: {
-              decrement: 250,
+              decrement: 1000,
             },
           },
         })
@@ -262,12 +272,12 @@ describe('CommissionService', () => {
       mockPrismaService.commissionRecord.findMany.mockResolvedValue([
         {
           id: 'comm-1',
-          commissionAmount: 250,
+          margin: 1000,
           status: CommissionStatus.ACCRUED,
         },
         {
           id: 'comm-2',
-          commissionAmount: 500,
+          margin: 2000,
           status: CommissionStatus.PAID,
         },
       ]);
@@ -275,20 +285,20 @@ describe('CommissionService', () => {
       mockPrismaService.commissionRecord.groupBy.mockResolvedValue([
         {
           status: CommissionStatus.ACCRUED,
-          _sum: { commissionAmount: 250 },
+          _sum: { margin: 1000 },
           _count: 1,
         },
         {
           status: CommissionStatus.PAID,
-          _sum: { commissionAmount: 500 },
+          _sum: { margin: 2000 },
           _count: 1,
         },
       ]);
 
       const result = await service.getTraderCommissionSummary('trader-1');
 
-      expect(result.totalAccrued).toBe(250);
-      expect(result.totalPaid).toBe(500);
+      expect(result.totalAccrued).toBe(1000);
+      expect(result.totalPaid).toBe(2000);
       expect(result.countAccrued).toBe(1);
       expect(result.countPaid).toBe(1);
       expect(result.records).toHaveLength(2);

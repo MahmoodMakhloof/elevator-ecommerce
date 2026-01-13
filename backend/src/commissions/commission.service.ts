@@ -73,7 +73,6 @@ export class CommissionService {
       });
 
       const balanceBefore = previousEntry?.balanceAfter || 0;
-      const balanceAfter = balanceBefore + margin;
 
       // Create CommissionRecord
       const commissionRecord = await tx.commissionRecord.create({
@@ -89,6 +88,10 @@ export class CommissionService {
         },
       });
 
+      // Use margin from CommissionRecord to ensure consistency
+      const commissionMargin = commissionRecord.margin;
+      const balanceAfter = balanceBefore + commissionMargin;
+
       // Update SubOrder
       await tx.subOrder.update({
         where: { id: subOrderId },
@@ -102,17 +105,17 @@ export class CommissionService {
         where: { id: subOrder.traderId },
         data: {
           commissionBalance: {
-            increment: margin,
+            increment: commissionMargin,
           },
         },
       });
 
-      // Create Ledger Entry for ACCRUED commission
+      // Create Ledger Entry for ACCRUED commission - use margin from CommissionRecord
       await tx.commissionLedgerEntry.create({
         data: {
           traderId: subOrder.traderId,
           entryType: 'ACCRUED',
-          amount: margin,
+          amount: commissionMargin,
           balanceBefore,
           balanceAfter,
           commissionRecordId: commissionRecord.id,
@@ -124,7 +127,7 @@ export class CommissionService {
     });
 
     this.logger.log(
-      `Commission accrued: ${margin} EGP for SubOrder ${subOrderId} (Trader: ${subOrder.trader.companyName})`
+      `Commission accrued: ${result.margin} EGP for SubOrder ${subOrderId} (Trader: ${subOrder.trader.companyName})`
     );
 
     // 9. Send notification to trader (TODO: implement notification service integration)
