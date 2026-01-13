@@ -161,7 +161,7 @@ export interface SupplierListing {
   id: string;
   itemId: string;
   supplierId: string;
-  sellPrice: number;
+  supplierPrice: number;
   stock: number;
   leadTimeDays: number;
   status: "ACTIVE" | "INACTIVE";

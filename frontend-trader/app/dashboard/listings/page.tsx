@@ -271,8 +271,8 @@ export default function ListingsPage() {
 
                     <div className="grid grid-cols-2 md:grid-cols-3 gap-4 text-sm">
                       <div>
-                        <p className="text-muted-foreground">Sell Price</p>
-                        <p className="font-semibold">{listing.sellPrice} EGP</p>
+                        <p className="text-muted-foreground">Supplier Price</p>
+                        <p className="font-semibold">{listing.supplierPrice} EGP</p>
                       </div>
                       <div>
                         <p className="text-muted-foreground">Stock</p>

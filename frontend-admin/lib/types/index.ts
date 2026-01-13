@@ -301,7 +301,7 @@ export interface StockSummaryItem {
   minStock: number;
   totalStock: number;
   availableStock: number;
-  averageSellPrice: number;
+  averageSupplierPrice: number;
   traderCount: number;
   status: 'EMPTY' | 'LOW' | 'OK';
 }

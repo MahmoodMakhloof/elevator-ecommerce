@@ -744,7 +744,7 @@ model SupplierListing {
   id               String        @id @default(uuid())
   itemId           String
   supplierId       String // traderId (FK to TraderProfile)
-  sellPrice        Float // Price supplier sells to platform
+  supplierPrice    Float // Price supplier sells to platform
   stock            Int           @default(0)
   reservedStock    Int           @default(0) // Stock reserved for pending assignments
   shippingCost     Float         @default(0) // Per-item shipping cost

@@ -70,7 +70,7 @@ export interface SupplierListing {
   item?: Item;
   supplierId: string; // traderId
   supplier?: TraderProfile;
-  sellPrice: number;
+  supplierPrice: number;
   stock: number;
   leadTimeDays: number;
   reliabilityScore: number;

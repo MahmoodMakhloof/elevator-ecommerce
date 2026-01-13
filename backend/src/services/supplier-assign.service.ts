@@ -21,8 +21,8 @@ export class SupplierAssignService {
       ...(weights || {}),
     };
 
-    const minSellPrice = Math.min(...listings.map((l) => l.sellPrice));
-    const maxSellPrice = Math.max(...listings.map((l) => l.sellPrice));
+    const minSupplierPrice = Math.min(...listings.map((l) => l.supplierPrice));
+    const maxSupplierPrice = Math.max(...listings.map((l) => l.supplierPrice));
     const maxStock = Math.max(...listings.map((l) => l.stock || 0));
     const maxLead = Math.max(...listings.map((l) => l.leadTimeDays || 1));
     const minShipping = Math.min(...listings.map((l) => l.shippingCost || 0));
@@ -31,9 +31,9 @@ export class SupplierAssignService {
     return listings.map((l) => {
       // normalized price: lower price -> higher score (0-100)
       const normalizedPrice =
-        maxSellPrice === minSellPrice
+        maxSupplierPrice === minSupplierPrice
           ? 100
-          : (1 - (l.sellPrice - minSellPrice) / (maxSellPrice - minSellPrice)) * 100;
+          : (1 - (l.supplierPrice - minSupplierPrice) / (maxSupplierPrice - minSupplierPrice)) * 100;
 
       const stockScore = maxStock === 0 ? 0 : (l.stock / maxStock) * 100;
 
@@ -139,7 +139,7 @@ export class SupplierAssignService {
 
         return {
           supplierId: s.supplierId,
-          internalSupplierPrice: s.sellPrice,
+          internalSupplierPrice: s.supplierPrice,
           listingId: s.id,
           supplierScore: s.computedScore,
           assignmentId,

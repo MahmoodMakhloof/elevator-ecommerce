@@ -340,7 +340,7 @@ class ApiClient {
 
   async createListing(data: {
     itemId: string;
-    sellPrice: number;
+    supplierPrice: number;
     stock: number;
     leadTimeDays: number;
     status?: string;
@@ -352,7 +352,7 @@ class ApiClient {
   async updateListing(
     id: string,
     data: {
-      sellPrice?: number;
+      supplierPrice?: number;
       stock?: number;
       leadTimeDays?: number;
       status?: string;

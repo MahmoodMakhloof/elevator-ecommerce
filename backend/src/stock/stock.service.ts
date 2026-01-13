@@ -12,7 +12,7 @@ export interface StockSummaryItem {
   minStock: number;
   totalStock: number;
   availableStock: number; // totalStock - reservedStock
-  averageSellPrice: number;
+  averageSupplierPrice: number;
   traderCount: number;
   status: 'EMPTY' | 'LOW' | 'OK';
 }
@@ -76,15 +76,15 @@ export class StockService {
       );
       const availableStock = totalStock - totalReservedStock;
 
-      // Calculate average sell price
+      // Calculate average supplier price
       const prices = activeListings
-        .filter((l) => l.sellPrice > 0)
-        .map((l) => l.sellPrice);
+        .filter((l) => l.supplierPrice > 0)
+        .map((l) => l.supplierPrice);
 
-      let averageSellPrice = 0;
+      let averageSupplierPrice = 0;
 
       if (prices.length > 0) {
-        averageSellPrice =
+        averageSupplierPrice =
           prices.reduce((sum, p) => sum + p, 0) / prices.length;
       }
 
@@ -109,7 +109,7 @@ export class StockService {
         minStock: item.minStock,
         totalStock,
         availableStock,
-        averageSellPrice: Math.round(averageSellPrice * 100) / 100,
+        averageSupplierPrice: Math.round(averageSupplierPrice * 100) / 100,
         traderCount: activeListings.length,
         status,
       };

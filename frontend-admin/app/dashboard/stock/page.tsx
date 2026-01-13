@@ -130,7 +130,7 @@ export default function StockPage() {
     const emptyStock = stockData.filter((item) => item.status === "EMPTY").length;
     const lowStock = stockData.filter((item) => item.status === "LOW").length;
     const totalStockValue = stockData.reduce(
-      (sum, item) => sum + item.totalStock * item.averageSellPrice,
+      (sum, item) => sum + item.totalStock * item.averageSupplierPrice,
       0
     );
 
@@ -176,7 +176,7 @@ export default function StockPage() {
       "Total Stock",
       "Available Stock",
       "Min Stock",
-      "Average Sell Price",
+      "Average Supplier Price",
       "Traders Count",
       "Status",
     ];
@@ -188,7 +188,7 @@ export default function StockPage() {
       item.totalStock.toString(),
       item.availableStock.toString(),
       item.minStock.toString(),
-      item.averageSellPrice.toString(),
+      item.averageSupplierPrice.toString(),
       item.traderCount.toString(),
       item.status,
     ]);
@@ -459,7 +459,7 @@ export default function StockPage() {
                   <TableHead className="text-center min-w-[100px]">Total Stock</TableHead>
                   <TableHead className="text-center min-w-[100px]">Available</TableHead>
                   <TableHead className="text-center min-w-[120px]">Min Stock</TableHead>
-                  <TableHead className="text-right min-w-[130px]">Avg Sell Price</TableHead>
+                  <TableHead className="text-right min-w-[130px]">Avg Supplier Price</TableHead>
                   <TableHead className="text-center min-w-[100px]">Traders</TableHead>
                   <TableHead className="text-center min-w-[120px]">Status</TableHead>
                 </TableRow>
@@ -585,8 +585,8 @@ export default function StockPage() {
                           )}
                         </TableCell>
                         <TableCell className="text-right font-mono">
-                          {item.averageSellPrice > 0
-                            ? formatCurrency(item.averageSellPrice)
+                          {item.averageSupplierPrice > 0
+                            ? formatCurrency(item.averageSupplierPrice)
                             : "-"}
                         </TableCell>
                         <TableCell className="text-center">

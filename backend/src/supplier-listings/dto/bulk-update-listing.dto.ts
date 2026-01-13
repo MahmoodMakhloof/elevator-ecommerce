@@ -13,7 +13,7 @@ export class BulkUpdateListingDto {
   @ApiProperty({ example: 1000 })
   @IsNumber()
   @Min(0)
-  sellPrice: number;
+  supplierPrice: number;
 
   @ApiProperty({ example: 50 })
   @IsNumber()

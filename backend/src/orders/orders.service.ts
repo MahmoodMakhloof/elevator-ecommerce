@@ -261,7 +261,7 @@ export class OrdersService {
       const existing = m.get(l.supplierId);
       const candidate = {
         listingId: l.id,
-        price: l.sellPrice,
+        price: l.supplierPrice,
         shippingCost: l.shippingCost || 0,
         score: l.supplierScore || 0,
       };
@@ -813,7 +813,7 @@ export class OrdersService {
       },
       orderBy: [
         { supplierScore: "desc" },
-        { sellPrice: "asc" },
+        { supplierPrice: "asc" },
       ],
     });
 
@@ -821,7 +821,7 @@ export class OrdersService {
       id: listing.supplierId,
       user: listing.supplier.user,
       stock: listing.stock,
-      sellPrice: listing.sellPrice,
+      supplierPrice: listing.supplierPrice,
       leadTimeDays: listing.leadTimeDays,
       shippingCost: listing.shippingCost,
       supplierScore: listing.supplierScore || 0, // supplierScore is on the listing, not the trader

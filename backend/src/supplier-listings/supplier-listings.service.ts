@@ -55,7 +55,7 @@ export class SupplierListingsService {
       data: {
         itemId: dto.itemId,
         supplierId: user.traderProfile.id,
-        sellPrice: dto.sellPrice,
+        supplierPrice: dto.supplierPrice,
         stock: dto.stock,
         leadTimeDays: dto.leadTimeDays,
         status: dto.status || "ACTIVE",
@@ -161,7 +161,7 @@ export class SupplierListingsService {
 
     // Build update data - only include fields that are provided
     const updateData: any = {};
-    if (dto.sellPrice !== undefined) updateData.sellPrice = dto.sellPrice;
+    if (dto.supplierPrice !== undefined) updateData.supplierPrice = dto.supplierPrice;
     if (dto.stock !== undefined) updateData.stock = dto.stock;
     if (dto.leadTimeDays !== undefined) updateData.leadTimeDays = dto.leadTimeDays;
     if (dto.status !== undefined) updateData.status = dto.status;
@@ -202,7 +202,7 @@ export class SupplierListingsService {
     const rows: ListingRow[] = listings.map((listing) => ({
       item_id: listing.itemId,
       item_name: listing.item.name,
-      sell_price: listing.sellPrice,
+      supplier_price: listing.supplierPrice,
       stock: listing.stock,
     }));
 
@@ -257,7 +257,7 @@ export class SupplierListingsService {
           await this.prisma.supplierListing.update({
             where: { id: existing.id },
             data: {
-              sellPrice: row.sell_price,
+              supplierPrice: row.supplier_price,
               stock: row.stock,
             },
           });
@@ -267,7 +267,7 @@ export class SupplierListingsService {
             data: {
               itemId: row.item_id,
               supplierId: user.traderProfile.id,
-              sellPrice: row.sell_price,
+              supplierPrice: row.supplier_price,
               stock: row.stock,
               leadTimeDays: 0, // Default, can be updated later
               status: "ACTIVE",

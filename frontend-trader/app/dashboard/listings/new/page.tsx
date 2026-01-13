@@ -29,7 +29,7 @@ export default function NewListingPage() {
 
   const [formData, setFormData] = useState({
     itemId: "",
-    sellPrice: "",
+    supplierPrice: "",
     stock: "",
     leadTimeDays: "",
     status: "ACTIVE" as "ACTIVE" | "INACTIVE",
@@ -65,7 +65,7 @@ export default function NewListingPage() {
     try {
       await apiClient.createListing({
         itemId: formData.itemId,
-        sellPrice: parseFloat(formData.sellPrice),
+        supplierPrice: parseFloat(formData.supplierPrice),
         stock: parseInt(formData.stock, 10),
         leadTimeDays: parseInt(formData.leadTimeDays, 10),
         status: formData.status,
@@ -124,15 +124,15 @@ export default function NewListingPage() {
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="space-y-2">
-              <Label htmlFor="sellPrice">Sell Price (EGP) *</Label>
+              <Label htmlFor="supplierPrice">Supplier Price (EGP) *</Label>
               <Input
-                id="sellPrice"
+                id="supplierPrice"
                 type="number"
                 step="0.01"
                 min="0"
-                value={formData.sellPrice}
+                value={formData.supplierPrice}
                 onChange={(e) =>
-                  setFormData({ ...formData, sellPrice: e.target.value })
+                  setFormData({ ...formData, supplierPrice: e.target.value })
                 }
                 placeholder="1000"
                 required

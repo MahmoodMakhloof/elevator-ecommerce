@@ -108,7 +108,7 @@ export class SubOrdersService {
 
           if (listing) {
             itemTraderMap.set(orderItem.itemId, {
-              internalPrice: listing.sellPrice,
+              internalPrice: listing.supplierPrice,
             });
           }
         }
@@ -222,7 +222,7 @@ export class SubOrdersService {
 
         if (listing) {
           itemTraderMap.set(orderItem.itemId, {
-            internalPrice: listing.sellPrice,
+            internalPrice: listing.supplierPrice,
           });
         }
       }
@@ -343,7 +343,7 @@ export class SubOrdersService {
       itemTraderMap.set(orderItem.id, {
         traderId: bestListing.supplierId,
         listingId: bestListing.id,
-        internalPrice: bestListing.sellPrice,
+        internalPrice: bestListing.supplierPrice,
         supplierScore: bestListing.supplierScore || 0,
       });
     }
@@ -604,7 +604,7 @@ export class SubOrdersService {
 
         if (listing) {
           itemTraderMap.set(orderItem.itemId, {
-            internalPrice: listing.sellPrice,
+            internalPrice: listing.supplierPrice,
           });
         }
       }
@@ -2792,7 +2792,7 @@ export class SubOrdersService {
           const listing = listings.get(itemId);
           if (listing) {
             const quantity = itemQuantities.get(itemId) || 0;
-            totalPrice += listing.sellPrice * quantity;
+            totalPrice += listing.supplierPrice * quantity;
           }
         }
 
@@ -3066,7 +3066,7 @@ export class SubOrdersService {
 
         if (listing) {
           itemTraderMap.set(orderItem.itemId, {
-            internalPrice: listing.sellPrice,
+            internalPrice: listing.supplierPrice,
           });
         }
       }
@@ -3307,7 +3307,7 @@ export class SubOrdersService {
 
         if (listing) {
           itemTraderMap.set(orderItem.itemId, {
-            internalPrice: listing.sellPrice,
+            internalPrice: listing.supplierPrice,
           });
         }
       }
@@ -3464,7 +3464,7 @@ export class SubOrdersService {
 
         if (listing) {
           itemTraderMap.set(orderItem.itemId, {
-            internalPrice: listing.sellPrice,
+            internalPrice: listing.supplierPrice,
           });
         }
       }
@@ -3600,7 +3600,7 @@ export class SubOrdersService {
 
           if (listing) {
             itemTraderMap.set(orderItem.itemId, {
-              internalPrice: listing.sellPrice,
+              internalPrice: listing.supplierPrice,
             });
           }
         }

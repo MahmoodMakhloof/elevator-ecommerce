@@ -50,7 +50,7 @@ export class OffersService {
         // Get the best supplier listing for this item
         const bestListing = item.supplierListings
           .filter((l) => l.stock >= bomItem.quantity)
-          .sort((a, b) => a.sellPrice - b.sellPrice)[0];
+          .sort((a, b) => a.supplierPrice - b.supplierPrice)[0];
 
         if (!bestListing) continue;
 
@@ -66,8 +66,8 @@ export class OffersService {
           itemId: item.id,
           matchedScore: score,
           quantity: bomItem.quantity,
-          unitPrice: bestListing.sellPrice,
-          totalPrice: bestListing.sellPrice * bomItem.quantity,
+          unitPrice: bestListing.supplierPrice,
+          totalPrice: bestListing.supplierPrice * bomItem.quantity,
           leadTimeDays: bestListing.leadTimeDays,
         };
 
