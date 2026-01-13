@@ -51,19 +51,11 @@ export class SupplierListingsService {
       throw new BadRequestException("Listing already exists for this item");
     }
 
-    // Validate minPrice <= maxPrice
-    if (dto.minPrice > dto.maxPrice) {
-      throw new BadRequestException(
-        "minPrice must be less than or equal to maxPrice"
-      );
-    }
-
     const listing = await this.prisma.supplierListing.create({
       data: {
         itemId: dto.itemId,
         supplierId: user.traderProfile.id,
-        minPrice: dto.minPrice,
-        maxPrice: dto.maxPrice,
+        sellPrice: dto.sellPrice,
         stock: dto.stock,
         leadTimeDays: dto.leadTimeDays,
         status: dto.status || "ACTIVE",
@@ -167,27 +159,9 @@ export class SupplierListingsService {
   async update(userId: string, id: string, dto: UpdateSupplierListingDto) {
     const listing = await this.findOne(userId, id);
 
-    // Validate minPrice <= maxPrice if both are being updated
-    if (dto.minPrice !== undefined && dto.maxPrice !== undefined) {
-      if (dto.minPrice > dto.maxPrice) {
-        throw new BadRequestException(
-          "minPrice must be less than or equal to maxPrice"
-        );
-      }
-    } else if (dto.minPrice !== undefined && dto.minPrice > listing.maxPrice) {
-      throw new BadRequestException(
-        "minPrice must be less than or equal to maxPrice"
-      );
-    } else if (dto.maxPrice !== undefined && dto.maxPrice < listing.minPrice) {
-      throw new BadRequestException(
-        "maxPrice must be greater than or equal to minPrice"
-      );
-    }
-
     // Build update data - only include fields that are provided
     const updateData: any = {};
-    if (dto.minPrice !== undefined) updateData.minPrice = dto.minPrice;
-    if (dto.maxPrice !== undefined) updateData.maxPrice = dto.maxPrice;
+    if (dto.sellPrice !== undefined) updateData.sellPrice = dto.sellPrice;
     if (dto.stock !== undefined) updateData.stock = dto.stock;
     if (dto.leadTimeDays !== undefined) updateData.leadTimeDays = dto.leadTimeDays;
     if (dto.status !== undefined) updateData.status = dto.status;
@@ -228,8 +202,7 @@ export class SupplierListingsService {
     const rows: ListingRow[] = listings.map((listing) => ({
       item_id: listing.itemId,
       item_name: listing.item.name,
-      min_price: listing.minPrice,
-      max_price: listing.maxPrice,
+      sell_price: listing.sellPrice,
       stock: listing.stock,
     }));
 
@@ -270,14 +243,6 @@ export class SupplierListingsService {
           continue;
         }
 
-        // Validate prices
-        if (row.min_price > row.max_price) {
-          results.errors.push(
-            `Invalid prices for ${row.item_name}: minPrice > maxPrice`
-          );
-          continue;
-        }
-
         // Upsert listing
         const existing = await this.prisma.supplierListing.findUnique({
           where: {
@@ -292,8 +257,7 @@ export class SupplierListingsService {
           await this.prisma.supplierListing.update({
             where: { id: existing.id },
             data: {
-              minPrice: row.min_price,
-              maxPrice: row.max_price,
+              sellPrice: row.sell_price,
               stock: row.stock,
             },
           });
@@ -303,8 +267,7 @@ export class SupplierListingsService {
             data: {
               itemId: row.item_id,
               supplierId: user.traderProfile.id,
-              minPrice: row.min_price,
-              maxPrice: row.max_price,
+              sellPrice: row.sell_price,
               stock: row.stock,
               leadTimeDays: 0, // Default, can be updated later
               status: "ACTIVE",

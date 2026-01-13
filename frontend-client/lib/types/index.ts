@@ -347,8 +347,6 @@ export interface ProductFilters {
   search?: string;
   categoryId?: string;
   traderId?: string;
-  minPrice?: number;
-  maxPrice?: number;
   sortBy?: string;
   sortOrder?: "asc" | "desc";
   isFeatured?: boolean;

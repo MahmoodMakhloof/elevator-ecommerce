@@ -12,9 +12,7 @@ export interface StockSummaryItem {
   minStock: number;
   totalStock: number;
   availableStock: number; // totalStock - reservedStock
-  averageMinPrice: number;
-  averageMaxPrice: number;
-  averageMargin: number; // percentage
+  averageSellPrice: number;
   traderCount: number;
   status: 'EMPTY' | 'LOW' | 'OK';
 }
@@ -78,30 +76,16 @@ export class StockService {
       );
       const availableStock = totalStock - totalReservedStock;
 
-      // Calculate average prices
+      // Calculate average sell price
       const prices = activeListings
-        .filter((l) => l.minPrice > 0 && l.maxPrice > 0)
-        .map((l) => ({
-          minPrice: l.minPrice,
-          maxPrice: l.maxPrice,
-        }));
+        .filter((l) => l.sellPrice > 0)
+        .map((l) => l.sellPrice);
 
-      let averageMinPrice = 0;
-      let averageMaxPrice = 0;
-      let averageMargin = 0;
+      let averageSellPrice = 0;
 
       if (prices.length > 0) {
-        averageMinPrice =
-          prices.reduce((sum, p) => sum + p.minPrice, 0) / prices.length;
-        averageMaxPrice =
-          prices.reduce((sum, p) => sum + p.maxPrice, 0) / prices.length;
-
-        // Calculate margin as percentage: ((maxPrice - minPrice) / minPrice) * 100
-        const margins = prices.map(
-          (p) => ((p.maxPrice - p.minPrice) / p.minPrice) * 100,
-        );
-        averageMargin =
-          margins.reduce((sum, m) => sum + m, 0) / margins.length;
+        averageSellPrice =
+          prices.reduce((sum, p) => sum + p, 0) / prices.length;
       }
 
       // Determine status
@@ -125,9 +109,7 @@ export class StockService {
         minStock: item.minStock,
         totalStock,
         availableStock,
-        averageMinPrice: Math.round(averageMinPrice * 100) / 100,
-        averageMaxPrice: Math.round(averageMaxPrice * 100) / 100,
-        averageMargin: Math.round(averageMargin * 100) / 100,
+        averageSellPrice: Math.round(averageSellPrice * 100) / 100,
         traderCount: activeListings.length,
         status,
       };

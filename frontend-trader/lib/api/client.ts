@@ -96,8 +96,6 @@ class ApiClient {
     search?: string;
     categoryId?: string;
     traderId?: string;
-    minPrice?: number;
-    maxPrice?: number;
     sortBy?: string;
     sortOrder?: "asc" | "desc";
     isFeatured?: boolean;
@@ -342,8 +340,7 @@ class ApiClient {
 
   async createListing(data: {
     itemId: string;
-    minPrice: number;
-    maxPrice: number;
+    sellPrice: number;
     stock: number;
     leadTimeDays: number;
     status?: string;
@@ -355,8 +352,7 @@ class ApiClient {
   async updateListing(
     id: string,
     data: {
-      minPrice?: number;
-      maxPrice?: number;
+      sellPrice?: number;
       stock?: number;
       leadTimeDays?: number;
       status?: string;

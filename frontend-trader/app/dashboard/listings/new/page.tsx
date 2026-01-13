@@ -29,8 +29,7 @@ export default function NewListingPage() {
 
   const [formData, setFormData] = useState({
     itemId: "",
-    minPrice: "",
-    maxPrice: "",
+    sellPrice: "",
     stock: "",
     leadTimeDays: "",
     status: "ACTIVE" as "ACTIVE" | "INACTIVE",
@@ -62,17 +61,11 @@ export default function NewListingPage() {
       return;
     }
 
-    if (parseFloat(formData.minPrice) > parseFloat(formData.maxPrice)) {
-      toast.error("Min price must be less than or equal to max price");
-      return;
-    }
-
     setLoading(true);
     try {
       await apiClient.createListing({
         itemId: formData.itemId,
-        minPrice: parseFloat(formData.minPrice),
-        maxPrice: parseFloat(formData.maxPrice),
+        sellPrice: parseFloat(formData.sellPrice),
         stock: parseInt(formData.stock, 10),
         leadTimeDays: parseInt(formData.leadTimeDays, 10),
         status: formData.status,
@@ -130,43 +123,23 @@ export default function NewListingPage() {
             <CardTitle>Pricing & Stock</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
-            <div className="grid gap-4 md:grid-cols-2">
-              <div className="space-y-2">
-                <Label htmlFor="minPrice">Min Price (EGP) *</Label>
-                <Input
-                  id="minPrice"
-                  type="number"
-                  step="0.01"
-                  min="0"
-                  value={formData.minPrice}
-                  onChange={(e) =>
-                    setFormData({ ...formData, minPrice: e.target.value })
-                  }
-                  placeholder="1000"
-                  required
-                />
-                <p className="text-xs text-muted-foreground">
-                  Hidden from clients
-                </p>
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="maxPrice">Max Price (EGP) *</Label>
-                <Input
-                  id="maxPrice"
-                  type="number"
-                  step="0.01"
-                  min="0"
-                  value={formData.maxPrice}
-                  onChange={(e) =>
-                    setFormData({ ...formData, maxPrice: e.target.value })
-                  }
-                  placeholder="1500"
-                  required
-                />
-                <p className="text-xs text-muted-foreground">
-                  Hidden from clients
-                </p>
-              </div>
+            <div className="space-y-2">
+              <Label htmlFor="sellPrice">Sell Price (EGP) *</Label>
+              <Input
+                id="sellPrice"
+                type="number"
+                step="0.01"
+                min="0"
+                value={formData.sellPrice}
+                onChange={(e) =>
+                  setFormData({ ...formData, sellPrice: e.target.value })
+                }
+                placeholder="1000"
+                required
+              />
+              <p className="text-xs text-muted-foreground">
+                Price you sell to the platform
+              </p>
             </div>
 
             <div className="grid gap-4 md:grid-cols-2">

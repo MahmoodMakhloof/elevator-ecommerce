@@ -29,8 +29,7 @@ export default function EditListingPage() {
   const [listing, setListing] = useState<SupplierListing | null>(null);
 
   const [formData, setFormData] = useState({
-    minPrice: "",
-    maxPrice: "",
+    sellPrice: "",
     stock: "",
     leadTimeDays: "",
     status: "ACTIVE" as "ACTIVE" | "INACTIVE",
@@ -46,8 +45,7 @@ export default function EditListingPage() {
       const data = await apiClient.getListing(listingId);
       setListing(data);
       setFormData({
-        minPrice: data.minPrice.toString(),
-        maxPrice: data.maxPrice.toString(),
+        sellPrice: data.sellPrice.toString(),
         stock: data.stock.toString(),
         leadTimeDays: data.leadTimeDays.toString(),
         status: data.status,
@@ -64,16 +62,10 @@ export default function EditListingPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    if (parseFloat(formData.minPrice) > parseFloat(formData.maxPrice)) {
-      toast.error("Min price must be less than or equal to max price");
-      return;
-    }
-
     setSaving(true);
     try {
       await apiClient.updateListing(listingId, {
-        minPrice: parseFloat(formData.minPrice),
-        maxPrice: parseFloat(formData.maxPrice),
+        sellPrice: parseFloat(formData.sellPrice),
         stock: parseInt(formData.stock, 10),
         leadTimeDays: parseInt(formData.leadTimeDays, 10),
         status: formData.status,
@@ -147,41 +139,22 @@ export default function EditListingPage() {
             <CardTitle>Pricing & Stock</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
-            <div className="grid gap-4 md:grid-cols-2">
-              <div className="space-y-2">
-                <Label htmlFor="minPrice">Min Price (EGP) *</Label>
-                <Input
-                  id="minPrice"
-                  type="number"
-                  step="0.01"
-                  min="0"
-                  value={formData.minPrice}
-                  onChange={(e) =>
-                    setFormData({ ...formData, minPrice: e.target.value })
-                  }
-                  required
-                />
-                <p className="text-xs text-muted-foreground">
-                  Hidden from clients
-                </p>
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="maxPrice">Max Price (EGP) *</Label>
-                <Input
-                  id="maxPrice"
-                  type="number"
-                  step="0.01"
-                  min="0"
-                  value={formData.maxPrice}
-                  onChange={(e) =>
-                    setFormData({ ...formData, maxPrice: e.target.value })
-                  }
-                  required
-                />
-                <p className="text-xs text-muted-foreground">
-                  Hidden from clients
-                </p>
-              </div>
+            <div className="space-y-2">
+              <Label htmlFor="sellPrice">Sell Price (EGP) *</Label>
+              <Input
+                id="sellPrice"
+                type="number"
+                step="0.01"
+                min="0"
+                value={formData.sellPrice}
+                onChange={(e) =>
+                  setFormData({ ...formData, sellPrice: e.target.value })
+                }
+                required
+              />
+              <p className="text-xs text-muted-foreground">
+                Price you sell to the platform
+              </p>
             </div>
 
             <div className="grid gap-4 md:grid-cols-2">

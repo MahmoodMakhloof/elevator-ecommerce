@@ -13,12 +13,7 @@ export class BulkUpdateListingDto {
   @ApiProperty({ example: 1000 })
   @IsNumber()
   @Min(0)
-  minPrice: number;
-
-  @ApiProperty({ example: 1500 })
-  @IsNumber()
-  @Min(0)
-  maxPrice: number;
+  sellPrice: number;
 
   @ApiProperty({ example: 50 })
   @IsNumber()

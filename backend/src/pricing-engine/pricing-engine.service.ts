@@ -6,8 +6,7 @@ export interface PricingContext {
   clientId?: string;
   supplierListings: Array<{
     supplierId: string;
-    minPrice: number;
-    maxPrice: number;
+    sellPrice: number;
     stock: number;
     leadTimeDays: number;
   }>;
@@ -67,13 +66,13 @@ export class PricingEngineService {
     );
 
     if (availableListings.length === 0) {
-      // No stock available - use average of max prices as fallback
-      const avgMaxPrice =
-        context.supplierListings.reduce((sum, l) => sum + l.maxPrice, 0) /
+      // No stock available - use average of sell prices as fallback
+      const avgSellPrice =
+        context.supplierListings.reduce((sum, l) => sum + l.sellPrice, 0) /
         context.supplierListings.length;
 
       return {
-        finalPrice: avgMaxPrice,
+        finalPrice: avgSellPrice,
         stockAvailability: {
           totalStock: 0,
           lowestLeadTime: 999,
@@ -89,12 +88,12 @@ export class PricingEngineService {
 
     // Calculate commission: min(supplier_price * rate, max_cap)
     const commission = Math.min(
-      bestSupplier.minPrice * commissionConfig.rate,
+      bestSupplier.sellPrice * commissionConfig.rate,
       commissionConfig.maxCap
     );
 
     // Final price = supplier base price + commission
-    const finalPrice = bestSupplier.minPrice + commission;
+    const finalPrice = bestSupplier.sellPrice + commission;
 
     // Admin margin is the commission
     const adminMargin = commission;
@@ -108,7 +107,7 @@ export class PricingEngineService {
     return {
       finalPrice: Math.round(finalPrice), // Round to integer (whole number)
       selectedSupplierId: bestSupplier.supplierId,
-      internalSupplierPrice: bestSupplier.minPrice,
+      internalSupplierPrice: bestSupplier.sellPrice,
       adminMargin: Math.round(adminMargin), // Round to integer
       commission: Math.round(commission), // Round to integer
       commissionRate: commissionConfig.rate,
@@ -121,7 +120,7 @@ export class PricingEngineService {
 
   /**
    * Select best supplier based on:
-   * - Lowest min_price
+   * - Lowest sell_price
    * - Highest stock
    * - Best lead_time
    * - Optional preferred_score
@@ -129,8 +128,7 @@ export class PricingEngineService {
   private selectBestSupplier(
     listings: Array<{
       supplierId: string;
-      minPrice: number;
-      maxPrice: number;
+      sellPrice: number;
       stock: number;
       leadTimeDays: number;
     }>,
@@ -141,7 +139,7 @@ export class PricingEngineService {
       // Normalize scores (higher is better)
       const priceScore =
         100 -
-        (listing.minPrice / Math.max(...listings.map((l) => l.minPrice))) * 100;
+        (listing.sellPrice / Math.max(...listings.map((l) => l.sellPrice))) * 100;
       const stockScore =
         (listing.stock / Math.max(...listings.map((l) => l.stock))) * 100;
       const leadTimeScore =
@@ -210,8 +208,7 @@ export class PricingEngineService {
       clientId,
       supplierListings: listings.map((l) => ({
         supplierId: l.supplierId,
-        minPrice: l.minPrice,
-        maxPrice: l.maxPrice,
+        sellPrice: l.sellPrice,
         stock: l.stock,
         leadTimeDays: l.leadTimeDays,
       })),

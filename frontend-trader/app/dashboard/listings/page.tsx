@@ -269,14 +269,10 @@ export default function ListingsPage() {
                       )}
                     </div>
 
-                    <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
+                    <div className="grid grid-cols-2 md:grid-cols-3 gap-4 text-sm">
                       <div>
-                        <p className="text-muted-foreground">Min Price</p>
-                        <p className="font-semibold">{listing.minPrice} EGP</p>
-                      </div>
-                      <div>
-                        <p className="text-muted-foreground">Max Price</p>
-                        <p className="font-semibold">{listing.maxPrice} EGP</p>
+                        <p className="text-muted-foreground">Sell Price</p>
+                        <p className="font-semibold">{listing.sellPrice} EGP</p>
                       </div>
                       <div>
                         <p className="text-muted-foreground">Stock</p>

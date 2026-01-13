@@ -266,8 +266,6 @@ export interface ProductFilters {
   search?: string;
   categoryId?: string;
   traderId?: string;
-  minPrice?: number;
-  maxPrice?: number;
   sortBy?: string;
   sortOrder?: "asc" | "desc";
   isFeatured?: boolean;
@@ -303,9 +301,7 @@ export interface StockSummaryItem {
   minStock: number;
   totalStock: number;
   availableStock: number;
-  averageMinPrice: number;
-  averageMaxPrice: number;
-  averageMargin: number;
+  averageSellPrice: number;
   traderCount: number;
   status: 'EMPTY' | 'LOW' | 'OK';
 }

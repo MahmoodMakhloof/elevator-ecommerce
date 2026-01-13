@@ -130,7 +130,7 @@ export default function StockPage() {
     const emptyStock = stockData.filter((item) => item.status === "EMPTY").length;
     const lowStock = stockData.filter((item) => item.status === "LOW").length;
     const totalStockValue = stockData.reduce(
-      (sum, item) => sum + item.totalStock * item.averageMaxPrice,
+      (sum, item) => sum + item.totalStock * item.averageSellPrice,
       0
     );
 
@@ -176,9 +176,7 @@ export default function StockPage() {
       "Total Stock",
       "Available Stock",
       "Min Stock",
-      "Average Min Price",
-      "Average Max Price",
-      "Average Margin %",
+      "Average Sell Price",
       "Traders Count",
       "Status",
     ];
@@ -190,9 +188,7 @@ export default function StockPage() {
       item.totalStock.toString(),
       item.availableStock.toString(),
       item.minStock.toString(),
-      item.averageMinPrice.toString(),
-      item.averageMaxPrice.toString(),
-      item.averageMargin.toFixed(2),
+      item.averageSellPrice.toString(),
       item.traderCount.toString(),
       item.status,
     ]);
@@ -463,9 +459,7 @@ export default function StockPage() {
                   <TableHead className="text-center min-w-[100px]">Total Stock</TableHead>
                   <TableHead className="text-center min-w-[100px]">Available</TableHead>
                   <TableHead className="text-center min-w-[120px]">Min Stock</TableHead>
-                  <TableHead className="text-right min-w-[130px]">Avg Min Price</TableHead>
-                  <TableHead className="text-right min-w-[130px]">Avg Max Price</TableHead>
-                  <TableHead className="text-right min-w-[120px]">Margin %</TableHead>
+                  <TableHead className="text-right min-w-[130px]">Avg Sell Price</TableHead>
                   <TableHead className="text-center min-w-[100px]">Traders</TableHead>
                   <TableHead className="text-center min-w-[120px]">Status</TableHead>
                 </TableRow>
@@ -473,7 +467,7 @@ export default function StockPage() {
               <TableBody>
                 {stockData.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={9} className="text-center py-16">
+                    <TableCell colSpan={7} className="text-center py-16">
                       <div className="flex flex-col items-center gap-4">
                         <div className="p-4 rounded-full bg-muted">
                           <Package className="h-12 w-12 text-muted-foreground/50" />
@@ -591,23 +585,9 @@ export default function StockPage() {
                           )}
                         </TableCell>
                         <TableCell className="text-right font-mono">
-                          {item.averageMinPrice > 0
-                            ? formatCurrency(item.averageMinPrice)
+                          {item.averageSellPrice > 0
+                            ? formatCurrency(item.averageSellPrice)
                             : "-"}
-                        </TableCell>
-                        <TableCell className="text-right font-mono">
-                          {item.averageMaxPrice > 0
-                            ? formatCurrency(item.averageMaxPrice)
-                            : "-"}
-                        </TableCell>
-                        <TableCell className="text-right">
-                          {item.averageMargin > 0 ? (
-                            <span className="text-green-600 font-semibold">
-                              {item.averageMargin.toFixed(1)}%
-                            </span>
-                          ) : (
-                            "-"
-                          )}
                         </TableCell>
                         <TableCell className="text-center">
                           <div className="flex items-center justify-center gap-1">

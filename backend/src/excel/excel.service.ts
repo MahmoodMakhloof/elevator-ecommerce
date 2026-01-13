@@ -4,8 +4,7 @@ import * as XLSX from 'xlsx';
 export interface ListingRow {
   item_id: string;
   item_name: string;
-  min_price: number;
-  max_price: number;
+  sell_price: number;
   stock: number;
 }
 
@@ -19,8 +18,7 @@ export class ExcelService {
     const worksheetData = listings.map((listing) => ({
       'Item ID': listing.item_id,
       'Item Name': listing.item_name,
-      'Min Price': listing.min_price,
-      'Max Price': listing.max_price,
+      'Sell Price': listing.sell_price,
       Stock: listing.stock,
     }));
 
@@ -32,8 +30,7 @@ export class ExcelService {
     worksheet['!cols'] = [
       { wch: 40 }, // Item ID
       { wch: 30 }, // Item Name
-      { wch: 12 }, // Min Price
-      { wch: 12 }, // Max Price
+      { wch: 12 }, // Sell Price
       { wch: 10 }, // Stock
     ];
 
@@ -56,7 +53,7 @@ export class ExcelService {
 
       // Convert to JSON
       const rawData = XLSX.utils.sheet_to_json(worksheet, {
-        header: ['item_id', 'item_name', 'min_price', 'max_price', 'stock'],
+        header: ['item_id', 'item_name', 'sell_price', 'stock'],
         range: 1, // Skip header row
       }) as any[];
 
@@ -66,16 +63,14 @@ export class ExcelService {
         .map((row) => ({
           item_id: String(row.item_id || '').trim(),
           item_name: String(row.item_name || '').trim(),
-          min_price: parseFloat(row.min_price) || 0,
-          max_price: parseFloat(row.max_price) || 0,
+          sell_price: parseFloat(row.sell_price) || 0,
           stock: parseInt(row.stock, 10) || 0,
         }))
         .filter(
           (row) =>
             row.item_id &&
             row.item_name &&
-            !isNaN(row.min_price) &&
-            !isNaN(row.max_price) &&
+            !isNaN(row.sell_price) &&
             !isNaN(row.stock),
         );
 

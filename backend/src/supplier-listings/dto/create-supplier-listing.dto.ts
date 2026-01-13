@@ -14,15 +14,10 @@ export class CreateSupplierListingDto {
   @IsString()
   itemId: string;
 
-  @ApiProperty({ example: 1000, description: 'Minimum price (hidden from clients)' })
+  @ApiProperty({ example: 1000, description: 'Sell price (price supplier sells to platform)' })
   @IsNumber()
   @Min(0)
-  minPrice: number;
-
-  @ApiProperty({ example: 1500, description: 'Maximum price (hidden from clients)' })
-  @IsNumber()
-  @Min(0)
-  maxPrice: number;
+  sellPrice: number;
 
   @ApiProperty({ example: 50, default: 0 })
   @IsNumber()

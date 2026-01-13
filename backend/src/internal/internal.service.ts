@@ -52,8 +52,7 @@ export class InternalService {
       supplierListings: item.supplierListings.map((listing) => ({
         supplierId: listing.supplierId,
         supplierName: listing.supplier.companyName,
-        minPrice: listing.minPrice,
-        maxPrice: listing.maxPrice,
+        sellPrice: listing.sellPrice,
         stock: listing.stock,
         leadTimeDays: listing.leadTimeDays,
         status: listing.status,
