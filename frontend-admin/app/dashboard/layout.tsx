@@ -102,12 +102,6 @@ const navigation = [
     ],
   },
   {
-    name: "Ledger",
-    href: "/dashboard/ledger",
-    icon: BookOpen,
-    key: "ledger",
-  },
-  {
     name: "Financial",
     href: "/dashboard/financial/traders",
     icon: CreditCard,

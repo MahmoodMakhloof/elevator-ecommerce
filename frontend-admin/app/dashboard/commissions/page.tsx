@@ -29,7 +29,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { formatCurrency } from "@/lib/utils";
-import { Loader2, Search, Filter, TrendingUp, FileText } from "lucide-react";
+import { Loader2, Search, Filter, TrendingUp, FileText, RefreshCw } from "lucide-react";
 import { toast } from "react-hot-toast";
 import { TraderProfile } from "@/lib/types";
 import Link from "next/link";
@@ -38,27 +38,30 @@ interface CommissionRecord {
   id: string;
   subOrderId: string;
   traderId: string;
-  orderId: string;
-  commissionRate: number;
-  baseAmount: number;
-  commissionAmount: number;
+  orderId?: string;
+  supplierPrice: number; // Price supplier sells to platform
+  sellingPrice: number; // Price sold to customer
+  margin: number; // Platform commission/margin
   status: "ACCRUED" | "INVOICED" | "PAID" | "WAIVED";
   invoiceId?: string;
   accruedAt: string;
-  invoicedAt?: string;
-  paidAt?: string;
+  invoicedAt?: string | null;
+  paidAt?: string | null;
   subOrder?: {
     id: string;
     orderId: string;
     total: number;
+    deliveredAt?: string | null;
   };
   trader?: {
     id: string;
-    companyName: string;
+    companyName: string | null;
+    companySlug?: string | null;
   };
   invoice?: {
     id: string;
     invoiceNumber: string;
+    status?: string;
   };
 }
 
@@ -173,6 +176,19 @@ export default function CommissionsPage() {
           </p>
         </div>
         <div className="flex gap-2">
+          <Button 
+            variant="outline" 
+            className="gap-2"
+            onClick={loadCommissionRecords}
+            disabled={loading}
+          >
+            {loading ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <RefreshCw className="h-4 w-4" />
+            )}
+            Refresh
+          </Button>
           <Link href="/dashboard/commissions/ledger">
             <Button variant="outline" className="gap-2">
               <TrendingUp className="h-4 w-4" />
@@ -264,7 +280,7 @@ export default function CommissionsPage() {
                       <TableHead>Date</TableHead>
                       <TableHead>Trader</TableHead>
                       <TableHead>SubOrder</TableHead>
-                      <TableHead>Base Amount</TableHead>
+                      <TableHead>Selling Price</TableHead>
                       <TableHead>Rate</TableHead>
                       <TableHead>Commission</TableHead>
                       <TableHead>Status</TableHead>
@@ -301,13 +317,15 @@ export default function CommissionsPage() {
                           </div>
                         </TableCell>
                         <TableCell>
-                          {formatCurrency(record.baseAmount)}
+                          {formatCurrency(record.sellingPrice)}
                         </TableCell>
                         <TableCell>
-                          {record.commissionRate}%
+                          {record.sellingPrice > 0 
+                            ? ((record.margin / record.sellingPrice) * 100).toFixed(2)
+                            : "0.00"}%
                         </TableCell>
                         <TableCell className="font-semibold">
-                          {formatCurrency(record.commissionAmount)}
+                          {formatCurrency(record.margin)}
                         </TableCell>
                         <TableCell>
                           {getStatusBadge(record.status)}
