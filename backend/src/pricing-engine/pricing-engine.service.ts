@@ -37,17 +37,45 @@ export class PricingEngineService {
   private async getCommissionConfig(): Promise<{
     rate: number;
     maxCap: number;
+    minimumMarginRate: number;
   }> {
-    const rateConfig = await this.prisma.systemSetting.findUnique({
-      where: { key: "commission_rate" },
-    });
-    const capConfig = await this.prisma.systemSetting.findUnique({
-      where: { key: "commission_max_cap_egp" },
-    });
+    const [rateConfig, capConfig, marginConfig] = await Promise.all([
+      this.prisma.systemSetting.findUnique({
+        where: { key: "commission_rate" },
+      }),
+      this.prisma.systemSetting.findUnique({
+        where: { key: "commission_max_cap_egp" },
+      }),
+      this.prisma.systemSetting.findUnique({
+        where: { key: "minimum_margin_rate" },
+      }),
+    ]);
+
+    // If minimum_margin_rate doesn't exist, create it with default value
+    let minimumMarginRateValue = 0.01; // Default 1%
+    if (!marginConfig) {
+      try {
+        await this.prisma.systemSetting.create({
+          data: {
+            key: "minimum_margin_rate",
+            value: "0.01",
+            category: "pricing",
+            label: "Minimum Margin Rate (%)",
+            description: "Minimum margin rate to ensure selling price is always greater than supplier price (e.g., 0.01 for 1%)",
+          },
+        });
+        console.log("[PRICING] Created minimum_margin_rate setting with default value 0.01 (1%)");
+      } catch (error) {
+        console.warn("[PRICING] Failed to create minimum_margin_rate setting, using default:", error);
+      }
+    } else {
+      minimumMarginRateValue = parseFloat(marginConfig.value);
+    }
 
     return {
       rate: rateConfig ? parseFloat(rateConfig.value) : 0.03, // Default 3%
       maxCap: capConfig ? parseFloat(capConfig.value) : 1000, // Default 1000 EGP
+      minimumMarginRate: minimumMarginRateValue,
     };
   }
 
@@ -83,6 +111,11 @@ export class PricingEngineService {
     // Select best supplier based on multiple factors
     const bestSupplier = this.selectBestSupplier(availableListings, context);
 
+    // Find the maximum supplier price from all available listings
+    const maxSupplierPrice = Math.max(
+      ...availableListings.map((l) => l.supplierPrice)
+    );
+
     // Get commission configuration
     const commissionConfig = await this.getCommissionConfig();
 
@@ -92,11 +125,52 @@ export class PricingEngineService {
       commissionConfig.maxCap
     );
 
-    // Final price = supplier base price + commission
-    const finalPrice = bestSupplier.supplierPrice + commission;
+    // Initial price = supplier base price + commission
+    const initialPrice = bestSupplier.supplierPrice + commission;
 
-    // Admin margin is the commission
-    const adminMargin = commission;
+    // Calculate minimum required price to ensure profit (based on selected supplier)
+    const minimumRequiredPrice = bestSupplier.supplierPrice * (1 + commissionConfig.minimumMarginRate);
+
+    // Calculate minimum price based on maximum supplier price (using minimumMarginRate from settings)
+    // This ensures the final price is always at least (minimumMarginRate)% above the most expensive supplier
+    const minimumPriceAboveMax = maxSupplierPrice * (1 + commissionConfig.minimumMarginRate);
+
+    // Final price = max(initialPrice, minimumRequiredPrice, minimumPriceAboveMax) to guarantee profit
+    // This ensures: 1) profit margin on selected supplier, 2) price is always above the most expensive supplier
+    const finalPrice = Math.max(initialPrice, minimumRequiredPrice, minimumPriceAboveMax);
+
+    // Admin margin is the difference between final price and supplier price
+    const adminMargin = finalPrice - bestSupplier.supplierPrice;
+
+    // Log pricing calculation for debugging
+    if (finalPrice > initialPrice) {
+      const appliedRule = finalPrice === minimumPriceAboveMax 
+        ? "max supplier price rule (0.1% above)"
+        : finalPrice === minimumRequiredPrice
+        ? "minimum margin rate"
+        : "both rules";
+      
+      console.log(
+        `[PRICING] Price adjustment applied for item ${context.itemId}: ` +
+        `Selected Supplier: ${bestSupplier.supplierPrice}, Max Supplier: ${maxSupplierPrice}, ` +
+        `Initial: ${initialPrice}, Final: ${finalPrice}, Rule: ${appliedRule}`
+      );
+    }
+
+    // Safety check: warn if final price is still less than max supplier price (should never happen)
+    if (finalPrice < maxSupplierPrice) {
+      console.error(
+        `[PRICING] ERROR: Final price (${finalPrice}) is less than max supplier price (${maxSupplierPrice}) for item ${context.itemId}. ` +
+        `Initial: ${initialPrice}, Minimum Required: ${minimumRequiredPrice}, Minimum Above Max: ${minimumPriceAboveMax}`
+      );
+    }
+    
+    // Additional check: warn if final price is less than selected supplier price
+    if (finalPrice < bestSupplier.supplierPrice) {
+      console.error(
+        `[PRICING] ERROR: Final price (${finalPrice}) is less than selected supplier price (${bestSupplier.supplierPrice}) for item ${context.itemId}.`
+      );
+    }
 
     // Calculate stock availability
     const totalStock = availableListings.reduce((sum, l) => sum + l.stock, 0);
@@ -179,9 +253,6 @@ export class PricingEngineService {
         itemId,
         status: "ACTIVE",
       },
-      include: {
-        supplier: true,
-      },
     });
 
     if (listings.length === 0) {
@@ -208,7 +279,7 @@ export class PricingEngineService {
       clientId,
       supplierListings: listings.map((l) => ({
         supplierId: l.supplierId,
-        supplierPrice: l.supplierPrice,
+        supplierPrice: (l as any).supplierPrice,
         stock: l.stock,
         leadTimeDays: l.leadTimeDays,
       })),

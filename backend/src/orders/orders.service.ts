@@ -86,13 +86,17 @@ export class OrdersService {
       totalInternalSupplierPrice +=
         (chosen.internalSupplierPrice || 0) * item.quantity;
 
+      // Calculate adminMargin correctly: finalPrice - internalSupplierPrice
+      // This ensures consistency even if pricing.adminMargin doesn't match
+      const calculatedAdminMargin = pricing.finalPrice - chosen.internalSupplierPrice;
+      
       orderItemsData.push({
         itemId: item.itemId,
         quantity: item.quantity,
         price: pricing.finalPrice,
         subtotal,
         internalSupplierPrice: chosen.internalSupplierPrice,
-        adminMargin: pricing.adminMargin,
+        adminMargin: calculatedAdminMargin > 0 ? calculatedAdminMargin : pricing.adminMargin,
       });
     }
 

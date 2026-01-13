@@ -139,6 +139,7 @@ class ApiClient {
   async updateAdminPricingSettings(data: {
     commissionRate?: number;
     commissionMaxCap?: number;
+    minimumMarginRate?: number;
   }) {
     const response = await this.client.patch("/admin/settings/pricing", data);
     return response.data;

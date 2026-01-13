@@ -1,10 +1,11 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
 import {
   Select,
   SelectContent,
@@ -38,19 +39,24 @@ import {
   MapPin,
   Home,
   StickyNote,
+  AlertTriangle,
+  Calendar,
+  ChevronRight,
 } from "lucide-react";
 import Link from "next/link";
+import { cn } from "@/lib/utils";
 
+// --- Configuration Maps ---
 const statusColors: Record<string, string> = {
   PENDING_PAYMENT: "bg-yellow-500",
   CONFIRMED: "bg-blue-500",
   ASSIGNED: "bg-orange-500",
-  ACCEPTED: "bg-green-500", // DEPRECATED: kept for backward compatibility
+  ACCEPTED: "bg-green-500",
   SHIPPED: "bg-purple-500",
   DELIVERED: "bg-indigo-500",
   DELIVERY_FAILED: "bg-red-600",
   RE_SCHEDULED: "bg-yellow-600",
-  CASH_RECEIVED: "bg-green-600", // DEPRECATED: kept for backward compatibility
+  CASH_RECEIVED: "bg-green-600",
   REJECTED: "bg-red-500",
   CANCELLED: "bg-gray-500",
 };
@@ -59,21 +65,24 @@ const statusLabels: Record<string, string> = {
   PENDING_PAYMENT: "في انتظار الدفع",
   CONFIRMED: "مؤكد",
   ASSIGNED: "مُسند",
-  ACCEPTED: "مقبول", // DEPRECATED: kept for backward compatibility
+  ACCEPTED: "مقبول",
   SHIPPED: "تم الشحن",
   DELIVERED: "تم التوصيل",
   DELIVERY_FAILED: "فشل التسليم",
   RE_SCHEDULED: "إعادة جدولة",
-  CASH_RECEIVED: "تم استلام النقدية", // DEPRECATED: kept for backward compatibility
+  CASH_RECEIVED: "تم استلام النقدية",
   REJECTED: "مرفوض",
   CANCELLED: "ملغي",
 };
 
 const nextStatusOptions: Record<string, string[]> = {
-  ASSIGNED: ["SHIPPED"], // Forced assignment - can directly ship
-  ACCEPTED: ["SHIPPED"], // DEPRECATED: kept for backward compatibility
-  SHIPPED: ["DELIVERED"], // Can also report delivery failure via separate button
+  ASSIGNED: ["SHIPPED"],
+  ACCEPTED: ["SHIPPED"],
+  SHIPPED: ["DELIVERED"],
 };
+
+// Visual Stepper Order
+const orderSteps = ["CONFIRMED", "ASSIGNED", "SHIPPED", "DELIVERED"];
 
 export default function SubOrderDetailsPage() {
   const params = useParams();
@@ -97,7 +106,7 @@ export default function SubOrderDetailsPage() {
       setSelectedStatus(data.status);
     } catch (error: any) {
       console.error("Error fetching SubOrder:", error);
-      toast.error("فشل تحميل SubOrder");
+      toast.error("فشل تحميل تفاصيل الطلب");
       router.push("/dashboard/supplier-orders/accepted");
     } finally {
       setLoading(false);
@@ -110,20 +119,41 @@ export default function SubOrderDetailsPage() {
     }
   }, [params.id]);
 
-  const handleStatusUpdate = async (newStatus: string) => {
-    if (!subOrder) return;
+  // --- Calculations (Memoized) ---
+  const orderFinancials = useMemo(() => {
+    if (!subOrder?.subOrderItems) return { totalSupplier: 0, totalMargin: 0, totalFinal: 0 };
 
+    return subOrder.subOrderItems.reduce(
+      (acc: any, soi: any) => {
+        const quantity = soi.orderItem?.quantity || 0;
+        const unitPrice = soi.orderItem?.price || 0;
+        const unitSupplierPrice = soi.orderItem?.internalSupplierPrice || 0;
+        
+        // Logic: Margin = Sell Price - Supplier Price. Fallback to DB stored margin if logic fails.
+        let unitMargin = unitPrice - unitSupplierPrice;
+        if (unitMargin <= 0) unitMargin = soi.orderItem?.adminMargin || 0;
+
+        acc.totalSupplier += unitSupplierPrice * quantity;
+        acc.totalMargin += unitMargin * quantity;
+        acc.totalFinal += unitPrice * quantity;
+        return acc;
+      },
+      { totalSupplier: 0, totalMargin: 0, totalFinal: 0 }
+    );
+  }, [subOrder]);
+
+  // --- Handlers ---
+
+  const handleStatusUpdate = async () => {
+    if (!subOrder || !selectedStatus) return;
     setUpdating(true);
     try {
-      await apiClient.updateSubOrderStatus(subOrder.id, newStatus as any);
-      toast.success(`تم تحديث حالة SubOrder إلى ${statusLabels[newStatus]}`);
+      await apiClient.updateSubOrderStatus(subOrder.id, selectedStatus as any);
+      toast.success(`تم تحديث الحالة بنجاح`);
       setShowStatusDialog(false);
       await fetchSubOrder();
     } catch (error: any) {
-      console.error("Error updating SubOrder status:", error);
-      toast.error(
-        error?.response?.data?.message || "فشل تحديث حالة SubOrder"
-      );
+      toast.error(error?.response?.data?.message || "فشل تحديث الحالة");
     } finally {
       setUpdating(false);
     }
@@ -131,24 +161,16 @@ export default function SubOrderDetailsPage() {
 
   const handleReportDeliveryFailure = async () => {
     if (!subOrder || !deliveryFailureReason) return;
-
     setUpdating(true);
     try {
-      await apiClient.reportDeliveryFailure(
-        subOrder.id,
-        deliveryFailureReason,
-        deliveryFailureNotes || undefined
-      );
-      toast.success("تم الإبلاغ عن فشل التسليم بنجاح");
+      await apiClient.reportDeliveryFailure(subOrder.id, deliveryFailureReason, deliveryFailureNotes || undefined);
+      toast.success("تم الإبلاغ عن فشل التسليم");
       setShowDeliveryFailureDialog(false);
       setDeliveryFailureReason("");
       setDeliveryFailureNotes("");
       await fetchSubOrder();
     } catch (error: any) {
-      console.error("Error reporting delivery failure:", error);
-      toast.error(
-        error?.response?.data?.message || "فشل الإبلاغ عن فشل التسليم"
-      );
+      toast.error(error?.response?.data?.message || "فشل العملية");
     } finally {
       setUpdating(false);
     }
@@ -156,24 +178,12 @@ export default function SubOrderDetailsPage() {
 
   const handlePrintOrderDetails = async () => {
     if (!subOrder) return;
-
     setGeneratingInvoice(true);
     try {
-      // Get order details HTML
-      const orderDetailsHTML = await apiClient.getSubOrderDetailsHTML(subOrder.id);
-
-      // Open in new window for printing
-      const printWindow = window.open("", "_blank");
-      if (printWindow) {
-        printWindow.document.write(orderDetailsHTML);
-        printWindow.document.close();
-        printWindow.onload = () => {
-          printWindow.print();
-        };
-      }
-    } catch (error: any) {
-      console.error("Error printing order details:", error);
-      toast.error("فشل طباعة تفاصيل الطلب");
+      const html = await apiClient.getSubOrderDetailsHTML(subOrder.id);
+      printHtml(html);
+    } catch (error) {
+      toast.error("فشل طباعة الفاتورة");
     } finally {
       setGeneratingInvoice(false);
     }
@@ -181,533 +191,415 @@ export default function SubOrderDetailsPage() {
 
   const handlePrintDeliveryNote = async () => {
     if (!subOrder) return;
-
     setGeneratingDeliveryNote(true);
     try {
-      // Try to get delivery note HTML (endpoint will auto-create if needed)
-      // If that fails, try generating first
-      let deliveryNoteHTML: string;
+      // Logic: Try generate first, then fetch HTML
       try {
-        deliveryNoteHTML = await apiClient.getSubOrderDeliveryNoteHTML(subOrder.id);
-      } catch (error: any) {
-        // If HTML endpoint fails, try generating first, then get HTML
-        try {
-          const generateResponse = await apiClient.generateSubOrderDeliveryNote(subOrder.id);
-          // If generate returns HTML, use it; otherwise fetch it
-          if (generateResponse.html) {
-            deliveryNoteHTML = generateResponse.html;
-          } else {
-            deliveryNoteHTML = await apiClient.getSubOrderDeliveryNoteHTML(subOrder.id);
-          }
-        } catch (generateError) {
-          console.error("Error generating delivery note:", generateError);
-          throw error; // Throw original error
+        const res = await apiClient.generateSubOrderDeliveryNote(subOrder.id);
+        if (res.html) printHtml(res.html);
+        else {
+            const html = await apiClient.getSubOrderDeliveryNoteHTML(subOrder.id);
+            printHtml(html);
         }
-      }
-
-      // Open in new window for printing
-      const printWindow = window.open("", "_blank");
-      if (printWindow) {
-        printWindow.document.write(deliveryNoteHTML);
-        printWindow.document.close();
-        printWindow.onload = () => {
-          printWindow.print();
-        };
+      } catch (e) {
+        // If generate fails, try direct fetch
+        const html = await apiClient.getSubOrderDeliveryNoteHTML(subOrder.id);
+        printHtml(html);
       }
     } catch (error: any) {
-      console.error("Error printing delivery note:", error);
-      const errorMessage = error?.response?.data?.message || error?.message || "فشل طباعة إذن التسليم";
-      if (errorMessage.includes("SHIPPED") || errorMessage.includes("DELIVERED")) {
-        toast.error("لا يمكن طباعة إذن التسليم إلا عندما تكون حالة الطلب: تم الشحن أو تم التوصيل");
-      } else {
-        toast.error(errorMessage);
-      }
+      const msg = error?.response?.data?.message || error?.message || "فشل طباعة إذن التسليم";
+      toast.error(msg);
     } finally {
       setGeneratingDeliveryNote(false);
     }
   };
 
+  const printHtml = (html: string) => {
+    const win = window.open("", "_blank");
+    if (win) {
+      win.document.write(html);
+      win.document.close();
+      win.onload = () => win.print();
+    }
+  };
+
+  const formatAddress = (address: any): string => {
+    if (!address) return "";
+    if (typeof address === "string") return address;
+    if (typeof address === "object") {
+      return [address.street, address.city, address.governorate, address.postalCode].filter(Boolean).join(", ");
+    }
+    return "";
+  };
+
+  // --- Render Helpers ---
+
   if (loading) {
     return (
-      <div className="flex items-center justify-center min-h-[400px]">
-        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+      <div className="flex flex-col items-center justify-center min-h-[400px] gap-4">
+        <Loader2 className="h-10 w-10 animate-spin text-primary" />
+        <p className="text-muted-foreground">جاري تحميل البيانات...</p>
       </div>
     );
   }
 
   if (!subOrder) return null;
 
-  // Check if delivery note can be printed (only for SHIPPED or DELIVERED statuses)
-  const canPrintDeliveryNote = ["SHIPPED", "DELIVERED"].includes(subOrder.status);
-
-  // Helper function to format address (handle both string and object formats)
-  const formatAddress = (address: any): string => {
-    if (!address) return "";
-    if (typeof address === "string") return address;
-    if (typeof address === "object") {
-      const parts = [
-        address.street,
-        address.city,
-        address.governorate,
-        address.postalCode,
-      ].filter(Boolean);
-      return parts.join(", ");
-    }
-    return "";
-  };
-
-  const canUpdateStatus = nextStatusOptions[subOrder.status]?.length > 0;
   const nextStatus = nextStatusOptions[subOrder.status]?.[0];
-  // Show print actions only after suborder is assigned (forced assignment)
-  const canPrintDocuments = ["ASSIGNED", "SHIPPED", "DELIVERED"].includes(subOrder.status);
+  const canUpdateStatus = !!nextStatus;
+  const currentStepIndex = orderSteps.indexOf(subOrder.status);
+  const isFailed = ["DELIVERY_FAILED", "REJECTED", "CANCELLED"].includes(subOrder.status);
 
   return (
-    <div className="space-y-6">
-      <div className="bg-gradient-to-r from-primary/5 to-primary/10 p-6 rounded-lg border border-primary/20">
-        <Button variant="outline" size="sm" asChild className="mb-4">
+    <div className="space-y-6 max-w-7xl mx-auto pb-10">
+      {/* Header Section */}
+      <div className="flex flex-col md:flex-row gap-4 md:items-center justify-between bg-white p-6 rounded-xl border shadow-sm">
+        <div>
+          <div className="flex items-center gap-2 mb-2">
+            <Button variant="ghost" size="icon" asChild className="h-8 w-8 -mr-2">
           <Link href="/dashboard/supplier-orders/accepted">
-            <ArrowLeft className="mr-2 h-4 w-4" />
-            رجوع إلى SubOrders المقبولة
+                <ArrowLeft className="h-4 w-4" />
           </Link>
         </Button>
-        <div className="flex items-center gap-3">
-          <div className="flex-1">
-            <p className="text-sm uppercase tracking-[0.3em] text-primary font-semibold">
+            <Badge variant="outline" className="text-muted-foreground">
               SubOrder #{subOrder.id.slice(0, 8)}
-            </p>
-            <h1 className="text-3xl font-bold text-gray-900">
-              طلب رقم: {subOrder.order?.orderNumber || subOrder.orderId}
+            </Badge>
+          </div>
+          <h1 className="text-2xl font-bold tracking-tight">
+            طلب رقم: <span className="text-primary">{subOrder.order?.orderNumber || subOrder.orderId}</span>
             </h1>
-            <p className="text-sm text-muted-foreground mt-1">
-              تم الإنشاء في {new Date(subOrder.createdAt).toLocaleDateString("ar-EG", {
-                year: "numeric",
-                month: "long",
-                day: "numeric",
-              })}
+          <p className="text-sm text-muted-foreground mt-1 flex items-center gap-2">
+            <Calendar className="h-3.5 w-3.5" />
+            تم الإنشاء: {new Date(subOrder.createdAt).toLocaleDateString("ar-EG")}
             </p>
           </div>
-          <Badge className={`${statusColors[subOrder.status]} text-white px-4 py-2 text-base`}>
+        
+        <div className="flex items-center gap-3">
+             <Badge className={cn("px-4 py-1.5 text-sm font-medium", statusColors[subOrder.status])}>
             {statusLabels[subOrder.status] || subOrder.status}
           </Badge>
         </div>
       </div>
 
-      <div className="grid gap-4 md:grid-cols-2">
-        <Card className="border-t-4 border-t-green-500">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <DollarSign className="h-5 w-5" />
-              التفاصيل المالية
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="space-y-3">
-              <div className="flex items-center gap-2">
-                <DollarSign className="h-4 w-4 text-muted-foreground" />
-                <div className="flex-1">
-                  <p className="text-sm font-medium">الإجمالي (Total)</p>
-                  <p className="text-xl font-bold">
-                    {new Intl.NumberFormat("ar-EG", {
-                      style: "currency",
-                      currency: "EGP",
-                    }).format(subOrder.total)}
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-2 pl-6 pt-2 border-t">
-                <div className="flex-1">
-                  <p className="text-sm font-medium text-green-600">المبلغ الإجمالي</p>
-                  <p className="text-2xl font-bold text-green-600">
-                    {new Intl.NumberFormat("ar-EG", {
-                      style: "currency",
-                      currency: "EGP",
-                    }).format(subOrder.total)}
-                  </p>
-                  <p className="text-xs text-muted-foreground mt-1">
-                    المبلغ الإجمالي للطلب
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            <div className="border-t pt-4 mt-4">
-              <p className="text-sm font-medium mb-3 text-muted-foreground">التواريخ المهمة</p>
-              <div className="space-y-3">
-                {subOrder.acceptedAt && (
-                  <div className="flex items-center gap-2 text-sm">
-                    <CheckCircle className="h-4 w-4 text-green-600" />
-                    <div className="flex-1">
-                      <span className="font-medium">تاريخ القبول:</span>
-                      <span className="text-muted-foreground mr-2">
-                        {new Date(subOrder.acceptedAt).toLocaleDateString("ar-EG", {
-                          year: "numeric",
-                          month: "short",
-                          day: "numeric",
-                          hour: "2-digit",
-                          minute: "2-digit",
-                        })}
-                      </span>
-                    </div>
-                  </div>
-                )}
-
-                {subOrder.shippedAt && (
-                  <div className="flex items-center gap-2 text-sm">
-                    <Truck className="h-4 w-4 text-blue-600" />
-                    <div className="flex-1">
-                      <span className="font-medium">تاريخ الشحن:</span>
-                      <span className="text-muted-foreground mr-2">
-                        {new Date(subOrder.shippedAt).toLocaleDateString("ar-EG", {
-                          year: "numeric",
-                          month: "short",
-                          day: "numeric",
-                          hour: "2-digit",
-                          minute: "2-digit",
-                        })}
-                      </span>
-                    </div>
-                  </div>
-                )}
-
-                {subOrder.deliveredAt && (
-                  <div className="flex items-center gap-2 text-sm">
-                    <Package className="h-4 w-4 text-purple-600" />
-                    <div className="flex-1">
-                      <span className="font-medium">تاريخ التوصيل:</span>
-                      <span className="text-muted-foreground mr-2">
-                        {new Date(subOrder.deliveredAt).toLocaleDateString("ar-EG", {
-                          year: "numeric",
-                          month: "short",
-                          day: "numeric",
-                          hour: "2-digit",
-                          minute: "2-digit",
-                        })}
-                      </span>
-                    </div>
-                  </div>
-                )}
-
-                {subOrder.cashReceivedAt && (
-                  <div className="flex items-center gap-2 text-sm">
-                    <DollarSign className="h-4 w-4 text-green-600" />
-                    <div className="flex-1">
-                      <span className="font-medium">تاريخ استلام النقدية:</span>
-                      <span className="text-muted-foreground mr-2">
-                        {new Date(subOrder.cashReceivedAt).toLocaleDateString("ar-EG", {
-                          year: "numeric",
-                          month: "short",
-                          day: "numeric",
-                          hour: "2-digit",
-                          minute: "2-digit",
-                        })}
-                      </span>
-                    </div>
-                  </div>
-                )}
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-
+      {/* Progress Stepper (Only show if not failed/cancelled) */}
+      {!isFailed && currentStepIndex !== -1 && (
         <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <User className="h-5 w-5" />
-              معلومات العميل
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            {/* Customer Name */}
-            <div className="flex items-start gap-3 p-3 bg-muted/50 rounded-lg">
-              <User className="h-5 w-5 text-primary mt-0.5" />
-              <div className="flex-1">
-                <p className="text-xs text-muted-foreground mb-1">اسم العميل</p>
-                <p className="font-medium text-base">
-                  {subOrder.order?.user?.name || "غير متوفر"}
-                </p>
-              </div>
-            </div>
-
-            {/* Phone Number */}
-            <div className="flex items-start gap-3 p-3 bg-muted/50 rounded-lg">
-              <Phone className="h-5 w-5 text-green-600 mt-0.5" />
-              <div className="flex-1">
-                <p className="text-xs text-muted-foreground mb-1">رقم الهاتف</p>
-                <p className="font-medium text-base direction-ltr text-right">
-                  {subOrder.order?.user?.phone || "غير متوفر"}
-                </p>
-                {subOrder.order?.user?.phone && (
-                  <a 
-                    href={`tel:${subOrder.order?.user?.phone}`}
-                    className="text-xs text-green-600 hover:underline mt-1 inline-block"
-                  >
-                    اتصال مباشر
-                  </a>
-                )}
-              </div>
-            </div>
-
-            {/* Email */}
-            <div className="flex items-start gap-3 p-3 bg-muted/50 rounded-lg">
-              <Mail className="h-5 w-5 text-blue-600 mt-0.5" />
-              <div className="flex-1">
-                <p className="text-xs text-muted-foreground mb-1">البريد الإلكتروني</p>
-                <p className="font-medium text-sm break-all">
-                  {subOrder.order?.user?.email || "غير متوفر"}
-                </p>
-                {subOrder.order?.user?.email && (
-                  <a 
-                    href={`mailto:${subOrder.order?.user?.email}`}
-                    className="text-xs text-blue-600 hover:underline mt-1 inline-block"
-                  >
-                    إرسال بريد إلكتروني
-                  </a>
-                )}
-              </div>
-            </div>
-
-            {/* Shipping Address */}
-            {subOrder.order?.shippingAddress && formatAddress(subOrder.order?.shippingAddress) && (
-              <div className="flex items-start gap-3 p-3 bg-muted/50 rounded-lg border-r-4 border-orange-500">
-                <MapPin className="h-5 w-5 text-orange-600 mt-0.5" />
-                <div className="flex-1">
-                  <p className="text-xs text-muted-foreground mb-1">عنوان التوصيل</p>
-                  <p className="font-medium text-sm leading-relaxed">
-                    {formatAddress(subOrder.order?.shippingAddress)}
-                  </p>
-                  <a 
-                    href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(formatAddress(subOrder.order?.shippingAddress))}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-xs text-orange-600 hover:underline mt-2 inline-flex items-center gap-1"
-                  >
-                    <MapPin className="h-3 w-3" />
-                    فتح في الخرائط
-                  </a>
-                </div>
-              </div>
-            )}
-
-            {/* Billing Address (if different) */}
-            {subOrder.order?.billingAddress && formatAddress(subOrder.order?.billingAddress) && 
-             formatAddress(subOrder.order?.billingAddress) !== formatAddress(subOrder.order?.shippingAddress) && (
-              <div className="flex items-start gap-3 p-3 bg-muted/50 rounded-lg">
-                <Home className="h-5 w-5 text-purple-600 mt-0.5" />
-                <div className="flex-1">
-                  <p className="text-xs text-muted-foreground mb-1">عنوان الفوترة</p>
-                  <p className="font-medium text-sm leading-relaxed">
-                    {formatAddress(subOrder.order?.billingAddress)}
-                  </p>
-                </div>
-              </div>
-            )}
-
-            {/* Order Notes */}
-            {subOrder.order?.notes && (
-              <div className="flex items-start gap-3 p-3 bg-yellow-50 border border-yellow-200 rounded-lg">
-                <StickyNote className="h-5 w-5 text-yellow-600 mt-0.5" />
-                <div className="flex-1">
-                  <p className="text-xs text-muted-foreground mb-1">ملاحظات العميل</p>
-                  <p className="text-sm leading-relaxed text-yellow-900">
-                    {subOrder.order?.notes}
-                  </p>
-                </div>
-              </div>
-            )}
-
-            {/* Payment Method */}
-            <div className="flex items-center justify-between p-3 bg-muted/50 rounded-lg">
-              <div className="flex items-center gap-2">
-                <DollarSign className="h-5 w-5 text-muted-foreground" />
-                <span className="text-sm text-muted-foreground">طريقة الدفع</span>
-              </div>
-              <span className="font-medium">
-                {subOrder.order?.paymentMethod === "CASH_ON_DELIVERY" ? "الدفع عند الاستلام" : "دفع إلكتروني"}
-              </span>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-
-      <Card className="border-t-4 border-t-blue-500">
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Package className="h-5 w-5" />
-            المنتجات المطلوبة
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          {subOrder.subOrderItems && subOrder.subOrderItems.length > 0 ? (
-            <div className="space-y-3">
-              {subOrder.subOrderItems.map((soi: any, index: number) => (
-                <div
-                  key={soi.id || index}
-                  className="flex items-start gap-4 p-4 bg-muted/30 rounded-lg border border-muted hover:border-primary/30 transition-colors"
-                >
-                  <div className="flex-shrink-0 w-12 h-12 bg-primary/10 rounded-lg flex items-center justify-center">
-                    <Package className="h-6 w-6 text-primary" />
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <p className="font-semibold text-base mb-1">
-                      {soi.orderItem?.item?.name ||
-                        soi.orderItem?.item?.nameAr ||
-                        "منتج غير معروف"}
-                    </p>
-                    {soi.orderItem?.item?.sku && (
-                      <p className="text-xs text-muted-foreground mb-2">
-                        رمز المنتج: {soi.orderItem?.item?.sku}
-                      </p>
-                    )}
-                    <div className="flex items-center gap-4 text-sm">
-                      <div className="flex items-center gap-1">
-                        <span className="text-muted-foreground">الكمية:</span>
-                        <span className="font-semibold text-primary">
-                          {soi.orderItem?.quantity || 0}
-                        </span>
-                      </div>
-                      <div className="flex items-center gap-1">
-                        <span className="text-muted-foreground">سعر الوحدة:</span>
-                        <span className="font-medium">
-                          {new Intl.NumberFormat("ar-EG", {
-                            style: "currency",
-                            currency: "EGP",
-                          }).format(soi.orderItem?.price || 0)}
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-                  <div className="text-right flex-shrink-0">
-                    <p className="text-xs text-muted-foreground mb-1">الإجمالي</p>
-                    <p className="text-lg font-bold text-primary">
-                      {new Intl.NumberFormat("ar-EG", {
-                        style: "currency",
-                        currency: "EGP",
-                      }).format(
-                        (soi.orderItem?.price || 0) *
-                          (soi.orderItem?.quantity || 0)
-                      )}
-                    </p>
-                  </div>
-                </div>
-              ))}
+          <CardContent className="pt-6">
+            <div className="relative flex items-center justify-between w-full">
+              <div className="absolute left-0 top-1/2 -translate-y-1/2 w-full h-1 bg-gray-100 -z-0" />
+              <div 
+                className="absolute right-0 top-1/2 -translate-y-1/2 h-1 bg-green-500 transition-all duration-500 -z-0"
+                style={{ width: `${(currentStepIndex / (orderSteps.length - 1)) * 100}%` }}
+              />
               
-              {/* Total Summary */}
-              <div className="mt-4 pt-4 border-t-2 border-primary/20">
-                <div className="flex justify-between items-center p-4 bg-primary/5 rounded-lg">
-                  <span className="text-lg font-semibold">إجمالي المنتجات</span>
-                  <span className="text-2xl font-bold text-primary">
-                    {new Intl.NumberFormat("ar-EG", {
-                      style: "currency",
-                      currency: "EGP",
-                    }).format(subOrder.total)}
-                  </span>
-                </div>
-              </div>
-            </div>
-          ) : (
-            <div className="text-center py-12">
-              <Package className="h-16 w-16 text-muted-foreground/30 mx-auto mb-4" />
-              <p className="text-muted-foreground text-lg">لا توجد منتجات</p>
-            </div>
-          )}
-        </CardContent>
-      </Card>
-
-      {canPrintDocuments && (
-        <Card>
-          <CardHeader>
-            <CardTitle>الإجراءات</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="flex flex-wrap gap-3">
-              {canUpdateStatus && (
-                <Button
-                  onClick={() => setShowStatusDialog(true)}
-                  disabled={updating}
-                  className="flex items-center gap-2"
-                >
-                  <Truck className="h-4 w-4" />
-                  تحديث الحالة إلى {statusLabels[nextStatus || ""]}
-                </Button>
-              )}
-
-              {subOrder.status === "SHIPPED" && (
-                <Button
-                  onClick={() => setShowDeliveryFailureDialog(true)}
-                  disabled={updating}
-                  variant="destructive"
-                  className="flex items-center gap-2"
-                >
-                  <Truck className="h-4 w-4" />
-                  فشل التسليم
-                </Button>
-              )}
-
-              <Button
-                onClick={handlePrintOrderDetails}
-                disabled={generatingInvoice}
-                variant="outline"
-                className="flex items-center gap-2"
-              >
-                {generatingInvoice ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  <Printer className="h-4 w-4" />
-                )}
-                طباعة تفاصيل الطلب
-              </Button>
-
-              {canPrintDeliveryNote && (
-                <Button
-                  onClick={handlePrintDeliveryNote}
-                  disabled={generatingDeliveryNote}
-                  variant="outline"
-                  className="flex items-center gap-2"
-                >
-                  {generatingDeliveryNote ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                  ) : (
-                    <FileText className="h-4 w-4" />
-                  )}
-                  طباعة إذن التسليم
-                </Button>
-              )}
+              {orderSteps.map((step, index) => {
+                 const isCompleted = index <= currentStepIndex;
+                 return (
+                   <div key={step} className="flex flex-col items-center gap-2 z-10 bg-white px-2">
+                     <div className={cn(
+                       "w-8 h-8 rounded-full flex items-center justify-center border-2 transition-colors",
+                       isCompleted ? "bg-green-500 border-green-500 text-white" : "bg-white border-gray-300 text-gray-300"
+                     )}>
+                       {isCompleted ? <CheckCircle className="h-5 w-5" /> : <div className="h-2.5 w-2.5 rounded-full bg-gray-300" />}
+                     </div>
+                     <span className={cn("text-xs font-medium", isCompleted ? "text-foreground" : "text-muted-foreground")}>
+                       {statusLabels[step]}
+                     </span>
+                   </div>
+                 )
+              })}
             </div>
           </CardContent>
         </Card>
       )}
 
+      {/* Action Bar */}
+      <Card className="bg-slate-50 border-slate-200">
+        <CardContent className="p-4 flex flex-wrap gap-3 items-center justify-end">
+            <span className="text-sm font-medium text-muted-foreground ml-auto">إجراءات سريعة:</span>
+            
+            <Button 
+                variant="outline" 
+                onClick={handlePrintOrderDetails}
+                disabled={generatingInvoice}
+                className="bg-white"
+            >
+                {generatingInvoice ? <Loader2 className="h-4 w-4 animate-spin" /> : <Printer className="h-4 w-4 ml-2" />}
+                طباعة الفاتورة
+            </Button>
+
+            <Button 
+                variant="outline"
+                onClick={handlePrintDeliveryNote}
+                disabled={generatingDeliveryNote || !["SHIPPED", "DELIVERED"].includes(subOrder.status)}
+                className="bg-white"
+            >
+                {generatingDeliveryNote ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileText className="h-4 w-4 ml-2" />}
+                إذن تسليم
+            </Button>
+
+            {canUpdateStatus && (
+                <Button 
+                    onClick={() => {
+                        setSelectedStatus(nextStatus);
+                        setShowStatusDialog(true);
+                    }}
+                    className="bg-primary hover:bg-primary/90"
+                >
+                    تحديث الحالة إلى: {statusLabels[nextStatus]}
+                </Button>
+            )}
+
+            {subOrder.status === "SHIPPED" && (
+                <Button 
+                    variant="destructive"
+                    onClick={() => setShowDeliveryFailureDialog(true)}
+                >
+                    <AlertTriangle className="h-4 w-4 ml-2" />
+                    إبلاغ عن فشل تسليم
+                </Button>
+            )}
+        </CardContent>
+      </Card>
+
+      <div className="grid gap-6 md:grid-cols-2">
+        
+        {/* Financial Details */}
+        <Card className="h-full">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <DollarSign className="h-5 w-5 text-green-600" />
+              الملخص المالي
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-6">
+            <div className="grid grid-cols-1 gap-4">
+                <div className="flex items-center justify-between p-4 bg-blue-50/50 rounded-lg border border-blue-100">
+                    <div>
+                        <p className="text-sm text-muted-foreground">مستحقات المورد</p>
+                        <p className="text-xs text-blue-600 mt-1">المبلغ المحول لك</p>
+                </div>
+                    <p className="text-2xl font-bold text-blue-700">
+                        {new Intl.NumberFormat("ar-EG", { style: "currency", currency: "EGP" }).format(orderFinancials.totalSupplier)}
+                    </p>
+            </div>
+
+                <div className="flex items-center justify-between p-4 bg-purple-50/50 rounded-lg border border-purple-100">
+                    <div>
+                        <p className="text-sm text-muted-foreground">عمولة المنصة</p>
+                        <p className="text-xs text-purple-600 mt-1">إجمالي الهامش</p>
+                    </div>
+                    <p className="text-2xl font-bold text-purple-700">
+                        {new Intl.NumberFormat("ar-EG", { style: "currency", currency: "EGP" }).format(orderFinancials.totalMargin)}
+                    </p>
+                  </div>
+
+                <div className="flex items-center justify-between p-4 bg-green-50/50 rounded-lg border border-green-100 shadow-sm">
+                    <div>
+                        <p className="text-sm font-medium text-gray-700">إجمالي الطلب</p>
+                        <p className="text-xs text-green-600 mt-1">السعر للعميل</p>
+                    </div>
+                    <p className="text-3xl font-extrabold text-green-700">
+                        {new Intl.NumberFormat("ar-EG", { style: "currency", currency: "EGP" }).format(orderFinancials.totalFinal)}
+                    </p>
+                    </div>
+                  </div>
+
+            <div className="border-t pt-4">
+               <h4 className="text-sm font-medium mb-3">سجل التتبع</h4>
+               <div className="space-y-2 text-sm">
+                 {subOrder.acceptedAt && <div className="flex justify-between text-muted-foreground"><span>تم القبول</span> <span>{new Date(subOrder.acceptedAt).toLocaleString("ar-EG")}</span></div>}
+                 {subOrder.shippedAt && <div className="flex justify-between text-muted-foreground"><span>تم الشحن</span> <span>{new Date(subOrder.shippedAt).toLocaleString("ar-EG")}</span></div>}
+                 {subOrder.deliveredAt && <div className="flex justify-between text-green-600 font-medium"><span>تم التوصيل</span> <span>{new Date(subOrder.deliveredAt).toLocaleString("ar-EG")}</span></div>}
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Customer Info */}
+        <Card className="h-full">
+          <CardHeader className="pb-3">
+            <CardTitle className="flex items-center gap-2 text-lg">
+              <div className="h-9 w-9 rounded-full bg-blue-100 flex items-center justify-center">
+                <User className="h-5 w-5 text-blue-600" />
+              </div>
+              بيانات العميل
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="flex items-center gap-3 p-3 bg-gradient-to-r from-blue-50 to-indigo-50 rounded-lg border border-blue-100">
+                <div className="h-12 w-12 rounded-full bg-blue-500 flex items-center justify-center shadow-sm">
+                    <User className="h-6 w-6 text-white" />
+                </div>
+                <div className="flex-1">
+                    <p className="font-bold text-lg text-gray-900">{subOrder.order?.user?.name || "غير متوفر"}</p>
+                    <p className="text-xs text-muted-foreground mt-0.5">معلومات العميل</p>
+                </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                {subOrder.order?.user?.phone && (
+                   <div className="p-3 bg-green-50 rounded-lg border border-green-100 hover:bg-green-100/50 transition-colors">
+                     <div className="flex items-center gap-2 mb-1">
+                       <Phone className="h-4 w-4 text-green-600" />
+                       <span className="text-xs font-semibold text-green-800">رقم الهاتف</span>
+                     </div>
+                     <a 
+                       href={`tel:${subOrder.order.user.phone}`}
+                       dir="ltr" 
+                       className="text-base font-bold text-green-700 hover:text-green-800 hover:underline block"
+                     >
+                       {subOrder.order.user.phone}
+                     </a>
+                     <p className="text-xs text-green-600 mt-1">اضغط للاتصال</p>
+                   </div>
+                 )}
+                 {subOrder.order?.user?.email && (
+                   <div className="p-3 bg-blue-50 rounded-lg border border-blue-100 hover:bg-blue-100/50 transition-colors">
+                     <div className="flex items-center gap-2 mb-1">
+                       <Mail className="h-4 w-4 text-blue-600" />
+                       <span className="text-xs font-semibold text-blue-800">البريد الإلكتروني</span>
+            </div>
+                     <a 
+                       href={`mailto:${subOrder.order.user.email}`}
+                       className="text-sm font-medium text-blue-700 hover:text-blue-800 hover:underline block truncate"
+                     >
+                       {subOrder.order.user.email}
+                     </a>
+                     <p className="text-xs text-blue-600 mt-1">اضغط لإرسال بريد</p>
+                   </div>
+                 )}
+            </div>
+
+            {formatAddress(subOrder.order?.shippingAddress) && (
+              <div className="p-4 bg-gradient-to-br from-orange-50 to-amber-50 rounded-lg border-2 border-orange-200 shadow-sm">
+                <div className="flex items-start gap-3">
+                    <div className="h-10 w-10 rounded-full bg-orange-500 flex items-center justify-center flex-shrink-0 shadow-sm">
+                      <MapPin className="h-5 w-5 text-white" />
+                    </div>
+                    <div className="flex-1 min-w-0">
+                        <p className="text-sm font-bold text-orange-900 mb-2 flex items-center gap-2">
+                          <span>عنوان التوصيل</span>
+                          <a 
+                            href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(formatAddress(subOrder.order?.shippingAddress))}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-xs text-orange-600 hover:text-orange-700 hover:underline flex items-center gap-1"
+                            onClick={(e: React.MouseEvent) => e.stopPropagation()}
+                          >
+                            <MapPin className="h-3 w-3" />
+                            فتح في الخرائط
+                          </a>
+                        </p>
+                        <p className="text-sm text-gray-800 leading-relaxed font-medium">
+                            {formatAddress(subOrder.order?.shippingAddress)}
+                        </p>
+                    </div>
+                </div>
+              </div>
+            )}
+
+            {subOrder.order?.notes && (
+                <div className="p-4 bg-gradient-to-br from-yellow-50 to-amber-50 rounded-lg border-2 border-yellow-200 shadow-sm">
+                     <div className="flex items-start gap-3">
+                        <div className="h-10 w-10 rounded-full bg-yellow-500 flex items-center justify-center flex-shrink-0 shadow-sm">
+                          <StickyNote className="h-5 w-5 text-white" />
+                        </div>
+                        <div className="flex-1">
+                            <p className="text-sm font-bold text-yellow-900 mb-2">ملاحظات العميل</p>
+                            <p className="text-sm text-gray-800 leading-relaxed whitespace-pre-wrap">{subOrder.order.notes}</p>
+                        </div>
+                     </div>
+                </div>
+            )}
+            
+            {subOrder.order?.paymentMethod && (
+              <div className="p-3 bg-slate-50 rounded-lg border border-slate-200">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <DollarSign className="h-4 w-4 text-slate-600" />
+                    <span className="text-sm font-medium text-slate-700">طريقة الدفع</span>
+                  </div>
+                  <Badge variant="outline" className="font-semibold">
+                    {subOrder.order.paymentMethod === "CASH_ON_DELIVERY" ? "الدفع عند الاستلام" : "دفع إلكتروني"}
+                  </Badge>
+                </div>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Items List */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Package className="h-5 w-5 text-primary" />
+            تفاصيل المنتجات
+          </CardTitle>
+          <CardDescription>عدد المنتجات: {subOrder.subOrderItems?.length || 0}</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="rounded-md border overflow-hidden">
+            <table className="w-full text-sm text-right">
+                <thead className="bg-gray-50 border-b">
+                    <tr>
+                        <th className="p-3 font-medium text-muted-foreground">المنتج</th>
+                        <th className="p-3 font-medium text-muted-foreground">الكمية</th>
+                        <th className="p-3 font-medium text-muted-foreground">سعر المورد (للوحدة)</th>
+                        <th className="p-3 font-medium text-muted-foreground">سعر البيع (للوحدة)</th>
+                        <th className="p-3 font-medium text-muted-foreground">الإجمالي</th>
+                    </tr>
+                </thead>
+                <tbody className="divide-y">
+                    {subOrder.subOrderItems?.map((soi: any, i: number) => {
+                        const qty = soi.orderItem?.quantity || 0;
+                        const supplierPrice = soi.orderItem?.internalSupplierPrice || 0;
+                        const sellPrice = soi.orderItem?.price || 0;
+                        const total = sellPrice * qty;
+
+                        return (
+                            <tr key={soi.id || i} className="hover:bg-gray-50/50">
+                                <td className="p-3">
+                                    <p className="font-medium text-gray-900">{soi.orderItem?.item?.name || soi.orderItem?.item?.nameAr}</p>
+                                    <p className="text-xs text-muted-foreground">SKU: {soi.orderItem?.item?.sku || "N/A"}</p>
+                                </td>
+                                <td className="p-3 font-medium">{qty}</td>
+                                <td className="p-3 text-blue-600">
+                                    {new Intl.NumberFormat("ar-EG", { style: "currency", currency: "EGP" }).format(supplierPrice)}
+                                </td>
+                                <td className="p-3">
+                                    {new Intl.NumberFormat("ar-EG", { style: "currency", currency: "EGP" }).format(sellPrice)}
+                                </td>
+                                <td className="p-3 font-bold text-green-600">
+                                    {new Intl.NumberFormat("ar-EG", { style: "currency", currency: "EGP" }).format(total)}
+                                </td>
+                            </tr>
+                        );
+                    })}
+                </tbody>
+            </table>
+            </div>
+        </CardContent>
+      </Card>
+
+      {/* --- Dialogs --- */}
+
       {/* Status Update Dialog */}
       <Dialog open={showStatusDialog} onOpenChange={setShowStatusDialog}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>تحديث حالة SubOrder</DialogTitle>
+            <DialogTitle>تحديث حالة الطلب</DialogTitle>
             <DialogDescription>
-              هل أنت متأكد من تحديث حالة SubOrder إلى{" "}
-              <strong>{statusLabels[nextStatus || ""]}</strong>؟
+              سيتم تغيير حالة الطلب إلى <span className="font-bold text-primary">{statusLabels[selectedStatus]}</span>.
+              هل أنت متأكد من المتابعة؟
             </DialogDescription>
           </DialogHeader>
-          <DialogFooter>
-            <Button
-              variant="outline"
-              onClick={() => setShowStatusDialog(false)}
-              disabled={updating}
-            >
-              إلغاء
-            </Button>
-            <Button
-              onClick={() => handleStatusUpdate(nextStatus || "")}
-              disabled={updating}
-            >
-              {updating ? (
-                <>
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  جاري التحديث...
-                </>
-              ) : (
-                "تأكيد"
-              )}
+          <DialogFooter className="gap-2 sm:gap-0">
+            <Button variant="outline" onClick={() => setShowStatusDialog(false)}>إلغاء</Button>
+            <Button onClick={handleStatusUpdate} disabled={updating} className="bg-primary">
+              {updating && <Loader2 className="h-4 w-4 ml-2 animate-spin" />}
+              تأكيد التحديث
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -717,77 +609,49 @@ export default function SubOrderDetailsPage() {
       <Dialog open={showDeliveryFailureDialog} onOpenChange={setShowDeliveryFailureDialog}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>الإبلاغ عن فشل التسليم</DialogTitle>
-            <DialogDescription asChild>
-              <div className="space-y-4">
-                <div>
-                  يرجى اختيار سبب فشل التسليم (إلزامي):
-                </div>
-                <Select
-                  value={deliveryFailureReason}
-                  onValueChange={setDeliveryFailureReason}
-                >
-                  <SelectTrigger>
-                    <SelectValue placeholder="اختر سبب فشل التسليم" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="CLIENT_NOT_AVAILABLE">العميل غير متواجد</SelectItem>
-                    <SelectItem value="CLIENT_REFUSED">العميل رفض الاستلام</SelectItem>
-                    <SelectItem value="PAYMENT_NOT_READY">الدفع غير جاهز</SelectItem>
-                    <SelectItem value="SITE_NOT_READY">الموقع غير جاهز</SelectItem>
-                    <SelectItem value="OTHER">أخرى</SelectItem>
-                  </SelectContent>
-                </Select>
-                {(deliveryFailureReason === "OTHER" || deliveryFailureReason) && (
-                  <div className="space-y-2">
-                    <label className="text-sm font-medium">
-                      ملاحظات {deliveryFailureReason === "OTHER" && "(إلزامي)"}:
-                    </label>
-                    <textarea
-                      className="w-full min-h-[100px] p-2 border rounded-md"
-                      value={deliveryFailureNotes}
-                      onChange={(e) => setDeliveryFailureNotes(e.target.value)}
-                      placeholder="أدخل تفاصيل إضافية..."
-                      required={deliveryFailureReason === "OTHER"}
-                    />
-                  </div>
-                )}
-                <div className="text-sm text-muted-foreground bg-yellow-50 p-3 rounded-md">
-                  ⚠️ ملاحظة: لن يتم حساب عمولة عند فشل التسليم. يمكن للمسؤول إعادة جدولة التسليم لاحقاً.
-                </div>
-              </div>
+            <DialogTitle className="text-red-600 flex items-center gap-2">
+                <AlertTriangle className="h-5 w-5" />
+                الإبلاغ عن فشل التسليم
+            </DialogTitle>
+            <DialogDescription>
+              يرجى توضيح سبب عدم القدرة على تسليم الطلب.
             </DialogDescription>
           </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div className="space-y-2">
+                <label className="text-sm font-medium">السبب الرئيسي</label>
+                <Select value={deliveryFailureReason} onValueChange={setDeliveryFailureReason}>
+                  <SelectTrigger>
+                        <SelectValue placeholder="اختر سبب الرفض/الفشل" />
+                  </SelectTrigger>
+                  <SelectContent>
+                        <SelectItem value="CUSTOMER_UNREACHABLE">العميل لا يرد</SelectItem>
+                        <SelectItem value="CUSTOMER_REFUSED">العميل رفض الاستلام</SelectItem>
+                        <SelectItem value="WRONG_ADDRESS">العنوان غير صحيح</SelectItem>
+                        <SelectItem value="DAMAGED_ITEMS">تلف في المنتجات</SelectItem>
+                        <SelectItem value="OTHER">سبب آخر</SelectItem>
+                  </SelectContent>
+                </Select>
+            </div>
+                  <div className="space-y-2">
+                <label className="text-sm font-medium">ملاحظات إضافية</label>
+                <Textarea 
+                    placeholder="اكتب مزيد من التفاصيل..." 
+                      value={deliveryFailureNotes}
+                      onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setDeliveryFailureNotes(e.target.value)}
+                    />
+                </div>
+              </div>
           <DialogFooter>
-            <Button
-              variant="outline"
-              onClick={() => {
-                setShowDeliveryFailureDialog(false);
-                setDeliveryFailureReason("");
-                setDeliveryFailureNotes("");
-              }}
-              disabled={updating}
-            >
-              إلغاء
-            </Button>
-            <Button
-              onClick={handleReportDeliveryFailure}
-              disabled={updating || !deliveryFailureReason || (deliveryFailureReason === "OTHER" && !deliveryFailureNotes.trim())}
-              variant="destructive"
-            >
-              {updating ? (
-                <>
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  جاري الإبلاغ...
-                </>
-              ) : (
-                "تأكيد فشل التسليم"
-              )}
+            <Button variant="outline" onClick={() => setShowDeliveryFailureDialog(false)}>إلغاء</Button>
+            <Button variant="destructive" onClick={handleReportDeliveryFailure} disabled={updating || !deliveryFailureReason}>
+              {updating && <Loader2 className="h-4 w-4 ml-2 animate-spin" />}
+              تأكيد الفشل
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
     </div>
   );
 }
-

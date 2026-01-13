@@ -20,10 +20,13 @@ interface PricingSettings {
   commissionRate: number;
   commissionRatePercent: number;
   commissionMaxCap: number;
+  minimumMarginRate?: number;
+  minimumMarginRatePercent?: number;
   currency: string;
   examples: Array<{
     supplierPrice: number;
     commission: number;
+    minimumRequired?: number;
     finalPrice: number;
   }>;
   updatedAt?: string;
@@ -40,6 +43,7 @@ export default function PricingSettingsPage() {
 
   const [commissionRate, setCommissionRate] = useState("");
   const [commissionMaxCap, setCommissionMaxCap] = useState("");
+  const [minimumMarginRate, setMinimumMarginRate] = useState("");
   const [supplierTimeoutMinutes, setSupplierTimeoutMinutes] = useState("");
   const [savingTimeout, setSavingTimeout] = useState(false);
 
@@ -58,6 +62,7 @@ export default function PricingSettingsPage() {
       setSettings(pricing);
       setCommissionRate((pricing.commissionRatePercent || 3).toString());
       setCommissionMaxCap((pricing.commissionMaxCap || 1000).toString());
+      setMinimumMarginRate((pricing.minimumMarginRatePercent || 1).toString());
 
       try {
         const ordersSettings: Array<{
@@ -92,6 +97,7 @@ export default function PricingSettingsPage() {
 
       const rateValue = parseFloat(commissionRate);
       const capValue = parseFloat(commissionMaxCap);
+      const marginValue = parseFloat(minimumMarginRate);
 
       if (isNaN(rateValue) || rateValue < 0 || rateValue > 100) {
         toast.error("Commission rate must be between 0 and 100");
@@ -103,9 +109,15 @@ export default function PricingSettingsPage() {
         return;
       }
 
+      if (isNaN(marginValue) || marginValue < 0 || marginValue > 100) {
+        toast.error("Minimum margin rate must be between 0 and 100");
+        return;
+      }
+
       await apiClient.updateAdminPricingSettings({
         commissionRate: rateValue / 100, // Convert percentage to decimal
         commissionMaxCap: capValue,
+        minimumMarginRate: marginValue / 100, // Convert percentage to decimal
       });
 
       toast.success("Pricing settings updated successfully");
@@ -220,6 +232,25 @@ export default function PricingSettingsPage() {
               </p>
             </div>
 
+            <div className="space-y-2">
+              <Label htmlFor="minimumMarginRate">
+                Minimum Margin Rate (%)
+              </Label>
+              <Input
+                id="minimumMarginRate"
+                type="number"
+                step="0.01"
+                min="0"
+                max="100"
+                value={minimumMarginRate}
+                onChange={(e) => setMinimumMarginRate(e.target.value)}
+                placeholder="1.0"
+              />
+              <p className="text-xs text-muted-foreground">
+                Minimum margin rate to ensure selling price is always greater than supplier price (e.g., 1 for 1%)
+              </p>
+            </div>
+
             <Button onClick={handleSave} disabled={saving} className="w-full">
               {saving ? (
                 <>
@@ -254,7 +285,7 @@ export default function PricingSettingsPage() {
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-3 gap-4">
               <div className="space-y-1">
                 <p className="text-sm font-medium text-muted-foreground">
                   Commission Rate
@@ -271,6 +302,14 @@ export default function PricingSettingsPage() {
                   {settings?.commissionMaxCap} EGP
                 </p>
               </div>
+              <div className="space-y-1">
+                <p className="text-sm font-medium text-muted-foreground">
+                  Min Margin
+                </p>
+                <p className="text-2xl font-bold text-primary">
+                  {settings?.minimumMarginRatePercent || 1}%
+                </p>
+              </div>
             </div>
 
             <div className="pt-4 border-t">
@@ -283,7 +322,13 @@ export default function PricingSettingsPage() {
                 <div className="pl-4">{settings?.commissionMaxCap} EGP</div>
                 <div>)</div>
                 <div className="pt-2 border-t border-border mt-2">
-                  Final Price = Supplier Price + Commission
+                  Initial Price = Supplier Price + Commission
+                </div>
+                <div className="pt-2 border-t border-border mt-2">
+                  Minimum Required = Supplier Price × (1 + {settings?.minimumMarginRatePercent || 1}%)
+                </div>
+                <div className="pt-2 border-t border-border mt-2 font-bold">
+                  Final Price = max(Initial Price, Minimum Required)
                 </div>
               </div>
             </div>
@@ -358,7 +403,7 @@ export default function PricingSettingsPage() {
                   <th className="text-left p-2 font-medium">
                     Commission ({settings?.commissionRatePercent}%)
                   </th>
-                  <th className="text-left p-2 font-medium">Capped At</th>
+                  <th className="text-left p-2 font-medium">Min Required</th>
                   <th className="text-left p-2 font-medium">Final Price</th>
                   <th className="text-left p-2 font-medium">Your Profit</th>
                 </tr>
@@ -367,34 +412,35 @@ export default function PricingSettingsPage() {
                 {settings?.examples.map((example, idx) => {
                   const isCapped =
                     example.commission >= (settings?.commissionMaxCap || 0);
+                  const initialPrice = example.supplierPrice + example.commission;
+                  const isMinimumApplied = example.finalPrice > initialPrice;
+                  const profit = example.finalPrice - example.supplierPrice;
                   return (
                     <tr key={idx} className="border-b hover:bg-muted/50">
                       <td className="p-2 font-medium">
                         {example.supplierPrice.toLocaleString()} EGP
                       </td>
                       <td className="p-2">
-                        {(
-                          example.supplierPrice *
-                          (settings?.commissionRate || 0)
-                        ).toLocaleString()}{" "}
-                        EGP
+                        {example.commission.toLocaleString()} EGP
+                        {isCapped && (
+                          <span className="text-orange-600 ml-1">⚠️</span>
+                        )}
                       </td>
                       <td className="p-2">
-                        {isCapped ? (
-                          <span className="text-orange-600 font-medium">
-                            {example.commission.toLocaleString()} EGP ⚠️
+                        {example.minimumRequired ? (
+                          <span className={isMinimumApplied ? "text-blue-600 font-medium" : "text-muted-foreground"}>
+                            {example.minimumRequired.toLocaleString()} EGP
+                            {isMinimumApplied && " ✓"}
                           </span>
                         ) : (
-                          <span className="text-green-600">
-                            {example.commission.toLocaleString()} EGP ✓
-                          </span>
+                          <span className="text-muted-foreground">-</span>
                         )}
                       </td>
                       <td className="p-2 font-bold">
                         {example.finalPrice.toLocaleString()} EGP
                       </td>
                       <td className="p-2 text-primary font-bold">
-                        {example.commission.toLocaleString()} EGP
+                        {profit.toLocaleString()} EGP
                       </td>
                     </tr>
                   );
@@ -403,8 +449,7 @@ export default function PricingSettingsPage() {
             </table>
           </div>
           <p className="text-xs text-muted-foreground mt-4">
-            ⚠️ = Commission capped at maximum limit | ✓ = Commission calculated
-            at {settings?.commissionRatePercent}%
+            ⚠️ = Commission capped at maximum limit | ✓ = Minimum margin applied to guarantee profit
           </p>
         </CardContent>
       </Card>

@@ -343,40 +343,59 @@ export class AdminService {
    * Get commission pricing settings
    */
   async getPricingSettings() {
-    const [rateConfig, capConfig] = await Promise.all([
+    const [rateConfig, capConfig, marginConfig] = await Promise.all([
       this.prisma.systemSetting.findUnique({
         where: { key: "commission_rate" },
       }),
       this.prisma.systemSetting.findUnique({
         where: { key: "commission_max_cap_egp" },
       }),
+      this.prisma.systemSetting.findUnique({
+        where: { key: "minimum_margin_rate" },
+      }),
     ]);
 
     const commissionRate = rateConfig ? parseFloat(rateConfig.value) : 0.03;
     const commissionMaxCap = capConfig ? parseFloat(capConfig.value) : 1000;
+    const minimumMarginRate = marginConfig ? parseFloat(marginConfig.value) : 0.01;
 
-    // Calculate example scenarios
+    // Calculate example scenarios with minimum margin guarantee
     const examples = [
       {
         supplierPrice: 5000,
         commission: Math.min(5000 * commissionRate, commissionMaxCap),
-        finalPrice: 5000 + Math.min(5000 * commissionRate, commissionMaxCap),
+        minimumRequired: 5000 * (1 + minimumMarginRate),
+        finalPrice: Math.max(
+          5000 + Math.min(5000 * commissionRate, commissionMaxCap),
+          5000 * (1 + minimumMarginRate)
+        ),
       },
       {
         supplierPrice: 20000,
         commission: Math.min(20000 * commissionRate, commissionMaxCap),
-        finalPrice: 20000 + Math.min(20000 * commissionRate, commissionMaxCap),
+        minimumRequired: 20000 * (1 + minimumMarginRate),
+        finalPrice: Math.max(
+          20000 + Math.min(20000 * commissionRate, commissionMaxCap),
+          20000 * (1 + minimumMarginRate)
+        ),
       },
       {
         supplierPrice: 50000,
         commission: Math.min(50000 * commissionRate, commissionMaxCap),
-        finalPrice: 50000 + Math.min(50000 * commissionRate, commissionMaxCap),
+        minimumRequired: 50000 * (1 + minimumMarginRate),
+        finalPrice: Math.max(
+          50000 + Math.min(50000 * commissionRate, commissionMaxCap),
+          50000 * (1 + minimumMarginRate)
+        ),
       },
       {
         supplierPrice: 100000,
         commission: Math.min(100000 * commissionRate, commissionMaxCap),
-        finalPrice:
+        minimumRequired: 100000 * (1 + minimumMarginRate),
+        finalPrice: Math.max(
           100000 + Math.min(100000 * commissionRate, commissionMaxCap),
+          100000 * (1 + minimumMarginRate)
+        ),
       },
     ];
 
@@ -384,9 +403,11 @@ export class AdminService {
       commissionRate,
       commissionRatePercent: commissionRate * 100,
       commissionMaxCap,
+      minimumMarginRate,
+      minimumMarginRatePercent: minimumMarginRate * 100,
       currency: "EGP",
       examples,
-      updatedAt: rateConfig?.updatedAt || capConfig?.updatedAt,
+      updatedAt: rateConfig?.updatedAt || capConfig?.updatedAt || marginConfig?.updatedAt,
     };
   }
 
@@ -394,7 +415,7 @@ export class AdminService {
    * Update commission pricing settings
    */
   async updatePricingSettings(
-    dto: { commissionRate?: number; commissionMaxCap?: number },
+    dto: { commissionRate?: number; commissionMaxCap?: number; minimumMarginRate?: number },
     adminUserId: string
   ) {
     // Validate inputs
@@ -410,6 +431,14 @@ export class AdminService {
       if (dto.commissionMaxCap < 0) {
         throw new BadRequestException(
           "Commission max cap must be greater than 0"
+        );
+      }
+    }
+
+    if (dto.minimumMarginRate !== undefined) {
+      if (dto.minimumMarginRate < 0 || dto.minimumMarginRate > 1) {
+        throw new BadRequestException(
+          "Minimum margin rate must be between 0 and 1 (0% to 100%)"
         );
       }
     }
@@ -435,6 +464,19 @@ export class AdminService {
           where: { key: "commission_max_cap_egp" },
           data: {
             value: dto.commissionMaxCap.toString(),
+            updatedBy: adminUserId,
+            updatedAt: new Date(),
+          },
+        })
+      );
+    }
+
+    if (dto.minimumMarginRate !== undefined) {
+      updates.push(
+        this.prisma.systemSetting.update({
+          where: { key: "minimum_margin_rate" },
+          data: {
+            value: dto.minimumMarginRate.toString(),
             updatedBy: adminUserId,
             updatedAt: new Date(),
           },

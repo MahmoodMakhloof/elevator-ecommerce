@@ -1111,6 +1111,13 @@ async function main() {
       description: "Maximum commission amount per item unit in EGP",
     },
     {
+      key: "minimum_margin_rate",
+      value: "0.01",
+      category: "pricing",
+      label: "Minimum Margin Rate (%)",
+      description: "Minimum margin rate to ensure selling price is always greater than supplier price (e.g., 0.01 for 1%)",
+    },
+    {
       key: "tax_rate",
       value: "0.14",
       category: "pricing",
