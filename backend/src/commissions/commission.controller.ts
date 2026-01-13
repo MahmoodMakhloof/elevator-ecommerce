@@ -368,19 +368,19 @@ export class CommissionController {
     };
 
     records.forEach((record) => {
-      summary.totalCommissions += record.commissionAmount;
+      summary.totalCommissions += record.margin;
       switch (record.status) {
         case CommissionStatus.ACCRUED:
-          summary.totalAccrued += record.commissionAmount;
+          summary.totalAccrued += record.margin;
           break;
         case CommissionStatus.INVOICED:
-          summary.totalInvoiced += record.commissionAmount;
+          summary.totalInvoiced += record.margin;
           break;
         case CommissionStatus.PAID:
-          summary.totalPaid += record.commissionAmount;
+          summary.totalPaid += record.margin;
           break;
         case CommissionStatus.WAIVED:
-          summary.totalWaived += record.commissionAmount;
+          summary.totalWaived += record.margin;
           break;
       }
     });

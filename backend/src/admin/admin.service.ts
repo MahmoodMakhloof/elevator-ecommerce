@@ -308,16 +308,18 @@ export class AdminService {
           : {}),
       },
       _sum: {
-        commissionAmount: true,
-        baseAmount: true,
+        margin: true,
+        supplierPrice: true,
+        sellingPrice: true,
       },
       _count: true,
     });
 
     return {
       platformRevenue: {
-        totalCommission: commissionSummary._sum.commissionAmount || 0,
-        totalBaseAmount: commissionSummary._sum.baseAmount || 0,
+        totalCommission: commissionSummary._sum.margin || 0,
+        totalSupplierPrice: commissionSummary._sum.supplierPrice || 0,
+        totalSellingPrice: commissionSummary._sum.sellingPrice || 0,
         transactionCount: commissionSummary._count || 0,
       },
       traders: {

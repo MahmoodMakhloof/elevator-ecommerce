@@ -49,18 +49,22 @@ export class CommissionService {
       );
     }
 
-    // 3. Get commission rate
-    const commissionRate = await this.calculateCommissionRate(subOrder.traderId, subOrder);
+    // 3. Get prices from SubOrder
+    const supplierPrice = subOrder.internalPrice || 0;
+    const sellingPrice = subOrder.total;
+    const margin = subOrder.adminMargin || 0;
 
-    // 4. Calculate commission amount
-    const baseAmount = subOrder.total;
-    const commissionAmount = (baseAmount * commissionRate) / 100;
+    if (!subOrder.internalPrice || !subOrder.adminMargin) {
+      throw new BadRequestException(
+        `SubOrder ${subOrderId} is missing required pricing information (internalPrice or adminMargin)`
+      );
+    }
 
     this.logger.log(
-      `Calculating commission: ${baseAmount} EGP × ${commissionRate}% = ${commissionAmount} EGP`
+      `Creating commission record: supplierPrice=${supplierPrice} EGP, sellingPrice=${sellingPrice} EGP, margin=${margin} EGP`
     );
 
-    // 5-7. Create CommissionRecord, update SubOrder, update TraderProfile, and create LedgerEntry in a transaction
+    // 4-6. Create CommissionRecord, update SubOrder, update TraderProfile, and create LedgerEntry in a transaction
     const result = await this.prisma.$transaction(async (tx) => {
       // Get current balance from previous ledger entries (if any)
       const previousEntry = await tx.commissionLedgerEntry.findFirst({
@@ -69,7 +73,7 @@ export class CommissionService {
       });
 
       const balanceBefore = previousEntry?.balanceAfter || 0;
-      const balanceAfter = balanceBefore + commissionAmount;
+      const balanceAfter = balanceBefore + margin;
 
       // Create CommissionRecord
       const commissionRecord = await tx.commissionRecord.create({
@@ -77,9 +81,9 @@ export class CommissionService {
           subOrderId,
           traderId: subOrder.traderId,
           orderId: subOrder.orderId,
-          commissionRate,
-          baseAmount,
-          commissionAmount,
+          supplierPrice,
+          sellingPrice,
+          margin,
           status: CommissionStatus.ACCRUED,
           accruedAt: new Date(),
         },
@@ -90,8 +94,6 @@ export class CommissionService {
         where: { id: subOrderId },
         data: {
           commissionAccrued: true,
-          commissionRate,
-          commissionAmount,
         },
       });
 
@@ -100,7 +102,7 @@ export class CommissionService {
         where: { id: subOrder.traderId },
         data: {
           commissionBalance: {
-            increment: commissionAmount,
+            increment: margin,
           },
         },
       });
@@ -110,7 +112,7 @@ export class CommissionService {
         data: {
           traderId: subOrder.traderId,
           entryType: 'ACCRUED',
-          amount: commissionAmount,
+          amount: margin,
           balanceBefore,
           balanceAfter,
           commissionRecordId: commissionRecord.id,
@@ -122,7 +124,7 @@ export class CommissionService {
     });
 
     this.logger.log(
-      `Commission accrued: ${commissionAmount} EGP for SubOrder ${subOrderId} (Trader: ${subOrder.trader.companyName})`
+      `Commission accrued: ${margin} EGP for SubOrder ${subOrderId} (Trader: ${subOrder.trader.companyName})`
     );
 
     // 9. Send notification to trader (TODO: implement notification service integration)
@@ -209,7 +211,7 @@ export class CommissionService {
         by: ['status'],
         where: whereClause,
         _sum: {
-          commissionAmount: true,
+          margin: true,
         },
         _count: true,
       }),
@@ -229,7 +231,7 @@ export class CommissionService {
     };
 
     totals.forEach((item) => {
-      const amount = item._sum.commissionAmount || 0;
+      const amount = item._sum.margin || 0;
       const count = item._count;
 
       switch (item.status) {
@@ -303,7 +305,7 @@ export class CommissionService {
           where: { id: record.traderId },
           data: {
             commissionBalance: {
-              decrement: record.commissionAmount,
+              decrement: record.margin,
             },
           },
         });
@@ -313,7 +315,7 @@ export class CommissionService {
     });
 
     this.logger.log(
-      `Commission waived: ${record.commissionAmount} EGP for SubOrder ${record.subOrderId} (Trader: ${record.trader.companyName})`
+      `Commission waived: ${record.margin} EGP for SubOrder ${record.subOrderId} (Trader: ${record.trader.companyName})`
     );
 
     return result;
@@ -456,9 +458,9 @@ export class CommissionService {
     const breakdown = await this.prisma.commissionRecord.groupBy({
       by: ['status'],
       where: { traderId },
-      _sum: {
-        commissionAmount: true,
-      },
+        _sum: {
+          margin: true,
+        },
       _count: true,
     });
 
@@ -467,7 +469,7 @@ export class CommissionService {
       balance: trader.commissionBalance,
       breakdown: breakdown.map((item) => ({
         status: item.status,
-        amount: item._sum.commissionAmount || 0,
+        amount: item._sum.margin || 0,
         count: item._count,
       })),
     };

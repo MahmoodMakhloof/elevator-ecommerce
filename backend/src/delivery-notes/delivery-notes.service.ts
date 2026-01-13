@@ -259,7 +259,7 @@ export class DeliveryNotesService {
         });
 
         this.logger.log(
-          `Commission accrued: ${commissionRecord.commissionAmount} EGP for SubOrder ${deliveryNote.subOrderId}`
+          `Commission accrued: ${commissionRecord.margin} EGP for SubOrder ${deliveryNote.subOrderId}`
         );
       } else {
         // Link existing commission to delivery note
@@ -290,7 +290,7 @@ export class DeliveryNotesService {
           });
 
           const balanceBefore = lastEntry?.balanceAfter || traderProfile?.commissionBalance || 0;
-          const balanceAfter = balanceBefore + commissionRecord.commissionAmount;
+          const balanceAfter = balanceBefore + commissionRecord.margin;
 
           // Update trader balance if it's not already updated
           if (traderProfile && Math.abs(traderProfile.commissionBalance - balanceAfter) > 0.01) {
@@ -307,7 +307,7 @@ export class DeliveryNotesService {
             data: {
               traderId: commissionRecord.traderId,
               entryType: 'ACCRUED',
-              amount: commissionRecord.commissionAmount,
+              amount: commissionRecord.margin,
               balanceBefore,
               balanceAfter,
               commissionRecordId: commissionRecord.id,
@@ -340,18 +340,16 @@ export class DeliveryNotesService {
    * Internal method called during delivery confirmation
    */
   private async accrueCommission(tx: any, subOrder: any) {
-    // Get trader's commission rate
-    const trader = subOrder.trader;
-    if (!trader) {
+    // Get prices from SubOrder
+    const supplierPrice = subOrder.internalPrice || 0;
+    const sellingPrice = subOrder.total;
+    const margin = subOrder.adminMargin || 0;
+
+    if (!subOrder.internalPrice || !subOrder.adminMargin) {
       throw new BadRequestException(
-        `No trader assigned to SubOrder ${subOrder.id}`
+        `SubOrder ${subOrder.id} is missing required pricing information (internalPrice or adminMargin)`
       );
     }
-
-    const commissionRate =
-      trader.customCommissionRate ?? trader.defaultCommissionRate;
-    const baseAmount = subOrder.total;
-    const commissionAmount = (baseAmount * commissionRate) / 100;
 
     // Create commission record
     const commissionRecord = await tx.commissionRecord.create({
@@ -359,9 +357,9 @@ export class DeliveryNotesService {
         subOrderId: subOrder.id,
         traderId: subOrder.traderId,
         orderId: subOrder.orderId,
-        commissionRate,
-        baseAmount,
-        commissionAmount,
+        supplierPrice,
+        sellingPrice,
+        margin,
         status: "ACCRUED",
         accruedAt: new Date(),
       },
@@ -372,8 +370,6 @@ export class DeliveryNotesService {
       where: { id: subOrder.id },
       data: {
         commissionAccrued: true,
-        commissionRate,
-        commissionAmount,
       },
     });
 
@@ -384,7 +380,7 @@ export class DeliveryNotesService {
     });
     
     const balanceBefore = traderProfile?.commissionBalance || 0;
-    const balanceAfter = balanceBefore + commissionAmount;
+    const balanceAfter = balanceBefore + margin;
 
     // Update trader balance
     await tx.traderProfile.update({
@@ -399,7 +395,7 @@ export class DeliveryNotesService {
       data: {
         traderId: subOrder.traderId,
         entryType: "ACCRUED",
-        amount: commissionAmount,
+        amount: margin,
         balanceBefore,
         balanceAfter,
         commissionRecordId: commissionRecord.id,
@@ -513,7 +509,7 @@ export class DeliveryNotesService {
         commissionRecord: {
           select: {
             id: true,
-            commissionAmount: true,
+            margin: true,
             status: true,
           },
         },
@@ -557,7 +553,7 @@ export class DeliveryNotesService {
         commissionRecord: {
           select: {
             id: true,
-            commissionAmount: true,
+            margin: true,
             status: true,
           },
         },
@@ -621,7 +617,7 @@ export class DeliveryNotesService {
           commissionRecord: {
             select: {
               id: true,
-              commissionAmount: true,
+              margin: true,
               status: true,
             },
           },
@@ -719,13 +715,13 @@ export class DeliveryNotesService {
       where: { ...where, status: DeliveryNoteStatus.CONFIRMED },
       include: {
         commissionRecord: {
-          select: { commissionAmount: true },
+          select: { margin: true },
         },
       },
     });
 
     const totalCommission = confirmedNotes.reduce(
-      (sum, note) => sum + (note.commissionRecord?.commissionAmount || 0),
+      (sum, note) => sum + (note.commissionRecord?.margin || 0),
       0
     );
 

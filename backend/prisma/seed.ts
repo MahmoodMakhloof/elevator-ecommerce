@@ -1072,8 +1072,7 @@ async function main() {
         },
       },
       update: {
-        minPrice: listing.price,
-        maxPrice: listing.price,
+        sellPrice: listing.price,
         stock: listing.stock,
         status: "ACTIVE",
         leadTimeDays: 7,
@@ -1081,8 +1080,7 @@ async function main() {
       create: {
         supplierId: listing.supplier.id,
         itemId: listing.item.id,
-        minPrice: listing.price,
-        maxPrice: listing.price,
+        sellPrice: listing.price,
         stock: listing.stock,
         status: "ACTIVE",
         leadTimeDays: 7,

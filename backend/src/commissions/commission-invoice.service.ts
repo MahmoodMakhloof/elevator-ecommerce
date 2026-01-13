@@ -121,7 +121,7 @@ export class CommissionInvoiceService {
     }
 
     // Calculate total commission
-    const totalCommission = commissions.reduce((sum, c) => sum + c.commissionAmount, 0);
+    const totalCommission = commissions.reduce((sum, c) => sum + c.margin, 0);
 
     // Generate invoice number
     const invoiceNumber = await this.generateInvoiceNumber();
@@ -130,9 +130,9 @@ export class CommissionInvoiceService {
     const subOrdersSummary = commissions.map((c) => ({
       subOrderId: c.subOrderId,
       orderId: c.subOrder.orderId,
-      baseAmount: c.baseAmount,
-      commissionRate: c.commissionRate,
-      commissionAmount: c.commissionAmount,
+      supplierPrice: c.supplierPrice,
+      sellingPrice: c.sellingPrice,
+      margin: c.margin,
       deliveredAt: c.subOrder.deliveredAt,
     }));
 
@@ -228,7 +228,7 @@ export class CommissionInvoiceService {
     }
 
     // 2. Calculate total commission
-    const totalCommission = commissions.reduce((sum, c) => sum + c.commissionAmount, 0);
+    const totalCommission = commissions.reduce((sum, c) => sum + c.margin, 0);
 
     // 3. Generate invoice number (COMM-YYYY-NNN)
     const invoiceNumber = await this.generateInvoiceNumber();
@@ -237,9 +237,9 @@ export class CommissionInvoiceService {
     const subOrdersSummary = commissions.map((c) => ({
       subOrderId: c.subOrderId,
       orderId: c.subOrder.orderId,
-      baseAmount: c.baseAmount,
-      commissionRate: c.commissionRate,
-      commissionAmount: c.commissionAmount,
+      supplierPrice: c.supplierPrice,
+      sellingPrice: c.sellingPrice,
+      margin: c.margin,
       deliveredAt: c.subOrder.deliveredAt,
     }));
 
@@ -746,9 +746,9 @@ export class CommissionInvoiceService {
       <thead>
         <tr>
           <th>رقم الطلب</th>
-          <th>المبلغ الأساسي</th>
-          <th>نسبة العمولة</th>
-          <th>مبلغ العمولة</th>
+          <th>سعر المورد</th>
+          <th>سعر البيع</th>
+          <th>العمولة</th>
           <th>تاريخ التسليم</th>
         </tr>
       </thead>
@@ -756,9 +756,9 @@ export class CommissionInvoiceService {
         ${invoice.commissionRecords.map((record: any) => `
           <tr>
             <td>${record.subOrder?.orderId?.slice(0, 8) || "N/A"}</td>
-            <td>${record.baseAmount.toFixed(2)} جنيه</td>
-            <td>${record.commissionRate}%</td>
-            <td>${record.commissionAmount.toFixed(2)} جنيه</td>
+            <td>${record.supplierPrice.toFixed(2)} جنيه</td>
+            <td>${record.sellingPrice.toFixed(2)} جنيه</td>
+            <td>${record.margin.toFixed(2)} جنيه</td>
             <td>${record.subOrder?.deliveredAt ? new Date(record.subOrder.deliveredAt).toLocaleDateString("ar-EG") : "N/A"}</td>
           </tr>
         `).join("")}

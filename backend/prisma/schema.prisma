@@ -1122,9 +1122,9 @@ model CommissionRecord {
   orderId String?
 
   // Commission Details
-  commissionRate   Float // Percentage applied (e.g., 2.5)
-  baseAmount       Float // SubOrder total used for calculation
-  commissionAmount Float // Calculated commission
+  supplierPrice Float // Price supplier sells to platform (from SubOrder.internalPrice)
+  sellingPrice  Float // Price sold to customer (from SubOrder.total)
+  margin        Float // Platform commission/margin (from SubOrder.adminMargin) = sellingPrice - supplierPrice
 
   // Status Tracking
   status CommissionStatus @default(ACCRUED)

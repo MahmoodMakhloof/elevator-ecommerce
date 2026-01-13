@@ -41,12 +41,12 @@ export class TraderLedgerService {
         },
       },
       _sum: {
-        commissionAmount: true,
+        margin: true,
       },
       _count: true,
     });
 
-    const commissionAccrued = accruedResult._sum.commissionAmount || 0;
+    const commissionAccrued = accruedResult._sum.margin || 0;
     const subOrderCount = accruedResult._count;
 
     // 3. Sum all payments PAID in this period (from commission invoices)
@@ -60,11 +60,11 @@ export class TraderLedgerService {
         },
       },
       _sum: {
-        commissionAmount: true,
+        margin: true,
       },
     });
 
-    const commissionPaid = paidResult._sum.commissionAmount || 0;
+    const commissionPaid = paidResult._sum.margin || 0;
 
     // 4. Calculate closing balance
     const closingBalance = openingBalance + commissionAccrued - commissionPaid;
@@ -375,8 +375,9 @@ export class TraderLedgerService {
           select: {
             id: true,
             subOrderId: true,
-            commissionAmount: true,
-            baseAmount: true,
+            margin: true,
+            supplierPrice: true,
+            sellingPrice: true,
           },
         },
         invoice: {
@@ -412,8 +413,9 @@ export class TraderLedgerService {
             select: {
               id: true,
               subOrderId: true,
-              commissionAmount: true,
-              baseAmount: true,
+              margin: true,
+              supplierPrice: true,
+            sellingPrice: true,
               subOrder: {
                 select: {
                   id: true,
@@ -475,8 +477,9 @@ export class TraderLedgerService {
           select: {
             id: true,
             subOrderId: true,
-            commissionAmount: true,
-            baseAmount: true,
+            margin: true,
+            supplierPrice: true,
+            sellingPrice: true,
             subOrder: {
               select: {
                 id: true,
