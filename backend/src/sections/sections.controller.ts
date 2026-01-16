@@ -1,0 +1,114 @@
+import {
+  Controller,
+  Get,
+  Post,
+  Body,
+  Patch,
+  Param,
+  Delete,
+  Query,
+  UseGuards,
+} from '@nestjs/common';
+import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
+import { SectionsService } from './sections.service';
+import { CreateSectionDto } from './dto/create-section.dto';
+import { UpdateSectionDto } from './dto/update-section.dto';
+import { CreateCountryDto } from './dto/create-country.dto';
+import { CalculateDistanceDto } from './dto/calculate-distance.dto';
+import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
+import { RolesGuard } from '../common/guards/roles.guard';
+import { Roles } from '../common/decorators/roles.decorator';
+
+@ApiTags('sections')
+@Controller('sections')
+export class SectionsController {
+  constructor(private readonly sectionsService: SectionsService) {}
+
+  // ========== Admin Endpoints ==========
+
+  @Post()
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('ADMIN')
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Create a new section' })
+  create(@Body() createSectionDto: CreateSectionDto) {
+    return this.sectionsService.create(createSectionDto);
+  }
+
+  @Get()
+  @ApiOperation({ summary: 'Get all sections (filterable by countryId and isActive)' })
+  findAll(@Query('countryId') countryId?: string, @Query('isActive') isActive?: string) {
+    return this.sectionsService.findAll(
+      countryId,
+      isActive ? isActive === 'true' : undefined
+    );
+  }
+
+  @Get(':id')
+  @ApiOperation({ summary: 'Get a section by ID' })
+  findOne(@Param('id') id: string) {
+    return this.sectionsService.findOne(id);
+  }
+
+  @Patch(':id')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('ADMIN')
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Update a section' })
+  update(@Param('id') id: string, @Body() updateSectionDto: UpdateSectionDto) {
+    return this.sectionsService.update(id, updateSectionDto);
+  }
+
+  @Delete(':id')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('ADMIN')
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Delete a section' })
+  remove(@Param('id') id: string) {
+    return this.sectionsService.remove(id);
+  }
+
+  @Get('by-country/:countryId')
+  @ApiOperation({ summary: 'Get all sections for a country' })
+  findByCountry(@Param('countryId') countryId: string) {
+    return this.sectionsService.findByCountry(countryId);
+  }
+
+  @Post('calculate-distance')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('ADMIN')
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Calculate and cache distance between two sections' })
+  calculateDistance(@Body() dto: CalculateDistanceDto) {
+    return this.sectionsService.calculateDistance(dto);
+  }
+
+  @Get(':id/distances')
+  @ApiOperation({ summary: 'Get all distances from a section' })
+  getDistances(@Param('id') id: string) {
+    return this.sectionsService.getDistancesFromSection(id);
+  }
+
+  // ========== Countries ==========
+
+  @Post('countries')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('ADMIN')
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Create a new country' })
+  createCountry(@Body() createCountryDto: CreateCountryDto) {
+    return this.sectionsService.createCountry(createCountryDto);
+  }
+
+  @Get('countries/all')
+  @ApiOperation({ summary: 'Get all countries with their sections' })
+  findAllCountries() {
+    return this.sectionsService.findAllCountries();
+  }
+
+  @Get('countries/:id')
+  @ApiOperation({ summary: 'Get a country by ID' })
+  findOneCountry(@Param('id') id: string) {
+    return this.sectionsService.findOneCountry(id);
+  }
+}

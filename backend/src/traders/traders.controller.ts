@@ -16,6 +16,7 @@ import { JwtAuthGuard } from "../common/guards/jwt-auth.guard";
 import { RolesGuard } from "../common/guards/roles.guard";
 import { Roles } from "../common/decorators/roles.decorator";
 import { CurrentUser } from "../common/decorators/current-user.decorator";
+import { SectionsService } from "../sections/sections.service";
 
 @ApiTags("traders")
 @Controller("traders")
@@ -23,6 +24,7 @@ export class TradersController {
   constructor(
     private readonly tradersService: TradersService,
     private readonly financialService: FinancialService,
+    private readonly sectionsService: SectionsService,
   ) {}
 
   @Get()
@@ -144,5 +146,26 @@ export class TradersController {
   @ApiOperation({ summary: "Delete trader (Admin only)" })
   deleteTrader(@Param("id") id: string) {
     return this.tradersService.deleteTrader(id);
+  }
+
+  // Sections endpoints
+  @Get("me/sections")
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles("TRADER")
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "Get my trader sections (Trader only)" })
+  async getMySections(@CurrentUser() user: any) {
+    const trader = await this.tradersService.getMyProfile(user.id);
+    return this.sectionsService.getTraderSections(trader.id);
+  }
+
+  @Post("me/sections")
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles("TRADER")
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "Update my trader sections (Trader only)" })
+  async updateMySections(@CurrentUser() user: any, @Body() dto: { sectionIds: string[] }) {
+    const trader = await this.tradersService.getMyProfile(user.id);
+    return this.sectionsService.updateTraderSections(trader.id, dto.sectionIds);
   }
 }

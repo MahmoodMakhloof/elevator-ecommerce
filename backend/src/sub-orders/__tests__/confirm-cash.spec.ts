@@ -17,6 +17,8 @@ describe("SubOrdersService.confirmCashPaymentForSubOrder", () => {
   const notificationsServiceMock: any = {};
   const activityLogsServiceMock: any = {};
   const commissionServiceMock: any = {};
+  const shippingCostServiceMock: any = {};
+  const sectionsServiceMock: any = {};
 
   beforeEach(() => {
     jest.clearAllMocks();
@@ -50,7 +52,9 @@ describe("SubOrdersService.confirmCashPaymentForSubOrder", () => {
       prismaMock as any,
       notificationsServiceMock,
       activityLogsServiceMock,
-      commissionServiceMock as any
+      commissionServiceMock as any,
+      shippingCostServiceMock,
+      sectionsServiceMock
     );
 
     const result = await service.confirmCashPaymentForSubOrder(subOrderId, traderId, userId);
@@ -87,7 +91,9 @@ describe("SubOrdersService.confirmCashPaymentForSubOrder", () => {
       prismaMock as any,
       notificationsServiceMock,
       activityLogsServiceMock,
-      commissionServiceMock as any
+      commissionServiceMock as any,
+      shippingCostServiceMock,
+      sectionsServiceMock
     );
 
     await expect(
@@ -121,7 +127,9 @@ describe("SubOrdersService.confirmCashPaymentForSubOrder", () => {
       prismaMock as any,
       notificationsServiceMock,
       activityLogsServiceMock,
-      commissionServiceMock as any
+      commissionServiceMock as any,
+      shippingCostServiceMock,
+      sectionsServiceMock
     );
 
     await expect(

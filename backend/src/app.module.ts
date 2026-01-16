@@ -33,6 +33,8 @@ import { AdminModule } from "./admin/admin.module";
 import { ReturnsModule } from "./returns/returns.module";
 import { HealthModule } from "./health/health.module";
 import { StockModule } from "./stock/stock.module";
+import { SectionsModule } from "./sections/sections.module";
+import { ShippingModule } from "./shipping/shipping.module";
 
 @Module({
   imports: [
@@ -78,6 +80,8 @@ import { StockModule } from "./stock/stock.module";
     AdminModule,
     ReturnsModule,
     StockModule,
+    SectionsModule,
+    ShippingModule,
   ],
   providers: [
     {

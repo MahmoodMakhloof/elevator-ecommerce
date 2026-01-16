@@ -8,6 +8,8 @@ import { ActivityLogsModule } from "../activity-logs/activity-logs.module";
 import { DeliveryNotesModule } from "../delivery-notes/delivery-notes.module";
 import { CommissionsModule } from "../commissions/commissions.module";
 import { CmsModule } from "../cms/cms.module";
+import { ShippingModule } from "../shipping/shipping.module";
+import { SectionsModule } from "../sections/sections.module";
 
 @Module({
   imports: [
@@ -17,6 +19,8 @@ import { CmsModule } from "../cms/cms.module";
     DeliveryNotesModule,
     forwardRef(() => CommissionsModule),
     CmsModule,
+    ShippingModule,
+    SectionsModule,
   ],
   controllers: [SubOrdersController],
   providers: [SubOrdersService, OrderDetailsService],

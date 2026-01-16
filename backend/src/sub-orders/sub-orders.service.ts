@@ -12,6 +12,8 @@ import { SubOrderStatus, OrderStatus } from "@prisma/client";
 import { NotificationsService } from "../notifications/notifications.service";
 import { ActivityLogsService } from "../activity-logs/activity-logs.service";
 import { CommissionService } from "../commissions/commission.service";
+import { ShippingCostService } from "../shipping/shipping-cost.service";
+import { SectionsService } from "../sections/sections.service";
 
 @Injectable()
 export class SubOrdersService {
@@ -22,7 +24,9 @@ export class SubOrdersService {
     private notificationsService: NotificationsService,
     private activityLogsService: ActivityLogsService,
     @Inject(forwardRef(() => CommissionService))
-    private commissionService: CommissionService
+    private commissionService: CommissionService,
+    private shippingCostService: ShippingCostService,
+    private sectionsService: SectionsService
   ) {}
 
 
@@ -306,18 +310,44 @@ export class SubOrdersService {
     for (const orderItem of order.orderItems) {
       if (!orderItem.itemId) continue;
 
-      // Get all active listings for this item
-      const listings = await this.prisma.supplierListing.findMany({
-        where: {
-          itemId: orderItem.itemId,
-          status: "ACTIVE",
-          stock: { gte: orderItem.quantity },
-          supplier: {
-            isActive: true,
-          },
+      // Get destination section from order
+      const destinationSectionId = order.destinationSectionId;
+
+      // Build where clause - filter traders by section if destination section is specified
+      const whereClause: any = {
+        itemId: orderItem.itemId,
+        status: "ACTIVE",
+        stock: { gte: orderItem.quantity },
+        supplier: {
+          isActive: true,
         },
+      };
+
+      // If destination section is specified, filter traders by sections they serve
+      if (destinationSectionId) {
+        whereClause.supplier = {
+          ...whereClause.supplier,
+          sections: {
+            some: {
+              sectionId: destinationSectionId,
+            },
+          },
+        };
+      }
+
+      // Get all active listings for this item (filtered by section if applicable)
+      const listings = await this.prisma.supplierListing.findMany({
+        where: whereClause,
         include: {
-          supplier: true,
+          supplier: {
+            include: {
+              sections: {
+                include: {
+                  section: true,
+                },
+              },
+            },
+          },
         },
       });
 
@@ -396,7 +426,54 @@ export class SubOrdersService {
     }
 
     const [firstTraderId, firstGroup] = firstTraderEntry;
-    
+
+    // Get destination section from order
+    const destinationSectionId = order.destinationSectionId;
+
+    // Get trader's section (first section if multiple)
+    let sourceSectionId: string | undefined = undefined;
+    if (firstTraderId) {
+      const trader = await this.prisma.traderProfile.findUnique({
+        where: { id: firstTraderId },
+        include: {
+          sections: {
+            include: {
+              section: true,
+            },
+          },
+        },
+      });
+      sourceSectionId = trader?.sections?.[0]?.sectionId;
+    }
+
+    // Calculate shipping cost for this suborder
+    let shippingCost = 0;
+    if (destinationSectionId && sourceSectionId) {
+      try {
+        const subOrderItems = order.orderItems.filter((item: any) =>
+          firstGroup.orderItemIds.includes(item.id)
+        );
+
+        const shippingItems = subOrderItems
+          .filter((item: any) => item.itemId)
+          .map((item: any) => ({
+            itemId: item.itemId,
+            quantity: item.quantity,
+          }));
+
+        if (shippingItems.length > 0) {
+          const shippingResult = await this.shippingCostService.calculateShippingCost({
+            items: shippingItems,
+            destinationSectionId,
+            sourceSectionId,
+          });
+          shippingCost = shippingResult.cost;
+        }
+      } catch (error) {
+        this.logger.warn(`Could not calculate shipping cost for suborder: ${error.message}`);
+      }
+    }
+
     const firstSubOrderData: any = {
       orderId,
       traderId: null, // Will be assigned later (no assignment at creation)
@@ -404,6 +481,9 @@ export class SubOrdersService {
       total: Math.round(firstGroup.total),
       internalPrice: Math.round(firstGroup.internalPrice),
       adminMargin: Math.round(firstGroup.adminMargin),
+      shippingCost: Math.round(shippingCost * 100) / 100,
+      sourceSectionId,
+      destinationSectionId,
       subOrderItems: {
         create: firstGroup.orderItemIds.map((orderItemId) => ({
           orderItemId,
@@ -616,6 +696,53 @@ export class SubOrdersService {
       }
     }
 
+    // Get destination section from order
+    const destinationSectionId = order.destinationSectionId;
+
+    // Get trader's section (first section if multiple)
+    let sourceSectionId: string | undefined = undefined;
+    if (bestTrader.traderId) {
+      const trader = await this.prisma.traderProfile.findUnique({
+        where: { id: bestTrader.traderId },
+        include: {
+          sections: {
+            include: {
+              section: true,
+            },
+          },
+        },
+      });
+      sourceSectionId = trader?.sections?.[0]?.sectionId;
+    }
+
+    // Calculate shipping cost for this suborder
+    let shippingCost = 0;
+    if (destinationSectionId && sourceSectionId) {
+      try {
+        const subOrderItems = unassignedOrderItems.filter((item: any) =>
+          bestTrader.orderItemIds.includes(item.id)
+        );
+
+        const shippingItems = subOrderItems
+          .filter((item: any) => item.itemId)
+          .map((item: any) => ({
+            itemId: item.itemId,
+            quantity: item.quantity,
+          }));
+
+        if (shippingItems.length > 0) {
+          const shippingResult = await this.shippingCostService.calculateShippingCost({
+            items: shippingItems,
+            destinationSectionId,
+            sourceSectionId,
+          });
+          shippingCost = shippingResult.cost;
+        }
+      } catch (error) {
+        this.logger.warn(`Could not calculate shipping cost for suborder: ${error.message}`);
+      }
+    }
+
     // Create the next SubOrder
     const subOrderData: any = {
       orderId,
@@ -624,6 +751,9 @@ export class SubOrdersService {
       total: Math.round(total),
       internalPrice: Math.round(internalPrice),
       adminMargin: Math.round(adminMargin),
+      shippingCost: Math.round(shippingCost * 100) / 100,
+      sourceSectionId,
+      destinationSectionId,
       subOrderItems: {
         create: bestTrader.orderItemIds.map((orderItemId) => ({
           orderItemId,

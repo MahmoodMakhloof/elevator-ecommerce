@@ -15,6 +15,7 @@ import { CreateOrderDto } from "./dto/create-order.dto";
 import { UpdateOrderStatusDto } from "./dto/update-order-status.dto";
 import { JwtAuthGuard } from "../common/guards/jwt-auth.guard";
 import { CurrentUser } from "../common/decorators/current-user.decorator";
+import { CalculateShippingCostDto } from "../shipping/dto/calculate-shipping-cost.dto";
 
 @ApiTags("orders")
 @Controller("orders")
@@ -98,5 +99,11 @@ export class OrdersController {
       itemId,
       quantity ? parseInt(quantity, 10) : 1
     );
+  }
+
+  @Post("shipping-cost")
+  @ApiOperation({ summary: "Estimate shipping cost for items and destination section (public)" })
+  async estimateShippingCost(@Body() dto: CalculateShippingCostDto) {
+    return this.ordersService.estimateShippingCost(dto.items, dto.destinationSectionId);
   }
 }

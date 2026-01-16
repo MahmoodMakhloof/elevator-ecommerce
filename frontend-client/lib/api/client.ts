@@ -363,6 +363,35 @@ class ApiClient {
     const response = await this.client.get(`/invoices/public/${invoiceId}`);
     return response.data;
   }
+
+  // Sections methods
+  async getSections(countryId?: string) {
+    const params = countryId ? { countryId } : {};
+    const response = await this.client.get("/sections", { params });
+    return response.data;
+  }
+
+  async getSectionsByCountry(countryId: string) {
+    const response = await this.client.get(`/sections/by-country/${countryId}`);
+    return response.data;
+  }
+
+  // Shipping methods
+  async estimateShippingCost(data: {
+    items: Array<{ itemId: string; quantity: number }>;
+    destinationSectionId: string;
+  }) {
+    const response = await this.client.post("/shipping/calculate", data);
+    return response.data;
+  }
+
+  async estimateOrderShippingCost(data: {
+    items: Array<{ itemId: string; quantity: number }>;
+    destinationSectionId: string;
+  }) {
+    const response = await this.client.post("/orders/shipping-cost", data);
+    return response.data;
+  }
 }
 
 export const apiClient = new ApiClient();

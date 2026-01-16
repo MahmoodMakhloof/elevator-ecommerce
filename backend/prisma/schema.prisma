@@ -187,9 +187,9 @@ model TraderProfile {
   coverImage       String?
   phone            String?
   address          String?
-  city             String?
-  governorate      String?
-  country          String   @default("Egypt")
+  city             String? // DEPRECATED: Will be migrated to sections
+  governorate      String? // DEPRECATED: Will be migrated to sections
+  country          String   @default("Egypt") // DEPRECATED: Will be migrated to sections
   isVerified       Boolean  @default(false)
   isActive         Boolean  @default(true)
   rating           Float    @default(0)
@@ -216,6 +216,7 @@ model TraderProfile {
   subOrders           SubOrder[]              @relation("SubOrderAssignments")
   subOrderAssignments SubOrderAssignment[]    @relation("SubOrderAssignmentHistory")
   deliveryNotes       DeliveryNote[]
+  sections            TraderSection[] // New: Sections the trader serves
   // Commission relations
   commissionRecords   CommissionRecord[]
   commissionInvoices  CommissionInvoice[]
@@ -449,12 +450,14 @@ model Order {
   // New fields for supplier pricing
   internalSupplierPrice Float? // Internal supplier price (min_price or calculated)
   adminMargin           Float? // admin_margin = total - internalSupplierPrice
+  destinationSectionId  String? // Destination section for shipping calculation
   createdAt             DateTime       @default(now())
   updatedAt             DateTime       @updatedAt
 
   // Relations
   trader                 TraderProfile?    @relation(fields: [traderId], references: [id])
   user                   User              @relation(fields: [userId], references: [id])
+  destinationSection     Section?          @relation("OrderDestinationSections", fields: [destinationSectionId], references: [id])
   orderItems             OrderItem[]
   assignments            OrderAssignment[]
   subOrders              SubOrder[] // SubOrder-level groupings
@@ -469,6 +472,7 @@ model Order {
   @@index([status])
   @@index([orderNumber])
   @@index([traderId])
+  @@index([destinationSectionId])
   @@map("orders")
 }
 
@@ -720,6 +724,11 @@ model Item {
   specifications Json? // JSON field for flexible specs
   images         Json? // Array of image URLs
   minStock       Int      @default(10) // Minimum stock threshold for low stock warnings
+  // Shipping dimensions and weight
+  length         Float?   // Length in cm
+  width          Float?   // Width in cm
+  height         Float?   // Height in cm
+  weight         Float?   // Weight in kg
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 
@@ -854,6 +863,9 @@ model SubOrder {
   total                 Float // Total price for this SubOrder
   internalPrice         Float? // Internal supplier price
   adminMargin           Float? // Admin margin
+  shippingCost          Float          @default(0) // Calculated shipping cost for this suborder
+  sourceSectionId       String? // Trader's section (where shipment originates)
+  destinationSectionId  String? // Customer's section (where shipment goes)
   assignedAt            DateTime? // When assigned to trader
   acceptedAt            DateTime? // DEPRECATED: When trader accepted (kept for backward compatibility)
   shippedAt             DateTime? // When trader shipped items
@@ -877,6 +889,8 @@ model SubOrder {
   // Relations
   order             Order                @relation(fields: [orderId], references: [id], onDelete: Cascade)
   trader            TraderProfile?       @relation("SubOrderAssignments", fields: [traderId], references: [id])
+  sourceSection     Section?             @relation("SubOrderSourceSections", fields: [sourceSectionId], references: [id])
+  destinationSection Section?            @relation("SubOrderDestinationSections", fields: [destinationSectionId], references: [id])
   subOrderItems     SubOrderItem[]
   assignmentHistory SubOrderAssignment[]
   invoices          Invoice[]
@@ -887,6 +901,8 @@ model SubOrder {
   @@index([traderId])
   @@index([status])
   @@index([orderId, status])
+  @@index([sourceSectionId])
+  @@index([destinationSectionId])
   @@map("sub_orders")
 }
 
@@ -1442,4 +1458,88 @@ model FAQ {
   @@index([isActive])
   @@index([order])
   @@map("faqs")
+}
+
+// ============================================
+// SECTIONS AND SHIPPING SYSTEM
+// ============================================
+
+// Country Model
+model Country {
+  id        String   @id @default(uuid())
+  name      String
+  nameAr    String?
+  code      String   @unique // ISO code (e.g., "EG", "SA")
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  sections Section[]
+
+  @@index([code])
+  @@index([isActive])
+  @@map("countries")
+}
+
+// Section Model (Governorates/Regions)
+model Section {
+  id          String   @id @default(uuid())
+  name        String
+  nameAr      String?
+  countryId   String
+  latitude    Float    // Coordinates for distance calculation
+  longitude   Float
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  country            Country           @relation(fields: [countryId], references: [id], onDelete: Cascade)
+  traders            TraderSection[]
+  orders             Order[]           @relation("OrderDestinationSections")
+  sourceSubOrders    SubOrder[]        @relation("SubOrderSourceSections")
+  destinationSubOrders SubOrder[]      @relation("SubOrderDestinationSections")
+  sourceDistances    SectionDistance[] @relation("SourceSectionDistances")
+  destinationDistances SectionDistance[] @relation("DestinationSectionDistances")
+
+  @@index([countryId])
+  @@index([isActive])
+  @@map("sections")
+}
+
+// TraderSection - Many-to-many relationship between Traders and Sections
+model TraderSection {
+  id        String   @id @default(uuid())
+  traderId  String
+  sectionId String
+  createdAt DateTime @default(now())
+
+  // Relations
+  trader  TraderProfile @relation(fields: [traderId], references: [id], onDelete: Cascade)
+  section Section       @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+
+  @@unique([traderId, sectionId])
+  @@index([traderId])
+  @@index([sectionId])
+  @@map("trader_sections")
+}
+
+// SectionDistance - Cached distances between sections
+model SectionDistance {
+  id                   String   @id @default(uuid())
+  sourceSectionId      String
+  destinationSectionId String
+  distanceKm           Float    // Distance in kilometers
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+
+  // Relations
+  sourceSection      Section @relation("SourceSectionDistances", fields: [sourceSectionId], references: [id], onDelete: Cascade)
+  destinationSection Section @relation("DestinationSectionDistances", fields: [destinationSectionId], references: [id], onDelete: Cascade)
+
+  @@unique([sourceSectionId, destinationSectionId])
+  @@index([sourceSectionId])
+  @@index([destinationSectionId])
+  @@map("section_distances")
 }

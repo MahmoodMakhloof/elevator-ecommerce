@@ -12,6 +12,8 @@ import { ActivityLogsService } from "../activity-logs/activity-logs.service";
 import { PricingEngineService } from "../pricing-engine/pricing-engine.service";
 import { SupplierAssignService } from "../services/supplier-assign.service";
 import { SubOrdersService } from "../sub-orders/sub-orders.service";
+import { ShippingCostService } from "../shipping/shipping-cost.service";
+import { SectionsService } from "../sections/sections.service";
 
 @Injectable()
 export class OrdersService {
@@ -23,7 +25,9 @@ export class OrdersService {
     private activityLogsService: ActivityLogsService,
     private pricingEngine: PricingEngineService,
     private supplierAssign: SupplierAssignService,
-    private subOrdersService: SubOrdersService
+    private subOrdersService: SubOrdersService,
+    private shippingCostService: ShippingCostService,
+    private sectionsService: SectionsService
   ) {}
 
   async create(userId: string, dto: CreateOrderDto) {
@@ -100,8 +104,49 @@ export class OrdersService {
       });
     }
 
+    // Extract destination section from dto or shipping address
+    let destinationSectionId = dto.destinationSectionId;
+    if (!destinationSectionId && dto.shippingAddress?.governorate) {
+      // Try to find section by governorate name
+      try {
+        const sections = await this.sectionsService.findAll(undefined, true);
+        const matchingSection = sections.find(
+          (s) => s.name.toLowerCase() === dto.shippingAddress.governorate.toLowerCase() ||
+                 s.nameAr?.toLowerCase() === dto.shippingAddress.governorate.toLowerCase()
+        );
+        if (matchingSection) {
+          destinationSectionId = matchingSection.id;
+        }
+      } catch (error) {
+        this.logger.warn(`Could not find section for governorate: ${dto.shippingAddress.governorate}`);
+      }
+    }
+
+    // Calculate shipping cost if destination section is provided
+    let calculatedShippingCost = dto.shippingCost || 0;
+    if (destinationSectionId && itemBasedOrders.length > 0) {
+      try {
+        const shippingItems = itemBasedOrders.map((item) => ({
+          itemId: item.itemId!,
+          quantity: item.quantity,
+        }));
+
+        const shippingResult = await this.shippingCostService.calculateShippingCost({
+          items: shippingItems,
+          destinationSectionId,
+          sourceSectionId: undefined, // Will be calculated per suborder later
+        });
+
+        calculatedShippingCost = shippingResult.cost;
+        this.logger.log(`Calculated shipping cost: ${calculatedShippingCost} EGP for order items`);
+      } catch (error) {
+        this.logger.warn(`Could not calculate shipping cost: ${error.message}`);
+        // Use provided shipping cost or default to 0
+      }
+    }
+
     // Add shipping cost and round total to integer
-    total = Math.round(total + (dto.shippingCost || 0));
+    total = Math.round(total + calculatedShippingCost);
 
     // Always use CASH_ON_DELIVERY for the order payment method
     const paymentMethod: PaymentMethod = PaymentMethod.CASH_ON_DELIVERY;
@@ -126,7 +171,8 @@ export class OrdersService {
         shippingAddress: dto.shippingAddress,
         billingAddress: dto.billingAddress,
         notes: dto.notes,
-        shippingCost: dto.shippingCost || 0,
+        shippingCost: calculatedShippingCost,
+        destinationSectionId,
         status: initialOrderStatus,
         paymentStatus: initialPaymentStatus,
         total,
@@ -831,5 +877,23 @@ export class OrdersService {
       supplierScore: listing.supplierScore || 0, // supplierScore is on the listing, not the trader
       listingId: listing.id,
     }));
+  }
+
+  /**
+   * Estimate shipping cost for items before order creation (for checkout)
+   */
+  async estimateShippingCost(items: Array<{ itemId: string; quantity: number }>, destinationSectionId: string) {
+    try {
+      const result = await this.shippingCostService.calculateShippingCost({
+        items,
+        destinationSectionId,
+        sourceSectionId: undefined, // Will be calculated per suborder after assignment
+      });
+
+      return result;
+    } catch (error) {
+      this.logger.error(`Error estimating shipping cost: ${error.message}`);
+      throw new BadRequestException(`Could not estimate shipping cost: ${error.message}`);
+    }
   }
 }

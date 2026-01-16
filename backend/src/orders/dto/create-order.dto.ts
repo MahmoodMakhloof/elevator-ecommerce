@@ -56,6 +56,11 @@ export class CreateOrderDto {
   @IsObject()
   billingAddress?: any;
 
+  @ApiProperty({ example: "section-uuid", required: false })
+  @IsOptional()
+  @IsString()
+  destinationSectionId?: string;
+
   @ApiProperty({ example: "Please deliver in the morning", required: false })
   @IsOptional()
   @IsString()

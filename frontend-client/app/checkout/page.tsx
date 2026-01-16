@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { formatCurrency } from "@/lib/utils";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { toast } from "react-hot-toast";
@@ -32,7 +33,11 @@ export default function CheckoutPage() {
     city: "",
     governorate: "",
     postalCode: "",
+    destinationSectionId: "",
   });
+  const [sections, setSections] = useState<Array<{ id: string; name: string; nameAr?: string }>>([]);
+  const [shippingCost, setShippingCost] = useState<number | null>(null);
+  const [loadingShipping, setLoadingShipping] = useState(false);
 
   // Update form data when user is loaded
   useEffect(() => {
@@ -49,6 +54,65 @@ export default function CheckoutPage() {
   useEffect(() => {
     setMounted(true);
   }, []);
+
+  // Load sections (Egypt governorates)
+  useEffect(() => {
+    const loadSections = async () => {
+      try {
+        // Try to get all sections first (simpler)
+        const allSections = await apiClient.getSections();
+        // Filter for Egypt sections (should be all if only Egypt exists)
+        setSections(allSections);
+      } catch (error) {
+        console.error("Failed to load sections:", error);
+        // Fallback: try to get by country if we can get country list
+        try {
+          const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4422/api/v1';
+          const response = await fetch(`${apiUrl}/sections/countries/all`);
+          if (response.ok) {
+            const countries = await response.json();
+            if (Array.isArray(countries)) {
+              const egypt = countries.find((c: any) => c.code === "EG");
+              if (egypt) {
+                const sectionsData = await apiClient.getSectionsByCountry(egypt.id);
+                setSections(sectionsData);
+              }
+            }
+          }
+        } catch (fallbackError) {
+          console.error("Failed to load sections (fallback):", fallbackError);
+        }
+      }
+    };
+    loadSections();
+  }, []);
+
+  // Calculate shipping cost when section or items change
+  useEffect(() => {
+    if (formData.destinationSectionId && items.length > 0 && mounted) {
+      const calculateShipping = async () => {
+        setLoadingShipping(true);
+        try {
+          const result = await apiClient.estimateOrderShippingCost({
+            items: items.map((ci) => ({
+              itemId: ci.item.id,
+              quantity: ci.quantity,
+            })),
+            destinationSectionId: formData.destinationSectionId,
+          });
+          setShippingCost(result.cost || 0);
+        } catch (error) {
+          console.error("Failed to calculate shipping cost:", error);
+          setShippingCost(0);
+        } finally {
+          setLoadingShipping(false);
+        }
+      };
+      calculateShipping();
+    } else {
+      setShippingCost(null);
+    }
+  }, [formData.destinationSectionId, items, mounted]);
 
   // Wait for hydration before checking auth/items
   useEffect(() => {
@@ -76,7 +140,8 @@ export default function CheckoutPage() {
     }
   }, [mounted, items.length, user, token, router, fetchUser, orderSubmitted]);
 
-  const total = getTotal();
+  const subtotal = getTotal();
+  const finalTotal = subtotal + (shippingCost || 0);
 
   // Show loading while hydrating
   if (!mounted) {
@@ -115,7 +180,8 @@ export default function CheckoutPage() {
         paymentMethod: "CASH_ON_DELIVERY",
         shippingAddress: formData,
         billingAddress: formData,
-        shippingCost: 0,
+        shippingCost: shippingCost || 0,
+        destinationSectionId: formData.destinationSectionId || undefined,
       });
 
       toast.success("Order created successfully", { id: toastId });
@@ -202,14 +268,30 @@ export default function CheckoutPage() {
                   />
                 </div>
                 <div>
-                  <Label htmlFor="governorate">Governorate</Label>
-                  <Input
-                    id="governorate"
-                    name="governorate"
-                    value={formData.governorate}
-                    onChange={handleChange}
+                  <Label htmlFor="destinationSectionId">Governorate / Section</Label>
+                  <Select
+                    value={formData.destinationSectionId}
+                    onValueChange={(value) => {
+                      const selectedSection = sections.find((s) => s.id === value);
+                      setFormData((prev) => ({
+                        ...prev,
+                        destinationSectionId: value,
+                        governorate: selectedSection?.name || prev.governorate,
+                      }));
+                    }}
                     required
-                  />
+                  >
+                    <SelectTrigger id="destinationSectionId">
+                      <SelectValue placeholder="Select governorate" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {sections.map((section) => (
+                        <SelectItem key={section.id} value={section.id}>
+                          {section.nameAr || section.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </div>
               </div>
               <div>
@@ -227,7 +309,7 @@ export default function CheckoutPage() {
                 <Alert>
                   <InfoIcon className="h-4 w-4" />
                   <AlertDescription>
-                    Payment will be collected when your order arrives. Total: {formatCurrency(total)}
+                    Payment will be collected when your order arrives
                   </AlertDescription>
                 </Alert>
               </div>
@@ -266,9 +348,29 @@ export default function CheckoutPage() {
                 </div>
               ))}
             </div>
-            <div className="flex justify-between border-t pt-2">
-              <span className="font-semibold">Total</span>
-              <span className="font-semibold">{formatCurrency(total)}</span>
+            <div className="space-y-2 border-t pt-2">
+              <div className="flex justify-between text-sm">
+                <span>Subtotal</span>
+                <span>{formatCurrency(subtotal)}</span>
+              </div>
+              <div className="flex justify-between text-sm">
+                <span>Shipping</span>
+                <span>
+                  {loadingShipping ? (
+                    <span className="text-muted-foreground">Calculating...</span>
+                  ) : shippingCost !== null ? (
+                    formatCurrency(shippingCost)
+                  ) : (
+                    <span className="text-muted-foreground">Select governorate</span>
+                  )}
+                </span>
+              </div>
+              <div className="flex justify-between border-t pt-2">
+                <span className="font-semibold">Total</span>
+                <span className="font-semibold">
+                  {shippingCost !== null ? formatCurrency(finalTotal) : formatCurrency(subtotal)}
+                </span>
+              </div>
             </div>
           </CardContent>
         </Card>

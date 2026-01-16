@@ -7,6 +7,8 @@ import { ActivityLogsModule } from "../activity-logs/activity-logs.module";
 import { PricingEngineModule } from "../pricing-engine/pricing-engine.module";
 import { ServicesModule } from "../services/services.module";
 import { SubOrdersModule } from "../sub-orders/sub-orders.module";
+import { ShippingModule } from "../shipping/shipping.module";
+import { SectionsModule } from "../sections/sections.module";
 
 @Module({
   imports: [
@@ -16,6 +18,8 @@ import { SubOrdersModule } from "../sub-orders/sub-orders.module";
     PricingEngineModule,
     ServicesModule,
     SubOrdersModule,
+    ShippingModule,
+    SectionsModule,
   ],
   controllers: [OrdersController],
   providers: [OrdersService],
