@@ -188,6 +188,7 @@ class ApiClient {
     governorate?: string;
     phone?: string;
     logo?: string;
+    pickupSectionId?: string;
   }) {
     const response = await this.client.patch("/traders/me", data);
     return response.data;
@@ -622,6 +623,29 @@ class ApiClient {
 
   // Financial Transfer methods
   // Financial transfer methods removed - use ledger entries instead
+
+  // Sections methods (for trader to manage their service areas)
+  async getMySections() {
+    const response = await this.client.get("/traders/me/sections");
+    return response.data;
+  }
+
+  async updateMySections(sectionIds: string[]) {
+    const response = await this.client.post("/traders/me/sections", { sectionIds });
+    return response.data;
+  }
+
+  // Get all available sections (for selection)
+  async getSections(countryId?: string) {
+    const params = countryId ? { countryId } : {};
+    const response = await this.client.get("/sections", { params });
+    return response.data;
+  }
+
+  async getCountries() {
+    const response = await this.client.get("/sections/countries/all");
+    return response.data;
+  }
 }
 
 export const apiClient = new ApiClient();

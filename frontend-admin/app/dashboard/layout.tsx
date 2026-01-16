@@ -36,6 +36,7 @@ import {
   XCircle,
   Clock,
   Receipt,
+  MapPin,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -112,6 +113,12 @@ const navigation = [
     href: "/dashboard/categories",
     icon: FolderTree,
     key: "categories",
+  },
+  {
+    name: "Sections",
+    href: "/dashboard/sections",
+    icon: MapPin,
+    key: "sections",
   },
   { name: "Banners", href: "/dashboard/banners", icon: Image, key: "banners" },
   {

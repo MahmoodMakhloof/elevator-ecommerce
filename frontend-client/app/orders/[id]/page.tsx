@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { apiClient } from "@/lib/api/client";
-import type { Order } from "@/lib/types";
+import type { Order, SubOrder } from "@/lib/types";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { formatCurrency, formatDate } from "@/lib/utils";
@@ -63,6 +63,61 @@ export default function OrderDetailsPage() {
   const orderItems: any[] =
     (order as any).items ?? (order as any).orderItems ?? [];
   const paymentStatus = order.paymentStatus || (order as any).paymentStatus;
+  const subOrders: SubOrder[] = order.subOrders || [];
+
+  // Calculate totals from suborders
+  const itemsSubtotal = subOrders.reduce((sum, subOrder) => {
+    const subOrderItemsTotal = subOrder.subOrderItems?.reduce((itemSum, subOrderItem) => {
+      const orderItem = subOrderItem.orderItem;
+      if (orderItem) {
+        return itemSum + (orderItem.price * orderItem.quantity);
+      }
+      return itemSum;
+    }, 0) || 0;
+    return sum + subOrderItemsTotal;
+  }, 0);
+
+  const shippingTotal = subOrders.reduce((sum, subOrder) => {
+    return sum + (subOrder.shippingCost || 0);
+  }, 0);
+
+  const grandTotal = itemsSubtotal + shippingTotal;
+
+  // Get status badge color
+  const getSubOrderStatusColor = (status: string) => {
+    switch (status) {
+      case "DELIVERED":
+        return "bg-green-500 hover:bg-green-600 text-white";
+      case "SHIPPED":
+        return "bg-blue-500 hover:bg-blue-600 text-white";
+      case "ASSIGNED":
+      case "CONFIRMED":
+        return "bg-yellow-500 hover:bg-yellow-600 text-white";
+      case "REJECTED":
+      case "CANCELLED":
+        return "bg-red-500 hover:bg-red-600 text-white";
+      case "PENDING":
+        return "bg-gray-500 hover:bg-gray-600 text-white";
+      default:
+        return "bg-gray-400 hover:bg-gray-500 text-white";
+    }
+  };
+
+  const getSubOrderStatusLabel = (status: string) => {
+    const labels: Record<string, string> = {
+      PENDING: "في انتظار التعيين",
+      CONFIRMED: "مؤكد",
+      ASSIGNED: "معين",
+      ACCEPTED: "مقبول",
+      SHIPPED: "تم الشحن",
+      DELIVERED: "تم التسليم",
+      DELIVERY_FAILED: "فشل التسليم",
+      RE_SCHEDULED: "إعادة جدولة",
+      REJECTED: "مرفوض",
+      CANCELLED: "ملغي",
+    };
+    return labels[status] || status;
+  };
 
 
   return (
@@ -144,13 +199,124 @@ export default function OrderDetailsPage() {
               </p>
             </div>
           ))}
-          <div className="flex items-center justify-between border-t border-border/70 pt-4 text-lg font-semibold">
-            <span>Total</span>
-            <span>{formatCurrency(order.total)}</span>
-          </div>
         </CardContent>
       </Card>
 
+      {/* SubOrders Section */}
+      {subOrders.length > 0 && (
+        <Card>
+          <CardHeader>
+            <CardTitle>الطلبات الفرعية</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            {subOrders.map((subOrder) => {
+              const subOrderItemsTotal = subOrder.subOrderItems?.reduce((sum, subOrderItem) => {
+                const orderItem = subOrderItem.orderItem;
+                if (orderItem) {
+                  return sum + (orderItem.price * orderItem.quantity);
+                }
+                return sum;
+              }, 0) || 0;
+              const subOrderTotal = subOrderItemsTotal + (subOrder.shippingCost || 0);
+              const isAssigned = !!subOrder.traderId;
+
+              return (
+                <div
+                  key={subOrder.id}
+                  className="rounded-2xl border border-border/60 p-4 space-y-3"
+                >
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="font-medium">طلب فرعي #{subOrder.id.slice(-6)}</p>
+                      {isAssigned && subOrder.trader ? (
+                        <p className="text-sm text-muted-foreground">
+                          التاجر: {subOrder.trader.companyName || subOrder.trader.user?.name || "غير معروف"}
+                        </p>
+                      ) : (
+                        <p className="text-sm text-muted-foreground">في انتظار التعيين</p>
+                      )}
+                    </div>
+                    <Badge className={getSubOrderStatusColor(subOrder.status)}>
+                      {getSubOrderStatusLabel(subOrder.status)}
+                    </Badge>
+                  </div>
+
+                  <div className="space-y-2 pt-2 border-t border-border/60">
+                    <p className="text-sm font-medium">المنتجات:</p>
+                    {subOrder.subOrderItems?.map((subOrderItem) => {
+                      const orderItem = subOrderItem.orderItem;
+                      if (!orderItem) return null;
+                      return (
+                        <div
+                          key={subOrderItem.id}
+                          className="flex items-center justify-between text-sm"
+                        >
+                          <span>
+                            {orderItem.item?.name || orderItem.item?.nameAr || "منتج"} × {orderItem.quantity}
+                          </span>
+                          <span>{formatCurrency(orderItem.price * orderItem.quantity)}</span>
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  <div className="space-y-2 pt-2 border-t border-border/60 text-sm">
+                    <div className="flex justify-between">
+                      <span>إجمالي المنتجات:</span>
+                      <span>{formatCurrency(subOrderItemsTotal)}</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span>مصاريف الشحن:</span>
+                      <span>
+                        {isAssigned && subOrder.shippingCost > 0 ? (
+                          formatCurrency(subOrder.shippingCost)
+                        ) : (
+                          <span className="text-muted-foreground">سيتم حسابها لاحقا</span>
+                        )}
+                      </span>
+                    </div>
+                    <div className="flex justify-between border-t border-border/60 pt-2 font-semibold">
+                      <span>إجمالي الطلب الفرعي:</span>
+                      <span>
+                        {isAssigned ? formatCurrency(subOrderTotal) : formatCurrency(subOrderItemsTotal)}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+
+            {/* Order Summary */}
+            <div className="space-y-2 pt-4 border-t border-border/70">
+              <div className="flex justify-between text-sm">
+                <span>إجمالي المنتجات:</span>
+                <span>{formatCurrency(itemsSubtotal)}</span>
+              </div>
+              <div className="flex justify-between text-sm">
+                <span>إجمالي مصاريف الشحن:</span>
+                <span>
+                  {shippingTotal > 0 ? (
+                    formatCurrency(shippingTotal)
+                  ) : subOrders.some((so) => !so.traderId) ? (
+                    <span className="text-muted-foreground">قيد الحساب</span>
+                  ) : (
+                    formatCurrency(0)
+                  )}
+                </span>
+              </div>
+              {subOrders.some((so) => !so.traderId) && (
+                <p className="text-xs text-muted-foreground pt-2">
+                  ملاحظة: المبلغ الإجمالي قد يتغير عند تعيين التجار المتبقين
+                </p>
+              )}
+              <div className="flex justify-between border-t border-border/70 pt-2 text-lg font-semibold">
+                <span>الإجمالي النهائي:</span>
+                <span>{formatCurrency(grandTotal)}</span>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      )}
 
       {/* Returns Section - Show for delivered orders */}
       {order.status === "DELIVERED" && (

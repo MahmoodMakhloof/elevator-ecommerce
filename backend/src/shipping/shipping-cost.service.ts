@@ -49,6 +49,13 @@ export class ShippingCostService {
   }
 
   /**
+   * Convert degrees to radians
+   */
+  private degreesToRadians(degrees: number): number {
+    return degrees * (Math.PI / 180);
+  }
+
+  /**
    * Calculate total volume in cubic cm from items
    */
   private calculateTotalVolume(items: Array<{ itemId: string; quantity: number }>, itemData: Map<string, { length?: number; width?: number; height?: number }>): number {
@@ -128,44 +135,126 @@ export class ShippingCostService {
       ])
     );
 
-    // Calculate volume and weight
-    const totalVolume = this.calculateTotalVolume(dto.items, itemDataMap);
-    const totalWeight = this.calculateTotalWeight(dto.items, itemDataMap);
+    // Calculate volume and weight (ensure they're always numbers, never null/undefined)
+    const totalVolume = this.calculateTotalVolume(dto.items, itemDataMap) || 0;
+    const totalWeight = this.calculateTotalWeight(dto.items, itemDataMap) || 0;
 
-    // Get distance (if source section is provided)
+    // Get distance (if source section is provided, otherwise estimate based on destination)
     let distanceKm = 0;
     if (dto.sourceSectionId && dto.sourceSectionId !== dto.destinationSectionId) {
-      distanceKm = await this.sectionsService.getDistance(
-        dto.sourceSectionId,
-        dto.destinationSectionId
-      );
+      try {
+        distanceKm = await this.sectionsService.getDistance(
+          dto.sourceSectionId,
+          dto.destinationSectionId
+        ) || 0;
+      } catch (error) {
+        // If distance calculation fails, use 0
+        distanceKm = 0;
+      }
+    } else if (dto.destinationSectionId) {
+      // If no source section (e.g., in checkout before trader assignment),
+      // estimate distance using average distance from all active sections to destination
+      // This provides a reasonable shipping cost estimate
+      try {
+        const destinationSection = await this.prisma.section.findUnique({
+          where: { id: dto.destinationSectionId },
+          select: { latitude: true, longitude: true },
+        });
+
+        if (destinationSection?.latitude && destinationSection?.longitude) {
+          // Get all active sections (excluding destination)
+          const allSections = await this.prisma.section.findMany({
+            where: {
+              isActive: true,
+              id: { not: dto.destinationSectionId },
+              latitude: { not: null },
+              longitude: { not: null },
+            },
+            select: { latitude: true, longitude: true },
+          });
+
+          if (allSections.length > 0) {
+            // Calculate average distance from all sections to destination
+            let totalDistance = 0;
+            let count = 0;
+
+            // Use Haversine formula to calculate distance
+            const calculateHaversineDistance = (lat1: number, lon1: number, lat2: number, lon2: number): number => {
+              const R = 6371; // Earth's radius in km
+              const dLat = this.degreesToRadians(lat2 - lat1);
+              const dLon = this.degreesToRadians(lon2 - lon1);
+              const a =
+                Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+                Math.cos(this.degreesToRadians(lat1)) *
+                  Math.cos(this.degreesToRadians(lat2)) *
+                  Math.sin(dLon / 2) *
+                  Math.sin(dLon / 2);
+              const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+              return R * c;
+            };
+
+            for (const section of allSections) {
+              if (section.latitude && section.longitude) {
+                const dist = calculateHaversineDistance(
+                  section.latitude,
+                  section.longitude,
+                  destinationSection.latitude!,
+                  destinationSection.longitude!
+                );
+                totalDistance += dist;
+                count++;
+              }
+            }
+
+            if (count > 0) {
+              distanceKm = totalDistance / count;
+            }
+          }
+        }
+      } catch (error) {
+        // If estimation fails, use a default average distance (e.g., 150 km for Egypt)
+        // This is roughly the average distance between governorates in Egypt
+        distanceKm = 150;
+      }
     }
 
     // Get shipping configuration
     const config = await this.getShippingConfig();
 
-    // Calculate cost components
-    const baseCost = config.baseCost;
-    const distanceCost = distanceKm * config.perKmRate;
-    const volumeCost = (totalVolume / 1000) * config.perVolumeRate; // Convert cm³ to liters for calculation
-    const weightCost = totalWeight * config.perWeightRate;
+    // Calculate cost components (ensure they're numbers)
+    const baseCost = config.baseCost || 0;
+    const distanceKmValue = distanceKm || 0;
+    const totalVolumeValue = totalVolume || 0;
+    const totalWeightValue = totalWeight || 0;
+    
+    const distanceCost = distanceKmValue * (config.perKmRate || 0);
+    const volumeCost = (totalVolumeValue / 1000) * (config.perVolumeRate || 0); // Convert cm³ to liters for calculation
+    const weightCost = totalWeightValue * (config.perWeightRate || 0);
 
-    // Total cost
+    // Total cost (ensure at least baseCost)
     let totalCost = baseCost + distanceCost + volumeCost + weightCost;
+    
+    // Ensure cost is never less than baseCost
+    if (totalCost < baseCost) {
+      totalCost = baseCost;
+    }
 
     // Apply max cost cap
-    totalCost = Math.min(totalCost, config.maxCost);
+    totalCost = Math.min(totalCost, config.maxCost || 500);
+
+    // Ensure we always return a valid number (never null or NaN)
+    const finalCost = isNaN(totalCost) || totalCost < 0 ? baseCost : totalCost;
 
     return {
-      cost: Math.round(totalCost * 100) / 100, // Round to 2 decimal places
+      cost: Math.round(finalCost * 100) / 100, // Round to 2 decimal places
       breakdown: {
         baseCost: Math.round(baseCost * 100) / 100,
         distanceCost: Math.round(distanceCost * 100) / 100,
         volumeCost: Math.round(volumeCost * 100) / 100,
         weightCost: Math.round(weightCost * 100) / 100,
         distanceKm: Math.round(distanceKm * 100) / 100,
-        totalVolume: Math.round(totalVolume * 100) / 100,
-        totalWeight: Math.round(totalWeight * 100) / 100,
+        totalVolume: totalVolume > 0 ? Math.round(totalVolume * 100) / 100 : 0,
+        totalWeight: totalWeight > 0 ? Math.round(totalWeight * 100) / 100 : 0,
       },
     };
   }

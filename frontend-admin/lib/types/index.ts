@@ -285,6 +285,11 @@ export interface Item {
   specifications?: Record<string, any>;
   images?: string[];
   minStock?: number;
+  // Shipping dimensions and weight
+  length?: number; // cm
+  width?: number; // cm
+  height?: number; // cm
+  weight?: number; // kg
   createdAt: string;
   updatedAt: string;
 }

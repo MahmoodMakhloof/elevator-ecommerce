@@ -110,6 +110,50 @@ export interface OrderItem {
   subtotal: number;
 }
 
+export type SubOrderStatus =
+  | "PENDING"
+  | "CONFIRMED"
+  | "ASSIGNED"
+  | "ACCEPTED"
+  | "SHIPPED"
+  | "DELIVERED"
+  | "DELIVERY_FAILED"
+  | "RE_SCHEDULED"
+  | "CASH_RECEIVED"
+  | "REJECTED"
+  | "CANCELLED";
+
+export interface SubOrderItem {
+  id: string;
+  subOrderId: string;
+  orderItemId: string;
+  orderItem?: OrderItem;
+}
+
+export interface SubOrder {
+  id: string;
+  orderId: string;
+  traderId?: string;
+  status: SubOrderStatus;
+  total: number;
+  shippingCost: number;
+  sourceSectionId?: string;
+  destinationSectionId?: string;
+  assignedAt?: string;
+  shippedAt?: string;
+  deliveredAt?: string;
+  createdAt?: string;
+  updatedAt?: string;
+  subOrderItems?: SubOrderItem[];
+  trader?: {
+    id: string;
+    companyName: string;
+    user?: {
+      name: string;
+    };
+  };
+}
+
 export interface Order {
   id: string;
   orderNumber?: string;
@@ -125,6 +169,7 @@ export interface Order {
   notes?: string;
   items?: OrderItem[];
   orderItems?: OrderItem[];
+  subOrders?: SubOrder[];
   createdAt?: string;
   updatedAt?: string;
 }

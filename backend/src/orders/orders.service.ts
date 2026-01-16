@@ -122,9 +122,11 @@ export class OrdersService {
       }
     }
 
-    // Calculate shipping cost if destination section is provided
-    let calculatedShippingCost = dto.shippingCost || 0;
-    if (destinationSectionId && itemBasedOrders.length > 0) {
+    // Use shipping cost from DTO (defaults to 0 if not provided)
+    // Shipping costs will be calculated per suborder after trader assignment
+    let calculatedShippingCost = dto.shippingCost !== undefined ? dto.shippingCost : 0;
+    // Skip shipping cost calculation at checkout - will be calculated per suborder after trader assignment
+    if (false && destinationSectionId && itemBasedOrders.length > 0) {
       try {
         const shippingItems = itemBasedOrders.map((item) => ({
           itemId: item.itemId!,
@@ -555,6 +557,35 @@ export class OrdersService {
                 },
               },
             },
+          },
+        },
+        subOrders: {
+          include: {
+            subOrderItems: {
+              include: {
+                orderItem: {
+                  include: {
+                    item: {
+                      include: {
+                        category: true,
+                      },
+                    },
+                  },
+                },
+              },
+            },
+            trader: {
+              include: {
+                user: {
+                  select: {
+                    name: true,
+                  },
+                },
+              },
+            },
+          },
+          orderBy: {
+            createdAt: "asc",
           },
         },
       },

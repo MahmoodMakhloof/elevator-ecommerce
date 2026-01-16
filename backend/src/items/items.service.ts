@@ -49,6 +49,10 @@ export class ItemsService {
         specifications: dto.specifications || null,
         images: dto.images ? (dto.images as any) : null,
         minStock: dto.minStock ?? 10,
+        length: dto.length || null,
+        width: dto.width || null,
+        height: dto.height || null,
+        weight: dto.weight || null,
       },
       include: {
         category: true,
@@ -138,6 +142,10 @@ export class ItemsService {
         }),
         ...(dto.images !== undefined && { images: dto.images as any }),
         ...(dto.minStock !== undefined && { minStock: dto.minStock }),
+        ...(dto.length !== undefined && { length: dto.length }),
+        ...(dto.width !== undefined && { width: dto.width }),
+        ...(dto.height !== undefined && { height: dto.height }),
+        ...(dto.weight !== undefined && { weight: dto.weight }),
       },
       include: {
         category: true,

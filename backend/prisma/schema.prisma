@@ -190,6 +190,7 @@ model TraderProfile {
   city             String? // DEPRECATED: Will be migrated to sections
   governorate      String? // DEPRECATED: Will be migrated to sections
   country          String   @default("Egypt") // DEPRECATED: Will be migrated to sections
+  pickupSectionId  String? // Primary pickup/warehouse location section for shipping calculations
   isVerified       Boolean  @default(false)
   isActive         Boolean  @default(true)
   rating           Float    @default(0)
@@ -217,6 +218,7 @@ model TraderProfile {
   subOrderAssignments SubOrderAssignment[]    @relation("SubOrderAssignmentHistory")
   deliveryNotes       DeliveryNote[]
   sections            TraderSection[] // New: Sections the trader serves
+  pickupSection       Section?        @relation("TraderPickupSection", fields: [pickupSectionId], references: [id])
   // Commission relations
   commissionRecords   CommissionRecord[]
   commissionInvoices  CommissionInvoice[]
@@ -1497,6 +1499,7 @@ model Section {
   // Relations
   country            Country           @relation(fields: [countryId], references: [id], onDelete: Cascade)
   traders            TraderSection[]
+  traderPickups      TraderProfile[]   @relation("TraderPickupSection")
   orders             Order[]           @relation("OrderDestinationSections")
   sourceSubOrders    SubOrder[]        @relation("SubOrderSourceSections")
   destinationSubOrders SubOrder[]      @relation("SubOrderDestinationSections")

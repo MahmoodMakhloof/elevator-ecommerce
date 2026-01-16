@@ -5,6 +5,7 @@ import {
   IsObject,
   IsArray,
   IsInt,
+  IsNumber,
   Min,
   MinLength,
   ArrayMinSize,
@@ -68,5 +69,29 @@ export class CreateItemDto {
   @IsInt()
   @Min(0)
   minStock?: number;
+
+  @ApiPropertyOptional({ example: 30.5, description: 'Length in cm (for shipping cost calculation)' })
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  length?: number;
+
+  @ApiPropertyOptional({ example: 20.0, description: 'Width in cm (for shipping cost calculation)' })
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  width?: number;
+
+  @ApiPropertyOptional({ example: 15.5, description: 'Height in cm (for shipping cost calculation)' })
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  height?: number;
+
+  @ApiPropertyOptional({ example: 2.5, description: 'Weight in kg (for shipping cost calculation)' })
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  weight?: number;
 }
 

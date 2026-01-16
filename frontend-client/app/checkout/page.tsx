@@ -36,8 +36,6 @@ export default function CheckoutPage() {
     destinationSectionId: "",
   });
   const [sections, setSections] = useState<Array<{ id: string; name: string; nameAr?: string }>>([]);
-  const [shippingCost, setShippingCost] = useState<number | null>(null);
-  const [loadingShipping, setLoadingShipping] = useState(false);
 
   // Update form data when user is loaded
   useEffect(() => {
@@ -87,33 +85,6 @@ export default function CheckoutPage() {
     loadSections();
   }, []);
 
-  // Calculate shipping cost when section or items change
-  useEffect(() => {
-    if (formData.destinationSectionId && items.length > 0 && mounted) {
-      const calculateShipping = async () => {
-        setLoadingShipping(true);
-        try {
-          const result = await apiClient.estimateOrderShippingCost({
-            items: items.map((ci) => ({
-              itemId: ci.item.id,
-              quantity: ci.quantity,
-            })),
-            destinationSectionId: formData.destinationSectionId,
-          });
-          setShippingCost(result.cost || 0);
-        } catch (error) {
-          console.error("Failed to calculate shipping cost:", error);
-          setShippingCost(0);
-        } finally {
-          setLoadingShipping(false);
-        }
-      };
-      calculateShipping();
-    } else {
-      setShippingCost(null);
-    }
-  }, [formData.destinationSectionId, items, mounted]);
-
   // Wait for hydration before checking auth/items
   useEffect(() => {
     if (!mounted) return;
@@ -141,7 +112,6 @@ export default function CheckoutPage() {
   }, [mounted, items.length, user, token, router, fetchUser, orderSubmitted]);
 
   const subtotal = getTotal();
-  const finalTotal = subtotal + (shippingCost || 0);
 
   // Show loading while hydrating
   if (!mounted) {
@@ -180,7 +150,7 @@ export default function CheckoutPage() {
         paymentMethod: "CASH_ON_DELIVERY",
         shippingAddress: formData,
         billingAddress: formData,
-        shippingCost: shippingCost || 0,
+        shippingCost: 0,
         destinationSectionId: formData.destinationSectionId || undefined,
       });
 
@@ -353,23 +323,19 @@ export default function CheckoutPage() {
                 <span>Subtotal</span>
                 <span>{formatCurrency(subtotal)}</span>
               </div>
-              <div className="flex justify-between text-sm">
-                <span>Shipping</span>
-                <span>
-                  {loadingShipping ? (
-                    <span className="text-muted-foreground">Calculating...</span>
-                  ) : shippingCost !== null ? (
-                    formatCurrency(shippingCost)
-                  ) : (
-                    <span className="text-muted-foreground">Select governorate</span>
-                  )}
-                </span>
+              <div className="space-y-2 pt-2 text-xs text-muted-foreground">
+                <div className="flex items-start gap-2">
+                  <span>•</span>
+                  <span>غير شامل مصاريف الشحن ويتم تحديدها لاحقا</span>
+                </div>
+                <div className="flex items-start gap-2">
+                  <span>•</span>
+                  <span>غير شامل الضريبة</span>
+                </div>
               </div>
               <div className="flex justify-between border-t pt-2">
                 <span className="font-semibold">Total</span>
-                <span className="font-semibold">
-                  {shippingCost !== null ? formatCurrency(finalTotal) : formatCurrency(subtotal)}
-                </span>
+                <span className="font-semibold">{formatCurrency(subtotal)}</span>
               </div>
             </div>
           </CardContent>

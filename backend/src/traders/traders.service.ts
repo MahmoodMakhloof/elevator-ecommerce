@@ -166,6 +166,18 @@ export class TradersService {
       updateData.governorate = data.governorate;
     if (data.phone !== undefined) updateData.phone = data.phone;
     if (data.logo !== undefined) updateData.logo = data.logo;
+    if (data.pickupSectionId !== undefined) {
+      // Verify section exists if provided
+      if (data.pickupSectionId) {
+        const section = await this.prisma.section.findUnique({
+          where: { id: data.pickupSectionId },
+        });
+        if (!section) {
+          throw new NotFoundException(`Section with ID ${data.pickupSectionId} not found`);
+        }
+      }
+      updateData.pickupSectionId = data.pickupSectionId || null;
+    }
 
     // Update trader profile
     const updatedTrader = await this.prisma.traderProfile.update({

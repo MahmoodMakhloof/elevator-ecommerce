@@ -40,6 +40,10 @@ export default function EditItemPage() {
     brand: "",
     specifications: "",
     images: [] as string[],
+    length: "",
+    width: "",
+    height: "",
+    weight: "",
   });
 
   useEffect(() => {
@@ -68,6 +72,10 @@ export default function EditItemPage() {
           ? JSON.stringify(itemData.specifications, null, 2)
           : "",
         images: Array.isArray(itemData.images) ? itemData.images : [],
+        length: itemData.length ? String(itemData.length) : "",
+        width: itemData.width ? String(itemData.width) : "",
+        height: itemData.height ? String(itemData.height) : "",
+        weight: itemData.weight ? String(itemData.weight) : "",
       });
     } catch (error: any) {
       console.error("Error loading data:", error);
@@ -131,6 +139,10 @@ export default function EditItemPage() {
         brand: formData.brand || undefined,
         specifications,
         images: formData.images.length > 0 ? formData.images : undefined,
+        length: formData.length ? parseFloat(formData.length) : undefined,
+        width: formData.width ? parseFloat(formData.width) : undefined,
+        height: formData.height ? parseFloat(formData.height) : undefined,
+        weight: formData.weight ? parseFloat(formData.weight) : undefined,
       });
 
       toast.success("Item updated successfully");
@@ -271,6 +283,67 @@ export default function EditItemPage() {
               />
               <p className="text-xs text-muted-foreground">
                 Enter specifications as JSON object (optional)
+              </p>
+            </div>
+
+            <div className="border-t pt-4">
+              <h3 className="text-lg font-semibold mb-4">Shipping Dimensions & Weight</h3>
+              <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+                <div className="space-y-2">
+                  <Label htmlFor="length">Length (cm)</Label>
+                  <Input
+                    id="length"
+                    type="number"
+                    step="0.01"
+                    value={formData.length}
+                    onChange={(e) =>
+                      setFormData({ ...formData, length: e.target.value })
+                    }
+                    placeholder="e.g. 30.5"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="width">Width (cm)</Label>
+                  <Input
+                    id="width"
+                    type="number"
+                    step="0.01"
+                    value={formData.width}
+                    onChange={(e) =>
+                      setFormData({ ...formData, width: e.target.value })
+                    }
+                    placeholder="e.g. 20.0"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="height">Height (cm)</Label>
+                  <Input
+                    id="height"
+                    type="number"
+                    step="0.01"
+                    value={formData.height}
+                    onChange={(e) =>
+                      setFormData({ ...formData, height: e.target.value })
+                    }
+                    placeholder="e.g. 15.5"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="weight">Weight (kg)</Label>
+                  <Input
+                    id="weight"
+                    type="number"
+                    step="0.01"
+                    value={formData.weight}
+                    onChange={(e) =>
+                      setFormData({ ...formData, weight: e.target.value })
+                    }
+                    placeholder="e.g. 2.5"
+                  />
+                </div>
+              </div>
+              <p className="text-xs text-muted-foreground mt-2">
+                Required for accurate shipping cost calculation. Volume = L × W × H (cm³)
               </p>
             </div>
 

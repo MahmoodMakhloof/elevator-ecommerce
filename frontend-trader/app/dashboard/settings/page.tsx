@@ -13,8 +13,9 @@ import { ButtonLoading } from "@/components/ui/loading";
 import { apiClient } from "@/lib/api/client";
 import { useAuthStore } from "@/lib/store/auth.store";
 import { toast } from "react-hot-toast";
-import { Loader2, Save, Lock, User, Upload, X } from "lucide-react";
+import { Loader2, Save, Lock, User, Upload, X, MapPin } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import Image from "next/image";
 
 const traderProfileSchema = z.object({
@@ -27,6 +28,7 @@ const traderProfileSchema = z.object({
   city: z.string().optional(),
   governorate: z.string().optional(),
   phone: z.string().min(10, "Phone must be at least 10 characters"),
+  pickupSectionId: z.string().optional(),
 });
 
 const userProfileSchema = z.object({
@@ -54,9 +56,13 @@ export default function SettingsPage() {
   const [savingProfile, setSavingProfile] = useState(false);
   const [savingUser, setSavingUser] = useState(false);
   const [changingPassword, setChangingPassword] = useState(false);
+  const [savingSections, setSavingSections] = useState(false);
   const [logoFile, setLogoFile] = useState<File | null>(null);
   const [logoPreview, setLogoPreview] = useState<string | null>(null);
   const [uploadingLogo, setUploadingLogo] = useState(false);
+  const [sections, setSections] = useState<Array<{ id: string; name: string; nameAr?: string; countryId: string }>>([]);
+  const [mySections, setMySections] = useState<string[]>([]);
+  const [selectedSectionIds, setSelectedSectionIds] = useState<string[]>([]);
 
   const traderForm = useForm<TraderProfileFormData>({
     resolver: zodResolver(traderProfileSchema),
@@ -91,6 +97,7 @@ export default function SettingsPage() {
         city: traderData.city || "",
         governorate: traderData.governorate || "",
         phone: traderData.user?.phone || traderData.phone || "",
+        pickupSectionId: traderData.pickupSectionId || "",
       });
 
       // Set logo preview if exists
@@ -112,11 +119,59 @@ export default function SettingsPage() {
           email: traderData.user.email || "",
         });
       }
+
+      // Load sections
+      await loadSections();
+      
+      // Load my sections
+      try {
+        const mySectionsData = await apiClient.getMySections();
+        const sectionIds = Array.isArray(mySectionsData) 
+          ? mySectionsData.map((s: any) => s.sectionId || s.section?.id || s.id).filter(Boolean)
+          : [];
+        setMySections(sectionIds);
+        setSelectedSectionIds(sectionIds);
+      } catch (error) {
+        console.error("Error loading trader sections:", error);
+        // Continue without sections - not critical
+      }
     } catch (error) {
       console.error("Error loading data:", error);
       toast.error("Failed to load settings");
     } finally {
       setLoading(false);
+    }
+  };
+
+  const loadSections = async () => {
+    try {
+      const sectionsData = await apiClient.getSections();
+      setSections(Array.isArray(sectionsData) ? sectionsData : []);
+    } catch (error) {
+      console.error("Error loading sections:", error);
+    }
+  };
+
+  const handleSectionToggle = (sectionId: string) => {
+    setSelectedSectionIds((prev) =>
+      prev.includes(sectionId)
+        ? prev.filter((id) => id !== sectionId)
+        : [...prev, sectionId]
+    );
+  };
+
+  const handleSaveSections = async () => {
+    setSavingSections(true);
+    try {
+      await apiClient.updateMySections(selectedSectionIds);
+      toast.success("Service areas updated successfully");
+      setMySections(selectedSectionIds);
+      loadData(); // Reload to sync
+    } catch (error: any) {
+      const message = error.response?.data?.message || error.message || "Failed to update service areas";
+      toast.error(message);
+    } finally {
+      setSavingSections(false);
     }
   };
 
@@ -229,10 +284,14 @@ export default function SettingsPage() {
       </div>
 
       <Tabs defaultValue="trader" className="space-y-6">
-        <TabsList className="grid w-full grid-cols-3">
+        <TabsList className="grid w-full grid-cols-4">
           <TabsTrigger value="trader">
             <User className="mr-2 h-4 w-4" />
             Trader Profile
+          </TabsTrigger>
+          <TabsTrigger value="sections">
+            <MapPin className="mr-2 h-4 w-4" />
+            Service Areas
           </TabsTrigger>
           <TabsTrigger value="account">
             <User className="mr-2 h-4 w-4" />
@@ -407,6 +466,29 @@ export default function SettingsPage() {
                   </div>
                 </div>
 
+                <div className="space-y-2">
+                  <Label htmlFor="pickupSectionId">Pickup Location (Governorate)</Label>
+                  <Select
+                    value={traderForm.watch("pickupSectionId") || "__none__"}
+                    onValueChange={(value) => traderForm.setValue("pickupSectionId", value === "__none__" ? undefined : value)}
+                  >
+                    <SelectTrigger id="pickupSectionId">
+                      <SelectValue placeholder="Select pickup location" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="__none__">None (will use first service area)</SelectItem>
+                      {sections.map((section) => (
+                        <SelectItem key={section.id} value={section.id}>
+                          {section.nameAr || section.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <p className="text-xs text-muted-foreground">
+                    Your primary warehouse/pickup location. Used for calculating shipping distances.
+                  </p>
+                </div>
+
                 <Button
                   type="submit"
                   disabled={savingProfile}
@@ -422,6 +504,84 @@ export default function SettingsPage() {
                   )}
                 </Button>
               </form>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        {/* Sections Tab */}
+        <TabsContent value="sections">
+          <Card className="border-2 shadow-lg">
+            <CardHeader>
+              <CardTitle>Service Areas (Governorates/Regions)</CardTitle>
+              <CardDescription>
+                Select the areas where you can provide delivery service. This affects order assignment and shipping cost calculation.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="space-y-6">
+                {sections.length === 0 ? (
+                  <div className="text-center py-8 text-muted-foreground">
+                    <Loader2 className="h-8 w-8 animate-spin mx-auto mb-2" />
+                    <p>Loading sections...</p>
+                  </div>
+                ) : (
+                  <div className="space-y-4">
+                    <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
+                      {sections.map((section) => (
+                        <div
+                          key={section.id}
+                          className="flex items-center space-x-2 p-3 border rounded-lg hover:bg-muted/50 transition-colors"
+                        >
+                          <input
+                            type="checkbox"
+                            id={`section-${section.id}`}
+                            checked={selectedSectionIds.includes(section.id)}
+                            onChange={() => handleSectionToggle(section.id)}
+                            className="h-4 w-4 rounded border-gray-300 text-primary focus:ring-primary"
+                          />
+                          <Label
+                            htmlFor={`section-${section.id}`}
+                            className="flex-1 cursor-pointer font-medium"
+                          >
+                            {section.nameAr || section.name}
+                            {section.nameAr && (
+                              <span className="text-xs text-muted-foreground ml-1">
+                                ({section.name})
+                              </span>
+                            )}
+                          </Label>
+                        </div>
+                      ))}
+                    </div>
+
+                    {selectedSectionIds.length > 0 && (
+                      <div className="p-4 bg-muted/50 rounded-lg">
+                        <p className="text-sm font-medium mb-1">
+                          Selected: {selectedSectionIds.length} {selectedSectionIds.length === 1 ? "area" : "areas"}
+                        </p>
+                        <p className="text-xs text-muted-foreground">
+                          You will receive orders from customers in these areas based on availability and pricing.
+                        </p>
+                      </div>
+                    )}
+
+                    <Button
+                      onClick={handleSaveSections}
+                      disabled={savingSections}
+                      className="shadow-lg hover:shadow-xl transition-all duration-300"
+                    >
+                      {savingSections ? (
+                        <ButtonLoading />
+                      ) : (
+                        <>
+                          <Save className="mr-2 h-4 w-4" />
+                          Save Service Areas
+                        </>
+                      )}
+                    </Button>
+                  </div>
+                )}
+              </div>
             </CardContent>
           </Card>
         </TabsContent>

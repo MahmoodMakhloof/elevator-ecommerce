@@ -613,6 +613,10 @@ class ApiClient {
     brand?: string;
     specifications?: Record<string, any>;
     images?: string[];
+    length?: number;
+    width?: number;
+    height?: number;
+    weight?: number;
   }) {
     const response = await this.client.post("/items", data);
     return response.data;
@@ -629,6 +633,10 @@ class ApiClient {
       brand?: string;
       specifications?: Record<string, any>;
       images?: string[];
+      length?: number;
+      width?: number;
+      height?: number;
+      weight?: number;
     }
   ) {
     const response = await this.client.patch(`/items/${id}`, data);
@@ -654,6 +662,52 @@ class ApiClient {
     const response = await this.client.patch(`/items/${itemId}/min-stock`, {
       minStock,
     });
+    return response.data;
+  }
+
+  // Sections methods
+  async getSections(countryId?: string) {
+    const params = countryId ? { countryId } : {};
+    const response = await this.client.get("/sections", { params });
+    return response.data;
+  }
+
+  async getSection(id: string) {
+    const response = await this.client.get(`/sections/${id}`);
+    return response.data;
+  }
+
+  async createSection(data: {
+    name: string;
+    nameAr?: string;
+    countryId: string;
+    latitude: number;
+    longitude: number;
+    isActive?: boolean;
+  }) {
+    const response = await this.client.post("/sections", data);
+    return response.data;
+  }
+
+  async updateSection(id: string, data: {
+    name?: string;
+    nameAr?: string;
+    countryId?: string;
+    latitude?: number;
+    longitude?: number;
+    isActive?: boolean;
+  }) {
+    const response = await this.client.patch(`/sections/${id}`, data);
+    return response.data;
+  }
+
+  async deleteSection(id: string) {
+    const response = await this.client.delete(`/sections/${id}`);
+    return response.data;
+  }
+
+  async getCountries() {
+    const response = await this.client.get("/sections/countries/all");
     return response.data;
   }
 

@@ -315,12 +315,12 @@ export class SubOrdersService {
 
       // Build where clause - filter traders by section if destination section is specified
       const whereClause: any = {
-        itemId: orderItem.itemId,
-        status: "ACTIVE",
-        stock: { gte: orderItem.quantity },
-        supplier: {
-          isActive: true,
-        },
+          itemId: orderItem.itemId,
+          status: "ACTIVE",
+          stock: { gte: orderItem.quantity },
+          supplier: {
+            isActive: true,
+          },
       };
 
       // If destination section is specified, filter traders by sections they serve
@@ -430,20 +430,21 @@ export class SubOrdersService {
     // Get destination section from order
     const destinationSectionId = order.destinationSectionId;
 
-    // Get trader's section (first section if multiple)
+    // Get trader's pickup section (primary warehouse location)
     let sourceSectionId: string | undefined = undefined;
     if (firstTraderId) {
       const trader = await this.prisma.traderProfile.findUnique({
         where: { id: firstTraderId },
-        include: {
+        select: {
+          pickupSectionId: true,
           sections: {
-            include: {
-              section: true,
-            },
+            take: 1,
+            select: { sectionId: true },
           },
         },
       });
-      sourceSectionId = trader?.sections?.[0]?.sectionId;
+      // Use pickupSectionId if set, otherwise fall back to first section
+      sourceSectionId = trader?.pickupSectionId || trader?.sections?.[0]?.sectionId;
     }
 
     // Calculate shipping cost for this suborder
@@ -473,7 +474,7 @@ export class SubOrdersService {
         this.logger.warn(`Could not calculate shipping cost for suborder: ${error.message}`);
       }
     }
-
+    
     const firstSubOrderData: any = {
       orderId,
       traderId: null, // Will be assigned later (no assignment at creation)
@@ -699,20 +700,21 @@ export class SubOrdersService {
     // Get destination section from order
     const destinationSectionId = order.destinationSectionId;
 
-    // Get trader's section (first section if multiple)
+    // Get trader's pickup section (primary warehouse location)
     let sourceSectionId: string | undefined = undefined;
     if (bestTrader.traderId) {
       const trader = await this.prisma.traderProfile.findUnique({
         where: { id: bestTrader.traderId },
-        include: {
+        select: {
+          pickupSectionId: true,
           sections: {
-            include: {
-              section: true,
-            },
+            take: 1,
+            select: { sectionId: true },
           },
         },
       });
-      sourceSectionId = trader?.sections?.[0]?.sectionId;
+      // Use pickupSectionId if set, otherwise fall back to first section
+      sourceSectionId = trader?.pickupSectionId || trader?.sections?.[0]?.sectionId;
     }
 
     // Calculate shipping cost for this suborder
@@ -1060,6 +1062,38 @@ export class SubOrdersService {
         ? listings.reduce((sum, l) => sum + (l.supplierScore || 0), 0) / listings.length
         : 0;
 
+    // Get trader's source section for shipping cost calculation
+    const traderWithSections = await this.prisma.traderProfile.findUnique({
+      where: { id: traderId },
+      include: {
+        sections: {
+          take: 1,
+          select: { sectionId: true },
+        },
+      },
+    });
+
+    const sourceSectionId =
+      traderWithSections?.pickupSectionId || traderWithSections?.sections?.[0]?.sectionId || undefined;
+
+    // Calculate shipping cost for this suborder
+    let shippingCost = 0;
+    if (sourceSectionId && subOrder.order.destinationSectionId) {
+      try {
+        shippingCost = await this.shippingCostService.calculateSubOrderShippingCost(
+          subOrderId,
+          sourceSectionId,
+          subOrder.order.destinationSectionId
+        );
+        this.logger.log(
+          `Calculated shipping cost: ${shippingCost} EGP for SubOrder ${subOrderId} (source: ${sourceSectionId}, destination: ${subOrder.order.destinationSectionId})`
+        );
+      } catch (error) {
+        this.logger.warn(`Could not calculate shipping cost for SubOrder ${subOrderId}: ${error.message}`);
+        shippingCost = 0;
+      }
+    }
+
     // FORCED ASSIGNMENT: Since stock is available, automatically accept the suborder
     // Stock was already verified above, so we can safely accept immediately
     await this.prisma.$transaction(async (tx) => {
@@ -1078,6 +1112,7 @@ export class SubOrdersService {
 
       // Update SubOrder to ASSIGNED status (forced assignment - stock available means auto-acceptance)
       // Trader can now directly move to SHIPPED without ACCEPTED step
+      // Also update shipping cost and source section
       await tx.subOrder.update({
         where: { id: subOrderId },
         data: {
@@ -1086,6 +1121,8 @@ export class SubOrdersService {
           assignedAt: new Date(),
           rejectedAt: null,
           rejectionReason: null,
+          shippingCost: Math.round(shippingCost * 100) / 100,
+          sourceSectionId: sourceSectionId || null,
         },
       });
 

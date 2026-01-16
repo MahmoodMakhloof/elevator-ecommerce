@@ -52,6 +52,11 @@ export class UpdateTraderDto {
   @IsString()
   logo?: string;
 
+  @ApiProperty({ required: false, description: "Primary pickup/warehouse location section ID" })
+  @IsOptional()
+  @IsString()
+  pickupSectionId?: string;
+
   @ApiProperty({ required: false })
   @IsOptional()
   @IsBoolean()
