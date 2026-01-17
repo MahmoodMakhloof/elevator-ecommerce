@@ -5,6 +5,7 @@ import {
 } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
 import { OrderStatus } from "@prisma/client";
+import { UpdateTraderDto } from "./dto/update-trader.dto";
 
 @Injectable()
 export class TradersService {
@@ -129,18 +130,7 @@ export class TradersService {
 
   async updateMyProfile(
     userId: string,
-    data: {
-      companyName?: string;
-      description?: string;
-      descriptionAr?: string;
-      commercialRecord?: string;
-      taxId?: string;
-      address?: string;
-      city?: string;
-      governorate?: string;
-      phone?: string;
-      logo?: string;
-    }
+    data: UpdateTraderDto
   ) {
     const trader = await this.prisma.traderProfile.findUnique({
       where: { userId },

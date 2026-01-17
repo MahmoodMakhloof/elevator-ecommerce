@@ -179,6 +179,37 @@ async function main() {
     await prisma.category.deleteMany();
     console.log("   ✅ Deleted categories");
 
+    // Shipping & Sections (delete in order for foreign keys)
+    // Note: These models may not exist in older Prisma clients
+    // Delete in reverse order of dependencies
+    try {
+      await prisma.sectionDistance.deleteMany();
+      console.log("   ✅ Deleted section distances");
+    } catch (e) {
+      console.log("   ⚠️  Section distances (model may not exist in Prisma client)");
+    }
+
+    try {
+      await prisma.traderSection.deleteMany();
+      console.log("   ✅ Deleted trader sections");
+    } catch (e) {
+      console.log("   ⚠️  Trader sections (model may not exist in Prisma client)");
+    }
+
+    try {
+      await prisma.section.deleteMany();
+      console.log("   ✅ Deleted sections");
+    } catch (e) {
+      console.log("   ⚠️  Sections (model may not exist in Prisma client)");
+    }
+
+    try {
+      await prisma.country.deleteMany();
+      console.log("   ✅ Deleted countries");
+    } catch (e) {
+      console.log("   ⚠️  Countries (model may not exist in Prisma client)");
+    }
+
     // Commission System (must be deleted before trader profiles)
     await prisma.commissionLedgerEntry.deleteMany();
     console.log("   ✅ Deleted commission ledger entries");

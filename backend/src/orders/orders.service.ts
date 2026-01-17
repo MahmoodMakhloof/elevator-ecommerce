@@ -617,6 +617,57 @@ export class OrdersService {
       }
     }
 
+    // Ensure suborders are included in response
+    // If Prisma didn't include them, fetch them separately
+    try {
+      if (!order.subOrders || (Array.isArray(order.subOrders) && order.subOrders.length === 0)) {
+        const subOrdersCount = await this.prisma.subOrder.count({
+          where: { orderId: id }
+        }).catch(() => 0);
+        
+        if (subOrdersCount > 0) {
+          // Fetch suborders separately
+          const subOrders = await this.prisma.subOrder.findMany({
+            where: { orderId: id },
+            include: {
+              subOrderItems: {
+                include: {
+                  orderItem: {
+                    include: {
+                      item: {
+                        include: {
+                          category: true,
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+              trader: {
+                include: {
+                  user: {
+                    select: {
+                      name: true,
+                    },
+                  },
+                },
+              },
+            },
+            orderBy: {
+              createdAt: "asc",
+            },
+          }).catch(() => []);
+          
+          if (subOrders && subOrders.length > 0) {
+            (order as any).subOrders = subOrders;
+          }
+        }
+      }
+    } catch (error) {
+      // Silently fail - don't crash the server
+      this.logger.error(`Error processing suborders for order ${id}:`, error);
+    }
+
     return order;
   }
 

@@ -394,6 +394,18 @@ export default function SubOrderDetailsPage() {
                     </p>
                   </div>
 
+                {subOrder.traderId && subOrder.shippingCost > 0 && (
+                  <div className="flex items-center justify-between p-4 bg-orange-50/50 rounded-lg border border-orange-100">
+                    <div>
+                        <p className="text-sm text-muted-foreground">تكلفة الشحن</p>
+                        <p className="text-xs text-orange-600 mt-1">مصاريف التوصيل</p>
+                    </div>
+                    <p className="text-2xl font-bold text-orange-700">
+                        {new Intl.NumberFormat("ar-EG", { style: "currency", currency: "EGP" }).format(subOrder.shippingCost || 0)}
+                    </p>
+                  </div>
+                )}
+
                 <div className="flex items-center justify-between p-4 bg-green-50/50 rounded-lg border border-green-100 shadow-sm">
                     <div>
                         <p className="text-sm font-medium text-gray-700">إجمالي الطلب</p>

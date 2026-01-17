@@ -28,8 +28,17 @@ export default function OrderDetailsPage() {
       setLoading(true);
       try {
         const data = await apiClient.getOrder(params.id);
+        console.log("Order data from API:", data);
+        console.log("SubOrders in response:", (data as any).subOrders);
+        console.log("SubOrders type:", typeof (data as any).subOrders);
+        console.log("SubOrders is array:", Array.isArray((data as any).subOrders));
+        console.log("SubOrders length:", (data as any).subOrders?.length);
+        if ((data as any).subOrders && (data as any).subOrders.length > 0) {
+          console.log("First suborder:", (data as any).subOrders[0]);
+        }
         setOrder(data);
       } catch (error) {
+        console.error("Error loading order:", error);
         router.push("/orders");
       } finally {
         setLoading(false);
@@ -63,7 +72,24 @@ export default function OrderDetailsPage() {
   const orderItems: any[] =
     (order as any).items ?? (order as any).orderItems ?? [];
   const paymentStatus = order.paymentStatus || (order as any).paymentStatus;
-  const subOrders: SubOrder[] = order.subOrders || [];
+  
+  // Try multiple possible property names for suborders
+  const rawSubOrders = (order as any).subOrders || 
+                       (order as any).sub_orders || 
+                       (order as any).suborders ||
+                       order.subOrders;
+  
+  const subOrders: SubOrder[] = Array.isArray(rawSubOrders) ? rawSubOrders : [];
+  
+  // Debug: Log suborders to console
+  console.log("SubOrders extraction:", {
+    hasSubOrders: !!rawSubOrders,
+    isArray: Array.isArray(rawSubOrders),
+    length: subOrders.length,
+    rawType: typeof rawSubOrders,
+    orderKeys: Object.keys(order),
+    firstSubOrder: subOrders[0]
+  });
 
   // Calculate totals from suborders
   const itemsSubtotal = subOrders.reduce((sum, subOrder) => {
@@ -203,11 +229,11 @@ export default function OrderDetailsPage() {
       </Card>
 
       {/* SubOrders Section */}
-      {subOrders.length > 0 && (
-        <Card>
-          <CardHeader>
-            <CardTitle>الطلبات الفرعية</CardTitle>
-          </CardHeader>
+      <Card>
+        <CardHeader>
+          <CardTitle>الطلبات الفرعية</CardTitle>
+        </CardHeader>
+        {subOrders.length > 0 ? (
           <CardContent className="space-y-4">
             {subOrders.map((subOrder) => {
               const subOrderItemsTotal = subOrder.subOrderItems?.reduce((sum, subOrderItem) => {
@@ -243,21 +269,34 @@ export default function OrderDetailsPage() {
 
                   <div className="space-y-2 pt-2 border-t border-border/60">
                     <p className="text-sm font-medium">المنتجات:</p>
-                    {subOrder.subOrderItems?.map((subOrderItem) => {
-                      const orderItem = subOrderItem.orderItem;
-                      if (!orderItem) return null;
-                      return (
-                        <div
-                          key={subOrderItem.id}
-                          className="flex items-center justify-between text-sm"
-                        >
-                          <span>
-                            {orderItem.item?.name || orderItem.item?.nameAr || "منتج"} × {orderItem.quantity}
-                          </span>
-                          <span>{formatCurrency(orderItem.price * orderItem.quantity)}</span>
-                        </div>
-                      );
-                    })}
+                    {subOrder.subOrderItems && subOrder.subOrderItems.length > 0 ? (
+                      subOrder.subOrderItems.map((subOrderItem: any) => {
+                        const orderItem = subOrderItem.orderItem || subOrderItem.orderItemId;
+                        if (!orderItem) {
+                          console.warn("SubOrderItem missing orderItem:", subOrderItem);
+                          return null;
+                        }
+                        // Handle both direct orderItem object and nested structure
+                        const item = orderItem.item || orderItem;
+                        const quantity = orderItem.quantity || 1;
+                        const price = orderItem.price || 0;
+                        const itemName = item?.name || item?.nameAr || "منتج";
+                        
+                        return (
+                          <div
+                            key={subOrderItem.id || subOrderItem.orderItemId}
+                            className="flex items-center justify-between text-sm"
+                          >
+                            <span>
+                              {itemName} × {quantity}
+                            </span>
+                            <span>{formatCurrency(price * quantity)}</span>
+                          </div>
+                        );
+                      })
+                    ) : (
+                      <p className="text-sm text-muted-foreground">لا توجد منتجات في هذا الطلب الفرعي</p>
+                    )}
                   </div>
 
                   <div className="space-y-2 pt-2 border-t border-border/60 text-sm">
@@ -315,8 +354,15 @@ export default function OrderDetailsPage() {
               </div>
             </div>
           </CardContent>
-        </Card>
-      )}
+        ) : (
+          <CardContent>
+            <div className="text-center py-6 text-muted-foreground">
+              <p>لا توجد طلبات فرعية بعد</p>
+              <p className="text-sm mt-1">سيتم إنشاء الطلبات الفرعية قريباً</p>
+            </div>
+          </CardContent>
+        )}
+      </Card>
 
       {/* Returns Section - Show for delivered orders */}
       {order.status === "DELIVERED" && (

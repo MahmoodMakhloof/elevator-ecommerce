@@ -332,9 +332,9 @@ export default function CheckoutPage() {
                   <span>•</span>
                   <span>غير شامل الضريبة</span>
                 </div>
-              </div>
-              <div className="flex justify-between border-t pt-2">
-                <span className="font-semibold">Total</span>
+            </div>
+            <div className="flex justify-between border-t pt-2">
+              <span className="font-semibold">Total</span>
                 <span className="font-semibold">{formatCurrency(subtotal)}</span>
               </div>
             </div>

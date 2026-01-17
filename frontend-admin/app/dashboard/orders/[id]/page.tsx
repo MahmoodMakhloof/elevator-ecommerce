@@ -634,6 +634,17 @@ export default function OrderDetailsPage() {
                             </p>
                           </div>
                         )}
+                        {subOrder.traderId && subOrder.shippingCost > 0 && (
+                          <div>
+                            <p className="text-muted-foreground">Shipping Cost</p>
+                            <p className="font-semibold text-blue-600">
+                              {new Intl.NumberFormat("ar-EG", {
+                                style: "currency",
+                                currency: "EGP",
+                              }).format(subOrder.shippingCost)}
+                            </p>
+                          </div>
+                        )}
                         {subOrder.assignedAt && (
                           <div>
                             <p className="text-muted-foreground">Assigned</p>

@@ -861,9 +861,32 @@ async function main() {
       },
     });
 
+    // Add default dimensions for new items
+    const itemDataWithDimensions = {
+      ...itemData,
+      length: 30, // cm (default dimension)
+      width: 30,   // cm (default dimension)
+      height: 30, // cm (default dimension)
+      weight: 1,  // kg (default weight)
+    };
+
     const item = existing || await prisma.item.create({
-      data: itemData,
+      data: itemDataWithDimensions,
     });
+    
+    // Update existing items with dimensions if missing
+    if (existing && (existing.length === null || existing.width === null || existing.height === null || existing.weight === null)) {
+      await prisma.item.update({
+        where: { id: existing.id },
+        data: {
+          length: existing.length ?? 30,
+          width: existing.width ?? 30,
+          height: existing.height ?? 30,
+          weight: existing.weight ?? 1,
+        },
+      });
+    }
+    
     createdItems.push(item);
     
     // Store items by their characteristics for BOM rules
@@ -1154,6 +1177,42 @@ async function main() {
       category: "general",
       label: "Support Email",
       description: "Customer support email address (used in invoices and communications)",
+    },
+    // Shipping
+    {
+      key: "shipping_base_cost",
+      value: "20",
+      category: "shipping",
+      label: "Base Shipping Cost (EGP)",
+      description: "Base shipping cost applied to all orders",
+    },
+    {
+      key: "shipping_per_km_rate",
+      value: "0.5",
+      category: "shipping",
+      label: "Shipping Cost Per Kilometer (EGP/km)",
+      description: "Cost per kilometer for distance-based shipping calculation",
+    },
+    {
+      key: "shipping_per_volume_rate",
+      value: "0.01",
+      category: "shipping",
+      label: "Shipping Cost Per Volume (EGP/cm³)",
+      description: "Cost per cubic centimeter for volume-based shipping calculation",
+    },
+    {
+      key: "shipping_per_weight_rate",
+      value: "5",
+      category: "shipping",
+      label: "Shipping Cost Per Weight (EGP/kg)",
+      description: "Cost per kilogram for weight-based shipping calculation",
+    },
+    {
+      key: "shipping_max_cost",
+      value: "500",
+      category: "shipping",
+      label: "Maximum Shipping Cost (EGP)",
+      description: "Maximum shipping cost cap (prevents excessive charges)",
     },
   ];
 
@@ -1908,6 +1967,166 @@ Consider long-term maintenance costs when choosing an elevator system.
   console.log(`✅ Created ${faqs.length} FAQs`);
 
   // ============================================
+  // 13. EGYPT GOVERNORATES / SECTIONS
+  // ============================================
+  console.log("\n📍 Seeding Egypt governorates/sections...");
+
+  const egyptGovernorates = [
+    { name: 'Cairo', nameAr: 'القاهرة', lat: 30.0444, lon: 31.2357 },
+    { name: 'Giza', nameAr: 'الجيزة', lat: 30.0131, lon: 31.2089 },
+    { name: 'Alexandria', nameAr: 'الإسكندرية', lat: 31.2001, lon: 29.9187 },
+    { name: 'Dakahlia', nameAr: 'الدقهلية', lat: 31.0409, lon: 31.3785 },
+    { name: 'Red Sea', nameAr: 'البحر الأحمر', lat: 27.2574, lon: 33.8129 },
+    { name: 'Beheira', nameAr: 'البحيرة', lat: 30.4700, lon: 30.1869 },
+    { name: 'Fayoum', nameAr: 'الفيوم', lat: 29.3084, lon: 30.8441 },
+    { name: 'Gharbia', nameAr: 'الغربية', lat: 30.8753, lon: 31.0335 },
+    { name: 'Ismailia', nameAr: 'الإسماعيلية', lat: 30.5965, lon: 32.2715 },
+    { name: 'Menofia', nameAr: 'المنوفية', lat: 30.4693, lon: 30.9314 },
+    { name: 'Minya', nameAr: 'المنيا', lat: 28.1096, lon: 30.7503 },
+    { name: 'Qalyubia', nameAr: 'القليوبية', lat: 30.1769, lon: 31.2067 },
+    { name: 'New Valley', nameAr: 'الوادي الجديد', lat: 25.4510, lon: 28.8624 },
+    { name: 'Suez', nameAr: 'السويس', lat: 29.9668, lon: 32.5498 },
+    { name: 'Aswan', nameAr: 'أسوان', lat: 24.0889, lon: 32.8998 },
+    { name: 'Asyut', nameAr: 'أسيوط', lat: 27.1783, lon: 31.1859 },
+    { name: 'Beni Suef', nameAr: 'بني سويف', lat: 29.0661, lon: 31.0994 },
+    { name: 'Port Said', nameAr: 'بورسعيد', lat: 31.2653, lon: 32.3019 },
+    { name: 'Damietta', nameAr: 'دمياط', lat: 31.4167, lon: 31.8144 },
+    { name: 'Sharkia', nameAr: 'الشرقية', lat: 30.5877, lon: 31.5022 },
+    { name: 'South Sinai', nameAr: 'جنوب سيناء', lat: 28.5089, lon: 33.9630 },
+    { name: 'Kafr El Sheikh', nameAr: 'كفر الشيخ', lat: 31.3070, lon: 30.8030 },
+    { name: 'Matruh', nameAr: 'مطروح', lat: 31.3525, lon: 27.2374 },
+    { name: 'Luxor', nameAr: 'الأقصر', lat: 25.6872, lon: 32.6396 },
+    { name: 'Qena', nameAr: 'قنا', lat: 26.1644, lon: 32.7267 },
+    { name: 'North Sinai', nameAr: 'شمال سيناء', lat: 31.1326, lon: 33.8033 },
+    { name: 'Sohag', nameAr: 'سوهاج', lat: 26.5569, lon: 31.6948 },
+  ];
+
+  // Get or create Egypt country
+  let egypt = await prisma.country.findUnique({
+    where: { code: 'EG' },
+  });
+
+  if (!egypt) {
+    egypt = await prisma.country.create({
+      data: {
+        name: 'Egypt',
+        nameAr: 'مصر',
+        code: 'EG',
+        isActive: true,
+      },
+    });
+    console.log('   ✓ Created Egypt country');
+  } else {
+    console.log('   ✓ Egypt country already exists');
+  }
+
+  // Create or update sections
+  let sectionsCreated = 0;
+  let sectionsUpdated = 0;
+
+  for (const gov of egyptGovernorates) {
+    const existing = await prisma.section.findFirst({
+      where: {
+        countryId: egypt.id,
+        name: gov.name,
+      },
+    });
+
+    if (existing) {
+      await prisma.section.update({
+        where: { id: existing.id },
+        data: {
+          nameAr: gov.nameAr,
+          latitude: gov.lat,
+          longitude: gov.lon,
+          isActive: true,
+        },
+      });
+      sectionsUpdated++;
+    } else {
+      await prisma.section.create({
+        data: {
+          name: gov.name,
+          nameAr: gov.nameAr,
+          countryId: egypt.id,
+          latitude: gov.lat,
+          longitude: gov.lon,
+          isActive: true,
+        },
+      });
+      sectionsCreated++;
+    }
+  }
+  console.log(`✅ Created ${sectionsCreated} sections, Updated ${sectionsUpdated} sections (Total: ${egyptGovernorates.length})`);
+
+  // ============================================
+  // 14. TRADER PICKUP SECTIONS
+  // ============================================
+  console.log("\n🏪 Setting trader pickup sections...");
+
+  const sections = await prisma.section.findMany({
+    where: { isActive: true, countryId: egypt.id },
+    orderBy: { name: 'asc' },
+  });
+
+  const defaultSection = sections.find((s) => s.name === 'Cairo') || sections[0];
+  
+  // Map trader governorates to sections
+  const traderSectionMap: Record<string, string> = {
+    'Cairo': 'Cairo',
+    'Alexandria': 'Alexandria',
+    'Giza': 'Giza',
+    'Dakahlia': 'Dakahlia',
+    'Luxor': 'Luxor',
+  };
+
+  const allTraders = [trader1, trader2, trader3, trader4, trader5, trader];
+  let pickupSectionsSet = 0;
+
+  for (const trader of allTraders) {
+    if (!trader.traderProfile) continue;
+
+    const governorate = trader.traderProfile.governorate;
+    if (!governorate) continue;
+
+    // Find section by governorate name
+    let pickupSection = sections.find((s) => s.name === governorate);
+    if (!pickupSection && traderSectionMap[governorate]) {
+      pickupSection = sections.find((s) => s.name === traderSectionMap[governorate]);
+    }
+    if (!pickupSection) {
+      pickupSection = defaultSection;
+    }
+
+    // Update trader with pickupSectionId if not set
+    if (!trader.traderProfile.pickupSectionId && pickupSection) {
+      await prisma.traderProfile.update({
+        where: { id: trader.traderProfile.id },
+        data: { pickupSectionId: pickupSection.id },
+      });
+      pickupSectionsSet++;
+      
+      // Also create TraderSection relationship if not exists
+      const existingTraderSection = await prisma.traderSection.findFirst({
+        where: {
+          traderId: trader.traderProfile.id,
+          sectionId: pickupSection.id,
+        },
+      });
+      
+      if (!existingTraderSection) {
+        await prisma.traderSection.create({
+          data: {
+            traderId: trader.traderProfile.id,
+            sectionId: pickupSection.id,
+          },
+        });
+      }
+    }
+  }
+  console.log(`✅ Set pickup sections for ${pickupSectionsSet} traders`);
+
+  // ============================================
   // SUMMARY
   // ============================================
   console.log("\n" + "=".repeat(50));
@@ -1919,6 +2138,7 @@ Consider long-term maintenance costs when choosing an elevator system.
   console.log(`   📦 Items: ${createdItems.length}`);
   console.log(`   🏪 Supplier Listings: ${supplierListings.length}`);
   console.log(`   ⚙️ System Settings: ${systemSettings.length}`);
+  console.log(`   📍 Sections: ${sectionsCreated + sectionsUpdated} governorates`);
   console.log(`   🏢 CMS Company Settings: ${cmsSettings.length}`);
   console.log(`   📋 BOM Patterns: 1 pattern with ${bomPatternItems.length} items`);
   console.log(`   🛠️ Services: ${services.length}`);
