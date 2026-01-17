@@ -4,11 +4,21 @@ const API_BASE =
   process.env.NEXT_PUBLIC_API_URL || 
   "http://localhost:4422/api/v1";
 
-export async function fetchFromApi<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(`${API_BASE}${path}`, {
-    next: { revalidate: 60 },
-    ...init
-  });
+export async function fetchFromApi<T>(
+  path: string, 
+  init?: RequestInit,
+  options?: { revalidate?: number | false }
+): Promise<T> {
+  // Disable caching for banners to show updates immediately
+  const shouldCache = path.includes('/banners') ? false : (options?.revalidate ?? 60);
+  
+  const fetchOptions: RequestInit = {
+    ...init,
+    ...(shouldCache !== false && { next: { revalidate: shouldCache } }),
+    ...(shouldCache === false && { cache: 'no-store' }),
+  };
+
+  const res = await fetch(`${API_BASE}${path}`, fetchOptions);
   if (!res.ok) {
     throw new Error(`Failed to fetch ${path}: ${res.status}`);
   }
