@@ -386,17 +386,20 @@ export class SectionsService {
           },
         },
       },
+      orderBy: { createdAt: "asc" },
     });
   }
 
   async updateTraderSections(traderId: string, sectionIds: string[]) {
-    // Verify sections exist
-    const sections = await this.prisma.section.findMany({
-      where: { id: { in: sectionIds } },
-    });
+    // Verify sections exist if provided
+    if (sectionIds.length > 0) {
+      const sections = await this.prisma.section.findMany({
+        where: { id: { in: sectionIds } },
+      });
 
-    if (sections.length !== sectionIds.length) {
-      throw new BadRequestException('One or more sections not found');
+      if (sections.length !== sectionIds.length) {
+        throw new BadRequestException('One or more sections not found');
+      }
     }
 
     // Delete existing relationships
@@ -404,16 +407,90 @@ export class SectionsService {
       where: { traderId },
     });
 
-    // Create new relationships
+    // Create new relationships (all active by default)
     if (sectionIds.length > 0) {
       await this.prisma.traderSection.createMany({
         data: sectionIds.map((sectionId) => ({
           traderId,
           sectionId,
+          isActive: true,
         })),
       });
     }
 
+    // If empty array, trader can deliver to all sections (backward compatibility)
     return this.getTraderSections(traderId);
+  }
+
+  /**
+   * Toggle a trader section active/inactive status
+   * Allows traders to temporarily deactivate sections without removing them
+   */
+  async toggleTraderSection(traderId: string, sectionId: string): Promise<any> {
+    // Verify section exists
+    const section = await this.prisma.section.findUnique({
+      where: { id: sectionId },
+    });
+
+    if (!section) {
+      throw new BadRequestException('Section not found');
+    }
+
+    // Check if trader section exists
+    let traderSection = await this.prisma.traderSection.findUnique({
+      where: {
+        traderId_sectionId: {
+          traderId,
+          sectionId,
+        },
+      },
+      include: {
+        section: {
+          include: {
+            country: true,
+          },
+        },
+      },
+    });
+
+    if (!traderSection) {
+      // Create new relationship with isActive = true by default
+      traderSection = await this.prisma.traderSection.create({
+        data: {
+          traderId,
+          sectionId,
+          isActive: true,
+        },
+        include: {
+          section: {
+            include: {
+              country: true,
+            },
+          },
+        },
+      });
+    } else {
+      // Toggle isActive status
+      traderSection = await this.prisma.traderSection.update({
+        where: {
+          traderId_sectionId: {
+            traderId,
+            sectionId,
+          },
+        },
+        data: {
+          isActive: !traderSection.isActive,
+        },
+        include: {
+          section: {
+            include: {
+              country: true,
+            },
+          },
+        },
+      });
+    }
+
+    return traderSection;
   }
 }

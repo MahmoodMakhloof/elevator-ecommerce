@@ -37,6 +37,7 @@ import {
   Clock,
   Receipt,
   MapPin,
+  FolderKanban,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -69,6 +70,12 @@ const navigation = [
     href: "/dashboard/orders",
     icon: ShoppingBag,
     key: "orders",
+  },
+  {
+    name: "Projects",
+    href: "/dashboard/projects",
+    icon: FolderKanban,
+    key: "projects",
   },
   {
     name: "Returns",

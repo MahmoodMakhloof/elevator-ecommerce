@@ -1398,6 +1398,27 @@ class ApiClient {
     });
     return response.data;
   }
+
+  // Generic HTTP methods for flexibility
+  async get(url: string, config?: any) {
+    const response = await this.client.get(url, config);
+    return response.data;
+  }
+
+  async post(url: string, data?: any, config?: any) {
+    const response = await this.client.post(url, data, config);
+    return response.data;
+  }
+
+  async patch(url: string, data?: any, config?: any) {
+    const response = await this.client.patch(url, data, config);
+    return response.data;
+  }
+
+  async delete(url: string, config?: any) {
+    const response = await this.client.delete(url, config);
+    return response.data;
+  }
 }
 
 export const apiClient = new ApiClient();

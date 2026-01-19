@@ -102,6 +102,10 @@ export default function SystemSettingsPage() {
       return <DollarSign className="h-5 w-5" />;
     }
 
+    if (c.includes("assignment") || c.includes("availability")) {
+      return <Package className="h-5 w-5" />;
+    }
+
     if (
       c.includes("order") ||
       c.includes("supplier") ||

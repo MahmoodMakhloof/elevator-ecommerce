@@ -259,6 +259,62 @@ class ApiClient {
     return response.data;
   }
 
+  // BOM Item Management methods
+  async addBomItem(projectId: string, data: {
+    itemId: string;
+    quantity: number;
+    unit: string;
+    category?: string;
+    productRole?: string;
+    requiredAttributes?: Record<string, any>;
+  }) {
+    const response = await this.client.post(`/projects/${projectId}/bom-items`, data);
+    return response.data;
+  }
+
+  async updateBomItem(
+    projectId: string,
+    bomItemId: string,
+    data: {
+      itemId?: string;
+      quantity?: number;
+      unit?: string;
+      category?: string;
+      productRole?: string;
+      requiredAttributes?: Record<string, any>;
+    }
+  ) {
+    const response = await this.client.put(
+      `/projects/${projectId}/bom-items/${bomItemId}`,
+      data
+    );
+    return response.data;
+  }
+
+  async deleteBomItem(projectId: string, bomItemId: string) {
+    const response = await this.client.delete(
+      `/projects/${projectId}/bom-items/${bomItemId}`
+    );
+    return response.data;
+  }
+
+  async confirmBom(projectId: string) {
+    const response = await this.client.post(`/projects/${projectId}/confirm-bom`);
+    return response.data;
+  }
+
+  async unconfirmBom(projectId: string) {
+    const response = await this.client.post(`/projects/${projectId}/unconfirm-bom`);
+    return response.data;
+  }
+
+  async acceptOffer(projectId: string, offerId: string) {
+    const response = await this.client.post(`/projects/${projectId}/accept-offer`, {
+      offerId,
+    });
+    return response.data;
+  }
+
   // Upload methods
   async uploadImage(file: File) {
     const formData = new FormData();

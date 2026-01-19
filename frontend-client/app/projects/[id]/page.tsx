@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { apiClient } from "@/lib/api/client";
 import type {
   Project,
@@ -16,45 +16,126 @@ import { OfferList } from "@/components/projects/OfferList";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatCurrency } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
+import { useToast } from "@/hooks/use-toast";
+import { CheckCircle2, XCircle, AlertCircle } from "lucide-react";
 
 type ProjectWithRelations = Project & {
   specifications?: ProjectSpecification[];
   bomItems?: BillOfMaterialItem[];
   offers?: SupplierOffer[];
+  bomConfirmedAt?: string | null;
 };
 
 export default function ProjectDetailsPage() {
   const params = useParams();
+  const router = useRouter();
   const id = params?.id as string;
+  const { toast } = useToast();
 
   const [project, setProject] = useState<ProjectWithRelations | null>(null);
   const [offers, setOffers] = useState<SupplierOffer[]>([]);
   const [loading, setLoading] = useState(true);
   const [generating, setGenerating] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+
+  const loadProject = async () => {
+    if (!id) return;
+    setLoading(true);
+    try {
+      const data = await apiClient.getProject(id);
+      setProject(data);
+      setOffers((data as any).offers || []);
+    } catch (error: any) {
+      toast({
+        title: "Error",
+        description: error.response?.data?.message || "Failed to load project",
+        variant: "destructive",
+      });
+    } finally {
+      setLoading(false);
+    }
+  };
 
   useEffect(() => {
-    if (!id) return;
-    const load = async () => {
-      setLoading(true);
-      try {
-        const data = await apiClient.getProject(id);
-        setProject(data);
-        setOffers((data as any).offers || []);
-      } finally {
-        setLoading(false);
-      }
-    };
-    load();
+    loadProject();
   }, [id]);
 
   const handleGenerateOffers = async () => {
     if (!id) return;
+    if (!project?.bomConfirmedAt) {
+      toast({
+        title: "BOM Not Confirmed",
+        description: "Please confirm the BOM before generating offers",
+        variant: "destructive",
+      });
+      return;
+    }
     setGenerating(true);
     try {
       const data = await apiClient.generateProjectOffers(id);
       setOffers(data || []);
+      if (data.length === 0) {
+        toast({
+          title: "No Offers Generated",
+          description: "No traders have all required items available. Please check item availability.",
+          variant: "destructive",
+        });
+      } else {
+        toast({
+          title: "Success",
+          description: `Generated ${data.length} offer(s)`,
+        });
+      }
+    } catch (error: any) {
+      toast({
+        title: "Error",
+        description: error.response?.data?.message || "Failed to generate offers",
+        variant: "destructive",
+      });
     } finally {
       setGenerating(false);
+    }
+  };
+
+  const handleConfirmBom = async () => {
+    if (!id) return;
+    setConfirming(true);
+    try {
+      await apiClient.confirmBom(id);
+      toast({
+        title: "Success",
+        description: "BOM confirmed successfully",
+      });
+      await loadProject();
+    } catch (error: any) {
+      toast({
+        title: "Error",
+        description: error.response?.data?.message || "Failed to confirm BOM",
+        variant: "destructive",
+      });
+    } finally {
+      setConfirming(false);
+    }
+  };
+
+  const handleUnconfirmBom = async () => {
+    if (!id) return;
+    setConfirming(true);
+    try {
+      await apiClient.unconfirmBom(id);
+      toast({
+        title: "Success",
+        description: "BOM unconfirmed. You can now edit items.",
+      });
+      await loadProject();
+    } catch (error: any) {
+      toast({
+        title: "Error",
+        description: error.response?.data?.message || "Failed to unconfirm BOM",
+        variant: "destructive",
+      });
+    } finally {
+      setConfirming(false);
     }
   };
 
@@ -157,21 +238,81 @@ export default function ProjectDetailsPage() {
 
       <section className="space-y-4">
         <div className="flex items-center justify-between">
-          <h2 className="text-lg font-semibold text-foreground">
-            Bill of materials
-          </h2>
-          <p className="text-xs text-muted-foreground">
-            Generated from your project specification.
-          </p>
+          <div className="flex items-center gap-3">
+            <h2 className="text-lg font-semibold text-foreground">
+              Bill of materials
+            </h2>
+            {project.bomConfirmedAt ? (
+              <Badge variant="outline" className="border-green-500/40 text-green-400">
+                <CheckCircle2 className="mr-1 h-3 w-3" />
+                Confirmed
+              </Badge>
+            ) : (
+              <Badge variant="outline" className="border-yellow-500/40 text-yellow-400">
+                <AlertCircle className="mr-1 h-3 w-3" />
+                Not Confirmed
+              </Badge>
+            )}
+          </div>
+          <div className="flex items-center gap-2">
+            {project.bomConfirmedAt ? (
+              <Button
+                onClick={handleUnconfirmBom}
+                disabled={confirming}
+                variant="outline"
+                size="sm"
+              >
+                <XCircle className="mr-2 h-4 w-4" />
+                Unconfirm BOM
+              </Button>
+            ) : (
+              <Button
+                onClick={handleConfirmBom}
+                disabled={confirming || !project.bomItems || project.bomItems.length === 0}
+                size="sm"
+              >
+                <CheckCircle2 className="mr-2 h-4 w-4" />
+                Confirm BOM
+              </Button>
+            )}
+          </div>
         </div>
-        <BOMTable items={project.bomItems || []} />
+        <BOMTable
+          items={project.bomItems || []}
+          projectId={id}
+          isConfirmed={!!project.bomConfirmedAt}
+          onUpdate={loadProject}
+        />
+        {!project.bomConfirmedAt && project.bomItems && project.bomItems.length > 0 && (
+          <div className="rounded-lg border border-yellow-500/20 bg-yellow-500/10 p-3 text-sm text-yellow-400">
+            <p className="flex items-center gap-2">
+              <AlertCircle className="h-4 w-4" />
+              Please confirm the BOM before generating offers. Only traders with ALL items available will be included.
+            </p>
+          </div>
+        )}
+        
+        {project.bomConfirmedAt && (
+          <div className="rounded-lg border border-green-500/20 bg-green-500/10 p-4">
+            <div className="flex items-center gap-2 text-green-400">
+              <CheckCircle2 className="h-4 w-4" />
+              <span className="text-sm font-medium">BOM Confirmed</span>
+            </div>
+            <p className="mt-2 text-sm text-green-300">
+              Your BOM is confirmed with {project.bomItems?.length || 0} items. You can now generate supplier offers.
+            </p>
+          </div>
+        )}
       </section>
 
       <section>
         <OfferList
           offers={offers}
+          projectId={project.id}
+          projectStatus={project.status}
           onGenerateOffers={handleGenerateOffers}
           generating={generating}
+          canGenerate={!!project.bomConfirmedAt}
         />
       </section>
     </div>

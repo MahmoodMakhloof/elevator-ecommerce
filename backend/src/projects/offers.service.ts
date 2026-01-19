@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from "@nestjs/common";
+import { Injectable, NotFoundException, BadRequestException } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
 import { MatchingService } from "./matching.service";
 
@@ -12,68 +12,94 @@ export class OffersService {
   async generateOffers(projectId: string) {
     const project = await this.prisma.project.findUnique({
       where: { id: projectId },
-      include: { bomItems: true },
+      include: { 
+        bomItems: {
+          include: {
+            item: true, // Include the actual item
+          }
+        } 
+      },
     });
     if (!project) {
       throw new NotFoundException("Project not found");
     }
 
-    const bomItems = project.bomItems;
-    if (!bomItems.length) {
-      return [];
+    // Check if BOM is confirmed
+    if (!project.bomConfirmedAt) {
+      throw new BadRequestException(
+        "BOM must be confirmed before generating offers. Please confirm the BOM first."
+      );
     }
 
-    // Group best matches by supplier
+    const bomItems = project.bomItems;
+    if (!bomItems.length) {
+      throw new BadRequestException("Project must have at least one BOM item");
+    }
+
+    // Check if all BOM items have itemId (new system requirement)
+    const itemsWithoutItemId = bomItems.filter(item => !item.itemId);
+    if (itemsWithoutItemId.length > 0) {
+      throw new BadRequestException(
+        `${itemsWithoutItemId.length} BOM item(s) don't have an item selected. Please select items for all BOM entries.`
+      );
+    }
+
+    // Group suppliers by their ability to fulfill ALL BOM items
     const supplierMap = new Map<
       string,
       {
         items: {
           bomItemId: string;
-          itemId: string | null;
-          matchedScore: number;
+          itemId: string;
           quantity: number;
           unitPrice: number;
           totalPrice: number;
           leadTimeDays: number;
+          stock: number;
         }[];
       }
     >();
 
+    // For each BOM item, find suppliers who have it in stock
     for (const bomItem of bomItems) {
-      const candidates = await this.matchingService.matchItemsToBomItem(
-        bomItem.id
-      );
-      if (!candidates.length) continue;
+      if (!bomItem.itemId) continue; // Skip if no item selected
 
-      // Take top candidate per supplier for this BOM item
-      for (const { item, score } of candidates) {
-        // Get the best supplier listing for this item
-        const bestListing = item.supplierListings
-          .filter((l) => l.stock >= bomItem.quantity)
-          .sort((a, b) => a.supplierPrice - b.supplierPrice)[0];
+      // Get all supplier listings for this item
+      const supplierListings = await this.prisma.supplierListing.findMany({
+        where: {
+          itemId: bomItem.itemId,
+          stock: { gte: bomItem.quantity }, // Must have enough stock
+        },
+        include: {
+          supplier: true,
+        },
+      });
 
-        if (!bestListing) continue;
-
-        const supplierId = bestListing.supplierId;
+      // Add each supplier listing to the map
+      for (const listing of supplierListings) {
+        const supplierId = listing.supplierId;
         const existing = supplierMap.get(supplierId) || { items: [] };
 
-        // Ensure only one item per BOM per supplier (keep best score)
+        // Check if we already have this BOM item from this supplier
         const existingIndex = existing.items.findIndex(
           (i) => i.bomItemId === bomItem.id
         );
+
         const candidateItem = {
           bomItemId: bomItem.id,
-          itemId: item.id,
-          matchedScore: score,
+          itemId: bomItem.itemId,
           quantity: bomItem.quantity,
-          unitPrice: bestListing.supplierPrice,
-          totalPrice: bestListing.supplierPrice * bomItem.quantity,
-          leadTimeDays: bestListing.leadTimeDays,
+          unitPrice: listing.supplierPrice,
+          totalPrice: listing.supplierPrice * bomItem.quantity,
+          leadTimeDays: listing.leadTimeDays,
+          stock: listing.stock,
         };
 
         if (existingIndex === -1) {
+          // Add new item
           existing.items.push(candidateItem);
-        } else if (existing.items[existingIndex].matchedScore < score) {
+        } else if (existing.items[existingIndex].unitPrice > listing.supplierPrice) {
+          // Replace with cheaper option
           existing.items[existingIndex] = candidateItem;
         }
 
@@ -89,40 +115,60 @@ export class OffersService {
       deliveryEstimateDays: number;
       items: {
         bomItemId: string;
-        itemId: string | null;
-        matchedScore: number;
+        itemId: string;
         quantity: number;
         unitPrice: number;
         totalPrice: number;
       }[];
     }[] = [];
 
+    // Filter suppliers to only those who have ALL BOM items with sufficient stock
     for (const [supplierId, { items }] of supplierMap.entries()) {
-      const totalMatched = items.length;
-      const totalBom = bomItems.length;
-      const coverageRatio = totalBom > 0 ? totalMatched / totalBom : 0;
-      const totalPrice = items.reduce((sum, i) => sum + i.totalPrice, 0);
-      const maxLeadTime = items.reduce(
-        (max, i) => Math.max(max, i.leadTimeDays),
-        0
-      );
-      const availabilityScore = coverageRatio * 100;
+      // Check if this supplier has all BOM items
+      if (items.length === bomItems.length) {
+        // Verify all BOM items are present
+        const hasAllItems = bomItems.every((bomItem) =>
+          items.some((item) => item.bomItemId === bomItem.id)
+        );
+        
+        if (hasAllItems) {
+          const totalPrice = items.reduce((sum, i) => sum + i.totalPrice, 0);
+          const maxLeadTime = items.reduce(
+            (max, i) => Math.max(max, i.leadTimeDays),
+            0
+          );
+          const coverageRatio = 1.0; // 100% coverage since they have all items
+          const availabilityScore = 100; // 100% since all items available
 
-      offersData.push({
-        supplierId,
-        totalPrice,
-        coverageRatio,
-        availabilityScore,
-        deliveryEstimateDays: maxLeadTime,
-        items,
-      });
+          offersData.push({
+            supplierId,
+            totalPrice,
+            coverageRatio,
+            availabilityScore,
+            deliveryEstimateDays: maxLeadTime,
+            items: items.map(item => ({
+              bomItemId: item.bomItemId,
+              itemId: item.itemId,
+              quantity: item.quantity,
+              unitPrice: item.unitPrice,
+              totalPrice: item.totalPrice,
+            })),
+          });
+        }
+      }
     }
 
-    // Rank offers: higher coverage, then lower price, then lower delivery time
+    // If no suppliers have all items, return empty array
+    if (offersData.length === 0) {
+      // Clear old offers
+      await this.prisma.supplierOffer.deleteMany({
+        where: { projectId },
+      });
+      return [];
+    }
+
+    // Rank offers: lower price first, then lower delivery time
     offersData.sort((a, b) => {
-      if (b.coverageRatio !== a.coverageRatio) {
-        return b.coverageRatio - a.coverageRatio;
-      }
       if (a.totalPrice !== b.totalPrice) {
         return a.totalPrice - b.totalPrice;
       }
@@ -155,7 +201,7 @@ export class OffersService {
         offerId: created.id,
         bomItemId: item.bomItemId,
         itemId: item.itemId,
-        matchedScore: item.matchedScore,
+        matchedScore: 100, // Perfect match since it's the exact item
         quantity: item.quantity,
         unitPrice: item.unitPrice,
         totalPrice: item.totalPrice,

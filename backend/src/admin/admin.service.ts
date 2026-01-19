@@ -549,6 +549,9 @@ export class AdminService {
    * Determine category for a setting key
    */
   private getCategoryForKey(key: string): string {
+    if (key.startsWith("assignment_") || key.startsWith("availability_")) {
+      return "assignment";
+    }
     if (key.includes("assignment") || key.includes("order_assignment")) {
       return "orders";
     }

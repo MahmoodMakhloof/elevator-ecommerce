@@ -6,12 +6,15 @@ import {
   Param,
   Patch,
   Delete,
+  Put,
   UseGuards,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { ProjectsService } from './projects.service';
 import { CreateProjectDto } from './dto/create-project.dto';
 import { UpdateProjectDto } from './dto/update-project.dto';
+import { CreateBomItemDto, UpdateBomItemDto } from './dto/bom-item.dto';
+import { AcceptOfferDto } from './dto/accept-offer.dto';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { OffersService } from './offers.service';
@@ -80,6 +83,65 @@ export class ProjectsController {
   @ApiOperation({ summary: 'Get ranked supplier offers for a project' })
   getOffers(@Param('id') id: string, @CurrentUser() user: any) {
     return this.offersService.getOffers(id);
+  }
+
+  @Post(':id/bom-items')
+  @ApiOperation({ summary: 'Add a new BOM item to the project' })
+  addBomItem(
+    @Param('id') id: string,
+    @CurrentUser() user: any,
+    @Body() dto: CreateBomItemDto,
+  ) {
+    return this.projectsService.addBomItem(id, user.id, dto);
+  }
+
+  @Put(':id/bom-items/:bomItemId')
+  @ApiOperation({ summary: 'Update a BOM item' })
+  updateBomItem(
+    @Param('id') id: string,
+    @Param('bomItemId') bomItemId: string,
+    @CurrentUser() user: any,
+    @Body() dto: UpdateBomItemDto,
+  ) {
+    return this.projectsService.updateBomItem(id, user.id, bomItemId, dto);
+  }
+
+  @Delete(':id/bom-items/:bomItemId')
+  @ApiOperation({ summary: 'Remove a BOM item from the project' })
+  removeBomItem(
+    @Param('id') id: string,
+    @Param('bomItemId') bomItemId: string,
+    @CurrentUser() user: any,
+  ) {
+    return this.projectsService.removeBomItem(id, user.id, bomItemId);
+  }
+
+  @Post(':id/confirm-bom')
+  @ApiOperation({ summary: 'Confirm the BOM (required before generating offers)' })
+  confirmBom(@Param('id') id: string, @CurrentUser() user: any) {
+    return this.projectsService.confirmBom(id, user.id);
+  }
+
+  @Post(':id/unconfirm-bom')
+  @ApiOperation({ summary: 'Unconfirm the BOM (allows editing again)' })
+  unconfirmBom(@Param('id') id: string, @CurrentUser() user: any) {
+    return this.projectsService.unconfirmBom(id, user.id);
+  }
+
+  @Get(':id/matching-items')
+  @ApiOperation({ summary: 'Get items that match the project BOM requirements' })
+  getMatchingItems(@Param('id') id: string, @CurrentUser() user: any) {
+    return this.projectsService.getMatchingItems(id, user.id);
+  }
+
+  @Post(':id/accept-offer')
+  @ApiOperation({ summary: 'Accept a supplier offer and create an order' })
+  acceptOffer(
+    @Param('id') id: string,
+    @CurrentUser() user: any,
+    @Body() dto: AcceptOfferDto,
+  ) {
+    return this.projectsService.acceptOffer(id, user.id, dto.offerId);
   }
 }
 

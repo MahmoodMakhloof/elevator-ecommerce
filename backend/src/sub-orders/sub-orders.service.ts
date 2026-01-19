@@ -870,7 +870,234 @@ export class SubOrdersService {
   }
 
   /**
-   * Find the best trader for a SubOrder based on item availability and scores
+   * Get assignment weights from system settings
+   */
+  private async getAssignmentWeights(): Promise<{
+    availability: number;
+    distance: number;
+    price: number;
+  }> {
+    const settings = await this.prisma.systemSetting.findMany({
+      where: {
+        key: {
+          in: [
+            "assignment_availability_weight",
+            "assignment_distance_weight",
+            "assignment_price_weight",
+          ],
+        },
+      },
+    });
+
+    const getValue = (key: string, defaultValue: number) => {
+      const setting = settings.find((s) => s.key === key);
+      return setting ? parseFloat(setting.value) || defaultValue : defaultValue;
+    };
+
+    return {
+      availability: getValue("assignment_availability_weight", 50),
+      distance: getValue("assignment_distance_weight", 30),
+      price: getValue("assignment_price_weight", 20),
+    };
+  }
+
+  /**
+   * Get availability calculation weights from system settings
+   */
+  private async getAvailabilityWeights(): Promise<{
+    acceptance: number;
+    stock: number;
+    completion: number;
+  }> {
+    const settings = await this.prisma.systemSetting.findMany({
+      where: {
+        key: {
+          in: [
+            "availability_acceptance_weight",
+            "availability_stock_weight",
+            "availability_completion_weight",
+          ],
+        },
+      },
+    });
+
+    const getValue = (key: string, defaultValue: number) => {
+      const setting = settings.find((s) => s.key === key);
+      return setting ? parseFloat(setting.value) || defaultValue : defaultValue;
+    };
+
+    return {
+      acceptance: getValue("availability_acceptance_weight", 40),
+      stock: getValue("availability_stock_weight", 30),
+      completion: getValue("availability_completion_weight", 30),
+    };
+  }
+
+  /**
+   * Calculate acceptance rate for a trader (0-100)
+   * Acceptance rate = (ACCEPTED + SHIPPED + DELIVERED) / (ACCEPTED + SHIPPED + DELIVERED + REJECTED + CANCELLED)
+   * ASSIGNED orders are pending and don't count
+   */
+  private async calculateAcceptanceRate(traderId: string): Promise<number> {
+    const stats = await this.prisma.subOrder.groupBy({
+      by: ["status"],
+      where: {
+        traderId,
+        status: {
+          in: ["ACCEPTED", "SHIPPED", "DELIVERED", "REJECTED", "CANCELLED"],
+        },
+      },
+      _count: true,
+    });
+
+    const accepted = stats
+      .filter((s) => ["ACCEPTED", "SHIPPED", "DELIVERED"].includes(s.status))
+      .reduce((sum, s) => sum + s._count, 0);
+    const rejected = stats
+      .filter((s) => ["REJECTED", "CANCELLED"].includes(s.status))
+      .reduce((sum, s) => sum + s._count, 0);
+
+    const total = accepted + rejected;
+    if (total === 0) return 100; // New trader, assume perfect acceptance
+
+    return Math.round((accepted / total) * 100 * 100) / 100;
+  }
+
+  /**
+   * Calculate stock availability for a trader (0-100)
+   */
+  private async calculateStockAvailability(traderId: string): Promise<number> {
+    const listings = await this.prisma.supplierListing.findMany({
+      where: {
+        supplierId: traderId,
+        status: "ACTIVE",
+      },
+      select: {
+        stock: true,
+        reservedStock: true,
+      },
+    });
+
+    if (listings.length === 0) return 0;
+
+    // Calculate average stock level (considering reserved stock)
+    const availabilities = listings.map((l) => {
+      const totalStock = (l.stock || 0) + (l.reservedStock || 0);
+      if (totalStock === 0) return 0;
+      return ((l.stock || 0) / totalStock) * 100;
+    });
+
+    const avg = availabilities.reduce((sum, a) => sum + a, 0) / availabilities.length;
+    return Math.round(avg * 100) / 100;
+  }
+
+  /**
+   * Calculate completion rate for a trader (0-100)
+   */
+  private async calculateCompletionRate(traderId: string): Promise<number> {
+    const stats = await this.prisma.subOrder.groupBy({
+      by: ["status"],
+      where: {
+        traderId,
+        status: {
+          in: ["ACCEPTED", "SHIPPED", "DELIVERED", "DELIVERY_FAILED"],
+        },
+      },
+      _count: true,
+    });
+
+    const delivered = stats
+      .filter((s) => s.status === "DELIVERED")
+      .reduce((sum, s) => sum + s._count, 0);
+    const totalAccepted = stats.reduce((sum, s) => sum + s._count, 0);
+
+    if (totalAccepted === 0) return 100; // No accepted orders yet, assume perfect completion
+
+    return Math.round((delivered / totalAccepted) * 100 * 100) / 100;
+  }
+
+  /**
+   * Calculate availability score for a trader (0-100)
+   */
+  private async calculateTraderAvailabilityScore(traderId: string): Promise<number> {
+    const weights = await this.getAvailabilityWeights();
+
+    const acceptanceRate = await this.calculateAcceptanceRate(traderId);
+    const stockAvailability = await this.calculateStockAvailability(traderId);
+    const completionRate = await this.calculateCompletionRate(traderId);
+
+    const score =
+      (acceptanceRate * weights.acceptance) / 100 +
+      (stockAvailability * weights.stock) / 100 +
+      (completionRate * weights.completion) / 100;
+
+    return Math.round(score * 100) / 100;
+  }
+
+  /**
+   * Calculate distance score for a trader (0-100, normalized)
+   * Closer distance = higher score
+   */
+  private async calculateDistanceScore(
+    traderId: string,
+    destinationSectionId: string
+  ): Promise<number> {
+    if (!destinationSectionId) return 50; // No destination, neutral score
+
+    const trader = await this.prisma.traderProfile.findUnique({
+      where: { id: traderId },
+      select: { pickupSectionId: true },
+    });
+
+    if (!trader || !trader.pickupSectionId) return 50; // No pickup section, neutral score
+
+    try {
+      const distanceKm = await this.sectionsService.getDistance(
+        trader.pickupSectionId,
+        destinationSectionId
+      );
+
+      // Normalize distance: closer = higher score
+      // Assume max distance of 1000km for normalization (Egypt max ~800km)
+      const maxDistance = 1000;
+      const normalizedScore = Math.max(0, 100 - (distanceKm / maxDistance) * 100);
+      return Math.round(normalizedScore * 100) / 100;
+    } catch (error) {
+      this.logger.warn(`Failed to calculate distance for trader ${traderId}: ${error}`);
+      return 50; // Neutral score on error
+    }
+  }
+
+  /**
+   * Calculate price score for listings (0-100, normalized relative to allPrices)
+   * Lower price = higher score
+   */
+  private calculatePriceScore(listings: any[], allPrices?: number[]): number {
+    if (listings.length === 0) return 0;
+
+    // Calculate average price per unit for this trader
+    const totalPrice = listings.reduce((sum, l) => sum + (l.supplierPrice || 0), 0);
+    const avgPrice = totalPrice / listings.length;
+
+    // Normalize relative to all traders' prices if provided
+    if (allPrices && allPrices.length > 0) {
+      const minPrice = Math.min(...allPrices);
+      const maxPrice = Math.max(...allPrices);
+      if (maxPrice === minPrice) return 100; // All same price
+      const normalizedScore = ((maxPrice - avgPrice) / (maxPrice - minPrice)) * 100;
+      return Math.round(normalizedScore * 100) / 100;
+    }
+
+    // Fallback: use heuristic (lower is better)
+    // Assume max reasonable price of 100000 EGP for normalization
+    const maxPrice = 100000;
+    const normalizedScore = Math.max(0, 100 - (avgPrice / maxPrice) * 100);
+    return Math.round(normalizedScore * 100) / 100;
+  }
+
+  /**
+   * Find the best trader for a SubOrder based on: Availability % > Distance > Price
+   * Uses admin-configurable weights for each factor
    */
   private async findBestTraderForSubOrder(
     subOrderId: string
@@ -878,6 +1105,9 @@ export class SubOrdersService {
     const subOrder = await this.prisma.subOrder.findUnique({
       where: { id: subOrderId },
       include: {
+        order: {
+          select: { destinationSectionId: true },
+        },
         subOrderItems: {
           include: {
             orderItem: {
@@ -891,6 +1121,8 @@ export class SubOrdersService {
     if (!subOrder || subOrder.subOrderItems.length === 0) {
       return null;
     }
+
+    const destinationSectionId = subOrder.order?.destinationSectionId;
 
     // Get all items and their quantities
     const itemQuantities = new Map<string, number>();
@@ -913,7 +1145,13 @@ export class SubOrdersService {
         },
       },
       include: {
-        supplier: true,
+        supplier: {
+          include: {
+            sections: {
+              select: { sectionId: true, isActive: true },
+            },
+          },
+        },
       },
     });
 
@@ -926,8 +1164,22 @@ export class SubOrdersService {
     for (const listing of allListings) {
       if (!listing.supplier) continue; // Skip inactive traders
 
+      // Filter by active sections if destination section is specified
+      // If trader has deactivated a section (isActive = false), don't assign to that section
+      // If trader has no section records, they can deliver to all sections (backward compatibility)
+      if (destinationSectionId) {
+        const traderSection = listing.supplier.sections.find(
+          (ts) => ts.sectionId === destinationSectionId
+        );
+        // If trader has explicitly deactivated this section, skip
+        if (traderSection && !traderSection.isActive) {
+          continue;
+        }
+        // If no trader section record exists, allow (all sections deliverable by default)
+      }
+
       const quantity = itemQuantities.get(listing.itemId) || 0;
-      if (listing.stock < quantity) continue; // Skip if insufficient stock
+      if ((listing.stock || 0) < quantity) continue; // Skip if insufficient stock
 
       if (!traderListingsMap.has(listing.supplierId)) {
         traderListingsMap.set(listing.supplierId, []);
@@ -941,7 +1193,34 @@ export class SubOrdersService {
     }
 
     // Find traders who have ALL required items
-    const eligibleTraders: Array<{ traderId: string; avgScore: number; listings: any[] }> = [];
+    // First pass: collect all traders and their average prices for normalization
+    const eligibleTraderPrices: number[] = [];
+
+    for (const [traderId, listings] of traderListingsMap.entries()) {
+      const traderItemIds = new Set(listings.map((l) => l.itemId));
+      const hasAllItems = itemIds.every((id) => traderItemIds.has(id));
+
+      if (hasAllItems) {
+        // Calculate average price for this trader
+        const listingsArray = listings.map((l) => l.listing);
+        const totalPrice = listingsArray.reduce((sum, l) => sum + (l.supplierPrice || 0), 0);
+        const avgPrice = listingsArray.length > 0 ? totalPrice / listingsArray.length : 0;
+        if (avgPrice > 0) {
+          eligibleTraderPrices.push(avgPrice);
+        }
+      }
+    }
+
+    const eligibleTraders: Array<{
+      traderId: string;
+      listings: any[];
+      availabilityScore: number;
+      distanceScore: number;
+      priceScore: number;
+      combinedScore: number;
+    }> = [];
+
+    const assignmentWeights = await this.getAssignmentWeights();
 
     for (const [traderId, listings] of traderListingsMap.entries()) {
       // Check if this trader has all items
@@ -949,12 +1228,24 @@ export class SubOrdersService {
       const hasAllItems = itemIds.every((id) => traderItemIds.has(id));
 
       if (hasAllItems) {
-        const avgScore =
-          listings.reduce((sum, l) => sum + (l.listing.supplierScore || 0), 0) / listings.length;
+        // Calculate all scores
+        const availabilityScore = await this.calculateTraderAvailabilityScore(traderId);
+        const distanceScore = await this.calculateDistanceScore(traderId, destinationSectionId || undefined);
+        const priceScore = this.calculatePriceScore(listings.map((l) => l.listing), eligibleTraderPrices);
+
+        // Calculate combined score with weights
+        const combinedScore =
+          (availabilityScore * assignmentWeights.availability) / 100 +
+          (distanceScore * assignmentWeights.distance) / 100 +
+          (priceScore * assignmentWeights.price) / 100;
+
         eligibleTraders.push({
           traderId,
-          avgScore,
           listings: listings.map((l) => l.listing),
+          availabilityScore,
+          distanceScore,
+          priceScore,
+          combinedScore,
         });
       }
     }
@@ -963,11 +1254,20 @@ export class SubOrdersService {
       return null;
     }
 
-    // Sort by average score (desc) and return the best
-    eligibleTraders.sort((a, b) => b.avgScore - a.avgScore);
+    // Sort by combined score (desc) and return the best
+    eligibleTraders.sort((a, b) => b.combinedScore - a.combinedScore);
+
+    this.logger.log(
+      `[ASSIGNMENT] Best trader for SubOrder ${subOrderId}: ${eligibleTraders[0].traderId} ` +
+        `(availability: ${eligibleTraders[0].availabilityScore.toFixed(2)}, ` +
+        `distance: ${eligibleTraders[0].distanceScore.toFixed(2)}, ` +
+        `price: ${eligibleTraders[0].priceScore.toFixed(2)}, ` +
+        `combined: ${eligibleTraders[0].combinedScore.toFixed(2)})`
+    );
+
     return {
       traderId: eligibleTraders[0].traderId,
-      score: eligibleTraders[0].avgScore,
+      score: eligibleTraders[0].combinedScore,
     };
   }
 

@@ -2,6 +2,7 @@ import {
   Injectable,
   NotFoundException,
   ForbiddenException,
+  BadRequestException,
 } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
 import {
@@ -9,6 +10,7 @@ import {
   CreateProjectSpecificationDto,
 } from "./dto/create-project.dto";
 import { UpdateProjectDto } from "./dto/update-project.dto";
+import { CreateBomItemDto, UpdateBomItemDto } from "./dto/bom-item.dto";
 import {
   ProjectStatus,
   BOMCategory,
@@ -16,10 +18,14 @@ import {
   Project,
   ProjectSpecification,
 } from "@prisma/client";
+import { MatchingService } from "./matching.service";
 
 @Injectable()
 export class ProjectsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly matchingService: MatchingService
+  ) {}
 
   async create(installerId: string, dto: CreateProjectDto) {
     // Ensure user exists and is active customer (installer)
@@ -61,7 +67,15 @@ export class ProjectsService {
       where: { id, installerId },
       include: {
         specifications: true,
-        bomItems: true,
+        bomItems: {
+          include: {
+            item: {
+              include: {
+                category: true,
+              },
+            },
+          },
+        },
         offers: {
           orderBy: { rank: "asc" },
           include: {
@@ -150,6 +164,223 @@ export class ProjectsService {
     });
 
     return { success: true };
+  }
+
+  async addBomItem(projectId: string, installerId: string, dto: CreateBomItemDto) {
+    // Ensure project belongs to installer
+    const project = await this.prisma.project.findFirst({
+      where: { id: projectId, installerId },
+      include: {
+        specifications: {
+          orderBy: { elevatorIndex: "asc" },
+          take: 1,
+        },
+      },
+    });
+
+    if (!project) {
+      throw new NotFoundException("Project not found");
+    }
+
+    if (!project.specifications || project.specifications.length === 0) {
+      throw new BadRequestException("Project must have at least one specification");
+    }
+
+    // Validate that the item exists
+    const item = await this.prisma.item.findUnique({
+      where: { id: dto.itemId },
+      include: { category: true },
+    });
+
+    if (!item) {
+      throw new BadRequestException("Item not found");
+    }
+
+    // Clear BOM confirmation when items are modified
+    await this.prisma.project.update({
+      where: { id: projectId },
+      data: { bomConfirmedAt: null },
+    });
+
+    // Auto-populate category and productRole from the item if not provided
+    const category = dto.category || this.mapCategoryToBOMCategory(item.category.name);
+    const productRole = dto.productRole || item.name;
+
+    const bomItem = await this.prisma.billOfMaterialItem.create({
+      data: {
+        projectId,
+        specId: project.specifications[0].id,
+        itemId: dto.itemId,
+        category,
+        productRole,
+        quantity: dto.quantity,
+        unit: dto.unit,
+        requiredAttributes: dto.requiredAttributes || {},
+      },
+      include: {
+        item: {
+          include: {
+            category: true,
+          },
+        },
+      },
+    });
+
+    return bomItem;
+  }
+
+  // Helper to map item category to BOM category
+  private mapCategoryToBOMCategory(categoryName: string): BOMCategory {
+    const normalized = categoryName.toUpperCase();
+    
+    if (normalized.includes("DOOR")) return "DOOR";
+    if (normalized.includes("MACHINE") || normalized.includes("MOTOR")) return "MACHINE";
+    if (normalized.includes("CONTROL") || normalized.includes("PANEL")) return "CONTROLLER";
+    if (normalized.includes("RAIL") || normalized.includes("GUIDE")) return "RAIL";
+    if (normalized.includes("CABLE") || normalized.includes("WIRE")) return "CABLE";
+    
+    return "ACCESSORY"; // Default fallback
+  }
+
+  async updateBomItem(
+    projectId: string,
+    installerId: string,
+    bomItemId: string,
+    dto: UpdateBomItemDto
+  ) {
+    // Ensure project belongs to installer
+    const project = await this.prisma.project.findFirst({
+      where: { id: projectId, installerId },
+    });
+
+    if (!project) {
+      throw new NotFoundException("Project not found");
+    }
+
+    // Ensure BOM item belongs to project
+    const bomItem = await this.prisma.billOfMaterialItem.findFirst({
+      where: { id: bomItemId, projectId },
+    });
+
+    if (!bomItem) {
+      throw new NotFoundException("BOM item not found");
+    }
+
+    // If itemId is being updated, validate it exists
+    if (dto.itemId) {
+      const item = await this.prisma.item.findUnique({
+        where: { id: dto.itemId },
+        include: { category: true },
+      });
+
+      if (!item) {
+        throw new BadRequestException("Item not found");
+      }
+    }
+
+    // Clear BOM confirmation when items are modified
+    await this.prisma.project.update({
+      where: { id: projectId },
+      data: { bomConfirmedAt: null },
+    });
+
+    const updated = await this.prisma.billOfMaterialItem.update({
+      where: { id: bomItemId },
+      data: {
+        ...(dto.itemId && { itemId: dto.itemId }),
+        ...(dto.category && { category: dto.category }),
+        ...(dto.productRole && { productRole: dto.productRole }),
+        ...(dto.quantity && { quantity: dto.quantity }),
+        ...(dto.unit && { unit: dto.unit }),
+        ...(dto.requiredAttributes !== undefined && {
+          requiredAttributes: dto.requiredAttributes,
+        }),
+      },
+      include: {
+        item: {
+          include: {
+            category: true,
+          },
+        },
+      },
+    });
+
+    return updated;
+  }
+
+  async removeBomItem(projectId: string, installerId: string, bomItemId: string) {
+    // Ensure project belongs to installer
+    const project = await this.prisma.project.findFirst({
+      where: { id: projectId, installerId },
+    });
+
+    if (!project) {
+      throw new NotFoundException("Project not found");
+    }
+
+    // Ensure BOM item belongs to project
+    const bomItem = await this.prisma.billOfMaterialItem.findFirst({
+      where: { id: bomItemId, projectId },
+    });
+
+    if (!bomItem) {
+      throw new NotFoundException("BOM item not found");
+    }
+
+    // Clear BOM confirmation when items are modified
+    await this.prisma.project.update({
+      where: { id: projectId },
+      data: { bomConfirmedAt: null },
+    });
+
+    await this.prisma.billOfMaterialItem.delete({
+      where: { id: bomItemId },
+    });
+
+    return { success: true };
+  }
+
+  async confirmBom(projectId: string, installerId: string) {
+    // Ensure project belongs to installer
+    const project = await this.prisma.project.findFirst({
+      where: { id: projectId, installerId },
+      include: {
+        bomItems: true,
+      },
+    });
+
+    if (!project) {
+      throw new NotFoundException("Project not found");
+    }
+
+    if (!project.bomItems || project.bomItems.length === 0) {
+      throw new BadRequestException("Project must have at least one BOM item to confirm");
+    }
+
+    const updated = await this.prisma.project.update({
+      where: { id: projectId },
+      data: { bomConfirmedAt: new Date() },
+    });
+
+    return updated;
+  }
+
+  async unconfirmBom(projectId: string, installerId: string) {
+    // Ensure project belongs to installer
+    const project = await this.prisma.project.findFirst({
+      where: { id: projectId, installerId },
+    });
+
+    if (!project) {
+      throw new NotFoundException("Project not found");
+    }
+
+    const updated = await this.prisma.project.update({
+      where: { id: projectId },
+      data: { bomConfirmedAt: null },
+    });
+
+    return updated;
   }
 
   private async createSpecification(
@@ -412,5 +643,213 @@ export class ProjectsService {
       if (acc == null) return undefined;
       return acc[key];
     }, ctx);
+  }
+
+  async getMatchingItems(projectId: string, installerId: string) {
+    // Ensure project belongs to installer
+    const project = await this.prisma.project.findFirst({
+      where: { id: projectId, installerId },
+      include: {
+        bomItems: true,
+      },
+    });
+
+    if (!project) {
+      throw new NotFoundException("Project not found");
+    }
+
+    if (!project.bomConfirmedAt) {
+      throw new BadRequestException(
+        "BOM must be confirmed before browsing matching items"
+      );
+    }
+
+    if (!project.bomItems || project.bomItems.length === 0) {
+      throw new BadRequestException("Project must have BOM items");
+    }
+
+    // Get matching items for each BOM item
+    const matchingItemsMap = new Map<string, any[]>();
+    
+    for (const bomItem of project.bomItems) {
+      const candidates = await this.matchingService.matchItemsToBomItem(bomItem.id);
+      matchingItemsMap.set(bomItem.id, candidates);
+    }
+
+    // Flatten and deduplicate items, keeping the best score for each item
+    const itemScoreMap = new Map<string, { item: any; maxScore: number; bomCategories: string[] }>();
+    
+    for (const [bomItemId, candidates] of matchingItemsMap.entries()) {
+      const bomItem = project.bomItems.find(b => b.id === bomItemId);
+      
+      for (const { item, score } of candidates) {
+        const existing = itemScoreMap.get(item.id);
+        
+        if (!existing) {
+          itemScoreMap.set(item.id, {
+            item,
+            maxScore: score,
+            bomCategories: [bomItem?.category || 'UNKNOWN']
+          });
+        } else {
+          // Keep the highest score and add category if not already present
+          if (score > existing.maxScore) {
+            existing.maxScore = score;
+          }
+          if (bomItem?.category && !existing.bomCategories.includes(bomItem.category)) {
+            existing.bomCategories.push(bomItem.category);
+          }
+        }
+      }
+    }
+
+    // Convert to array and sort by score
+    const result = Array.from(itemScoreMap.values())
+      .sort((a, b) => b.maxScore - a.maxScore)
+      .map(({ item, maxScore, bomCategories }) => ({
+        ...item,
+        matchScore: maxScore,
+        matchingBomCategories: bomCategories,
+        // Transform to client-safe format (hide supplier details)
+        supplierListings: undefined, // Remove supplier details
+        finalPrice: item.supplierListings?.length > 0 
+          ? Math.min(...item.supplierListings.map((l: any) => l.supplierPrice))
+          : 0,
+        stockAvailability: {
+          totalStock: item.supplierListings?.reduce((sum: number, l: any) => sum + l.stock, 0) || 0,
+          lowestLeadTime: item.supplierListings?.length > 0 
+            ? Math.min(...item.supplierListings.map((l: any) => l.leadTimeDays))
+            : 999,
+          isAvailable: item.supplierListings?.some((l: any) => l.stock > 0) || false,
+        }
+      }));
+
+    return {
+      projectId,
+      bomConfirmedAt: project.bomConfirmedAt,
+      totalBomItems: project.bomItems.length,
+      matchingItems: result,
+    };
+  }
+
+  async acceptOffer(projectId: string, installerId: string, offerId: string) {
+    // Ensure project belongs to installer
+    const project = await this.prisma.project.findFirst({
+      where: { id: projectId, installerId },
+      include: {
+        bomItems: {
+          include: {
+            item: true,
+          },
+        },
+      },
+    });
+
+    if (!project) {
+      throw new NotFoundException("Project not found");
+    }
+
+    // Check if BOM is confirmed
+    if (!project.bomConfirmedAt) {
+      throw new BadRequestException(
+        "BOM must be confirmed before accepting an offer"
+      );
+    }
+
+    // Check if project already has an order
+    if (project.projectOrderId) {
+      throw new BadRequestException(
+        "Project already has an accepted offer"
+      );
+    }
+
+    // Get the offer with all details
+    const offer = await this.prisma.supplierOffer.findFirst({
+      where: {
+        id: offerId,
+        projectId,
+      },
+      include: {
+        supplier: true,
+        items: {
+          include: {
+            item: true,
+            bomItem: true,
+          },
+        },
+      },
+    });
+
+    if (!offer) {
+      throw new NotFoundException("Offer not found");
+    }
+
+    // Generate order number
+    const orderCount = await this.prisma.projectOrder.count();
+    const orderNumber = `PRJ-${new Date().getFullYear()}-${String(orderCount + 1).padStart(6, "0")}`;
+
+    // Create project order from offer
+    const projectOrder = await this.prisma.projectOrder.create({
+      data: {
+        orderNumber,
+        projectId: project.id,
+        userId: installerId,
+        traderId: offer.supplierId,
+        status: "PENDING",
+        paymentStatus: "PENDING",
+        total: offer.totalPrice,
+        currency: offer.currency,
+        items: {
+          create: offer.items.map((item) => ({
+            itemId: item.itemId!,
+            bomItemId: item.bomItemId,
+            quantity: item.quantity,
+            unitPrice: item.unitPrice,
+            totalPrice: item.totalPrice,
+          })),
+        },
+      },
+      include: {
+        items: {
+          include: {
+            item: true,
+          },
+        },
+        trader: true,
+      },
+    });
+
+    // Update project with order and trader assignment
+    const updatedProject = await this.prisma.project.update({
+      where: { id: projectId },
+      data: {
+        projectOrderId: projectOrder.id,
+        assignedTraderId: offer.supplierId,
+        status: "ORDERED",
+      },
+      include: {
+        assignedTrader: true,
+        projectOrder: true,
+      },
+    });
+
+    return {
+      success: true,
+      message: "Project order created successfully",
+      order: {
+        id: projectOrder.id,
+        orderNumber: projectOrder.orderNumber,
+        total: projectOrder.total,
+        currency: projectOrder.currency,
+        status: projectOrder.status,
+        items: projectOrder.items,
+      },
+      project: {
+        id: updatedProject.id,
+        status: updatedProject.status,
+        assignedTraderId: updatedProject.assignedTraderId,
+        assignedTrader: updatedProject.assignedTrader,
+      },
+    };
   }
 }

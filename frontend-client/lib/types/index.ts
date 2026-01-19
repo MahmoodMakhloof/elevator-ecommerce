@@ -250,6 +250,7 @@ export interface Project {
   floorsPerBuilding: number;
   elevatorsCount: number;
   status: ProjectStatus;
+  bomConfirmedAt?: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -277,11 +278,13 @@ export interface BillOfMaterialItem {
   id: string;
   projectId: string;
   specId: string;
-  category: BOMCategory;
-  productRole: string;
+  itemId: string; // Now required - references actual Item
+  category: BOMCategory; // Auto-populated from item
+  productRole: string; // Auto-populated from item name
   quantity: number;
   unit: BOMUnit;
   requiredAttributes?: Record<string, any>;
+  item?: Item; // Populated item details
   createdAt: string;
   updatedAt: string;
 }

@@ -16,6 +16,7 @@ import {
   RotateCcw,
   DollarSign,
   Wallet,
+  FolderKanban,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -27,6 +28,12 @@ const navigation = [
     href: "/dashboard",
     icon: LayoutDashboard,
     key: "overview",
+  },
+  {
+    name: "Projects",
+    href: "/dashboard/projects",
+    icon: FolderKanban,
+    key: "projects",
   },
   {
     name: "Accepted SubOrders",

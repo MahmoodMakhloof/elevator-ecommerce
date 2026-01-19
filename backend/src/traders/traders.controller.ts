@@ -168,4 +168,14 @@ export class TradersController {
     const trader = await this.tradersService.getMyProfile(user.id);
     return this.sectionsService.updateTraderSections(trader.id, dto.sectionIds);
   }
+
+  @Patch("me/sections/:sectionId/toggle")
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles("TRADER")
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "Toggle section active/inactive status (Trader only)" })
+  async toggleMySection(@CurrentUser() user: any, @Param("sectionId") sectionId: string) {
+    const trader = await this.tradersService.getMyProfile(user.id);
+    return this.sectionsService.toggleTraderSection(trader.id, sectionId);
+  }
 }

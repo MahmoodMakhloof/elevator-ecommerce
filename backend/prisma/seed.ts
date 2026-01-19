@@ -1118,7 +1118,7 @@ async function main() {
   console.log("\n⚙️ Creating system settings...");
 
   const systemSettings = [
-    // Pricing
+    // ========== PRICING SETTINGS ==========
     {
       key: "commission_rate",
       value: "0.03",
@@ -1140,45 +1140,54 @@ async function main() {
       label: "Minimum Margin Rate (%)",
       description: "Minimum margin rate to ensure selling price is always greater than supplier price (e.g., 0.01 for 1%)",
     },
+    
+    // ========== ASSIGNMENT PRIORITY SETTINGS ==========
     {
-      key: "tax_rate",
-      value: "0.14",
-      category: "pricing",
-      label: "Tax Rate (VAT %)",
-      description: "Value Added Tax rate (e.g., 0.14 for 14% VAT)",
+      key: "assignment_availability_weight",
+      value: "50",
+      category: "assignment",
+      label: "Assignment Availability Weight (%)",
+      description: "Weight for availability score in trader assignment (0-100). Higher means availability is more important.",
     },
-    // Payment
-    // Orders
     {
-      key: "supplier_accept_timeout_minutes",
+      key: "assignment_distance_weight",
       value: "30",
-      category: "orders",
-      label: "Supplier Accept Timeout (Minutes)",
-      description: "Time limit for supplier to accept or reject an order assignment",
+      category: "assignment",
+      label: "Assignment Distance Weight (%)",
+      description: "Weight for distance score in trader assignment (0-100). Higher means proximity is more important.",
     },
     {
-      key: "order_assignment_mode",
-      value: "automatic",
-      category: "orders",
-      label: "Order Assignment Mode",
-      description: "Order assignment mode: 'automatic' or 'manual'",
+      key: "assignment_price_weight",
+      value: "20",
+      category: "assignment",
+      label: "Assignment Price Weight (%)",
+      description: "Weight for price score in trader assignment (0-100). Higher means lower price is more important.",
+    },
+    
+    // ========== AVAILABILITY CALCULATION SETTINGS ==========
+    {
+      key: "availability_acceptance_weight",
+      value: "40",
+      category: "assignment",
+      label: "Availability Acceptance Rate Weight (%)",
+      description: "Weight for acceptance rate in availability calculation (0-100). Acceptances / total assignments.",
     },
     {
-      key: "assignment_strategy",
-      value: "most_availability",
-      category: "orders",
-      label: "Assignment Strategy",
-      description: "SubOrder assignment strategy: 'most_availability' (biggest first), 'best_per_item' (quality first), or 'hybrid'",
+      key: "availability_stock_weight",
+      value: "30",
+      category: "assignment",
+      label: "Availability Stock Weight (%)",
+      description: "Weight for stock availability in availability calculation (0-100). Current stock / max historical stock.",
     },
-    // General
     {
-      key: "support_email",
-      value: "support@elevator-parts.com",
-      category: "general",
-      label: "Support Email",
-      description: "Customer support email address (used in invoices and communications)",
+      key: "availability_completion_weight",
+      value: "30",
+      category: "assignment",
+      label: "Availability Completion Rate Weight (%)",
+      description: "Weight for completion rate in availability calculation (0-100). Delivered / accepted orders.",
     },
-    // Shipping
+    
+    // ========== SHIPPING SETTINGS ==========
     {
       key: "shipping_base_cost",
       value: "20",
@@ -1213,6 +1222,15 @@ async function main() {
       category: "shipping",
       label: "Maximum Shipping Cost (EGP)",
       description: "Maximum shipping cost cap (prevents excessive charges)",
+    },
+    
+    // ========== GENERAL SETTINGS ==========
+    {
+      key: "support_email",
+      value: "support@elevator-parts.com",
+      category: "general",
+      label: "Support Email",
+      description: "Customer support email address (used in invoices and communications)",
     },
   ];
 
