@@ -44,6 +44,14 @@ export class OffersService {
       );
     }
 
+    // Get platform commission rate from system settings
+    const commissionRateSetting = await this.prisma.systemSetting.findUnique({
+      where: { key: "platform_commission_rate" },
+    });
+    const platformCommissionRate = commissionRateSetting 
+      ? parseFloat(commissionRateSetting.value) 
+      : 0.025; // Default 2.5% if not set
+
     // Group suppliers by their ability to fulfill ALL BOM items
     const supplierMap = new Map<
       string,
@@ -53,7 +61,9 @@ export class OffersService {
           itemId: string;
           quantity: number;
           unitPrice: number;
+          supplierUnitPrice: number;
           totalPrice: number;
+          supplierTotalPrice: number;
           leadTimeDays: number;
           stock: number;
         }[];
@@ -85,12 +95,18 @@ export class OffersService {
           (i) => i.bomItemId === bomItem.id
         );
 
+        // Calculate marked-up price with platform commission (hidden from trader)
+        const supplierUnitPrice = listing.supplierPrice;
+        const markedUpUnitPrice = supplierUnitPrice * (1 + platformCommissionRate);
+        
         const candidateItem = {
           bomItemId: bomItem.id,
           itemId: bomItem.itemId,
           quantity: bomItem.quantity,
-          unitPrice: listing.supplierPrice,
-          totalPrice: listing.supplierPrice * bomItem.quantity,
+          unitPrice: markedUpUnitPrice, // Show marked-up price to client
+          supplierUnitPrice: supplierUnitPrice, // Store original supplier price
+          totalPrice: markedUpUnitPrice * bomItem.quantity,
+          supplierTotalPrice: supplierUnitPrice * bomItem.quantity,
           leadTimeDays: listing.leadTimeDays,
           stock: listing.stock,
         };
@@ -98,8 +114,8 @@ export class OffersService {
         if (existingIndex === -1) {
           // Add new item
           existing.items.push(candidateItem);
-        } else if (existing.items[existingIndex].unitPrice > listing.supplierPrice) {
-          // Replace with cheaper option
+        } else if (existing.items[existingIndex].supplierUnitPrice > listing.supplierPrice) {
+          // Replace with cheaper option (compare supplier prices, not marked-up prices)
           existing.items[existingIndex] = candidateItem;
         }
 
@@ -109,7 +125,8 @@ export class OffersService {
 
     const offersData: {
       supplierId: string;
-      totalPrice: number;
+      totalPrice: number; // Marked-up price shown to client
+      supplierTotalPrice: number; // Original supplier price (internal)
       coverageRatio: number;
       availabilityScore: number;
       deliveryEstimateDays: number;
@@ -117,8 +134,10 @@ export class OffersService {
         bomItemId: string;
         itemId: string;
         quantity: number;
-        unitPrice: number;
-        totalPrice: number;
+        unitPrice: number; // Marked-up price
+        supplierUnitPrice: number; // Original supplier price
+        totalPrice: number; // Marked-up total
+        supplierTotalPrice: number; // Original supplier total
       }[];
     }[] = [];
 
@@ -133,6 +152,7 @@ export class OffersService {
         
         if (hasAllItems) {
           const totalPrice = items.reduce((sum, i) => sum + i.totalPrice, 0);
+          const supplierTotalPrice = items.reduce((sum, i) => sum + i.supplierTotalPrice, 0);
           const maxLeadTime = items.reduce(
             (max, i) => Math.max(max, i.leadTimeDays),
             0
@@ -142,7 +162,8 @@ export class OffersService {
 
           offersData.push({
             supplierId,
-            totalPrice,
+            totalPrice, // Marked-up price shown to client
+            supplierTotalPrice, // Original supplier price (internal)
             coverageRatio,
             availabilityScore,
             deliveryEstimateDays: maxLeadTime,
@@ -150,8 +171,10 @@ export class OffersService {
               bomItemId: item.bomItemId,
               itemId: item.itemId,
               quantity: item.quantity,
-              unitPrice: item.unitPrice,
-              totalPrice: item.totalPrice,
+              unitPrice: item.unitPrice, // Marked-up price
+              supplierUnitPrice: item.supplierUnitPrice, // Original supplier price
+              totalPrice: item.totalPrice, // Marked-up total
+              supplierTotalPrice: item.supplierTotalPrice, // Original supplier total
             })),
           });
         }
@@ -189,6 +212,7 @@ export class OffersService {
           projectId,
           supplierId: offer.supplierId,
           totalPrice: offer.totalPrice,
+          supplierTotalPrice: offer.supplierTotalPrice,
           currency: "EGP",
           availabilityScore: offer.availabilityScore,
           coverageRatio: offer.coverageRatio,
@@ -205,6 +229,8 @@ export class OffersService {
         quantity: item.quantity,
         unitPrice: item.unitPrice,
         totalPrice: item.totalPrice,
+        supplierUnitPrice: item.supplierUnitPrice,
+        supplierTotalPrice: item.supplierTotalPrice,
       }));
 
       await this.prisma.supplierOfferItem.createMany({

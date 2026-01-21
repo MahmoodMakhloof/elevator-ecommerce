@@ -28,6 +28,7 @@ import {
 } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { CommissionOrderReference } from "@/components/commissions/CommissionOrderReference";
 import { formatCurrency } from "@/lib/utils";
 import { Loader2, Search, Filter, TrendingUp, FileText, RefreshCw } from "lucide-react";
 import { toast } from "react-hot-toast";
@@ -305,16 +306,10 @@ export default function CommissionsPage() {
                           </div>
                         </TableCell>
                         <TableCell>
-                          <div className="space-y-1">
-                            <p className="font-medium">
-                              {record.subOrderId.slice(0, 8)}...
-                            </p>
-                            {record.orderId && (
-                              <p className="text-xs text-muted-foreground">
-                                Order: {record.orderId.slice(0, 8)}...
-                              </p>
-                            )}
-                          </div>
+                          <CommissionOrderReference 
+                            commissionRecord={record}
+                            showFullDetails={true}
+                          />
                         </TableCell>
                         <TableCell>
                           {formatCurrency(record.sellingPrice)}

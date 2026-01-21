@@ -403,7 +403,8 @@ model SupplierOffer {
   id                   String   @id @default(uuid())
   projectId            String
   supplierId           String // traderId
-  totalPrice           Float
+  totalPrice           Float // Marked-up price shown to client
+  supplierTotalPrice   Float? // Original supplier price (for commission calculation)
   currency             String   @default("EGP")
   availabilityScore    Float // 0-100
   coverageRatio        Float // 0-1
@@ -423,14 +424,16 @@ model SupplierOffer {
 }
 
 model SupplierOfferItem {
-  id           String  @id @default(uuid())
-  offerId      String
-  bomItemId    String
-  itemId       String? // Reference to Item instead of Product
-  matchedScore Float // Matching score for this item
-  quantity     Int
-  unitPrice    Float
-  totalPrice   Float
+  id                 String  @id @default(uuid())
+  offerId            String
+  bomItemId          String
+  itemId             String? // Reference to Item instead of Product
+  matchedScore       Float // Matching score for this item
+  quantity           Int
+  unitPrice          Float // Marked-up price shown to client
+  totalPrice         Float // Marked-up total
+  supplierUnitPrice  Float? // Original supplier price (for commission calculation)
+  supplierTotalPrice Float? // Original supplier total (for commission calculation)
 
   // Relations
   offer   SupplierOffer      @relation(fields: [offerId], references: [id], onDelete: Cascade)
@@ -505,14 +508,29 @@ model ProjectOrder {
   notes                 String?
   shippingAddress       Json?
   billingAddress        Json?
+  
+  // Status tracking fields
+  shippedAt             DateTime?
+  deliveredAt           DateTime?
+  deliveryFailedAt      DateTime?
+  deliveryFailureReason Json?
+  cancellationReason    String?        @db.Text
+  
+  // Commission fields
+  commissionRate        Float?
+  commissionAmount      Float?
+  commissionAccrued     Boolean        @default(false)
+  
   createdAt             DateTime       @default(now())
   updatedAt             DateTime       @updatedAt
 
   // Relations
-  project Project       @relation("ProjectToOrder", fields: [projectId], references: [id], onDelete: Cascade)
-  user    User          @relation("ProjectOrders", fields: [userId], references: [id])
-  trader  TraderProfile @relation("TraderProjectOrders", fields: [traderId], references: [id])
-  items   ProjectOrderItem[]
+  project          Project           @relation("ProjectToOrder", fields: [projectId], references: [id], onDelete: Cascade)
+  user             User              @relation("ProjectOrders", fields: [userId], references: [id])
+  trader           TraderProfile     @relation("TraderProjectOrders", fields: [traderId], references: [id])
+  items            ProjectOrderItem[]
+  commissionRecords CommissionRecord[] // One-to-many relation
+  deliveryNote     DeliveryNote?     // One-to-one relation
 
   @@index([projectId])
   @@index([userId])
@@ -963,7 +981,7 @@ model SubOrder {
   assignmentHistory  SubOrderAssignment[]
   invoices           Invoice[]
   deliveryNote       DeliveryNote? // One-to-one relation
-  commissionRecord   CommissionRecord?
+  commissionRecords  CommissionRecord[] // One-to-many relation
 
   @@index([orderId])
   @@index([traderId])
@@ -1021,11 +1039,15 @@ model DeliveryNote {
   id                 String @id @default(uuid())
   deliveryNoteNumber String @unique // DN-2025-000001
 
-  // Relations (MANDATORY: SubOrder, OPTIONAL: Order)
-  subOrderId String   @unique // ONE delivery note per SubOrder
-  subOrder   SubOrder @relation(fields: [subOrderId], references: [id], onDelete: Cascade)
-  orderId    String? // Optional: Parent order reference
-  order      Order?   @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  // Relations (SubOrder OR ProjectOrder - one must be set)
+  subOrderId String?   @unique // ONE delivery note per SubOrder
+  subOrder   SubOrder? @relation(fields: [subOrderId], references: [id], onDelete: Cascade)
+  
+  projectOrderId String?       @unique // ONE delivery note per ProjectOrder
+  projectOrder   ProjectOrder? @relation(fields: [projectOrderId], references: [id], onDelete: Cascade)
+  
+  orderId String? // Optional: Parent order reference
+  order   Order?  @relation(fields: [orderId], references: [id], onDelete: SetNull)
 
   // Delivery Details
   deliveredBy String? // Vendor/Trader ID
@@ -1060,6 +1082,7 @@ model DeliveryNote {
 
   // Indexes
   @@index([subOrderId])
+  @@index([projectOrderId])
   @@index([orderId])
   @@index([deliveredBy])
   @@index([status])
@@ -1194,9 +1217,17 @@ model Invoice {
 model CommissionRecord {
   id String @id @default(uuid())
 
-  // SubOrder Reference
-  subOrderId String   @unique
-  subOrder   SubOrder @relation(fields: [subOrderId], references: [id], onDelete: Cascade)
+  // SubOrder Reference (nullable - either subOrderId OR projectOrderId)
+  // Note: Not @unique because MySQL doesn't handle multiple NULLs well
+  // Uniqueness enforced at application level
+  subOrderId String?
+  subOrder   SubOrder? @relation(fields: [subOrderId], references: [id], onDelete: Cascade)
+
+  // ProjectOrder Reference (nullable - either subOrderId OR projectOrderId)
+  // Note: Not @unique because MySQL doesn't handle multiple NULLs well
+  // Uniqueness enforced at application level
+  projectOrderId String?
+  projectOrder   ProjectOrder? @relation(fields: [projectOrderId], references: [id], onDelete: Cascade)
 
   // Trader Reference
   traderId String
@@ -1206,8 +1237,8 @@ model CommissionRecord {
   orderId String?
 
   // Commission Details
-  supplierPrice Float // Price supplier sells to platform (from SubOrder.internalPrice)
-  sellingPrice  Float // Price sold to customer (from SubOrder.total)
+  supplierPrice Float // Price supplier sells to platform (from SubOrder.internalPrice or ProjectOrder items)
+  sellingPrice  Float // Price sold to customer (from SubOrder.total or ProjectOrder.total)
   margin        Float // Platform commission/margin (from SubOrder.adminMargin) = sellingPrice - supplierPrice
 
   // Status Tracking
@@ -1235,6 +1266,7 @@ model CommissionRecord {
   updatedAt DateTime @updatedAt
 
   @@index([subOrderId])
+  @@index([projectOrderId])
   @@index([traderId])
   @@index([orderId])
   @@index([status])

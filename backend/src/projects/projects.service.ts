@@ -784,6 +784,17 @@ export class ProjectsService {
       throw new NotFoundException("Offer not found");
     }
 
+    // Calculate commission
+    // supplierTotalPrice is the sum of all item supplier prices
+    // totalPrice is the marked-up price shown to client
+    // commission = totalPrice - supplierTotalPrice
+    const supplierTotalPrice = offer.supplierTotalPrice || 
+      offer.items.reduce((sum, item) => sum + (item.supplierTotalPrice || item.totalPrice), 0);
+    const commissionAmount = offer.totalPrice - supplierTotalPrice;
+    const commissionRate = supplierTotalPrice > 0 
+      ? (commissionAmount / supplierTotalPrice) * 100 
+      : 0;
+
     // Generate order number
     const orderCount = await this.prisma.projectOrder.count();
     const orderNumber = `PRJ-${new Date().getFullYear()}-${String(orderCount + 1).padStart(6, "0")}`;
@@ -799,13 +810,15 @@ export class ProjectsService {
         paymentStatus: "PENDING",
         total: offer.totalPrice,
         currency: offer.currency,
+        commissionRate,
+        commissionAmount,
         items: {
           create: offer.items.map((item) => ({
             itemId: item.itemId!,
             bomItemId: item.bomItemId,
             quantity: item.quantity,
-            unitPrice: item.unitPrice,
-            totalPrice: item.totalPrice,
+            unitPrice: item.supplierUnitPrice || item.unitPrice, // Use supplier price for items
+            totalPrice: item.supplierTotalPrice || item.totalPrice,
           })),
         },
       },

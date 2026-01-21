@@ -61,8 +61,7 @@ export class DeliveryNotesController {
     }
 
     return this.deliveryNotesService.createDeliveryNote(
-      subOrderId,
-      trader.id,
+      { subOrderId, traderId: trader.id },
       body?.notes
     );
   }

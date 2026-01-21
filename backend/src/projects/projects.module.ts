@@ -6,12 +6,17 @@ import { MatchingService } from './matching.service';
 import { OffersService } from './offers.service';
 import { BomPatternsService } from './bom-patterns.service';
 import { BomPatternsController } from './bom-patterns.controller';
+import { ProjectOrdersService } from './project-orders.service';
+import { ProjectOrdersController } from './project-orders.controller';
+import { CommissionsModule } from '../commissions/commissions.module';
+import { DeliveryNotesModule } from '../delivery-notes/delivery-notes.module';
+import { CmsModule } from '../cms/cms.module';
 
 @Module({
-  imports: [PrismaModule],
-  controllers: [ProjectsController, BomPatternsController],
-  providers: [ProjectsService, MatchingService, OffersService, BomPatternsService],
-  exports: [ProjectsService, MatchingService, OffersService, BomPatternsService],
+  imports: [PrismaModule, CommissionsModule, DeliveryNotesModule, CmsModule],
+  controllers: [ProjectsController, BomPatternsController, ProjectOrdersController],
+  providers: [ProjectsService, MatchingService, OffersService, BomPatternsService, ProjectOrdersService],
+  exports: [ProjectsService, MatchingService, OffersService, BomPatternsService, ProjectOrdersService],
 })
 export class ProjectsModule {}
 

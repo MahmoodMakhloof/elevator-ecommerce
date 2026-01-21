@@ -9,25 +9,44 @@ import { Button } from "@/components/ui/button";
 import { Loader2, ArrowRight, DollarSign } from "lucide-react";
 import { toast } from "react-hot-toast";
 
-interface Balance {
-  payable: number;
-  receivable: number;
-  netBalance: number;
+interface CommissionRecord {
+  id: string;
+  subOrderId: string | null;
+  projectOrderId: string | null;
+  orderId: string | null;
+  supplierPrice: number;
+  sellingPrice: number;
+  margin: number;
+  status: string;
+  accruedAt: Date;
+  subOrder?: {
+    id: string;
+    orderId: string;
+    total: number;
+    deliveredAt: Date | null;
+  } | null;
+  projectOrder?: {
+    id: string;
+    orderNumber: string;
+    total: number;
+    deliveredAt: Date | null;
+  } | null;
 }
 
-interface SubOrderBreakdown {
-  subOrderId: string;
-  orderId: string;
-  orderNumber: string;
-  subOrderTotal: number;
-  adminMargin: number;
-  status: string;
-  cashReceivedAt: Date | null;
+interface CommissionSummary {
+  totalAccrued: number;
+  totalInvoiced: number;
+  totalPaid: number;
+  totalWaived: number;
+  countAccrued: number;
+  countInvoiced: number;
+  countPaid: number;
+  countWaived: number;
+  records: CommissionRecord[];
 }
 
 export default function BalancePage() {
-  const [balance, setBalance] = useState<Balance | null>(null);
-  const [breakdown, setBreakdown] = useState<SubOrderBreakdown[]>([]);
+  const [commissionData, setCommissionData] = useState<CommissionSummary | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -37,15 +56,10 @@ export default function BalancePage() {
   const loadData = async () => {
     setLoading(true);
     try {
-      const [balanceData, breakdownData] = await Promise.all([
-        apiClient.getMyBalance(),
-        apiClient.getMyBalanceBreakdown(),
-      ]);
-
-      setBalance(balanceData);
-      setBreakdown(breakdownData);
+      const data = await apiClient.getMyCommissionRecords();
+      setCommissionData(data);
     } catch (error: any) {
-      console.error("Error loading balance:", error);
+      console.error("Error loading commission data:", error);
       toast.error(error?.response?.data?.message || "فشل تحميل البيانات");
     } finally {
       setLoading(false);
@@ -69,6 +83,62 @@ export default function BalancePage() {
     });
   };
 
+  const getOrderType = (record: CommissionRecord) => {
+    if (record.subOrderId) return "SubOrder";
+    if (record.projectOrderId) return "ProjectOrder";
+    return "Unknown";
+  };
+
+  const getOrderNumber = (record: CommissionRecord) => {
+    if (record.subOrder) {
+      return record.subOrder.orderId || record.subOrder.id.substring(0, 8);
+    }
+    if (record.projectOrder) {
+      return record.projectOrder.orderNumber;
+    }
+    return record.orderId || "-";
+  };
+
+  const getDeliveryDate = (record: CommissionRecord) => {
+    if (record.subOrder?.deliveredAt) {
+      return formatDate(record.subOrder.deliveredAt);
+    }
+    if (record.projectOrder?.deliveredAt) {
+      return formatDate(record.projectOrder.deliveredAt);
+    }
+    return formatDate(record.accruedAt);
+  };
+
+  const getStatusBadgeVariant = (status: string) => {
+    switch (status) {
+      case "ACCRUED":
+        return "default";
+      case "INVOICED":
+        return "secondary";
+      case "PAID":
+        return "outline";
+      case "WAIVED":
+        return "destructive";
+      default:
+        return "default";
+    }
+  };
+
+  const getStatusLabel = (status: string) => {
+    switch (status) {
+      case "ACCRUED":
+        return "مستحق";
+      case "INVOICED":
+        return "تم إصدار فاتورة";
+      case "PAID":
+        return "مدفوع";
+      case "WAIVED":
+        return "معفى";
+      default:
+        return status;
+    }
+  };
+
   if (loading) {
     return (
       <div className="flex items-center justify-center min-h-[400px]">
@@ -77,7 +147,7 @@ export default function BalancePage() {
     );
   }
 
-  if (!balance) {
+  if (!commissionData) {
     return (
       <div className="container mx-auto py-6">
         <Card>
@@ -99,103 +169,133 @@ export default function BalancePage() {
               رجوع
             </Button>
           </Link>
-          <h1 className="text-3xl font-bold">الرصيد المالي</h1>
+          <h1 className="text-3xl font-bold">رصيد العمولات</h1>
         </div>
       </div>
 
-      {/* Balance Summary */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+      {/* Commission Summary */}
+      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">مستحقات (ليه)</CardTitle>
+            <CardTitle className="text-sm font-medium">مستحق</CardTitle>
+            <DollarSign className="h-4 w-4 text-yellow-600" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold text-yellow-600">
+              {formatCurrency(commissionData.totalAccrued)}
+            </div>
+            <p className="text-xs text-muted-foreground">
+              {commissionData.countAccrued} سجل
+            </p>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">تم إصدار فاتورة</CardTitle>
+            <DollarSign className="h-4 w-4 text-blue-600" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold text-blue-600">
+              {formatCurrency(commissionData.totalInvoiced)}
+            </div>
+            <p className="text-xs text-muted-foreground">
+              {commissionData.countInvoiced} سجل
+            </p>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">مدفوع</CardTitle>
             <DollarSign className="h-4 w-4 text-green-600" />
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold text-green-600">
-              {formatCurrency(balance.payable)}
-            </div>
-            <p className="text-xs text-muted-foreground">ما يجب على المنصة لك</p>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">مستحقات (عليه)</CardTitle>
-            <DollarSign className="h-4 w-4 text-red-600" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold text-red-600">
-              {formatCurrency(balance.receivable)}
-            </div>
-            <p className="text-xs text-muted-foreground">ما يجب عليك للمنصة</p>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">الرصيد الصافي</CardTitle>
-            <DollarSign className="h-4 w-4 text-blue-600" />
-          </CardHeader>
-          <CardContent>
-            <div
-              className={`text-2xl font-bold ${
-                balance.netBalance >= 0 ? "text-green-600" : "text-red-600"
-              }`}
-            >
-              {formatCurrency(balance.netBalance)}
+              {formatCurrency(commissionData.totalPaid)}
             </div>
             <p className="text-xs text-muted-foreground">
-              {balance.netBalance >= 0 ? "لصالحك" : "لصالح المنصة"}
+              {commissionData.countPaid} سجل
+            </p>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">معفى</CardTitle>
+            <DollarSign className="h-4 w-4 text-gray-600" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold text-gray-600">
+              {formatCurrency(commissionData.totalWaived)}
+            </div>
+            <p className="text-xs text-muted-foreground">
+              {commissionData.countWaived} سجل
             </p>
           </CardContent>
         </Card>
       </div>
 
-      {/* SubOrders Breakdown */}
+      {/* Commission Records */}
       <Card>
         <CardHeader>
-          <CardTitle>تفاصيل SubOrders</CardTitle>
+          <CardTitle>سجلات العمولات</CardTitle>
         </CardHeader>
         <CardContent>
           <div className="overflow-x-auto">
             <table className="w-full border-collapse">
               <thead>
                 <tr className="border-b">
+                  <th className="text-right p-3 font-semibold">نوع الطلب</th>
                   <th className="text-right p-3 font-semibold">رقم الطلب</th>
-                  <th className="text-right p-3 font-semibold">إجمالي SubOrder</th>
-                  <th className="text-right p-3 font-semibold">عمولة المنصة</th>
-                  <th className="text-right p-3 font-semibold">تاريخ الاستلام</th>
+                  <th className="text-right p-3 font-semibold">تاريخ التسليم</th>
+                  <th className="text-right p-3 font-semibold">مبلغ العمولة</th>
                   <th className="text-right p-3 font-semibold">الحالة</th>
                   <th className="text-right p-3 font-semibold">الإجراءات</th>
                 </tr>
               </thead>
               <tbody>
-                {breakdown.length === 0 ? (
+                {commissionData.records.length === 0 ? (
                   <tr>
                     <td colSpan={6} className="text-center p-8 text-muted-foreground">
-                      لا توجد SubOrders مكتملة
+                      لا توجد سجلات عمولات
                     </td>
                   </tr>
                 ) : (
-                  breakdown.map((item) => (
-                    <tr key={item.subOrderId} className="border-b hover:bg-muted/50">
-                      <td className="p-3">{item.orderNumber}</td>
-                      <td className="p-3">{formatCurrency(item.subOrderTotal)}</td>
+                  commissionData.records.map((record) => (
+                    <tr key={record.id} className="border-b hover:bg-muted/50">
                       <td className="p-3">
-                        <Badge variant="outline" className="bg-red-50 text-red-700">
-                          {formatCurrency(item.adminMargin)}
+                        <Badge variant="outline">
+                          {getOrderType(record)}
                         </Badge>
                       </td>
-                      <td className="p-3">{formatDate(item.cashReceivedAt)}</td>
+                      <td className="p-3">{getOrderNumber(record)}</td>
+                      <td className="p-3">{getDeliveryDate(record)}</td>
                       <td className="p-3">
-                        <Badge variant="outline">{item.status}</Badge>
+                        <Badge variant="outline" className="bg-red-50 text-red-700">
+                          {formatCurrency(record.margin)}
+                        </Badge>
                       </td>
                       <td className="p-3">
-                        <Link href={`/dashboard/sub-orders/${item.subOrderId}`}>
-                          <Button variant="outline" size="sm">
-                            عرض SubOrder
-                          </Button>
-                        </Link>
+                        <Badge variant={getStatusBadgeVariant(record.status)}>
+                          {getStatusLabel(record.status)}
+                        </Badge>
+                      </td>
+                      <td className="p-3">
+                        {record.subOrderId && (
+                          <Link href={`/dashboard/sub-orders/${record.subOrderId}`}>
+                            <Button variant="outline" size="sm">
+                              عرض SubOrder
+                            </Button>
+                          </Link>
+                        )}
+                        {record.projectOrderId && (
+                          <Link href={`/dashboard/project-orders/${record.projectOrderId}`}>
+                            <Button variant="outline" size="sm">
+                              عرض ProjectOrder
+                            </Button>
+                          </Link>
+                        )}
                       </td>
                     </tr>
                   ))
@@ -208,4 +308,3 @@ export default function BalancePage() {
     </div>
   );
 }
-

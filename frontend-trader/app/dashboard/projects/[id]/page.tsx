@@ -146,9 +146,19 @@ export default function TraderProjectDetailsPage() {
       {project.order && (
         <Card>
           <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <DollarSign className="h-5 w-5" />
-              معلومات الطلب
+            <CardTitle className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <DollarSign className="h-5 w-5" />
+                معلومات الطلب
+              </div>
+              <Button
+                onClick={() => router.push(`/dashboard/project-orders/${project.order.id}`)}
+                variant="outline"
+                size="sm"
+              >
+                <Package className="h-4 w-4 ml-2" />
+                عرض تفاصيل الطلب
+              </Button>
             </CardTitle>
           </CardHeader>
           <CardContent>

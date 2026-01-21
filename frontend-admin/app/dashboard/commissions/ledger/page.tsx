@@ -28,6 +28,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
+import { CommissionOrderReferenceInline } from "@/components/commissions/CommissionOrderReference";
 import { Label } from "@/components/ui/label";
 import { formatCurrency } from "@/lib/utils";
 import { Loader2, Calendar, TrendingUp, TrendingDown, DollarSign, ArrowLeft, Download, CheckCircle2, AlertCircle } from "lucide-react";
@@ -639,10 +640,7 @@ export default function TraderLedgerPage() {
                                 <p className="text-sm">{entry.description}</p>
                                 {entry.commissionRecord && (
                                   <p className="text-xs text-muted-foreground">
-                                    SubOrder: {entry.commissionRecord.subOrderId.slice(0, 8)}...
-                                    {entry.commissionRecord.subOrder?.orderId && (
-                                      <> | Order: {entry.commissionRecord.subOrder.orderId.slice(0, 8)}...</>
-                                    )}
+                                    <CommissionOrderReferenceInline commissionRecord={entry.commissionRecord} />
                                   </p>
                                 )}
                                 {entry.invoice && (

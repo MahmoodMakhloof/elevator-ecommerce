@@ -50,10 +50,29 @@ export class DeliveryNotesService {
   }
 
   /**
-   * Create delivery note for SubOrder
-   * Business Rule: Only ONE delivery note per SubOrder
+   * Create delivery note for SubOrder or ProjectOrder
+   * Business Rule: Only ONE delivery note per SubOrder/ProjectOrder
+   * 
+   * @param options - Either { subOrderId, traderId } or { projectOrderId, traderId }
+   * @param notes - Optional notes
    */
-  async createDeliveryNote(subOrderId: string, traderId: string, notes?: string) {
+  async createDeliveryNote(
+    options: { subOrderId: string; traderId: string; projectOrderId?: never } | 
+             { projectOrderId: string; traderId: string; subOrderId?: never },
+    notes?: string
+  ) {
+    const { subOrderId, projectOrderId, traderId } = options;
+
+    // Handle ProjectOrder delivery note creation
+    if (projectOrderId) {
+      return this.createDeliveryNoteForProjectOrder(projectOrderId, traderId, notes);
+    }
+
+    // Handle SubOrder delivery note creation (existing logic)
+    if (!subOrderId) {
+      throw new BadRequestException('Either subOrderId or projectOrderId must be provided');
+    }
+
     // ✅ Check if delivery note already exists
     const existing = await this.prisma.deliveryNote.findFirst({
       where: { subOrderId },
@@ -179,6 +198,144 @@ export class DeliveryNotesService {
 
     this.logger.log(
       `Delivery note ${deliveryNoteNumber} created for SubOrder ${subOrderId}`
+    );
+
+    return deliveryNote;
+  }
+
+  /**
+   * Create delivery note for ProjectOrder
+   * @private
+   */
+  private async createDeliveryNoteForProjectOrder(
+    projectOrderId: string,
+    traderId: string,
+    notes?: string
+  ) {
+    // ✅ Check if delivery note already exists
+    const existing = await this.prisma.deliveryNote.findFirst({
+      where: { projectOrderId },
+    });
+
+    if (existing) {
+      return existing; // Return existing instead of creating duplicate
+    }
+
+    // Get project order with full details
+    const projectOrder = await this.prisma.projectOrder.findUnique({
+      where: { id: projectOrderId },
+      include: {
+        items: {
+          include: {
+            item: true,
+          },
+        },
+        user: {
+          select: {
+            id: true,
+            name: true,
+            email: true,
+            phone: true,
+          },
+        },
+        trader: {
+          include: {
+            user: {
+              select: {
+                id: true,
+                name: true,
+                email: true,
+                phone: true,
+              },
+            },
+          },
+        },
+        project: true,
+      },
+    });
+
+    if (!projectOrder) {
+      throw new NotFoundException('ProjectOrder not found');
+    }
+
+    if (projectOrder.traderId !== traderId) {
+      throw new BadRequestException('ProjectOrder does not belong to this trader');
+    }
+
+    // ✅ Validate ProjectOrder status
+    // Note: Handles null/undefined status gracefully with includes() check
+    if (!['SHIPPED', 'DELIVERED'].includes(projectOrder.status)) {
+      throw new BadRequestException(
+        `ProjectOrder must be in SHIPPED or DELIVERED status to create delivery note`
+      );
+    }
+
+    // Generate delivery note number
+    const deliveryNoteNumber = await this.generateDeliveryNoteNumber();
+
+    // Prepare items (names and quantities only, no prices)
+    const items = projectOrder.items.map((item) => ({
+      itemId: item.itemId,
+      itemName: item.item?.name || item.item?.nameAr || 'Unknown Item',
+      quantity: item.quantity,
+      unit: 'PCS',
+    }));
+
+    // Prepare customer details
+    const shippingAddress = projectOrder.shippingAddress as any;
+    const customerDetails = {
+      name: shippingAddress?.name || projectOrder.user?.name || 'Unknown',
+      address: shippingAddress?.street || 'N/A',
+      city: shippingAddress?.city || 'N/A',
+      phone: shippingAddress?.phone || projectOrder.user?.phone || 'N/A',
+      email: projectOrder.user?.email || '',
+    };
+
+    // Create delivery note
+    const deliveryNote = await this.prisma.deliveryNote.create({
+      data: {
+        deliveryNoteNumber,
+        projectOrderId,
+        items,
+        customerDetails,
+        deliveredBy: traderId,
+        deliveredAt: new Date(),
+        status: DeliveryNoteStatus.PENDING,
+        notes,
+      },
+      include: {
+        projectOrder: {
+          include: {
+            user: true,
+            trader: {
+              include: {
+                user: {
+                  select: {
+                    id: true,
+                    name: true,
+                    email: true,
+                  },
+                },
+              },
+            },
+          },
+        },
+        vendor: {
+          include: {
+            user: {
+              select: {
+                id: true,
+                name: true,
+                email: true,
+              },
+            },
+          },
+        },
+      },
+    });
+
+    this.logger.log(
+      `Delivery note ${deliveryNoteNumber} created for ProjectOrder ${projectOrderId}`
     );
 
     return deliveryNote;
@@ -565,6 +722,57 @@ export class DeliveryNotesService {
 
     if (!deliveryNote) {
       throw new NotFoundException("Delivery note not found for this SubOrder");
+    }
+
+    return deliveryNote;
+  }
+
+  /**
+   * Get delivery note by ProjectOrder ID
+   */
+  async getDeliveryNoteByProjectOrder(projectOrderId: string) {
+    const deliveryNote = await this.prisma.deliveryNote.findFirst({
+      where: { projectOrderId },
+      include: {
+        projectOrder: {
+          include: {
+            user: true,
+            trader: {
+              include: {
+                user: {
+                  select: {
+                    id: true,
+                    name: true,
+                    email: true,
+                  },
+                },
+              },
+            },
+          },
+        },
+        vendor: {
+          include: {
+            user: {
+              select: {
+                id: true,
+                name: true,
+                email: true,
+              },
+            },
+          },
+        },
+        commissionRecord: {
+          select: {
+            id: true,
+            margin: true,
+            status: true,
+          },
+        },
+      },
+    });
+
+    if (!deliveryNote) {
+      throw new NotFoundException("Delivery note not found for this ProjectOrder");
     }
 
     return deliveryNote;
@@ -1253,4 +1461,491 @@ export class DeliveryNotesService {
 `;
     return html;
   }
+
+  /**
+   * Generate HTML for ProjectOrder delivery note
+   */
+  async generateProjectOrderDeliveryNoteHTML(projectOrderId: string): Promise<string> {
+    // Get delivery note for project order
+    const deliveryNote = await this.prisma.deliveryNote.findFirst({
+      where: { projectOrderId },
+      include: {
+        projectOrder: {
+          include: {
+            items: {
+              include: {
+                item: true,
+              },
+            },
+            user: true,
+            trader: {
+              include: {
+                user: true,
+              },
+            },
+            project: true,
+          },
+        },
+      },
+    });
+
+    if (!deliveryNote) {
+      throw new NotFoundException(`Delivery note not found for ProjectOrder ${projectOrderId}`);
+    }
+
+    const projectOrder = deliveryNote.projectOrder;
+    if (!projectOrder) {
+      throw new NotFoundException('ProjectOrder not found');
+    }
+
+    // Parse items from delivery note
+    let items: Array<{
+      itemId?: string;
+      itemName: string;
+      quantity: number;
+      unit?: string;
+    }> = [];
+
+    if (deliveryNote.items) {
+      if (typeof deliveryNote.items === "string") {
+        try {
+          items = JSON.parse(deliveryNote.items);
+        } catch (e) {
+          items = [];
+        }
+      } else if (Array.isArray(deliveryNote.items)) {
+        items = deliveryNote.items as any;
+      }
+    }
+
+    // Parse customer details
+    let customerDetails: {
+      name: string;
+      email: string;
+      phone: string;
+      address?: string;
+      city?: string;
+    } = {
+      name: "",
+      email: "",
+      phone: "",
+    };
+
+    if (deliveryNote.customerDetails) {
+      if (typeof deliveryNote.customerDetails === "string") {
+        try {
+          customerDetails = JSON.parse(deliveryNote.customerDetails);
+        } catch (e) {
+          // Use default
+        }
+      } else if (typeof deliveryNote.customerDetails === "object") {
+        customerDetails = deliveryNote.customerDetails as any;
+      }
+    }
+
+    // Get company information from settings
+    const companyInfo = await this.settingsService.getCompanyInfo();
+
+    const statusText = deliveryNote.status === DeliveryNoteStatus.CONFIRMED
+      ? "مؤكد"
+      : deliveryNote.status === DeliveryNoteStatus.REJECTED
+      ? "مرفوض"
+      : "قيد الانتظار";
+
+    // Build header with company logo
+    const logoHtml = companyInfo.logo 
+      ? `<img src="${companyInfo.logo}" alt="${companyInfo.name}" class="logo-img" />`
+      : '';
+
+    // Helper to format address
+    const formatAddress = (address: any): string => {
+      if (!address) return "غير متوفر";
+      if (typeof address === "string") return address;
+      if (typeof address === "object") {
+        const parts = [
+          address.street,
+          address.city,
+          address.governorate,
+          address.postalCode,
+        ].filter(Boolean);
+        return parts.join(", ") || "غير متوفر";
+      }
+      return "غير متوفر";
+    };
+
+    const html = `
+<!DOCTYPE html>
+<html dir="rtl" lang="ar">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>إذن تسليم - ${deliveryNote.deliveryNoteNumber}</title>
+  <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.5/dist/JsBarcode.all.min.js"></script>
+  <style>
+    :root {
+      --primary: #1e293b;
+      --secondary: #64748b;
+      --border: #e2e8f0;
+      --bg-header: #f8fafc;
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    
+    body {
+      font-family: 'Tajawal', sans-serif;
+      background: #f1f5f9;
+      color: #334155;
+      font-size: 13px;
+      line-height: 1.5;
+      direction: rtl;
+      -webkit-print-color-adjust: exact;
+    }
+
+    .page {
+      background: white;
+      width: 210mm;
+      min-height: 297mm;
+      margin: 20px auto;
+      padding: 40px;
+      position: relative;
+      box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+    }
+
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      margin-bottom: 40px;
+      padding-bottom: 20px;
+      border-bottom: 2px solid var(--primary);
+    }
+
+    .header-branding {
+      flex: 1;
+    }
+
+    .logo-img {
+      height: 60px;
+      object-fit: contain;
+      margin-bottom: 10px;
+      display: block;
+    }
+
+    .company-title {
+      font-size: 18px;
+      font-weight: 800;
+      color: var(--primary);
+    }
+
+    .header-details {
+      text-align: left;
+    }
+
+    .doc-title {
+      font-size: 26px;
+      font-weight: 800;
+      color: var(--primary);
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      margin-bottom: 10px;
+    }
+
+    .meta-data {
+      display: grid;
+      grid-template-columns: auto auto;
+      gap: 5px 15px;
+      justify-content: end;
+      font-size: 12px;
+    }
+
+    .meta-label { color: var(--secondary); font-weight: 500; }
+    .meta-val { color: var(--primary); font-weight: 700; }
+
+    .info-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 30px;
+      margin-bottom: 40px;
+    }
+
+    .info-box h3 {
+      font-size: 11px;
+      text-transform: uppercase;
+      color: var(--secondary);
+      letter-spacing: 0.5px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 8px;
+      margin-bottom: 12px;
+      font-weight: 700;
+    }
+
+    .info-content p {
+      margin-bottom: 4px;
+      font-size: 13px;
+    }
+
+    .info-content strong {
+      color: var(--primary);
+      font-weight: 700;
+    }
+
+    .info-sub {
+      display: block;
+      font-size: 12px;
+      color: var(--secondary);
+      margin-top: 2px;
+    }
+
+    .table-wrapper {
+      margin-bottom: 30px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+
+    thead th {
+      background-color: var(--primary);
+      color: white;
+      text-align: right;
+      padding: 12px;
+      font-weight: 500;
+      font-size: 12px;
+    }
+
+    tbody td {
+      padding: 12px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+
+    tbody tr:last-child td {
+      border-bottom: 2px solid var(--primary);
+    }
+
+    .signature-section {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 40px;
+      margin: 40px 0;
+      padding-top: 30px;
+      border-top: 2px solid var(--border);
+    }
+
+    .signature-box {
+      text-align: center;
+    }
+
+    .signature-box p {
+      margin-bottom: 40px;
+      font-weight: 700;
+      color: var(--primary);
+      font-size: 13px;
+    }
+
+    .signature-line {
+      border-top: 2px solid var(--primary);
+      padding-top: 5px;
+      font-size: 11px;
+      color: var(--secondary);
+      margin-top: 30px;
+    }
+
+    .notes-section {
+      padding: 15px;
+      background-color: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      margin-bottom: 20px;
+    }
+
+    .notes-title {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--primary);
+      margin-bottom: 5px;
+    }
+
+    .notes-text {
+      font-size: 12px;
+      color: var(--secondary);
+    }
+
+    .document-footer {
+      position: absolute;
+      bottom: 40px;
+      left: 40px;
+      right: 40px;
+      text-align: center;
+      border-top: 1px solid var(--border);
+      padding-top: 20px;
+    }
+
+    #barcode { height: 40px; margin-bottom: 10px; }
+    
+    .footer-info {
+      font-size: 11px;
+      color: var(--secondary);
+    }
+
+    @media print {
+      body { background: none; margin: 0; }
+      .page { box-shadow: none; margin: 0; width: 100%; border: none; padding: 20px; }
+      thead th { -webkit-print-color-adjust: exact; background-color: var(--primary) !important; }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="page">
+    
+    <header class="header">
+      <div class="header-branding">
+        ${logoHtml}
+        <div class="company-title">${companyInfo.name}</div>
+        <div class="info-sub" style="margin-top:5px;">
+          ${companyInfo.phone ? `${companyInfo.phone} &bull; ` : ''} ${companyInfo.email || ''}
+        </div>
+      </div>
+
+      <div class="header-details">
+        <div class="doc-title">إذن التسليم</div>
+        <div class="meta-data">
+          <span class="meta-val">${deliveryNote.deliveryNoteNumber}</span> <span class="meta-label">رقم إذن التسليم</span>
+          <span class="meta-val">${projectOrder.orderNumber}</span> <span class="meta-label">رقم الطلب</span>
+          <span class="meta-val">${projectOrder.project?.name || 'N/A'}</span> <span class="meta-label">اسم المشروع</span>
+          <span class="meta-val">${new Date(deliveryNote.deliveredAt || deliveryNote.createdAt).toLocaleDateString("ar-EG")}</span> <span class="meta-label">تاريخ الإصدار</span>
+        </div>
+      </div>
+    </header>
+
+    <div class="info-grid">
+      
+      <div class="info-box">
+        <h3>بيانات العميل</h3>
+        <div class="info-content">
+          <p><strong>${customerDetails.name || (projectOrder.user ? projectOrder.user.name : "غير متوفر")}</strong></p>
+          <p class="info-sub">${customerDetails.phone || (projectOrder.user ? projectOrder.user.phone : "")}</p>
+          <p class="info-sub">${customerDetails.email || (projectOrder.user ? projectOrder.user.email : "")}</p>
+          <p style="margin-top: 8px; font-size: 12px;">
+            ${customerDetails.address || formatAddress(projectOrder.shippingAddress) || "غير متوفر"}
+          </p>
+        </div>
+      </div>
+
+      <div class="info-box">
+        <h3>معلومات التسليم</h3>
+        <div class="info-content">
+          <p><span style="color:var(--secondary)">الحالة:</span></p>
+          <p><strong>${statusText}</strong></p>
+          
+          <div style="margin-top: 10px;">
+             <p><span style="color:var(--secondary)">تاريخ التسليم:</span></p>
+             <p><strong>${deliveryNote.deliveredAt ? new Date(deliveryNote.deliveredAt).toLocaleDateString("ar-EG") : new Date().toLocaleDateString("ar-EG")}</strong></p>
+          </div>
+        </div>
+      </div>
+
+      ${projectOrder.trader ? `
+      <div class="info-box">
+        <h3>معلومات المورد</h3>
+        <div class="info-content">
+          <p><strong>${projectOrder.trader.companyName || projectOrder.trader.user?.name || "مورد"}</strong></p>
+          ${projectOrder.trader.user?.name && projectOrder.trader.user.name !== projectOrder.trader.companyName ? `<p class="info-sub">${projectOrder.trader.user.name}</p>` : ''}
+          <p class="info-sub">${projectOrder.trader.user?.email || ''}</p>
+        </div>
+      </div>
+      ` : `
+      <div class="info-box">
+        <h3>معلومات المورد</h3>
+        <div class="info-content"><p class="info-sub">غير متوفر</p></div>
+      </div>
+      `}
+
+    </div>
+
+    <div class="table-wrapper">
+      <table>
+        <thead>
+          <tr>
+            <th style="width: 60%">تفاصيل المنتج</th>
+            <th style="width: 20%">كود الصنف (SKU)</th>
+            <th style="width: 20%; text-align: center;">الكمية</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${items.map((item) => `
+            <tr>
+              <td>
+                <strong>${item.itemName}</strong>
+              </td>
+              <td style="font-family: monospace; color: var(--secondary);">${item.itemId ? item.itemId.slice(0, 8) : "N/A"}</td>
+              <td style="text-align: center; font-weight: bold;">${item.quantity} ${item.unit || "قطعة"}</td>
+            </tr>
+          `).join("")}
+        </tbody>
+      </table>
+    </div>
+
+    <div class="signature-section">
+      <div class="signature-box">
+        <p>توقيع المستلم</p>
+        <div class="signature-line">الاسم والتوقيع</div>
+      </div>
+      <div class="signature-box">
+        <p>توقيع المورد</p>
+        <div class="signature-line">الاسم والتوقيع</div>
+      </div>
+    </div>
+
+    ${deliveryNote.notes ? `
+    <div class="notes-section">
+      <div class="notes-title">ملاحظات:</div>
+      <div class="notes-text">
+        ${deliveryNote.notes}
+      </div>
+    </div>
+    ` : ''}
+
+    <div class="document-footer">
+      <svg id="barcode"></svg>
+      <div class="footer-info">
+        <p>${companyInfo.address || ''}</p>
+        <p>تم إصدار هذا المستند إلكترونياً من خلال نظام ${companyInfo.name}</p>
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    function generateBarcode() {
+      try {
+        if (typeof JsBarcode !== 'undefined') {
+          JsBarcode("#barcode", "${deliveryNote.deliveryNoteNumber}", {
+            format: "CODE128",
+            width: 1.5,
+            height: 35,
+            displayValue: false, 
+            lineColor: "#334155",
+            margin: 0
+          });
+        }
+      } catch(e) { console.error("Barcode error", e); }
+    }
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', function() { setTimeout(generateBarcode, 100); });
+    } else {
+      setTimeout(generateBarcode, 100);
+    }
+  </script>
+</body>
+</html>
+`;
+    return html;
+  }
 }
+

@@ -122,6 +122,15 @@ export class AdminProjectsService {
               status: project.projectOrder.status,
               paymentStatus: project.projectOrder.paymentStatus,
               itemsCount: project.projectOrder.items.length,
+              // Backward compatibility: provide default values for new fields
+              shippedAt: project.projectOrder.shippedAt ?? null,
+              deliveredAt: project.projectOrder.deliveredAt ?? null,
+              deliveryFailedAt: project.projectOrder.deliveryFailedAt ?? null,
+              deliveryFailureReason: project.projectOrder.deliveryFailureReason ?? null,
+              cancellationReason: project.projectOrder.cancellationReason ?? null,
+              commissionRate: project.projectOrder.commissionRate ?? null,
+              commissionAmount: project.projectOrder.commissionAmount ?? null,
+              commissionAccrued: project.projectOrder.commissionAccrued ?? false,
             }
           : null,
         offersCount: project.offers.length,
@@ -250,6 +259,15 @@ export class AdminProjectsService {
             status: project.projectOrder.status,
             paymentStatus: project.projectOrder.paymentStatus,
             items: project.projectOrder.items,
+            // Backward compatibility: provide default values for new fields
+            shippedAt: project.projectOrder.shippedAt ?? null,
+            deliveredAt: project.projectOrder.deliveredAt ?? null,
+            deliveryFailedAt: project.projectOrder.deliveryFailedAt ?? null,
+            deliveryFailureReason: project.projectOrder.deliveryFailureReason ?? null,
+            cancellationReason: project.projectOrder.cancellationReason ?? null,
+            commissionRate: project.projectOrder.commissionRate ?? null,
+            commissionAmount: project.projectOrder.commissionAmount ?? null,
+            commissionAccrued: project.projectOrder.commissionAccrued ?? false,
           }
         : null,
       offers: project.offers,

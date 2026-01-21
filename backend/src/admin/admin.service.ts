@@ -343,7 +343,7 @@ export class AdminService {
    * Get commission pricing settings
    */
   async getPricingSettings() {
-    const [rateConfig, capConfig, marginConfig] = await Promise.all([
+    const [rateConfig, capConfig, marginConfig, platformCommissionConfig] = await Promise.all([
       this.prisma.systemSetting.findUnique({
         where: { key: "commission_rate" },
       }),
@@ -353,11 +353,15 @@ export class AdminService {
       this.prisma.systemSetting.findUnique({
         where: { key: "minimum_margin_rate" },
       }),
+      this.prisma.systemSetting.findUnique({
+        where: { key: "platform_commission_rate" },
+      }),
     ]);
 
     const commissionRate = rateConfig ? parseFloat(rateConfig.value) : 0.03;
     const commissionMaxCap = capConfig ? parseFloat(capConfig.value) : 1000;
     const minimumMarginRate = marginConfig ? parseFloat(marginConfig.value) : 0.01;
+    const platformCommissionRate = platformCommissionConfig ? parseFloat(platformCommissionConfig.value) : 0.025;
 
     // Calculate example scenarios with minimum margin guarantee
     const examples = [
@@ -405,9 +409,11 @@ export class AdminService {
       commissionMaxCap,
       minimumMarginRate,
       minimumMarginRatePercent: minimumMarginRate * 100,
+      platformCommissionRate,
+      platformCommissionRatePercent: platformCommissionRate * 100,
       currency: "EGP",
       examples,
-      updatedAt: rateConfig?.updatedAt || capConfig?.updatedAt || marginConfig?.updatedAt,
+      updatedAt: rateConfig?.updatedAt || capConfig?.updatedAt || marginConfig?.updatedAt || platformCommissionConfig?.updatedAt,
     };
   }
 
@@ -415,7 +421,7 @@ export class AdminService {
    * Update commission pricing settings
    */
   async updatePricingSettings(
-    dto: { commissionRate?: number; commissionMaxCap?: number; minimumMarginRate?: number },
+    dto: { commissionRate?: number; commissionMaxCap?: number; minimumMarginRate?: number; platformCommissionRate?: number },
     adminUserId: string
   ) {
     // Validate inputs
@@ -439,6 +445,14 @@ export class AdminService {
       if (dto.minimumMarginRate < 0 || dto.minimumMarginRate > 1) {
         throw new BadRequestException(
           "Minimum margin rate must be between 0 and 1 (0% to 100%)"
+        );
+      }
+    }
+
+    if (dto.platformCommissionRate !== undefined) {
+      if (dto.platformCommissionRate < 0 || dto.platformCommissionRate > 1) {
+        throw new BadRequestException(
+          "Platform commission rate must be between 0 and 1 (0% to 100%)"
         );
       }
     }
@@ -477,6 +491,19 @@ export class AdminService {
           where: { key: "minimum_margin_rate" },
           data: {
             value: dto.minimumMarginRate.toString(),
+            updatedBy: adminUserId,
+            updatedAt: new Date(),
+          },
+        })
+      );
+    }
+
+    if (dto.platformCommissionRate !== undefined) {
+      updates.push(
+        this.prisma.systemSetting.update({
+          where: { key: "platform_commission_rate" },
+          data: {
+            value: dto.platformCommissionRate.toString(),
             updatedBy: adminUserId,
             updatedAt: new Date(),
           },

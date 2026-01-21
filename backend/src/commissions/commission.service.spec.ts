@@ -29,6 +29,9 @@ describe('CommissionService', () => {
       findFirst: jest.fn(),
       create: jest.fn(),
     },
+    deliveryNote: {
+      findFirst: jest.fn(),
+    },
     $transaction: jest.fn((callback) => callback(mockPrismaService)),
   };
 
@@ -302,6 +305,94 @@ describe('CommissionService', () => {
       expect(result.countAccrued).toBe(1);
       expect(result.countPaid).toBe(1);
       expect(result.records).toHaveLength(2);
+    });
+  });
+
+  describe('accrueProjectOrderCommission - Edge Cases', () => {
+    const mockProjectOrder = {
+      id: 'project-order-1',
+      orderNumber: 'PO-2026-001',
+      traderId: 'trader-1',
+      total: 10000,
+      status: 'DELIVERED',
+      commissionAccrued: false,
+      items: [
+        { id: 'item-1', unitPrice: 4500, quantity: 2 },
+      ],
+      trader: {
+        id: 'trader-1',
+        companyName: 'Test Trader',
+        commissionBalance: 5000,
+      },
+    };
+
+    beforeEach(() => {
+      mockPrismaService.projectOrder = {
+        findUnique: jest.fn(),
+        update: jest.fn(),
+      };
+    });
+
+    it('should handle commission with zero margin', async () => {
+      const zeroMarginOrder = {
+        ...mockProjectOrder,
+        total: 9000,
+        items: [{ id: 'item-1', unitPrice: 4500, quantity: 2 }],
+      };
+      mockPrismaService.projectOrder.findUnique.mockResolvedValue(zeroMarginOrder);
+      mockPrismaService.commissionLedgerEntry.findFirst.mockResolvedValue(null);
+      mockPrismaService.deliveryNote.findFirst.mockResolvedValue(null);
+      mockPrismaService.commissionRecord.create.mockResolvedValue({
+        id: 'commission-1',
+        projectOrderId: 'project-order-1',
+        traderId: 'trader-1',
+        supplierPrice: 9000,
+        sellingPrice: 9000,
+        margin: 0,
+        status: CommissionStatus.ACCRUED,
+      });
+
+      const result = await service.accrueProjectOrderCommission('project-order-1');
+
+      expect(result.margin).toBe(0);
+      expect(result.status).toBe(CommissionStatus.ACCRUED);
+      expect(mockPrismaService.commissionRecord.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            margin: 0,
+          }),
+        })
+      );
+    });
+
+    it('should handle commission with negative margin gracefully', async () => {
+      const negativeMarginOrder = {
+        ...mockProjectOrder,
+        total: 8000,
+        items: [{ id: 'item-1', unitPrice: 4500, quantity: 2 }],
+      };
+      mockPrismaService.projectOrder.findUnique.mockResolvedValue(negativeMarginOrder);
+      mockPrismaService.commissionLedgerEntry.findFirst.mockResolvedValue(null);
+      mockPrismaService.deliveryNote.findFirst.mockResolvedValue(null);
+
+      await expect(
+        service.accrueProjectOrderCommission('project-order-1')
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('should rollback transaction on commission accrual failure', async () => {
+      mockPrismaService.projectOrder.findUnique.mockResolvedValue(mockProjectOrder);
+      mockPrismaService.commissionLedgerEntry.findFirst.mockResolvedValue(null);
+      mockPrismaService.commissionRecord.create.mockRejectedValue(
+        new Error('Database error')
+      );
+
+      await expect(
+        service.accrueProjectOrderCommission('project-order-1')
+      ).rejects.toThrow();
+
+      expect(mockPrismaService.projectOrder.update).not.toHaveBeenCalled();
+      expect(mockPrismaService.traderProfile.update).not.toHaveBeenCalled();
     });
   });
 });

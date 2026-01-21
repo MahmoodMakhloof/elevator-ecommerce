@@ -276,7 +276,9 @@ export class SubOrdersController {
     } catch (error) {
       // If delivery note doesn't exist, create it (for traders only)
       if (user.role === "TRADER" && trader) {
-        deliveryNote = await this.deliveryNotesService.createDeliveryNote(id, trader.id);
+        deliveryNote = await this.deliveryNotesService.createDeliveryNote(
+          { subOrderId: id, traderId: trader.id }
+        );
       } else {
         throw error; // Re-throw if admin or if creation fails
       }
@@ -312,7 +314,9 @@ export class SubOrdersController {
     }
 
     // Create delivery note (or return existing one)
-    const deliveryNote = await this.deliveryNotesService.createDeliveryNote(id, trader.id);
+    const deliveryNote = await this.deliveryNotesService.createDeliveryNote(
+      { subOrderId: id, traderId: trader.id }
+    );
     
     // Also generate and return HTML for immediate printing
     const html = await this.deliveryNotesService.generateDeliveryNoteHTML(deliveryNote.id);

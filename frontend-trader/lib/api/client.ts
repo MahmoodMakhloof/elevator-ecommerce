@@ -652,6 +652,63 @@ class ApiClient {
     return response.data;
   }
 
+  // Project Order methods
+  async getProjectOrder(id: string) {
+    const response = await this.client.get(`/trader/project-orders/${id}`);
+    return response.data;
+  }
+
+  async updateProjectOrderStatus(id: string, status: string) {
+    const response = await this.client.patch(`/trader/project-orders/${id}/status`, { status });
+    return response.data;
+  }
+
+  async reportProjectOrderDeliveryFailure(id: string, reason: string, notes?: string) {
+    const response = await this.client.post(`/trader/project-orders/${id}/delivery-failure`, {
+      reason,
+      notes,
+    });
+    return response.data;
+  }
+
+  async getProjectOrderInvoiceHTML(id: string) {
+    const response = await this.client.get(`/trader/project-orders/${id}/invoice-html`);
+    return response.data.html || response.data;
+  }
+
+  async getProjectOrderDeliveryNoteHTML(id: string) {
+    const response = await this.client.get(`/trader/project-orders/${id}/delivery-note-html`);
+    return response.data.html || response.data;
+  }
+
+  async generateProjectOrderDeliveryNote(id: string) {
+    const response = await this.client.post(`/trader/project-orders/${id}/delivery-note`);
+    return response.data;
+  }
+
+  // Commission methods
+  async getMyCommissionRecords(startDate?: string, endDate?: string) {
+    const params: any = {};
+    if (startDate) params.startDate = startDate;
+    if (endDate) params.endDate = endDate;
+    const response = await this.client.get("/trader/commissions/records", { params });
+    return response.data;
+  }
+
+  async getMyCommissionBalance() {
+    const response = await this.client.get("/trader/commissions/balance");
+    return response.data;
+  }
+
+  async getMyCommissionLedger(year?: string, month?: string, limit?: number) {
+    const params: any = {};
+    if (year) params.year = year;
+    if (month) params.month = month;
+    if (limit) params.limit = limit;
+    const response = await this.client.get("/trader/commissions/ledger", { params });
+    return response.data;
+  }
+
   // Generic HTTP methods for flexibility
   async get(url: string, config?: any) {
     const response = await this.client.get(url, config);

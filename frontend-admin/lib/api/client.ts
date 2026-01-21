@@ -140,6 +140,7 @@ class ApiClient {
     commissionRate?: number;
     commissionMaxCap?: number;
     minimumMarginRate?: number;
+    platformCommissionRate?: number;
   }) {
     const response = await this.client.patch("/admin/settings/pricing", data);
     return response.data;
