@@ -112,6 +112,14 @@ export class CommissionInvoiceService {
             deliveredAt: true,
           },
         },
+        projectOrder: {
+          select: {
+            id: true,
+            orderNumber: true,
+            total: true,
+            createdAt: true,
+          },
+        },
       },
       orderBy: { accruedAt: 'asc' },
     });
@@ -126,14 +134,16 @@ export class CommissionInvoiceService {
     // Generate invoice number
     const invoiceNumber = await this.generateInvoiceNumber();
 
-    // Build subOrders summary
+    // Build orders summary (SubOrders + ProjectOrders)
     const subOrdersSummary = commissions.map((c) => ({
       subOrderId: c.subOrderId,
-      orderId: c.subOrder.orderId,
+      projectOrderId: c.projectOrderId,
+      orderId: c.subOrder?.orderId || c.projectOrder?.id || c.orderId,
+      orderNumber: c.projectOrder?.orderNumber || null,
       supplierPrice: c.supplierPrice,
       sellingPrice: c.sellingPrice,
       margin: c.margin,
-      deliveredAt: c.subOrder.deliveredAt,
+      deliveredAt: c.subOrder?.deliveredAt || c.projectOrder?.createdAt || c.accruedAt,
     }));
 
     // Set period to cover all commissions (from first to last)
@@ -219,6 +229,14 @@ export class CommissionInvoiceService {
             deliveredAt: true,
           },
         },
+        projectOrder: {
+          select: {
+            id: true,
+            orderNumber: true,
+            total: true,
+            createdAt: true,
+          },
+        },
       },
       orderBy: { accruedAt: 'asc' },
     });
@@ -233,14 +251,16 @@ export class CommissionInvoiceService {
     // 3. Generate invoice number (COMM-YYYY-NNN)
     const invoiceNumber = await this.generateInvoiceNumber();
 
-    // 4. Build subOrders summary
+    // 4. Build orders summary (SubOrders + ProjectOrders)
     const subOrdersSummary = commissions.map((c) => ({
       subOrderId: c.subOrderId,
-      orderId: c.subOrder.orderId,
+      projectOrderId: c.projectOrderId,
+      orderId: c.subOrder?.orderId || c.projectOrder?.id || c.orderId,
+      orderNumber: c.projectOrder?.orderNumber || null,
       supplierPrice: c.supplierPrice,
       sellingPrice: c.sellingPrice,
       margin: c.margin,
-      deliveredAt: c.subOrder.deliveredAt,
+      deliveredAt: c.subOrder?.deliveredAt || c.projectOrder?.createdAt || c.accruedAt,
     }));
 
     // 5. Set due date (30 days from now)
