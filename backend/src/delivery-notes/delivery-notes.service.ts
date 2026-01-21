@@ -392,15 +392,21 @@ export class DeliveryNotesService {
         },
       });
 
-      // 2. Update SubOrder status
-      await tx.subOrder.update({
-        where: { id: deliveryNote.subOrderId },
-        data: { status: SubOrderStatus.DELIVERED },
-      });
+      // 2. Update SubOrder or ProjectOrder status
+      if (deliveryNote.subOrderId) {
+        await tx.subOrder.update({
+          where: { id: deliveryNote.subOrderId },
+          data: { status: SubOrderStatus.DELIVERED },
+        });
+      }
 
       // 3. Accrue commission (if not already done)
-      let commissionRecord = await tx.commissionRecord.findUnique({
-        where: { subOrderId: deliveryNote.subOrderId },
+      const whereClause = deliveryNote.subOrderId
+        ? { subOrderId: deliveryNote.subOrderId }
+        : { projectOrderId: deliveryNote.projectOrderId };
+      
+      let commissionRecord = await tx.commissionRecord.findFirst({
+        where: whereClause,
       });
 
       if (!commissionRecord) {
@@ -953,7 +959,17 @@ export class DeliveryNotesService {
    */
   async generateDeliveryNoteHTML(id: string): Promise<string> {
     const deliveryNote = await this.getDeliveryNote(id);
+    
+    // Check if this is a ProjectOrder delivery note
+    if (deliveryNote.projectOrderId) {
+      return this.generateProjectOrderDeliveryNoteHTML(deliveryNote.projectOrderId);
+    }
+    
+    // Handle SubOrder delivery note
     const subOrder = deliveryNote.subOrder;
+    if (!subOrder) {
+      throw new NotFoundException('SubOrder not found for delivery note');
+    }
     const order = subOrder.order;
 
     // Parse items

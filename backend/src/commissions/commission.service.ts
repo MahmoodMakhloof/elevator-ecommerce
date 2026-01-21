@@ -36,7 +36,7 @@ export class CommissionService {
     // 2. Check if already accrued (idempotent)
     if (subOrder.commissionAccrued) {
       this.logger.warn(`Commission already accrued for SubOrder ${subOrderId}`);
-      const existingRecord = await this.prisma.commissionRecord.findUnique({
+      const existingRecord = await this.prisma.commissionRecord.findFirst({
         where: { subOrderId },
       });
       return existingRecord;

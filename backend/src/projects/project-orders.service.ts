@@ -156,7 +156,7 @@ export class ProjectOrdersService {
       commissionAccrued: projectOrder.commissionAccrued ?? false,
       
       // Ensure related records are null if not present
-      // commissionRecords is now an array, get the first one for backward compatibility
+      // Get the most recent commission record if multiple exist
       commissionRecord: projectOrder.commissionRecords?.[0] ?? null,
       deliveryNote: projectOrder.deliveryNote ?? null,
     };
@@ -308,7 +308,7 @@ export class ProjectOrdersService {
         user: true,
         trader: true,
         deliveryNote: true,
-        commissionRecord: true,
+        commissionRecords: true,
       },
     });
 
@@ -387,7 +387,7 @@ export class ProjectOrdersService {
         user: true,
         trader: true,
         deliveryNote: true,
-        commissionRecord: true,
+        commissionRecords: true,
       },
     });
 

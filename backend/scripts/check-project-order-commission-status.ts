@@ -52,13 +52,13 @@ async function main() {
 
   console.log(`   Found ${projectOrders.length} project orders\n`);
 
+  let withCommission = 0;
+  let withoutCommission = 0;
+  let needsRecalculation = 0;
+
   if (projectOrders.length === 0) {
     console.log('   No project orders to check.');
   } else {
-    let withCommission = 0;
-    let withoutCommission = 0;
-    let needsRecalculation = 0;
-
     for (const order of projectOrders) {
       const supplierTotal = order.items.reduce(
         (sum, item) => sum + item.unitPrice * item.quantity,
