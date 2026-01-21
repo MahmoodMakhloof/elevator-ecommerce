@@ -24,6 +24,8 @@ interface TraderBalance {
   receivable: number;
   netBalance: number;
   subOrdersCount: number;
+  projectOrdersCount: number;
+  totalCommission: number;
 }
 
 export default function TradersBalancesPage() {
@@ -169,13 +171,15 @@ export default function TradersBalancesPage() {
                   <th className="text-right p-3 font-semibold">مستحقات (عليه)</th>
                   <th className="text-right p-3 font-semibold">الرصيد الصافي</th>
                   <th className="text-right p-3 font-semibold">عدد SubOrders</th>
+                  <th className="text-right p-3 font-semibold">عدد ProjectOrders</th>
+                  <th className="text-right p-3 font-semibold">إجمالي العمولة</th>
                   <th className="text-right p-3 font-semibold">الإجراءات</th>
                 </tr>
               </thead>
               <tbody>
                 {filteredTraders.length === 0 ? (
                   <tr>
-                    <td colSpan={7} className="text-center p-8 text-muted-foreground">
+                    <td colSpan={9} className="text-center p-8 text-muted-foreground">
                       {search ? "لا توجد نتائج" : "لا يوجد موردين"}
                     </td>
                   </tr>
@@ -209,6 +213,12 @@ export default function TradersBalancesPage() {
                         </Badge>
                       </td>
                       <td className="p-3">{trader.subOrdersCount}</td>
+                      <td className="p-3">{trader.projectOrdersCount}</td>
+                      <td className="p-3">
+                        <Badge variant="outline" className="bg-blue-50 text-blue-700">
+                          {formatCurrency(trader.totalCommission)}
+                        </Badge>
+                      </td>
                       <td className="p-3">
                         <Link href={`/dashboard/financial/traders/${trader.traderId}`}>
                           <Button variant="outline" size="sm">

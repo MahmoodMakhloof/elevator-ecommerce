@@ -102,6 +102,129 @@ export class FinancialService {
   }
 
   /**
+   * Get detailed breakdown of trader balance including both SubOrders and ProjectOrders
+   */
+  async getTraderBalanceBreakdownUnified(traderId: string): Promise<{
+    subOrders: Array<{
+      id: string;
+      type: "SUBORDER";
+      orderId: string;
+      orderNumber: string;
+      total: number;
+      commission: number;
+      status: string;
+      deliveredAt: Date | null;
+    }>;
+    projectOrders: Array<{
+      id: string;
+      type: "PROJECT_ORDER";
+      orderNumber: string;
+      total: number;
+      commission: number;
+      status: string;
+      deliveredAt: Date | null;
+    }>;
+    summary: {
+      totalSubOrders: number;
+      totalProjectOrders: number;
+      totalCommission: number;
+      subOrdersCommission: number;
+      projectOrdersCommission: number;
+    };
+  }> {
+    // Get SubOrders with commission records
+    const subOrders = await this.prisma.subOrder.findMany({
+      where: {
+        traderId,
+        status: "DELIVERED",
+      },
+      include: {
+        order: {
+          select: {
+            id: true,
+            orderNumber: true,
+          },
+        },
+      },
+      orderBy: {
+        deliveredAt: "desc",
+      },
+    });
+
+    // Get ProjectOrders with commission records
+    const projectOrders = await this.prisma.projectOrder.findMany({
+      where: {
+        traderId,
+        status: "DELIVERED",
+      },
+      orderBy: {
+        deliveredAt: "desc",
+      },
+    });
+
+    // Get commission records for both types
+    const commissionRecords = await this.prisma.commissionRecord.findMany({
+      where: {
+        traderId,
+        OR: [
+          { subOrderId: { in: subOrders.map((so) => so.id) } },
+          { projectOrderId: { in: projectOrders.map((po) => po.id) } },
+        ],
+      },
+    });
+
+    // Create a map for quick lookup
+    const commissionMap = new Map<string, number>();
+    commissionRecords.forEach((cr) => {
+      if (cr.subOrderId) {
+        commissionMap.set(cr.subOrderId, cr.margin);
+      }
+      if (cr.projectOrderId) {
+        commissionMap.set(cr.projectOrderId, cr.margin);
+      }
+    });
+
+    // Map SubOrders
+    const subOrdersData = subOrders.map((so) => ({
+      id: so.id,
+      type: "SUBORDER" as const,
+      orderId: so.orderId,
+      orderNumber: so.order.orderNumber,
+      total: so.total,
+      commission: commissionMap.get(so.id) || so.adminMargin || 0,
+      status: so.status,
+      deliveredAt: so.deliveredAt,
+    }));
+
+    // Map ProjectOrders
+    const projectOrdersData = projectOrders.map((po) => ({
+      id: po.id,
+      type: "PROJECT_ORDER" as const,
+      orderNumber: po.orderNumber,
+      total: po.total,
+      commission: commissionMap.get(po.id) || po.commissionAmount || 0,
+      status: po.status,
+      deliveredAt: po.deliveredAt,
+    }));
+
+    // Calculate summary
+    const subOrdersCommission = subOrdersData.reduce((sum, so) => sum + so.commission, 0);
+    const projectOrdersCommission = projectOrdersData.reduce((sum, po) => sum + po.commission, 0);
+
+    return {
+      subOrders: subOrdersData,
+      projectOrders: projectOrdersData,
+      summary: {
+        totalSubOrders: subOrdersData.length,
+        totalProjectOrders: projectOrdersData.length,
+        totalCommission: subOrdersCommission + projectOrdersCommission,
+        subOrdersCommission,
+        projectOrdersCommission,
+      },
+    };
+  }
+
+  /**
    * Get financial details for an order
    */
   async getOrderFinancialDetails(orderId: string): Promise<{
@@ -236,7 +359,7 @@ export class FinancialService {
   }
 
   /**
-   * Get all traders with their balances
+   * Get all traders with their balances (including both SubOrders and ProjectOrders)
    */
   async getAllTradersBalances(): Promise<
     Array<{
@@ -253,14 +376,25 @@ export class FinancialService {
       receivable: number;
       netBalance: number;
       subOrdersCount: number;
+      projectOrdersCount: number;
+      totalCommission: number;
     }>
   > {
-    // Get all traders who have SubOrders
+    // Get all traders who have SubOrders or ProjectOrders
     const traders = await this.prisma.traderProfile.findMany({
       where: {
-        subOrders: {
-          some: {},
-        },
+        OR: [
+          {
+            subOrders: {
+              some: {},
+            },
+          },
+          {
+            projectOrders: {
+              some: {},
+            },
+          },
+        ],
       },
       include: {
         user: {
@@ -282,8 +416,34 @@ export class FinancialService {
 
     const traderBalances = await Promise.all(
       traders.map(async (trader) => {
-        const balance = await this.getTraderBalance(trader.id);
+        // Get SubOrder count
         const subOrdersCount = trader.subOrders.length;
+
+        // Get ProjectOrder count with commission records
+        const projectOrdersCount = await this.prisma.projectOrder.count({
+          where: {
+            traderId: trader.id,
+            status: "DELIVERED",
+          },
+        });
+
+        // Calculate total commission from commission records (both SubOrders and ProjectOrders)
+        const commissionResult = await this.prisma.commissionRecord.aggregate({
+          where: {
+            traderId: trader.id,
+            status: {
+              in: ["ACCRUED", "INVOICED"],
+            },
+          },
+          _sum: {
+            margin: true,
+          },
+        });
+
+        const totalCommission = commissionResult._sum.margin || 0;
+
+        // For backward compatibility, keep the old balance calculation
+        const balance = await this.getTraderBalance(trader.id);
 
         return {
           traderId: trader.id,
@@ -293,15 +453,17 @@ export class FinancialService {
             user: trader.user,
           },
           payable: balance.payable,
-          receivable: balance.receivable,
-          netBalance: balance.netBalance,
+          receivable: totalCommission, // Use commission records total
+          netBalance: balance.payable - totalCommission,
           subOrdersCount,
+          projectOrdersCount,
+          totalCommission,
         };
       })
     );
 
-    // Sort by receivable (descending) - highest debt first
-    return traderBalances.sort((a, b) => b.receivable - a.receivable);
+    // Sort by total commission (descending) - highest debt first
+    return traderBalances.sort((a, b) => b.totalCommission - a.totalCommission);
   }
 
   /**

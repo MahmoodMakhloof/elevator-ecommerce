@@ -448,6 +448,28 @@ class ApiClient {
     const response = await this.client.post("/orders/shipping-cost", data);
     return response.data;
   }
+
+  // Review methods
+  async createReview(data: {
+    orderId?: string;
+    itemId?: string;
+    traderId?: string;
+    rating: number;
+    comment?: string;
+  }) {
+    const response = await this.client.post("/reviews", data);
+    return response.data;
+  }
+
+  async getReviewableOrders() {
+    const response = await this.client.get("/reviews/reviewable-orders");
+    return response.data;
+  }
+
+  async getOrderReviews(orderId: string) {
+    const response = await this.client.get(`/reviews/order/${orderId}`);
+    return response.data;
+  }
 }
 
 export const apiClient = new ApiClient();

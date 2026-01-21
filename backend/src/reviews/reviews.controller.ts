@@ -1,4 +1,4 @@
-import { Controller, Post, Body, UseGuards } from '@nestjs/common';
+import { Controller, Post, Body, UseGuards, Get, Param } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { ReviewsService } from './reviews.service';
 import { CreateReviewDto } from './dto/create-review.dto';
@@ -16,6 +16,18 @@ export class ReviewsController {
   @ApiOperation({ summary: 'Create a review' })
   create(@CurrentUser() user: any, @Body() dto: CreateReviewDto) {
     return this.reviewsService.create(user.id, dto);
+  }
+
+  @Get('reviewable-orders')
+  @ApiOperation({ summary: 'Get orders that can be reviewed' })
+  getReviewableOrders(@CurrentUser() user: any) {
+    return this.reviewsService.getReviewableOrders(user.id);
+  }
+
+  @Get('order/:orderId')
+  @ApiOperation({ summary: 'Get reviews for an order' })
+  getOrderReviews(@Param('orderId') orderId: string) {
+    return this.reviewsService.getOrderReviews(orderId);
   }
 }
 

@@ -111,6 +111,11 @@ class ApiClient {
     return response.data;
   }
 
+  async getTraderBalanceBreakdownUnified(traderId: string) {
+    const response = await this.client.get(`/admin/financial/traders/${traderId}/breakdown-unified`);
+    return response.data;
+  }
+
   async getOrderFinancialDetails(orderId: string) {
     const response = await this.client.get(`/admin/financial/orders/${orderId}`);
     return response.data;

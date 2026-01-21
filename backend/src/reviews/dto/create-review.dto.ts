@@ -2,6 +2,11 @@ import { IsNumber, IsString, IsOptional, Min, Max } from "class-validator";
 import { ApiProperty } from "@nestjs/swagger";
 
 export class CreateReviewDto {
+  @ApiProperty({ example: "order-id", required: false })
+  @IsOptional()
+  @IsString()
+  orderId?: string;
+
   @ApiProperty({ example: "item-id", required: false })
   @IsOptional()
   @IsString()

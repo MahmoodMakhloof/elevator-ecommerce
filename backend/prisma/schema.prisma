@@ -477,6 +477,7 @@ model Order {
   assignments            OrderAssignment[]
   subOrders              SubOrder[] // SubOrder-level groupings
   deliveryNotes          DeliveryNote[]
+  reviews                Review[] // Customer reviews for this order
   // Financial relations
   invoices               Invoice[]
   // Returns relations
@@ -589,6 +590,7 @@ model OrderItem {
 model Review {
   id         String   @id @default(uuid())
   userId     String
+  orderId    String?
   itemId     String?
   traderId   String?
   rating     Int // 1-5
@@ -599,10 +601,12 @@ model Review {
 
   // Relations
   user   User           @relation(fields: [userId], references: [id])
+  order  Order?         @relation(fields: [orderId], references: [id], onDelete: Cascade)
   item   Item?          @relation(fields: [itemId], references: [id], onDelete: Cascade)
   trader TraderProfile? @relation(fields: [traderId], references: [id], onDelete: Cascade)
 
   @@index([userId])
+  @@index([orderId])
   @@index([itemId])
   @@index([traderId])
   @@map("reviews")
