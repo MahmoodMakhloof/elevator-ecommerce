@@ -3,6 +3,7 @@
 import { useEffect, useState, useMemo, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import { apiClient } from "@/lib/api/client";
+import { useI18n } from "@/lib/i18n";
 import type { Category, Item } from "@/lib/types";
 import { Input } from "@/components/ui/input";
 import {
@@ -35,6 +36,7 @@ const DEFAULT_FILTERS: Filters = {
 };
 
 function ItemsContent() {
+  const { t } = useI18n();
   const searchParams = useSearchParams();
   const [items, setItems] = useState<Item[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
@@ -112,11 +114,11 @@ function ItemsContent() {
     <div className="space-y-8">
       <header className="space-y-2">
         <p className="text-xs uppercase tracking-[0.3em] text-primary">
-          Catalog
+          {t.nav.items}
         </p>
-        <h1 className="text-3xl font-semibold">All Elevator Parts</h1>
+        <h1 className="text-3xl font-semibold">{t.items.title}</h1>
         <p className="text-sm text-muted-foreground">
-          Browse items with best prices from multiple suppliers
+          {t.items.noResultsDescription}
         </p>
       </header>
 
@@ -126,7 +128,7 @@ function ItemsContent() {
             <div className="rounded-lg bg-primary/20 p-2">
               <Filter className="h-5 w-5 text-primary" />
             </div>
-            <h2 className="text-xl font-bold text-white">Filters</h2>
+            <h2 className="text-xl font-bold text-white">{t.items.filters}</h2>
           </div>
           {(filters.search ||
             filters.categoryId ||
@@ -139,7 +141,7 @@ function ItemsContent() {
                 className="gap-2 text-sm text-gray-300 hover:text-white hover:bg-white/10"
               >
                 <X className="h-4 w-4" />
-                Reset
+                {t.items.clearFilters}
               </Button>
             )}
         </div>
@@ -150,18 +152,18 @@ function ItemsContent() {
               htmlFor="search"
               className="text-sm font-semibold text-gray-300"
             >
-              Search Items
+              {t.common.search}
             </Label>
             <div className="relative">
-              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
+              <Search className="absolute ltr:left-3 rtl:right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
               <Input
                 id="search"
-                placeholder="Search items…"
+                placeholder={t.items.searchPlaceholder}
                 value={filters.search}
                 onChange={(e) =>
                   setFilters((prev) => ({ ...prev, search: e.target.value }))
                 }
-                className="pl-10 bg-gray-800/50 border border-gray-700/50 text-white placeholder:text-gray-500 focus:border-primary focus:ring-1 focus:ring-primary/50"
+                className="ltr:pl-10 rtl:pr-10 bg-gray-800/50 border border-gray-700/50 text-white placeholder:text-gray-500 focus:border-primary focus:ring-1 focus:ring-primary/50"
               />
             </div>
           </div>
@@ -171,7 +173,7 @@ function ItemsContent() {
               htmlFor="category"
               className="text-sm font-semibold text-gray-300"
             >
-              Category
+              {t.items.category}
             </Label>
             <Select
               value={filters.categoryId || "all"}
@@ -186,14 +188,14 @@ function ItemsContent() {
                 id="category"
                 className="bg-gray-800/50 border border-gray-700/50 text-white focus:border-primary focus:ring-1 focus:ring-primary/50"
               >
-                <SelectValue placeholder="All categories" />
+                <SelectValue placeholder={t.items.allCategories} />
               </SelectTrigger>
               <SelectContent className="bg-gray-800 border-gray-700">
                 <SelectItem
                   value="all"
                   className="text-white focus:bg-gray-700"
                 >
-                  All categories
+                  {t.items.allCategories}
                 </SelectItem>
                 {categories.map((category) => (
                   <SelectItem
@@ -213,7 +215,7 @@ function ItemsContent() {
               htmlFor="sort"
               className="text-sm font-semibold text-gray-300"
             >
-              Sort By
+              {t.items.sortBy}
             </Label>
             <Select
               value={filters.sort}
@@ -225,26 +227,26 @@ function ItemsContent() {
                 id="sort"
                 className="bg-gray-800/50 border border-gray-700/50 text-white focus:border-primary focus:ring-1 focus:ring-primary/50"
               >
-                <SelectValue placeholder="Sort by" />
+                <SelectValue placeholder={t.items.sortBy} />
               </SelectTrigger>
               <SelectContent className="bg-gray-800 border-gray-700">
                 <SelectItem
                   value="latest"
                   className="text-white focus:bg-gray-700"
                 >
-                  Featured
+                  {t.items.sortOptions.newest}
                 </SelectItem>
                 <SelectItem
                   value="price-asc"
                   className="text-white focus:bg-gray-700"
                 >
-                  Price: Low to High
+                  {t.items.sortOptions.priceAsc}
                 </SelectItem>
                 <SelectItem
                   value="price-desc"
                   className="text-white focus:bg-gray-700"
                 >
-                  Price: High to Low
+                  {t.items.sortOptions.priceDesc}
                 </SelectItem>
               </SelectContent>
             </Select>
@@ -252,11 +254,11 @@ function ItemsContent() {
 
           <div className="space-y-2">
             <Label className="text-sm font-semibold text-gray-300">
-              Results
+              {t.items.showingResults.replace('{count}', filteredItems.length.toString())}
             </Label>
             <div className="flex h-10 items-center rounded-lg border border-gray-700/50 bg-gray-800/50 px-4 text-sm font-semibold text-white">
               {filteredItems.length}{" "}
-              {filteredItems.length === 1 ? "item" : "items"}
+              {filteredItems.length === 1 ? t.common.items.slice(0, -1) : t.common.items}
             </div>
           </div>
         </div>
@@ -264,7 +266,7 @@ function ItemsContent() {
         <div className="mt-6 space-y-4 rounded-xl border border-gray-700/50 bg-gray-800/30 p-5">
           <div className="flex items-center justify-between">
             <Label className="text-sm font-semibold text-gray-300">
-              Price Range
+              {t.items.priceRange}
             </Label>
             <span className="text-sm font-bold text-primary">
               {formatCurrency(filters.priceRange[0])} -{" "}
