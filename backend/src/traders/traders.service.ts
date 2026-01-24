@@ -215,106 +215,528 @@ export class TradersService {
     };
   }
 
-  async getMyAnalytics(userId: string) {
+  async getMyAnalytics(userId: string, days: number = 30) {
     // Get trader profile
     const trader = await this.getMyProfile(userId);
+    
+    // Calculate date ranges
+    const since = new Date();
+    since.setDate(since.getDate() - days);
+    const previousPeriodStart = new Date(since);
+    previousPeriodStart.setDate(previousPeriodStart.getDate() - days);
 
-    // Get all supplier listings for this trader
-    const listings = await this.prisma.supplierListing.findMany({
-      where: { supplierId: trader.id },
-      select: { id: true, itemId: true, status: true },
-    });
-
-    const listingIds = listings.map((l) => l.id);
-    const activeListings = listings.filter((l) => l.status === "ACTIVE");
-
-    // Get orders containing items from this trader's listings
-    // We need to find OrderItems where the item was sourced from this trader's listing
-    const orders = await this.prisma.order.findMany({
+    // ============================================
+    // 1. GET SUBORDERS (Catalog Orders)
+    // ============================================
+    const subOrders = await this.prisma.subOrder.findMany({
       where: {
-        orderItems: {
-          some: {
-            itemId: { in: listings.map((l) => l.itemId) },
-          },
-        },
+        traderId: trader.id,
+        createdAt: { gte: since },
       },
       include: {
-        orderItems: {
-          where: {
-            itemId: { in: listings.map((l) => l.itemId) },
-          },
+        subOrderItems: {
           include: {
-            item: true,
+            orderItem: {
+              include: {
+                item: {
+                  include: {
+                    category: true,
+                  },
+                },
+              },
+            },
+          },
+        },
+        order: {
+          select: {
+            id: true,
+            orderNumber: true,
+            userId: true,
+            user: {
+              select: { id: true, name: true, email: true },
+            },
           },
         },
       },
-      orderBy: { createdAt: "desc" },
+      orderBy: { createdAt: 'desc' },
     });
 
-    // Calculate revenue from delivered orders
-    const deliveredOrders = orders.filter(
-      (o) => o.status === OrderStatus.DELIVERED
-    );
+    // Previous period suborders for growth calculation
+    const previousSubOrders = await this.prisma.subOrder.findMany({
+      where: {
+        traderId: trader.id,
+        createdAt: { gte: previousPeriodStart, lt: since },
+        status: OrderStatus.DELIVERED,
+      },
+    });
 
-    const totalRevenue = deliveredOrders.reduce((sum, order) => {
-      const traderItemsTotal = order.orderItems.reduce((itemSum, item) => {
-        return itemSum + (item.subtotal || item.price * item.quantity);
-      }, 0);
-      return sum + traderItemsTotal;
-    }, 0);
+    // ============================================
+    // 2. GET PROJECT ORDERS (RFQ/BOM)
+    // ============================================
+    const projectOrders = await this.prisma.projectOrder.findMany({
+      where: {
+        traderId: trader.id,
+        createdAt: { gte: since },
+      },
+      include: {
+        items: {
+          include: {
+            item: {
+              include: {
+                category: true,
+              },
+            },
+          },
+        },
+        user: {
+          select: { id: true, name: true, email: true },
+        },
+        project: {
+          select: { id: true, name: true },
+        },
+      },
+      orderBy: { createdAt: 'desc' },
+    });
 
-    // Calculate top items
-    const itemSales: Record<
-      string,
-      { name: string; quantity: number; revenue: number }
-    > = {};
+    // Previous period project orders
+    const previousProjectOrders = await this.prisma.projectOrder.findMany({
+      where: {
+        traderId: trader.id,
+        createdAt: { gte: previousPeriodStart, lt: since },
+        status: OrderStatus.DELIVERED,
+      },
+    });
 
-    deliveredOrders.forEach((order) => {
-      order.orderItems.forEach((item) => {
-        if (item.item) {
-          const itemId = item.item.id;
-          if (!itemSales[itemId]) {
-            itemSales[itemId] = {
-              name: item.item.name,
-              quantity: 0,
-              revenue: 0,
-            };
+    // ============================================
+    // 3. GET COMMISSION RECORDS
+    // ============================================
+    const commissionRecords = await this.prisma.commissionRecord.findMany({
+      where: {
+        traderId: trader.id,
+        accruedAt: { gte: since },
+      },
+    });
+
+    // ============================================
+    // 4. GET REVIEWS
+    // ============================================
+    const reviews = await this.prisma.review.findMany({
+      where: { traderId: trader.id },
+      include: {
+        user: {
+          select: { name: true },
+        },
+      },
+      orderBy: { createdAt: 'desc' },
+      take: 10,
+    });
+
+    const allReviews = await this.prisma.review.findMany({
+      where: { traderId: trader.id },
+      select: { rating: true },
+    });
+
+    // ============================================
+    // 5. GET SUPPLIER LISTINGS
+    // ============================================
+    const listings = await this.prisma.supplierListing.findMany({
+      where: { supplierId: trader.id },
+      include: {
+        item: {
+          select: { id: true, name: true, minStock: true },
+        },
+      },
+    });
+
+    // ============================================
+    // 6. CALCULATE FINANCIAL SUMMARY
+    // ============================================
+    const deliveredSubOrders = subOrders.filter((so) => so.status === OrderStatus.DELIVERED);
+    const deliveredProjectOrders = projectOrders.filter((po) => po.status === OrderStatus.DELIVERED);
+
+    const subOrdersRevenue = deliveredSubOrders.reduce((sum, so) => sum + (so.total || 0), 0);
+    const projectOrdersRevenue = deliveredProjectOrders.reduce((sum, po) => sum + (po.total || 0), 0);
+    const totalRevenue = subOrdersRevenue + projectOrdersRevenue;
+
+    // Previous period revenue
+    const previousSubOrdersRevenue = previousSubOrders.reduce((sum, so) => sum + (so.total || 0), 0);
+    const previousProjectOrdersRevenue = previousProjectOrders.reduce((sum, po) => sum + (po.total || 0), 0);
+    const previousRevenue = previousSubOrdersRevenue + previousProjectOrdersRevenue;
+
+    const revenueGrowth = previousRevenue > 0 
+      ? ((totalRevenue - previousRevenue) / previousRevenue) * 100 
+      : 0;
+
+    const totalOrders = deliveredSubOrders.length + deliveredProjectOrders.length;
+    const averageOrderValue = totalOrders > 0 ? totalRevenue / totalOrders : 0;
+
+    // Commission breakdown
+    const commissionOwed = {
+      accrued: commissionRecords.filter((c) => c.status === 'ACCRUED').reduce((sum, c) => sum + c.margin, 0),
+      invoiced: commissionRecords.filter((c) => c.status === 'INVOICED').reduce((sum, c) => sum + c.margin, 0),
+      paid: commissionRecords.filter((c) => c.status === 'PAID').reduce((sum, c) => sum + c.margin, 0),
+      total: commissionRecords.reduce((sum, c) => sum + c.margin, 0),
+    };
+
+    // Get balance from TraderLedger (use closingBalance)
+    const balanceAggregate = await this.prisma.traderLedger.aggregate({
+      where: { traderId: trader.id },
+      _sum: { 
+        closingBalance: true,
+      },
+    });
+
+    const netBalance = (balanceAggregate._sum?.closingBalance as number) || 0;
+
+    // ============================================
+    // 7. CALCULATE SALES PERFORMANCE
+    // ============================================
+    const allOrders = [...subOrders, ...projectOrders];
+    const allDeliveredOrders = [...deliveredSubOrders, ...deliveredProjectOrders];
+
+    const previousTotalOrders = previousSubOrders.length + previousProjectOrders.length;
+    const ordersGrowth = previousTotalOrders > 0
+      ? ((allDeliveredOrders.length - previousTotalOrders) / previousTotalOrders) * 100
+      : 0;
+
+    const fulfillmentRate = allOrders.length > 0
+      ? (allDeliveredOrders.length / allOrders.length) * 100
+      : 0;
+
+    // Orders by status
+    const ordersByStatus: Record<string, number> = {};
+    allOrders.forEach((order) => {
+      ordersByStatus[order.status] = (ordersByStatus[order.status] || 0) + 1;
+    });
+
+    // Daily trends
+    const dailyRevenue: Record<string, { revenue: number; orders: number }> = {};
+    allDeliveredOrders.forEach((order) => {
+      const date = order.createdAt.toISOString().slice(0, 10);
+      if (!dailyRevenue[date]) {
+        dailyRevenue[date] = { revenue: 0, orders: 0 };
+      }
+      dailyRevenue[date].revenue += order.total || 0;
+      dailyRevenue[date].orders += 1;
+    });
+
+    const trends = {
+      dailyRevenue: Object.entries(dailyRevenue)
+        .sort(([a], [b]) => a.localeCompare(b))
+        .map(([date, data]) => ({
+          date,
+          revenue: data.revenue,
+          orders: data.orders,
+        })),
+    };
+
+    // ============================================
+    // 8. CALCULATE PRODUCT PERFORMANCE
+    // ============================================
+    const itemStats: Record<string, {
+      name: string;
+      category: string;
+      revenue: number;
+      quantity: number;
+      orders: number;
+    }> = {};
+
+    const categoryStats: Record<string, {
+      name: string;
+      revenue: number;
+      quantity: number;
+    }> = {};
+
+    // Process SubOrder items
+    subOrders
+      .filter((so) => so.status === OrderStatus.DELIVERED)
+      .forEach((subOrder: any) => {
+        if (!subOrder.subOrderItems) return;
+        subOrder.subOrderItems.forEach((subOrderItem: any) => {
+          const orderItem = subOrderItem.orderItem;
+          if (orderItem?.item) {
+            const itemId = orderItem.itemId;
+            const categoryId = orderItem.item.category?.id;
+            const categoryName = orderItem.item.category?.name || 'Uncategorized';
+
+            // Item stats
+            if (!itemStats[itemId]) {
+              itemStats[itemId] = {
+                name: orderItem.item.name,
+                category: categoryName,
+                revenue: 0,
+                quantity: 0,
+                orders: 0,
+              };
+            }
+            itemStats[itemId].revenue += orderItem.price * orderItem.quantity;
+            itemStats[itemId].quantity += orderItem.quantity;
+            itemStats[itemId].orders += 1;
+
+            // Category stats
+            if (categoryId) {
+              if (!categoryStats[categoryId]) {
+                categoryStats[categoryId] = {
+                  name: categoryName,
+                  revenue: 0,
+                  quantity: 0,
+                };
+              }
+              categoryStats[categoryId].revenue += orderItem.price * orderItem.quantity;
+              categoryStats[categoryId].quantity += orderItem.quantity;
+            }
           }
-          itemSales[itemId].quantity += item.quantity;
-          itemSales[itemId].revenue +=
-            item.subtotal || item.price * item.quantity;
-        }
+        });
       });
-    });
 
-    const topItems = Object.entries(itemSales)
+    // Process ProjectOrder items
+    projectOrders
+      .filter((po) => po.status === OrderStatus.DELIVERED)
+      .forEach((projectOrder) => {
+        projectOrder.items.forEach((item) => {
+          if (item.item) {
+            const itemId = item.itemId;
+            const categoryId = item.item.category?.id;
+            const categoryName = item.item.category?.name || 'Uncategorized';
+
+            // Item stats
+            if (!itemStats[itemId]) {
+              itemStats[itemId] = {
+                name: item.item.name,
+                category: categoryName,
+                revenue: 0,
+                quantity: 0,
+                orders: 0,
+              };
+            }
+            itemStats[itemId].revenue += item.unitPrice * item.quantity;
+            itemStats[itemId].quantity += item.quantity;
+            itemStats[itemId].orders += 1;
+
+            // Category stats
+            if (categoryId) {
+              if (!categoryStats[categoryId]) {
+                categoryStats[categoryId] = {
+                  name: categoryName,
+                  revenue: 0,
+                  quantity: 0,
+                };
+              }
+              categoryStats[categoryId].revenue += item.unitPrice * item.quantity;
+              categoryStats[categoryId].quantity += item.quantity;
+            }
+          }
+        });
+      });
+
+    const topItems = Object.entries(itemStats)
       .map(([itemId, data]) => ({
         itemId,
-        item: { name: data.name },
-        quantity: data.quantity,
-        revenue: data.revenue,
+        ...data,
       }))
       .sort((a, b) => b.revenue - a.revenue)
-      .slice(0, 5);
+      .slice(0, 10);
 
-    // Recent orders
-    const recentOrders = deliveredOrders.slice(0, 10).map((o) => ({
-      id: o.id,
-      total: o.orderItems.reduce(
-        (sum, item) => sum + (item.subtotal || item.price * item.quantity),
-        0
-      ),
-      createdAt: o.createdAt,
-    }));
+    const topCategories = Object.entries(categoryStats)
+      .map(([categoryId, data]) => ({
+        categoryId,
+        ...data,
+      }))
+      .sort((a, b) => b.revenue - a.revenue)
+      .slice(0, 10);
 
+    // Low stock items
+    const lowStockItems = listings
+      .filter((l) => l.item && l.item.minStock > 0 && (l.stock || 0) < l.item.minStock)
+      .map((l) => ({
+        itemId: l.item.id,
+        name: l.item.name,
+        currentStock: l.stock || 0,
+        minStock: l.item.minStock,
+      }))
+      .slice(0, 10);
+
+    // ============================================
+    // 9. PROJECT ORDERS ANALYTICS
+    // ============================================
+    const projectOrdersByStatus: Record<string, number> = {};
+    projectOrders.forEach((po) => {
+      projectOrdersByStatus[po.status] = (projectOrdersByStatus[po.status] || 0) + 1;
+    });
+
+    const projectOrdersAnalytics = {
+      total: projectOrders.length,
+      delivered: deliveredProjectOrders.length,
+      revenue: projectOrdersRevenue,
+      averageValue: deliveredProjectOrders.length > 0 
+        ? projectOrdersRevenue / deliveredProjectOrders.length 
+        : 0,
+      byStatus: projectOrdersByStatus,
+    };
+
+    // ============================================
+    // 10. CUSTOMER INSIGHTS
+    // ============================================
+    const customerOrders: Record<string, {
+      userId: string;
+      name: string;
+      email: string;
+      ordersCount: number;
+      totalSpent: number;
+    }> = {};
+
+    // Process SubOrders
+    subOrders
+      .filter((so) => so.status === OrderStatus.DELIVERED)
+      .forEach((subOrder: any) => {
+        const user = subOrder.order?.user;
+        if (user) {
+          const userId = user.id;
+          if (!customerOrders[userId]) {
+            customerOrders[userId] = {
+              userId,
+              name: user.name || 'Unknown',
+              email: user.email,
+              ordersCount: 0,
+              totalSpent: 0,
+            };
+          }
+          customerOrders[userId].ordersCount += 1;
+          customerOrders[userId].totalSpent += subOrder.total || 0;
+        }
+      });
+
+    // Process ProjectOrders
+    deliveredProjectOrders.forEach((projectOrder) => {
+      if (projectOrder.user) {
+        const userId = projectOrder.user.id;
+        if (!customerOrders[userId]) {
+          customerOrders[userId] = {
+            userId,
+            name: projectOrder.user.name || 'Unknown',
+            email: projectOrder.user.email,
+            ordersCount: 0,
+            totalSpent: 0,
+          };
+        }
+        customerOrders[userId].ordersCount += 1;
+        customerOrders[userId].totalSpent += projectOrder.total || 0;
+      }
+    });
+
+    const topCustomers = Object.values(customerOrders)
+      .sort((a, b) => b.totalSpent - a.totalSpent)
+      .slice(0, 10);
+
+    const totalCustomers = Object.keys(customerOrders).length;
+    const repeatCustomers = Object.values(customerOrders).filter((c) => c.ordersCount > 1).length;
+    const repeatRate = totalCustomers > 0 ? (repeatCustomers / totalCustomers) * 100 : 0;
+
+    // ============================================
+    // 11. REVIEWS & RATINGS
+    // ============================================
+    const ratingDistribution: Record<number, number> = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
+    allReviews.forEach((review) => {
+      ratingDistribution[review.rating] = (ratingDistribution[review.rating] || 0) + 1;
+    });
+
+    const averageRating = allReviews.length > 0
+      ? allReviews.reduce((sum, r) => sum + r.rating, 0) / allReviews.length
+      : 0;
+
+    // ============================================
+    // 12. RECENT ACTIVITY
+    // ============================================
+    const recentOrders = [
+      ...subOrders
+        .filter((so) => so.status === OrderStatus.DELIVERED)
+        .slice(0, 5)
+        .map((so: any) => ({
+          id: so.id,
+          type: 'SUBORDER' as const,
+          orderNumber: so.order?.orderNumber || so.orderId.slice(0, 8),
+          total: so.total || 0,
+          status: so.status,
+          createdAt: so.createdAt,
+        })),
+      ...projectOrders
+        .filter((po) => po.status === OrderStatus.DELIVERED)
+        .slice(0, 5)
+        .map((po) => ({
+          id: po.id,
+          type: 'PROJECT_ORDER' as const,
+          orderNumber: po.orderNumber || po.id.slice(0, 8),
+          total: po.total || 0,
+          status: po.status,
+          createdAt: po.createdAt,
+        })),
+    ]
+      .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
+      .slice(0, 10);
+
+    // ============================================
+    // RETURN COMPREHENSIVE ANALYTICS
+    // ============================================
     return {
-      totalRevenue,
-      totalOrders: orders.length,
-      completedOrders: deliveredOrders.length,
-      totalListings: listings.length,
-      activeListings: activeListings.length,
+      period: {
+        start: since,
+        end: new Date(),
+        days,
+      },
+      financialSummary: {
+        totalRevenue,
+        revenueGrowth,
+        averageOrderValue,
+        commissionOwed,
+        balance: {
+          payable: netBalance < 0 ? Math.abs(netBalance) : 0,
+          receivable: netBalance > 0 ? netBalance : 0,
+          netBalance,
+        },
+      },
+      salesPerformance: {
+        totalOrders: allOrders.length,
+        deliveredOrders: allDeliveredOrders.length,
+        fulfillmentRate,
+        ordersGrowth,
+        byStatus: ordersByStatus,
+        trends,
+      },
+      productPerformance: {
+        topItems,
+        topCategories,
+        lowStockItems,
+      },
+      projectOrders: projectOrdersAnalytics,
+      customers: {
+        totalCustomers,
+        repeatCustomers,
+        repeatRate,
+        topCustomers,
+      },
+      reviews: {
+        total: allReviews.length,
+        averageRating,
+        byRating: ratingDistribution,
+        recent: reviews.map((r) => ({
+          id: r.id,
+          rating: r.rating,
+          comment: r.comment,
+          createdAt: r.createdAt,
+          user: r.user,
+        })),
+      },
       recentOrders,
-      topItems,
+      // Legacy fields for backward compatibility
+      totalListings: listings.length,
+      activeListings: listings.filter((l) => l.status === 'ACTIVE').length,
+      completedOrders: allDeliveredOrders.length,
+      topItems: topItems.slice(0, 5).map((item) => ({
+        itemId: item.itemId,
+        item: { name: item.name },
+        quantity: item.quantity,
+        revenue: item.revenue,
+      })),
     };
   }
 

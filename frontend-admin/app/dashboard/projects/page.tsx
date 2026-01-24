@@ -511,14 +511,9 @@ export default function AdminProjectsPage() {
                           </p>
                         </div>
                       </div>
-                      <div className="flex flex-col items-end gap-1">
-                        <Badge variant="outline" className="text-xs bg-white dark:bg-gray-900">
-                          {project.order.status}
-                        </Badge>
-                        <Badge variant="outline" className="text-xs bg-white dark:bg-gray-900">
-                          {project.order.paymentStatus}
-                        </Badge>
-                      </div>
+                      <Badge variant="outline" className="text-xs bg-white dark:bg-gray-900">
+                        {project.order.status}
+                      </Badge>
                     </div>
                     {project.order.commissionAmount && (
                       <div className="flex items-center justify-between pt-2 border-t border-green-200 dark:border-green-800">

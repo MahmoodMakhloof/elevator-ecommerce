@@ -443,7 +443,26 @@ export class ProjectOrdersService {
    */
   private async triggerCommissionAccrual(projectOrderId: string): Promise<void> {
     try {
+      // Get project order to check payment method
+      const projectOrder = await this.prisma.projectOrder.findUnique({
+        where: { id: projectOrderId },
+        select: { id: true, paymentMethod: true, paymentStatus: true },
+      });
+
+      // Accrue commission
       await this.commissionService.accrueProjectOrderCommission(projectOrderId);
+
+      // Update paymentStatus to PAID for COD orders when delivered
+      // This ensures revenue is counted in analytics
+      if (projectOrder?.paymentMethod === 'CASH_ON_DELIVERY' && projectOrder.paymentStatus !== 'PAID') {
+        await this.prisma.projectOrder.update({
+          where: { id: projectOrderId },
+          data: {
+            paymentStatus: 'PAID',
+          },
+        });
+        console.log(`ProjectOrder ${projectOrderId} paymentStatus updated to PAID (COD delivered)`);
+      }
     } catch (error) {
       // Log error but don't throw - commission can be retried manually
       console.error(`Failed to accrue commission for ProjectOrder ${projectOrderId}:`, error);

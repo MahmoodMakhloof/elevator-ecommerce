@@ -10,13 +10,46 @@ export class AdminService {
   ) {}
 
   async getStats() {
-    const [users, traders, items, listings, orders] = await Promise.all([
+    const [
+      users,
+      traders,
+      items,
+      listings,
+      orders,
+      paidOrders,
+      deliveredOrders,
+      projectOrders,
+      commissionRecords,
+    ] = await Promise.all([
       this.prisma.user.count(),
       this.prisma.traderProfile.count({ where: { isActive: true } }),
       this.prisma.item.count(),
       this.prisma.supplierListing.count({ where: { status: "ACTIVE" } }),
       this.prisma.order.count(),
+      this.prisma.order.count({ where: { paymentStatus: "PAID" } }),
+      this.prisma.order.count({ where: { status: "DELIVERED" } }),
+      this.prisma.projectOrder.count(),
+      this.prisma.commissionRecord.findMany({
+        select: {
+          margin: true,
+          status: true,
+        },
+      }),
     ]);
+
+    const totalCommission = commissionRecords.reduce((sum, c) => sum + c.margin, 0);
+    const paidCommission = commissionRecords
+      .filter((c) => c.status === "PAID")
+      .reduce((sum, c) => sum + c.margin, 0);
+    const pendingCommission = commissionRecords
+      .filter((c) => c.status === "ACCRUED" || c.status === "INVOICED")
+      .reduce((sum, c) => sum + c.margin, 0);
+
+    // Get total revenue from delivered orders (revenue = delivered orders)
+    const revenueData = await this.prisma.order.aggregate({
+      where: { status: "DELIVERED" },
+      _sum: { total: true },
+    });
 
     return {
       users,
@@ -24,203 +57,551 @@ export class AdminService {
       items,
       listings,
       orders,
+      paidOrders,
+      deliveredOrders,
+      projectOrders,
+      totalRevenue: revenueData._sum.total || 0,
+      commission: {
+        total: totalCommission,
+        paid: paidCommission,
+        pending: pendingCommission,
+      },
     };
   }
 
   async getAnalytics() {
-    // Sales by day (last 30 days)
+    // Time range: last 30 days
     const since = new Date();
     since.setDate(since.getDate() - 30);
+    const previousPeriodStart = new Date(since);
+    previousPeriodStart.setDate(previousPeriodStart.getDate() - 30);
 
-    // Get all orders (not just PAID) to show platform activity
+    // ============================================
+    // 1. ORDERS ANALYTICS
+    // ============================================
     const allOrders = await this.prisma.order.findMany({
       where: { createdAt: { gte: since } },
       include: {
-        orderItems: { include: { item: true } },
+        orderItems: { include: { item: { include: { category: true } } } },
+        user: { select: { id: true, name: true, email: true } },
+        trader: { select: { id: true, companyName: true } },
+      },
+    });
+
+    const paidOrders = allOrders.filter((o) => o.paymentStatus === "PAID");
+    const deliveredOrders = allOrders.filter((o) => o.status === "DELIVERED");
+    
+    // Previous period for growth (based on delivered orders for revenue)
+    const previousOrders = await this.prisma.order.count({
+      where: {
+        createdAt: { gte: previousPeriodStart, lt: since },
+        status: "DELIVERED",
+      },
+    });
+
+    const previousRevenue = await this.prisma.order.aggregate({
+      where: {
+        createdAt: { gte: previousPeriodStart, lt: since },
+        status: "DELIVERED",
+      },
+      _sum: { total: true },
+    });
+
+    // Daily trends (based on delivered orders for revenue)
+    const salesByDay: Record<string, number> = {};
+    const ordersByDay: Record<string, number> = {};
+    deliveredOrders.forEach((o) => {
+      const day = o.createdAt.toISOString().slice(0, 10);
+      salesByDay[day] = (salesByDay[day] || 0) + (o.total || 0);
+      ordersByDay[day] = (ordersByDay[day] || 0) + 1;
+    });
+
+    // Orders by status
+    const ordersByStatus = allOrders.reduce((acc, o) => {
+      acc[o.status] = (acc[o.status] || 0) + 1;
+      return acc;
+    }, {} as Record<string, number>);
+
+    // ============================================
+    // 2. PROJECT ORDERS ANALYTICS
+    // ============================================
+    const projectOrders = await this.prisma.projectOrder.findMany({
+      where: { createdAt: { gte: since } },
+      include: {
+        project: { select: { id: true, name: true, status: true } },
+        trader: {
+          select: {
+            id: true,
+            companyName: true,
+            user: { select: { name: true, email: true } },
+          },
+        },
+        items: {
+          include: {
+            item: {
+              include: {
+                category: true,
+              },
+            },
+          },
+        },
         user: { select: { id: true, name: true, email: true } },
       },
     });
 
-    // Separate paid orders for revenue calculations
-    const paidOrders = allOrders.filter((o) => o.paymentStatus === "PAID");
+    const paidProjectOrders = projectOrders.filter((po) => po.paymentStatus === "PAID");
+    const deliveredProjectOrders = projectOrders.filter((po) => po.status === "DELIVERED");
 
-    const salesByDay: Record<string, number> = {};
-    paidOrders.forEach((o) => {
-      const day = o.createdAt.toISOString().slice(0, 10);
-      salesByDay[day] = (salesByDay[day] || 0) + (o.total || 0);
-    });
+    const projectOrdersByStatus = projectOrders.reduce((acc, po) => {
+      acc[po.status] = (acc[po.status] || 0) + 1;
+      return acc;
+    }, {} as Record<string, number>);
 
-    // Top items by revenue (from paid orders)
-    const items = await this.prisma.orderItem.groupBy({
-      by: ["itemId"],
-      where: {
-        itemId: { not: null },
-        order: { paymentStatus: "PAID" },
-      },
-      _sum: { subtotal: true },
-      orderBy: { _sum: { subtotal: "desc" } },
-      take: 10,
-    });
-
-    const topItems = await Promise.all(
-      items
-        .map(async (it) => {
-          if (!it.itemId) return null;
-          const item = await this.prisma.item.findUnique({
-            where: { id: it.itemId },
-            include: { category: true },
-          });
-          return {
-            itemId: it.itemId,
-            revenue: it._sum?.subtotal || 0,
-            item,
-          };
-        })
-        .filter(Boolean)
-    );
-
-    // Trader performance metrics (all orders with traderId)
-    const traderStats = await this.prisma.order.groupBy({
-      by: ["traderId"],
-      where: {
-        traderId: { not: null },
-        createdAt: { gte: since },
-      },
-      _count: { id: true },
-      _sum: { total: true },
-    });
-
-    const topTraders = await Promise.all(
-      traderStats
-        .filter((t) => t.traderId)
-        .sort((a, b) => (b._sum.total || 0) - (a._sum.total || 0))
-        .slice(0, 10)
-        .map(async (stat) => {
-          const trader = await this.prisma.traderProfile.findUnique({
-            where: { id: stat.traderId! },
-            select: {
-              id: true,
-              companyName: true,
-              user: { select: { name: true, email: true } },
-            },
-          });
-
-          // Calculate platform commission (3% with 1000 EGP cap per order)
-          const revenue = stat._sum.total || 0;
-          const commissionRate = 0.03;
-          const commissionMaxCap = 1000;
-
-          // Get orders for this trader to calculate actual commission
-          const traderOrders = await this.prisma.order.findMany({
-            where: {
-              traderId: stat.traderId!,
-              createdAt: { gte: since },
-            },
-            select: { total: true },
-          });
-
-          // Calculate commission per order with cap, then sum
-          const commission = traderOrders.reduce((sum, order) => {
-            const orderCommission = Math.min(
-              (order.total || 0) * commissionRate,
-              commissionMaxCap
-            );
-            return sum + orderCommission;
-          }, 0);
-
-          return {
-            traderId: stat.traderId,
-            trader,
-            ordersCount: stat._count.id,
-            revenue: revenue,
-            commission: commission,
-          };
-        })
-    );
-
-    // Platform commission summary
-    const totalOrders = allOrders.length;
-    const totalRevenue = paidOrders.reduce((sum, o) => sum + (o.total || 0), 0);
-    const totalCommission = topTraders.reduce(
-      (sum, t) => sum + (t.commission || 0),
+    // Revenue from delivered project orders
+    const projectOrdersRevenue = deliveredProjectOrders.reduce(
+      (sum, po) => sum + (po.total || 0),
       0
     );
 
-    // Orders by status
-    const ordersByStatus = await this.prisma.order.groupBy({
-      by: ["status"],
-      where: { createdAt: { gte: since } },
-      _count: { id: true },
+    // Add project order revenue to daily trends
+    deliveredProjectOrders.forEach((po) => {
+      const day = po.createdAt.toISOString().slice(0, 10);
+      salesByDay[day] = (salesByDay[day] || 0) + (po.total || 0);
+      ordersByDay[day] = (ordersByDay[day] || 0) + 1;
     });
 
-    const statusBreakdown = ordersByStatus.reduce(
-      (acc, item) => {
-        acc[item.status] = item._count.id;
-        return acc;
+    // ============================================
+    // 3. COMMISSION ANALYTICS
+    // ============================================
+    const commissionRecords = await this.prisma.commissionRecord.findMany({
+      where: { accruedAt: { gte: since } },
+      include: {
+        trader: {
+          select: {
+            id: true,
+            companyName: true,
+            user: { select: { name: true, email: true } },
+          },
+        },
       },
-      {} as Record<string, number>
+    });
+
+    const commissionByDay: Record<string, number> = {};
+    commissionRecords.forEach((c) => {
+      const day = c.accruedAt.toISOString().slice(0, 10);
+      commissionByDay[day] = (commissionByDay[day] || 0) + c.margin;
+    });
+
+    const commissionByStatus = commissionRecords.reduce((acc, c) => {
+      acc[c.status] = (acc[c.status] || 0) + c.margin;
+      return acc;
+    }, {} as Record<string, number>);
+
+    const totalCommissionAccrued = commissionRecords.reduce((sum, c) => sum + c.margin, 0);
+    const totalCommissionPaid = commissionRecords
+      .filter((c) => c.status === "PAID")
+      .reduce((sum, c) => sum + c.margin, 0);
+    const totalCommissionPending = commissionRecords
+      .filter((c) => c.status === "ACCRUED" || c.status === "INVOICED")
+      .reduce((sum, c) => sum + c.margin, 0);
+
+    // ============================================
+    // 4. TRADER ANALYTICS
+    // ============================================
+    const traderCommissions = commissionRecords.reduce((acc, c) => {
+      if (!acc[c.traderId]) {
+        acc[c.traderId] = {
+          traderId: c.traderId,
+          trader: c.trader,
+          totalCommission: 0,
+          totalRevenue: 0,
+          totalSupplierPrice: 0,
+          ordersCount: 0,
+        };
+      }
+      acc[c.traderId].totalCommission += c.margin;
+      acc[c.traderId].totalRevenue += c.sellingPrice;
+      acc[c.traderId].totalSupplierPrice += c.supplierPrice;
+      acc[c.traderId].ordersCount += 1;
+      return acc;
+    }, {} as Record<string, any>);
+
+    const topTraders = Object.values(traderCommissions)
+      .sort((a: any, b: any) => b.totalRevenue - a.totalRevenue)
+      .slice(0, 10);
+
+    // All traders stats
+    const allTraders = await this.prisma.traderProfile.count({ where: { isActive: true } });
+
+    // ============================================
+    // 5. PRODUCT/ITEM ANALYTICS (Including Project Orders)
+    // ============================================
+    // Get regular order items
+    const itemStats = await this.prisma.orderItem.groupBy({
+      by: ["itemId"],
+      where: {
+        itemId: { not: null },
+        order: { status: "DELIVERED", createdAt: { gte: since } },
+      },
+      _sum: { subtotal: true, quantity: true },
+    });
+
+    // Get project order items
+    const projectOrderItems = deliveredProjectOrders.flatMap((po) =>
+      po.items.map((item) => ({
+        itemId: item.itemId,
+        revenue: item.unitPrice * item.quantity,
+        quantity: item.quantity,
+      }))
     );
 
-    // Payment methods breakdown
-    const paymentMethods = await this.prisma.order.groupBy({
-      by: ["paymentMethod"],
-      where: {
-        createdAt: { gte: since },
-        paymentStatus: "PAID",
-      },
-      _count: { id: true },
-      _sum: { total: true },
+    // Combine regular and project order items
+    const combinedItemStats = new Map<string, { revenue: number; quantity: number }>();
+    
+    // Add regular order items
+    itemStats.forEach((stat) => {
+      if (stat.itemId) {
+        combinedItemStats.set(stat.itemId, {
+          revenue: stat._sum?.subtotal || 0,
+          quantity: stat._sum?.quantity || 0,
+        });
+      }
     });
 
-    const paymentBreakdown = paymentMethods.map((pm) => ({
-      method: pm.paymentMethod,
-      count: pm._count.id,
-      revenue: pm._sum.total || 0,
-    }));
-
-    // Customer analytics
-    const topCustomers = await this.prisma.order.groupBy({
-      by: ["userId"],
-      where: {
-        createdAt: { gte: since },
-        paymentStatus: "PAID",
-      },
-      _count: { id: true },
-      _sum: { total: true },
-      orderBy: { _sum: { total: "desc" } },
-      take: 10,
+    // Add project order items
+    projectOrderItems.forEach((item) => {
+      if (item.itemId) {
+        const existing = combinedItemStats.get(item.itemId) || { revenue: 0, quantity: 0 };
+        combinedItemStats.set(item.itemId, {
+          revenue: existing.revenue + item.revenue,
+          quantity: existing.quantity + item.quantity,
+        });
+      }
     });
 
-    const topCustomersWithDetails = await Promise.all(
-      topCustomers.map(async (c) => {
-        const user = await this.prisma.user.findUnique({
-          where: { id: c.userId },
-          select: { id: true, name: true, email: true, role: true },
+    // Get top items
+    const sortedItems = Array.from(combinedItemStats.entries())
+      .sort((a, b) => b[1].revenue - a[1].revenue)
+      .slice(0, 10);
+
+    const topItems = await Promise.all(
+      sortedItems.map(async ([itemId, stats]) => {
+        const item = await this.prisma.item.findUnique({
+          where: { id: itemId },
+          include: { category: true },
         });
         return {
-          userId: c.userId,
-          user,
-          ordersCount: c._count.id,
-          totalSpent: c._sum.total || 0,
+          itemId,
+          revenue: stats.revenue,
+          quantity: stats.quantity,
+          item,
         };
       })
     );
 
-    return {
-      salesByDay,
-      topItems,
-      topTraders,
-      platformSummary: {
-        totalOrders,
-        paidOrders: paidOrders.length,
-        totalRevenue,
-        totalCommission,
-        averageOrderValue:
-          paidOrders.length > 0 ? totalRevenue / paidOrders.length : 0,
+    // Category performance (including project orders)
+    const categoryRevenue: Record<string, { revenue: number; quantity: number; name: string }> = {};
+    
+    // Add from regular orders
+    for (const stat of itemStats) {
+      if (!stat.itemId) continue;
+      const item = await this.prisma.item.findUnique({
+        where: { id: stat.itemId },
+        include: { category: true },
+      });
+      if (item?.category) {
+        const catId = item.category.id;
+        if (!categoryRevenue[catId]) {
+          categoryRevenue[catId] = {
+            revenue: 0,
+            quantity: 0,
+            name: item.category.name,
+          };
+        }
+        categoryRevenue[catId].revenue += stat._sum.subtotal || 0;
+        categoryRevenue[catId].quantity += stat._sum.quantity || 0;
+      }
+    }
+
+    // Add from project orders
+    for (const po of deliveredProjectOrders) {
+      for (const poItem of po.items) {
+        if (poItem.item?.category) {
+          const catId = poItem.item.category.id;
+          if (!categoryRevenue[catId]) {
+            categoryRevenue[catId] = {
+              revenue: 0,
+              quantity: 0,
+              name: poItem.item.category.name,
+            };
+          }
+          categoryRevenue[catId].revenue += poItem.unitPrice * poItem.quantity;
+          categoryRevenue[catId].quantity += poItem.quantity;
+        }
+      }
+    }
+
+    const topCategories = Object.entries(categoryRevenue)
+      .map(([id, data]) => ({ categoryId: id, ...data }))
+      .sort((a, b) => b.revenue - a.revenue)
+      .slice(0, 10);
+
+    // ============================================
+    // 6. CUSTOMER ANALYTICS (Including Project Orders)
+    // ============================================
+    const topCustomers = await this.prisma.order.groupBy({
+      by: ["userId"],
+      where: {
+        createdAt: { gte: since },
+        status: "DELIVERED",
       },
-      ordersByStatus: statusBreakdown,
-      paymentMethods: paymentBreakdown,
-      topCustomers: topCustomersWithDetails,
+      _count: { id: true },
+      _sum: { total: true },
+    });
+
+    // Get project order spending per customer
+    const projectOrderSpending = deliveredProjectOrders.reduce((acc, po) => {
+      if (!acc[po.userId]) {
+        acc[po.userId] = { total: 0, count: 0 };
+      }
+      acc[po.userId].total += po.total;
+      acc[po.userId].count += 1;
+      return acc;
+    }, {} as Record<string, { total: number; count: number }>);
+
+    // Combine regular and project order spending
+    const combinedCustomerSpending = new Map<string, { ordersCount: number; totalSpent: number }>();
+    
+    topCustomers.forEach((c) => {
+      combinedCustomerSpending.set(c.userId, {
+        ordersCount: c._count.id,
+        totalSpent: c._sum.total || 0,
+      });
+    });
+
+    // Add project order spending
+    Object.entries(projectOrderSpending).forEach(([userId, data]) => {
+      const existing = combinedCustomerSpending.get(userId) || { ordersCount: 0, totalSpent: 0 };
+      combinedCustomerSpending.set(userId, {
+        ordersCount: existing.ordersCount + data.count,
+        totalSpent: existing.totalSpent + data.total,
+      });
+    });
+
+    // Sort and get top 10
+    const sortedCustomers = Array.from(combinedCustomerSpending.entries())
+      .sort((a, b) => b[1].totalSpent - a[1].totalSpent)
+      .slice(0, 10);
+
+    const topCustomersWithDetails = await Promise.all(
+      sortedCustomers.map(async ([userId, data]) => {
+        const user = await this.prisma.user.findUnique({
+          where: { id: userId },
+          select: { id: true, name: true, email: true, role: true },
+        });
+        return {
+          userId,
+          user,
+          ordersCount: data.ordersCount,
+          totalSpent: data.totalSpent,
+        };
+      })
+    );
+
+    // ============================================
+    // 7. STOCK ANALYTICS
+    // ============================================
+    const lowStockItems = await this.prisma.item.findMany({
+      where: {
+        minStock: { gt: 0 },
+      },
+      include: {
+        category: { select: { name: true } },
+        supplierListings: {
+          where: { status: "ACTIVE" },
+          select: { stock: true, supplier: { select: { companyName: true } } },
+        },
+      },
+      take: 20,
+    });
+
+    const stockStatus = lowStockItems.map((item) => {
+      const totalStock = item.supplierListings.reduce((sum, l) => sum + (l.stock || 0), 0);
+      const status =
+        totalStock === 0 ? "OUT_OF_STOCK" : totalStock < item.minStock ? "LOW_STOCK" : "OK";
+      return {
+        itemId: item.id,
+        name: item.name,
+        category: item.category?.name || "Uncategorized",
+        totalStock,
+        minStock: item.minStock,
+        status,
+        suppliers: item.supplierListings.length,
+      };
+    });
+
+    const stockSummary = {
+      outOfStock: stockStatus.filter((s) => s.status === "OUT_OF_STOCK").length,
+      lowStock: stockStatus.filter((s) => s.status === "LOW_STOCK").length,
+      ok: stockStatus.filter((s) => s.status === "OK").length,
+    };
+
+    // ============================================
+    // 8. REVIEWS ANALYTICS
+    // ============================================
+    const reviews = await this.prisma.review.findMany({
+      where: { createdAt: { gte: since } },
+      include: {
+        user: { select: { name: true } },
+        trader: { select: { companyName: true } },
+      },
+    });
+
+    const reviewsByRating = reviews.reduce((acc, r) => {
+      acc[r.rating] = (acc[r.rating] || 0) + 1;
+      return acc;
+    }, {} as Record<number, number>);
+
+    const averageRating =
+      reviews.length > 0
+        ? reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length
+        : 0;
+
+    // ============================================
+    // 9. SECTIONS ANALYTICS
+    // ============================================
+    const sections = await this.prisma.section.findMany({
+      where: { isActive: true },
+    });
+
+    // Count traders per section
+    const sectionStats = await Promise.all(
+      sections.map(async (s) => {
+        const tradersCount = await this.prisma.traderProfile.count({
+          where: { pickupSectionId: s.id },
+        });
+        return {
+          sectionId: s.id,
+          name: s.name,
+          nameAr: s.nameAr,
+          tradersCount,
+          isActive: s.isActive,
+        };
+      })
+    );
+
+    // ============================================
+    // 10. FINANCIAL SUMMARY
+    // ============================================
+    // Revenue = Total from DELIVERED orders (both regular and project orders)
+    const totalRevenue = deliveredOrders.reduce((sum, o) => sum + (o.total || 0), 0) +
+      projectOrdersRevenue;
+
+    const ordersGrowth =
+      previousOrders > 0
+        ? ((deliveredOrders.length - previousOrders) / previousOrders) * 100
+        : 0;
+
+    const revenueGrowth =
+      (previousRevenue._sum.total || 0) > 0
+        ? ((totalRevenue - (previousRevenue._sum.total || 0)) /
+            (previousRevenue._sum.total || 0)) *
+          100
+        : 0;
+
+    // ============================================
+    // RETURN RESPONSE
+    // ============================================
+    return {
+      // Time period
+      period: {
+        start: since,
+        end: new Date(),
+        days: 30,
+      },
+
+      // Platform summary
+      platformSummary: {
+        totalOrders: allOrders.length,
+        paidOrders: paidOrders.length,
+        deliveredOrders: deliveredOrders.length,
+        totalRevenue,
+        totalCommissionAccrued,
+        totalCommissionPaid,
+        totalCommissionPending,
+        averageOrderValue: deliveredOrders.length > 0 ? totalRevenue / deliveredOrders.length : 0,
+        ordersGrowth,
+        revenueGrowth,
+      },
+
+      // Daily trends
+      trends: {
+        salesByDay,
+        ordersByDay,
+        commissionByDay,
+      },
+
+      // Orders
+      orders: {
+        byStatus: ordersByStatus,
+        total: allOrders.length,
+        paid: paidOrders.length,
+        delivered: deliveredOrders.length,
+      },
+
+      // Project Orders
+      projectOrders: {
+        total: projectOrders.length,
+        paid: paidProjectOrders.length,
+        delivered: deliveredProjectOrders.length,
+        revenue: projectOrdersRevenue,
+        byStatus: projectOrdersByStatus,
+      },
+
+      // Commission
+      commission: {
+        totalAccrued: totalCommissionAccrued,
+        totalPaid: totalCommissionPaid,
+        totalPending: totalCommissionPending,
+        byStatus: commissionByStatus,
+        recordsCount: commissionRecords.length,
+      },
+
+      // Traders
+      traders: {
+        total: allTraders,
+        topPerformers: topTraders,
+      },
+
+      // Products
+      products: {
+        topItems: topItems.filter(Boolean),
+        topCategories,
+      },
+
+      // Customers
+      customers: {
+        topSpenders: topCustomersWithDetails,
+      },
+
+      // Stock
+      stock: {
+        summary: stockSummary,
+        lowStockItems: stockStatus.filter((s) => s.status !== "OK").slice(0, 10),
+      },
+
+      // Reviews
+      reviews: {
+        total: reviews.length,
+        averageRating,
+        byRating: reviewsByRating,
+      },
+
+      // Sections
+      sections: {
+        total: sections.length,
+        stats: sectionStats,
+      },
     };
   }
 

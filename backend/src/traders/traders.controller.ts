@@ -7,6 +7,7 @@ import {
   UseGuards,
   Delete,
   Post,
+  Query,
 } from "@nestjs/common";
 import { ApiTags, ApiOperation, ApiBearerAuth, ApiResponse } from "@nestjs/swagger";
 import { TradersService } from "./traders.service";
@@ -53,8 +54,9 @@ export class TradersController {
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @ApiOperation({ summary: "Get analytics for my trader profile" })
-  getMyAnalytics(@CurrentUser() user: any) {
-    return this.tradersService.getMyAnalytics(user.id);
+  getMyAnalytics(@CurrentUser() user: any, @Query('days') days?: string) {
+    const daysNumber = days ? parseInt(days, 10) : 30;
+    return this.tradersService.getMyAnalytics(user.id, daysNumber);
   }
 
   @Get("me/balance")

@@ -2265,6 +2265,7 @@ export class SubOrdersService {
   /**
    * Log payment for COD order when DELIVERED (internal helper)
    * Commission tracking is now handled via CommissionRecord and TraderLedger
+   * IMPORTANT: Updates Order.paymentStatus to PAID for COD orders
    */
   private async logPaymentForDeliveredCOD(
     subOrderId: string,
@@ -2276,6 +2277,25 @@ export class SubOrdersService {
     this.logger.log(
       `SubOrder ${subOrderId} delivered - COD payment: ${netAmount} EGP. Commission tracking via CommissionRecord.`
     );
+
+    // Update Order paymentStatus to PAID for COD orders when delivered
+    // This ensures revenue is counted in analytics
+    try {
+      await this.prisma.order.update({
+        where: { id: subOrder.orderId },
+        data: {
+          paymentStatus: 'PAID',
+        },
+      });
+      this.logger.log(
+        `Order ${subOrder.orderId} paymentStatus updated to PAID (COD delivered)`
+      );
+    } catch (error) {
+      this.logger.error(
+        `Failed to update Order ${subOrder.orderId} paymentStatus:`,
+        error
+      );
+    }
 
     // Commission is now tracked via CommissionRecord (created by DeliveryNotesService when delivery is confirmed)
     // TraderLedger aggregates monthly commission data

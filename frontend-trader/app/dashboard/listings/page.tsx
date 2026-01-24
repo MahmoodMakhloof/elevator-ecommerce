@@ -23,7 +23,7 @@ import { toast } from "react-hot-toast";
 import { useI18n } from "@/lib/i18n";
 
 export default function ListingsPage() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const [listings, setListings] = useState<SupplierListing[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
@@ -48,12 +48,38 @@ export default function ListingsPage() {
     }
   };
 
+  const getLocalizedName = (item: any) => {
+    if (locale === 'ar' && item.nameAr) {
+      return item.nameAr;
+    }
+    return item.name;
+  };
+
+  const getLocalizedDescription = (item: any) => {
+    if (locale === 'ar' && item.descriptionAr) {
+      return item.descriptionAr;
+    }
+    return item.description;
+  };
+
+  const getLocalizedCategoryName = (category: any) => {
+    if (locale === 'ar' && category.nameAr) {
+      return category.nameAr;
+    }
+    return category.name;
+  };
+
   const filteredListings = listings.filter((listing) => {
     if (!search) return true;
     const searchLower = search.toLowerCase();
+    const itemName = getLocalizedName(listing.item).toLowerCase();
+    const itemBrand = listing.item.brand?.toLowerCase() || '';
+    const itemDescription = getLocalizedDescription(listing.item)?.toLowerCase() || '';
+    
     return (
-      listing.item.name.toLowerCase().includes(searchLower) ||
-      listing.item.brand?.toLowerCase().includes(searchLower)
+      itemName.includes(searchLower) ||
+      itemBrand.includes(searchLower) ||
+      itemDescription.includes(searchLower)
     );
   });
 

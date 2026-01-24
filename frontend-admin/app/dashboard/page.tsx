@@ -10,6 +10,7 @@ import {
   Loader2,
   TrendingUp,
   FolderTree,
+  Target,
 } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "react-hot-toast";
@@ -22,6 +23,15 @@ type AdminStats = {
   items: number;
   listings: number;
   orders: number;
+  paidOrders: number;
+  deliveredOrders: number;
+  projectOrders: number;
+  totalRevenue: number;
+  commission: {
+    total: number;
+    paid: number;
+    pending: number;
+  };
 };
 
 export default function AdminDashboardPage() {
@@ -99,7 +109,7 @@ export default function AdminDashboardPage() {
 
         <Card className="border-2 hover:border-primary/50 transition-all duration-300 shadow-md hover:shadow-xl hover:scale-[1.02]">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Total Traders</CardTitle>
+            <CardTitle className="text-sm font-medium">Active Traders</CardTitle>
             <div className="p-2 rounded-lg bg-green-500/10">
               <Users className="h-5 w-5 text-green-600" />
             </div>
@@ -125,25 +135,8 @@ export default function AdminDashboardPage() {
             <div className="text-3xl font-bold text-purple-600">
               {stats?.items || 0}
             </div>
-            <p className="text-xs text-muted-foreground mt-1">Active items</p>
-          </CardContent>
-        </Card>
-
-        <Card className="border-2 hover:border-primary/50 transition-all duration-300 shadow-md hover:shadow-xl hover:scale-[1.02]">
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">
-              Supplier Listings
-            </CardTitle>
-            <div className="p-2 rounded-lg bg-orange-500/10">
-              <ShoppingBag className="h-5 w-5 text-orange-600" />
-            </div>
-          </CardHeader>
-          <CardContent>
-            <div className="text-3xl font-bold text-orange-600">
-              {stats?.listings || 0}
-            </div>
             <p className="text-xs text-muted-foreground mt-1">
-              Active listings
+              {stats?.listings || 0} active listings
             </p>
           </CardContent>
         </Card>
@@ -159,9 +152,84 @@ export default function AdminDashboardPage() {
             <div className="text-3xl font-bold text-rose-600">
               {stats?.orders || 0}
             </div>
-            <p className="text-xs text-muted-foreground mt-1">
-              All platform orders
+            <p className="text-xs text-green-600 font-medium mt-1">
+              {stats?.paidOrders || 0} paid · {stats?.deliveredOrders || 0} delivered
             </p>
+          </CardContent>
+        </Card>
+
+        <Card className="border-2 hover:border-primary/50 transition-all duration-300 shadow-md hover:shadow-xl hover:scale-[1.02]">
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">Project Orders</CardTitle>
+            <div className="p-2 rounded-lg bg-indigo-500/10">
+              <FolderTree className="h-5 w-5 text-indigo-600" />
+            </div>
+          </CardHeader>
+          <CardContent>
+            <div className="text-3xl font-bold text-indigo-600">
+              {stats?.projectOrders || 0}
+            </div>
+            <p className="text-xs text-muted-foreground mt-1">
+              RFQ/BOM orders
+            </p>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Revenue & Commission Cards */}
+      <div className="grid gap-6 md:grid-cols-2">
+        <Card className="border-2 shadow-lg bg-gradient-to-br from-green-50 to-emerald-50 dark:from-green-950/30 dark:to-emerald-900/20">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <TrendingUp className="h-5 w-5 text-green-600" />
+              Total Revenue
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="text-4xl font-bold text-green-600">
+              {new Intl.NumberFormat("ar-EG", {
+                style: "currency",
+                currency: "EGP",
+                maximumFractionDigits: 0,
+              }).format(stats?.totalRevenue || 0)}
+            </div>
+            <p className="text-sm text-muted-foreground mt-2">
+              From {stats?.paidOrders || 0} paid orders
+            </p>
+          </CardContent>
+        </Card>
+
+        <Card className="border-2 shadow-lg bg-gradient-to-br from-purple-50 to-pink-50 dark:from-purple-950/30 dark:to-pink-900/20">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Target className="h-5 w-5 text-purple-600" />
+              Platform Commission
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="text-4xl font-bold text-purple-600">
+              {new Intl.NumberFormat("ar-EG", {
+                style: "currency",
+                currency: "EGP",
+                maximumFractionDigits: 0,
+              }).format(stats?.commission.total || 0)}
+            </div>
+            <div className="flex gap-4 mt-2 text-sm">
+              <p className="text-green-600 font-medium">
+                Paid: {new Intl.NumberFormat("ar-EG", {
+                  style: "currency",
+                  currency: "EGP",
+                  maximumFractionDigits: 0,
+                }).format(stats?.commission.paid || 0)}
+              </p>
+              <p className="text-orange-600 font-medium">
+                Pending: {new Intl.NumberFormat("ar-EG", {
+                  style: "currency",
+                  currency: "EGP",
+                  maximumFractionDigits: 0,
+                }).format(stats?.commission.pending || 0)}
+              </p>
+            </div>
           </CardContent>
         </Card>
       </div>
