@@ -4,16 +4,19 @@ import Link from "next/link";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Package, CheckCircle, ArrowRight } from "lucide-react";
+import { useI18n } from "@/lib/i18n";
 
 export default function PendingAssignmentsPage() {
+  const { t } = useI18n();
+  
   return (
     <div className="space-y-6">
       <div>
         <h1 className="text-3xl md:text-4xl font-bold tracking-tight bg-gradient-to-r from-foreground to-foreground/70 bg-clip-text text-transparent">
-          Order Assignments
+          {t.nav.pendingAssignments}
         </h1>
         <p className="text-muted-foreground text-base md:text-lg mt-2">
-          View your assigned orders
+          {t.dashboard.viewPendingAssignments}
         </p>
       </div>
 
@@ -22,17 +25,17 @@ export default function PendingAssignmentsPage() {
           <div className="bg-green-100 dark:bg-green-900/20 rounded-full p-4 mb-6">
             <CheckCircle className="h-12 w-12 text-green-600 dark:text-green-400" />
           </div>
-          <h2 className="text-2xl font-bold mb-3">Automatic Assignment Enabled</h2>
+          <h2 className="text-2xl font-bold mb-3">{t.orders.status.confirmed}</h2>
           <p className="text-center text-muted-foreground max-w-2xl mb-2">
-            Orders are now automatically assigned and accepted when stock is available in your listings.
+            {t.orders.noOrdersDescription}
           </p>
           <p className="text-center text-muted-foreground max-w-2xl mb-8">
-            You no longer need to manually accept or reject orders. All assigned orders appear in your Accepted SubOrders section.
+            {t.orders.allOrders}
           </p>
           <Button asChild size="lg" className="gap-2">
             <Link href="/dashboard/supplier-orders/accepted">
               <Package className="h-5 w-5" />
-              View Accepted SubOrders
+              {t.nav.subOrders}
               <ArrowRight className="h-5 w-5" />
             </Link>
           </Button>

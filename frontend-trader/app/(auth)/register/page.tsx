@@ -18,6 +18,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { useAuthStore } from "@/lib/store/auth.store";
+import { useI18n } from "@/lib/i18n";
 import { ButtonLoading } from "@/components/ui/loading";
 import { toast } from "react-hot-toast";
 
@@ -40,6 +41,7 @@ type RegisterTraderFormData = z.infer<typeof registerTraderSchema>;
 export default function RegisterPage() {
   const router = useRouter();
   const { registerTrader, isLoading } = useAuthStore();
+  const { t } = useI18n();
   const [error, setError] = useState<string | null>(null);
 
   const {
@@ -54,15 +56,15 @@ export default function RegisterPage() {
     setError(null);
     try {
       await registerTrader(data);
-      toast.success("Registration successful! Welcome to the trader dashboard.");
+      toast.success(t.auth.register.registerSuccess);
       router.push("/dashboard");
       router.refresh();
     } catch (err) {
       const message =
         typeof err === "object" && err && "response" in err
           ? (err as { response?: { data?: { message?: string } } }).response
-              ?.data?.message ?? "Registration failed. Please try again."
-          : "Registration failed. Please try again.";
+              ?.data?.message ?? t.auth.register.registerError
+          : t.auth.register.registerError;
       toast.error(message);
       setError(message);
     }
@@ -73,10 +75,10 @@ export default function RegisterPage() {
       <Card className="w-full max-w-3xl shadow-xl border-2">
         <CardHeader className="space-y-2 pb-4 border-b">
           <CardTitle className="text-2xl md:text-3xl font-bold bg-gradient-to-r from-foreground to-foreground/70 bg-clip-text text-transparent">
-            Register as Trader
+            {t.auth.register.title}
           </CardTitle>
           <CardDescription className="text-base">
-            Create a trader account to start selling your products
+            {t.auth.register.subtitle}
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -89,11 +91,11 @@ export default function RegisterPage() {
 
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
               <div className="space-y-2">
-                <Label htmlFor="name">Full Name</Label>
+                <Label htmlFor="name">{t.auth.register.name}</Label>
                 <Input
                   id="name"
                   type="text"
-                  placeholder="John Doe"
+                  placeholder={t.auth.register.namePlaceholder}
                   {...register("name")}
                 />
                 {errors.name && (
@@ -104,11 +106,11 @@ export default function RegisterPage() {
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="email">Email</Label>
+                <Label htmlFor="email">{t.auth.register.email}</Label>
                 <Input
                   id="email"
                   type="email"
-                  placeholder="you@example.com"
+                  placeholder={t.auth.register.emailPlaceholder}
                   {...register("email")}
                 />
                 {errors.email && (
@@ -121,11 +123,11 @@ export default function RegisterPage() {
 
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
               <div className="space-y-2">
-                <Label htmlFor="phone">Phone Number</Label>
+                <Label htmlFor="phone">{t.auth.register.phone}</Label>
                 <Input
                   id="phone"
                   type="tel"
-                  placeholder="+201234567890"
+                  placeholder={t.auth.register.phonePlaceholder}
                   {...register("phone")}
                 />
                 {errors.phone && (
@@ -136,11 +138,11 @@ export default function RegisterPage() {
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="password">Password</Label>
+                <Label htmlFor="password">{t.auth.register.password}</Label>
                 <Input
                   id="password"
                   type="password"
-                  placeholder="••••••••"
+                  placeholder={t.auth.register.passwordPlaceholder}
                   {...register("password")}
                 />
                 {errors.password && (
@@ -152,11 +154,11 @@ export default function RegisterPage() {
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="companyName">Company Name *</Label>
+              <Label htmlFor="companyName">{t.auth.register.companyName} *</Label>
               <Input
                 id="companyName"
                 type="text"
-                placeholder="Your Company Name"
+                placeholder={t.auth.register.companyNamePlaceholder}
                 {...register("companyName")}
               />
               {errors.companyName && (
@@ -167,31 +169,31 @@ export default function RegisterPage() {
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="description">Description</Label>
+              <Label htmlFor="description">{t.auth.register.description}</Label>
               <Textarea
                 id="description"
-                placeholder="Tell us about your business..."
+                placeholder={t.auth.register.descriptionPlaceholder}
                 {...register("description")}
               />
             </div>
 
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
               <div className="space-y-2">
-                <Label htmlFor="commercialRecord">Commercial Record</Label>
+                <Label htmlFor="commercialRecord">{t.auth.register.commercialRecord}</Label>
                 <Input
                   id="commercialRecord"
                   type="text"
-                  placeholder="CR123456"
+                  placeholder={t.auth.register.commercialRecordPlaceholder}
                   {...register("commercialRecord")}
                 />
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="taxId">Tax ID</Label>
+                <Label htmlFor="taxId">{t.auth.register.taxId}</Label>
                 <Input
                   id="taxId"
                   type="text"
-                  placeholder="123456789"
+                  placeholder={t.auth.register.taxIdPlaceholder}
                   {...register("taxId")}
                 />
               </div>
@@ -199,31 +201,31 @@ export default function RegisterPage() {
 
             <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
               <div className="space-y-2">
-                <Label htmlFor="address">Address</Label>
+                <Label htmlFor="address">{t.auth.register.address}</Label>
                 <Input
                   id="address"
                   type="text"
-                  placeholder="Street address"
+                  placeholder={t.auth.register.addressPlaceholder}
                   {...register("address")}
                 />
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="city">City</Label>
+                <Label htmlFor="city">{t.auth.register.city}</Label>
                 <Input
                   id="city"
                   type="text"
-                  placeholder="Cairo"
+                  placeholder={t.auth.register.cityPlaceholder}
                   {...register("city")}
                 />
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="governorate">Governorate</Label>
+                <Label htmlFor="governorate">{t.auth.register.governorate}</Label>
                 <Input
                   id="governorate"
                   type="text"
-                  placeholder="Cairo"
+                  placeholder={t.auth.register.governoratePlaceholder}
                   {...register("governorate")}
                 />
               </div>
@@ -235,19 +237,19 @@ export default function RegisterPage() {
               disabled={isLoading}
               size="lg"
             >
-              {isLoading ? <ButtonLoading /> : "Register as Trader"}
+              {isLoading ? <ButtonLoading /> : t.auth.register.registerBtn}
             </Button>
           </form>
 
           <div className="mt-6 pt-6 border-t text-center text-sm">
             <span className="text-muted-foreground">
-              Already have an account?{" "}
+              {t.auth.register.haveAccount}{" "}
             </span>
             <Link
               href="/login"
               className="text-primary font-semibold hover:underline transition-colors"
             >
-              Login
+              {t.auth.register.loginLink}
             </Link>
           </div>
         </CardContent>

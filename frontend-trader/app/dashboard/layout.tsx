@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import Link from "next/link";
 import { useAuthStore } from "@/lib/store/auth.store";
+import { useI18n } from "@/lib/i18n";
 import {
   LayoutDashboard,
   Package,
@@ -11,67 +12,18 @@ import {
   LogOut,
   Menu,
   X,
-  BarChart3,
+  TrendingUp,
   MessageSquare,
   RotateCcw,
-  DollarSign,
   Wallet,
   FolderKanban,
+  ClipboardList,
+  ShoppingBag,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { LanguageSwitcher } from "@/components/layout/LanguageSwitcher";
 import { cn } from "@/lib/utils";
-import { useState } from "react";
-
-const navigation = [
-  {
-    name: "Dashboard",
-    href: "/dashboard",
-    icon: LayoutDashboard,
-    key: "overview",
-  },
-  {
-    name: "Projects",
-    href: "/dashboard/projects",
-    icon: FolderKanban,
-    key: "projects",
-  },
-  {
-    name: "Accepted SubOrders",
-    href: "/dashboard/supplier-orders/accepted",
-    icon: Package,
-    key: "accepted-suborders",
-  },
-  {
-    name: "Returns",
-    href: "/dashboard/returns",
-    icon: RotateCcw,
-    key: "returns",
-  },
-  {
-    name: "Listings",
-    href: "/dashboard/listings",
-    icon: Package,
-    key: "listings",
-  },
-  {
-    name: "Balance",
-    href: "/dashboard/balance",
-    icon: DollarSign,
-    key: "balance",
-  },
-  {
-    name: "Support",
-    href: "/dashboard/support",
-    icon: MessageSquare,
-    key: "support",
-  },
-  {
-    name: "Settings",
-    href: "/dashboard/settings",
-    icon: Settings,
-    key: "settings",
-  },
-];
+import { toast } from "react-hot-toast";
 
 export default function DashboardLayout({
   children,
@@ -81,7 +33,66 @@ export default function DashboardLayout({
   const router = useRouter();
   const pathname = usePathname();
   const { isAuthenticated, isTrader, logout, user } = useAuthStore();
+  const { t } = useI18n();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  const navigation = [
+    {
+      name: t.nav.dashboard,
+      href: "/dashboard",
+      icon: LayoutDashboard,
+      key: "dashboard",
+    },
+   
+    {
+      name: t.nav.listings,
+      href: "/dashboard/listings",
+      icon: Package,
+      key: "listings",
+    },
+    {
+      name: t.nav.projects,
+      href: "/dashboard/projects",
+      icon: FolderKanban,
+      key: "projects",
+    },
+    {
+      name: t.nav.pendingAssignments,
+      href: "/dashboard/pending-assignments",
+      icon: ClipboardList,
+      key: "pending-assignments",
+    },
+    {
+      name: t.nav.orders,
+      href: "/dashboard/sub-orders",
+      icon: ShoppingBag,
+      key: "orders",
+    },
+    {
+      name: t.nav.balance,
+      href: "/dashboard/balance",
+      icon: Wallet,
+      key: "balance",
+    },
+    {
+      name: t.nav.returns,
+      href: "/dashboard/returns",
+      icon: RotateCcw,
+      key: "returns",
+    },
+    {
+      name: t.nav.support,
+      href: "/dashboard/support",
+      icon: MessageSquare,
+      key: "support",
+    },
+    {
+      name: t.nav.settings,
+      href: "/dashboard/settings",
+      icon: Settings,
+      key: "settings",
+    },
+  ];
 
   useEffect(() => {
     if (!isAuthenticated || !isTrader()) {
@@ -95,28 +106,32 @@ export default function DashboardLayout({
 
   const handleLogout = () => {
     logout();
+    toast.success(t.nav.logout);
     router.push("/login");
   };
 
   return (
     <div className="flex min-h-screen bg-gradient-to-br from-background via-background to-muted/20">
-      {/* Sidebar */}
+      {/* Desktop Sidebar */}
       <aside className="hidden w-72 border-r bg-gradient-to-b from-background to-muted/30 backdrop-blur-sm shadow-lg md:block">
         <div className="flex h-full flex-col">
+          {/* Logo Section */}
           <div className="flex h-20 items-center border-b bg-background/80 backdrop-blur-sm px-6 shadow-sm">
             <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10">
-                <Package className="h-6 w-6 text-primary" />
+              <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-gradient-to-br from-primary to-primary/70 shadow-md">
+                <Package className="h-6 w-6 text-primary-foreground" />
               </div>
               <div>
-                <h2 className="text-lg font-bold">Trader Dashboard</h2>
+                <h2 className="text-lg font-bold">ElevateX</h2>
                 <p className="text-xs text-muted-foreground">
-                  Manage your business
+                  {t.nav.dashboard}
                 </p>
               </div>
             </div>
           </div>
-          <nav className="flex-1 space-y-2 p-4">
+
+          {/* Navigation */}
+          <nav className="flex-1 space-y-1 p-4 overflow-y-auto">
             {navigation.map((item) => {
               const Icon = item.icon;
               const isActive =
@@ -132,51 +147,67 @@ export default function DashboardLayout({
                       : "text-muted-foreground hover:bg-muted/80 hover:text-foreground hover:shadow-sm"
                   )}
                 >
-                  <Icon className="h-5 w-5" />
+                  <Icon className="h-5 w-5 flex-shrink-0" />
                   <span>{item.name}</span>
                 </Link>
               );
             })}
           </nav>
+
+          {/* User Section */}
           <div className="border-t bg-background/80 backdrop-blur-sm p-4">
-            <div className="mb-3 px-4 py-2 text-sm">
-              <p className="font-medium">{user?.name}</p>
-              <p className="text-xs text-muted-foreground">{user?.email}</p>
+            <div className="mb-3 px-4 py-2 text-sm rounded-lg bg-muted/50">
+              <p className="font-medium truncate">{user?.name}</p>
+              <p className="text-xs text-muted-foreground truncate">{user?.email}</p>
             </div>
-            <Button
-              variant="ghost"
-              className="w-full justify-start hover:bg-destructive/10 hover:text-destructive"
-              onClick={handleLogout}
-            >
-              <LogOut className="mr-2 h-4 w-4" />
-              Logout
-            </Button>
+            <div className="flex gap-2">
+              <LanguageSwitcher />
+              <Button
+                variant="ghost"
+                className="flex-1 justify-start hover:bg-destructive/10 hover:text-destructive"
+                onClick={handleLogout}
+              >
+                <LogOut className="mr-2 h-4 w-4" />
+                {t.nav.logout}
+              </Button>
+            </div>
           </div>
         </div>
       </aside>
 
       {/* Mobile Header */}
-      <div className="md:hidden fixed top-0 left-0 right-0 z-50 border-b bg-background/80 backdrop-blur-sm">
+      <div className="md:hidden fixed top-0 left-0 right-0 z-50 border-b bg-background/95 backdrop-blur-sm shadow-sm">
         <div className="flex h-16 items-center justify-between px-4">
           <div className="flex items-center gap-3">
-            <Package className="h-6 w-6 text-primary" />
-            <h2 className="text-lg font-bold">Trader Dashboard</h2>
+            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-gradient-to-br from-primary to-primary/70">
+              <Package className="h-5 w-5 text-primary-foreground" />
+            </div>
+            <h2 className="text-lg font-bold">ElevateX</h2>
           </div>
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-          >
-            {mobileMenuOpen ? (
-              <X className="h-5 w-5" />
-            ) : (
-              <Menu className="h-5 w-5" />
-            )}
-          </Button>
+          <div className="flex items-center gap-2">
+            <LanguageSwitcher />
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+            >
+              {mobileMenuOpen ? (
+                <X className="h-5 w-5" />
+              ) : (
+                <Menu className="h-5 w-5" />
+              )}
+            </Button>
+          </div>
         </div>
+
+        {/* Mobile Menu */}
         {mobileMenuOpen && (
-          <div className="border-t bg-background p-4">
-            <nav className="space-y-2">
+          <div className="border-t bg-background/95 backdrop-blur-sm p-4 max-h-[calc(100vh-4rem)] overflow-y-auto">
+            <div className="mb-4 p-3 rounded-lg bg-muted/50">
+              <p className="font-medium text-sm">{user?.name}</p>
+              <p className="text-xs text-muted-foreground">{user?.email}</p>
+            </div>
+            <nav className="space-y-1">
               {navigation.map((item) => {
                 const Icon = item.icon;
                 const isActive =
@@ -190,7 +221,7 @@ export default function DashboardLayout({
                     className={cn(
                       "flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium transition-all duration-200",
                       isActive
-                        ? "bg-primary text-primary-foreground"
+                        ? "bg-primary text-primary-foreground shadow-md"
                         : "text-muted-foreground hover:bg-muted"
                     )}
                   >
@@ -201,18 +232,18 @@ export default function DashboardLayout({
               })}
               <Button
                 variant="ghost"
-                className="w-full justify-start hover:bg-destructive/10 hover:text-destructive"
+                className="w-full justify-start hover:bg-destructive/10 hover:text-destructive mt-2"
                 onClick={handleLogout}
               >
                 <LogOut className="mr-2 h-4 w-4" />
-                Logout
+                {t.nav.logout}
               </Button>
             </nav>
           </div>
         )}
       </div>
 
-      {/* Main content */}
+      {/* Main Content */}
       <div className="flex flex-1 flex-col md:ml-0">
         <main className="flex-1 p-4 md:p-8 mt-16 md:mt-0">{children}</main>
       </div>

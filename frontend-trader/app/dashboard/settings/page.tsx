@@ -17,6 +17,7 @@ import { Loader2, Save, Lock, User, Upload, X } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import Image from "next/image";
+import { useI18n } from "@/lib/i18n";
 
 const traderProfileSchema = z.object({
   companyName: z.string().min(2, "Company name must be at least 2 characters"),
@@ -50,6 +51,7 @@ type UserProfileFormData = z.infer<typeof userProfileSchema>;
 type PasswordFormData = z.infer<typeof passwordSchema>;
 
 export default function SettingsPage() {
+  const { t } = useI18n();
   const { user, checkAuth } = useAuthStore();
   const [loading, setLoading] = useState(true);
   const [trader, setTrader] = useState<any>(null);
@@ -121,7 +123,7 @@ export default function SettingsPage() {
       await loadSections();
     } catch (error) {
       console.error("Error loading data:", error);
-      toast.error("Failed to load settings");
+      toast.error(t.common.error);
     } finally {
       setLoading(false);
     }
@@ -148,7 +150,7 @@ export default function SettingsPage() {
           const uploadResult = await apiClient.uploadImage(logoFile);
           logoUrl = uploadResult?.url || uploadResult;
         } catch (uploadError) {
-          toast.error("Failed to upload logo");
+          toast.error(t.common.error);
           setUploadingLogo(false);
           setSavingProfile(false);
           return;
@@ -161,7 +163,7 @@ export default function SettingsPage() {
         ...data,
         logo: logoUrl || undefined,
       });
-      toast.success("Trader profile updated successfully");
+      toast.success(t.settings.companyUpdated);
       setLogoFile(null);
       loadData();
     } catch (error: any) {
@@ -177,12 +179,12 @@ export default function SettingsPage() {
     if (file) {
       // Validate file type
       if (!file.type.startsWith("image/")) {
-        toast.error("Please select an image file");
+        toast.error(t.common.error);
         return;
       }
       // Validate file size (max 5MB)
       if (file.size > 5 * 1024 * 1024) {
-        toast.error("Image size should be less than 5MB");
+        toast.error(t.common.error);
         return;
       }
       setLogoFile(file);
@@ -199,7 +201,7 @@ export default function SettingsPage() {
     setSavingUser(true);
     try {
       await apiClient.updateUserProfile(data);
-      toast.success("User profile updated successfully");
+      toast.success(t.settings.profileUpdated);
       await checkAuth();
       loadData();
     } catch (error: any) {
@@ -217,7 +219,7 @@ export default function SettingsPage() {
         currentPassword: data.currentPassword,
         newPassword: data.newPassword,
       });
-      toast.success("Password changed successfully");
+      toast.success(t.settings.passwordChanged);
       passwordForm.reset();
     } catch (error: any) {
       const message = error.response?.data?.message || error.message || "Failed to change password";
@@ -239,24 +241,24 @@ export default function SettingsPage() {
     <div className="space-y-6">
       <div>
         <h1 className="text-3xl font-bold tracking-tight bg-gradient-to-r from-foreground to-foreground/70 bg-clip-text text-transparent">
-          Settings
+          {t.settings.title}
         </h1>
-        <p className="text-muted-foreground mt-2">Manage your account and trader profile</p>
+        <p className="text-muted-foreground mt-2">{t.settings.profile}</p>
       </div>
 
       <Tabs defaultValue="trader" className="space-y-6">
         <TabsList className="grid w-full grid-cols-3">
           <TabsTrigger value="trader">
             <User className="mr-2 h-4 w-4" />
-            Trader Profile
+            {t.settings.company}
           </TabsTrigger>
           <TabsTrigger value="account">
             <User className="mr-2 h-4 w-4" />
-            Account
+            {t.settings.profile}
           </TabsTrigger>
           <TabsTrigger value="password">
             <Lock className="mr-2 h-4 w-4" />
-            Password
+            {t.settings.security}
           </TabsTrigger>
         </TabsList>
 
@@ -264,14 +266,14 @@ export default function SettingsPage() {
         <TabsContent value="trader">
           <Card className="border-2 shadow-lg">
             <CardHeader>
-              <CardTitle>Trader Profile</CardTitle>
-              <CardDescription>Update your company information</CardDescription>
+              <CardTitle>{t.settings.company}</CardTitle>
+              <CardDescription>{t.settings.companyDescription}</CardDescription>
             </CardHeader>
             <CardContent>
               <form onSubmit={traderForm.handleSubmit(onTraderProfileSubmit)} className="space-y-6">
                 {/* Logo Upload */}
                 <div className="space-y-2">
-                  <Label>Company Logo</Label>
+                  <Label>{t.settings.companyLogo}</Label>
                   <div className="flex items-center gap-4">
                     {logoPreview ? (
                       <div className="relative">
@@ -324,7 +326,7 @@ export default function SettingsPage() {
                         disabled={uploadingLogo}
                       />
                       <p className="text-xs text-muted-foreground mt-1">
-                        Recommended: Square image, max 5MB (JPG, PNG)
+                        {t.settings.uploadLogo}
                       </p>
                     </div>
                   </div>
@@ -332,7 +334,7 @@ export default function SettingsPage() {
 
                 <div className="grid gap-4 md:grid-cols-2">
                   <div className="space-y-2">
-                    <Label htmlFor="companyName">Company Name *</Label>
+                    <Label htmlFor="companyName">{t.settings.companyName} *</Label>
                     <Input
                       id="companyName"
                       {...traderForm.register("companyName")}
@@ -345,7 +347,7 @@ export default function SettingsPage() {
                   </div>
 
                   <div className="space-y-2">
-                    <Label htmlFor="phone">Phone *</Label>
+                    <Label htmlFor="phone">{t.settings.phone} *</Label>
                     <Input
                       id="phone"
                       type="tel"
@@ -361,7 +363,7 @@ export default function SettingsPage() {
 
                 <div className="grid gap-4 md:grid-cols-2">
                   <div className="space-y-2">
-                    <Label htmlFor="description">Description</Label>
+                    <Label htmlFor="description">{t.settings.companyDescription}</Label>
                     <Textarea
                       id="description"
                       className="min-h-[100px]"
@@ -370,7 +372,7 @@ export default function SettingsPage() {
                   </div>
 
                   <div className="space-y-2">
-                    <Label htmlFor="descriptionAr">Description (Arabic)</Label>
+                    <Label htmlFor="descriptionAr">{t.settings.companyDescription} (عربي)</Label>
                     <Textarea
                       id="descriptionAr"
                       className="min-h-[100px]"
@@ -381,7 +383,7 @@ export default function SettingsPage() {
 
                 <div className="grid gap-4 md:grid-cols-2">
                   <div className="space-y-2">
-                    <Label htmlFor="commercialRecord">Commercial Record</Label>
+                    <Label htmlFor="commercialRecord">{t.settings.commercialRecord}</Label>
                     <Input
                       id="commercialRecord"
                       {...traderForm.register("commercialRecord")}
@@ -389,7 +391,7 @@ export default function SettingsPage() {
                   </div>
 
                   <div className="space-y-2">
-                    <Label htmlFor="taxId">Tax ID</Label>
+                    <Label htmlFor="taxId">{t.settings.taxId}</Label>
                     <Input
                       id="taxId"
                       {...traderForm.register("taxId")}
@@ -399,7 +401,7 @@ export default function SettingsPage() {
 
                 <div className="grid gap-4 md:grid-cols-3">
                   <div className="space-y-2">
-                    <Label htmlFor="address">Address</Label>
+                    <Label htmlFor="address">{t.settings.address}</Label>
                     <Input
                       id="address"
                       {...traderForm.register("address")}
@@ -407,7 +409,7 @@ export default function SettingsPage() {
                   </div>
 
                   <div className="space-y-2">
-                    <Label htmlFor="city">City</Label>
+                    <Label htmlFor="city">{t.settings.city}</Label>
                     <Input
                       id="city"
                       {...traderForm.register("city")}
@@ -415,7 +417,7 @@ export default function SettingsPage() {
                   </div>
 
                   <div className="space-y-2">
-                    <Label htmlFor="governorate">Governorate</Label>
+                    <Label htmlFor="governorate">{t.settings.governorate}</Label>
                     <Input
                       id="governorate"
                       {...traderForm.register("governorate")}
@@ -424,16 +426,16 @@ export default function SettingsPage() {
                 </div>
 
                 <div className="space-y-2">
-                  <Label htmlFor="pickupSectionId">Pickup Location (Governorate)</Label>
+                  <Label htmlFor="pickupSectionId">{t.settings.governorate}</Label>
                   <Select
                     value={traderForm.watch("pickupSectionId") || "__none__"}
                     onValueChange={(value) => traderForm.setValue("pickupSectionId", value === "__none__" ? undefined : value)}
                   >
                     <SelectTrigger id="pickupSectionId">
-                      <SelectValue placeholder="Select pickup location" />
+                      <SelectValue placeholder={t.settings.governorate} />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="__none__">None (will use first service area)</SelectItem>
+                      <SelectItem value="__none__">{t.common.filter}</SelectItem>
                       {sections.map((section) => (
                         <SelectItem key={section.id} value={section.id}>
                           {section.nameAr || section.name}
@@ -442,7 +444,7 @@ export default function SettingsPage() {
                     </SelectContent>
                   </Select>
                   <p className="text-xs text-muted-foreground">
-                    Your primary warehouse/pickup location. Used for calculating shipping distances.
+                    {t.settings.governorate}
                   </p>
                 </div>
 
@@ -456,7 +458,7 @@ export default function SettingsPage() {
                   ) : (
                     <>
                       <Save className="mr-2 h-4 w-4" />
-                      Save Changes
+                      {t.common.save}
                     </>
                   )}
                 </Button>
@@ -469,14 +471,14 @@ export default function SettingsPage() {
         <TabsContent value="account">
           <Card className="border-2 shadow-lg">
             <CardHeader>
-              <CardTitle>Account Information</CardTitle>
-              <CardDescription>Update your personal information</CardDescription>
+              <CardTitle>{t.settings.profile}</CardTitle>
+              <CardDescription>{t.settings.profileUpdated}</CardDescription>
             </CardHeader>
             <CardContent>
               <form onSubmit={userForm.handleSubmit(onUserProfileSubmit)} className="space-y-6">
                 <div className="grid gap-4 md:grid-cols-2">
                   <div className="space-y-2">
-                    <Label htmlFor="name">Full Name *</Label>
+                    <Label htmlFor="name">{t.settings.name} *</Label>
                     <Input
                       id="name"
                       {...userForm.register("name")}
@@ -489,7 +491,7 @@ export default function SettingsPage() {
                   </div>
 
                   <div className="space-y-2">
-                    <Label htmlFor="email">Email *</Label>
+                    <Label htmlFor="email">{t.settings.email} *</Label>
                     <Input
                       id="email"
                       type="email"
@@ -513,7 +515,7 @@ export default function SettingsPage() {
                   ) : (
                     <>
                       <Save className="mr-2 h-4 w-4" />
-                      Save Changes
+                      {t.common.save}
                     </>
                   )}
                 </Button>
@@ -526,13 +528,13 @@ export default function SettingsPage() {
         <TabsContent value="password">
           <Card className="border-2 shadow-lg">
             <CardHeader>
-              <CardTitle>Change Password</CardTitle>
-              <CardDescription>Update your password to keep your account secure</CardDescription>
+              <CardTitle>{t.settings.changePassword}</CardTitle>
+              <CardDescription>{t.settings.security}</CardDescription>
             </CardHeader>
             <CardContent>
               <form onSubmit={passwordForm.handleSubmit(onPasswordSubmit)} className="space-y-6">
                 <div className="space-y-2">
-                  <Label htmlFor="currentPassword">Current Password *</Label>
+                  <Label htmlFor="currentPassword">{t.settings.currentPassword} *</Label>
                   <Input
                     id="currentPassword"
                     type="password"
@@ -547,7 +549,7 @@ export default function SettingsPage() {
 
                 <div className="grid gap-4 md:grid-cols-2">
                   <div className="space-y-2">
-                    <Label htmlFor="newPassword">New Password *</Label>
+                    <Label htmlFor="newPassword">{t.settings.newPassword} *</Label>
                     <Input
                       id="newPassword"
                       type="password"
@@ -561,7 +563,7 @@ export default function SettingsPage() {
                   </div>
 
                   <div className="space-y-2">
-                    <Label htmlFor="confirmPassword">Confirm New Password *</Label>
+                    <Label htmlFor="confirmPassword">{t.settings.confirmPassword} *</Label>
                     <Input
                       id="confirmPassword"
                       type="password"
@@ -585,7 +587,7 @@ export default function SettingsPage() {
                   ) : (
                     <>
                       <Lock className="mr-2 h-4 w-4" />
-                      Change Password
+                      {t.settings.changePassword}
                     </>
                   )}
                 </Button>

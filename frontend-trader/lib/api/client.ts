@@ -162,8 +162,9 @@ class ApiClient {
     return response.data;
   }
 
-  async getMyAnalytics() {
-    const response = await this.client.get("/traders/me/analytics");
+  async getMyAnalytics(days?: number) {
+    const params = days ? { days: days.toString() } : {};
+    const response = await this.client.get("/traders/me/analytics", { params });
     return response.data;
   }
 
@@ -543,11 +544,6 @@ class ApiClient {
       newDeliveryDate,
       notes,
     });
-    return response.data;
-  }
-
-  async getInvoiceHTML(invoiceId: string) {
-    const response = await this.client.get(`/invoices/${invoiceId}/html`);
     return response.data;
   }
 

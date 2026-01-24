@@ -17,6 +17,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { useAuthStore } from "@/lib/store/auth.store";
+import { useI18n } from "@/lib/i18n";
 import { ButtonLoading } from "@/components/ui/loading";
 import { toast } from "react-hot-toast";
 
@@ -30,6 +31,7 @@ type LoginFormData = z.infer<typeof loginSchema>;
 export default function LoginPage() {
   const router = useRouter();
   const { login, isLoading } = useAuthStore();
+  const { t } = useI18n();
   const [error, setError] = useState<string | null>(null);
 
   const {
@@ -51,18 +53,19 @@ export default function LoginPage() {
       const { user: loggedInUser } = useAuthStore.getState();
 
       if (loggedInUser?.role !== "TRADER") {
-        toast.error("Only traders can access this dashboard");
+        toast.error(t.auth.login.onlyTraders);
         useAuthStore.getState().logout();
         return;
       }
 
-      toast.success(`Welcome back, ${loggedInUser?.name || "User"}!`);
+      const welcomeMsg = t.auth.login.loginSuccess.replace('{name}', loggedInUser?.name || 'User');
+      toast.success(welcomeMsg);
 
       // Force a hard navigation to ensure fresh state
       window.location.href = "/dashboard";
     } catch (err: unknown) {
       const errorMessage =
-        err instanceof Error ? err.message : "Login failed. Please try again.";
+        err instanceof Error ? err.message : t.auth.login.loginError;
       toast.error(errorMessage);
       setError(errorMessage);
     }
@@ -73,10 +76,10 @@ export default function LoginPage() {
       <Card className="w-full max-w-md shadow-xl border-2">
         <CardHeader className="space-y-2 pb-4">
           <CardTitle className="text-2xl md:text-3xl font-bold bg-gradient-to-r from-foreground to-foreground/70 bg-clip-text text-transparent">
-            Trader Login
+            {t.auth.login.title}
           </CardTitle>
           <CardDescription className="text-base">
-            Enter your credentials to access your trader dashboard
+            {t.auth.login.subtitle}
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -88,11 +91,11 @@ export default function LoginPage() {
             )}
 
             <div className="space-y-2">
-              <Label htmlFor="email">Email</Label>
+              <Label htmlFor="email">{t.auth.login.email}</Label>
               <Input
                 id="email"
                 type="email"
-                placeholder="you@example.com"
+                placeholder={t.auth.login.emailPlaceholder}
                 {...register("email")}
               />
               {errors.email && (
@@ -103,11 +106,11 @@ export default function LoginPage() {
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="password">Password</Label>
+              <Label htmlFor="password">{t.auth.login.password}</Label>
               <Input
                 id="password"
                 type="password"
-                placeholder="••••••••"
+                placeholder={t.auth.login.passwordPlaceholder}
                 {...register("password")}
               />
               {errors.password && (
@@ -123,19 +126,19 @@ export default function LoginPage() {
               size="lg"
               disabled={isLoading}
             >
-              {isLoading ? <ButtonLoading /> : "Login"}
+              {isLoading ? <ButtonLoading /> : t.auth.login.loginBtn}
             </Button>
           </form>
 
           <div className="mt-6 text-center text-sm">
             <span className="text-muted-foreground">
-              Don't have an account?{" "}
+              {t.auth.login.noAccount}{" "}
             </span>
             <Link
               href="/register"
               className="text-primary hover:underline font-medium"
             >
-              Register as Trader
+              {t.auth.login.registerLink}
             </Link>
           </div>
         </CardContent>

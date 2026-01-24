@@ -28,6 +28,7 @@ import {
   History,
 } from "lucide-react";
 import Link from "next/link";
+import { useI18n } from "@/lib/i18n";
 
 interface Assignment {
   id: string;
@@ -53,6 +54,7 @@ const statusOptions = [
 ];
 
 export default function AssignmentHistoryPage() {
+  const { t } = useI18n();
   const [assignments, setAssignments] = useState<Assignment[]>([]);
   const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState("all");
@@ -70,7 +72,7 @@ export default function AssignmentHistoryPage() {
       setPagination((prev) => ({ ...prev, total: data.total || 0 }));
     } catch (error) {
       console.error("Error fetching assignment history:", error);
-      toast.error("Failed to load assignment history");
+      toast.error(t.common.error);
     } finally {
       setLoading(false);
     }
@@ -125,15 +127,15 @@ export default function AssignmentHistoryPage() {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-3xl font-bold tracking-tight">
-            Assignment History
+            {t.orders.orderHistory}
           </h1>
           <p className="text-muted-foreground mt-2">
-            View past order assignments and their outcomes
+            {t.orders.noOrdersDescription}
           </p>
         </div>
         <Select value={statusFilter} onValueChange={setStatusFilter}>
           <SelectTrigger className="w-[180px]">
-            <SelectValue placeholder="Filter by status" />
+            <SelectValue placeholder={t.common.filter} />
           </SelectTrigger>
           <SelectContent>
             {statusOptions.map((option) => (
@@ -150,10 +152,10 @@ export default function AssignmentHistoryPage() {
           <CardContent className="flex flex-col items-center justify-center py-12">
             <History className="h-12 w-12 text-muted-foreground mb-4" />
             <p className="text-lg font-medium text-muted-foreground">
-              No assignment history
+              {t.orders.noOrders}
             </p>
             <p className="text-sm text-muted-foreground mt-2">
-              Your past assignments will appear here
+              {t.orders.noOrdersDescription}
             </p>
           </CardContent>
         </Card>
@@ -174,10 +176,10 @@ export default function AssignmentHistoryPage() {
                       )}
                     </CardTitle>
                     <CardDescription>
-                      Order #{assignment.orderNumber} • Quantity:{" "}
+                      {t.orders.orderNumber} #{assignment.orderNumber} • {t.orders.quantity}:{" "}
                       {assignment.quantity}
                       {assignment.customerName &&
-                        ` • Customer: ${assignment.customerName}`}
+                        ` • ${t.orders.customerName}: ${assignment.customerName}`}
                     </CardDescription>
                   </div>
                   <div className="flex flex-col items-end gap-2">
@@ -216,7 +218,7 @@ export default function AssignmentHistoryPage() {
                     {assignment.status === "ACCEPTED" && (
                       <Link href={`/dashboard/orders/${assignment.orderId}`}>
                         <Button variant="ghost" size="sm" className="text-primary truncate">
-                          View Order
+                          {t.common.view}
                         </Button>
                       </Link>
                     )}
@@ -237,7 +239,7 @@ export default function AssignmentHistoryPage() {
             }
             disabled={pagination.page === 1}
           >
-            Previous
+            {t.common.previous}
           </Button>
           <Button
             variant="outline"
@@ -246,7 +248,7 @@ export default function AssignmentHistoryPage() {
             }
             disabled={pagination.page * 10 >= pagination.total}
           >
-            Next
+            {t.common.next}
           </Button>
         </div>
       )}

@@ -20,8 +20,10 @@ import {
 } from "lucide-react";
 import Image from "next/image";
 import { toast } from "react-hot-toast";
+import { useI18n } from "@/lib/i18n";
 
 export default function ListingsPage() {
+  const { t } = useI18n();
   const [listings, setListings] = useState<SupplierListing[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
@@ -40,7 +42,7 @@ export default function ListingsPage() {
       setListings(data || []);
     } catch (error: any) {
       console.error("Error loading listings:", error);
-      toast.error(error?.response?.data?.message || "Failed to load listings");
+      toast.error(error?.response?.data?.message || t.listings.noListings);
     } finally {
       setLoading(false);
     }
@@ -56,18 +58,18 @@ export default function ListingsPage() {
   });
 
   const handleDelete = async (id: string) => {
-    if (!confirm("Are you sure you want to delete this listing?")) {
+    if (!confirm(t.listings.confirmDelete)) {
       return;
     }
 
     setDeletingId(id);
     try {
       await apiClient.deleteListing(id);
-      toast.success("Listing deleted successfully");
+      toast.success(t.listings.listingDeleted);
       loadListings();
     } catch (error: any) {
       console.error("Error deleting listing:", error);
-      toast.error(error?.response?.data?.message || "Failed to delete listing");
+      toast.error(error?.response?.data?.message || t.common.error);
     } finally {
       setDeletingId(null);
     }
@@ -85,12 +87,10 @@ export default function ListingsPage() {
       a.click();
       window.URL.revokeObjectURL(url);
       document.body.removeChild(a);
-      toast.success("Listings exported successfully");
+      toast.success(t.analytics.exportData);
     } catch (error: any) {
       console.error("Error exporting listings:", error);
-      toast.error(
-        error?.response?.data?.message || "Failed to export listings"
-      );
+      toast.error(error?.response?.data?.message || t.common.error);
     } finally {
       setExporting(false);
     }
@@ -116,9 +116,7 @@ export default function ListingsPage() {
       loadListings();
     } catch (error: any) {
       console.error("Error importing listings:", error);
-      toast.error(
-        error?.response?.data?.message || "Failed to import listings"
-      );
+      toast.error(error?.response?.data?.message || t.common.error);
     } finally {
       setImporting(false);
       // Reset input
@@ -138,9 +136,9 @@ export default function ListingsPage() {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-3xl font-bold">My Listings</h1>
+          <h1 className="text-3xl font-bold">{t.listings.myListings}</h1>
           <p className="text-muted-foreground mt-1">
-            Manage your item listings with pricing and stock
+            {t.listings.noListingsDescription}
           </p>
         </div>
         <div className="flex gap-2">
@@ -150,7 +148,7 @@ export default function ListingsPage() {
             ) : (
               <Download className="h-4 w-4 mr-2" />
             )}
-            Export Excel
+            {t.analytics.exportExcel}
           </Button>
           <label className="cursor-pointer">
             <span className="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 border border-input bg-background shadow-sm hover:bg-accent hover:text-accent-foreground h-9 px-4 py-2">
@@ -172,7 +170,7 @@ export default function ListingsPage() {
           <Button asChild>
             <Link href="/dashboard/listings/new">
               <Plus className="h-4 w-4 mr-2" />
-              New Listing
+              {t.listings.addNew}
             </Link>
           </Button>
         </div>
@@ -184,7 +182,7 @@ export default function ListingsPage() {
           <div className="relative">
             <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
             <Input
-              placeholder="Search listings..."
+              placeholder={t.common.search}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               className="pl-10"
@@ -198,17 +196,17 @@ export default function ListingsPage() {
         <Card>
           <CardContent className="py-12 text-center">
             <Package className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
-            <h3 className="text-lg font-semibold mb-2">No listings found</h3>
+            <h3 className="text-lg font-semibold mb-2">{t.listings.noListings}</h3>
             <p className="text-muted-foreground mb-4">
               {search
-                ? "Try adjusting your search"
-                : "Get started by creating your first listing"}
+                ? t.common.search
+                : t.listings.noListingsDescription}
             </p>
             {!search && (
               <Button asChild>
                 <Link href="/dashboard/listings/new">
                   <Plus className="h-4 w-4 mr-2" />
-                  Create Listing
+                  {t.listings.createListing}
                 </Link>
               </Button>
             )}
@@ -271,17 +269,17 @@ export default function ListingsPage() {
 
                     <div className="grid grid-cols-2 md:grid-cols-3 gap-4 text-sm">
                       <div>
-                        <p className="text-muted-foreground">Supplier Price</p>
-                        <p className="font-semibold">{listing.supplierPrice} EGP</p>
+                        <p className="text-muted-foreground">{t.listings.price}</p>
+                        <p className="font-semibold">{listing.supplierPrice} {t.common.egp}</p>
                       </div>
                       <div>
-                        <p className="text-muted-foreground">Stock</p>
+                        <p className="text-muted-foreground">{t.listings.stock}</p>
                         <p className="font-semibold">{listing.stock}</p>
                       </div>
                       <div>
-                        <p className="text-muted-foreground">Lead Time</p>
+                        <p className="text-muted-foreground">{t.projects.deliveryTime}</p>
                         <p className="font-semibold">
-                          {listing.leadTimeDays} days
+                          {listing.leadTimeDays} {t.projects.days}
                         </p>
                       </div>
                     </div>
@@ -290,7 +288,7 @@ export default function ListingsPage() {
                       <Button variant="outline" size="sm" asChild>
                         <Link href={`/dashboard/listings/${listing.id}/edit`}>
                           <Edit className="h-4 w-4 mr-2" />
-                          Edit
+                          {t.common.edit}
                         </Link>
                       </Button>
                       <Button

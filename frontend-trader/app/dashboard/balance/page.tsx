@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Loader2, ArrowRight, DollarSign } from "lucide-react";
 import { toast } from "react-hot-toast";
+import { useI18n } from "@/lib/i18n";
 
 interface CommissionRecord {
   id: string;
@@ -46,6 +47,7 @@ interface CommissionSummary {
 }
 
 export default function BalancePage() {
+  const { t } = useI18n();
   const [commissionData, setCommissionData] = useState<CommissionSummary | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -60,7 +62,7 @@ export default function BalancePage() {
       setCommissionData(data);
     } catch (error: any) {
       console.error("Error loading commission data:", error);
-      toast.error(error?.response?.data?.message || "فشل تحميل البيانات");
+      toast.error(error?.response?.data?.message || t.common.error);
     } finally {
       setLoading(false);
     }
@@ -125,18 +127,13 @@ export default function BalancePage() {
   };
 
   const getStatusLabel = (status: string) => {
-    switch (status) {
-      case "ACCRUED":
-        return "مستحق";
-      case "INVOICED":
-        return "تم إصدار فاتورة";
-      case "PAID":
-        return "مدفوع";
-      case "WAIVED":
-        return "معفى";
-      default:
-        return status;
-    }
+    const statusMap: Record<string, string> = {
+      ACCRUED: t.balance.accruedCommission,
+      INVOICED: t.balance.invoicedCommission,
+      PAID: t.balance.paidCommission,
+      WAIVED: t.orders.status.cancelled,
+    };
+    return statusMap[status] || status;
   };
 
   if (loading) {
@@ -152,7 +149,7 @@ export default function BalancePage() {
       <div className="container mx-auto py-6">
         <Card>
           <CardContent className="pt-6">
-            <p className="text-center text-muted-foreground">لم يتم العثور على البيانات</p>
+            <p className="text-center text-muted-foreground">{t.common.error}</p>
           </CardContent>
         </Card>
       </div>
@@ -166,10 +163,10 @@ export default function BalancePage() {
           <Link href="/dashboard">
             <Button variant="ghost" size="sm" className="flex items-center gap-2">
               <ArrowRight className="h-4 w-4" />
-              رجوع
+              {t.common.back}
             </Button>
           </Link>
-          <h1 className="text-3xl font-bold">رصيد العمولات</h1>
+          <h1 className="text-3xl font-bold">{t.balance.title}</h1>
         </div>
       </div>
 
@@ -177,7 +174,7 @@ export default function BalancePage() {
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">مستحق</CardTitle>
+            <CardTitle className="text-sm font-medium">{t.balance.accruedCommission}</CardTitle>
             <DollarSign className="h-4 w-4 text-yellow-600" />
           </CardHeader>
           <CardContent>
@@ -185,14 +182,14 @@ export default function BalancePage() {
               {formatCurrency(commissionData.totalAccrued)}
             </div>
             <p className="text-xs text-muted-foreground">
-              {commissionData.countAccrued} سجل
+              {commissionData.countAccrued} {t.common.items}
             </p>
           </CardContent>
         </Card>
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">تم إصدار فاتورة</CardTitle>
+            <CardTitle className="text-sm font-medium">{t.balance.invoicedCommission}</CardTitle>
             <DollarSign className="h-4 w-4 text-blue-600" />
           </CardHeader>
           <CardContent>
@@ -200,14 +197,14 @@ export default function BalancePage() {
               {formatCurrency(commissionData.totalInvoiced)}
             </div>
             <p className="text-xs text-muted-foreground">
-              {commissionData.countInvoiced} سجل
+              {commissionData.countInvoiced} {t.common.items}
             </p>
           </CardContent>
         </Card>
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">مدفوع</CardTitle>
+            <CardTitle className="text-sm font-medium">{t.balance.paidCommission}</CardTitle>
             <DollarSign className="h-4 w-4 text-green-600" />
           </CardHeader>
           <CardContent>
@@ -215,14 +212,14 @@ export default function BalancePage() {
               {formatCurrency(commissionData.totalPaid)}
             </div>
             <p className="text-xs text-muted-foreground">
-              {commissionData.countPaid} سجل
+              {commissionData.countPaid} {t.common.items}
             </p>
           </CardContent>
         </Card>
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">معفى</CardTitle>
+            <CardTitle className="text-sm font-medium">{t.orders.status.cancelled}</CardTitle>
             <DollarSign className="h-4 w-4 text-gray-600" />
           </CardHeader>
           <CardContent>
@@ -230,7 +227,7 @@ export default function BalancePage() {
               {formatCurrency(commissionData.totalWaived)}
             </div>
             <p className="text-xs text-muted-foreground">
-              {commissionData.countWaived} سجل
+              {commissionData.countWaived} {t.common.items}
             </p>
           </CardContent>
         </Card>
@@ -239,26 +236,26 @@ export default function BalancePage() {
       {/* Commission Records */}
       <Card>
         <CardHeader>
-          <CardTitle>سجلات العمولات</CardTitle>
+          <CardTitle>{t.balance.title}</CardTitle>
         </CardHeader>
         <CardContent>
           <div className="overflow-x-auto">
             <table className="w-full border-collapse">
               <thead>
                 <tr className="border-b">
-                  <th className="text-right p-3 font-semibold">نوع الطلب</th>
-                  <th className="text-right p-3 font-semibold">رقم الطلب</th>
-                  <th className="text-right p-3 font-semibold">تاريخ التسليم</th>
-                  <th className="text-right p-3 font-semibold">مبلغ العمولة</th>
-                  <th className="text-right p-3 font-semibold">الحالة</th>
-                  <th className="text-right p-3 font-semibold">الإجراءات</th>
+                  <th className="text-right p-3 font-semibold">{t.orders.orderNumber}</th>
+                  <th className="text-right p-3 font-semibold">{t.orders.orderNumber}</th>
+                  <th className="text-right p-3 font-semibold">{t.common.date}</th>
+                  <th className="text-right p-3 font-semibold">{t.balance.commissionOwed}</th>
+                  <th className="text-right p-3 font-semibold">{t.common.status}</th>
+                  <th className="text-right p-3 font-semibold">{t.common.actions}</th>
                 </tr>
               </thead>
               <tbody>
                 {commissionData.records.length === 0 ? (
                   <tr>
                     <td colSpan={6} className="text-center p-8 text-muted-foreground">
-                      لا توجد سجلات عمولات
+                      {t.orders.noOrders}
                     </td>
                   </tr>
                 ) : (
@@ -285,14 +282,14 @@ export default function BalancePage() {
                         {record.subOrderId && (
                           <Link href={`/dashboard/sub-orders/${record.subOrderId}`}>
                             <Button variant="outline" size="sm">
-                              عرض SubOrder
+                              {t.common.view}
                             </Button>
                           </Link>
                         )}
                         {record.projectOrderId && (
                           <Link href={`/dashboard/project-orders/${record.projectOrderId}`}>
                             <Button variant="outline" size="sm">
-                              عرض ProjectOrder
+                              {t.common.view}
                             </Button>
                           </Link>
                         )}

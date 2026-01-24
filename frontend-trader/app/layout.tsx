@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { Toaster } from "react-hot-toast";
 import { AuthProvider } from "@/components/providers/auth-provider";
+import { I18nProvider } from "@/lib/i18n";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -15,8 +16,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Trader Dashboard - Elevator Ecommerce",
-  description: "Manage your products and orders",
+  title: "Trader Dashboard - ElevateX",
+  description: "Manage your products, orders, and grow your business",
 };
 
 export default function RootLayout({
@@ -25,14 +26,16 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
+    <html lang="ar" dir="rtl" suppressHydrationWarning>
       <body
         className={`${geistSans.variable} ${geistMono.variable} antialiased`}
       >
-        <AuthProvider>
-          {children}
-        </AuthProvider>
-        <Toaster position="top-right" />
+        <I18nProvider>
+          <AuthProvider>
+            {children}
+          </AuthProvider>
+          <Toaster position="top-center" />
+        </I18nProvider>
       </body>
     </html>
   );
