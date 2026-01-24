@@ -56,7 +56,7 @@ const statusColors: Record<string, string> = {
 };
 
 export default function AcceptedOrdersPage() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const [subOrders, setSubOrders] = useState<SubOrder[]>([]);
   const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState<string>("ALL");
@@ -151,11 +151,11 @@ export default function AcceptedOrdersPage() {
                     </p>
                     {subOrder.acceptedAt && (
                       <p className="text-xs text-muted-foreground mt-1">
-                        {t.orders.status.confirmed}: {new Date(subOrder.acceptedAt).toLocaleDateString()}
+                        {t.orders.status.confirmed}: {new Date(subOrder.acceptedAt).toLocaleDateString(locale === 'ar' ? 'ar-EG' : 'en-US')}
                       </p>
                     )}
                     <p className="text-xs text-muted-foreground mt-1">
-                      {t.projects.createdAt}: {new Date(subOrder.createdAt).toLocaleDateString()}
+                      {t.projects.createdAt}: {new Date(subOrder.createdAt).toLocaleDateString(locale === 'ar' ? 'ar-EG' : 'en-US')}
                     </p>
                   </div>
                   <Badge className={statusColors[subOrder.status] || "bg-gray-500"}>

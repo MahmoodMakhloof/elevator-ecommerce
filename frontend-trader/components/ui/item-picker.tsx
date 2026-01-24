@@ -4,6 +4,7 @@ import { Item } from "@/lib/types";
 import { Input } from "@/components/ui/input";
 import { Search, Check } from "lucide-react";
 import Image from "next/image";
+import { useI18n } from "@/lib/i18n";
 
 interface ItemPickerProps {
   items: Item[];
@@ -20,17 +21,41 @@ export function ItemPicker({
   disabled,
   placeholder = "Search items...",
 }: ItemPickerProps) {
+  const { locale } = useI18n();
   const [search, setSearch] = useState("");
   const [open, setOpen] = useState(false);
   const [hoverIndex, setHoverIndex] = useState(-1);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const listRef = useRef<HTMLDivElement | null>(null);
 
+  // Helper to get localized name
+  const getItemName = (item: Item) => {
+    return locale === 'ar' && item.nameAr ? item.nameAr : item.name;
+  };
+
+  // Helper to get localized brand
+  const getItemBrand = (item: Item) => {
+    return locale === 'ar' && item.brandAr ? item.brandAr : item.brand;
+  };
+
+  // Helper to get localized category name
+  const getCategoryName = (item: Item) => {
+    if (!item.category) return '';
+    return locale === 'ar' && item.category.nameAr ? item.category.nameAr : item.category.name;
+  };
+
   // Filter items by search (name, brand, category)
   const filtered = items.filter((item) => {
     if (!search) return true;
     const l = search.toLowerCase();
-    return [item.name, item.nameAr, item.brand, item.category?.name]
+    return [
+      item.name,
+      item.nameAr,
+      item.brand,
+      item.brandAr,
+      item.category?.name,
+      item.category?.nameAr
+    ]
       .filter(Boolean)
       .some((v) => (v as string).toLowerCase().includes(l));
   });
@@ -100,17 +125,17 @@ export function ItemPicker({
                     ? selectedItem.images[0]
                     : undefined) || "/placeholder.png"
                 }
-                alt={selectedItem.name}
+                alt={getItemName(selectedItem)}
                 fill
                 sizes="40px"
                 className="object-cover"
               />
             </div>
             <div className="flex flex-col">
-              <span className="font-medium">{selectedItem.name}</span>
+              <span className="font-medium">{getItemName(selectedItem)}</span>
               <span className="text-xs text-muted-foreground">
-                {selectedItem.category?.name}
-                {selectedItem.brand ? ` • ${selectedItem.brand}` : ""}
+                {getCategoryName(selectedItem)}
+                {getItemBrand(selectedItem) ? ` • ${getItemBrand(selectedItem)}` : ""}
               </span>
             </div>
           </div>
@@ -124,7 +149,7 @@ export function ItemPicker({
         >
           {filtered.length === 0 && (
             <div className="p-4 text-sm text-muted-foreground">
-              No items found.
+              {locale === 'ar' ? 'لا توجد منتجات.' : 'No items found.'}
             </div>
           )}
           {filtered.map((item, idx) => {
@@ -149,17 +174,17 @@ export function ItemPicker({
                 <div className="relative h-10 w-10 flex-shrink-0 overflow-hidden rounded">
                   <Image
                     src={imgSrc}
-                    alt={item.name}
+                    alt={getItemName(item)}
                     fill
                     sizes="40px"
                     className="object-cover"
                   />
                 </div>
                 <div className="flex flex-col flex-1">
-                  <span className="font-medium line-clamp-1">{item.name}</span>
+                  <span className="font-medium line-clamp-1">{getItemName(item)}</span>
                   <span className="text-xs text-muted-foreground line-clamp-1">
-                    {item.category?.name}
-                    {item.brand ? ` • ${item.brand}` : ""}
+                    {getCategoryName(item)}
+                    {getItemBrand(item) ? ` • ${getItemBrand(item)}` : ""}
                   </span>
                 </div>
                 {isSelected && <Check className="h-4 w-4 text-primary" />}

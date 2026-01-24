@@ -47,14 +47,14 @@ interface Assignment {
 }
 
 const statusOptions = [
-  { value: "all", label: "All" },
-  { value: "ACCEPTED", label: "Accepted" },
-  { value: "REJECTED", label: "Rejected" },
-  { value: "TIMEOUT", label: "Timeout" },
+  { value: "all", label: t.orders.all },
+  { value: "ACCEPTED", label: t.orders.status.accepted },
+  { value: "REJECTED", label: t.orders.status.rejected },
+  { value: "TIMEOUT", label: t.orders.status.timeout },
 ];
 
 export default function AssignmentHistoryPage() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const [assignments, setAssignments] = useState<Assignment[]>([]);
   const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState("all");
@@ -92,21 +92,21 @@ export default function AssignmentHistoryPage() {
             className="bg-green-600 flex items-center gap-1"
           >
             <CheckCircle className="h-3 w-3" />
-            Accepted
+            {t.orders.status.accepted}
           </Badge>
         );
       case "REJECTED":
         return (
           <Badge variant="destructive" className="flex items-center gap-1">
             <XCircle className="h-3 w-3" />
-            Rejected
+            {t.orders.status.rejected}
           </Badge>
         );
       case "TIMEOUT":
         return (
           <Badge variant="secondary" className="flex items-center gap-1">
             <Clock className="h-3 w-3" />
-            Timeout
+            {t.orders.status.timeout}
           </Badge>
         );
       default:
@@ -127,7 +127,7 @@ export default function AssignmentHistoryPage() {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-3xl font-bold tracking-tight">
-            {t.orders.orderHistory}
+            {t.orders.assignmentHistory}
           </h1>
           <p className="text-muted-foreground mt-2">
             {t.orders.noOrdersDescription}
@@ -152,7 +152,7 @@ export default function AssignmentHistoryPage() {
           <CardContent className="flex flex-col items-center justify-center py-12">
             <History className="h-12 w-12 text-muted-foreground mb-4" />
             <p className="text-lg font-medium text-muted-foreground">
-              {t.orders.noOrders}
+              {t.orders.noAssignmentsHistory}
             </p>
             <p className="text-sm text-muted-foreground mt-2">
               {t.orders.noOrdersDescription}
@@ -171,12 +171,12 @@ export default function AssignmentHistoryPage() {
                       {assignment.itemName}
                       {assignment.attemptOrder > 1 && (
                         <Badge variant="outline">
-                          Attempt #{assignment.attemptOrder}
+                          {t.orders.attempt} #{assignment.attemptOrder}
                         </Badge>
                       )}
                     </CardTitle>
                     <CardDescription>
-                      {t.orders.orderNumber} #{assignment.orderNumber} • {t.orders.quantity}:{" "}
+                      {t.orders.orderNumber} #{assignment.orderNumber} • {t.projects.quantity}:{" "}
                       {assignment.quantity}
                       {assignment.customerName &&
                         ` • ${t.orders.customerName}: ${assignment.customerName}`}
@@ -185,7 +185,7 @@ export default function AssignmentHistoryPage() {
                   <div className="flex flex-col items-end gap-2">
                     {getStatusBadge(assignment.status)}
                     <div className="text-xs text-muted-foreground">
-                      Score: {assignment.supplierScore.toFixed(1)}
+                      {t.orders.score}: {assignment.supplierScore.toFixed(1)}
                     </div>
                   </div>
                 </div>
@@ -193,26 +193,26 @@ export default function AssignmentHistoryPage() {
               <CardContent>
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-sm">
                   <div>
-                    <span className="text-muted-foreground">Assigned At:</span>
+                    <span className="text-muted-foreground">{t.orders.assignedAt}:</span>
                     <p className="font-medium">
-                      {new Date(assignment.assignedAt).toLocaleString()}
+                      {new Date(assignment.assignedAt).toLocaleString(locale === 'ar' ? 'ar-EG' : 'en-US')}
                     </p>
                   </div>
                   {assignment.respondedAt && (
                     <div>
                       <span className="text-muted-foreground">
-                        Responded At:
+                        {t.orders.respondedAt}:
                       </span>
                       <p className="font-medium">
-                        {new Date(assignment.respondedAt).toLocaleString()}
+                        {new Date(assignment.respondedAt).toLocaleString(locale === 'ar' ? 'ar-EG' : 'en-US')}
                       </p>
                     </div>
                   )}
                   <div className="flex items-center justify-between col-span-1 md:col-start-3">
                     <div>
-                      <span className="text-muted-foreground">Timeout Was:</span>
+                      <span className="text-muted-foreground">{t.orders.timeoutWas}:</span>
                       <p className="font-medium">
-                        {new Date(assignment.timeoutAt).toLocaleString()}
+                        {new Date(assignment.timeoutAt).toLocaleString(locale === 'ar' ? 'ar-EG' : 'en-US')}
                       </p>
                     </div>
                     {assignment.status === "ACCEPTED" && (

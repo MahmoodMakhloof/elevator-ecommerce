@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import Link from "next/link";
+import { useI18n } from "@/lib/i18n";
 
 const statusColors: Record<string, string> = {
   REQUESTED: "bg-orange-500",
@@ -32,23 +33,27 @@ const statusColors: Record<string, string> = {
   CANCELLED: "bg-gray-500",
 };
 
-const statusLabels: Record<string, string> = {
-  REQUESTED: "مطلوب",
-  UNDER_REVIEW: "قيد المراجعة",
-  APPROVED: "موافق عليه",
-  REJECTED: "مرفوض",
-  PROCESSING: "قيد المعالجة",
-  COMPLETED: "مكتمل",
-  CANCELLED: "ملغي",
-};
-
 export default function ReturnDetailsPage() {
   const params = useParams();
   const router = useRouter();
+  const { t, locale } = useI18n();
   const [returnRequest, setReturnRequest] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [updating, setUpdating] = useState(false);
   const [notes, setNotes] = useState("");
+
+  const getStatusLabel = (status: string) => {
+    const statusMap: Record<string, string> = {
+      'REQUESTED': t.returns.status.pending,
+      'UNDER_REVIEW': t.returns.status.pending,
+      'APPROVED': t.returns.status.approved,
+      'REJECTED': t.returns.status.rejected,
+      'PROCESSING': t.returns.status.received,
+      'COMPLETED': t.returns.status.refunded,
+      'CANCELLED': t.common.cancel,
+    };
+    return statusMap[status] || status;
+  };
 
   const fetchReturn = async () => {
     try {
@@ -58,7 +63,7 @@ export default function ReturnDetailsPage() {
       setNotes(data.notes || "");
     } catch (error) {
       console.error("Error fetching return:", error);
-      toast.error("فشل تحميل المرتجع");
+      toast.error(t.returns.loadError || t.common.error);
       router.push("/dashboard/returns");
     } finally {
       setLoading(false);
@@ -76,7 +81,7 @@ export default function ReturnDetailsPage() {
       returnRequest.status === "COMPLETED" ||
       returnRequest.status === "CANCELLED"
     ) {
-      toast.error("لا يمكن تحديث حالة المرتجع المكتمل أو الملغي");
+      toast.error(t.returns.cannotUpdate);
       return;
     }
 
@@ -86,11 +91,11 @@ export default function ReturnDetailsPage() {
         status,
         notes: notes || undefined,
       });
-      toast.success(`تم تحديث حالة المرتجع إلى ${statusLabels[status]}`);
+      toast.success(t.returns.statusUpdated.replace('{status}', getStatusLabel(status)));
       await fetchReturn();
     } catch (error: any) {
       console.error("Error updating return:", error);
-      toast.error(error?.response?.data?.message || "فشل تحديث حالة المرتجع");
+      toast.error(error?.response?.data?.message || t.returns.updateError);
     } finally {
       setUpdating(false);
     }
@@ -114,14 +119,14 @@ export default function ReturnDetailsPage() {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight">تفاصيل المرتجع</h1>
+          <h1 className="text-3xl font-bold tracking-tight">{t.returns.returnDetails}</h1>
           <div className="flex items-center gap-2 mt-2">
             <p className="text-muted-foreground">
               {returnRequest.returnNumber}
             </p>
             {returnRequest.returnGroupId && (
               <Badge variant="outline" className="text-xs">
-                جزء من طلب مقسّم
+                {t.returns.splitOrder}
               </Badge>
             )}
           </div>
@@ -129,7 +134,7 @@ export default function ReturnDetailsPage() {
         <Button variant="outline" asChild>
           <Link href="/dashboard/returns">
             <ArrowLeft className="mr-2 h-4 w-4" />
-            العودة للمرتجعات
+            {t.returns.backToReturns}
           </Link>
         </Button>
       </div>
@@ -141,10 +146,10 @@ export default function ReturnDetailsPage() {
               <AlertCircle className="h-5 w-5 text-blue-600 dark:text-blue-400 mt-0.5 flex-shrink-0" />
               <div className="flex-1">
                 <p className="text-sm text-blue-900 dark:text-blue-100 font-medium mb-1">
-                  طلب إرجاع مقسّم
+                  {t.returns.splitOrderTitle}
                 </p>
                 <p className="text-sm text-blue-700 dark:text-blue-300">
-                  هذا المرتجع جزء من طلب إرجاع أكبر تم تقسيمه حسب الموردين. أنت ترى فقط الجزء المتعلق بمنتجاتك.
+                  {t.returns.splitOrderInfo}
                 </p>
               </div>
             </div>
@@ -155,26 +160,26 @@ export default function ReturnDetailsPage() {
       <div className="grid gap-6 md:grid-cols-2">
         <Card>
           <CardHeader>
-            <CardTitle>حالة المرتجع</CardTitle>
+            <CardTitle>{t.returns.returnStatus}</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
             <Badge className={statusColors[returnRequest.status]}>
-              {statusLabels[returnRequest.status] || returnRequest.status}
+              {getStatusLabel(returnRequest.status)}
             </Badge>
             <div className="space-y-2 text-sm">
               <p>
-                <span className="text-muted-foreground">تاريخ الطلب:</span>{" "}
+                <span className="text-muted-foreground">{t.returns.requestedAt}:</span>{" "}
                 {formatDate(returnRequest.requestedAt)}
               </p>
               {returnRequest.reviewedAt && (
                 <p>
-                  <span className="text-muted-foreground">تاريخ المراجعة:</span>{" "}
+                  <span className="text-muted-foreground">{t.returns.reviewedAt}:</span>{" "}
                   {formatDate(returnRequest.reviewedAt)}
                 </p>
               )}
               {returnRequest.completedAt && (
                 <p>
-                  <span className="text-muted-foreground">تاريخ الإكمال:</span>{" "}
+                  <span className="text-muted-foreground">{t.returns.completedAt}:</span>{" "}
                   {formatDate(returnRequest.completedAt)}
                 </p>
               )}
@@ -184,13 +189,13 @@ export default function ReturnDetailsPage() {
 
         <Card>
           <CardHeader>
-            <CardTitle>معلومات العميل</CardTitle>
+            <CardTitle>{t.returns.customerInfo}</CardTitle>
           </CardHeader>
           <CardContent className="space-y-2 text-sm">
             <div className="flex items-center gap-2">
               <User className="h-4 w-4 text-muted-foreground" />
               <div>
-                <p className="font-medium">{returnRequest.user?.name || "عميل"}</p>
+                <p className="font-medium">{returnRequest.user?.name || (locale === 'ar' ? 'عميل' : 'Customer')}</p>
                 <p className="text-muted-foreground">
                   {returnRequest.user?.email || returnRequest.user?.phone}
                 </p>
@@ -201,8 +206,8 @@ export default function ReturnDetailsPage() {
               <div>
                 <p className="font-medium">
                   {returnRequest.subOrder 
-                    ? `طلب فرعي: ${returnRequest.subOrder.subOrderNumber || returnRequest.subOrder.id.slice(-6)}`
-                    : `طلب: ${returnRequest.order?.orderNumber || returnRequest.orderId.slice(-6)}`}
+                    ? `${t.orders.subOrder || (locale === 'ar' ? 'طلب فرعي' : 'Sub Order')}: ${returnRequest.subOrder.subOrderNumber || returnRequest.subOrder.id.slice(-6)}`
+                    : `${t.orders.order || (locale === 'ar' ? 'طلب' : 'Order')}: ${returnRequest.order?.orderNumber || returnRequest.orderId.slice(-6)}`}
                 </p>
                 <Link
                   href={returnRequest.subOrder 
@@ -210,7 +215,7 @@ export default function ReturnDetailsPage() {
                     : `/dashboard/orders/${returnRequest.orderId}`}
                   className="text-primary hover:underline text-xs"
                 >
-                  {returnRequest.subOrder ? "عرض الطلب الفرعي" : "عرض الطلب"}
+                  {returnRequest.subOrder ? t.returns.viewSubOrder : t.returns.viewOrder}
                 </Link>
               </div>
             </div>
@@ -220,24 +225,24 @@ export default function ReturnDetailsPage() {
 
       <Card>
         <CardHeader>
-          <CardTitle>سبب المرتجع</CardTitle>
+          <CardTitle>{t.returns.returnReason}</CardTitle>
         </CardHeader>
         <CardContent>
           <p className="text-sm">{returnRequest.reason}</p>
           {returnRequest.isShippingError && (
             <Badge variant="destructive" className="mt-2">
-              شحن خاطئ
+              {t.returns.shippingError}
             </Badge>
           )}
           <p className="text-sm text-muted-foreground mt-2">
-            نوع المرتجع: {returnRequest.returnType === "EXCHANGE" ? "استبدال" : "إرجاع"}
+            {t.returns.returnType}: {returnRequest.returnType === "EXCHANGE" ? t.returns.exchange : t.returns.return}
           </p>
         </CardContent>
       </Card>
 
       <Card>
         <CardHeader>
-          <CardTitle>المنتجات المراد إرجاعها</CardTitle>
+          <CardTitle>{t.returns.returnItems}</CardTitle>
         </CardHeader>
         <CardContent>
           <div className="space-y-4">
@@ -248,10 +253,12 @@ export default function ReturnDetailsPage() {
               >
                 <div className="flex-1">
                   <p className="font-medium">
-                    {item.orderItem?.item?.name || item.orderItem?.item?.nameAr || "منتج"}
+                    {locale === 'ar' && item.orderItem?.item?.nameAr 
+                      ? item.orderItem.item.nameAr 
+                      : item.orderItem?.item?.name || (locale === 'ar' ? 'منتج' : 'Product')}
                   </p>
                   <p className="text-sm text-muted-foreground">
-                    الكمية: {item.quantity}
+                    {t.returns.quantity}: {item.quantity}
                   </p>
                   {item.reason && (
                     <p className="text-xs text-muted-foreground mt-1">
@@ -260,9 +267,11 @@ export default function ReturnDetailsPage() {
                   )}
                   {item.exchangeItem && (
                     <div className="mt-2 p-2 bg-muted rounded">
-                      <p className="text-xs font-medium">المنتج البديل:</p>
+                      <p className="text-xs font-medium">{t.returns.exchangeItem}:</p>
                       <p className="text-sm">
-                        {item.exchangeItem.name || item.exchangeItem.nameAr} × {item.exchangeQuantity}
+                        {locale === 'ar' && item.exchangeItem.nameAr 
+                          ? item.exchangeItem.nameAr 
+                          : item.exchangeItem.name} × {item.exchangeQuantity}
                       </p>
                     </div>
                   )}
@@ -281,16 +290,16 @@ export default function ReturnDetailsPage() {
       {canUpdate && (
         <Card>
           <CardHeader>
-            <CardTitle>إدارة المرتجع</CardTitle>
+            <CardTitle>{t.returns.manageReturn}</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
             <div>
-              <Label htmlFor="notes">ملاحظات (اختياري)</Label>
+              <Label htmlFor="notes">{t.returns.notes}</Label>
               <Textarea
                 id="notes"
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
-                placeholder="أضف ملاحظات للمرتجع..."
+                placeholder={t.returns.addNotes}
                 className="mt-1"
                 rows={3}
               />
@@ -306,12 +315,12 @@ export default function ReturnDetailsPage() {
                   {updating ? (
                     <>
                       <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                      جاري المعالجة...
+                      {t.returns.processing}
                     </>
                   ) : (
                     <>
                       <CheckCircle2 className="mr-2 h-4 w-4" />
-                      الموافقة
+                      {t.returns.approve}
                     </>
                   )}
                 </Button>
@@ -324,12 +333,12 @@ export default function ReturnDetailsPage() {
                   {updating ? (
                     <>
                       <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                      جاري المعالجة...
+                      {t.returns.processing}
                     </>
                   ) : (
                     <>
                       <XCircle className="mr-2 h-4 w-4" />
-                      الرفض
+                      {t.returns.reject}
                     </>
                   )}
                 </Button>
@@ -345,10 +354,10 @@ export default function ReturnDetailsPage() {
                 {updating ? (
                   <>
                     <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                    جاري المعالجة...
+                    {t.returns.processing}
                   </>
                 ) : (
-                  "بدء المعالجة"
+                  t.returns.startProcessing
                 )}
               </Button>
             )}
@@ -361,12 +370,12 @@ export default function ReturnDetailsPage() {
                 {updating ? (
                   <>
                     <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                    جاري المعالجة...
+                    {t.returns.processing}
                   </>
                 ) : (
                   <>
                     <CheckCircle2 className="mr-2 h-4 w-4" />
-                    إكمال المرتجع
+                    {t.returns.completeReturn}
                   </>
                 )}
               </Button>
@@ -377,4 +386,3 @@ export default function ReturnDetailsPage() {
     </div>
   );
 }
-

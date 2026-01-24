@@ -15,6 +15,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { useI18n } from "@/lib/i18n";
 
 const statusColors: Record<string, string> = {
   REQUESTED: "bg-orange-500",
@@ -26,20 +27,24 @@ const statusColors: Record<string, string> = {
   CANCELLED: "bg-gray-500",
 };
 
-const statusLabels: Record<string, string> = {
-  REQUESTED: "مطلوب",
-  UNDER_REVIEW: "قيد المراجعة",
-  APPROVED: "موافق عليه",
-  REJECTED: "مرفوض",
-  PROCESSING: "قيد المعالجة",
-  COMPLETED: "مكتمل",
-  CANCELLED: "ملغي",
-};
-
 export default function ReturnsPage() {
+  const { t, locale } = useI18n();
   const [returns, setReturns] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState<string>("all");
+
+  const getStatusLabel = (status: string) => {
+    const statusMap: Record<string, string> = {
+      'REQUESTED': t.returns.status.pending,
+      'UNDER_REVIEW': t.returns.status.pending,
+      'APPROVED': t.returns.status.approved,
+      'REJECTED': t.returns.status.rejected,
+      'PROCESSING': t.returns.status.received,
+      'COMPLETED': t.returns.status.refunded,
+      'CANCELLED': t.common.cancel,
+    };
+    return statusMap[status] || status;
+  };
 
   const fetchReturns = async () => {
     try {
@@ -48,7 +53,7 @@ export default function ReturnsPage() {
       setReturns(Array.isArray(data) ? data : data.data || []);
     } catch (error) {
       console.error("Error fetching returns:", error);
-      toast.error("فشل تحميل المرتجعات");
+      toast.error(t.returns.loadError || t.common.error);
     } finally {
       setLoading(false);
     }
@@ -76,9 +81,9 @@ export default function ReturnsPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-3xl font-bold tracking-tight">المرتجعات</h1>
+        <h1 className="text-3xl font-bold tracking-tight">{t.returns.title}</h1>
         <p className="text-muted-foreground mt-2">
-          إدارة طلبات المرتجعات والاستبدالات
+          {t.returns.manageReturns || t.returns.myReturns}
         </p>
       </div>
 
@@ -87,7 +92,7 @@ export default function ReturnsPage() {
         <Card>
           <CardHeader className="pb-2">
             <CardTitle className="text-sm font-medium text-muted-foreground">
-              إجمالي المرتجعات
+              {t.returns.totalReturns || t.returns.title}
             </CardTitle>
           </CardHeader>
           <CardContent>
@@ -97,7 +102,7 @@ export default function ReturnsPage() {
         <Card>
           <CardHeader className="pb-2">
             <CardTitle className="text-sm font-medium text-muted-foreground">
-              طلبات جديدة
+              {t.returns.newRequests || t.returns.status.pending}
             </CardTitle>
           </CardHeader>
           <CardContent>
@@ -107,7 +112,7 @@ export default function ReturnsPage() {
         <Card>
           <CardHeader className="pb-2">
             <CardTitle className="text-sm font-medium text-muted-foreground">
-              موافق عليها
+              {t.returns.status.approved}
             </CardTitle>
           </CardHeader>
           <CardContent>
@@ -117,7 +122,7 @@ export default function ReturnsPage() {
         <Card>
           <CardHeader className="pb-2">
             <CardTitle className="text-sm font-medium text-muted-foreground">
-              مكتملة
+              {t.returns.completed || t.returns.status.refunded}
             </CardTitle>
           </CardHeader>
           <CardContent>
@@ -130,20 +135,22 @@ export default function ReturnsPage() {
       <Card>
         <CardHeader>
           <div className="flex items-center justify-between">
-            <CardTitle>قائمة المرتجعات</CardTitle>
+            <CardTitle>{t.returns.returnsList || t.returns.myReturns}</CardTitle>
             <div className="flex items-center gap-2">
               <Filter className="h-4 w-4 text-muted-foreground" />
               <Select value={statusFilter} onValueChange={setStatusFilter}>
                 <SelectTrigger className="w-[180px]">
-                  <SelectValue placeholder="جميع الحالات" />
+                  <SelectValue placeholder={t.returns.allStatuses || t.common.filter} />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="all">جميع الحالات</SelectItem>
-                  {Object.entries(statusLabels).map(([value, label]) => (
-                    <SelectItem key={value} value={value}>
-                      {label}
-                    </SelectItem>
-                  ))}
+                  <SelectItem value="all">{t.returns.allStatuses || t.common.filter}</SelectItem>
+                  <SelectItem value="REQUESTED">{t.returns.status.pending}</SelectItem>
+                  <SelectItem value="UNDER_REVIEW">{t.returns.status.pending}</SelectItem>
+                  <SelectItem value="APPROVED">{t.returns.status.approved}</SelectItem>
+                  <SelectItem value="REJECTED">{t.returns.status.rejected}</SelectItem>
+                  <SelectItem value="PROCESSING">{t.returns.status.received}</SelectItem>
+                  <SelectItem value="COMPLETED">{t.returns.status.refunded}</SelectItem>
+                  <SelectItem value="CANCELLED">{t.common.cancel}</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -154,7 +161,7 @@ export default function ReturnsPage() {
             <div className="flex flex-col items-center justify-center py-12">
               <PackageX className="h-12 w-12 text-muted-foreground mb-4" />
               <p className="text-lg font-medium text-muted-foreground">
-                لا توجد مرتجعات
+                {t.returns.noReturns}
               </p>
             </div>
           ) : (
@@ -170,18 +177,18 @@ export default function ReturnsPage() {
                           </CardTitle>
                           {returnRequest.returnGroupId && (
                             <Badge variant="outline" className="text-xs">
-                              جزء من طلب مقسّم
+                              {t.returns.splitOrder || (locale === 'ar' ? 'جزء من طلب مقسّم' : 'Part of split order')}
                             </Badge>
                           )}
                         </div>
                         <p className="text-sm text-muted-foreground mt-1">
                           {returnRequest.subOrder 
-                            ? `طلب فرعي: ${returnRequest.subOrder.subOrderNumber || returnRequest.subOrder.id.slice(-6)}`
-                            : `طلب: ${returnRequest.order?.orderNumber || returnRequest.orderId.slice(-6)}`}
+                            ? `${t.orders.subOrder || (locale === 'ar' ? 'طلب فرعي' : 'Sub Order')}: ${returnRequest.subOrder.subOrderNumber || returnRequest.subOrder.id.slice(-6)}`
+                            : `${t.orders.order || (locale === 'ar' ? 'طلب' : 'Order')}: ${returnRequest.order?.orderNumber || returnRequest.orderId.slice(-6)}`}
                         </p>
                       </div>
                       <Badge className={statusColors[returnRequest.status]}>
-                        {statusLabels[returnRequest.status] || returnRequest.status}
+                        {getStatusLabel(returnRequest.status)}
                       </Badge>
                     </div>
                   </CardHeader>
@@ -191,7 +198,7 @@ export default function ReturnsPage() {
                         <User className="h-4 w-4 text-muted-foreground" />
                         <div>
                           <p className="text-sm font-medium">
-                            {returnRequest.user?.name || "عميل"}
+                            {returnRequest.user?.name || (locale === 'ar' ? 'عميل' : 'Customer')}
                           </p>
                           <p className="text-xs text-muted-foreground">
                             {returnRequest.user?.email || returnRequest.user?.phone}
@@ -202,10 +209,12 @@ export default function ReturnsPage() {
                         <PackageX className="h-4 w-4 text-muted-foreground" />
                         <div>
                           <p className="text-sm font-medium">
-                            {returnRequest.returnItems?.length || 0} منتجات
+                            {returnRequest.returnItems?.length || 0} {t.common.items}
                           </p>
                           <p className="text-xs text-muted-foreground">
-                            {returnRequest.returnType === "EXCHANGE" ? "استبدال" : "إرجاع"}
+                            {returnRequest.returnType === "EXCHANGE" 
+                              ? (locale === 'ar' ? 'استبدال' : 'Exchange')
+                              : (locale === 'ar' ? 'إرجاع' : 'Return')}
                           </p>
                         </div>
                       </div>
@@ -213,9 +222,11 @@ export default function ReturnsPage() {
                         <Calendar className="h-4 w-4 text-muted-foreground" />
                         <div>
                           <p className="text-sm font-medium">
-                            {new Date(returnRequest.requestedAt).toLocaleDateString("ar-EG")}
+                            {new Date(returnRequest.requestedAt).toLocaleDateString(locale === 'ar' ? 'ar-EG' : 'en-US')}
                           </p>
-                          <p className="text-xs text-muted-foreground">تاريخ الطلب</p>
+                          <p className="text-xs text-muted-foreground">
+                            {t.returns.requestDate || t.common.date}
+                          </p>
                         </div>
                       </div>
                     </div>
@@ -227,7 +238,7 @@ export default function ReturnsPage() {
                     <div className="flex justify-end">
                       <Button asChild variant="outline">
                         <Link href={`/dashboard/returns/${returnRequest.id}`}>
-                          عرض التفاصيل
+                          {t.returns.viewDetails || t.common.view}
                         </Link>
                       </Button>
                     </div>
@@ -241,4 +252,3 @@ export default function ReturnsPage() {
     </div>
   );
 }
-

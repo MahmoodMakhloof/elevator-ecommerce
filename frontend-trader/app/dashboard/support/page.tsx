@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Search, MessageSquare, Plus } from "lucide-react";
+import { useI18n } from "@/lib/i18n";
 
 interface SupportTicket {
   id: string;
@@ -19,6 +20,7 @@ interface SupportTicket {
 }
 
 export default function SupportPage() {
+  const { t } = useI18n();
   const [tickets, setTickets] = useState<SupportTicket[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
@@ -45,16 +47,27 @@ export default function SupportPage() {
       t.message.toLowerCase().includes(search.toLowerCase())
   );
 
+  // Helper to get localized status label
+  const getStatusLabel = (status: string) => {
+    const statusMap: Record<string, string> = {
+      'open': t.support.status.open,
+      'inProgress': t.support.status.inProgress,
+      'resolved': t.support.status.resolved,
+      'closed': t.support.status.closed,
+    };
+    return statusMap[status] || status;
+  };
+
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-semibold">Support Tickets</h1>
-          <p className="text-sm text-muted-foreground">Manage your requests</p>
+          <h1 className="text-2xl font-semibold">{t.support.title}</h1>
+          <p className="text-sm text-muted-foreground">{t.support.myTickets}</p>
         </div>
         <Button asChild>
           <Link href="/dashboard/support/new">
-            <Plus className="mr-2 h-4 w-4" /> New Ticket
+            <Plus className="mr-2 h-4 w-4" /> {t.support.createTicket}
           </Link>
         </Button>
       </div>
@@ -62,7 +75,7 @@ export default function SupportPage() {
       <div className="relative">
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
         <Input
-          placeholder="Search tickets..."
+          placeholder={t.support.searchPlaceholder || t.common.search}
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           className="pl-9"
@@ -83,12 +96,12 @@ export default function SupportPage() {
         <Card className="border-border/70">
           <CardContent className="p-12 text-center">
             <MessageSquare className="mx-auto h-12 w-12 text-muted-foreground" />
-            <h3 className="mt-4 text-lg font-semibold">No tickets yet</h3>
+            <h3 className="mt-4 text-lg font-semibold">{t.support.noTickets}</h3>
             <p className="mt-2 text-sm text-muted-foreground">
-              Create your first support ticket to get help
+              {t.support.noTicketsDescription}
             </p>
             <Button asChild className="mt-4">
-              <Link href="/dashboard/support/new">Create Ticket</Link>
+              <Link href="/dashboard/support/new">{t.support.createTicket}</Link>
             </Button>
           </CardContent>
         </Card>
@@ -102,7 +115,7 @@ export default function SupportPage() {
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-3 mb-2">
                         <h3 className="font-semibold text-lg truncate">{ticket.title}</h3>
-                        <Badge>{ticket.status}</Badge>
+                        <Badge>{getStatusLabel(ticket.status)}</Badge>
                       </div>
                       <p className="text-sm text-muted-foreground line-clamp-2">
                         {ticket.message}

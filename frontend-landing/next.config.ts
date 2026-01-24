@@ -1,6 +1,22 @@
 import type { NextConfig } from 'next';
 
 const nextConfig: NextConfig = {
+  // Proxy /marketplace/* requests to the client app in development
+  // Using rewrites instead of middleware because Edge Runtime cannot resolve Docker DNS
+  async rewrites() {
+    if (process.env.NODE_ENV !== 'development') {
+      return [];
+    }
+    
+    const clientUrl = process.env.CLIENT_APP_URL || 'http://elevator-client-dev:3004';
+    
+    return [
+      {
+        source: '/marketplace/:path*',
+        destination: `${clientUrl}/marketplace/:path*`,
+      },
+    ];
+  },
   images: {
     domains: ['res.cloudinary.com', 'api.montralifts.com', 'montralifts.com'],
     remotePatterns: [

@@ -19,9 +19,11 @@ import {
 import { ItemPicker } from "@/components/ui/item-picker";
 import { ArrowLeft, Loader2 } from "lucide-react";
 import { toast } from "react-hot-toast";
+import { useI18n } from "@/lib/i18n";
 
 export default function NewListingPage() {
   const router = useRouter();
+  const { t } = useI18n();
   const [loading, setLoading] = useState(false);
   const [items, setItems] = useState<Item[]>([]);
   // Typeahead handled inside ItemPicker
@@ -44,7 +46,7 @@ export default function NewListingPage() {
       setItems(Array.isArray(data) ? data : data.items || []);
     } catch (error) {
       console.error("Error loading available items:", error);
-      toast.error("Failed to load available items");
+      toast.error(t.listings.failedToLoadItems);
     }
   };
 
@@ -57,7 +59,7 @@ export default function NewListingPage() {
     e.preventDefault();
 
     if (!formData.itemId) {
-      toast.error("Please select an item");
+      toast.error(t.listings.pleaseSelectItem);
       return;
     }
 
@@ -71,11 +73,11 @@ export default function NewListingPage() {
         status: formData.status,
       });
 
-      toast.success("Listing created successfully");
+      toast.success(t.listings.listingCreated);
       router.push("/dashboard/listings");
     } catch (error: any) {
       console.error("Error creating listing:", error);
-      toast.error(error?.response?.data?.message || "Failed to create listing");
+      toast.error(error?.response?.data?.message || t.listings.failedToCreateListing);
     } finally {
       setLoading(false);
     }
@@ -90,9 +92,9 @@ export default function NewListingPage() {
           </Link>
         </Button>
         <div>
-          <h1 className="text-3xl font-bold">New Listing</h1>
+          <h1 className="text-3xl font-bold">{t.listings.newListing}</h1>
           <p className="text-muted-foreground mt-1">
-            Create a listing for an existing item
+            {t.listings.createListingDescription}
           </p>
         </div>
       </div>
@@ -100,19 +102,19 @@ export default function NewListingPage() {
       <form onSubmit={handleSubmit}>
         <Card>
           <CardHeader>
-            <CardTitle>Item Selection</CardTitle>
+            <CardTitle>{t.listings.itemSelection}</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
-            <Label>Item *</Label>
+            <Label>{t.listings.itemRequired}</Label>
             <ItemPicker
               items={items}
               value={selectedItemId}
               onSelect={handleItemSelect}
-              placeholder="Type to search items..."
+              placeholder={t.listings.searchItems}
             />
             {!selectedItemId && (
               <p className="text-xs text-muted-foreground">
-                You must select an item to create a listing.
+                {t.listings.mustSelectItem}
               </p>
             )}
           </CardContent>
@@ -120,11 +122,11 @@ export default function NewListingPage() {
 
         <Card>
           <CardHeader>
-            <CardTitle>Pricing & Stock</CardTitle>
+            <CardTitle>{t.listings.pricingAndStock}</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="space-y-2">
-              <Label htmlFor="supplierPrice">Supplier Price (EGP) *</Label>
+              <Label htmlFor="supplierPrice">{t.listings.supplierPriceRequired}</Label>
               <Input
                 id="supplierPrice"
                 type="number"
@@ -138,13 +140,13 @@ export default function NewListingPage() {
                 required
               />
               <p className="text-xs text-muted-foreground">
-                Price you sell to the platform
+                {t.listings.supplierPriceDescription}
               </p>
             </div>
 
             <div className="grid gap-4 md:grid-cols-2">
               <div className="space-y-2">
-                <Label htmlFor="stock">Stock *</Label>
+                <Label htmlFor="stock">{t.listings.stockRequired}</Label>
                 <Input
                   id="stock"
                   type="number"
@@ -158,7 +160,7 @@ export default function NewListingPage() {
                 />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="leadTimeDays">Lead Time (Days) *</Label>
+                <Label htmlFor="leadTimeDays">{t.listings.leadTimeDaysRequired}</Label>
                 <Input
                   id="leadTimeDays"
                   type="number"
@@ -167,14 +169,14 @@ export default function NewListingPage() {
                   onChange={(e) =>
                     setFormData({ ...formData, leadTimeDays: e.target.value })
                   }
-                  placeholder="7"
+                  placeholder={t.listings.leadTimeDaysPlaceholder}
                   required
                 />
               </div>
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="status">Status</Label>
+              <Label htmlFor="status">{t.listings.status}</Label>
               <Select
                 value={formData.status}
                 onValueChange={(value: "ACTIVE" | "INACTIVE") =>
@@ -185,8 +187,8 @@ export default function NewListingPage() {
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="ACTIVE">Active</SelectItem>
-                  <SelectItem value="INACTIVE">Inactive</SelectItem>
+                  <SelectItem value="ACTIVE">{t.listings.active}</SelectItem>
+                  <SelectItem value="INACTIVE">{t.listings.inactive}</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -195,16 +197,16 @@ export default function NewListingPage() {
 
         <div className="flex justify-end gap-2">
           <Button variant="outline" type="button" asChild>
-            <Link href="/dashboard/listings">Cancel</Link>
+            <Link href="/dashboard/listings">{t.common.cancel}</Link>
           </Button>
           <Button type="submit" disabled={loading}>
             {loading ? (
               <>
                 <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                Creating...
+                {t.listings.creating}
               </>
             ) : (
-              "Create Listing"
+              t.listings.createListing
             )}
           </Button>
         </div>

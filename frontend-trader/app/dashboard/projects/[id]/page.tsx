@@ -6,6 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { apiClient } from "@/lib/api/client";
+import { useI18n } from "@/lib/i18n";
 import {
   ArrowLeft,
   Package,
@@ -30,6 +31,7 @@ import {
 } from "lucide-react";
 
 export default function TraderProjectDetailsPage() {
+  const { t, locale } = useI18n();
   const params = useParams();
   const router = useRouter();
   const [project, setProject] = useState<any>(null);
@@ -74,14 +76,14 @@ export default function TraderProjectDetailsPage() {
   };
 
   const getStatusLabel = (status: string) => {
-    const labels: Record<string, string> = {
-      DRAFT: "مسودة",
-      PENDING_QUOTES: "في انتظار العروض",
-      QUOTED: "تم تقديم العروض",
-      ORDERED: "تم الطلب",
-      CANCELLED: "ملغي",
+    const statusMap: Record<string, string> = {
+      DRAFT: t.projects.status.draft,
+      PENDING_QUOTES: t.projects.status.pendingQuotes,
+      QUOTED: t.projects.status.quoted,
+      ORDERED: t.projects.status.ordered,
+      CANCELLED: t.projects.status.cancelled,
     };
-    return labels[status] || status;
+    return statusMap[status] || status;
   };
 
   if (loading) {
@@ -89,7 +91,7 @@ export default function TraderProjectDetailsPage() {
       <div className="flex items-center justify-center min-h-screen">
         <div className="text-center">
           <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto"></div>
-          <p className="mt-4 text-muted-foreground">جاري التحميل...</p>
+          <p className="mt-4 text-muted-foreground">{t.common.loading}</p>
         </div>
       </div>
     );
@@ -100,7 +102,7 @@ export default function TraderProjectDetailsPage() {
       <div className="container mx-auto p-6">
         <Card>
           <CardContent className="py-12 text-center">
-            <p className="text-lg font-medium">المشروع غير موجود</p>
+            <p className="text-lg font-medium">{t.projects.notFound}</p>
           </CardContent>
         </Card>
       </div>
@@ -117,24 +119,24 @@ export default function TraderProjectDetailsPage() {
             size="sm"
             onClick={() => router.push("/dashboard/projects")}
           >
-            <ArrowLeft className="h-4 w-4 mr-2" />
-            رجوع
+            <ArrowLeft className={`h-4 w-4 ${locale === 'ar' ? 'ml-2' : 'mr-2'}`} />
+            {t.projects.back}
           </Button>
           <div className="flex-1">
             <div className="flex items-center gap-3 mb-1">
-              <h1 className="text-3xl font-bold">{project.name}</h1>
+              <h1 className="text-3xl font-bold">{locale === 'ar' && project.nameAr ? project.nameAr : project.name}</h1>
               <Badge className={getStatusColor(project.status)}>
                 {getStatusLabel(project.status)}
               </Badge>
               {project.order?.commissionAccrued && (
                 <Badge variant="outline" className="bg-green-50 text-green-700 border-green-300">
-                  <CheckCircle2 className="h-3 w-3 mr-1" />
-                  عمولة مستحقة
+                  <CheckCircle2 className={`h-3 w-3 ${locale === 'ar' ? 'ml-1' : 'mr-1'}`} />
+                  {t.projects.commissionAccrued}
                 </Badge>
               )}
             </div>
             {project.description && (
-              <p className="text-muted-foreground">{project.description}</p>
+              <p className="text-muted-foreground">{locale === 'ar' && project.descriptionAr ? project.descriptionAr : project.description}</p>
             )}
           </div>
         </div>
@@ -145,12 +147,12 @@ export default function TraderProjectDetailsPage() {
             onClick={handleRefresh}
             disabled={refreshing}
           >
-            <RefreshCw className={`h-4 w-4 mr-2 ${refreshing ? 'animate-spin' : ''}`} />
-            تحديث
+            <RefreshCw className={`h-4 w-4 ${locale === 'ar' ? 'ml-2' : 'mr-2'} ${refreshing ? 'animate-spin' : ''}`} />
+            {t.projects.refresh}
           </Button>
           <Button variant="outline" size="sm">
-            <Download className="h-4 w-4 mr-2" />
-            تصدير
+            <Download className={`h-4 w-4 ${locale === 'ar' ? 'ml-2' : 'mr-2'}`} />
+            {t.projects.export}
           </Button>
         </div>
       </div>
@@ -161,48 +163,48 @@ export default function TraderProjectDetailsPage() {
           <CardHeader className="pb-2">
             <CardTitle className="text-sm flex items-center gap-2 text-blue-700 dark:text-blue-300">
               <Building2 className="h-4 w-4" />
-              المباني
+              {t.projects.buildings}
             </CardTitle>
           </CardHeader>
           <CardContent>
             <p className="text-3xl font-bold text-blue-900 dark:text-blue-100">{project.buildingsCount}</p>
-            <p className="text-xs text-blue-600 dark:text-blue-400 mt-1">عدد المباني</p>
+            <p className="text-xs text-blue-600 dark:text-blue-400 mt-1">{t.projects.buildingsCount}</p>
           </CardContent>
         </Card>
         <Card className="bg-gradient-to-br from-purple-50 to-purple-100 dark:from-purple-950 dark:to-purple-900 border-purple-200">
           <CardHeader className="pb-2">
             <CardTitle className="text-sm flex items-center gap-2 text-purple-700 dark:text-purple-300">
               <Layers className="h-4 w-4" />
-              الأدوار
+              {t.projects.floors}
             </CardTitle>
           </CardHeader>
           <CardContent>
             <p className="text-3xl font-bold text-purple-900 dark:text-purple-100">{project.floorsPerBuilding}</p>
-            <p className="text-xs text-purple-600 dark:text-purple-400 mt-1">لكل مبنى</p>
+            <p className="text-xs text-purple-600 dark:text-purple-400 mt-1">{t.projects.floorsPerBuilding}</p>
           </CardContent>
         </Card>
         <Card className="bg-gradient-to-br from-green-50 to-green-100 dark:from-green-950 dark:to-green-900 border-green-200">
           <CardHeader className="pb-2">
             <CardTitle className="text-sm flex items-center gap-2 text-green-700 dark:text-green-300">
               <Package className="h-4 w-4" />
-              المصاعد
+              {t.projects.elevators}
             </CardTitle>
           </CardHeader>
           <CardContent>
             <p className="text-3xl font-bold text-green-900 dark:text-green-100">{project.elevatorsCount}</p>
-            <p className="text-xs text-green-600 dark:text-green-400 mt-1">إجمالي المصاعد</p>
+            <p className="text-xs text-green-600 dark:text-green-400 mt-1">{t.projects.totalElevators}</p>
           </CardContent>
         </Card>
         <Card className="bg-gradient-to-br from-orange-50 to-orange-100 dark:from-orange-950 dark:to-orange-900 border-orange-200">
           <CardHeader className="pb-2">
             <CardTitle className="text-sm flex items-center gap-2 text-orange-700 dark:text-orange-300">
               <FileText className="h-4 w-4" />
-              العروض
+              {t.projects.offers}
             </CardTitle>
           </CardHeader>
           <CardContent>
             <p className="text-3xl font-bold text-orange-900 dark:text-orange-100">{project.offers?.length || 0}</p>
-            <p className="text-xs text-orange-600 dark:text-orange-400 mt-1">عروض مقدمة</p>
+            <p className="text-xs text-orange-600 dark:text-orange-400 mt-1">{t.projects.offersSubmitted}</p>
           </CardContent>
         </Card>
       </div>
@@ -214,14 +216,14 @@ export default function TraderProjectDetailsPage() {
             <div className="p-2 bg-blue-100 dark:bg-blue-900 rounded-full">
               <User className="h-5 w-5 text-blue-600 dark:text-blue-400" />
             </div>
-            معلومات العميل
+            {t.projects.customerInfo}
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-4 pt-6">
           <div className="flex items-start gap-3">
             <User className="h-5 w-5 text-muted-foreground mt-0.5" />
             <div className="flex-1">
-              <p className="text-xs text-muted-foreground mb-1">الاسم</p>
+              <p className="text-xs text-muted-foreground mb-1">{t.projects.name}</p>
               <p className="font-semibold text-lg">{project.customer.name}</p>
             </div>
           </div>
@@ -229,7 +231,7 @@ export default function TraderProjectDetailsPage() {
           <div className="flex items-start gap-3">
             <Mail className="h-5 w-5 text-muted-foreground mt-0.5" />
             <div className="flex-1">
-              <p className="text-xs text-muted-foreground mb-1">البريد الإلكتروني</p>
+              <p className="text-xs text-muted-foreground mb-1">{t.projects.email}</p>
               <p className="font-medium text-blue-600 dark:text-blue-400">{project.customer.email}</p>
             </div>
           </div>
@@ -239,7 +241,7 @@ export default function TraderProjectDetailsPage() {
               <div className="flex items-start gap-3">
                 <Phone className="h-5 w-5 text-muted-foreground mt-0.5" />
                 <div className="flex-1">
-                  <p className="text-xs text-muted-foreground mb-1">الهاتف</p>
+                  <p className="text-xs text-muted-foreground mb-1">{t.projects.phone}</p>
                   <p className="font-medium" dir="ltr">{project.customer.phone}</p>
                 </div>
               </div>
@@ -249,9 +251,9 @@ export default function TraderProjectDetailsPage() {
           <div className="flex items-start gap-3">
             <Calendar className="h-5 w-5 text-muted-foreground mt-0.5" />
             <div className="flex-1">
-              <p className="text-xs text-muted-foreground mb-1">تاريخ الإنشاء</p>
+              <p className="text-xs text-muted-foreground mb-1">{t.projects.createdAt}</p>
               <p className="font-medium">
-                {new Date(project.createdAt).toLocaleDateString("ar-EG", {
+                {new Date(project.createdAt).toLocaleDateString(locale === 'ar' ? 'ar-EG' : 'en-US', {
                   year: "numeric",
                   month: "long",
                   day: "numeric",
@@ -271,7 +273,7 @@ export default function TraderProjectDetailsPage() {
                 <div className="p-2 bg-green-100 dark:bg-green-900 rounded-full">
                   <ShoppingCart className="h-5 w-5 text-green-600 dark:text-green-400" />
                 </div>
-                معلومات الطلب
+                {t.projects.orderInfo}
               </CardTitle>
               <div className="flex gap-2">
                 <Badge variant="outline" className="bg-white dark:bg-gray-900">
@@ -282,8 +284,8 @@ export default function TraderProjectDetailsPage() {
                   variant="outline"
                   size="sm"
                 >
-                  <Package className="h-4 w-4 ml-2" />
-                  عرض التفاصيل
+                  <Package className={`h-4 w-4 ${locale === 'ar' ? 'mr-2' : 'ml-2'}`} />
+                  {t.projects.viewDetails}
                 </Button>
               </div>
             </div>
@@ -293,7 +295,7 @@ export default function TraderProjectDetailsPage() {
               <div className="p-4 bg-gradient-to-br from-green-50 to-green-100/50 dark:from-green-950 dark:to-green-900/50 rounded-lg border border-green-200 dark:border-green-800">
                 <div className="flex items-center gap-2 mb-2">
                   <DollarSign className="h-4 w-4 text-green-600" />
-                  <p className="text-xs text-green-700 dark:text-green-300 font-medium">الإجمالي</p>
+                  <p className="text-xs text-green-700 dark:text-green-300 font-medium">{t.common.total}</p>
                 </div>
                 <p className="text-2xl font-bold text-green-900 dark:text-green-100">
                   {project.order.total.toLocaleString()} <span className="text-sm">{project.order.currency}</span>
@@ -302,14 +304,14 @@ export default function TraderProjectDetailsPage() {
               <div className="p-4 bg-muted/50 rounded-lg border">
                 <div className="flex items-center gap-2 mb-2">
                   <Package className="h-4 w-4 text-muted-foreground" />
-                  <p className="text-xs text-muted-foreground font-medium">حالة الطلب</p>
+                  <p className="text-xs text-muted-foreground font-medium">{t.projects.orderStatus}</p>
                 </div>
                 <Badge variant="outline" className="text-sm">{project.order.status}</Badge>
               </div>
               <div className="p-4 bg-muted/50 rounded-lg border">
                 <div className="flex items-center gap-2 mb-2">
                   <FileText className="h-4 w-4 text-muted-foreground" />
-                  <p className="text-xs text-muted-foreground font-medium">عدد المنتجات</p>
+                  <p className="text-xs text-muted-foreground font-medium">{t.projects.itemsCount}</p>
                 </div>
                 <p className="text-2xl font-bold">{project.order.items.length}</p>
               </div>
@@ -324,9 +326,9 @@ export default function TraderProjectDetailsPage() {
                       <TrendingUp className="h-5 w-5 text-amber-600 dark:text-amber-400" />
                     </div>
                     <div>
-                      <p className="text-sm font-medium text-amber-900 dark:text-amber-100">عمولة المنصة</p>
+                      <p className="text-sm font-medium text-amber-900 dark:text-amber-100">{t.projects.platformCommission}</p>
                       <p className="text-xs text-amber-700 dark:text-amber-300">
-                        نسبة العمولة: {project.order.commissionRate.toFixed(2)}%
+                        {t.projects.commissionRate}: {project.order.commissionRate.toFixed(2)}%
                       </p>
                     </div>
                   </div>
@@ -336,8 +338,8 @@ export default function TraderProjectDetailsPage() {
                     </p>
                     {project.order.commissionAccrued && (
                       <Badge variant="outline" className="mt-1 bg-green-50 text-green-700 border-green-300">
-                        <CheckCircle2 className="h-3 w-3 mr-1" />
-                        مستحقة
+                        <CheckCircle2 className={`h-3 w-3 ${locale === 'ar' ? 'ml-1' : 'mr-1'}`} />
+                        {t.projects.accrued}
                       </Badge>
                     )}
                   </div>
@@ -350,16 +352,16 @@ export default function TraderProjectDetailsPage() {
               <div className="mb-6 space-y-2">
                 <h4 className="font-semibold flex items-center gap-2 mb-3">
                   <Truck className="h-4 w-4" />
-                  حالة التوصيل
+                  {t.projects.deliveryStatus}
                 </h4>
                 <div className="space-y-2">
                   {project.order.shippedAt && (
                     <div className="flex items-center gap-3 p-3 bg-blue-50 dark:bg-blue-950 rounded-lg">
                       <CheckCircle2 className="h-5 w-5 text-blue-600" />
                       <div>
-                        <p className="text-sm font-medium">تم الشحن</p>
+                        <p className="text-sm font-medium">{t.projects.shipped}</p>
                         <p className="text-xs text-muted-foreground">
-                          {new Date(project.order.shippedAt).toLocaleDateString("ar-EG", {
+                          {new Date(project.order.shippedAt).toLocaleDateString(locale === 'ar' ? 'ar-EG' : 'en-US', {
                             year: "numeric",
                             month: "long",
                             day: "numeric",
@@ -374,9 +376,9 @@ export default function TraderProjectDetailsPage() {
                     <div className="flex items-center gap-3 p-3 bg-green-50 dark:bg-green-950 rounded-lg">
                       <CheckCircle2 className="h-5 w-5 text-green-600" />
                       <div>
-                        <p className="text-sm font-medium">تم التوصيل</p>
+                        <p className="text-sm font-medium">{t.projects.delivered}</p>
                         <p className="text-xs text-muted-foreground">
-                          {new Date(project.order.deliveredAt).toLocaleDateString("ar-EG", {
+                          {new Date(project.order.deliveredAt).toLocaleDateString(locale === 'ar' ? 'ar-EG' : 'en-US', {
                             year: "numeric",
                             month: "long",
                             day: "numeric",
@@ -391,9 +393,9 @@ export default function TraderProjectDetailsPage() {
                     <div className="flex items-center gap-3 p-3 bg-red-50 dark:bg-red-950 rounded-lg">
                       <AlertCircle className="h-5 w-5 text-red-600" />
                       <div className="flex-1">
-                        <p className="text-sm font-medium">فشل التوصيل</p>
+                        <p className="text-sm font-medium">{t.projects.deliveryFailed}</p>
                         <p className="text-xs text-muted-foreground">
-                          {new Date(project.order.deliveryFailedAt).toLocaleDateString("ar-EG", {
+                          {new Date(project.order.deliveryFailedAt).toLocaleDateString(locale === 'ar' ? 'ar-EG' : 'en-US', {
                             year: "numeric",
                             month: "long",
                             day: "numeric",
@@ -401,7 +403,7 @@ export default function TraderProjectDetailsPage() {
                         </p>
                         {project.order.deliveryFailureReason && (
                           <p className="text-xs text-red-700 dark:text-red-300 mt-1">
-                            السبب: {project.order.deliveryFailureReason}
+                            {t.projects.failureReason}: {project.order.deliveryFailureReason}
                           </p>
                         )}
                       </div>
@@ -415,7 +417,7 @@ export default function TraderProjectDetailsPage() {
             <div>
               <h4 className="font-semibold mb-3 flex items-center gap-2">
                 <Package className="h-4 w-4" />
-                المنتجات ({project.order.items.length})
+                {t.common.items} ({project.order.items.length})
               </h4>
               <div className="space-y-2">
                 {project.order.items.map((item: any) => (
@@ -424,14 +426,14 @@ export default function TraderProjectDetailsPage() {
                     className="flex items-center justify-between p-4 bg-muted/50 rounded-lg border hover:border-primary/50 transition-colors"
                   >
                     <div className="flex-1">
-                      <p className="font-semibold">{item.item.name}</p>
+                      <p className="font-semibold">{locale === 'ar' && item.item.nameAr ? item.item.nameAr : item.item.name}</p>
                       <div className="flex items-center gap-3 mt-1">
                         <p className="text-sm text-muted-foreground">
-                          {item.item.category?.name}
+                          {locale === 'ar' && item.item.category?.nameAr ? item.item.category.nameAr : item.item.category?.name}
                         </p>
                         <span className="text-muted-foreground">•</span>
                         <p className="text-sm font-medium">
-                          الكمية: {item.quantity}
+                          {t.projects.quantity}: {item.quantity}
                         </p>
                       </div>
                     </div>
@@ -440,7 +442,7 @@ export default function TraderProjectDetailsPage() {
                         {item.totalPrice.toLocaleString()} {project.order.currency}
                       </p>
                       <p className="text-sm text-muted-foreground">
-                        {item.unitPrice.toLocaleString()} / وحدة
+                        {item.unitPrice.toLocaleString()} / {locale === 'ar' ? 'وحدة' : 'unit'}
                       </p>
                     </div>
                   </div>
@@ -456,7 +458,7 @@ export default function TraderProjectDetailsPage() {
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <FileText className="h-5 w-5" />
-            قائمة المواد (BOM) - {project.bomItems.length} منتج
+            {t.projects.bomItems.replace('{count}', project.bomItems.length.toString())}
           </CardTitle>
         </CardHeader>
         <CardContent>
@@ -472,17 +474,17 @@ export default function TraderProjectDetailsPage() {
                   </div>
                   <div className="flex-1">
                     <p className="font-semibold text-lg">
-                      {bomItem.item?.name || bomItem.productRole}
+                      {locale === 'ar' && bomItem.item?.nameAr ? bomItem.item.nameAr : (bomItem.item?.name || bomItem.productRole)}
                     </p>
                     <div className="flex items-center gap-3 mt-1">
                       <p className="text-sm text-muted-foreground">
-                        {bomItem.item?.category?.name || bomItem.category}
+                        {locale === 'ar' && bomItem.item?.category?.nameAr ? bomItem.item.category.nameAr : (bomItem.item?.category?.name || bomItem.category)}
                       </p>
                       {bomItem.item?.code && (
                         <>
                           <span className="text-muted-foreground">•</span>
                           <p className="text-sm text-muted-foreground">
-                            كود: {bomItem.item.code}
+                            {t.projects.code}: {bomItem.item.code}
                           </p>
                         </>
                       )}
@@ -493,7 +495,7 @@ export default function TraderProjectDetailsPage() {
                   <p className="text-xl font-bold">
                     {bomItem.quantity} {bomItem.unit}
                   </p>
-                  <p className="text-xs text-muted-foreground mt-1">الكمية المطلوبة</p>
+                  <p className="text-xs text-muted-foreground mt-1">{t.projects.requiredQuantity}</p>
                 </div>
               </div>
             ))}
@@ -507,7 +509,7 @@ export default function TraderProjectDetailsPage() {
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <Building className="h-5 w-5" />
-              المواصفات الفنية للمصاعد
+              {t.projects.specifications}
             </CardTitle>
           </CardHeader>
           <CardContent>
@@ -515,43 +517,43 @@ export default function TraderProjectDetailsPage() {
               <div key={spec.id} className="mb-6 last:mb-0">
                 {project.specifications.length > 1 && (
                   <h4 className="font-semibold mb-4 text-lg flex items-center gap-2">
-                    <Badge variant="outline">مصعد {index + 1}</Badge>
+                    <Badge variant="outline">{t.projects.elevator} {index + 1}</Badge>
                   </h4>
                 )}
                 <div className="grid md:grid-cols-3 gap-4">
                   <div className="p-4 bg-gradient-to-br from-blue-50 to-blue-100/50 dark:from-blue-950 dark:to-blue-900/50 rounded-lg border border-blue-200 dark:border-blue-800">
-                    <p className="text-xs text-blue-700 dark:text-blue-300 mb-1 font-medium">الحمولة</p>
-                    <p className="text-2xl font-bold text-blue-900 dark:text-blue-100">{spec.capacityKg} <span className="text-sm">كجم</span></p>
+                    <p className="text-xs text-blue-700 dark:text-blue-300 mb-1 font-medium">{t.projects.capacity}</p>
+                    <p className="text-2xl font-bold text-blue-900 dark:text-blue-100">{spec.capacityKg} <span className="text-sm">{locale === 'ar' ? 'كجم' : 'kg'}</span></p>
                   </div>
                   <div className="p-4 bg-gradient-to-br from-purple-50 to-purple-100/50 dark:from-purple-950 dark:to-purple-900/50 rounded-lg border border-purple-200 dark:border-purple-800">
-                    <p className="text-xs text-purple-700 dark:text-purple-300 mb-1 font-medium">السرعة</p>
-                    <p className="text-2xl font-bold text-purple-900 dark:text-purple-100">{spec.speedMps} <span className="text-sm">م/ث</span></p>
+                    <p className="text-xs text-purple-700 dark:text-purple-300 mb-1 font-medium">{t.projects.speed}</p>
+                    <p className="text-2xl font-bold text-purple-900 dark:text-purple-100">{spec.speedMps} <span className="text-sm">{locale === 'ar' ? 'م/ث' : 'm/s'}</span></p>
                   </div>
                   <div className="p-4 bg-gradient-to-br from-green-50 to-green-100/50 dark:from-green-950 dark:to-green-900/50 rounded-lg border border-green-200 dark:border-green-800">
-                    <p className="text-xs text-green-700 dark:text-green-300 mb-1 font-medium">عدد الوقفات</p>
+                    <p className="text-xs text-green-700 dark:text-green-300 mb-1 font-medium">{t.projects.stops}</p>
                     <p className="text-2xl font-bold text-green-900 dark:text-green-100">{spec.stops}</p>
                   </div>
                   <div className="p-4 bg-muted/50 rounded-lg border">
-                    <p className="text-xs text-muted-foreground mb-1 font-medium">نوع الباب</p>
+                    <p className="text-xs text-muted-foreground mb-1 font-medium">{t.projects.doorType}</p>
                     <p className="font-semibold">{spec.doorType}</p>
                   </div>
                   <div className="p-4 bg-muted/50 rounded-lg border">
-                    <p className="text-xs text-muted-foreground mb-1 font-medium">نوع الماكينة</p>
+                    <p className="text-xs text-muted-foreground mb-1 font-medium">{t.projects.machineType}</p>
                     <p className="font-semibold">{spec.machineType}</p>
                   </div>
                   <div className="p-4 bg-muted/50 rounded-lg border">
-                    <p className="text-xs text-muted-foreground mb-1 font-medium">نوع التحكم</p>
+                    <p className="text-xs text-muted-foreground mb-1 font-medium">{t.projects.controlType}</p>
                     <p className="font-semibold">{spec.controlType}</p>
                   </div>
                   {spec.cabinType && (
                     <div className="p-4 bg-muted/50 rounded-lg border">
-                      <p className="text-xs text-muted-foreground mb-1 font-medium">نوع الكابينة</p>
+                      <p className="text-xs text-muted-foreground mb-1 font-medium">{t.projects.cabinType}</p>
                       <p className="font-semibold">{spec.cabinType}</p>
                     </div>
                   )}
                   {spec.driveType && (
                     <div className="p-4 bg-muted/50 rounded-lg border">
-                      <p className="text-xs text-muted-foreground mb-1 font-medium">نوع المحرك</p>
+                      <p className="text-xs text-muted-foreground mb-1 font-medium">{t.projects.driveType}</p>
                       <p className="font-semibold">{spec.driveType}</p>
                     </div>
                   )}

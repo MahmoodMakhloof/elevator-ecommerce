@@ -267,7 +267,7 @@ export default function SettingsPage() {
           <Card className="border-2 shadow-lg">
             <CardHeader>
               <CardTitle>{t.settings.company}</CardTitle>
-              <CardDescription>{t.settings.companyDescription}</CardDescription>
+              <CardDescription>{t.settings.companyInfoDescription}</CardDescription>
             </CardHeader>
             <CardContent>
               <form onSubmit={traderForm.handleSubmit(onTraderProfileSubmit)} className="space-y-6">
@@ -426,16 +426,16 @@ export default function SettingsPage() {
                 </div>
 
                 <div className="space-y-2">
-                  <Label htmlFor="pickupSectionId">{t.settings.governorate}</Label>
+                  <Label htmlFor="pickupSectionId">{t.settings.pickupLocation}</Label>
                   <Select
                     value={traderForm.watch("pickupSectionId") || "__none__"}
                     onValueChange={(value) => traderForm.setValue("pickupSectionId", value === "__none__" ? undefined : value)}
                   >
                     <SelectTrigger id="pickupSectionId">
-                      <SelectValue placeholder={t.settings.governorate} />
+                      <SelectValue placeholder={t.settings.selectPickupLocation} />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="__none__">{t.common.filter}</SelectItem>
+                      <SelectItem value="__none__">{t.settings.selectPickupLocation}</SelectItem>
                       {sections.map((section) => (
                         <SelectItem key={section.id} value={section.id}>
                           {section.nameAr || section.name}
@@ -444,7 +444,7 @@ export default function SettingsPage() {
                     </SelectContent>
                   </Select>
                   <p className="text-xs text-muted-foreground">
-                    {t.settings.governorate}
+                    {t.settings.selectPickupLocation}
                   </p>
                 </div>
 
@@ -472,7 +472,7 @@ export default function SettingsPage() {
           <Card className="border-2 shadow-lg">
             <CardHeader>
               <CardTitle>{t.settings.profile}</CardTitle>
-              <CardDescription>{t.settings.profileUpdated}</CardDescription>
+              <CardDescription>{t.settings.profileDescription}</CardDescription>
             </CardHeader>
             <CardContent>
               <form onSubmit={userForm.handleSubmit(onUserProfileSubmit)} className="space-y-6">
@@ -529,7 +529,7 @@ export default function SettingsPage() {
           <Card className="border-2 shadow-lg">
             <CardHeader>
               <CardTitle>{t.settings.changePassword}</CardTitle>
-              <CardDescription>{t.settings.security}</CardDescription>
+              <CardDescription>{t.settings.securityDescription}</CardDescription>
             </CardHeader>
             <CardContent>
               <form onSubmit={passwordForm.handleSubmit(onPasswordSubmit)} className="space-y-6">

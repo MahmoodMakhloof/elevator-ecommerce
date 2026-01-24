@@ -11,9 +11,11 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { ArrowLeft } from "lucide-react";
 import { toast } from "react-hot-toast";
+import { useI18n } from "@/lib/i18n";
 
 export default function NewTicketPage() {
   const router = useRouter();
+  const { t } = useI18n();
   const [loading, setLoading] = useState(false);
   const [formData, setFormData] = useState({
     title: "",
@@ -26,37 +28,38 @@ export default function NewTicketPage() {
     setLoading(true);
     try {
       await apiClient.createTicket(formData);
-      toast.success("Ticket created successfully");
+      toast.success(t.support.ticketCreated);
       router.push("/dashboard/support");
     } catch (error: any) {
-      toast.error(error.response?.data?.message || "Failed to create ticket");
+      toast.error(error.response?.data?.message || t.support.createTicketError || t.common.error);
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="max-w-2xl mx-auto space-y-6">
+    <div className="space-y-6">
       <div>
         <Button variant="outline" size="sm" asChild className="mb-4">
           <Link href="/dashboard/support">
             <ArrowLeft className="mr-2 h-4 w-4" />
-            Back to Tickets
+            {t.support.backToTickets || t.common.back}
           </Link>
         </Button>
-        <h1 className="text-3xl font-semibold">Create New Ticket</h1>
+        <h1 className="text-3xl font-semibold">{t.support.createTicket}</h1>
       </div>
 
       <Card className="border-border/70">
         <CardHeader>
-          <CardTitle>Ticket Details</CardTitle>
+          <CardTitle>{t.support.ticketDetails}</CardTitle>
         </CardHeader>
         <CardContent>
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
-              <Label htmlFor="title">Title *</Label>
+              <Label htmlFor="title">{t.support.subject} *</Label>
               <Input
                 id="title"
+                placeholder={t.support.subjectPlaceholder}
                 value={formData.title}
                 onChange={(e) =>
                   setFormData({ ...formData, title: e.target.value })
@@ -65,9 +68,10 @@ export default function NewTicketPage() {
               />
             </div>
             <div>
-              <Label htmlFor="category">Category</Label>
+              <Label htmlFor="category">{t.support.category || t.listings.category}</Label>
               <Input
                 id="category"
+                placeholder={t.support.categoryPlaceholder || ''}
                 value={formData.category}
                 onChange={(e) =>
                   setFormData({ ...formData, category: e.target.value })
@@ -75,9 +79,10 @@ export default function NewTicketPage() {
               />
             </div>
             <div>
-              <Label htmlFor="message">Message *</Label>
+              <Label htmlFor="message">{t.support.message} *</Label>
               <Textarea
                 id="message"
+                placeholder={t.support.messagePlaceholder}
                 value={formData.message}
                 onChange={(e) =>
                   setFormData({ ...formData, message: e.target.value })
@@ -88,14 +93,14 @@ export default function NewTicketPage() {
             </div>
             <div className="flex gap-3">
               <Button type="submit" disabled={loading}>
-                {loading ? "Creating..." : "Create Ticket"}
+                {loading ? t.support.creating || t.common.loading : t.support.createTicket}
               </Button>
               <Button
                 type="button"
                 variant="outline"
                 onClick={() => router.push("/dashboard/support")}
               >
-                Cancel
+                {t.common.cancel}
               </Button>
             </div>
           </form>

@@ -18,6 +18,7 @@ import { formatCurrency } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import { CheckCircle2, XCircle, AlertCircle } from "lucide-react";
+import { useLanguage } from "@/components/providers/LanguageProvider";
 
 type ProjectWithRelations = Project & {
   specifications?: ProjectSpecification[];
@@ -31,6 +32,7 @@ export default function ProjectDetailsPage() {
   const router = useRouter();
   const id = params?.id as string;
   const { toast } = useToast();
+  const { t } = useLanguage();
 
   const [project, setProject] = useState<ProjectWithRelations | null>(null);
   const [offers, setOffers] = useState<SupplierOffer[]>([]);
@@ -47,8 +49,8 @@ export default function ProjectDetailsPage() {
       setOffers((data as any).offers || []);
     } catch (error: any) {
       toast({
-        title: "Error",
-        description: error.response?.data?.message || "Failed to load project",
+        title: t('common.error'),
+        description: error.response?.data?.message || t('projectDetails.errors.loadFailed'),
         variant: "destructive",
       });
     } finally {
@@ -64,8 +66,8 @@ export default function ProjectDetailsPage() {
     if (!id) return;
     if (!project?.bomConfirmedAt) {
       toast({
-        title: "BOM Not Confirmed",
-        description: "Please confirm the BOM before generating offers",
+        title: t('projectDetails.bom.notConfirmedTitle'),
+        description: t('projectDetails.bom.notConfirmedMessage'),
         variant: "destructive",
       });
       return;
@@ -76,20 +78,20 @@ export default function ProjectDetailsPage() {
       setOffers(data || []);
       if (data.length === 0) {
         toast({
-          title: "No Offers Generated",
-          description: "No traders have all required items available. Please check item availability.",
+          title: t('projectDetails.offers.noOffers'),
+          description: t('projectDetails.offers.noOffersMessage'),
           variant: "destructive",
         });
       } else {
         toast({
-          title: "Success",
-          description: `Generated ${data.length} offer(s)`,
+          title: t('common.success'),
+          description: t('projectDetails.offers.generateSuccess').replace('{count}', data.length.toString()),
         });
       }
     } catch (error: any) {
       toast({
-        title: "Error",
-        description: error.response?.data?.message || "Failed to generate offers",
+        title: t('common.error'),
+        description: error.response?.data?.message || t('projectDetails.offers.generateError'),
         variant: "destructive",
       });
     } finally {
@@ -103,14 +105,14 @@ export default function ProjectDetailsPage() {
     try {
       await apiClient.confirmBom(id);
       toast({
-        title: "Success",
-        description: "BOM confirmed successfully",
+        title: t('common.success'),
+        description: t('projectDetails.bom.confirmSuccess'),
       });
       await loadProject();
     } catch (error: any) {
       toast({
-        title: "Error",
-        description: error.response?.data?.message || "Failed to confirm BOM",
+        title: t('common.error'),
+        description: error.response?.data?.message || t('projectDetails.bom.confirmError'),
         variant: "destructive",
       });
     } finally {
@@ -124,14 +126,14 @@ export default function ProjectDetailsPage() {
     try {
       await apiClient.unconfirmBom(id);
       toast({
-        title: "Success",
-        description: "BOM unconfirmed. You can now edit items.",
+        title: t('common.success'),
+        description: t('projectDetails.bom.unconfirmSuccess'),
       });
       await loadProject();
     } catch (error: any) {
       toast({
-        title: "Error",
-        description: error.response?.data?.message || "Failed to unconfirm BOM",
+        title: t('common.error'),
+        description: error.response?.data?.message || t('projectDetails.bom.unconfirmError'),
         variant: "destructive",
       });
     } finally {
@@ -164,23 +166,23 @@ export default function ProjectDetailsPage() {
               </Badge>
             </div>
             <p className="text-sm text-gray-300">
-              {project.description || "No description provided."}
+              {project.description || t('projectDetails.noDescription')}
             </p>
             <div className="mt-2 flex flex-wrap gap-4 text-xs text-gray-400">
               <span>
-                Buildings:{" "}
+                {t('projectDetails.buildings')}:{" "}
                 <span className="font-semibold text-gray-200">
                   {project.buildingsCount}
                 </span>
               </span>
               <span>
-                Floors/Building:{" "}
+                {t('projectDetails.floorsPerBuilding')}:{" "}
                 <span className="font-semibold text-gray-200">
                   {project.floorsPerBuilding}
                 </span>
               </span>
               <span>
-                Elevators:{" "}
+                {t('projectDetails.elevators')}:{" "}
                 <span className="font-semibold text-gray-200">
                   {project.elevatorsCount}
                 </span>
@@ -192,39 +194,39 @@ export default function ProjectDetailsPage() {
             <Card className="w-full max-w-md border border-gray-800 bg-gray-950">
               <CardContent className="space-y-2 p-4 text-xs text-gray-200">
                 <p className="text-[11px] font-semibold uppercase text-gray-400">
-                  Specification
+                  {t('projectDetails.specification')}
                 </p>
                 <div className="grid grid-cols-2 gap-2">
                   <span>
-                    Capacity:{" "}
+                    {t('projectDetails.capacity')}:{" "}
                     <span className="font-semibold">
                       {spec.capacityKg} kg
                     </span>
                   </span>
                   <span>
-                    Speed:{" "}
+                    {t('projectDetails.speed')}:{" "}
                     <span className="font-semibold">
                       {spec.speedMps} m/s
                     </span>
                   </span>
                   <span>
-                    Stops:{" "}
+                    {t('projectDetails.stops')}:{" "}
                     <span className="font-semibold">{spec.stops}</span>
                   </span>
                   <span>
-                    Door:{" "}
+                    {t('projectDetails.door')}:{" "}
                     <span className="font-semibold">
                       {spec.doorType.toLowerCase()}
                     </span>
                   </span>
                   <span>
-                    Machine:{" "}
+                    {t('projectDetails.machine')}:{" "}
                     <span className="font-semibold">
                       {spec.machineType.toLowerCase()}
                     </span>
                   </span>
                   <span>
-                    Control:{" "}
+                    {t('projectDetails.control')}:{" "}
                     <span className="font-semibold">
                       {spec.controlType.toLowerCase()}
                     </span>
@@ -240,17 +242,17 @@ export default function ProjectDetailsPage() {
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
             <h2 className="text-lg font-semibold text-foreground">
-              Bill of materials
+              {t('projectDetails.bom.title')}
             </h2>
             {project.bomConfirmedAt ? (
               <Badge variant="outline" className="border-green-500/40 text-green-400">
                 <CheckCircle2 className="mr-1 h-3 w-3" />
-                Confirmed
+                {t('projectDetails.bom.confirmed')}
               </Badge>
             ) : (
               <Badge variant="outline" className="border-yellow-500/40 text-yellow-400">
                 <AlertCircle className="mr-1 h-3 w-3" />
-                Not Confirmed
+                {t('projectDetails.bom.notConfirmed')}
               </Badge>
             )}
           </div>
@@ -263,7 +265,7 @@ export default function ProjectDetailsPage() {
                 size="sm"
               >
                 <XCircle className="mr-2 h-4 w-4" />
-                Unconfirm BOM
+                {t('projectDetails.bom.unconfirmButton')}
               </Button>
             ) : (
               <Button
@@ -272,7 +274,7 @@ export default function ProjectDetailsPage() {
                 size="sm"
               >
                 <CheckCircle2 className="mr-2 h-4 w-4" />
-                Confirm BOM
+                {t('projectDetails.bom.confirmButton')}
               </Button>
             )}
           </div>
@@ -287,7 +289,7 @@ export default function ProjectDetailsPage() {
           <div className="rounded-lg border border-yellow-500/20 bg-yellow-500/10 p-3 text-sm text-yellow-400">
             <p className="flex items-center gap-2">
               <AlertCircle className="h-4 w-4" />
-              Please confirm the BOM before generating offers. Only traders with ALL items available will be included.
+              {t('projectDetails.bom.confirmWarning')}
             </p>
           </div>
         )}
@@ -296,10 +298,10 @@ export default function ProjectDetailsPage() {
           <div className="rounded-lg border border-green-500/20 bg-green-500/10 p-4">
             <div className="flex items-center gap-2 text-green-400">
               <CheckCircle2 className="h-4 w-4" />
-              <span className="text-sm font-medium">BOM Confirmed</span>
+              <span className="text-sm font-medium">{t('projectDetails.bom.confirmed')}</span>
             </div>
             <p className="mt-2 text-sm text-green-300">
-              Your BOM is confirmed with {project.bomItems?.length || 0} items. You can now generate supplier offers.
+              {t('projectDetails.bom.confirmedMessage').replace('{count}', (project.bomItems?.length || 0).toString())}
             </p>
           </div>
         )}

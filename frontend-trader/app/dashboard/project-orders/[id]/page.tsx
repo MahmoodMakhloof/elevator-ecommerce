@@ -41,6 +41,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
+import { useI18n } from "@/lib/i18n";
 
 // --- Configuration Maps ---
 const statusColors: Record<string, string> = {
@@ -53,15 +54,15 @@ const statusColors: Record<string, string> = {
   CANCELLED: "bg-gray-500",
 };
 
-const statusLabels: Record<string, string> = {
-  PENDING: "قيد الانتظار",
-  CONFIRMED: "مؤكد",
-  ASSIGNED: "مُسند",
-  SHIPPED: "تم الشحن",
-  DELIVERED: "تم التوصيل",
-  DELIVERY_FAILED: "فشل التسليم",
-  CANCELLED: "ملغي",
-};
+const getStatusLabels = (locale: 'ar' | 'en'): Record<string, string> => ({
+  PENDING: locale === 'ar' ? "قيد الانتظار" : "Pending",
+  CONFIRMED: locale === 'ar' ? "مؤكد" : "Confirmed",
+  ASSIGNED: locale === 'ar' ? "مُسند" : "Assigned",
+  SHIPPED: locale === 'ar' ? "تم الشحن" : "Shipped",
+  DELIVERED: locale === 'ar' ? "تم التوصيل" : "Delivered",
+  DELIVERY_FAILED: locale === 'ar' ? "فشل التسليم" : "Delivery Failed",
+  CANCELLED: locale === 'ar' ? "ملغي" : "Cancelled",
+});
 
 const nextStatusOptions: Record<string, string[]> = {
   PENDING: ["CONFIRMED"],
@@ -76,6 +77,11 @@ const orderSteps = ["PENDING", "CONFIRMED", "ASSIGNED", "SHIPPED", "DELIVERED"];
 export default function ProjectOrderDetailsPage() {
   const params = useParams();
   const router = useRouter();
+  const { locale, t: i18nT } = useI18n();
+  const t = i18nT.projects;
+  const tOrders = i18nT.orders;
+  const tCommon = i18nT.common;
+  const statusLabels = getStatusLabels(locale);
   const [projectOrder, setProjectOrder] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [updating, setUpdating] = useState(false);
@@ -95,7 +101,7 @@ export default function ProjectOrderDetailsPage() {
       setSelectedStatus(data.status);
     } catch (error: any) {
       console.error("Error fetching ProjectOrder:", error);
-      toast.error("فشل تحميل تفاصيل الطلب");
+      toast.error(t.loadOrderError);
       router.push("/dashboard/projects");
     } finally {
       setLoading(false);
@@ -143,11 +149,11 @@ export default function ProjectOrderDetailsPage() {
     setUpdating(true);
     try {
       await apiClient.updateProjectOrderStatus(projectOrder.id, selectedStatus);
-      toast.success(`تم تحديث الحالة بنجاح`);
+      toast.success(t.statusUpdated);
       setShowStatusDialog(false);
       await fetchProjectOrder();
     } catch (error: any) {
-      toast.error(error?.response?.data?.message || "فشل تحديث الحالة");
+      toast.error(error?.response?.data?.message || t.statusUpdateError);
     } finally {
       setUpdating(false);
     }
@@ -162,13 +168,13 @@ export default function ProjectOrderDetailsPage() {
         deliveryFailureReason,
         deliveryFailureNotes || undefined
       );
-      toast.success("تم الإبلاغ عن فشل التسليم");
+      toast.success(t.failureReportSuccess);
       setShowDeliveryFailureDialog(false);
       setDeliveryFailureReason("");
       setDeliveryFailureNotes("");
       await fetchProjectOrder();
     } catch (error: any) {
-      toast.error(error?.response?.data?.message || "فشل العملية");
+      toast.error(error?.response?.data?.message || t.failureReportError);
     } finally {
       setUpdating(false);
     }
@@ -181,7 +187,7 @@ export default function ProjectOrderDetailsPage() {
       const html = await apiClient.getProjectOrderInvoiceHTML(projectOrder.id);
       printHtml(html);
     } catch (error) {
-      toast.error("فشل طباعة الفاتورة");
+      toast.error(t.printInvoiceError);
     } finally {
       setGeneratingInvoice(false);
     }
@@ -205,7 +211,7 @@ export default function ProjectOrderDetailsPage() {
         printHtml(html);
       }
     } catch (error: any) {
-      const msg = error?.response?.data?.message || error?.message || "فشل طباعة إذن التسليم";
+      const msg = error?.response?.data?.message || error?.message || t.printDeliveryNoteError;
       toast.error(msg);
     } finally {
       setGeneratingDeliveryNote(false);
@@ -238,7 +244,7 @@ export default function ProjectOrderDetailsPage() {
     return (
       <div className="flex flex-col items-center justify-center min-h-[400px] gap-4">
         <Loader2 className="h-10 w-10 animate-spin text-primary" />
-        <p className="text-muted-foreground">جاري تحميل البيانات...</p>
+        <p className="text-muted-foreground">{t.loadingOrderData}</p>
       </div>
     );
   }
@@ -262,15 +268,15 @@ export default function ProjectOrderDetailsPage() {
               </Link>
             </Button>
             <Badge variant="outline" className="text-muted-foreground">
-              طلب مشروع #{projectOrder.id.slice(0, 8)}
+              {t.projectOrderNumber} #{projectOrder.id.slice(0, 8)}
             </Badge>
           </div>
           <h1 className="text-2xl font-bold tracking-tight">
-            طلب رقم: <span className="text-primary">{projectOrder.orderNumber}</span>
+            {t.orderNumber}: <span className="text-primary">{projectOrder.orderNumber}</span>
           </h1>
           <p className="text-sm text-muted-foreground mt-1 flex items-center gap-2">
             <Calendar className="h-3.5 w-3.5" />
-            تم الإنشاء: {new Date(projectOrder.createdAt).toLocaleDateString("ar-EG")}
+            {t.orderCreated}: {new Date(projectOrder.createdAt).toLocaleDateString(locale === 'ar' ? 'ar-EG' : 'en-US')}
           </p>
         </div>
         
@@ -316,7 +322,7 @@ export default function ProjectOrderDetailsPage() {
       {/* Action Bar */}
       <Card className="bg-slate-50 border-slate-200">
         <CardContent className="p-4 flex flex-wrap gap-3 items-center justify-end">
-          <span className="text-sm font-medium text-muted-foreground ml-auto">إجراءات سريعة:</span>
+          <span className="text-sm font-medium text-muted-foreground ml-auto">{t.quickActionsLabel}:</span>
           
           <Button 
             variant="outline" 
@@ -325,7 +331,7 @@ export default function ProjectOrderDetailsPage() {
             className="bg-white"
           >
             {generatingInvoice ? <Loader2 className="h-4 w-4 animate-spin" /> : <Printer className="h-4 w-4 ml-2" />}
-            طباعة الفاتورة
+            {t.printInvoiceBtn}
           </Button>
 
           <Button 
@@ -335,7 +341,7 @@ export default function ProjectOrderDetailsPage() {
             className="bg-white"
           >
             {generatingDeliveryNote ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileText className="h-4 w-4 ml-2" />}
-            إذن تسليم
+            {t.deliveryNoteBtn}
           </Button>
 
           {canUpdateStatus && (
@@ -346,7 +352,7 @@ export default function ProjectOrderDetailsPage() {
               }}
               className="bg-primary hover:bg-primary/90"
             >
-              تحديث الحالة إلى: {statusLabels[nextStatus]}
+              {t.updateStatusBtn}: {statusLabels[nextStatus]}
             </Button>
           )}
 
@@ -356,7 +362,7 @@ export default function ProjectOrderDetailsPage() {
               onClick={() => setShowDeliveryFailureDialog(true)}
             >
               <AlertTriangle className="h-4 w-4 ml-2" />
-              إبلاغ عن فشل تسليم
+              {t.reportFailureBtn}
             </Button>
           )}
         </CardContent>
@@ -369,18 +375,18 @@ export default function ProjectOrderDetailsPage() {
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <DollarSign className="h-5 w-5 text-green-600" />
-              الملخص المالي
+              {t.financialSummary}
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-6">
             <div className="grid grid-cols-1 gap-4">
               <div className="flex items-center justify-between p-4 bg-blue-50/50 rounded-lg border border-blue-100">
                 <div>
-                  <p className="text-sm text-muted-foreground">مستحقات المورد</p>
-                  <p className="text-xs text-blue-600 mt-1">المبلغ المحول لك</p>
+                  <p className="text-sm text-muted-foreground">{t.supplierDues}</p>
+                  <p className="text-xs text-blue-600 mt-1">{t.amountTransferred}</p>
                 </div>
                 <p className="text-2xl font-bold text-blue-700">
-                  {new Intl.NumberFormat("ar-EG", { style: "currency", currency: "EGP" }).format(orderFinancials.totalSupplier)}
+                  {new Intl.NumberFormat(locale === 'ar' ? 'ar-EG' : 'en-US', { style: "currency", currency: "EGP" }).format(orderFinancials.totalSupplier)}
                 </p>
               </div>
 
@@ -388,17 +394,17 @@ export default function ProjectOrderDetailsPage() {
                 <div className="flex items-center justify-between p-4 bg-purple-50/50 rounded-lg border border-purple-100">
                   <div>
                     <div className="flex items-center gap-2">
-                      <p className="text-sm text-muted-foreground">عمولة المنصة</p>
+                      <p className="text-sm text-muted-foreground">{t.platformCommission}</p>
                       {projectOrder.commissionAccrued && (
                         <Badge variant="outline" className="bg-green-50 text-green-700 border-green-200">
-                          مستحق
+                          {t.accrued}
                         </Badge>
                       )}
                     </div>
-                    <p className="text-xs text-purple-600 mt-1">إجمالي الهامش</p>
+                    <p className="text-xs text-purple-600 mt-1">{t.totalMargin}</p>
                   </div>
                   <p className="text-2xl font-bold text-purple-700">
-                    {new Intl.NumberFormat("ar-EG", { style: "currency", currency: "EGP" }).format(projectOrder.commissionAmount)}
+                    {new Intl.NumberFormat(locale === 'ar' ? 'ar-EG' : 'en-US', { style: "currency", currency: "EGP" }).format(projectOrder.commissionAmount)}
                   </p>
                 </div>
               )}
@@ -406,45 +412,45 @@ export default function ProjectOrderDetailsPage() {
               {projectOrder.shippingCost > 0 && (
                 <div className="flex items-center justify-between p-4 bg-orange-50/50 rounded-lg border border-orange-100">
                   <div>
-                    <p className="text-sm text-muted-foreground">تكلفة الشحن</p>
-                    <p className="text-xs text-orange-600 mt-1">مصاريف التوصيل</p>
+                    <p className="text-sm text-muted-foreground">{t.shippingCostLabel}</p>
+                    <p className="text-xs text-orange-600 mt-1">{t.deliveryExpenses}</p>
                   </div>
                   <p className="text-2xl font-bold text-orange-700">
-                    {new Intl.NumberFormat("ar-EG", { style: "currency", currency: "EGP" }).format(projectOrder.shippingCost)}
+                    {new Intl.NumberFormat(locale === 'ar' ? 'ar-EG' : 'en-US', { style: "currency", currency: "EGP" }).format(projectOrder.shippingCost)}
                   </p>
                 </div>
               )}
 
               <div className="flex items-center justify-between p-4 bg-green-50/50 rounded-lg border border-green-100 shadow-sm">
                 <div>
-                  <p className="text-sm font-medium text-gray-700">إجمالي الطلب</p>
-                  <p className="text-xs text-green-600 mt-1">السعر للعميل</p>
+                  <p className="text-sm font-medium text-gray-700">{t.orderTotalLabel}</p>
+                  <p className="text-xs text-green-600 mt-1">{t.customerPrice}</p>
                 </div>
                 <p className="text-3xl font-extrabold text-green-700">
-                  {new Intl.NumberFormat("ar-EG", { style: "currency", currency: "EGP" }).format(projectOrder.total)}
+                  {new Intl.NumberFormat(locale === 'ar' ? 'ar-EG' : 'en-US', { style: "currency", currency: "EGP" }).format(projectOrder.total)}
                 </p>
               </div>
             </div>
 
             <div className="border-t pt-4">
-              <h4 className="text-sm font-medium mb-3">سجل التتبع</h4>
+              <h4 className="text-sm font-medium mb-3">{t.trackingHistory}</h4>
               <div className="space-y-2 text-sm">
                 {projectOrder.shippedAt && (
                   <div className="flex justify-between text-muted-foreground">
-                    <span>تم الشحن</span>
-                    <span>{new Date(projectOrder.shippedAt).toLocaleString("ar-EG")}</span>
+                    <span>{t.shippedOn}</span>
+                    <span>{new Date(projectOrder.shippedAt).toLocaleString(locale === 'ar' ? 'ar-EG' : 'en-US')}</span>
                   </div>
                 )}
                 {projectOrder.deliveredAt && (
                   <div className="flex justify-between text-green-600 font-medium">
-                    <span>تم التوصيل</span>
-                    <span>{new Date(projectOrder.deliveredAt).toLocaleString("ar-EG")}</span>
+                    <span>{t.deliveredOn}</span>
+                    <span>{new Date(projectOrder.deliveredAt).toLocaleString(locale === 'ar' ? 'ar-EG' : 'en-US')}</span>
                   </div>
                 )}
                 {projectOrder.deliveryFailedAt && (
                   <div className="flex justify-between text-red-600 font-medium">
-                    <span>فشل التسليم</span>
-                    <span>{new Date(projectOrder.deliveryFailedAt).toLocaleString("ar-EG")}</span>
+                    <span>{t.deliveryFailedOn}</span>
+                    <span>{new Date(projectOrder.deliveryFailedAt).toLocaleString(locale === 'ar' ? 'ar-EG' : 'en-US')}</span>
                   </div>
                 )}
               </div>
@@ -459,7 +465,7 @@ export default function ProjectOrderDetailsPage() {
               <div className="h-9 w-9 rounded-full bg-blue-100 flex items-center justify-center">
                 <User className="h-5 w-5 text-blue-600" />
               </div>
-              بيانات العميل
+              {t.customerData}
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
@@ -468,8 +474,8 @@ export default function ProjectOrderDetailsPage() {
                 <User className="h-6 w-6 text-white" />
               </div>
               <div className="flex-1">
-                <p className="font-bold text-lg text-gray-900">{projectOrder.user?.name || "غير متوفر"}</p>
-                <p className="text-xs text-muted-foreground mt-0.5">معلومات العميل</p>
+                <p className="font-bold text-lg text-gray-900">{projectOrder.user?.name || t.notAvailable}</p>
+                <p className="text-xs text-muted-foreground mt-0.5">{t.customerInformation}</p>
               </div>
             </div>
 
@@ -478,7 +484,7 @@ export default function ProjectOrderDetailsPage() {
                 <div className="p-3 bg-green-50 rounded-lg border border-green-100 hover:bg-green-100/50 transition-colors">
                   <div className="flex items-center gap-2 mb-1">
                     <Phone className="h-4 w-4 text-green-600" />
-                    <span className="text-xs font-semibold text-green-800">رقم الهاتف</span>
+                    <span className="text-xs font-semibold text-green-800">{t.phoneNumber}</span>
                   </div>
                   <a 
                     href={`tel:${projectOrder.user.phone}`}
@@ -487,14 +493,14 @@ export default function ProjectOrderDetailsPage() {
                   >
                     {projectOrder.user.phone}
                   </a>
-                  <p className="text-xs text-green-600 mt-1">اضغط للاتصال</p>
+                  <p className="text-xs text-green-600 mt-1">{tOrders.clickToCall}</p>
                 </div>
               )}
               {projectOrder.user?.email && (
                 <div className="p-3 bg-blue-50 rounded-lg border border-blue-100 hover:bg-blue-100/50 transition-colors">
                   <div className="flex items-center gap-2 mb-1">
                     <Mail className="h-4 w-4 text-blue-600" />
-                    <span className="text-xs font-semibold text-blue-800">البريد الإلكتروني</span>
+                    <span className="text-xs font-semibold text-blue-800">{t.emailAddress}</span>
                   </div>
                   <a 
                     href={`mailto:${projectOrder.user.email}`}
@@ -502,7 +508,7 @@ export default function ProjectOrderDetailsPage() {
                   >
                     {projectOrder.user.email}
                   </a>
-                  <p className="text-xs text-blue-600 mt-1">اضغط لإرسال بريد</p>
+                  <p className="text-xs text-blue-600 mt-1">{tOrders.clickToEmail}</p>
                 </div>
               )}
             </div>
@@ -515,7 +521,7 @@ export default function ProjectOrderDetailsPage() {
                   </div>
                   <div className="flex-1 min-w-0">
                     <p className="text-sm font-bold text-orange-900 mb-2 flex items-center gap-2">
-                      <span>عنوان التوصيل</span>
+                      <span>{t.deliveryAddressLabel}</span>
                       <a 
                         href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(formatAddress(projectOrder.shippingAddress))}`}
                         target="_blank"
@@ -524,7 +530,7 @@ export default function ProjectOrderDetailsPage() {
                         onClick={(e: React.MouseEvent) => e.stopPropagation()}
                       >
                         <MapPin className="h-3 w-3" />
-                        فتح في الخرائط
+                        {t.openMaps}
                       </a>
                     </p>
                     <p className="text-sm text-gray-800 leading-relaxed font-medium">
@@ -542,7 +548,7 @@ export default function ProjectOrderDetailsPage() {
                     <StickyNote className="h-5 w-5 text-white" />
                   </div>
                   <div className="flex-1">
-                    <p className="text-sm font-bold text-yellow-900 mb-2">ملاحظات العميل</p>
+                    <p className="text-sm font-bold text-yellow-900 mb-2">{t.customerNotesLabel}</p>
                     <p className="text-sm text-gray-800 leading-relaxed whitespace-pre-wrap">{projectOrder.notes}</p>
                   </div>
                 </div>
@@ -554,10 +560,10 @@ export default function ProjectOrderDetailsPage() {
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
                     <DollarSign className="h-4 w-4 text-slate-600" />
-                    <span className="text-sm font-medium text-slate-700">طريقة الدفع</span>
+                    <span className="text-sm font-medium text-slate-700">{t.paymentMethodLabel}</span>
                   </div>
                   <Badge variant="outline" className="font-semibold">
-                    {projectOrder.paymentMethod === "CASH_ON_DELIVERY" ? "الدفع عند الاستلام" : "دفع إلكتروني"}
+                    {projectOrder.paymentMethod === "CASH_ON_DELIVERY" ? t.cashOnDelivery : t.electronicPayment}
                   </Badge>
                 </div>
               </div>
@@ -571,20 +577,20 @@ export default function ProjectOrderDetailsPage() {
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <Package className="h-5 w-5 text-primary" />
-            تفاصيل المنتجات
+            {t.productDetailsLabel}
           </CardTitle>
-          <CardDescription>عدد المنتجات: {projectOrder.items?.length || 0}</CardDescription>
+          <CardDescription>{t.productsCount}: {projectOrder.items?.length || 0}</CardDescription>
         </CardHeader>
         <CardContent>
           <div className="rounded-md border overflow-hidden">
             <table className="w-full text-sm text-right">
               <thead className="bg-gray-50 border-b">
                 <tr>
-                  <th className="p-3 font-medium text-muted-foreground">المنتج</th>
-                  <th className="p-3 font-medium text-muted-foreground">الكمية</th>
-                  <th className="p-3 font-medium text-muted-foreground">سعر المورد (للوحدة)</th>
-                  <th className="p-3 font-medium text-muted-foreground">سعر البيع (للوحدة)</th>
-                  <th className="p-3 font-medium text-muted-foreground">الإجمالي</th>
+                  <th className="p-3 font-medium text-muted-foreground">{t.productName}</th>
+                  <th className="p-3 font-medium text-muted-foreground">{t.quantityLabel}</th>
+                  <th className="p-3 font-medium text-muted-foreground">{t.supplierPriceUnit}</th>
+                  <th className="p-3 font-medium text-muted-foreground">{t.sellingPriceUnit}</th>
+                  <th className="p-3 font-medium text-muted-foreground">{t.totalAmount}</th>
                 </tr>
               </thead>
               <tbody className="divide-y">
@@ -598,17 +604,17 @@ export default function ProjectOrderDetailsPage() {
                     <tr key={item.id || i} className="hover:bg-gray-50/50">
                       <td className="p-3">
                         <p className="font-medium text-gray-900">{item.item?.name || item.item?.nameAr || item.name}</p>
-                        <p className="text-xs text-muted-foreground">SKU: {item.item?.sku || "N/A"}</p>
+                        <p className="text-xs text-muted-foreground">{t.skuLabel}: {item.item?.sku || "N/A"}</p>
                       </td>
                       <td className="p-3 font-medium">{qty}</td>
                       <td className="p-3 text-blue-600">
-                        {new Intl.NumberFormat("ar-EG", { style: "currency", currency: "EGP" }).format(supplierPrice)}
+                        {new Intl.NumberFormat(locale === 'ar' ? 'ar-EG' : 'en-US', { style: "currency", currency: "EGP" }).format(supplierPrice)}
                       </td>
                       <td className="p-3">
-                        {new Intl.NumberFormat("ar-EG", { style: "currency", currency: "EGP" }).format(sellPrice)}
+                        {new Intl.NumberFormat(locale === 'ar' ? 'ar-EG' : 'en-US', { style: "currency", currency: "EGP" }).format(sellPrice)}
                       </td>
                       <td className="p-3 font-bold text-green-600">
-                        {new Intl.NumberFormat("ar-EG", { style: "currency", currency: "EGP" }).format(total)}
+                        {new Intl.NumberFormat(locale === 'ar' ? 'ar-EG' : 'en-US', { style: "currency", currency: "EGP" }).format(total)}
                       </td>
                     </tr>
                   );
@@ -625,17 +631,17 @@ export default function ProjectOrderDetailsPage() {
       <Dialog open={showStatusDialog} onOpenChange={setShowStatusDialog}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>تحديث حالة الطلب</DialogTitle>
+            <DialogTitle>{t.updateStatusTitle}</DialogTitle>
             <DialogDescription>
-              سيتم تغيير حالة الطلب إلى <span className="font-bold text-primary">{statusLabels[selectedStatus]}</span>.
-              هل أنت متأكد من المتابعة؟
+              {t.statusChangeConfirm} <span className="font-bold text-primary">{statusLabels[selectedStatus]}</span>.
+              {t.areSure}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter className="gap-2 sm:gap-0">
-            <Button variant="outline" onClick={() => setShowStatusDialog(false)}>إلغاء</Button>
+            <Button variant="outline" onClick={() => setShowStatusDialog(false)}>{tCommon.cancel}</Button>
             <Button onClick={handleStatusUpdate} disabled={updating} className="bg-primary">
               {updating && <Loader2 className="h-4 w-4 ml-2 animate-spin" />}
-              تأكيد التحديث
+              {t.confirmUpdateBtn}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -647,42 +653,42 @@ export default function ProjectOrderDetailsPage() {
           <DialogHeader>
             <DialogTitle className="text-red-600 flex items-center gap-2">
               <AlertTriangle className="h-5 w-5" />
-              الإبلاغ عن فشل التسليم
+              {t.reportFailureTitle}
             </DialogTitle>
             <DialogDescription>
-              يرجى توضيح سبب عدم القدرة على تسليم الطلب.
+              {t.reportFailureDesc}
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4 py-4">
             <div className="space-y-2">
-              <label className="text-sm font-medium">السبب الرئيسي</label>
+              <label className="text-sm font-medium">{t.mainReasonLabel}</label>
               <Select value={deliveryFailureReason} onValueChange={setDeliveryFailureReason}>
                 <SelectTrigger>
-                  <SelectValue placeholder="اختر سبب الرفض/الفشل" />
+                  <SelectValue placeholder={t.selectFailureReason} />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="CUSTOMER_UNREACHABLE">العميل لا يرد</SelectItem>
-                  <SelectItem value="CUSTOMER_REFUSED">العميل رفض الاستلام</SelectItem>
-                  <SelectItem value="WRONG_ADDRESS">العنوان غير صحيح</SelectItem>
-                  <SelectItem value="DAMAGED_ITEMS">تلف في المنتجات</SelectItem>
-                  <SelectItem value="OTHER">سبب آخر</SelectItem>
+                  <SelectItem value="CUSTOMER_UNREACHABLE">{tOrders.customerUnreachable}</SelectItem>
+                  <SelectItem value="CUSTOMER_REFUSED">{tOrders.customerRefused}</SelectItem>
+                  <SelectItem value="WRONG_ADDRESS">{tOrders.wrongAddress}</SelectItem>
+                  <SelectItem value="DAMAGED_ITEMS">{tOrders.damagedItems}</SelectItem>
+                  <SelectItem value="OTHER">{tOrders.otherReason}</SelectItem>
                 </SelectContent>
               </Select>
             </div>
             <div className="space-y-2">
-              <label className="text-sm font-medium">ملاحظات إضافية</label>
+              <label className="text-sm font-medium">{t.additionalNotesLabel}</label>
               <Textarea 
-                placeholder="اكتب مزيد من التفاصيل..." 
+                placeholder={t.writeMoreDetails}
                 value={deliveryFailureNotes}
                 onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setDeliveryFailureNotes(e.target.value)}
               />
             </div>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setShowDeliveryFailureDialog(false)}>إلغاء</Button>
+            <Button variant="outline" onClick={() => setShowDeliveryFailureDialog(false)}>{tCommon.cancel}</Button>
             <Button variant="destructive" onClick={handleReportDeliveryFailure} disabled={updating || !deliveryFailureReason}>
               {updating && <Loader2 className="h-4 w-4 ml-2 animate-spin" />}
-              تأكيد الفشل
+              {t.confirmFailureBtn}
             </Button>
           </DialogFooter>
         </DialogContent>

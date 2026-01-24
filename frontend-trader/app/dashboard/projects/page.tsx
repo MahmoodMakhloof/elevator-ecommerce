@@ -179,10 +179,10 @@ export default function TraderProjectsPage() {
 
   const getStatusLabel = (status: string) => {
     const statusMap: Record<string, string> = {
-      DRAFT: t.projects.status.pending,
-      PENDING_QUOTES: t.projects.status.pending,
+      DRAFT: t.projects.status.draft,
+      PENDING_QUOTES: t.projects.status.pendingQuotes,
       QUOTED: t.projects.status.quoted,
-      ORDERED: t.projects.status.accepted,
+      ORDERED: t.projects.status.ordered,
       CANCELLED: t.projects.status.cancelled,
     };
     return statusMap[status] || status;
@@ -212,7 +212,7 @@ export default function TraderProjectsPage() {
         <div>
           <h1 className="text-3xl font-bold">{t.projects.myProjects}</h1>
           <p className="text-muted-foreground">
-            {t.projects.availableProjects} • {projects.length} مشروع
+            {t.projects.availableProjects} • {projects.length} {t.projects.product}
           </p>
         </div>
         <div className="flex gap-2">
@@ -223,11 +223,11 @@ export default function TraderProjectsPage() {
             disabled={refreshing}
           >
             <RefreshCw className={`h-4 w-4 mr-2 ${refreshing ? 'animate-spin' : ''}`} />
-            تحديث
+            {t.common.refresh}
           </Button>
           <Button variant="outline" size="sm">
             <Download className="h-4 w-4 mr-2" />
-            تصدير
+            {t.common.export}
           </Button>
         </div>
       </div>
@@ -239,13 +239,13 @@ export default function TraderProjectsPage() {
             <CardHeader className="pb-2">
               <CardTitle className="text-sm font-medium text-blue-700 dark:text-blue-300 flex items-center gap-2">
                 <TrendingUp className="h-4 w-4" />
-                إجمالي المشاريع
+                {t.projects.totalProjects}
               </CardTitle>
             </CardHeader>
             <CardContent>
               <p className="text-3xl font-bold text-blue-900 dark:text-blue-100">{stats.total}</p>
               <p className="text-xs text-blue-600 dark:text-blue-400 mt-1">
-                {getTotalProjectValue().toFixed(0)} EGP قيمة
+                {getTotalProjectValue().toFixed(0)} EGP {t.projects.projectValue}
               </p>
             </CardContent>
           </Card>
@@ -253,64 +253,64 @@ export default function TraderProjectsPage() {
             <CardHeader className="pb-2">
               <CardTitle className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                 <FileText className="h-4 w-4" />
-                مسودة
+                {t.projects.draft}
               </CardTitle>
             </CardHeader>
             <CardContent>
               <p className="text-2xl font-bold">{stats.byStatus.draft}</p>
-              <p className="text-xs text-muted-foreground mt-1">قيد الإنشاء</p>
+              <p className="text-xs text-muted-foreground mt-1">{t.projects.inProgress}</p>
             </CardContent>
           </Card>
           <Card className="hover:shadow-md transition-shadow">
             <CardHeader className="pb-2">
               <CardTitle className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                 <Clock className="h-4 w-4 text-yellow-600" />
-                في انتظار العروض
+                {t.projects.status.pendingQuotes}
               </CardTitle>
             </CardHeader>
             <CardContent>
               <p className="text-2xl font-bold text-yellow-600">
                 {stats.byStatus.pendingQuotes}
               </p>
-              <p className="text-xs text-muted-foreground mt-1">منتظرة</p>
+              <p className="text-xs text-muted-foreground mt-1">{t.projects.pending}</p>
             </CardContent>
           </Card>
           <Card className="hover:shadow-md transition-shadow">
             <CardHeader className="pb-2">
               <CardTitle className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                 <Package className="h-4 w-4 text-blue-600" />
-                تم تقديم العروض
+                {t.projects.quotesSubmitted}
               </CardTitle>
             </CardHeader>
             <CardContent>
               <p className="text-2xl font-bold text-blue-600">{stats.byStatus.quoted}</p>
-              <p className="text-xs text-muted-foreground mt-1">جاهزة للطلب</p>
+              <p className="text-xs text-muted-foreground mt-1">{t.projects.readyToOrder}</p>
             </CardContent>
           </Card>
           <Card className="bg-gradient-to-br from-green-50 to-green-100 dark:from-green-950 dark:to-green-900 border-green-200 dark:border-green-800">
             <CardHeader className="pb-2">
               <CardTitle className="text-sm font-medium text-green-700 dark:text-green-300 flex items-center gap-2">
                 <CheckCircle2 className="h-4 w-4" />
-                تم الطلب
+                {t.projects.status.ordered}
               </CardTitle>
             </CardHeader>
             <CardContent>
               <p className="text-2xl font-bold text-green-900 dark:text-green-100">
                 {stats.byStatus.ordered}
               </p>
-              <p className="text-xs text-green-600 dark:text-green-400 mt-1">نشطة</p>
+              <p className="text-xs text-green-600 dark:text-green-400 mt-1">{t.projects.active}</p>
             </CardContent>
           </Card>
           <Card className="hover:shadow-md transition-shadow">
             <CardHeader className="pb-2">
               <CardTitle className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                 <XCircle className="h-4 w-4 text-red-600" />
-                ملغية
+                {t.projects.status.cancelled}
               </CardTitle>
             </CardHeader>
             <CardContent>
               <p className="text-2xl font-bold text-red-600">{stats.byStatus.cancelled}</p>
-              <p className="text-xs text-muted-foreground mt-1">غير نشطة</p>
+              <p className="text-xs text-muted-foreground mt-1">{t.projects.inactive}</p>
             </CardContent>
           </Card>
         </div>
@@ -326,7 +326,7 @@ export default function TraderProjectsPage() {
                 onClick={() => setFilter("all")}
                 size="sm"
               >
-                {t.orders.allOrders} ({stats?.total || 0})
+                {t.common.allOrders} ({stats?.total || 0})
               </Button>
               <Button
                 variant={filter === "ORDERED" ? "default" : "outline"}
@@ -335,7 +335,7 @@ export default function TraderProjectsPage() {
                 className="gap-1"
               >
                 <CheckCircle2 className="h-3 w-3" />
-                {t.projects.status.accepted} ({stats?.byStatus.ordered || 0})
+                {t.projects.status.ordered} ({stats?.byStatus.ordered || 0})
               </Button>
               <Button
                 variant={filter === "QUOTED" ? "default" : "outline"}
@@ -353,24 +353,24 @@ export default function TraderProjectsPage() {
                 className="gap-1"
               >
                 <Clock className="h-3 w-3" />
-                {t.projects.status.pending} ({stats?.byStatus.pendingQuotes || 0})
+                {t.projects.status.pendingQuotes} ({stats?.byStatus.pendingQuotes || 0})
               </Button>
             </div>
             <div className="flex gap-2">
               <Select value={sortBy} onValueChange={setSortBy}>
                 <SelectTrigger className="w-[180px]">
-                  <SelectValue placeholder="ترتيب حسب" />
+                  <SelectValue placeholder={t.common.sortBy} />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="newest">الأحدث أولاً</SelectItem>
-                  <SelectItem value="oldest">الأقدم أولاً</SelectItem>
-                  <SelectItem value="value">الأعلى قيمة</SelectItem>
+                  <SelectItem value="newest">{t.common.newest}</SelectItem>
+                  <SelectItem value="oldest">{t.common.oldest}</SelectItem>
+                  <SelectItem value="value">{t.projects.highestValue}</SelectItem>
                 </SelectContent>
               </Select>
               <div className="relative w-full md:w-64">
                 <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                 <Input
-                  placeholder="بحث في المشاريع..."
+                  placeholder={t.projects.searchProjects}
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   className="pl-10"
@@ -407,7 +407,7 @@ export default function TraderProjectsPage() {
                       {project.order?.commissionAccrued && (
                         <Badge variant="outline" className="bg-green-50 text-green-700 border-green-300">
                           <CheckCircle2 className="h-3 w-3 mr-1" />
-                          عمولة مستحقة
+                          {t.projects.commissionAccrued}
                         </Badge>
                       )}
                     </div>
@@ -434,21 +434,21 @@ export default function TraderProjectsPage() {
                   <div className="flex items-center gap-2 p-2 bg-muted/50 rounded-lg">
                     <Building2 className="h-4 w-4 text-muted-foreground" />
                     <div>
-                      <p className="text-xs text-muted-foreground">المباني</p>
+                      <p className="text-xs text-muted-foreground">{t.projects.buildings}</p>
                       <p className="font-semibold">{project.buildingsCount}</p>
                     </div>
                   </div>
                   <div className="flex items-center gap-2 p-2 bg-muted/50 rounded-lg">
                     <Layers className="h-4 w-4 text-muted-foreground" />
                     <div>
-                      <p className="text-xs text-muted-foreground">الأدوار</p>
+                      <p className="text-xs text-muted-foreground">{t.projects.floors}</p>
                       <p className="font-semibold">{project.floorsPerBuilding}</p>
                     </div>
                   </div>
                   <div className="flex items-center gap-2 p-2 bg-muted/50 rounded-lg">
                     <Package className="h-4 w-4 text-muted-foreground" />
                     <div>
-                      <p className="text-xs text-muted-foreground">المصاعد</p>
+                      <p className="text-xs text-muted-foreground">{t.projects.elevators}</p>
                       <p className="font-semibold">{project.elevatorsCount}</p>
                     </div>
                   </div>
@@ -462,7 +462,7 @@ export default function TraderProjectsPage() {
                   <div className="flex items-center gap-2 p-2 bg-muted/50 rounded-lg">
                     <Calendar className="h-4 w-4 text-muted-foreground" />
                     <div>
-                      <p className="text-xs text-muted-foreground">التاريخ</p>
+                      <p className="text-xs text-muted-foreground">{t.projects.date}</p>
                       <p className="font-semibold text-xs">
                         {new Date(project.createdAt).toLocaleDateString("ar-EG", {
                           month: "short",
@@ -476,7 +476,7 @@ export default function TraderProjectsPage() {
                     <div className="flex items-center gap-2 p-2 bg-green-50 dark:bg-green-950 rounded-lg">
                       <DollarSign className="h-4 w-4 text-green-600" />
                       <div>
-                        <p className="text-xs text-green-700 dark:text-green-300">القيمة</p>
+                        <p className="text-xs text-green-700 dark:text-green-300">{t.projects.value}</p>
                         <p className="font-semibold text-green-900 dark:text-green-100 text-xs">
                           {project.order.total.toLocaleString()} EGP
                         </p>
@@ -491,7 +491,7 @@ export default function TraderProjectsPage() {
                     <User className="h-4 w-4 text-blue-600 dark:text-blue-400" />
                   </div>
                   <div className="flex-1 min-w-0">
-                    <p className="text-xs text-blue-700 dark:text-blue-300 font-medium">العميل</p>
+                    <p className="text-xs text-blue-700 dark:text-blue-300 font-medium">{t.projects.customer}</p>
                     <p className="text-sm font-semibold truncate text-blue-900 dark:text-blue-100">
                       {project.customer.name}
                     </p>
@@ -519,7 +519,7 @@ export default function TraderProjectsPage() {
                             {project.order.orderNumber}
                           </p>
                           <p className="text-xs text-green-700 dark:text-green-300">
-                            {project.order.itemsCount || project.bomItems.length} منتج • {project.order.total.toLocaleString()} {project.order.currency}
+                            {project.order.itemsCount || project.bomItems.length} {t.projects.product} • {project.order.total.toLocaleString()} {project.order.currency}
                           </p>
                         </div>
                       </div>
@@ -530,7 +530,7 @@ export default function TraderProjectsPage() {
                     {project.order.commissionAmount && (
                       <div className="flex items-center justify-between pt-2 border-t border-green-200 dark:border-green-800">
                         <p className="text-xs text-green-700 dark:text-green-300">
-                          العمولة ({project.order.commissionRate?.toFixed(2)}%)
+                          {t.projects.platformCommission} ({project.order.commissionRate?.toFixed(2)}%)
                         </p>
                         <p className="text-sm font-bold text-green-900 dark:text-green-100">
                           {project.order.commissionAmount.toLocaleString()} EGP

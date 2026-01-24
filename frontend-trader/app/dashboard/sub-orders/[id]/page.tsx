@@ -23,6 +23,7 @@ import {
 } from "@/components/ui/dialog";
 import { apiClient } from "@/lib/api/client";
 import { toast } from "react-hot-toast";
+import { useI18n } from "@/lib/i18n";
 import {
   Loader2,
   Package,
@@ -61,20 +62,6 @@ const statusColors: Record<string, string> = {
   CANCELLED: "bg-gray-500",
 };
 
-const statusLabels: Record<string, string> = {
-  PENDING_PAYMENT: "في انتظار الدفع",
-  CONFIRMED: "مؤكد",
-  ASSIGNED: "مُسند",
-  ACCEPTED: "مقبول",
-  SHIPPED: "تم الشحن",
-  DELIVERED: "تم التوصيل",
-  DELIVERY_FAILED: "فشل التسليم",
-  RE_SCHEDULED: "إعادة جدولة",
-  CASH_RECEIVED: "تم استلام النقدية",
-  REJECTED: "مرفوض",
-  CANCELLED: "ملغي",
-};
-
 const nextStatusOptions: Record<string, string[]> = {
   ASSIGNED: ["SHIPPED"],
   ACCEPTED: ["SHIPPED"],
@@ -87,6 +74,26 @@ const orderSteps = ["CONFIRMED", "ASSIGNED", "SHIPPED", "DELIVERED"];
 export default function SubOrderDetailsPage() {
   const params = useParams();
   const router = useRouter();
+  const { t, locale } = useI18n();
+  
+  // Status label helper
+  const getStatusLabel = (status: string) => {
+    const statusMap: Record<string, string> = {
+      PENDING_PAYMENT: t.orders.status.pending,
+      CONFIRMED: t.orders.status.confirmed,
+      ASSIGNED: t.orders.status.assigned,
+      ACCEPTED: t.orders.status.accepted,
+      SHIPPED: t.orders.status.shipped,
+      DELIVERED: t.orders.status.delivered,
+      DELIVERY_FAILED: t.orders.status.deliveryFailed,
+      RE_SCHEDULED: t.orders.status.reScheduled,
+      CASH_RECEIVED: t.orders.status.cashReceived,
+      REJECTED: t.orders.status.rejected,
+      CANCELLED: t.orders.status.cancelled,
+    };
+    return statusMap[status] || status;
+  };
+  
   const [subOrder, setSubOrder] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [updating, setUpdating] = useState(false);
@@ -106,7 +113,7 @@ export default function SubOrderDetailsPage() {
       setSelectedStatus(data.status);
     } catch (error: any) {
       console.error("Error fetching SubOrder:", error);
-      toast.error("فشل تحميل تفاصيل الطلب");
+      toast.error(t.common.error);
       router.push("/dashboard/supplier-orders/accepted");
     } finally {
       setLoading(false);
@@ -149,11 +156,11 @@ export default function SubOrderDetailsPage() {
     setUpdating(true);
     try {
       await apiClient.updateSubOrderStatus(subOrder.id, selectedStatus as any);
-      toast.success(`تم تحديث الحالة بنجاح`);
+      toast.success(t.orders.statusUpdatedSuccess);
       setShowStatusDialog(false);
       await fetchSubOrder();
     } catch (error: any) {
-      toast.error(error?.response?.data?.message || "فشل تحديث الحالة");
+      toast.error(error?.response?.data?.message || t.orders.statusUpdateFailed);
     } finally {
       setUpdating(false);
     }
@@ -164,13 +171,13 @@ export default function SubOrderDetailsPage() {
     setUpdating(true);
     try {
       await apiClient.reportDeliveryFailure(subOrder.id, deliveryFailureReason, deliveryFailureNotes || undefined);
-      toast.success("تم الإبلاغ عن فشل التسليم");
+      toast.success(t.orders.failureReported);
       setShowDeliveryFailureDialog(false);
       setDeliveryFailureReason("");
       setDeliveryFailureNotes("");
       await fetchSubOrder();
     } catch (error: any) {
-      toast.error(error?.response?.data?.message || "فشل العملية");
+      toast.error(error?.response?.data?.message || t.orders.operationFailed);
     } finally {
       setUpdating(false);
     }
@@ -183,7 +190,7 @@ export default function SubOrderDetailsPage() {
       const html = await apiClient.getSubOrderDetailsHTML(subOrder.id);
       printHtml(html);
     } catch (error) {
-      toast.error("فشل طباعة الفاتورة");
+      toast.error(t.common.error);
     } finally {
       setGeneratingInvoice(false);
     }
@@ -207,7 +214,7 @@ export default function SubOrderDetailsPage() {
         printHtml(html);
       }
     } catch (error: any) {
-      const msg = error?.response?.data?.message || error?.message || "فشل طباعة إذن التسليم";
+      const msg = error?.response?.data?.message || error?.message || t.common.error;
       toast.error(msg);
     } finally {
       setGeneratingDeliveryNote(false);
@@ -238,7 +245,7 @@ export default function SubOrderDetailsPage() {
     return (
       <div className="flex flex-col items-center justify-center min-h-[400px] gap-4">
         <Loader2 className="h-10 w-10 animate-spin text-primary" />
-        <p className="text-muted-foreground">جاري تحميل البيانات...</p>
+        <p className="text-muted-foreground">{t.orders.loadingData}</p>
       </div>
     );
   }
@@ -266,17 +273,17 @@ export default function SubOrderDetailsPage() {
             </Badge>
           </div>
           <h1 className="text-2xl font-bold tracking-tight">
-            طلب رقم: <span className="text-primary">{subOrder.order?.orderNumber || subOrder.orderId}</span>
+            {t.orders.orderNumber}: <span className="text-primary">{subOrder.order?.orderNumber || subOrder.orderId}</span>
             </h1>
           <p className="text-sm text-muted-foreground mt-1 flex items-center gap-2">
             <Calendar className="h-3.5 w-3.5" />
-            تم الإنشاء: {new Date(subOrder.createdAt).toLocaleDateString("ar-EG")}
+            {t.orders.createdOn}: {new Date(subOrder.createdAt).toLocaleDateString(locale === 'ar' ? 'ar-EG' : 'en-US')}
             </p>
           </div>
         
         <div className="flex items-center gap-3">
              <Badge className={cn("px-4 py-1.5 text-sm font-medium", statusColors[subOrder.status])}>
-            {statusLabels[subOrder.status] || subOrder.status}
+            {getStatusLabel(subOrder.status)}
           </Badge>
         </div>
       </div>
@@ -303,7 +310,7 @@ export default function SubOrderDetailsPage() {
                        {isCompleted ? <CheckCircle className="h-5 w-5" /> : <div className="h-2.5 w-2.5 rounded-full bg-gray-300" />}
                      </div>
                      <span className={cn("text-xs font-medium", isCompleted ? "text-foreground" : "text-muted-foreground")}>
-                       {statusLabels[step]}
+                       {getStatusLabel(step)}
                      </span>
                    </div>
                  )
@@ -316,7 +323,7 @@ export default function SubOrderDetailsPage() {
       {/* Action Bar */}
       <Card className="bg-slate-50 border-slate-200">
         <CardContent className="p-4 flex flex-wrap gap-3 items-center justify-end">
-            <span className="text-sm font-medium text-muted-foreground ml-auto">إجراءات سريعة:</span>
+            <span className="text-sm font-medium text-muted-foreground ml-auto">{t.orders.quickActions}:</span>
             
             <Button 
                 variant="outline" 
@@ -325,7 +332,7 @@ export default function SubOrderDetailsPage() {
                 className="bg-white"
             >
                 {generatingInvoice ? <Loader2 className="h-4 w-4 animate-spin" /> : <Printer className="h-4 w-4 ml-2" />}
-                طباعة الفاتورة
+                {t.orders.printInvoice}
             </Button>
 
             <Button 
@@ -335,7 +342,7 @@ export default function SubOrderDetailsPage() {
                 className="bg-white"
             >
                 {generatingDeliveryNote ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileText className="h-4 w-4 ml-2" />}
-                إذن تسليم
+                {t.orders.deliveryNote}
             </Button>
 
             {canUpdateStatus && (
@@ -346,7 +353,7 @@ export default function SubOrderDetailsPage() {
                     }}
                     className="bg-primary hover:bg-primary/90"
                 >
-                    تحديث الحالة إلى: {statusLabels[nextStatus]}
+                    {t.orders.updateStatusTo}: {getStatusLabel(nextStatus)}
                 </Button>
             )}
 
@@ -356,7 +363,7 @@ export default function SubOrderDetailsPage() {
                     onClick={() => setShowDeliveryFailureDialog(true)}
                 >
                     <AlertTriangle className="h-4 w-4 ml-2" />
-                    إبلاغ عن فشل تسليم
+                    {t.orders.reportDeliveryFailure}
                 </Button>
             )}
         </CardContent>
@@ -369,60 +376,60 @@ export default function SubOrderDetailsPage() {
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <DollarSign className="h-5 w-5 text-green-600" />
-              الملخص المالي
+              {t.orders.financialSummary}
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-6">
             <div className="grid grid-cols-1 gap-4">
                 <div className="flex items-center justify-between p-4 bg-blue-50/50 rounded-lg border border-blue-100">
                     <div>
-                        <p className="text-sm text-muted-foreground">مستحقات المورد</p>
-                        <p className="text-xs text-blue-600 mt-1">المبلغ المحول لك</p>
+                        <p className="text-sm text-muted-foreground">{t.orders.supplierAmount}</p>
+                        <p className="text-xs text-blue-600 mt-1">{t.orders.supplierAmountDesc}</p>
                 </div>
                     <p className="text-2xl font-bold text-blue-700">
-                        {new Intl.NumberFormat("ar-EG", { style: "currency", currency: "EGP" }).format(orderFinancials.totalSupplier)}
+                        {new Intl.NumberFormat(locale === 'ar' ? 'ar-EG' : 'en-US', { style: "currency", currency: "EGP" }).format(orderFinancials.totalSupplier)}
                     </p>
             </div>
 
                 <div className="flex items-center justify-between p-4 bg-purple-50/50 rounded-lg border border-purple-100">
                     <div>
-                        <p className="text-sm text-muted-foreground">عمولة المنصة</p>
-                        <p className="text-xs text-purple-600 mt-1">إجمالي الهامش</p>
+                        <p className="text-sm text-muted-foreground">{t.orders.platformCommission}</p>
+                        <p className="text-xs text-purple-600 mt-1">{t.orders.totalMargin}</p>
                     </div>
                     <p className="text-2xl font-bold text-purple-700">
-                        {new Intl.NumberFormat("ar-EG", { style: "currency", currency: "EGP" }).format(orderFinancials.totalMargin)}
+                        {new Intl.NumberFormat(locale === 'ar' ? 'ar-EG' : 'en-US', { style: "currency", currency: "EGP" }).format(orderFinancials.totalMargin)}
                     </p>
                   </div>
 
                 {subOrder.traderId && subOrder.shippingCost > 0 && (
                   <div className="flex items-center justify-between p-4 bg-orange-50/50 rounded-lg border border-orange-100">
                     <div>
-                        <p className="text-sm text-muted-foreground">تكلفة الشحن</p>
-                        <p className="text-xs text-orange-600 mt-1">مصاريف التوصيل</p>
+                        <p className="text-sm text-muted-foreground">{t.orders.shippingCost}</p>
+                        <p className="text-xs text-orange-600 mt-1">{t.orders.deliveryCost}</p>
                     </div>
                     <p className="text-2xl font-bold text-orange-700">
-                        {new Intl.NumberFormat("ar-EG", { style: "currency", currency: "EGP" }).format(subOrder.shippingCost || 0)}
+                        {new Intl.NumberFormat(locale === 'ar' ? 'ar-EG' : 'en-US', { style: "currency", currency: "EGP" }).format(subOrder.shippingCost || 0)}
                     </p>
                   </div>
                 )}
 
                 <div className="flex items-center justify-between p-4 bg-green-50/50 rounded-lg border border-green-100 shadow-sm">
                     <div>
-                        <p className="text-sm font-medium text-gray-700">إجمالي الطلب</p>
-                        <p className="text-xs text-green-600 mt-1">السعر للعميل</p>
+                        <p className="text-sm font-medium text-gray-700">{t.orders.orderTotalForCustomer}</p>
+                        <p className="text-xs text-green-600 mt-1">{t.orders.priceForCustomer}</p>
                     </div>
                     <p className="text-3xl font-extrabold text-green-700">
-                        {new Intl.NumberFormat("ar-EG", { style: "currency", currency: "EGP" }).format(orderFinancials.totalFinal)}
+                        {new Intl.NumberFormat(locale === 'ar' ? 'ar-EG' : 'en-US', { style: "currency", currency: "EGP" }).format(orderFinancials.totalFinal)}
                     </p>
                     </div>
                   </div>
 
             <div className="border-t pt-4">
-               <h4 className="text-sm font-medium mb-3">سجل التتبع</h4>
+               <h4 className="text-sm font-medium mb-3">{t.orders.trackingLog}</h4>
                <div className="space-y-2 text-sm">
-                 {subOrder.acceptedAt && <div className="flex justify-between text-muted-foreground"><span>تم القبول</span> <span>{new Date(subOrder.acceptedAt).toLocaleString("ar-EG")}</span></div>}
-                 {subOrder.shippedAt && <div className="flex justify-between text-muted-foreground"><span>تم الشحن</span> <span>{new Date(subOrder.shippedAt).toLocaleString("ar-EG")}</span></div>}
-                 {subOrder.deliveredAt && <div className="flex justify-between text-green-600 font-medium"><span>تم التوصيل</span> <span>{new Date(subOrder.deliveredAt).toLocaleString("ar-EG")}</span></div>}
+                 {subOrder.acceptedAt && <div className="flex justify-between text-muted-foreground"><span>{t.orders.acceptedAt}</span> <span>{new Date(subOrder.acceptedAt).toLocaleString(locale === 'ar' ? 'ar-EG' : 'en-US')}</span></div>}
+                 {subOrder.shippedAt && <div className="flex justify-between text-muted-foreground"><span>{t.orders.shippedAt}</span> <span>{new Date(subOrder.shippedAt).toLocaleString(locale === 'ar' ? 'ar-EG' : 'en-US')}</span></div>}
+                 {subOrder.deliveredAt && <div className="flex justify-between text-green-600 font-medium"><span>{t.orders.deliveredAt}</span> <span>{new Date(subOrder.deliveredAt).toLocaleString(locale === 'ar' ? 'ar-EG' : 'en-US')}</span></div>}
               </div>
             </div>
           </CardContent>
@@ -435,7 +442,7 @@ export default function SubOrderDetailsPage() {
               <div className="h-9 w-9 rounded-full bg-blue-100 flex items-center justify-center">
                 <User className="h-5 w-5 text-blue-600" />
               </div>
-              بيانات العميل
+              {t.orders.customerInfo}
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
@@ -444,8 +451,8 @@ export default function SubOrderDetailsPage() {
                     <User className="h-6 w-6 text-white" />
                 </div>
                 <div className="flex-1">
-                    <p className="font-bold text-lg text-gray-900">{subOrder.order?.user?.name || "غير متوفر"}</p>
-                    <p className="text-xs text-muted-foreground mt-0.5">معلومات العميل</p>
+                    <p className="font-bold text-lg text-gray-900">{subOrder.order?.user?.name || t.common.loading}</p>
+                    <p className="text-xs text-muted-foreground mt-0.5">{t.orders.customerDetails}</p>
                 </div>
             </div>
 
@@ -454,7 +461,7 @@ export default function SubOrderDetailsPage() {
                    <div className="p-3 bg-green-50 rounded-lg border border-green-100 hover:bg-green-100/50 transition-colors">
                      <div className="flex items-center gap-2 mb-1">
                        <Phone className="h-4 w-4 text-green-600" />
-                       <span className="text-xs font-semibold text-green-800">رقم الهاتف</span>
+                       <span className="text-xs font-semibold text-green-800">{t.projects.phone}</span>
                      </div>
                      <a 
                        href={`tel:${subOrder.order.user.phone}`}
@@ -463,14 +470,14 @@ export default function SubOrderDetailsPage() {
                      >
                        {subOrder.order.user.phone}
                      </a>
-                     <p className="text-xs text-green-600 mt-1">اضغط للاتصال</p>
+                     <p className="text-xs text-green-600 mt-1">{t.orders.clickToCall}</p>
                    </div>
                  )}
                  {subOrder.order?.user?.email && (
                    <div className="p-3 bg-blue-50 rounded-lg border border-blue-100 hover:bg-blue-100/50 transition-colors">
                      <div className="flex items-center gap-2 mb-1">
                        <Mail className="h-4 w-4 text-blue-600" />
-                       <span className="text-xs font-semibold text-blue-800">البريد الإلكتروني</span>
+                       <span className="text-xs font-semibold text-blue-800">{t.projects.email}</span>
             </div>
                      <a 
                        href={`mailto:${subOrder.order.user.email}`}
@@ -478,7 +485,7 @@ export default function SubOrderDetailsPage() {
                      >
                        {subOrder.order.user.email}
                      </a>
-                     <p className="text-xs text-blue-600 mt-1">اضغط لإرسال بريد</p>
+                     <p className="text-xs text-blue-600 mt-1">{t.orders.clickToEmail}</p>
                    </div>
                  )}
             </div>
@@ -603,7 +610,7 @@ export default function SubOrderDetailsPage() {
           <DialogHeader>
             <DialogTitle>تحديث حالة الطلب</DialogTitle>
             <DialogDescription>
-              سيتم تغيير حالة الطلب إلى <span className="font-bold text-primary">{statusLabels[selectedStatus]}</span>.
+              سيتم تغيير حالة الطلب إلى <span className="font-bold text-primary">{getStatusLabel(selectedStatus)}</span>.
               هل أنت متأكد من المتابعة؟
             </DialogDescription>
           </DialogHeader>

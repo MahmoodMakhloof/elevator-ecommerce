@@ -5,6 +5,7 @@ import { useRouter, usePathname } from "next/navigation";
 import Link from "next/link";
 import { useAuthStore } from "@/lib/store/auth.store";
 import { useI18n } from "@/lib/i18n";
+import { Button } from "@/components/ui/button";
 import {
   LayoutDashboard,
   Package,
@@ -12,15 +13,12 @@ import {
   LogOut,
   Menu,
   X,
-  TrendingUp,
   MessageSquare,
   RotateCcw,
   Wallet,
   FolderKanban,
-  ClipboardList,
   ShoppingBag,
 } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import { LanguageSwitcher } from "@/components/layout/LanguageSwitcher";
 import { cn } from "@/lib/utils";
 import { toast } from "react-hot-toast";
@@ -56,12 +54,7 @@ export default function DashboardLayout({
       icon: FolderKanban,
       key: "projects",
     },
-    {
-      name: t.nav.pendingAssignments,
-      href: "/dashboard/pending-assignments",
-      icon: ClipboardList,
-      key: "pending-assignments",
-    },
+   
     {
       name: t.nav.orders,
       href: "/dashboard/sub-orders",

@@ -252,7 +252,7 @@ export default function ListingsPage() {
                             ? listing.item.images[0]
                             : listing.item.images
                         }
-                        alt={listing.item.name}
+                        alt={getLocalizedName(listing.item)}
                         fill
                         sizes="96px"
                         className="object-cover"
@@ -265,13 +265,23 @@ export default function ListingsPage() {
                   </div>
                   <div className="flex-1">
                     <div className="flex items-start justify-between mb-2">
-                      <div>
+                      <div className="flex-1">
                         <h3 className="font-semibold text-lg">
-                          {listing.item.name}
+                          {getLocalizedName(listing.item)}
                         </h3>
-                        {listing.item.nameAr && (
+                        {locale === 'ar' && listing.item.name && listing.item.nameAr && (
+                          <p className="text-sm text-muted-foreground">
+                            {listing.item.name}
+                          </p>
+                        )}
+                        {locale === 'en' && listing.item.nameAr && (
                           <p className="text-sm text-muted-foreground">
                             {listing.item.nameAr}
+                          </p>
+                        )}
+                        {getLocalizedDescription(listing.item) && (
+                          <p className="text-sm text-muted-foreground mt-1 line-clamp-2">
+                            {getLocalizedDescription(listing.item)}
                           </p>
                         )}
                       </div>
@@ -279,17 +289,23 @@ export default function ListingsPage() {
                         variant={
                           listing.status === "ACTIVE" ? "default" : "secondary"
                         }
+                        className="ml-2"
                       >
-                        {listing.status}
+                        {listing.status === "ACTIVE" ? t.listings.active : t.listings.inactive}
                       </Badge>
                     </div>
 
                     <div className="flex flex-wrap gap-2 mb-3">
                       <Badge variant="outline">
-                        {listing.item.category.name}
+                        {getLocalizedCategoryName(listing.item.category)}
                       </Badge>
                       {listing.item.brand && (
                         <Badge variant="secondary">{listing.item.brand}</Badge>
+                      )}
+                      {listing.item.code && (
+                        <Badge variant="outline" className="font-mono text-xs">
+                          {listing.item.code}
+                        </Badge>
                       )}
                     </div>
 

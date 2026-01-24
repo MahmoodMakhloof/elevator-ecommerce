@@ -18,10 +18,12 @@ import {
 } from "@/components/ui/select";
 import { ArrowLeft, Loader2 } from "lucide-react";
 import { toast } from "react-hot-toast";
+import { useI18n } from "@/lib/i18n";
 
 export default function EditListingPage() {
   const router = useRouter();
   const params = useParams();
+  const { t, locale } = useI18n();
   const listingId = params.id as string;
 
   const [loading, setLoading] = useState(true);
@@ -52,7 +54,7 @@ export default function EditListingPage() {
       });
     } catch (error: any) {
       console.error("Error loading listing:", error);
-      toast.error(error?.response?.data?.message || "Failed to load listing");
+      toast.error(error?.response?.data?.message || t.listings.failedToLoadListing);
       router.push("/dashboard/listings");
     } finally {
       setLoading(false);
@@ -71,11 +73,11 @@ export default function EditListingPage() {
         status: formData.status,
       });
 
-      toast.success("Listing updated successfully");
+      toast.success(t.listings.listingUpdated);
       router.push("/dashboard/listings");
     } catch (error: any) {
       console.error("Error updating listing:", error);
-      toast.error(error?.response?.data?.message || "Failed to update listing");
+      toast.error(error?.response?.data?.message || t.listings.failedToUpdateListing);
     } finally {
       setSaving(false);
     }
@@ -93,6 +95,25 @@ export default function EditListingPage() {
     return null;
   }
 
+  // Helper to get localized item name
+  const getItemName = () => {
+    return locale === 'ar' && listing.item.nameAr ? listing.item.nameAr : listing.item.name;
+  };
+
+  // Helper to get localized category name
+  const getCategoryName = () => {
+    if (!listing.item.category) return '';
+    return locale === 'ar' && (listing.item.category as any).nameAr 
+      ? (listing.item.category as any).nameAr 
+      : listing.item.category.name;
+  };
+
+  // Helper to get localized brand
+  const getBrand = () => {
+    if (!listing.item.brand) return null;
+    return locale === 'ar' && (listing.item as any).brandAr ? (listing.item as any).brandAr : listing.item.brand;
+  };
+
   return (
     <div className="space-y-6">
       <div className="flex items-center gap-3">
@@ -102,30 +123,33 @@ export default function EditListingPage() {
           </Link>
         </Button>
         <div>
-          <h1 className="text-3xl font-bold">Edit Listing</h1>
+          <h1 className="text-3xl font-bold">{t.listings.editListing}</h1>
           <p className="text-muted-foreground mt-1">
-            Update pricing and stock information
+            {t.listings.updatePricingDescription}
           </p>
         </div>
       </div>
 
       <Card>
         <CardHeader>
-          <CardTitle>Item Information</CardTitle>
+          <CardTitle>{t.listings.itemInformation}</CardTitle>
         </CardHeader>
         <CardContent>
           <div className="space-y-2">
-            <p className="font-semibold">{listing.item.name}</p>
-            {listing.item.nameAr && (
+            <p className="font-semibold">{getItemName()}</p>
+            {locale === 'en' && listing.item.nameAr && (
               <p className="text-sm text-muted-foreground">{listing.item.nameAr}</p>
+            )}
+            {locale === 'ar' && listing.item.name !== listing.item.nameAr && (
+              <p className="text-sm text-muted-foreground">{listing.item.name}</p>
             )}
             <div className="flex gap-2 mt-2">
               <span className="text-sm text-muted-foreground">
-                Category: {listing.item.category.name}
+                {t.listings.category}: {getCategoryName()}
               </span>
-              {listing.item.brand && (
+              {getBrand() && (
                 <span className="text-sm text-muted-foreground">
-                  Brand: {listing.item.brand}
+                  {t.listings.brand}: {getBrand()}
                 </span>
               )}
             </div>
@@ -136,11 +160,11 @@ export default function EditListingPage() {
       <form onSubmit={handleSubmit}>
         <Card>
           <CardHeader>
-            <CardTitle>Pricing & Stock</CardTitle>
+            <CardTitle>{t.listings.pricingAndStock}</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="space-y-2">
-              <Label htmlFor="supplierPrice">Supplier Price (EGP) *</Label>
+              <Label htmlFor="supplierPrice">{t.listings.supplierPriceRequired}</Label>
               <Input
                 id="supplierPrice"
                 type="number"
@@ -153,13 +177,13 @@ export default function EditListingPage() {
                 required
               />
               <p className="text-xs text-muted-foreground">
-                Price you sell to the platform
+                {t.listings.supplierPriceDescription}
               </p>
             </div>
 
             <div className="grid gap-4 md:grid-cols-2">
               <div className="space-y-2">
-                <Label htmlFor="stock">Stock *</Label>
+                <Label htmlFor="stock">{t.listings.stockRequired}</Label>
                 <Input
                   id="stock"
                   type="number"
@@ -172,7 +196,7 @@ export default function EditListingPage() {
                 />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="leadTimeDays">Lead Time (Days) *</Label>
+                <Label htmlFor="leadTimeDays">{t.listings.leadTimeDaysRequired}</Label>
                 <Input
                   id="leadTimeDays"
                   type="number"
@@ -187,7 +211,7 @@ export default function EditListingPage() {
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="status">Status</Label>
+              <Label htmlFor="status">{t.listings.status}</Label>
               <Select
                 value={formData.status}
                 onValueChange={(value: "ACTIVE" | "INACTIVE") =>
@@ -198,8 +222,8 @@ export default function EditListingPage() {
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="ACTIVE">Active</SelectItem>
-                  <SelectItem value="INACTIVE">Inactive</SelectItem>
+                  <SelectItem value="ACTIVE">{t.listings.active}</SelectItem>
+                  <SelectItem value="INACTIVE">{t.listings.inactive}</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -208,16 +232,16 @@ export default function EditListingPage() {
 
         <div className="flex justify-end gap-2">
           <Button variant="outline" type="button" asChild>
-            <Link href="/dashboard/listings">Cancel</Link>
+            <Link href="/dashboard/listings">{t.common.cancel}</Link>
           </Button>
           <Button type="submit" disabled={saving}>
             {saving ? (
               <>
                 <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                Saving...
+                {t.listings.saving}
               </>
             ) : (
-              "Save Changes"
+              t.listings.saveChanges
             )}
           </Button>
         </div>

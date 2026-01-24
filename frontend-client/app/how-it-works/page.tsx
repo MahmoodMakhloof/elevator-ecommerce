@@ -21,9 +21,31 @@ import {
   Sparkles,
   Zap,
   Target,
-  Award,
   Cpu,
+  Search,
+  Settings,
+  ChevronRight,
+  Cog,
+  DoorOpen,
+  ArrowUp,
+  Layers,
+  Check,
+  Smartphone,
 } from "lucide-react";
+
+// --- Animation Variants ---
+const containerVariants = {
+  hidden: { opacity: 0 },
+  visible: {
+    opacity: 1,
+    transition: { staggerChildren: 0.15 },
+  },
+};
+
+const itemVariants = {
+  hidden: { opacity: 0, y: 20 },
+  visible: { opacity: 1, y: 0, transition: { duration: 0.5 } },
+};
 
 export default function HowItWorksPage() {
   const { t } = useI18n();
@@ -51,652 +73,412 @@ export default function HowItWorksPage() {
     },
   ];
 
-  const faqs = [
-    {
-      question: t.howItWorks.faq1.question,
-      answer: t.howItWorks.faq1.answer,
-    },
-    {
-      question: t.howItWorks.faq2.question,
-      answer: t.howItWorks.faq2.answer,
-    },
-    {
-      question: t.howItWorks.faq3.question,
-      answer: t.howItWorks.faq3.answer,
-    },
-    {
-      question: t.howItWorks.faq4.question,
-      answer: t.howItWorks.faq4.answer,
-    },
-    {
-      question: t.howItWorks.faq5.question,
-      answer: t.howItWorks.faq5.answer,
-    },
-    {
-      question: t.howItWorks.faq6.question,
-      answer: t.howItWorks.faq6.answer,
-    },
-  ];
-
   return (
-    <div className="space-y-24 pb-16">
-      {/* Hero Section - Improved */}
-      <motion.section
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-blue-600 via-indigo-600 to-purple-700 p-12 md:p-20 text-white"
-      >
-        <div className="absolute inset-0 bg-[url('data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNjAiIGhlaWdodD0iNjAiIHZpZXdCb3g9IjAgMCA2MCA2MCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48ZyBmaWxsPSJub25lIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiPjxnIGZpbGw9IiNmZmYiIGZpbGwtb3BhY2l0eT0iMC4xIj48cGF0aCBkPSJNMzYgMzRjMC0yLjIxLTEuNzktNC00LTRzLTQgMS43OS00IDQgMS43OSA0IDQgNCA0LTEuNzkgNC00em0wLTEwYzAtMi4yMS0xLjc5LTQtNC00cy00IDEuNzktNCA0IDEuNzkgNCA0IDQgNC0xLjc5IDQtNHptMC0xMGMwLTIuMjEtMS43OS00LTQtNHMtNCAxLjc5LTQgNCAxLjc5IDQgNCA0IDQtMS43OSA0LTR6Ii8+PC9nPjwvZz48L3N2Zz4=')] opacity-20" />
-        <div className="relative text-center max-w-4xl mx-auto space-y-6">
+    <div className="min-h-screen bg-white dark:bg-slate-950 pb-20 overflow-x-hidden">
+
+      {/* --- 1. NEW HEADER / HERO SECTION --- */}
+      <section className="relative pt-20 pb-32 overflow-hidden">
+        {/* Background Pattern: Subtle Dot Matrix */}
+        <div className="absolute inset-0 bg-[radial-gradient(#e5e7eb_1px,transparent_1px)] dark:bg-[radial-gradient(#1e293b_1px,transparent_1px)] [background-size:20px_20px] [mask-image:radial-gradient(ellipse_at_center,black_60%,transparent_100%)] z-0" />
+
+        <div className="container relative z-10 px-4 md:px-6 mx-auto">
           <motion.div
-            initial={{ scale: 0 }}
-            animate={{ scale: 1 }}
-            transition={{ delay: 0.2, type: "spring" }}
+            initial="hidden"
+            animate="visible"
+            variants={containerVariants}
+            className="text-center max-w-4xl mx-auto space-y-8"
           >
-            <Badge className="bg-white/20 text-white border-white/30 backdrop-blur-sm text-base px-6 py-2 mb-4">
-              ✨ {t.howItWorks.badge}
-            </Badge>
+            <motion.div variants={itemVariants} className="flex justify-center">
+              <Badge variant="outline" className="px-4 py-2 rounded-full border-blue-200 bg-blue-50 text-blue-700 dark:bg-blue-900/20 dark:text-blue-300 dark:border-blue-800 backdrop-blur-sm">
+                <Sparkles className="w-3.5 h-3.5 mr-2 inline-block text-blue-500" />
+                {t.howItWorks.badge}
+              </Badge>
+            </motion.div>
+
+            <motion.h1
+              variants={itemVariants}
+              className="text-5xl md:text-7xl font-bold tracking-tight text-slate-900 dark:text-white"
+            >
+              {t.howItWorks.title}
+            </motion.h1>
+
+            <motion.p
+              variants={itemVariants}
+              className="text-xl text-slate-600 dark:text-slate-400 leading-relaxed max-w-2xl mx-auto"
+            >
+              {t.howItWorks.description}
+            </motion.p>
+
+            <motion.div variants={itemVariants} className="flex flex-col sm:flex-row gap-4 justify-center pt-8">
+              <Button size="lg" className="h-14 px-8 rounded-full text-lg shadow-xl shadow-blue-500/20 bg-blue-600 hover:bg-blue-700 transition-transform hover:scale-105" asChild>
+                <Link href="/items">
+                  <ShoppingCart className="mr-2 h-5 w-5" />
+                  {t.howItWorks.startShopping}
+                </Link>
+              </Button>
+              <Button size="lg" variant="outline" className="h-14 px-8 rounded-full text-lg border-2 hover:bg-slate-50 dark:hover:bg-slate-900 transition-transform hover:scale-105" asChild>
+                <Link href="/projects/new">
+                  <FileText className="mr-2 h-5 w-5" />
+                  {t.howItWorks.createProject}
+                </Link>
+              </Button>
+            </motion.div>
           </motion.div>
-          <h1 className="text-4xl font-bold tracking-tight sm:text-5xl md:text-6xl drop-shadow-lg">
-            {t.howItWorks.title}
-          </h1>
-          <p className="text-xl opacity-90 max-w-2xl mx-auto leading-relaxed">
-            {t.howItWorks.description}
-          </p>
-          
-          {/* Quick Action Buttons */}
-          <div className="flex flex-col sm:flex-row gap-4 justify-center pt-6">
-            <Button 
-              size="lg" 
-              className="bg-white text-blue-600 hover:bg-blue-50 shadow-xl font-semibold h-14 px-8" 
-              asChild
-            >
-              <Link href="/items">
-                <ShoppingCart className="h-5 w-5 ltr:mr-2 rtl:ml-2" />
-                {t.howItWorks.startShopping}
-              </Link>
-            </Button>
-            <Button 
-              size="lg" 
-              variant="outline"
-              className="bg-white/10 hover:bg-white/20 border-2 border-white/30 text-white backdrop-blur-sm font-semibold h-14 px-8" 
-              asChild
-            >
-              <Link href="/projects/new">
-                <FileText className="h-5 w-5 ltr:mr-2 rtl:ml-2" />
-                {t.howItWorks.createProject}
-              </Link>
-            </Button>
-          </div>
         </div>
-      </motion.section>
+      </section>
 
-      {/* Option 1: Regular Shopping */}
-      <motion.section
-        initial={{ opacity: 0, y: 50 }}
-        whileInView={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.6 }}
-        viewport={{ once: true }}
-        className="relative"
-      >
-        <div className="grid lg:grid-cols-2 gap-12 items-center">
-          {/* Visual Side */}
-          <motion.div
-            initial={{ opacity: 0, x: -50 }}
-            whileInView={{ opacity: 1, x: 0 }}
-            transition={{ duration: 0.6, delay: 0.2 }}
-            viewport={{ once: true }}
-            className="relative order-2 lg:order-1"
-          >
-            <div className="relative rounded-3xl bg-gradient-to-br from-blue-500 to-cyan-500 p-12 aspect-square flex items-center justify-center overflow-hidden">
-              <div className="absolute inset-0 bg-[url('data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNDAiIGhlaWdodD0iNDAiIHZpZXdCb3g9IjAgMCA0MCA0MCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48ZyBmaWxsPSJub25lIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiPjxnIGZpbGw9IiNmZmYiIGZpbGwtb3BhY2l0eT0iMC4wNSI+PHBhdGggZD0iTTAgMGg0MHY0MEgweiIvPjwvZz48L2c+PC9zdmc+')] opacity-50" />
-              
-              {/* Floating Icons */}
-              <motion.div
-                animate={{ y: [0, -20, 0] }}
-                transition={{ duration: 3, repeat: Infinity }}
-                className="absolute top-8 left-8 w-16 h-16 bg-white/20 backdrop-blur-md rounded-2xl flex items-center justify-center"
-              >
-                <Package className="h-8 w-8 text-white" />
-              </motion.div>
-              
-              <motion.div
-                animate={{ y: [0, 20, 0] }}
-                transition={{ duration: 3, repeat: Infinity, delay: 0.5 }}
-                className="absolute bottom-8 right-8 w-16 h-16 bg-white/20 backdrop-blur-md rounded-2xl flex items-center justify-center"
-              >
-                <Sparkles className="h-8 w-8 text-white" />
-              </motion.div>
+      <div className="container mx-auto px-4 md:px-6 space-y-32">
 
-              {/* Main Icon */}
-              <div className="relative w-40 h-40 bg-white rounded-3xl shadow-2xl flex items-center justify-center transform rotate-6 hover:rotate-0 transition-transform duration-300">
-                <ShoppingCart className="h-20 w-20 text-blue-500" />
+        {/* --- 2. OPTION 1: SHOPPING (Designed as Parts Grid) --- */}
+        <section className="relative">
+          <div className="grid lg:grid-cols-2 gap-16 items-center">
+
+            {/* Visual: Mock E-commerce Grid */}
+            <motion.div
+              initial={{ opacity: 0, x: -50 }}
+              whileInView={{ opacity: 1, x: 0 }}
+              viewport={{ once: true }}
+              className="relative order-2 lg:order-1"
+            >
+              <div className="relative p-6 rounded-[2.5rem] bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+                <div className="grid grid-cols-2 gap-4">
+                  {/* Mock Product Card 1: Motor */}
+                  <div className="bg-white dark:bg-slate-800 p-4 rounded-2xl shadow-sm border border-slate-100 dark:border-slate-700 space-y-3 hover:shadow-md transition-shadow">
+                    <div className="aspect-square rounded-xl bg-slate-100 dark:bg-slate-900 flex items-center justify-center text-slate-400">
+                      <Cog className="w-10 h-10" />
+                    </div>
+                    <div>
+                      <div className="h-4 w-3/4 bg-slate-200 dark:bg-slate-700 rounded mb-2" />
+                      <div className="flex justify-between items-center">
+                        <div className="h-3 w-1/3 bg-slate-100 dark:bg-slate-700 rounded" />
+                        <div className="w-6 h-6 rounded-full bg-blue-100 dark:bg-blue-900 text-blue-600 flex items-center justify-center">
+                          <Check className="w-3 h-3" />
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Mock Product Card 2: Door */}
+                  <div className="bg-white dark:bg-slate-800 p-4 rounded-2xl shadow-sm border border-slate-100 dark:border-slate-700 space-y-3 hover:shadow-md transition-shadow translate-y-8">
+                    <div className="aspect-square rounded-xl bg-slate-100 dark:bg-slate-900 flex items-center justify-center text-slate-400">
+                      <DoorOpen className="w-10 h-10" />
+                    </div>
+                    <div>
+                      <div className="h-4 w-2/3 bg-slate-200 dark:bg-slate-700 rounded mb-2" />
+                      <div className="flex justify-between items-center">
+                        <div className="h-3 w-1/3 bg-slate-100 dark:bg-slate-700 rounded" />
+                        <div className="w-6 h-6 rounded-full bg-blue-600 text-white flex items-center justify-center">
+                          <ShoppingCart className="w-3 h-3" />
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Mock Product Card 3: COP */}
+                  <div className="bg-white dark:bg-slate-800 p-4 rounded-2xl shadow-sm border border-slate-100 dark:border-slate-700 space-y-3 hover:shadow-md transition-shadow">
+                    <div className="aspect-square rounded-xl bg-slate-100 dark:bg-slate-900 flex items-center justify-center text-slate-400">
+                      <Smartphone className="w-10 h-10" />
+                    </div>
+                    <div>
+                      <div className="h-4 w-1/2 bg-slate-200 dark:bg-slate-700 rounded mb-2" />
+                      <div className="flex justify-between items-center">
+                        <div className="h-3 w-1/3 bg-slate-100 dark:bg-slate-700 rounded" />
+                        <div className="w-6 h-6 rounded-full bg-blue-100 dark:bg-blue-900 text-blue-600 flex items-center justify-center">
+                          <Check className="w-3 h-3" />
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Mock Product Card 4: Generic */}
+                  <div className="bg-white dark:bg-slate-800 p-4 rounded-2xl shadow-sm border border-slate-100 dark:border-slate-700 space-y-3 hover:shadow-md transition-shadow translate-y-8">
+                    <div className="aspect-square rounded-xl bg-slate-100 dark:bg-slate-900 flex items-center justify-center text-slate-400">
+                      <ArrowUp className="w-10 h-10" />
+                    </div>
+                    <div>
+                      <div className="h-4 w-3/4 bg-slate-200 dark:bg-slate-700 rounded mb-2" />
+                      <div className="flex justify-between items-center">
+                        <div className="h-3 w-1/3 bg-slate-100 dark:bg-slate-700 rounded" />
+                        <div className="w-6 h-6 rounded-full bg-blue-100 dark:bg-blue-900 text-blue-600 flex items-center justify-center">
+                          <Check className="w-3 h-3" />
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
               </div>
+            </motion.div>
+
+            {/* Content Side */}
+            <motion.div
+              initial={{ opacity: 0, x: 20 }}
+              whileInView={{ opacity: 1, x: 0 }}
+              viewport={{ once: true }}
+              className="order-1 lg:order-2 space-y-8"
+            >
+              <div className="space-y-4">
+                <Badge className="bg-cyan-100 text-cyan-700 dark:bg-cyan-900/30 dark:text-cyan-300 px-4 py-1.5">
+                  {t.howItWorks.option1.whenToUse}
+                </Badge>
+                <h2 className="text-4xl font-bold tracking-tight text-slate-900 dark:text-white">
+                  {t.howItWorks.option1.title}
+                </h2>
+                <p className="text-lg text-slate-600 dark:text-slate-400 leading-relaxed">
+                  {t.howItWorks.option1.description}
+                </p>
+              </div>
+
+              <div className="grid gap-4">
+                {[
+                  { title: t.howItWorks.option1.step1, icon: Search, desc: "Browse categories like Motors, Doors, Rails" },
+                  { title: t.howItWorks.option1.step2, icon: ShoppingCart, desc: "Add specific spare parts to your cart" },
+                  { title: t.howItWorks.option1.step3, icon: Package, desc: "Fast checkout and direct shipping" },
+                ].map((step, idx) => (
+                  <div key={idx} className="flex items-start gap-4 p-4 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-100 dark:border-slate-800">
+                    <div className="mt-1 w-10 h-10 rounded-full bg-white dark:bg-slate-800 flex items-center justify-center shadow-sm text-blue-600 border border-slate-100 dark:border-slate-700">
+                      <step.icon className="w-5 h-5" />
+                    </div>
+                    <div>
+                      <h4 className="font-semibold text-lg text-slate-900 dark:text-white">{step.title}</h4>
+                      <p className="text-sm text-slate-500">{step.desc}</p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </motion.div>
+          </div>
+        </section>
+
+        {/* --- 3. OPTION 2: AUTO BOM (Project Based) --- */}
+        <section className="relative rounded-[3rem] bg-slate-900 overflow-hidden text-white py-20 px-6 md:px-12">
+          {/* Tech Grid Background */}
+          <div className="absolute inset-0 bg-[linear-gradient(to_right,#ffffff05_1px,transparent_1px),linear-gradient(to_bottom,#ffffff05_1px,transparent_1px)] bg-[size:32px_32px] opacity-20" />
+
+          <div className="relative z-10 max-w-6xl mx-auto text-center space-y-12">
+            <div className="space-y-6">
+              <Badge className="bg-purple-500/20 text-purple-300 border-purple-500/30 px-6 py-2">
+                <Zap className="w-4 h-4 mr-2" />
+                {t.howItWorks.option2.whenToUse}
+              </Badge>
+              <h2 className="text-4xl md:text-5xl font-bold">
+                {t.howItWorks.option2.title}
+              </h2>
+              <p className="text-slate-300 text-lg max-w-2xl mx-auto">
+                {t.howItWorks.option2.description}
+              </p>
             </div>
-          </motion.div>
 
-          {/* Content Side */}
-          <div className="order-1 lg:order-2 space-y-6">
-            <Badge className="bg-blue-100 text-blue-700 dark:bg-blue-900 dark:text-blue-300 border-blue-200 dark:border-blue-800 text-sm px-4 py-1">
-              {t.howItWorks.option1.whenToUse}
-            </Badge>
-            
-            <h2 className="text-3xl md:text-4xl font-bold">
-              {t.howItWorks.option1.title}
-            </h2>
-            
-            <p className="text-lg text-muted-foreground leading-relaxed">
-              {t.howItWorks.option1.description}
-            </p>
+            {/* Process Pipeline Visual */}
+            <div className="grid md:grid-cols-3 gap-8 relative pt-8">
+              {/* Connecting Lines */}
+              <div className="hidden md:block absolute top-20 left-1/4 right-1/4 h-0.5 bg-gradient-to-r from-transparent via-purple-500 to-transparent opacity-50" />
 
-            <div className="space-y-4 pt-4">
               {[
-                { step: t.howItWorks.option1.step1, icon: Package },
-                { step: t.howItWorks.option1.step2, icon: ShoppingCart },
-                { step: t.howItWorks.option1.step3, icon: CheckCircle2 },
-                { step: t.howItWorks.option1.step4, icon: Sparkles },
+                {
+                  icon: FileText,
+                  title: t.howItWorks.option2.step1,
+                  sub: "Define Specs"
+                },
+                {
+                  icon: Cpu,
+                  title: "AI Generation",
+                  sub: "Auto-BOM Created",
+                  highlight: true
+                },
+                {
+                  icon: Users,
+                  title: t.howItWorks.option2.step3,
+                  sub: "Receive Bids"
+                }
               ].map((item, i) => (
                 <motion.div
                   key={i}
-                  initial={{ opacity: 0, x: -20 }}
-                  whileInView={{ opacity: 1, x: 0 }}
-                  transition={{ delay: i * 0.1 }}
+                  initial={{ opacity: 0, y: 20 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  transition={{ delay: i * 0.2 }}
                   viewport={{ once: true }}
-                  className="flex items-center gap-4 p-4 rounded-xl bg-gradient-to-r from-blue-50 to-cyan-50 dark:from-blue-950/20 dark:to-cyan-950/20 border border-blue-100 dark:border-blue-900/30"
+                  className="relative z-10 flex flex-col items-center"
                 >
-                  <div className="flex-shrink-0 w-10 h-10 rounded-lg bg-gradient-to-br from-blue-500 to-cyan-500 flex items-center justify-center text-white font-bold shadow-lg">
-                    {i + 1}
+                  <div className={`w-20 h-20 rounded-2xl flex items-center justify-center mb-6 shadow-xl ${item.highlight
+                    ? 'bg-gradient-to-br from-purple-600 to-indigo-600 text-white scale-110 ring-4 ring-purple-500/20'
+                    : 'bg-slate-800 border border-slate-700 text-slate-300'
+                    }`}>
+                    <item.icon className="w-8 h-8" />
                   </div>
-                  <span className="font-medium">{item.step}</span>
+                  <h3 className="text-xl font-bold mb-1">{item.title}</h3>
+                  <p className="text-slate-400 text-sm">{item.sub}</p>
                 </motion.div>
               ))}
             </div>
 
-            <Button size="lg" className="bg-gradient-to-r from-blue-500 to-cyan-500 hover:from-blue-600 hover:to-cyan-600 text-white shadow-lg" asChild>
-              <Link href="/items">
-                {t.howItWorks.startShopping}
-                <ArrowRight className="h-5 w-5 ltr:ml-2 rtl:mr-2" />
-              </Link>
-            </Button>
-          </div>
-        </div>
-      </motion.section>
-
-      {/* Option 2: Project-Based with AUTO BOM - EXPANDED HERO SECTION */}
-      <motion.section
-        initial={{ opacity: 0, y: 50 }}
-        whileInView={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.6 }}
-        viewport={{ once: true }}
-        className="relative"
-      >
-        {/* Main Title */}
-        <div className="text-center mb-12">
-          <Badge className="bg-purple-100 text-purple-700 dark:bg-purple-900 dark:text-purple-300 border-purple-200 dark:border-purple-800 text-base px-6 py-2 mb-4">
-            ⭐ {t.howItWorks.option2.whenToUse}
-          </Badge>
-          <h2 className="text-4xl md:text-5xl font-bold mb-6">
-            {t.howItWorks.option2.title}
-          </h2>
-          <p className="text-xl text-muted-foreground max-w-3xl mx-auto leading-relaxed">
-            {t.howItWorks.option2.description}
-          </p>
-        </div>
-
-        {/* AUTO BOM Feature - Large Highlight Card */}
-        <motion.div
-          initial={{ opacity: 0, scale: 0.95 }}
-          whileInView={{ opacity: 1, scale: 1 }}
-          transition={{ delay: 0.2 }}
-          viewport={{ once: true }}
-          className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-purple-500 via-indigo-600 to-purple-700 p-10 md:p-16 text-white mb-16"
-        >
-          <div className="absolute inset-0 bg-[url('data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNjAiIGhlaWdodD0iNjAiIHZpZXdCb3g9IjAgMCA2MCA2MCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48ZyBmaWxsPSJub25lIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiPjxnIGZpbGw9IiNmZmYiIGZpbGwtb3BhY2l0eT0iMC4wNSI+PHBhdGggZD0iTTM2IDM0YzAtMi4yMS0xLjc5LTQtNC00cy00IDEuNzktNCA0IDEuNzkgNCA0IDQgNC0xLjc5IDQtNHptMC0xMGMwLTIuMjEtMS43OS00LTQtNHMtNCAxLjc5LTQgNCAxLjc5IDQgNCA0IDQtMS43OSA0LTR6bTAtMTBjMC0yLjIxLTEuNzktNC00LTRzLTQgMS43OS00IDQgMS43OSA0IDQgNCA0LTEuNzkgNC00eiIvPjwvZz48L2c+PC9zdmc+')] opacity-20" />
-          
-          {/* Floating AI Elements */}
-          <motion.div
-            animate={{ y: [0, -10, 0], rotate: [0, 5, 0] }}
-            transition={{ duration: 3, repeat: Infinity }}
-            className="absolute top-10 right-10 w-20 h-20 bg-white/10 backdrop-blur-sm rounded-2xl flex items-center justify-center"
-          >
-            <Cpu className="h-10 w-10 text-white" />
-          </motion.div>
-          
-          <motion.div
-            animate={{ y: [0, 10, 0], rotate: [0, -5, 0] }}
-            transition={{ duration: 3, repeat: Infinity, delay: 0.5 }}
-            className="absolute bottom-10 left-10 w-16 h-16 bg-white/10 backdrop-blur-sm rounded-2xl flex items-center justify-center"
-          >
-            <Zap className="h-8 w-8 text-yellow-300" />
-          </motion.div>
-
-          <div className="relative max-w-4xl mx-auto text-center space-y-6">
-            <div className="inline-flex items-center justify-center w-20 h-20 rounded-2xl bg-white/20 backdrop-blur-md mb-6">
-              <Cpu className="h-10 w-10 text-white" />
-            </div>
-            
-            <h3 className="text-3xl md:text-4xl font-bold flex items-center justify-center gap-3">
-              <Zap className="h-8 w-8 text-yellow-300" />
-              {t.howItWorks.option2.autoBom}
-            </h3>
-            
-            <p className="text-xl text-white/90 leading-relaxed max-w-2xl mx-auto">
-              {t.howItWorks.option2.autoBomDesc}
-            </p>
-
-            <div className="flex flex-wrap gap-4 justify-center pt-6">
-              <Badge className="bg-white/20 text-white border-white/30 backdrop-blur-sm text-base px-6 py-2">
-                <Sparkles className="h-4 w-4 ltr:mr-2 rtl:ml-2" />
-                توفير الوقت
-              </Badge>
-              <Badge className="bg-white/20 text-white border-white/30 backdrop-blur-sm text-base px-6 py-2">
-                <Target className="h-4 w-4 ltr:mr-2 rtl:ml-2" />
-                دقة عالية
-              </Badge>
-              <Badge className="bg-white/20 text-white border-white/30 backdrop-blur-sm text-base px-6 py-2">
-                <Zap className="h-4 w-4 ltr:mr-2 rtl:ml-2" />
-                سرعة فائقة
-              </Badge>
+            <div className="pt-8">
+              <Button size="lg" className="h-14 px-10 bg-white text-slate-900 hover:bg-slate-100 font-bold rounded-full" asChild>
+                <Link href="/projects/new">
+                  Try Auto BOM
+                  <ArrowRight className="ml-2 w-5 h-5" />
+                </Link>
+              </Button>
             </div>
           </div>
-        </motion.div>
+        </section>
 
-        {/* Detailed Steps - Full Container Width */}
-        <div className="space-y-6">
-          <h3 className="text-2xl md:text-3xl font-bold text-center mb-8">
-            كيف يعمل النظام؟
-          </h3>
+        {/* --- 4. OPTION 3: CABIN CONFIGURATOR (Spec & Material Selection) --- */}
+        <section className="container mx-auto">
+          <div className="grid lg:grid-cols-12 gap-12 items-center">
 
-          <div className="grid gap-4">
-            {[
-              { 
-                step: t.howItWorks.option2.step1, 
-                icon: FileText,
-                desc: 'أدخل تفاصيل المشروع مثل نوع المصعد، الحمولة، عدد الطوابق، والمواصفات الخاصة',
-                color: 'from-blue-500 to-blue-600'
-              },
-              { 
-                step: t.howItWorks.option2.step2, 
-                icon: Cpu, 
-                highlight: true,
-                desc: 'نظامنا الذكي يحلل المواصفات ويولد قائمة المواد (BOM) الكاملة تلقائياً بدقة عالية',
-                color: 'from-purple-600 to-indigo-600'
-              },
-              { 
-                step: t.howItWorks.option2.step3, 
-                icon: Users,
-                desc: 'يتم إرسال المشروع لجميع الموردين المعتمدين، وكل مورد يقدم عرض السعر الخاص به',
-                color: 'from-indigo-500 to-purple-500'
-              },
-              { 
-                step: t.howItWorks.option2.step4, 
-                icon: Target,
-                desc: 'قارن العروض بسهولة - السعر، وقت التسليم، تقييمات الموردين، وكل التفاصيل في مكان واحد',
-                color: 'from-purple-500 to-indigo-500'
-              },
-              { 
-                step: t.howItWorks.option2.step5, 
-                icon: CheckCircle2,
-                desc: 'اختر العرض الأفضل، أكد الطلب، وتتبع التنفيذ خطوة بخطوة حتى التسليم',
-                color: 'from-indigo-500 to-blue-500'
-              },
-            ].map((item, i) => (
+            <div className="lg:col-span-5 space-y-8 order-2 lg:order-1">
+              <Badge className="bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-300 px-4 py-1.5">
+                {t.howItWorks.option3.whenToUse}
+              </Badge>
+              <h2 className="text-4xl font-bold tracking-tight text-slate-900 dark:text-white">
+                {t.howItWorks.option3.title}
+              </h2>
+              <p className="text-lg text-slate-600 dark:text-slate-400 leading-relaxed">
+                {t.howItWorks.option3.description}
+              </p>
+              <div className="space-y-4 pt-4">
+                {[
+                  "Choose Wall Finishes (Steel, Wood, Glass)",
+                  "Select Flooring Materials & Patterns",
+                  "Configure Accessories (Handrails, Mirrors)",
+                  "Get Pricing for your Configuration"
+                ].map((feat, i) => (
+                  <div key={i} className="flex items-start gap-3">
+                    <CheckCircle2 className="w-5 h-5 text-orange-500 mt-1 flex-shrink-0" />
+                    <span className="font-medium text-slate-700 dark:text-slate-300">{feat}</span>
+                  </div>
+                ))}
+              </div>
+              <Button size="lg" className="mt-4 bg-orange-600 hover:bg-orange-700 text-white rounded-full px-8" asChild>
+                <Link href="/projects/new">
+                  {t.howItWorks.designCabin} <ArrowRight className="ml-2 w-4 h-4" />
+                </Link>
+              </Button>
+            </div>
+
+            {/* Visual: Configuration UI Interface (Not 3D) */}
+            <div className="lg:col-span-7 order-1 lg:order-2">
               <motion.div
-                key={i}
-                initial={{ opacity: 0, x: -30 }}
-                whileInView={{ opacity: 1, x: 0 }}
-                transition={{ delay: i * 0.1 }}
+                initial={{ opacity: 0, scale: 0.95 }}
+                whileInView={{ opacity: 1, scale: 1 }}
                 viewport={{ once: true }}
-                className="relative"
+                className="relative rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden p-6"
               >
-                <div className={`flex items-center gap-4 p-5 rounded-xl border-2 transition-all hover:shadow-lg ${
-                  item.highlight 
-                    ? 'border-purple-400 dark:border-purple-600 bg-gradient-to-r from-purple-50 to-indigo-50 dark:from-purple-950/40 dark:to-indigo-950/40' 
-                    : 'border-gray-200 dark:border-gray-800 hover:border-indigo-300 dark:hover:border-indigo-700'
-                }`}>
-                  {/* Step Number */}
-                  <div className={`flex-shrink-0 w-14 h-14 rounded-xl bg-gradient-to-br ${item.color} flex items-center justify-center text-white font-bold text-xl shadow-lg ${
-                    item.highlight ? 'ring-4 ring-purple-200 dark:ring-purple-800' : ''
-                  }`}>
-                    {i + 1}
+                {/* Mock UI Header */}
+                <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-4 mb-6">
+                  <div className="flex items-center gap-2">
+                    <Settings className="w-5 h-5 text-slate-400" />
+                    <span className="font-bold text-slate-700 dark:text-white">Cabin Configurator</span>
                   </div>
-
-                  {/* Icon */}
-                  <div className={`flex-shrink-0 w-12 h-12 rounded-lg bg-gradient-to-br ${item.color} opacity-10 flex items-center justify-center`}>
-                    <item.icon className={`h-6 w-6 ${item.highlight ? 'text-purple-600 dark:text-purple-400' : 'text-indigo-600 dark:text-indigo-400'}`} />
-                  </div>
-
-                  {/* Content */}
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2 mb-1">
-                      <h4 className={`text-base md:text-lg font-bold ${
-                        item.highlight ? 'text-purple-900 dark:text-purple-100' : ''
-                      }`}>
-                        {item.step}
-                      </h4>
-                      {item.highlight && (
-                        <Badge className="bg-gradient-to-r from-purple-600 to-indigo-600 text-white border-0 text-xs px-2 py-0.5">
-                          <Zap className="h-3 w-3 ltr:mr-1 rtl:ml-1" />
-                          AI
-                        </Badge>
-                      )}
-                    </div>
-                    <p className="text-sm text-muted-foreground leading-relaxed">
-                      {item.desc}
-                    </p>
-                  </div>
-
-                  {/* Arrow */}
-                  {i < 4 && (
-                    <div className="hidden lg:block flex-shrink-0">
-                      <ArrowRight className="h-6 w-6 text-indigo-300 dark:text-indigo-700" />
-                    </div>
-                  )}
+                  <div className="text-xs font-mono text-slate-400">Step 2 of 4</div>
                 </div>
 
-                {/* Mobile Arrow */}
-                {i < 4 && (
-                  <div className="lg:hidden flex justify-center py-2">
-                    <ArrowRight className="h-6 w-6 text-indigo-300 dark:text-indigo-700 rotate-90" />
-                  </div>
-                )}
-              </motion.div>
-            ))}
-          </div>
-        </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                  {/* Left Col: Selections */}
+                  <div className="space-y-6">
 
-        {/* CTA Button */}
-        <div className="text-center mt-16">
-          <Button size="lg" className="bg-gradient-to-r from-purple-500 to-indigo-600 hover:from-purple-600 hover:to-indigo-700 text-white shadow-2xl h-16 px-12 text-lg font-semibold" asChild>
-            <Link href="/projects/new">
-              <Sparkles className="h-6 w-6 ltr:mr-2 rtl:ml-2" />
-              {t.howItWorks.createProject}
-              <ArrowRight className="h-6 w-6 ltr:ml-2 rtl:mr-2" />
-            </Link>
-          </Button>
-        </div>
-      </motion.section>
-
-      {/* Option 3: Cabin Designer */}
-      <motion.section
-        initial={{ opacity: 0, y: 50 }}
-        whileInView={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.6 }}
-        viewport={{ once: true }}
-        className="relative"
-      >
-        <div className="grid lg:grid-cols-2 gap-12 items-center">
-          {/* Visual Side */}
-          <motion.div
-            initial={{ opacity: 0, x: -50 }}
-            whileInView={{ opacity: 1, x: 0 }}
-            transition={{ duration: 0.6, delay: 0.2 }}
-            viewport={{ once: true }}
-            className="relative order-2 lg:order-1"
-          >
-            <div className="relative rounded-3xl bg-gradient-to-br from-orange-500 via-amber-500 to-yellow-500 p-12 aspect-square flex items-center justify-center overflow-hidden">
-              <div className="absolute inset-0 bg-[url('data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNDAiIGhlaWdodD0iNDAiIHZpZXdCb3g9IjAgMCA0MCA0MCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48ZyBmaWxsPSJub25lIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiPjxnIGZpbGw9IiNmZmYiIGZpbGwtb3BhY2l0eT0iMC4wNSI+PHBhdGggZD0iTTAgMGg0MHY0MEgweiIvPjwvZz48L2c+PC9zdmc+')] opacity-50" />
-              
-              {/* Color Palette Animation */}
-              <motion.div
-                animate={{ rotate: [0, 360] }}
-                transition={{ duration: 15, repeat: Infinity, ease: "linear" }}
-                className="absolute inset-0"
-              >
-                {[0, 72, 144, 216, 288].map((angle, i) => (
-                  <motion.div
-                    key={i}
-                    animate={{ scale: [1, 1.2, 1] }}
-                    transition={{ duration: 2, repeat: Infinity, delay: i * 0.2 }}
-                    className="absolute w-12 h-12 rounded-full bg-white/30 backdrop-blur-sm"
-                    style={{
-                      top: '50%',
-                      left: '50%',
-                      transform: `translate(-50%, -50%) rotate(${angle}deg) translateY(-80px)`,
-                    }}
-                  />
-                ))}
-              </motion.div>
-
-              {/* Main Icon */}
-              <div className="relative w-40 h-40 bg-white rounded-3xl shadow-2xl flex items-center justify-center transform rotate-12 hover:rotate-0 transition-transform duration-300">
-                <Palette className="h-20 w-20 text-orange-500" />
-              </div>
-            </div>
-          </motion.div>
-
-          {/* Content Side */}
-          <div className="order-1 lg:order-2 space-y-6">
-            <Badge className="bg-orange-100 text-orange-700 dark:bg-orange-900 dark:text-orange-300 border-orange-200 dark:border-orange-800 text-sm px-4 py-1">
-              {t.howItWorks.option3.whenToUse}
-            </Badge>
-            
-            <h2 className="text-3xl md:text-4xl font-bold">
-              {t.howItWorks.option3.title}
-            </h2>
-            
-            <p className="text-lg text-muted-foreground leading-relaxed">
-              {t.howItWorks.option3.description}
-            </p>
-
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 pt-4">
-              {[
-                { step: t.howItWorks.option3.step1, icon: Package },
-                { step: t.howItWorks.option3.step2, icon: Target },
-                { step: t.howItWorks.option3.step3, icon: Palette },
-                { step: t.howItWorks.option3.step4, icon: Sparkles },
-                { step: t.howItWorks.option3.step5, icon: Award },
-              ].map((item, i) => (
-                <motion.div
-                  key={i}
-                  initial={{ opacity: 0, scale: 0.8 }}
-                  whileInView={{ opacity: 1, scale: 1 }}
-                  transition={{ delay: i * 0.1 }}
-                  viewport={{ once: true }}
-                  className="relative group"
-                >
-                  <div className="p-4 rounded-2xl bg-gradient-to-br from-orange-50 to-amber-50 dark:from-orange-950/20 dark:to-amber-950/20 border border-orange-100 dark:border-orange-900/30 text-center space-y-3 hover:shadow-lg transition-shadow">
-                    <div className="w-12 h-12 mx-auto rounded-xl bg-gradient-to-br from-orange-500 to-amber-500 flex items-center justify-center text-white font-bold shadow-lg group-hover:scale-110 transition-transform">
-                      {i + 1}
+                    {/* Material Group */}
+                    <div className="space-y-3">
+                      <label className="text-sm font-semibold text-slate-500 uppercase tracking-wider">Wall Material</label>
+                      <div className="grid grid-cols-3 gap-3">
+                        <div className="h-12 rounded-lg bg-gradient-to-br from-slate-200 to-slate-300 ring-2 ring-orange-500 ring-offset-2 cursor-pointer relative">
+                          <div className="absolute -top-2 -right-2 bg-orange-500 text-white rounded-full p-0.5"><Check className="w-3 h-3" /></div>
+                        </div>
+                        <div className="h-12 rounded-lg bg-[url('https://placehold.co/40x40/8B4513/FFFFFF/png')] bg-cover opacity-50 cursor-pointer border border-slate-200" />
+                        <div className="h-12 rounded-lg bg-gradient-to-br from-yellow-100 to-yellow-200 opacity-50 cursor-pointer border border-slate-200" />
+                      </div>
+                      <p className="text-xs text-slate-400">Selected: Brushed Stainless Steel</p>
                     </div>
-                    <p className="text-xs font-medium leading-tight">{item.step}</p>
+
+                    {/* Floor Group */}
+                    <div className="space-y-3">
+                      <label className="text-sm font-semibold text-slate-500 uppercase tracking-wider">Flooring</label>
+                      <div className="space-y-2">
+                        <div className="flex items-center justify-between p-3 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+                          <span className="text-sm">Granite - Black Galaxy</span>
+                          <div className="w-4 h-4 rounded-full border border-slate-300" />
+                        </div>
+                        <div className="flex items-center justify-between p-3 rounded-lg bg-orange-50 dark:bg-orange-900/10 border border-orange-200 dark:border-orange-800">
+                          <span className="text-sm font-medium text-orange-700">PVC - Wood Pattern</span>
+                          <div className="w-4 h-4 rounded-full border-[5px] border-orange-500" />
+                        </div>
+                      </div>
+                    </div>
+
                   </div>
-                </motion.div>
-              ))}
+
+                  {/* Right Col: Summary */}
+                  <div className="bg-slate-50 dark:bg-slate-800/50 rounded-xl p-5 space-y-4">
+                    <h4 className="font-semibold text-sm">Configuration Summary</h4>
+                    <div className="space-y-3">
+                      <div className="flex justify-between text-sm">
+                        <span className="text-slate-500">Cabin Type</span>
+                        <span>Passenger</span>
+                      </div>
+                      <div className="flex justify-between text-sm">
+                        <span className="text-slate-500">Capacity</span>
+                        <span>6 Persons</span>
+                      </div>
+                      <div className="flex justify-between text-sm">
+                        <span className="text-slate-500">Walls</span>
+                        <span>Stainless Steel</span>
+                      </div>
+                      <div className="h-px bg-slate-200 dark:bg-slate-700 my-2" />
+                      <div className="flex justify-between items-center">
+                        <span className="font-bold">Estimated</span>
+                        <span className="text-green-600 font-mono font-bold">$ --,--</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </motion.div>
             </div>
-
-            <Button size="lg" className="bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 text-white shadow-lg" asChild>
-              <Link href="/projects/new">
-                {t.howItWorks.designCabin}
-                <ArrowRight className="h-5 w-5 ltr:ml-2 rtl:mr-2" />
-              </Link>
-            </Button>
           </div>
-        </div>
-      </motion.section>
+        </section>
 
-      {/* Benefits Section */}
-      <section className="space-y-12">
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true }}
-          className="text-center"
-        >
-          <Badge variant="outline" className="mb-4 text-base px-6 py-2">
-            ⭐ {t.howItWorks.whyChoose}
-          </Badge>
-          <h2 className="text-3xl md:text-4xl font-bold">
-            {t.howItWorks.whyChoose}
-          </h2>
-        </motion.div>
-
-        <div className="grid gap-8 md:grid-cols-2 lg:grid-cols-4">
-          {benefits.map((benefit, index) => {
-            const Icon = benefit.icon;
-            const gradients = [
-              'from-blue-500 to-cyan-500',
-              'from-purple-500 to-indigo-600',
-              'from-orange-500 to-amber-500',
-              'from-green-500 to-emerald-500',
-            ];
-            
-            return (
+        {/* --- 5. BENEFITS GRID --- */}
+        <section className="py-8">
+          <div className="text-center mb-12">
+            <h2 className="text-3xl font-bold mb-4 text-slate-900 dark:text-white">{t.howItWorks.whyChoose}</h2>
+          </div>
+          <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-6">
+            {benefits.map((benefit, index) => (
               <motion.div
-                key={benefit.title}
-                initial={{ opacity: 0, y: 30 }}
+                key={index}
+                initial={{ opacity: 0, y: 20 }}
                 whileInView={{ opacity: 1, y: 0 }}
-                transition={{ delay: index * 0.15 }}
+                transition={{ delay: index * 0.1 }}
                 viewport={{ once: true }}
               >
-                <Card className="h-full border-2 hover:shadow-2xl transition-all hover:-translate-y-2 group">
-                  <CardContent className="p-8 text-center space-y-4">
-                    <div className={`inline-flex items-center justify-center w-20 h-20 rounded-2xl bg-gradient-to-br ${gradients[index]} shadow-lg group-hover:scale-110 transition-transform`}>
-                      <Icon className="h-10 w-10 text-white" />
+                <Card className="h-full border border-slate-100 dark:border-slate-800 shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-300">
+                  <CardContent className="p-8 space-y-4">
+                    <div className="w-12 h-12 rounded-lg bg-blue-50 dark:bg-blue-900/20 flex items-center justify-center mb-4 text-blue-600 dark:text-blue-400">
+                      <benefit.icon className="h-6 w-6" />
                     </div>
-                    <h3 className="text-xl font-bold">{benefit.title}</h3>
-                    <p className="text-muted-foreground leading-relaxed">
+                    <h3 className="text-lg font-bold text-slate-900 dark:text-white">{benefit.title}</h3>
+                    <p className="text-slate-500 dark:text-slate-400 text-sm leading-relaxed">
                       {benefit.description}
                     </p>
                   </CardContent>
                 </Card>
               </motion.div>
-            );
-          })}
-        </div>
-      </section>
+            ))}
+          </div>
+        </section>
 
-      {/* FAQs with Contact Merged */}
-      <section className="space-y-12">
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true }}
-          className="text-center"
-        >
-          <Badge variant="outline" className="mb-4 text-base px-6 py-2">
-            💬 {t.howItWorks.faqTitle}
-          </Badge>
-          <h2 className="text-3xl md:text-4xl font-bold mb-4">
-            {t.howItWorks.faqTitle}
-          </h2>
-          <p className="text-lg text-muted-foreground max-w-2xl mx-auto">
-            {t.howItWorks.faqDescription}
-          </p>
-        </motion.div>
-
-        <div className="grid gap-6 md:grid-cols-2">
-          {faqs.map((faq, index) => (
-            <motion.div
-              key={index}
-              initial={{ opacity: 0, y: 20 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              transition={{ delay: index * 0.05 }}
-              viewport={{ once: true }}
-            >
-              <Card className="h-full hover:shadow-xl transition-all hover:-translate-y-1 border-2 group">
-                <CardContent className="p-6">
-                  <div className="flex items-start gap-4 mb-4">
-                    <div className="flex-shrink-0 w-12 h-12 rounded-xl bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center group-hover:scale-110 transition-transform">
-                      <MessageSquare className="h-6 w-6 text-white" />
-                    </div>
-                    <h3 className="text-lg font-bold leading-tight pt-2">
-                      {faq.question}
-                    </h3>
-                  </div>
-                  <p className="text-muted-foreground leading-relaxed ltr:pl-16 rtl:pr-16">
-                    {faq.answer}
-                  </p>
-                </CardContent>
-              </Card>
-            </motion.div>
-          ))}
-        </div>
-
-        {/* Contact Support Removed - Merged into Final CTA */}
-      </section>
-
-      {/* Final CTA - Merged with Contact */}
-      <motion.section
-        initial={{ opacity: 0, scale: 0.95 }}
-        whileInView={{ opacity: 1, scale: 1 }}
-        transition={{ duration: 0.5 }}
-        viewport={{ once: true }}
-        className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-blue-600 via-indigo-600 to-purple-700 p-12 md:p-20 text-center text-white"
-      >
-        <div className="absolute inset-0 bg-[url('data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNjAiIGhlaWdodD0iNjAiIHZpZXdCb3g9IjAgMCA2MCA2MCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48ZyBmaWxsPSJub25lIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiPjxnIGZpbGw9IiNmZmYiIGZpbGwtb3BhY2l0eT0iMC4xIj48cGF0aCBkPSJNMzYgMzRjMC0yLjIxLTEuNzktNC00LTRzLTQgMS43OS00IDQgMS43OSA0IDQgNCA0LTEuNzkgNC00em0wLTEwYzAtMi4yMS0xLjc5LTQtNC00cy00IDEuNzktNCA0IDEuNzkgNCA0IDQgNC0xLjc5IDQtNHptMC0xMGMwLTIuMjEtMS43OS00LTQtNHMtNCAxLjc5LTQgNCAxLjc5IDQgNCA0IDQtMS43OSA0LTR6Ii8+PC9nPjwvZz48L3N2Zz4=')] opacity-20" />
-        
-        {/* Floating Elements */}
-        <motion.div
-          animate={{ y: [0, -20, 0], rotate: [0, 5, 0] }}
-          transition={{ duration: 4, repeat: Infinity }}
-          className="absolute top-10 left-10 w-20 h-20 bg-white/10 backdrop-blur-sm rounded-2xl"
-        />
-        <motion.div
-          animate={{ y: [0, 20, 0], rotate: [0, -5, 0] }}
-          transition={{ duration: 4, repeat: Infinity, delay: 0.5 }}
-          className="absolute bottom-10 right-10 w-24 h-24 bg-white/10 backdrop-blur-sm rounded-2xl"
-        />
-        
-        <div className="relative max-w-3xl mx-auto space-y-8">
-          <motion.div
-            initial={{ scale: 0 }}
-            whileInView={{ scale: 1 }}
-            transition={{ type: "spring", delay: 0.2 }}
-            viewport={{ once: true }}
-          >
-            <Sparkles className="h-16 w-16 mx-auto mb-6 text-white" />
-          </motion.div>
-          
-          <h2 className="text-3xl md:text-5xl font-bold drop-shadow-lg">
-            {t.howItWorks.readyTitle}
-          </h2>
-          <p className="text-xl opacity-90 leading-relaxed">
-            {t.howItWorks.readyDescription}
-          </p>
-          
-          <div className="flex flex-col sm:flex-row gap-4 justify-center pt-4">
-            <Button 
-              size="lg" 
-              className="text-base h-14 px-10 bg-white text-blue-600 hover:bg-gray-100 shadow-xl font-semibold" 
-              asChild
-            >
-              <Link href="/items">
-                <ShoppingCart className="h-6 w-6 ltr:mr-2 rtl:ml-2" />
-                {t.howItWorks.startShopping}
-              </Link>
-            </Button>
-            <Button 
-              size="lg" 
-              className="text-base h-14 px-10 bg-white/10 hover:bg-white/20 border-2 border-white/30 text-white backdrop-blur-sm shadow-xl font-semibold" 
-              asChild
-            >
-              <Link href="/projects/new">
-                <FileText className="h-6 w-6 ltr:mr-2 rtl:ml-2" />
-                {t.howItWorks.createProject}
-              </Link>
+        {/* --- 6. FINAL CTA --- */}
+        <section className="relative rounded-3xl overflow-hidden bg-blue-600 dark:bg-blue-700 text-white text-center py-20 px-6">
+          <div className="absolute inset-0 bg-[url('data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNjAiIGhlaWdodD0iNjAiIHZpZXdCb3g9IjAgMCA2MCA2MCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48ZyBmaWxsPSJub25lIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiPjxnIGZpbGw9IiNmZmYiIGZpbGwtb3BhY2l0eT0iMC4wNSI+PHBhdGggZD0iTTAgMGg2MHY2MEgwXnoiLz48L2c+PC9nPjwvc3ZnPg==')] opacity-20" />
+          <div className="relative z-10 space-y-8 max-w-3xl mx-auto">
+            <h2 className="text-4xl font-bold">{t.howItWorks.readyTitle}</h2>
+            <p className="text-blue-100 text-lg">{t.howItWorks.readyDescription}</p>
+            <Button size="lg" className="h-14 px-12 bg-white text-blue-600 hover:bg-blue-50 font-bold rounded-full shadow-lg" asChild>
+              <Link href="/projects/new">Get Started Now</Link>
             </Button>
           </div>
+        </section>
 
-          {/* Contact Info in CTA */}
-          <div className="pt-8 border-t border-white/20">
-            <p className="text-white/80 mb-4">
-              {t.common.contactUs}
-            </p>
-            <Button 
-              size="lg" 
-              variant="outline"
-              className="bg-white/10 hover:bg-white/20 border-2 border-white/30 text-white backdrop-blur-sm font-semibold" 
-              asChild
-            >
-              <Link href="/support">
-                <MessageSquare className="h-5 w-5 ltr:mr-2 rtl:ml-2" />
-                {t.nav.support}
-              </Link>
-            </Button>
-          </div>
-        </div>
-      </motion.section>
+      </div>
     </div>
   );
 }
