@@ -13,20 +13,22 @@ interface BannerData {
 }
 
 async function getData() {
-  const [bannersResponse, productsResponse, tradersResponse] =
+  const [bannersResponse, featuredItemsResponse, regularItemsResponse, tradersResponse] =
     await Promise.all([
       fetchFromApi<{ data?: BannerData[] } | BannerData[]>("/banners"),
-      fetchFromApi<{ data: Item[] }>("/client/items?limit=6"),
-      fetchFromApi<TraderProfile[]>("/traders"),
+      fetchFromApi<{ items: Item[]; total: number; page: number; limit: number }>("/client/items?limit=8&featured=true"),
+      fetchFromApi<{ items: Item[]; total: number; page: number; limit: number }>("/client/items?limit=6"),
+      fetchFromApi<TraderProfile[]>("/traders?sortBy=rating&limit=6"),
     ]);
 
   return {
     banners: Array.isArray(bannersResponse)
       ? bannersResponse
       : bannersResponse.data ?? [],
-    featuredItems: productsResponse.data ?? [],
+    featuredItems: featuredItemsResponse.items ?? [],
+    regularItems: regularItemsResponse.items ?? [],
     featuredTraders: Array.isArray(tradersResponse)
-      ? tradersResponse.slice(0, 4)
+      ? tradersResponse
       : [],
   };
 }
@@ -35,10 +37,13 @@ export default async function HomePage() {
   const data = await getData();
 
   return (
-    <HomeContent
-      banners={data.banners}
-      featuredItems={data.featuredItems}
-      featuredTraders={data.featuredTraders}
-    />
+    <div>
+      <HomeContent
+        banners={data.banners}
+        featuredItems={data.featuredItems}
+        regularItems={data.regularItems}
+        featuredTraders={data.featuredTraders}
+      />
+    </div>
   );
 }

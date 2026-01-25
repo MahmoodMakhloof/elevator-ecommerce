@@ -4,6 +4,7 @@ import { useEffect, useState, useMemo, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import { apiClient } from "@/lib/api/client";
 import { useI18n } from "@/lib/i18n";
+import { PageContainer } from "@/components/layout/PageContainer";
 import type { Category, Item } from "@/lib/types";
 import { Input } from "@/components/ui/input";
 import {
@@ -308,8 +309,10 @@ function ItemsContent() {
 
 export default function ItemsPage() {
   return (
-    <Suspense fallback={<div>Loading...</div>}>
-      <ItemsContent />
-    </Suspense>
+    <PageContainer>
+      <Suspense fallback={<div>Loading...</div>}>
+        <ItemsContent />
+      </Suspense>
+    </PageContainer>
   );
 }
