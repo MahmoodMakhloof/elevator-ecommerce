@@ -11,8 +11,8 @@ import { UpdateTraderDto } from "./dto/update-trader.dto";
 export class TradersService {
   constructor(private prisma: PrismaService) {}
 
-  async findAll() {
-    return this.prisma.traderProfile.findMany({
+  async findAll(sortBy?: string, limit?: number) {
+    const traders = await this.prisma.traderProfile.findMany({
       where: { isActive: true },
       include: {
         user: {
@@ -29,6 +29,18 @@ export class TradersService {
         },
       },
     });
+
+    // Sort by rating if requested
+    if (sortBy === 'rating') {
+      traders.sort((a, b) => (b.rating || 0) - (a.rating || 0));
+    }
+
+    // Apply limit if specified
+    if (limit) {
+      return traders.slice(0, limit);
+    }
+
+    return traders;
   }
 
   async findOne(id: string) {

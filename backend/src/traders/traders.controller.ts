@@ -30,8 +30,8 @@ export class TradersController {
 
   @Get()
   @ApiOperation({ summary: "Get all traders" })
-  findAll() {
-    return this.tradersService.findAll();
+  findAll(@Query('sortBy') sortBy?: string, @Query('limit') limit?: string) {
+    return this.tradersService.findAll(sortBy, limit ? parseInt(limit, 10) : undefined);
   }
 
   @Get("me")

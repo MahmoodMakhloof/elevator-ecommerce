@@ -38,6 +38,7 @@ export class ClientItemsService {
     search?: string;
     page: number;
     limit: number;
+    featured?: boolean;
   }): Promise<{ items: ClientItemDto[]; total: number; page: number; limit: number }> {
     const where: any = {};
 
@@ -53,17 +54,29 @@ export class ClientItemsService {
       ];
     }
 
+    // For featured items, we'll get items that have supplier listings (popular items)
+    let orderBy: any = { createdAt: 'desc' };
+    
+    if (filters.featured) {
+      // Order by items with most supplier listings (most popular)
+      orderBy = [
+        { supplierListings: { _count: 'desc' } },
+        { createdAt: 'desc' },
+      ];
+    }
+
     const [items, total] = await Promise.all([
       this.prisma.item.findMany({
         where,
         include: {
           category: true,
+          _count: {
+            select: { supplierListings: true },
+          },
         },
         skip: (filters.page - 1) * filters.limit,
         take: filters.limit,
-        orderBy: {
-          createdAt: 'desc',
-        },
+        orderBy,
       }),
       this.prisma.item.count({ where }),
     ]);

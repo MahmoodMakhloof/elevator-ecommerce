@@ -16,12 +16,14 @@ export class ClientItemsController {
     @Query('search') search?: string,
     @Query('page') page?: string,
     @Query('limit') limit?: string,
+    @Query('featured') featured?: string,
   ) {
     return this.clientItemsService.findAll({
       categoryId,
       search,
       page: page ? parseInt(page, 10) : 1,
       limit: limit ? parseInt(limit, 10) : 20,
+      featured: featured === 'true',
     });
   }
 

@@ -120,3 +120,98 @@
     @apply bg-background text-foreground;
   }
 }
+
+/* RTL Support */
+[dir="rtl"] {
+  direction: rtl;
+}
+
+[dir="ltr"] {
+  direction: ltr;
+}
+
+/* Enhanced Dashboard Styles */
+@layer components {
+  /* Grid background pattern */
+  .bg-grid-white\/10 {
+    background-image: linear-gradient(to right, rgba(255, 255, 255, 0.1) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(255, 255, 255, 0.1) 1px, transparent 1px);
+    background-size: 20px 20px;
+  }
+
+  /* Smooth transitions for cards */
+  .card-hover {
+    @apply transition-all duration-300 hover:shadow-xl hover:scale-[1.02];
+  }
+
+  /* Arabic font optimization */
+  [dir="rtl"] body {
+    font-family: 'Cairo', 'Tajawal', var(--font-geist-sans), system-ui, -apple-system, sans-serif;
+  }
+
+  /* Number formatting for Arabic */
+  [dir="rtl"] .numeric {
+    font-feature-settings: 'tnum' on, 'lnum' on;
+  }
+
+  /* Enhanced scrollbar */
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+
+  ::-webkit-scrollbar-track {
+    @apply bg-muted/30;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    @apply bg-muted-foreground/30 rounded-full;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    @apply bg-muted-foreground/50;
+  }
+
+  /* Gradient text */
+  .gradient-text {
+    @apply bg-gradient-to-r from-primary to-primary/60 bg-clip-text text-transparent;
+  }
+
+  /* Icon containers */
+  .icon-container {
+    @apply p-2 rounded-lg transition-colors;
+  }
+
+  /* Chart tooltips */
+  .recharts-tooltip-wrapper {
+    @apply rounded-lg shadow-lg;
+  }
+}
+
+/* Animation utilities */
+@keyframes shimmer {
+  0% {
+    background-position: -1000px 0;
+  }
+  100% {
+    background-position: 1000px 0;
+  }
+}
+
+.animate-shimmer {
+  animation: shimmer 2s infinite linear;
+  background: linear-gradient(to right, transparent 0%, rgba(255, 255, 255, 0.1) 50%, transparent 100%);
+  background-size: 1000px 100%;
+}
+
+/* Loading skeleton improvements */
+.skeleton {
+  @apply animate-pulse bg-muted/50;
+}
+
+/* Responsive utilities for Arabic */
+@media (max-width: 640px) {
+  [dir="rtl"] h1 {
+    font-size: 1.75rem;
+  }
+}

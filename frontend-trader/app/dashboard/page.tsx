@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback } from "react";
 import { useRouter } from "next/navigation";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { apiClient } from "@/lib/api/client";
 import { useAuthStore } from "@/lib/store/auth.store";
 import { useI18n } from "@/lib/i18n";
@@ -19,6 +19,9 @@ import {
   Target,
   AlertTriangle,
   Sparkles,
+  BarChart3,
+  Activity,
+  Clock,
 } from "lucide-react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
@@ -203,16 +206,27 @@ export default function EnhancedDashboardPage() {
     loadAnalytics();
   }, [isTrader, loadAnalytics, router]);
 
-  const formatCurrency = (amount: number) =>
-    new Intl.NumberFormat("ar-EG", {
+  const formatCurrency = (amount: number) => {
+    const { locale } = useI18n();
+    return new Intl.NumberFormat(locale === 'ar' ? "ar-EG" : "en-EG", {
       style: "currency",
       currency: "EGP",
       maximumFractionDigits: 0,
     }).format(amount);
+  };
 
   const formatPercent = (value: number) => {
     const sign = value >= 0 ? "+" : "";
     return `${sign}${value.toFixed(1)}%`;
+  };
+
+  const formatDate = (date: string) => {
+    const { locale } = useI18n();
+    return new Date(date).toLocaleDateString(locale === 'ar' ? 'ar-EG' : 'en-US', {
+      year: 'numeric',
+      month: 'short',
+      day: 'numeric'
+    });
   };
 
   if (loading) {
@@ -242,8 +256,12 @@ export default function EnhancedDashboardPage() {
   }
 
   // Prepare chart data
+  const { locale } = useI18n();
   const dailyRevenueData = analytics.salesPerformance.trends.dailyRevenue.map((d) => ({
-    date: new Date(d.date).toLocaleDateString("en-US", { month: "short", day: "numeric" }),
+    date: new Date(d.date).toLocaleDateString(locale === 'ar' ? 'ar-EG' : 'en-US', { 
+      month: "short", 
+      day: "numeric" 
+    }),
     revenue: d.revenue,
     orders: d.orders,
   }));
@@ -257,113 +275,143 @@ export default function EnhancedDashboardPage() {
   );
 
   return (
-    <div className="space-y-8 p-6">
-      {/* Header */}
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-4">
-          {traderLogo && (
-            <div className="relative h-16 w-16 rounded-lg overflow-hidden border-2 border-primary/20 flex-shrink-0 bg-muted">
-              <img
-                src={traderLogo}
-                alt={companyName || t.dashboard.title}
-                className="w-full h-full object-cover"
-                onError={(e) => {
-                  e.currentTarget.style.display = "none";
-                }}
-              />
+    <div className="space-y-6 p-4 md:p-6 lg:p-8">
+      {/* Enhanced Header with Gradient Background */}
+      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-primary/10 via-primary/5 to-background border-2 border-primary/20 p-6 md:p-8 shadow-lg">
+        <div className="absolute inset-0 bg-grid-white/10 [mask-image:linear-gradient(0deg,white,rgba(255,255,255,0.6))]" />
+        <div className="relative flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+          <div className="flex items-center gap-4">
+            {traderLogo && (
+              <div className="relative h-16 w-16 md:h-20 md:w-20 rounded-xl overflow-hidden border-2 border-primary/30 flex-shrink-0 bg-white shadow-lg">
+                <img
+                  src={traderLogo}
+                  alt={companyName || t.dashboard.title}
+                  className="w-full h-full object-cover"
+                  onError={(e) => {
+                    e.currentTarget.style.display = "none";
+                  }}
+                />
+              </div>
+            )}
+            <div>
+              <div className="flex items-center gap-2 mb-1">
+                <h1 className="text-3xl md:text-4xl font-bold tracking-tight bg-gradient-to-r from-primary to-primary/60 bg-clip-text text-transparent">
+                  {t.dashboard.title}
+                </h1>
+                <Sparkles className="h-5 w-5 md:h-6 md:w-6 text-primary animate-pulse" />
+              </div>
+              <p className="text-muted-foreground text-base md:text-lg">
+                {companyName ? t.dashboard.welcomeBack.replace('{name}', companyName) : t.dashboard.welcome}
+              </p>
             </div>
-          )}
-          <div>
-            <div className="flex items-center gap-2">
-              <h1 className="text-4xl font-bold tracking-tight">{t.dashboard.title}</h1>
-              <Sparkles className="h-6 w-6 text-primary animate-pulse" />
-            </div>
-            <p className="text-muted-foreground text-lg mt-1">
-              {companyName ? t.dashboard.welcomeBack.replace('{name}', companyName) : t.dashboard.welcome}
-            </p>
+          </div>
+          <div className="flex items-center gap-3">
+            <Select value={period} onValueChange={setPeriod}>
+              <SelectTrigger className="w-[160px] md:w-[180px] bg-background/80 backdrop-blur-sm border-primary/20">
+                <SelectValue placeholder={t.dashboard.selectPeriod} />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="7">{t.dashboard.last7Days}</SelectItem>
+                <SelectItem value="30">{t.dashboard.last30Days}</SelectItem>
+                <SelectItem value="90">{t.dashboard.last90Days}</SelectItem>
+                <SelectItem value="365">{t.dashboard.lastYear}</SelectItem>
+              </SelectContent>
+            </Select>
+            <Button
+              variant="outline"
+              size="icon"
+              onClick={loadAnalytics}
+              className="bg-background/80 backdrop-blur-sm border-primary/20"
+            >
+              <Activity className="h-4 w-4" />
+            </Button>
           </div>
         </div>
-        <Select value={period} onValueChange={setPeriod}>
-          <SelectTrigger className="w-[180px]">
-            <SelectValue placeholder={t.dashboard.selectPeriod} />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="7">{t.dashboard.last7Days}</SelectItem>
-            <SelectItem value="30">{t.dashboard.last30Days}</SelectItem>
-            <SelectItem value="90">{t.dashboard.last90Days}</SelectItem>
-            <SelectItem value="365">{t.dashboard.lastYear}</SelectItem>
-          </SelectContent>
-        </Select>
       </div>
 
-      {/* Financial Overview Cards */}
-      <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-4">
-        <Card className="border-2 shadow-lg hover:shadow-xl transition-all bg-gradient-to-br from-green-50 to-emerald-50 dark:from-green-950/30">
-          <CardHeader className="pb-2">
+      {/* Enhanced Financial Overview Cards */}
+      <div className="grid gap-4 md:gap-6 grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
+        <Card className="border-2 shadow-lg hover:shadow-xl transition-all duration-300 bg-gradient-to-br from-green-50 via-emerald-50 to-green-50 dark:from-green-950/30 dark:via-emerald-950/20 hover:scale-[1.02] group">
+          <CardHeader className="pb-3">
             <CardTitle className="text-sm font-medium flex items-center gap-2">
-              <DollarSign className="h-4 w-4 text-green-600" />
-              {t.dashboard.totalRevenue}
+              <div className="p-2 rounded-lg bg-green-100 dark:bg-green-900/30 group-hover:bg-green-200 dark:group-hover:bg-green-900/50 transition-colors">
+                <DollarSign className="h-4 w-4 text-green-600 dark:text-green-400" />
+              </div>
+              <span className="text-muted-foreground">{t.dashboard.totalRevenue}</span>
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-3xl font-bold text-green-600">
+            <div className="text-2xl md:text-3xl font-bold text-green-600 dark:text-green-400 mb-2">
               {formatCurrency(analytics.financialSummary.totalRevenue)}
             </div>
-            <div className="flex items-center gap-2 mt-1">
+            <div className="flex flex-col gap-1">
               <span className="text-xs text-muted-foreground">
-                {t.dashboard.averageOrderValue}: {formatCurrency(analytics.financialSummary.averageOrderValue)}
+                {t.dashboard.averageOrderValue}
               </span>
-              {analytics.financialSummary.revenueGrowth !== 0 && (
-                <Badge
-                  variant={analytics.financialSummary.revenueGrowth >= 0 ? "default" : "destructive"}
-                  className="text-xs"
-                >
-                  {analytics.financialSummary.revenueGrowth >= 0 ? (
-                    <ArrowUp className="h-3 w-3 mr-1" />
-                  ) : (
-                    <ArrowDown className="h-3 w-3 mr-1" />
-                  )}
-                  {formatPercent(analytics.financialSummary.revenueGrowth)}
-                </Badge>
-              )}
+              <div className="flex items-center gap-2">
+                <span className="text-sm font-semibold">
+                  {formatCurrency(analytics.financialSummary.averageOrderValue)}
+                </span>
+                {analytics.financialSummary.revenueGrowth !== 0 && (
+                  <Badge
+                    variant={analytics.financialSummary.revenueGrowth >= 0 ? "default" : "destructive"}
+                    className="text-xs"
+                  >
+                    {analytics.financialSummary.revenueGrowth >= 0 ? (
+                      <ArrowUp className="h-3 w-3 ltr:mr-1 rtl:ml-1" />
+                    ) : (
+                      <ArrowDown className="h-3 w-3 ltr:mr-1 rtl:ml-1" />
+                    )}
+                    {formatPercent(analytics.financialSummary.revenueGrowth)}
+                  </Badge>
+                )}
+              </div>
             </div>
           </CardContent>
         </Card>
 
-        <Card className="border-2 shadow-lg hover:shadow-xl transition-all bg-gradient-to-br from-purple-50 to-pink-50 dark:from-purple-950/30">
-          <CardHeader className="pb-2">
+        <Card className="border-2 shadow-lg hover:shadow-xl transition-all duration-300 bg-gradient-to-br from-purple-50 via-pink-50 to-purple-50 dark:from-purple-950/30 dark:via-pink-950/20 hover:scale-[1.02] group">
+          <CardHeader className="pb-3">
             <CardTitle className="text-sm font-medium flex items-center gap-2">
-              <Target className="h-4 w-4 text-purple-600" />
-              {t.dashboard.commissionOwed}
+              <div className="p-2 rounded-lg bg-purple-100 dark:bg-purple-900/30 group-hover:bg-purple-200 dark:group-hover:bg-purple-900/50 transition-colors">
+                <Target className="h-4 w-4 text-purple-600 dark:text-purple-400" />
+              </div>
+              <span className="text-muted-foreground">{t.dashboard.commissionOwed}</span>
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-3xl font-bold text-purple-600">
+            <div className="text-2xl md:text-3xl font-bold text-purple-600 dark:text-purple-400 mb-2">
               {formatCurrency(analytics.financialSummary.commissionOwed.total)}
             </div>
-            <div className="flex items-center gap-2 mt-1 text-xs">
-              <span className="text-orange-600 font-medium">
-                {formatCurrency(analytics.financialSummary.commissionOwed.accrued)} {t.dashboard.accruedCommission}
-              </span>
-              <span className="text-blue-600 font-medium">
-                {formatCurrency(analytics.financialSummary.commissionOwed.invoiced)} {t.dashboard.invoicedCommission}
-              </span>
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <Badge variant="outline" className="bg-orange-50 dark:bg-orange-950/30 border-orange-200 dark:border-orange-800">
+                <span className="text-orange-600 dark:text-orange-400 font-medium">
+                  {formatCurrency(analytics.financialSummary.commissionOwed.accrued)} {t.dashboard.accruedCommission}
+                </span>
+              </Badge>
+              <Badge variant="outline" className="bg-blue-50 dark:bg-blue-950/30 border-blue-200 dark:border-blue-800">
+                <span className="text-blue-600 dark:text-blue-400 font-medium">
+                  {formatCurrency(analytics.financialSummary.commissionOwed.invoiced)} {t.dashboard.invoicedCommission}
+                </span>
+              </Badge>
             </div>
           </CardContent>
         </Card>
 
-        <Card className="border-2 shadow-lg hover:shadow-xl transition-all">
-          <CardHeader className="pb-2">
+        <Card className="border-2 shadow-lg hover:shadow-xl transition-all duration-300 bg-gradient-to-br from-blue-50 via-cyan-50 to-blue-50 dark:from-blue-950/30 dark:via-cyan-950/20 hover:scale-[1.02] group">
+          <CardHeader className="pb-3">
             <CardTitle className="text-sm font-medium flex items-center gap-2">
-              <ShoppingBag className="h-4 w-4 text-blue-600" />
-              {t.dashboard.totalOrders}
+              <div className="p-2 rounded-lg bg-blue-100 dark:bg-blue-900/30 group-hover:bg-blue-200 dark:group-hover:bg-blue-900/50 transition-colors">
+                <ShoppingBag className="h-4 w-4 text-blue-600 dark:text-blue-400" />
+              </div>
+              <span className="text-muted-foreground">{t.dashboard.deliveredOrders}</span>
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-3xl font-bold text-blue-600">
+            <div className="text-2xl md:text-3xl font-bold text-blue-600 dark:text-blue-400 mb-2">
               {analytics.salesPerformance.deliveredOrders}
             </div>
-            <div className="flex items-center gap-2 mt-1">
+            <div className="flex items-center gap-2">
               <span className="text-xs text-muted-foreground">
                 {analytics.salesPerformance.fulfillmentRate.toFixed(1)}% {t.dashboard.fulfillmentRate}
               </span>
@@ -379,33 +427,47 @@ export default function EnhancedDashboardPage() {
           </CardContent>
         </Card>
 
-        <Card className="border-2 shadow-lg hover:shadow-xl transition-all bg-gradient-to-br from-indigo-50 to-blue-50 dark:from-indigo-950/30">
-          <CardHeader className="pb-2">
+        <Card className="border-2 shadow-lg hover:shadow-xl transition-all duration-300 bg-gradient-to-br from-indigo-50 via-violet-50 to-indigo-50 dark:from-indigo-950/30 dark:via-violet-950/20 hover:scale-[1.02] group">
+          <CardHeader className="pb-3">
             <CardTitle className="text-sm font-medium flex items-center gap-2">
-              <FileText className="h-4 w-4 text-indigo-600" />
-              {t.dashboard.projectOrders}
+              <div className="p-2 rounded-lg bg-indigo-100 dark:bg-indigo-900/30 group-hover:bg-indigo-200 dark:group-hover:bg-indigo-900/50 transition-colors">
+                <FileText className="h-4 w-4 text-indigo-600 dark:text-indigo-400" />
+              </div>
+              <span className="text-muted-foreground">{t.dashboard.projectOrders}</span>
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-3xl font-bold text-indigo-600">
+            <div className="text-2xl md:text-3xl font-bold text-indigo-600 dark:text-indigo-400 mb-2">
               {analytics.projectOrders.delivered}
             </div>
-            <p className="text-xs text-muted-foreground mt-1">
-              {t.analytics.revenue}: {formatCurrency(analytics.projectOrders.revenue)}
-            </p>
+            <div className="flex flex-col gap-1">
+              <span className="text-xs text-muted-foreground">{t.analytics.revenue}</span>
+              <span className="text-sm font-semibold">{formatCurrency(analytics.projectOrders.revenue)}</span>
+            </div>
           </CardContent>
         </Card>
       </div>
 
-      {/* Revenue Trend Chart */}
-      <Card className="border-2 shadow-lg">
+      {/* Enhanced Revenue Trend Chart */}
+      <Card className="border-2 shadow-lg hover:shadow-xl transition-shadow">
         <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <TrendingUp className="h-5 w-5 text-green-600" />
-            {t.dashboard.revenueTrend}
-          </CardTitle>
+          <div className="flex items-center justify-between">
+            <CardTitle className="flex items-center gap-2">
+              <div className="p-2 rounded-lg bg-green-100 dark:bg-green-900/30">
+                <TrendingUp className="h-5 w-5 text-green-600 dark:text-green-400" />
+              </div>
+              {t.dashboard.revenueTrend}
+            </CardTitle>
+            <Badge variant="outline" className="gap-1">
+              <BarChart3 className="h-3 w-3" />
+              {period} {t.dashboard.last7Days.includes('7') ? t.common.date : ''}
+            </Badge>
+          </div>
+          <CardDescription className="mt-2">
+            {t.analytics.revenue} {t.common.total}: {formatCurrency(analytics.financialSummary.totalRevenue)}
+          </CardDescription>
         </CardHeader>
-        <CardContent>
+        <CardContent className="pt-2">
           <ResponsiveContainer width="100%" height={300}>
             <AreaChart data={dailyRevenueData}>
               <defs>
@@ -435,14 +497,19 @@ export default function EnhancedDashboardPage() {
         </CardContent>
       </Card>
 
-      {/* Orders & Products */}
-      <div className="grid gap-6 lg:grid-cols-2">
-        <Card className="border-2 shadow-lg">
+      {/* Enhanced Orders & Products Section */}
+      <div className="grid gap-4 md:gap-6 lg:grid-cols-2">
+        <Card className="border-2 shadow-lg hover:shadow-xl transition-shadow">
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
-              <ShoppingBag className="h-5 w-5 text-blue-600" />
+              <div className="p-2 rounded-lg bg-blue-100 dark:bg-blue-900/30">
+                <ShoppingBag className="h-5 w-5 text-blue-600 dark:text-blue-400" />
+              </div>
               {t.dashboard.ordersByStatus}
             </CardTitle>
+            <CardDescription>
+              {t.common.total}: {analytics.salesPerformance.totalOrders} {t.common.orders}
+            </CardDescription>
           </CardHeader>
           <CardContent>
             <ResponsiveContainer width="100%" height={300}>
@@ -467,12 +534,17 @@ export default function EnhancedDashboardPage() {
           </CardContent>
         </Card>
 
-        <Card className="border-2 shadow-lg">
+        <Card className="border-2 shadow-lg hover:shadow-xl transition-shadow">
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
-              <Package className="h-5 w-5 text-purple-600" />
+              <div className="p-2 rounded-lg bg-purple-100 dark:bg-purple-900/30">
+                <Package className="h-5 w-5 text-purple-600 dark:text-purple-400" />
+              </div>
               {t.dashboard.topProducts}
             </CardTitle>
+            <CardDescription>
+              {t.analytics.revenue} {t.common.total}
+            </CardDescription>
           </CardHeader>
           <CardContent>
             <ResponsiveContainer width="100%" height={300}>
@@ -491,14 +563,19 @@ export default function EnhancedDashboardPage() {
         </Card>
       </div>
 
-      {/* Customers & Reviews */}
-      <div className="grid gap-6 lg:grid-cols-2">
-        <Card className="border-2 shadow-lg">
+      {/* Enhanced Customers & Reviews Section */}
+      <div className="grid gap-4 md:gap-6 lg:grid-cols-2">
+        <Card className="border-2 shadow-lg hover:shadow-xl transition-shadow">
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
-              <Users className="h-5 w-5 text-pink-600" />
+              <div className="p-2 rounded-lg bg-pink-100 dark:bg-pink-900/30">
+                <Users className="h-5 w-5 text-pink-600 dark:text-pink-400" />
+              </div>
               {t.dashboard.topCustomers}
             </CardTitle>
+            <CardDescription>
+              {t.dashboard.totalCustomers}: {analytics.customers.totalCustomers}
+            </CardDescription>
           </CardHeader>
           <CardContent>
             <div className="space-y-4">
@@ -530,12 +607,17 @@ export default function EnhancedDashboardPage() {
           </CardContent>
         </Card>
 
-        <Card className="border-2 shadow-lg">
+        <Card className="border-2 shadow-lg hover:shadow-xl transition-shadow">
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
-              <Star className="h-5 w-5 text-yellow-600" />
+              <div className="p-2 rounded-lg bg-yellow-100 dark:bg-yellow-900/30">
+                <Star className="h-5 w-5 text-yellow-600 dark:text-yellow-400" />
+              </div>
               {t.dashboard.reviewsRatings}
             </CardTitle>
+            <CardDescription>
+              {analytics.reviews.total} {t.common.total}
+            </CardDescription>
           </CardHeader>
           <CardContent>
             <div className="text-center mb-6">
@@ -575,62 +657,118 @@ export default function EnhancedDashboardPage() {
         </Card>
       </div>
 
-      {/* Recent Orders */}
-      <Card className="border-2 shadow-lg">
-        <CardHeader>
-          <CardTitle>{t.dashboard.recentOrders}</CardTitle>
-        </CardHeader>
-        <CardContent>
-          {analytics.recentOrders.length === 0 ? (
-            <p className="text-center text-muted-foreground py-8">{t.dashboard.noRecentOrders}</p>
-          ) : (
-            <div className="space-y-3">
-              {analytics.recentOrders.map((order) => (
-                <div
-                  key={order.id}
-                  className="flex items-center justify-between p-3 rounded-lg bg-muted/50 hover:bg-muted transition-colors"
-                >
-                  <div>
-                    <p className="font-medium">
-                      {order.type === "SUBORDER" ? t.orders.title : t.projects.title} #{order.orderNumber}
-                    </p>
-                    <p className="text-xs text-muted-foreground">
-                      {new Date(order.createdAt).toLocaleDateString()}
-                    </p>
+      {/* Enhanced Recent Orders & Quick Actions */}
+      <div className="grid gap-4 md:gap-6 lg:grid-cols-3">
+        <Card className="border-2 shadow-lg hover:shadow-xl transition-shadow lg:col-span-2">
+          <CardHeader>
+            <div className="flex items-center justify-between">
+              <CardTitle className="flex items-center gap-2">
+                <div className="p-2 rounded-lg bg-blue-100 dark:bg-blue-900/30">
+                  <Clock className="h-5 w-5 text-blue-600 dark:text-blue-400" />
+                </div>
+                {t.dashboard.recentOrders}
+              </CardTitle>
+              <Button variant="ghost" size="sm" asChild>
+                <Link href="/dashboard/sub-orders">
+                  {t.common.viewAll}
+                </Link>
+              </Button>
+            </div>
+          </CardHeader>
+          <CardContent>
+            {analytics.recentOrders.length === 0 ? (
+              <div className="text-center py-12">
+                <ShoppingBag className="h-12 w-12 mx-auto text-muted-foreground/30 mb-3" />
+                <p className="text-muted-foreground">{t.dashboard.noRecentOrders}</p>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {analytics.recentOrders.map((order) => (
+                  <div
+                    key={order.id}
+                    className="flex items-center justify-between p-4 rounded-lg bg-muted/50 hover:bg-muted transition-all hover:shadow-md group"
+                  >
+                    <div className="flex items-center gap-3">
+                      <div className="p-2 rounded-lg bg-primary/10 group-hover:bg-primary/20 transition-colors">
+                        {order.type === "SUBORDER" ? (
+                          <ShoppingBag className="h-4 w-4 text-primary" />
+                        ) : (
+                          <FileText className="h-4 w-4 text-primary" />
+                        )}
+                      </div>
+                      <div>
+                        <p className="font-medium">
+                          {order.type === "SUBORDER" ? t.orders.title : t.projects.title} #{order.orderNumber}
+                        </p>
+                        <p className="text-xs text-muted-foreground">
+                          {formatDate(order.createdAt)}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="text-end">
+                      <p className="font-bold text-primary">{formatCurrency(order.total)}</p>
+                      <Badge variant="outline" className="text-xs mt-1">
+                        {order.status}
+                      </Badge>
+                    </div>
                   </div>
-                  <div className="text-right">
-                    <p className="font-bold text-primary">{formatCurrency(order.total)}</p>
-                    <Badge variant="outline" className="text-xs">
-                      {order.status}
-                    </Badge>
+                ))}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
+        {/* Enhanced Quick Actions */}
+        <Card className="border-2 shadow-lg hover:shadow-xl transition-shadow bg-gradient-to-br from-primary/5 to-primary/10">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Sparkles className="h-5 w-5 text-primary" />
+              {t.dashboard.quickActions}
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            <Button className="w-full justify-start h-auto py-4" size="lg" asChild>
+              <Link href="/dashboard/listings/new">
+                <div className="flex items-center gap-3">
+                  <div className="p-2 rounded-lg bg-white/20">
+                    <Package className="h-5 w-5" />
+                  </div>
+                  <div className="text-start">
+                    <div className="font-semibold">{t.dashboard.addNewListing}</div>
+                    <div className="text-xs opacity-90">{t.listings.createListingDescription}</div>
                   </div>
                 </div>
-              ))}
-            </div>
-          )}
-        </CardContent>
-      </Card>
-
-      {/* Quick Actions */}
-      <Card className="border-2 shadow-lg">
-        <CardHeader>
-          <CardTitle>{t.dashboard.quickActions}</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-3">
-          <Button className="w-full justify-start" size="lg" asChild>
-            <Link href="/dashboard/listings/new">
-              <Package className="mr-3 h-5 w-5" />
-              {t.dashboard.addNewListing}
-            </Link>
-          </Button>
-          <Button variant="outline" className="w-full justify-start" size="lg" asChild>
-            <Link href="/dashboard/pending-assignments">
-              <ShoppingBag className="mr-3 h-5 w-5" />
-              {t.dashboard.viewPendingAssignments}
-            </Link>
-          </Button>
-        </CardContent>
-      </Card>
+              </Link>
+            </Button>
+            <Button variant="outline" className="w-full justify-start h-auto py-4 hover:bg-primary/5" size="lg" asChild>
+              <Link href="/dashboard/pending-assignments">
+                <div className="flex items-center gap-3">
+                  <div className="p-2 rounded-lg bg-primary/10">
+                    <ShoppingBag className="h-5 w-5 text-primary" />
+                  </div>
+                  <div className="text-start">
+                    <div className="font-semibold">{t.dashboard.viewPendingAssignments}</div>
+                    <div className="text-xs text-muted-foreground">{t.orders.pendingOrders}</div>
+                  </div>
+                </div>
+              </Link>
+            </Button>
+            <Button variant="outline" className="w-full justify-start h-auto py-4 hover:bg-primary/5" size="lg" asChild>
+              <Link href="/dashboard/projects">
+                <div className="flex items-center gap-3">
+                  <div className="p-2 rounded-lg bg-primary/10">
+                    <FileText className="h-5 w-5 text-primary" />
+                  </div>
+                  <div className="text-start">
+                    <div className="font-semibold">{t.dashboard.viewProjects}</div>
+                    <div className="text-xs text-muted-foreground">{t.projects.availableProjects}</div>
+                  </div>
+                </div>
+              </Link>
+            </Button>
+          </CardContent>
+        </Card>
+      </div>
     </div>
   );
 }
