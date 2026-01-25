@@ -2,16 +2,19 @@
 
 import { Item } from "@/lib/types";
 import { ProductCard } from "@/components/product/ProductCard";
+import { useI18n } from "@/lib/i18n";
 
 interface ProductGridProps {
   items: Item[];
 }
 
 export function ProductGrid({ items }: ProductGridProps) {
+  const { t } = useI18n();
+  
   if (items.length === 0) {
     return (
       <div className="mt-6 rounded-3xl border border-dashed border-border/70 p-10 text-center text-muted-foreground">
-        No items available yet.
+        {t.items.noResults}
       </div>
     );
   }

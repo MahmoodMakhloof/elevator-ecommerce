@@ -50,7 +50,7 @@ export function HomeContent({
   regularItems,
   featuredTraders,
 }: HomeContentProps) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const [categories, setCategories] = useState<Category[]>([]);
   const [loadingCategories, setLoadingCategories] = useState(true);
 
@@ -131,7 +131,7 @@ export function HomeContent({
   return (
     <div>
       {/* Hero Section - Shorter & Compact */}
-      <section className="relative overflow-hidden bg-gradient-to-br from-blue-600 via-blue-500 to-indigo-600 dark:from-blue-700 dark:via-blue-600 dark:to-indigo-700 w-full py-12 md:py-16">
+      <section className="relative overflow-hidden bg-gradient-to-br from-blue-600 via-blue-500 to-indigo-600 dark:from-blue-700 dark:via-blue-600 dark:to-indigo-700 w-full py-16 md:py-20 lg:py-24">
         {/* Animated Background Pattern */}
         <div className="absolute inset-0 opacity-10">
           <div className="absolute inset-0 bg-[linear-gradient(to_right,#ffffff1a_1px,transparent_1px),linear-gradient(to_bottom,#ffffff1a_1px,transparent_1px)] bg-[size:4rem_4rem]" />
@@ -148,44 +148,44 @@ export function HomeContent({
               initial={{ opacity: 0, y: 30 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.6 }}
-              className="text-center space-y-4 mb-10"
+              className="text-center space-y-4 mb-12"
             >
               <Badge className="bg-white/20 text-white border-0 backdrop-blur-sm text-sm px-4 py-1.5 shadow-lg">
                 <Zap className="w-4 h-4 ltr:mr-2 rtl:ml-2" />
-                {t.howItWorks?.option2?.whenToUse || t.home.howItWorks.badge}
+                {t.home.hero.badge}
               </Badge>
               
               <h1 className="text-3xl md:text-4xl lg:text-5xl font-bold text-white leading-tight max-w-4xl mx-auto">
-                {t.howItWorks?.option2?.title || t.home.hero.title}
+                {t.home.hero.title}
               </h1>
               
               <p className="text-white/90 text-base md:text-lg max-w-2xl mx-auto leading-relaxed">
-                {t.howItWorks?.option2?.description || t.home.hero.description}
+                {t.home.hero.description}
               </p>
             </motion.div>
 
             {/* Process Flow - Compact Cards */}
-            <div className="grid md:grid-cols-3 gap-6 max-w-5xl mx-auto mb-8">
+            <div className="grid md:grid-cols-3 gap-6 max-w-5xl mx-auto mb-10">
               {[
                 {
                   icon: FileText,
-                  title: t.howItWorks?.option2?.step1 || t.home.howItWorks.step1.title,
-                  sub: t.locale === 'ar' ? 'حدد المواصفات' : 'Define Specs',
+                  title: t.home.howItWorks.step1.title,
+                  sub: t.home.howItWorks.step1.description,
                   color: 'from-blue-500 to-blue-600',
                   step: '1'
                 },
                 {
                   icon: Sparkles,
-                  title: t.locale === 'ar' ? 'توليد تلقائي' : 'AI Generation',
-                  sub: t.locale === 'ar' ? 'قائمة مواد تلقائية' : 'Auto-BOM Created',
+                  title: t.home.howItWorks.step2.title,
+                  sub: t.home.howItWorks.step2.description,
                   highlight: true,
                   color: 'from-white to-gray-50',
                   step: '2'
                 },
                 {
                   icon: Users,
-                  title: t.howItWorks?.option2?.step3 || t.home.howItWorks.step3.title,
-                  sub: t.locale === 'ar' ? 'استلم العروض' : 'Receive Bids',
+                  title: t.home.howItWorks.step3.title,
+                  sub: t.home.howItWorks.step3.description,
                   color: 'from-green-500 to-emerald-600',
                   step: '3'
                 }
@@ -217,7 +217,7 @@ export function HomeContent({
                       <div className="absolute -top-2 left-1/2 -translate-x-1/2">
                         <Badge className="bg-gradient-to-r from-blue-500 to-indigo-600 text-white border-0 shadow-xl text-xs py-0.5 px-2">
                           <Sparkles className="w-2.5 h-2.5 ltr:mr-1 rtl:ml-1" />
-                          {t.locale === 'ar' ? 'ذكاء اصطناعي' : 'AI Powered'}
+                          {locale === 'ar' ? 'ذكاء اصطناعي' : 'AI Powered'}
                         </Badge>
                       </div>
                     )}
@@ -248,12 +248,18 @@ export function HomeContent({
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: 0.6, duration: 0.5 }}
-              className="text-center"
+              className="flex flex-col sm:flex-row gap-4 justify-center"
             >
               <Button size="lg" className="h-12 px-8 bg-white text-blue-600 hover:bg-gray-50 font-bold rounded-lg shadow-2xl hover:scale-105 transition-transform" asChild>
                 <Link href="/projects/new">
-                  {t.howItWorks?.createProject || t.home.hero.uploadBomBtn}
-                  <ArrowRight className="w-4 h-4 ltr:ml-2 rtl:mr-2 rtl:rotate-180" />
+                  <FileText className="w-5 h-5 ltr:mr-2 rtl:ml-2" />
+                  {t.home.hero.createProjectBtn}
+                </Link>
+              </Button>
+              <Button size="lg" variant="outline" className="h-12 px-8 bg-white/10 hover:bg-white/20 border-white/30 text-white font-bold rounded-lg shadow-xl hover:scale-105 transition-transform" asChild>
+                <Link href="/items">
+                  <Package className="w-5 h-5 ltr:mr-2 rtl:ml-2" />
+                  {t.home.hero.browseItemsBtn}
                 </Link>
               </Button>
             </motion.div>
@@ -306,7 +312,7 @@ export function HomeContent({
                         {category.image ? (
                           <img
                             src={category.image}
-                            alt={category.name}
+                            alt={locale === 'ar' ? (category.nameAr || category.name) : category.name}
                             className="h-full w-full object-cover group-hover:scale-110 transition-transform duration-500"
                           />
                         ) : (
@@ -329,11 +335,11 @@ export function HomeContent({
                         <div className="flex items-center justify-between">
                           <div className="flex-1">
                             <h3 className="text-lg font-bold group-hover:text-primary transition-colors line-clamp-1">
-                              {category.name}
+                              {locale === 'ar' ? (category.nameAr || category.name) : category.name}
                             </h3>
-                            {category.description && (
+                            {(category.description || category.descriptionAr) && (
                               <p className="text-sm text-muted-foreground mt-1 line-clamp-2">
-                                {category.description}
+                                {locale === 'ar' ? (category.descriptionAr || category.description) : category.description}
                               </p>
                             )}
                           </div>
@@ -373,13 +379,13 @@ export function HomeContent({
             >
               <div className="space-y-4">
                 <Badge className="bg-orange-50 text-orange-700 dark:bg-orange-900/20 dark:text-orange-300 border-0">
-                  {t.locale === 'ar' ? 'تصميم مخصص' : 'Custom Design'}
+                  {locale === 'ar' ? 'تصميم مخصص' : 'Custom Design'}
                 </Badge>
                 <h2 className="text-3xl lg:text-4xl font-bold tracking-tight">
-                  {t.locale === 'ar' ? 'صمم كابينة المصعد الخاصة بك' : 'Design Your Elevator Cabin'}
+                  {locale === 'ar' ? 'صمم كابينة المصعد الخاصة بك' : 'Design Your Elevator Cabin'}
                 </h2>
                 <p className="text-lg text-muted-foreground leading-relaxed">
-                  {t.locale === 'ar' 
+                  {locale === 'ar' 
                     ? 'اختر المواد، الألوان، الإضاءة والتشطيبات لكابينة المصعد. احصل على تصور ثلاثي الأبعاد فوري وعروض أسعار من الموردين.'
                     : 'Choose materials, colors, lighting and finishes for your elevator cabin. Get instant 3D visualization and quotes from suppliers.'}
                 </p>
@@ -387,10 +393,10 @@ export function HomeContent({
               
               <div className="space-y-3">
                 {[
-                  { text: t.locale === 'ar' ? 'اختر خامات الجدران والأرضيات' : 'Select wall and floor materials', icon: CheckCircle2 },
-                  { text: t.locale === 'ar' ? 'حدد نظام الإضاءة LED' : 'Choose LED lighting system', icon: CheckCircle2 },
-                  { text: t.locale === 'ar' ? 'اختر تصميم الأبواب' : 'Select door design', icon: CheckCircle2 },
-                  { text: t.locale === 'ar' ? 'احصل على عروض أسعار فورية' : 'Get instant quotes', icon: CheckCircle2 },
+                  { text: locale === 'ar' ? 'اختر خامات الجدران والأرضيات' : 'Select wall and floor materials', icon: CheckCircle2 },
+                  { text: locale === 'ar' ? 'حدد نظام الإضاءة LED' : 'Choose LED lighting system', icon: CheckCircle2 },
+                  { text: locale === 'ar' ? 'اختر تصميم الأبواب' : 'Select door design', icon: CheckCircle2 },
+                  { text: locale === 'ar' ? 'احصل على عروض أسعار فورية' : 'Get instant quotes', icon: CheckCircle2 },
                 ].map((feat, i) => (
                   <motion.div
                     key={i}
@@ -410,7 +416,7 @@ export function HomeContent({
               
               <Button size="lg" className="h-11 px-7 rounded-lg" asChild>
                 <Link href="/projects/new">
-                  {t.locale === 'ar' ? 'ابدأ التصميم' : 'Start Designing'}
+                  {locale === 'ar' ? 'ابدأ التصميم' : 'Start Designing'}
                   <ArrowRight className="w-4 h-4 ltr:ml-2 rtl:mr-2 rtl:rotate-180" />
                 </Link>
               </Button>
@@ -436,11 +442,11 @@ export function HomeContent({
                         <Settings className="w-5 h-5 text-white" />
                       </div>
                       <span className="font-bold text-white text-sm">
-                        {t.locale === 'ar' ? 'مصمم الكابينة' : 'Cabin Configurator'}
+                        {locale === 'ar' ? 'مصمم الكابينة' : 'Cabin Configurator'}
                       </span>
                     </div>
                     <Badge className="bg-white/20 text-white border-white/30 text-xs">
-                      {t.locale === 'ar' ? 'خطوة 2 من 4' : 'Step 2 of 4'}
+                      {locale === 'ar' ? 'خطوة 2 من 4' : 'Step 2 of 4'}
                     </Badge>
                   </div>
 
@@ -450,7 +456,7 @@ export function HomeContent({
                       <div className="space-y-2">
                         <label className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider flex items-center gap-2">
                           <div className="w-1 h-3 bg-orange-500 rounded-full" />
-                          {t.locale === 'ar' ? 'خامة الجدران' : 'Wall Material'}
+                          {locale === 'ar' ? 'خامة الجدران' : 'Wall Material'}
                         </label>
                         <div className="grid grid-cols-3 gap-2">
                           {[
@@ -478,12 +484,12 @@ export function HomeContent({
                       <div className="space-y-2">
                         <label className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider flex items-center gap-2">
                           <div className="w-1 h-3 bg-orange-500 rounded-full" />
-                          {t.locale === 'ar' ? 'الأرضية' : 'Flooring'}
+                          {locale === 'ar' ? 'الأرضية' : 'Flooring'}
                         </label>
                         <div className="space-y-2">
                           {[
-                            { name: t.locale === 'ar' ? 'جرانيت' : 'Granite', selected: false },
-                            { name: t.locale === 'ar' ? 'PVC' : 'PVC', selected: true },
+                            { name: locale === 'ar' ? 'جرانيت' : 'Granite', selected: false },
+                            { name: locale === 'ar' ? 'PVC' : 'PVC', selected: true },
                           ].map((floor, idx) => (
                             <div
                               key={idx}
@@ -508,7 +514,7 @@ export function HomeContent({
                       <div className="space-y-2">
                         <label className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider flex items-center gap-2">
                           <div className="w-1 h-3 bg-orange-500 rounded-full" />
-                          {t.locale === 'ar' ? 'الإضاءة' : 'Lighting'}
+                          {locale === 'ar' ? 'الإضاءة' : 'Lighting'}
                         </label>
                         <div className="flex gap-2">
                           {['Warm', 'Cool', 'RGB'].map((light, idx) => (

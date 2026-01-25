@@ -47,12 +47,12 @@ export const translations = {
     // Home Page
     home: {
       hero: {
-        badge: 'منصة ذكية لتوريد قطع الغيار',
-        title: 'توريد قطع غيار المصاعد',
+        badge: 'مثالي للمشاريع الكبيرة والتركيبات الكاملة',
+        title: 'أنشئ مشروع واحصل على عروض أسعار',
         titleHighlight: 'بالطريقة الذكية',
-        description: 'ارفع قائمة المواد الخاصة بك واحصل على عروض أسعار تنافسية من موردين معتمدين. لا مزيد من المكالمات اللانهائية. لا مزيد من جداول البيانات. فقط توريد ذكي.',
-        uploadBomBtn: 'ارفع قائمة المواد واحصل على عروض',
-        browseCatalogBtn: 'تصفح الكتالوج',
+        description: 'فقط أدخل مواصفات مشروعك، ونحن نولد قائمة المواد (BOM) تلقائياً! الموردين يقدموا عروضهم، وأنت تختار الأفضل. توفر وقت ومجهود وتحصل على أفضل الأسعار',
+        createProjectBtn: 'أنشئ مشروع',
+        browseItemsBtn: 'تصفح المنتجات',
       },
       stats: {
         suppliers: 'مورد معتمد',
@@ -64,16 +64,16 @@ export const translations = {
         title: 'كيف يعمل',
         description: 'من قائمة المواد إلى التسليم في 4 خطوات بسيطة. نحن نتعامل مع التعقيد، أنت تركز على مشروعك.',
         step1: {
-          title: 'ارفع قائمة المواد',
-          description: 'أنشئ مشروعًا وارفع قائمة المواد أو أدخل المواصفات يدويًا',
+          title: 'أدخل مواصفات المشروع',
+          description: 'حدد المواصفات',
         },
         step2: {
-          title: 'احصل على عروض تنافسية',
-          description: 'يقدم موردون معتمدون متعددون أفضل عروضهم بأسعار حقيقية',
+          title: 'توليد تلقائي',
+          description: 'قائمة مواد تلقائية',
         },
         step3: {
-          title: 'قارن واختر',
-          description: 'راجع العروض التفصيلية، قارن الأسعار، واختر أفضل مورد',
+          title: 'استلم عروض من موردين متعددين',
+          description: 'استلم العروض',
         },
         step4: {
           title: 'تتبع التسليم',
@@ -746,12 +746,12 @@ export const translations = {
     // Home Page
     home: {
       hero: {
-        badge: 'Smart BOM Sourcing Platform',
-        title: 'Source Elevator Parts',
+        badge: 'Perfect for Large Projects & Complete Installations',
+        title: 'Create Project and Get Quotes',
         titleHighlight: 'The Smart Way',
-        description: 'Upload your Bill of Materials and get competitive quotes from verified suppliers. No more endless calls. No more spreadsheets. Just smart sourcing.',
-        uploadBomBtn: 'Upload BOM & Get Quotes',
-        browseCatalogBtn: 'Browse Catalog',
+        description: 'Just enter your project specifications, and we generate the Bill of Materials (BOM) automatically! Suppliers submit their offers, and you choose the best. Save time and effort while getting the best prices',
+        createProjectBtn: 'Create Project',
+        browseItemsBtn: 'Browse Products',
       },
       stats: {
         suppliers: 'Certified suppliers',
@@ -763,16 +763,16 @@ export const translations = {
         title: 'How It Works',
         description: 'From BOM to delivery in 4 simple steps. We handle the complexity, you focus on your project.',
         step1: {
-          title: 'Upload Your BOM',
-          description: 'Create a project and upload your Bill of Materials or enter specs manually',
+          title: 'Enter Project Specifications',
+          description: 'Define Specs',
         },
         step2: {
-          title: 'Get Competitive Quotes',
-          description: 'Multiple verified suppliers submit their best offers with real pricing',
+          title: 'AI Generation',
+          description: 'Auto-BOM Created',
         },
         step3: {
-          title: 'Compare & Select',
-          description: 'Review detailed proposals, compare prices, and choose the best supplier',
+          title: 'Receive Quotes from Multiple Suppliers',
+          description: 'Receive Bids',
         },
         step4: {
           title: 'Track Delivery',

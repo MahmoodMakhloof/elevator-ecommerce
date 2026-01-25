@@ -37,7 +37,7 @@ const DEFAULT_FILTERS: Filters = {
 };
 
 function ItemsContent() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const searchParams = useSearchParams();
   const [items, setItems] = useState<Item[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
@@ -91,11 +91,17 @@ function ItemsContent() {
           return false;
         }
 
-        if (
-          filters.search &&
-          !item.name.toLowerCase().includes(filters.search.toLowerCase())
-        ) {
-          return false;
+        if (filters.search) {
+          const searchLower = filters.search.toLowerCase();
+          const itemName = locale === 'ar' ? (item.nameAr || item.name) : item.name;
+          const itemDescription = locale === 'ar' ? (item.descriptionAr || item.description) : item.description;
+          
+          if (
+            !itemName.toLowerCase().includes(searchLower) &&
+            !(itemDescription || '').toLowerCase().includes(searchLower)
+          ) {
+            return false;
+          }
         }
 
         return true;
@@ -109,7 +115,7 @@ function ItemsContent() {
         }
         return 0;
       });
-  }, [items, filters]);
+  }, [items, filters, locale]);
 
   return (
     <div className="space-y-8">
@@ -204,7 +210,7 @@ function ItemsContent() {
                     value={category.id}
                     className="text-white focus:bg-gray-700"
                   >
-                    {category.name}
+                    {locale === 'ar' ? (category.nameAr || category.name) : category.name}
                   </SelectItem>
                 ))}
               </SelectContent>

@@ -12,6 +12,7 @@ import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useCartStore } from "@/lib/store/cart.store";
 import { useFavoritesStore } from "@/lib/store/favorites.store";
+import { useI18n } from "@/lib/i18n";
 import { formatCurrency } from "@/lib/utils";
 import { toast } from "react-hot-toast";
 import { Heart, ArrowLeft, ShoppingCart } from "lucide-react";
@@ -19,6 +20,7 @@ import { Heart, ArrowLeft, ShoppingCart } from "lucide-react";
 export default function ItemDetailsPage() {
   const params = useParams<{ id: string }>();
   const router = useRouter();
+  const { t, locale } = useI18n();
   const [item, setItem] = useState<Item | null>(null);
   const [loading, setLoading] = useState(true);
   const [activeImage, setActiveImage] = useState(0);
@@ -32,26 +34,26 @@ export default function ItemDetailsPage() {
         const data = await apiClient.getItem(params.id);
         setItem(data);
       } catch {
-        toast.error("Item not found");
-        router.push("/marketplace/items");
+        toast.error(locale === 'ar' ? 'المنتج غير موجود' : 'Item not found');
+        router.push("/items");
       } finally {
         setLoading(false);
       }
     };
     loadItem();
-  }, [params.id, router]);
+  }, [params.id, router, locale]);
 
   const handleAddToCart = () => {
     if (!item) return;
     const price = item.finalPrice || 0;
     addItem(item, 1, undefined, price);
-    toast.success("Added to cart");
+    toast.success(t.items.addedToCart);
   };
 
   const handleFavorite = async () => {
     if (!item) return;
     const added = await toggleFavorite(item.id);
-    toast.success(added ? "Added to favorites" : "Removed from favorites");
+    toast.success(added ? (locale === 'ar' ? 'تمت الإضافة للمفضلة' : 'Added to favorites') : (locale === 'ar' ? 'تمت الإزالة من المفضلة' : 'Removed from favorites'));
   };
 
   if (loading || !item) {
@@ -68,12 +70,17 @@ export default function ItemDetailsPage() {
       ? (item.images as string[])
       : ["/placeholder-product.svg"];
 
+  // Get localized item details
+  const itemName = locale === 'ar' ? (item.nameAr || item.name) : item.name;
+  const itemDescription = locale === 'ar' ? (item.descriptionAr || item.description) : item.description;
+  const categoryName = locale === 'ar' ? (item.category?.nameAr || item.category?.name) : item.category?.name;
+
   return (
     <div className="space-y-8">
       <Button variant="ghost" className="gap-2" asChild>
         <Link href="/items">
           <ArrowLeft className="h-4 w-4" />
-          Back to items
+          {locale === 'ar' ? 'العودة للمنتجات' : 'Back to items'}
         </Link>
       </Button>
 
@@ -82,7 +89,7 @@ export default function ItemDetailsPage() {
           <div className="relative h-[420px] w-full overflow-hidden rounded-3xl border border-border bg-white">
             <Image
               src={images[activeImage]}
-              alt={item.name}
+              alt={itemName}
               fill
               sizes="(max-width: 768px) 100vw, 50vw"
               className="object-contain p-6"
@@ -113,7 +120,7 @@ export default function ItemDetailsPage() {
               >
                 <Image
                   src={img}
-                  alt={`${item.name} ${index + 1}`}
+                  alt={`${itemName} ${index + 1}`}
                   fill
                   sizes="(max-width: 768px) 25vw, 80px"
                   className="object-cover"
@@ -126,9 +133,9 @@ export default function ItemDetailsPage() {
         <Card className="border border-border/70">
           <CardContent className="space-y-5 p-6">
             <div>
-              <h1 className="text-3xl font-bold">{item.name}</h1>
+              <h1 className="text-3xl font-bold">{itemName}</h1>
               <p className="text-sm text-muted-foreground">
-                {item.category?.name}
+                {categoryName}
               </p>
             </div>
 
@@ -137,20 +144,26 @@ export default function ItemDetailsPage() {
             </p>
 
             <p className="text-sm text-muted-foreground whitespace-pre-line">
-              {item.description}
+              {itemDescription}
             </p>
 
             <div className="grid gap-3 rounded-2xl border border-border/70 p-4 text-sm">
               <div className="flex items-center justify-between">
-                <span>Category</span>
-                <span className="font-medium">{item.category?.name}</span>
+                <span>{t.items.category}</span>
+                <span className="font-medium">{categoryName}</span>
               </div>
               {item.brand && (
                 <div className="flex items-center justify-between">
-                  <span>Brand</span>
+                  <span>{locale === 'ar' ? 'العلامة التجارية' : 'Brand'}</span>
                   <span className="font-medium">{item.brand}</span>
                 </div>
               )}
+              <div className="flex items-center justify-between">
+                <span>{t.items.availability}</span>
+                <span className={`font-medium ${item.stockAvailability?.isAvailable ? 'text-green-600' : 'text-red-600'}`}>
+                  {item.stockAvailability?.isAvailable ? t.items.inStock : t.items.outOfStock}
+                </span>
+              </div>
             </div>
 
             <div className="flex flex-wrap gap-3">
@@ -161,7 +174,7 @@ export default function ItemDetailsPage() {
                 disabled={!item.stockAvailability?.isAvailable}
               >
                 <ShoppingCart className="h-5 w-5" />
-                Add to cart
+                {t.items.addToCart}
               </Button>
             </div>
           </CardContent>
