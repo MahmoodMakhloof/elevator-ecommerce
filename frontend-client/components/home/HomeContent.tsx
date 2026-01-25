@@ -633,7 +633,7 @@ export function HomeContent({
             
             {/* Centered grid that adapts to number of traders */}
             <div className={`flex justify-center items-center ${featuredTraders.length <= 3 ? 'max-w-2xl mx-auto' : ''}`}>
-              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-6 w-full">
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-8 w-full">
                 {featuredTraders.slice(0, 6).map((trader, index) => (
                   <motion.div
                     key={trader.id}
@@ -643,28 +643,31 @@ export function HomeContent({
                     viewport={{ once: true }}
                     className="flex justify-center"
                   >
-                    <Link href={`/traders/${trader.id}`} className="block w-full">
-                      <div className="group relative overflow-hidden hover:shadow-lg transition-all duration-300 hover:-translate-y-1 rounded-xl p-6 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-primary/30 h-32 flex items-center justify-center">
+                    <Link href={`/traders/${trader.id}`} className="block w-full group">
+                      <div className="relative overflow-hidden transition-all duration-300 rounded-xl p-8 h-36 flex items-center justify-center hover:scale-105">
+                        {/* Subtle hover background */}
+                        <div className="absolute inset-0 bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-800/50 dark:to-slate-900/50 opacity-0 group-hover:opacity-100 transition-opacity duration-300 rounded-xl" />
+                        
                         {trader.logo ? (
                           <img
                             src={trader.logo}
                             alt={trader.companyName}
-                            className="max-w-full max-h-full object-contain group-hover:scale-110 transition-transform duration-300 filter grayscale group-hover:grayscale-0"
+                            className="relative z-10 max-w-full max-h-full object-contain transition-all duration-300 filter grayscale opacity-70 group-hover:grayscale-0 group-hover:opacity-100 group-hover:scale-110"
                           />
                         ) : (
-                          <div className="flex items-center justify-center">
-                            <div className="w-16 h-16 rounded-xl bg-gradient-to-br from-primary/20 to-primary/10 flex items-center justify-center ring-2 ring-primary/20 group-hover:ring-primary/40 transition-all group-hover:scale-110">
-                              <span className="text-2xl font-bold text-primary">
+                          <div className="relative z-10 flex items-center justify-center">
+                            <div className="w-20 h-20 rounded-2xl bg-gradient-to-br from-primary/10 to-primary/5 flex items-center justify-center ring-1 ring-primary/10 group-hover:ring-primary/30 transition-all group-hover:scale-110 group-hover:shadow-lg">
+                              <span className="text-3xl font-bold text-primary/70 group-hover:text-primary transition-colors">
                                 {trader.companyName.charAt(0)}
                               </span>
                             </div>
                           </div>
                         )}
                         
-                        {/* Rating badge */}
-                        {trader.rating && trader.rating > 0 && (
-                          <div className="absolute top-2 ltr:right-2 rtl:left-2 opacity-0 group-hover:opacity-100 transition-opacity">
-                            <Badge className="bg-yellow-500 text-white border-0 text-xs px-2 py-0.5">
+                        {/* Rating badge - only show if rating exists and is greater than 0 */}
+                        {trader.rating != null && trader.rating > 0 && (
+                          <div className="absolute top-2 ltr:right-2 rtl:left-2 z-20 opacity-0 group-hover:opacity-100 transition-all duration-300 transform translate-y-1 group-hover:translate-y-0">
+                            <Badge className="bg-gradient-to-r from-yellow-400 to-yellow-500 text-white border-0 text-xs px-2.5 py-1 shadow-lg">
                               <Star className="w-3 h-3 ltr:mr-1 rtl:ml-1 fill-current" />
                               {trader.rating.toFixed(1)}
                             </Badge>
@@ -688,52 +691,6 @@ export function HomeContent({
           </section>
         )}
 
-        {/* Final CTA - Compact & Customized */}
-        <section className="py-12">
-          <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-blue-600 via-indigo-600 to-purple-600 text-center text-primary-foreground shadow-xl">
-            <div className="absolute inset-0 bg-[linear-gradient(to_right,#ffffff0a_1px,transparent_1px),linear-gradient(to_bottom,#ffffff0a_1px,transparent_1px)] bg-[size:4rem_4rem] opacity-30" />
-            <div className="relative px-6 py-12 md:px-10 md:py-16">
-              <div className="max-w-3xl mx-auto space-y-6">
-                <motion.div
-                  initial={{ opacity: 0, y: 20 }}
-                  whileInView={{ opacity: 1, y: 0 }}
-                  viewport={{ once: true }}
-                >
-                  <Badge className="mb-4 bg-white/20 text-white border-white/30 backdrop-blur-sm text-sm px-4 py-1.5">
-                    <Sparkles className="h-4 w-4 ltr:mr-2 rtl:ml-2" />
-                    {t.home.hero.badge}
-                  </Badge>
-                  <h2 className="text-3xl font-bold sm:text-4xl mb-4 text-white">
-                    {t.home.cta.title}
-                  </h2>
-                  <p className="text-base md:text-lg text-white/90 leading-relaxed max-w-2xl mx-auto">
-                    {t.home.cta.description}
-                  </p>
-                </motion.div>
-                <motion.div
-                  initial={{ opacity: 0, y: 20 }}
-                  whileInView={{ opacity: 1, y: 0 }}
-                  transition={{ delay: 0.2 }}
-                  viewport={{ once: true }}
-                  className="flex flex-col sm:flex-row gap-4 justify-center"
-                >
-                  <Button size="lg" variant="secondary" className="h-12 px-8 rounded-lg shadow-xl font-semibold hover:scale-105 transition-transform" asChild>
-                    <Link href="/projects/new">
-                      <FileText className="h-5 w-5 ltr:mr-2 rtl:ml-2" />
-                      {t.home.cta.uploadBtn}
-                    </Link>
-                  </Button>
-                  <Button size="lg" variant="outline" className="h-12 px-8 rounded-lg bg-white/10 hover:bg-white/20 border-white/30 text-white font-semibold hover:scale-105 transition-transform" asChild>
-                    <Link href="/register">
-                      {t.home.cta.createAccountBtn}
-                      <ArrowRight className="h-5 w-5 ltr:ml-2 rtl:mr-2" />
-                    </Link>
-                  </Button>
-                </motion.div>
-              </div>
-            </div>
-          </div>
-        </section>
       </div>
     </div>
   );

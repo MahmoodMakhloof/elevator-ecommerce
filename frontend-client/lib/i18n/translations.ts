@@ -47,7 +47,7 @@ export const translations = {
     // Home Page
     home: {
       hero: {
-        badge: 'مثالي للمشاريع الكبيرة والتركيبات الكاملة',
+        badge: 'الطريقة الذكية',
         title: 'أنشئ مشروع واحصل على عروض أسعار',
         titleHighlight: 'بالطريقة الذكية',
         description: 'فقط أدخل مواصفات مشروعك، ونحن نولد قائمة المواد (BOM) تلقائياً! الموردين يقدموا عروضهم، وأنت تختار الأفضل. توفر وقت ومجهود وتحصل على أفضل الأسعار',
@@ -119,9 +119,9 @@ export const translations = {
         specialized: 'مورد متخصص',
       },
       cta: {
-        title: 'هل أنت مستعد لتبسيط عملية التوريد؟',
-        description: 'انضم إلى مئات محترفي الصيانة الذين يوفرون الوقت والمال مع منصة التوريد القائمة على قائمة المواد.',
-        uploadBtn: 'ارفع قائمة المواد',
+        title: 'ابدأ مشروعك الآن',
+        description: 'انضم إلى محترفي الصيانة الذين يوفرون الوقت والمال مع منصتنا.',
+        uploadBtn: 'أنشئ مشروع',
         createAccountBtn: 'إنشاء حساب مجاني',
       },
     },
@@ -746,7 +746,7 @@ export const translations = {
     // Home Page
     home: {
       hero: {
-        badge: 'Perfect for Large Projects & Complete Installations',
+        badge: 'The Smart Way',
         title: 'Create Project and Get Quotes',
         titleHighlight: 'The Smart Way',
         description: 'Just enter your project specifications, and we generate the Bill of Materials (BOM) automatically! Suppliers submit their offers, and you choose the best. Save time and effort while getting the best prices',
@@ -818,9 +818,9 @@ export const translations = {
         specialized: 'Specialized supplier',
       },
       cta: {
-        title: 'Ready to Streamline Your Sourcing?',
-        description: 'Join hundreds of maintenance professionals who save time and money with our BOM-based sourcing platform.',
-        uploadBtn: 'Upload Your BOM',
+        title: 'Start Your Project Now',
+        description: 'Join maintenance professionals who save time and money with our platform.',
+        uploadBtn: 'Create Project',
         createAccountBtn: 'Create Free Account',
       },
     },
