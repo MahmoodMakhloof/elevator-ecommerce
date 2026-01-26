@@ -72,16 +72,16 @@ export function BOMTable({
     try {
       await apiClient.updateBomItem(projectId, itemId, editForm);
       toast({
-        title: t('common.success'),
-        description: t('projectDetails.bomTable.updateSuccess'),
+        title: t.common.success,
+        description: t.projectDetails.bomTable.updateSuccess,
       });
       setEditingId(null);
       setEditForm(null);
       onUpdate?.();
     } catch (error: any) {
       toast({
-        title: t('common.error'),
-        description: error.response?.data?.message || t('projectDetails.bomTable.updateError'),
+        title: t.common.error,
+        description: error.response?.data?.message || t.projectDetails.bomTable.updateError,
         variant: "destructive",
       });
     } finally {
@@ -96,20 +96,20 @@ export function BOMTable({
 
   const handleDelete = async (itemId: string) => {
     if (isConfirmed) return;
-    if (!confirm(t('projectDetails.bomTable.deleteConfirm'))) return;
+    if (!confirm(t.projectDetails.bomTable.deleteConfirm)) return;
 
     setLoading(itemId);
     try {
       await apiClient.deleteBomItem(projectId, itemId);
       toast({
-        title: t('common.success'),
-        description: t('projectDetails.bomTable.deleteSuccess'),
+        title: t.common.success,
+        description: t.projectDetails.bomTable.deleteSuccess,
       });
       onUpdate?.();
     } catch (error: any) {
       toast({
-        title: t('common.error'),
-        description: error.response?.data?.message || t('projectDetails.bomTable.deleteError'),
+        title: t.common.error,
+        description: error.response?.data?.message || t.projectDetails.bomTable.deleteError,
         variant: "destructive",
       });
     } finally {
@@ -120,8 +120,8 @@ export function BOMTable({
   const handleAdd = async () => {
     if (!addForm.itemId) {
       toast({
-        title: t('common.error'),
-        description: t('projectDetails.bomTable.selectItem'),
+        title: t.common.error,
+        description: t.projectDetails.bomTable.selectItem,
         variant: "destructive",
       });
       return;
@@ -135,8 +135,8 @@ export function BOMTable({
         unit: addForm.unit,
       });
       toast({
-        title: t('common.success'),
-        description: t('projectDetails.bomTable.addSuccess'),
+        title: t.common.success,
+        description: t.projectDetails.bomTable.addSuccess,
       });
       setAdding(false);
       setAddForm({
@@ -147,8 +147,8 @@ export function BOMTable({
       onUpdate?.();
     } catch (error: any) {
       toast({
-        title: t('common.error'),
-        description: error.response?.data?.message || t('projectDetails.bomTable.addError'),
+        title: t.common.error,
+        description: error.response?.data?.message || t.projectDetails.bomTable.addError,
         variant: "destructive",
       });
     } finally {
@@ -160,7 +160,7 @@ export function BOMTable({
     return (
       <Card className="border border-gray-800 bg-gray-950">
         <CardContent className="py-10 text-center text-sm text-gray-400">
-          <p>{t('projectDetails.bomTable.noItems')}</p>
+          <p>{t.projectDetails.bomTable.noItems}</p>
           {!isConfirmed && (
             <Button
               onClick={() => setAdding(true)}
@@ -169,7 +169,7 @@ export function BOMTable({
               variant="outline"
             >
               <Plus className="mr-2 h-4 w-4" />
-              {t('projectDetails.bomTable.addItem')}
+              {t.projectDetails.bomTable.addItem}
             </Button>
           )}
         </CardContent>
@@ -184,11 +184,11 @@ export function BOMTable({
           <table className="min-w-full text-left text-xs text-gray-200">
             <thead className="border-b border-gray-800 bg-gray-900/80 text-[11px] uppercase tracking-wide text-gray-400">
               <tr>
-                <th className="px-4 py-3">{t('projectDetails.bomTable.item')}</th>
-                <th className="px-4 py-3">{t('projectDetails.bomTable.category')}</th>
-                <th className="px-4 py-3">{t('projectDetails.bomTable.quantity')}</th>
-                <th className="px-4 py-3">{t('projectDetails.bomTable.unit')}</th>
-                {!isConfirmed && <th className="px-4 py-3">{t('projectDetails.bomTable.actions')}</th>}
+                <th className="px-4 py-3">{t.projectDetails.bomTable.item}</th>
+                <th className="px-4 py-3">{t.projectDetails.bomTable.category}</th>
+                <th className="px-4 py-3">{t.projectDetails.bomTable.quantity}</th>
+                <th className="px-4 py-3">{t.projectDetails.bomTable.unit}</th>
+                {!isConfirmed && <th className="px-4 py-3">{t.projectDetails.bomTable.actions}</th>}
               </tr>
             </thead>
             <tbody>
@@ -220,7 +220,7 @@ export function BOMTable({
                       ) : (
                         <div className="flex items-center gap-2">
                           <Package className="h-4 w-4 text-primary" />
-                          <span>{item.item?.name || t('projectDetails.bomTable.unknownItem')}</span>
+                          <span>{item.item?.name || t.projectDetails.bomTable.unknownItem}</span>
                         </div>
                       )}
                     </td>
@@ -412,7 +412,7 @@ export function BOMTable({
               className="w-full"
             >
               <Plus className="mr-2 h-4 w-4" />
-              {t('projectDetails.bomTable.addItem')}
+              {t.projectDetails.bomTable.addItem}
             </Button>
           </div>
         )}

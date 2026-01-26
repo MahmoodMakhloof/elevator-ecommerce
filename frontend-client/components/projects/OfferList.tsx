@@ -68,8 +68,8 @@ export function OfferList({
       const result = await apiClient.acceptOffer(projectId, selectedOffer.id);
       
       toast({
-        title: t('projectDetails.offerList.offerAccepted'),
-        description: t('projectDetails.offerList.orderCreated').replace('{orderNumber}', result.order.orderNumber),
+        title: t.projectDetails.offerList.offerAccepted,
+        description: t.projectDetails.offerList.orderCreated.replace('{orderNumber}', result.order.orderNumber),
       });
 
       setConfirmDialogOpen(false);
@@ -80,8 +80,8 @@ export function OfferList({
       }, 1000);
     } catch (error: any) {
       toast({
-        title: t('common.error'),
-        description: error.response?.data?.message || t('projectDetails.offerList.acceptError'),
+        title: t.common.error,
+        description: error.response?.data?.message || t.projectDetails.offerList.acceptError,
         variant: "destructive",
       });
     } finally {
@@ -257,9 +257,9 @@ export function OfferList({
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <div>
-          <h2 className="text-lg font-semibold text-foreground">{t('projectDetails.offerList.title')}</h2>
+          <h2 className="text-lg font-semibold text-foreground">{t.projectDetails.offerList.title}</h2>
           <p className="text-xs text-muted-foreground">
-            {t('projectDetails.offerList.subtitle')}
+            {t.projectDetails.offerList.subtitle}
           </p>
         </div>
         {onGenerateOffers && (
@@ -268,9 +268,9 @@ export function OfferList({
             className="rounded-full"
             onClick={handleGenerate}
             disabled={generating || !canGenerate}
-            title={!canGenerate ? t('projectDetails.offerList.confirmBomFirst') : undefined}
+            title={!canGenerate ? t.projectDetails.offerList.confirmBomFirst : undefined}
           >
-            {generating ? t('projectDetails.offerList.generating') : t('projectDetails.offerList.generate')}
+            {generating ? t.projectDetails.offerList.generating : t.projectDetails.offerList.generate}
           </Button>
         )}
       </div>
@@ -281,10 +281,10 @@ export function OfferList({
             {!hasGenerated ? (
               <div className="space-y-2">
                 <p className="text-sm text-gray-400">
-                  {t('projectDetails.offerList.noOffersYet')}
+                  {t.projectDetails.offerList.noOffersYet}
                 </p>
                 <p className="text-xs text-gray-500">
-                  {t('projectDetails.offerList.noOffersSubtitle')}
+                  {t.projectDetails.offerList.noOffersSubtitle}
                 </p>
               </div>
             ) : (
@@ -296,20 +296,20 @@ export function OfferList({
                 </div>
                 <div className="space-y-1">
                   <p className="text-base font-semibold text-gray-200">
-                    {t('projectDetails.offerList.noOffersAvailable')}
+                    {t.projectDetails.offerList.noOffersAvailable}
                   </p>
                   <p className="text-sm text-gray-400">
-                    {t('projectDetails.offerList.noOffersMessage')}
+                    {t.projectDetails.offerList.noOffersMessage}
                   </p>
                 </div>
                 <div className="pt-2 space-y-2 text-xs text-gray-500">
-                  <p>{t('projectDetails.offerList.possibleReasons')}</p>
+                  <p>{t.projectDetails.offerList.possibleReasons}</p>
                   <ul className="list-disc list-inside space-y-1 text-left max-w-md mx-auto">
-                    <li>{t('projectDetails.offerList.reason1')}</li>
-                    <li>{t('projectDetails.offerList.reason2')}</li>
-                    <li>{t('projectDetails.offerList.reason3')}</li>
+                    <li>{t.projectDetails.offerList.reason1}</li>
+                    <li>{t.projectDetails.offerList.reason2}</li>
+                    <li>{t.projectDetails.offerList.reason3}</li>
                   </ul>
-                  <p className="pt-2">{t('projectDetails.offerList.tryAdjusting')}</p>
+                  <p className="pt-2">{t.projectDetails.offerList.tryAdjusting}</p>
                 </div>
               </div>
             )}
@@ -329,17 +329,17 @@ export function OfferList({
                   <div className="flex flex-col gap-2 p-4 text-xs text-gray-200 md:flex-row md:items-center md:justify-between">
                     <div className="space-y-1 flex-1">
                       <p className="text-[11px] uppercase text-gray-500">
-                        {t('projectDetails.offerList.rank')} #{offer.rank}
+                        {t.projectDetails.offerList.rank} #{offer.rank}
                       </p>
                       <p className="text-sm font-semibold">
-                        {offer.supplier?.companyName || t('projectDetails.offerList.supplier')}
+                        {offer.supplier?.companyName || t.projectDetails.offerList.supplier}
                       </p>
                       <p className="text-[11px] text-gray-400">
-                        {t('projectDetails.offerList.coverage')}:{" "}
+                        {t.projectDetails.offerList.coverage}:{" "}
                         <span className="font-semibold text-emerald-300">
                           {(offer.coverageRatio * 100).toFixed(0)}%
                         </span>{" "}
-                        • {t('projectDetails.offerList.availability')}:{" "}
+                        • {t.projectDetails.offerList.availability}:{" "}
                         <span className="font-semibold text-blue-300">
                           {offer.availabilityScore.toFixed(0)}
                         </span>
@@ -347,15 +347,15 @@ export function OfferList({
                     </div>
                     <div className="space-y-1 text-right md:text-left">
                       <p className="text-[11px] uppercase text-gray-500">
-                        {t('projectDetails.offerList.totalPrice')}
+                        {t.projectDetails.offerList.totalPrice}
                       </p>
                       <p className="text-sm font-semibold text-primary">
                         {offer.totalPrice.toFixed(2)} {offer.currency}
                       </p>
                       <p className="text-[11px] text-gray-400">
-                        {t('projectDetails.offerList.delivery')}:{" "}
+                        {t.projectDetails.offerList.delivery}:{" "}
                         <span className="font-semibold">
-                          {offer.deliveryEstimateDays} {t('projectDetails.offerList.days')}
+                          {offer.deliveryEstimateDays} {t.projectDetails.offerList.days}
                         </span>
                       </p>
                     </div>
@@ -369,12 +369,12 @@ export function OfferList({
                         {isExpanded ? (
                           <>
                             <ChevronUp className="h-4 w-4 mr-1" />
-                            {t('projectDetails.offerList.hide')}
+                            {t.projectDetails.offerList.hide}
                           </>
                         ) : (
                           <>
                             <ChevronDown className="h-4 w-4 mr-1" />
-                            {t('projectDetails.offerList.details')}
+                            {t.projectDetails.offerList.details}
                           </>
                         )}
                       </Button>
@@ -385,7 +385,7 @@ export function OfferList({
                         className="flex-1 md:flex-none"
                       >
                         <Printer className="h-4 w-4 mr-1" />
-                        {t('projectDetails.offerList.print')}
+                        {t.projectDetails.offerList.print}
                       </Button>
                       {!isProjectOrdered && (
                         <Button
@@ -395,7 +395,7 @@ export function OfferList({
                           className="flex-1 md:flex-none bg-green-600 hover:bg-green-700"
                         >
                           <CheckCircle className="h-4 w-4 mr-1" />
-                          {acceptingOfferId === offer.id ? t('projectDetails.offerList.accepting') : t('projectDetails.offerList.accept')}
+                          {acceptingOfferId === offer.id ? t.projectDetails.offerList.accepting : t.projectDetails.offerList.accept}
                         </Button>
                       )}
                     </div>
@@ -409,7 +409,7 @@ export function OfferList({
                         <div className="bg-gray-900/50 rounded-lg p-3 border border-gray-800">
                           <div className="flex items-center gap-2 text-gray-400 text-xs mb-1">
                             <DollarSign className="h-3 w-3" />
-                            <span>{t('projectDetails.offerList.totalPrice')}</span>
+                            <span>{t.projectDetails.offerList.totalPrice}</span>
                           </div>
                           <p className="text-lg font-bold text-primary">
                             {offer.totalPrice.toFixed(2)}
@@ -419,49 +419,49 @@ export function OfferList({
                         <div className="bg-gray-900/50 rounded-lg p-3 border border-gray-800">
                           <div className="flex items-center gap-2 text-gray-400 text-xs mb-1">
                             <Calendar className="h-3 w-3" />
-                            <span>{t('projectDetails.offerList.delivery')}</span>
+                            <span>{t.projectDetails.offerList.delivery}</span>
                           </div>
                           <p className="text-lg font-bold text-blue-400">
                             {offer.deliveryEstimateDays}
                           </p>
-                          <p className="text-xs text-gray-500">{t('projectDetails.offerList.days')}</p>
+                          <p className="text-xs text-gray-500">{t.projectDetails.offerList.days}</p>
                         </div>
                         <div className="bg-gray-900/50 rounded-lg p-3 border border-gray-800">
                           <div className="flex items-center gap-2 text-gray-400 text-xs mb-1">
                             <Package className="h-3 w-3" />
-                            <span>{t('projectDetails.offerList.items')}</span>
+                            <span>{t.projectDetails.offerList.items}</span>
                           </div>
                           <p className="text-lg font-bold text-emerald-400">
                             {offer.items?.length || 0}
                           </p>
-                          <p className="text-xs text-gray-500">{t('projectDetails.offerList.products')}</p>
+                          <p className="text-xs text-gray-500">{t.projectDetails.offerList.products}</p>
                         </div>
                         <div className="bg-gray-900/50 rounded-lg p-3 border border-gray-800">
                           <div className="flex items-center gap-2 text-gray-400 text-xs mb-1">
                             <span className="h-3 w-3">✓</span>
-                            <span>{t('projectDetails.offerList.coverage')}</span>
+                            <span>{t.projectDetails.offerList.coverage}</span>
                           </div>
                           <p className="text-lg font-bold text-green-400">
                             {(offer.coverageRatio * 100).toFixed(0)}%
                           </p>
-                          <p className="text-xs text-gray-500">{t('projectDetails.offerList.complete')}</p>
+                          <p className="text-xs text-gray-500">{t.projectDetails.offerList.complete}</p>
                         </div>
                       </div>
 
                       {/* Items Table */}
                       <div>
                         <h4 className="text-sm font-semibold text-gray-300 mb-3">
-                          {t('projectDetails.offerList.itemsBreakdown')}
+                          {t.projectDetails.offerList.itemsBreakdown}
                         </h4>
                         <div className="overflow-x-auto">
                           <table className="w-full text-xs">
                             <thead className="bg-gray-900 text-gray-400 uppercase text-[10px]">
                               <tr>
-                                <th className="px-3 py-2 text-left">{t('projectDetails.bomTable.item')}</th>
-                                <th className="px-3 py-2 text-left">{t('projectDetails.bomTable.category')}</th>
-                                <th className="px-3 py-2 text-right">{t('projectDetails.offerList.qty')}</th>
-                                <th className="px-3 py-2 text-right">{t('projectDetails.offerList.unitPrice')}</th>
-                                <th className="px-3 py-2 text-right">{t('projectDetails.offerList.total')}</th>
+                                <th className="px-3 py-2 text-left">{t.projectDetails.bomTable.item}</th>
+                                <th className="px-3 py-2 text-left">{t.projectDetails.bomTable.category}</th>
+                                <th className="px-3 py-2 text-right">{t.projectDetails.offerList.qty}</th>
+                                <th className="px-3 py-2 text-right">{t.projectDetails.offerList.unitPrice}</th>
+                                <th className="px-3 py-2 text-right">{t.projectDetails.offerList.total}</th>
                               </tr>
                             </thead>
                             <tbody className="text-gray-300">
@@ -472,7 +472,7 @@ export function OfferList({
                                 >
                                   <td className="px-3 py-3">
                                     <div className="font-medium">
-                                      {item.item?.name || item.bomItem?.productRole || t('projectDetails.bomTable.item')}
+                                      {item.item?.name || item.bomItem?.productRole || t.projectDetails.bomTable.item}
                                     </div>
                                     {item.item?.description && (
                                       <div className="text-[10px] text-gray-500 mt-1">
@@ -496,7 +496,7 @@ export function OfferList({
                               ))}
                               <tr className="bg-gray-900/50 font-bold">
                                 <td colSpan={4} className="px-3 py-3 text-right">
-                                  {t('projectDetails.offerList.total')}:
+                                  {t.projectDetails.offerList.total}:
                                 </td>
                                 <td className="px-3 py-3 text-right text-primary">
                                   {offer.totalPrice.toFixed(2)} {offer.currency}
@@ -511,18 +511,18 @@ export function OfferList({
                       {offer.supplier && (
                         <div className="bg-gray-900/30 rounded-lg p-3 border border-gray-800">
                           <h4 className="text-xs font-semibold text-gray-400 mb-2">
-                            {t('projectDetails.offerList.supplierInfo')}
+                            {t.projectDetails.offerList.supplierInfo}
                           </h4>
                           <div className="grid grid-cols-2 gap-2 text-xs">
                             <div>
-                              <span className="text-gray-500">{t('projectDetails.offerList.company')}:</span>
+                              <span className="text-gray-500">{t.projectDetails.offerList.company}:</span>
                               <span className="ml-2 text-gray-300">
                                 {offer.supplier.companyName}
                               </span>
                             </div>
                             {offer.supplier.user?.name && (
                               <div>
-                                <span className="text-gray-500">{t('projectDetails.offerList.contact')}:</span>
+                                <span className="text-gray-500">{t.projectDetails.offerList.contact}:</span>
                                 <span className="ml-2 text-gray-300">
                                   {offer.supplier.user.name}
                                 </span>
@@ -544,38 +544,38 @@ export function OfferList({
       <Dialog open={confirmDialogOpen} onOpenChange={setConfirmDialogOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>{t('projectDetails.offerList.confirmOrder')}</DialogTitle>
+            <DialogTitle>{t.projectDetails.offerList.confirmOrder}</DialogTitle>
             <DialogDescription>
-              {t('projectDetails.offerList.confirmMessage')}{" "}
+              {t.projectDetails.offerList.confirmMessage}{" "}
               <strong>{selectedOffer?.supplier?.companyName}</strong>?
             </DialogDescription>
           </DialogHeader>
           {selectedOffer && (
             <div className="space-y-3 py-4">
               <div className="flex justify-between text-sm">
-                <span className="text-muted-foreground">{t('projectDetails.offerList.totalPrice')}:</span>
+                <span className="text-muted-foreground">{t.projectDetails.offerList.totalPrice}:</span>
                 <span className="font-semibold">
                   {selectedOffer.totalPrice.toFixed(2)} {selectedOffer.currency}
                 </span>
               </div>
               <div className="flex justify-between text-sm">
-                <span className="text-muted-foreground">{t('projectDetails.offerList.delivery')}:</span>
+                <span className="text-muted-foreground">{t.projectDetails.offerList.delivery}:</span>
                 <span className="font-semibold">
-                  {selectedOffer.deliveryEstimateDays} {t('projectDetails.offerList.days')}
+                  {selectedOffer.deliveryEstimateDays} {t.projectDetails.offerList.days}
                 </span>
               </div>
               <div className="flex justify-between text-sm">
-                <span className="text-muted-foreground">{t('projectDetails.offerList.items')}:</span>
+                <span className="text-muted-foreground">{t.projectDetails.offerList.items}:</span>
                 <span className="font-semibold">
-                  {selectedOffer.items?.length || 0} {t('projectDetails.offerList.products')}
+                  {selectedOffer.items?.length || 0} {t.projectDetails.offerList.products}
                 </span>
               </div>
               <div className="mt-4 p-3 bg-blue-50 dark:bg-blue-950 rounded-lg text-sm text-blue-900 dark:text-blue-100">
-                <p className="font-medium mb-1">{t('projectDetails.offerList.whatHappensNext')}</p>
+                <p className="font-medium mb-1">{t.projectDetails.offerList.whatHappensNext}</p>
                 <ul className="list-disc list-inside space-y-1 text-xs">
-                  <li>{t('projectDetails.offerList.orderWillBeCreated')}</li>
-                  <li>{t('projectDetails.offerList.supplierWillBeNotified')}</li>
-                  <li>{t('projectDetails.offerList.redirectToOrder')}</li>
+                  <li>{t.projectDetails.offerList.orderWillBeCreated}</li>
+                  <li>{t.projectDetails.offerList.supplierWillBeNotified}</li>
+                  <li>{t.projectDetails.offerList.redirectToOrder}</li>
                 </ul>
               </div>
             </div>
@@ -586,14 +586,14 @@ export function OfferList({
               onClick={() => setConfirmDialogOpen(false)}
               disabled={acceptingOfferId !== null}
             >
-              {t('projectDetails.offerList.cancel')}
+              {t.projectDetails.offerList.cancel}
             </Button>
             <Button
               onClick={handleConfirmAccept}
               disabled={acceptingOfferId !== null}
               className="bg-green-600 hover:bg-green-700"
             >
-              {acceptingOfferId ? t('projectDetails.offerList.creatingOrder') : t('projectDetails.offerList.confirmOrderButton')}
+              {acceptingOfferId ? t.projectDetails.offerList.creatingOrder : t.projectDetails.offerList.confirmOrderButton}
             </Button>
           </DialogFooter>
         </DialogContent>
