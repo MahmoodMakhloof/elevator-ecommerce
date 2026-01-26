@@ -167,7 +167,7 @@ const STATUS_COLORS: Record<string, string> = {
 export default function EnhancedDashboardPage() {
   const router = useRouter();
   const { isTrader } = useAuthStore();
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const [analytics, setAnalytics] = useState<EnhancedAnalytics | null>(null);
   const [loading, setLoading] = useState(true);
   const [period, setPeriod] = useState("30");
@@ -207,7 +207,6 @@ export default function EnhancedDashboardPage() {
   }, [isTrader, loadAnalytics, router]);
 
   const formatCurrency = (amount: number) => {
-    const { locale } = useI18n();
     return new Intl.NumberFormat(locale === 'ar' ? "ar-EG" : "en-EG", {
       style: "currency",
       currency: "EGP",
@@ -221,7 +220,6 @@ export default function EnhancedDashboardPage() {
   };
 
   const formatDate = (date: string) => {
-    const { locale } = useI18n();
     return new Date(date).toLocaleDateString(locale === 'ar' ? 'ar-EG' : 'en-US', {
       year: 'numeric',
       month: 'short',
@@ -256,7 +254,6 @@ export default function EnhancedDashboardPage() {
   }
 
   // Prepare chart data
-  const { locale } = useI18n();
   const dailyRevenueData = analytics.salesPerformance.trends.dailyRevenue.map((d) => ({
     date: new Date(d.date).toLocaleDateString(locale === 'ar' ? 'ar-EG' : 'en-US', { 
       month: "short", 

@@ -16,6 +16,7 @@ import { useI18n } from "@/lib/i18n";
 import { formatCurrency } from "@/lib/utils";
 import { toast } from "react-hot-toast";
 import { Heart, ArrowLeft, ShoppingCart } from "lucide-react";
+import { ProductCard } from "@/components/product/ProductCard";
 
 export default function ItemDetailsPage() {
   const params = useParams<{ id: string }>();
@@ -24,6 +25,8 @@ export default function ItemDetailsPage() {
   const [item, setItem] = useState<Item | null>(null);
   const [loading, setLoading] = useState(true);
   const [activeImage, setActiveImage] = useState(0);
+  const [relatedItems, setRelatedItems] = useState<Item[]>([]);
+  const [loadingRelated, setLoadingRelated] = useState(false);
   const { addItem } = useCartStore();
   const { isFavorite, toggleFavorite } = useFavoritesStore();
 
@@ -33,6 +36,20 @@ export default function ItemDetailsPage() {
       try {
         const data = await apiClient.getItem(params.id);
         setItem(data);
+        
+        // Load related items from same category
+        if (data.categoryId) {
+          setLoadingRelated(true);
+          try {
+            const items = await apiClient.getItems({ categoryId: data.categoryId, limit: 8 });
+            // Filter out current item
+            setRelatedItems(items.filter((i: Item) => i.id !== data.id).slice(0, 6));
+          } catch {
+            // Silently fail for related items
+          } finally {
+            setLoadingRelated(false);
+          }
+        }
       } catch {
         toast.error(locale === 'ar' ? 'المنتج غير موجود' : 'Item not found');
         router.push("/items");
@@ -58,7 +75,8 @@ export default function ItemDetailsPage() {
 
   if (loading || !item) {
     return (
-      <div className="grid gap-8 md:grid-cols-2">
+      // UPDATED: Added container, centering, and padding classes here
+      <div className="container mx-auto px-4 py-8 md:px-6 grid gap-8 md:grid-cols-2">
         <Skeleton className="h-[420px] rounded-3xl" />
         <Skeleton className="h-[420px] rounded-3xl" />
       </div>
@@ -76,7 +94,8 @@ export default function ItemDetailsPage() {
   const categoryName = locale === 'ar' ? (item.category?.nameAr || item.category?.name) : item.category?.name;
 
   return (
-    <div className="space-y-8">
+    // UPDATED: Added container, centering, and padding classes here
+    <div className="container mx-auto px-4 py-8 md:px-6 space-y-8">
       <Button variant="ghost" className="gap-2" asChild>
         <Link href="/items">
           <ArrowLeft className="h-4 w-4" />
@@ -92,7 +111,7 @@ export default function ItemDetailsPage() {
               alt={itemName}
               fill
               sizes="(max-width: 768px) 100vw, 50vw"
-              className="object-contain p-6"
+              className="object-cover"
             />
             <button
               className="absolute right-6 top-6 rounded-full bg-white/90 p-2 text-primary shadow"
@@ -106,7 +125,9 @@ export default function ItemDetailsPage() {
               />
             </button>
             {item.brand && (
-              <Badge className="absolute left-6 top-6">{item.brand}</Badge>
+              <Badge className="absolute left-6 top-6 bg-white/95 text-foreground shadow-md hover:bg-white">
+                {item.brand}
+              </Badge>
             )}
           </div>
           <div className="grid grid-cols-4 gap-2">
@@ -180,7 +201,31 @@ export default function ItemDetailsPage() {
           </CardContent>
         </Card>
       </div>
+
+      {/* Related Products Section */}
+      {(loadingRelated || relatedItems.length > 0) && (
+        <div className="space-y-4">
+          <h2 className="text-2xl font-bold">
+            {locale === 'ar' ? 'منتجات ذات صلة' : 'Related Products'}
+          </h2>
+          
+          {loadingRelated ? (
+            <div className="flex gap-4 overflow-x-auto pb-4">
+              {[...Array(4)].map((_, i) => (
+                <Skeleton key={i} className="h-[320px] w-[240px] flex-shrink-0 rounded-2xl" />
+              ))}
+            </div>
+          ) : (
+            <div className="flex gap-4 overflow-x-auto pb-4 scrollbar-hide">
+              {relatedItems.map((relatedItem) => (
+                <div key={relatedItem.id} className="w-[240px] flex-shrink-0">
+                  <ProductCard item={relatedItem} />
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }
-

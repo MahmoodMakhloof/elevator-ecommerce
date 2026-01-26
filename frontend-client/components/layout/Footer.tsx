@@ -16,7 +16,6 @@ export function Footer() {
 
   const quickLinks = [
     { label: t.nav.howItWorks, href: "/how-it-works" },
-    { label: t.nav.traders, href: "/traders" },
     { label: t.nav.items, href: "/items" },
     { label: t.nav.support, href: "/support" },
   ];

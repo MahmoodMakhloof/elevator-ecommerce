@@ -38,7 +38,6 @@ export function Header() {
     { href: "/", label: t.nav.home },
     { href: "/how-it-works", label: t.nav.howItWorks },
     { href: "/items", label: t.nav.items },
-    { href: "/traders", label: t.nav.traders },
   ];
 
   useEffect(() => {

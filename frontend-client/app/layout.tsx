@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Inter, Cairo } from "next/font/google";
+import { Inter, Tajawal } from "next/font/google";
 import "./globals.css";
 import { AppProvider } from "@/components/providers/app-provider";
 import { Header } from "@/components/layout/Header";
@@ -7,7 +7,11 @@ import { Footer } from "@/components/layout/Footer";
 import { Toaster } from "sonner";
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
-const cairo = Cairo({ subsets: ["arabic", "latin"], variable: "--font-cairo" });
+const tajawal = Tajawal({ 
+  subsets: ["arabic", "latin"], 
+  variable: "--font-tajawal",
+  weight: ["400", "500", "700"]
+});
 
 export const metadata: Metadata = {
   title: "ElevateX - منصة ذكية لتوريد قطع غيار المصاعد",
@@ -21,7 +25,7 @@ export default function RootLayout({
 }) {
   return (
     <html lang="ar" dir="rtl" suppressHydrationWarning>
-      <body className={`${inter.variable} ${cairo.variable} font-sans`}>
+      <body className={`${tajawal.variable} ${inter.variable} ${tajawal.className}`}>
         <AppProvider>
           <div className="flex min-h-screen flex-col">
             <Header />

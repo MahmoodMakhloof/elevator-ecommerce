@@ -20,7 +20,7 @@
   --color-muted-foreground: hsl(var(--muted-foreground));
   --color-border: hsl(var(--border));
   --radius-lg: var(--radius);
-  --font-sans: var(--font-cairo), var(--font-inter), system-ui, -apple-system, BlinkMacSystemFont,
+  --font-sans: var(--font-tajawal), var(--font-inter), system-ui, -apple-system, BlinkMacSystemFont,
     "Segoe UI", sans-serif;
 }
 
@@ -119,4 +119,14 @@ html {
   .container {
     max-width: 1400px;
   }
+}
+
+/* Hide scrollbar but keep functionality */
+.scrollbar-hide {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.scrollbar-hide::-webkit-scrollbar {
+  display: none;
 }
