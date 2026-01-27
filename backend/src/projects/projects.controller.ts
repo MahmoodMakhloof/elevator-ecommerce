@@ -56,6 +56,12 @@ export class ProjectsController {
     return this.projectsService.findOne(id, user.id);
   }
 
+  @Get(':id/order')
+  @ApiOperation({ summary: 'Get project order details for customer' })
+  async getProjectOrder(@Param('id') id: string, @CurrentUser() user: any) {
+    return this.projectsService.getProjectOrder(id, user.id);
+  }
+
   @Patch(':id')
   @ApiOperation({ summary: 'Update project and its main specification' })
   update(

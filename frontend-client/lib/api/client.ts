@@ -315,6 +315,11 @@ class ApiClient {
     return response.data;
   }
 
+  async getProjectOrder(projectId: string) {
+    const response = await this.client.get(`/projects/${projectId}/order`);
+    return response.data;
+  }
+
   // Upload methods
   async uploadImage(file: File) {
     const formData = new FormData();

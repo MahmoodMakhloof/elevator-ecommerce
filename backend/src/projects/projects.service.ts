@@ -87,6 +87,17 @@ export class ProjectsService {
             },
           },
         },
+        assignedTrader: true,
+        projectOrder: {
+          include: {
+            items: {
+              include: {
+                item: true,
+              },
+            },
+            trader: true,
+          },
+        },
       },
     });
 
@@ -864,5 +875,43 @@ export class ProjectsService {
         assignedTrader: updatedProject.assignedTrader,
       },
     };
+  }
+
+  async getProjectOrder(projectId: string, installerId: string) {
+    // Ensure project belongs to installer
+    const project = await this.prisma.project.findFirst({
+      where: { id: projectId, installerId },
+      include: {
+        projectOrder: {
+          include: {
+            items: {
+              include: {
+                item: {
+                  include: {
+                    category: true,
+                  },
+                },
+              },
+            },
+            trader: true,
+            project: {
+              include: {
+                specifications: true,
+              },
+            },
+          },
+        },
+      },
+    });
+
+    if (!project) {
+      throw new NotFoundException("Project not found");
+    }
+
+    if (!project.projectOrder) {
+      throw new NotFoundException("Project order not found");
+    }
+
+    return project.projectOrder;
   }
 }

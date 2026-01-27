@@ -347,6 +347,32 @@ export const translations = {
         complete: 'مكتمل',
         confirmBomFirst: 'يرجى تأكيد قائمة المواد أولاً',
       },
+
+      acceptedSupplier: {
+        title: 'المورد المقبول',
+        selectedSupplier: 'المورد المختار',
+        verified: 'موثق',
+        viewOrderDetails: 'عرض تفاصيل الطلب',
+      },
+
+      projectOrder: {
+        title: 'طلب المشروع',
+        createdOn: 'تم الإنشاء في',
+        totalAmount: 'المبلغ الإجمالي',
+        commissionRate: 'نسبة العمولة',
+        commissionAmount: 'مبلغ العمولة',
+        orderItems: 'عناصر الطلب',
+        item: 'العنصر',
+        quantity: 'الكمية',
+        unitPrice: 'سعر الوحدة',
+        total: 'الإجمالي',
+        viewFullOrderDetails: 'عرض تفاصيل الطلب الكاملة',
+      },
+
+      bomLocked: {
+        title: 'قائمة المواد مقفلة',
+        message: 'قائمة المواد مقفلة لأنه تم قبول عرض. لا يمكنك تعديل قائمة المواد أو إنشاء عروض جديدة.',
+      },
     },
 
     // Cart
@@ -1397,6 +1423,32 @@ export const translations = {
         products: 'products',
         complete: 'complete',
         confirmBomFirst: 'Please confirm the BOM first',
+      },
+
+      acceptedSupplier: {
+        title: 'Accepted Supplier',
+        selectedSupplier: 'Selected Supplier',
+        verified: 'Verified',
+        viewOrderDetails: 'View Order Details',
+      },
+
+      projectOrder: {
+        title: 'Project Order',
+        createdOn: 'Created on',
+        totalAmount: 'Total Amount',
+        commissionRate: 'Commission Rate',
+        commissionAmount: 'Commission Amount',
+        orderItems: 'Order Items',
+        item: 'Item',
+        quantity: 'Quantity',
+        unitPrice: 'Unit Price',
+        total: 'Total',
+        viewFullOrderDetails: 'View Full Order Details',
+      },
+
+      bomLocked: {
+        title: 'BOM Locked',
+        message: 'The Bill of Materials is locked because an offer has been accepted. You cannot modify the BOM or generate new offers.',
       },
     },
   },

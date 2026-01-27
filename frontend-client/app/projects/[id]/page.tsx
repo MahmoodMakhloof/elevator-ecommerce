@@ -1,13 +1,14 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { apiClient } from "@/lib/api/client";
 import type {
   Project,
   ProjectSpecification,
   BillOfMaterialItem,
-  SupplierOffer
+  SupplierOffer,
+  TraderProfile
 } from "@/lib/types";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -16,14 +17,40 @@ import { OfferList } from "@/components/projects/OfferList";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
-import { CheckCircle2, XCircle, AlertCircle } from "lucide-react";
+import { CheckCircle2, XCircle, AlertCircle, Package, Eye, Building2 } from "lucide-react";
 import { useLanguage } from "@/components/providers/LanguageProvider";
+
+type ProjectOrder = {
+  id: string;
+  orderNumber: string;
+  status: string;
+  total: number;
+  currency: string;
+  commissionRate: number;
+  commissionAmount: number;
+  createdAt: string;
+  items?: Array<{
+    id: string;
+    quantity: number;
+    unitPrice: number;
+    totalPrice: number;
+    item?: {
+      id: string;
+      name: string;
+      nameAr?: string;
+    };
+  }>;
+};
 
 type ProjectWithRelations = Project & {
   specifications?: ProjectSpecification[];
   bomItems?: BillOfMaterialItem[];
   offers?: SupplierOffer[];
   bomConfirmedAt?: string | null;
+  projectOrderId?: string | null;
+  assignedTraderId?: string | null;
+  assignedTrader?: TraderProfile;
+  projectOrder?: ProjectOrder;
 };
 
 export default function ProjectDetailsPage() {
@@ -31,12 +58,16 @@ export default function ProjectDetailsPage() {
   const id = params?.id as string;
   const { toast } = useToast();
   const { t } = useLanguage();
+  const router = useRouter();
 
   const [project, setProject] = useState<ProjectWithRelations | null>(null);
   const [offers, setOffers] = useState<SupplierOffer[]>([]);
   const [loading, setLoading] = useState(true);
   const [generating, setGenerating] = useState(false);
   const [confirming, setConfirming] = useState(false);
+
+  const hasAcceptedOffer = !!project?.projectOrderId;
+  const isProjectOrdered = project?.status === 'ORDERED';
 
   const loadProject = async () => {
     if (!id) return;
@@ -151,84 +182,89 @@ export default function ProjectDetailsPage() {
   const spec = project.specifications?.[0];
 
   return (
-    <div className="space-y-10">
-      <section className="rounded-2xl border border-gray-800 bg-gradient-to-br from-gray-950 via-gray-900 to-slate-900 p-6">
-        <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-          <div className="space-y-2">
-            <div className="flex items-center gap-2">
-              <h1 className="text-2xl font-semibold text-white">
+    <div className="container mx-auto px-4 py-8 max-w-7xl">
+      <div className="space-y-8">
+        <section className="rounded-2xl border border-gray-800 bg-gradient-to-br from-gray-950 via-gray-900 to-slate-900 p-8 shadow-2xl">
+        <div className="flex flex-col gap-6 lg:flex-row lg:items-start lg:justify-between">
+          <div className="flex-1 space-y-4">
+            <div className="flex items-center gap-3">
+              <h1 className="text-3xl font-bold text-white">
                 {project.name}
               </h1>
-              <Badge variant="outline" className="border-primary/40 text-[11px]">
+              <Badge variant="outline" className="border-primary/40 bg-primary/10 text-primary text-xs px-3 py-1">
                 {project.status.toLowerCase()}
               </Badge>
             </div>
-            <p className="text-sm text-gray-300">
+            <p className="text-base text-gray-300 leading-relaxed max-w-3xl">
               {project.description || t.projectDetails.noDescription}
             </p>
-            <div className="mt-2 flex flex-wrap gap-4 text-xs text-gray-400">
-              <span>
-                {t.projectDetails.buildings}:{" "}
-                <span className="font-semibold text-gray-200">
-                  {project.buildingsCount}
-                </span>
-              </span>
-              <span>
-                {t.projectDetails.floorsPerBuilding}:{" "}
-                <span className="font-semibold text-gray-200">
-                  {project.floorsPerBuilding}
-                </span>
-              </span>
-              <span>
-                {t.projectDetails.elevators}:{" "}
-                <span className="font-semibold text-gray-200">
-                  {project.elevatorsCount}
-                </span>
-              </span>
+            <div className="mt-4 flex flex-wrap gap-6 text-sm">
+              <div className="flex items-center gap-2">
+                <div className="h-10 w-10 rounded-lg bg-primary/10 flex items-center justify-center">
+                  <Building2 className="h-5 w-5 text-primary" />
+                </div>
+                <div>
+                  <p className="text-xs text-gray-400">{t.projectDetails.buildings}</p>
+                  <p className="font-semibold text-white">{project.buildingsCount}</p>
+                </div>
+              </div>
+              <div className="flex items-center gap-2">
+                <div className="h-10 w-10 rounded-lg bg-primary/10 flex items-center justify-center">
+                  <Package className="h-5 w-5 text-primary" />
+                </div>
+                <div>
+                  <p className="text-xs text-gray-400">{t.projectDetails.floorsPerBuilding}</p>
+                  <p className="font-semibold text-white">{project.floorsPerBuilding}</p>
+                </div>
+              </div>
+              <div className="flex items-center gap-2">
+                <div className="h-10 w-10 rounded-lg bg-primary/10 flex items-center justify-center">
+                  <Package className="h-5 w-5 text-primary" />
+                </div>
+                <div>
+                  <p className="text-xs text-gray-400">{t.projectDetails.elevators}</p>
+                  <p className="font-semibold text-white">{project.elevatorsCount}</p>
+                </div>
+              </div>
             </div>
           </div>
 
           {spec && (
-            <Card className="w-full max-w-md border border-gray-800 bg-gray-950">
-              <CardContent className="space-y-2 p-4 text-xs text-gray-200">
-                <p className="text-[11px] font-semibold uppercase text-gray-400">
-                  {t.projectDetails.specification}
-                </p>
-                <div className="grid grid-cols-2 gap-2">
-                  <span>
-                    {t.projectDetails.capacity}:{" "}
-                    <span className="font-semibold">
-                      {spec.capacityKg} kg
-                    </span>
-                  </span>
-                  <span>
-                    {t.projectDetails.speed}:{" "}
-                    <span className="font-semibold">
-                      {spec.speedMps} m/s
-                    </span>
-                  </span>
-                  <span>
-                    {t.projectDetails.stops}:{" "}
-                    <span className="font-semibold">{spec.stops}</span>
-                  </span>
-                  <span>
-                    {t.projectDetails.door}:{" "}
-                    <span className="font-semibold">
-                      {spec.doorType.toLowerCase()}
-                    </span>
-                  </span>
-                  <span>
-                    {t.projectDetails.machine}:{" "}
-                    <span className="font-semibold">
-                      {spec.machineType.toLowerCase()}
-                    </span>
-                  </span>
-                  <span>
-                    {t.projectDetails.control}:{" "}
-                    <span className="font-semibold">
-                      {spec.controlType.toLowerCase()}
-                    </span>
-                  </span>
+            <Card className="w-full lg:w-96 border border-gray-800 bg-gray-950/80 backdrop-blur-sm shadow-xl">
+              <CardContent className="space-y-4 p-6">
+                <div className="flex items-center gap-2 pb-3 border-b border-gray-800">
+                  <div className="h-8 w-8 rounded-lg bg-primary/10 flex items-center justify-center">
+                    <Package className="h-4 w-4 text-primary" />
+                  </div>
+                  <p className="text-sm font-semibold text-white">
+                    {t.projectDetails.specification}
+                  </p>
+                </div>
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-1">
+                    <p className="text-xs text-gray-400">{t.projectDetails.capacity}</p>
+                    <p className="text-sm font-semibold text-white">{spec.capacityKg} kg</p>
+                  </div>
+                  <div className="space-y-1">
+                    <p className="text-xs text-gray-400">{t.projectDetails.speed}</p>
+                    <p className="text-sm font-semibold text-white">{spec.speedMps} m/s</p>
+                  </div>
+                  <div className="space-y-1">
+                    <p className="text-xs text-gray-400">{t.projectDetails.stops}</p>
+                    <p className="text-sm font-semibold text-white">{spec.stops}</p>
+                  </div>
+                  <div className="space-y-1">
+                    <p className="text-xs text-gray-400">{t.projectDetails.door}</p>
+                    <p className="text-sm font-semibold text-white">{spec.doorType.toLowerCase()}</p>
+                  </div>
+                  <div className="space-y-1">
+                    <p className="text-xs text-gray-400">{t.projectDetails.machine}</p>
+                    <p className="text-sm font-semibold text-white">{spec.machineType.toLowerCase()}</p>
+                  </div>
+                  <div className="space-y-1">
+                    <p className="text-xs text-gray-400">{t.projectDetails.control}</p>
+                    <p className="text-sm font-semibold text-white">{spec.controlType.toLowerCase()}</p>
+                  </div>
                 </div>
               </CardContent>
             </Card>
@@ -236,85 +272,278 @@ export default function ProjectDetailsPage() {
         </div>
       </section>
 
-      <section className="space-y-4">
-        <div className="flex items-center justify-between">
+      {/* Accepted Supplier & Project Order Section */}
+      {hasAcceptedOffer && project.assignedTrader && (
+        <section className="space-y-5">
           <div className="flex items-center gap-3">
-            <h2 className="text-lg font-semibold text-foreground">
+            <div className="h-10 w-10 rounded-xl bg-green-500/10 flex items-center justify-center">
+              <Building2 className="h-5 w-5 text-green-400" />
+            </div>
+            <h2 className="text-xl font-bold text-foreground">
+              {t.projectDetails.acceptedSupplier.title}
+            </h2>
+          </div>
+          <Card className="border border-green-500/30 bg-gradient-to-br from-green-950/20 via-gray-900 to-gray-950 shadow-xl">
+            <CardContent className="p-8">
+              <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
+                <div className="space-y-4 flex-1">
+                  <div className="flex items-center gap-4">
+                    <div className="h-16 w-16 rounded-2xl bg-green-500/20 flex items-center justify-center ring-2 ring-green-500/30">
+                      <CheckCircle2 className="h-8 w-8 text-green-400" />
+                    </div>
+                    <div>
+                      <h3 className="text-2xl font-bold text-white">
+                        {project.assignedTrader.companyName}
+                      </h3>
+                      <p className="text-sm text-green-400 font-medium mt-1">
+                        {t.projectDetails.acceptedSupplier.selectedSupplier}
+                      </p>
+                    </div>
+                  </div>
+                  {project.assignedTrader.description && (
+                    <p className="text-sm text-gray-300 leading-relaxed max-w-2xl pl-20">
+                      {project.assignedTrader.description}
+                    </p>
+                  )}
+                  <div className="flex flex-wrap gap-4 text-sm pl-20">
+                    {project.assignedTrader.city && (
+                      <div className="flex items-center gap-2 text-gray-400">
+                        <span>📍</span>
+                        <span>{project.assignedTrader.city}
+                        {project.assignedTrader.governorate && `, ${project.assignedTrader.governorate}`}</span>
+                      </div>
+                    )}
+                    {project.assignedTrader.isVerified && (
+                      <Badge variant="outline" className="border-green-500/40 bg-green-500/10 text-green-400">
+                        <CheckCircle2 className="mr-1 h-3 w-3" />
+                        {t.projectDetails.acceptedSupplier.verified}
+                      </Badge>
+                    )}
+                  </div>
+                </div>
+                {project.projectOrder && (
+                  <Button
+                    onClick={() => router.push(`/project-orders/${project.id}`)}
+                    className="bg-primary hover:bg-primary/90 h-12 px-6 text-base shadow-lg"
+                  >
+                    <Eye className="mr-2 h-5 w-5" />
+                    {t.projectDetails.acceptedSupplier.viewOrderDetails}
+                  </Button>
+                )}
+              </div>
+            </CardContent>
+          </Card>
+        </section>
+      )}
+
+      {/* Project Order Details Section */}
+      {hasAcceptedOffer && project.projectOrder && (
+        <section className="space-y-5">
+          <div className="flex items-center gap-3">
+            <div className="h-10 w-10 rounded-xl bg-primary/10 flex items-center justify-center">
+              <Package className="h-5 w-5 text-primary" />
+            </div>
+            <h2 className="text-xl font-bold text-foreground">
+              {t.projectDetails.projectOrder.title}
+            </h2>
+          </div>
+          <Card className="border border-gray-800 bg-gray-950/80 backdrop-blur-sm shadow-xl">
+            <CardContent className="p-8 space-y-6">
+              {/* Order Header */}
+              <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 pb-6 border-b border-gray-800">
+                <div>
+                  <h3 className="text-2xl font-bold text-white">
+                    {project.projectOrder.orderNumber}
+                  </h3>
+                  <p className="text-sm text-gray-400 mt-2">
+                    {t.projectDetails.projectOrder.createdOn} {new Date(project.projectOrder.createdAt).toLocaleDateString()}
+                  </p>
+                </div>
+                <Badge variant="outline" className="border-blue-500/40 bg-blue-500/10 text-blue-400 px-4 py-2 text-sm">
+                  {project.projectOrder.status}
+                </Badge>
+              </div>
+
+              {/* Order Summary */}
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <div className="bg-gradient-to-br from-gray-900/80 to-gray-900/40 rounded-xl p-6 border border-gray-800 shadow-lg">
+                  <p className="text-xs text-gray-400 mb-2 uppercase tracking-wide">{t.projectDetails.projectOrder.totalAmount}</p>
+                  <p className="text-3xl font-bold text-primary">
+                    {project.projectOrder.total.toFixed(2)}
+                  </p>
+                  <p className="text-sm text-gray-400 mt-1">{project.projectOrder.currency}</p>
+                </div>
+                <div className="bg-gradient-to-br from-gray-900/80 to-gray-900/40 rounded-xl p-6 border border-gray-800 shadow-lg">
+                  <p className="text-xs text-gray-400 mb-2 uppercase tracking-wide">{t.projectDetails.projectOrder.commissionRate}</p>
+                  <p className="text-3xl font-bold text-green-400">
+                    {project.projectOrder.commissionRate.toFixed(2)}%
+                  </p>
+                </div>
+                <div className="bg-gradient-to-br from-gray-900/80 to-gray-900/40 rounded-xl p-6 border border-gray-800 shadow-lg">
+                  <p className="text-xs text-gray-400 mb-2 uppercase tracking-wide">{t.projectDetails.projectOrder.commissionAmount}</p>
+                  <p className="text-3xl font-bold text-green-400">
+                    {project.projectOrder.commissionAmount.toFixed(2)}
+                  </p>
+                  <p className="text-sm text-gray-400 mt-1">{project.projectOrder.currency}</p>
+                </div>
+              </div>
+
+              {/* Order Items */}
+              {project.projectOrder.items && project.projectOrder.items.length > 0 && (
+                <div className="space-y-4">
+                  <h4 className="text-base font-semibold text-gray-200">{t.projectDetails.projectOrder.orderItems}</h4>
+                  <div className="overflow-x-auto rounded-xl border border-gray-800">
+                    <table className="w-full text-sm">
+                      <thead className="bg-gray-900/80 text-gray-400 uppercase text-xs">
+                        <tr>
+                          <th className="px-6 py-4 text-left font-semibold">{t.projectDetails.projectOrder.item}</th>
+                          <th className="px-6 py-4 text-right font-semibold">{t.projectDetails.projectOrder.quantity}</th>
+                          <th className="px-6 py-4 text-right font-semibold">{t.projectDetails.projectOrder.unitPrice}</th>
+                          <th className="px-6 py-4 text-right font-semibold">{t.projectDetails.projectOrder.total}</th>
+                        </tr>
+                      </thead>
+                      <tbody className="text-gray-300">
+                        {project.projectOrder.items.map((item, index) => (
+                          <tr key={item.id} className={`border-b border-gray-800 last:border-0 hover:bg-gray-900/40 transition-colors ${index % 2 === 0 ? 'bg-gray-950/20' : ''}`}>
+                            <td className="px-6 py-4">
+                              {item.item?.name || t.projectDetails.projectOrder.item}
+                            </td>
+                            <td className="px-6 py-4 text-right">{item.quantity}</td>
+                            <td className="px-6 py-4 text-right">
+                              {item.unitPrice.toFixed(2)} {project.projectOrder?.currency}
+                            </td>
+                            <td className="px-6 py-4 text-right font-semibold text-white">
+                              {item.totalPrice.toFixed(2)} {project.projectOrder?.currency}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
+
+              {/* Action Button */}
+              <div className="pt-6 border-t border-gray-800">
+                <Button
+                  onClick={() => router.push(`/project-orders/${project.id}`)}
+                  className="w-full h-12 text-base"
+                  variant="outline"
+                >
+                  <Eye className="mr-2 h-5 w-5" />
+                  {t.projectDetails.projectOrder.viewFullOrderDetails}
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+        </section>
+      )}
+
+      <section className="space-y-5">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-4">
+            <div className="h-10 w-10 rounded-xl bg-primary/10 flex items-center justify-center">
+              <Package className="h-5 w-5 text-primary" />
+            </div>
+            <h2 className="text-xl font-bold text-foreground">
               {t.projectDetails.bom.title}
             </h2>
             {project.bomConfirmedAt ? (
-              <Badge variant="outline" className="border-green-500/40 text-green-400">
-                <CheckCircle2 className="mr-1 h-3 w-3" />
+              <Badge variant="outline" className="border-green-500/40 bg-green-500/10 text-green-400 px-3 py-1">
+                <CheckCircle2 className="mr-1 h-4 w-4" />
                 {t.projectDetails.bom.confirmed}
               </Badge>
             ) : (
-              <Badge variant="outline" className="border-yellow-500/40 text-yellow-400">
-                <AlertCircle className="mr-1 h-3 w-3" />
+              <Badge variant="outline" className="border-yellow-500/40 bg-yellow-500/10 text-yellow-400 px-3 py-1">
+                <AlertCircle className="mr-1 h-4 w-4" />
                 {t.projectDetails.bom.notConfirmed}
               </Badge>
             )}
+            {hasAcceptedOffer && (
+              <Badge variant="outline" className="border-red-500/40 bg-red-500/10 text-red-400 px-3 py-1">
+                <XCircle className="mr-1 h-4 w-4" />
+                Locked
+              </Badge>
+            )}
           </div>
-          <div className="flex items-center gap-2">
-            {project.bomConfirmedAt ? (
+          <div className="flex items-center gap-3">
+            {!hasAcceptedOffer && project.bomConfirmedAt ? (
               <Button
                 onClick={handleUnconfirmBom}
                 disabled={confirming}
                 variant="outline"
-                size="sm"
+                size="default"
+                className="h-11 px-5"
               >
-                <XCircle className="mr-2 h-4 w-4" />
+                <XCircle className="mr-2 h-5 w-5" />
                 {t.projectDetails.bom.unconfirmButton}
               </Button>
-            ) : (
+            ) : !hasAcceptedOffer ? (
               <Button
                 onClick={handleConfirmBom}
                 disabled={confirming || !project.bomItems || project.bomItems.length === 0}
-                size="sm"
+                size="default"
+                className="h-11 px-5 shadow-lg"
               >
-                <CheckCircle2 className="mr-2 h-4 w-4" />
+                <CheckCircle2 className="mr-2 h-5 w-5" />
                 {t.projectDetails.bom.confirmButton}
               </Button>
-            )}
+            ) : null}
           </div>
         </div>
         <BOMTable
           items={project.bomItems || []}
           projectId={id}
-          isConfirmed={!!project.bomConfirmedAt}
+          isConfirmed={!!project.bomConfirmedAt || hasAcceptedOffer}
           onUpdate={loadProject}
         />
-        {!project.bomConfirmedAt && project.bomItems && project.bomItems.length > 0 && (
-          <div className="rounded-lg border border-yellow-500/20 bg-yellow-500/10 p-3 text-sm text-yellow-400">
-            <p className="flex items-center gap-2">
-              <AlertCircle className="h-4 w-4" />
-              {t.projectDetails.bom.confirmWarning}
+        {!project.bomConfirmedAt && project.bomItems && project.bomItems.length > 0 && !hasAcceptedOffer && (
+          <div className="rounded-xl border border-yellow-500/30 bg-yellow-500/10 p-5 text-sm text-yellow-300 shadow-lg">
+            <p className="flex items-center gap-3">
+              <AlertCircle className="h-5 w-5 flex-shrink-0" />
+              <span className="leading-relaxed">{t.projectDetails.bom.confirmWarning}</span>
             </p>
           </div>
         )}
         
-        {project.bomConfirmedAt && (
-          <div className="rounded-lg border border-green-500/20 bg-green-500/10 p-4">
-            <div className="flex items-center gap-2 text-green-400">
-              <CheckCircle2 className="h-4 w-4" />
-              <span className="text-sm font-medium">{t.projectDetails.bom.confirmed}</span>
+        {project.bomConfirmedAt && !hasAcceptedOffer && (
+          <div className="rounded-xl border border-green-500/30 bg-green-500/10 p-6 shadow-lg">
+            <div className="flex items-center gap-3 text-green-400">
+              <CheckCircle2 className="h-5 w-5 flex-shrink-0" />
+              <span className="text-base font-semibold">{t.projectDetails.bom.confirmed}</span>
             </div>
-            <p className="mt-2 text-sm text-green-300">
+            <p className="mt-3 text-sm text-green-300 leading-relaxed">
               {t.projectDetails.bom.confirmedMessage.replace('{count}', (project.bomItems?.length || 0).toString())}
+            </p>
+          </div>
+        )}
+
+        {hasAcceptedOffer && (
+          <div className="rounded-xl border border-red-500/30 bg-red-500/10 p-6 shadow-lg">
+            <div className="flex items-center gap-3 text-red-400">
+              <XCircle className="h-5 w-5 flex-shrink-0" />
+              <span className="text-base font-semibold">{t.projectDetails.bomLocked.title}</span>
+            </div>
+            <p className="mt-3 text-sm text-red-300 leading-relaxed">
+              {t.projectDetails.bomLocked.message}
             </p>
           </div>
         )}
       </section>
 
-      <section>
-        <OfferList
-          offers={offers}
-          projectId={project.id}
-          projectStatus={project.status}
-          onGenerateOffers={handleGenerateOffers}
-          generating={generating}
-          canGenerate={!!project.bomConfirmedAt}
-        />
-      </section>
+      {!hasAcceptedOffer && (
+        <section>
+          <OfferList
+            offers={offers}
+            projectId={project.id}
+            projectStatus={project.status}
+            onGenerateOffers={handleGenerateOffers}
+            generating={generating}
+            canGenerate={!!project.bomConfirmedAt && !hasAcceptedOffer}
+          />
+        </section>
+      )}
+      </div>
     </div>
   );
 }
