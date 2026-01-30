@@ -8,17 +8,20 @@ import { Menu, Phone } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { getCompanySettingsByKeys } from "@/lib/api";
+import { useI18n } from "@/lib/i18n/context";
+import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 
 const navigationLinks = [
-  { href: "/", label: "الرئيسية" },
-  { href: "#services", label: "الخدمات" },
-  { href: "#items", label: "قطع الغيار" },
-  { href: "#portfolio", label: "المشاريع" },
-  { href: "#contact", label: "تواصل معنا" },
+  { href: "/", labelKey: "home" },
+  { href: "#services", labelKey: "services" },
+  { href: "#items", labelKey: "items" },
+  { href: "#portfolio", labelKey: "portfolio" },
+  { href: "#contact", labelKey: "contact" },
 ];
 
 export function Header() {
   const pathname = usePathname();
+  const { t } = useI18n();
   const [branding, setBranding] = useState({
     name: "مونترا",
     tagline: "للمصاعد",
@@ -66,10 +69,9 @@ export function Header() {
   };
 
   return (
-    // تغيير الخلفية لتكون أفتح قليلاً من الأسود الصريح لتعطي لمسة احترافية
     <header className="fixed top-0 left-0 right-0 z-[100] font-arabic bg-[#0c0c0e]/95 backdrop-blur-md border-b border-white/5 h-20 flex items-center">
       <div className="container-custom flex justify-between items-center w-full">
-        {/* Branding: تم دمج الاسم والـ Tagline بجانب اللوجو ببساطة */}
+        {/* Branding */}
         <Link
           href="/"
           className="flex items-center gap-3 transition-opacity hover:opacity-90"
@@ -94,7 +96,7 @@ export function Header() {
           </div>
         </Link>
 
-        {/* Navigation: مسافات متوازنة وبدون خلفيات زاحمة */}
+        {/* Navigation */}
         <nav className="hidden lg:flex items-center gap-8">
           {navigationLinks.map((link) => (
             <Link
@@ -108,16 +110,18 @@ export function Header() {
                   : "text-slate-400 hover:text-white"
               )}
             >
-              {link.label}
+              {t.nav[link.labelKey as keyof typeof t.nav]}
             </Link>
           ))}
         </nav>
 
-        {/* Action: زر اتصال مباشر فقط (Compact & Pro) */}
-        <div className="flex items-center">
+        {/* Actions */}
+        <div className="flex items-center gap-3">
+          <LanguageSwitcher />
+          
           <a
             href="tel:01016180477"
-            className="flex items-center gap-2 bg-primary/10 text-primary border border-primary/20 px-5 py-2 rounded-lg hover:bg-primary hover:text-white transition-all duration-300 font-sans font-bold text-sm"
+            className="hidden sm:flex items-center gap-2 bg-primary/10 text-primary border border-primary/20 px-5 py-2 rounded-lg hover:bg-primary hover:text-white transition-all duration-300 font-sans font-bold text-sm"
           >
             <Phone className="h-4 w-4" />
             <span>01016180477</span>

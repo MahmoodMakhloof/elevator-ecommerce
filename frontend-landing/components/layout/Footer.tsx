@@ -11,18 +11,12 @@ import {
   Facebook,
   Linkedin,
   Instagram,
-  ArrowRight, // Added for styling
+  ArrowRight,
 } from "lucide-react";
-
-const quickLinks = [
-  { label: "عن الشركة", href: "#about" },
-  { label: "الخدمات", href: "#services" },
-  { label: "قطع الغيار", href: "#items" },
-  { label: "الأعمال", href: "#portfolio" },
-  { label: "تواصل معنا", href: "#contact" },
-];
+import { useI18n } from "@/lib/i18n/context";
 
 export function Footer() {
+  const { t } = useI18n();
   const [settings, setSettings] = useState<Record<string, string>>({});
   const [branding, setBranding] = useState({
     name: "MontraLifts",
@@ -68,24 +62,24 @@ export function Footer() {
     };
     load();
   }, []);
-  // عناوين ثابتة بالعربية فقط
-  const titles = {
-    quickLinks: "روابط سريعة",
-    contact: "تواصل معنا",
-    followUs: "تابعنا",
-  };
+
+  const quickLinks = [
+    { label: t.footer.about, href: "#about" },
+    { label: t.footer.services, href: "#services" },
+    { label: t.footer.parts, href: "#items" },
+    { label: t.footer.projects, href: "#portfolio" },
+    { label: t.footer.contactUs, href: "#contact" },
+  ];
 
   return (
-    // 🚀 التغيير 1: استخدام bg-darker-bg وتأثير بصري خفيف
     <footer className="border-t border-primary/10 bg-darker-bg relative overflow-hidden font-arabic">
-      {/* تأثير ضبابي خفيف لتتناسب مع الهيرو */}
+      {/* Decorative glow */}
       <div className="absolute top-0 right-0 h-40 w-40 bg-purple-600/10 rounded-full mix-blend-lighten filter blur-3xl opacity-20 z-0" />
 
       <div className="container-custom relative z-10">
         <div className="grid gap-10 py-16 sm:grid-cols-2 lg:grid-cols-5 lg:gap-16">
-          {/* قسم اللوجو والوصف (العمود الأول) */}
+          {/* Logo and description */}
           <div className="space-y-4 lg:col-span-2">
-            {/* 🚀 التغيير 2: لوجو مطابق للـ Header */}
             <Link href="/" className="flex items-center gap-3">
               <div className="flex h-12 w-12 items-center justify-center rounded-xl overflow-hidden">
                 <Image
@@ -103,23 +97,21 @@ export function Footer() {
               </p>
             </Link>
             <p className="text-sm text-slate-400 leading-relaxed max-w-sm">
-              حلول مصاعد احترافية للمباني الحديثة. قطع غيار متميزة، صيانة خبراء،
-              وشراكات موثوقة في السوق المصري.
+              {t.footer.description}
             </p>
-            {/* CTA صغير يتناسب مع تصميم الزر */}
             <Link
               href="/marketplace"
               className="inline-flex items-center gap-2 text-primary font-medium group text-sm pt-2"
             >
-              استكشف خدماتنا
+              {t.footer.exploreServices}
               <ArrowRight className="h-4 w-4 group-hover:translate-x-1 transition-transform" />
             </Link>
           </div>
 
-          {/* روابط سريعة (العمود الثاني) */}
+          {/* Quick links */}
           <div>
             <p className="text-lg font-bold text-white mb-5">
-              {titles.quickLinks}
+              {t.footer.quickLinks}
             </p>
             <ul className="space-y-3 text-sm">
               {quickLinks.map((link) => (
@@ -136,22 +128,23 @@ export function Footer() {
             </ul>
           </div>
 
-          {/* معلومات الاتصال (العمود الثالث) */}
+          {/* Contact info */}
           <div className="space-y-4">
             <p className="text-lg font-bold text-white mb-5">
-              {titles.contact}
+              {t.footer.contact}
             </p>
-            {/* 🚀 التغيير 3: تصميم أيقونات الاتصال (Glow/Accent) */}
             <div className="space-y-3">
               <p className="flex items-center gap-3 text-sm text-slate-400">
                 <span className="p-2 rounded-lg bg-primary/10 text-primary border border-primary/20 flex-shrink-0">
-                  {settings["company.phone"] || "+20 XXX XXX XXXX"}
+                  <Phone className="h-4 w-4" />
                 </span>
+                {settings["company.phone"] || "+20 XXX XXX XXXX"}
               </p>
               <p className="flex items-center gap-3 text-sm text-slate-400">
                 <span className="p-2 rounded-lg bg-primary/10 text-primary border border-primary/20 flex-shrink-0">
-                  {settings["company.email"] || "info@montralifts.com"}
+                  <Mail className="h-4 w-4" />
                 </span>
+                {settings["company.email"] || "info@montralifts.com"}
               </p>
               <p className="flex items-start gap-3 text-sm text-slate-400">
                 <span className="p-2 rounded-lg bg-primary/10 text-primary border border-primary/20 flex-shrink-0">
@@ -162,10 +155,10 @@ export function Footer() {
             </div>
           </div>
 
-          {/* تابعنا (العمود الرابع) */}
+          {/* Social media */}
           <div className="space-y-4">
             <p className="text-lg font-bold text-white mb-5">
-              {titles.followUs}
+              {t.footer.followUs}
             </p>
             <div className="flex gap-4">
               {(
@@ -192,10 +185,10 @@ export function Footer() {
         </div>
       </div>
 
-      {/* قسم حقوق النشر */}
+      {/* Copyright */}
       <div className="border-t border-white/10">
         <div className="container-custom py-4 text-center text-xs text-slate-500 font-arabic">
-          © {new Date().getFullYear()} MontraLifts. جميع الحقوق محفوظة.
+          © {new Date().getFullYear()} MontraLifts. {t.footer.allRightsReserved}
         </div>
       </div>
     </footer>

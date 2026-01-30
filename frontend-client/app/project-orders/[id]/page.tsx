@@ -8,8 +8,9 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
-import { ArrowLeft, Package, Building2, FileText } from "lucide-react";
+import { ArrowLeft, Package, Building2, FileText, Printer } from "lucide-react";
 import { useLanguage } from "@/components/providers/LanguageProvider";
+import { PrintProjectTemplate } from "@/components/projects/PrintProjectTemplate";
 
 type ProjectOrderItem = {
   id: string;
@@ -64,6 +65,56 @@ export default function ProjectOrderDetailsPage() {
   const [order, setOrder] = useState<ProjectOrder | null>(null);
   const [loading, setLoading] = useState(true);
 
+  const handlePrint = () => {
+    const printWindow = window.open("", "_blank");
+    if (!printWindow) return;
+
+    const printContent = document.getElementById("print-order-content");
+    if (!printContent) return;
+
+    const styles = `
+      <style>
+        @media print {
+          @page { size: A4; margin: 20mm; }
+          body { font-family: Arial, sans-serif; color: #000; background: #fff; }
+          .print-header { text-align: center; margin-bottom: 30px; border-bottom: 2px solid #000; padding-bottom: 20px; }
+          .print-section { margin-bottom: 25px; page-break-inside: avoid; }
+          .print-section h2 { font-size: 18px; font-weight: bold; margin-bottom: 10px; border-bottom: 1px solid #ccc; padding-bottom: 5px; }
+          .print-section h3 { font-size: 16px; font-weight: bold; margin-bottom: 8px; }
+          .print-table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+          .print-table th, .print-table td { border: 1px solid #ddd; padding: 8px; text-align: left; }
+          .print-table th { background-color: #f5f5f5; font-weight: bold; }
+          .print-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 15px; margin-top: 10px; }
+          .print-grid-item { padding: 10px; border: 1px solid #ddd; border-radius: 4px; }
+          .print-grid-item label { font-weight: bold; display: block; margin-bottom: 5px; font-size: 12px; color: #666; }
+          .print-grid-item span { display: block; font-size: 14px; }
+          .print-footer { margin-top: 40px; text-align: center; font-size: 12px; color: #666; border-top: 1px solid #ccc; padding-top: 20px; }
+        }
+      </style>
+    `;
+
+    printWindow.document.write(`
+      <!DOCTYPE html>
+      <html>
+        <head>
+          <title>${order?.orderNumber} - ${t.projectDetails.projectOrder.title}</title>
+          ${styles}
+        </head>
+        <body>
+          ${printContent.innerHTML}
+        </body>
+      </html>
+    `);
+
+    printWindow.document.close();
+    printWindow.focus();
+    
+    setTimeout(() => {
+      printWindow.print();
+      printWindow.close();
+    }, 250);
+  };
+
   useEffect(() => {
     const loadOrder = async () => {
       if (!projectId) return;
@@ -100,15 +151,28 @@ export default function ProjectOrderDetailsPage() {
   return (
     <div className="container mx-auto px-4 py-8 max-w-7xl">
       <div className="space-y-8">
-        {/* Back Button */}
-        <Button
-          variant="ghost"
-          onClick={() => router.push(`/projects/${order.project?.id}`)}
-          className="mb-4"
-        >
-          <ArrowLeft className="mr-2 h-4 w-4" />
-          {t.common.back || "Back to Project"}
-        </Button>
+        {/* Back and Print Buttons */}
+        <div className="flex items-center justify-between">
+          <Button
+            variant="ghost"
+            onClick={() => router.push(`/projects/${order.project?.id}`)}
+          >
+            <ArrowLeft className="mr-2 h-4 w-4" />
+            {t.common.back}
+          </Button>
+          <Button onClick={handlePrint} variant="outline" className="gap-2">
+            <Printer className="h-4 w-4" />
+            {t.common.print}
+          </Button>
+        </div>
+
+        {/* Hidden Print Template */}
+        <div id="print-order-content" className="hidden">
+          <PrintProjectTemplate 
+            project={order.project || {}}
+            order={order}
+          />
+        </div>
 
         {/* Order Header */}
         <section className="rounded-2xl border border-gray-800 bg-gradient-to-br from-gray-950 via-gray-900 to-slate-900 p-8 shadow-2xl">
@@ -180,30 +244,13 @@ export default function ProjectOrderDetailsPage() {
           <Card className="border border-gray-800 bg-gray-950/80 backdrop-blur-sm shadow-xl">
             <CardContent className="p-8 space-y-6">
               {/* Summary Cards */}
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+              <div className="grid grid-cols-1 gap-6">
                 <div className="bg-gradient-to-br from-gray-900/80 to-gray-900/40 rounded-xl p-6 border border-gray-800 shadow-lg">
                   <p className="text-xs text-gray-400 mb-2 uppercase tracking-wide">
                     {t.projectDetails.projectOrder?.totalAmount || "Total Amount"}
                   </p>
                   <p className="text-3xl font-bold text-primary">
                     {order.total.toFixed(2)}
-                  </p>
-                  <p className="text-sm text-gray-400 mt-1">{order.currency}</p>
-                </div>
-                <div className="bg-gradient-to-br from-gray-900/80 to-gray-900/40 rounded-xl p-6 border border-gray-800 shadow-lg">
-                  <p className="text-xs text-gray-400 mb-2 uppercase tracking-wide">
-                    {t.projectDetails.projectOrder?.commissionRate || "Commission Rate"}
-                  </p>
-                  <p className="text-3xl font-bold text-green-400">
-                    {order.commissionRate.toFixed(2)}%
-                  </p>
-                </div>
-                <div className="bg-gradient-to-br from-gray-900/80 to-gray-900/40 rounded-xl p-6 border border-gray-800 shadow-lg">
-                  <p className="text-xs text-gray-400 mb-2 uppercase tracking-wide">
-                    {t.projectDetails.projectOrder?.commissionAmount || "Commission Amount"}
-                  </p>
-                  <p className="text-3xl font-bold text-green-400">
-                    {order.commissionAmount.toFixed(2)}
                   </p>
                   <p className="text-sm text-gray-400 mt-1">{order.currency}</p>
                 </div>

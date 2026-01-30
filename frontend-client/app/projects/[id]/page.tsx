@@ -17,8 +17,9 @@ import { OfferList } from "@/components/projects/OfferList";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
-import { CheckCircle2, XCircle, AlertCircle, Package, Eye, Building2 } from "lucide-react";
+import { CheckCircle2, XCircle, AlertCircle, Package, Eye, Building2, Printer } from "lucide-react";
 import { useLanguage } from "@/components/providers/LanguageProvider";
+import { PrintProjectTemplate } from "@/components/projects/PrintProjectTemplate";
 
 type ProjectOrder = {
   id: string;
@@ -68,6 +69,58 @@ export default function ProjectDetailsPage() {
 
   const hasAcceptedOffer = !!project?.projectOrderId;
   const isProjectOrdered = project?.status === 'ORDERED';
+
+  const handlePrint = () => {
+    if (!project) return;
+    
+    const printWindow = window.open("", "_blank");
+    if (!printWindow) return;
+
+    const printContent = document.getElementById("print-content");
+    if (!printContent) return;
+
+    const styles = `
+      <style>
+        @media print {
+          @page { size: A4; margin: 20mm; }
+          body { font-family: Arial, sans-serif; color: #000; background: #fff; }
+          .print-header { text-align: center; margin-bottom: 30px; border-bottom: 2px solid #000; padding-bottom: 20px; }
+          .print-section { margin-bottom: 25px; page-break-inside: avoid; }
+          .print-section h2 { font-size: 18px; font-weight: bold; margin-bottom: 10px; border-bottom: 1px solid #ccc; padding-bottom: 5px; }
+          .print-section h3 { font-size: 16px; font-weight: bold; margin-bottom: 8px; }
+          .print-table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+          .print-table th, .print-table td { border: 1px solid #ddd; padding: 8px; text-align: left; }
+          .print-table th { background-color: #f5f5f5; font-weight: bold; }
+          .print-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 15px; margin-top: 10px; }
+          .print-grid-item { padding: 10px; border: 1px solid #ddd; border-radius: 4px; }
+          .print-grid-item label { font-weight: bold; display: block; margin-bottom: 5px; font-size: 12px; color: #666; }
+          .print-grid-item span { display: block; font-size: 14px; }
+          .print-footer { margin-top: 40px; text-align: center; font-size: 12px; color: #666; border-top: 1px solid #ccc; padding-top: 20px; }
+        }
+      </style>
+    `;
+
+    printWindow.document.write(`
+      <!DOCTYPE html>
+      <html>
+        <head>
+          <title>${project.name} - ${t.projectDetails.title}</title>
+          ${styles}
+        </head>
+        <body>
+          ${printContent.innerHTML}
+        </body>
+      </html>
+    `);
+
+    printWindow.document.close();
+    printWindow.focus();
+    
+    setTimeout(() => {
+      printWindow.print();
+      printWindow.close();
+    }, 250);
+  };
 
   const loadProject = async () => {
     if (!id) return;
@@ -183,6 +236,25 @@ export default function ProjectDetailsPage() {
 
   return (
     <div className="container mx-auto px-4 py-8 max-w-7xl">
+      {/* Print Button */}
+      <div className="mb-4 flex justify-end">
+        <Button onClick={handlePrint} variant="outline" className="gap-2">
+          <Printer className="h-4 w-4" />
+          {t.common.print}
+        </Button>
+      </div>
+
+      {/* Hidden Print Template */}
+      <div id="print-content" className="hidden">
+        {project && (
+          <PrintProjectTemplate 
+            project={project} 
+            offer={offers.find(o => o.id === project.projectOrderId)}
+            order={project.projectOrder}
+          />
+        )}
+      </div>
+
       <div className="space-y-8">
         <section className="rounded-2xl border border-gray-800 bg-gradient-to-br from-gray-950 via-gray-900 to-slate-900 p-8 shadow-2xl">
         <div className="flex flex-col gap-6 lg:flex-row lg:items-start lg:justify-between">
@@ -365,24 +437,11 @@ export default function ProjectDetailsPage() {
               </div>
 
               {/* Order Summary */}
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+              <div className="grid grid-cols-1 gap-6">
                 <div className="bg-gradient-to-br from-gray-900/80 to-gray-900/40 rounded-xl p-6 border border-gray-800 shadow-lg">
                   <p className="text-xs text-gray-400 mb-2 uppercase tracking-wide">{t.projectDetails.projectOrder.totalAmount}</p>
                   <p className="text-3xl font-bold text-primary">
                     {project.projectOrder.total.toFixed(2)}
-                  </p>
-                  <p className="text-sm text-gray-400 mt-1">{project.projectOrder.currency}</p>
-                </div>
-                <div className="bg-gradient-to-br from-gray-900/80 to-gray-900/40 rounded-xl p-6 border border-gray-800 shadow-lg">
-                  <p className="text-xs text-gray-400 mb-2 uppercase tracking-wide">{t.projectDetails.projectOrder.commissionRate}</p>
-                  <p className="text-3xl font-bold text-green-400">
-                    {project.projectOrder.commissionRate.toFixed(2)}%
-                  </p>
-                </div>
-                <div className="bg-gradient-to-br from-gray-900/80 to-gray-900/40 rounded-xl p-6 border border-gray-800 shadow-lg">
-                  <p className="text-xs text-gray-400 mb-2 uppercase tracking-wide">{t.projectDetails.projectOrder.commissionAmount}</p>
-                  <p className="text-3xl font-bold text-green-400">
-                    {project.projectOrder.commissionAmount.toFixed(2)}
                   </p>
                   <p className="text-sm text-gray-400 mt-1">{project.projectOrder.currency}</p>
                 </div>

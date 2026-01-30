@@ -11,21 +11,23 @@ import {
   Shield,
   Truck,
   ClipboardCheck,
-  Zap, // Icon for section title
+  Zap,
   ArrowLeft
 } from 'lucide-react';
+import { useI18n } from '@/lib/i18n/context';
 
 interface Service {
   id: string;
   title: string;
+  titleAr?: string;
   description: string;
+  descriptionAr?: string;
   icon?: string;
   image?: string;
 }
 
 const defaultIcons = [Wrench, Package, HeadphonesIcon, Shield, Truck, ClipboardCheck];
 
-// Updated item variants to use 'spring' for better feel
 const containerVariants = {
   hidden: { opacity: 0 },
   visible: {
@@ -51,6 +53,7 @@ const itemVariants = {
 };
 
 export function ServicesSection() {
+  const { t, locale } = useI18n();
   const [services, setServices] = useState<Service[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -61,7 +64,6 @@ export function ServicesSection() {
         if (Array.isArray(data) && data.length > 0) {
           setServices(data);
         } else {
-          // No services available from API
           setServices([]);
         }
       } catch (error) {
@@ -76,7 +78,6 @@ export function ServicesSection() {
   }, []);
 
   if (loading) {
-    // Loading state adapted for dark theme
     return (
         <section className="py-20 bg-darker-bg">
             <div className="container-custom">
@@ -103,7 +104,6 @@ export function ServicesSection() {
   }
 
   return (
-    // الخلفية: استخدام bg-darker-bg للتناغم
     <section id="services" className="py-20 bg-darker-bg font-arabic">
       <div className="container-custom">
         <motion.div
@@ -113,25 +113,24 @@ export function ServicesSection() {
           viewport={{ once: true, amount: 0.3 }}
           className="text-center mb-16"
         >
-          {/* العناوين: تصميم مطابق للـ Hero */}
           <motion.p
             variants={itemVariants}
             className="text-sm uppercase tracking-widest text-primary font-bold mb-2 inline-flex items-center gap-2"
           >
             <Zap className="w-4 h-4" />
-            خدماتنا
+            {t.services.badge}
           </motion.p>
           <motion.h2
             variants={itemVariants}
             className="text-4xl md:text-5xl lg:text-6xl font-extrabold mb-4 text-white leading-snug"
           >
-            حلول مصاعد <span className="text-primary">احترافية</span>
+            {t.services.title} <span className="text-primary">{t.services.titleHighlight}</span>
           </motion.h2>
           <motion.p
             variants={itemVariants}
             className="text-lg text-slate-400 max-w-3xl mx-auto"
           >
-            باقة متكاملة من الخدمات لضمان عمل مصاعدكم بكفاءة وأمان تام.
+            {t.services.description}
           </motion.p>
         </motion.div>
 
@@ -145,6 +144,8 @@ export function ServicesSection() {
           {services.map((service, index) => {
             const IconComponent = defaultIcons[index % defaultIcons.length];
             const hasImage = Boolean(service.image);
+            const title = locale === 'ar' && service.titleAr ? service.titleAr : service.title;
+            const description = locale === 'ar' && service.descriptionAr ? service.descriptionAr : service.description;
 
             return (
               <motion.div
@@ -156,7 +157,7 @@ export function ServicesSection() {
                   {hasImage ? (
                     <Image
                       src={service.image as string}
-                      alt={service.title}
+                      alt={title}
                       fill
                       className="object-cover transition-transform duration-500 group-hover:scale-105"
                       sizes="(min-width: 1024px) 33vw, (min-width: 768px) 50vw, 100vw"
@@ -171,16 +172,16 @@ export function ServicesSection() {
 
                 <div className="flex-1 flex flex-col relative px-2 pb-4">
                   <h3 className="text-xl font-bold mb-3 text-white group-hover:text-primary transition-colors font-arabic leading-snug">
-                    {service.title}
+                    {title}
                   </h3>
 
                   <p className="text-slate-400 leading-relaxed text-sm font-arabic flex-grow">
-                    {service.description}
+                    {description}
                   </p>
 
                   <div className="mt-4 pt-4 border-t border-white/10 flex justify-start opacity-70 group-hover:opacity-100 transition-opacity duration-300">
                     <span className="inline-flex items-center gap-2 text-primary font-bold transition-all group-hover:gap-3 text-sm">
-                        اكتشف المزيد
+                        {t.services.discoverMore}
                         <ArrowLeft className="w-4 h-4" />
                     </span>
                   </div>
@@ -190,7 +191,6 @@ export function ServicesSection() {
           })}
         </motion.div>
 
-        {/* CTA at bottom of services (Glow Button) */}
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           whileInView={{ opacity: 1, y: 0 }}
@@ -202,7 +202,7 @@ export function ServicesSection() {
             href="/marketplace"
             className="group inline-flex items-center gap-3 px-8 py-4 bg-primary text-white rounded-2xl font-bold shadow-2xl shadow-primary/40 transition-all duration-300 hover:shadow-primary/60 transform ring-4 ring-primary/20 hover:ring-primary/40 hover:scale-[1.02] active:scale-100"
           >
-            تصفح حلولنا الكاملة
+            {t.services.viewAllServices}
             <ArrowLeft className="w-5 h-5 group-hover:-translate-x-1 transition-transform" />
           </a>
         </motion.div>

@@ -77,7 +77,7 @@ export default async function HomePage() {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(schemaData) }}
       />
-      <main className="min-h-screen bg-[#09090b] text-[#e5e7eb]">
+      <main className="min-h-screen bg-[#0a0b0f] text-[#f8fafc]">
         <HeroSection />
         <ServicesSection />
         <LiftTypesSection />

@@ -12,6 +12,7 @@ import {
   MessageCircle,
   Settings,
 } from "lucide-react";
+import { useI18n } from "@/lib/i18n/context";
 
 interface CTASectionProps {
   variant?: "featured" | "final";
@@ -35,6 +36,7 @@ const itemVariants = {
 };
 
 export function CTASection({ variant = "final" }: CTASectionProps) {
+  const { t } = useI18n();
   const [settings, setSettings] = useState<Record<string, string>>({});
   const isFeatured = variant === "featured";
 
@@ -54,29 +56,7 @@ export function CTASection({ variant = "final" }: CTASectionProps) {
     load();
   }, []);
 
-  // 🎯 تخصيص المحتوى بناءً على الـ Variant لتحسين السيو وتجربة المستخدم
-  const content = {
-    badge: isFeatured ? "تحديث وتطوير" : "اتصل الآن",
-    badgeIcon: isFeatured ? (
-      <Settings className="w-4 h-4" />
-    ) : (
-      <Rocket className="w-4 h-4" />
-    ),
-    title: isFeatured
-      ? "هل تبحث عن أفضل قطع غيار المصاعد الإيطالية؟"
-      : "مونترا للمصاعد.. شريكك الموثوق في شيراتون وكافة أنحاء مصر",
-    subtitle: isFeatured
-      ? "تصفح متجرنا الآن واحصل على تشكيلة واسعة من المواتير، الكنترولات، وأبواب المصاعد بأسعار تنافسية وضمان حقيقي."
-      : "نحن هنا لضمان أمانك. تواصل معنا للحصول على استشارة فنية مجانية أو لطلب فريق الصيانة الطارئة فوراً.",
-    primaryBtn: isFeatured ? "تصفح متجر قطع الغيار" : "اطلب صيانة فورية",
-    secondaryBtn: isFeatured ? "خدماتنا الهندسية" : "راسلنا على واتساب",
-    primaryLink: isFeatured
-      ? "/marketplace"
-      : `tel:${settings["company.phone"] || ""}`,
-    secondaryLink: isFeatured
-      ? "/services"
-      : `https://wa.me/${settings["social.whatsapp"]?.replace(/\D/g, "")}`,
-  };
+  const content = isFeatured ? t.cta.featured : t.cta.final;
 
   return (
     <section
@@ -85,7 +65,7 @@ export function CTASection({ variant = "final" }: CTASectionProps) {
         isFeatured ? "bg-white/5" : "bg-darker-bg"
       } font-arabic`}
     >
-      {/* تأثير التوهج - الوان مختلفة للتمييز البصري */}
+      {/* Glow effects */}
       <div className="absolute inset-0 overflow-hidden pointer-events-none z-0">
         <div
           className={`absolute top-0 left-1/4 w-1/3 h-1/2 ${
@@ -108,11 +88,11 @@ export function CTASection({ variant = "final" }: CTASectionProps) {
             variants={itemVariants}
             className="text-sm uppercase tracking-widest text-primary font-bold mb-4 inline-flex items-center gap-2 bg-primary/10 px-4 py-1 rounded-full"
           >
-            {content.badgeIcon}
+            {isFeatured ? <Settings className="w-4 h-4" /> : <Rocket className="w-4 h-4" />}
             {content.badge}
           </motion.p>
 
-          {/* العنوان الرئيسي */}
+          {/* Title */}
           <motion.h2
             variants={itemVariants}
             className="text-3xl md:text-5xl lg:text-6xl font-extrabold text-white mb-6 leading-tight tracking-tight"
@@ -120,21 +100,21 @@ export function CTASection({ variant = "final" }: CTASectionProps) {
             {content.title}
           </motion.h2>
 
-          {/* الوصف */}
+          {/* Description */}
           <motion.p
             variants={itemVariants}
             className="text-lg md:text-xl text-slate-400 mb-10 max-w-3xl mx-auto leading-relaxed"
           >
-            {content.subtitle}
+            {content.description}
           </motion.p>
 
-          {/* الأزرار الديناميكية */}
+          {/* CTA Buttons */}
           <motion.div
             variants={itemVariants}
             className="flex flex-col sm:flex-row gap-5 justify-center mb-16"
           >
             <motion.a
-              href={content.primaryLink}
+              href={isFeatured ? "/marketplace" : `tel:${settings["company.phone"] || ""}`}
               whileHover={{ scale: 1.05 }}
               whileTap={{ scale: 0.95 }}
               className="w-full sm:w-auto px-10 py-4 bg-primary text-white rounded-2xl font-bold shadow-2xl shadow-primary/40 flex items-center justify-center gap-3 group transition-all duration-300"
@@ -144,7 +124,11 @@ export function CTASection({ variant = "final" }: CTASectionProps) {
             </motion.a>
 
             <motion.a
-              href={content.secondaryLink}
+              href={
+                isFeatured
+                  ? "/services"
+                  : `https://wa.me/${settings["social.whatsapp"]?.replace(/\D/g, "")}`
+              }
               target={!isFeatured ? "_blank" : "_self"}
               whileHover={{ scale: 1.05 }}
               whileTap={{ scale: 0.95 }}
@@ -159,7 +143,7 @@ export function CTASection({ variant = "final" }: CTASectionProps) {
             </motion.a>
           </motion.div>
 
-          {/* تظهر بطاقات الاتصال فقط في النسخة النهائية "final" لتركيز التحويل */}
+          {/* Contact Cards (final variant only) */}
           {!isFeatured && (
             <motion.div
               variants={containerVariants}
@@ -173,13 +157,13 @@ export function CTASection({ variant = "final" }: CTASectionProps) {
                   settings["company.email"] || "info@montralifts.com"
                 }`}
                 icon={<Mail className="h-6 w-6" />}
-                label="راسلنا عبر البريد"
+                label={t.cta.contact.email}
                 value={settings["company.email"] || "info@montralifts.com"}
               />
               <ContactCard
                 href={`tel:${settings["company.phone"] || "+201016180477"}`}
                 icon={<Phone className="h-6 w-6" />}
-                label="اتصال مباشر"
+                label={t.cta.contact.phone}
                 value={settings["company.phone"] || "01016180477"}
               />
               {settings["social.whatsapp"] && (
@@ -189,7 +173,7 @@ export function CTASection({ variant = "final" }: CTASectionProps) {
                     ""
                   )}`}
                   icon={<MessageCircle className="h-6 w-6" />}
-                  label="تحدث معنا"
+                  label={t.cta.contact.whatsapp}
                   value="WhatsApp"
                   isWhatsapp
                 />
@@ -202,7 +186,6 @@ export function CTASection({ variant = "final" }: CTASectionProps) {
   );
 }
 
-// مكون فرعي للبطاقات لتقليل تكرار الكود
 function ContactCard({ href, icon, label, value, isWhatsapp = false }: any) {
   return (
     <motion.a
