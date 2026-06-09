@@ -175,7 +175,23 @@ jobs:
 
             export TAG=${{ steps.vars.outputs.TAG }}
 
-            docker compose pull
+            # Pull with retries: GHCR pulls over the VPS link occasionally drop
+            # mid-download ("connection reset by peer"), which would otherwise abort
+            # the whole deploy under `set -e`. Retry before giving up.
+            for attempt in 1 2 3 4 5; do
+              echo "docker compose pull (attempt $attempt/5)..."
+              if docker compose pull; then
+                echo "pull succeeded"
+                break
+              fi
+              if [ "$attempt" = "5" ]; then
+                echo "pull failed after 5 attempts" >&2
+                exit 1
+              fi
+              echo "pull failed, retrying in 15s..."
+              sleep 15
+            done
+
             docker compose up -d
 
             # Run database migrations
