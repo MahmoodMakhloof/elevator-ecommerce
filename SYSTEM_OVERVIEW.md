@@ -164,10 +164,10 @@ Trader Earnings = Order Total - Platform Fee
 
 ### Production URLs
 ```
-Main Site:    https://montralifts.com
-API:          https://api.montralifts.com
-Admin:        https://admin.montralifts.com
-Trader:       https://trader.montralifts.com
+Main Site:    https://montralift.com
+API:          https://api.montralift.com
+Admin:        https://admin.montralift.com
+Trader:       https://trader.montralift.com
 ```
 
 ### Infrastructure
@@ -252,13 +252,13 @@ npm run dev
 
 ### For Admins
 
-1. Login: https://admin.montralifts.com
+1. Login: https://admin.montralift.com
 2. Email: `admin@elevatorparts.com`
 3. Password: `admin123`
 
 ### For Traders
 
-1. Login: https://trader.montralifts.com
+1. Login: https://trader.montralift.com
 2. Email: `trader@elevatorparts.com`
 3. Password: `trader123`
 
@@ -327,10 +327,10 @@ A calculated score based on price, stock, reliability, and lead time used for as
 ### Health Checks
 ```bash
 # Backend
-curl https://api.montralifts.com/api/v1/health
+curl https://api.montralift.com/api/v1/health
 
 # Frontend
-curl https://montralifts.com/_healthz
+curl https://montralift.com/_healthz
 ```
 
 ### Logs

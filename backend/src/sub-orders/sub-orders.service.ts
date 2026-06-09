@@ -1426,19 +1426,29 @@ export class SubOrdersService {
         },
       });
 
-      // Decrement stock for all items immediately (forced acceptance)
+      // Decrement stock for all items immediately (forced acceptance).
+      // RACE-SAFETY: guard the decrement with `stock >= quantity` so two
+      // concurrent assignments cannot both pass the earlier availability check
+      // and drive stock negative (oversell). If no row matched, stock changed
+      // underneath us — abort the whole transaction.
       for (const subOrderItem of subOrder.subOrderItems) {
         const itemId = subOrderItem.orderItem.itemId;
         if (itemId) {
-          await tx.supplierListing.updateMany({
+          const result = await tx.supplierListing.updateMany({
             where: {
               itemId,
               supplierId: traderId,
+              stock: { gte: subOrderItem.orderItem.quantity },
             },
             data: {
               stock: { decrement: subOrderItem.orderItem.quantity },
             },
           });
+          if (result.count === 0) {
+            throw new BadRequestException(
+              `Insufficient stock for item ${itemId} (concurrent update). Required: ${subOrderItem.orderItem.quantity}.`
+            );
+          }
         }
       }
     });
@@ -1575,19 +1585,27 @@ export class SubOrdersService {
         });
       }
 
-      // Decrement stock for all items (only on acceptance)
+      // Decrement stock for all items (only on acceptance).
+      // RACE-SAFETY: guard with `stock >= quantity` so concurrent decrements
+      // cannot drive stock negative; abort the transaction if nothing matched.
       for (const subOrderItem of subOrder.subOrderItems) {
         const itemId = subOrderItem.orderItem.itemId;
         if (itemId) {
-          await tx.supplierListing.updateMany({
+          const result = await tx.supplierListing.updateMany({
             where: {
               itemId,
               supplierId: traderId,
+              stock: { gte: subOrderItem.orderItem.quantity },
             },
             data: {
               stock: { decrement: subOrderItem.orderItem.quantity },
             },
           });
+          if (result.count === 0) {
+            throw new BadRequestException(
+              `Insufficient stock for item ${itemId} (concurrent update). Required: ${subOrderItem.orderItem.quantity}.`
+            );
+          }
         }
       }
     });

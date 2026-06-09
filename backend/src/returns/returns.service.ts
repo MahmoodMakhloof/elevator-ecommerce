@@ -1258,7 +1258,25 @@ export class ReturnsService {
    * Get returns for a specific order (aggregated by returnGroupId)
    * Note: This is typically used by clients, so trader info is excluded
    */
-  async getReturnsByOrder(orderId: string) {
+  async getReturnsByOrder(
+    orderId: string,
+    userId?: string,
+    userRole?: string
+  ) {
+    // SECURITY: enforce ownership so a logged-in user can't read another
+    // customer's returns by supplying a different orderId (IDOR). Admins may
+    // view any order; for everyone else the order must belong to them. We
+    // respond with the same NotFound to avoid leaking order existence.
+    if (userRole !== "ADMIN") {
+      const order = await this.prisma.order.findUnique({
+        where: { id: orderId },
+        select: { userId: true },
+      });
+      if (!order || (userId && order.userId !== userId)) {
+        throw new NotFoundException("Order not found");
+      }
+    }
+
     const allReturns = await this.prisma.returnRequest.findMany({
       where: { orderId },
       include: {

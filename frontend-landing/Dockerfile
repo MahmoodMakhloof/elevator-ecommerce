@@ -22,7 +22,7 @@ RUN npm install
 
 COPY . .
 
-ARG NEXT_PUBLIC_API_URL=https://api.montralifts.com/api/v1
+ARG NEXT_PUBLIC_API_URL=https://api.montralift.com/api/v1
 
 ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL
 ENV NODE_ENV=production

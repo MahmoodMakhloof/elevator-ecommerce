@@ -7,7 +7,6 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { ProductGrid } from "@/components/product/ProductGrid";
-import { BannersCarousel } from "@/components/home/BannersCarousel";
 import { apiClient } from "@/lib/api/client";
 import { useI18n } from "@/lib/i18n";
 import {
@@ -20,11 +19,7 @@ import {
   Zap,
   Shield,
   Clock,
-  Upload,
-  Search,
-  Target,
   CheckCircle2,
-  Sparkles,
   ChevronRight,
   Settings,
   Check,
@@ -44,6 +39,13 @@ interface HomeContentProps {
   featuredTraders: TraderProfile[];
 }
 
+const fadeUp = {
+  initial: { opacity: 0, y: 12 },
+  whileInView: { opacity: 1, y: 0 },
+  viewport: { once: true, margin: "-60px" },
+  transition: { duration: 0.4, ease: "easeOut" as const },
+};
+
 export function HomeContent({
   banners,
   featuredItems,
@@ -53,6 +55,7 @@ export function HomeContent({
   const { t, locale } = useI18n();
   const [categories, setCategories] = useState<Category[]>([]);
   const [loadingCategories, setLoadingCategories] = useState(true);
+  const [categoriesError, setCategoriesError] = useState(false);
 
   const stats = [
     { value: "250+", label: t.home.stats.suppliers, icon: Users },
@@ -60,35 +63,10 @@ export function HomeContent({
     { value: "24h", label: t.home.stats.turnaround, icon: Clock },
   ];
 
-  const howItWorksSteps = [
-    {
-      step: "1",
-      title: t.home.howItWorks.step1.title,
-      description: t.home.howItWorks.step1.description,
-      icon: Upload,
-      color: "from-blue-500 to-blue-600",
-    },
-    {
-      step: "2",
-      title: t.home.howItWorks.step2.title,
-      description: t.home.howItWorks.step2.description,
-      icon: Search,
-      color: "from-purple-500 to-purple-600",
-    },
-    {
-      step: "3",
-      title: t.home.howItWorks.step3.title,
-      description: t.home.howItWorks.step3.description,
-      icon: Target,
-      color: "from-green-500 to-green-600",
-    },
-    {
-      step: "4",
-      title: t.home.howItWorks.step4.title,
-      description: t.home.howItWorks.step4.description,
-      icon: CheckCircle2,
-      color: "from-orange-500 to-orange-600",
-    },
+  const heroSteps = [
+    { icon: FileText, title: t.home.howItWorks.step1.title },
+    { icon: Zap, title: t.home.howItWorks.step2.title },
+    { icon: Users, title: t.home.howItWorks.step3.title },
   ];
 
   const benefits = [
@@ -114,235 +92,235 @@ export function HomeContent({
     },
   ];
 
-  useEffect(() => {
-    async function fetchCategories() {
-      try {
-        const data = await apiClient.getCategories();
-        setCategories(data);
-      } catch (error) {
-        console.error("Failed to fetch categories:", error);
-      } finally {
-        setLoadingCategories(false);
-      }
+  const loadCategories = async () => {
+    setLoadingCategories(true);
+    setCategoriesError(false);
+    try {
+      const data = await apiClient.getCategories();
+      setCategories(data);
+    } catch (error) {
+      console.error("Failed to fetch categories:", error);
+      setCategoriesError(true);
+    } finally {
+      setLoadingCategories(false);
     }
-    fetchCategories();
+  };
+
+  useEffect(() => {
+    loadCategories();
   }, []);
 
   return (
-    <div className="bg-gradient-to-b from-white via-slate-50 to-white dark:from-slate-950 dark:via-slate-900 dark:to-slate-950">
-      {/* Hero Section - Shorter & Compact */}
-      <section className="relative overflow-hidden w-full py-16 md:py-20 lg:py-24 bg-gradient-to-br from-blue-600/95 via-blue-500/95 to-indigo-600/95 dark:from-blue-700/95 dark:via-blue-600/95 dark:to-indigo-700/95">
-        
-        {/* Animated Background Pattern */}
-        <div className="absolute inset-0 opacity-10">
-          <div className="absolute inset-0 bg-[linear-gradient(to_right,#ffffff1a_1px,transparent_1px),linear-gradient(to_bottom,#ffffff1a_1px,transparent_1px)] bg-[size:4rem_4rem]" />
-        </div>
-        
-        {/* Gradient Orbs */}
-        <div className="absolute top-0 ltr:left-0 rtl:right-0 w-64 h-64 bg-purple-500/30 rounded-full blur-3xl" />
-        <div className="absolute bottom-0 ltr:right-0 rtl:left-0 w-64 h-64 bg-cyan-500/30 rounded-full blur-3xl" />
-        
-        <div className="relative z-10 w-full px-6 md:px-12">
-          <div className="max-w-6xl mx-auto">
-            {/* Header */}
-            <motion.div
-              initial={{ opacity: 0, y: 30 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.6 }}
-              className="text-center space-y-4 mb-12"
-            >
-              <Badge className="bg-white/20 text-white border-0 backdrop-blur-sm text-sm px-4 py-1.5 shadow-lg">
-                <Zap className="w-4 h-4 ltr:mr-2 rtl:ml-2" />
+    <div className="bg-background">
+      {/* ============================ HERO ============================ */}
+      <section className="relative overflow-hidden border-b border-border bg-primary text-primary-foreground">
+        <div className="absolute inset-0 bg-engineered-grid-light opacity-60" />
+        {/* subtle luminosity */}
+        <div className="pointer-events-none absolute -top-24 h-72 w-72 rounded-full bg-white/15 blur-3xl start-[-3rem]" />
+        <div className="pointer-events-none absolute bottom-[-6rem] h-72 w-72 rounded-full bg-white/10 blur-3xl end-[-3rem]" />
+
+        <div className="container relative z-10 mx-auto px-4 py-20 sm:px-6 md:py-28 lg:px-8">
+          <div className="mx-auto max-w-3xl text-center">
+            <motion.div {...fadeUp}>
+              <Badge
+                variant="outline"
+                className="mb-5 border-white/20 bg-white/10 text-white backdrop-blur-sm"
+              >
+                <Zap className="h-3 w-3" />
                 {t.home.hero.badge}
               </Badge>
-              
-              <h1 className="text-3xl md:text-4xl lg:text-5xl font-bold text-white leading-tight max-w-4xl mx-auto">
-                {t.home.hero.title}
-              </h1>
-              
-              <p className="text-white/90 text-base md:text-lg max-w-2xl mx-auto leading-relaxed">
-                {t.home.hero.description}
-              </p>
             </motion.div>
 
-            {/* Process Flow - Compact Cards */}
-            <div className="grid md:grid-cols-3 gap-6 max-w-5xl mx-auto mb-10">
-              {[
-                {
-                  icon: FileText,
-                  title: t.home.howItWorks.step1.title,
-                  sub: t.home.howItWorks.step1.description,
-                  color: 'from-blue-500 to-blue-600',
-                  step: '1'
-                },
-                {
-                  icon: Sparkles,
-                  title: t.home.howItWorks.step2.title,
-                  sub: t.home.howItWorks.step2.description,
-                  highlight: true,
-                  color: 'from-white to-gray-50',
-                  step: '2'
-                },
-                {
-                  icon: Users,
-                  title: t.home.howItWorks.step3.title,
-                  sub: t.home.howItWorks.step3.description,
-                  color: 'from-green-500 to-emerald-600',
-                  step: '3'
-                }
-              ].map((item, i) => (
-                <motion.div
-                  key={i}
-                  initial={{ opacity: 0, y: 20 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: 0.2 + i * 0.1, duration: 0.5 }}
-                  className="relative"
-                >
-                  <div className={`relative text-center space-y-3 p-5 rounded-xl transition-all duration-300 ${
-                    item.highlight 
-                      ? 'bg-white shadow-2xl scale-105 hover:scale-110' 
-                      : 'bg-white/10 backdrop-blur-md hover:bg-white/20 shadow-xl'
-                  }`}>
-                    
-                    {/* Step Number */}
-                    <div className={`absolute top-3 ltr:left-3 rtl:right-3 w-7 h-7 rounded-lg ${
-                      item.highlight ? 'bg-gradient-to-br from-blue-500 to-blue-600' : 'bg-white/20'
-                    } flex items-center justify-center shadow-lg`}>
-                      <span className={`text-xs font-bold ${item.highlight ? 'text-white' : 'text-white'}`}>
-                        {item.step}
-                      </span>
-                    </div>
-
-                    {/* Highlight Badge */}
-                    {item.highlight && (
-                      <div className="absolute -top-2 left-1/2 -translate-x-1/2">
-                        <Badge className="bg-gradient-to-r from-blue-500 to-indigo-600 text-white border-0 shadow-xl text-xs py-0.5 px-2">
-                          <Sparkles className="w-2.5 h-2.5 ltr:mr-1 rtl:ml-1" />
-                          {locale === 'ar' ? 'ذكاء اصطناعي' : 'AI Powered'}
-                        </Badge>
-                      </div>
-                    )}
-                    
-                    {/* Icon */}
-                    <div className="flex justify-center pt-3">
-                      <div className={`w-14 h-14 rounded-xl bg-gradient-to-br ${item.highlight ? 'from-blue-500 to-indigo-600' : item.color} flex items-center justify-center shadow-lg`}>
-                        <item.icon className="w-7 h-7 text-white" />
-                      </div>
-                    </div>
-                    
-                    {/* Content */}
-                    <div className="space-y-1">
-                      <h3 className={`text-base font-bold ${item.highlight ? 'text-slate-900' : 'text-white'}`}>
-                        {item.title}
-                      </h3>
-                      <p className={`text-xs ${item.highlight ? 'text-slate-600' : 'text-white/80'}`}>
-                        {item.sub}
-                      </p>
-                    </div>
-                  </div>
-                </motion.div>
-              ))}
-            </div>
-
-            {/* CTA */}
-            <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.6, duration: 0.5 }}
-              className="flex flex-col sm:flex-row gap-4 justify-center"
+            <motion.h1
+              {...fadeUp}
+              transition={{ ...fadeUp.transition, delay: 0.05 }}
+              className="text-balance text-3xl font-bold leading-[1.12] tracking-tight md:text-5xl lg:text-[3.25rem]"
             >
-              <Button size="lg" className="h-12 px-8 bg-white text-blue-600 hover:bg-gray-50 font-bold rounded-lg shadow-2xl hover:scale-105 transition-transform" asChild>
+              {t.home.hero.title}
+            </motion.h1>
+
+            <motion.p
+              {...fadeUp}
+              transition={{ ...fadeUp.transition, delay: 0.1 }}
+              className="mx-auto mt-5 max-w-2xl text-base leading-relaxed text-primary-foreground/80 md:text-lg"
+            >
+              {t.home.hero.description}
+            </motion.p>
+
+            <motion.div
+              {...fadeUp}
+              transition={{ ...fadeUp.transition, delay: 0.15 }}
+              className="mt-8 flex flex-col justify-center gap-3 sm:flex-row"
+            >
+              <Button
+                size="xl"
+                asChild
+                className="bg-white text-primary shadow-lg hover:bg-white/90"
+              >
                 <Link href="/projects/new">
-                  <FileText className="w-5 h-5 ltr:mr-2 rtl:ml-2" />
+                  <FileText className="h-5 w-5" />
                   {t.home.hero.createProjectBtn}
                 </Link>
               </Button>
-              <Button size="lg" variant="outline" className="h-12 px-8 bg-white/10 hover:bg-white/20 border-white/30 text-white font-bold rounded-lg shadow-xl hover:scale-105 transition-transform" asChild>
+              <Button
+                size="xl"
+                variant="outline"
+                asChild
+                className="border-white/25 bg-white/5 text-white hover:bg-white/10 hover:text-white"
+              >
                 <Link href="/items">
-                  <Package className="w-5 h-5 ltr:mr-2 rtl:ml-2" />
+                  <Package className="h-5 w-5" />
                   {t.home.hero.browseItemsBtn}
                 </Link>
               </Button>
+            </motion.div>
+
+            {/* slim process strip */}
+            <motion.div
+              {...fadeUp}
+              transition={{ ...fadeUp.transition, delay: 0.2 }}
+              className="mx-auto mt-12 flex max-w-2xl flex-col items-stretch gap-2 sm:flex-row sm:items-center"
+            >
+              {heroSteps.map((step, i) => (
+                <div key={i} className="flex flex-1 items-center gap-2">
+                  <div className="flex flex-1 items-center gap-3 rounded-lg border border-white/10 bg-white/5 px-4 py-3 text-start backdrop-blur-sm">
+                    <span className="grid h-7 w-7 shrink-0 place-items-center rounded-md bg-white text-xs font-bold text-primary">
+                      {i + 1}
+                    </span>
+                    <span className="text-sm font-medium leading-tight text-primary-foreground/90">
+                      {step.title}
+                    </span>
+                  </div>
+                  {i < heroSteps.length - 1 && (
+                    <ChevronRight className="hidden h-4 w-4 shrink-0 text-white/30 sm:block rtl:rotate-180" />
+                  )}
+                </div>
+              ))}
             </motion.div>
           </div>
         </div>
       </section>
 
-      {/* Categories Section - Show only 6 */}
-      <section className="py-16 bg-gradient-to-b from-slate-50/50 to-white/50 dark:from-slate-900/50 dark:to-slate-950/50">
+      {/* ============================ TRUST / STATS STRIP ============================ */}
+      <section className="border-b border-border bg-surface">
+        <div className="container mx-auto grid grid-cols-3 divide-x divide-border px-4 sm:px-6 lg:px-8 rtl:divide-x-reverse">
+          {stats.map((stat) => {
+            const Icon = stat.icon;
+            return (
+              <div
+                key={stat.label}
+                className="flex items-center justify-center gap-3 py-6 md:gap-4"
+              >
+                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-accent text-accent-foreground">
+                  <Icon className="h-5 w-5" />
+                </span>
+                <div className="text-start">
+                  <div className="text-xl font-bold tracking-tight text-foreground md:text-2xl">
+                    {stat.value}
+                  </div>
+                  <div className="text-xs text-muted-foreground md:text-sm">
+                    {stat.label}
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* ============================ CATEGORIES ============================ */}
+      <section className="py-16 md:py-20">
         <div className="container mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center max-w-3xl mx-auto mb-10">
-            <Badge variant="outline" className="mb-4 text-sm px-4 py-1.5">
-              <Package className="h-4 w-4 ltr:mr-2 rtl:ml-2" />
+          <div className="mx-auto mb-10 max-w-2xl text-center">
+            <Badge variant="outline" className="mb-3">
               {t.home.categories.badge}
             </Badge>
-            <h2 className="text-3xl md:text-4xl font-bold tracking-tight mb-4">{t.home.categories.title}</h2>
-            <p className="text-lg text-muted-foreground leading-relaxed">
+            <h2 className="text-2xl font-semibold tracking-tight md:text-3xl">
+              {t.home.categories.title}
+            </h2>
+            <p className="mt-2 leading-relaxed text-muted-foreground">
               {t.home.categories.description}
             </p>
           </div>
 
           {loadingCategories ? (
-            <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
               {[1, 2, 3, 4, 5, 6].map((i) => (
                 <Card key={i} className="overflow-hidden">
-                  <div className="h-48 bg-muted animate-pulse" />
+                  <div className="skeleton h-44 w-full" />
                   <CardContent className="p-5">
-                    <div className="h-6 bg-muted animate-pulse rounded w-3/4 mb-2" />
-                    <div className="h-4 bg-muted animate-pulse rounded w-1/2" />
+                    <div className="skeleton mb-2 h-5 w-3/4 rounded" />
+                    <div className="skeleton h-4 w-1/2 rounded" />
                   </CardContent>
                 </Card>
               ))}
             </div>
+          ) : categoriesError ? (
+            <div className="mx-auto max-w-md rounded-xl border border-border bg-destructive-soft p-8 text-center">
+              <p className="font-medium text-destructive">
+                {locale === "ar"
+                  ? "تعذر تحميل الفئات"
+                  : "Couldn't load categories"}
+              </p>
+              <Button
+                variant="outline"
+                size="sm"
+                className="mt-4"
+                onClick={loadCategories}
+              >
+                {locale === "ar" ? "إعادة المحاولة" : "Retry"}
+              </Button>
+            </div>
+          ) : categories.length === 0 ? (
+            <div className="mx-auto max-w-md rounded-xl border border-border bg-card p-10 text-center text-muted-foreground shadow-sm">
+              {locale === "ar" ? "لا توجد فئات بعد" : "No categories yet"}
+            </div>
           ) : (
-            <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
               {categories.slice(0, 6).map((category, index) => (
                 <motion.div
                   key={category.id}
-                  initial={{ opacity: 0, y: 20 }}
+                  initial={{ opacity: 0, y: 12 }}
                   whileInView={{ opacity: 1, y: 0 }}
-                  transition={{ delay: index * 0.05 }}
+                  transition={{ delay: Math.min(index * 0.04, 0.2), duration: 0.4, ease: "easeOut" }}
                   viewport={{ once: true }}
                 >
-                  <Link href={`/items?category=${category.id}`}>
-                    <Card className="group overflow-hidden hover:shadow-xl transition-all duration-300 hover:-translate-y-1 border-2 border-transparent hover:border-primary/20 h-full">
-                      {/* Category Image */}
-                      <div className="relative h-48 overflow-hidden bg-gradient-to-br from-primary/10 to-primary/5">
+                  <Link href={`/items?category=${category.id}`} className="block h-full">
+                    <Card className="hover-lift group h-full overflow-hidden">
+                      <div className="relative h-44 overflow-hidden bg-surface">
                         {category.image ? (
                           <img
                             src={category.image}
-                            alt={locale === 'ar' ? (category.nameAr || category.name) : category.name}
-                            className="h-full w-full object-cover group-hover:scale-110 transition-transform duration-500"
+                            alt={locale === "ar" ? category.nameAr || category.name : category.name}
+                            className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.04]"
                           />
                         ) : (
-                          <div className="h-full w-full flex items-center justify-center text-6xl">
-                            📦
+                          <div className="grid h-full w-full place-items-center bg-accent">
+                            <Package className="h-10 w-10 text-accent-foreground/60" />
                           </div>
                         )}
-                        <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-black/20 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
-                        
-                        {/* Floating Badge */}
-                        <div className="absolute top-3 ltr:right-3 rtl:left-3">
-                          <Badge className="bg-white/90 text-slate-900 backdrop-blur-sm shadow-lg text-xs">
+                        <div className="absolute top-3 end-3">
+                          <Badge variant="secondary" className="bg-card/90 backdrop-blur-sm shadow-xs">
                             {category._count?.items || 0} {t.common.items}
                           </Badge>
                         </div>
                       </div>
-                      
-                      {/* Category Info */}
+
                       <CardContent className="p-5">
-                        <div className="flex items-center justify-between">
-                          <div className="flex-1">
-                            <h3 className="text-lg font-bold group-hover:text-primary transition-colors line-clamp-1">
-                              {locale === 'ar' ? (category.nameAr || category.name) : category.name}
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="min-w-0 flex-1">
+                            <h3 className="line-clamp-1 text-base font-semibold tracking-tight transition-colors group-hover:text-primary">
+                              {locale === "ar" ? category.nameAr || category.name : category.name}
                             </h3>
                             {(category.description || category.descriptionAr) && (
-                              <p className="text-sm text-muted-foreground mt-1 line-clamp-2">
-                                {locale === 'ar' ? (category.descriptionAr || category.description) : category.description}
+                              <p className="mt-1 line-clamp-1 text-sm text-muted-foreground">
+                                {locale === "ar"
+                                  ? category.descriptionAr || category.description
+                                  : category.description}
                               </p>
                             )}
                           </div>
-                          <ChevronRight className="h-5 w-5 text-muted-foreground group-hover:text-primary group-hover:translate-x-1 transition-all ltr:group-hover:translate-x-1 rtl:group-hover:-translate-x-1 flex-shrink-0 ltr:ml-2 rtl:mr-2" />
+                          <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground transition-colors group-hover:text-primary rtl:rotate-180" />
                         </div>
                       </CardContent>
                     </Card>
@@ -352,12 +330,12 @@ export function HomeContent({
             </div>
           )}
 
-          {categories.length > 6 && (
-            <div className="text-center pt-6">
-              <Button size="lg" variant="outline" className="rounded-lg h-11 px-7" asChild>
+          {!loadingCategories && !categoriesError && categories.length > 6 && (
+            <div className="pt-8 text-center">
+              <Button size="lg" variant="outline" asChild>
                 <Link href="/categories">
                   {t.common.viewAll}
-                  <ArrowRight className="h-4 w-4 ltr:ml-2 rtl:mr-2" />
+                  <ArrowRight className="h-4 w-4 rtl:rotate-180" />
                 </Link>
               </Button>
             </div>
@@ -365,325 +343,335 @@ export function HomeContent({
         </div>
       </section>
 
-      {/* Cabin Configurator Section - Full Width */}
-      <section className="relative py-20 bg-gradient-to-br from-orange-50/80 via-orange-100/60 to-orange-50/80 dark:from-orange-950/30 dark:via-orange-900/20 dark:to-orange-950/30">
-        <div className="relative z-10 container mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="grid lg:grid-cols-2 gap-10 items-center">
-            <motion.div
-              initial={{ opacity: 0, x: -20 }}
-              whileInView={{ opacity: 1, x: 0 }}
-              viewport={{ once: true }}
-              transition={{ duration: 0.6 }}
-              className="space-y-6"
-            >
-              <div className="space-y-4">
-                <Badge className="bg-orange-50 text-orange-700 dark:bg-orange-900/20 dark:text-orange-300 border-0">
-                  {locale === 'ar' ? 'تصميم مخصص' : 'Custom Design'}
-                </Badge>
-                <h2 className="text-3xl lg:text-4xl font-bold tracking-tight">
-                  {locale === 'ar' ? 'صمم كابينة المصعد الخاصة بك' : 'Design Your Elevator Cabin'}
-                </h2>
-                <p className="text-lg text-muted-foreground leading-relaxed">
-                  {locale === 'ar' 
-                    ? 'اختر المواد، الألوان، الإضاءة والتشطيبات لكابينة المصعد. احصل على تصور ثلاثي الأبعاد فوري وعروض أسعار من الموردين.'
-                    : 'Choose materials, colors, lighting and finishes for your elevator cabin. Get instant 3D visualization and quotes from suppliers.'}
-                </p>
-              </div>
-              
-              <div className="space-y-3">
+      {/* ============================ CABIN CONFIGURATOR TEASER ============================ */}
+      <section className="border-y border-border bg-surface py-16 md:py-20">
+        <div className="container mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="grid items-center gap-10 lg:grid-cols-2">
+            <motion.div {...fadeUp} className="space-y-6">
+              <Badge variant="outline">
+                {locale === "ar" ? "تصميم مخصص" : "Custom Design"}
+              </Badge>
+              <h2 className="text-2xl font-semibold tracking-tight lg:text-3xl">
+                {locale === "ar"
+                  ? "صمم كابينة المصعد الخاصة بك"
+                  : "Design Your Elevator Cabin"}
+              </h2>
+              <p className="leading-relaxed text-muted-foreground">
+                {locale === "ar"
+                  ? "اختر المواد، الألوان، الإضاءة والتشطيبات لكابينة المصعد. احصل على تصور فوري وعروض أسعار من الموردين."
+                  : "Choose materials, colors, lighting and finishes for your elevator cabin. Get an instant visualization and quotes from suppliers."}
+              </p>
+
+              <div className="grid gap-2.5 sm:grid-cols-2">
                 {[
-                  { text: locale === 'ar' ? 'اختر خامات الجدران والأرضيات' : 'Select wall and floor materials', icon: CheckCircle2 },
-                  { text: locale === 'ar' ? 'حدد نظام الإضاءة LED' : 'Choose LED lighting system', icon: CheckCircle2 },
-                  { text: locale === 'ar' ? 'اختر تصميم الأبواب' : 'Select door design', icon: CheckCircle2 },
-                  { text: locale === 'ar' ? 'احصل على عروض أسعار فورية' : 'Get instant quotes', icon: CheckCircle2 },
-                ].map((feat, i) => (
-                  <motion.div
+                  locale === "ar" ? "اختر خامات الجدران والأرضيات" : "Select wall and floor materials",
+                  locale === "ar" ? "حدد نظام الإضاءة LED" : "Choose LED lighting system",
+                  locale === "ar" ? "اختر تصميم الأبواب" : "Select door design",
+                  locale === "ar" ? "احصل على عروض أسعار فورية" : "Get instant quotes",
+                ].map((text, i) => (
+                  <div
                     key={i}
-                    initial={{ opacity: 0, x: -20 }}
-                    whileInView={{ opacity: 1, x: 0 }}
-                    viewport={{ once: true }}
-                    transition={{ delay: i * 0.1 }}
-                    className="flex items-center gap-3 p-3 rounded-lg bg-orange-50 dark:bg-orange-900/10 border border-orange-200 dark:border-orange-800"
+                    className="flex items-center gap-2.5 rounded-lg border border-border bg-card px-3.5 py-3"
                   >
-                    <div className="w-7 h-7 rounded-lg bg-orange-500 flex items-center justify-center flex-shrink-0">
-                      <feat.icon className="w-4 h-4 text-white" />
-                    </div>
-                    <span className="font-medium text-sm">{feat.text}</span>
-                  </motion.div>
+                    <CheckCircle2 className="h-4 w-4 shrink-0 text-primary" />
+                    <span className="text-sm font-medium text-foreground">{text}</span>
+                  </div>
                 ))}
               </div>
-              
-              <Button size="lg" className="h-11 px-7 rounded-lg" asChild>
+
+              <Button size="lg" asChild>
                 <Link href="/projects/new">
-                  {locale === 'ar' ? 'ابدأ التصميم' : 'Start Designing'}
-                  <ArrowRight className="w-4 h-4 ltr:ml-2 rtl:mr-2 rtl:rotate-180" />
+                  {locale === "ar" ? "ابدأ التصميم" : "Start Designing"}
+                  <ArrowRight className="h-4 w-4 rtl:rotate-180" />
                 </Link>
               </Button>
             </motion.div>
 
-            {/* Visual: Configuration UI */}
-            <div className="w-full">
-              <motion.div
-                initial={{ opacity: 0, scale: 0.95 }}
-                whileInView={{ opacity: 1, scale: 1 }}
-                viewport={{ once: true }}
-                transition={{ duration: 0.6 }}
-                className="relative w-full max-w-lg mx-auto lg:ml-auto lg:mr-0"
-              >
-                {/* Decorative Background */}
-                <div className="absolute -inset-4 bg-orange-100/50 dark:bg-orange-900/20 rounded-3xl blur-2xl" />
-                
-                <div className="relative rounded-2xl bg-white dark:bg-slate-900 backdrop-blur-xl border border-slate-200 dark:border-slate-700 shadow-2xl overflow-hidden">
-                  {/* Header */}
-                  <div className="flex items-center justify-between bg-orange-500 px-5 py-3">
-                    <div className="flex items-center gap-3">
-                      <div className="w-9 h-9 rounded-lg bg-white/20 flex items-center justify-center">
-                        <Settings className="w-5 h-5 text-white" />
-                      </div>
-                      <span className="font-bold text-white text-sm">
-                        {locale === 'ar' ? 'مصمم الكابينة' : 'Cabin Configurator'}
-                      </span>
+            {/* configurator preview — single accent */}
+            <motion.div
+              {...fadeUp}
+              transition={{ ...fadeUp.transition, delay: 0.1 }}
+              className="w-full"
+            >
+              <div className="mx-auto w-full max-w-lg overflow-hidden rounded-xl border border-border bg-card shadow-md lg:ms-auto lg:me-0">
+                <div className="flex items-center justify-between border-b border-border bg-primary px-5 py-3">
+                  <div className="flex items-center gap-3">
+                    <span className="grid h-9 w-9 place-items-center rounded-lg bg-white/15">
+                      <Settings className="h-5 w-5 text-primary-foreground" />
+                    </span>
+                    <span className="text-sm font-semibold text-primary-foreground">
+                      {locale === "ar" ? "مصمم الكابينة" : "Cabin Configurator"}
+                    </span>
+                  </div>
+                  <Badge variant="outline" className="border-white/30 text-primary-foreground">
+                    {locale === "ar" ? "خطوة 2 من 4" : "Step 2 of 4"}
+                  </Badge>
+                </div>
+
+                <div className="space-y-4 p-5">
+                  {/* wall material */}
+                  <div className="space-y-2">
+                    <label className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                      <span className="h-3 w-1 rounded-full bg-primary" />
+                      {locale === "ar" ? "خامة الجدران" : "Wall Material"}
+                    </label>
+                    <div className="grid grid-cols-3 gap-2">
+                      {[
+                        { tone: "bg-muted", selected: true },
+                        { tone: "bg-secondary", selected: false },
+                        { tone: "bg-accent", selected: false },
+                      ].map((mat, idx) => (
+                        <div
+                          key={idx}
+                          className={`relative h-12 rounded-lg ${mat.tone} ${
+                            mat.selected
+                              ? "ring-2 ring-primary ring-offset-2 ring-offset-card"
+                              : "opacity-70"
+                          }`}
+                        >
+                          {mat.selected && (
+                            <span className="absolute -top-1 grid h-5 w-5 place-items-center rounded-full bg-primary text-primary-foreground shadow-sm end-[-0.25rem]">
+                              <Check className="h-3 w-3" />
+                            </span>
+                          )}
+                        </div>
+                      ))}
                     </div>
-                    <Badge className="bg-white/20 text-white border-white/30 text-xs">
-                      {locale === 'ar' ? 'خطوة 2 من 4' : 'Step 2 of 4'}
-                    </Badge>
                   </div>
 
-                  <div className="p-5">
-                    <div className="space-y-4">
-                      {/* Material Selection */}
-                      <div className="space-y-2">
-                        <label className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider flex items-center gap-2">
-                          <div className="w-1 h-3 bg-orange-500 rounded-full" />
-                          {locale === 'ar' ? 'خامة الجدران' : 'Wall Material'}
-                        </label>
-                        <div className="grid grid-cols-3 gap-2">
-                          {[
-                            { gradient: 'bg-slate-300', selected: true },
-                            { gradient: 'bg-amber-800' },
-                            { gradient: 'bg-yellow-200' },
-                          ].map((mat, idx) => (
-                            <div
-                              key={idx}
-                              className={`group h-12 rounded-lg ${mat.gradient} cursor-pointer relative transition-all hover:scale-105 ${
-                                mat.selected ? 'ring-2 ring-orange-500 ring-offset-2 shadow-lg' : 'opacity-60 hover:opacity-100'
-                              }`}
-                            >
-                              {mat.selected && (
-                                <div className="absolute -top-1 -right-1 bg-orange-500 text-white rounded-full p-0.5 shadow-lg">
-                                  <Check className="w-3 h-3" />
-                                </div>
-                              )}
-                            </div>
-                          ))}
+                  {/* flooring */}
+                  <div className="space-y-2">
+                    <label className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                      <span className="h-3 w-1 rounded-full bg-primary" />
+                      {locale === "ar" ? "الأرضية" : "Flooring"}
+                    </label>
+                    <div className="space-y-2">
+                      {[
+                        { name: locale === "ar" ? "جرانيت" : "Granite", selected: false },
+                        { name: "PVC", selected: true },
+                      ].map((floor, idx) => (
+                        <div
+                          key={idx}
+                          className={`flex items-center justify-between rounded-lg border px-3 py-2.5 ${
+                            floor.selected
+                              ? "border-primary bg-accent"
+                              : "border-border bg-surface"
+                          }`}
+                        >
+                          <span
+                            className={`text-sm font-medium ${
+                              floor.selected ? "text-accent-foreground" : "text-muted-foreground"
+                            }`}
+                          >
+                            {floor.name}
+                          </span>
+                          <span
+                            className={`grid h-5 w-5 place-items-center rounded-full border-2 ${
+                              floor.selected ? "border-primary bg-primary" : "border-border-strong"
+                            }`}
+                          >
+                            {floor.selected && <Check className="h-3 w-3 text-primary-foreground" />}
+                          </span>
                         </div>
-                      </div>
+                      ))}
+                    </div>
+                  </div>
 
-                      {/* Flooring */}
-                      <div className="space-y-2">
-                        <label className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider flex items-center gap-2">
-                          <div className="w-1 h-3 bg-orange-500 rounded-full" />
-                          {locale === 'ar' ? 'الأرضية' : 'Flooring'}
-                        </label>
-                        <div className="space-y-2">
-                          {[
-                            { name: locale === 'ar' ? 'جرانيت' : 'Granite', selected: false },
-                            { name: locale === 'ar' ? 'PVC' : 'PVC', selected: true },
-                          ].map((floor, idx) => (
-                            <div
-                              key={idx}
-                              className={`flex items-center justify-between p-2.5 rounded-lg cursor-pointer transition-all ${
-                                floor.selected
-                                  ? 'bg-orange-50 dark:bg-orange-900/20 border-2 border-orange-500 shadow-md'
-                                  : 'bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:border-orange-300'
-                              }`}
-                            >
-                              <span className={`text-sm font-medium ${floor.selected ? 'text-orange-700 dark:text-orange-300' : 'text-slate-600 dark:text-slate-400'}`}>
-                                {floor.name}
-                              </span>
-                              <div className={`w-5 h-5 rounded-full border-2 ${floor.selected ? 'border-orange-500 bg-orange-500' : 'border-slate-300'} flex items-center justify-center`}>
-                                {floor.selected && <Check className="w-3 h-3 text-white" />}
-                              </div>
-                            </div>
-                          ))}
+                  {/* lighting */}
+                  <div className="space-y-2">
+                    <label className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                      <span className="h-3 w-1 rounded-full bg-primary" />
+                      {locale === "ar" ? "الإضاءة" : "Lighting"}
+                    </label>
+                    <div className="flex gap-2">
+                      {["Warm", "Cool", "RGB"].map((light, idx) => (
+                        <div
+                          key={idx}
+                          className={`flex-1 rounded-lg px-2 py-2 text-center text-xs font-medium ${
+                            idx === 1
+                              ? "bg-primary text-primary-foreground"
+                              : "bg-secondary text-secondary-foreground"
+                          }`}
+                        >
+                          {light}
                         </div>
-                      </div>
-
-                      {/* Lighting */}
-                      <div className="space-y-2">
-                        <label className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider flex items-center gap-2">
-                          <div className="w-1 h-3 bg-orange-500 rounded-full" />
-                          {locale === 'ar' ? 'الإضاءة' : 'Lighting'}
-                        </label>
-                        <div className="flex gap-2">
-                          {['Warm', 'Cool', 'RGB'].map((light, idx) => (
-                            <div
-                              key={idx}
-                              className={`flex-1 p-2 rounded-lg text-center text-xs font-medium cursor-pointer transition-all ${
-                                idx === 1
-                                  ? 'bg-orange-500 text-white shadow-md'
-                                  : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-200'
-                              }`}
-                            >
-                              {light}
-                            </div>
-                          ))}
-                        </div>
-                      </div>
+                      ))}
                     </div>
                   </div>
                 </div>
-              </motion.div>
-            </div>
+              </div>
+            </motion.div>
           </div>
         </div>
       </section>
 
-      {/* Most Requested Products - Show Only 6 */}
+      {/* ============================ MOST REQUESTED PRODUCTS ============================ */}
       {featuredItems.length > 0 && (
-        <section className="py-16 bg-gradient-to-b from-white/50 to-slate-50/50 dark:from-slate-950/50 dark:to-slate-900/50">
+        <section className="py-16 md:py-20">
           <div className="container mx-auto px-4 sm:px-6 lg:px-8">
-            <div className="text-center max-w-3xl mx-auto mb-8">
-              <Badge variant="outline" className="mb-4 text-sm px-4 py-1.5">
-                <TrendingUp className="h-4 w-4 ltr:mr-2 rtl:ml-2" />
+            <div className="mx-auto mb-8 max-w-2xl text-center">
+              <Badge variant="outline" className="mb-3">
                 {t.home.featured.badge}
               </Badge>
-              <h2 className="text-3xl md:text-4xl font-bold tracking-tight mb-4">{t.home.featured.title}</h2>
-              <p className="text-lg text-muted-foreground leading-relaxed">
+              <h2 className="text-2xl font-semibold tracking-tight md:text-3xl">
+                {t.home.featured.title}
+              </h2>
+              <p className="mt-2 leading-relaxed text-muted-foreground">
                 {t.home.featured.description}
               </p>
             </div>
-            <ProductGrid items={featuredItems.slice(0, 6)} />
-            {featuredItems.length > 6 && (
-              <div className="text-center pt-6">
-                <Button size="lg" variant="outline" className="rounded-lg h-11 px-7" asChild>
-                  <Link href="/items?featured=true">
-                    {t.common.viewAll}
-                    <ArrowRight className="h-4 w-4 ltr:ml-2 rtl:mr-2" />
-                  </Link>
-                </Button>
-              </div>
-            )}
+            <ProductGrid items={featuredItems.slice(0, 8)} />
+            <div className="pt-8 text-center">
+              <Button size="lg" variant="outline" asChild>
+                <Link href="/items?featured=true">
+                  {t.common.viewAll}
+                  <ArrowRight className="h-4 w-4 rtl:rotate-180" />
+                </Link>
+              </Button>
+            </div>
           </div>
         </section>
       )}
 
-      {/* Trusted Suppliers - Logos Only, 6 per row */}
+      {/* ============================ TRUSTED SUPPLIERS ============================ */}
       {featuredTraders.length > 0 && (
-        <section className="py-16 bg-gradient-to-b from-slate-50/50 to-white/50 dark:from-slate-900/50 dark:to-slate-950/50">
+        <section className="border-y border-border bg-surface py-16 md:py-20">
           <div className="container mx-auto px-4 sm:px-6 lg:px-8">
-            <div className="text-center max-w-3xl mx-auto mb-8">
-              <Badge variant="outline" className="mb-4 text-sm px-4 py-1.5">
-                <Shield className="h-4 w-4 ltr:mr-2 rtl:ml-2" />
+            <div className="mx-auto mb-10 max-w-2xl text-center">
+              <Badge variant="outline" className="mb-3">
                 {t.home.suppliers.badge}
               </Badge>
-              <h2 className="text-3xl md:text-4xl font-bold tracking-tight mb-4">{t.home.suppliers.title}</h2>
-              <p className="text-lg text-muted-foreground leading-relaxed">
+              <h2 className="text-2xl font-semibold tracking-tight md:text-3xl">
+                {t.home.suppliers.title}
+              </h2>
+              <p className="mt-2 leading-relaxed text-muted-foreground">
                 {t.home.suppliers.description}
               </p>
             </div>
-            
-            {/* Centered grid that adapts to number of traders */}
-            <div className={`flex justify-center items-center ${featuredTraders.length <= 3 ? 'max-w-2xl mx-auto' : ''}`}>
-              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-8 w-full">
-                {featuredTraders.slice(0, 6).map((trader, index) => (
-                  <motion.div
-                    key={trader.id}
-                    initial={{ opacity: 0, scale: 0.9 }}
-                    whileInView={{ opacity: 1, scale: 1 }}
-                    transition={{ delay: index * 0.05 }}
-                    viewport={{ once: true }}
-                    className="flex justify-center"
-                  >
-                    <div className="block w-full group">
-                      <div className="relative overflow-hidden transition-all duration-300 rounded-xl p-8 h-36 flex items-center justify-center hover:scale-105">
-                        {/* Subtle hover background */}
-                        <div className="absolute inset-0 bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-800/50 dark:to-slate-900/50 opacity-0 group-hover:opacity-100 transition-opacity duration-300 rounded-xl" />
-                        
-                        {trader.logo ? (
-                          <img
-                            src={trader.logo}
-                            alt={trader.companyName}
-                            className="relative z-10 max-w-full max-h-full object-contain transition-all duration-300 filter grayscale opacity-70 group-hover:grayscale-0 group-hover:opacity-100 group-hover:scale-110"
-                          />
-                        ) : (
-                          <div className="relative z-10 flex items-center justify-center">
-                            <div className="w-20 h-20 rounded-2xl bg-gradient-to-br from-primary/10 to-primary/5 flex items-center justify-center ring-1 ring-primary/10 group-hover:ring-primary/30 transition-all group-hover:scale-110 group-hover:shadow-lg">
-                              <span className="text-3xl font-bold text-primary/70 group-hover:text-primary transition-colors">
-                                {trader.companyName.charAt(0)}
-                              </span>
-                            </div>
-                          </div>
-                        )}
-                        
-                        {/* Rating badge - only show if rating exists and is greater than 0 */}
-                        {trader.rating != null && trader.rating > 0 && (
-                          <div className="absolute top-2 ltr:right-2 rtl:left-2 z-20 opacity-0 group-hover:opacity-100 transition-all duration-300 transform translate-y-1 group-hover:translate-y-0">
-                            <Badge className="bg-gradient-to-r from-yellow-400 to-yellow-500 text-white border-0 text-xs px-2.5 py-1 shadow-lg">
-                              <Star className="w-3 h-3 ltr:mr-1 rtl:ml-1 fill-current" />
-                              {trader.rating.toFixed(1)}
-                            </Badge>
-                          </div>
-                        )}
-                      </div>
+
+            <div className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-border bg-border sm:grid-cols-3 lg:grid-cols-6">
+              {featuredTraders.slice(0, 6).map((trader, index) => (
+                <motion.div
+                  key={trader.id}
+                  initial={{ opacity: 0 }}
+                  whileInView={{ opacity: 1 }}
+                  transition={{ delay: Math.min(index * 0.04, 0.2), duration: 0.4 }}
+                  viewport={{ once: true }}
+                  className="group relative flex h-32 items-center justify-center bg-card p-6"
+                >
+                  {trader.logo ? (
+                    <img
+                      src={trader.logo}
+                      alt={trader.companyName}
+                      className="max-h-full max-w-full object-contain opacity-65 grayscale transition-all duration-300 group-hover:opacity-100 group-hover:grayscale-0"
+                    />
+                  ) : (
+                    <div className="grid h-16 w-16 place-items-center rounded-lg bg-accent transition-colors">
+                      <span className="text-2xl font-bold text-accent-foreground">
+                        {trader.companyName.charAt(0)}
+                      </span>
                     </div>
-                  </motion.div>
-                ))}
-              </div>
+                  )}
+
+                  {trader.rating != null && trader.rating > 0 && (
+                    <div className="absolute top-2 opacity-0 transition-opacity duration-300 group-hover:opacity-100 end-2">
+                      <Badge variant="warning" className="shadow-xs">
+                        <Star className="h-3 w-3 fill-current" />
+                        {trader.rating.toFixed(1)}
+                      </Badge>
+                    </div>
+                  )}
+                </motion.div>
+              ))}
             </div>
           </div>
         </section>
       )}
 
-      {/* Why Choose Us - Full Width with Customized Colors */}
-      <section className="relative overflow-hidden py-20 md:py-24 bg-gradient-to-br from-indigo-500/80 via-purple-500/70 to-pink-500/80 dark:from-indigo-600/40 dark:via-purple-600/30 dark:to-pink-600/40">
-        {/* Pattern overlay */}
-        <div className="absolute inset-0 bg-[linear-gradient(to_right,#ffffff0a_1px,transparent_1px),linear-gradient(to_bottom,#ffffff0a_1px,transparent_1px)] bg-[size:4rem_4rem] opacity-30" />
-        
-        <div className="relative z-10 container mx-auto px-4 sm:px-6 lg:px-8">
-            <div className="text-center max-w-3xl mx-auto mb-10">
-              <Badge className="mb-4 bg-white/20 text-white border-white/30 backdrop-blur-sm text-sm px-4 py-1.5">
-                {t.home.benefits.badge}
-              </Badge>
-              <h2 className="text-3xl md:text-4xl font-bold tracking-tight mb-4 text-white">
-                {t.home.benefits.title}
-              </h2>
-              <p className="text-lg text-white/90 leading-relaxed">
-                {t.home.benefits.description}
-              </p>
-            </div>
-
-            <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-4">
-              {benefits.map((benefit, index) => {
-                const Icon = benefit.icon;
-                return (
-                  <motion.div
-                    key={benefit.title}
-                    initial={{ opacity: 0, y: 20 }}
-                    whileInView={{ opacity: 1, y: 0 }}
-                    transition={{ delay: index * 0.1 }}
-                    viewport={{ once: true }}
-                  >
-                    <Card className="h-full bg-white/95 dark:bg-slate-900/95 backdrop-blur-sm hover:shadow-xl transition-all duration-300 hover:-translate-y-1 group border-0">
-                      <CardContent className="p-6">
-                        <div className="inline-flex items-center justify-center w-14 h-14 rounded-xl bg-gradient-to-br from-indigo-500 to-purple-600 mb-4 group-hover:scale-110 transition-transform shadow-lg">
-                          <Icon className="h-7 w-7 text-white" />
-                        </div>
-                        <h3 className="text-lg font-semibold mb-2 group-hover:text-indigo-600 transition-colors">{benefit.title}</h3>
-                        <p className="text-sm text-muted-foreground leading-relaxed">
-                          {benefit.description}
-                        </p>
-                      </CardContent>
-                    </Card>
-                  </motion.div>
-                );
-              })}
-            </div>
+      {/* ============================ WHY MONTRA ============================ */}
+      <section className="py-16 md:py-20">
+        <div className="container mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="mx-auto mb-10 max-w-2xl text-center">
+            <Badge variant="outline" className="mb-3">
+              {t.home.benefits.badge}
+            </Badge>
+            <h2 className="text-2xl font-semibold tracking-tight md:text-3xl">
+              {t.home.benefits.title}
+            </h2>
+            <p className="mt-2 leading-relaxed text-muted-foreground">
+              {t.home.benefits.description}
+            </p>
           </div>
+
+          <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-4">
+            {benefits.map((benefit, index) => {
+              const Icon = benefit.icon;
+              return (
+                <motion.div
+                  key={benefit.title}
+                  initial={{ opacity: 0, y: 12 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  transition={{ delay: Math.min(index * 0.04, 0.16), duration: 0.4, ease: "easeOut" }}
+                  viewport={{ once: true }}
+                >
+                  <Card className="h-full p-6">
+                    <span className="mb-4 inline-grid h-12 w-12 place-items-center rounded-lg bg-accent text-accent-foreground">
+                      <Icon className="h-6 w-6" />
+                    </span>
+                    <h3 className="mb-1.5 text-base font-semibold tracking-tight">
+                      {benefit.title}
+                    </h3>
+                    <p className="text-sm leading-relaxed text-muted-foreground">
+                      {benefit.description}
+                    </p>
+                  </Card>
+                </motion.div>
+              );
+            })}
+          </div>
+        </div>
       </section>
 
-      
-
+      {/* ============================ FINAL CTA ============================ */}
+      <section className="border-t border-border">
+        <div className="container mx-auto px-4 py-16 sm:px-6 md:py-20 lg:px-8">
+          <div className="relative overflow-hidden rounded-xl border border-primary bg-primary px-6 py-12 text-center text-primary-foreground md:px-12 md:py-16">
+            <div className="absolute inset-0 bg-engineered-grid-light opacity-50" />
+            <div className="pointer-events-none absolute -top-16 left-1/2 h-56 w-56 -translate-x-1/2 rounded-full bg-white/10 blur-3xl" />
+            <div className="relative z-10 mx-auto max-w-2xl">
+              <h2 className="text-2xl font-semibold tracking-tight md:text-3xl">
+                {t.home.cta.title}
+              </h2>
+              <p className="mx-auto mt-3 max-w-xl leading-relaxed text-primary-foreground/80">
+                {t.home.cta.description}
+              </p>
+              <div className="mt-7 flex flex-col justify-center gap-3 sm:flex-row">
+                <Button
+                  size="xl"
+                  asChild
+                  className="bg-white text-primary shadow-lg hover:bg-white/90"
+                >
+                  <Link href="/projects/new">
+                    <FileText className="h-5 w-5" />
+                    {t.home.cta.uploadBtn}
+                  </Link>
+                </Button>
+                <Button
+                  size="xl"
+                  variant="outline"
+                  asChild
+                  className="border-white/25 bg-white/5 text-white hover:bg-white/10 hover:text-white"
+                >
+                  <Link href="/items">
+                    <Package className="h-5 w-5" />
+                    {t.home.hero.browseItemsBtn}
+                  </Link>
+                </Button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
     </div>
   );
 }

@@ -138,12 +138,8 @@ export function PrintableProjectDetails({
 
   return (
     <>
-      <Button
-        onClick={handlePrint}
-        variant="outline"
-        className="no-print"
-      >
-        <Printer className="mr-2 h-4 w-4" />
+      <Button onClick={handlePrint} variant="outline" className="no-print">
+        <Printer className="size-4" />
         {t.common.print}
       </Button>
       <div ref={printRef} className="hidden print:block">

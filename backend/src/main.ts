@@ -6,6 +6,7 @@ import { existsSync } from "fs";
 import { SwaggerModule, DocumentBuilder } from "@nestjs/swagger";
 import helmet from "helmet";
 import { AppModule } from "./app.module";
+import { AllExceptionsFilter } from "./common/filters/all-exceptions.filter";
 
 // Use require for compression to handle CommonJS module
 const compression = require("compression");
@@ -114,26 +115,40 @@ async function bootstrap() {
     })
   );
 
-  // Swagger Documentation
-  const config = new DocumentBuilder()
-    .setTitle("Elevator Marketplace API")
-    .setDescription("Multi-vendor marketplace API for elevator spare parts")
-    .setVersion("1.0")
-    .addBearerAuth()
-    .addTag("auth", "Authentication endpoints")
-    .addTag("users", "User management")
-    .addTag("traders", "Trader/Vendor management")
-    .addTag("items", "Item management")
-    .addTag("listings", "Supplier listing management")
-    .addTag("categories", "Category management")
-    .addTag("orders", "Order management")
-    .addTag("reviews", "Reviews and ratings")
-    .addTag("favorites", "Wishlist/Favorites")
-    .addTag("admin", "Admin panel")
-    .build();
+  // Global exception filter: consistent error shape, no internal leakage in prod
+  app.useGlobalFilters(new AllExceptionsFilter());
 
-  const document = SwaggerModule.createDocument(app, config);
-  SwaggerModule.setup("api-docs", app, document);
+  // Swagger Documentation
+  // SECURITY: Don't expose the full API surface in production by default. Enable
+  // only outside production, or explicitly via ENABLE_SWAGGER=true (e.g. behind
+  // an authenticated staging environment).
+  const isProduction = process.env.NODE_ENV === "production";
+  const enableSwagger = process.env.ENABLE_SWAGGER === "true" || !isProduction;
+
+  if (enableSwagger) {
+    const config = new DocumentBuilder()
+      .setTitle("Elevator Marketplace API")
+      .setDescription("Multi-vendor marketplace API for elevator spare parts")
+      .setVersion("1.0")
+      .addBearerAuth()
+      .addTag("auth", "Authentication endpoints")
+      .addTag("users", "User management")
+      .addTag("traders", "Trader/Vendor management")
+      .addTag("items", "Item management")
+      .addTag("listings", "Supplier listing management")
+      .addTag("categories", "Category management")
+      .addTag("orders", "Order management")
+      .addTag("reviews", "Reviews and ratings")
+      .addTag("favorites", "Wishlist/Favorites")
+      .addTag("admin", "Admin panel")
+      .build();
+
+    const document = SwaggerModule.createDocument(app, config);
+    SwaggerModule.setup("api-docs", app, document);
+    console.log("📚 Swagger docs enabled at /api-docs");
+  } else {
+    console.log("🔒 Swagger docs disabled in production (set ENABLE_SWAGGER=true to enable)");
+  }
 
   const port = process.env.PORT || 4422;
   // Serve static uploads directory at /uploads.
@@ -165,9 +180,11 @@ async function bootstrap() {
   await app.listen(port, '0.0.0.0');
 
   console.log(`🚀 Application is running on: http://0.0.0.0:${port}`);
-  console.log(
-    `📚 Swagger docs available at: http://localhost:${port}/api-docs`
-  );
+  if (enableSwagger) {
+    console.log(
+      `📚 Swagger docs available at: http://localhost:${port}/api-docs`
+    );
+  }
 }
 
 bootstrap();

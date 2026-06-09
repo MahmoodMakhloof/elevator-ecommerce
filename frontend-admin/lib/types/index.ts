@@ -118,12 +118,14 @@ export interface OrderItem {
 
 export interface Order {
   id: string;
+  orderNumber: string;
   userId: string;
   user: User;
   status: OrderStatus;
   paymentMethod: PaymentMethod;
   paymentStatus?: string; // Added for compatibility
   shippingCost: number;
+  tax: number;
   total: number;
   shippingAddress: Address;
   billingAddress?: Address;

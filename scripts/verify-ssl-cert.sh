@@ -16,7 +16,7 @@ echo ""
 
 # Check if certificates exist
 echo -e "${YELLOW}[1/4] Checking certificate files...${NC}"
-CERT_PATH="/etc/letsencrypt/live/montralifts.com"
+CERT_PATH="/etc/letsencrypt/live/montralift.com"
 if docker exec elevator-nginx ls "$CERT_PATH" > /dev/null 2>&1; then
     echo -e "${GREEN}✓ Certificates found${NC}"
     docker exec elevator-nginx ls -lh "$CERT_PATH" | grep -E "fullchain.pem|privkey.pem"
@@ -27,14 +27,14 @@ fi
 
 echo ""
 echo -e "${YELLOW}[2/4] Checking certificate details...${NC}"
-CERT_INFO=$(docker run --rm -v elevator-ecommerce_certbot-certs:/etc/letsencrypt ubuntu:22.04 bash -c "apt-get update -qq && apt-get install -y openssl >/dev/null 2>&1 && openssl x509 -in /etc/letsencrypt/live/montralifts.com/fullchain.pem -noout -dates -subject -issuer" 2>/dev/null)
+CERT_INFO=$(docker run --rm -v elevator-ecommerce_certbot-certs:/etc/letsencrypt ubuntu:22.04 bash -c "apt-get update -qq && apt-get install -y openssl >/dev/null 2>&1 && openssl x509 -in /etc/letsencrypt/live/montralift.com/fullchain.pem -noout -dates -subject -issuer" 2>/dev/null)
 if [ $? -eq 0 ]; then
     echo -e "${GREEN}✓ Certificate valid${NC}"
     echo "$CERT_INFO" | sed 's/^/  /'
 else
     echo -e "${YELLOW}⚠ Using fallback certificate check...${NC}"
     # Fallback: Check via HTTPS
-    CERT_CHECK=$(echo | openssl s_client -connect montralifts.com:443 2>/dev/null | openssl x509 -noout -dates -subject -issuer 2>/dev/null)
+    CERT_CHECK=$(echo | openssl s_client -connect montralift.com:443 2>/dev/null | openssl x509 -noout -dates -subject -issuer 2>/dev/null)
     if [ $? -eq 0 ]; then
         echo -e "${GREEN}✓ Certificate valid (verified via HTTPS)${NC}"
         echo "$CERT_CHECK" | sed 's/^/  /'
@@ -46,7 +46,7 @@ fi
 
 echo ""
 echo -e "${YELLOW}[3/4] Testing HTTPS connectivity...${NC}"
-DOMAINS=("montralifts.com" "www.montralifts.com" "api.montralifts.com" "trader.montralifts.com" "admin.montralifts.com")
+DOMAINS=("montralift.com" "www.montralift.com" "api.montralift.com" "trader.montralift.com" "admin.montralift.com")
 for domain in "${DOMAINS[@]}"; do
     if echo | openssl s_client -connect "$domain:443" 2>/dev/null | openssl x509 -noout -dates > /dev/null 2>&1; then
         echo -e "${GREEN}✓ https://$domain${NC}"

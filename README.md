@@ -203,10 +203,10 @@ npm run test:e2e
 راجع [DEPLOYMENT.md](./DEPLOYMENT.md) للتفاصيل الكاملة.
 
 **ملاحظة:** الإنتاج يعمل على VPS مع Docker Compose. جميع النطاقات محمية بـ SSL:
-- montralifts.com
-- api.montralifts.com
-- admin.montralifts.com
-- trader.montralifts.com
+- montralift.com
+- api.montralift.com
+- admin.montralift.com
+- trader.montralift.com
 
 ## 📝 Environment Variables
 

@@ -1,0 +1,82 @@
+name: CI
+
+# Typecheck / build / test gate for every push and pull request. This runs
+# independently of deploy.yml (which builds & ships images) so broken code is
+# caught before it reaches the deploy pipeline.
+
+on:
+  push:
+    branches: [master, develop]
+  pull_request:
+
+# Cancel superseded runs on the same branch/PR to save CI minutes.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend · build + test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+
+      - name: Install dependencies
+        working-directory: backend
+        run: npm ci
+
+      - name: Generate Prisma client
+        working-directory: backend
+        run: npx prisma generate
+
+      - name: Build (compiles + typechecks)
+        working-directory: backend
+        run: npm run build
+
+      - name: Unit & integration tests
+        working-directory: backend
+        run: npm test -- --ci
+
+  frontend:
+    name: Frontend · ${{ matrix.app }} build
+    runs-on: ubuntu-latest
+    strategy:
+      # Report every app independently instead of stopping at the first failure.
+      fail-fast: false
+      matrix:
+        include:
+          - app: frontend-client
+            install: npm ci --legacy-peer-deps
+          - app: frontend-admin
+            install: npm ci --legacy-peer-deps
+          - app: frontend-trader
+            install: npm ci --legacy-peer-deps
+          - app: frontend-landing
+            # No committed lockfile yet, so fall back to a regular install.
+            install: npm install --legacy-peer-deps
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          # Hash package.json (always present) so the cache key is stable even
+          # for apps without a committed lockfile.
+          cache-dependency-path: ${{ matrix.app }}/package.json
+
+      - name: Install dependencies
+        working-directory: ${{ matrix.app }}
+        run: ${{ matrix.install }}
+
+      - name: Build (Next.js build runs the TypeScript typecheck)
+        working-directory: ${{ matrix.app }}
+        run: npm run build
+        env:
+          NEXT_TELEMETRY_DISABLED: "1"

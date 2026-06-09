@@ -18,7 +18,7 @@ const nextConfig: NextConfig = {
     ];
   },
   images: {
-    domains: ['res.cloudinary.com', 'api.montralifts.com', 'montralifts.com'],
+    domains: ['res.cloudinary.com', 'api.montralift.com', 'montralift.com'],
     remotePatterns: [
       {
         protocol: 'https',
@@ -27,12 +27,12 @@ const nextConfig: NextConfig = {
       },
       {
         protocol: 'https',
-        hostname: 'api.montralifts.com',
+        hostname: 'api.montralift.com',
         pathname: '/**',
       },
       {
         protocol: 'https',
-        hostname: 'montralifts.com',
+        hostname: 'montralift.com',
         pathname: '/**',
       },
     ],

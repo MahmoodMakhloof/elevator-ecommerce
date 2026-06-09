@@ -28,7 +28,7 @@ export const metadata: Metadata = {
     description:
       "توريد وتركيب وصيانة المصاعد بأحدث الأنظمة الإيطالية. مقرنا في شيراتون، القاهرة.",
     type: "website",
-    url: "https://montralifts.com",
+    url: "https://montralift.com",
   },
 };
 
@@ -37,10 +37,10 @@ export default async function HomePage() {
     "@context": "https://schema.org",
     "@type": "ProfessionalService", // تصنيف دقيق للخدمات الهندسية
     name: "Montra Lifts - مونترا للمصاعد",
-    image: "https://montralifts.com/logo.png",
-    url: "https://montralifts.com",
+    image: "https://montralift.com/logo.png",
+    url: "https://montralift.com",
     telephone: "+201016180477",
-    email: "info@montralifts.com",
+    email: "info@montralift.com",
     address: {
       "@type": "PostalAddress",
       streetAddress:
@@ -65,8 +65,8 @@ export default async function HomePage() {
       availableLanguage: ["Arabic", "English"],
     },
     sameAs: [
-      "https://www.facebook.com/montralifts",
-      "https://www.linkedin.com/company/montralifts",
+      "https://www.facebook.com/montralift",
+      "https://www.linkedin.com/company/montralift",
     ],
     priceRange: "$$",
   };

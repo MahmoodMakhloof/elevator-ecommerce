@@ -4,7 +4,7 @@ import axios from 'axios';
 const API_BASE_URL = 
   process.env.API_URL || 
   process.env.NEXT_PUBLIC_API_URL || 
-  'https://api.montralifts.com/api/v1';
+  'https://api.montralift.com/api/v1';
 
 export const cmsClient = axios.create({
   baseURL: API_BASE_URL,

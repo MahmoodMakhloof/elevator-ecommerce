@@ -16,10 +16,10 @@ interface MetaTagsProps {
 export function MetaTags({
   title,
   description,
-  canonical = "https://montralifts.com",
+  canonical = "https://montralift.com",
   ogImage = "/og-image.png",
   ogType = "website",
-  ogUrl = "https://montralifts.com",
+  ogUrl = "https://montralift.com",
   twitterCard = "summary_large_image",
 }: MetaTagsProps) {
   return (
@@ -32,7 +32,7 @@ export function MetaTags({
       <meta name="robots" content="index, follow" />
       <meta name="language" content="Arabic" />
       <meta name="revisit-after" content="7 days" />
-      <meta name="author" content="MontraLifts" />
+      <meta name="author" content="MontraLift" />
       <link rel="canonical" href={canonical} />
 
       {/* Open Graph / Facebook */}
@@ -51,7 +51,7 @@ export function MetaTags({
       <meta property="twitter:title" content={title} />
       <meta property="twitter:description" content={description} />
       <meta property="twitter:image" content={ogImage} />
-      <meta name="twitter:creator" content="@montralifts" />
+      <meta name="twitter:creator" content="@montralift" />
 
       {/* Additional SEO Tags */}
       <meta

@@ -148,7 +148,7 @@ This makes it safe to run in any environment (dev, test, production).
 After seeding, you can use these credentials to login:
 
 ### Admin
-- **Email:** `admin@montralifts.com`
+- **Email:** `admin@montralift.com`
 - **Password:** `Admin@123`
 
 ### Trader 1

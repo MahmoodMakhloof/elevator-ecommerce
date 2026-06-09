@@ -19,6 +19,7 @@ describe('CommissionService', () => {
     },
     commissionRecord: {
       findUnique: jest.fn(),
+      findFirst: jest.fn(),
       create: jest.fn(),
       findMany: jest.fn(),
       groupBy: jest.fn(),
@@ -126,7 +127,8 @@ describe('CommissionService', () => {
     it('should return existing record if already accrued', async () => {
       const accruedSubOrder = { ...mockSubOrder, commissionAccrued: true };
       mockPrismaService.subOrder.findUnique.mockResolvedValue(accruedSubOrder);
-      mockPrismaService.commissionRecord.findUnique.mockResolvedValue({
+      // Service looks up the already-accrued record via findFirst(by subOrderId).
+      mockPrismaService.commissionRecord.findFirst.mockResolvedValue({
         id: 'existing-commission',
         subOrderId: 'suborder-1',
         margin: 1000,

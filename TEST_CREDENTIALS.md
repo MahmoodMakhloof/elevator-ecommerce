@@ -3,7 +3,7 @@
 ## Admin Accounts
 
 ### Main Admin
-- **Email:** `admin@montralifts.com`
+- **Email:** `admin@montralift.com`
 - **Password:** `Admin@123`
 - **Role:** ADMIN
 - **Access:** Full system access

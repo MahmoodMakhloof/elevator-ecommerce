@@ -47,7 +47,7 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
   const value: I18nContextType = {
     locale,
     setLocale,
-    t: translations[locale],
+    t: translations[locale] as TranslationKeys,
     dir: locale === 'ar' ? 'rtl' : 'ltr',
   };
 

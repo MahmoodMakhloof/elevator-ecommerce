@@ -196,7 +196,7 @@ import Image from "next/image";
 
 <Image
   src="https://res.cloudinary.com/demo/image/upload/v1/logo.png"
-  alt="MontraLifts Logo"
+  alt="MontraLift Logo"
   width={200}
   height={80}
   priority
@@ -302,7 +302,7 @@ Target metrics after optimization:
 ## ⚠️ Important Notes
 
 1. **Cloudinary Integration**: Update `next.config.ts` with your Cloudinary account
-2. **Domain**: Replace `montralifts.com` with your actual domain throughout
+2. **Domain**: Replace `montralift.com` with your actual domain throughout
 3. **Contact Info**: Update contact details in structured data
 4. **Social Links**: Add your actual social media URLs
 5. **Logo**: Ensure logo file exists at `/public/logo.png`

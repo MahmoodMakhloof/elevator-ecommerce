@@ -1,5 +1,7 @@
 import { PrismaClient } from "@prisma/client";
 import * as bcrypt from "bcrypt";
+import { applyImages } from "./seed-images";
+import { seedFinancials } from "./seed-financials";
 
 const prisma = new PrismaClient();
 
@@ -14,10 +16,10 @@ async function main() {
   // Admin User (Main)
   const adminPassword = await bcrypt.hash("Admin@123", 10);
   const admin = await prisma.user.upsert({
-    where: { email: "admin@montralifts.com" },
+    where: { email: "admin@montralift.com" },
     update: { password: adminPassword, isActive: true },
     create: {
-      email: "admin@montralifts.com",
+      email: "admin@montralift.com",
       password: adminPassword,
       name: "Admin User",
       phone: "+201234567890",
@@ -1256,16 +1258,16 @@ async function main() {
   console.log("\n🏢 Creating CMS company settings...");
 
   const cmsSettings = [
-    { key: "site.title", value: "MontraLifts - Elevator Parts Marketplace" },
+    { key: "site.title", value: "MontraLift - Elevator Parts Marketplace" },
     { key: "site.description", value: "Your trusted marketplace for elevator spare parts and components" },
-    { key: "company.name", value: "MontraLifts" },
-    { key: "company.email", value: "info@montralifts.com" },
+    { key: "company.name", value: "MontraLift" },
+    { key: "company.email", value: "info@montralift.com" },
     { key: "company.phone", value: "+201016180477" },
     { key: "company.address", value: "القاهرة، مصر" },
     { key: "company.logo", value: "/logo.png" },
     { key: "social.whatsapp", value: "201016180477" },
-    { key: "social.facebook", value: "https://facebook.com/montralifts" },
-    { key: "social.linkedin", value: "https://linkedin.com/company/montralifts" },
+    { key: "social.facebook", value: "https://facebook.com/montralift" },
+    { key: "social.linkedin", value: "https://linkedin.com/company/montralift" },
   ];
 
   for (const setting of cmsSettings) {
@@ -1459,7 +1461,7 @@ async function main() {
       image: "https://images.unsplash.com/photo-1581092160562-40aa08e78837?w=800",
       order: 1,
       isActive: true,
-      seoTitle: "Elevator Installation Services | MontraLifts",
+      seoTitle: "Elevator Installation Services | MontraLift",
       seoDescription: "Professional elevator installation services for residential and commercial buildings",
       seoKeywords: "elevator installation, lift installation, elevator services",
     },
@@ -1472,7 +1474,7 @@ async function main() {
       image: "https://images.unsplash.com/photo-1581092162384-8987c1d64718?w=800",
       order: 2,
       isActive: true,
-      seoTitle: "Elevator Maintenance & Repair | MontraLifts",
+      seoTitle: "Elevator Maintenance & Repair | MontraLift",
       seoDescription: "Comprehensive maintenance and repair services for elevators",
       seoKeywords: "elevator maintenance, lift repair, elevator service",
     },
@@ -1485,7 +1487,7 @@ async function main() {
       image: "https://images.unsplash.com/photo-1581092918056-0c4c3acd3789?w=800",
       order: 3,
       isActive: true,
-      seoTitle: "Elevator Modernization Services | MontraLifts",
+      seoTitle: "Elevator Modernization Services | MontraLift",
       seoDescription: "Upgrade your existing elevators with modern technology",
       seoKeywords: "elevator modernization, lift upgrade, elevator renovation",
     },
@@ -1498,7 +1500,7 @@ async function main() {
       image: "https://images.unsplash.com/photo-1558618666-fcd25c85cd64?w=800",
       order: 4,
       isActive: true,
-      seoTitle: "Elevator Spare Parts Supply | MontraLifts",
+      seoTitle: "Elevator Spare Parts Supply | MontraLift",
       seoDescription: "Wide range of genuine elevator spare parts and components",
       seoKeywords: "elevator parts, lift components, elevator spare parts",
     },
@@ -1528,7 +1530,7 @@ async function main() {
       image: "https://images.unsplash.com/photo-1581092160562-40aa08e78837?w=800",
       order: 1,
       isActive: true,
-      seoTitle: "Passenger Elevators | MontraLifts",
+      seoTitle: "Passenger Elevators | MontraLift",
       seoDescription: "High-performance passenger elevators for residential and commercial buildings",
       seoKeywords: "passenger elevator, passenger lift, commercial elevator",
     },
@@ -1541,7 +1543,7 @@ async function main() {
       image: "https://images.unsplash.com/photo-1581092918056-0c4c3acd3789?w=800",
       order: 2,
       isActive: true,
-      seoTitle: "Freight Elevators | MontraLifts",
+      seoTitle: "Freight Elevators | MontraLift",
       seoDescription: "Heavy-duty freight elevators for industrial and commercial use",
       seoKeywords: "freight elevator, cargo lift, industrial elevator",
     },
@@ -1554,7 +1556,7 @@ async function main() {
       image: "https://images.unsplash.com/photo-1600607687644-c7171b42498b?w=800",
       order: 3,
       isActive: true,
-      seoTitle: "Home Elevators | MontraLifts",
+      seoTitle: "Home Elevators | MontraLift",
       seoDescription: "Elegant and compact home elevators for residential use",
       seoKeywords: "home elevator, residential lift, domestic elevator",
     },
@@ -1567,7 +1569,7 @@ async function main() {
       image: "https://images.unsplash.com/photo-1581092162384-8987c1d64718?w=800",
       order: 4,
       isActive: true,
-      seoTitle: "Hospital Elevators | MontraLifts",
+      seoTitle: "Hospital Elevators | MontraLift",
       seoDescription: "Specialized hospital elevators for medical facilities",
       seoKeywords: "hospital elevator, medical lift, healthcare elevator",
     },
@@ -1612,12 +1614,12 @@ Understanding emergency procedures can save lives. Always know how to use the em
       `.trim(),
       excerpt: "A comprehensive guide to elevator safety standards and regulations",
       featuredImage: "https://images.unsplash.com/photo-1581092160562-40aa08e78837?w=800",
-      author: "MontraLifts Team",
+      author: "MontraLift Team",
       tags: ["Safety", "Standards", "Maintenance"],
       published: true,
       publishedAt: new Date(),
       order: 1,
-      seoTitle: "Understanding Elevator Safety Standards | MontraLifts Blog",
+      seoTitle: "Understanding Elevator Safety Standards | MontraLift Blog",
       seoDescription: "A comprehensive guide to elevator safety standards and regulations",
       seoKeywords: "elevator safety, safety standards, elevator regulations",
     },
@@ -1643,12 +1645,12 @@ Advanced destination control systems reduce wait times and improve user experien
       `.trim(),
       excerpt: "Explore the latest technology trends in the elevator industry",
       featuredImage: "https://images.unsplash.com/photo-1581092918056-0c4c3acd3789?w=800",
-      author: "MontraLifts Team",
+      author: "MontraLift Team",
       tags: ["Technology", "Innovation", "Trends"],
       published: true,
       publishedAt: new Date(),
       order: 2,
-      seoTitle: "Modern Elevator Technology Trends | MontraLifts Blog",
+      seoTitle: "Modern Elevator Technology Trends | MontraLift Blog",
       seoDescription: "Explore the latest technology trends in the elevator industry",
       seoKeywords: "elevator technology, smart elevators, elevator innovation",
     },
@@ -1680,12 +1682,12 @@ Consider long-term maintenance costs when choosing an elevator system.
       `.trim(),
       excerpt: "A guide to help you choose the right elevator for your building",
       featuredImage: "https://images.unsplash.com/photo-1600607687644-c7171b42498b?w=800",
-      author: "MontraLifts Team",
+      author: "MontraLift Team",
       tags: ["Guide", "Selection", "Building"],
       published: true,
       publishedAt: new Date(),
       order: 3,
-      seoTitle: "Choosing the Right Elevator for Your Building | MontraLifts Blog",
+      seoTitle: "Choosing the Right Elevator for Your Building | MontraLift Blog",
       seoDescription: "A guide to help you choose the right elevator for your building",
       seoKeywords: "choose elevator, elevator selection, building elevator",
     },
@@ -1730,7 +1732,7 @@ Consider long-term maintenance costs when choosing an elevator system.
       },
       order: 1,
       isActive: true,
-      seoTitle: "Luxury Residential Complex Elevator Project | MontraLifts",
+      seoTitle: "Luxury Residential Complex Elevator Project | MontraLift",
       seoDescription: "Complete elevator installation for luxury residential complex",
       seoKeywords: "residential elevator, luxury elevator, elevator project",
     },
@@ -1755,7 +1757,7 @@ Consider long-term maintenance costs when choosing an elevator system.
       },
       order: 2,
       isActive: true,
-      seoTitle: "Commercial Tower Elevator Modernization | MontraLifts",
+      seoTitle: "Commercial Tower Elevator Modernization | MontraLift",
       seoDescription: "Modernization project for commercial tower elevators",
       seoKeywords: "commercial elevator, elevator modernization, office elevator",
     },
@@ -1779,7 +1781,7 @@ Consider long-term maintenance costs when choosing an elevator system.
       },
       order: 3,
       isActive: true,
-      seoTitle: "Hospital Elevator Installation | MontraLifts",
+      seoTitle: "Hospital Elevator Installation | MontraLift",
       seoDescription: "Specialized hospital elevator installation with advanced safety",
       seoKeywords: "hospital elevator, medical lift, healthcare elevator",
     },
@@ -2152,6 +2154,16 @@ Consider long-term maintenance costs when choosing an elevator system.
   console.log(`✅ Set pickup sections for ${pickupSectionsSet} traders`);
 
   // ============================================
+  // REAL IMAGES (categories, products, company logos/covers)
+  // ============================================
+  await applyImages(prisma);
+
+  // ============================================
+  // DEMO ORDERS / INVOICES / RETURNS / COMMISSION LEDGER
+  // ============================================
+  await seedFinancials(prisma);
+
+  // ============================================
   // SUMMARY
   // ============================================
   console.log("\n" + "=".repeat(50));
@@ -2175,7 +2187,7 @@ Consider long-term maintenance costs when choosing an elevator system.
   console.log(`   🛒 Marketplace Settings: 1`);
   console.log(`   ❓ FAQs: ${faqs.length}`);
   console.log("\n🔑 Credentials:");
-  console.log("   Admin: admin@montralifts.com / Admin@123");
+  console.log("   Admin: admin@montralift.com / Admin@123");
   console.log("   Trader 1 (Cairo): trader1@elevatorparts.com / trader123");
   console.log("   Trader 2 (Alexandria): trader2@elevatorparts.com / trader123");
   console.log("   Trader 3 (Giza): trader3@elevatorparts.com / trader123");

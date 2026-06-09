@@ -5,29 +5,38 @@ import { useRouter, useParams } from "next/navigation";
 import Link from "next/link";
 import { apiClient } from "@/lib/api/client";
 import { useAuthStore } from "@/lib/store/auth.store";
-import type { SupportTicket } from "@/lib/types";
+import { useI18n } from "@/lib/i18n";
+import type { SupportTicket, SupportStatus } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
+import { Badge, type BadgeProps } from "@/components/ui/badge";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
   ArrowLeft,
   MessageSquare,
   Clock,
   CheckCircle,
   XCircle,
+  Tag,
+  CalendarDays,
 } from "lucide-react";
 
-const statusConfig = {
-  OPEN: { label: "Open", color: "bg-blue-500", icon: MessageSquare },
-  PENDING: { label: "Pending", color: "bg-yellow-500", icon: Clock },
-  RESOLVED: { label: "Resolved", color: "bg-green-500", icon: CheckCircle },
-  CLOSED: { label: "Closed", color: "bg-gray-500", icon: XCircle },
+const statusConfig: Record<
+  SupportStatus,
+  { ar: string; en: string; variant: BadgeProps["variant"]; icon: typeof Clock }
+> = {
+  OPEN: { ar: "مفتوحة", en: "Open", variant: "info", icon: MessageSquare },
+  PENDING: { ar: "قيد المعالجة", en: "Pending", variant: "warning", icon: Clock },
+  RESOLVED: { ar: "تم الحل", en: "Resolved", variant: "success", icon: CheckCircle },
+  CLOSED: { ar: "مغلقة", en: "Closed", variant: "secondary", icon: XCircle },
 };
 
 export default function TicketDetailPage() {
   const router = useRouter();
   const params = useParams();
   const { user } = useAuthStore();
+  const { locale } = useI18n();
+  const L = (ar: string, en: string) => (locale === "ar" ? ar : en);
   const [ticket, setTicket] = useState<SupportTicket | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -53,97 +62,142 @@ export default function TicketDetailPage() {
     }
   };
 
-  if (!user || loading) return null;
+  if (!user) return null;
+
+  if (loading) {
+    return (
+      <div className="container mx-auto max-w-3xl px-4 py-12 lg:py-16">
+        <div className="space-y-6">
+          <Skeleton className="h-9 w-40 rounded-lg" />
+          <Skeleton className="h-16 rounded-lg" />
+          <Skeleton className="h-64 rounded-xl" />
+        </div>
+      </div>
+    );
+  }
 
   if (!ticket) {
     return (
-      <div className="text-center py-12">
-        <p>Ticket not found</p>
+      <div className="container mx-auto max-w-3xl px-4 py-16 text-center">
+        <p className="text-muted-foreground">
+          {L("التذكرة غير موجودة", "Ticket not found")}
+        </p>
         <Button asChild className="mt-4">
-          <Link href="/support">Back to Tickets</Link>
+          <Link href="/support">{L("العودة للتذاكر", "Back to tickets")}</Link>
         </Button>
       </div>
     );
   }
 
-  const StatusIcon = statusConfig[ticket.status].icon;
+  const cfg = statusConfig[ticket.status];
+  const StatusIcon = cfg.icon;
 
   return (
-    <div className="max-w-3xl mx-auto space-y-6">
-      <div>
-        <Button variant="outline" size="sm" asChild className="mb-4">
-          <Link href="/support">
-            <ArrowLeft className="mr-2 h-4 w-4" />
-            Back to Tickets
-          </Link>
-        </Button>
-        <div className="flex items-center gap-3">
-          <div className="flex-1">
-            <p className="text-sm uppercase tracking-[0.3em] text-primary">
-              Ticket #{ticket.id.slice(0, 8)}
-            </p>
-            <h1 className="text-3xl font-semibold">{ticket.title}</h1>
+    <div className="min-h-screen bg-background">
+      <div className="container mx-auto max-w-3xl px-4 sm:px-6 lg:px-8 py-12 lg:py-16">
+        <div className="space-y-8">
+          <div className="space-y-4">
+            <Button
+              variant="ghost"
+              size="sm"
+              asChild
+              className="-ms-2 text-muted-foreground"
+            >
+              <Link href="/support">
+                <ArrowLeft className="size-4 rtl:rotate-180" />
+                {L("العودة للتذاكر", "Back to tickets")}
+              </Link>
+            </Button>
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+              <div className="min-w-0 space-y-1.5">
+                <p className="text-xs uppercase tracking-wide text-muted-foreground">
+                  {L("تذكرة", "Ticket")} #{ticket.id.slice(0, 8)}
+                </p>
+                <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
+                  {ticket.title}
+                </h1>
+              </div>
+              <Badge variant={cfg.variant} className="shrink-0">
+                <StatusIcon className="size-3.5" />
+                {L(cfg.ar, cfg.en)}
+              </Badge>
+            </div>
           </div>
-          <Badge className={`${statusConfig[ticket.status].color} text-white`}>
-            <StatusIcon className="mr-1 h-4 w-4" />
-            {statusConfig[ticket.status].label}
-          </Badge>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>{L("تفاصيل التذكرة", "Ticket details")}</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-6">
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="rounded-lg border border-border bg-surface p-4">
+                  <p className="flex items-center gap-1.5 text-xs uppercase tracking-wide text-muted-foreground">
+                    <Tag className="size-3.5" />
+                    {L("الفئة", "Category")}
+                  </p>
+                  <p className="mt-1 font-medium">
+                    {ticket.category || L("عام", "General")}
+                  </p>
+                </div>
+                <div className="rounded-lg border border-border bg-surface p-4">
+                  <p className="flex items-center gap-1.5 text-xs uppercase tracking-wide text-muted-foreground">
+                    <CalendarDays className="size-3.5" />
+                    {L("تاريخ الإنشاء", "Created")}
+                  </p>
+                  <p className="mt-1 font-medium">
+                    {new Date(ticket.createdAt).toLocaleString(
+                      locale === "ar" ? "ar-EG" : "en-US"
+                    )}
+                  </p>
+                </div>
+              </div>
+
+              <div>
+                <p className="mb-2 text-sm font-medium text-muted-foreground">
+                  {L("الرسالة", "Message")}
+                </p>
+                <div className="rounded-lg border border-border bg-surface p-4">
+                  <p className="whitespace-pre-wrap leading-relaxed">
+                    {ticket.message}
+                  </p>
+                </div>
+              </div>
+
+              {ticket.attachments && (
+                <div>
+                  <p className="mb-2 text-sm font-medium text-muted-foreground">
+                    {L("المرفقات", "Attachments")}
+                  </p>
+                  <div className="space-y-1 text-sm">
+                    {JSON.parse(ticket.attachments).map(
+                      (url: string, idx: number) => (
+                        <a
+                          key={idx}
+                          href={url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="block text-primary hover:underline"
+                        >
+                          {L("مرفق", "Attachment")} {idx + 1}
+                        </a>
+                      )
+                    )}
+                  </div>
+                </div>
+              )}
+
+              <div className="border-t border-border pt-4">
+                <p className="text-sm text-muted-foreground">
+                  {L("آخر تحديث:", "Last updated:")}{" "}
+                  {new Date(ticket.updatedAt).toLocaleString(
+                    locale === "ar" ? "ar-EG" : "en-US"
+                  )}
+                </p>
+              </div>
+            </CardContent>
+          </Card>
         </div>
       </div>
-
-      <Card className="border-border/70">
-        <CardHeader>
-          <CardTitle>Ticket Details</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div>
-              <p className="text-sm text-muted-foreground">Category</p>
-              <p className="font-medium">{ticket.category || "General"}</p>
-            </div>
-            <div>
-              <p className="text-sm text-muted-foreground">Created</p>
-              <p className="font-medium">
-                {new Date(ticket.createdAt).toLocaleString()}
-              </p>
-            </div>
-          </div>
-
-          <div>
-            <p className="text-sm text-muted-foreground mb-2">Message</p>
-            <div className="bg-muted p-4 rounded-lg">
-              <p className="whitespace-pre-wrap">{ticket.message}</p>
-            </div>
-          </div>
-
-          {ticket.attachments && (
-            <div>
-              <p className="text-sm text-muted-foreground mb-2">Attachments</p>
-              <div className="text-sm">
-                {JSON.parse(ticket.attachments).map(
-                  (url: string, idx: number) => (
-                    <a
-                      key={idx}
-                      href={url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-primary hover:underline block"
-                    >
-                      Attachment {idx + 1}
-                    </a>
-                  )
-                )}
-              </div>
-            </div>
-          )}
-
-          <div className="pt-4 border-t">
-            <p className="text-sm text-muted-foreground">
-              Last updated: {new Date(ticket.updatedAt).toLocaleString()}
-            </p>
-          </div>
-        </CardContent>
-      </Card>
     </div>
   );
 }

@@ -14,6 +14,7 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Search, Package } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useI18n } from "@/lib/i18n";
 
 interface BOMItemSelectorProps {
   value?: string;
@@ -28,6 +29,8 @@ export function BOMItemSelector({
   categoryFilter,
   excludeItemIds = [],
 }: BOMItemSelectorProps) {
+  const { locale } = useI18n();
+  const L = (ar: string, en: string) => (locale === "ar" ? ar : en);
   const [items, setItems] = useState<Item[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
@@ -131,78 +134,69 @@ export function BOMItemSelector({
   return (
     <div className="space-y-2">
       <Select value={value} onValueChange={handleSelect}>
-        <SelectTrigger className="h-10 bg-gray-800/50 border-gray-700/50 text-white">
-          <SelectValue placeholder="Select an item...">
+        <SelectTrigger className="h-10">
+          <SelectValue placeholder={L("اختر مادة...", "Select an item...")}>
             {selectedItem ? (
               <div className="flex items-center gap-2">
-                <Package className="h-4 w-4 text-primary" />
+                <Package className="size-4 text-primary" />
                 <span className="truncate">{selectedItem.name}</span>
               </div>
             ) : (
-              "Select an item..."
+              L("اختر مادة...", "Select an item...")
             )}
           </SelectValue>
         </SelectTrigger>
-        <SelectContent className="bg-gray-800 border-gray-700 max-h-[300px]">
-          <div className="sticky top-0 z-10 bg-gray-800 p-2 border-b border-gray-700">
+        <SelectContent className="max-h-[300px]">
+          <div className="sticky top-0 z-10 border-b border-border bg-popover p-2">
             <div className="relative">
-              <Search className="absolute left-2 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
+              <Search className="pointer-events-none absolute top-1/2 size-4 -translate-y-1/2 text-muted-foreground ltr:left-2.5 rtl:right-2.5" />
               <Input
-                placeholder="Search items..."
+                placeholder={L("بحث عن مادة...", "Search items...")}
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                className="pl-8 h-8 bg-gray-900 border-gray-700 text-white"
+                className="h-9 ltr:pl-8 rtl:pr-8"
                 onClick={(e) => e.stopPropagation()}
               />
             </div>
           </div>
           {filteredItems.length === 0 ? (
-            <div className="p-4 text-center space-y-3">
-              <p className="text-sm text-gray-400">
+            <div className="space-y-3 p-4 text-center">
+              <p className="text-sm text-muted-foreground">
                 {items.length === 0 ? (
-                  <>No items available in catalog</>
-                ) : excludeItemIds.length > 0 && items.length === excludeItemIds.length ? (
-                  <>All items already added to BOM</>
+                  <>{L("لا توجد مواد في الكتالوج", "No items available in catalog")}</>
+                ) : excludeItemIds.length > 0 &&
+                  items.length === excludeItemIds.length ? (
+                  <>{L("تمت إضافة جميع المواد للقائمة", "All items already added to BOM")}</>
                 ) : search ? (
-                  <>No items match "{search}"</>
+                  <>{L(`لا توجد مواد تطابق "${search}"`, `No items match "${search}"`)}</>
                 ) : (
-                  <>No items found</>
+                  <>{L("لا توجد مواد", "No items found")}</>
                 )}
               </p>
               {items.length === 0 && (
-                <div className="text-xs text-gray-500 space-y-2">
-                  <p>Check browser console for details</p>
-                  <button
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      loadItems();
-                    }}
-                    className="px-3 py-1 bg-primary/20 text-primary rounded hover:bg-primary/30 text-xs"
-                  >
-                    Retry Loading Items
-                  </button>
-                </div>
+                <button
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    loadItems();
+                  }}
+                  className="rounded-md bg-accent px-3 py-1 text-xs font-medium text-primary hover:bg-accent/80"
+                >
+                  {L("إعادة تحميل المواد", "Retry loading items")}
+                </button>
               )}
             </div>
           ) : (
             filteredItems.map((item) => (
-              <SelectItem
-                key={item.id}
-                value={item.id}
-                className="text-white focus:bg-gray-700 cursor-pointer"
-              >
+              <SelectItem key={item.id} value={item.id} className="cursor-pointer">
                 <div className="flex flex-col gap-1 py-1">
                   <div className="flex items-center gap-2">
                     <span className="font-medium">{item.name}</span>
-                    <Badge
-                      variant="outline"
-                      className="text-[10px] border-gray-600 text-gray-400"
-                    >
+                    <Badge variant="outline" className="text-[10px]">
                       {item.category.name}
                     </Badge>
                   </div>
                   {item.description && (
-                    <span className="text-xs text-gray-400 line-clamp-1">
+                    <span className="line-clamp-1 text-xs text-muted-foreground">
                       {item.description}
                     </span>
                   )}

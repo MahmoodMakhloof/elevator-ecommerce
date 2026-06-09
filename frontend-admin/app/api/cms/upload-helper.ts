@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || 'https://api.montralifts.com/api/v1';
+const API_URL = process.env.NEXT_PUBLIC_API_URL || 'https://api.montralift.com/api/v1';
 
 export function createUploadRoute(entity: 'blog' | 'lift-types' | 'clients' | 'portfolio') {
   return async function POST(request: NextRequest) {

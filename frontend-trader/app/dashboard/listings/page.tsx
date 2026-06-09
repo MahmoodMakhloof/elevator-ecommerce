@@ -302,11 +302,6 @@ export default function ListingsPage() {
                       {listing.item.brand && (
                         <Badge variant="secondary">{listing.item.brand}</Badge>
                       )}
-                      {listing.item.code && (
-                        <Badge variant="outline" className="font-mono text-xs">
-                          {listing.item.code}
-                        </Badge>
-                      )}
                     </div>
 
                     <div className="grid grid-cols-2 md:grid-cols-3 gap-4 text-sm">

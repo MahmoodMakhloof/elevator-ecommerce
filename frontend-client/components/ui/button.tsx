@@ -7,30 +7,37 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 const buttonVariants = cva(
-  "inline-flex items-center justify-center rounded-lg text-sm font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 disabled:pointer-events-none disabled:opacity-60",
+  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg text-sm font-semibold transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50 [&_svg]:shrink-0 [&_svg]:size-4",
   {
     variants: {
       variant: {
         default:
-          "bg-primary text-primary-foreground shadow hover:bg-primary/90",
+          "bg-primary text-primary-foreground shadow-sm hover:bg-primary-hover active:translate-y-px",
         secondary:
-          "bg-muted text-foreground hover:bg-muted/80 border border-border",
+          "bg-secondary text-secondary-foreground border border-border hover:bg-muted active:translate-y-px",
         outline:
-          "border border-border bg-transparent text-foreground hover:bg-muted/60",
-        ghost: "hover:bg-muted/60",
-        link: "underline-offset-4 hover:underline text-primary"
+          "border border-border-strong bg-card text-foreground hover:bg-surface hover:border-primary/40 active:translate-y-px",
+        ghost:
+          "text-foreground hover:bg-muted active:translate-y-px",
+        link:
+          "text-primary underline-offset-4 hover:underline",
+        destructive:
+          "bg-destructive text-destructive-foreground shadow-sm hover:bg-destructive/90 active:translate-y-px",
+        success:
+          "bg-success text-success-foreground shadow-sm hover:bg-success/90 active:translate-y-px",
       },
       size: {
+        sm: "h-9 rounded-md px-3 text-[13px]",
         default: "h-10 px-4 py-2",
-        sm: "h-9 rounded-md px-3",
-        lg: "h-11 rounded-lg px-5",
-        icon: "h-10 w-10"
-      }
+        lg: "h-11 px-5",
+        xl: "h-12 px-7 text-base",
+        icon: "h-10 w-10",
+      },
     },
     defaultVariants: {
       variant: "default",
-      size: "default"
-    }
+      size: "default",
+    },
   }
 );
 
@@ -55,4 +62,3 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
 Button.displayName = "Button";
 
 export { Button, buttonVariants };
-

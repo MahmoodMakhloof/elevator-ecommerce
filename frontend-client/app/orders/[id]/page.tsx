@@ -3,39 +3,71 @@
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
+import { motion } from "framer-motion";
 import { apiClient } from "@/lib/api/client";
 import type { Order, SubOrder } from "@/lib/types";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { formatCurrency, formatDate } from "@/lib/utils";
+import { Badge, type BadgeProps } from "@/components/ui/badge";
+import { formatCurrency, formatDate, cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useAuthStore } from "@/lib/store/auth.store";
-import { toast } from "sonner";
-import { PackageX, ArrowRight } from "lucide-react";
+import { useI18n } from "@/lib/i18n";
+import {
+  PackageX,
+  ArrowRight,
+  ChevronRight,
+  Package,
+  MapPin,
+  CreditCard,
+  Star,
+  Store,
+  CheckCircle2,
+  Clock,
+  Truck,
+  Boxes,
+} from "lucide-react";
+
+type StatusVariant = NonNullable<BadgeProps["variant"]>;
+
+const statusVariant = (status: string): StatusVariant => {
+  switch (status?.toUpperCase()) {
+    case "DELIVERED":
+    case "COMPLETED":
+    case "ACCEPTED":
+    case "PAID":
+    case "APPROVED":
+      return "success";
+    case "PENDING":
+    case "CONFIRMED":
+    case "PROCESSING":
+    case "SHIPPED":
+    case "ASSIGNED":
+    case "RE_SCHEDULED":
+      return "warning";
+    case "CANCELLED":
+    case "REJECTED":
+    case "FAILED":
+    case "DELIVERY_FAILED":
+      return "destructive";
+    default:
+      return "info";
+  }
+};
 
 export default function OrderDetailsPage() {
   const params = useParams<{ id: string }>();
   const router = useRouter();
+  const { t, locale } = useI18n();
   const [order, setOrder] = useState<Order | null>(null);
   const [loading, setLoading] = useState(true);
   const [returns, setReturns] = useState<any[]>([]);
   const [loadingReturns, setLoadingReturns] = useState(false);
-  const user = useAuthStore((state) => state.user);
 
   useEffect(() => {
     const loadOrder = async () => {
       setLoading(true);
       try {
         const data = await apiClient.getOrder(params.id);
-        console.log("Order data from API:", data);
-        console.log("SubOrders in response:", (data as any).subOrders);
-        console.log("SubOrders type:", typeof (data as any).subOrders);
-        console.log("SubOrders is array:", Array.isArray((data as any).subOrders));
-        console.log("SubOrders length:", (data as any).subOrders?.length);
-        if ((data as any).subOrders && (data as any).subOrders.length > 0) {
-          console.log("First suborder:", (data as any).subOrders[0]);
-        }
         setOrder(data);
       } catch (error) {
         console.error("Error loading order:", error);
@@ -64,42 +96,44 @@ export default function OrderDetailsPage() {
   }, [order]);
 
   if (loading) {
-    return <Skeleton className="h-64 rounded-3xl" />;
+    return (
+      <div className="container mx-auto px-4 py-4 sm:px-6 sm:py-6 lg:px-8 lg:py-8">
+        <div className="space-y-6">
+          <Skeleton className="h-9 w-56" />
+          <Skeleton className="h-40 rounded-xl" />
+          <div className="grid gap-6 lg:grid-cols-[1fr,360px]">
+            <Skeleton className="h-72 rounded-xl" />
+            <Skeleton className="h-72 rounded-xl" />
+          </div>
+        </div>
+      </div>
+    );
   }
 
   if (!order) return null;
 
   const orderItems: any[] =
     (order as any).items ?? (order as any).orderItems ?? [];
-  const paymentStatus = order.paymentStatus || (order as any).paymentStatus;
-  
+
   // Try multiple possible property names for suborders
-  const rawSubOrders = (order as any).subOrders || 
-                       (order as any).sub_orders || 
-                       (order as any).suborders ||
-                       order.subOrders;
-  
+  const rawSubOrders =
+    (order as any).subOrders ||
+    (order as any).sub_orders ||
+    (order as any).suborders ||
+    order.subOrders;
+
   const subOrders: SubOrder[] = Array.isArray(rawSubOrders) ? rawSubOrders : [];
-  
-  // Debug: Log suborders to console
-  console.log("SubOrders extraction:", {
-    hasSubOrders: !!rawSubOrders,
-    isArray: Array.isArray(rawSubOrders),
-    length: subOrders.length,
-    rawType: typeof rawSubOrders,
-    orderKeys: Object.keys(order),
-    firstSubOrder: subOrders[0]
-  });
 
   // Calculate totals from suborders
   const itemsSubtotal = subOrders.reduce((sum, subOrder) => {
-    const subOrderItemsTotal = subOrder.subOrderItems?.reduce((itemSum, subOrderItem) => {
-      const orderItem = subOrderItem.orderItem;
-      if (orderItem) {
-        return itemSum + (orderItem.price * orderItem.quantity);
-      }
-      return itemSum;
-    }, 0) || 0;
+    const subOrderItemsTotal =
+      subOrder.subOrderItems?.reduce((itemSum, subOrderItem) => {
+        const orderItem = subOrderItem.orderItem;
+        if (orderItem) {
+          return itemSum + orderItem.price * orderItem.quantity;
+        }
+        return itemSum;
+      }, 0) || 0;
     return sum + subOrderItemsTotal;
   }, 0);
 
@@ -108,403 +142,562 @@ export default function OrderDetailsPage() {
   }, 0);
 
   const grandTotal = itemsSubtotal + shippingTotal;
-
-  // Get status badge color
-  const getSubOrderStatusColor = (status: string) => {
-    switch (status) {
-      case "DELIVERED":
-        return "bg-green-500 hover:bg-green-600 text-white";
-      case "SHIPPED":
-        return "bg-blue-500 hover:bg-blue-600 text-white";
-      case "ASSIGNED":
-      case "CONFIRMED":
-        return "bg-yellow-500 hover:bg-yellow-600 text-white";
-      case "REJECTED":
-      case "CANCELLED":
-        return "bg-red-500 hover:bg-red-600 text-white";
-      case "PENDING":
-        return "bg-gray-500 hover:bg-gray-600 text-white";
-      default:
-        return "bg-gray-400 hover:bg-gray-500 text-white";
-    }
-  };
+  const hasUnassigned = subOrders.some((so) => !so.traderId);
 
   const getSubOrderStatusLabel = (status: string) => {
     const labels: Record<string, string> = {
-      PENDING: "في انتظار التعيين",
-      CONFIRMED: "مؤكد",
-      ASSIGNED: "معين",
-      ACCEPTED: "مقبول",
-      SHIPPED: "تم الشحن",
-      DELIVERED: "تم التسليم",
-      DELIVERY_FAILED: "فشل التسليم",
-      RE_SCHEDULED: "إعادة جدولة",
-      REJECTED: "مرفوض",
-      CANCELLED: "ملغي",
+      PENDING: locale === "ar" ? "في انتظار التعيين" : "Awaiting assignment",
+      CONFIRMED: locale === "ar" ? "مؤكد" : "Confirmed",
+      ASSIGNED: locale === "ar" ? "معين" : "Assigned",
+      ACCEPTED: locale === "ar" ? "مقبول" : "Accepted",
+      SHIPPED: locale === "ar" ? "تم الشحن" : "Shipped",
+      DELIVERED: locale === "ar" ? "تم التسليم" : "Delivered",
+      DELIVERY_FAILED: locale === "ar" ? "فشل التسليم" : "Delivery failed",
+      RE_SCHEDULED: locale === "ar" ? "إعادة جدولة" : "Rescheduled",
+      REJECTED: locale === "ar" ? "مرفوض" : "Rejected",
+      CANCELLED: locale === "ar" ? "ملغي" : "Cancelled",
     };
     return labels[status] || status;
   };
 
+  const orderStatusLabel = (status: string) => {
+    const ar: Record<string, string> = {
+      PENDING: "قيد الانتظار",
+      CONFIRMED: "مؤكد",
+      PROCESSING: "قيد المعالجة",
+      SHIPPED: "تم الشحن",
+      DELIVERED: "تم التسليم",
+      COMPLETED: "مكتمل",
+      CANCELLED: "ملغي",
+    };
+    const en: Record<string, string> = {
+      PENDING: "Pending",
+      CONFIRMED: "Confirmed",
+      PROCESSING: "Processing",
+      SHIPPED: "Shipped",
+      DELIVERED: "Delivered",
+      COMPLETED: "Completed",
+      CANCELLED: "Cancelled",
+    };
+    const map = locale === "ar" ? ar : en;
+    return map[status?.toUpperCase()] || status;
+  };
+
+  // Visual status timeline / stepper
+  const timelineSteps = [
+    { key: "PENDING", label: locale === "ar" ? "تم الطلب" : "Placed", icon: Clock },
+    { key: "CONFIRMED", label: locale === "ar" ? "مؤكد" : "Confirmed", icon: CheckCircle2 },
+    { key: "SHIPPED", label: locale === "ar" ? "تم الشحن" : "Shipped", icon: Truck },
+    { key: "DELIVERED", label: locale === "ar" ? "تم التسليم" : "Delivered", icon: Package },
+  ];
+  const stepOrder = ["PENDING", "CONFIRMED", "PROCESSING", "SHIPPED", "DELIVERED"];
+  const isCancelled = (order.status || "").toUpperCase() === "CANCELLED";
+  const currentStepIndex = (() => {
+    const s = (order.status || "").toUpperCase();
+    if (s === "PROCESSING") return 1; // treat as confirmed stage
+    const idx = stepOrder.indexOf(s);
+    if (idx === -1) return 0;
+    // map PROCESSING-ish to confirmed position in the 4-step display
+    if (idx >= 4) return 3;
+    if (idx >= 3) return 2;
+    if (idx >= 1) return 1;
+    return 0;
+  })();
 
   return (
-    <>
-      <div className="flex items-center justify-between">
-        <div>
-          <p className="text-xs uppercase tracking-[0.3em] text-primary">
-            Order
-          </p>
-          <h1 className="text-3xl font-semibold">
-            Order #{order.id.slice(-6)}
-          </h1>
-        </div>
-        <Button variant="ghost" asChild>
-          <Link href="/orders">Back to orders</Link>
-        </Button>
-      </div>
-
-      <Card>
-        <CardHeader className="flex flex-row items-center justify-between">
-          <div>
-            <CardTitle>Status</CardTitle>
+    <div className="container mx-auto px-4 py-4 sm:px-6 sm:py-6 lg:px-8 lg:py-8">
+      <motion.div
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.35, ease: "easeOut" }}
+        className="space-y-6"
+      >
+        {/* Breadcrumb + header */}
+        <div className="space-y-4">
+          <Link
+            href="/orders"
+            className="inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
+          >
+            <ChevronRight className="size-4 ltr:rotate-180 rtl:rotate-0" />
+            {locale === "ar" ? "العودة للطلبات" : "Back to orders"}
+          </Link>
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-center gap-2">
+              <h1 className="text-2xl font-semibold tracking-tight md:text-3xl">
+                {(order as any).orderNumber
+                  ? `${locale === "ar" ? "طلب" : "Order"} #${(order as any).orderNumber}`
+                  : `${locale === "ar" ? "طلب" : "Order"} #${order.id.slice(-6).toUpperCase()}`}
+              </h1>
+              <Badge variant={statusVariant(order.status)}>
+                {orderStatusLabel(order.status)}
+              </Badge>
+            </div>
             <p className="text-sm text-muted-foreground">
               {formatDate(order.createdAt)}
             </p>
           </div>
-          <Badge>{order.status}</Badge>
-        </CardHeader>
-        <CardContent className="grid gap-6 md:grid-cols-2">
-          <div className="space-y-3 text-sm">
-            <p className="font-semibold uppercase tracking-wide text-muted-foreground">
-              Shipping address
-            </p>
-            {typeof order.shippingAddress === "string" ? (
-              <p>{order.shippingAddress}</p>
-            ) : (
-              <>
-                <p>{order.shippingAddress?.name}</p>
-                <p>{order.shippingAddress?.street}</p>
-                <p>
-                  {order.shippingAddress?.city},{" "}
-                  {order.shippingAddress?.governorate}
-                </p>
-                {order.shippingAddress?.phone && (
-                  <p>{order.shippingAddress.phone}</p>
-                )}
-              </>
-            )}
-          </div>
-          <div className="space-y-3 text-sm">
-            <p className="font-semibold uppercase tracking-wide text-muted-foreground">
-              Payment
-            </p>
-            <p>Method: {order.paymentMethod}</p>
-          </div>
-        </CardContent>
-      </Card>
+        </div>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Items</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          {orderItems.map((item) => (
-            <div
-              key={item.id}
-              className="flex items-center justify-between rounded-2xl border border-border/60 p-4 text-sm"
-            >
-              <div>
-                <p className="font-medium">
-                  {item.item?.name || (item as any).product?.name || "Item"}
-                </p>
-                <p className="text-xs text-muted-foreground">
-                  {item.quantity} × {formatCurrency(item.price)}
-                </p>
-              </div>
-              <p className="font-semibold">
-                {formatCurrency(item.price * item.quantity)}
-              </p>
-            </div>
-          ))}
-        </CardContent>
-      </Card>
-
-      {/* SubOrders Section */}
-      <Card>
-        <CardHeader>
-          <CardTitle>الطلبات الفرعية</CardTitle>
-        </CardHeader>
-        {subOrders.length > 0 ? (
-          <CardContent className="space-y-4">
-            {subOrders.map((subOrder) => {
-              const subOrderItemsTotal = subOrder.subOrderItems?.reduce((sum, subOrderItem) => {
-                const orderItem = subOrderItem.orderItem;
-                if (orderItem) {
-                  return sum + (orderItem.price * orderItem.quantity);
-                }
-                return sum;
-              }, 0) || 0;
-              const subOrderTotal = subOrderItemsTotal + (subOrder.shippingCost || 0);
-              const isAssigned = !!subOrder.traderId;
-
-              return (
-                <div
-                  key={subOrder.id}
-                  className="rounded-2xl border border-border/60 p-4 space-y-3"
-                >
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <p className="font-medium">طلب فرعي #{subOrder.id.slice(-6)}</p>
-                      {isAssigned && subOrder.trader ? (
-                        <p className="text-sm text-muted-foreground">
-                          التاجر: {subOrder.trader.companyName || subOrder.trader.user?.name || "غير معروف"}
-                        </p>
-                      ) : (
-                        <p className="text-sm text-muted-foreground">في انتظار التعيين</p>
+        {/* Status timeline */}
+        {!isCancelled ? (
+          <Card>
+            <CardContent className="p-6">
+              <div className="flex items-center">
+                {timelineSteps.map((step, idx) => {
+                  const reached = idx <= currentStepIndex;
+                  const Icon = step.icon;
+                  return (
+                    <div key={step.key} className="flex flex-1 items-center last:flex-none">
+                      <div className="flex flex-col items-center gap-2 text-center">
+                        <div
+                          className={cn(
+                            "flex size-10 items-center justify-center rounded-full border transition-colors",
+                            reached
+                              ? "border-primary bg-primary text-primary-foreground"
+                              : "border-border bg-surface text-muted-foreground"
+                          )}
+                        >
+                          <Icon className="size-4" />
+                        </div>
+                        <span
+                          className={cn(
+                            "text-xs font-medium",
+                            reached ? "text-foreground" : "text-muted-foreground"
+                          )}
+                        >
+                          {step.label}
+                        </span>
+                      </div>
+                      {idx < timelineSteps.length - 1 && (
+                        <div
+                          className={cn(
+                            "mx-2 h-0.5 flex-1 rounded-full transition-colors",
+                            idx < currentStepIndex ? "bg-primary" : "bg-border"
+                          )}
+                        />
                       )}
                     </div>
-                    <Badge className={getSubOrderStatusColor(subOrder.status)}>
-                      {getSubOrderStatusLabel(subOrder.status)}
-                    </Badge>
-                  </div>
-
-                  <div className="space-y-2 pt-2 border-t border-border/60">
-                    <p className="text-sm font-medium">المنتجات:</p>
-                    {subOrder.subOrderItems && subOrder.subOrderItems.length > 0 ? (
-                      subOrder.subOrderItems.map((subOrderItem: any) => {
-                        const orderItem = subOrderItem.orderItem || subOrderItem.orderItemId;
-                        if (!orderItem) {
-                          console.warn("SubOrderItem missing orderItem:", subOrderItem);
-                          return null;
-                        }
-                        // Handle both direct orderItem object and nested structure
-                        const item = orderItem.item || orderItem;
-                        const quantity = orderItem.quantity || 1;
-                        const price = orderItem.price || 0;
-                        const itemName = item?.name || item?.nameAr || "منتج";
-                        
-                        return (
-                          <div
-                            key={subOrderItem.id || subOrderItem.orderItemId}
-                            className="flex items-center justify-between text-sm"
-                          >
-                            <span>
-                              {itemName} × {quantity}
-                            </span>
-                            <span>{formatCurrency(price * quantity)}</span>
-                          </div>
-                        );
-                      })
-                    ) : (
-                      <p className="text-sm text-muted-foreground">لا توجد منتجات في هذا الطلب الفرعي</p>
-                    )}
-                  </div>
-
-                  <div className="space-y-2 pt-2 border-t border-border/60 text-sm">
-                    <div className="flex justify-between">
-                      <span>إجمالي المنتجات:</span>
-                      <span>{formatCurrency(subOrderItemsTotal)}</span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span>مصاريف الشحن:</span>
-                      <span>
-                        {isAssigned && subOrder.shippingCost > 0 ? (
-                          formatCurrency(subOrder.shippingCost)
-                        ) : (
-                          <span className="text-muted-foreground">سيتم حسابها لاحقا</span>
-                        )}
-                      </span>
-                    </div>
-                    <div className="flex justify-between border-t border-border/60 pt-2 font-semibold">
-                      <span>إجمالي الطلب الفرعي:</span>
-                      <span>
-                        {isAssigned ? formatCurrency(subOrderTotal) : formatCurrency(subOrderItemsTotal)}
-                      </span>
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
-
-            {/* Order Summary */}
-            <div className="space-y-2 pt-4 border-t border-border/70">
-              <div className="flex justify-between text-sm">
-                <span>إجمالي المنتجات:</span>
-                <span>{formatCurrency(itemsSubtotal)}</span>
+                  );
+                })}
               </div>
-              <div className="flex justify-between text-sm">
-                <span>إجمالي مصاريف الشحن:</span>
-                <span>
-                  {shippingTotal > 0 ? (
-                    formatCurrency(shippingTotal)
-                  ) : subOrders.some((so) => !so.traderId) ? (
-                    <span className="text-muted-foreground">قيد الحساب</span>
-                  ) : (
-                    formatCurrency(0)
-                  )}
-                </span>
-              </div>
-              {subOrders.some((so) => !so.traderId) && (
-                <p className="text-xs text-muted-foreground pt-2">
-                  ملاحظة: المبلغ الإجمالي قد يتغير عند تعيين التجار المتبقين
-                </p>
-              )}
-              <div className="flex justify-between border-t border-border/70 pt-2 text-lg font-semibold">
-                <span>الإجمالي النهائي:</span>
-                <span>{formatCurrency(grandTotal)}</span>
-              </div>
-            </div>
-          </CardContent>
+            </CardContent>
+          </Card>
         ) : (
-          <CardContent>
-            <div className="text-center py-6 text-muted-foreground">
-              <p>لا توجد طلبات فرعية بعد</p>
-              <p className="text-sm mt-1">سيتم إنشاء الطلبات الفرعية قريباً</p>
-            </div>
-          </CardContent>
+          <Card className="border-destructive/30 bg-destructive-soft">
+            <CardContent className="flex items-center gap-3 p-5 text-sm">
+              <PackageX className="size-5 text-destructive" />
+              <span className="font-medium text-foreground">
+                {locale === "ar" ? "تم إلغاء هذا الطلب" : "This order was cancelled"}
+              </span>
+            </CardContent>
+          </Card>
         )}
-      </Card>
 
-      {/* Returns Section - Show for delivered orders */}
-      {order.status === "DELIVERED" && (
-        <>
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between">
-              <CardTitle className="flex items-center gap-2">
-                <PackageX className="h-5 w-5" />
-                Returns & Exchanges
-              </CardTitle>
-              <Button asChild variant="outline">
-                <Link href={`/returns/new/${order.id}`}>
-                  Request Return
-                  <ArrowRight className="ml-2 h-4 w-4" />
-                </Link>
-              </Button>
-            </CardHeader>
-            <CardContent>
-              {loadingReturns ? (
-                <Skeleton className="h-24 rounded-xl" />
-              ) : returns.length === 0 ? (
-                <div className="text-center py-6 text-muted-foreground">
-                  <PackageX className="mx-auto h-12 w-12 mb-3 opacity-50" />
-                  <p>No return requests for this order</p>
-                  <p className="text-sm mt-1">You can request a return within 7 days of delivery</p>
-                </div>
-              ) : (
-                <div className="space-y-3">
-                  {returns.map((returnRequest) => {
-                    // Use aggregateStatus if available, otherwise use status
-                    const displayStatus = returnRequest.aggregateStatus || returnRequest.status;
-                    const isSplit = returnRequest.splitCount && returnRequest.splitCount > 1;
-                    
-                    const getStatusColor = (status: string) => {
-                      switch (status) {
-                        case "APPROVED":
-                        case "COMPLETED":
-                          return "bg-green-500 hover:bg-green-600 text-white";
-                        case "PARTIALLY_APPROVED":
-                        case "PARTIALLY_COMPLETED":
-                          return "bg-green-400 hover:bg-green-500 text-white";
-                        case "REJECTED":
-                        case "CANCELLED":
-                          return "bg-red-500 hover:bg-red-600 text-white";
-                        case "PARTIALLY_REJECTED":
-                          return "bg-red-400 hover:bg-red-500 text-white";
-                        case "UNDER_REVIEW":
-                        case "PROCESSING":
-                          return "bg-blue-500 hover:bg-blue-600 text-white";
-                        default:
-                          return "bg-orange-500 hover:bg-orange-600 text-white";
-                      }
-                    };
+        {/* Main grid: content + sticky summary */}
+        <div className="grid gap-6 lg:grid-cols-[1fr,360px] lg:items-start">
+          {/* Left column */}
+          <div className="space-y-6">
+            {/* Items */}
+            <Card>
+              <CardHeader className="flex flex-row items-center gap-2 space-y-0">
+                <Package className="size-5 text-muted-foreground" />
+                <CardTitle>{t.orders.orderItems}</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-2.5">
+                {orderItems.length === 0 ? (
+                  <p className="py-4 text-center text-sm text-muted-foreground">
+                    {locale === "ar" ? "لا توجد منتجات" : "No items"}
+                  </p>
+                ) : (
+                  orderItems.map((item) => (
+                    <div
+                      key={item.id}
+                      className="flex items-center justify-between gap-4 rounded-lg border border-border bg-surface/50 p-4 text-sm"
+                    >
+                      <div className="flex min-w-0 items-center gap-3">
+                        <div className="flex size-10 shrink-0 items-center justify-center rounded-md bg-accent text-accent-foreground">
+                          <Package className="size-4" />
+                        </div>
+                        <div className="min-w-0">
+                          <p className="truncate font-medium">
+                            {item.item?.name || (item as any).product?.name || (locale === "ar" ? "منتج" : "Item")}
+                          </p>
+                          <p className="text-xs text-muted-foreground">
+                            {item.quantity} × {formatCurrency(item.price)}
+                          </p>
+                        </div>
+                      </div>
+                      <p className="shrink-0 font-semibold tabular-nums">
+                        {formatCurrency(item.price * item.quantity)}
+                      </p>
+                    </div>
+                  ))
+                )}
+              </CardContent>
+            </Card>
 
-                    const getStatusLabel = (status: string) => {
-                      const labels: Record<string, string> = {
-                        REQUESTED: "Requested",
-                        UNDER_REVIEW: "Under Review",
-                        APPROVED: "Approved",
-                        REJECTED: "Rejected",
-                        PROCESSING: "Processing",
-                        COMPLETED: "Completed",
-                        CANCELLED: "Cancelled",
-                        PARTIALLY_APPROVED: "Partially Approved",
-                        PARTIALLY_REJECTED: "Partially Rejected",
-                        PARTIALLY_COMPLETED: "Partially Completed",
-                      };
-                      return labels[status] || status;
-                    };
+            {/* SubOrders */}
+            <Card>
+              <CardHeader className="flex flex-row items-center gap-2 space-y-0">
+                <Boxes className="size-5 text-muted-foreground" />
+                <CardTitle>
+                  {locale === "ar" ? "الطلبات الفرعية" : "Sub-orders"}
+                </CardTitle>
+              </CardHeader>
+              {subOrders.length > 0 ? (
+                <CardContent className="space-y-4">
+                  {subOrders.map((subOrder) => {
+                    const subOrderItemsTotal =
+                      subOrder.subOrderItems?.reduce((sum, subOrderItem) => {
+                        const orderItem = subOrderItem.orderItem;
+                        if (orderItem) {
+                          return sum + orderItem.price * orderItem.quantity;
+                        }
+                        return sum;
+                      }, 0) || 0;
+                    const subOrderTotal = subOrderItemsTotal + (subOrder.shippingCost || 0);
+                    const isAssigned = !!subOrder.traderId;
 
                     return (
                       <div
-                        key={returnRequest.id}
-                        className="flex items-center justify-between rounded-xl border border-border/60 p-4"
+                        key={subOrder.id}
+                        className="space-y-3 rounded-lg border border-border p-4"
                       >
-                        <div className="flex-1">
-                          <div className="flex items-center gap-3 mb-2">
-                            <Badge className={getStatusColor(displayStatus)}>
-                              {getStatusLabel(displayStatus)}
-                            </Badge>
-                            <span className="text-sm font-medium">
-                              {returnRequest.returnNumber}
-                            </span>
-                            {isSplit && (
-                              <Badge variant="outline" className="text-xs">
-                                {returnRequest.splitCount} sub-requests
-                              </Badge>
-                            )}
+                        <div className="flex items-center justify-between gap-3">
+                          <div className="flex min-w-0 items-center gap-2.5">
+                            <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-accent text-accent-foreground">
+                              <Store className="size-4" />
+                            </div>
+                            <div className="min-w-0">
+                              <p className="font-medium">
+                                {locale === "ar" ? "طلب فرعي" : "Sub-order"} #
+                                {subOrder.id.slice(-6).toUpperCase()}
+                              </p>
+                              {isAssigned && subOrder.trader ? (
+                                <p className="truncate text-xs text-muted-foreground">
+                                  {locale === "ar" ? "التاجر: " : "Supplier: "}
+                                  {subOrder.trader.companyName ||
+                                    subOrder.trader.user?.name ||
+                                    (locale === "ar" ? "غير معروف" : "Unknown")}
+                                </p>
+                              ) : (
+                                <p className="text-xs text-muted-foreground">
+                                  {locale === "ar" ? "في انتظار التعيين" : "Awaiting assignment"}
+                                </p>
+                              )}
+                            </div>
                           </div>
-                          <p className="text-sm text-muted-foreground">
-                            Requested: {formatDate(returnRequest.requestedAt)}
+                          <Badge variant={statusVariant(subOrder.status)}>
+                            {getSubOrderStatusLabel(subOrder.status)}
+                          </Badge>
+                        </div>
+
+                        <div className="space-y-2 border-t border-border pt-3">
+                          <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                            {locale === "ar" ? "المنتجات" : "Products"}
                           </p>
-                          {returnRequest.reason && (
-                            <p className="text-sm text-muted-foreground mt-1 line-clamp-1">
-                              {returnRequest.reason}
+                          {subOrder.subOrderItems && subOrder.subOrderItems.length > 0 ? (
+                            subOrder.subOrderItems.map((subOrderItem: any) => {
+                              const orderItem =
+                                subOrderItem.orderItem || subOrderItem.orderItemId;
+                              if (!orderItem) return null;
+                              const item = orderItem.item || orderItem;
+                              const quantity = orderItem.quantity || 1;
+                              const price = orderItem.price || 0;
+                              const itemName =
+                                item?.name || item?.nameAr || (locale === "ar" ? "منتج" : "Item");
+
+                              return (
+                                <div
+                                  key={subOrderItem.id || subOrderItem.orderItemId}
+                                  className="flex items-center justify-between text-sm"
+                                >
+                                  <span className="text-muted-foreground">
+                                    {itemName} × {quantity}
+                                  </span>
+                                  <span className="tabular-nums">
+                                    {formatCurrency(price * quantity)}
+                                  </span>
+                                </div>
+                              );
+                            })
+                          ) : (
+                            <p className="text-sm text-muted-foreground">
+                              {locale === "ar"
+                                ? "لا توجد منتجات في هذا الطلب الفرعي"
+                                : "No products in this sub-order"}
                             </p>
                           )}
-                          {isSplit && returnRequest.splitReturns && (
-                            <div className="mt-2 space-y-1">
-                              {returnRequest.splitReturns.map((split: any, index: number) => (
-                                <p key={split.id} className="text-xs text-muted-foreground">
-                                  • Sub-request #{index + 1} ({split.returnNumber}): {getStatusLabel(split.status)}
-                                </p>
-                              ))}
-                            </div>
-                          )}
                         </div>
-                        <Button variant="ghost" asChild>
-                          <Link href={`/returns/${returnRequest.id}`}>
-                            View Details
-                            <ArrowRight className="ml-2 h-4 w-4" />
-                          </Link>
-                        </Button>
+
+                        <div className="space-y-1.5 border-t border-border pt-3 text-sm">
+                          <div className="flex justify-between text-muted-foreground">
+                            <span>{locale === "ar" ? "إجمالي المنتجات" : "Items subtotal"}</span>
+                            <span className="tabular-nums">{formatCurrency(subOrderItemsTotal)}</span>
+                          </div>
+                          <div className="flex justify-between text-muted-foreground">
+                            <span>{locale === "ar" ? "مصاريف الشحن" : "Shipping"}</span>
+                            <span className="tabular-nums">
+                              {isAssigned && subOrder.shippingCost > 0 ? (
+                                formatCurrency(subOrder.shippingCost)
+                              ) : (
+                                <span className="text-muted-foreground">
+                                  {locale === "ar" ? "سيتم حسابها لاحقا" : "Calculated later"}
+                                </span>
+                              )}
+                            </span>
+                          </div>
+                          <div className="flex justify-between border-t border-border pt-2 font-semibold">
+                            <span>{locale === "ar" ? "إجمالي الطلب الفرعي" : "Sub-order total"}</span>
+                            <span className="tabular-nums">
+                              {isAssigned
+                                ? formatCurrency(subOrderTotal)
+                                : formatCurrency(subOrderItemsTotal)}
+                            </span>
+                          </div>
+                        </div>
                       </div>
                     );
                   })}
-                </div>
+                </CardContent>
+              ) : (
+                <CardContent>
+                  <div className="py-8 text-center text-muted-foreground">
+                    <Boxes className="mx-auto mb-3 size-10 opacity-40" />
+                    <p className="font-medium text-foreground">
+                      {locale === "ar" ? "لا توجد طلبات فرعية بعد" : "No sub-orders yet"}
+                    </p>
+                    <p className="mt-1 text-sm">
+                      {locale === "ar"
+                        ? "سيتم إنشاء الطلبات الفرعية قريباً"
+                        : "Sub-orders will be created soon"}
+                    </p>
+                  </div>
+                </CardContent>
               )}
-            </CardContent>
-          </Card>
+            </Card>
 
-          {/* Review Section */}
-          <Card>
-            <CardHeader>
-              <CardTitle>تقييم الطلب</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="text-center py-6">
-                <p className="text-muted-foreground mb-4">
-                  شارك تجربتك مع التجار في هذا الطلب
-                </p>
-                <Button asChild>
-                  <Link href={`/orders/${order.id}/review`}>
-                    تقييم التاجر
-                    <ArrowRight className="ml-2 h-4 w-4" />
-                  </Link>
-                </Button>
-              </div>
-            </CardContent>
-          </Card>
-        </>
-      )}
-    </>
+            {/* Returns Section - Show for delivered orders */}
+            {order.status === "DELIVERED" && (
+              <Card>
+                <CardHeader className="flex flex-col gap-3 space-y-0 sm:flex-row sm:items-center sm:justify-between">
+                  <CardTitle className="flex items-center gap-2">
+                    <PackageX className="size-5 text-muted-foreground" />
+                    {locale === "ar" ? "المرتجعات والاستبدال" : "Returns & exchanges"}
+                  </CardTitle>
+                  <Button asChild variant="outline" size="sm">
+                    <Link href={`/returns/new/${order.id}`}>
+                      {locale === "ar" ? "طلب استبدال" : "Request return"}
+                      <ArrowRight className="size-4 ltr:ml-0 rtl:rotate-180" />
+                    </Link>
+                  </Button>
+                </CardHeader>
+                <CardContent>
+                  {loadingReturns ? (
+                    <Skeleton className="h-24 rounded-lg" />
+                  ) : returns.length === 0 ? (
+                    <div className="py-8 text-center text-muted-foreground">
+                      <PackageX className="mx-auto mb-3 size-10 opacity-40" />
+                      <p className="font-medium text-foreground">
+                        {locale === "ar"
+                          ? "لا توجد طلبات إرجاع لهذا الطلب"
+                          : "No return requests for this order"}
+                      </p>
+                      <p className="mt-1 text-sm">
+                        {locale === "ar"
+                          ? "يمكنك طلب الاستبدال خلال 7 أيام من التسليم"
+                          : "You can request a return within 7 days of delivery"}
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="space-y-3">
+                      {returns.map((returnRequest) => {
+                        const displayStatus =
+                          returnRequest.aggregateStatus || returnRequest.status;
+                        const isSplit =
+                          returnRequest.splitCount && returnRequest.splitCount > 1;
+
+                        const getStatusLabel = (status: string) => {
+                          const labels: Record<string, string> = {
+                            REQUESTED: locale === "ar" ? "مطلوب" : "Requested",
+                            UNDER_REVIEW: locale === "ar" ? "قيد المراجعة" : "Under review",
+                            APPROVED: locale === "ar" ? "موافق عليه" : "Approved",
+                            REJECTED: locale === "ar" ? "مرفوض" : "Rejected",
+                            PROCESSING: locale === "ar" ? "قيد المعالجة" : "Processing",
+                            COMPLETED: locale === "ar" ? "مكتمل" : "Completed",
+                            CANCELLED: locale === "ar" ? "ملغي" : "Cancelled",
+                            PARTIALLY_APPROVED: locale === "ar" ? "موافق عليه جزئياً" : "Partially approved",
+                            PARTIALLY_REJECTED: locale === "ar" ? "مرفوض جزئياً" : "Partially rejected",
+                            PARTIALLY_COMPLETED: locale === "ar" ? "مكتمل جزئياً" : "Partially completed",
+                          };
+                          return labels[status] || status;
+                        };
+
+                        return (
+                          <div
+                            key={returnRequest.id}
+                            className="flex flex-col gap-3 rounded-lg border border-border p-4 sm:flex-row sm:items-center sm:justify-between"
+                          >
+                            <div className="min-w-0 flex-1">
+                              <div className="mb-2 flex flex-wrap items-center gap-2">
+                                <Badge variant={statusVariant(displayStatus)}>
+                                  {getStatusLabel(displayStatus)}
+                                </Badge>
+                                <span className="text-sm font-medium">
+                                  {returnRequest.returnNumber}
+                                </span>
+                                {isSplit && (
+                                  <Badge variant="outline" className="text-xs">
+                                    {returnRequest.splitCount}{" "}
+                                    {locale === "ar" ? "طلب فرعي" : "sub-requests"}
+                                  </Badge>
+                                )}
+                              </div>
+                              <p className="text-sm text-muted-foreground">
+                                {locale === "ar" ? "تاريخ الطلب: " : "Requested: "}
+                                {formatDate(returnRequest.requestedAt)}
+                              </p>
+                              {returnRequest.reason && (
+                                <p className="mt-1 line-clamp-1 text-sm text-muted-foreground">
+                                  {returnRequest.reason}
+                                </p>
+                              )}
+                              {isSplit && returnRequest.splitReturns && (
+                                <div className="mt-2 space-y-1">
+                                  {returnRequest.splitReturns.map((split: any, index: number) => (
+                                    <p key={split.id} className="text-xs text-muted-foreground">
+                                      • {locale === "ar" ? "طلب فرعي" : "Sub-request"} #{index + 1} (
+                                      {split.returnNumber}): {getStatusLabel(split.status)}
+                                    </p>
+                                  ))}
+                                </div>
+                              )}
+                            </div>
+                            <Button variant="ghost" size="sm" asChild>
+                              <Link href={`/returns/${returnRequest.id}`}>
+                                {locale === "ar" ? "عرض التفاصيل" : "View details"}
+                                <ArrowRight className="size-4 rtl:rotate-180" />
+                              </Link>
+                            </Button>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+            )}
+          </div>
+
+          {/* Right column: sticky summary */}
+          <div className="space-y-6 lg:sticky lg:top-24">
+            {/* Totals summary */}
+            <Card>
+              <CardHeader>
+                <CardTitle>{t.orders.orderSummary}</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-2.5 text-sm">
+                <div className="flex justify-between text-muted-foreground">
+                  <span>{locale === "ar" ? "إجمالي المنتجات" : "Items subtotal"}</span>
+                  <span className="tabular-nums text-foreground">
+                    {formatCurrency(itemsSubtotal)}
+                  </span>
+                </div>
+                <div className="flex justify-between text-muted-foreground">
+                  <span>{locale === "ar" ? "الشحن" : "Shipping"}</span>
+                  <span className="tabular-nums text-foreground">
+                    {shippingTotal > 0 ? (
+                      formatCurrency(shippingTotal)
+                    ) : hasUnassigned ? (
+                      <span className="text-muted-foreground">
+                        {locale === "ar" ? "قيد الحساب" : "Pending"}
+                      </span>
+                    ) : (
+                      formatCurrency(0)
+                    )}
+                  </span>
+                </div>
+                {hasUnassigned && (
+                  <p className="rounded-md bg-warning-soft px-3 py-2 text-xs text-warning">
+                    {locale === "ar"
+                      ? "ملاحظة: المبلغ الإجمالي قد يتغير عند تعيين التجار المتبقين"
+                      : "Note: the total may change once remaining suppliers are assigned"}
+                  </p>
+                )}
+                <div className="flex items-center justify-between border-t border-border pt-3">
+                  <span className="text-base font-semibold">
+                    {locale === "ar" ? "الإجمالي النهائي" : "Grand total"}
+                  </span>
+                  <span className="text-lg font-semibold tabular-nums text-primary">
+                    {formatCurrency(grandTotal)}
+                  </span>
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* Shipping address */}
+            <Card>
+              <CardHeader className="flex flex-row items-center gap-2 space-y-0">
+                <MapPin className="size-5 text-muted-foreground" />
+                <CardTitle>{t.orders.shippingAddress}</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-1 text-sm text-muted-foreground">
+                {typeof order.shippingAddress === "string" ? (
+                  <p>{order.shippingAddress}</p>
+                ) : (
+                  <>
+                    {order.shippingAddress?.name && (
+                      <p className="font-medium text-foreground">
+                        {order.shippingAddress.name}
+                      </p>
+                    )}
+                    <p>{order.shippingAddress?.street}</p>
+                    <p>
+                      {order.shippingAddress?.city}
+                      {order.shippingAddress?.city && order.shippingAddress?.governorate ? ", " : ""}
+                      {order.shippingAddress?.governorate}
+                    </p>
+                    {order.shippingAddress?.phone && <p>{order.shippingAddress.phone}</p>}
+                  </>
+                )}
+              </CardContent>
+            </Card>
+
+            {/* Payment */}
+            <Card>
+              <CardHeader className="flex flex-row items-center gap-2 space-y-0">
+                <CreditCard className="size-5 text-muted-foreground" />
+                <CardTitle>{t.orders.paymentMethod}</CardTitle>
+              </CardHeader>
+              <CardContent className="text-sm">
+                <p className="font-medium text-foreground">{order.paymentMethod}</p>
+              </CardContent>
+            </Card>
+
+            {/* Review CTA */}
+            {order.status === "DELIVERED" && (
+              <Card className="bg-accent/40">
+                <CardContent className="space-y-3 p-5 text-center">
+                  <div className="mx-auto flex size-11 items-center justify-center rounded-full bg-accent text-accent-foreground">
+                    <Star className="size-5" />
+                  </div>
+                  <p className="text-sm text-muted-foreground">
+                    {locale === "ar"
+                      ? "شارك تجربتك مع التجار في هذا الطلب"
+                      : "Share your experience with the suppliers in this order"}
+                  </p>
+                  <Button asChild className="w-full">
+                    <Link href={`/orders/${order.id}/review`}>
+                      {locale === "ar" ? "تقييم التاجر" : "Rate the supplier"}
+                      <ArrowRight className="size-4 rtl:rotate-180" />
+                    </Link>
+                  </Button>
+                </CardContent>
+              </Card>
+            )}
+          </div>
+        </div>
+      </motion.div>
+    </div>
   );
 }

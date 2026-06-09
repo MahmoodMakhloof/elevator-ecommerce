@@ -21,7 +21,7 @@ if [ -z "$1" ]; then
     echo -e "${YELLOW}Usage: $0 <domain> [email]${NC}"
     echo ""
     echo "Example:"
-    echo "  $0 montralifts.com admin@montralifts.com"
+    echo "  $0 montralift.com admin@montralift.com"
     echo ""
     exit 1
 fi

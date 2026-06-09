@@ -138,8 +138,12 @@ export class ReturnsController {
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @ApiOperation({ summary: "Get returns for a specific order" })
-  async getReturnsByOrder(@Param("orderId") orderId: string) {
-    return this.returnsService.getReturnsByOrder(orderId);
+  async getReturnsByOrder(@Param("orderId") orderId: string, @Req() req: any) {
+    return this.returnsService.getReturnsByOrder(
+      orderId,
+      req.user?.id,
+      req.user?.role
+    );
   }
 }
 

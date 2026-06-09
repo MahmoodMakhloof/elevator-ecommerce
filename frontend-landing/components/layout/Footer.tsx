@@ -19,7 +19,7 @@ export function Footer() {
   const { t } = useI18n();
   const [settings, setSettings] = useState<Record<string, string>>({});
   const [branding, setBranding] = useState({
-    name: "MontraLifts",
+    name: "MontraLift",
     logo: "/images/logo.png",
   });
 
@@ -53,7 +53,7 @@ export function Footer() {
         res.forEach((s) => (map[s.key] = s.value ?? ""));
         setSettings(map);
         setBranding({
-          name: map["company.name"] || "MontraLifts",
+          name: map["company.name"] || "MontraLift",
           logo: normalizeLogoUrl(map["company.logo"] || "/images/logo.png"),
         });
       } catch (e) {
@@ -144,7 +144,7 @@ export function Footer() {
                 <span className="p-2 rounded-lg bg-primary/10 text-primary border border-primary/20 flex-shrink-0">
                   <Mail className="h-4 w-4" />
                 </span>
-                {settings["company.email"] || "info@montralifts.com"}
+                {settings["company.email"] || "info@montralift.com"}
               </p>
               <p className="flex items-start gap-3 text-sm text-slate-400">
                 <span className="p-2 rounded-lg bg-primary/10 text-primary border border-primary/20 flex-shrink-0">
@@ -188,7 +188,7 @@ export function Footer() {
       {/* Copyright */}
       <div className="border-t border-white/10">
         <div className="container-custom py-4 text-center text-xs text-slate-500 font-arabic">
-          © {new Date().getFullYear()} MontraLifts. {t.footer.allRightsReserved}
+          © {new Date().getFullYear()} MontraLift. {t.footer.allRightsReserved}
         </div>
       </div>
     </footer>

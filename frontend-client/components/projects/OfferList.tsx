@@ -4,7 +4,19 @@ import React from "react";
 import type { SupplierOffer } from "@/lib/types";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { ChevronDown, ChevronUp, Printer, Package, Calendar, DollarSign, CheckCircle } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import {
+  ChevronDown,
+  ChevronUp,
+  Printer,
+  Package,
+  Calendar,
+  DollarSign,
+  CheckCircle,
+  Sparkles,
+  AlertTriangle,
+  Inbox,
+} from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -73,10 +85,14 @@ export function OfferList({
       });
 
       setConfirmDialogOpen(false);
-      
-      // Redirect to order details
+
+      // Redirect to the project-order details page. Accepting an offer creates a
+      // ProjectOrder (separate table from regular Orders), so it must NOT be
+      // opened via /orders/:id — that route looks up the `order` table and 404s.
+      // The /project-orders/:id route is keyed by PROJECT id and resolves the
+      // associated project order via GET /projects/:id/order.
       setTimeout(() => {
-        router.push(`/orders/${result.order.id}`);
+        router.push(`/project-orders/${projectId}`);
       }, 1000);
     } catch (error: any) {
       toast({
@@ -254,57 +270,65 @@ export function OfferList({
   };
 
   return (
-    <div className="space-y-4">
-      <div className="flex items-center justify-between">
+    <div className="space-y-5">
+      <div className="flex items-center justify-between gap-4">
         <div>
-          <h2 className="text-lg font-semibold text-foreground">{t.projectDetails.offerList.title}</h2>
-          <p className="text-xs text-muted-foreground">
+          <h2 className="text-xl font-semibold tracking-tight">
+            {t.projectDetails.offerList.title}
+          </h2>
+          <p className="mt-1 text-sm text-muted-foreground">
             {t.projectDetails.offerList.subtitle}
           </p>
         </div>
         {onGenerateOffers && (
           <Button
-            size="sm"
-            className="rounded-full"
             onClick={handleGenerate}
             disabled={generating || !canGenerate}
-            title={!canGenerate ? t.projectDetails.offerList.confirmBomFirst : undefined}
+            title={
+              !canGenerate ? t.projectDetails.offerList.confirmBomFirst : undefined
+            }
           >
-            {generating ? t.projectDetails.offerList.generating : t.projectDetails.offerList.generate}
+            <Sparkles className="size-4" />
+            {generating
+              ? t.projectDetails.offerList.generating
+              : t.projectDetails.offerList.generate}
           </Button>
         )}
       </div>
 
       {offers.length === 0 ? (
-        <Card className="border border-gray-800 bg-gray-950">
-          <CardContent className="py-8 text-center">
+        <Card>
+          <CardContent className="py-12 text-center">
             {!hasGenerated ? (
-              <div className="space-y-2">
-                <p className="text-sm text-gray-400">
-                  {t.projectDetails.offerList.noOffersYet}
-                </p>
-                <p className="text-xs text-gray-500">
-                  {t.projectDetails.offerList.noOffersSubtitle}
-                </p>
-              </div>
-            ) : (
-              <div className="space-y-3">
-                <div className="mx-auto w-16 h-16 rounded-full bg-yellow-500/10 flex items-center justify-center">
-                  <svg className="w-8 h-8 text-yellow-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
-                  </svg>
+              <div className="flex flex-col items-center gap-3">
+                <div className="rounded-full bg-accent p-4">
+                  <Inbox className="size-6 text-primary" />
                 </div>
                 <div className="space-y-1">
-                  <p className="text-base font-semibold text-gray-200">
+                  <p className="text-sm font-medium">
+                    {t.projectDetails.offerList.noOffersYet}
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    {t.projectDetails.offerList.noOffersSubtitle}
+                  </p>
+                </div>
+              </div>
+            ) : (
+              <div className="space-y-4">
+                <div className="mx-auto flex size-14 items-center justify-center rounded-full bg-warning-soft">
+                  <AlertTriangle className="size-7 text-warning" />
+                </div>
+                <div className="space-y-1">
+                  <p className="font-semibold">
                     {t.projectDetails.offerList.noOffersAvailable}
                   </p>
-                  <p className="text-sm text-gray-400">
+                  <p className="text-sm text-muted-foreground">
                     {t.projectDetails.offerList.noOffersMessage}
                   </p>
                 </div>
-                <div className="pt-2 space-y-2 text-xs text-gray-500">
+                <div className="space-y-2 pt-1 text-xs text-muted-foreground">
                   <p>{t.projectDetails.offerList.possibleReasons}</p>
-                  <ul className="list-disc list-inside space-y-1 text-left max-w-md mx-auto">
+                  <ul className="mx-auto max-w-md list-inside list-disc space-y-1 text-start">
                     <li>{t.projectDetails.offerList.reason1}</li>
                     <li>{t.projectDetails.offerList.reason2}</li>
                     <li>{t.projectDetails.offerList.reason3}</li>
@@ -316,46 +340,58 @@ export function OfferList({
           </CardContent>
         </Card>
       ) : (
-        <div className="space-y-3">
+        <div className="space-y-4">
           {offers.map((offer) => {
             const isExpanded = expandedOfferId === offer.id;
+            const isBest = offer.rank === 1;
             return (
               <Card
                 key={offer.id}
-                className="border border-gray-800 bg-gradient-to-r from-gray-950 via-gray-900 to-slate-900"
+                className={isBest ? "border-primary/40 ring-1 ring-primary/15" : ""}
               >
                 <CardContent className="p-0">
                   {/* Header - Always Visible */}
-                  <div className="flex flex-col gap-2 p-4 text-xs text-gray-200 md:flex-row md:items-center md:justify-between">
-                    <div className="space-y-1 flex-1">
-                      <p className="text-[11px] uppercase text-gray-500">
-                        {t.projectDetails.offerList.rank} #{offer.rank}
+                  <div className="flex flex-col gap-4 p-5 md:flex-row md:items-center md:justify-between">
+                    <div className="flex-1 space-y-1.5">
+                      <div className="flex items-center gap-2">
+                        {isBest ? (
+                          <Badge variant="success">
+                            <Sparkles className="size-3" />
+                            {t.projectDetails.offerList.rank} #{offer.rank}
+                          </Badge>
+                        ) : (
+                          <Badge variant="secondary">
+                            {t.projectDetails.offerList.rank} #{offer.rank}
+                          </Badge>
+                        )}
+                      </div>
+                      <p className="text-base font-semibold tracking-tight">
+                        {offer.supplier?.companyName ||
+                          t.projectDetails.offerList.supplier}
                       </p>
-                      <p className="text-sm font-semibold">
-                        {offer.supplier?.companyName || t.projectDetails.offerList.supplier}
-                      </p>
-                      <p className="text-[11px] text-gray-400">
+                      <p className="text-xs text-muted-foreground">
                         {t.projectDetails.offerList.coverage}:{" "}
-                        <span className="font-semibold text-emerald-300">
+                        <span className="font-semibold text-success">
                           {(offer.coverageRatio * 100).toFixed(0)}%
                         </span>{" "}
                         • {t.projectDetails.offerList.availability}:{" "}
-                        <span className="font-semibold text-blue-300">
+                        <span className="font-semibold text-foreground">
                           {offer.availabilityScore.toFixed(0)}
                         </span>
                       </p>
                     </div>
-                    <div className="space-y-1 text-right md:text-left">
-                      <p className="text-[11px] uppercase text-gray-500">
+                    <div className="space-y-1 md:text-end">
+                      <p className="text-xs uppercase tracking-wide text-muted-foreground">
                         {t.projectDetails.offerList.totalPrice}
                       </p>
-                      <p className="text-sm font-semibold text-primary">
+                      <p className="text-lg font-semibold tracking-tight text-primary">
                         {offer.totalPrice.toFixed(2)} {offer.currency}
                       </p>
-                      <p className="text-[11px] text-gray-400">
+                      <p className="text-xs text-muted-foreground">
                         {t.projectDetails.offerList.delivery}:{" "}
-                        <span className="font-semibold">
-                          {offer.deliveryEstimateDays} {t.projectDetails.offerList.days}
+                        <span className="font-semibold text-foreground">
+                          {offer.deliveryEstimateDays}{" "}
+                          {t.projectDetails.offerList.days}
                         </span>
                       </p>
                     </div>
@@ -368,12 +404,12 @@ export function OfferList({
                       >
                         {isExpanded ? (
                           <>
-                            <ChevronUp className="h-4 w-4 mr-1" />
+                            <ChevronUp className="size-4" />
                             {t.projectDetails.offerList.hide}
                           </>
                         ) : (
                           <>
-                            <ChevronDown className="h-4 w-4 mr-1" />
+                            <ChevronDown className="size-4" />
                             {t.projectDetails.offerList.details}
                           </>
                         )}
@@ -384,18 +420,21 @@ export function OfferList({
                         onClick={() => handlePrint(offer)}
                         className="flex-1 md:flex-none"
                       >
-                        <Printer className="h-4 w-4 mr-1" />
+                        <Printer className="size-4" />
                         {t.projectDetails.offerList.print}
                       </Button>
                       {!isProjectOrdered && (
                         <Button
                           size="sm"
+                          variant="success"
                           onClick={() => handleAcceptClick(offer)}
                           disabled={acceptingOfferId === offer.id}
-                          className="flex-1 md:flex-none bg-green-600 hover:bg-green-700"
+                          className="flex-1 md:flex-none"
                         >
-                          <CheckCircle className="h-4 w-4 mr-1" />
-                          {acceptingOfferId === offer.id ? t.projectDetails.offerList.accepting : t.projectDetails.offerList.accept}
+                          <CheckCircle className="size-4" />
+                          {acceptingOfferId === offer.id
+                            ? t.projectDetails.offerList.accepting
+                            : t.projectDetails.offerList.accept}
                         </Button>
                       )}
                     </div>
@@ -403,102 +442,121 @@ export function OfferList({
 
                   {/* Expanded Details */}
                   {isExpanded && (
-                    <div className="border-t border-gray-800 bg-gray-950/50 p-4 space-y-4">
+                    <div className="space-y-5 border-t border-border bg-surface p-5">
                       {/* Summary Stats */}
-                      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-                        <div className="bg-gray-900/50 rounded-lg p-3 border border-gray-800">
-                          <div className="flex items-center gap-2 text-gray-400 text-xs mb-1">
-                            <DollarSign className="h-3 w-3" />
+                      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+                        <div className="rounded-lg border border-border bg-card p-3">
+                          <div className="mb-1 flex items-center gap-2 text-xs text-muted-foreground">
+                            <DollarSign className="size-3.5" />
                             <span>{t.projectDetails.offerList.totalPrice}</span>
                           </div>
-                          <p className="text-lg font-bold text-primary">
+                          <p className="text-lg font-semibold text-primary">
                             {offer.totalPrice.toFixed(2)}
                           </p>
-                          <p className="text-xs text-gray-500">{offer.currency}</p>
+                          <p className="text-xs text-muted-foreground">
+                            {offer.currency}
+                          </p>
                         </div>
-                        <div className="bg-gray-900/50 rounded-lg p-3 border border-gray-800">
-                          <div className="flex items-center gap-2 text-gray-400 text-xs mb-1">
-                            <Calendar className="h-3 w-3" />
+                        <div className="rounded-lg border border-border bg-card p-3">
+                          <div className="mb-1 flex items-center gap-2 text-xs text-muted-foreground">
+                            <Calendar className="size-3.5" />
                             <span>{t.projectDetails.offerList.delivery}</span>
                           </div>
-                          <p className="text-lg font-bold text-blue-400">
+                          <p className="text-lg font-semibold">
                             {offer.deliveryEstimateDays}
                           </p>
-                          <p className="text-xs text-gray-500">{t.projectDetails.offerList.days}</p>
+                          <p className="text-xs text-muted-foreground">
+                            {t.projectDetails.offerList.days}
+                          </p>
                         </div>
-                        <div className="bg-gray-900/50 rounded-lg p-3 border border-gray-800">
-                          <div className="flex items-center gap-2 text-gray-400 text-xs mb-1">
-                            <Package className="h-3 w-3" />
+                        <div className="rounded-lg border border-border bg-card p-3">
+                          <div className="mb-1 flex items-center gap-2 text-xs text-muted-foreground">
+                            <Package className="size-3.5" />
                             <span>{t.projectDetails.offerList.items}</span>
                           </div>
-                          <p className="text-lg font-bold text-emerald-400">
+                          <p className="text-lg font-semibold">
                             {offer.items?.length || 0}
                           </p>
-                          <p className="text-xs text-gray-500">{t.projectDetails.offerList.products}</p>
+                          <p className="text-xs text-muted-foreground">
+                            {t.projectDetails.offerList.products}
+                          </p>
                         </div>
-                        <div className="bg-gray-900/50 rounded-lg p-3 border border-gray-800">
-                          <div className="flex items-center gap-2 text-gray-400 text-xs mb-1">
-                            <span className="h-3 w-3">✓</span>
+                        <div className="rounded-lg border border-border bg-card p-3">
+                          <div className="mb-1 flex items-center gap-2 text-xs text-muted-foreground">
+                            <CheckCircle className="size-3.5" />
                             <span>{t.projectDetails.offerList.coverage}</span>
                           </div>
-                          <p className="text-lg font-bold text-green-400">
+                          <p className="text-lg font-semibold text-success">
                             {(offer.coverageRatio * 100).toFixed(0)}%
                           </p>
-                          <p className="text-xs text-gray-500">{t.projectDetails.offerList.complete}</p>
+                          <p className="text-xs text-muted-foreground">
+                            {t.projectDetails.offerList.complete}
+                          </p>
                         </div>
                       </div>
 
                       {/* Items Table */}
                       <div>
-                        <h4 className="text-sm font-semibold text-gray-300 mb-3">
+                        <h4 className="mb-3 text-sm font-semibold">
                           {t.projectDetails.offerList.itemsBreakdown}
                         </h4>
-                        <div className="overflow-x-auto">
-                          <table className="w-full text-xs">
-                            <thead className="bg-gray-900 text-gray-400 uppercase text-[10px]">
+                        <div className="overflow-x-auto rounded-lg border border-border">
+                          <table className="w-full text-sm">
+                            <thead className="bg-surface text-xs uppercase tracking-wide text-muted-foreground">
                               <tr>
-                                <th className="px-3 py-2 text-left">{t.projectDetails.bomTable.item}</th>
-                                <th className="px-3 py-2 text-left">{t.projectDetails.bomTable.category}</th>
-                                <th className="px-3 py-2 text-right">{t.projectDetails.offerList.qty}</th>
-                                <th className="px-3 py-2 text-right">{t.projectDetails.offerList.unitPrice}</th>
-                                <th className="px-3 py-2 text-right">{t.projectDetails.offerList.total}</th>
+                                <th className="px-3 py-2 text-start font-medium">
+                                  {t.projectDetails.bomTable.item}
+                                </th>
+                                <th className="px-3 py-2 text-start font-medium">
+                                  {t.projectDetails.bomTable.category}
+                                </th>
+                                <th className="px-3 py-2 text-end font-medium">
+                                  {t.projectDetails.offerList.qty}
+                                </th>
+                                <th className="px-3 py-2 text-end font-medium">
+                                  {t.projectDetails.offerList.unitPrice}
+                                </th>
+                                <th className="px-3 py-2 text-end font-medium">
+                                  {t.projectDetails.offerList.total}
+                                </th>
                               </tr>
                             </thead>
-                            <tbody className="text-gray-300">
-                              {offer.items?.map((item, idx) => (
-                                <tr
-                                  key={item.id}
-                                  className="border-b border-gray-800 last:border-0"
-                                >
+                            <tbody className="divide-y divide-border">
+                              {offer.items?.map((item) => (
+                                <tr key={item.id}>
                                   <td className="px-3 py-3">
                                     <div className="font-medium">
-                                      {item.item?.name || item.bomItem?.productRole || t.projectDetails.bomTable.item}
+                                      {item.item?.name ||
+                                        item.bomItem?.productRole ||
+                                        t.projectDetails.bomTable.item}
                                     </div>
                                     {item.item?.description && (
-                                      <div className="text-[10px] text-gray-500 mt-1">
+                                      <div className="mt-1 text-xs text-muted-foreground">
                                         {item.item.description}
                                       </div>
                                     )}
                                   </td>
-                                  <td className="px-3 py-3 text-gray-400">
-                                    {item.item?.category?.name || item.bomItem?.category || '-'}
+                                  <td className="px-3 py-3 text-muted-foreground">
+                                    {item.item?.category?.name ||
+                                      item.bomItem?.category ||
+                                      "-"}
                                   </td>
-                                  <td className="px-3 py-3 text-right">
-                                    {item.quantity} {item.bomItem?.unit || 'PCS'}
+                                  <td className="px-3 py-3 text-end">
+                                    {item.quantity} {item.bomItem?.unit || "PCS"}
                                   </td>
-                                  <td className="px-3 py-3 text-right">
+                                  <td className="px-3 py-3 text-end">
                                     {item.unitPrice.toFixed(2)} {offer.currency}
                                   </td>
-                                  <td className="px-3 py-3 text-right font-semibold">
+                                  <td className="px-3 py-3 text-end font-semibold">
                                     {item.totalPrice.toFixed(2)} {offer.currency}
                                   </td>
                                 </tr>
                               ))}
-                              <tr className="bg-gray-900/50 font-bold">
-                                <td colSpan={4} className="px-3 py-3 text-right">
+                              <tr className="bg-surface font-semibold">
+                                <td colSpan={4} className="px-3 py-3 text-end">
                                   {t.projectDetails.offerList.total}:
                                 </td>
-                                <td className="px-3 py-3 text-right text-primary">
+                                <td className="px-3 py-3 text-end text-primary">
                                   {offer.totalPrice.toFixed(2)} {offer.currency}
                                 </td>
                               </tr>
@@ -509,21 +567,23 @@ export function OfferList({
 
                       {/* Supplier Info */}
                       {offer.supplier && (
-                        <div className="bg-gray-900/30 rounded-lg p-3 border border-gray-800">
-                          <h4 className="text-xs font-semibold text-gray-400 mb-2">
+                        <div className="rounded-lg border border-border bg-card p-4">
+                          <h4 className="mb-2 text-xs font-semibold text-muted-foreground">
                             {t.projectDetails.offerList.supplierInfo}
                           </h4>
-                          <div className="grid grid-cols-2 gap-2 text-xs">
+                          <div className="grid grid-cols-2 gap-2 text-sm">
                             <div>
-                              <span className="text-gray-500">{t.projectDetails.offerList.company}:</span>
-                              <span className="ml-2 text-gray-300">
-                                {offer.supplier.companyName}
+                              <span className="text-muted-foreground">
+                                {t.projectDetails.offerList.company}:
                               </span>
+                              <span className="ms-2">{offer.supplier.companyName}</span>
                             </div>
                             {offer.supplier.user?.name && (
                               <div>
-                                <span className="text-gray-500">{t.projectDetails.offerList.contact}:</span>
-                                <span className="ml-2 text-gray-300">
+                                <span className="text-muted-foreground">
+                                  {t.projectDetails.offerList.contact}:
+                                </span>
+                                <span className="ms-2">
                                   {offer.supplier.user.name}
                                 </span>
                               </div>
@@ -570,9 +630,11 @@ export function OfferList({
                   {selectedOffer.items?.length || 0} {t.projectDetails.offerList.products}
                 </span>
               </div>
-              <div className="mt-4 p-3 bg-blue-50 dark:bg-blue-950 rounded-lg text-sm text-blue-900 dark:text-blue-100">
-                <p className="font-medium mb-1">{t.projectDetails.offerList.whatHappensNext}</p>
-                <ul className="list-disc list-inside space-y-1 text-xs">
+              <div className="mt-4 rounded-lg bg-accent p-4 text-sm text-accent-foreground">
+                <p className="mb-1 font-medium">
+                  {t.projectDetails.offerList.whatHappensNext}
+                </p>
+                <ul className="list-inside list-disc space-y-1 text-xs">
                   <li>{t.projectDetails.offerList.orderWillBeCreated}</li>
                   <li>{t.projectDetails.offerList.supplierWillBeNotified}</li>
                   <li>{t.projectDetails.offerList.redirectToOrder}</li>
@@ -589,11 +651,13 @@ export function OfferList({
               {t.projectDetails.offerList.cancel}
             </Button>
             <Button
+              variant="success"
               onClick={handleConfirmAccept}
               disabled={acceptingOfferId !== null}
-              className="bg-green-600 hover:bg-green-700"
             >
-              {acceptingOfferId ? t.projectDetails.offerList.creatingOrder : t.projectDetails.offerList.confirmOrderButton}
+              {acceptingOfferId
+                ? t.projectDetails.offerList.creatingOrder
+                : t.projectDetails.offerList.confirmOrderButton}
             </Button>
           </DialogFooter>
         </DialogContent>

@@ -3,8 +3,9 @@
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight, ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 interface Banner {
@@ -22,6 +23,7 @@ interface BannersCarouselProps {
 }
 
 export function BannersCarousel({ banners }: BannersCarouselProps) {
+  const { locale } = useI18n();
   const [current, setCurrent] = useState(0);
   const [isPlaying, setPlaying] = useState(true);
 
@@ -45,35 +47,35 @@ export function BannersCarousel({ banners }: BannersCarouselProps) {
   const currentBanner = banners[current];
 
   return (
-    <div className="relative w-full overflow-hidden rounded-2xl border border-border/70 bg-black text-white shadow-lg">
-      <div className="relative h-[280px] w-full md:h-[320px]">
+    <div className="relative w-full overflow-hidden rounded-xl border border-border bg-foreground text-background shadow-md">
+      <div className="relative h-[280px] w-full md:h-[340px]">
         <AnimatePresence mode="wait">
           <motion.div
             key={currentBanner.id}
             initial={{ opacity: 0, scale: 1.02 }}
             animate={{ opacity: 1, scale: 1 }}
             exit={{ opacity: 0, scale: 0.98 }}
-            transition={{ duration: 0.7 }}
+            transition={{ duration: 0.7, ease: "easeOut" }}
             className="absolute inset-0"
           >
             <img
               src={currentBanner.image}
               alt={currentBanner.title}
-              className="absolute inset-0 w-full h-full object-cover"
+              className="absolute inset-0 h-full w-full object-cover"
             />
-            <div className="absolute inset-0 bg-gradient-to-r from-black/80 via-black/40 to-transparent" />
+            <div className="absolute inset-0 bg-gradient-to-r from-black/80 via-black/45 to-transparent rtl:bg-gradient-to-l" />
           </motion.div>
         </AnimatePresence>
 
-        <div className="absolute left-0 top-0 flex h-full w-full flex-col justify-center gap-3 px-6 py-8 text-white md:px-12">
-          <p className="text-xs uppercase tracking-[0.3em] text-white/70">
-            Premium Suppliers
+        <div className="absolute inset-0 flex flex-col justify-center gap-3 px-6 py-8 text-white md:px-12">
+          <p className="text-xs font-medium uppercase tracking-[0.3em] text-white/70">
+            {locale === "ar" ? "موردون مميزون" : "Premium Suppliers"}
           </p>
-          <h2 className="text-2xl font-semibold md:text-4xl">
+          <h2 className="max-w-xl text-2xl font-semibold tracking-tight md:text-4xl">
             {currentBanner.title}
           </h2>
           {currentBanner.description && (
-            <p className="max-w-lg text-sm text-white/80 md:text-base">
+            <p className="max-w-lg text-sm leading-relaxed text-white/80 md:text-base">
               {currentBanner.description}
             </p>
           )}
@@ -81,9 +83,12 @@ export function BannersCarousel({ banners }: BannersCarouselProps) {
             <Button
               variant="secondary"
               asChild
-              className="w-fit rounded-full bg-white/90 text-gray-900 hover:bg-white"
+              className="mt-1 w-fit bg-white text-foreground hover:bg-white/90"
             >
-              <Link href={currentBanner.link}>Discover supplier</Link>
+              <Link href={currentBanner.link}>
+                {locale === "ar" ? "اكتشف المورد" : "Discover supplier"}
+                <ArrowRight className="h-4 w-4 rtl:rotate-180" />
+              </Link>
             </Button>
           )}
         </div>
@@ -91,20 +96,20 @@ export function BannersCarousel({ banners }: BannersCarouselProps) {
         {banners.length > 1 && (
           <>
             <button
-              className="absolute left-4 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-white/30 bg-white/20 text-white backdrop-blur hover:bg-white/40"
-              aria-label="Previous banner"
+              className="absolute top-1/2 grid h-10 w-10 -translate-y-1/2 place-items-center rounded-full border border-white/25 bg-white/15 text-white backdrop-blur transition-colors hover:bg-white/30 start-4"
+              aria-label={locale === "ar" ? "السابق" : "Previous banner"}
               onClick={() =>
                 goTo((current - 1 + banners.length) % banners.length)
               }
             >
-              <ChevronLeft className="h-5 w-5" />
+              <ChevronLeft className="h-5 w-5 rtl:rotate-180" />
             </button>
             <button
-              className="absolute right-4 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-white/30 bg-white/20 text-white backdrop-blur hover:bg-white/40"
-              aria-label="Next banner"
+              className="absolute top-1/2 grid h-10 w-10 -translate-y-1/2 place-items-center rounded-full border border-white/25 bg-white/15 text-white backdrop-blur transition-colors hover:bg-white/30 end-4"
+              aria-label={locale === "ar" ? "التالي" : "Next banner"}
               onClick={() => goTo((current + 1) % banners.length)}
             >
-              <ChevronRight className="h-5 w-5" />
+              <ChevronRight className="h-5 w-5 rtl:rotate-180" />
             </button>
           </>
         )}
@@ -117,9 +122,9 @@ export function BannersCarousel({ banners }: BannersCarouselProps) {
               key={banner.id}
               className={cn(
                 "h-2 rounded-full transition-all",
-                current === idx ? "w-8 bg-white" : "w-3 bg-white/40"
+                current === idx ? "w-8 bg-white" : "w-3 bg-white/40 hover:bg-white/60"
               )}
-              aria-label={`Go to slide ${idx + 1}`}
+              aria-label={`${locale === "ar" ? "انتقل إلى الشريحة" : "Go to slide"} ${idx + 1}`}
               onClick={() => goTo(idx)}
             />
           ))}

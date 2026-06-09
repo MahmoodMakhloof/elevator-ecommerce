@@ -49,7 +49,7 @@ export function ItemsSection() {
     const fetchItems = async () => {
       try {
         const apiUrl =
-          process.env.NEXT_PUBLIC_API_URL || "https://montralifts.com/api/v1";
+          process.env.NEXT_PUBLIC_API_URL || "https://montralift.com/api/v1";
         const res = await fetch(`${apiUrl}/client/items?limit=10`, {
           headers: {
             "Content-Type": "application/json",

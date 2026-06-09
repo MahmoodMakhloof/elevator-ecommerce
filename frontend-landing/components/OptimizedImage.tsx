@@ -39,7 +39,7 @@ export function OptimizedImage({
 
   const imageProps = {
     src: imageSrc,
-    alt: alt || "MontraLifts Image",
+    alt: alt || "MontraLift Image",
     priority,
     quality,
     className,
@@ -65,7 +65,7 @@ export function OptimizedImage({
     return (
       <img
         src={imageSrc}
-        alt={alt || "MontraLifts Image"}
+        alt={alt || "MontraLift Image"}
         loading="lazy"
         className={className}
         style={style}

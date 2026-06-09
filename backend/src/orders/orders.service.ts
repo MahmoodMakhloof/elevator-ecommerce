@@ -2,6 +2,7 @@ import {
   Injectable,
   NotFoundException,
   BadRequestException,
+  ForbiddenException,
   Logger,
 } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
@@ -122,9 +123,11 @@ export class OrdersService {
       }
     }
 
-    // Use shipping cost from DTO (defaults to 0 if not provided)
-    // Shipping costs will be calculated per suborder after trader assignment
-    let calculatedShippingCost = dto.shippingCost !== undefined ? dto.shippingCost : 0;
+    // SECURITY: Never trust a client-supplied shipping cost — a buyer could send
+    // 0 (or a negative value) to zero out / reduce their order total. Real
+    // shipping is computed server-side per sub-order after trader assignment, so
+    // the order-level shipping starts at 0 regardless of what the client sends.
+    let calculatedShippingCost = 0;
     // Skip shipping cost calculation at checkout - will be calculated per suborder after trader assignment
     if (false && destinationSectionId && itemBasedOrders.length > 0) {
       try {
@@ -671,6 +674,21 @@ export class OrdersService {
     return order;
   }
 
+  // Explicit order-status state machine. Forward progress + cancellation from
+  // any non-terminal state are allowed; backward moves and any transition out
+  // of a terminal state (DELIVERED/CANCELLED) are rejected.
+  private static readonly ORDER_STATUS_TRANSITIONS: Record<
+    OrderStatus,
+    OrderStatus[]
+  > = {
+    PENDING: ["CONFIRMED", "PROCESSING", "SHIPPED", "DELIVERED", "CANCELLED"],
+    CONFIRMED: ["PROCESSING", "SHIPPED", "DELIVERED", "CANCELLED"],
+    PROCESSING: ["SHIPPED", "DELIVERED", "CANCELLED"],
+    SHIPPED: ["DELIVERED", "CANCELLED"],
+    DELIVERED: [],
+    CANCELLED: [],
+  };
+
   async updateStatus(
     id: string,
     status: OrderStatus,
@@ -679,6 +697,27 @@ export class OrdersService {
   ) {
     const order = await this.findOne(id, userId, userRole);
     const oldStatus = order.status;
+
+    // SECURITY: Customers must never drive their own order's fulfilment status
+    // (e.g. self-mark DELIVERED, which would flag the order paid and accrue
+    // commission for undelivered goods). Only staff/traders manage status.
+    if (userRole === "CUSTOMER") {
+      throw new ForbiddenException(
+        "You are not allowed to change the order status."
+      );
+    }
+
+    // Validate the transition against the state machine to block illegal jumps
+    // and resurrection of terminal orders.
+    if (oldStatus !== status) {
+      const allowed =
+        OrdersService.ORDER_STATUS_TRANSITIONS[oldStatus as OrderStatus] ?? [];
+      if (!allowed.includes(status)) {
+        throw new BadRequestException(
+          `Cannot change order status from ${oldStatus} to ${status}.`
+        );
+      }
+    }
 
     await this.prisma.order.update({
       where: { id },

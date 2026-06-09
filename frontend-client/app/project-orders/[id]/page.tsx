@@ -8,7 +8,14 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
-import { ArrowLeft, Package, Building2, FileText, Printer } from "lucide-react";
+import {
+  ArrowLeft,
+  Package,
+  Building2,
+  FileText,
+  Printer,
+  MapPin,
+} from "lucide-react";
 import { useLanguage } from "@/components/providers/LanguageProvider";
 import { PrintProjectTemplate } from "@/components/projects/PrintProjectTemplate";
 
@@ -59,7 +66,7 @@ export default function ProjectOrderDetailsPage() {
   const params = useParams();
   const projectId = params?.id as string;
   const { toast } = useToast();
-  const { t } = useLanguage();
+  const { t, locale } = useLanguage();
   const router = useRouter();
 
   const [order, setOrder] = useState<ProjectOrder | null>(null);
@@ -108,7 +115,7 @@ export default function ProjectOrderDetailsPage() {
 
     printWindow.document.close();
     printWindow.focus();
-    
+
     setTimeout(() => {
       printWindow.print();
       printWindow.close();
@@ -125,7 +132,11 @@ export default function ProjectOrderDetailsPage() {
       } catch (error: any) {
         toast({
           title: t.common.error,
-          description: error.response?.data?.message || "Failed to load project order",
+          description:
+            error.response?.data?.message ||
+            (locale === "ar"
+              ? "فشل تحميل طلب المشروع"
+              : "Failed to load project order"),
           variant: "destructive",
         });
         router.push("/projects");
@@ -134,12 +145,16 @@ export default function ProjectOrderDetailsPage() {
       }
     };
     loadOrder();
-  }, [projectId, router, toast, t]);
+  }, [projectId, router, toast, t, locale]);
 
   if (loading) {
     return (
-      <div className="container mx-auto px-4 py-8 max-w-7xl">
-        <Skeleton className="h-64 rounded-2xl bg-gray-900/60" />
+      <div className="container mx-auto max-w-7xl px-4 py-12">
+        <div className="space-y-6">
+          <Skeleton className="h-10 w-40 rounded-lg" />
+          <Skeleton className="h-44 rounded-xl" />
+          <Skeleton className="h-56 rounded-xl" />
+        </div>
       </div>
     );
   }
@@ -148,62 +163,76 @@ export default function ProjectOrderDetailsPage() {
 
   const spec = order.project?.specifications?.[0];
 
+  const specRows = spec
+    ? [
+        { label: t.projectDetails.capacity || "Capacity", value: `${spec.capacityKg} kg` },
+        { label: t.projectDetails.speed || "Speed", value: `${spec.speedMps} m/s` },
+        { label: t.projectDetails.stops || "Stops", value: spec.stops },
+        { label: t.projectDetails.door || "Door Type", value: spec.doorType.toLowerCase() },
+        { label: t.projectDetails.machine || "Machine Type", value: spec.machineType.toLowerCase() },
+        { label: t.projectDetails.control || "Control Type", value: spec.controlType.toLowerCase() },
+      ]
+    : [];
+
   return (
-    <div className="container mx-auto px-4 py-8 max-w-7xl">
-      <div className="space-y-8">
-        {/* Back and Print Buttons */}
+    <div className="container mx-auto max-w-7xl px-4 py-12 lg:py-16">
+      <div className="space-y-10">
+        {/* Back and Print */}
         <div className="flex items-center justify-between">
           <Button
             variant="ghost"
+            className="-ms-2 text-muted-foreground"
             onClick={() => router.push(`/projects/${order.project?.id}`)}
           >
-            <ArrowLeft className="mr-2 h-4 w-4" />
+            <ArrowLeft className="size-4 rtl:rotate-180" />
             {t.common.back}
           </Button>
-          <Button onClick={handlePrint} variant="outline" className="gap-2">
-            <Printer className="h-4 w-4" />
+          <Button onClick={handlePrint} variant="outline">
+            <Printer className="size-4" />
             {t.common.print}
           </Button>
         </div>
 
         {/* Hidden Print Template */}
         <div id="print-order-content" className="hidden">
-          <PrintProjectTemplate 
-            project={order.project || {}}
-            order={order}
-          />
+          <PrintProjectTemplate project={order.project || {}} order={order} />
         </div>
 
         {/* Order Header */}
-        <section className="rounded-2xl border border-gray-800 bg-gradient-to-br from-gray-950 via-gray-900 to-slate-900 p-8 shadow-2xl">
+        <section className="rounded-xl border border-border bg-card p-6 shadow-sm sm:p-8">
           <div className="flex flex-col gap-6 lg:flex-row lg:items-start lg:justify-between">
             <div className="flex-1 space-y-4">
               <div className="flex items-center gap-3">
-                <div className="h-12 w-12 rounded-xl bg-primary/10 flex items-center justify-center">
-                  <FileText className="h-6 w-6 text-primary" />
+                <div className="flex size-12 items-center justify-center rounded-xl bg-accent">
+                  <FileText className="size-6 text-primary" />
                 </div>
                 <div>
-                  <h1 className="text-3xl font-bold text-white">
+                  <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
                     {order.orderNumber}
                   </h1>
-                  <p className="text-sm text-gray-400 mt-1">
-                    {t.projectDetails.projectOrder?.createdOn || "Created on"} {new Date(order.createdAt).toLocaleDateString()}
+                  <p className="mt-0.5 text-sm text-muted-foreground">
+                    {t.projectDetails.projectOrder?.createdOn || "Created on"}{" "}
+                    {new Date(order.createdAt).toLocaleDateString()}
                   </p>
                 </div>
               </div>
               {order.project && (
-                <div className="pl-15">
-                  <p className="text-sm text-gray-400">{t.projectDetails.projectOrder?.project || "Project"}</p>
-                  <p className="text-lg font-semibold text-white">{order.project.name}</p>
+                <div className="ps-[3.75rem]">
+                  <p className="text-sm text-muted-foreground">
+                    {t.projectDetails.projectOrder?.project || "Project"}
+                  </p>
+                  <p className="text-lg font-semibold tracking-tight">
+                    {order.project.name}
+                  </p>
                   {order.project.description && (
-                    <p className="text-sm text-gray-300 mt-1">{order.project.description}</p>
+                    <p className="mt-1 text-sm text-muted-foreground">
+                      {order.project.description}
+                    </p>
                   )}
                 </div>
               )}
             </div>
-            <Badge variant="outline" className="border-blue-500/40 bg-blue-500/10 text-blue-400 px-4 py-2 text-sm">
-              {order.status}
-            </Badge>
+            <Badge variant="info">{order.status}</Badge>
           </div>
         </section>
 
@@ -211,19 +240,23 @@ export default function ProjectOrderDetailsPage() {
         {order.trader && (
           <section className="space-y-5">
             <div className="flex items-center gap-3">
-              <div className="h-10 w-10 rounded-xl bg-green-500/10 flex items-center justify-center">
-                <Building2 className="h-5 w-5 text-green-400" />
+              <div className="flex size-10 items-center justify-center rounded-lg bg-success-soft">
+                <Building2 className="size-5 text-success" />
               </div>
-              <h2 className="text-xl font-bold text-foreground">
+              <h2 className="text-xl font-semibold tracking-tight">
                 {t.projectDetails.acceptedSupplier?.title || "Supplier"}
               </h2>
             </div>
-            <Card className="border border-gray-800 bg-gray-950/80 backdrop-blur-sm shadow-xl">
+            <Card>
               <CardContent className="p-6">
-                <h3 className="text-xl font-bold text-white">{order.trader.companyName}</h3>
+                <h3 className="text-lg font-semibold tracking-tight">
+                  {order.trader.companyName}
+                </h3>
                 {(order.trader.city || order.trader.governorate) && (
-                  <p className="text-sm text-gray-400 mt-2">
-                    📍 {order.trader.city}{order.trader.governorate && `, ${order.trader.governorate}`}
+                  <p className="mt-2 flex items-center gap-1.5 text-sm text-muted-foreground">
+                    <MapPin className="size-4" />
+                    {order.trader.city}
+                    {order.trader.governorate && `, ${order.trader.governorate}`}
                   </p>
                 )}
               </CardContent>
@@ -234,68 +267,66 @@ export default function ProjectOrderDetailsPage() {
         {/* Order Summary */}
         <section className="space-y-5">
           <div className="flex items-center gap-3">
-            <div className="h-10 w-10 rounded-xl bg-primary/10 flex items-center justify-center">
-              <Package className="h-5 w-5 text-primary" />
+            <div className="flex size-10 items-center justify-center rounded-lg bg-accent">
+              <Package className="size-5 text-primary" />
             </div>
-            <h2 className="text-xl font-bold text-foreground">
+            <h2 className="text-xl font-semibold tracking-tight">
               {t.projectDetails.projectOrder?.title || "Order Summary"}
             </h2>
           </div>
-          <Card className="border border-gray-800 bg-gray-950/80 backdrop-blur-sm shadow-xl">
-            <CardContent className="p-8 space-y-6">
-              {/* Summary Cards */}
-              <div className="grid grid-cols-1 gap-6">
-                <div className="bg-gradient-to-br from-gray-900/80 to-gray-900/40 rounded-xl p-6 border border-gray-800 shadow-lg">
-                  <p className="text-xs text-gray-400 mb-2 uppercase tracking-wide">
-                    {t.projectDetails.projectOrder?.totalAmount || "Total Amount"}
-                  </p>
-                  <p className="text-3xl font-bold text-primary">
-                    {order.total.toFixed(2)}
-                  </p>
-                  <p className="text-sm text-gray-400 mt-1">{order.currency}</p>
-                </div>
+          <Card>
+            <CardContent className="space-y-6 p-6 sm:p-8">
+              <div className="rounded-xl border border-border bg-surface p-6">
+                <p className="text-xs uppercase tracking-wide text-muted-foreground">
+                  {t.projectDetails.projectOrder?.totalAmount || "Total Amount"}
+                </p>
+                <p className="mt-2 text-3xl font-semibold tracking-tight text-primary">
+                  {order.total.toFixed(2)}
+                </p>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  {order.currency}
+                </p>
               </div>
 
-              {/* Order Items */}
               {order.items && order.items.length > 0 && (
                 <div className="space-y-4">
-                  <h4 className="text-base font-semibold text-gray-200">
+                  <h4 className="font-semibold">
                     {t.projectDetails.projectOrder?.orderItems || "Order Items"}
                   </h4>
-                  <div className="overflow-x-auto rounded-xl border border-gray-800">
+                  <div className="overflow-x-auto rounded-xl border border-border">
                     <table className="w-full text-sm">
-                      <thead className="bg-gray-900/80 text-gray-400 uppercase text-xs">
+                      <thead className="bg-surface text-xs uppercase tracking-wide text-muted-foreground">
                         <tr>
-                          <th className="px-6 py-4 text-left font-semibold">
+                          <th className="px-6 py-3 text-start font-medium">
                             {t.projectDetails.projectOrder?.item || "Item"}
                           </th>
-                          <th className="px-6 py-4 text-right font-semibold">
+                          <th className="px-6 py-3 text-end font-medium">
                             {t.projectDetails.projectOrder?.quantity || "Quantity"}
                           </th>
-                          <th className="px-6 py-4 text-right font-semibold">
+                          <th className="px-6 py-3 text-end font-medium">
                             {t.projectDetails.projectOrder?.unitPrice || "Unit Price"}
                           </th>
-                          <th className="px-6 py-4 text-right font-semibold">
+                          <th className="px-6 py-3 text-end font-medium">
                             {t.projectDetails.projectOrder?.total || "Total"}
                           </th>
                         </tr>
                       </thead>
-                      <tbody className="text-gray-300">
-                        {order.items.map((item, index) => (
+                      <tbody className="divide-y divide-border">
+                        {order.items.map((item) => (
                           <tr
                             key={item.id}
-                            className={`border-b border-gray-800 last:border-0 hover:bg-gray-900/40 transition-colors ${
-                              index % 2 === 0 ? "bg-gray-950/20" : ""
-                            }`}
+                            className="transition-colors hover:bg-surface"
                           >
                             <td className="px-6 py-4">
-                              {item.item?.name || t.projectDetails.projectOrder?.item || "Item"}
+                              {item.item?.name ||
+                                t.projectDetails.projectOrder?.item ||
+                                "Item"}
                             </td>
-                            <td className="px-6 py-4 text-right">{item.quantity}</td>
-                            <td className="px-6 py-4 text-right">
+                            <td className="px-6 py-4 text-end">{item.quantity}</td>
+                            <td className="px-6 py-4 text-end">
                               {item.unitPrice.toFixed(2)} {order.currency}
                             </td>
-                            <td className="px-6 py-4 text-right font-semibold text-white">
+                            <td className="px-6 py-4 text-end font-semibold">
                               {item.totalPrice.toFixed(2)} {order.currency}
                             </td>
                           </tr>
@@ -312,36 +343,20 @@ export default function ProjectOrderDetailsPage() {
         {/* Project Specification */}
         {spec && (
           <section className="space-y-5">
-            <h2 className="text-xl font-bold text-foreground">
+            <h2 className="text-xl font-semibold tracking-tight">
               {t.projectDetails.specification || "Specification"}
             </h2>
-            <Card className="border border-gray-800 bg-gray-950/80 backdrop-blur-sm shadow-xl">
+            <Card>
               <CardContent className="p-6">
-                <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
-                  <div className="space-y-1">
-                    <p className="text-xs text-gray-400">{t.projectDetails.capacity || "Capacity"}</p>
-                    <p className="text-sm font-semibold text-white">{spec.capacityKg} kg</p>
-                  </div>
-                  <div className="space-y-1">
-                    <p className="text-xs text-gray-400">{t.projectDetails.speed || "Speed"}</p>
-                    <p className="text-sm font-semibold text-white">{spec.speedMps} m/s</p>
-                  </div>
-                  <div className="space-y-1">
-                    <p className="text-xs text-gray-400">{t.projectDetails.stops || "Stops"}</p>
-                    <p className="text-sm font-semibold text-white">{spec.stops}</p>
-                  </div>
-                  <div className="space-y-1">
-                    <p className="text-xs text-gray-400">{t.projectDetails.door || "Door Type"}</p>
-                    <p className="text-sm font-semibold text-white">{spec.doorType.toLowerCase()}</p>
-                  </div>
-                  <div className="space-y-1">
-                    <p className="text-xs text-gray-400">{t.projectDetails.machine || "Machine Type"}</p>
-                    <p className="text-sm font-semibold text-white">{spec.machineType.toLowerCase()}</p>
-                  </div>
-                  <div className="space-y-1">
-                    <p className="text-xs text-gray-400">{t.projectDetails.control || "Control Type"}</p>
-                    <p className="text-sm font-semibold text-white">{spec.controlType.toLowerCase()}</p>
-                  </div>
+                <div className="grid grid-cols-2 gap-4 md:grid-cols-3">
+                  {specRows.map((row) => (
+                    <div key={row.label} className="space-y-1">
+                      <p className="text-xs text-muted-foreground">{row.label}</p>
+                      <p className="text-sm font-semibold capitalize">
+                        {row.value}
+                      </p>
+                    </div>
+                  ))}
                 </div>
               </CardContent>
             </Card>

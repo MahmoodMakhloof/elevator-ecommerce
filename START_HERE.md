@@ -9,7 +9,7 @@
 
 ### ✅ Phase 1: Infrastructure & Security (COMPLETED)
 - **SSL/TLS:** Let's Encrypt certificate installed, verified, and trusted (Valid until March 28, 2026)
-- **HTTPS:** All domains secured (montralifts.com, api, trader, admin)
+- **HTTPS:** All domains secured (montralift.com, api, trader, admin)
 - **Performance:** 504 timeout issues resolved with optimized Nginx configuration
 - **Status:** All systems operational and secure
 
@@ -134,14 +134,14 @@ npx create-next-app admin-cms
 |---------|------|--------|-----|
 | NestJS API | 4422 | ✅ Running | http://localhost:4422 |
 | PostgreSQL | 5432 | ✅ Running | localhost:5432 |
-| Nginx | 80/443 | ✅ Running | https://montralifts.com |
+| Nginx | 80/443 | ✅ Running | https://montralift.com |
 
 ### Frontend Services
 | Service | Port | Status | URL |
 |---------|------|--------|-----|
-| Client (Marketplace) | 3000 | ✅ Running | https://montralifts.com |
-| Trader | 3002 | ✅ Running | https://trader.montralifts.com |
-| Admin | 3003 | ✅ Running | https://admin.montralifts.com |
+| Client (Marketplace) | 3000 | ✅ Running | https://montralift.com |
+| Trader | 3002 | ✅ Running | https://trader.montralift.com |
+| Admin | 3003 | ✅ Running | https://admin.montralift.com |
 
 ### Security
 | Item | Status | Details |
@@ -156,7 +156,7 @@ npx create-next-app admin-cms
 ## 🎯 Project Overview
 
 ### Objective
-Transform **montralifts.com** from a simple marketplace into a professional B2B platform with:
+Transform **montralift.com** from a simple marketplace into a professional B2B platform with:
 1. **Landing Page** - Professional company presence
 2. **CMS Admin Dashboard** - Dynamic content management
 3. **Marketplace** - Moved to `/marketplace` sub-path

@@ -80,7 +80,7 @@ export class InvoiceService {
     const invoiceHTML = await this.generateInvoiceHTML(invoiceId);
 
     // Generate public invoice link
-    const frontendUrl = this.configService.get<string>("FRONTEND_CLIENT_URL") || "https://montralifts.com";
+    const frontendUrl = this.configService.get<string>("FRONTEND_CLIENT_URL") || "https://montralift.com";
     const invoiceLink = `${frontendUrl}/invoice/${invoice.id}`;
 
     // TODO: Implement email service (nodemailer, SendGrid, etc.)

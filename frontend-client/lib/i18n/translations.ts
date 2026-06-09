@@ -3,6 +3,14 @@ export type Locale = 'ar' | 'en';
 
 export const translations = {
   ar: {
+    // Brand
+    brand: {
+      name: 'Montra',
+      fullName: 'Montra Marketplace',
+      tagline: 'الطريقة الذكية لتوريد قطع غيار المصاعد',
+      shortTagline: 'سوق قطع غيار المصاعد',
+    },
+
     // Common
     common: {
       loading: 'جاري التحميل...',
@@ -85,7 +93,7 @@ export const translations = {
       },
       benefits: {
         badge: 'مزايا المنصة',
-        title: 'لماذا ElevateX؟',
+        title: 'لماذا Montra؟',
         description: 'مصممة خصيصًا لمحترفي المصاعد الذين يحتاجون إلى قطع غيار موثوقة، بسرعة.',
         saveTime: {
           title: 'وفر الوقت',
@@ -768,6 +776,14 @@ export const translations = {
   },
 
   en: {
+    // Brand
+    brand: {
+      name: 'Montra',
+      fullName: 'Montra Marketplace',
+      tagline: 'The smart way to source elevator parts',
+      shortTagline: 'Elevator Parts Marketplace',
+    },
+
     // Common
     common: {
       loading: 'Loading...',
@@ -850,7 +866,7 @@ export const translations = {
       },
       benefits: {
         badge: 'Platform Benefits',
-        title: 'Why ElevateX?',
+        title: 'Why Montra?',
         description: 'Built specifically for elevator professionals who need reliable parts, fast.',
         saveTime: {
           title: 'Save Time',

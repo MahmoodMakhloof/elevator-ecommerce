@@ -1,4 +1,11 @@
+# Environment / secrets — keep *.example templates tracked
 .env
+.env.*
+!*.example
+
 nginx/ssl
 backend/uploads
 node_modules
+
+# Dev artifacts (not shipped)
+screenshots/

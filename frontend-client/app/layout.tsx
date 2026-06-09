@@ -14,7 +14,7 @@ const tajawal = Tajawal({
 });
 
 export const metadata: Metadata = {
-  title: "ElevateX - منصة ذكية لتوريد قطع غيار المصاعد",
+  title: "Montra Marketplace - منصة ذكية لتوريد قطع غيار المصاعد",
   description: "ارفع قائمة المواد الخاصة بك واحصل على عروض أسعار تنافسية من موردين معتمدين. الطريقة الذكية لتوريد قطع غيار المصاعد في مصر.",
 };
 

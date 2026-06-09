@@ -1,51 +1,106 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { motion } from "framer-motion";
 import { apiClient } from "@/lib/api/client";
 import type { Order } from "@/lib/types";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
+import { Card, CardContent } from "@/components/ui/card";
+import { Badge, type BadgeProps } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
-import { formatCurrency, formatDate } from "@/lib/utils";
+import { PageContainer } from "@/components/layout/PageContainer";
+import { formatCurrency, formatDate, cn } from "@/lib/utils";
 import { useAuthStore } from "@/lib/store/auth.store";
-import { PackageX } from "lucide-react";
+import { useI18n } from "@/lib/i18n";
+import {
+  PackageX,
+  Package,
+  ShoppingBag,
+  ChevronLeft,
+  AlertCircle,
+} from "lucide-react";
 
-const getStatusClassName = (status: string) => {
-  switch (status) {
+type StatusVariant = NonNullable<BadgeProps["variant"]>;
+
+const statusVariant = (status: string): StatusVariant => {
+  switch (status?.toUpperCase()) {
     case "DELIVERED":
-      return "bg-green-600 hover:bg-green-700 text-white";
-    case "SHIPPED":
-      return "bg-blue-600 hover:bg-blue-700 text-white";
-    case "CONFIRMED":
-      return "bg-purple-600 hover:bg-purple-700 text-white";
-    case "CANCELLED":
-      return "bg-red-600 hover:bg-red-700 text-white";
+    case "COMPLETED":
+    case "PAID":
+      return "success";
     case "PENDING":
+    case "PROCESSING":
+    case "CONFIRMED":
+    case "SHIPPED":
+    case "ASSIGNED":
+      return "warning";
+    case "CANCELLED":
+    case "REJECTED":
+    case "FAILED":
+      return "destructive";
     default:
-      return "bg-orange-500 hover:bg-orange-600 text-white";
+      return "info";
   }
+};
+
+const statusLabel = (status: string, locale: string) => {
+  const ar: Record<string, string> = {
+    PENDING: "قيد الانتظار",
+    CONFIRMED: "مؤكد",
+    PROCESSING: "قيد المعالجة",
+    SHIPPED: "تم الشحن",
+    DELIVERED: "تم التسليم",
+    COMPLETED: "مكتمل",
+    CANCELLED: "ملغي",
+  };
+  const en: Record<string, string> = {
+    PENDING: "Pending",
+    CONFIRMED: "Confirmed",
+    PROCESSING: "Processing",
+    SHIPPED: "Shipped",
+    DELIVERED: "Delivered",
+    COMPLETED: "Completed",
+    CANCELLED: "Cancelled",
+  };
+  const map = locale === "ar" ? ar : en;
+  return map[status?.toUpperCase()] || status;
 };
 
 const getItems = (order: any) => order.items ?? order.orderItems ?? [];
 
 export default function OrdersPage() {
   const router = useRouter();
+  const { t, locale } = useI18n();
   const { user, token, fetchUser } = useAuthStore();
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(false);
   const [mounted, setMounted] = useState(false);
+  const [activeTab, setActiveTab] = useState<string>("ALL");
 
   useEffect(() => {
     setMounted(true);
   }, []);
 
+  const loadOrders = async () => {
+    setLoading(true);
+    setError(false);
+    try {
+      const data = await apiClient.getOrders();
+      setOrders((data as any).data ?? data);
+    } catch {
+      setError(true);
+    } finally {
+      setLoading(false);
+    }
+  };
+
   useEffect(() => {
     // Wait for hydration from localStorage
     if (!mounted) return;
-    
+
     // If no token, user is definitely not logged in
     if (!token) {
       router.push("/login?redirect=/orders");
@@ -63,25 +118,36 @@ export default function OrdersPage() {
 
     // User is logged in, load orders
     if (user) {
-      const loadOrders = async () => {
-        setLoading(true);
-        try {
-          const data = await apiClient.getOrders();
-          setOrders(data.data ?? data);
-        } finally {
-          setLoading(false);
-        }
-      };
-
       loadOrders();
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mounted, user, token, router, fetchUser]);
+
+  // Build status filter tabs from data (client-side display only)
+  const tabs = useMemo(() => {
+    const counts: Record<string, number> = {};
+    orders.forEach((o) => {
+      const key = (o.status || "").toUpperCase();
+      counts[key] = (counts[key] || 0) + 1;
+    });
+    const order = ["PENDING", "CONFIRMED", "PROCESSING", "SHIPPED", "DELIVERED", "CANCELLED"];
+    const present = order.filter((s) => counts[s]);
+    return [
+      { key: "ALL", count: orders.length },
+      ...present.map((s) => ({ key: s, count: counts[s] })),
+    ];
+  }, [orders]);
+
+  const filteredOrders = useMemo(() => {
+    if (activeTab === "ALL") return orders;
+    return orders.filter((o) => (o.status || "").toUpperCase() === activeTab);
+  }, [orders, activeTab]);
 
   if (!mounted) {
     return (
-      <div className="flex min-h-[60vh] items-center justify-center">
-        <div className="text-muted-foreground">Loading...</div>
-      </div>
+      <PageContainer>
+        <OrdersSkeleton />
+      </PageContainer>
     );
   }
 
@@ -91,68 +157,213 @@ export default function OrdersPage() {
 
   if (!user) {
     return (
-      <div className="flex min-h-[60vh] items-center justify-center">
-        <div className="text-muted-foreground">Loading user...</div>
-      </div>
+      <PageContainer>
+        <OrdersSkeleton />
+      </PageContainer>
     );
   }
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <p className="text-xs uppercase tracking-[0.3em] text-primary">
-            Orders
-          </p>
-          <h1 className="text-3xl font-semibold">Track fulfillment</h1>
+    <PageContainer>
+      <div className="space-y-8">
+        {/* Header */}
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+          <div className="max-w-2xl">
+            <Badge variant="outline" className="mb-3">
+              {locale === "ar" ? "حسابي" : "My account"}
+            </Badge>
+            <h1 className="text-2xl font-semibold tracking-tight md:text-3xl">
+              {t.orders.title}
+            </h1>
+            <p className="mt-2 leading-relaxed text-muted-foreground">
+              {locale === "ar"
+                ? "تابع حالة طلباتك ومدفوعاتك وعمليات التسليم في مكان واحد."
+                : "Track the status of your orders, payments and deliveries in one place."}
+            </p>
+          </div>
+          <Button variant="outline" asChild>
+            <Link href="/returns">
+              <PackageX className="size-4" />
+              {locale === "ar" ? "مرتجعاتي" : "My returns"}
+            </Link>
+          </Button>
         </div>
-        <Button variant="outline" asChild>
-          <Link href="/returns">
-            <PackageX className="mr-2 h-4 w-4" />
-            My Returns
-          </Link>
-        </Button>
-      </div>
 
-      {loading ? (
-        <div className="space-y-4">
-          {Array.from({ length: 3 }).map((_, idx) => (
-            <Skeleton key={idx} className="h-32 rounded-3xl" />
-          ))}
-        </div>
-      ) : orders.length === 0 ? (
-        <Card className="p-8 text-center text-muted-foreground">
-          <p>No orders yet.</p>
-          <Link href="/items" className="text-primary">
-            Start shopping →
-          </Link>
-        </Card>
-      ) : (
-        <div className="space-y-4">
-          {orders.map((order) => (
-            <Card key={order.id} className="transition hover:border-primary/50">
-              <CardHeader className="flex flex-row items-center justify-between">
-                <CardTitle>Order #{order.id.slice(-6)}</CardTitle>
-                <Badge className={getStatusClassName(order.status)}>
-                  {order.status}
-                </Badge>
-              </CardHeader>
-              <CardContent className="flex flex-wrap items-center justify-between gap-3 text-sm text-muted-foreground">
-                <div>
-                  <p>{formatDate(order.createdAt)}</p>
-                  <p>{getItems(order).length} items</p>
-                </div>
-                <p className="text-lg font-semibold text-foreground">
-                  {formatCurrency(order.total)}
-                </p>
-                <Link href={`/orders/${order.id}`} className="text-primary">
-                  View details →
-                </Link>
-              </CardContent>
-            </Card>
-          ))}
-        </div>
-      )}
+        {/* Filter tabs */}
+        {!loading && !error && orders.length > 0 && tabs.length > 1 && (
+          <div className="-mx-1 flex flex-wrap items-center gap-2 overflow-x-auto px-1 pb-1">
+            {tabs.map((tab) => {
+              const isActive = activeTab === tab.key;
+              return (
+                <button
+                  key={tab.key}
+                  onClick={() => setActiveTab(tab.key)}
+                  className={cn(
+                    "inline-flex items-center gap-2 rounded-full border px-4 py-1.5 text-sm font-medium transition-colors",
+                    isActive
+                      ? "border-primary bg-primary text-primary-foreground shadow-sm"
+                      : "border-border bg-card text-muted-foreground hover:border-border-strong hover:text-foreground"
+                  )}
+                >
+                  <span>
+                    {tab.key === "ALL"
+                      ? locale === "ar"
+                        ? "الكل"
+                        : "All"
+                      : statusLabel(tab.key, locale)}
+                  </span>
+                  <span
+                    className={cn(
+                      "rounded-full px-1.5 text-xs tabular-nums",
+                      isActive
+                        ? "bg-primary-foreground/20 text-primary-foreground"
+                        : "bg-muted text-muted-foreground"
+                    )}
+                  >
+                    {tab.count}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        )}
+
+        {/* Content states */}
+        {loading ? (
+          <OrdersSkeleton />
+        ) : error ? (
+          <div className="rounded-xl border border-border bg-destructive-soft p-8 text-center">
+            <AlertCircle className="mx-auto mb-3 size-8 text-destructive" />
+            <p className="font-medium text-foreground">
+              {locale === "ar"
+                ? "تعذر تحميل الطلبات"
+                : "We couldn't load your orders"}
+            </p>
+            <p className="mt-1 text-sm text-muted-foreground">
+              {locale === "ar"
+                ? "حدث خطأ غير متوقع. حاول مرة أخرى."
+                : "Something went wrong. Please try again."}
+            </p>
+            <Button onClick={loadOrders} variant="outline" className="mt-5">
+              {locale === "ar" ? "إعادة المحاولة" : "Try again"}
+            </Button>
+          </div>
+        ) : orders.length === 0 ? (
+          <EmptyState
+            title={t.orders.noOrders}
+            description={t.orders.noOrdersDescription}
+            cta={t.orders.startShopping}
+          />
+        ) : filteredOrders.length === 0 ? (
+          <div className="rounded-xl border border-dashed border-border bg-surface p-10 text-center text-muted-foreground">
+            {locale === "ar"
+              ? "لا توجد طلبات بهذه الحالة."
+              : "No orders with this status."}
+          </div>
+        ) : (
+          <div className="grid gap-4">
+            {filteredOrders.map((order, idx) => {
+              const items = getItems(order);
+              return (
+                <motion.div
+                  key={order.id}
+                  initial={{ opacity: 0, y: 12 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.35, ease: "easeOut", delay: Math.min(idx * 0.04, 0.2) }}
+                >
+                  <Link href={`/orders/${order.id}`} className="block">
+                    <Card className="hover-lift overflow-hidden">
+                      <CardContent className="flex flex-col gap-5 p-5 sm:flex-row sm:items-center sm:justify-between">
+                        {/* Identity + meta */}
+                        <div className="flex min-w-0 items-center gap-4">
+                          <div className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-accent text-accent-foreground">
+                            <Package className="size-5" />
+                          </div>
+                          <div className="min-w-0 space-y-1">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <p className="font-semibold tracking-tight">
+                                {(order as any).orderNumber
+                                  ? `#${(order as any).orderNumber}`
+                                  : `#${order.id.slice(-6).toUpperCase()}`}
+                              </p>
+                              <Badge variant={statusVariant(order.status)}>
+                                {statusLabel(order.status, locale)}
+                              </Badge>
+                            </div>
+                            <p className="text-sm text-muted-foreground">
+                              {formatDate(order.createdAt)}
+                              <span className="mx-1.5 text-border-strong">·</span>
+                              {items.length}{" "}
+                              {locale === "ar" ? "منتج" : items.length === 1 ? "item" : "items"}
+                            </p>
+                          </div>
+                        </div>
+
+                        {/* Total + action */}
+                        <div className="flex items-center justify-between gap-5 sm:justify-end">
+                          <div className="text-start sm:text-end">
+                            <p className="text-xs uppercase tracking-wide text-muted-foreground">
+                              {t.orders.orderTotal}
+                            </p>
+                            <p className="text-lg font-semibold tabular-nums text-foreground">
+                              {formatCurrency(order.total)}
+                            </p>
+                          </div>
+                          <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-lg border border-border bg-surface text-muted-foreground transition-colors group-hover:text-foreground">
+                            <ChevronLeft className="size-4 rtl:rotate-0 ltr:rotate-180" />
+                          </span>
+                        </div>
+                      </CardContent>
+                    </Card>
+                  </Link>
+                </motion.div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    </PageContainer>
+  );
+}
+
+function OrdersSkeleton() {
+  return (
+    <div className="space-y-8">
+      <div className="space-y-3">
+        <Skeleton className="h-5 w-24 rounded-full" />
+        <Skeleton className="h-8 w-48" />
+        <Skeleton className="h-4 w-80 max-w-full" />
+      </div>
+      <div className="grid gap-4">
+        {Array.from({ length: 4 }).map((_, idx) => (
+          <Skeleton key={idx} className="h-[88px] rounded-xl" />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function EmptyState({
+  title,
+  description,
+  cta,
+}: {
+  title: string;
+  description: string;
+  cta: string;
+}) {
+  return (
+    <div className="flex flex-col items-center justify-center rounded-xl border border-border bg-card px-6 py-16 text-center shadow-sm">
+      <div className="mb-5 flex size-16 items-center justify-center rounded-full bg-accent text-accent-foreground">
+        <ShoppingBag className="size-7" />
+      </div>
+      <h2 className="text-lg font-semibold tracking-tight">{title}</h2>
+      <p className="mt-2 max-w-sm text-sm leading-relaxed text-muted-foreground">
+        {description}
+      </p>
+      <Button asChild className="mt-6">
+        <Link href="/items">{cta}</Link>
+      </Button>
     </div>
   );
 }

@@ -19,7 +19,7 @@ const nextConfig: NextConfig = {
       },
       {
         protocol: "https",
-        hostname: "api.montralifts.com",
+        hostname: "api.montralift.com",
         pathname: "/uploads/**",
       },
       {

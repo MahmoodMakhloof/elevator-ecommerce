@@ -17,7 +17,7 @@
 - **Market**: Egypt
 - **Architecture**: Microservices (NestJS + Next.js + MySQL)
 - **Status**: ✅ Production Ready
-- **Deployment**: Docker + VPS (montralifts.com)
+- **Deployment**: Docker + VPS (montralift.com)
 
 ### Key Statistics
 - **4 Frontend Applications** (Client, Trader, Admin, Landing)
@@ -682,7 +682,7 @@ GET    /api/v1/internal/supplier-selection/:itemId    Supplier selection details
 
 ## 📱 FRONTEND APPLICATIONS
 
-### 1. **Landing Page** (montralifts.com)
+### 1. **Landing Page** (montralift.com)
 **Purpose**: Company website and brand presence
 - Home page with hero section
 - Services showcase
@@ -693,7 +693,7 @@ GET    /api/v1/internal/supplier-selection/:itemId    Supplier selection details
 - Contact information
 - SEO optimized (20+ pages)
 
-### 2. **Client Marketplace** (montralifts.com/marketplace)
+### 2. **Client Marketplace** (montralift.com/marketplace)
 **Purpose**: Customer shopping experience
 - Product browsing
 - Search and filters
@@ -704,7 +704,7 @@ GET    /api/v1/internal/supplier-selection/:itemId    Supplier selection details
 - Returns management
 - User profile
 
-### 3. **Trader Dashboard** (trader.montralifts.com)
+### 3. **Trader Dashboard** (trader.montralift.com)
 **Purpose**: Supplier/vendor management
 - Dashboard overview (earnings, orders, stock)
 - Supplier listings management
@@ -715,7 +715,7 @@ GET    /api/v1/internal/supplier-selection/:itemId    Supplier selection details
 - Excel import/export
 - Analytics and reports
 
-### 4. **Admin Panel** (admin.montralifts.com)
+### 4. **Admin Panel** (admin.montralift.com)
 **Purpose**: Platform administration
 - Platform statistics
 - Item management (create global items)
@@ -733,7 +733,7 @@ GET    /api/v1/internal/supplier-selection/:itemId    Supplier selection details
 
 ### Production Environment
 ```
-Domain:         montralifts.com
+Domain:         montralift.com
 Hosting:        VPS (Docker + Docker Compose)
 Web Server:     Nginx (Reverse Proxy)
 SSL:            Let's Encrypt
@@ -764,7 +764,7 @@ PAYMOB_HMAC_SECRET=...
 CLOUDINARY_URL=...
 
 # Frontend
-NEXT_PUBLIC_API_URL=https://api.montralifts.com/api/v1
+NEXT_PUBLIC_API_URL=https://api.montralift.com/api/v1
 ```
 
 ---
@@ -929,7 +929,7 @@ GET /api/v1/admin/stats
 ```
 
 #### Configure Assignment Strategy
-1. Login to admin panel (admin.montralifts.com)
+1. Login to admin panel (admin.montralift.com)
 2. Navigate to Orders page
 3. Find "Assignment Strategy" card
 4. Click "Next" button to cycle through:
@@ -1039,12 +1039,12 @@ POST /api/v1/returns
 ### Health Checks
 ```bash
 # Backend health
-curl https://api.montralifts.com/api/v1/health
+curl https://api.montralift.com/api/v1/health
 
 # Frontend health
-curl https://montralifts.com/_healthz
-curl https://admin.montralifts.com/_healthz
-curl https://trader.montralifts.com/_healthz
+curl https://montralift.com/_healthz
+curl https://admin.montralift.com/_healthz
+curl https://trader.montralift.com/_healthz
 ```
 
 ### Logs Location
@@ -1174,7 +1174,7 @@ The platform is **secure, scalable, and production-ready**, with modern architec
 **Version**: 1.0  
 **Generated**: January 3, 2026  
 **Status**: ✅ Production Ready  
-**Website**: https://montralifts.com  
+**Website**: https://montralift.com  
 
 ---
 

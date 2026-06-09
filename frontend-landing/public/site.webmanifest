@@ -1,8 +1,8 @@
 {
-  "name": "MontraLifts - Elevator Spare Parts & Services",
-  "short_name": "MontraLifts",
+  "name": "MontraLift - Elevator Spare Parts & Services",
+  "short_name": "MontraLift",
   "description": "Premium quality elevator spare parts, professional maintenance, and expert consultation services",
-  "start_url": "https://montralifts.com",
+  "start_url": "https://montralift.com",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait-primary",
@@ -51,7 +51,7 @@
       "name": "View Products",
       "short_name": "Products",
       "description": "View our elevator spare parts",
-      "url": "https://montralifts.com/products",
+      "url": "https://montralift.com/products",
       "icons": [
         {
           "src": "/favicon-192x192.png",
@@ -63,7 +63,7 @@
       "name": "Contact Us",
       "short_name": "Contact",
       "description": "Get in touch with our team",
-      "url": "https://montralifts.com/contact",
+      "url": "https://montralift.com/contact",
       "icons": [
         {
           "src": "/favicon-192x192.png",

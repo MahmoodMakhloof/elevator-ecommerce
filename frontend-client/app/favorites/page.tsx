@@ -6,11 +6,16 @@ import { useFavoritesStore } from "@/lib/store/favorites.store";
 import { useAuthStore } from "@/lib/store/auth.store";
 import { apiClient } from "@/lib/api/client";
 import type { Item } from "@/lib/types";
-import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
+import { ProductGrid } from "@/components/product/ProductGrid";
+import { PageContainer } from "@/components/layout/PageContainer";
+import { useI18n } from "@/lib/i18n";
+import { Heart, Lock } from "lucide-react";
 
 export default function FavoritesPage() {
+  const { t, locale } = useI18n();
   const { user } = useAuthStore();
   const { favoriteIds, setFavorites } = useFavoritesStore();
   const [items, setItems] = useState<Item[]>([]);
@@ -33,65 +38,80 @@ export default function FavoritesPage() {
     loadFavorites();
   }, [user, setFavorites]);
 
+  // Locked / unauthenticated state
   if (!user) {
     return (
-      <Card className="mx-auto mt-16 max-w-lg text-center">
-        <CardContent className="space-y-4 p-8">
-          <h1 className="text-2xl font-semibold">Favorites is locked</h1>
-          <p className="text-sm text-muted-foreground">
-            Sign in to save items for later.
+      <PageContainer>
+        <div className="mx-auto flex max-w-lg flex-col items-center justify-center rounded-xl border border-border bg-card px-6 py-16 text-center shadow-sm">
+          <div className="mb-5 flex size-16 items-center justify-center rounded-full bg-accent text-accent-foreground">
+            <Lock className="size-7" />
+          </div>
+          <h1 className="text-lg font-semibold tracking-tight">
+            {locale === "ar" ? "المفضلة مقفلة" : "Favorites is locked"}
+          </h1>
+          <p className="mt-2 max-w-sm text-sm leading-relaxed text-muted-foreground">
+            {locale === "ar"
+              ? "سجّل الدخول لحفظ المنتجات وإعادة طلبها بسرعة."
+              : "Sign in to save items and re-order them quickly."}
           </p>
-          <Button asChild>
-            <Link href="/login?redirect=/favorites">Sign in</Link>
+          <Button asChild className="mt-6">
+            <Link href="/login?redirect=/favorites">{t.nav.login}</Link>
           </Button>
-        </CardContent>
-      </Card>
-    );
-  }
-
-  if (loading) {
-    return (
-      <div className="grid gap-6 sm:grid-cols-2 xl:grid-cols-3">
-        {Array.from({ length: 6 }).map((_, idx) => (
-          <Skeleton key={idx} className="h-72 rounded-3xl" />
-        ))}
-      </div>
+        </div>
+      </PageContainer>
     );
   }
 
   return (
-    <div className="space-y-4">
-      <div>
-        <p className="text-xs uppercase tracking-[0.3em] text-primary">
-          Favorites
-        </p>
-        <h1 className="text-3xl font-semibold">Saved items</h1>
-        <p className="text-sm text-muted-foreground">
-          {favoriteIds.length} items saved for quick re-ordering.
-        </p>
-      </div>
-      {/* TODO: Create ItemGrid component to replace ProductGrid */}
-      <div className="grid gap-6 sm:grid-cols-2 xl:grid-cols-3">
-        {items.map((item) => (
-          <Card key={item.id}>
-            <CardContent className="p-4">
-              <h3 className="font-semibold">{item.name}</h3>
-              <p className="text-sm text-muted-foreground">
-                {item.description}
-              </p>
-            </CardContent>
-          </Card>
-        ))}
-      </div>
-      {items.length === 0 && (
-        <div className="rounded-3xl border border-dashed border-border/70 p-10 text-center text-muted-foreground">
-          You have no favorites yet. Explore{" "}
-          <Link href="/items" className="text-primary">
-            items
-          </Link>{" "}
-          to get started.
+    <PageContainer>
+      <div className="space-y-2">
+        {/* Header */}
+        <div className="max-w-2xl">
+          <Badge variant="outline" className="mb-3">
+            {locale === "ar" ? "حسابي" : "My account"}
+          </Badge>
+          <h1 className="text-2xl font-semibold tracking-tight md:text-3xl">
+            {locale === "ar" ? "العناصر المحفوظة" : "Saved items"}
+          </h1>
+          <p className="mt-2 leading-relaxed text-muted-foreground">
+            {loading
+              ? locale === "ar"
+                ? "جاري تحميل مفضلتك..."
+                : "Loading your favorites..."
+              : locale === "ar"
+                ? `${favoriteIds.length} منتج محفوظ لإعادة الطلب السريع.`
+                : `${favoriteIds.length} item${favoriteIds.length === 1 ? "" : "s"} saved for quick re-ordering.`}
+          </p>
         </div>
-      )}
-    </div>
+
+        {/* Content states */}
+        {loading ? (
+          <div className="mt-6 grid gap-6 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
+            {Array.from({ length: 8 }).map((_, idx) => (
+              <Skeleton key={idx} className="h-[420px] rounded-xl" />
+            ))}
+          </div>
+        ) : items.length === 0 ? (
+          <div className="mt-6 flex flex-col items-center justify-center rounded-xl border border-border bg-card px-6 py-16 text-center shadow-sm">
+            <div className="mb-5 flex size-16 items-center justify-center rounded-full bg-accent text-accent-foreground">
+              <Heart className="size-7" />
+            </div>
+            <h2 className="text-lg font-semibold tracking-tight">
+              {locale === "ar" ? "لا توجد مفضلة بعد" : "No favorites yet"}
+            </h2>
+            <p className="mt-2 max-w-sm text-sm leading-relaxed text-muted-foreground">
+              {locale === "ar"
+                ? "تصفّح المنتجات واحفظ ما يهمّك للوصول إليه بسرعة لاحقاً."
+                : "Browse our catalog and save the parts that matter for quick access later."}
+            </p>
+            <Button asChild className="mt-6">
+              <Link href="/items">{t.nav.items}</Link>
+            </Button>
+          </div>
+        ) : (
+          <ProductGrid items={items} />
+        )}
+      </div>
+    </PageContainer>
   );
 }

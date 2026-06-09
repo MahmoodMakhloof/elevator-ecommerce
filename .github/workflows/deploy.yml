@@ -65,11 +65,11 @@ jobs:
           if [[ "${{ github.ref }}" == "refs/heads/master" ]]; then
             echo "ENV=prod" >> $GITHUB_OUTPUT
             echo "TAG=prod" >> $GITHUB_OUTPUT
-            echo "API_URL=https://api.montralifts.com/api/v1" >> $GITHUB_OUTPUT
+            echo "API_URL=https://api.montralift.com/api/v1" >> $GITHUB_OUTPUT
           else
             echo "ENV=test" >> $GITHUB_OUTPUT
             echo "TAG=test" >> $GITHUB_OUTPUT
-            echo "API_URL=https://test-api.montralifts.com/api/v1" >> $GITHUB_OUTPUT
+            echo "API_URL=https://test-api.montralift.com/api/v1" >> $GITHUB_OUTPUT
           fi
 
           echo "SHORT_SHA=$(echo ${{ github.sha }} | cut -c1-7)" >> $GITHUB_OUTPUT

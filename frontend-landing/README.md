@@ -22,7 +22,7 @@ Open [http://localhost:3000](http://localhost:3000) to view the landing page.
 ## Environment Variables
 
 ```env
-NEXT_PUBLIC_API_URL=https://api.montralifts.com/api/v1
+NEXT_PUBLIC_API_URL=https://api.montralift.com/api/v1
 ```
 
 ## Structure

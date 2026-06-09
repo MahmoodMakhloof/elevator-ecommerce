@@ -154,11 +154,11 @@ export function CTASection({ variant = "final" }: CTASectionProps) {
             >
               <ContactCard
                 href={`mailto:${
-                  settings["company.email"] || "info@montralifts.com"
+                  settings["company.email"] || "info@montralift.com"
                 }`}
                 icon={<Mail className="h-6 w-6" />}
                 label={t.cta.contact.email}
-                value={settings["company.email"] || "info@montralifts.com"}
+                value={settings["company.email"] || "info@montralift.com"}
               />
               <ContactCard
                 href={`tel:${settings["company.phone"] || "+201016180477"}`}

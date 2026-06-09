@@ -9,7 +9,7 @@ import type {
   MachineType,
   ControlType,
   CabinType,
-  OriginPreference
+  OriginPreference,
 } from "@/lib/types";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -21,51 +21,63 @@ import {
   SelectContent,
   SelectItem,
   SelectTrigger,
-  SelectValue
+  SelectValue,
 } from "@/components/ui/select";
-import { Slider } from "@/components/ui/slider";
 import { toast } from "react-hot-toast";
+import { useI18n } from "@/lib/i18n";
+import {
+  Building2,
+  SlidersHorizontal,
+  ClipboardCheck,
+  ArrowRight,
+  Check,
+} from "lucide-react";
 
 type Step = 1 | 2 | 3;
 
-const doorTypes: { value: DoorType; label: string }[] = [
-  { value: "SEMI_AUTOMATIC", label: "Semi-automatic" },
-  { value: "AUTOMATIC", label: "Automatic" }
-];
-
-const machineTypes: { value: MachineType; label: string }[] = [
-  { value: "GEARED", label: "Geared" },
-  { value: "GEARLESS", label: "Gearless" }
-];
-
-const controlTypes: { value: ControlType; label: string }[] = [
-  { value: "PLC", label: "PLC" },
-  { value: "MICROPROCESSOR", label: "Microprocessor" }
-];
-
-const cabinTypes: { value: CabinType; label: string }[] = [
-  { value: "STAINLESS", label: "Stainless" },
-  { value: "WOOD", label: "Wood" },
-  { value: "CUSTOM", label: "Custom" }
-];
-
-const originOptions: { value: OriginPreference; label: string }[] = [
-  { value: "EGYPT", label: "Egypt" },
-  { value: "TURKEY", label: "Turkey" },
-  { value: "CHINA", label: "China" },
-  { value: "EUROPE", label: "Europe" },
-  { value: "ITALY", label: "Italy" },
-  { value: "OTHER", label: "Other" }
-];
-
-interface ProjectFormProps {
+export function ProjectForm({
+  defaultValues,
+}: {
   defaultValues?: Partial<CreateProjectPayload>;
-}
-
-export function ProjectForm({ defaultValues }: ProjectFormProps) {
+}) {
   const router = useRouter();
+  const { locale } = useI18n();
   const [step, setStep] = useState<Step>(1);
   const [loading, setLoading] = useState(false);
+
+  const L = (ar: string, en: string) => (locale === "ar" ? ar : en);
+
+  const doorTypes: { value: DoorType; label: string }[] = [
+    { value: "SEMI_AUTOMATIC", label: L("نصف أوتوماتيكي", "Semi-automatic") },
+    { value: "AUTOMATIC", label: L("أوتوماتيكي", "Automatic") },
+  ];
+  const machineTypes: { value: MachineType; label: string }[] = [
+    { value: "GEARED", label: L("بتروس", "Geared") },
+    { value: "GEARLESS", label: L("بدون تروس", "Gearless") },
+  ];
+  const controlTypes: { value: ControlType; label: string }[] = [
+    { value: "PLC", label: "PLC" },
+    { value: "MICROPROCESSOR", label: L("معالج دقيق", "Microprocessor") },
+  ];
+  const cabinTypes: { value: CabinType; label: string }[] = [
+    { value: "STAINLESS", label: L("ستانلس ستيل", "Stainless") },
+    { value: "WOOD", label: L("خشب", "Wood") },
+    { value: "CUSTOM", label: L("مخصص", "Custom") },
+  ];
+  const originOptions: { value: OriginPreference; label: string }[] = [
+    { value: "EGYPT", label: L("مصر", "Egypt") },
+    { value: "TURKEY", label: L("تركيا", "Turkey") },
+    { value: "CHINA", label: L("الصين", "China") },
+    { value: "EUROPE", label: L("أوروبا", "Europe") },
+    { value: "ITALY", label: L("إيطاليا", "Italy") },
+    { value: "OTHER", label: L("أخرى", "Other") },
+  ];
+
+  const steps = [
+    { n: 1 as Step, label: L("المشروع", "Project"), icon: Building2 },
+    { n: 2 as Step, label: L("المواصفات", "Specs"), icon: SlidersHorizontal },
+    { n: 3 as Step, label: L("المراجعة", "Review"), icon: ClipboardCheck },
+  ];
 
   const [form, setForm] = useState<CreateProjectPayload>({
     name: defaultValues?.name || "",
@@ -84,61 +96,106 @@ export function ProjectForm({ defaultValues }: ProjectFormProps) {
       controlType: defaultValues?.spec?.controlType ?? "PLC",
       features: defaultValues?.spec?.features ?? [],
       cabinType: defaultValues?.spec?.cabinType ?? "STAINLESS",
-      notes: defaultValues?.spec?.notes
-    }
+      notes: defaultValues?.spec?.notes,
+    },
   });
 
   const handleSubmit = async () => {
     setLoading(true);
     try {
       const created = await apiClient.createProject(form);
-      toast.success("Project created successfully");
+      toast.success(L("تم إنشاء المشروع بنجاح", "Project created successfully"));
       router.push(`/projects/${created.id}`);
     } catch (error: any) {
       const message =
-        error?.response?.data?.message || error.message || "Failed to create project";
+        error?.response?.data?.message ||
+        error.message ||
+        L("فشل إنشاء المشروع", "Failed to create project");
       toast.error(message);
     } finally {
       setLoading(false);
     }
   };
 
+  const summary = [
+    { label: L("المباني", "Buildings"), value: form.buildingsCount },
+    { label: L("الطوابق/المبنى", "Floors / Building"), value: form.floorsPerBuilding },
+    { label: L("المصاعد", "Elevators"), value: form.elevatorsCount },
+    { label: L("الحمولة", "Capacity"), value: `${form.spec.capacityKg} kg` },
+    { label: L("السرعة", "Speed"), value: `${form.spec.speedMps} m/s` },
+    { label: L("الوقفات", "Stops"), value: form.spec.stops },
+  ];
+
   return (
     <div className="space-y-6">
-      <div className="flex items-center gap-2 text-xs text-muted-foreground">
-        <span className={step >= 1 ? "font-semibold text-primary" : ""}>1. Project</span>
-        <span>•</span>
-        <span className={step >= 2 ? "font-semibold text-primary" : ""}>2. Specs</span>
-        <span>•</span>
-        <span className={step === 3 ? "font-semibold text-primary" : ""}>3. Review</span>
+      {/* Stepper */}
+      <div className="flex items-center gap-2 sm:gap-3">
+        {steps.map((s, i) => {
+          const active = step === s.n;
+          const done = step > s.n;
+          const Icon = s.icon;
+          return (
+            <div key={s.n} className="flex flex-1 items-center gap-2 sm:gap-3">
+              <div className="flex items-center gap-2.5">
+                <div
+                  className={`flex size-9 items-center justify-center rounded-lg border transition-colors ${
+                    active
+                      ? "border-primary bg-primary text-primary-foreground"
+                      : done
+                        ? "border-success/40 bg-success-soft text-success"
+                        : "border-border bg-card text-muted-foreground"
+                  }`}
+                >
+                  {done ? <Check className="size-4" /> : <Icon className="size-4" />}
+                </div>
+                <span
+                  className={`hidden text-sm font-medium sm:inline ${
+                    active ? "text-foreground" : "text-muted-foreground"
+                  }`}
+                >
+                  {s.label}
+                </span>
+              </div>
+              {i < steps.length - 1 && (
+                <div
+                  className={`h-px flex-1 ${done ? "bg-success/40" : "bg-border"}`}
+                />
+              )}
+            </div>
+          );
+        })}
       </div>
 
+      {/* Step 1 — Project basics */}
       {step === 1 && (
-        <Card className="border border-gray-800 bg-gray-950">
-          <CardContent className="space-y-4 p-6">
+        <Card>
+          <CardContent className="space-y-5 p-6">
             <div className="space-y-2">
-              <Label htmlFor="name">Project name</Label>
+              <Label htmlFor="name">{L("اسم المشروع", "Project name")}</Label>
               <Input
                 id="name"
                 value={form.name}
                 onChange={(e) => setForm((s) => ({ ...s, name: e.target.value }))}
-                placeholder="Residential tower - Zone A"
+                placeholder={L("برج سكني - المنطقة أ", "Residential tower - Zone A")}
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="description">Description</Label>
+              <Label htmlFor="description">{L("الوصف", "Description")}</Label>
               <Textarea
                 id="description"
                 value={form.description}
                 onChange={(e) =>
                   setForm((s) => ({ ...s, description: e.target.value }))
                 }
-                placeholder="Any additional info about the project (site, constraints, etc.)"
+                placeholder={L(
+                  "أي معلومات إضافية عن المشروع (الموقع، القيود، إلخ)",
+                  "Any additional info about the project (site, constraints, etc.)"
+                )}
               />
             </div>
             <div className="grid gap-4 md:grid-cols-3">
               <div className="space-y-2">
-                <Label>Buildings</Label>
+                <Label>{L("المباني", "Buildings")}</Label>
                 <Input
                   type="number"
                   min={1}
@@ -146,13 +203,13 @@ export function ProjectForm({ defaultValues }: ProjectFormProps) {
                   onChange={(e) =>
                     setForm((s) => ({
                       ...s,
-                      buildingsCount: Number(e.target.value || 1)
+                      buildingsCount: Number(e.target.value || 1),
                     }))
                   }
                 />
               </div>
               <div className="space-y-2">
-                <Label>Floors / Building</Label>
+                <Label>{L("الطوابق / المبنى", "Floors / Building")}</Label>
                 <Input
                   type="number"
                   min={2}
@@ -160,13 +217,13 @@ export function ProjectForm({ defaultValues }: ProjectFormProps) {
                   onChange={(e) =>
                     setForm((s) => ({
                       ...s,
-                      floorsPerBuilding: Number(e.target.value || 2)
+                      floorsPerBuilding: Number(e.target.value || 2),
                     }))
                   }
                 />
               </div>
               <div className="space-y-2">
-                <Label>Elevators</Label>
+                <Label>{L("المصاعد", "Elevators")}</Label>
                 <Input
                   type="number"
                   min={1}
@@ -174,7 +231,7 @@ export function ProjectForm({ defaultValues }: ProjectFormProps) {
                   onChange={(e) =>
                     setForm((s) => ({
                       ...s,
-                      elevatorsCount: Number(e.target.value || 1)
+                      elevatorsCount: Number(e.target.value || 1),
                     }))
                   }
                 />
@@ -184,12 +241,13 @@ export function ProjectForm({ defaultValues }: ProjectFormProps) {
         </Card>
       )}
 
+      {/* Step 2 — Specifications */}
       {step === 2 && (
-        <Card className="border border-gray-800 bg-gray-950">
-          <CardContent className="space-y-4 p-6">
+        <Card>
+          <CardContent className="space-y-5 p-6">
             <div className="grid gap-4 md:grid-cols-3">
               <div className="space-y-2">
-                <Label>Capacity (kg)</Label>
+                <Label>{L("الحمولة (كجم)", "Capacity (kg)")}</Label>
                 <Input
                   type="number"
                   min={320}
@@ -197,13 +255,13 @@ export function ProjectForm({ defaultValues }: ProjectFormProps) {
                   onChange={(e) =>
                     setForm((s) => ({
                       ...s,
-                      spec: { ...s.spec, capacityKg: Number(e.target.value || 320) }
+                      spec: { ...s.spec, capacityKg: Number(e.target.value || 320) },
                     }))
                   }
                 />
               </div>
               <div className="space-y-2">
-                <Label>Speed (m/s)</Label>
+                <Label>{L("السرعة (م/ث)", "Speed (m/s)")}</Label>
                 <Input
                   type="number"
                   step={0.1}
@@ -212,13 +270,13 @@ export function ProjectForm({ defaultValues }: ProjectFormProps) {
                   onChange={(e) =>
                     setForm((s) => ({
                       ...s,
-                      spec: { ...s.spec, speedMps: Number(e.target.value || 1) }
+                      spec: { ...s.spec, speedMps: Number(e.target.value || 1) },
                     }))
                   }
                 />
               </div>
               <div className="space-y-2">
-                <Label>Stops</Label>
+                <Label>{L("الوقفات", "Stops")}</Label>
                 <Input
                   type="number"
                   min={2}
@@ -226,7 +284,7 @@ export function ProjectForm({ defaultValues }: ProjectFormProps) {
                   onChange={(e) =>
                     setForm((s) => ({
                       ...s,
-                      spec: { ...s.spec, stops: Number(e.target.value || 2) }
+                      spec: { ...s.spec, stops: Number(e.target.value || 2) },
                     }))
                   }
                 />
@@ -235,18 +293,15 @@ export function ProjectForm({ defaultValues }: ProjectFormProps) {
 
             <div className="grid gap-4 md:grid-cols-3">
               <div className="space-y-2">
-                <Label>Door type</Label>
+                <Label>{L("نوع الباب", "Door type")}</Label>
                 <Select
                   value={form.spec.doorType}
                   onValueChange={(value: DoorType) =>
-                    setForm((s) => ({
-                      ...s,
-                      spec: { ...s.spec, doorType: value }
-                    }))
+                    setForm((s) => ({ ...s, spec: { ...s.spec, doorType: value } }))
                   }
                 >
                   <SelectTrigger>
-                    <SelectValue placeholder="Select door type" />
+                    <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
                     {doorTypes.map((opt) => (
@@ -259,7 +314,7 @@ export function ProjectForm({ defaultValues }: ProjectFormProps) {
               </div>
 
               <div className="space-y-2">
-                <Label>Door origin preference</Label>
+                <Label>{L("بلد منشأ الباب", "Door origin preference")}</Label>
                 <Select
                   value={form.spec.doorOriginPreference || "__any__"}
                   onValueChange={(value: string) =>
@@ -270,16 +325,16 @@ export function ProjectForm({ defaultValues }: ProjectFormProps) {
                         doorOriginPreference:
                           value === "__any__"
                             ? (undefined as OriginPreference | undefined)
-                            : (value as OriginPreference)
-                      }
+                            : (value as OriginPreference),
+                      },
                     }))
                   }
                 >
                   <SelectTrigger>
-                    <SelectValue placeholder="Any origin" />
+                    <SelectValue placeholder={L("أي منشأ", "Any origin")} />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="__any__">Any</SelectItem>
+                    <SelectItem value="__any__">{L("أي", "Any")}</SelectItem>
                     {originOptions.map((opt) => (
                       <SelectItem key={opt.value} value={opt.value}>
                         {opt.label}
@@ -290,18 +345,15 @@ export function ProjectForm({ defaultValues }: ProjectFormProps) {
               </div>
 
               <div className="space-y-2">
-                <Label>Cabin type</Label>
+                <Label>{L("نوع الكابينة", "Cabin type")}</Label>
                 <Select
                   value={form.spec.cabinType}
                   onValueChange={(value: CabinType) =>
-                    setForm((s) => ({
-                      ...s,
-                      spec: { ...s.spec, cabinType: value }
-                    }))
+                    setForm((s) => ({ ...s, spec: { ...s.spec, cabinType: value } }))
                   }
                 >
                   <SelectTrigger>
-                    <SelectValue placeholder="Select cabin type" />
+                    <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
                     {cabinTypes.map((opt) => (
@@ -316,18 +368,15 @@ export function ProjectForm({ defaultValues }: ProjectFormProps) {
 
             <div className="grid gap-4 md:grid-cols-3">
               <div className="space-y-2">
-                <Label>Machine type</Label>
+                <Label>{L("نوع الماكينة", "Machine type")}</Label>
                 <Select
                   value={form.spec.machineType}
                   onValueChange={(value: MachineType) =>
-                    setForm((s) => ({
-                      ...s,
-                      spec: { ...s.spec, machineType: value }
-                    }))
+                    setForm((s) => ({ ...s, spec: { ...s.spec, machineType: value } }))
                   }
                 >
                   <SelectTrigger>
-                    <SelectValue placeholder="Select machine type" />
+                    <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
                     {machineTypes.map((opt) => (
@@ -340,7 +389,7 @@ export function ProjectForm({ defaultValues }: ProjectFormProps) {
               </div>
 
               <div className="space-y-2">
-                <Label>Machine origin preference</Label>
+                <Label>{L("بلد منشأ الماكينة", "Machine origin preference")}</Label>
                 <Select
                   value={form.spec.machineOriginPreference || "__any__"}
                   onValueChange={(value: string) =>
@@ -351,16 +400,16 @@ export function ProjectForm({ defaultValues }: ProjectFormProps) {
                         machineOriginPreference:
                           value === "__any__"
                             ? (undefined as OriginPreference | undefined)
-                            : (value as OriginPreference)
-                      }
+                            : (value as OriginPreference),
+                      },
                     }))
                   }
                 >
                   <SelectTrigger>
-                    <SelectValue placeholder="Any origin" />
+                    <SelectValue placeholder={L("أي منشأ", "Any origin")} />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="__any__">Any</SelectItem>
+                    <SelectItem value="__any__">{L("أي", "Any")}</SelectItem>
                     {originOptions.map((opt) => (
                       <SelectItem key={opt.value} value={opt.value}>
                         {opt.label}
@@ -371,18 +420,15 @@ export function ProjectForm({ defaultValues }: ProjectFormProps) {
               </div>
 
               <div className="space-y-2">
-                <Label>Control type</Label>
+                <Label>{L("نوع التحكم", "Control type")}</Label>
                 <Select
                   value={form.spec.controlType}
                   onValueChange={(value: ControlType) =>
-                    setForm((s) => ({
-                      ...s,
-                      spec: { ...s.spec, controlType: value }
-                    }))
+                    setForm((s) => ({ ...s, spec: { ...s.spec, controlType: value } }))
                   }
                 >
                   <SelectTrigger>
-                    <SelectValue placeholder="Select control type" />
+                    <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
                     {controlTypes.map((opt) => (
@@ -396,90 +442,90 @@ export function ProjectForm({ defaultValues }: ProjectFormProps) {
             </div>
 
             <div className="space-y-2">
-              <Label>Notes</Label>
+              <Label>{L("ملاحظات", "Notes")}</Label>
               <Textarea
                 value={form.spec.notes || ""}
                 onChange={(e) =>
                   setForm((s) => ({
                     ...s,
-                    spec: { ...s.spec, notes: e.target.value }
+                    spec: { ...s.spec, notes: e.target.value },
                   }))
                 }
-                placeholder="Any special requirements or notes for this elevator group."
+                placeholder={L(
+                  "أي متطلبات أو ملاحظات خاصة لهذه المجموعة من المصاعد.",
+                  "Any special requirements or notes for this elevator group."
+                )}
               />
             </div>
           </CardContent>
         </Card>
       )}
 
+      {/* Step 3 — Review */}
       {step === 3 && (
-        <Card className="border border-gray-800 bg-gray-950">
-          <CardContent className="space-y-4 p-6 text-sm text-gray-200">
+        <Card>
+          <CardContent className="space-y-5 p-6">
             <div>
-              <h3 className="text-base font-semibold text-white">Project summary</h3>
-              <p className="mt-1 text-xs text-gray-400">
-                Review the data before creating the project.
+              <h3 className="text-base font-semibold tracking-tight">
+                {L("ملخص المشروع", "Project summary")}
+              </h3>
+              <p className="mt-1 text-sm text-muted-foreground">
+                {L(
+                  "راجع البيانات قبل إنشاء المشروع.",
+                  "Review the data before creating the project."
+                )}
               </p>
             </div>
-            <div className="grid gap-4 md:grid-cols-2">
-              <div className="space-y-1">
-                <p className="text-[11px] uppercase text-gray-400">Name</p>
-                <p className="font-medium">{form.name}</p>
-              </div>
-              <div className="space-y-1">
-                <p className="text-[11px] uppercase text-gray-400">Buildings</p>
-                <p className="font-medium">{form.buildingsCount}</p>
-              </div>
-              <div className="space-y-1">
-                <p className="text-[11px] uppercase text-gray-400">Floors / Building</p>
-                <p className="font-medium">{form.floorsPerBuilding}</p>
-              </div>
-              <div className="space-y-1">
-                <p className="text-[11px] uppercase text-gray-400">Elevators</p>
-                <p className="font-medium">{form.elevatorsCount}</p>
-              </div>
+            <div className="rounded-lg border border-border bg-surface p-5">
+              <p className="text-xs uppercase tracking-wide text-muted-foreground">
+                {L("اسم المشروع", "Project name")}
+              </p>
+              <p className="mt-1 text-lg font-semibold tracking-tight">
+                {form.name || "—"}
+              </p>
             </div>
-            <div className="grid gap-4 md:grid-cols-2">
-              <div className="space-y-1">
-                <p className="text-[11px] uppercase text-gray-400">Capacity</p>
-                <p className="font-medium">{form.spec.capacityKg} kg</p>
-              </div>
-              <div className="space-y-1">
-                <p className="text-[11px] uppercase text-gray-400">Speed</p>
-                <p className="font-medium">{form.spec.speedMps} m/s</p>
-              </div>
-              <div className="space-y-1">
-                <p className="text-[11px] uppercase text-gray-400">Stops</p>
-                <p className="font-medium">{form.spec.stops}</p>
-              </div>
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {summary.map((s) => (
+                <div
+                  key={s.label}
+                  className="rounded-lg border border-border bg-card p-4"
+                >
+                  <p className="text-xs uppercase tracking-wide text-muted-foreground">
+                    {s.label}
+                  </p>
+                  <p className="mt-1 font-semibold">{s.value}</p>
+                </div>
+              ))}
             </div>
           </CardContent>
         </Card>
       )}
 
-      <div className="flex justify-between">
+      {/* Nav */}
+      <div className="flex items-center justify-between">
         <Button
           variant="ghost"
           disabled={step === 1 || loading}
           onClick={() => setStep((s) => (s === 1 ? 1 : ((s - 1) as Step)))}
         >
-          Back
+          {L("رجوع", "Back")}
         </Button>
         {step < 3 ? (
           <Button
             disabled={loading || !form.name}
             onClick={() => setStep((s) => ((s + 1) as Step))}
           >
-            Next
+            {L("التالي", "Next")}
+            <ArrowRight className="size-4 rtl:rotate-180" />
           </Button>
         ) : (
-          <Button disabled={loading} onClick={handleSubmit}>
-            {loading ? "Creating..." : "Create project"}
+          <Button size="lg" disabled={loading} onClick={handleSubmit}>
+            {loading
+              ? L("جاري الإنشاء...", "Creating...")
+              : L("إنشاء المشروع", "Create project")}
           </Button>
         )}
       </div>
     </div>
   );
 }
-
-

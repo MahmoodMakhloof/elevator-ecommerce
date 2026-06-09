@@ -34,7 +34,7 @@ export function PrintProjectTemplate({ project, offer, order }: PrintProjectTemp
                 margin: '0 0 8px 0',
                 letterSpacing: '-0.5px'
               }}>
-                ElevateX
+                Montra
               </h1>
               <p style={{ 
                 fontSize: '13px', 
@@ -1093,7 +1093,7 @@ export function PrintProjectTemplate({ project, offer, order }: PrintProjectTemp
               color: '#1e40af',
               margin: '0 0 5px 0'
             }}>
-              ElevateX
+              Montra
             </p>
             <p style={{
               fontSize: '11px',

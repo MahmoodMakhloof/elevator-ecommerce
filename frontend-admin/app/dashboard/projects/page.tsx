@@ -67,6 +67,10 @@ interface Project {
     total: number;
     currency: string;
     status: string;
+    itemsCount: number;
+    commissionRate: number | null;
+    commissionAmount: number | null;
+    commissionAccrued: boolean;
   };
   offersCount: number;
   createdAt: string;
@@ -518,7 +522,7 @@ export default function AdminProjectsPage() {
                     {project.order.commissionAmount && (
                       <div className="flex items-center justify-between pt-2 border-t border-green-200 dark:border-green-800">
                         <p className="text-xs text-green-700 dark:text-green-300">
-                          العمولة ({project.order.commissionRate.toFixed(2)}%)
+                          العمولة ({(project.order.commissionRate ?? 0).toFixed(2)}%)
                         </p>
                         <p className="text-sm font-bold text-green-900 dark:text-green-100">
                           {project.order.commissionAmount.toLocaleString()} EGP

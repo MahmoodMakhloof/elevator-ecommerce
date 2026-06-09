@@ -46,19 +46,19 @@ interface Assignment {
   customerName?: string;
 }
 
-const statusOptions = [
-  { value: "all", label: t.orders.all },
-  { value: "ACCEPTED", label: t.orders.status.accepted },
-  { value: "REJECTED", label: t.orders.status.rejected },
-  { value: "TIMEOUT", label: t.orders.status.timeout },
-];
-
 export default function AssignmentHistoryPage() {
   const { t, locale } = useI18n();
   const [assignments, setAssignments] = useState<Assignment[]>([]);
   const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState("all");
   const [pagination, setPagination] = useState({ page: 1, total: 0 });
+
+  const statusOptions = [
+    { value: "all", label: t.orders.all },
+    { value: "ACCEPTED", label: t.orders.status.accepted },
+    { value: "REJECTED", label: t.orders.status.rejected },
+    { value: "TIMEOUT", label: t.orders.status.timeout },
+  ];
 
   const fetchHistory = async () => {
     try {

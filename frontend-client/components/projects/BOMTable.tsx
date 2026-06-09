@@ -81,7 +81,8 @@ export function BOMTable({
     } catch (error: any) {
       toast({
         title: t.common.error,
-        description: error.response?.data?.message || t.projectDetails.bomTable.updateError,
+        description:
+          error.response?.data?.message || t.projectDetails.bomTable.updateError,
         variant: "destructive",
       });
     } finally {
@@ -109,7 +110,8 @@ export function BOMTable({
     } catch (error: any) {
       toast({
         title: t.common.error,
-        description: error.response?.data?.message || t.projectDetails.bomTable.deleteError,
+        description:
+          error.response?.data?.message || t.projectDetails.bomTable.deleteError,
         variant: "destructive",
       });
     } finally {
@@ -148,7 +150,8 @@ export function BOMTable({
     } catch (error: any) {
       toast({
         title: t.common.error,
-        description: error.response?.data?.message || t.projectDetails.bomTable.addError,
+        description:
+          error.response?.data?.message || t.projectDetails.bomTable.addError,
         variant: "destructive",
       });
     } finally {
@@ -158,17 +161,17 @@ export function BOMTable({
 
   if (!items.length && !adding) {
     return (
-      <Card className="border border-gray-800 bg-gray-950">
-        <CardContent className="py-10 text-center text-sm text-gray-400">
-          <p>{t.projectDetails.bomTable.noItems}</p>
+      <Card>
+        <CardContent className="flex flex-col items-center gap-4 py-12 text-center">
+          <div className="rounded-full bg-accent p-4">
+            <Package className="size-6 text-primary" />
+          </div>
+          <p className="text-sm text-muted-foreground">
+            {t.projectDetails.bomTable.noItems}
+          </p>
           {!isConfirmed && (
-            <Button
-              onClick={() => setAdding(true)}
-              className="mt-4"
-              size="sm"
-              variant="outline"
-            >
-              <Plus className="mr-2 h-4 w-4" />
+            <Button onClick={() => setAdding(true)} size="sm" variant="outline">
+              <Plus className="size-4" />
               {t.projectDetails.bomTable.addItem}
             </Button>
           )}
@@ -178,30 +181,39 @@ export function BOMTable({
   }
 
   return (
-    <Card className="border border-gray-800 bg-gray-950">
+    <Card className="overflow-hidden">
       <CardContent className="p-0">
         <div className="overflow-x-auto">
-          <table className="min-w-full text-left text-xs text-gray-200">
-            <thead className="border-b border-gray-800 bg-gray-900/80 text-[11px] uppercase tracking-wide text-gray-400">
+          <table className="min-w-full text-start text-sm">
+            <thead className="border-b border-border bg-surface text-xs uppercase tracking-wide text-muted-foreground">
               <tr>
-                <th className="px-4 py-3">{t.projectDetails.bomTable.item}</th>
-                <th className="px-4 py-3">{t.projectDetails.bomTable.category}</th>
-                <th className="px-4 py-3">{t.projectDetails.bomTable.quantity}</th>
-                <th className="px-4 py-3">{t.projectDetails.bomTable.unit}</th>
-                {!isConfirmed && <th className="px-4 py-3">{t.projectDetails.bomTable.actions}</th>}
+                <th className="px-4 py-3 text-start font-medium">
+                  {t.projectDetails.bomTable.item}
+                </th>
+                <th className="px-4 py-3 text-start font-medium">
+                  {t.projectDetails.bomTable.category}
+                </th>
+                <th className="px-4 py-3 text-start font-medium">
+                  {t.projectDetails.bomTable.quantity}
+                </th>
+                <th className="px-4 py-3 text-start font-medium">
+                  {t.projectDetails.bomTable.unit}
+                </th>
+                {!isConfirmed && (
+                  <th className="px-4 py-3 text-start font-medium">
+                    {t.projectDetails.bomTable.actions}
+                  </th>
+                )}
               </tr>
             </thead>
-            <tbody>
+            <tbody className="divide-y divide-border">
               {items.map((item) => {
                 const isEditing = editingId === item.id;
                 const isLoading = loading === item.id;
 
                 return (
-                  <tr
-                    key={item.id}
-                    className="border-b border-gray-800/60 bg-gray-950/40 last:border-0"
-                  >
-                    <td className="px-4 py-3 text-[11px] font-medium">
+                  <tr key={item.id} className="transition-colors hover:bg-surface">
+                    <td className="px-4 py-3">
                       {isEditing ? (
                         <div className="w-64">
                           <BOMItemSelector
@@ -218,16 +230,21 @@ export function BOMTable({
                           />
                         </div>
                       ) : (
-                        <div className="flex items-center gap-2">
-                          <Package className="h-4 w-4 text-primary" />
-                          <span>{item.item?.name || t.projectDetails.bomTable.unknownItem}</span>
+                        <div className="flex items-center gap-2 font-medium">
+                          <Package className="size-4 text-primary" />
+                          <span>
+                            {item.item?.name ||
+                              t.projectDetails.bomTable.unknownItem}
+                          </span>
                         </div>
                       )}
                     </td>
-                    <td className="px-4 py-3 text-[11px] text-gray-300">
-                      {item.item?.category?.name || item.category?.toLowerCase() || "N/A"}
+                    <td className="px-4 py-3 text-muted-foreground">
+                      {item.item?.category?.name ||
+                        item.category?.toLowerCase() ||
+                        "N/A"}
                     </td>
-                    <td className="px-4 py-3 text-[11px]">
+                    <td className="px-4 py-3">
                       {isEditing ? (
                         <Input
                           type="number"
@@ -236,17 +253,20 @@ export function BOMTable({
                           onChange={(e) =>
                             setEditForm((prev) =>
                               prev
-                                ? { ...prev, quantity: parseInt(e.target.value) || 1 }
+                                ? {
+                                    ...prev,
+                                    quantity: parseInt(e.target.value) || 1,
+                                  }
                                 : null
                             )
                           }
-                          className="h-8 w-20 text-[11px]"
+                          className="h-9 w-20"
                         />
                       ) : (
-                        item.quantity
+                        <span className="font-medium">{item.quantity}</span>
                       )}
                     </td>
-                    <td className="px-4 py-3 text-[11px]">
+                    <td className="px-4 py-3">
                       {isEditing ? (
                         <Select
                           value={editForm?.unit}
@@ -256,7 +276,7 @@ export function BOMTable({
                             )
                           }
                         >
-                          <SelectTrigger className="h-8 w-24 text-[11px]">
+                          <SelectTrigger className="h-9 w-24">
                             <SelectValue />
                           </SelectTrigger>
                           <SelectContent>
@@ -268,51 +288,51 @@ export function BOMTable({
                           </SelectContent>
                         </Select>
                       ) : (
-                        item.unit
+                        <span className="text-muted-foreground">{item.unit}</span>
                       )}
                     </td>
                     {!isConfirmed && (
                       <td className="px-4 py-3">
                         {isEditing ? (
-                          <div className="flex gap-2">
+                          <div className="flex gap-1">
                             <Button
-                              size="sm"
+                              size="icon"
                               variant="ghost"
                               onClick={() => handleSave(item.id)}
                               disabled={isLoading}
-                              className="h-7 w-7 p-0"
+                              className="size-8 text-success"
                             >
-                              <Check className="h-3 w-3 text-green-500" />
+                              <Check className="size-4" />
                             </Button>
                             <Button
-                              size="sm"
+                              size="icon"
                               variant="ghost"
                               onClick={handleCancel}
                               disabled={isLoading}
-                              className="h-7 w-7 p-0"
+                              className="size-8 text-destructive"
                             >
-                              <X className="h-3 w-3 text-red-500" />
+                              <X className="size-4" />
                             </Button>
                           </div>
                         ) : (
-                          <div className="flex gap-2">
+                          <div className="flex gap-1">
                             <Button
-                              size="sm"
+                              size="icon"
                               variant="ghost"
                               onClick={() => handleEdit(item)}
                               disabled={isLoading}
-                              className="h-7 w-7 p-0"
+                              className="size-8"
                             >
-                              <Edit2 className="h-3 w-3" />
+                              <Edit2 className="size-4" />
                             </Button>
                             <Button
-                              size="sm"
+                              size="icon"
                               variant="ghost"
                               onClick={() => handleDelete(item.id)}
                               disabled={isLoading}
-                              className="h-7 w-7 p-0"
+                              className="size-8 text-destructive"
                             >
-                              <Trash2 className="h-3 w-3 text-red-500" />
+                              <Trash2 className="size-4" />
                             </Button>
                           </div>
                         )}
@@ -322,7 +342,7 @@ export function BOMTable({
                 );
               })}
               {adding && (
-                <tr className="border-b border-gray-800/60 bg-gray-900/40">
+                <tr className="bg-accent/40">
                   <td className="px-4 py-3" colSpan={2}>
                     <div className="w-full max-w-md">
                       <BOMItemSelector
@@ -347,7 +367,7 @@ export function BOMTable({
                           quantity: parseInt(e.target.value) || 1,
                         }))
                       }
-                      className="h-8 w-20 text-[11px]"
+                      className="h-9 w-20"
                     />
                   </td>
                   <td className="px-4 py-3">
@@ -357,7 +377,7 @@ export function BOMTable({
                         setAddForm((prev) => ({ ...prev, unit: value as BOMUnit }))
                       }
                     >
-                      <SelectTrigger className="h-8 w-24 text-[11px]">
+                      <SelectTrigger className="h-9 w-24">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
@@ -370,18 +390,18 @@ export function BOMTable({
                     </Select>
                   </td>
                   <td className="px-4 py-3">
-                    <div className="flex gap-2">
+                    <div className="flex gap-1">
                       <Button
-                        size="sm"
+                        size="icon"
                         variant="ghost"
                         onClick={handleAdd}
                         disabled={loading === "add"}
-                        className="h-7 w-7 p-0"
+                        className="size-8 text-success"
                       >
-                        <Check className="h-3 w-3 text-green-500" />
+                        <Check className="size-4" />
                       </Button>
                       <Button
-                        size="sm"
+                        size="icon"
                         variant="ghost"
                         onClick={() => {
                           setAdding(false);
@@ -392,9 +412,9 @@ export function BOMTable({
                           });
                         }}
                         disabled={loading === "add"}
-                        className="h-7 w-7 p-0"
+                        className="size-8 text-destructive"
                       >
-                        <X className="h-3 w-3 text-red-500" />
+                        <X className="size-4" />
                       </Button>
                     </div>
                   </td>
@@ -404,14 +424,14 @@ export function BOMTable({
           </table>
         </div>
         {!isConfirmed && !adding && (
-          <div className="border-t border-gray-800 p-4">
+          <div className="border-t border-border p-4">
             <Button
               onClick={() => setAdding(true)}
               size="sm"
               variant="outline"
               className="w-full"
             >
-              <Plus className="mr-2 h-4 w-4" />
+              <Plus className="size-4" />
               {t.projectDetails.bomTable.addItem}
             </Button>
           </div>

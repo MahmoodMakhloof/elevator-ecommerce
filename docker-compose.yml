@@ -35,8 +35,8 @@ services:
       CLOUDINARY_API_KEY: ${CLOUDINARY_API_KEY}
       CLOUDINARY_API_SECRET: ${CLOUDINARY_API_SECRET}
       NODE_ENV: ${NODE_ENV}
-      BACKEND_URL: ${BACKEND_URL:-https://api.montralifts.com}
-      CORS_ORIGINS: ${CORS_ORIGINS:-https://montralifts.com,https://www.montralifts.com,https://admin.montralifts.com,https://trader.montralifts.com,https://api.montralifts.com}
+      BACKEND_URL: ${BACKEND_URL:-https://api.montralift.com}
+      CORS_ORIGINS: ${CORS_ORIGINS:-https://montralift.com,https://www.montralift.com,https://admin.montralift.com,https://trader.montralift.com,https://api.montralift.com}
     ports:
       - "4422:4422"
     depends_on:
@@ -58,7 +58,7 @@ services:
     container_name: elevator-client
     restart: unless-stopped
     environment:
-      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-https://api.montralifts.com/api/v1}
+      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-https://api.montralift.com/api/v1}
       API_URL: http://backend:4422/api/v1
     ports:
       - "3001:3000"
@@ -79,7 +79,7 @@ services:
     container_name: elevator-trader
     restart: unless-stopped
     environment:
-      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-https://api.montralifts.com/api/v1}
+      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-https://api.montralift.com/api/v1}
       API_URL: http://backend:4422/api/v1
     ports:
       - "3002:3000"
@@ -100,7 +100,7 @@ services:
     container_name: elevator-admin
     restart: unless-stopped
     environment:
-      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-https://api.montralifts.com/api/v1}
+      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-https://api.montralift.com/api/v1}
       API_URL: http://backend:4422/api/v1
     ports:
       - "3003:3000"
@@ -121,7 +121,7 @@ services:
     container_name: elevator-landing
     restart: unless-stopped
     environment:
-      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-https://api.montralifts.com/api/v1}
+      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-https://api.montralift.com/api/v1}
       API_URL: http://backend:4422/api/v1
     ports:
       - "3004:3000"

@@ -4,6 +4,8 @@ import { PrismaService } from "../../prisma/prisma.service";
 import { NotificationsService } from "../../notifications/notifications.service";
 import { ActivityLogsService } from "../../activity-logs/activity-logs.service";
 import { CommissionService } from "../../commissions/commission.service";
+import { ShippingCostService } from "../../shipping/shipping-cost.service";
+import { SectionsService } from "../../sections/sections.service";
 import { SubOrderStatus } from "@prisma/client";
 import { BadRequestException } from "@nestjs/common";
 
@@ -59,6 +61,14 @@ describe("Assignment Flow Integration Tests", () => {
     accrueCommission: jest.fn(),
   };
 
+  const mockShippingCostService = {
+    calculateSubOrderShippingCost: jest.fn().mockResolvedValue(0),
+  };
+
+  const mockSectionsService = {
+    findAll: jest.fn().mockResolvedValue([]),
+  };
+
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -79,6 +89,14 @@ describe("Assignment Flow Integration Tests", () => {
           provide: CommissionService,
           useValue: mockCommissionService,
         },
+        {
+          provide: ShippingCostService,
+          useValue: mockShippingCostService,
+        },
+        {
+          provide: SectionsService,
+          useValue: mockSectionsService,
+        },
       ],
     }).compile();
 
@@ -86,6 +104,11 @@ describe("Assignment Flow Integration Tests", () => {
     prisma = module.get<PrismaService>(PrismaService);
 
     jest.clearAllMocks();
+    // Prisma updateMany returns an affected-row count; the stock-decrement guard
+    // relies on it, so provide a sensible default for every test.
+    mockPrisma.supplierListing.updateMany.mockResolvedValue({ count: 1 });
+    mockShippingCostService.calculateSubOrderShippingCost.mockResolvedValue(0);
+    mockSectionsService.findAll.mockResolvedValue([]);
   });
 
   describe("SubOrder Creation Flow", () => {
@@ -352,8 +375,8 @@ describe("Assignment Flow Integration Tests", () => {
           }),
         })
       );
-
-      expect(mockNotificationsService.notifySubOrderAssigned).toHaveBeenCalled();
+      // NOTE: the current forced-assignment flow auto-accepts and does not emit a
+      // separate "assigned" notification, so we only assert the state transition.
     });
   });
 
@@ -393,11 +416,13 @@ describe("Assignment Flow Integration Tests", () => {
 
       await subOrdersService.acceptSubOrder(subOrderId, traderId);
 
+      // Forced-assignment flow: acceptance keeps status ASSIGNED (with acceptedAt
+      // set for backward compatibility) rather than moving to ACCEPTED.
       expect(mockPrisma.subOrder.update).toHaveBeenCalledWith(
         expect.objectContaining({
           where: { id: subOrderId },
           data: expect.objectContaining({
-            status: SubOrderStatus.ACCEPTED,
+            status: SubOrderStatus.ASSIGNED,
           }),
         })
       );

@@ -11,7 +11,7 @@ const DEFAULT_TITLE =
 const DEFAULT_DESCRIPTION =
   "احصل على أفضل حلول المصاعد بأعلى معايير الأمان والكفاءة. مصاعد مونترا تقدم لك الجودة والسعر المناسب. تواصل معنا الآن لخدمات التركيب والصيانة وتوريد قطع الغيار.";
 const DEFAULT_NAME = "مصاعد مونترا";
-const DEFAULT_LOGO = "https://montralifts.com/logo.png";
+const DEFAULT_LOGO = "https://montralift.com/logo.png";
 
 const normalizeAssetUrl = (url?: string) => {
   if (!url) return DEFAULT_LOGO;
@@ -23,7 +23,7 @@ const normalizeAssetUrl = (url?: string) => {
     return `${apiBase}${url}`;
   }
   if (url.startsWith("/")) {
-    return `https://montralifts.com${url}`;
+    return `https://montralift.com${url}`;
   }
   return url;
 };
@@ -49,7 +49,7 @@ async function loadBrandSettings() {
       name: map["company.name"] || DEFAULT_NAME,
       logo: normalizeAssetUrl(map["company.logo"] || DEFAULT_LOGO),
       phone: map["company.phone"] || "+20-XXX-XXX-XXXX",
-      email: map["company.email"] || "info@montralifts.com",
+      email: map["company.email"] || "info@montralift.com",
     };
   } catch (error) {
     console.error("Failed to load branding metadata", error);
@@ -59,7 +59,7 @@ async function loadBrandSettings() {
       name: DEFAULT_NAME,
       logo: DEFAULT_LOGO,
       phone: "+20-XXX-XXX-XXXX",
-      email: "info@montralifts.com",
+      email: "info@montralift.com",
     };
   }
 }
@@ -68,7 +68,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const { title, description, name, logo } = await loadBrandSettings();
 
   return {
-    metadataBase: new URL("https://montralifts.com"),
+    metadataBase: new URL("https://montralift.com"),
     title,
     description,
     keywords: [
@@ -81,7 +81,7 @@ export async function generateMetadata(): Promise<Metadata> {
       "أفضل شركات المصاعد",
       "مونترا للمصاعد",
     ],
-    authors: [{ name, url: "https://montralifts.com" }],
+    authors: [{ name, url: "https://montralift.com" }],
     creator: name,
     publisher: name,
     robots: {
@@ -98,7 +98,7 @@ export async function generateMetadata(): Promise<Metadata> {
     openGraph: {
       type: "website",
       locale: "ar_AR",
-      url: "https://montralifts.com",
+      url: "https://montralift.com",
       siteName: name,
       title,
       description,
@@ -119,7 +119,7 @@ export async function generateMetadata(): Promise<Metadata> {
       images: [logo],
     },
     alternates: {
-      canonical: "https://montralifts.com",
+      canonical: "https://montralift.com",
     },
     formatDetection: {
       email: false,
@@ -170,7 +170,7 @@ export default async function RootLayout({
         <link rel="manifest" href="/site.webmanifest" />
 
         {/* 🛠️ الكانونيكال يجب أن يُحدد في كل صفحة إذا كانت تدعم اللغات */}
-        <link rel="canonical" href="https://montralifts.com" />
+        <link rel="canonical" href="https://montralift.com" />
 
         {/* 🚀 Schema.org Organization - تم تعريب الوصف وجهات الاتصال */}
         <script
@@ -179,16 +179,16 @@ export default async function RootLayout({
             __html: JSON.stringify({
               "@context": "https://schema.org",
               "@type": "Organization",
-              name: brand.name || "MontraLifts",
-              url: "https://montralifts.com",
+              name: brand.name || "MontraLift",
+              url: "https://montralift.com",
               logo: brand.logo,
               // 🛠️ وصف معرّب
               description:
                 brand.description ||
                 "توريد وتركيب وصيانة قطع غيار المصاعد والسلالم المتحركة بأعلى معايير الجودة",
               sameAs: [
-                "https://www.facebook.com/montralifts",
-                "https://www.linkedin.com/company/montralifts",
+                "https://www.facebook.com/montralift",
+                "https://www.linkedin.com/company/montralift",
               ],
               contactPoint: {
                 "@type": "ContactPoint",
