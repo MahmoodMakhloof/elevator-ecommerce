@@ -164,6 +164,9 @@ jobs:
           host: ${{ secrets.VPS_HOST }}
           username: ${{ secrets.VPS_USER }}
           key: ${{ secrets.VPS_SSH_KEY }}
+          # The VPS link to GHCR is slow; default 10m command timeout kills the pull
+          # mid-download. Give the whole deploy script up to 40 minutes.
+          command_timeout: 40m
           script: |
             set -e
             cd ${{ env.VPS_DIR }}
@@ -174,23 +177,30 @@ jobs:
             echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u ${{ github.actor }} --password-stdin
 
             export TAG=${{ steps.vars.outputs.TAG }}
+            # Pull one image at a time so the thin VPS link isn't split across parallel
+            # downloads (which made it stall).
+            export COMPOSE_PARALLEL_LIMIT=1
 
-            # Pull with retries: GHCR pulls over the VPS link occasionally drop
-            # mid-download ("connection reset by peer"), which would otherwise abort
-            # the whole deploy under `set -e`. Retry before giving up.
-            for attempt in 1 2 3 4 5; do
-              echo "docker compose pull (attempt $attempt/5)..."
-              if docker compose pull; then
+            # The GHCR pull over the VPS link is slow and intermittently stalls or
+            # resets. Retry the pull up to 8 times; cap each attempt with `timeout` so a
+            # stall becomes a retriable failure instead of hanging until the outer
+            # command timeout. Completed layers are cached, so attempts resume rather
+            # than restart and progress accumulates across retries.
+            pulled=false
+            for attempt in $(seq 1 8); do
+              echo "docker compose pull (attempt $attempt/8)..."
+              if timeout 300 docker compose pull; then
+                pulled=true
                 echo "pull succeeded"
                 break
               fi
-              if [ "$attempt" = "5" ]; then
-                echo "pull failed after 5 attempts" >&2
-                exit 1
-              fi
-              echo "pull failed, retrying in 15s..."
-              sleep 15
+              echo "pull attempt $attempt failed/stalled; resuming in 10s..."
+              sleep 10
             done
+            if [ "$pulled" != true ]; then
+              echo "pull failed after 8 attempts" >&2
+              exit 1
+            fi
 
             docker compose up -d
 
