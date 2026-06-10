@@ -13,7 +13,7 @@ services:
       - /var/lib/mysql
     command: --innodb-flush-log-at-trx-commit=0 --skip-name-resolve
     healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-ptestroot"]
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-u", "root", "-ptestroot"]
       interval: 2s
       timeout: 5s
       retries: 30
