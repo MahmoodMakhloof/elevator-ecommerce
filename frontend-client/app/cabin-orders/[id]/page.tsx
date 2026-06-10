@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft, Boxes, Package } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -9,6 +9,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useI18n } from "@/lib/i18n";
+import { useAuthStore } from "@/lib/store/auth.store";
 import { apiClient } from "@/lib/api/client";
 import { CabinDesignSummary, type CabinSummaryData } from "@/components/cabin/CabinDesignSummary";
 import type { CabinOrder } from "@/lib/cabin/types";
@@ -24,21 +25,29 @@ const STATUS: Record<string, { ar: string; en: string; variant: "default" | "suc
 
 export default function CabinOrderPage() {
   const params = useParams();
+  const router = useRouter();
   const id = params?.id as string;
   const { locale } = useI18n();
+  const { user } = useAuthStore();
   const L = (ar: string, en: string) => (locale === "ar" ? ar : en);
 
   const [order, setOrder] = useState<CabinOrder | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    if (!user) {
+      router.push(`/login?redirect=${encodeURIComponent(`/cabin-orders/${id ?? ""}`)}`);
+      return;
+    }
     if (!id) return;
     apiClient
       .getCabinOrder(id)
       .then(setOrder)
       .catch((e) => setError(e?.response?.data?.message || L("تعذّر تحميل الطلب", "Failed to load order")));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [id]);
+  }, [id, user, router]);
+
+  if (!user) return null;
 
   const snap = order?.configSnapshot ?? {};
   const summary: CabinSummaryData | null = order

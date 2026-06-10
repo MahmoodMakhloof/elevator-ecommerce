@@ -1,8 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import { apiClient } from "@/lib/api/client";
+import { useAuthStore } from "@/lib/store/auth.store";
 import { useI18n } from "@/lib/i18n";
 import type { Project } from "@/lib/types";
 import { ProjectCard } from "@/components/projects/ProjectCard";
@@ -25,7 +27,9 @@ import {
 } from "lucide-react";
 
 export default function ProjectsPage() {
+  const router = useRouter();
   const { t } = useI18n();
+  const { user } = useAuthStore();
   const [projects, setProjects] = useState<Project[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
@@ -44,8 +48,14 @@ export default function ProjectsPage() {
   };
 
   useEffect(() => {
+    if (!user) {
+      router.push("/login?redirect=/projects");
+      return;
+    }
     load();
-  }, []);
+  }, [user, router]);
+
+  if (!user) return null;
 
   const stats = {
     total: projects.length,
