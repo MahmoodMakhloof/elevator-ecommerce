@@ -3,7 +3,7 @@ import { ProjectOrdersService } from '../project-orders.service';
 import { PrismaService } from '../../prisma/prisma.service';
 import { CommissionService } from '../../commissions/commission.service';
 import { DeliveryNotesService } from '../../delivery-notes/delivery-notes.service';
-import { SettingsService } from '../../cms/settings/settings.service';
+import { SettingsService } from '../../settings/settings.service';
 import { OrderStatus, CommissionStatus } from '@prisma/client';
 import { BadRequestException } from '@nestjs/common';
 

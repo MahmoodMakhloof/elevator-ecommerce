@@ -46,14 +46,12 @@ jobs:
           echo "build_client=$(echo "$CHANGED" | grep -q '^frontend-client/' && echo true || echo false)" >> $GITHUB_OUTPUT
           echo "build_trader=$(echo "$CHANGED" | grep -q '^frontend-trader/' && echo true || echo false)" >> $GITHUB_OUTPUT
           echo "build_admin=$(echo "$CHANGED" | grep -q '^frontend-admin/' && echo true || echo false)" >> $GITHUB_OUTPUT
-          echo "build_landing=$(echo "$CHANGED" | grep -q '^frontend-landing/' && echo true || echo false)" >> $GITHUB_OUTPUT
 
           if [ "$FORCE_REBUILD" = true ]; then
             echo "build_backend=true" >> $GITHUB_OUTPUT
             echo "build_client=true" >> $GITHUB_OUTPUT
             echo "build_trader=true" >> $GITHUB_OUTPUT
             echo "build_admin=true" >> $GITHUB_OUTPUT
-            echo "build_landing=true" >> $GITHUB_OUTPUT
           fi
 
       # -------------------------
@@ -140,20 +138,6 @@ jobs:
             NEXT_PUBLIC_API_URL=${{ steps.vars.outputs.API_URL }}
           tags: |
             ghcr.io/mahmoodmakhloof/elevator-admin:${{ steps.vars.outputs.TAG }}
-
-      # -------------------------
-      # Build Landing
-      # -------------------------
-      - name: Build frontend-landing
-        if: steps.changes.outputs.build_landing == 'true'
-        uses: docker/build-push-action@v5
-        with:
-          context: ./frontend-landing
-          push: true
-          build-args: |
-            NEXT_PUBLIC_API_URL=${{ steps.vars.outputs.API_URL }}
-          tags: |
-            ghcr.io/mahmoodmakhloof/elevator-landing:${{ steps.vars.outputs.TAG }}
 
       # -------------------------
       # Deploy to VPS

@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 400" fill="none">
+  <!-- Montra mark: M monogram of two chevron wings + elevator-shaft bars. All diagonals slope 3:4. -->
+  <defs>
+    <linearGradient id="montra-blue" x1="96" y1="0" x2="288" y2="400" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#0078E8"/>
+      <stop offset="1" stop-color="#0050B0"/>
+    </linearGradient>
+  </defs>
+  <path
+    fill="url(#montra-blue)"
+    d="M0 0 184 138v179l-32-24V194L0 80Z
+       M0 130l80 60v172l-80-60Z
+       M110 212l26 19.5V399.5L110 380Z
+       M384 0 200 138v179l32-24V194l152-114Z
+       M384 130l-80 60v172l80-60Z
+       M274 212l-26 19.5V399.5L274 380Z"/>
+</svg>

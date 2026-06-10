@@ -62,11 +62,7 @@ class ApiClient {
           // Unauthorized - clear token and redirect to login
           if (typeof window !== "undefined") {
             localStorage.removeItem("token");
-            // This app runs under a basePath (see `basePath` in next.config.ts).
-            // Raw window.location bypasses Next's automatic basePath handling
-            // (unlike <Link>/router.push), so prefix it manually — otherwise the
-            // redirect escapes to the host root (e.g. the landing app on :3001).
-            window.location.href = "/marketplace/login";
+            window.location.href = "/login";
           }
         }
         return Promise.reject(error);

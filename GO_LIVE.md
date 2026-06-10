@@ -7,7 +7,7 @@ Everything in the codebase is ready. This guide covers the **infrastructure step
 
 | URL | App | Container |
 |-----|-----|-----------|
-| `https://montralift.com` / `www` | Marketplace + landing | frontend-client, frontend-landing |
+| `https://montralift.com` / `www` | Marketplace | frontend-client |
 | `https://api.montralift.com` | Backend API (NestJS) | backend (:4422) |
 | `https://trader.montralift.com` | Trader/supplier portal | frontend-trader |
 | `https://admin.montralift.com` | Admin dashboard | frontend-admin |

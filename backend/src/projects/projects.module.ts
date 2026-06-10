@@ -10,10 +10,10 @@ import { ProjectOrdersService } from './project-orders.service';
 import { ProjectOrdersController } from './project-orders.controller';
 import { CommissionsModule } from '../commissions/commissions.module';
 import { DeliveryNotesModule } from '../delivery-notes/delivery-notes.module';
-import { CmsModule } from '../cms/cms.module';
+import { SettingsModule } from '../settings/settings.module';
 
 @Module({
-  imports: [PrismaModule, CommissionsModule, DeliveryNotesModule, CmsModule],
+  imports: [PrismaModule, CommissionsModule, DeliveryNotesModule, SettingsModule],
   controllers: [ProjectsController, BomPatternsController, ProjectOrdersController],
   providers: [ProjectsService, MatchingService, OffersService, BomPatternsService, ProjectOrdersService],
   exports: [ProjectsService, MatchingService, OffersService, BomPatternsService, ProjectOrdersService],

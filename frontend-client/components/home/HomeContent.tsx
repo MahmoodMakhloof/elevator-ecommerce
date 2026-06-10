@@ -450,7 +450,7 @@ export function HomeContent({
               </div>
 
               <Button size="lg" asChild>
-                <Link href="/projects/new">
+                <Link href="/design-cabin">
                   {locale === "ar" ? "ابدأ التصميم" : "Start Designing"}
                   <ArrowRight className="h-4 w-4 rtl:rotate-180" />
                 </Link>

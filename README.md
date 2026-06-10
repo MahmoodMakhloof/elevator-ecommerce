@@ -50,7 +50,6 @@ elevator-ecommerce/
 ├── frontend-client/       # Customer marketplace (Next.js)
 ├── frontend-trader/       # Trader dashboard (Next.js)
 ├── frontend-admin/        # Admin panel (Next.js)
-├── frontend-landing/      # Landing page (Next.js)
 ├── docs/                 # Documentation
 ├── scripts/               # Deployment & utility scripts
 └── docker-compose.*.yml   # Docker configurations
@@ -78,7 +77,6 @@ elevator-ecommerce/
 - Frontend Client: http://localhost:3001
 - Frontend Trader: http://localhost:3002
 - Frontend Admin: http://localhost:3003
-- Frontend Landing: http://localhost:3000
 
 **للمزيد من التفاصيل:** راجع [DEV_QUICK_START.md](./DEV_QUICK_START.md)
 

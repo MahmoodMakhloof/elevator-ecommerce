@@ -76,9 +76,8 @@ services:
       API_URL: http://backend:4422/api/v1
       NODE_ENV: development
       WATCHPACK_POLLING: "true"
-    # No port mapping needed - accessed via Docker network only (proxied through landing)
-    expose:
-      - "3004"
+    ports:
+      - "3004:3004"
     depends_on:
       - backend
     networks:
@@ -139,32 +138,6 @@ services:
       - admin_next_cache:/app/.next
     command: npm run dev
 
-  frontend-landing:
-    build:
-      context: ./frontend-landing
-      dockerfile: Dockerfile
-      target: development
-    container_name: elevator-landing-dev
-    restart: unless-stopped
-    environment:
-      NEXT_PUBLIC_API_URL: http://localhost:4422/api/v1
-      API_URL: http://backend:4422/api/v1
-      NODE_ENV: development
-      WATCHPACK_POLLING: "true"
-      CLIENT_APP_URL: http://elevator-client-dev:3004
-    ports:
-      - "3001:3001"
-    depends_on:
-      - backend
-      - frontend-client
-    networks:
-      - elevator-network
-    volumes:
-      - ./frontend-landing:/app:delegated
-      - landing_node_modules:/app/node_modules
-      - landing_next_cache:/app/.next
-    command: npm run dev
-
 networks:
   elevator-network:
     driver: bridge
@@ -178,5 +151,3 @@ volumes:
   trader_next_cache:
   admin_node_modules:
   admin_next_cache:
-  landing_node_modules:
-  landing_next_cache:

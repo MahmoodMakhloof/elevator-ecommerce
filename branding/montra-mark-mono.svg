@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 400" fill="none">
+  <!-- Montra mark, single-color variant (inherits currentColor for theming). -->
+  <path
+    fill="currentColor"
+    d="M0 0 184 138v179l-32-24V194L0 80Z
+       M0 130l80 60v172l-80-60Z
+       M110 212l26 19.5V399.5L110 380Z
+       M384 0 200 138v179l32-24V194l152-114Z
+       M384 130l-80 60v172l80-60Z
+       M274 212l-26 19.5V399.5L274 380Z"/>
+</svg>

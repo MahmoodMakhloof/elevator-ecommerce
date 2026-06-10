@@ -16,7 +16,7 @@ const tajawal = Tajawal({
 });
 
 export const metadata: Metadata = {
-  title: "Admin Panel - Elevator Ecommerce",
+  title: "Admin Panel - Montra",
   description: "Admin dashboard for managing the platform",
 };
 

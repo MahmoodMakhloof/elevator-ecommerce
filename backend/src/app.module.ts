@@ -28,7 +28,7 @@ import { ServicesModule } from "./services/services.module";
 import { SupplierOrdersModule } from "./supplier-orders/supplier-orders.module";
 import { SubOrdersModule } from "./sub-orders/sub-orders.module";
 import { DeliveryNotesModule } from "./delivery-notes/delivery-notes.module";
-import { CmsModule } from "./cms/cms.module";
+import { SettingsModule } from "./settings/settings.module";
 import { AdminModule } from "./admin/admin.module";
 import { ReturnsModule } from "./returns/returns.module";
 import { HealthModule } from "./health/health.module";
@@ -77,7 +77,7 @@ import { CabinModule } from "./cabin/cabin.module";
     SupplierOrdersModule,
     SubOrdersModule,
     DeliveryNotesModule,
-    CmsModule,
+    SettingsModule,
     AdminModule,
     ReturnsModule,
     StockModule,

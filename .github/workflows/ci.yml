@@ -57,9 +57,6 @@ jobs:
             install: npm ci --legacy-peer-deps
           - app: frontend-trader
             install: npm ci --legacy-peer-deps
-          - app: frontend-landing
-            # No committed lockfile yet, so fall back to a regular install.
-            install: npm install --legacy-peer-deps
     steps:
       - uses: actions/checkout@v4
 

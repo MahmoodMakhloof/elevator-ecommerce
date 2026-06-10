@@ -22,6 +22,7 @@ import {
   ClipboardList,
 } from "lucide-react";
 import { LanguageSwitcher } from "@/components/layout/LanguageSwitcher";
+import { MontraMark } from "@/components/brand/MontraLogo";
 import { cn } from "@/lib/utils";
 import { toast } from "react-hot-toast";
 
@@ -78,11 +79,9 @@ export default function DashboardLayout({
           {/* Logo Section */}
           <div className="flex h-20 items-center border-b bg-background/80 backdrop-blur-sm px-6 shadow-sm">
             <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-gradient-to-br from-primary to-primary/70 shadow-md">
-                <Package className="h-6 w-6 text-primary-foreground" />
-              </div>
+              <MontraMark className="h-10 w-10" />
               <div>
-                <h2 className="text-lg font-bold">ElevateX</h2>
+                <h2 className="text-lg font-bold uppercase tracking-[0.14em]">Montra</h2>
                 <p className="text-xs text-muted-foreground">
                   {t.nav.dashboard}
                 </p>
@@ -139,10 +138,8 @@ export default function DashboardLayout({
       <div className="md:hidden fixed top-0 left-0 right-0 z-50 border-b bg-background/95 backdrop-blur-sm shadow-sm">
         <div className="flex h-16 items-center justify-between px-4">
           <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-gradient-to-br from-primary to-primary/70">
-              <Package className="h-5 w-5 text-primary-foreground" />
-            </div>
-            <h2 className="text-lg font-bold">ElevateX</h2>
+            <MontraMark className="h-9 w-9" />
+            <h2 className="text-lg font-bold uppercase tracking-[0.14em]">Montra</h2>
           </div>
           <div className="flex items-center gap-2">
             <LanguageSwitcher />

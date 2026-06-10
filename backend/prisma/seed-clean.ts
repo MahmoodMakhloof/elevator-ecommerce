@@ -137,32 +137,6 @@ async function main() {
     await prisma.pricingRule.deleteMany();
     console.log("   ✅ Deleted pricing rules");
 
-    // Services & Lift Types
-    await prisma.service.deleteMany();
-    console.log("   ✅ Deleted services");
-
-    await prisma.liftType.deleteMany();
-    console.log("   ✅ Deleted lift types");
-
-    // CMS Content
-    await prisma.fAQ.deleteMany();
-    console.log("   ✅ Deleted FAQs");
-
-    await prisma.marketplaceSetting.deleteMany();
-    console.log("   ✅ Deleted marketplace settings");
-
-    await prisma.heroSection.deleteMany();
-    console.log("   ✅ Deleted hero sections");
-
-    await prisma.client.deleteMany();
-    console.log("   ✅ Deleted clients");
-
-    await prisma.blogPost.deleteMany();
-    console.log("   ✅ Deleted blog posts");
-
-    await prisma.portfolioProject.deleteMany();
-    console.log("   ✅ Deleted portfolio projects");
-
     await prisma.companySetting.deleteMany();
     console.log("   ✅ Deleted company settings");
 

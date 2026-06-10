@@ -17,7 +17,7 @@ const tajawal = Tajawal({
 });
 
 export const metadata: Metadata = {
-  title: "Trader Dashboard - ElevateX",
+  title: "Trader Dashboard - Montra",
   description: "Manage your products, orders, and grow your business",
 };
 

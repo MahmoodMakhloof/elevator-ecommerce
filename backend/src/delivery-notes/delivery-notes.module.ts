@@ -3,13 +3,13 @@ import { DeliveryNotesService } from "./delivery-notes.service";
 import { DeliveryNotesController } from "./delivery-notes.controller";
 import { PrismaModule } from "../prisma/prisma.module";
 import { CommissionsModule } from "../commissions/commissions.module";
-import { CmsModule } from "../cms/cms.module";
+import { SettingsModule } from "../settings/settings.module";
 
 @Module({
   imports: [
     PrismaModule,
     CommissionsModule, // For CommissionService
-    CmsModule, // For SettingsService
+    SettingsModule,
   ],
   controllers: [DeliveryNotesController],
   providers: [DeliveryNotesService],

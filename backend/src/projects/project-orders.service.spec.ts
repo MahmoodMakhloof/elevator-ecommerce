@@ -6,7 +6,7 @@ import { OrderStatus } from '@prisma/client';
 import * as fc from 'fast-check';
 import { CommissionService } from '../commissions/commission.service';
 import { DeliveryNotesService } from '../delivery-notes/delivery-notes.service';
-import { SettingsService } from '../cms/settings/settings.service';
+import { SettingsService } from '../settings/settings.service';
 
 describe('ProjectOrdersService - Status Transition Validation', () => {
   let service: ProjectOrdersService;

@@ -1,6 +1,6 @@
 import { Injectable, Logger, NotFoundException } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
-import { SettingsService } from "../cms/settings/settings.service";
+import { SettingsService } from "../settings/settings.service";
 
 @Injectable()
 export class OrderDetailsService {

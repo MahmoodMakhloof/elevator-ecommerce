@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1100" fill="none">
+  <!-- Montra vertical lockup: mark + wordmark + tagline. -->
+  <defs>
+    <linearGradient id="montra-blue-lockup" x1="504" y1="40" x2="696" y2="640" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#0078E8"/>
+      <stop offset="1" stop-color="#0050B0"/>
+    </linearGradient>
+  </defs>
+  <g transform="translate(312 40) scale(1.5)">
+    <path
+      fill="url(#montra-blue-lockup)"
+      d="M0 0 184 138v179l-32-24V194L0 80Z
+         M0 130l80 60v172l-80-60Z
+         M110 212l26 19.5V399.5L110 380Z
+         M384 0 200 138v179l32-24V194l152-114Z
+         M384 130l-80 60v172l80-60Z
+         M274 212l-26 19.5V399.5L274 380Z"/>
+  </g>
+  <text x="615" y="840" text-anchor="middle"
+        font-family="Avenir Next, Helvetica Neue, Arial, sans-serif"
+        font-size="118" font-weight="700" letter-spacing="30"
+        fill="#0F2440">MONTRA</text>
+  <text x="604" y="935" text-anchor="middle"
+        font-family="Avenir Next, Helvetica Neue, Arial, sans-serif"
+        font-size="31" font-weight="500" letter-spacing="8"
+        fill="#3D4F66">CONNECTING. ELEVATING. EVERYWHERE.</text>
+</svg>

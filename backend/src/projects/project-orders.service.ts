@@ -3,7 +3,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { OrderStatus } from '@prisma/client';
 import { CommissionService } from '../commissions/commission.service';
 import { DeliveryNotesService } from '../delivery-notes/delivery-notes.service';
-import { SettingsService } from '../cms/settings/settings.service';
+import { SettingsService } from '../settings/settings.service';
 
 /**
  * Valid status transitions for ProjectOrders

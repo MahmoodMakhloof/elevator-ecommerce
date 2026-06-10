@@ -6,7 +6,7 @@ import {
 } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
 import { CommissionService } from "../commissions/commission.service";
-import { SettingsService } from "../cms/settings/settings.service";
+import { SettingsService } from "../settings/settings.service";
 import {
   DeliveryNoteStatus,
   DeliveryConfirmationType,

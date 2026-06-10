@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import Link from "next/link";
 import { useAuthStore } from "@/lib/store/auth.store";
+import { MontraMark } from "@/components/brand/MontraLogo";
 import {
   LayoutDashboard,
   Users,
@@ -16,7 +17,6 @@ import {
   X,
   BarChart3,
   MessageSquare,
-  Shield,
   Bell,
   Activity,
   Image,
@@ -24,12 +24,8 @@ import {
   CreditCard,
   FileText,
   TrendingUp,
-  Palette,
   BookOpen,
   Building2,
-  Lightbulb,
-  Wrench,
-  Zap,
   RotateCcw,
   Warehouse,
   Wallet,
@@ -166,23 +162,11 @@ const navigation = [
     icon: Settings,
     key: "system-settings",
   },
-  // CMS Management Section
   {
-    name: "CMS",
-    href: "/cms",
-    icon: Palette,
-    key: "cms",
-    submenu: [
-
-      { name: "Services", href: "/cms/services", icon: Wrench, key: "cms-services" },
-      { name: "Lift Types", href: "/cms/lift-types", icon: Lightbulb, key: "cms-lift-types" },
-      { name: "Portfolio", href: "/cms/portfolio", icon: Building2, key: "cms-portfolio" },
-      { name: "Blog Posts", href: "/cms/blog", icon: BookOpen, key: "cms-blog" },
-      { name: "Clients", href: "/cms/clients", icon: Users, key: "cms-clients" },
-      { name: "Hero", href: "/cms/hero", icon: Zap, key: "cms-hero" },
-      { name: "Settings", href: "/cms/settings", icon: Settings, key: "cms-settings" },
-
-    ],
+    name: "Company Info",
+    href: "/dashboard/settings/company",
+    icon: Building2,
+    key: "company-settings",
   },
 ];
 
@@ -237,8 +221,11 @@ export default function DashboardLayout({
         <div className="flex h-full flex-col">
           <div className="flex h-16 items-center border-b px-6">
             <div className="flex items-center gap-2">
-              <Shield className="h-6 w-6 text-primary" />
-              <h2 className="text-lg font-semibold">Admin Panel</h2>
+              <MontraMark className="h-8 w-8" />
+              <div>
+                <h2 className="text-base font-bold uppercase leading-none tracking-[0.14em]">Montra</h2>
+                <p className="text-xs text-muted-foreground">Admin Panel</p>
+              </div>
             </div>
           </div>
           <nav className="flex-1 space-y-1 p-4">
@@ -335,8 +322,8 @@ export default function DashboardLayout({
       <div className="md:hidden">
         <div className="flex h-16 items-center justify-between border-b px-4">
           <div className="flex items-center gap-2">
-            <Shield className="h-6 w-6 text-primary" />
-            <h2 className="text-lg font-semibold">Admin</h2>
+            <MontraMark className="h-7 w-7" />
+            <h2 className="text-base font-bold uppercase tracking-[0.14em]">Montra</h2>
           </div>
           <Button
             variant="ghost"
