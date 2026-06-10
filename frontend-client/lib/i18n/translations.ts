@@ -208,6 +208,7 @@ export const translations = {
         pending: 'قيد المراجعة',
         quoted: 'تم تقديم عروض',
         accepted: 'تم القبول',
+        ordered: 'تم الطلب',
         inProgress: 'قيد التنفيذ',
         completed: 'مكتمل',
         cancelled: 'ملغي',
@@ -777,6 +778,35 @@ export const translations = {
       creating: 'جاري الإنشاء...',
       specifications: 'المواصفات',
     },
+
+    // 404 page
+    notFound: {
+      title: 'الصفحة غير موجودة',
+      description: 'الصفحة التي تبحث عنها غير موجودة أو تم نقلها أو حذفها.',
+      backHome: 'العودة للرئيسية',
+      browseParts: 'تصفح القطع',
+    },
+
+    // Cabin orders list
+    cabinOrders: {
+      title: 'طلبات الكبائن',
+      description: 'تابع حالة طلبات الكبائن المصممة خصيصًا لك.',
+      empty: 'لا توجد طلبات كبائن بعد',
+      emptyDescription: 'صمّم كابينتك الخاصة واطلبها من مُصنّع معتمد.',
+      designCabin: 'صمّم كابينتك',
+      loadFailed: 'تعذّر تحميل طلبات الكبائن',
+    },
+
+    // Project orders list
+    projectOrders: {
+      title: 'طلبات المشاريع',
+      description: 'طلبات المواد الناتجة عن عروض المشاريع المقبولة.',
+      empty: 'لا توجد طلبات مشاريع بعد',
+      emptyDescription: 'أنشئ مشروعًا واقبل أحد العروض لإنشاء أول طلب مشروع.',
+      goToProjects: 'مشاريعي',
+      loadFailed: 'تعذّر تحميل طلبات المشاريع',
+      viewOrder: 'عرض الطلب',
+    },
   },
 
   en: {
@@ -985,6 +1015,7 @@ export const translations = {
         pending: 'Pending Review',
         quoted: 'Quoted',
         accepted: 'Accepted',
+        ordered: 'Ordered',
         inProgress: 'In Progress',
         completed: 'Completed',
         cancelled: 'Cancelled',
@@ -1554,6 +1585,35 @@ export const translations = {
       createProject: 'Create Project',
       creating: 'Creating...',
       specifications: 'Specifications',
+    },
+
+    // 404 page
+    notFound: {
+      title: 'Page not found',
+      description: "The page you're looking for doesn't exist, or it was moved or removed.",
+      backHome: 'Back to home',
+      browseParts: 'Browse parts',
+    },
+
+    // Cabin orders list
+    cabinOrders: {
+      title: 'Cabin orders',
+      description: 'Track the status of your custom-designed cabin orders.',
+      empty: 'No cabin orders yet',
+      emptyDescription: 'Design your own cabin and order it from a certified manufacturer.',
+      designCabin: 'Design your cabin',
+      loadFailed: "We couldn't load your cabin orders",
+    },
+
+    // Project orders list
+    projectOrders: {
+      title: 'Project orders',
+      description: 'Material orders created from accepted project offers.',
+      empty: 'No project orders yet',
+      emptyDescription: 'Create a project and accept an offer to place your first project order.',
+      goToProjects: 'My projects',
+      loadFailed: "We couldn't load your project orders",
+      viewOrder: 'View order',
     },
   },
 } as const;
