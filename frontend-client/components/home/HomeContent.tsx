@@ -17,6 +17,7 @@ import { ProductGrid } from "@/components/product/ProductGrid";
 import { BannersCarousel } from "@/components/home/BannersCarousel";
 import { apiClient } from "@/lib/api/client";
 import { useI18n } from "@/lib/i18n";
+import { localizeCity, localizeAttributeValue } from "@/lib/i18n/labels";
 import {
   ArrowRight,
   Star,
@@ -563,7 +564,7 @@ export function HomeContent({
                               : "bg-secondary text-secondary-foreground"
                           }`}
                         >
-                          {light}
+                          {localizeAttributeValue(light, locale)}
                         </div>
                       ))}
                     </div>
@@ -708,8 +709,14 @@ export function HomeContent({
                             )}
                           </div>
                           <p className="mt-0.5 line-clamp-1 text-xs text-muted-foreground">
-                            {[trader.city, trader.governorate].filter(Boolean).join("، ") ||
-                              t.home.suppliers.specialized}
+                            {Array.from(
+                              new Set(
+                                [
+                                  localizeCity(trader.city, locale),
+                                  localizeCity(trader.governorate, locale),
+                                ].filter(Boolean)
+                              )
+                            ).join("، ") || t.home.suppliers.specialized}
                           </p>
                         </div>
                       </div>
