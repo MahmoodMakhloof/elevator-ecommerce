@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ErrorState } from "@/components/ui/error-state";
 import { useI18n } from "@/lib/i18n";
+import { apiClient } from "@/lib/api/client";
 import {
   Download,
   Printer,
@@ -32,17 +33,7 @@ export default function PublicInvoicePage() {
     try {
       setError(null);
       setLoading(true);
-      const response = await fetch(
-        `${process.env.NEXT_PUBLIC_API_URL || "http://localhost:4422"}/api/v1/invoices/public/${invoiceId}`
-      );
-
-      if (!response.ok) {
-        throw new Error(
-          isAr ? "فشل تحميل الفاتورة" : "Failed to load invoice"
-        );
-      }
-
-      const data = await response.json();
+      const data = await apiClient.getPublicInvoice(invoiceId);
       setInvoiceHTML(data.html || "");
     } catch (err: any) {
       console.error("Error fetching invoice:", err);
@@ -220,7 +211,7 @@ export default function PublicInvoicePage() {
         </Card>
 
         {/* Footer note — hidden when printing */}
-        <p className="mt-4 text-center text-xs text-muted-foreground print:hidden">
+        <div className="mt-4 text-center text-xs text-muted-foreground print:hidden">
           {isAr ? (
             <>
               <Badge variant="electric" className="me-1.5 align-middle">
@@ -236,7 +227,7 @@ export default function PublicInvoicePage() {
               Thank you for your business. For questions, contact our support team.
             </>
           )}
-        </p>
+        </div>
       </div>
     </div>
   );
