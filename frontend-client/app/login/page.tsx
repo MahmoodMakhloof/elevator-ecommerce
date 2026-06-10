@@ -40,10 +40,10 @@ export default function LoginPage() {
     try {
       const sp = new URLSearchParams(window.location.search);
       const target = sp.get("redirect");
-      // Only follow same-origin relative paths ("/..." but not "//...")
-      // to prevent open redirects to external sites.
+      // Only follow same-origin relative paths to prevent open redirects:
+      // reject "//host" and "/\host" (URL parsers normalize \ to /).
       if (target) {
-        const isSafe = target.startsWith("/") && !target.startsWith("//");
+        const isSafe = /^\/(?![/\\])/.test(target);
         setRedirect(isSafe ? target : "/");
       } else {
         setRedirect("/items");
