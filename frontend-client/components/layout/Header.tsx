@@ -130,6 +130,8 @@ export function Header() {
           <form onSubmit={handleSearch} className="group relative hidden flex-1 lg:block">
             <Search className="pointer-events-none absolute top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground transition-colors group-focus-within:text-electric ltr:left-3.5 rtl:right-3.5" />
             <input
+              id="header-search"
+              name="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder={searchPlaceholder}
@@ -312,9 +314,12 @@ export function Header() {
               <form onSubmit={handleSearch} className="group relative border-b border-border p-4">
                 <Search className="pointer-events-none absolute top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground transition-colors group-focus-within:text-electric ltr:left-7 rtl:right-7" />
                 <input
+                  id="header-search-mobile"
+                  name="search"
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
                   placeholder={searchPlaceholder}
+                  aria-label={searchPlaceholder}
                   className="h-11 w-full rounded-full border border-border bg-surface text-sm shadow-xs outline-none transition-all duration-150 placeholder:text-muted-foreground focus:border-electric/50 focus:bg-card focus:ring-2 focus:ring-ring/30 ltr:pl-10 ltr:pr-4 rtl:pr-10 rtl:pl-4"
                 />
               </form>
