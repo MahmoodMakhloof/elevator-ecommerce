@@ -133,7 +133,7 @@ export default function ProjectOrdersPage() {
                           </Badge>
                         </div>
                         <p className="text-sm text-muted-foreground">
-                          {formatDate(project.updatedAt)}
+                          {formatDate(project.updatedAt, locale)}
                           <span className="mx-1.5 text-border-strong">·</span>
                           {elevatorCountLabel(project.elevatorsCount, locale)}
                         </p>

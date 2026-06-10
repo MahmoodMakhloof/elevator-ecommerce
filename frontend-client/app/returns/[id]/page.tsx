@@ -321,7 +321,7 @@ export default function ReturnDetailsPage() {
                       </p>
                       <p className="mt-0.5 text-xs text-muted-foreground">
                         {step.date
-                          ? formatDate(step.date)
+                          ? formatDate(step.date, locale)
                           : locale === "ar"
                             ? "قيد الانتظار"
                             : "Pending"}

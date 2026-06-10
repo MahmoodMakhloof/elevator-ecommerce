@@ -248,7 +248,7 @@ export default function ReturnsPage() {
                               )}
                             </div>
                             <p className="mt-0.5 text-sm text-muted-foreground">
-                              {formatDate(returnRequest.requestedAt)}
+                              {formatDate(returnRequest.requestedAt, locale)}
                               <span className="mx-1.5 text-border-strong">·</span>
                               {isExchange
                                 ? locale === "ar"

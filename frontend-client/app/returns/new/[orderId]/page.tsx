@@ -378,7 +378,7 @@ export default function CreateReturnPage() {
                 </div>
                 <div className="flex justify-between gap-3">
                   <span className="text-muted-foreground">{t.orders.orderDate}</span>
-                  <span className="font-medium">{formatDate(order.createdAt)}</span>
+                  <span className="font-medium">{formatDate(order.createdAt, locale)}</span>
                 </div>
                 <div className="flex justify-between gap-3 border-t border-border pt-3">
                   <span className="text-muted-foreground">{t.orders.orderTotal}</span>

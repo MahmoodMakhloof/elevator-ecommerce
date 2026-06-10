@@ -376,7 +376,7 @@ export default function OrdersPage() {
                             </Badge>
                           </div>
                           <p className="text-sm text-muted-foreground">
-                            {formatDate(order.createdAt)}
+                            {formatDate(order.createdAt, locale)}
                             <span className="mx-1.5 text-border-strong">·</span>
                             {items.length}{" "}
                             {locale === "ar" ? "منتج" : items.length === 1 ? "item" : "items"}

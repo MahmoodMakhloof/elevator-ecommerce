@@ -18,9 +18,9 @@ export function truncate(text = "", length = 120) {
   return `${text.slice(0, length)}…`;
 }
 
-export function formatDate(input?: string | Date) {
+export function formatDate(input?: string | Date, locale: "ar" | "en" = "en") {
   if (!input) return "";
-  return new Intl.DateTimeFormat("en-GB", {
+  return new Intl.DateTimeFormat(locale === "ar" ? "ar-EG" : "en-GB", {
     dateStyle: "medium",
     timeStyle: "short"
   }).format(new Date(input));

@@ -120,7 +120,7 @@ export default function CabinOrdersPage() {
                           </Badge>
                         </div>
                         <p className="text-sm text-muted-foreground">
-                          {formatDate(order.createdAt)}
+                          {formatDate(order.createdAt, locale)}
                           {order.manufacturer && (
                             <>
                               <span className="mx-1.5 text-border-strong">·</span>

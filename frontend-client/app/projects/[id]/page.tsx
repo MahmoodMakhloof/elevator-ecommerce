@@ -69,7 +69,7 @@ export default function ProjectDetailsPage() {
   const params = useParams();
   const id = params?.id as string;
   const { toast } = useToast();
-  const { t } = useLanguage();
+  const { t, locale } = useLanguage();
   const router = useRouter();
 
   const [project, setProject] = useState<ProjectWithRelations | null>(null);
@@ -498,7 +498,7 @@ export default function ProjectDetailsPage() {
                       {t.projectDetails.projectOrder.createdOn}{" "}
                       {new Date(
                         project.projectOrder.createdAt
-                      ).toLocaleDateString()}
+                      ).toLocaleDateString(locale === "ar" ? "ar-EG" : "en-GB")}
                     </p>
                   </div>
                   <Badge variant="info">{project.projectOrder.status}</Badge>

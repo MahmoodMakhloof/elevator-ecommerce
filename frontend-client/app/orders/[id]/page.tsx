@@ -253,7 +253,7 @@ export default function OrderDetailsPage() {
           description={
             <span className="inline-flex items-center gap-1.5">
               <Clock className="size-3.5" />
-              {formatDate(order.createdAt)}
+              {formatDate(order.createdAt, locale)}
             </span>
           }
         />
@@ -606,7 +606,7 @@ export default function OrderDetailsPage() {
                                 </div>
                                 <p className="text-sm text-muted-foreground">
                                   {locale === "ar" ? "تاريخ الطلب: " : "Requested: "}
-                                  {formatDate(returnRequest.requestedAt)}
+                                  {formatDate(returnRequest.requestedAt, locale)}
                                 </p>
                                 {returnRequest.reason && (
                                   <p className="mt-1 line-clamp-1 text-sm text-muted-foreground">

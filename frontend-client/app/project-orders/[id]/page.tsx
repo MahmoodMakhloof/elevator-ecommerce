@@ -237,7 +237,7 @@ export default function ProjectOrderDetailsPage() {
           <span className="inline-flex items-center gap-1.5">
             <FileText className="size-3.5" />
             {t.projectDetails.projectOrder?.createdOn || "Created on"}{" "}
-            {new Date(order.createdAt).toLocaleDateString()}
+            {new Date(order.createdAt).toLocaleDateString(locale === "ar" ? "ar-EG" : "en-GB")}
           </span>
         }
         actions={
