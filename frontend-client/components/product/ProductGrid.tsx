@@ -9,9 +9,15 @@ import { PackageSearch } from "lucide-react";
 
 interface ProductGridProps {
   items: Item[];
+  /**
+   * Number of leading cards whose images are priority-loaded (LCP candidates).
+   * Only set this when the grid sits at the top of the viewport; defaults to 0
+   * so below-the-fold grids (e.g. home sections) never compete with the LCP.
+   */
+  priorityCount?: number;
 }
 
-export function ProductGrid({ items }: ProductGridProps) {
+export function ProductGrid({ items, priorityCount = 0 }: ProductGridProps) {
   const { t, locale } = useI18n();
 
   if (items.length === 0) {
@@ -42,7 +48,7 @@ export function ProductGrid({ items }: ProductGridProps) {
             ease: "easeOut",
           }}
         >
-          <ProductCard item={item} priority={index < 4} />
+          <ProductCard item={item} priority={index < priorityCount} />
         </motion.div>
       ))}
     </div>

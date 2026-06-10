@@ -108,7 +108,7 @@ export default function FavoritesPage() {
           }
         />
       ) : (
-        <ProductGrid items={items} />
+        <ProductGrid items={items} priorityCount={4} />
       )}
     </PageContainer>
   );

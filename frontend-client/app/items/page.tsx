@@ -584,7 +584,7 @@ function ItemsContent() {
           ) : view === "list" ? (
             <ProductList items={filteredItems} locale={locale} />
           ) : (
-            <ProductGrid items={filteredItems} />
+            <ProductGrid items={filteredItems} priorityCount={4} />
           )}
         </div>
       </div>
