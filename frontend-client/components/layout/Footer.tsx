@@ -17,18 +17,17 @@ import {
 export function Footer() {
   const { t, locale } = useI18n();
 
-  const quickLinks = [
-    { label: t.nav.howItWorks, href: "/how-it-works" },
+  const marketplaceLinks = [
     { label: t.nav.items, href: "/items" },
     { label: t.nav.categories, href: "/categories" },
-    { label: t.nav.support, href: "/support" },
+    { label: locale === "ar" ? "صمّم كابينتك" : "Design your cabin", href: "/design-cabin" },
+    { label: t.nav.projects, href: "/projects" },
   ];
 
-  const resources = [
-    { label: t.nav.projects, href: "/projects/new" },
-    { label: t.nav.orders, href: "/orders" },
-    { label: t.footer.termsOfService, href: "/support" },
-    { label: t.footer.privacyPolicy, href: "/support" },
+  const companyLinks = [
+    { label: t.nav.about, href: "/about" },
+    { label: t.nav.howItWorks, href: "/how-it-works" },
+    { label: t.nav.support, href: "/support" },
   ];
 
   const socials = [
@@ -59,13 +58,13 @@ export function Footer() {
             </Badge>
           </div>
 
-          {/* quick links */}
+          {/* marketplace links */}
           <div className="lg:col-span-2">
             <p className="mb-4 text-xs font-semibold uppercase tracking-wider text-foreground/80">
-              {t.footer.quickLinks}
+              {t.footer.marketplace}
             </p>
             <ul className="space-y-3 text-sm">
-              {quickLinks.map((link) => (
+              {marketplaceLinks.map((link) => (
                 <li key={link.label}>
                   <Link
                     href={link.href}
@@ -79,13 +78,13 @@ export function Footer() {
             </ul>
           </div>
 
-          {/* resources */}
+          {/* company links */}
           <div className="lg:col-span-2">
             <p className="mb-4 text-xs font-semibold uppercase tracking-wider text-foreground/80">
-              {t.footer.support}
+              {t.footer.company}
             </p>
             <ul className="space-y-3 text-sm">
-              {resources.map((link) => (
+              {companyLinks.map((link) => (
                 <li key={link.label}>
                   <Link
                     href={link.href}
