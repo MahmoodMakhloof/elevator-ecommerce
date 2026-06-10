@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { apiClient } from "@/lib/api/client";
 import { useAuthStore } from "@/lib/store/auth.store";
@@ -50,6 +50,14 @@ export default function NewTicketPage() {
     message: "",
   });
 
+  // Gate up front (same as /support) so visitors never type into a form
+  // they can't submit; the redirect param brings them back after login.
+  useEffect(() => {
+    if (!user) {
+      router.push("/login?redirect=/support/new");
+    }
+  }, [user, router]);
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!user) {
@@ -71,6 +79,8 @@ export default function NewTicketPage() {
       setLoading(false);
     }
   };
+
+  if (!user) return null;
 
   return (
     <div className="min-h-screen bg-background">
