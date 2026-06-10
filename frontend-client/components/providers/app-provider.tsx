@@ -12,6 +12,8 @@ interface AppProviderProps {
 export function AppProvider({ children }: AppProviderProps) {
   const { theme } = useThemeStore();
 
+  // Sync the DOM class only — persistence is owned by the zustand store
+  // (persist middleware writes JSON under the "montra-theme" key).
   useEffect(() => {
     const root = document.documentElement;
     if (theme === "dark") {
@@ -19,9 +21,6 @@ export function AppProvider({ children }: AppProviderProps) {
     } else {
       root.classList.remove("dark");
     }
-    try {
-      localStorage.setItem("montra-theme", theme);
-    } catch {}
   }, [theme]);
 
   return (
