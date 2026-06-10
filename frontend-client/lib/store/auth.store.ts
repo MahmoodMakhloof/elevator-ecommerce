@@ -1,5 +1,6 @@
 "use client";
 
+import axios from "axios";
 import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
 import { apiClient } from "@/lib/api/client";
@@ -55,6 +56,11 @@ export const useAuthStore = create<AuthState>()(
           if (typeof window !== "undefined") {
             localStorage.setItem("token", data.token);
           }
+          // Don't leak a previous user's cart into this account
+          const previousUserId = get().user?.id;
+          if (previousUserId && previousUserId !== data.user?.id) {
+            useCartStore.getState().clearCart();
+          }
           set({ user: data.user, token: data.token });
           await get().fetchUser();
         } finally {
@@ -76,8 +82,18 @@ export const useAuthStore = create<AuthState>()(
         try {
           const user = await apiClient.getCurrentUser();
           set({ user: user as User });
-        } catch {
-          get().logout();
+        } catch (err) {
+          // Only treat genuine auth failures as a reason to log out (and
+          // clear the cart). Transient errors (network blip, 5xx, backend
+          // restart) must not destroy the session or the customer's cart.
+          // Note: the apiClient 401 interceptor already clears the token and
+          // redirects to /login on expiry; this keeps store state coherent.
+          const isAuthError =
+            axios.isAxiosError(err) &&
+            [401, 403].includes(err.response?.status ?? 0);
+          if (isAuthError) {
+            get().logout();
+          }
         }
       },
 

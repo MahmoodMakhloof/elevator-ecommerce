@@ -9,6 +9,12 @@ import { ErrorState } from "@/components/ui/error-state";
 import { useI18n } from "@/lib/i18n";
 import { ArrowLeft, Loader2 } from "lucide-react";
 
+interface InvoiceRow {
+  id: string;
+  orderId?: string | null;
+  invoiceType?: string;
+}
+
 /**
  * The order payload doesn't include the invoice id, so this route looks the
  * invoice up by orderId and redirects to the existing invoice viewer.
@@ -24,9 +30,13 @@ export default function OrderInvoiceRedirectPage() {
     const findInvoice = async () => {
       try {
         const invoices = await apiClient.getInvoices();
-        const invoice = Array.isArray(invoices)
-          ? invoices.find((inv: any) => inv.orderId === params.id)
-          : null;
+        const rows: InvoiceRow[] = Array.isArray(invoices) ? invoices : [];
+        // Prefer the customer-facing invoice when an order has several
+        // (e.g. CLIENT vs SUPPLIER_INTERNAL/COMMISSION).
+        const invoice =
+          rows.find(
+            (inv) => inv.orderId === params.id && inv.invoiceType === "CLIENT"
+          ) ?? rows.find((inv) => inv.orderId === params.id);
         if (cancelled) return;
         if (invoice) {
           router.replace(`/invoice/${invoice.id}`);
