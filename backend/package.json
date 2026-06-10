@@ -68,6 +68,7 @@
     "@types/node": "^20.10.6",
     "@types/passport-jwt": "^4.0.0",
     "@types/passport-local": "^1.0.38",
+    "@types/supertest": "^7.2.0",
     "@types/uuid": "^10.0.0",
     "@types/xlsx": "^0.0.35",
     "@typescript-eslint/eslint-plugin": "^6.17.0",
