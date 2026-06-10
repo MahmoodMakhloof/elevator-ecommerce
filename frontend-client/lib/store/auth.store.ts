@@ -3,6 +3,7 @@
 import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
 import { apiClient } from "@/lib/api/client";
+import { useCartStore } from "@/lib/store/cart.store";
 import type { AuthResponse, User } from "@/lib/types";
 
 interface AuthState {
@@ -35,6 +36,11 @@ export const useAuthStore = create<AuthState>()(
           if (typeof window !== "undefined") {
             localStorage.setItem("token", data.token);
           }
+          // Don't leak a previous user's cart into this account
+          const previousUserId = get().user?.id;
+          if (previousUserId && previousUserId !== data.user?.id) {
+            useCartStore.getState().clearCart();
+          }
           set({ user: data.user, token: data.token });
           await get().fetchUser();
         } finally {
@@ -60,6 +66,7 @@ export const useAuthStore = create<AuthState>()(
         if (typeof window !== "undefined") {
           localStorage.removeItem("token");
         }
+        useCartStore.getState().clearCart();
         set({ user: null, token: null });
       },
 
