@@ -61,9 +61,9 @@ export class TradersController {
 
   @Get("me/balance")
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles("TRADER")
+  @Roles("TRADER", "CABIN_MANUFACTURER")
   @ApiBearerAuth()
-  @ApiOperation({ summary: "Get my financial balance (Trader only)" })
+  @ApiOperation({ summary: "Get my financial balance (Trader / Cabin Manufacturer)" })
   async getMyBalance(@CurrentUser() user: any) {
     const trader = await this.tradersService.getMyProfile(user.id);
     return this.financialService.getTraderBalance(trader.id);
@@ -71,9 +71,9 @@ export class TradersController {
 
   @Get("me/balance/breakdown")
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles("TRADER")
+  @Roles("TRADER", "CABIN_MANUFACTURER")
   @ApiBearerAuth()
-  @ApiOperation({ summary: "Get my financial balance breakdown (Trader only)" })
+  @ApiOperation({ summary: "Get my financial balance breakdown (Trader / Cabin Manufacturer)" })
   async getMyBalanceBreakdown(@CurrentUser() user: any) {
     const trader = await this.tradersService.getMyProfile(user.id);
     return this.financialService.getTraderBalanceBreakdown(trader.id);

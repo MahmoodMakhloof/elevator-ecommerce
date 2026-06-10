@@ -17,6 +17,7 @@ const badgeVariants = cva(
         warning: "border-transparent bg-warning-soft text-warning",
         destructive: "border-transparent bg-destructive-soft text-destructive",
         info: "border-transparent bg-info-soft text-info",
+        electric: "border-transparent bg-electric/10 text-electric",
       },
     },
     defaultVariants: {

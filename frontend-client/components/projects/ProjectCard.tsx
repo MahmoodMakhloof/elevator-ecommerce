@@ -74,8 +74,16 @@ export function ProjectCard({ project }: ProjectCardProps) {
   ];
 
   return (
-    <Link href={`/projects/${project.id}`} className="group block">
-      <Card className="hover-lift flex h-full flex-col">
+    <Link
+      href={`/projects/${project.id}`}
+      className="group block rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+    >
+      <Card className="hover-lift relative flex h-full flex-col overflow-hidden">
+        {/* Accent rail */}
+        <span
+          aria-hidden
+          className="absolute inset-y-0 start-0 w-1 bg-electric/0 transition-colors group-hover:bg-electric"
+        />
         <CardContent className="flex h-full flex-col gap-5 p-6">
           {/* Header */}
           <div className="flex items-start justify-between gap-4">
@@ -93,16 +101,18 @@ export function ProjectCard({ project }: ProjectCardProps) {
           </div>
 
           {/* Stats Grid */}
-          <div className="grid grid-cols-3 gap-3 border-y border-border py-4">
+          <div className="grid grid-cols-3 gap-3 rounded-md border border-border bg-surface/60 p-4">
             {stats.map(({ icon: Icon, value, label }) => (
               <div
                 key={label}
                 className="flex flex-col items-center gap-1.5 text-center"
               >
-                <div className="rounded-lg bg-accent p-2">
-                  <Icon className="size-4 text-primary" />
+                <div className="rounded-lg bg-accent p-2 text-primary transition-colors group-hover:bg-electric/10 group-hover:text-electric">
+                  <Icon className="size-4" />
                 </div>
-                <p className="text-lg font-semibold tracking-tight">{value}</p>
+                <p className="text-lg font-semibold tracking-tight tabular-nums">
+                  {value}
+                </p>
                 <p className="text-xs text-muted-foreground">{label}</p>
               </div>
             ))}
@@ -111,7 +121,7 @@ export function ProjectCard({ project }: ProjectCardProps) {
           {/* Footer */}
           <div className="mt-auto flex items-center justify-between text-sm">
             <span className="text-muted-foreground">{formattedDate}</span>
-            <span className="flex items-center gap-1.5 font-semibold text-primary">
+            <span className="flex items-center gap-1.5 font-semibold text-primary transition-colors group-hover:text-electric">
               {t.projects.viewProject}
               <ArrowUpRight className="size-4 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 rtl:-scale-x-100" />
             </span>

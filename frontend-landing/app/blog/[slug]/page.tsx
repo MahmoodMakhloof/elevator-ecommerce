@@ -2,8 +2,10 @@ import { Metadata } from 'next';
 import Image from 'next/image';
 import { notFound } from 'next/navigation';
 import { getBlogBySlug } from '@/lib/api';
-import { Calendar, User, Clock, ArrowLeft } from 'lucide-react';
+import { Calendar, User, Clock, ArrowLeft, Tag, Newspaper } from 'lucide-react';
 import Link from 'next/link';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 
 interface BlogPostPageProps {
   params: {
@@ -42,89 +44,143 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
     notFound();
   }
 
+  const formattedDate = new Date(post.createdAt || Date.now()).toLocaleDateString('en-US', {
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
+  });
+
   return (
-    <article className="min-h-screen pb-20">
-      {/* Hero Header */}
-      <div className="relative h-[60vh] min-h-[400px] w-full overflow-hidden bg-darker-bg">
+    <article className="min-h-screen bg-background pb-20 text-foreground">
+      {/* Title block over media */}
+      <header className="relative w-full overflow-hidden bg-ink text-ink-foreground">
         {post.featuredImage && (
           <Image
             src={post.featuredImage}
             alt={post.title}
             fill
-            className="object-cover opacity-60"
+            className="object-cover opacity-40"
             priority
           />
         )}
-        <div className="absolute inset-0 bg-gradient-to-t from-background via-transparent to-transparent" />
-        
-        <div className="absolute bottom-0 left-0 right-0 container-custom pb-12">
-          <Link 
-            href="/#blog" 
-            className="inline-flex items-center text-white/80 hover:text-white mb-6 transition-colors"
-          >
-            <ArrowLeft className="w-4 h-4 mr-2" />
-            Back to Blog
-          </Link>
-          
-          <h1 className="text-4xl md:text-5xl lg:text-6xl font-bold text-white mb-6 max-w-4xl leading-tight">
-            {post.title}
-          </h1>
-          
-          <div className="flex flex-wrap items-center gap-6 text-white/80">
-            {post.author && (
-              <div className="flex items-center gap-2">
-                <User className="w-4 h-4" />
-                <span>{post.author}</span>
-              </div>
+        <div className="blueprint-grid absolute inset-0 opacity-40" aria-hidden />
+        <div
+          className="absolute inset-0 bg-gradient-to-t from-ink via-ink/70 to-ink/30"
+          aria-hidden
+        />
+
+        <div className="container-custom relative flex min-h-[58vh] flex-col justify-end py-12 md:py-16">
+          <div className="max-w-3xl space-y-6">
+            <Link
+              href="/#blog"
+              className="inline-flex w-fit items-center gap-2 text-sm font-medium text-ink-foreground/70 transition-colors hover:text-ink-foreground"
+            >
+              <ArrowLeft className="size-4 rtl:rotate-180" />
+              Back to Blog
+            </Link>
+
+            {post.category && (
+              <Badge variant="electric" className="gap-1.5 uppercase tracking-wide">
+                <Newspaper className="size-3" />
+                {post.category}
+              </Badge>
             )}
-            <div className="flex items-center gap-2">
-              <Calendar className="w-4 h-4" />
-              <span>{new Date(post.createdAt || Date.now()).toLocaleDateString('en-US', {
-                year: 'numeric',
-                month: 'long',
-                day: 'numeric'
-              })}</span>
+
+            <h1 className="text-3xl font-bold leading-tight tracking-tight md:text-5xl">
+              {post.title}
+            </h1>
+
+            {post.excerpt && (
+              <p className="max-w-2xl text-base leading-relaxed text-ink-foreground/75 md:text-lg">
+                {post.excerpt}
+              </p>
+            )}
+
+            <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm text-ink-foreground/75">
+              {post.author && (
+                <div className="flex items-center gap-2">
+                  <span className="flex size-7 items-center justify-center rounded-full bg-ink-foreground/10">
+                    <User className="size-3.5" />
+                  </span>
+                  <span className="font-medium text-ink-foreground">{post.author}</span>
+                </div>
+              )}
+              <div className="flex items-center gap-2">
+                <Calendar className="size-4" />
+                <span>{formattedDate}</span>
+              </div>
+              {post.readTime && (
+                <div className="flex items-center gap-2">
+                  <Clock className="size-4" />
+                  <span>{post.readTime} min read</span>
+                </div>
+              )}
             </div>
-            {post.readTime && (
-              <div className="flex items-center gap-2">
-                <Clock className="w-4 h-4" />
-                <span>{post.readTime} min read</span>
-              </div>
-            )}
           </div>
         </div>
-      </div>
+      </header>
 
-      {/* Content */}
+      {/* Long-form content */}
       <div className="container-custom mt-12">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-12">
+        <div className="grid grid-cols-1 gap-12 lg:grid-cols-12">
           <div className="lg:col-span-8 lg:col-start-3">
-            <div 
-              className="prose prose-lg dark:prose-invert max-w-none
-                prose-headings:font-bold prose-headings:text-foreground
+            <div
+              className="prose prose-lg max-w-[68ch] dark:prose-invert
+                prose-headings:font-semibold prose-headings:tracking-tight prose-headings:text-foreground
                 prose-p:text-muted-foreground prose-p:leading-relaxed
-                prose-a:text-primary prose-a:no-underline hover:prose-a:underline
-                prose-img:rounded-2xl prose-img:shadow-lg
-                prose-blockquote:border-l-primary prose-blockquote:bg-primary/5 prose-blockquote:py-2 prose-blockquote:px-6 prose-blockquote:rounded-r-lg"
-              dangerouslySetInnerHTML={{ __html: post.content }} 
+                prose-li:text-muted-foreground prose-strong:text-foreground
+                prose-a:text-primary prose-a:font-medium prose-a:no-underline hover:prose-a:underline
+                prose-img:rounded-lg prose-img:shadow-md prose-img:border prose-img:border-border
+                prose-hr:border-border
+                prose-blockquote:border-s-2 prose-blockquote:border-s-primary prose-blockquote:bg-accent/60
+                prose-blockquote:py-1 prose-blockquote:ps-6 prose-blockquote:pe-4 prose-blockquote:rounded-e-md
+                prose-blockquote:not-italic prose-blockquote:text-foreground
+                prose-code:rounded prose-code:bg-muted prose-code:px-1.5 prose-code:py-0.5
+                prose-code:text-foreground prose-code:before:content-[''] prose-code:after:content-['']
+                prose-pre:rounded-md prose-pre:border prose-pre:border-border prose-pre:bg-surface"
+              dangerouslySetInnerHTML={{ __html: post.content }}
             />
-            
+
             {/* Tags */}
             {post.tags && post.tags.length > 0 && (
-              <div className="mt-12 pt-8 border-t border-border">
-                <h3 className="text-lg font-semibold mb-4">Related Topics</h3>
+              <div className="mt-12 border-t border-border pt-8">
+                <h3 className="mb-4 flex items-center gap-2 text-lg font-semibold tracking-tight">
+                  <Tag className="size-4 text-muted-foreground" />
+                  Related Topics
+                </h3>
                 <div className="flex flex-wrap gap-2">
                   {post.tags.map((tag: string) => (
-                    <span 
-                      key={tag} 
-                      className="px-4 py-2 bg-secondary text-secondary-foreground rounded-full text-sm font-medium hover:bg-primary/10 transition-colors cursor-default"
+                    <Badge
+                      key={tag}
+                      variant="secondary"
+                      className="px-3 py-1 text-sm"
                     >
                       #{tag}
-                    </span>
+                    </Badge>
                   ))}
                 </div>
               </div>
             )}
+
+            {/* Footer — back to blog */}
+            <div className="mt-12 rounded-lg border border-border bg-card p-6 shadow-sm">
+              <div className="flex flex-col items-start gap-4 sm:flex-row sm:items-center sm:justify-between">
+                <div className="space-y-1">
+                  <p className="text-sm font-semibold tracking-tight text-foreground">
+                    Explore more from Montra
+                  </p>
+                  <p className="text-sm text-muted-foreground">
+                    Safety insights, maintenance guides, and product updates.
+                  </p>
+                </div>
+                <Button asChild>
+                  <Link href="/blog">
+                    <ArrowLeft className="size-4 rtl:rotate-180" />
+                    All Articles
+                  </Link>
+                </Button>
+              </div>
+            </div>
           </div>
         </div>
       </div>

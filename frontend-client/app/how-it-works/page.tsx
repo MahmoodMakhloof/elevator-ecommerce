@@ -5,6 +5,8 @@ import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { SectionHeader } from "@/components/ui/section-header";
+import { Stat } from "@/components/ui/stat";
 import { useI18n } from "@/lib/i18n";
 import {
   ShoppingCart,
@@ -46,8 +48,8 @@ export default function HowItWorksPage() {
     { icon: MessageSquare, title: t.howItWorks.benefit4.title, description: t.howItWorks.benefit4.description },
   ];
 
-  // Section header (left-aligned on functional pages, centered here for an editorial explainer)
-  const SectionHeader = ({
+  // Editorial centered section header — wraps the shared primitive with entrance motion
+  const ExplainerHeader = ({
     eyebrow,
     title,
     description,
@@ -56,12 +58,14 @@ export default function HowItWorksPage() {
     title: string;
     description?: string;
   }) => (
-    <motion.div {...fadeUp} className="mx-auto mb-12 max-w-2xl space-y-4 text-center">
-      <Badge variant="outline">{eyebrow}</Badge>
-      <h2 className="text-2xl font-semibold tracking-tight md:text-3xl">{title}</h2>
-      {description && (
-        <p className="leading-relaxed text-muted-foreground">{description}</p>
-      )}
+    <motion.div {...fadeUp} className="mb-12">
+      <SectionHeader
+        align="center"
+        className="mx-auto max-w-2xl"
+        eyebrow={eyebrow}
+        title={title}
+        description={description}
+      />
     </motion.div>
   );
 
@@ -71,8 +75,16 @@ export default function HowItWorksPage() {
       dir={dir}
     >
       {/* --- HERO --- */}
-      <section className="relative overflow-hidden border-b border-border bg-surface pb-20 pt-24">
-        <div className="bg-engineered-grid absolute inset-0" />
+      <section className="relative overflow-hidden bg-ink pb-24 pt-24 text-ink-foreground md:pb-28 md:pt-28">
+        <div className="blueprint-grid pointer-events-none absolute inset-0" />
+        <div
+          className="pointer-events-none absolute inset-0 bg-gradient-to-b from-transparent via-ink/40 to-ink"
+          aria-hidden
+        />
+        <div
+          className="pointer-events-none absolute -top-32 left-1/2 size-[36rem] -translate-x-1/2 rounded-full bg-electric/15 blur-3xl"
+          aria-hidden
+        />
         <div className="container relative z-10 mx-auto px-4 md:px-6">
           <motion.div
             initial="hidden"
@@ -87,20 +99,20 @@ export default function HowItWorksPage() {
               variants={{ hidden: { opacity: 0, y: 12 }, visible: { opacity: 1, y: 0 } }}
               className="flex justify-center"
             >
-              <Badge variant="outline" className="bg-card">
+              <Badge variant="electric" className="bg-electric/15">
                 <Sparkles className="size-3.5" />
                 {t.howItWorks.badge}
               </Badge>
             </motion.div>
             <motion.h1
               variants={{ hidden: { opacity: 0, y: 12 }, visible: { opacity: 1, y: 0 } }}
-              className="text-4xl font-semibold tracking-tight md:text-5xl"
+              className="text-4xl font-bold tracking-tight md:text-5xl lg:text-6xl"
             >
               {t.howItWorks.title}
             </motion.h1>
             <motion.p
               variants={{ hidden: { opacity: 0, y: 12 }, visible: { opacity: 1, y: 0 } }}
-              className="mx-auto max-w-2xl text-lg leading-relaxed text-muted-foreground"
+              className="mx-auto max-w-2xl text-lg leading-relaxed text-ink-foreground/75"
             >
               {t.howItWorks.description}
             </motion.p>
@@ -108,13 +120,18 @@ export default function HowItWorksPage() {
               variants={{ hidden: { opacity: 0, y: 12 }, visible: { opacity: 1, y: 0 } }}
               className="flex flex-col justify-center gap-3 pt-4 sm:flex-row"
             >
-              <Button size="lg" asChild>
+              <Button size="lg" variant="electric" asChild>
                 <Link href="/items">
                   <ShoppingCart className="size-5" />
                   {t.howItWorks.startShopping}
                 </Link>
               </Button>
-              <Button size="lg" variant="outline" asChild>
+              <Button
+                size="lg"
+                variant="outline"
+                className="border-ink-foreground/25 bg-ink-foreground/5 text-ink-foreground hover:border-ink-foreground/40 hover:bg-ink-foreground/10"
+                asChild
+              >
                 <Link href="/projects/new">
                   <FileText className="size-5" />
                   {t.howItWorks.createProject}
@@ -183,17 +200,13 @@ export default function HowItWorksPage() {
                 { icon: Clock, value: "24/7", label: L("خدمة عملاء", "Customer Service") },
                 { icon: Shield, value: "100%", label: L("ضمان الجودة", "Quality Guarantee") },
               ].map((stat, idx) => (
-                <Card key={idx} className="hover-lift">
-                  <CardContent className="p-6">
-                    <div className="mb-4 flex size-11 items-center justify-center rounded-lg bg-accent">
-                      <stat.icon className="size-5 text-primary" />
-                    </div>
-                    <div className="text-2xl font-semibold tracking-tight">
-                      {stat.value}
-                    </div>
-                    <div className="text-sm text-muted-foreground">{stat.label}</div>
-                  </CardContent>
-                </Card>
+                <Stat
+                  key={idx}
+                  className="hover-lift"
+                  value={stat.value}
+                  label={stat.label}
+                  icon={<stat.icon className="text-primary" />}
+                />
               ))}
             </div>
           </motion.div>
@@ -244,7 +257,7 @@ export default function HowItWorksPage() {
                     whileInView={{ opacity: 1, y: 0 }}
                     viewport={{ once: true }}
                     transition={{ delay: i * 0.04, duration: 0.4, ease: "easeOut" }}
-                    className={`relative flex flex-col rounded-xl border bg-card p-6 shadow-sm ${
+                    className={`relative flex flex-col rounded-lg border bg-card p-6 shadow-sm ${
                       item.highlight ? "border-primary/40 ring-1 ring-primary/15" : "border-border"
                     }`}
                   >
@@ -269,7 +282,7 @@ export default function HowItWorksPage() {
               </div>
 
               <motion.div {...fadeUp} className="mt-12 text-center">
-                <Button size="lg" asChild>
+                <Button size="lg" variant="electric" asChild>
                   <Link href="/projects/new">
                     {t.howItWorks.createProject}
                     <ArrowRight className="size-5 rtl:rotate-180" />
@@ -398,7 +411,7 @@ export default function HowItWorksPage() {
                   </div>
                 ))}
               </div>
-              <Button size="lg" asChild>
+              <Button size="lg" variant="electric" asChild>
                 <Link href="/projects/new">
                   {t.howItWorks.designCabin}
                   <ArrowRight className="size-5 rtl:rotate-180" />
@@ -543,7 +556,7 @@ export default function HowItWorksPage() {
 
         {/* --- SEO 3: Cabin detail --- */}
         <section>
-          <SectionHeader
+          <ExplainerHeader
             eyebrow={L("تصميم الكابينة", "Cabin Design")}
             title={L(
               "صمم كابينة الأسانسير بالمواصفات المطلوبة",
@@ -626,7 +639,7 @@ export default function HowItWorksPage() {
 
         {/* --- BENEFITS --- */}
         <section>
-          <SectionHeader
+          <ExplainerHeader
             eyebrow={L("المزايا", "Benefits")}
             title={t.howItWorks.whyChoose}
             description={L(
@@ -661,7 +674,7 @@ export default function HowItWorksPage() {
 
         {/* --- SEO 4: Platform detail --- */}
         <section>
-          <SectionHeader
+          <ExplainerHeader
             eyebrow={L("لماذا نحن", "Why Us")}
             title={L(
               "منصة متكاملة لتوريد قطع غيار المصاعد",
@@ -765,7 +778,7 @@ export default function HowItWorksPage() {
                 {t.howItWorks.readyDescription}
               </p>
               <div className="flex flex-col justify-center gap-3 pt-2 sm:flex-row">
-                <Button size="lg" asChild>
+                <Button size="lg" variant="electric" asChild>
                   <Link href="/projects/new">
                     <FileText className="size-5" />
                     {t.howItWorks.createProject}

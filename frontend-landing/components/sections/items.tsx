@@ -3,8 +3,18 @@
 import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import Link from "next/link";
-import { ArrowLeft, Package, ShoppingCart } from "lucide-react";
+import { ArrowLeft, Package, ShoppingCart, ImageOff } from "lucide-react";
 import { useI18n } from "@/lib/i18n/context";
+import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
+import { ErrorState } from "@/components/ui/error-state";
+import {
+  MarketingSection,
+  Eyebrow,
+  SkeletonBlock,
+  revealContainer,
+  revealItem,
+} from "./_marketing-kit";
 
 type Item = {
   id: string;
@@ -16,189 +26,177 @@ type Item = {
   sku?: string;
 };
 
-const containerVariants = {
-  hidden: { opacity: 0 },
-  visible: {
-    opacity: 1,
-    transition: {
-      staggerChildren: 0.08,
-    },
-  },
-};
-
-const itemVariants = {
-  hidden: { opacity: 0, y: 50, scale: 0.9 },
-  visible: {
-    opacity: 1,
-    y: 0,
-    scale: 1,
-    transition: {
-      type: "spring",
-      stiffness: 100,
-      damping: 15,
-    },
-  },
-};
-
 export function ItemsSection() {
   const { t, locale } = useI18n();
   const [items, setItems] = useState<Item[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(false);
+
+  const fetchItems = async () => {
+    setLoading(true);
+    setError(false);
+    try {
+      const apiUrl =
+        process.env.NEXT_PUBLIC_API_URL || "https://montralift.com/api/v1";
+      const res = await fetch(`${apiUrl}/client/items?limit=10`, {
+        headers: {
+          "Content-Type": "application/json",
+        },
+      });
+
+      if (!res.ok) {
+        console.error("Failed to fetch items:", res.status);
+        throw new Error("Failed to fetch");
+      }
+
+      const data = await res.json();
+      const itemsArray = data.items || data.data || data;
+
+      if (Array.isArray(itemsArray) && itemsArray.length > 0) {
+        setItems(
+          itemsArray.slice(0, 10).map((i: any) => ({
+            id: i.id,
+            name: i.name || i.title,
+            nameAr: i.nameAr || i.titleAr,
+            description: i.description || i.descriptionAr || "",
+            descriptionAr: i.descriptionAr,
+            image: i.images?.[0]?.url || i.image || i.images?.[0],
+            sku: i.sku,
+          }))
+        );
+      } else {
+        setItems([]);
+      }
+    } catch (e) {
+      console.error("Error fetching items:", e);
+      setItems([]);
+      setError(true);
+    } finally {
+      setLoading(false);
+    }
+  };
 
   useEffect(() => {
-    const fetchItems = async () => {
-      try {
-        const apiUrl =
-          process.env.NEXT_PUBLIC_API_URL || "https://montralift.com/api/v1";
-        const res = await fetch(`${apiUrl}/client/items?limit=10`, {
-          headers: {
-            "Content-Type": "application/json",
-          },
-        });
-
-        if (!res.ok) {
-          console.error("Failed to fetch items:", res.status);
-          throw new Error("Failed to fetch");
-        }
-
-        const data = await res.json();
-        const itemsArray = data.items || data.data || data;
-
-        if (Array.isArray(itemsArray) && itemsArray.length > 0) {
-          setItems(
-            itemsArray.slice(0, 10).map((i: any) => ({
-              id: i.id,
-              name: i.name || i.title,
-              nameAr: i.nameAr || i.titleAr,
-              description: i.description || i.descriptionAr || "",
-              descriptionAr: i.descriptionAr,
-              image: i.images?.[0]?.url || i.image || i.images?.[0],
-              sku: i.sku,
-            }))
-          );
-        } else {
-          setItems([]);
-        }
-      } catch (e) {
-        console.error("Error fetching items:", e);
-        setItems([]);
-      } finally {
-        setLoading(false);
-      }
-    };
     fetchItems();
   }, []);
 
   return (
-    <section id="items" className="py-20 bg-darker-bg font-arabic">
+    <MarketingSection id="items" tone="surface">
       <div className="container-custom">
-        <div className="flex flex-col sm:flex-row items-start sm:items-end justify-between mb-12">
-          <div>
-            <p className="text-sm uppercase tracking-widest text-primary font-bold mb-2 inline-flex items-center gap-2">
-              <Package className="w-4 h-4" />
-              {t.items.badge}
-            </p>
-            <h2 className="text-4xl md:text-5xl font-extrabold text-white leading-snug">
-              {t.items.title} <span className="text-primary">{t.items.titleHighlight}</span> {t.items.titleSuffix}
+        <div className="mb-12 flex flex-col items-start justify-between gap-6 sm:flex-row sm:items-end">
+          <div className="flex flex-col gap-3">
+            <Eyebrow icon={Package}>{t.items.badge}</Eyebrow>
+            <h2 className="text-3xl font-bold tracking-tight text-foreground md:text-4xl">
+              {t.items.title}{" "}
+              <span className="text-electric">{t.items.titleHighlight}</span>{" "}
+              {t.items.titleSuffix}
             </h2>
           </div>
-          <Link
-            href="/marketplace"
-            className="mt-6 sm:mt-0 px-6 py-3 bg-white/5 text-white border border-white/10 rounded-xl hover:bg-white/10 transition-all font-semibold flex items-center gap-2 group"
-          >
-            {t.items.viewMarketplace}
-            <ArrowLeft className="w-4 h-4 group-hover:-translate-x-1 transition-transform" />
-          </Link>
+          <Button asChild variant="outline" className="group shrink-0">
+            <Link href="/marketplace">
+              {t.items.viewMarketplace}
+              <ArrowLeft className="size-4 transition-transform group-hover:-translate-x-1 rtl:rotate-180 rtl:group-hover:translate-x-1" />
+            </Link>
+          </Button>
         </div>
 
         {loading ? (
-          <div className="overflow-x-auto pb-2">
-            <div className="grid grid-flow-col auto-cols-[minmax(240px,1fr)] gap-6 min-w-full">
+          <div className="scrollbar-hide overflow-x-auto pb-2">
+            <div className="grid min-w-full auto-cols-[minmax(260px,1fr)] grid-flow-col gap-6">
               {Array.from({ length: 4 }).map((_, i) => (
                 <div
                   key={i}
-                  className="p-4 rounded-3xl border border-white/10 bg-white/5 shadow-xl min-w-[240px]"
+                  className="min-w-[260px] rounded-lg border border-border bg-card p-4 shadow-sm"
                 >
-                  <div className="h-48 bg-white/10 rounded-xl animate-pulse" />
-                  <div className="h-6 bg-white/10 rounded-lg mt-4 w-3/4 animate-pulse" />
-                  <div className="h-4 bg-white/10 rounded-lg mt-2 w-1/3 animate-pulse" />
+                  <SkeletonBlock className="h-48 w-full rounded-md" />
+                  <SkeletonBlock className="mt-4 h-6 w-3/4" />
+                  <SkeletonBlock className="mt-2 h-4 w-1/3" />
                 </div>
               ))}
             </div>
           </div>
+        ) : error && items.length === 0 ? (
+          <ErrorState onRetry={fetchItems} />
         ) : items.length === 0 ? (
-          <div className="text-center py-12 text-slate-400">
-            <p className="text-xl">{t.items.noItems}</p>
-            <Link
-              href="/marketplace"
-              className="mt-4 inline-block px-6 py-3 bg-primary text-white rounded-xl hover:bg-primary/90 transition-colors font-semibold"
-            >
-              {t.items.browseMarketplace}
-            </Link>
-          </div>
+          <EmptyState
+            icon={Package}
+            title={t.items.noItems}
+            action={
+              <Button asChild variant="electric">
+                <Link href="/marketplace">{t.items.browseMarketplace}</Link>
+              </Button>
+            }
+          />
         ) : (
           <motion.div
-            variants={containerVariants}
+            variants={revealContainer}
             initial="hidden"
             whileInView="visible"
-            viewport={{ once: true, amount: 0.2 }}
-            className="overflow-x-auto pb-2"
+            viewport={{ once: true, amount: 0.15 }}
+            className="scrollbar-hide overflow-x-auto pb-2"
           >
-            <div className="grid grid-flow-col auto-cols-[minmax(260px,1fr)] gap-6 min-w-full">
+            <div className="grid min-w-full auto-cols-[minmax(260px,1fr)] grid-flow-col gap-6">
               {items.map((item) => {
-                const name = locale === 'ar' && item.nameAr ? item.nameAr : item.name;
-                const description = locale === 'ar' && item.descriptionAr ? item.descriptionAr : item.description;
+                const name =
+                  locale === "ar" && item.nameAr ? item.nameAr : item.name;
+                const description =
+                  locale === "ar" && item.descriptionAr
+                    ? item.descriptionAr
+                    : item.description;
 
                 return (
                   <motion.div
                     key={item.id}
-                    variants={itemVariants}
-                    className="group p-5 rounded-3xl border border-white/10 bg-white/5 backdrop-blur-md shadow-2xl shadow-black/30 transition-all duration-300 hover:border-primary/40 hover:shadow-primary/20 cursor-pointer flex flex-col h-full min-w-[260px]"
+                    variants={revealItem}
+                    className="hover-lift group flex h-full min-w-[260px] flex-col overflow-hidden rounded-lg border border-border bg-card shadow-sm"
                   >
                     <Link
                       href={`/marketplace/items/${item.id}`}
-                      className="block h-full"
+                      className="flex h-full flex-col"
                     >
-                      <div className="relative h-48 w-full overflow-hidden rounded-xl bg-primary/5 border border-white/10">
+                      <div className="relative h-48 w-full overflow-hidden bg-surface">
                         {item.image ? (
+                          // eslint-disable-next-line @next/next/no-img-element
                           <img
                             src={item.image}
                             alt={name}
-                            className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500"
+                            className="size-full object-cover transition-transform duration-500 group-hover:scale-110"
                           />
                         ) : (
-                          <div className="w-full h-full flex items-center justify-center text-slate-500">
-                            {t.items.noImage}
+                          <div className="flex size-full items-center justify-center bg-engineered-grid text-muted-foreground">
+                            <ImageOff className="size-7" />
                           </div>
                         )}
                       </div>
 
-                      <div className="flex-grow mt-4">
-                        <h3 className="text-xl font-bold text-white line-clamp-2 transition-colors group-hover:text-primary leading-tight">
+                      <div className="flex flex-grow flex-col p-5">
+                        <h3 className="line-clamp-2 text-base font-semibold leading-tight tracking-tight text-card-foreground transition-colors group-hover:text-primary">
                           {name}
                         </h3>
                         {description && (
-                          <p className="text-sm text-slate-400 mt-2 line-clamp-2 leading-relaxed">
+                          <p className="mt-2 line-clamp-2 text-sm leading-relaxed text-muted-foreground">
                             {description}
                           </p>
                         )}
                         {item.sku && (
-                          <p className="text-xs text-slate-500 mt-1">
+                          <p className="mt-1 text-xs text-muted-foreground">
                             {t.items.productCode}:{" "}
-                            <span className="font-mono text-primary/80">
+                            <span className="font-mono text-electric">
                               {item.sku}
                             </span>
                           </p>
                         )}
                       </div>
 
-                      <div className="mt-4 pt-4 border-t border-white/10 flex items-center justify-between">
-                        <span className="text-sm text-slate-400">{t.items.buyNow}</span>
+                      <div className="mt-auto flex items-center justify-between border-t border-border p-5">
+                        <span className="text-sm font-medium text-muted-foreground">
+                          {t.items.buyNow}
+                        </span>
                         <span
-                          className="inline-flex items-center justify-center px-3 py-2 rounded-lg bg-primary text-white border border-primary/20 transition-colors group-hover:bg-primary/90"
+                          className="inline-flex size-9 items-center justify-center rounded-md bg-electric text-electric-foreground shadow-electric transition-colors group-hover:bg-electric-hover"
                           aria-label={t.items.buyNow}
                         >
-                          <ShoppingCart className="h-5 w-5" />
+                          <ShoppingCart className="size-4" />
                         </span>
                       </div>
                     </Link>
@@ -209,6 +207,6 @@ export function ItemsSection() {
           </motion.div>
         )}
       </div>
-    </section>
+    </MarketingSection>
   );
 }

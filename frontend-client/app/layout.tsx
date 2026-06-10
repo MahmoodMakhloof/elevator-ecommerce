@@ -25,6 +25,14 @@ export default function RootLayout({
 }) {
   return (
     <html lang="ar" dir="rtl" suppressHydrationWarning>
+      <head>
+        <script
+          dangerouslySetInnerHTML={{
+            __html:
+              "(function(){try{var s=localStorage.getItem('montra-theme');if(s==='dark')document.documentElement.classList.add('dark');}catch(e){}})();",
+          }}
+        />
+      </head>
       <body className={`${tajawal.variable} ${inter.variable} ${tajawal.className}`}>
         <AppProvider>
           <div className="flex min-h-screen flex-col">

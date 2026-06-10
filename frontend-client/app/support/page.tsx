@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { motion } from "framer-motion";
 import { apiClient } from "@/lib/api/client";
 import { useAuthStore } from "@/lib/store/auth.store";
 import { useI18n } from "@/lib/i18n";
@@ -11,6 +12,10 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge, type BadgeProps } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
+import { PageHeader } from "@/components/ui/page-header";
+import { EmptyState } from "@/components/ui/empty-state";
+import { ErrorState } from "@/components/ui/error-state";
+import { Stat } from "@/components/ui/stat";
 import {
   Plus,
   MessageSquare,
@@ -18,8 +23,8 @@ import {
   CheckCircle,
   XCircle,
   LifeBuoy,
-  AlertCircle,
   ArrowUpRight,
+  Inbox,
 } from "lucide-react";
 
 const statusConfig: Record<
@@ -64,92 +69,116 @@ export default function SupportPage() {
 
   if (!user) return null;
 
+  const openCount = tickets.filter(
+    (tk) => tk.status === "OPEN" || tk.status === "PENDING"
+  ).length;
+  const resolvedCount = tickets.filter((tk) => tk.status === "RESOLVED").length;
+
   return (
     <div className="min-h-screen bg-background">
       <div className="container mx-auto max-w-5xl px-4 sm:px-6 lg:px-8 py-12 lg:py-16">
-        <div className="space-y-8">
-          {/* Header */}
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-            <div className="space-y-3">
-              <Badge variant="outline">
-                <LifeBuoy className="size-3.5" />
-                {L("الدعم", "Support")}
-              </Badge>
-              <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">
-                {L("تذاكر الدعم", "My tickets")}
-              </h1>
-              <p className="max-w-xl text-muted-foreground leading-relaxed">
-                {L(
-                  "تابع طلبات الدعم الخاصة بك وتواصل مع فريقنا.",
-                  "Track your support requests and stay in touch with our team."
-                )}
-              </p>
-            </div>
-            <Button size="lg" asChild className="shrink-0">
+        <PageHeader
+          breadcrumb={
+            <Badge variant="outline">
+              <LifeBuoy className="size-3.5" />
+              {L("الدعم", "Support")}
+            </Badge>
+          }
+          title={L("تذاكر الدعم", "My tickets")}
+          description={L(
+            "تابع طلبات الدعم الخاصة بك وتواصل مع فريقنا.",
+            "Track your support requests and stay in touch with our team."
+          )}
+          actions={
+            <Button variant="electric" size="lg" asChild>
               <Link href="/support/new">
                 <Plus className="size-5" />
                 {L("تذكرة جديدة", "New ticket")}
               </Link>
             </Button>
-          </div>
+          }
+        />
 
-          {/* Content */}
-          {loading ? (
-            <div className="grid gap-4">
-              {[1, 2, 3].map((i) => (
-                <Skeleton key={i} className="h-28 rounded-xl" />
-              ))}
-            </div>
-          ) : error ? (
-            <div className="rounded-xl border border-border bg-destructive-soft p-8 text-center">
-              <AlertCircle className="mx-auto size-8 text-destructive" />
-              <h3 className="mt-4 text-lg font-semibold">
-                {L("حدث خطأ", "Something went wrong")}
-              </h3>
-              <p className="mx-auto mt-1 max-w-sm text-sm text-muted-foreground">
-                {L(
-                  "تعذّر تحميل تذاكر الدعم.",
-                  "We couldn't load your support tickets."
-                )}
-              </p>
-              <Button variant="outline" className="mt-5" onClick={fetchTickets}>
-                {L("إعادة المحاولة", "Try again")}
+        {/* Stat band — only once data is present */}
+        {!loading && !error && tickets.length > 0 && (
+          <motion.div
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.4, ease: "easeOut" }}
+            className="mb-8 grid gap-4 sm:grid-cols-3"
+          >
+            <Stat
+              label={L("إجمالي التذاكر", "Total tickets")}
+              value={tickets.length}
+              icon={<Inbox />}
+            />
+            <Stat
+              label={L("قيد المتابعة", "In progress")}
+              value={openCount}
+              icon={<Clock />}
+            />
+            <Stat
+              label={L("تم حلها", "Resolved")}
+              value={resolvedCount}
+              icon={<CheckCircle />}
+            />
+          </motion.div>
+        )}
+
+        {/* Content */}
+        {loading ? (
+          <div className="grid gap-4">
+            {[1, 2, 3].map((i) => (
+              <Skeleton key={i} className="h-28 rounded-md" />
+            ))}
+          </div>
+        ) : error ? (
+          <ErrorState
+            title={L("حدث خطأ", "Something went wrong")}
+            description={L(
+              "تعذّر تحميل تذاكر الدعم.",
+              "We couldn't load your support tickets."
+            )}
+            onRetry={fetchTickets}
+          />
+        ) : tickets.length === 0 ? (
+          <EmptyState
+            icon={<MessageSquare />}
+            title={L("لا توجد تذاكر بعد", "No tickets yet")}
+            description={L(
+              "أنشئ أول تذكرة دعم للحصول على مساعدة من فريقنا.",
+              "Create your first support ticket to get help from our team."
+            )}
+            action={
+              <Button variant="electric" size="lg" asChild>
+                <Link href="/support/new">
+                  <Plus className="size-5" />
+                  {L("إنشاء تذكرة", "Create ticket")}
+                </Link>
               </Button>
-            </div>
-          ) : tickets.length === 0 ? (
-            <Card className="border-dashed">
-              <CardContent className="flex flex-col items-center justify-center px-6 py-16 text-center">
-                <div className="mb-6 rounded-full bg-accent p-6">
-                  <MessageSquare className="size-10 text-primary" />
-                </div>
-                <h3 className="text-xl font-semibold tracking-tight">
-                  {L("لا توجد تذاكر بعد", "No tickets yet")}
-                </h3>
-                <p className="mt-2 mb-8 max-w-md text-muted-foreground leading-relaxed">
-                  {L(
-                    "أنشئ أول تذكرة دعم للحصول على مساعدة من فريقنا.",
-                    "Create your first support ticket to get help from our team."
-                  )}
-                </p>
-                <Button size="lg" asChild>
-                  <Link href="/support/new">
-                    <Plus className="size-5" />
-                    {L("إنشاء تذكرة", "Create ticket")}
-                  </Link>
-                </Button>
-              </CardContent>
-            </Card>
-          ) : (
-            <div className="grid gap-4">
-              {tickets.map((ticket) => {
-                const cfg = statusConfig[ticket.status];
-                const StatusIcon = cfg.icon;
-                return (
-                  <Link key={ticket.id} href={`/support/${ticket.id}`} className="group block">
+            }
+          />
+        ) : (
+          <div className="grid gap-4">
+            {tickets.map((ticket, i) => {
+              const cfg = statusConfig[ticket.status];
+              const StatusIcon = cfg.icon;
+              return (
+                <motion.div
+                  key={ticket.id}
+                  initial={{ opacity: 0, y: 12 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{
+                    delay: Math.min(i * 0.04, 0.24),
+                    duration: 0.4,
+                    ease: "easeOut",
+                  }}
+                >
+                  <Link href={`/support/${ticket.id}`} className="group block">
                     <Card className="hover-lift">
                       <CardContent className="p-5 sm:p-6">
                         <div className="flex items-start justify-between gap-4">
-                          <div className="min-w-0 flex-1 space-y-2">
+                          <div className="min-w-0 flex-1 space-y-2.5">
                             <div className="flex flex-wrap items-center gap-3">
                               <h3 className="truncate text-base font-semibold tracking-tight transition-colors group-hover:text-primary">
                                 {ticket.title}
@@ -159,7 +188,7 @@ export default function SupportPage() {
                                 {L(cfg.ar, cfg.en)}
                               </Badge>
                             </div>
-                            <p className="line-clamp-2 text-sm text-muted-foreground leading-relaxed">
+                            <p className="line-clamp-2 text-sm leading-relaxed text-muted-foreground">
                               {ticket.message}
                             </p>
                             <div className="flex flex-wrap items-center gap-3 pt-1 text-xs text-muted-foreground">
@@ -168,8 +197,10 @@ export default function SupportPage() {
                                   {ticket.category}
                                 </span>
                               )}
-                              <span>
-                                {new Date(ticket.createdAt).toLocaleDateString(
+                              <span className="inline-flex items-center gap-1.5">
+                                <Clock className="size-3.5" />
+                                {L("آخر تحديث", "Updated")}{" "}
+                                {new Date(ticket.updatedAt).toLocaleDateString(
                                   locale === "ar" ? "ar-EG" : "en-US"
                                 )}
                               </span>
@@ -180,11 +211,11 @@ export default function SupportPage() {
                       </CardContent>
                     </Card>
                   </Link>
-                );
-              })}
-            </div>
-          )}
-        </div>
+                </motion.div>
+              );
+            })}
+          </div>
+        )}
       </div>
     </div>
   );

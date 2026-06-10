@@ -39,6 +39,14 @@ export class AuthController {
     return this.authService.registerTrader(dto);
   }
 
+  @Post('register-cabin-manufacturer')
+  @ApiOperation({ summary: 'Register a new cabin manufacturer' })
+  @ApiResponse({ status: 201, description: 'Cabin manufacturer registered successfully' })
+  @ApiResponse({ status: 409, description: 'User already exists' })
+  async registerCabinManufacturer(@Body() dto: RegisterTraderDto) {
+    return this.authService.registerCabinManufacturer(dto);
+  }
+
   @Post('login')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Login user' })

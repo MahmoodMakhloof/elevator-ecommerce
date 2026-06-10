@@ -249,6 +249,12 @@ export default function TradersPage() {
                               <Badge variant={trader.isActive !== false ? "default" : "secondary"}>
                                 {trader.isActive !== false ? "Active" : "Inactive"}
                               </Badge>
+                              {((trader as any).isCabinManufacturer ||
+                                (trader as any).user?.role === "CABIN_MANUFACTURER") && (
+                                <Badge variant="outline" className="bg-blue-50">
+                                  Cabin Manufacturer
+                                </Badge>
+                              )}
                               {trader.isVerified && (
                                 <Badge variant="outline" className="bg-green-50">
                                   Verified

@@ -9,6 +9,7 @@ import {
   Users,
   Package,
   ShoppingBag,
+  Boxes,
   FolderTree,
   LogOut,
   Menu,
@@ -70,6 +71,12 @@ const navigation = [
     href: "/dashboard/orders",
     icon: ShoppingBag,
     key: "orders",
+  },
+  {
+    name: "Cabin Orders",
+    href: "/dashboard/cabin-orders",
+    icon: Boxes,
+    key: "cabin-orders",
   },
   {
     name: "Projects",

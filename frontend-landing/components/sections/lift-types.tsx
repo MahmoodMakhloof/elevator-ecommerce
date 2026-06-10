@@ -3,8 +3,15 @@
 import { useEffect, useState } from "react";
 import { getLiftTypes } from "@/lib/api";
 import { motion } from "framer-motion";
-// تم إزالة جميع الأيقونات من هنا
-import { Zap } from "lucide-react"; // تم الإبقاء على Zap فقط لعنوان القسم
+import { Boxes, ArrowLeft, ImageOff } from "lucide-react";
+import { useI18n } from "@/lib/i18n/context";
+import {
+  MarketingSection,
+  MarketingHeading,
+  SkeletonBlock,
+  revealContainer,
+  revealItem,
+} from "./_marketing-kit";
 
 interface LiftType {
   id: string;
@@ -13,34 +20,8 @@ interface LiftType {
   image?: string;
 }
 
-// Variants for staggered entry animation (بقيت كما هي)
-const containerVariants = {
-  hidden: { opacity: 0 },
-  visible: {
-    opacity: 1,
-    transition: {
-      staggerChildren: 0.1,
-    },
-  },
-};
-
-const itemVariants = {
-  hidden: { opacity: 0, y: 50, scale: 0.95 },
-  visible: {
-    opacity: 1,
-    y: 0,
-    scale: 1,
-    transition: {
-      type: "spring",
-      stiffness: 100,
-      damping: 12,
-    },
-  },
-};
-
-// تم إزالة قائمة fallbackIcons
-
 export function LiftTypesSection() {
+  const { t } = useI18n();
   const [liftTypes, setLiftTypes] = useState<LiftType[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -51,7 +32,7 @@ export function LiftTypesSection() {
         setLiftTypes(Array.isArray(data) ? data : []);
       } catch (error) {
         console.error("Failed to fetch lift types:", error);
-        // 🚀 بيانات وهمية للـ Demo/Fallback - تم إضافة صور وهمية هنا
+        // بيانات وهمية للـ Demo/Fallback
         setLiftTypes([
           {
             id: "1",
@@ -91,30 +72,30 @@ export function LiftTypesSection() {
   }, []);
 
   if (loading) {
-    // شاشة التحميل (Loading state)
     return (
-      <section className="py-20 bg-dark-accent">
+      <MarketingSection id="lift-types" tone="background">
         <div className="container-custom">
-          <div className="text-center mb-12">
-            <div className="h-8 bg-white/10 animate-pulse rounded-lg w-64 mx-auto mb-4" />
-            <div className="h-6 bg-white/10 animate-pulse rounded-lg w-96 mx-auto" />
+          <div className="mx-auto mb-14 flex max-w-3xl flex-col items-center gap-4 text-center">
+            <SkeletonBlock className="h-7 w-36 rounded-full" />
+            <SkeletonBlock className="h-10 w-80" />
+            <SkeletonBlock className="h-5 w-96 max-w-full" />
           </div>
-          <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-8">
+          <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
             {[1, 2, 3].map((i) => (
               <div
                 key={i}
-                className="h-80 bg-white/5 border border-white/10 rounded-2xl shadow-xl"
+                className="overflow-hidden rounded-lg border border-border bg-card shadow-sm"
               >
-                <div className="h-48 bg-white/10 animate-pulse rounded-t-2xl mb-4" />
-                <div className="p-4">
-                  <div className="h-6 bg-white/10 animate-pulse rounded-lg w-3/4 mb-3" />
-                  <div className="h-4 bg-white/10 animate-pulse rounded-lg w-full" />
+                <SkeletonBlock className="h-64 w-full rounded-none" />
+                <div className="p-6">
+                  <SkeletonBlock className="mb-3 h-6 w-3/4" />
+                  <SkeletonBlock className="h-4 w-full" />
                 </div>
               </div>
             ))}
           </div>
         </div>
-      </section>
+      </MarketingSection>
     );
   }
 
@@ -123,85 +104,67 @@ export function LiftTypesSection() {
   }
 
   return (
-    <section id="lift-types" className="py-20 bg-dark-accent font-arabic">
+    <MarketingSection id="lift-types" tone="background">
       <div className="container-custom">
-        <motion.div
-          variants={containerVariants}
-          initial="hidden"
-          whileInView="visible"
-          viewport={{ once: true, amount: 0.3 }}
-          className="text-center mb-16"
-        >
-          <motion.p
-            variants={itemVariants}
-            className="text-sm uppercase tracking-widest text-primary font-bold mb-2 inline-flex items-center gap-2"
-          >
-            <Zap className="w-4 h-4" />
-            خبراتنا الواسعة
-          </motion.p>
-          <motion.h2
-            variants={itemVariants}
-            className="text-4xl md:text-5xl lg:text-6xl font-extrabold mb-4 text-white leading-snug"
-          >
-            أنواع المصاعد التي <span className="text-primary">نخدمها</span>
-          </motion.h2>
-          <motion.p
-            variants={itemVariants}
-            className="text-lg text-slate-400 max-w-3xl mx-auto"
-          >
-            حلول متكاملة وقطع غيار أصلية لجميع أنواع المصاعد التجارية والسكنية.
-          </motion.p>
-        </motion.div>
+        <MarketingHeading
+          eyebrow={t.liftTypes.badge}
+          eyebrowIcon={Boxes}
+          title={t.liftTypes.title}
+          highlight={t.liftTypes.titleHighlight}
+          description={t.liftTypes.description}
+          className="mb-14"
+        />
 
         <motion.div
-          variants={containerVariants}
+          variants={revealContainer}
           initial="hidden"
           whileInView="visible"
-          viewport={{ once: true, amount: 0.2 }}
-          className="grid md:grid-cols-2 lg:grid-cols-3 gap-8"
+          viewport={{ once: true, amount: 0.15 }}
+          className="grid gap-6 md:grid-cols-2 lg:grid-cols-3"
         >
-          {liftTypes.map((liftType) => {
-            return (
-              <motion.div
-                key={liftType.id}
-                variants={itemVariants}
-                // تصميم بطاقة Glassmorphism/Glow
-                className="group relative rounded-3xl border border-white/10 bg-white/5 backdrop-blur-md shadow-2xl shadow-black/30 transition-all duration-300 hover:border-primary/40 hover:shadow-primary/20 hover:-translate-y-1 overflow-hidden flex flex-col h-full cursor-pointer"
-              >
-                {/* Image Area */}
-                <div className="relative h-72 w-full overflow-hidden bg-primary/5">
-                  {liftType.image ? (
-                    // 🚀 حالة وجود الصورة
-                    <img
-                      src={liftType.image}
-                      alt={liftType.title}
-                      //  - يتم عرض الصورة الفعلية هنا
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                    />
-                  ) : (
-                    // 🚀 حالة عدم وجود الصورة (Fallback بدون أيقونات Lucide)
-                    <div className="w-full h-full flex items-center justify-center bg-white/5 text-slate-500/50 text-xs font-bold uppercase tracking-widest">
-                      صورة غير متوفرة
-                    </div>
-                  )}
+          {liftTypes.map((liftType) => (
+            <motion.article
+              key={liftType.id}
+              variants={revealItem}
+              className="hover-lift group flex h-full cursor-pointer flex-col overflow-hidden rounded-lg border border-border bg-card shadow-sm"
+            >
+              <div className="relative h-64 w-full overflow-hidden bg-surface">
+                {liftType.image ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={liftType.image}
+                    alt={liftType.title}
+                    className="size-full object-cover transition-transform duration-500 group-hover:scale-105"
+                  />
+                ) : (
+                  <div className="flex size-full flex-col items-center justify-center gap-2 bg-engineered-grid text-muted-foreground">
+                    <ImageOff className="size-8" />
+                    <span className="text-xs font-medium uppercase tracking-wider">
+                      {t.items.noImage}
+                    </span>
+                  </div>
+                )}
+                <div className="absolute inset-0 bg-gradient-to-t from-ink/65 via-ink/10 to-transparent opacity-80 transition-opacity duration-300 group-hover:opacity-100" />
+                <h3 className="absolute bottom-4 start-4 end-4 text-xl font-semibold leading-snug tracking-tight text-ink-foreground">
+                  {liftType.title}
+                </h3>
+              </div>
 
-                  {/* Overlay gradient */}
-                  <div className="absolute inset-0 bg-gradient-to-t from-dark-accent/80 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
+              <div className="flex flex-1 flex-col p-6">
+                <p className="line-clamp-3 flex-grow text-sm leading-relaxed text-muted-foreground">
+                  {liftType.description}
+                </p>
+                <div className="mt-4 flex justify-start border-t border-border pt-4">
+                  <span className="inline-flex items-center gap-2 text-sm font-semibold text-primary transition-all group-hover:gap-3">
+                    {t.liftTypes.viewDetails}
+                    <ArrowLeft className="size-4 rtl:rotate-180" />
+                  </span>
                 </div>
-
-                <div className="p-6 flex-1 flex flex-col">
-                  <h3 className="text-xl font-bold mb-2 text-white group-hover:text-primary transition-colors font-arabic leading-snug">
-                    {liftType.title}
-                  </h3>
-                  <p className="text-slate-400 text-sm leading-relaxed font-arabic line-clamp-3">
-                    {liftType.description || "وصف غير متوفر حاليًا"}
-                  </p>
-                </div>
-              </motion.div>
-            );
-          })}
+              </div>
+            </motion.article>
+          ))}
         </motion.div>
       </div>
-    </section>
+    </MarketingSection>
   );
 }

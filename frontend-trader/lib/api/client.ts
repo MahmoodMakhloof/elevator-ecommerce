@@ -725,6 +725,63 @@ class ApiClient {
     const response = await this.client.delete(url, config);
     return response.data;
   }
+
+  // ─────────────── Cabin manufacturer (Design Your Cabin) ───────────────
+  async getCabinMaterials() {
+    return (await this.client.get("/cabin/manufacturer/materials")).data;
+  }
+  async createCabinMaterial(data: any) {
+    return (await this.client.post("/cabin/manufacturer/materials", data)).data;
+  }
+  async updateCabinMaterial(id: string, data: any) {
+    return (await this.client.patch(`/cabin/manufacturer/materials/${id}`, data)).data;
+  }
+  async deleteCabinMaterial(id: string) {
+    return (await this.client.delete(`/cabin/manufacturer/materials/${id}`)).data;
+  }
+
+  async getCabinFloors() {
+    return (await this.client.get("/cabin/manufacturer/floors")).data;
+  }
+  async createCabinFloor(data: any) {
+    return (await this.client.post("/cabin/manufacturer/floors", data)).data;
+  }
+  async updateCabinFloor(id: string, data: any) {
+    return (await this.client.patch(`/cabin/manufacturer/floors/${id}`, data)).data;
+  }
+  async deleteCabinFloor(id: string) {
+    return (await this.client.delete(`/cabin/manufacturer/floors/${id}`)).data;
+  }
+
+  async getCabinDoorStyles() {
+    return (await this.client.get("/cabin/manufacturer/door-styles")).data;
+  }
+  async createCabinDoorStyle(data: any) {
+    return (await this.client.post("/cabin/manufacturer/door-styles", data)).data;
+  }
+  async updateCabinDoorStyle(id: string, data: any) {
+    return (await this.client.patch(`/cabin/manufacturer/door-styles/${id}`, data)).data;
+  }
+  async deleteCabinDoorStyle(id: string) {
+    return (await this.client.delete(`/cabin/manufacturer/door-styles/${id}`)).data;
+  }
+
+  async getCabinPricing() {
+    return (await this.client.get("/cabin/manufacturer/pricing")).data;
+  }
+  async upsertCabinPricing(data: any) {
+    return (await this.client.put("/cabin/manufacturer/pricing", data)).data;
+  }
+
+  async getCabinOrders(status?: string) {
+    return (await this.client.get("/cabin/manufacturer/orders", { params: status ? { status } : {} })).data;
+  }
+  async getCabinOrder(id: string) {
+    return (await this.client.get(`/cabin/manufacturer/orders/${id}`)).data;
+  }
+  async updateCabinOrderStatus(id: string, status: string, cancellationReason?: string) {
+    return (await this.client.patch(`/cabin/manufacturer/orders/${id}/status`, { status, cancellationReason })).data;
+  }
 }
 
 export const apiClient = new ApiClient();

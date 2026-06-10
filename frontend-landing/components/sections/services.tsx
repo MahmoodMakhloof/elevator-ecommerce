@@ -1,9 +1,9 @@
-'use client';
+"use client";
 
-import { useEffect, useState } from 'react';
-import Image from 'next/image';
-import { getServices } from '@/lib/api';
-import { motion } from 'framer-motion';
+import { useEffect, useState } from "react";
+import Image from "next/image";
+import { getServices } from "@/lib/api";
+import { motion } from "framer-motion";
 import {
   Wrench,
   Package,
@@ -12,9 +12,18 @@ import {
   Truck,
   ClipboardCheck,
   Zap,
-  ArrowLeft
-} from 'lucide-react';
-import { useI18n } from '@/lib/i18n/context';
+  ArrowLeft,
+} from "lucide-react";
+import { useI18n } from "@/lib/i18n/context";
+import { Button } from "@/components/ui/button";
+import { ErrorState } from "@/components/ui/error-state";
+import {
+  MarketingSection,
+  MarketingHeading,
+  SkeletonBlock,
+  revealContainer,
+  revealItem,
+} from "./_marketing-kit";
 
 interface Service {
   id: string;
@@ -28,74 +37,68 @@ interface Service {
 
 const defaultIcons = [Wrench, Package, HeadphonesIcon, Shield, Truck, ClipboardCheck];
 
-const containerVariants = {
-  hidden: { opacity: 0 },
-  visible: {
-    opacity: 1,
-    transition: {
-      staggerChildren: 0.08,
-    },
-  },
-};
-
-const itemVariants = {
-  hidden: { opacity: 0, y: 50, scale: 0.95 },
-  visible: {
-    opacity: 1,
-    y: 0,
-    scale: 1,
-    transition: {
-      type: 'spring',
-      stiffness: 100,
-      damping: 12,
-    },
-  },
-};
-
 export function ServicesSection() {
   const { t, locale } = useI18n();
   const [services, setServices] = useState<Service[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(false);
+
+  const fetchServices = async () => {
+    setLoading(true);
+    setError(false);
+    try {
+      const data = await getServices();
+      if (Array.isArray(data) && data.length > 0) {
+        setServices(data);
+      } else {
+        setServices([]);
+      }
+    } catch (error) {
+      console.error("Failed to fetch services:", error);
+      setServices([]);
+      setError(true);
+    } finally {
+      setLoading(false);
+    }
+  };
 
   useEffect(() => {
-    const fetchServices = async () => {
-      try {
-        const data = await getServices();
-        if (Array.isArray(data) && data.length > 0) {
-          setServices(data);
-        } else {
-          setServices([]);
-        }
-      } catch (error) {
-        console.error('Failed to fetch services:', error);
-        setServices([]);
-      } finally {
-        setLoading(false);
-      }
-    };
-
     fetchServices();
   }, []);
 
   if (loading) {
     return (
-        <section className="py-20 bg-darker-bg">
-            <div className="container-custom">
-                <div className="text-center mb-16">
-                    <div className="h-8 bg-white/10 animate-pulse rounded-lg w-48 mx-auto mb-4" />
-                    <div className="h-6 bg-white/10 animate-pulse rounded-lg w-96 mx-auto" />
-                </div>
-                <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-8">
-                    {[1, 2, 3, 4, 5, 6].map((i) => (
-                        <div key={i} className="p-8 bg-white/5 border border-white/10 rounded-3xl shadow-xl">
-                            <div className="h-14 w-14 bg-white/10 animate-pulse rounded-xl mb-4" />
-                            <div className="h-6 bg-white/10 animate-pulse rounded-lg w-3/4 mb-3" />
-                            <div className="h-4 bg-white/10 animate-pulse rounded-lg w-full mb-2" />
-                        </div>
-                    ))}
-                </div>
-            </div>
-        </section>
+      <MarketingSection id="services" tone="background">
+        <div className="container-custom">
+          <div className="mx-auto mb-14 flex max-w-3xl flex-col items-center gap-4 text-center">
+            <SkeletonBlock className="h-7 w-32 rounded-full" />
+            <SkeletonBlock className="h-10 w-72" />
+            <SkeletonBlock className="h-5 w-96 max-w-full" />
+          </div>
+          <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+            {[1, 2, 3, 4, 5, 6].map((i) => (
+              <div
+                key={i}
+                className="overflow-hidden rounded-lg border border-border bg-card p-5 shadow-sm"
+              >
+                <SkeletonBlock className="mb-5 h-44 w-full rounded-md" />
+                <SkeletonBlock className="mb-3 h-6 w-3/4" />
+                <SkeletonBlock className="h-4 w-full" />
+              </div>
+            ))}
+          </div>
+        </div>
+      </MarketingSection>
+    );
+  }
+
+  if (error && !services.length) {
+    return (
+      <MarketingSection id="services" tone="background">
+        <div className="container-custom">
+          <ErrorState onRetry={fetchServices} />
+        </div>
+      </MarketingSection>
     );
   }
 
@@ -104,56 +107,41 @@ export function ServicesSection() {
   }
 
   return (
-    <section id="services" className="py-20 bg-darker-bg font-arabic">
+    <MarketingSection id="services" tone="background">
       <div className="container-custom">
-        <motion.div
-          variants={containerVariants}
-          initial="hidden"
-          whileInView="visible"
-          viewport={{ once: true, amount: 0.3 }}
-          className="text-center mb-16"
-        >
-          <motion.p
-            variants={itemVariants}
-            className="text-sm uppercase tracking-widest text-primary font-bold mb-2 inline-flex items-center gap-2"
-          >
-            <Zap className="w-4 h-4" />
-            {t.services.badge}
-          </motion.p>
-          <motion.h2
-            variants={itemVariants}
-            className="text-4xl md:text-5xl lg:text-6xl font-extrabold mb-4 text-white leading-snug"
-          >
-            {t.services.title} <span className="text-primary">{t.services.titleHighlight}</span>
-          </motion.h2>
-          <motion.p
-            variants={itemVariants}
-            className="text-lg text-slate-400 max-w-3xl mx-auto"
-          >
-            {t.services.description}
-          </motion.p>
-        </motion.div>
+        <MarketingHeading
+          eyebrow={t.services.badge}
+          eyebrowIcon={Zap}
+          title={t.services.title}
+          highlight={t.services.titleHighlight}
+          description={t.services.description}
+          className="mb-14"
+        />
 
         <motion.div
-          variants={containerVariants}
+          variants={revealContainer}
           initial="hidden"
           whileInView="visible"
-          viewport={{ once: true, amount: 0.2 }}
-          className="grid md:grid-cols-2 lg:grid-cols-3 gap-8"
+          viewport={{ once: true, amount: 0.15 }}
+          className="grid gap-6 md:grid-cols-2 lg:grid-cols-3"
         >
           {services.map((service, index) => {
             const IconComponent = defaultIcons[index % defaultIcons.length];
             const hasImage = Boolean(service.image);
-            const title = locale === 'ar' && service.titleAr ? service.titleAr : service.title;
-            const description = locale === 'ar' && service.descriptionAr ? service.descriptionAr : service.description;
+            const title =
+              locale === "ar" && service.titleAr ? service.titleAr : service.title;
+            const description =
+              locale === "ar" && service.descriptionAr
+                ? service.descriptionAr
+                : service.description;
 
             return (
-              <motion.div
+              <motion.article
                 key={service.id}
-                variants={itemVariants}
-                className="group relative overflow-hidden rounded-3xl border border-white/10 bg-white/5 backdrop-blur-md shadow-2xl shadow-black/30 transition-all duration-300 hover:border-primary/40 hover:shadow-primary/20 hover:-translate-y-1 flex flex-col h-full cursor-pointer p-6"
+                variants={revealItem}
+                className="hover-lift group flex h-full cursor-pointer flex-col overflow-hidden rounded-lg border border-border bg-card p-5 shadow-sm"
               >
-                <div className="relative w-full h-48 mb-5 overflow-hidden rounded-2xl bg-gradient-to-br from-primary/15 via-white/5 to-white/0 border border-white/5">
+                <div className="relative mb-5 h-44 w-full overflow-hidden rounded-md bg-accent">
                   {hasImage ? (
                     <Image
                       src={service.image as string}
@@ -163,50 +151,50 @@ export function ServicesSection() {
                       sizes="(min-width: 1024px) 33vw, (min-width: 768px) 50vw, 100vw"
                     />
                   ) : (
-                    <div className="absolute inset-0 flex items-center justify-center text-primary/80">
-                      <IconComponent className="h-12 w-12" />
+                    <div className="absolute inset-0 flex items-center justify-center bg-engineered-grid text-primary">
+                      <IconComponent className="size-12" />
                     </div>
                   )}
-                  <div className="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-slate-950/30 to-transparent" />
+                  <div className="absolute inset-0 bg-gradient-to-t from-ink/30 to-transparent" />
+                  <span className="absolute bottom-3 start-3 inline-flex size-9 items-center justify-center rounded-md bg-card/90 text-primary shadow-sm backdrop-blur-sm">
+                    <IconComponent className="size-4" />
+                  </span>
                 </div>
 
-                <div className="flex-1 flex flex-col relative px-2 pb-4">
-                  <h3 className="text-xl font-bold mb-3 text-white group-hover:text-primary transition-colors font-arabic leading-snug">
+                <div className="flex flex-1 flex-col">
+                  <h3 className="mb-2 text-lg font-semibold leading-snug tracking-tight text-card-foreground transition-colors group-hover:text-primary">
                     {title}
                   </h3>
-
-                  <p className="text-slate-400 leading-relaxed text-sm font-arabic flex-grow">
+                  <p className="flex-grow text-sm leading-relaxed text-muted-foreground">
                     {description}
                   </p>
-
-                  <div className="mt-4 pt-4 border-t border-white/10 flex justify-start opacity-70 group-hover:opacity-100 transition-opacity duration-300">
-                    <span className="inline-flex items-center gap-2 text-primary font-bold transition-all group-hover:gap-3 text-sm">
-                        {t.services.discoverMore}
-                        <ArrowLeft className="w-4 h-4" />
+                  <div className="mt-4 flex justify-start border-t border-border pt-4">
+                    <span className="inline-flex items-center gap-2 text-sm font-semibold text-primary transition-all group-hover:gap-3">
+                      {t.services.discoverMore}
+                      <ArrowLeft className="size-4 rtl:rotate-180" />
                     </span>
                   </div>
                 </div>
-              </motion.div>
+              </motion.article>
             );
           })}
         </motion.div>
 
         <motion.div
-          initial={{ opacity: 0, y: 20 }}
+          initial={{ opacity: 0, y: 12 }}
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true }}
-          transition={{ duration: 0.6, delay: 0.3 }}
-          className="text-center mt-16"
+          transition={{ duration: 0.4, ease: "easeOut" }}
+          className="mt-14 text-center"
         >
-          <a
-            href="/marketplace"
-            className="group inline-flex items-center gap-3 px-8 py-4 bg-primary text-white rounded-2xl font-bold shadow-2xl shadow-primary/40 transition-all duration-300 hover:shadow-primary/60 transform ring-4 ring-primary/20 hover:ring-primary/40 hover:scale-[1.02] active:scale-100"
-          >
-            {t.services.viewAllServices}
-            <ArrowLeft className="w-5 h-5 group-hover:-translate-x-1 transition-transform" />
-          </a>
+          <Button asChild variant="electric" size="lg" className="group">
+            <a href="/marketplace">
+              {t.services.viewAllServices}
+              <ArrowLeft className="size-5 transition-transform group-hover:-translate-x-1 rtl:rotate-180 rtl:group-hover:translate-x-1" />
+            </a>
+          </Button>
         </motion.div>
       </div>
-    </section>
+    </MarketingSection>
   );
 }

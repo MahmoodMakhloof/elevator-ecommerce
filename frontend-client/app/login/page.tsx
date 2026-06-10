@@ -14,7 +14,14 @@ import { MontraLogo } from "@/components/brand/MontraLogo";
 import { useAuthStore } from "@/lib/store/auth.store";
 import { useI18n } from "@/lib/i18n";
 import { toast } from "react-hot-toast";
-import { AlertCircle, ShieldCheck, Zap, Users } from "lucide-react";
+import {
+  AlertCircle,
+  ShieldCheck,
+  Zap,
+  Users,
+  ArrowLeft,
+  Star,
+} from "lucide-react";
 
 const schema = z.object({
   email: z.string().email(),
@@ -79,61 +86,98 @@ export default function LoginPage() {
     },
   ];
 
+  const trustStats = [
+    { value: "12k+", label: L("قطعة غيار", "spare parts") },
+    { value: "250+", label: L("مورد", "suppliers") },
+    { value: "24/7", label: L("دعم", "support") },
+  ];
+
   return (
-    <div className="grid min-h-screen lg:grid-cols-2">
-      {/* Brand / value panel */}
-      <div className="relative hidden overflow-hidden bg-primary text-primary-foreground lg:flex lg:flex-col lg:justify-between lg:p-12">
-        <div className="bg-engineered-grid-light absolute inset-0 opacity-60" />
+    <div className="grid min-h-screen bg-background lg:grid-cols-[1.05fr_1fr]">
+      {/* Brand / value panel — ink depth */}
+      <div className="relative hidden overflow-hidden bg-ink text-ink-foreground lg:flex lg:flex-col lg:justify-between lg:p-12 xl:p-14">
+        <div className="blueprint-grid pointer-events-none absolute inset-0" />
+        <div
+          className="pointer-events-none absolute inset-0 bg-gradient-to-t from-ink via-ink/60 to-transparent"
+          aria-hidden
+        />
+        <div
+          className="pointer-events-none absolute -top-24 size-[28rem] rounded-full bg-electric/20 blur-3xl ltr:-right-24 rtl:-left-24"
+          aria-hidden
+        />
+
         <div className="relative">
-          <Link href="/">
+          <Link href="/" className="inline-flex">
             <MontraLogo
-              wordmarkClassName="text-primary-foreground"
-              markClassName="bg-white/15 text-primary-foreground shadow-none"
+              wordmarkClassName="text-ink-foreground"
+              markClassName="shadow-none"
             />
           </Link>
         </div>
-        <div className="relative space-y-8">
-          <div className="space-y-3">
-            <Badge className="border-0 bg-white/15 text-primary-foreground">
+
+        <div className="relative space-y-9">
+          <div className="space-y-4">
+            <Badge variant="electric" className="bg-electric/15">
               {L("منصة B2B", "B2B marketplace")}
             </Badge>
-            <h2 className="max-w-md text-3xl font-semibold leading-tight tracking-tight">
+            <h2 className="max-w-md text-3xl font-bold leading-tight tracking-tight xl:text-4xl">
               {L(
                 "الطريقة الذكية لتوريد قطع غيار المصاعد.",
                 "The smart way to source elevator parts."
               )}
             </h2>
           </div>
+
           <ul className="space-y-5">
             {valueProps.map(({ icon: Icon, title, desc }) => (
-              <li key={title} className="flex items-start gap-3.5">
-                <div className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-lg bg-white/15">
-                  <Icon className="size-5" />
+              <li key={title} className="flex items-start gap-4">
+                <div className="mt-0.5 flex size-10 shrink-0 items-center justify-center rounded-lg border border-ink-foreground/15 bg-ink-foreground/10 backdrop-blur">
+                  <Icon className="size-5 text-electric" />
                 </div>
                 <div>
                   <p className="font-semibold">{title}</p>
-                  <p className="text-sm text-primary-foreground/75">{desc}</p>
+                  <p className="text-sm text-ink-foreground/70">{desc}</p>
                 </div>
               </li>
             ))}
           </ul>
+
+          <div className="flex divide-x divide-ink-foreground/15 rounded-xl border border-ink-foreground/15 bg-ink-foreground/5 p-1 rtl:divide-x-reverse">
+            {trustStats.map((s) => (
+              <div key={s.label} className="flex-1 px-4 py-3 text-center">
+                <div className="text-xl font-bold tracking-tight">{s.value}</div>
+                <div className="text-xs text-ink-foreground/65">{s.label}</div>
+              </div>
+            ))}
+          </div>
         </div>
-        <p className="relative text-xs text-primary-foreground/60">
-          © {new Date().getFullYear()} Montra Marketplace
-        </p>
+
+        <div className="relative flex items-center justify-between text-xs text-ink-foreground/60">
+          <span>© {new Date().getFullYear()} Montra Marketplace</span>
+          <span className="inline-flex items-center gap-1">
+            <Star className="size-3.5 fill-warning text-warning" />
+            4.9 / 5
+          </span>
+        </div>
       </div>
 
       {/* Form panel */}
-      <div className="flex items-center justify-center px-4 py-12 sm:px-6 lg:px-8">
+      <div className="flex items-center justify-center px-4 py-10 sm:px-6 lg:px-8">
         <div className="w-full max-w-sm">
-          <div className="mb-8 lg:hidden">
+          <div className="mb-8 flex items-center justify-between lg:hidden">
             <Link href="/">
               <MontraLogo />
             </Link>
+            <Button variant="ghost" size="sm" asChild>
+              <Link href="/">
+                <ArrowLeft className="size-4 rtl:rotate-180" />
+                {L("الرئيسية", "Home")}
+              </Link>
+            </Button>
           </div>
 
           <div className="space-y-2">
-            <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
+            <h1 className="text-3xl font-bold tracking-tight">
               {t.auth.login.title}
             </h1>
             <p className="text-muted-foreground">{t.auth.login.subtitle}</p>
@@ -141,7 +185,10 @@ export default function LoginPage() {
 
           <form onSubmit={handleSubmit(onSubmit)} className="mt-8 space-y-5">
             {error && (
-              <div className="flex items-start gap-2.5 rounded-lg border border-destructive/30 bg-destructive-soft px-4 py-3 text-sm text-destructive">
+              <div
+                role="alert"
+                className="flex items-start gap-2.5 rounded-md border border-destructive/30 bg-destructive-soft px-4 py-3 text-sm text-destructive"
+              >
                 <AlertCircle className="mt-0.5 size-4 shrink-0" />
                 <span>{error}</span>
               </div>
@@ -151,11 +198,13 @@ export default function LoginPage() {
               <Input
                 id="email"
                 type="email"
+                autoComplete="email"
                 placeholder={t.auth.login.emailPlaceholder}
+                aria-invalid={!!errors.email}
                 {...register("email")}
               />
               {errors.email && (
-                <p className="text-xs text-destructive">
+                <p className="text-xs font-medium text-destructive">
                   {t.auth.login.invalidEmail}
                 </p>
               )}
@@ -167,17 +216,20 @@ export default function LoginPage() {
               <Input
                 id="password"
                 type="password"
+                autoComplete="current-password"
                 placeholder={t.auth.login.passwordPlaceholder}
+                aria-invalid={!!errors.password}
                 {...register("password")}
               />
               {errors.password && (
-                <p className="text-xs text-destructive">
+                <p className="text-xs font-medium text-destructive">
                   {t.auth.login.passwordRequired}
                 </p>
               )}
             </div>
             <Button
               type="submit"
+              variant="electric"
               size="lg"
               className="w-full"
               disabled={isSubmitting}
@@ -186,11 +238,18 @@ export default function LoginPage() {
             </Button>
           </form>
 
-          <p className="mt-8 text-center text-sm text-muted-foreground">
+          <div className="mt-8 flex items-center gap-3 text-xs text-muted-foreground">
+            <span className="h-px flex-1 bg-border" />
+            <ShieldCheck className="size-3.5 text-success" />
+            <span>{L("اتصال آمن ومشفّر", "Secure encrypted connection")}</span>
+            <span className="h-px flex-1 bg-border" />
+          </div>
+
+          <p className="mt-6 text-center text-sm text-muted-foreground">
             {t.auth.login.noAccount}{" "}
             <Link
               href="/register"
-              className="font-semibold text-primary hover:underline"
+              className="font-semibold text-electric underline-offset-4 hover:underline"
             >
               {t.auth.login.signUp}
             </Link>

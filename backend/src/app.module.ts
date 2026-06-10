@@ -35,6 +35,7 @@ import { HealthModule } from "./health/health.module";
 import { StockModule } from "./stock/stock.module";
 import { SectionsModule } from "./sections/sections.module";
 import { ShippingModule } from "./shipping/shipping.module";
+import { CabinModule } from "./cabin/cabin.module";
 
 @Module({
   imports: [
@@ -82,6 +83,7 @@ import { ShippingModule } from "./shipping/shipping.module";
     StockModule,
     SectionsModule,
     ShippingModule,
+    CabinModule,
   ],
   providers: [
     {

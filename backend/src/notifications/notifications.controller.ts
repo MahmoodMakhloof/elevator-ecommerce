@@ -18,7 +18,10 @@ export class NotificationsController {
     @Query('unreadOnly') unreadOnly?: string,
   ) {
     const userId = user.role === 'CUSTOMER' ? user.id : undefined;
-    const traderId = user.role === 'TRADER' ? user.traderProfile?.id : undefined;
+    const traderId =
+      user.role === 'TRADER' || user.role === 'CABIN_MANUFACTURER'
+        ? user.traderProfile?.id
+        : undefined;
     return this.notificationsService.findAll(
       userId,
       traderId,
@@ -30,7 +33,10 @@ export class NotificationsController {
   @ApiOperation({ summary: 'Get unread notifications count' })
   async getUnreadCount(@CurrentUser() user: any) {
     const userId = user.role === 'CUSTOMER' ? user.id : undefined;
-    const traderId = user.role === 'TRADER' ? user.traderProfile?.id : undefined;
+    const traderId =
+      user.role === 'TRADER' || user.role === 'CABIN_MANUFACTURER'
+        ? user.traderProfile?.id
+        : undefined;
     const count = await this.notificationsService.getUnreadCount(userId, traderId);
     return { count };
   }
@@ -39,7 +45,10 @@ export class NotificationsController {
   @ApiOperation({ summary: 'Mark notification as read' })
   markAsRead(@Param('id') id: string, @CurrentUser() user: any) {
     const userId = user.role === 'CUSTOMER' ? user.id : undefined;
-    const traderId = user.role === 'TRADER' ? user.traderProfile?.id : undefined;
+    const traderId =
+      user.role === 'TRADER' || user.role === 'CABIN_MANUFACTURER'
+        ? user.traderProfile?.id
+        : undefined;
     return this.notificationsService.markAsRead(id, userId, traderId);
   }
 
@@ -47,7 +56,10 @@ export class NotificationsController {
   @ApiOperation({ summary: 'Mark all notifications as read' })
   markAllAsRead(@CurrentUser() user: any) {
     const userId = user.role === 'CUSTOMER' ? user.id : undefined;
-    const traderId = user.role === 'TRADER' ? user.traderProfile?.id : undefined;
+    const traderId =
+      user.role === 'TRADER' || user.role === 'CABIN_MANUFACTURER'
+        ? user.traderProfile?.id
+        : undefined;
     return this.notificationsService.markAllAsRead(userId, traderId);
   }
 }

@@ -16,9 +16,22 @@ import {
 } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Slider } from "@/components/ui/slider";
 import { ProductGrid } from "@/components/product/ProductGrid";
+import { ErrorState } from "@/components/ui/error-state";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Search, X, SlidersHorizontal, AlertCircle } from "lucide-react";
+import { formatCurrency, cn } from "@/lib/utils";
+import {
+  Search,
+  X,
+  SlidersHorizontal,
+  LayoutGrid,
+  Rows3,
+  PackageCheck,
+  Tag,
+  Layers,
+  Filter,
+} from "lucide-react";
 
 interface Filters {
   search: string;
@@ -32,6 +45,8 @@ const DEFAULT_FILTERS: Filters = {
   sort: "latest",
 };
 
+type ViewMode = "grid" | "list";
+
 function ItemsContent() {
   const { t, locale } = useI18n();
   const searchParams = useSearchParams();
@@ -40,6 +55,13 @@ function ItemsContent() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const [filters, setFilters] = useState<Filters>(DEFAULT_FILTERS);
+
+  // Presentation-only refinements layered over the loaded items.
+  const [priceRange, setPriceRange] = useState<[number, number] | null>(null);
+  const [inStockOnly, setInStockOnly] = useState(false);
+  const [selectedBrand, setSelectedBrand] = useState("");
+  const [view, setView] = useState<ViewMode>("grid");
+  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
 
   // Initialize filters from URL parameters (category / subcategory / search).
   useEffect(() => {
@@ -81,6 +103,19 @@ function ItemsContent() {
     loadData();
   }, []);
 
+  // Derive the available price bounds + brand list from the loaded catalogue.
+  const priceBounds = useMemo<[number, number]>(() => {
+    if (items.length === 0) return [0, 0];
+    const prices = items.map((i) => i.finalPrice || 0);
+    return [Math.floor(Math.min(...prices)), Math.ceil(Math.max(...prices))];
+  }, [items]);
+
+  const brands = useMemo(() => {
+    const set = new Set<string>();
+    items.forEach((i) => i.brand && set.add(i.brand));
+    return Array.from(set).sort((a, b) => a.localeCompare(b));
+  }, [items]);
+
   const filteredItems = useMemo(() => {
     return items
       .filter((item) => {
@@ -105,6 +140,20 @@ function ItemsContent() {
           }
         }
 
+        // Presentation refinements
+        if (inStockOnly && !item.stockAvailability?.isAvailable) {
+          return false;
+        }
+        if (selectedBrand && item.brand !== selectedBrand) {
+          return false;
+        }
+        if (priceRange) {
+          const p = item.finalPrice || 0;
+          if (p < priceRange[0] || p > priceRange[1]) {
+            return false;
+          }
+        }
+
         return true;
       })
       .sort((a, b) => {
@@ -116,16 +165,186 @@ function ItemsContent() {
         }
         return 0;
       });
-  }, [items, filters, locale]);
+  }, [items, filters, locale, inStockOnly, selectedBrand, priceRange]);
 
-  const hasActiveFilters = Boolean(filters.search || filters.categoryId);
+  const activePrice = priceRange ?? priceBounds;
+  const priceDirty =
+    priceRange != null &&
+    (priceRange[0] !== priceBounds[0] || priceRange[1] !== priceBounds[1]);
+  const hasActiveFilters = Boolean(
+    filters.search ||
+      filters.categoryId ||
+      inStockOnly ||
+      selectedBrand ||
+      priceDirty
+  );
   const activeCategory = categories.find((c) => c.id === filters.categoryId);
+
+  const resetAll = () => {
+    setFilters(DEFAULT_FILTERS);
+    setInStockOnly(false);
+    setSelectedBrand("");
+    setPriceRange(null);
+  };
+
+  /* ---------- Filter rail (shared between desktop sidebar + mobile sheet) ---------- */
+  const FilterRail = (
+    <div className="space-y-6">
+      {/* Categories */}
+      <div className="space-y-3">
+        <h3 className="flex items-center gap-2 text-sm font-semibold tracking-tight text-foreground">
+          <Layers className="h-4 w-4 text-muted-foreground" />
+          {t.items.category}
+        </h3>
+        <div className="space-y-1">
+          <button
+            type="button"
+            onClick={() => setFilters((prev) => ({ ...prev, categoryId: "" }))}
+            className={cn(
+              "flex w-full items-center justify-between rounded-md px-3 py-2 text-start text-sm transition-colors",
+              !filters.categoryId
+                ? "bg-accent font-semibold text-accent-foreground"
+                : "text-muted-foreground hover:bg-muted hover:text-foreground"
+            )}
+          >
+            {t.items.allCategories}
+          </button>
+          {categories.map((category) => {
+            const active = filters.categoryId === category.id;
+            return (
+              <button
+                key={category.id}
+                type="button"
+                onClick={() =>
+                  setFilters((prev) => ({ ...prev, categoryId: category.id }))
+                }
+                className={cn(
+                  "flex w-full items-center justify-between gap-2 rounded-md px-3 py-2 text-start text-sm transition-colors",
+                  active
+                    ? "bg-accent font-semibold text-accent-foreground"
+                    : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                )}
+              >
+                <span className="truncate">
+                  {locale === "ar" ? category.nameAr || category.name : category.name}
+                </span>
+                {typeof category._count?.items === "number" && (
+                  <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
+                    {category._count.items}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Price range */}
+      {priceBounds[1] > priceBounds[0] && (
+        <div className="space-y-4 border-t border-border pt-6">
+          <h3 className="flex items-center gap-2 text-sm font-semibold tracking-tight text-foreground">
+            <Tag className="h-4 w-4 text-muted-foreground" />
+            {t.items.priceRange}
+          </h3>
+          <Slider
+            min={priceBounds[0]}
+            max={priceBounds[1]}
+            step={Math.max(1, Math.round((priceBounds[1] - priceBounds[0]) / 100))}
+            value={[activePrice[0], activePrice[1]]}
+            onValueChange={(val) =>
+              setPriceRange([val[0], val[1]] as [number, number])
+            }
+          />
+          <div className="flex items-center justify-between text-xs font-medium text-muted-foreground tabular-nums">
+            <span>{formatCurrency(activePrice[0])}</span>
+            <span>{formatCurrency(activePrice[1])}</span>
+          </div>
+        </div>
+      )}
+
+      {/* Availability */}
+      <div className="space-y-3 border-t border-border pt-6">
+        <h3 className="flex items-center gap-2 text-sm font-semibold tracking-tight text-foreground">
+          <PackageCheck className="h-4 w-4 text-muted-foreground" />
+          {t.items.availability}
+        </h3>
+        <button
+          type="button"
+          role="switch"
+          aria-checked={inStockOnly}
+          onClick={() => setInStockOnly((v) => !v)}
+          className="flex w-full items-center justify-between gap-3 rounded-md border border-border bg-card px-3 py-2.5 text-sm transition-colors hover:border-border-strong"
+        >
+          <span className="font-medium text-foreground">
+            {locale === "ar" ? "المتوفر فقط" : "In stock only"}
+          </span>
+          <span
+            className={cn(
+              "relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors",
+              inStockOnly ? "bg-electric" : "bg-muted"
+            )}
+          >
+            <span
+              className={cn(
+                "inline-block h-4 w-4 transform rounded-full bg-card shadow-sm transition-transform",
+                inStockOnly ? "translate-x-4 rtl:-translate-x-4" : "translate-x-0.5 rtl:-translate-x-0.5"
+              )}
+            />
+          </span>
+        </button>
+      </div>
+
+      {/* Brand */}
+      {brands.length > 0 && (
+        <div className="space-y-3 border-t border-border pt-6">
+          <h3 className="flex items-center gap-2 text-sm font-semibold tracking-tight text-foreground">
+            <Tag className="h-4 w-4 text-muted-foreground" />
+            {locale === "ar" ? "العلامة التجارية" : "Brand"}
+          </h3>
+          <div className="flex flex-wrap gap-2">
+            {brands.map((brand) => {
+              const active = selectedBrand === brand;
+              return (
+                <button
+                  key={brand}
+                  type="button"
+                  onClick={() => setSelectedBrand(active ? "" : brand)}
+                  className={cn(
+                    "rounded-full border px-3 py-1 text-xs font-medium transition-colors",
+                    active
+                      ? "border-electric bg-electric/10 text-electric"
+                      : "border-border bg-surface text-muted-foreground hover:border-border-strong hover:text-foreground"
+                  )}
+                >
+                  {brand}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {hasActiveFilters && (
+        <div className="border-t border-border pt-6">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={resetAll}
+            className="w-full gap-1.5"
+          >
+            <X className="h-3.5 w-3.5" />
+            {t.items.clearFilters}
+          </Button>
+        </div>
+      )}
+    </div>
+  );
 
   return (
     <div className="space-y-6">
       {/* Header */}
       <div className="flex flex-col gap-1">
-        <h1 className="text-2xl font-semibold tracking-tight md:text-3xl">
+        <h1 className="text-3xl font-bold tracking-tight md:text-4xl">
           {t.items.title}
         </h1>
         <p className="text-sm text-muted-foreground">
@@ -139,167 +358,301 @@ function ItemsContent() {
         </p>
       </div>
 
-      {/* Toolbar */}
-      <div className="rounded-xl border border-border bg-card p-4 shadow-sm">
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
-          {/* Search */}
-          <div className="relative flex-1">
-            <Search className="absolute top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground start-3" />
-            <Input
-              placeholder={t.items.searchPlaceholder}
-              value={filters.search}
-              onChange={(e) =>
-                setFilters((prev) => ({ ...prev, search: e.target.value }))
-              }
-              className="ps-10 pe-9"
-            />
-            {filters.search && (
-              <button
-                type="button"
-                onClick={() => setFilters((prev) => ({ ...prev, search: "" }))}
-                className="absolute top-1/2 grid h-6 w-6 -translate-y-1/2 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground end-2"
-                aria-label={locale === "ar" ? "مسح البحث" : "Clear search"}
-              >
-                <X className="h-3.5 w-3.5" />
-              </button>
-            )}
-          </div>
-
-          {/* Category */}
-          <Select
-            value={filters.categoryId || "all"}
-            onValueChange={(value) =>
-              setFilters((prev) => ({
-                ...prev,
-                categoryId: value === "all" ? "" : value,
-              }))
+      {/* Top toolbar: search + sort + view toggle */}
+      <div className="flex flex-col gap-3 rounded-lg border border-border bg-card p-4 shadow-sm lg:flex-row lg:items-center">
+        {/* Search */}
+        <div className="relative flex-1">
+          <Search className="absolute top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground start-3" />
+          <Input
+            placeholder={t.items.searchPlaceholder}
+            value={filters.search}
+            onChange={(e) =>
+              setFilters((prev) => ({ ...prev, search: e.target.value }))
             }
-          >
-            <SelectTrigger className="lg:w-[200px]">
-              <SelectValue placeholder={t.items.allCategories} />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">{t.items.allCategories}</SelectItem>
-              {categories.map((category) => (
-                <SelectItem key={category.id} value={category.id}>
-                  {locale === "ar" ? category.nameAr || category.name : category.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-
-          {/* Sort */}
-          <Select
-            value={filters.sort}
-            onValueChange={(value: Filters["sort"]) =>
-              setFilters((prev) => ({ ...prev, sort: value }))
-            }
-          >
-            <SelectTrigger className="lg:w-[200px]">
-              <SlidersHorizontal className="h-4 w-4 text-muted-foreground" />
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="latest">{t.items.sortOptions.newest}</SelectItem>
-              <SelectItem value="price-asc">{t.items.sortOptions.priceAsc}</SelectItem>
-              <SelectItem value="price-desc">{t.items.sortOptions.priceDesc}</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
-
-        {/* Active filter chips */}
-        {hasActiveFilters && (
-          <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-border pt-3">
-            <span className="text-xs font-medium text-muted-foreground">
-              {locale === "ar" ? "عوامل التصفية:" : "Active:"}
-            </span>
-
-            {filters.search && (
-              <button
-                type="button"
-                onClick={() => setFilters((prev) => ({ ...prev, search: "" }))}
-                className="group inline-flex items-center gap-1.5 rounded-full bg-accent px-3 py-1 text-xs font-medium text-accent-foreground transition-colors hover:bg-accent/70"
-              >
-                <Search className="h-3 w-3" />
-                <span>
-                  {locale === "ar" ? "بحث: " : "Search: "}
-                  &ldquo;{filters.search}&rdquo;
-                </span>
-                <X className="h-3 w-3 opacity-70 group-hover:opacity-100" />
-              </button>
-            )}
-
-            {filters.categoryId && activeCategory && (
-              <button
-                type="button"
-                onClick={() => setFilters((prev) => ({ ...prev, categoryId: "" }))}
-                className="group inline-flex items-center gap-1.5 rounded-full bg-accent px-3 py-1 text-xs font-medium text-accent-foreground transition-colors hover:bg-accent/70"
-              >
-                <span>
-                  {locale === "ar"
-                    ? activeCategory.nameAr || activeCategory.name
-                    : activeCategory.name}
-                </span>
-                <X className="h-3 w-3 opacity-70 group-hover:opacity-100" />
-              </button>
-            )}
-
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => setFilters(DEFAULT_FILTERS)}
-              className="h-7 gap-1.5 px-2 text-muted-foreground"
+            className="ps-10 pe-9"
+          />
+          {filters.search && (
+            <button
+              type="button"
+              onClick={() => setFilters((prev) => ({ ...prev, search: "" }))}
+              className="absolute top-1/2 grid h-6 w-6 -translate-y-1/2 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground end-2"
+              aria-label={locale === "ar" ? "مسح البحث" : "Clear search"}
             >
               <X className="h-3.5 w-3.5" />
-              {t.items.clearFilters}
-            </Button>
-          </div>
-        )}
+            </button>
+          )}
+        </div>
+
+        {/* Mobile filter trigger */}
+        <Button
+          variant="outline"
+          className="gap-2 lg:hidden"
+          onClick={() => setMobileFiltersOpen((v) => !v)}
+        >
+          <Filter className="h-4 w-4" />
+          {t.items.filters}
+          {hasActiveFilters && (
+            <span className="grid h-5 min-w-5 place-items-center rounded-full bg-electric px-1 text-[11px] font-semibold text-electric-foreground">
+              {[filters.categoryId, inStockOnly, selectedBrand, priceDirty].filter(Boolean).length}
+            </span>
+          )}
+        </Button>
+
+        {/* Sort */}
+        <Select
+          value={filters.sort}
+          onValueChange={(value: Filters["sort"]) =>
+            setFilters((prev) => ({ ...prev, sort: value }))
+          }
+        >
+          <SelectTrigger className="lg:w-[210px]">
+            <SlidersHorizontal className="h-4 w-4 text-muted-foreground" />
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="latest">{t.items.sortOptions.newest}</SelectItem>
+            <SelectItem value="price-asc">{t.items.sortOptions.priceAsc}</SelectItem>
+            <SelectItem value="price-desc">{t.items.sortOptions.priceDesc}</SelectItem>
+          </SelectContent>
+        </Select>
+
+        {/* View toggle */}
+        <div className="hidden items-center gap-1 rounded-md border border-border bg-surface p-1 sm:flex">
+          <button
+            type="button"
+            onClick={() => setView("grid")}
+            aria-label={locale === "ar" ? "عرض شبكي" : "Grid view"}
+            aria-pressed={view === "grid"}
+            className={cn(
+              "grid h-8 w-8 place-items-center rounded transition-colors",
+              view === "grid"
+                ? "bg-card text-foreground shadow-xs"
+                : "text-muted-foreground hover:text-foreground"
+            )}
+          >
+            <LayoutGrid className="h-4 w-4" />
+          </button>
+          <button
+            type="button"
+            onClick={() => setView("list")}
+            aria-label={locale === "ar" ? "عرض قائمة" : "List view"}
+            aria-pressed={view === "list"}
+            className={cn(
+              "grid h-8 w-8 place-items-center rounded transition-colors",
+              view === "list"
+                ? "bg-card text-foreground shadow-xs"
+                : "text-muted-foreground hover:text-foreground"
+            )}
+          >
+            <Rows3 className="h-4 w-4" />
+          </button>
+        </div>
       </div>
 
-      {/* Results */}
-      {loading ? (
-        <div className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
-          {Array.from({ length: 8 }).map((_, idx) => (
-            <div
-              key={idx}
-              className="flex flex-col overflow-hidden rounded-xl border border-border bg-card shadow-sm"
+      {/* Active filter chips */}
+      {hasActiveFilters && (
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-xs font-medium text-muted-foreground">
+            {locale === "ar" ? "عوامل التصفية:" : "Active:"}
+          </span>
+
+          {filters.search && (
+            <button
+              type="button"
+              onClick={() => setFilters((prev) => ({ ...prev, search: "" }))}
+              className="group inline-flex items-center gap-1.5 rounded-full bg-accent px-3 py-1 text-xs font-medium text-accent-foreground transition-colors hover:bg-accent/70"
             >
-              <Skeleton className="aspect-[4/3] w-full rounded-none" />
-              <div className="space-y-3 p-5">
-                <Skeleton className="h-4 w-16 rounded-full" />
-                <Skeleton className="h-4 w-4/5" />
-                <Skeleton className="h-3 w-full" />
-                <div className="flex items-end justify-between border-t border-border pt-4">
-                  <Skeleton className="h-6 w-20" />
-                  <Skeleton className="h-10 w-16 rounded-lg" />
-                </div>
-              </div>
-            </div>
-          ))}
-        </div>
-      ) : error ? (
-        <div className="mt-6 flex flex-col items-center gap-4 rounded-xl border border-border bg-destructive-soft p-12 text-center">
-          <div className="grid h-14 w-14 place-items-center rounded-full bg-destructive/10">
-            <AlertCircle className="h-6 w-6 text-destructive" />
-          </div>
-          <div className="space-y-1">
-            <p className="font-semibold text-destructive">
-              {locale === "ar" ? "تعذر تحميل المنتجات" : "Couldn't load products"}
-            </p>
-            <p className="text-sm text-destructive/80">
-              {locale === "ar"
-                ? "حدث خطأ أثناء جلب المنتجات."
-                : "Something went wrong while fetching products."}
-            </p>
-          </div>
-          <Button variant="outline" size="sm" onClick={loadData}>
-            {locale === "ar" ? "إعادة المحاولة" : "Retry"}
+              <Search className="h-3 w-3" />
+              <span>
+                {locale === "ar" ? "بحث: " : "Search: "}
+                &ldquo;{filters.search}&rdquo;
+              </span>
+              <X className="h-3 w-3 opacity-70 group-hover:opacity-100" />
+            </button>
+          )}
+
+          {filters.categoryId && activeCategory && (
+            <button
+              type="button"
+              onClick={() => setFilters((prev) => ({ ...prev, categoryId: "" }))}
+              className="group inline-flex items-center gap-1.5 rounded-full bg-accent px-3 py-1 text-xs font-medium text-accent-foreground transition-colors hover:bg-accent/70"
+            >
+              <span>
+                {locale === "ar"
+                  ? activeCategory.nameAr || activeCategory.name
+                  : activeCategory.name}
+              </span>
+              <X className="h-3 w-3 opacity-70 group-hover:opacity-100" />
+            </button>
+          )}
+
+          {selectedBrand && (
+            <button
+              type="button"
+              onClick={() => setSelectedBrand("")}
+              className="group inline-flex items-center gap-1.5 rounded-full bg-accent px-3 py-1 text-xs font-medium text-accent-foreground transition-colors hover:bg-accent/70"
+            >
+              <span>{selectedBrand}</span>
+              <X className="h-3 w-3 opacity-70 group-hover:opacity-100" />
+            </button>
+          )}
+
+          {inStockOnly && (
+            <button
+              type="button"
+              onClick={() => setInStockOnly(false)}
+              className="group inline-flex items-center gap-1.5 rounded-full bg-accent px-3 py-1 text-xs font-medium text-accent-foreground transition-colors hover:bg-accent/70"
+            >
+              <span>{locale === "ar" ? "المتوفر فقط" : "In stock only"}</span>
+              <X className="h-3 w-3 opacity-70 group-hover:opacity-100" />
+            </button>
+          )}
+
+          {priceDirty && (
+            <button
+              type="button"
+              onClick={() => setPriceRange(null)}
+              className="group inline-flex items-center gap-1.5 rounded-full bg-accent px-3 py-1 text-xs font-medium text-accent-foreground transition-colors hover:bg-accent/70"
+            >
+              <span className="tabular-nums">
+                {formatCurrency(activePrice[0])} – {formatCurrency(activePrice[1])}
+              </span>
+              <X className="h-3 w-3 opacity-70 group-hover:opacity-100" />
+            </button>
+          )}
+
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={resetAll}
+            className="h-7 gap-1.5 px-2 text-muted-foreground"
+          >
+            <X className="h-3.5 w-3.5" />
+            {t.items.clearFilters}
           </Button>
         </div>
-      ) : (
-        <ProductGrid items={filteredItems} />
       )}
+
+      {/* Mobile filter sheet */}
+      {mobileFiltersOpen && (
+        <div className="rounded-lg border border-border bg-card p-5 shadow-sm lg:hidden">
+          {FilterRail}
+        </div>
+      )}
+
+      {/* Body: rail + results */}
+      <div className="flex flex-col gap-8 lg:flex-row">
+        {/* Desktop filter rail */}
+        <aside className="hidden w-64 shrink-0 lg:block">
+          <div className="sticky top-24 rounded-lg border border-border bg-card p-5 shadow-sm">
+            {FilterRail}
+          </div>
+        </aside>
+
+        {/* Results */}
+        <div className="min-w-0 flex-1">
+          {loading ? (
+            <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-2 2xl:grid-cols-3">
+              {Array.from({ length: 9 }).map((_, idx) => (
+                <div
+                  key={idx}
+                  className="flex flex-col overflow-hidden rounded-lg border border-border bg-card shadow-sm"
+                >
+                  <Skeleton className="aspect-[4/3] w-full rounded-none" />
+                  <div className="space-y-3 p-5">
+                    <Skeleton className="h-4 w-16 rounded-full" />
+                    <Skeleton className="h-4 w-4/5" />
+                    <Skeleton className="h-3 w-full" />
+                    <div className="flex items-end justify-between border-t border-border pt-4">
+                      <Skeleton className="h-6 w-20" />
+                      <Skeleton className="h-10 w-16 rounded-lg" />
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : error ? (
+            <ErrorState
+              title={locale === "ar" ? "تعذر تحميل المنتجات" : "Couldn't load products"}
+              description={
+                locale === "ar"
+                  ? "حدث خطأ أثناء جلب المنتجات."
+                  : "Something went wrong while fetching products."
+              }
+              onRetry={loadData}
+            />
+          ) : view === "list" ? (
+            <ProductList items={filteredItems} locale={locale} />
+          ) : (
+            <ProductGrid items={filteredItems} />
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ---------- Compact list view (presentation alternative to the grid) ---------- */
+function ProductList({ items, locale }: { items: Item[]; locale: string }) {
+  if (items.length === 0) {
+    // Reuse the grid's EmptyState by delegating.
+    return <ProductGrid items={items} />;
+  }
+  return (
+    <div className="space-y-3">
+      {items.map((item) => {
+        const name = locale === "ar" ? item.nameAr || item.name : item.name;
+        const image =
+          (Array.isArray(item.images) && item.images.length > 0
+            ? item.images[0]
+            : null) || "/placeholder-product.svg";
+        const inStock = item.stockAvailability?.isAvailable || false;
+        const categoryName =
+          locale === "ar"
+            ? item.category.nameAr || item.category.name
+            : item.category.name;
+        return (
+          <a
+            key={item.id}
+            href={`/items/${item.id}`}
+            className="group flex items-center gap-4 rounded-lg border border-border bg-card p-3 shadow-sm transition-all hover:border-border-strong hover:shadow-md"
+          >
+            <div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-md bg-surface sm:h-24 sm:w-24">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={image}
+                alt={name}
+                className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+              />
+            </div>
+            <div className="min-w-0 flex-1 space-y-1">
+              <Badge variant="outline" className="text-[11px] text-muted-foreground">
+                {categoryName}
+              </Badge>
+              <h3 className="line-clamp-1 text-sm font-semibold tracking-tight text-foreground transition-colors group-hover:text-primary sm:text-base">
+                {name}
+              </h3>
+              <Badge variant={inStock ? "success" : "destructive"} className="text-[11px]">
+                {inStock
+                  ? locale === "ar"
+                    ? "متوفر"
+                    : "In stock"
+                  : locale === "ar"
+                  ? "غير متوفر"
+                  : "Out of stock"}
+              </Badge>
+            </div>
+            <div className="shrink-0 text-end">
+              <span className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+                {locale === "ar" ? "السعر" : "Price"}
+              </span>
+              <p className="text-lg font-bold tracking-tight text-electric">
+                {formatCurrency(item.finalPrice || 0)}
+              </p>
+            </div>
+          </a>
+        );
+      })}
     </div>
   );
 }
@@ -310,12 +663,15 @@ export default function ItemsPage() {
       <Suspense
         fallback={
           <div className="space-y-6">
-            <Skeleton className="h-9 w-48" />
-            <Skeleton className="h-16 w-full rounded-xl" />
-            <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
-              {Array.from({ length: 8 }).map((_, i) => (
-                <Skeleton key={i} className="h-80 rounded-xl" />
-              ))}
+            <Skeleton className="h-10 w-48" />
+            <Skeleton className="h-16 w-full rounded-lg" />
+            <div className="flex flex-col gap-8 lg:flex-row">
+              <Skeleton className="hidden h-96 w-64 shrink-0 rounded-lg lg:block" />
+              <div className="grid flex-1 gap-5 sm:grid-cols-2 2xl:grid-cols-3">
+                {Array.from({ length: 6 }).map((_, i) => (
+                  <Skeleton key={i} className="h-80 rounded-lg" />
+                ))}
+              </div>
             </div>
           </div>
         }

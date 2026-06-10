@@ -3,9 +3,10 @@
 import { useEffect, useState } from "react";
 import { getHeroSection } from "@/lib/api";
 import Image from "next/image";
-import { motion } from "framer-motion";
+import { motion, type Variants } from "framer-motion";
 import { ArrowLeft, TrendingUp, Users, Zap, Award } from "lucide-react";
 import { useI18n } from "@/lib/i18n/context";
+import { Button } from "@/components/ui/button";
 
 interface HeroData {
   slogan: string;
@@ -16,17 +17,17 @@ interface HeroData {
   isActive?: boolean;
 }
 
-const containerVariants = {
+const containerVariants: Variants = {
   hidden: { opacity: 0 },
-  visible: { opacity: 1, transition: { staggerChildren: 0.1 } },
+  visible: { opacity: 1, transition: { staggerChildren: 0.09, delayChildren: 0.05 } },
 };
 
-const itemVariants = {
-  hidden: { opacity: 0, y: 20 },
+const itemVariants: Variants = {
+  hidden: { opacity: 0, y: 18 },
   visible: {
     opacity: 1,
     y: 0,
-    transition: { type: "spring", damping: 25, stiffness: 100 },
+    transition: { duration: 0.5, ease: [0.22, 1, 0.36, 1] },
   },
 };
 
@@ -67,25 +68,34 @@ export function HeroSection() {
   ];
 
   return (
-    <section className="relative min-h-screen flex items-center justify-center overflow-hidden bg-[#0a0b0f] pt-20">
-      {/* Enhanced background effects */}
-      <div className="absolute inset-0 z-0">
-        <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_-20%,rgba(77,166,255,0.08),transparent_70%)]" />
-        <div className="absolute inset-0 bg-[radial-gradient(circle_at_80%_80%,rgba(139,92,246,0.05),transparent_60%)]" />
-        <div className="absolute inset-0 bg-[linear-gradient(to_right,#ffffff02_1px,transparent_1px),linear-gradient(to_bottom,#ffffff02_1px,transparent_1px)] bg-[size:80px_80px]" />
+    <section className="relative flex min-h-screen items-center justify-center overflow-hidden bg-ink pt-20 text-ink-foreground">
+      {/* Blueprint motif + cinematic depth — tasteful, not neon */}
+      <div aria-hidden className="absolute inset-0 z-0">
+        <div className="blueprint-grid absolute inset-0 opacity-60" />
+        <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_-10%,hsl(var(--electric)/0.18),transparent_60%)]" />
+        <div className="absolute inset-0 bg-[radial-gradient(circle_at_85%_85%,hsl(var(--primary)/0.16),transparent_55%)]" />
       </div>
 
+      {/* Equipment imagery with gradient scrim toward the ink panel */}
       {displayHero.bannerImage && (
-        <div className="absolute inset-0 z-0">
+        <div aria-hidden className="absolute inset-0 z-0">
           <Image
             src={displayHero.bannerImage}
-            alt="Montra Lifts Banner"
+            alt=""
             fill
-            className="object-cover opacity-[0.15]" 
+            className="object-cover opacity-25"
             priority
           />
-          <div className="absolute inset-0 bg-gradient-to-b from-[#0a0b0f] via-[#0a0b0f]/80 to-[#0a0b0f]" />
+          <div className="absolute inset-0 bg-gradient-to-b from-ink/70 via-ink/85 to-ink" />
         </div>
+      )}
+
+      {/* Loading shimmer for the dynamic copy while branding resolves */}
+      {loading && !displayHero.bannerImage && (
+        <div
+          aria-hidden
+          className="absolute inset-0 z-0 bg-[radial-gradient(circle_at_50%_-10%,hsl(var(--electric)/0.10),transparent_60%)]"
+        />
       )}
 
       <div className="container-custom relative z-20 py-20">
@@ -93,70 +103,74 @@ export function HeroSection() {
           variants={containerVariants}
           initial="hidden"
           animate="visible"
-          className="max-w-6xl mx-auto text-center"
+          className="mx-auto max-w-5xl text-center"
         >
-          {/* Badge with glow */}
-          <motion.div variants={itemVariants} className="mb-6">
-            <span className="inline-flex items-center gap-2 py-2 px-5 rounded-full bg-primary/10 border border-primary/30 text-primary text-xs font-bold uppercase tracking-[0.2em] shadow-glow-sm">
-              <span className="flex h-2 w-2 rounded-full bg-primary animate-pulse shadow-glow-sm" />
+          {/* Eyebrow badge */}
+          <motion.div variants={itemVariants} className="mb-7 flex justify-center">
+            <span className="inline-flex items-center gap-2 rounded-full border border-electric/30 bg-electric/10 px-4 py-2 text-xs font-semibold uppercase tracking-[0.18em] text-electric backdrop-blur-sm">
+              <span className="flex size-2 rounded-full bg-electric shadow-electric" />
               {t.hero.badge}
             </span>
           </motion.div>
 
-          {/* Main title with gradient */}
-          <motion.div variants={itemVariants}>
-            <h1 className="text-5xl md:text-7xl lg:text-8xl font-black text-white mb-8 leading-[1.05] tracking-tighter font-arabic">
-              <span className="inline-block gradient-text">
-                {displayHero.slogan}
-              </span>
-            </h1>
-          </motion.div>
+          {/* Value proposition */}
+          <motion.h1
+            variants={itemVariants}
+            className="mb-8 text-balance text-4xl font-bold leading-[1.08] tracking-tight text-ink-foreground md:text-5xl lg:text-6xl"
+          >
+            {displayHero.slogan}
+          </motion.h1>
 
           <motion.p
             variants={itemVariants}
-            className="text-lg md:text-xl text-slate-400 mb-12 max-w-3xl mx-auto leading-relaxed font-arabic"
+            className="mx-auto mb-10 max-w-3xl text-lg leading-relaxed text-ink-foreground/75 md:text-xl"
           >
             {displayHero.description}
           </motion.p>
 
-          {/* Enhanced CTA buttons */}
+          {/* Dual CTA — Explore the Marketplace / Talk to sales */}
           <motion.div
             variants={itemVariants}
-            className="flex flex-col sm:flex-row items-center justify-center gap-4 mb-24"
+            className="mb-20 flex flex-col items-center justify-center gap-4 sm:flex-row"
           >
-            <a
-              href={displayHero.ctaUrl}
-              className="group w-full sm:w-auto px-10 py-4 bg-primary text-white rounded-xl font-bold shadow-glow-md flex items-center justify-center gap-3 transition-all hover:shadow-glow-lg hover:scale-105 active:scale-100 font-arabic"
+            <Button
+              asChild
+              variant="electric"
+              size="xl"
+              className="group w-full sm:w-auto"
             >
-              {displayHero.ctaText}
-              <ArrowLeft className="w-5 h-5 group-hover:-translate-x-1 transition-transform" />
-            </a>
-            <a
-              href="#services"
-              className="w-full sm:w-auto px-10 py-4 bg-white/5 text-white border border-white/20 rounded-xl font-bold hover:bg-white/10 hover:border-primary/40 transition-all backdrop-blur-sm font-arabic"
+              <a href={displayHero.ctaUrl}>
+                {displayHero.ctaText}
+                <ArrowLeft className="size-5 transition-transform group-hover:-translate-x-1 rtl:rotate-180 rtl:group-hover:translate-x-1" />
+              </a>
+            </Button>
+            <Button
+              asChild
+              size="xl"
+              className="w-full border border-ink-foreground/20 bg-ink-foreground/5 text-ink-foreground backdrop-blur-sm hover:bg-ink-foreground/10 hover:border-ink-foreground/30 sm:w-auto"
             >
-              {t.hero.ctaSecondary}
-            </a>
+              <a href="#services">{t.hero.ctaSecondary}</a>
+            </Button>
           </motion.div>
 
-          {/* Enhanced stats cards */}
+          {/* Trust band — glass stat tiles over the ink panel */}
           <motion.div
             variants={containerVariants}
-            className="grid grid-cols-2 lg:grid-cols-4 gap-4 md:gap-6"
+            className="grid grid-cols-2 gap-4 md:gap-5 lg:grid-cols-4"
           >
             {stats.map((stat, index) => (
               <motion.div
                 key={index}
                 variants={itemVariants}
-                className="relative p-6 rounded-2xl bg-white/[0.03] border border-white/10 backdrop-blur-md flex flex-col items-center text-center group hover:border-primary/50 hover:bg-white/[0.05] transition-all duration-300 hover:shadow-glow-sm"
+                className="group flex flex-col items-center rounded-lg border border-ink-foreground/10 bg-ink-foreground/[0.04] p-6 text-center backdrop-blur-md transition-all duration-300 hover:border-electric/40 hover:bg-ink-foreground/[0.07]"
               >
-                <div className="mb-4 p-3 rounded-xl bg-primary/10 text-primary border border-primary/30 transition-all duration-300 group-hover:scale-110 group-hover:shadow-glow-sm">
-                  <stat.icon className="w-6 h-6" />
+                <div className="mb-4 flex size-12 items-center justify-center rounded-md border border-electric/25 bg-electric/10 text-electric transition-transform duration-300 group-hover:scale-110">
+                  <stat.icon className="size-6" />
                 </div>
-                <div className="text-3xl md:text-4xl font-black text-white mb-1 tracking-tight">
+                <div className="mb-1 text-3xl font-bold tracking-tight text-ink-foreground md:text-4xl">
                   {stat.value}
                 </div>
-                <div className="text-xs text-slate-400 font-bold uppercase tracking-widest font-arabic leading-tight">
+                <div className="text-xs font-semibold uppercase leading-tight tracking-wider text-ink-foreground/60">
                   {stat.label}
                 </div>
               </motion.div>

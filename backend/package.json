@@ -24,7 +24,8 @@
     "prisma:migrate:reset": "prisma migrate reset",
     "prisma:studio": "prisma studio",
     "prisma:seed": "npx ts-node prisma/seed.ts",
-    "prisma:seed:clean": "npx ts-node prisma/seed-clean.ts"
+    "prisma:seed:clean": "npx ts-node prisma/seed-clean.ts",
+    "prisma:seed:cabin": "npx ts-node prisma/seed-cabin.ts"
   },
   "dependencies": {
     "@nestjs/common": "^10.3.0",

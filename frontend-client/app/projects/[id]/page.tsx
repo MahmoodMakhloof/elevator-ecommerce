@@ -16,6 +16,7 @@ import { BOMTable } from "@/components/projects/BOMTable";
 import { OfferList } from "@/components/projects/OfferList";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
+import { ErrorState } from "@/components/ui/error-state";
 import { useToast } from "@/hooks/use-toast";
 import {
   CheckCircle2,
@@ -68,7 +69,7 @@ export default function ProjectDetailsPage() {
   const params = useParams();
   const id = params?.id as string;
   const { toast } = useToast();
-  const { t, locale } = useLanguage();
+  const { t } = useLanguage();
   const router = useRouter();
 
   const [project, setProject] = useState<ProjectWithRelations | null>(null);
@@ -244,11 +245,30 @@ export default function ProjectDetailsPage() {
 
   if (loading) {
     return (
-      <div className="container mx-auto max-w-7xl px-4 py-12">
-        <div className="space-y-6">
-          <Skeleton className="h-44 rounded-xl" />
-          <Skeleton className="h-12 w-64 rounded-lg" />
-          <Skeleton className="h-56 rounded-xl" />
+      <div className="container mx-auto max-w-7xl px-4 py-12 lg:py-16">
+        <div className="space-y-10">
+          <div className="flex justify-end">
+            <Skeleton className="h-10 w-28 rounded-md" />
+          </div>
+          <Card className="overflow-hidden">
+            <CardContent className="space-y-6 p-6 sm:p-8">
+              <div className="flex flex-col gap-8 lg:flex-row lg:justify-between">
+                <div className="flex-1 space-y-4">
+                  <Skeleton className="h-8 w-2/3 rounded-lg" />
+                  <Skeleton className="h-4 w-full rounded" />
+                  <Skeleton className="h-4 w-4/5 rounded" />
+                  <div className="flex flex-wrap gap-6 pt-2">
+                    {Array.from({ length: 3 }).map((_, i) => (
+                      <Skeleton key={i} className="h-12 w-28 rounded-lg" />
+                    ))}
+                  </div>
+                </div>
+                <Skeleton className="h-52 w-full rounded-md lg:w-96" />
+              </div>
+            </CardContent>
+          </Card>
+          <Skeleton className="h-10 w-64 rounded-lg" />
+          <Skeleton className="h-64 rounded-md" />
         </div>
       </div>
     );
@@ -257,20 +277,14 @@ export default function ProjectDetailsPage() {
   if (error || !project) {
     return (
       <div className="container mx-auto max-w-3xl px-4 py-16">
-        <div className="rounded-xl border border-border bg-destructive-soft p-10 text-center">
-          <AlertCircle className="mx-auto size-8 text-destructive" />
-          <h2 className="mt-4 text-lg font-semibold">{t.common.error}</h2>
-          <p className="mx-auto mt-1 max-w-sm text-sm text-muted-foreground">
-            {t.projectDetails.errors.loadFailed}
-          </p>
-          <div className="mt-6 flex justify-center gap-3">
-            <Button variant="outline" onClick={loadProject}>
-              {locale === "ar" ? "إعادة المحاولة" : "Try again"}
-            </Button>
-            <Button onClick={() => router.push("/projects")}>
-              {t.projects.myProjects}
-            </Button>
-          </div>
+        <ErrorState
+          description={t.projectDetails.errors.loadFailed}
+          onRetry={loadProject}
+        />
+        <div className="mt-6 flex justify-center">
+          <Button variant="outline" onClick={() => router.push("/projects")}>
+            {t.projects.myProjects}
+          </Button>
         </div>
       </div>
     );
@@ -310,8 +324,8 @@ export default function ProjectDetailsPage() {
   return (
     <div className="container mx-auto max-w-7xl px-4 py-12 lg:py-16">
       {/* Print Button */}
-      <div className="mb-4 flex justify-end">
-        <Button onClick={handlePrint} variant="outline">
+      <div className="mb-6 flex justify-end">
+        <Button onClick={handlePrint} variant="outline" size="sm">
           <Printer className="size-4" />
           {t.common.print}
         </Button>
@@ -329,28 +343,37 @@ export default function ProjectDetailsPage() {
       </div>
 
       <div className="space-y-10">
-        {/* Project summary header */}
-        <section className="rounded-xl border border-border bg-card p-6 shadow-sm sm:p-8">
-          <div className="flex flex-col gap-8 lg:flex-row lg:items-start lg:justify-between">
+        {/* Project summary header — premium ink overview */}
+        <section className="relative overflow-hidden rounded-lg bg-ink p-6 text-ink-foreground shadow-lg sm:p-8">
+          <div className="blueprint-grid pointer-events-none absolute inset-0 opacity-60" />
+          <div className="relative flex flex-col gap-8 lg:flex-row lg:items-start lg:justify-between">
             <div className="flex-1 space-y-5">
               <div className="flex flex-wrap items-center gap-3">
-                <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
+                <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
                   {project.name}
                 </h1>
-                <Badge variant="outline">{project.status.toLowerCase()}</Badge>
+                <Badge
+                  variant="outline"
+                  className="border-ink-foreground/25 bg-ink-foreground/10 text-ink-foreground"
+                >
+                  {project.status.toLowerCase()}
+                </Badge>
               </div>
-              <p className="max-w-3xl leading-relaxed text-muted-foreground">
+              <p className="max-w-3xl leading-relaxed text-ink-foreground/70">
                 {project.description || t.projectDetails.noDescription}
               </p>
-              <div className="flex flex-wrap gap-6">
+              <div className="flex flex-wrap gap-3">
                 {headerStats.map(({ icon: Icon, value, label }) => (
-                  <div key={label} className="flex items-center gap-3">
-                    <div className="flex size-10 items-center justify-center rounded-lg bg-accent">
-                      <Icon className="size-5 text-primary" />
+                  <div
+                    key={label}
+                    className="flex items-center gap-3 rounded-lg border border-ink-foreground/10 bg-ink-foreground/5 px-4 py-3"
+                  >
+                    <div className="flex size-10 items-center justify-center rounded-lg bg-electric/15 text-electric">
+                      <Icon className="size-5" />
                     </div>
                     <div>
-                      <p className="text-xs text-muted-foreground">{label}</p>
-                      <p className="font-semibold">{value}</p>
+                      <p className="text-xs text-ink-foreground/65">{label}</p>
+                      <p className="text-lg font-bold tabular-nums">{value}</p>
                     </div>
                   </div>
                 ))}
@@ -358,28 +381,28 @@ export default function ProjectDetailsPage() {
             </div>
 
             {spec && (
-              <Card className="w-full bg-surface lg:w-96">
-                <CardContent className="space-y-4 p-6">
-                  <div className="flex items-center gap-2 border-b border-border pb-3">
-                    <div className="flex size-8 items-center justify-center rounded-lg bg-accent">
-                      <Package className="size-4 text-primary" />
+              <div className="w-full rounded-md border border-ink-foreground/10 bg-ink-foreground/5 p-6 lg:w-96">
+                <div className="flex items-center gap-2 border-b border-ink-foreground/15 pb-3">
+                  <div className="flex size-8 items-center justify-center rounded-lg bg-electric/15 text-electric">
+                    <Package className="size-4" />
+                  </div>
+                  <p className="text-sm font-semibold">
+                    {t.projectDetails.specification}
+                  </p>
+                </div>
+                <div className="mt-4 grid grid-cols-2 gap-4">
+                  {specRows.map((row) => (
+                    <div key={row.label} className="space-y-1">
+                      <p className="text-xs text-ink-foreground/65">
+                        {row.label}
+                      </p>
+                      <p className="text-sm font-semibold capitalize">
+                        {row.value}
+                      </p>
                     </div>
-                    <p className="text-sm font-semibold">
-                      {t.projectDetails.specification}
-                    </p>
-                  </div>
-                  <div className="grid grid-cols-2 gap-4">
-                    {specRows.map((row) => (
-                      <div key={row.label} className="space-y-1">
-                        <p className="text-xs text-muted-foreground">{row.label}</p>
-                        <p className="text-sm font-semibold capitalize">
-                          {row.value}
-                        </p>
-                      </div>
-                    ))}
-                  </div>
-                </CardContent>
-              </Card>
+                  ))}
+                </div>
+              </div>
             )}
           </div>
         </section>
@@ -438,6 +461,7 @@ export default function ProjectDetailsPage() {
                   </div>
                   {project.projectOrder && (
                     <Button
+                      variant="electric"
                       size="lg"
                       onClick={() => router.push(`/project-orders/${project.id}`)}
                     >
@@ -481,11 +505,11 @@ export default function ProjectDetailsPage() {
                 </div>
 
                 {/* Order Summary */}
-                <div className="rounded-xl border border-border bg-surface p-6">
+                <div className="rounded-md border border-electric/20 bg-electric/5 p-6">
                   <p className="text-xs uppercase tracking-wide text-muted-foreground">
                     {t.projectDetails.projectOrder.totalAmount}
                   </p>
-                  <p className="mt-2 text-3xl font-semibold tracking-tight text-primary">
+                  <p className="mt-2 text-3xl font-bold tracking-tight tabular-nums text-primary">
                     {project.projectOrder.total.toFixed(2)}
                   </p>
                   <p className="mt-1 text-sm text-muted-foreground">
@@ -522,20 +546,20 @@ export default function ProjectDetailsPage() {
                             {project.projectOrder.items.map((item) => (
                               <tr
                                 key={item.id}
-                                className="transition-colors hover:bg-surface"
+                                className="transition-colors odd:bg-surface/40 hover:bg-accent/40"
                               >
                                 <td className="px-6 py-4">
                                   {item.item?.name ||
                                     t.projectDetails.projectOrder.item}
                                 </td>
-                                <td className="px-6 py-4 text-end">
+                                <td className="px-6 py-4 text-end tabular-nums">
                                   {item.quantity}
                                 </td>
-                                <td className="px-6 py-4 text-end">
+                                <td className="px-6 py-4 text-end tabular-nums">
                                   {item.unitPrice.toFixed(2)}{" "}
                                   {project.projectOrder?.currency}
                                 </td>
-                                <td className="px-6 py-4 text-end font-semibold">
+                                <td className="px-6 py-4 text-end font-semibold tabular-nums">
                                   {item.totalPrice.toFixed(2)}{" "}
                                   {project.projectOrder?.currency}
                                 </td>
@@ -620,7 +644,7 @@ export default function ProjectDetailsPage() {
             project.bomItems &&
             project.bomItems.length > 0 &&
             !hasAcceptedOffer && (
-              <div className="rounded-xl border border-warning/30 bg-warning-soft p-4 text-sm text-warning">
+              <div className="rounded-md border border-warning/30 bg-warning-soft p-4 text-sm text-warning">
                 <p className="flex items-start gap-3">
                   <AlertCircle className="mt-0.5 size-5 shrink-0" />
                   <span className="leading-relaxed">
@@ -631,7 +655,7 @@ export default function ProjectDetailsPage() {
             )}
 
           {project.bomConfirmedAt && !hasAcceptedOffer && (
-            <div className="rounded-xl border border-success/30 bg-success-soft p-5">
+            <div className="rounded-md border border-success/30 bg-success-soft p-5">
               <div className="flex items-center gap-3 text-success">
                 <CheckCircle2 className="size-5 shrink-0" />
                 <span className="font-semibold">
@@ -648,7 +672,7 @@ export default function ProjectDetailsPage() {
           )}
 
           {hasAcceptedOffer && (
-            <div className="rounded-xl border border-destructive/30 bg-destructive-soft p-5">
+            <div className="rounded-md border border-destructive/30 bg-destructive-soft p-5">
               <div className="flex items-center gap-3 text-destructive">
                 <XCircle className="size-5 shrink-0" />
                 <span className="font-semibold">

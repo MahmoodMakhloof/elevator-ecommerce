@@ -5,6 +5,14 @@ import type {
   SupplierOffer,
   CreateProjectPayload,
 } from "@/lib/types";
+import type {
+  CabinManufacturer,
+  CabinCatalog,
+  CabinDesignInput,
+  CabinQuote,
+  CabinDesign,
+  CabinOrder,
+} from "@/lib/cabin/types";
 import https from "https";
 
 // Use server-side API_URL for SSR, fallback to client-side NEXT_PUBLIC_API_URL
@@ -54,7 +62,11 @@ class ApiClient {
           // Unauthorized - clear token and redirect to login
           if (typeof window !== "undefined") {
             localStorage.removeItem("token");
-            window.location.href = "/login";
+            // This app runs under a basePath (see `basePath` in next.config.ts).
+            // Raw window.location bypasses Next's automatic basePath handling
+            // (unlike <Link>/router.push), so prefix it manually — otherwise the
+            // redirect escapes to the host root (e.g. the landing app on :3001).
+            window.location.href = "/marketplace/login";
           }
         }
         return Promise.reject(error);
@@ -474,6 +486,65 @@ class ApiClient {
   async getOrderReviews(orderId: string) {
     const response = await this.client.get(`/reviews/order/${orderId}`);
     return response.data;
+  }
+
+  // ─────────────────────── Design Your Cabin ───────────────────────
+  async getCabinManufacturers(): Promise<CabinManufacturer[]> {
+    const res = await this.client.get("/cabin/manufacturers");
+    return res.data;
+  }
+
+  async getCabinManufacturer(id: string): Promise<CabinManufacturer> {
+    const res = await this.client.get(`/cabin/manufacturers/${id}`);
+    return res.data;
+  }
+
+  async getCabinCatalog(manufacturerId: string): Promise<CabinCatalog> {
+    const res = await this.client.get(`/cabin/manufacturers/${manufacturerId}/catalog`);
+    return res.data;
+  }
+
+  async quoteCabin(manufacturerId: string, design: CabinDesignInput): Promise<CabinQuote> {
+    const res = await this.client.post(`/cabin/manufacturers/${manufacturerId}/quote`, design);
+    return res.data;
+  }
+
+  async createCabinDesign(payload: CabinDesignInput & { manufacturerId: string }): Promise<CabinDesign> {
+    const res = await this.client.post("/cabin/designs", payload);
+    return res.data;
+  }
+
+  async listCabinDesigns(): Promise<CabinDesign[]> {
+    const res = await this.client.get("/cabin/designs");
+    return res.data;
+  }
+
+  async getCabinDesign(id: string): Promise<CabinDesign> {
+    const res = await this.client.get(`/cabin/designs/${id}`);
+    return res.data;
+  }
+
+  async updateCabinDesign(id: string, payload: Partial<CabinDesignInput>): Promise<CabinDesign> {
+    const res = await this.client.patch(`/cabin/designs/${id}`, payload);
+    return res.data;
+  }
+
+  async submitCabinDesign(
+    id: string,
+    payload: { notes?: string; shippingAddress?: any; billingAddress?: any } = {},
+  ): Promise<CabinOrder> {
+    const res = await this.client.post(`/cabin/designs/${id}/submit`, payload);
+    return res.data;
+  }
+
+  async getCabinOrders(): Promise<CabinOrder[]> {
+    const res = await this.client.get("/cabin/orders");
+    return res.data;
+  }
+
+  async getCabinOrder(id: string): Promise<CabinOrder> {
+    const res = await this.client.get(`/cabin/orders/${id}`);
+    return res.data;
   }
 }
 

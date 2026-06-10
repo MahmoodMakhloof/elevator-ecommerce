@@ -24,43 +24,17 @@ export const metadata: Metadata = {
 
 export default async function LandingPage() {
   return (
-    // 🚀 التعديل: تغيير الخلفية الأساسية من "bg-white" إلى "bg-darker-bg"
-    // يجب أن تكون هذه الخلفية هي نفسها أو قريبة جداً من خلفية الـ Hero والـ Header.
-    <main className="min-h-screen bg-darker-bg">
-      {/* ملاحظة: إذا كان الـ Header ليس جزءاً من الـ Layout الرئيسي، يجب وضعه هنا.
-        <Header /> 
-      */}
-
-      {/* الـ HeroSection ستكون أول قسم وتستخدم خلفيتها الداكنة وتأثيراتها اللامعة 
-      */}
+    // Token-driven canvas — sections manage their own surface tone (light + dark).
+    <main className="min-h-screen bg-background text-foreground">
+      {/* Hero is the cinematic ink panel; each subsequent section alternates
+          background / surface tones internally for engineered visual rhythm. */}
       <HeroSection />
-
-      {/* باقي الأقسام: 
-        للحفاظ على جمالية الـ UI/UX، يجب أن تستخدم هذه الأقسام:
-        - إما "bg-darker-bg" (مطابقة لـ Hero).
-        - أو "bg-secondary-dark" (درجة أغمق قليلاً أو أفتح قليلاً من الداكن) لتحقيق التباين بين الأقسام.
-      */}
-      
       <ServicesSection />
-      
-      {/* مثال على التناوب في الخلفية لعمق بصري */}
-      <div id="lift-types" className="bg-dark-accent">
-        <LiftTypesSection />
-      </div>
-
+      <LiftTypesSection />
       <PortfolioSection />
       <BlogSection />
-      
-      {/* مثال آخر على التناوب */}
-      <div id="testimonials" className="bg-dark-accent">
-        <TestimonialsSection />
-      </div>
-      
+      <TestimonialsSection />
       <CTASection />
-
-      {/* ملاحظة: إذا كان الـ Footer ليس جزءاً من الـ Layout الرئيسي، يجب وضعه هنا.
-        <Footer /> 
-      */}
     </main>
   );
 }

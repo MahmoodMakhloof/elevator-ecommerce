@@ -7,8 +7,7 @@ import { motion } from "framer-motion";
 import { apiClient } from "@/lib/api/client";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge, type BadgeProps } from "@/components/ui/badge";
-import { formatCurrency, formatDate } from "@/lib/utils";
-import { Button } from "@/components/ui/button";
+import { formatCurrency, formatDate, cn } from "@/lib/utils";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PageContainer } from "@/components/layout/PageContainer";
 import { useI18n } from "@/lib/i18n";
@@ -18,9 +17,13 @@ import {
   CheckCircle2,
   XCircle,
   Clock,
-  MapPin,
+  Hash,
   Boxes,
   RotateCcw,
+  Repeat,
+  FileText,
+  StickyNote,
+  Truck,
 } from "lucide-react";
 
 type StatusVariant = NonNullable<BadgeProps["variant"]>;
@@ -102,12 +105,17 @@ export default function ReturnDetailsPage() {
     return (
       <PageContainer>
         <div className="space-y-6">
-          <Skeleton className="h-8 w-56" />
-          <div className="grid gap-6 md:grid-cols-2">
-            <Skeleton className="h-56 rounded-xl" />
-            <Skeleton className="h-56 rounded-xl" />
+          <Skeleton className="h-4 w-40" />
+          <div className="flex flex-wrap items-center gap-3">
+            <Skeleton className="h-9 w-56" />
+            <Skeleton className="h-6 w-24 rounded-full" />
           </div>
-          <Skeleton className="h-40 rounded-xl" />
+          <Skeleton className="h-28 rounded-md" />
+          <div className="grid gap-6 md:grid-cols-2">
+            <Skeleton className="h-44 rounded-md" />
+            <Skeleton className="h-44 rounded-md" />
+          </div>
+          <Skeleton className="h-40 rounded-md" />
         </div>
       </PageContainer>
     );
@@ -119,21 +127,67 @@ export default function ReturnDetailsPage() {
   const meta = statusMeta(displayStatus);
   const StatusIcon = meta.icon;
   const isSplit = returnRequest.splitCount && returnRequest.splitCount > 1;
+  const isExchange = returnRequest.returnType === "EXCHANGE";
+  const isRejected = ["REJECTED", "CANCELLED", "PARTIALLY_REJECTED"].includes(
+    String(displayStatus).toUpperCase()
+  );
 
-  const timeline = [
+  // State model: requested -> reviewed -> completed (or rejected branch)
+  const upperStatus = String(displayStatus).toUpperCase();
+  const reviewed =
+    !!returnRequest.reviewedAt ||
+    [
+      "APPROVED",
+      "REJECTED",
+      "PROCESSING",
+      "COMPLETED",
+      "PARTIALLY_APPROVED",
+      "PARTIALLY_REJECTED",
+      "PARTIALLY_COMPLETED",
+    ].includes(upperStatus);
+  const completed =
+    !!returnRequest.completedAt ||
+    ["COMPLETED", "PARTIALLY_COMPLETED"].includes(upperStatus);
+
+  const steps = [
     {
-      label: locale === "ar" ? "تاريخ الطلب" : "Requested",
+      key: "requested",
+      label: locale === "ar" ? "تم الطلب" : "Requested",
       date: returnRequest.requestedAt,
+      done: true,
+      current: !reviewed,
+      icon: RotateCcw,
     },
     {
-      label: locale === "ar" ? "تاريخ المراجعة" : "Reviewed",
+      key: "reviewed",
+      label: isRejected
+        ? locale === "ar"
+          ? "تمت المراجعة"
+          : "Reviewed"
+        : locale === "ar"
+          ? "تمت الموافقة"
+          : "Approved",
       date: returnRequest.reviewedAt,
+      done: reviewed,
+      current: reviewed && !completed,
+      icon: isRejected ? XCircle : CheckCircle2,
+      rejected: isRejected && reviewed,
     },
     {
-      label: locale === "ar" ? "تاريخ الإكمال" : "Completed",
+      key: "completed",
+      label: isExchange
+        ? locale === "ar"
+          ? "تم الاستبدال"
+          : "Exchanged"
+        : locale === "ar"
+          ? "تم رد المبلغ"
+          : "Refunded",
       date: returnRequest.completedAt,
+      done: completed,
+      current: completed,
+      icon: isExchange ? Repeat : CheckCircle2,
     },
-  ].filter((s) => s.date);
+  ];
 
   return (
     <PageContainer>
@@ -149,133 +203,219 @@ export default function ReturnDetailsPage() {
             href="/returns"
             className="inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
           >
-            <ChevronRight className="size-4 ltr:rotate-180 rtl:rotate-0" />
+            <ChevronRight className="size-4 rtl:rotate-180" />
             {locale === "ar" ? "العودة للمرتجعات" : "Back to returns"}
           </Link>
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-2xl font-semibold tracking-tight md:text-3xl">
-                {locale === "ar" ? "مرتجع" : "Return"} #{returnRequest.returnNumber}
-              </h1>
-              <Badge variant={meta.variant}>
-                <StatusIcon className="size-3" />
-                {statusLabel(displayStatus, locale)}
-              </Badge>
-              {isSplit && (
-                <Badge variant="outline" className="text-xs">
-                  {returnRequest.splitCount}{" "}
-                  {locale === "ar" ? "طلب فرعي" : "sub-requests"}
+            <div className="flex flex-wrap items-center gap-3">
+              <div className="flex size-11 shrink-0 items-center justify-center rounded-md bg-accent text-accent-foreground">
+                {isExchange ? (
+                  <Repeat className="size-5" />
+                ) : (
+                  <RotateCcw className="size-5" />
+                )}
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <h1 className="text-2xl font-semibold tracking-tight md:text-3xl">
+                  {locale === "ar" ? "مرتجع" : "Return"} #{returnRequest.returnNumber}
+                </h1>
+                <Badge variant={meta.variant}>
+                  <StatusIcon className="size-3" />
+                  {statusLabel(displayStatus, locale)}
                 </Badge>
-              )}
+                {isSplit && (
+                  <Badge variant="secondary" className="text-xs">
+                    <Boxes className="size-3" />
+                    {returnRequest.splitCount}{" "}
+                    {locale === "ar" ? "طلب فرعي" : "sub-requests"}
+                  </Badge>
+                )}
+              </div>
             </div>
           </div>
         </div>
 
-        {/* Info cards */}
-        <div className="grid gap-6 md:grid-cols-2">
-          {/* Status & timeline */}
-          <Card>
-            <CardHeader className="flex flex-row items-center gap-2 space-y-0">
-              <StatusIcon className="size-5 text-muted-foreground" />
-              <CardTitle>{locale === "ar" ? "حالة المرتجع" : "Return status"}</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              {timeline.length > 0 ? (
-                <ol className="relative space-y-4">
-                  {timeline.map((step, idx) => (
-                    <li key={step.label} className="flex items-start gap-3">
-                      <div className="flex flex-col items-center">
-                        <span className="flex size-6 items-center justify-center rounded-full bg-primary text-primary-foreground">
-                          <CheckCircle2 className="size-3.5" />
-                        </span>
-                        {idx < timeline.length - 1 && (
-                          <span className="mt-1 h-6 w-px bg-border" />
+        {/* State timeline */}
+        <Card>
+          <CardHeader className="flex flex-row items-center gap-2 space-y-0 pb-4">
+            <Clock className="size-5 text-muted-foreground" />
+            <CardTitle>{locale === "ar" ? "حالة المرتجع" : "Return progress"}</CardTitle>
+          </CardHeader>
+          <CardContent>
+            {/* Horizontal tracker (sm+), vertical on mobile */}
+            <ol className="flex flex-col gap-0 sm:flex-row sm:items-start sm:gap-0">
+              {steps.map((step, idx) => {
+                const StepIcon = step.icon;
+                const isLast = idx === steps.length - 1;
+                const tone = step.rejected
+                  ? "destructive"
+                  : step.current
+                    ? "primary"
+                    : step.done
+                      ? "success"
+                      : "muted";
+                return (
+                  <li
+                    key={step.key}
+                    className="relative flex gap-3 sm:flex-1 sm:flex-col sm:gap-0"
+                  >
+                    {/* node + connectors */}
+                    <div className="flex flex-col items-center sm:w-full sm:flex-row">
+                      {/* leading connector (horizontal) */}
+                      <span
+                        className={cn(
+                          "hidden h-0.5 flex-1 sm:block",
+                          idx === 0
+                            ? "bg-transparent"
+                            : step.done
+                              ? "bg-success"
+                              : "bg-border"
                         )}
-                      </div>
-                      <div className="-mt-0.5">
-                        <p className="text-sm font-medium">{step.label}</p>
-                        <p className="text-xs text-muted-foreground">
-                          {formatDate(step.date)}
-                        </p>
-                      </div>
-                    </li>
-                  ))}
-                </ol>
-              ) : (
-                <p className="text-sm text-muted-foreground">
-                  {locale === "ar" ? "لا توجد تحديثات بعد" : "No updates yet"}
-                </p>
-              )}
-            </CardContent>
-          </Card>
+                      />
+                      <span
+                        className={cn(
+                          "z-10 flex size-9 shrink-0 items-center justify-center rounded-full border-2 transition-colors",
+                          tone === "destructive" &&
+                            "border-destructive bg-destructive-soft text-destructive",
+                          tone === "primary" &&
+                            "border-primary bg-primary text-primary-foreground",
+                          tone === "success" &&
+                            "border-success bg-success-soft text-success",
+                          tone === "muted" &&
+                            "border-border bg-muted text-muted-foreground"
+                        )}
+                      >
+                        <StepIcon className="size-4" />
+                      </span>
+                      {/* trailing connector (horizontal) */}
+                      <span
+                        className={cn(
+                          "hidden h-0.5 flex-1 sm:block",
+                          isLast
+                            ? "bg-transparent"
+                            : steps[idx + 1]?.done
+                              ? "bg-success"
+                              : "bg-border"
+                        )}
+                      />
+                      {/* vertical connector (mobile) */}
+                      {!isLast && (
+                        <span
+                          className={cn(
+                            "mt-1 w-0.5 flex-1 sm:hidden",
+                            steps[idx + 1]?.done ? "bg-success" : "bg-border"
+                          )}
+                          style={{ minHeight: "1.75rem" }}
+                        />
+                      )}
+                    </div>
+                    {/* labels */}
+                    <div className="pb-6 sm:pb-0 sm:pt-3 sm:text-center">
+                      <p
+                        className={cn(
+                          "text-sm font-semibold",
+                          step.done ? "text-foreground" : "text-muted-foreground"
+                        )}
+                      >
+                        {step.label}
+                      </p>
+                      <p className="mt-0.5 text-xs text-muted-foreground">
+                        {step.date
+                          ? formatDate(step.date)
+                          : locale === "ar"
+                            ? "قيد الانتظار"
+                            : "Pending"}
+                      </p>
+                    </div>
+                  </li>
+                );
+              })}
+            </ol>
+          </CardContent>
+        </Card>
 
-          {/* Order info */}
-          <Card>
-            <CardHeader className="flex flex-row items-center gap-2 space-y-0">
-              <MapPin className="size-5 text-muted-foreground" />
-              <CardTitle>{locale === "ar" ? "معلومات الطلب" : "Order details"}</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-3 text-sm">
-              <div className="flex justify-between">
-                <span className="text-muted-foreground">
+        {/* Order info */}
+        <Card>
+          <CardHeader className="flex flex-row items-center gap-2 space-y-0">
+            <Hash className="size-5 text-muted-foreground" />
+            <CardTitle>{locale === "ar" ? "معلومات الطلب" : "Order details"}</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <dl className="grid gap-px overflow-hidden rounded-md border border-border bg-border sm:grid-cols-2">
+              <div className="flex items-center justify-between gap-3 bg-card p-4">
+                <dt className="text-sm text-muted-foreground">
                   {locale === "ar" ? "رقم الطلب" : "Order number"}
-                </span>
-                <Link
-                  href={`/orders/${returnRequest.orderId}`}
-                  className="font-medium text-primary hover:underline"
-                >
-                  {returnRequest.order?.orderNumber ||
-                    `#${String(returnRequest.orderId).slice(-6).toUpperCase()}`}
-                </Link>
+                </dt>
+                <dd>
+                  <Link
+                    href={`/orders/${returnRequest.orderId}`}
+                    className="font-medium text-primary transition-colors hover:text-primary-hover hover:underline"
+                  >
+                    {returnRequest.order?.orderNumber ||
+                      `#${String(returnRequest.orderId).slice(-6).toUpperCase()}`}
+                  </Link>
+                </dd>
               </div>
-              <div className="flex justify-between">
-                <span className="text-muted-foreground">
+              <div className="flex items-center justify-between gap-3 bg-card p-4">
+                <dt className="text-sm text-muted-foreground">
                   {locale === "ar" ? "نوع المرتجع" : "Return type"}
-                </span>
-                <span className="font-medium">
-                  {returnRequest.returnType === "EXCHANGE"
+                </dt>
+                <dd className="inline-flex items-center gap-1.5 text-sm font-medium">
+                  {isExchange ? (
+                    <Repeat className="size-3.5 text-muted-foreground" />
+                  ) : (
+                    <RotateCcw className="size-3.5 text-muted-foreground" />
+                  )}
+                  {isExchange
                     ? locale === "ar"
                       ? "استبدال"
                       : "Exchange"
                     : locale === "ar"
                       ? "إرجاع"
                       : "Return"}
-                </span>
+                </dd>
               </div>
-              {returnRequest.isShippingError && (
-                <Badge variant="destructive">
-                  {locale === "ar" ? "شحن خاطئ" : "Shipping error"}
-                </Badge>
-              )}
-            </CardContent>
-          </Card>
-        </div>
-
-        {/* Reason */}
-        <Card>
-          <CardHeader>
-            <CardTitle>{locale === "ar" ? "سبب المرتجع" : "Reason"}</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <p className="text-sm leading-relaxed text-muted-foreground">
-              {returnRequest.reason}
-            </p>
+            </dl>
+            {returnRequest.isShippingError && (
+              <div className="mt-4 flex items-center gap-2 rounded-md bg-destructive-soft px-4 py-3 text-sm text-destructive">
+                <Truck className="size-4 shrink-0" />
+                {locale === "ar"
+                  ? "تم الإبلاغ عن خطأ في الشحن لهذا الطلب."
+                  : "A shipping error was reported for this order."}
+              </div>
+            )}
           </CardContent>
         </Card>
 
-        {/* Notes */}
-        {returnRequest.notes && (
+        {/* Reason & Notes */}
+        <div className="grid gap-6 md:grid-cols-2">
           <Card>
-            <CardHeader>
-              <CardTitle>{locale === "ar" ? "ملاحظات" : "Notes"}</CardTitle>
+            <CardHeader className="flex flex-row items-center gap-2 space-y-0">
+              <FileText className="size-5 text-muted-foreground" />
+              <CardTitle>{locale === "ar" ? "سبب المرتجع" : "Reason"}</CardTitle>
             </CardHeader>
             <CardContent>
               <p className="text-sm leading-relaxed text-muted-foreground">
-                {returnRequest.notes}
+                {returnRequest.reason ||
+                  (locale === "ar" ? "لم يتم تقديم سبب." : "No reason provided.")}
               </p>
             </CardContent>
           </Card>
-        )}
+
+          {returnRequest.notes ? (
+            <Card>
+              <CardHeader className="flex flex-row items-center gap-2 space-y-0">
+                <StickyNote className="size-5 text-muted-foreground" />
+                <CardTitle>{locale === "ar" ? "ملاحظات" : "Notes"}</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <p className="text-sm leading-relaxed text-muted-foreground">
+                  {returnRequest.notes}
+                </p>
+              </CardContent>
+            </Card>
+          ) : null}
+        </div>
 
         {/* Split returns */}
         {isSplit && returnRequest.splitReturns && (
@@ -289,8 +429,12 @@ export default function ReturnDetailsPage() {
             <CardContent className="space-y-4">
               {returnRequest.splitReturns.map((split: any, index: number) => {
                 const splitMeta = statusMeta(split.status);
+                const SplitIcon = splitMeta.icon;
                 return (
-                  <div key={split.id} className="space-y-3 rounded-lg border border-border p-4">
+                  <div
+                    key={split.id}
+                    className="space-y-3 rounded-md border border-border bg-surface/50 p-4"
+                  >
                     <div className="flex items-center justify-between gap-3">
                       <div>
                         <p className="font-medium">
@@ -302,6 +446,7 @@ export default function ReturnDetailsPage() {
                         </p>
                       </div>
                       <Badge variant={splitMeta.variant}>
+                        <SplitIcon className="size-3" />
                         {statusLabel(split.status, locale)}
                       </Badge>
                     </div>
@@ -344,7 +489,7 @@ export default function ReturnDetailsPage() {
             {returnRequest.returnItems?.map((item: any) => (
               <div
                 key={item.id}
-                className="flex items-start justify-between gap-4 rounded-lg border border-border bg-surface/50 p-4"
+                className="flex items-start justify-between gap-4 rounded-md border border-border bg-surface/50 p-4"
               >
                 <div className="flex min-w-0 items-start gap-3">
                   <div className="flex size-10 shrink-0 items-center justify-center rounded-md bg-accent text-accent-foreground">
@@ -358,20 +503,21 @@ export default function ReturnDetailsPage() {
                     </p>
                     <p className="text-sm text-muted-foreground">
                       {locale === "ar" ? "الكمية: " : "Quantity: "}
-                      {item.quantity}
+                      <span className="font-medium text-foreground tabular-nums">
+                        {item.quantity}
+                      </span>
                     </p>
                     {item.reason && (
                       <p className="mt-1 text-xs text-muted-foreground">{item.reason}</p>
                     )}
                     {item.exchangeItem && (
-                      <div className="mt-2 rounded-md bg-accent/50 p-2">
-                        <p className="text-xs font-medium">
-                          {locale === "ar" ? "المنتج البديل:" : "Replacement:"}
-                        </p>
-                        <p className="text-sm">
+                      <div className="mt-2 inline-flex items-center gap-2 rounded-md bg-accent/60 px-3 py-1.5">
+                        <Repeat className="size-3.5 text-accent-foreground" />
+                        <span className="text-xs font-medium text-accent-foreground">
+                          {locale === "ar" ? "بديل:" : "Replacement:"}{" "}
                           {item.exchangeItem.name || item.exchangeItem.nameAr} ×{" "}
                           {item.exchangeQuantity}
-                        </p>
+                        </span>
                       </div>
                     )}
                   </div>

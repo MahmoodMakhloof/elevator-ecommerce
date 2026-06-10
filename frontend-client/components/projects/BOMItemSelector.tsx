@@ -149,12 +149,12 @@ export function BOMItemSelector({
         <SelectContent className="max-h-[300px]">
           <div className="sticky top-0 z-10 border-b border-border bg-popover p-2">
             <div className="relative">
-              <Search className="pointer-events-none absolute top-1/2 size-4 -translate-y-1/2 text-muted-foreground ltr:left-2.5 rtl:right-2.5" />
+              <Search className="pointer-events-none absolute top-1/2 size-4 -translate-y-1/2 text-muted-foreground start-2.5" />
               <Input
                 placeholder={L("بحث عن مادة...", "Search items...")}
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                className="h-9 ltr:pl-8 rtl:pr-8"
+                className="h-9 ps-8"
                 onClick={(e) => e.stopPropagation()}
               />
             </div>
@@ -179,7 +179,7 @@ export function BOMItemSelector({
                     e.stopPropagation();
                     loadItems();
                   }}
-                  className="rounded-md bg-accent px-3 py-1 text-xs font-medium text-primary hover:bg-accent/80"
+                  className="rounded-md bg-accent px-3 py-1.5 text-xs font-semibold text-accent-foreground transition-colors hover:bg-accent/80"
                 >
                   {L("إعادة تحميل المواد", "Retry loading items")}
                 </button>

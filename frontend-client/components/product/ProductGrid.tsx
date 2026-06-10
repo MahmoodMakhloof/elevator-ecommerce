@@ -1,8 +1,10 @@
 "use client";
 
+import { motion } from "framer-motion";
 import { Item } from "@/lib/types";
 import { ProductCard } from "@/components/product/ProductCard";
 import { useI18n } from "@/lib/i18n";
+import { EmptyState } from "@/components/ui/empty-state";
 import { PackageSearch } from "lucide-react";
 
 interface ProductGridProps {
@@ -14,28 +16,34 @@ export function ProductGrid({ items }: ProductGridProps) {
 
   if (items.length === 0) {
     return (
-      <div className="mt-6 flex flex-col items-center gap-4 rounded-xl border border-border bg-card p-12 text-center shadow-sm">
-        <div className="grid h-16 w-16 place-items-center rounded-full bg-accent">
-          <PackageSearch className="h-7 w-7 text-accent-foreground" />
-        </div>
-        <div className="space-y-1.5">
-          <p className="text-lg font-semibold tracking-tight text-foreground">
-            {t.items.noResults}
-          </p>
-          <p className="text-sm text-muted-foreground">
-            {locale === 'ar'
-              ? 'جرب تغيير الفلاتر أو البحث'
-              : 'Try adjusting your filters or search'}
-          </p>
-        </div>
-      </div>
+      <EmptyState
+        className="mt-6"
+        icon={<PackageSearch />}
+        title={t.items.noResults}
+        description={
+          locale === "ar"
+            ? "جرب تغيير الفلاتر أو البحث"
+            : "Try adjusting your filters or search"
+        }
+      />
     );
   }
 
   return (
     <div className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
-      {items.map((item) => (
-        <ProductCard key={item.id} item={item} />
+      {items.map((item, index) => (
+        <motion.div
+          key={item.id}
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{
+            delay: Math.min(index * 0.04, 0.32),
+            duration: 0.4,
+            ease: "easeOut",
+          }}
+        >
+          <ProductCard item={item} />
+        </motion.div>
       ))}
     </div>
   );

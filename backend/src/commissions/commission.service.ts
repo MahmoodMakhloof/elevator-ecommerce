@@ -278,6 +278,106 @@ export class CommissionService {
   }
 
   /**
+   * Accrue commission for a delivered CabinOrder (Design-Your-Cabin).
+   * Called when CabinOrder status → DELIVERED.
+   * Mirrors accrueProjectOrderCommission: margin = sellingPrice - supplierPrice,
+   * where supplierPrice = manufacturerPrice and sellingPrice = total.
+   * Idempotent: safe to call multiple times.
+   */
+  async accrueCabinOrderCommission(cabinOrderId: string) {
+    this.logger.log(`Accruing commission for CabinOrder ${cabinOrderId}`);
+
+    const cabinOrder = await this.prisma.cabinOrder.findUnique({
+      where: { id: cabinOrderId },
+      include: { manufacturer: true },
+    });
+
+    if (!cabinOrder) {
+      throw new NotFoundException(`CabinOrder ${cabinOrderId} not found`);
+    }
+    if (!cabinOrder.manufacturer) {
+      throw new BadRequestException(`CabinOrder ${cabinOrderId} has no manufacturer assigned`);
+    }
+
+    // Idempotent
+    if (cabinOrder.commissionAccrued === true) {
+      this.logger.warn(`Commission already accrued for CabinOrder ${cabinOrderId}`);
+      return this.prisma.commissionRecord.findFirst({ where: { cabinOrderId } });
+    }
+
+    if (cabinOrder.status !== 'DELIVERED') {
+      throw new BadRequestException(
+        `Cannot accrue commission for CabinOrder ${cabinOrderId} with status ${cabinOrder.status}. Must be DELIVERED.`
+      );
+    }
+
+    const supplierPrice = cabinOrder.manufacturerPrice;
+    const sellingPrice = cabinOrder.total;
+    const margin = sellingPrice - supplierPrice;
+
+    if (margin < 0) {
+      throw new BadRequestException(
+        `Cannot accrue commission for CabinOrder ${cabinOrderId}. Negative margin: ${margin} EGP.`
+      );
+    }
+
+    const traderId = cabinOrder.manufacturerId;
+
+    const result = await this.prisma.$transaction(async (tx) => {
+      const previousEntry = await tx.commissionLedgerEntry.findFirst({
+        where: { traderId },
+        orderBy: { createdAt: 'desc' },
+      });
+      const balanceBefore = previousEntry?.balanceAfter || 0;
+
+      const commissionRecord = await tx.commissionRecord.create({
+        data: {
+          cabinOrderId,
+          traderId,
+          supplierPrice,
+          sellingPrice,
+          margin,
+          status: CommissionStatus.ACCRUED,
+          accruedAt: new Date(),
+        },
+      });
+
+      const commissionMargin = commissionRecord.margin;
+      const balanceAfter = balanceBefore + commissionMargin;
+
+      await tx.cabinOrder.update({
+        where: { id: cabinOrderId },
+        data: { commissionAccrued: true, commissionAmount: commissionMargin },
+      });
+
+      await tx.traderProfile.update({
+        where: { id: traderId },
+        data: { commissionBalance: { increment: commissionMargin } },
+      });
+
+      await tx.commissionLedgerEntry.create({
+        data: {
+          traderId,
+          entryType: 'ACCRUED',
+          amount: commissionMargin,
+          balanceBefore,
+          balanceAfter,
+          commissionRecordId: commissionRecord.id,
+          description: `Commission accrued for CabinOrder ${cabinOrder.orderNumber}`,
+        },
+      });
+
+      return commissionRecord;
+    });
+
+    this.logger.log(
+      `Commission accrued: ${result.margin} EGP for CabinOrder ${cabinOrderId} (Manufacturer: ${cabinOrder.manufacturer.companyName})`
+    );
+
+    return result;
+  }
+
+  /**
    * Calculate commission rate for a trader and suborder
    * Priority: customCommissionRate > defaultCommissionRate > 2.5%
    */
@@ -342,6 +442,14 @@ export class CommissionService {
             },
           },
           projectOrder: {
+            select: {
+              id: true,
+              orderNumber: true,
+              total: true,
+              deliveredAt: true,
+            },
+          },
+          cabinOrder: {
             select: {
               id: true,
               orderNumber: true,

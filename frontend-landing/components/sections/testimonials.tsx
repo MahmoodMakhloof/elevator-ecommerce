@@ -4,6 +4,15 @@ import { useEffect, useState } from "react";
 import { getClients } from "@/lib/api";
 import { motion } from "framer-motion";
 import { Users } from "lucide-react";
+import { useI18n } from "@/lib/i18n/context";
+import {
+  MarketingSection,
+  MarketingHeading,
+  AmbientGlow,
+  SkeletonBlock,
+  revealContainer,
+  revealItem,
+} from "./_marketing-kit";
 
 interface Client {
   id: string;
@@ -11,32 +20,16 @@ interface Client {
   logo?: string;
 }
 
-// Variants for staggered entry animation (matching previous sections)
-const containerVariants = {
-  hidden: { opacity: 0 },
-  visible: {
-    opacity: 1,
-    transition: {
-      staggerChildren: 0.1,
-    },
-  },
-};
-
-const itemVariants = {
-  hidden: { opacity: 0, y: 50, scale: 0.95 },
-  visible: {
-    opacity: 1,
-    y: 0,
-    scale: 1,
-    transition: {
-      type: "spring",
-      stiffness: 100,
-      damping: 12,
-    },
-  },
-};
+const fallbackClients: Client[] = [
+  { id: "1", name: "شركة الأهرام للمقاولات", logo: "/logos/client1.png" },
+  { id: "2", name: "مجموعة النيل العقارية", logo: "/logos/client2.png" },
+  { id: "3", name: "شركة الخليج للتطوير", logo: "/logos/client3.png" },
+  { id: "4", name: "مؤسسة المستقبل", logo: "/logos/client4.png" },
+  { id: "5", name: "الشركة العربية للتطوير", logo: "/logos/client5.png" },
+];
 
 export function TestimonialsSection() {
+  const { t } = useI18n();
   const [clients, setClients] = useState<Client[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -47,51 +40,11 @@ export function TestimonialsSection() {
         if (Array.isArray(data) && data.length > 0) {
           setClients(data.slice(0, 5));
         } else {
-          setClients([
-            {
-              id: "1",
-              name: "شركة الأهرام للمقاولات",
-              logo: "/logos/client1.png",
-            },
-            {
-              id: "2",
-              name: "مجموعة النيل العقارية",
-              logo: "/logos/client2.png",
-            },
-            {
-              id: "3",
-              name: "شركة الخليج للتطوير",
-              logo: "/logos/client3.png",
-            },
-            { id: "4", name: "مؤسسة المستقبل", logo: "/logos/client4.png" },
-            {
-              id: "5",
-              name: "الشركة العربية للتطوير",
-              logo: "/logos/client5.png",
-            },
-          ]);
+          setClients(fallbackClients);
         }
       } catch (error) {
         console.error("Failed to fetch clients:", error);
-        setClients([
-          {
-            id: "1",
-            name: "شركة الأهرام للمقاولات",
-            logo: "/logos/client1.png",
-          },
-          {
-            id: "2",
-            name: "مجموعة النيل العقارية",
-            logo: "/logos/client2.png",
-          },
-          { id: "3", name: "شركة الخليج للتطوير", logo: "/logos/client3.png" },
-          { id: "4", name: "مؤسسة المستقبل", logo: "/logos/client4.png" },
-          {
-            id: "5",
-            name: "الشركة العربية للتطوير",
-            logo: "/logos/client5.png",
-          },
-        ]);
+        setClients(fallbackClients);
       } finally {
         setLoading(false);
       }
@@ -101,25 +54,26 @@ export function TestimonialsSection() {
   }, []);
 
   if (loading) {
-    // 🚀 Loading state adapted for dark theme
     return (
-      <section className="py-20 bg-dark-accent">
+      <MarketingSection id="testimonials" tone="surface">
         <div className="container-custom">
-          <div className="text-center mb-12">
-            <div className="h-8 bg-white/10 animate-pulse rounded-lg w-64 mx-auto" />
+          <div className="mx-auto mb-14 flex max-w-3xl flex-col items-center gap-4 text-center">
+            <SkeletonBlock className="h-7 w-32 rounded-full" />
+            <SkeletonBlock className="h-10 w-72" />
+            <SkeletonBlock className="h-5 w-96 max-w-full" />
           </div>
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-6">
+          <div className="grid grid-cols-2 gap-6 sm:grid-cols-3 lg:grid-cols-5">
             {[1, 2, 3, 4, 5].map((i) => (
               <div
                 key={i}
-                className="p-8 bg-white/5 border border-white/10 rounded-3xl shadow-xl flex items-center justify-center min-h-[140px]"
+                className="flex min-h-[140px] items-center justify-center rounded-lg border border-border bg-card p-8 shadow-sm"
               >
-                <div className="h-20 w-32 bg-white/10 animate-pulse rounded-lg" />
+                <SkeletonBlock className="h-16 w-28 rounded-md" />
               </div>
             ))}
           </div>
         </div>
-      </section>
+      </MarketingSection>
     );
   }
 
@@ -128,71 +82,55 @@ export function TestimonialsSection() {
   }
 
   return (
-    // 🚀 التغيير 1: استخدام خلفية داكنة متناوبة (dark-accent)
-    <section id="testimonials" className="py-20 bg-dark-accent font-arabic">
-      <div className="container-custom">
-        <motion.div
-          variants={containerVariants}
-          initial="hidden"
-          whileInView="visible"
-          viewport={{ once: true, amount: 0.3 }}
-          className="text-center mb-16"
-        >
-          {/* 🚀 التغيير 2: تعريب وتنسيق العناوين (مطابقة للـ Hero) */}
-          <motion.p
-            variants={itemVariants}
-            className="text-sm uppercase tracking-widest text-primary font-bold mb-2 inline-flex items-center gap-2"
-          >
-            <Users className="w-4 h-4" />
-            شركاؤنا
-          </motion.p>
-          <motion.h2
-            variants={itemVariants}
-            className="text-4xl md:text-5xl lg:text-6xl font-extrabold mb-4 text-white leading-snug"
-          >
-            <span className="text-primary">عملاؤنا</span> ومن نخدمهم
-          </motion.h2>
-          <motion.p
-            variants={itemVariants}
-            className="text-lg text-slate-400 max-w-3xl mx-auto"
-          >
-            نفخر بخدمة أفضل الشركات والمؤسسات في مصر والشرق الأوسط.
-          </motion.p>
-        </motion.div>
+    <MarketingSection id="testimonials" tone="surface">
+      <AmbientGlow />
+
+      <div className="container-custom relative z-10">
+        <MarketingHeading
+          eyebrow={t.testimonials.badge}
+          eyebrowIcon={Users}
+          title={t.testimonials.title}
+          highlight={t.testimonials.titleHighlight}
+          description={t.testimonials.description}
+          className="mb-14"
+        />
 
         <motion.div
-          variants={containerVariants}
+          variants={revealContainer}
           initial="hidden"
           whileInView="visible"
-          viewport={{ once: true, amount: 0.2 }}
-          className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-6"
+          viewport={{ once: true, amount: 0.15 }}
+          className="grid grid-cols-2 gap-6 sm:grid-cols-3 lg:grid-cols-5"
         >
           {clients.map((client) => (
             <motion.div
               key={client.id}
-              variants={itemVariants}
-              className="group p-8 rounded-3xl border border-white/10 bg-white/5 backdrop-blur-md shadow-2xl shadow-black/30 transition-all duration-300 hover:border-primary/40 hover:shadow-primary/20 hover:-translate-y-1 flex items-center justify-center min-h-[140px]"
+              variants={revealItem}
+              className="hover-lift group flex min-h-[140px] items-center justify-center rounded-lg border border-border bg-card p-8 shadow-sm"
             >
               {client.logo ? (
+                // eslint-disable-next-line @next/next/no-img-element
                 <img
                   src={client.logo}
                   alt={client.name}
-                  className="max-w-full max-h-20 object-contain filter drop-shadow-[0_0_12px_rgba(255,255,255,0.12)] transition-transform duration-300 group-hover:scale-105"
+                  className="max-h-16 max-w-full object-contain opacity-80 grayscale transition-all duration-300 group-hover:opacity-100 group-hover:grayscale-0"
                 />
               ) : (
                 <div className="text-center">
-                  <div className="w-16 h-16 rounded-full bg-primary/20 flex items-center justify-center border border-primary/40 shadow-lg shadow-primary/20 mx-auto mb-2">
-                    <span className="text-primary font-extrabold text-2xl">
+                  <div className="mx-auto mb-2 flex size-14 items-center justify-center rounded-full border border-electric/20 bg-electric/10">
+                    <span className="text-2xl font-bold text-electric">
                       {client.name.charAt(0)}
                     </span>
                   </div>
-                  <p className="font-bold text-white text-sm">{client.name}</p>
+                  <p className="text-sm font-semibold text-card-foreground">
+                    {client.name}
+                  </p>
                 </div>
               )}
             </motion.div>
           ))}
         </motion.div>
       </div>
-    </section>
+    </MarketingSection>
   );
 }

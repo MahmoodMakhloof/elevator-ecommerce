@@ -7,7 +7,7 @@ import { useAuthStore } from "@/lib/store/auth.store";
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
-  const { checkAuth, isAuthenticated, isTrader, isLoading } = useAuthStore();
+  const { checkAuth, isAuthenticated, canAccessDashboard, isLoading } = useAuthStore();
   const [isInitialized, setIsInitialized] = useState(false);
 
   // Initialize auth on mount
@@ -28,15 +28,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (!isAuthPage) {
       if (!isAuthenticated) {
         router.push("/login");
-      } else if (!isTrader()) {
+      } else if (!canAccessDashboard()) {
         router.push("/login");
       }
     } else {
-      if (isAuthenticated && isTrader()) {
+      if (isAuthenticated && canAccessDashboard()) {
         router.push("/dashboard");
       }
     }
-  }, [pathname, isAuthenticated, isTrader, router, isInitialized, isLoading]);
+  }, [pathname, isAuthenticated, canAccessDashboard, router, isInitialized, isLoading]);
 
   // Show nothing while initializing
   if (!isInitialized || isLoading) {

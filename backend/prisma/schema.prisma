@@ -15,6 +15,7 @@ enum UserRole {
   ADMIN
   TRADER
   CUSTOMER
+  CABIN_MANUFACTURER // Cabin manufacturer (reuses TraderProfile + commission engine)
 }
 
 enum OrderStatus {
@@ -126,6 +127,17 @@ enum CabinType {
   CUSTOM
 }
 
+// Design-Your-Cabin Enums
+enum CabinMaterialKind {
+  WALL
+  CEILING
+}
+
+enum CabinDesignStatus {
+  DRAFT
+  SUBMITTED // Converted into a CabinOrder
+}
+
 enum BOMCategory {
   DOOR
   MACHINE
@@ -170,6 +182,9 @@ model User {
   invoices       Invoice[]
   // Returns relations
   returnRequests ReturnRequest[]
+  // Design-Your-Cabin relations
+  cabinDesigns   CabinDesign[]   @relation("UserCabinDesigns")
+  cabinOrders    CabinOrder[]    @relation("UserCabinOrders")
 
   @@map("users")
 }
@@ -200,6 +215,9 @@ model TraderProfile {
   createdAt        DateTime @default(now())
   updatedAt        DateTime @updatedAt
 
+  // Cabin Manufacturer flag (a CABIN_MANUFACTURER reuses this profile)
+  isCabinManufacturer Boolean @default(false)
+
   // Commission Settings
   defaultCommissionRate Float  @default(2.5) // Percentage (2.5%)
   customCommissionRate  Float? // Override default if VIP/special deal
@@ -227,9 +245,17 @@ model TraderProfile {
   commissionInvoices  CommissionInvoice[]
   traderLedgers       TraderLedger[]
   ledgerEntries       CommissionLedgerEntry[]
+  // Design-Your-Cabin relations (manufacturer-owned catalog + orders)
+  cabinMaterials      CabinMaterial[]
+  cabinFloorOptions   CabinFloorOption[]
+  cabinDoorStyles     CabinDoorStyle[]
+  cabinPricingProfile CabinPricingProfile?
+  cabinDesigns        CabinDesign[]           @relation("ManufacturerCabinDesigns")
+  cabinOrders         CabinOrder[]            @relation("ManufacturerCabinOrders")
 
   @@index([companySlug])
   @@index([isActive])
+  @@index([isCabinManufacturer])
   @@map("trader_profiles")
 }
 
@@ -494,44 +520,44 @@ model Order {
 
 // ProjectOrder Model - Separate from regular orders, no SubOrders
 model ProjectOrder {
-  id                    String         @id @default(uuid())
-  orderNumber           String         @unique
-  projectId             String         @unique
-  userId                String // Customer who created the project
-  traderId              String // Assigned trader/supplier
-  status                OrderStatus    @default(PENDING)
-  paymentStatus         PaymentStatus  @default(PENDING)
-  paymentMethod         PaymentMethod?
-  total                 Float
-  currency              String         @default("EGP")
-  shippingCost          Float          @default(0)
-  tax                   Float          @default(0)
-  notes                 String?
-  shippingAddress       Json?
-  billingAddress        Json?
-  
+  id              String         @id @default(uuid())
+  orderNumber     String         @unique
+  projectId       String         @unique
+  userId          String // Customer who created the project
+  traderId        String // Assigned trader/supplier
+  status          OrderStatus    @default(PENDING)
+  paymentStatus   PaymentStatus  @default(PENDING)
+  paymentMethod   PaymentMethod?
+  total           Float
+  currency        String         @default("EGP")
+  shippingCost    Float          @default(0)
+  tax             Float          @default(0)
+  notes           String?
+  shippingAddress Json?
+  billingAddress  Json?
+
   // Status tracking fields
   shippedAt             DateTime?
   deliveredAt           DateTime?
   deliveryFailedAt      DateTime?
   deliveryFailureReason Json?
-  cancellationReason    String?        @db.Text
-  
+  cancellationReason    String?   @db.Text
+
   // Commission fields
-  commissionRate        Float?
-  commissionAmount      Float?
-  commissionAccrued     Boolean        @default(false)
-  
-  createdAt             DateTime       @default(now())
-  updatedAt             DateTime       @updatedAt
+  commissionRate    Float?
+  commissionAmount  Float?
+  commissionAccrued Boolean @default(false)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   // Relations
-  project          Project           @relation("ProjectToOrder", fields: [projectId], references: [id], onDelete: Cascade)
-  user             User              @relation("ProjectOrders", fields: [userId], references: [id])
-  trader           TraderProfile     @relation("TraderProjectOrders", fields: [traderId], references: [id])
-  items            ProjectOrderItem[]
+  project           Project            @relation("ProjectToOrder", fields: [projectId], references: [id], onDelete: Cascade)
+  user              User               @relation("ProjectOrders", fields: [userId], references: [id])
+  trader            TraderProfile      @relation("TraderProjectOrders", fields: [traderId], references: [id])
+  items             ProjectOrderItem[]
   commissionRecords CommissionRecord[] // One-to-many relation
-  deliveryNote     DeliveryNote?     // One-to-one relation
+  deliveryNote      DeliveryNote? // One-to-one relation
 
   @@index([projectId])
   @@index([userId])
@@ -543,14 +569,14 @@ model ProjectOrder {
 
 // ProjectOrderItem Model
 model ProjectOrderItem {
-  id              String       @id @default(uuid())
-  projectOrderId  String
-  itemId          String
-  bomItemId       String? // Reference to original BOM item
-  quantity        Int
-  unitPrice       Float
-  totalPrice      Float
-  createdAt       DateTime     @default(now())
+  id             String   @id @default(uuid())
+  projectOrderId String
+  itemId         String
+  bomItemId      String? // Reference to original BOM item
+  quantity       Int
+  unitPrice      Float
+  totalPrice     Float
+  createdAt      DateTime @default(now())
 
   // Relations
   projectOrder ProjectOrder @relation(fields: [projectOrderId], references: [id], onDelete: Cascade)
@@ -1046,10 +1072,10 @@ model DeliveryNote {
   // Relations (SubOrder OR ProjectOrder - one must be set)
   subOrderId String?   @unique // ONE delivery note per SubOrder
   subOrder   SubOrder? @relation(fields: [subOrderId], references: [id], onDelete: Cascade)
-  
+
   projectOrderId String?       @unique // ONE delivery note per ProjectOrder
   projectOrder   ProjectOrder? @relation(fields: [projectOrderId], references: [id], onDelete: Cascade)
-  
+
   orderId String? // Optional: Parent order reference
   order   Order?  @relation(fields: [orderId], references: [id], onDelete: SetNull)
 
@@ -1233,6 +1259,11 @@ model CommissionRecord {
   projectOrderId String?
   projectOrder   ProjectOrder? @relation(fields: [projectOrderId], references: [id], onDelete: Cascade)
 
+  // CabinOrder Reference (nullable - custom Design-Your-Cabin orders)
+  // Same multi-FK pattern: uniqueness enforced at application level
+  cabinOrderId String?
+  cabinOrder   CabinOrder? @relation(fields: [cabinOrderId], references: [id], onDelete: Cascade)
+
   // Trader Reference
   traderId String
   trader   TraderProfile @relation(fields: [traderId], references: [id])
@@ -1271,6 +1302,7 @@ model CommissionRecord {
 
   @@index([subOrderId])
   @@index([projectOrderId])
+  @@index([cabinOrderId])
   @@index([traderId])
   @@index([orderId])
   @@index([status])
@@ -1649,4 +1681,188 @@ model SectionDistance {
   @@index([sourceSectionId])
   @@index([destinationSectionId])
   @@map("section_distances")
+}
+
+// ============================================================
+// Design-Your-Cabin: per-manufacturer catalog + custom orders
+// ============================================================
+
+// A manufacturer's own wall/ceiling material option
+model CabinMaterial {
+  id             String            @id @default(uuid())
+  manufacturerId String // -> TraderProfile.id
+  kind           CabinMaterialKind
+  name           String
+  nameAr         String?
+  swatchImage    String? // image URL (mirrors Item.images convention)
+  priceModifier  Float             @default(0) // flat add-on (EGP)
+  pricePerSqM    Float             @default(0) // scaled by computed wall/ceiling area
+  isActive       Boolean           @default(true)
+  sortOrder      Int               @default(0)
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+
+  manufacturer TraderProfile @relation(fields: [manufacturerId], references: [id], onDelete: Cascade)
+
+  @@index([manufacturerId])
+  @@index([kind])
+  @@index([isActive])
+  @@map("cabin_materials")
+}
+
+// A manufacturer's own floor / marble (الرخامة) option
+model CabinFloorOption {
+  id             String   @id @default(uuid())
+  manufacturerId String
+  isMarble       Boolean  @default(false) // distinguishes marble (رخامة) from other floors
+  name           String
+  nameAr         String?
+  swatchImage    String?
+  priceModifier  Float    @default(0) // flat add-on
+  pricePerSqM    Float    @default(0) // scaled by floor area (width*depth)
+  isActive       Boolean  @default(true)
+  sortOrder      Int      @default(0)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  manufacturer TraderProfile @relation(fields: [manufacturerId], references: [id], onDelete: Cascade)
+
+  @@index([manufacturerId])
+  @@index([isActive])
+  @@map("cabin_floor_options")
+}
+
+// A manufacturer's own door style option
+model CabinDoorStyle {
+  id             String   @id @default(uuid())
+  manufacturerId String
+  name           String
+  nameAr         String?
+  swatchImage    String?
+  priceModifier  Float    @default(0) // flat add-on per door
+  isActive       Boolean  @default(true)
+  sortOrder      Int      @default(0)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  manufacturer TraderProfile @relation(fields: [manufacturerId], references: [id], onDelete: Cascade)
+
+  @@index([manufacturerId])
+  @@index([isActive])
+  @@map("cabin_door_styles")
+}
+
+// One pricing profile per manufacturer (base + dimension rates + bounds)
+model CabinPricingProfile {
+  id                 String   @id @default(uuid())
+  manufacturerId     String   @unique
+  currency           String   @default("EGP")
+  basePrice          Float    @default(0) // fixed base for any cabin
+  pricePerCubicMeter Float    @default(0) // scaled by volume (w*d*h in m^3)
+  pricePerExtraDoor  Float    @default(0) // each door beyond the first
+  minWidthMm         Int      @default(800)
+  maxWidthMm         Int      @default(2500)
+  minDepthMm         Int      @default(800)
+  maxDepthMm         Int      @default(3000)
+  minHeightMm        Int      @default(2000)
+  maxHeightMm        Int      @default(3000)
+  leadTimeDays       Int      @default(14)
+  isActive           Boolean  @default(true)
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  manufacturer TraderProfile @relation(fields: [manufacturerId], references: [id], onDelete: Cascade)
+
+  @@map("cabin_pricing_profiles")
+}
+
+// A client's cabin design (saveable as DRAFT, frozen into a CabinOrder on submit)
+model CabinDesign {
+  id             String @id @default(uuid())
+  userId         String // client (User)
+  manufacturerId String // chosen first (TraderProfile.id)
+
+  // Dimensions (mm)
+  widthMm  Int
+  depthMm  Int
+  heightMm Int
+
+  // Selections (nullable until chosen; validated at submit)
+  wallMaterialId    String?
+  ceilingMaterialId String?
+  floorOptionId     String?
+  doorStyleId       String?
+
+  // Door placements — JSON so the frontend can reconstruct the 2D plan.
+  // [{ wall: "FRONT|BACK|LEFT|RIGHT", offsetMm: number, widthMm: number, doorStyleId?: string }]
+  doorPlacements Json
+
+  estimatedPrice Float             @default(0) // last server-computed quote (advisory)
+  currency       String            @default("EGP")
+  status         CabinDesignStatus @default(DRAFT)
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+
+  user         User          @relation("UserCabinDesigns", fields: [userId], references: [id], onDelete: Cascade)
+  manufacturer TraderProfile @relation("ManufacturerCabinDesigns", fields: [manufacturerId], references: [id])
+  cabinOrder   CabinOrder?
+
+  @@index([userId])
+  @@index([manufacturerId])
+  @@index([status])
+  @@map("cabin_designs")
+}
+
+// A custom cabin order (parallel to ProjectOrder; commission-compatible)
+model CabinOrder {
+  id             String @id @default(uuid())
+  orderNumber    String @unique // CAB-2026-000001
+  cabinDesignId  String @unique
+  userId         String
+  manufacturerId String // assigned vendor (TraderProfile.id)
+
+  status        OrderStatus    @default(PENDING)
+  paymentStatus PaymentStatus  @default(PENDING)
+  paymentMethod PaymentMethod?
+
+  // Pricing — drives commission accrual:
+  //   manufacturerPrice = supplierPrice (what manufacturer is owed)
+  //   total             = sellingPrice  (what client pays)
+  //   margin            = total - manufacturerPrice (platform commission)
+  manufacturerPrice Float
+  platformMarkup    Float // = total - manufacturerPrice (precomputed)
+  total             Float
+  currency          String @default("EGP")
+  shippingCost      Float  @default(0)
+  tax               Float  @default(0)
+
+  // Immutable snapshot of selections + price breakdown (so later catalog edits don't mutate the order)
+  configSnapshot  Json
+  notes           String? @db.Text
+  shippingAddress Json?
+  billingAddress  Json?
+
+  // Status tracking (mirror ProjectOrder)
+  shippedAt          DateTime?
+  deliveredAt        DateTime?
+  cancellationReason String?   @db.Text
+
+  // Commission fields (mirror ProjectOrder)
+  commissionRate    Float?
+  commissionAmount  Float?
+  commissionAccrued Boolean @default(false)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  cabinDesign       CabinDesign        @relation(fields: [cabinDesignId], references: [id])
+  user              User               @relation("UserCabinOrders", fields: [userId], references: [id])
+  manufacturer      TraderProfile      @relation("ManufacturerCabinOrders", fields: [manufacturerId], references: [id])
+  commissionRecords CommissionRecord[]
+
+  @@index([userId])
+  @@index([manufacturerId])
+  @@index([status])
+  @@index([orderNumber])
+  @@map("cabin_orders")
 }

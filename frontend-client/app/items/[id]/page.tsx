@@ -10,6 +10,8 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { EmptyState } from "@/components/ui/empty-state";
 import { useCartStore } from "@/lib/store/cart.store";
 import { useFavoritesStore } from "@/lib/store/favorites.store";
 import { useI18n } from "@/lib/i18n";
@@ -25,6 +27,10 @@ import {
   Truck,
   PackageCheck,
   ChevronRight,
+  Star,
+  RotateCcw,
+  BadgeCheck,
+  MessageSquare,
 } from "lucide-react";
 import { ProductCard } from "@/components/product/ProductCard";
 
@@ -93,7 +99,7 @@ export default function ItemDetailsPage() {
     return (
       <div className="container mx-auto px-4 py-8 sm:px-6 lg:px-8">
         <Skeleton className="mb-8 h-9 w-32" />
-        <div className="grid gap-8 lg:grid-cols-2">
+        <div className="grid gap-8 lg:grid-cols-2 lg:gap-12">
           <div className="space-y-3">
             <Skeleton className="aspect-square w-full rounded-xl" />
             <div className="grid grid-cols-4 gap-2">
@@ -103,11 +109,12 @@ export default function ItemDetailsPage() {
             </div>
           </div>
           <div className="space-y-4">
+            <Skeleton className="h-6 w-24 rounded-full" />
             <Skeleton className="h-8 w-3/4" />
-            <Skeleton className="h-4 w-1/3" />
             <Skeleton className="h-10 w-40" />
-            <Skeleton className="h-24 w-full rounded-xl" />
+            <Skeleton className="h-20 w-full rounded-xl" />
             <Skeleton className="h-12 w-full rounded-lg" />
+            <Skeleton className="h-24 w-full rounded-xl" />
           </div>
         </div>
       </div>
@@ -158,8 +165,34 @@ export default function ItemDetailsPage() {
     },
   ];
 
+  // Shipping & return signals (presentation; uses available stock/lead-time data only)
+  const serviceSignals = [
+    {
+      icon: Truck,
+      title: locale === "ar" ? "الشحن" : "Shipping",
+      sub:
+        typeof leadTime === "number" && leadTime > 0
+          ? locale === "ar"
+            ? `يُشحن خلال ${leadTime} يوم عمل`
+            : `Ships in ${leadTime} business days`
+          : locale === "ar"
+          ? "شحن لكل أنحاء مصر"
+          : "Nationwide delivery",
+    },
+    {
+      icon: RotateCcw,
+      title: locale === "ar" ? "الإرجاع" : "Returns",
+      sub: locale === "ar" ? "إرجاع سهل للقطع المؤهلة" : "Easy returns on eligible parts",
+    },
+    {
+      icon: ShieldCheck,
+      title: locale === "ar" ? "الضمان" : "Warranty",
+      sub: locale === "ar" ? "مدعوم بضمان المورد" : "Backed by supplier warranty",
+    },
+  ];
+
   return (
-    <div className="container mx-auto px-4 py-6 sm:px-6 lg:px-8">
+    <div className="container mx-auto px-4 py-6 pb-28 sm:px-6 lg:px-8 lg:pb-10">
       {/* Breadcrumb */}
       <nav className="mb-6 flex items-center gap-1.5 text-sm text-muted-foreground">
         <Link href="/items" className="transition-colors hover:text-foreground">
@@ -184,7 +217,7 @@ export default function ItemDetailsPage() {
 
       <div className="grid gap-8 lg:grid-cols-2 lg:gap-12">
         {/* Gallery */}
-        <div className="space-y-3">
+        <div className="space-y-3 lg:sticky lg:top-24 lg:self-start">
           <div className="relative aspect-square w-full overflow-hidden rounded-xl border border-border bg-surface">
             <Image
               src={images[activeImage]}
@@ -195,7 +228,7 @@ export default function ItemDetailsPage() {
               priority
             />
             <button
-              className="absolute top-4 grid h-10 w-10 place-items-center rounded-full border border-border bg-card/90 shadow-sm backdrop-blur-sm transition-colors hover:border-border-strong end-4"
+              className="absolute top-4 grid h-10 w-10 place-items-center rounded-full border border-border bg-card/90 shadow-sm backdrop-blur-md transition-all hover:scale-105 hover:border-border-strong end-4"
               onClick={handleFavorite}
               aria-label="Toggle favorite"
             >
@@ -209,7 +242,7 @@ export default function ItemDetailsPage() {
             {item.brand && (
               <Badge
                 variant="secondary"
-                className="absolute top-4 bg-card/90 shadow-xs backdrop-blur-sm start-4"
+                className="absolute top-4 bg-card/90 shadow-xs backdrop-blur-md start-4"
               >
                 {item.brand}
               </Badge>
@@ -222,9 +255,9 @@ export default function ItemDetailsPage() {
                 <button
                   key={img + index}
                   className={cn(
-                    "relative aspect-square overflow-hidden rounded-lg border transition-colors",
+                    "relative aspect-square overflow-hidden rounded-lg border transition-all",
                     index === activeImage
-                      ? "border-primary ring-1 ring-primary"
+                      ? "border-electric ring-2 ring-electric/30"
                       : "border-border hover:border-border-strong"
                   )}
                   onClick={() => setActiveImage(index)}
@@ -248,7 +281,8 @@ export default function ItemDetailsPage() {
           <div className="space-y-3">
             <div className="flex flex-wrap items-center gap-2">
               {categoryName && <Badge variant="outline">{categoryName}</Badge>}
-              <Badge variant={inStock ? "success" : "destructive"}>
+              <Badge variant={inStock ? "success" : "destructive"} className="[&_svg]:size-3">
+                {inStock ? <PackageCheck /> : null}
                 {inStock ? t.items.inStock : t.items.outOfStock}
               </Badge>
             </div>
@@ -256,57 +290,59 @@ export default function ItemDetailsPage() {
           </div>
 
           {/* Price */}
-          <div className="flex items-end gap-3">
-            <span className="text-3xl font-bold tracking-tight text-foreground md:text-4xl">
-              {formatCurrency(item.finalPrice || 0)}
-            </span>
-            {inStock && totalStock > 0 && (
-              <span className="pb-1 text-sm text-muted-foreground">
-                {totalStock} {locale === "ar" ? "متوفر" : "available"}
+          <div className="rounded-xl border border-border bg-surface p-5">
+            <div className="flex items-end gap-3">
+              <span className="text-3xl font-bold tracking-tight text-electric md:text-4xl">
+                {formatCurrency(item.finalPrice || 0)}
               </span>
-            )}
-          </div>
-
-          {itemDescription && (
-            <p className="whitespace-pre-line text-sm leading-relaxed text-muted-foreground">
-              {itemDescription}
-            </p>
-          )}
-
-          {/* Quantity + Add to cart */}
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-            <div className="inline-flex h-12 items-center rounded-lg border border-border bg-card">
-              <button
-                type="button"
-                onClick={() => setQuantity((q) => Math.max(1, q - 1))}
-                disabled={quantity <= 1}
-                className="grid h-full w-11 place-items-center text-muted-foreground transition-colors hover:text-foreground disabled:opacity-40"
-                aria-label={locale === "ar" ? "إنقاص" : "Decrease"}
-              >
-                <Minus className="h-4 w-4" />
-              </button>
-              <span className="w-10 text-center text-sm font-semibold tabular-nums">
-                {quantity}
-              </span>
-              <button
-                type="button"
-                onClick={() => setQuantity((q) => q + 1)}
-                className="grid h-full w-11 place-items-center text-muted-foreground transition-colors hover:text-foreground"
-                aria-label={locale === "ar" ? "زيادة" : "Increase"}
-              >
-                <Plus className="h-4 w-4" />
-              </button>
+              {inStock && totalStock > 0 && (
+                <span className="pb-1 text-sm text-muted-foreground">
+                  {totalStock} {locale === "ar" ? "متوفر" : "available"}
+                </span>
+              )}
             </div>
+            {locale === "ar" ? (
+              <p className="mt-1 text-xs text-muted-foreground">شامل ضريبة القيمة المضافة</p>
+            ) : (
+              <p className="mt-1 text-xs text-muted-foreground">VAT included</p>
+            )}
 
-            <Button
-              size="xl"
-              className="flex-1 gap-2"
-              onClick={handleAddToCart}
-              disabled={!inStock}
-            >
-              <ShoppingCart className="h-5 w-5" />
-              {t.items.addToCart}
-            </Button>
+            {/* Quantity + Add to cart (desktop) */}
+            <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-center">
+              <div className="inline-flex h-12 items-center rounded-lg border border-border bg-card">
+                <button
+                  type="button"
+                  onClick={() => setQuantity((q) => Math.max(1, q - 1))}
+                  disabled={quantity <= 1}
+                  className="grid h-full w-11 place-items-center text-muted-foreground transition-colors hover:text-foreground disabled:opacity-40"
+                  aria-label={locale === "ar" ? "إنقاص" : "Decrease"}
+                >
+                  <Minus className="h-4 w-4" />
+                </button>
+                <span className="w-10 text-center text-sm font-semibold tabular-nums">
+                  {quantity}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setQuantity((q) => q + 1)}
+                  className="grid h-full w-11 place-items-center text-muted-foreground transition-colors hover:text-foreground"
+                  aria-label={locale === "ar" ? "زيادة" : "Increase"}
+                >
+                  <Plus className="h-4 w-4" />
+                </button>
+              </div>
+
+              <Button
+                variant="electric"
+                size="xl"
+                className="flex-1 gap-2"
+                onClick={handleAddToCart}
+                disabled={!inStock}
+              >
+                <ShoppingCart className="h-5 w-5" />
+                {t.items.addToCart}
+              </Button>
+            </div>
           </div>
 
           {/* Trust signals */}
@@ -316,7 +352,7 @@ export default function ItemDetailsPage() {
               return (
                 <div
                   key={signal.title}
-                  className="flex items-center gap-3 rounded-lg border border-border bg-surface p-3"
+                  className="flex items-center gap-3 rounded-lg border border-border bg-card p-3"
                 >
                   <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-accent text-accent-foreground">
                     <Icon className="h-4 w-4" />
@@ -332,42 +368,127 @@ export default function ItemDetailsPage() {
             })}
           </div>
 
-          {/* Specifications */}
-          <Card className="overflow-hidden p-0">
-            <div className="border-b border-border bg-surface px-5 py-3">
-              <h2 className="text-sm font-semibold tracking-tight">
-                {t.items.specifications}
-              </h2>
+          {/* Supplier info */}
+          <Card className="flex items-center gap-4 p-5">
+            <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-ink text-ink-foreground">
+              <BadgeCheck className="h-6 w-6" />
+            </span>
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-1.5">
+                <p className="text-sm font-semibold tracking-tight text-foreground">
+                  {locale === "ar" ? "مورد معتمد من Montra" : "Montra verified supplier"}
+                </p>
+                <Badge variant="success" className="text-[10px]">
+                  {locale === "ar" ? "موثّق" : "Verified"}
+                </Badge>
+              </div>
+              <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
+                {locale === "ar"
+                  ? "تم توريد هذه القطعة من شريك تم فحصه للجودة والموثوقية."
+                  : "Sourced from a partner pre-vetted for quality and reliability."}
+              </p>
             </div>
+          </Card>
+
+          {/* Service signals: shipping / returns / warranty */}
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+            {serviceSignals.map((signal) => {
+              const Icon = signal.icon;
+              return (
+                <div
+                  key={signal.title}
+                  className="rounded-lg border border-border bg-surface p-3"
+                >
+                  <Icon className="mb-2 h-4 w-4 text-electric" />
+                  <p className="text-xs font-semibold leading-tight text-foreground">
+                    {signal.title}
+                  </p>
+                  <p className="mt-0.5 text-[11px] leading-relaxed text-muted-foreground">
+                    {signal.sub}
+                  </p>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+
+      {/* Tabs: description / specs / reviews */}
+      <section className="mt-12">
+        <Tabs defaultValue="description">
+          <TabsList className="w-full justify-start overflow-x-auto sm:w-auto">
+            <TabsTrigger value="description">{t.items.description}</TabsTrigger>
+            <TabsTrigger value="specs">{t.items.specifications}</TabsTrigger>
+            <TabsTrigger value="reviews">{t.items.reviews}</TabsTrigger>
+          </TabsList>
+
+          {/* Description */}
+          <TabsContent value="description">
+            {itemDescription ? (
+              <p className="whitespace-pre-line text-sm leading-relaxed text-muted-foreground">
+                {itemDescription}
+              </p>
+            ) : (
+              <p className="text-sm text-muted-foreground">
+                {locale === "ar"
+                  ? "لا يتوفر وصف لهذا المنتج."
+                  : "No description available for this product."}
+              </p>
+            )}
+          </TabsContent>
+
+          {/* Specifications */}
+          <TabsContent value="specs" className="p-0">
             <dl className="divide-y divide-border text-sm">
-              <div className="flex items-center justify-between gap-4 px-5 py-3">
+              <div className="flex items-center justify-between gap-4 px-6 py-3">
                 <dt className="text-muted-foreground">{t.items.category}</dt>
                 <dd className="font-medium text-foreground">{categoryName}</dd>
               </div>
               {item.brand && (
-                <div className="flex items-center justify-between gap-4 px-5 py-3">
+                <div className="flex items-center justify-between gap-4 px-6 py-3">
                   <dt className="text-muted-foreground">
                     {locale === 'ar' ? 'العلامة التجارية' : 'Brand'}
                   </dt>
                   <dd className="font-medium text-foreground">{item.brand}</dd>
                 </div>
               )}
-              <div className="flex items-center justify-between gap-4 px-5 py-3">
+              <div className="flex items-center justify-between gap-4 px-6 py-3">
                 <dt className="text-muted-foreground">{t.items.availability}</dt>
                 <dd className={cn("font-medium", inStock ? "text-success" : "text-destructive")}>
                   {inStock ? t.items.inStock : t.items.outOfStock}
                 </dd>
               </div>
               {specEntries.map(([key, value]) => (
-                <div key={key} className="flex items-center justify-between gap-4 px-5 py-3">
-                  <dt className="text-muted-foreground capitalize">{key}</dt>
+                <div key={key} className="flex items-center justify-between gap-4 px-6 py-3">
+                  <dt className="capitalize text-muted-foreground">{key}</dt>
                   <dd className="font-medium text-foreground">{String(value)}</dd>
                 </div>
               ))}
             </dl>
-          </Card>
-        </div>
-      </div>
+          </TabsContent>
+
+          {/* Reviews */}
+          <TabsContent value="reviews">
+            <EmptyState
+              className="border-none bg-transparent py-8"
+              icon={<MessageSquare />}
+              title={locale === "ar" ? "لا توجد تقييمات بعد" : "No reviews yet"}
+              description={
+                locale === "ar"
+                  ? "كن أول من يشارك رأيه حول هذا المنتج."
+                  : "Be the first to share your experience with this product."
+              }
+              action={
+                <div className="flex items-center gap-1 text-muted-foreground">
+                  {Array.from({ length: 5 }).map((_, i) => (
+                    <Star key={i} className="h-4 w-4" />
+                  ))}
+                </div>
+              }
+            />
+          </TabsContent>
+        </Tabs>
+      </section>
 
       {/* Related Products */}
       {(loadingRelated || relatedItems.length > 0) && (
@@ -403,6 +524,52 @@ export default function ItemDetailsPage() {
           )}
         </section>
       )}
+
+      {/* Sticky mobile add-to-cart bar */}
+      <div className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-card/95 p-3 shadow-lg backdrop-blur-md lg:hidden">
+        <div className="container mx-auto flex items-center gap-3 px-1">
+          <div className="min-w-0">
+            <p className="text-[11px] text-muted-foreground">
+              {locale === "ar" ? "السعر" : "Price"}
+            </p>
+            <p className="text-lg font-bold tracking-tight text-electric">
+              {formatCurrency((item.finalPrice || 0) * quantity)}
+            </p>
+          </div>
+          <div className="inline-flex h-11 shrink-0 items-center rounded-lg border border-border bg-surface">
+            <button
+              type="button"
+              onClick={() => setQuantity((q) => Math.max(1, q - 1))}
+              disabled={quantity <= 1}
+              className="grid h-full w-9 place-items-center text-muted-foreground transition-colors hover:text-foreground disabled:opacity-40"
+              aria-label={locale === "ar" ? "إنقاص" : "Decrease"}
+            >
+              <Minus className="h-4 w-4" />
+            </button>
+            <span className="w-7 text-center text-sm font-semibold tabular-nums">
+              {quantity}
+            </span>
+            <button
+              type="button"
+              onClick={() => setQuantity((q) => q + 1)}
+              className="grid h-full w-9 place-items-center text-muted-foreground transition-colors hover:text-foreground"
+              aria-label={locale === "ar" ? "زيادة" : "Increase"}
+            >
+              <Plus className="h-4 w-4" />
+            </button>
+          </div>
+          <Button
+            variant="electric"
+            size="lg"
+            className="flex-1 gap-2"
+            onClick={handleAddToCart}
+            disabled={!inStock}
+          >
+            <ShoppingCart className="h-5 w-5" />
+            <span className="truncate">{t.items.addToCart}</span>
+          </Button>
+        </div>
+      </div>
     </div>
   );
 }

@@ -19,11 +19,16 @@ import {
   ShieldCheck,
   CalendarDays,
   Lock,
+  Building2,
+  MapPin,
+  SlidersHorizontal,
+  Check,
 } from "lucide-react";
 
 export default function ProfilePage() {
   const router = useRouter();
   const { t, locale } = useI18n();
+  const isAr = locale === "ar";
   const { user, fetchUser, token } = useAuthStore();
   const [formData, setFormData] = useState({
     name: "",
@@ -132,22 +137,37 @@ export default function ProfilePage() {
     .join("")
     .toUpperCase();
 
+  const memberSince = user.createdAt
+    ? new Date(user.createdAt).toLocaleDateString(isAr ? "ar-EG" : "en-GB")
+    : "—";
+
+  const navItems: { id: string; label: string; icon: typeof UserIcon }[] = [
+    { id: "personal", label: t.profile.personalInfo, icon: UserIcon },
+    { id: "company", label: isAr ? "الشركة" : "Company", icon: Building2 },
+    { id: "addresses", label: t.profile.addresses, icon: MapPin },
+    { id: "security", label: isAr ? "الأمان" : "Security", icon: Lock },
+    { id: "preferences", label: t.profile.preferences, icon: SlidersHorizontal },
+  ];
+
   return (
     <PageContainer>
       <div className="space-y-8">
         {/* Identity header */}
         <Card className="overflow-hidden">
-          <div className="h-20 bg-engineered-grid bg-accent" />
+          <div className="h-24 bg-engineered-grid bg-accent" />
           <CardContent className="p-6">
             <div className="flex flex-col gap-4 sm:flex-row sm:items-end">
-              <div className="-mt-14 flex size-20 shrink-0 items-center justify-center rounded-full border-4 border-card bg-primary text-2xl font-semibold text-primary-foreground shadow-md">
-                {initials || <UserIcon className="size-8" />}
+              <div className="-mt-16 flex size-24 shrink-0 items-center justify-center rounded-full border-4 border-card bg-primary text-3xl font-semibold text-primary-foreground shadow-md">
+                {initials || <UserIcon className="size-9" />}
               </div>
               <div className="flex-1">
-                <h1 className="text-xl font-semibold tracking-tight md:text-2xl">
-                  {user.name || (locale === "ar" ? "مستخدم" : "User")}
+                <h1 className="text-2xl font-bold tracking-tight md:text-3xl">
+                  {user.name || (isAr ? "مستخدم" : "User")}
                 </h1>
-                <p className="text-sm text-muted-foreground">{user.email}</p>
+                <p className="mt-0.5 flex items-center gap-1.5 text-sm text-muted-foreground">
+                  <Mail className="size-3.5" />
+                  {user.email}
+                </p>
               </div>
               {user.role && (
                 <Badge variant="secondary" className="self-start sm:self-auto">
@@ -159,126 +179,256 @@ export default function ProfilePage() {
           </CardContent>
         </Card>
 
-        <div className="grid gap-6 lg:grid-cols-[1fr,360px] lg:items-start">
-          {/* Personal details */}
-          <Card>
-            <CardHeader>
-              <CardTitle>{t.profile.personalInfo}</CardTitle>
-              <p className="text-sm text-muted-foreground">
-                {locale === "ar"
-                  ? "حدّث بياناتك الأساسية وتفاصيل التواصل."
-                  : "Update your basic identity and contact details."}
-              </p>
-            </CardHeader>
-            <CardContent>
-              <form onSubmit={handleSubmit} className="space-y-5">
-                <div className="space-y-2">
-                  <Label htmlFor="name" className="flex items-center gap-1.5">
-                    <UserIcon className="size-3.5 text-muted-foreground" />
-                    {t.profile.name}
-                  </Label>
-                  <Input
-                    id="name"
-                    name="name"
-                    value={formData.name}
-                    onChange={handleChange}
-                    placeholder={locale === "ar" ? "اسمك الكامل" : "Your full name"}
-                  />
-                </div>
+        <div className="grid gap-8 lg:grid-cols-[240px,1fr] lg:items-start">
+          {/* Sidebar nav */}
+          <nav className="lg:sticky lg:top-24">
+            <ul className="flex gap-2 overflow-x-auto pb-1 lg:flex-col lg:overflow-visible lg:pb-0">
+              {navItems.map((item) => {
+                const Icon = item.icon;
+                return (
+                  <li key={item.id} className="shrink-0">
+                    <a
+                      href={`#${item.id}`}
+                      className="group flex items-center gap-2.5 rounded-md border border-transparent px-3 py-2.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                    >
+                      <Icon className="size-4 shrink-0" />
+                      <span className="whitespace-nowrap">{item.label}</span>
+                    </a>
+                  </li>
+                );
+              })}
+            </ul>
 
-                <div className="space-y-2">
-                  <Label htmlFor="email" className="flex items-center gap-1.5">
-                    <Mail className="size-3.5 text-muted-foreground" />
-                    {t.profile.email}
-                  </Label>
-                  <Input
-                    id="email"
-                    name="email"
-                    value={formData.email}
-                    disabled
-                    className="bg-muted/40"
-                  />
-                  <p className="text-xs text-muted-foreground">
-                    {locale === "ar"
-                      ? "لا يمكن تغيير البريد الإلكتروني."
-                      : "Email address can't be changed."}
+            {/* Account summary chips */}
+            <div className="mt-4 hidden space-y-3 rounded-md border border-border bg-surface p-4 lg:block">
+              <div className="flex items-start gap-3">
+                <ShieldCheck className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+                <div className="min-w-0">
+                  <p className="text-xs uppercase tracking-wide text-muted-foreground">
+                    {isAr ? "الدور" : "Role"}
                   </p>
+                  <p className="truncate text-sm font-semibold">{user.role}</p>
                 </div>
-
-                <div className="space-y-2">
-                  <Label htmlFor="phone" className="flex items-center gap-1.5">
-                    <Phone className="size-3.5 text-muted-foreground" />
-                    {t.profile.phone}
-                  </Label>
-                  <Input
-                    id="phone"
-                    name="phone"
-                    value={formData.phone}
-                    onChange={handleChange}
-                    placeholder={locale === "ar" ? "رقم هاتفك" : "Your phone number"}
-                  />
+              </div>
+              <div className="flex items-start gap-3 border-t border-border pt-3">
+                <CalendarDays className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+                <div className="min-w-0">
+                  <p className="text-xs uppercase tracking-wide text-muted-foreground">
+                    {isAr ? "عضو منذ" : "Member since"}
+                  </p>
+                  <p className="truncate text-sm font-semibold">{memberSince}</p>
                 </div>
+              </div>
+            </div>
+          </nav>
 
-                <div className="flex justify-end border-t border-border pt-5">
-                  <Button type="submit" disabled={loading}>
-                    {loading ? t.profile.updating : t.common.save}
-                  </Button>
-                </div>
-              </form>
-            </CardContent>
-          </Card>
-
-          {/* Account sidebar */}
+          {/* Sectioned content */}
           <div className="space-y-6">
-            <Card>
-              <CardHeader>
-                <CardTitle>{t.profile.accountSettings}</CardTitle>
+            {/* Personal details */}
+            <Card id="personal" className="scroll-mt-24">
+              <CardHeader className="border-b border-border">
+                <CardTitle className="flex items-center gap-2">
+                  <UserIcon className="size-4 text-muted-foreground" />
+                  {t.profile.personalInfo}
+                </CardTitle>
+                <p className="text-sm text-muted-foreground">
+                  {isAr
+                    ? "حدّث بياناتك الأساسية وتفاصيل التواصل."
+                    : "Update your basic identity and contact details."}
+                </p>
               </CardHeader>
-              <CardContent className="space-y-4 text-sm">
-                <div className="flex items-start gap-3">
-                  <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-accent text-accent-foreground">
-                    <ShieldCheck className="size-4" />
+              <CardContent className="pt-6">
+                <form onSubmit={handleSubmit} className="space-y-5">
+                  <div className="grid gap-5 sm:grid-cols-2">
+                    <div className="space-y-2">
+                      <Label htmlFor="name" className="flex items-center gap-1.5">
+                        <UserIcon className="size-3.5 text-muted-foreground" />
+                        {t.profile.name}
+                      </Label>
+                      <Input
+                        id="name"
+                        name="name"
+                        value={formData.name}
+                        onChange={handleChange}
+                        placeholder={isAr ? "اسمك الكامل" : "Your full name"}
+                      />
+                    </div>
+
+                    <div className="space-y-2">
+                      <Label htmlFor="phone" className="flex items-center gap-1.5">
+                        <Phone className="size-3.5 text-muted-foreground" />
+                        {t.profile.phone}
+                      </Label>
+                      <Input
+                        id="phone"
+                        name="phone"
+                        value={formData.phone}
+                        onChange={handleChange}
+                        placeholder={isAr ? "رقم هاتفك" : "Your phone number"}
+                      />
+                    </div>
                   </div>
-                  <div>
-                    <p className="text-xs uppercase tracking-wide text-muted-foreground">
-                      {locale === "ar" ? "الدور" : "Role"}
+
+                  <div className="space-y-2">
+                    <Label htmlFor="email" className="flex items-center gap-1.5">
+                      <Mail className="size-3.5 text-muted-foreground" />
+                      {t.profile.email}
+                    </Label>
+                    <Input
+                      id="email"
+                      name="email"
+                      value={formData.email}
+                      disabled
+                      className="bg-muted/40"
+                    />
+                    <p className="text-xs text-muted-foreground">
+                      {isAr
+                        ? "لا يمكن تغيير البريد الإلكتروني."
+                        : "Email address can't be changed."}
                     </p>
-                    <p className="font-semibold">{user.role}</p>
                   </div>
-                </div>
-                <div className="flex items-start gap-3 border-t border-border pt-4">
-                  <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-accent text-accent-foreground">
-                    <CalendarDays className="size-4" />
+
+                  <div className="flex justify-end border-t border-border pt-5">
+                    <Button type="submit" variant="electric" disabled={loading}>
+                      {loading ? t.profile.updating : t.common.save}
+                    </Button>
                   </div>
-                  <div>
-                    <p className="text-xs uppercase tracking-wide text-muted-foreground">
-                      {locale === "ar" ? "عضو منذ" : "Member since"}
-                    </p>
-                    <p className="font-semibold">
-                      {user.createdAt
-                        ? new Date(user.createdAt).toLocaleDateString(
-                            locale === "ar" ? "ar-EG" : "en-GB"
-                          )
-                        : "—"}
-                    </p>
+                </form>
+              </CardContent>
+            </Card>
+
+            {/* Company */}
+            <Card id="company" className="scroll-mt-24">
+              <CardHeader className="border-b border-border">
+                <CardTitle className="flex items-center gap-2">
+                  <Building2 className="size-4 text-muted-foreground" />
+                  {isAr ? "بيانات الشركة" : "Company"}
+                </CardTitle>
+                <p className="text-sm text-muted-foreground">
+                  {isAr
+                    ? "ربط حسابك بمؤسستك لتسهيل الفوترة والطلبات."
+                    : "Link your account to your organization for billing and orders."}
+                </p>
+              </CardHeader>
+              <CardContent className="pt-6">
+                <div className="flex flex-col items-start gap-3 rounded-md bg-surface p-4 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="flex items-center gap-3">
+                    <div className="flex size-10 shrink-0 items-center justify-center rounded-md bg-accent text-accent-foreground">
+                      <Building2 className="size-5" />
+                    </div>
+                    <div>
+                      <p className="text-sm font-semibold">
+                        {isAr ? "لا توجد شركة مرتبطة" : "No company linked"}
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        {isAr
+                          ? "تواصل مع الدعم لربط حساب مؤسستك."
+                          : "Contact support to link your organization account."}
+                      </p>
+                    </div>
                   </div>
+                  <Button variant="outline" size="sm" asChild className="shrink-0">
+                    <a href="/support/new">{isAr ? "طلب الربط" : "Request link"}</a>
+                  </Button>
                 </div>
               </CardContent>
             </Card>
 
-            <Card>
-              <CardHeader>
+            {/* Addresses */}
+            <Card id="addresses" className="scroll-mt-24">
+              <CardHeader className="border-b border-border">
+                <CardTitle className="flex items-center gap-2">
+                  <MapPin className="size-4 text-muted-foreground" />
+                  {t.profile.addresses}
+                </CardTitle>
+                <p className="text-sm text-muted-foreground">
+                  {isAr
+                    ? "عناوين الشحن المحفوظة لطلباتك."
+                    : "Saved shipping addresses for your orders."}
+                </p>
+              </CardHeader>
+              <CardContent className="pt-6">
+                <div className="flex flex-col items-center justify-center gap-2 rounded-md border border-dashed border-border bg-surface px-4 py-8 text-center">
+                  <MapPin className="size-6 text-muted-foreground" />
+                  <p className="text-sm font-medium">
+                    {isAr ? "لا توجد عناوين محفوظة" : "No saved addresses"}
+                  </p>
+                  <p className="max-w-xs text-xs leading-relaxed text-muted-foreground">
+                    {isAr
+                      ? "ستظهر عناوينك هنا بعد إتمام أول طلب."
+                      : "Your addresses will appear here after your first order."}
+                  </p>
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* Security */}
+            <Card id="security" className="scroll-mt-24">
+              <CardHeader className="border-b border-border">
                 <CardTitle className="flex items-center gap-2">
                   <Lock className="size-4 text-muted-foreground" />
-                  {locale === "ar" ? "الأمان" : "Security"}
+                  {isAr ? "الأمان" : "Security"}
                 </CardTitle>
               </CardHeader>
-              <CardContent className="text-sm text-muted-foreground">
-                <p>
-                  {locale === "ar"
-                    ? "حسابك محمي. تواصل مع الدعم لأي تغييرات أمنية."
-                    : "Your account is protected. Contact support for any security changes."}
+              <CardContent className="space-y-3 pt-6">
+                <div className="flex items-center justify-between gap-3 rounded-md bg-surface p-4">
+                  <div className="flex items-center gap-3">
+                    <ShieldCheck className="size-5 text-success" />
+                    <div>
+                      <p className="text-sm font-semibold">
+                        {isAr ? "الحساب محمي" : "Account protected"}
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        {isAr
+                          ? "تواصل مع الدعم لأي تغييرات أمنية."
+                          : "Contact support for any security changes."}
+                      </p>
+                    </div>
+                  </div>
+                  <Badge variant="success">
+                    <Check className="size-3" />
+                    {isAr ? "نشط" : "Active"}
+                  </Badge>
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* Preferences */}
+            <Card id="preferences" className="scroll-mt-24">
+              <CardHeader className="border-b border-border">
+                <CardTitle className="flex items-center gap-2">
+                  <SlidersHorizontal className="size-4 text-muted-foreground" />
+                  {t.profile.preferences}
+                </CardTitle>
+                <p className="text-sm text-muted-foreground">
+                  {isAr
+                    ? "اللغة والمظهر يُداران من شريط التنقل العلوي."
+                    : "Language and appearance are managed from the top navigation bar."}
                 </p>
+              </CardHeader>
+              <CardContent className="pt-6">
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div className="flex items-center gap-3 rounded-md bg-surface p-4">
+                    <SlidersHorizontal className="size-5 text-muted-foreground" />
+                    <div>
+                      <p className="text-xs uppercase tracking-wide text-muted-foreground">
+                        {isAr ? "اللغة" : "Language"}
+                      </p>
+                      <p className="text-sm font-semibold">
+                        {isAr ? "العربية" : "English"}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-3 rounded-md bg-surface p-4">
+                    <CalendarDays className="size-5 text-muted-foreground" />
+                    <div>
+                      <p className="text-xs uppercase tracking-wide text-muted-foreground">
+                        {isAr ? "عضو منذ" : "Member since"}
+                      </p>
+                      <p className="text-sm font-semibold">{memberSince}</p>
+                    </div>
+                  </div>
+                </div>
               </CardContent>
             </Card>
           </div>
@@ -291,10 +441,13 @@ export default function ProfilePage() {
 function ProfileSkeleton() {
   return (
     <div className="space-y-8">
-      <Skeleton className="h-40 rounded-xl" />
-      <div className="grid gap-6 lg:grid-cols-[1fr,360px]">
-        <Skeleton className="h-96 rounded-xl" />
-        <Skeleton className="h-64 rounded-xl" />
+      <Skeleton className="h-48 rounded-md" />
+      <div className="grid gap-8 lg:grid-cols-[240px,1fr]">
+        <Skeleton className="h-72 rounded-md" />
+        <div className="space-y-6">
+          <Skeleton className="h-80 rounded-md" />
+          <Skeleton className="h-40 rounded-md" />
+        </div>
       </div>
     </div>
   );

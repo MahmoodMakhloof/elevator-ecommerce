@@ -4,6 +4,7 @@ import { ProjectForm } from "@/components/projects/ProjectForm";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { PageHeader } from "@/components/ui/page-header";
 import Link from "next/link";
 import {
   FileText,
@@ -50,45 +51,47 @@ export default function NewProjectPage() {
       <div className="container mx-auto max-w-5xl px-4 sm:px-6 lg:px-8 py-12 lg:py-16">
         <div className="space-y-8">
           {/* Header */}
-          <header className="space-y-4">
-            <Button
-              variant="ghost"
-              size="sm"
-              asChild
-              className="-ms-2 text-muted-foreground"
-            >
-              <Link href="/projects">
-                <ArrowLeft className="size-4 rtl:rotate-180" />
-                {t.projects.myProjects}
-              </Link>
-            </Button>
-            <Badge variant="outline">
-              <FileText className="size-3.5" />
-              {t.projects.createNew}
-            </Badge>
-            <h1 className="text-3xl sm:text-4xl font-semibold tracking-tight">
-              {L("إنشاء مشروع تركيب", "Create installation project")}
-            </h1>
-            <p className="max-w-3xl text-muted-foreground leading-relaxed">
-              {L(
-                "حدد مواصفات المبنى والمصعد. سنقوم بتوليد قائمة المواد تلقائياً وإرسال طلبات عروض أسعار للموردين المعتمدين الذين سيتنافسون على مشروعك.",
-                "Define your building and elevator specifications. We'll generate a bill of materials and automatically send RFQs to verified suppliers who will compete for your business."
-              )}
-            </p>
-          </header>
+          <PageHeader
+            className="mb-0"
+            breadcrumb={
+              <div className="flex flex-wrap items-center gap-3">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  asChild
+                  className="-ms-2 text-muted-foreground"
+                >
+                  <Link href="/projects">
+                    <ArrowLeft className="size-4 rtl:rotate-180" />
+                    {t.projects.myProjects}
+                  </Link>
+                </Button>
+                <Badge variant="electric" className="uppercase tracking-wide">
+                  <FileText className="size-3.5" />
+                  {t.projects.createNew}
+                </Badge>
+              </div>
+            }
+            title={L("إنشاء مشروع تركيب", "Create installation project")}
+            description={L(
+              "حدد مواصفات المبنى والمصعد. سنقوم بتوليد قائمة المواد تلقائياً وإرسال طلبات عروض أسعار للموردين المعتمدين الذين سيتنافسون على مشروعك.",
+              "Define your building and elevator specifications. We'll generate a bill of materials and automatically send RFQs to verified suppliers who will compete for your business."
+            )}
+          />
 
-          {/* Tips */}
-          <Card className="bg-surface">
-            <CardContent className="p-6">
+          {/* Tips — premium ink panel */}
+          <Card className="relative overflow-hidden rounded-lg border-0 bg-ink text-ink-foreground">
+            <div className="blueprint-grid pointer-events-none absolute inset-0 opacity-60" />
+            <CardContent className="relative p-6 sm:p-8">
               <div className="mb-5 flex items-start gap-3">
-                <div className="rounded-lg bg-accent p-2.5">
-                  <Sparkles className="size-5 text-primary" />
+                <div className="rounded-lg bg-electric/15 p-2.5 text-electric">
+                  <Sparkles className="size-5" />
                 </div>
                 <div>
                   <h3 className="font-semibold tracking-tight">
                     {L("نصائح لإنشاء مشروعك", "Tips for creating your project")}
                   </h3>
-                  <p className="mt-0.5 text-sm text-muted-foreground">
+                  <p className="mt-0.5 text-sm text-ink-foreground/70">
                     {L(
                       "اتبع هذه الإرشادات للحصول على أفضل العروض.",
                       "Follow these guidelines to get the best supplier quotes."
@@ -102,14 +105,14 @@ export default function NewProjectPage() {
                   return (
                     <div
                       key={tip.title}
-                      className="flex items-start gap-3 rounded-lg border border-border bg-card p-4"
+                      className="flex items-start gap-3 rounded-lg border border-ink-foreground/10 bg-ink-foreground/5 p-4"
                     >
-                      <div className="shrink-0 rounded-lg bg-accent p-2">
-                        <Icon className="size-4 text-primary" />
+                      <div className="shrink-0 rounded-lg bg-ink-foreground/10 p-2 text-electric">
+                        <Icon className="size-4" />
                       </div>
                       <div className="min-w-0">
                         <p className="text-sm font-medium">{tip.title}</p>
-                        <p className="mt-1 text-xs text-muted-foreground leading-relaxed">
+                        <p className="mt-1 text-xs leading-relaxed text-ink-foreground/65">
                           {tip.description}
                         </p>
                       </div>

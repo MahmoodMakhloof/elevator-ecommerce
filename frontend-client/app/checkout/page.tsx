@@ -29,6 +29,8 @@ import {
   Lock,
   CheckCircle2,
   Info,
+  Loader2,
+  Check,
 } from "lucide-react";
 
 type PaymentMethod = "CASH_ON_DELIVERY";
@@ -138,13 +140,18 @@ export default function CheckoutPage() {
   if (!mounted || !token || (token && !user) || items.length === 0) {
     return (
       <div className="container px-4 py-8 sm:px-6 lg:px-8 lg:py-10">
-        <Skeleton className="h-9 w-48" />
+        <div className="space-y-2 border-b border-border pb-6">
+          <Skeleton className="h-9 w-48" />
+          <Skeleton className="h-4 w-72" />
+        </div>
+        <Skeleton className="mt-6 h-12 w-full max-w-xl rounded-full" />
         <div className="mt-8 grid gap-6 lg:gap-8 xl:grid-cols-[1fr,380px]">
           <div className="space-y-6">
-            <Skeleton className="h-64 w-full rounded-xl" />
-            <Skeleton className="h-44 w-full rounded-xl" />
+            <Skeleton className="h-64 w-full rounded-md" />
+            <Skeleton className="h-64 w-full rounded-md" />
+            <Skeleton className="h-32 w-full rounded-md" />
           </div>
-          <Skeleton className="h-80 w-full rounded-xl" />
+          <Skeleton className="h-96 w-full rounded-md" />
         </div>
       </div>
     );
@@ -176,9 +183,7 @@ export default function CheckoutPage() {
       });
 
       toast.success(
-        locale === "ar"
-          ? "تم إنشاء الطلب بنجاح"
-          : "Order created successfully",
+        locale === "ar" ? "تم إنشاء الطلب بنجاح" : "Order created successfully",
         { id: toastId }
       );
       clearCart(); // Clear cart after successful order creation
@@ -200,51 +205,86 @@ export default function CheckoutPage() {
   const itemName = (ci: (typeof items)[number]) =>
     locale === "ar" ? ci.item.nameAr || ci.item.name : ci.item.name;
 
+  // Premium numbered-step section header
   const sectionTitle = (
     icon: React.ReactNode,
     step: number,
     title: string,
     description?: string
   ) => (
-    <div className="mb-5 flex items-start gap-3">
-      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-accent text-accent-foreground">
+    <div className="mb-5 flex items-start gap-4 border-b border-border pb-5">
+      <div className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-accent text-accent-foreground">
         {icon}
+        <span className="absolute -end-1.5 -top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-primary text-[11px] font-bold text-primary-foreground tabular-nums shadow-sm">
+          {step}
+        </span>
       </div>
-      <div>
-        <div className="flex items-center gap-2">
-          <span className="text-xs font-semibold text-muted-foreground tabular-nums">
-            {locale === "ar" ? `الخطوة ${step}` : `Step ${step}`}
-          </span>
-        </div>
+      <div className="min-w-0 pt-0.5">
         <h2 className="text-lg font-semibold tracking-tight">{title}</h2>
         {description && (
-          <p className="mt-0.5 text-sm text-muted-foreground">{description}</p>
+          <p className="mt-0.5 text-sm leading-relaxed text-muted-foreground">
+            {description}
+          </p>
         )}
       </div>
     </div>
   );
 
+  // Progress tracker steps (visual only)
+  const progressSteps = [
+    { icon: User, label: locale === "ar" ? "التواصل" : "Contact" },
+    { icon: Truck, label: locale === "ar" ? "الشحن" : "Shipping" },
+    { icon: Wallet, label: locale === "ar" ? "الدفع" : "Payment" },
+  ];
+
   return (
     <div className="container px-4 py-8 sm:px-6 lg:px-8 lg:py-10">
       {/* Header */}
-      <div className="mb-8">
-        <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
+      <div className="border-b border-border pb-6">
+        <h1 className="text-3xl font-bold tracking-tight text-foreground md:text-4xl">
           {t.cart.checkout}
         </h1>
-        <p className="mt-1 text-sm text-muted-foreground">
+        <p className="mt-2 max-w-2xl text-base leading-relaxed text-muted-foreground">
           {locale === "ar"
-            ? "أكمل بيانات الطلب لإتمامه بشكل آمن."
-            : "Complete your order details to place it securely."}
+            ? "أكمل بيانات الطلب لإتمامه بشكل آمن — كل خطوة بسيطة ومحمية."
+            : "Complete your order details to place it securely — every step is simple and protected."}
         </p>
       </div>
 
-      <form onSubmit={handleSubmit}>
-        <div className="grid gap-6 lg:gap-8 xl:grid-cols-[1fr,380px]">
+      {/* Progress tracker */}
+      <div className="mt-6 overflow-x-auto">
+        <ol className="flex min-w-max items-center gap-2 sm:gap-3">
+          {progressSteps.map((s, i) => {
+            const Icon = s.icon;
+            return (
+              <li key={i} className="flex items-center gap-2 sm:gap-3">
+                <div className="flex items-center gap-2.5 rounded-full border border-border bg-card px-3.5 py-2 shadow-xs">
+                  <span className="flex h-6 w-6 items-center justify-center rounded-full bg-accent text-accent-foreground [&_svg]:size-3.5">
+                    <Icon />
+                  </span>
+                  <span className="text-xs font-semibold text-foreground sm:text-sm">
+                    <span className="me-1 text-muted-foreground tabular-nums">
+                      {i + 1}.
+                    </span>
+                    {s.label}
+                  </span>
+                </div>
+                {i < progressSteps.length - 1 && (
+                  <span className="hidden h-px w-6 bg-border-strong sm:block sm:w-8" />
+                )}
+              </li>
+            );
+          })}
+        </ol>
+      </div>
+
+      <form onSubmit={handleSubmit} className="mt-8">
+        <div className="grid items-start gap-6 lg:gap-8 xl:grid-cols-[1fr,380px]">
           {/* Left column — form sections */}
           <div className="min-w-0 space-y-6">
             {/* Contact */}
             <Card>
-              <CardContent className="p-6">
+              <CardContent className="p-6 pt-6">
                 {sectionTitle(
                   <User className="h-4 w-4" />,
                   1,
@@ -265,9 +305,7 @@ export default function CheckoutPage() {
                         value={formData.fullName}
                         onChange={handleChange}
                         required
-                        placeholder={
-                          locale === "ar" ? "محمد أحمد" : "John Doe"
-                        }
+                        placeholder={locale === "ar" ? "محمد أحمد" : "John Doe"}
                       />
                     </div>
                     <div className="space-y-1.5">
@@ -307,7 +345,7 @@ export default function CheckoutPage() {
 
             {/* Shipping */}
             <Card>
-              <CardContent className="p-6">
+              <CardContent className="p-6 pt-6">
                 {sectionTitle(
                   <Truck className="h-4 w-4" />,
                   2,
@@ -409,14 +447,17 @@ export default function CheckoutPage() {
 
             {/* Payment method */}
             <Card>
-              <CardContent className="p-6">
+              <CardContent className="p-6 pt-6">
                 {sectionTitle(
                   <Wallet className="h-4 w-4" />,
                   3,
-                  locale === "ar" ? "طريقة الدفع" : "Payment method"
+                  locale === "ar" ? "طريقة الدفع" : "Payment method",
+                  locale === "ar"
+                    ? "اختر كيف تفضّل الدفع."
+                    : "Choose how you'd like to pay."
                 )}
                 {/* Single available method, styled like a selected radio option */}
-                <div className="flex items-start gap-3 rounded-lg border border-primary bg-accent/40 p-4">
+                <div className="flex items-start gap-3 rounded-xl border-2 border-primary bg-accent/40 p-4 shadow-xs">
                   <div className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 border-primary">
                     <span className="h-2.5 w-2.5 rounded-full bg-primary" />
                   </div>
@@ -427,12 +468,12 @@ export default function CheckoutPage() {
                           ? "الدفع عند الاستلام"
                           : "Cash on delivery"}
                       </span>
-                      <CheckCircle2 className="h-4 w-4 text-primary" />
+                      <CheckCircle2 className="h-5 w-5 text-primary" />
                     </div>
-                    <p className="mt-1 text-sm text-muted-foreground">
+                    <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
                       {locale === "ar"
-                        ? "يتم تحصيل المبلغ عند وصول طلبك."
-                        : "Payment is collected when your order arrives."}
+                        ? "يتم تحصيل المبلغ نقدًا عند وصول طلبك إلى موقعك."
+                        : "Payment is collected in cash when your order arrives at your site."}
                     </p>
                   </div>
                 </div>
@@ -442,14 +483,25 @@ export default function CheckoutPage() {
 
           {/* Right column — sticky summary */}
           <div className="xl:min-w-0">
-            <Card className="lg:sticky lg:top-24">
-              <CardContent className="p-6">
-                <h2 className="text-lg font-semibold tracking-tight">
+            <Card className="overflow-hidden lg:sticky lg:top-24">
+              {/* Ink summary header */}
+              <div className="bg-ink px-6 py-5 text-ink-foreground">
+                <h2 className="text-base font-semibold tracking-tight">
                   {locale === "ar" ? "ملخص الطلب" : "Order summary"}
                 </h2>
+                <p className="mt-0.5 text-sm text-ink-foreground/70 tabular-nums">
+                  {items.length}{" "}
+                  {items.length === 1
+                    ? locale === "ar"
+                      ? "منتج"
+                      : "item"
+                    : t.cart.itemsInCart}
+                </p>
+              </div>
 
+              <CardContent className="p-6 pt-6">
                 {/* Items */}
-                <ul className="mt-5 max-h-64 space-y-3 overflow-auto pe-1">
+                <ul className="max-h-64 space-y-3 overflow-auto pe-1">
                   {items.map((ci) => (
                     <li key={ci.item.id} className="flex items-center gap-3">
                       <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-lg border border-border bg-surface">
@@ -471,11 +523,11 @@ export default function CheckoutPage() {
                           {itemName(ci)}
                         </p>
                         <p className="text-xs text-muted-foreground tabular-nums">
-                          {formatCurrency(ci.price || ci.item.finalPrice || 0)}{" "}
-                          × {ci.quantity}
+                          {formatCurrency(ci.price || ci.item.finalPrice || 0)} ×{" "}
+                          {ci.quantity}
                         </p>
                       </div>
-                      <span className="shrink-0 text-sm font-medium tabular-nums">
+                      <span className="shrink-0 text-sm font-semibold tabular-nums">
                         {formatCurrency(
                           (ci.price || ci.item.finalPrice || 0) * ci.quantity
                         )}
@@ -488,7 +540,7 @@ export default function CheckoutPage() {
                 <dl className="mt-5 space-y-3 border-t border-border pt-5 text-sm">
                   <div className="flex items-center justify-between">
                     <dt className="text-muted-foreground">{t.cart.subtotal}</dt>
-                    <dd className="font-medium tabular-nums">
+                    <dd className="font-semibold tabular-nums">
                       {formatCurrency(subtotal)}
                     </dd>
                   </div>
@@ -506,9 +558,9 @@ export default function CheckoutPage() {
                   </div>
                 </dl>
 
-                <div className="mt-4 flex items-center justify-between border-t border-border pt-4">
+                <div className="mt-4 flex items-baseline justify-between border-t border-border pt-4">
                   <span className="text-sm font-semibold">{t.cart.total}</span>
-                  <span className="text-xl font-semibold tabular-nums">
+                  <span className="text-2xl font-bold tabular-nums text-foreground">
                     {formatCurrency(subtotal)}
                   </span>
                 </div>
@@ -525,16 +577,16 @@ export default function CheckoutPage() {
 
                 <Button
                   type="submit"
-                  size="lg"
+                  size="xl"
+                  variant="electric"
                   className="mt-6 w-full"
                   disabled={loading}
                 >
                   {loading ? (
-                    locale === "ar" ? (
-                      "جارٍ المعالجة…"
-                    ) : (
-                      "Processing…"
-                    )
+                    <>
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                      {locale === "ar" ? "جارٍ المعالجة…" : "Processing…"}
+                    </>
                   ) : (
                     <>
                       <Lock className="h-4 w-4" />
@@ -544,24 +596,32 @@ export default function CheckoutPage() {
                 </Button>
 
                 {/* Trust microcopy */}
-                <div className="mt-5 space-y-2.5 border-t border-border pt-5 text-xs text-muted-foreground">
-                  <div className="flex items-center gap-2">
+                <ul className="mt-6 space-y-3 border-t border-border pt-6 text-xs text-muted-foreground">
+                  <li className="flex items-center gap-2.5">
                     <ShieldCheck className="h-4 w-4 shrink-0 text-success" />
                     <span>
                       {locale === "ar"
                         ? "موردون موثّقون ومعتمدون"
                         : "Verified, certified suppliers"}
                     </span>
-                  </div>
-                  <div className="flex items-center gap-2">
+                  </li>
+                  <li className="flex items-center gap-2.5">
                     <Lock className="h-4 w-4 shrink-0 text-success" />
                     <span>
                       {locale === "ar"
                         ? "بياناتك محميّة وآمنة"
                         : "Your details are protected & secure"}
                     </span>
-                  </div>
-                </div>
+                  </li>
+                  <li className="flex items-center gap-2.5">
+                    <Check className="h-4 w-4 shrink-0 text-success" />
+                    <span>
+                      {locale === "ar"
+                        ? "لا تُحصَّل أي مبالغ حتى التسليم"
+                        : "Nothing is charged until delivery"}
+                    </span>
+                  </li>
+                </ul>
               </CardContent>
             </Card>
           </div>

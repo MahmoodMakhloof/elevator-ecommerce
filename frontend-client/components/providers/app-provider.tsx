@@ -10,16 +10,19 @@ interface AppProviderProps {
 }
 
 export function AppProvider({ children }: AppProviderProps) {
-  const { isDark } = useThemeStore();
+  const { theme } = useThemeStore();
 
   useEffect(() => {
     const root = document.documentElement;
-    if (isDark) {
+    if (theme === "dark") {
       root.classList.add("dark");
     } else {
       root.classList.remove("dark");
     }
-  }, [isDark]);
+    try {
+      localStorage.setItem("montra-theme", theme);
+    } catch {}
+  }, [theme]);
 
   return (
     <I18nProvider>

@@ -17,7 +17,14 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { ArrowLeft, LifeBuoy } from "lucide-react";
+import {
+  ArrowLeft,
+  LifeBuoy,
+  Type,
+  Tag,
+  MessageSquare,
+  ShieldCheck,
+} from "lucide-react";
 import Link from "next/link";
 import { toast } from "react-hot-toast";
 
@@ -69,7 +76,8 @@ export default function NewTicketPage() {
     <div className="min-h-screen bg-background">
       <div className="container mx-auto max-w-2xl px-4 sm:px-6 lg:px-8 py-12 lg:py-16">
         <div className="space-y-8">
-          <div className="space-y-4">
+          {/* Header */}
+          <div className="space-y-5">
             <Button
               variant="ghost"
               size="sm"
@@ -81,15 +89,15 @@ export default function NewTicketPage() {
                 {L("العودة للتذاكر", "Back to tickets")}
               </Link>
             </Button>
-            <div className="flex items-center gap-3">
-              <div className="flex size-11 items-center justify-center rounded-xl bg-accent">
-                <LifeBuoy className="size-5 text-primary" />
+            <div className="flex items-center gap-4">
+              <div className="flex size-12 shrink-0 items-center justify-center rounded-md bg-accent text-accent-foreground">
+                <LifeBuoy className="size-6" />
               </div>
               <div>
-                <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
+                <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
                   {L("إنشاء تذكرة جديدة", "Create a new ticket")}
                 </h1>
-                <p className="mt-0.5 text-sm text-muted-foreground">
+                <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
                   {L(
                     "أخبرنا بالمشكلة وسنرد عليك في أقرب وقت.",
                     "Tell us what's wrong and we'll get back to you shortly."
@@ -99,14 +107,19 @@ export default function NewTicketPage() {
             </div>
           </div>
 
+          {/* Form card */}
           <Card>
-            <CardHeader>
+            <CardHeader className="border-b border-border">
               <CardTitle>{L("تفاصيل التذكرة", "Ticket details")}</CardTitle>
             </CardHeader>
-            <CardContent>
-              <form onSubmit={handleSubmit} className="space-y-5">
+            <CardContent className="pt-6">
+              <form onSubmit={handleSubmit} className="space-y-6">
                 <div className="space-y-2">
-                  <Label htmlFor="title">{L("العنوان", "Title")} *</Label>
+                  <Label htmlFor="title" className="flex items-center gap-1.5">
+                    <Type className="size-3.5 text-muted-foreground" />
+                    {L("العنوان", "Title")}
+                    <span className="text-destructive">*</span>
+                  </Label>
                   <Input
                     id="title"
                     placeholder={L(
@@ -122,7 +135,10 @@ export default function NewTicketPage() {
                 </div>
 
                 <div className="space-y-2">
-                  <Label htmlFor="category">{L("الفئة", "Category")}</Label>
+                  <Label htmlFor="category" className="flex items-center gap-1.5">
+                    <Tag className="size-3.5 text-muted-foreground" />
+                    {L("الفئة", "Category")}
+                  </Label>
                   <Select
                     value={formData.category}
                     onValueChange={(value) =>
@@ -145,7 +161,11 @@ export default function NewTicketPage() {
                 </div>
 
                 <div className="space-y-2">
-                  <Label htmlFor="message">{L("الرسالة", "Message")} *</Label>
+                  <Label htmlFor="message" className="flex items-center gap-1.5">
+                    <MessageSquare className="size-3.5 text-muted-foreground" />
+                    {L("الرسالة", "Message")}
+                    <span className="text-destructive">*</span>
+                  </Label>
                   <Textarea
                     id="message"
                     placeholder={L(
@@ -161,18 +181,34 @@ export default function NewTicketPage() {
                   />
                 </div>
 
-                <div className="flex gap-3 pt-2">
-                  <Button type="submit" disabled={loading}>
-                    {loading
-                      ? L("جاري الإنشاء...", "Creating...")
-                      : L("إنشاء التذكرة", "Create ticket")}
-                  </Button>
+                <div className="flex items-start gap-2 rounded-md bg-surface p-3 text-xs leading-relaxed text-muted-foreground">
+                  <ShieldCheck className="mt-0.5 size-4 shrink-0 text-success" />
+                  <span>
+                    {L(
+                      "بياناتك آمنة. سيتواصل معك فريق الدعم عبر هذه التذكرة وبريدك الإلكتروني.",
+                      "Your details are safe. Our support team will reach you via this ticket and your email."
+                    )}
+                  </span>
+                </div>
+
+                <div className="flex flex-col-reverse gap-3 border-t border-border pt-5 sm:flex-row">
                   <Button
                     type="button"
                     variant="outline"
                     onClick={() => router.push("/support")}
+                    className="sm:w-auto"
                   >
                     {L("إلغاء", "Cancel")}
+                  </Button>
+                  <Button
+                    type="submit"
+                    variant="electric"
+                    disabled={loading}
+                    className="sm:ms-auto"
+                  >
+                    {loading
+                      ? L("جاري الإنشاء...", "Creating...")
+                      : L("إنشاء التذكرة", "Create ticket")}
                   </Button>
                 </div>
               </form>

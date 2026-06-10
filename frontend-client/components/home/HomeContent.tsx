@@ -2,11 +2,19 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Stat } from "@/components/ui/stat";
+import { SectionHeader } from "@/components/ui/section-header";
+import { EmptyState } from "@/components/ui/empty-state";
+import { ErrorState } from "@/components/ui/error-state";
 import { ProductGrid } from "@/components/product/ProductGrid";
+import { BannersCarousel } from "@/components/home/BannersCarousel";
 import { apiClient } from "@/lib/api/client";
 import { useI18n } from "@/lib/i18n";
 import {
@@ -23,6 +31,9 @@ import {
   ChevronRight,
   Settings,
   Check,
+  Search,
+  Layers,
+  BadgeCheck,
 } from "lucide-react";
 import type { Item, TraderProfile, Category } from "@/lib/types";
 
@@ -53,9 +64,11 @@ export function HomeContent({
   featuredTraders,
 }: HomeContentProps) {
   const { t, locale } = useI18n();
+  const router = useRouter();
   const [categories, setCategories] = useState<Category[]>([]);
   const [loadingCategories, setLoadingCategories] = useState(true);
   const [categoriesError, setCategoriesError] = useState(false);
+  const [search, setSearch] = useState("");
 
   const stats = [
     { value: "250+", label: t.home.stats.suppliers, icon: Users },
@@ -67,6 +80,29 @@ export function HomeContent({
     { icon: FileText, title: t.home.howItWorks.step1.title },
     { icon: Zap, title: t.home.howItWorks.step2.title },
     { icon: Users, title: t.home.howItWorks.step3.title },
+  ];
+
+  const howItWorksSteps = [
+    {
+      icon: FileText,
+      title: t.home.howItWorks.step1.title,
+      description: t.home.howItWorks.step1.description,
+    },
+    {
+      icon: Zap,
+      title: t.home.howItWorks.step2.title,
+      description: t.home.howItWorks.step2.description,
+    },
+    {
+      icon: Users,
+      title: t.home.howItWorks.step3.title,
+      description: t.home.howItWorks.step3.description,
+    },
+    {
+      icon: CheckCircle2,
+      title: t.home.howItWorks.step4.title,
+      description: t.home.howItWorks.step4.description,
+    },
   ];
 
   const benefits = [
@@ -110,21 +146,28 @@ export function HomeContent({
     loadCategories();
   }, []);
 
+  const handleSearch = (e: React.FormEvent) => {
+    e.preventDefault();
+    const q = search.trim();
+    router.push(q ? `/items?search=${encodeURIComponent(q)}` : "/items");
+  };
+
   return (
     <div className="bg-background">
       {/* ============================ HERO ============================ */}
-      <section className="relative overflow-hidden border-b border-border bg-primary text-primary-foreground">
-        <div className="absolute inset-0 bg-engineered-grid-light opacity-60" />
-        {/* subtle luminosity */}
-        <div className="pointer-events-none absolute -top-24 h-72 w-72 rounded-full bg-white/15 blur-3xl start-[-3rem]" />
-        <div className="pointer-events-none absolute bottom-[-6rem] h-72 w-72 rounded-full bg-white/10 blur-3xl end-[-3rem]" />
+      <section className="relative overflow-hidden bg-ink text-ink-foreground">
+        {/* blueprint motif + tasteful luminosity */}
+        <div className="pointer-events-none absolute inset-0 blueprint-grid opacity-60" />
+        <div className="pointer-events-none absolute -top-32 h-[28rem] w-[28rem] rounded-full bg-electric/20 blur-3xl start-[-6rem]" />
+        <div className="pointer-events-none absolute bottom-[-10rem] h-[26rem] w-[26rem] rounded-full bg-primary/25 blur-3xl end-[-6rem]" />
 
-        <div className="container relative z-10 mx-auto px-4 py-20 sm:px-6 md:py-28 lg:px-8">
-          <div className="mx-auto max-w-3xl text-center">
+        <div className="container relative z-10 mx-auto grid items-center gap-12 px-4 py-20 sm:px-6 md:py-28 lg:grid-cols-12 lg:px-8">
+          {/* Copy column */}
+          <div className="lg:col-span-7">
             <motion.div {...fadeUp}>
               <Badge
                 variant="outline"
-                className="mb-5 border-white/20 bg-white/10 text-white backdrop-blur-sm"
+                className="mb-5 border-ink-foreground/20 bg-ink-foreground/10 text-ink-foreground backdrop-blur-sm"
               >
                 <Zap className="h-3 w-3" />
                 {t.home.hero.badge}
@@ -134,7 +177,7 @@ export function HomeContent({
             <motion.h1
               {...fadeUp}
               transition={{ ...fadeUp.transition, delay: 0.05 }}
-              className="text-balance text-3xl font-bold leading-[1.12] tracking-tight md:text-5xl lg:text-[3.25rem]"
+              className="text-balance text-4xl font-bold leading-[1.08] tracking-tight md:text-5xl lg:text-6xl"
             >
               {t.home.hero.title}
             </motion.h1>
@@ -142,20 +185,46 @@ export function HomeContent({
             <motion.p
               {...fadeUp}
               transition={{ ...fadeUp.transition, delay: 0.1 }}
-              className="mx-auto mt-5 max-w-2xl text-base leading-relaxed text-primary-foreground/80 md:text-lg"
+              className="mt-5 max-w-xl text-base leading-relaxed text-ink-foreground/75 md:text-lg"
             >
               {t.home.hero.description}
             </motion.p>
 
-            <motion.div
+            {/* Prominent search */}
+            <motion.form
               {...fadeUp}
               transition={{ ...fadeUp.transition, delay: 0.15 }}
-              className="mt-8 flex flex-col justify-center gap-3 sm:flex-row"
+              onSubmit={handleSearch}
+              className="mt-8 flex max-w-xl flex-col gap-2.5 sm:flex-row"
+              role="search"
+            >
+              <div className="relative flex-1">
+                <Search className="pointer-events-none absolute top-1/2 h-5 w-5 -translate-y-1/2 text-muted-foreground start-3.5" />
+                <Input
+                  type="search"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder={t.items.searchPlaceholder}
+                  aria-label={t.items.searchPlaceholder}
+                  className="h-12 ps-11 text-base shadow-md"
+                />
+              </div>
+              <Button type="submit" size="xl" variant="electric" className="shrink-0">
+                <Search className="h-5 w-5" />
+                {t.common.search}
+              </Button>
+            </motion.form>
+
+            {/* Primary CTAs */}
+            <motion.div
+              {...fadeUp}
+              transition={{ ...fadeUp.transition, delay: 0.2 }}
+              className="mt-5 flex flex-col gap-3 sm:flex-row"
             >
               <Button
-                size="xl"
+                size="lg"
                 asChild
-                className="bg-white text-primary shadow-lg hover:bg-white/90"
+                className="bg-ink-foreground text-ink hover:bg-ink-foreground/90"
               >
                 <Link href="/projects/new">
                   <FileText className="h-5 w-5" />
@@ -163,10 +232,10 @@ export function HomeContent({
                 </Link>
               </Button>
               <Button
-                size="xl"
+                size="lg"
                 variant="outline"
                 asChild
-                className="border-white/25 bg-white/5 text-white hover:bg-white/10 hover:text-white"
+                className="border-ink-foreground/25 bg-ink-foreground/5 text-ink-foreground hover:border-ink-foreground/40 hover:bg-ink-foreground/10"
               >
                 <Link href="/items">
                   <Package className="h-5 w-5" />
@@ -178,103 +247,102 @@ export function HomeContent({
             {/* slim process strip */}
             <motion.div
               {...fadeUp}
-              transition={{ ...fadeUp.transition, delay: 0.2 }}
-              className="mx-auto mt-12 flex max-w-2xl flex-col items-stretch gap-2 sm:flex-row sm:items-center"
+              transition={{ ...fadeUp.transition, delay: 0.25 }}
+              className="mt-10 flex max-w-xl flex-col items-stretch gap-2 sm:flex-row sm:items-center"
             >
               {heroSteps.map((step, i) => (
                 <div key={i} className="flex flex-1 items-center gap-2">
-                  <div className="flex flex-1 items-center gap-3 rounded-lg border border-white/10 bg-white/5 px-4 py-3 text-start backdrop-blur-sm">
-                    <span className="grid h-7 w-7 shrink-0 place-items-center rounded-md bg-white text-xs font-bold text-primary">
+                  <div className="flex flex-1 items-center gap-3 rounded-lg border border-ink-foreground/10 bg-ink-foreground/5 px-4 py-3 text-start backdrop-blur-sm">
+                    <span className="grid h-7 w-7 shrink-0 place-items-center rounded-md bg-electric text-xs font-bold text-electric-foreground">
                       {i + 1}
                     </span>
-                    <span className="text-sm font-medium leading-tight text-primary-foreground/90">
+                    <span className="text-sm font-medium leading-tight text-ink-foreground/90">
                       {step.title}
                     </span>
                   </div>
                   {i < heroSteps.length - 1 && (
-                    <ChevronRight className="hidden h-4 w-4 shrink-0 text-white/30 sm:block rtl:rotate-180" />
+                    <ChevronRight className="hidden h-4 w-4 shrink-0 text-ink-foreground/30 sm:block rtl:rotate-180" />
                   )}
                 </div>
               ))}
             </motion.div>
           </div>
+
+          {/* Trust stats column */}
+          <motion.div
+            {...fadeUp}
+            transition={{ ...fadeUp.transition, delay: 0.2 }}
+            className="lg:col-span-5"
+          >
+            <div className="grid grid-cols-3 gap-3 lg:grid-cols-1 lg:gap-4">
+              {stats.map((stat) => {
+                const Icon = stat.icon;
+                return (
+                  <Stat
+                    key={stat.label}
+                    value={stat.value}
+                    label={stat.label}
+                    icon={<Icon />}
+                    className="border-ink-foreground/10 bg-ink-foreground/[0.06] backdrop-blur-sm [&>div>span:first-child]:text-ink-foreground/70 [&>div_span.text-3xl]:text-ink-foreground"
+                  />
+                );
+              })}
+            </div>
+          </motion.div>
         </div>
       </section>
 
-      {/* ============================ TRUST / STATS STRIP ============================ */}
-      <section className="border-b border-border bg-surface">
-        <div className="container mx-auto grid grid-cols-3 divide-x divide-border px-4 sm:px-6 lg:px-8 rtl:divide-x-reverse">
-          {stats.map((stat) => {
-            const Icon = stat.icon;
-            return (
-              <div
-                key={stat.label}
-                className="flex items-center justify-center gap-3 py-6 md:gap-4"
-              >
-                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-accent text-accent-foreground">
-                  <Icon className="h-5 w-5" />
-                </span>
-                <div className="text-start">
-                  <div className="text-xl font-bold tracking-tight text-foreground md:text-2xl">
-                    {stat.value}
-                  </div>
-                  <div className="text-xs text-muted-foreground md:text-sm">
-                    {stat.label}
-                  </div>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </section>
+      {/* ============================ BANNERS CAROUSEL ============================ */}
+      {banners.length > 0 && (
+        <section className="border-b border-border bg-surface py-12 md:py-16">
+          <div className="container mx-auto px-4 sm:px-6 lg:px-8">
+            <motion.div {...fadeUp}>
+              <BannersCarousel banners={banners} />
+            </motion.div>
+          </div>
+        </section>
+      )}
 
       {/* ============================ CATEGORIES ============================ */}
       <section className="py-16 md:py-20">
         <div className="container mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="mx-auto mb-10 max-w-2xl text-center">
-            <Badge variant="outline" className="mb-3">
-              {t.home.categories.badge}
-            </Badge>
-            <h2 className="text-2xl font-semibold tracking-tight md:text-3xl">
-              {t.home.categories.title}
-            </h2>
-            <p className="mt-2 leading-relaxed text-muted-foreground">
-              {t.home.categories.description}
-            </p>
-          </div>
+          <SectionHeader
+            align="center"
+            eyebrow={t.home.categories.badge}
+            title={t.home.categories.title}
+            description={t.home.categories.description}
+            className="mx-auto mb-10 max-w-2xl"
+          />
 
           {loadingCategories ? (
             <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
               {[1, 2, 3, 4, 5, 6].map((i) => (
                 <Card key={i} className="overflow-hidden">
-                  <div className="skeleton h-44 w-full" />
+                  <Skeleton className="h-44 w-full rounded-none" />
                   <CardContent className="p-5">
-                    <div className="skeleton mb-2 h-5 w-3/4 rounded" />
-                    <div className="skeleton h-4 w-1/2 rounded" />
+                    <Skeleton className="mb-2 h-5 w-3/4" />
+                    <Skeleton className="h-4 w-1/2" />
                   </CardContent>
                 </Card>
               ))}
             </div>
           ) : categoriesError ? (
-            <div className="mx-auto max-w-md rounded-xl border border-border bg-destructive-soft p-8 text-center">
-              <p className="font-medium text-destructive">
-                {locale === "ar"
-                  ? "تعذر تحميل الفئات"
-                  : "Couldn't load categories"}
-              </p>
-              <Button
-                variant="outline"
-                size="sm"
-                className="mt-4"
-                onClick={loadCategories}
-              >
-                {locale === "ar" ? "إعادة المحاولة" : "Retry"}
-              </Button>
-            </div>
+            <ErrorState
+              className="mx-auto max-w-md"
+              title={locale === "ar" ? "تعذر تحميل الفئات" : "Couldn't load categories"}
+              onRetry={loadCategories}
+            />
           ) : categories.length === 0 ? (
-            <div className="mx-auto max-w-md rounded-xl border border-border bg-card p-10 text-center text-muted-foreground shadow-sm">
-              {locale === "ar" ? "لا توجد فئات بعد" : "No categories yet"}
-            </div>
+            <EmptyState
+              className="mx-auto max-w-md"
+              icon={<Layers />}
+              title={locale === "ar" ? "لا توجد فئات بعد" : "No categories yet"}
+              description={
+                locale === "ar"
+                  ? "ستظهر فئات المنتجات هنا قريبًا."
+                  : "Product categories will appear here soon."
+              }
+            />
           ) : (
             <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
               {categories.slice(0, 6).map((category, index) => (
@@ -286,7 +354,7 @@ export function HomeContent({
                   viewport={{ once: true }}
                 >
                   <Link href={`/items?category=${category.id}`} className="block h-full">
-                    <Card className="hover-lift group h-full overflow-hidden">
+                    <Card className="hover-lift group h-full overflow-hidden rounded-lg">
                       <div className="relative h-44 overflow-hidden bg-surface">
                         {category.image ? (
                           <img
@@ -320,7 +388,9 @@ export function HomeContent({
                               </p>
                             )}
                           </div>
-                          <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground transition-colors group-hover:text-primary rtl:rotate-180" />
+                          <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-accent text-accent-foreground transition-colors group-hover:bg-primary group-hover:text-primary-foreground">
+                            <ChevronRight className="h-4 w-4 rtl:rotate-180" />
+                          </span>
                         </div>
                       </CardContent>
                     </Card>
@@ -348,7 +418,7 @@ export function HomeContent({
         <div className="container mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid items-center gap-10 lg:grid-cols-2">
             <motion.div {...fadeUp} className="space-y-6">
-              <Badge variant="outline">
+              <Badge variant="electric">
                 {locale === "ar" ? "تصميم مخصص" : "Custom Design"}
               </Badge>
               <h2 className="text-2xl font-semibold tracking-tight lg:text-3xl">
@@ -396,14 +466,14 @@ export function HomeContent({
               <div className="mx-auto w-full max-w-lg overflow-hidden rounded-xl border border-border bg-card shadow-md lg:ms-auto lg:me-0">
                 <div className="flex items-center justify-between border-b border-border bg-primary px-5 py-3">
                   <div className="flex items-center gap-3">
-                    <span className="grid h-9 w-9 place-items-center rounded-lg bg-white/15">
+                    <span className="grid h-9 w-9 place-items-center rounded-lg bg-primary-foreground/15">
                       <Settings className="h-5 w-5 text-primary-foreground" />
                     </span>
                     <span className="text-sm font-semibold text-primary-foreground">
                       {locale === "ar" ? "مصمم الكابينة" : "Cabin Configurator"}
                     </span>
                   </div>
-                  <Badge variant="outline" className="border-white/30 text-primary-foreground">
+                  <Badge variant="outline" className="border-primary-foreground/30 text-primary-foreground">
                     {locale === "ar" ? "خطوة 2 من 4" : "Step 2 of 4"}
                   </Badge>
                 </div>
@@ -509,17 +579,14 @@ export function HomeContent({
       {featuredItems.length > 0 && (
         <section className="py-16 md:py-20">
           <div className="container mx-auto px-4 sm:px-6 lg:px-8">
-            <div className="mx-auto mb-8 max-w-2xl text-center">
-              <Badge variant="outline" className="mb-3">
-                {t.home.featured.badge}
-              </Badge>
-              <h2 className="text-2xl font-semibold tracking-tight md:text-3xl">
-                {t.home.featured.title}
-              </h2>
-              <p className="mt-2 leading-relaxed text-muted-foreground">
-                {t.home.featured.description}
-              </p>
-            </div>
+            <SectionHeader
+              align="center"
+              eyebrow={t.home.featured.badge}
+              eyebrowVariant="electric"
+              title={t.home.featured.title}
+              description={t.home.featured.description}
+              className="mx-auto mb-2 max-w-2xl"
+            />
             <ProductGrid items={featuredItems.slice(0, 8)} />
             <div className="pt-8 text-center">
               <Button size="lg" variant="outline" asChild>
@@ -533,75 +600,166 @@ export function HomeContent({
         </section>
       )}
 
-      {/* ============================ TRUSTED SUPPLIERS ============================ */}
-      {featuredTraders.length > 0 && (
-        <section className="border-y border-border bg-surface py-16 md:py-20">
-          <div className="container mx-auto px-4 sm:px-6 lg:px-8">
-            <div className="mx-auto mb-10 max-w-2xl text-center">
-              <Badge variant="outline" className="mb-3">
-                {t.home.suppliers.badge}
-              </Badge>
-              <h2 className="text-2xl font-semibold tracking-tight md:text-3xl">
-                {t.home.suppliers.title}
-              </h2>
-              <p className="mt-2 leading-relaxed text-muted-foreground">
-                {t.home.suppliers.description}
-              </p>
-            </div>
+      {/* ============================ HOW IT WORKS ============================ */}
+      <section className="border-y border-border bg-surface py-16 md:py-20">
+        <div className="container mx-auto px-4 sm:px-6 lg:px-8">
+          <SectionHeader
+            align="center"
+            eyebrow={t.home.howItWorks.badge}
+            title={t.home.howItWorks.title}
+            description={t.home.howItWorks.description}
+            className="mx-auto mb-12 max-w-2xl"
+          />
 
-            <div className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-border bg-border sm:grid-cols-3 lg:grid-cols-6">
-              {featuredTraders.slice(0, 6).map((trader, index) => (
+          <div className="relative grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+            {/* connecting hairline (desktop) */}
+            <div className="pointer-events-none absolute inset-x-12 top-7 hidden h-px bg-border lg:block" />
+            {howItWorksSteps.map((step, index) => {
+              const Icon = step.icon;
+              return (
                 <motion.div
-                  key={trader.id}
-                  initial={{ opacity: 0 }}
-                  whileInView={{ opacity: 1 }}
-                  transition={{ delay: Math.min(index * 0.04, 0.2), duration: 0.4 }}
+                  key={index}
+                  initial={{ opacity: 0, y: 12 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  transition={{ delay: Math.min(index * 0.06, 0.24), duration: 0.4, ease: "easeOut" }}
                   viewport={{ once: true }}
-                  className="group relative flex h-32 items-center justify-center bg-card p-6"
+                  className="relative"
                 >
-                  {trader.logo ? (
-                    <img
-                      src={trader.logo}
-                      alt={trader.companyName}
-                      className="max-h-full max-w-full object-contain opacity-65 grayscale transition-all duration-300 group-hover:opacity-100 group-hover:grayscale-0"
-                    />
-                  ) : (
-                    <div className="grid h-16 w-16 place-items-center rounded-lg bg-accent transition-colors">
-                      <span className="text-2xl font-bold text-accent-foreground">
-                        {trader.companyName.charAt(0)}
+                  <Card className="h-full bg-card p-6 text-start">
+                    <div className="mb-4 flex items-center gap-3">
+                      <span className="relative grid h-12 w-12 shrink-0 place-items-center rounded-lg bg-primary text-primary-foreground shadow-primary">
+                        <Icon className="h-6 w-6" />
+                      </span>
+                      <span className="grid h-7 w-7 place-items-center rounded-full border border-border bg-background text-xs font-bold text-muted-foreground">
+                        {index + 1}
                       </span>
                     </div>
-                  )}
-
-                  {trader.rating != null && trader.rating > 0 && (
-                    <div className="absolute top-2 opacity-0 transition-opacity duration-300 group-hover:opacity-100 end-2">
-                      <Badge variant="warning" className="shadow-xs">
-                        <Star className="h-3 w-3 fill-current" />
-                        {trader.rating.toFixed(1)}
-                      </Badge>
-                    </div>
-                  )}
+                    <h3 className="mb-1.5 text-base font-semibold tracking-tight">
+                      {step.title}
+                    </h3>
+                    <p className="text-sm leading-relaxed text-muted-foreground">
+                      {step.description}
+                    </p>
+                  </Card>
                 </motion.div>
-              ))}
+              );
+            })}
+          </div>
+
+          <div className="pt-10 text-center">
+            <Button size="lg" asChild>
+              <Link href="/projects/new">
+                {t.home.howItWorks.startBtn}
+                <ArrowRight className="h-4 w-4 rtl:rotate-180" />
+              </Link>
+            </Button>
+          </div>
+        </div>
+      </section>
+
+      {/* ============================ TRUSTED SUPPLIERS ============================ */}
+      {featuredTraders.length > 0 && (
+        <section className="py-16 md:py-20">
+          <div className="container mx-auto px-4 sm:px-6 lg:px-8">
+            <SectionHeader
+              align="center"
+              eyebrow={t.home.suppliers.badge}
+              title={t.home.suppliers.title}
+              description={t.home.suppliers.description}
+              className="mx-auto mb-10 max-w-2xl"
+            />
+
+            <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+              {featuredTraders.slice(0, 6).map((trader, index) => {
+                const traderDesc =
+                  locale === "ar"
+                    ? trader.descriptionAr || trader.description
+                    : trader.description;
+                return (
+                  <motion.div
+                    key={trader.id}
+                    initial={{ opacity: 0, y: 12 }}
+                    whileInView={{ opacity: 1, y: 0 }}
+                    transition={{ delay: Math.min(index * 0.04, 0.2), duration: 0.4, ease: "easeOut" }}
+                    viewport={{ once: true }}
+                  >
+                    <Card className="hover-lift group flex h-full flex-col p-6">
+                      <div className="flex items-center gap-4">
+                        <span className="grid h-14 w-14 shrink-0 place-items-center overflow-hidden rounded-lg border border-border bg-surface">
+                          {trader.logo ? (
+                            <img
+                              src={trader.logo}
+                              alt={trader.companyName}
+                              className="h-full w-full object-contain"
+                            />
+                          ) : (
+                            <span className="text-xl font-bold text-accent-foreground">
+                              {trader.companyName.charAt(0)}
+                            </span>
+                          )}
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-1.5">
+                            <h3 className="line-clamp-1 text-base font-semibold tracking-tight">
+                              {trader.companyName}
+                            </h3>
+                            {trader.isVerified && (
+                              <BadgeCheck className="h-4 w-4 shrink-0 text-electric" />
+                            )}
+                          </div>
+                          <p className="mt-0.5 line-clamp-1 text-xs text-muted-foreground">
+                            {[trader.city, trader.governorate].filter(Boolean).join("، ") ||
+                              t.home.suppliers.specialized}
+                          </p>
+                        </div>
+                      </div>
+
+                      {traderDesc && (
+                        <p className="mt-4 line-clamp-2 flex-1 text-sm leading-relaxed text-muted-foreground">
+                          {traderDesc}
+                        </p>
+                      )}
+
+                      {/* credibility cues */}
+                      <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-border pt-4">
+                        {trader.rating != null && trader.rating > 0 ? (
+                          <Badge variant="warning">
+                            <Star className="h-3 w-3 fill-current" />
+                            {trader.rating.toFixed(1)}
+                          </Badge>
+                        ) : null}
+                        {trader.totalReviews != null && trader.totalReviews > 0 ? (
+                          <Badge variant="secondary">
+                            {trader.totalReviews}{" "}
+                            {locale === "ar" ? "تقييم" : "reviews"}
+                          </Badge>
+                        ) : null}
+                        {trader.isVerified && (
+                          <Badge variant="success">
+                            <BadgeCheck className="h-3 w-3" />
+                            {locale === "ar" ? "معتمد" : "Verified"}
+                          </Badge>
+                        )}
+                      </div>
+                    </Card>
+                  </motion.div>
+                );
+              })}
             </div>
           </div>
         </section>
       )}
 
       {/* ============================ WHY MONTRA ============================ */}
-      <section className="py-16 md:py-20">
+      <section className="border-t border-border bg-surface py-16 md:py-20">
         <div className="container mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="mx-auto mb-10 max-w-2xl text-center">
-            <Badge variant="outline" className="mb-3">
-              {t.home.benefits.badge}
-            </Badge>
-            <h2 className="text-2xl font-semibold tracking-tight md:text-3xl">
-              {t.home.benefits.title}
-            </h2>
-            <p className="mt-2 leading-relaxed text-muted-foreground">
-              {t.home.benefits.description}
-            </p>
-          </div>
+          <SectionHeader
+            align="center"
+            eyebrow={t.home.benefits.badge}
+            title={t.home.benefits.title}
+            description={t.home.benefits.description}
+            className="mx-auto mb-10 max-w-2xl"
+          />
 
           <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-4">
             {benefits.map((benefit, index) => {
@@ -614,7 +772,7 @@ export function HomeContent({
                   transition={{ delay: Math.min(index * 0.04, 0.16), duration: 0.4, ease: "easeOut" }}
                   viewport={{ once: true }}
                 >
-                  <Card className="h-full p-6">
+                  <Card className="hover-lift h-full p-6">
                     <span className="mb-4 inline-grid h-12 w-12 place-items-center rounded-lg bg-accent text-accent-foreground">
                       <Icon className="h-6 w-6" />
                     </span>
@@ -635,22 +793,18 @@ export function HomeContent({
       {/* ============================ FINAL CTA ============================ */}
       <section className="border-t border-border">
         <div className="container mx-auto px-4 py-16 sm:px-6 md:py-20 lg:px-8">
-          <div className="relative overflow-hidden rounded-xl border border-primary bg-primary px-6 py-12 text-center text-primary-foreground md:px-12 md:py-16">
-            <div className="absolute inset-0 bg-engineered-grid-light opacity-50" />
-            <div className="pointer-events-none absolute -top-16 left-1/2 h-56 w-56 -translate-x-1/2 rounded-full bg-white/10 blur-3xl" />
+          <div className="relative overflow-hidden rounded-xl border border-border bg-ink px-6 py-12 text-center text-ink-foreground md:px-12 md:py-16">
+            <div className="pointer-events-none absolute inset-0 blueprint-grid opacity-50" />
+            <div className="pointer-events-none absolute -top-20 mx-auto h-64 w-64 rounded-full bg-electric/20 blur-3xl start-0 end-0" />
             <div className="relative z-10 mx-auto max-w-2xl">
               <h2 className="text-2xl font-semibold tracking-tight md:text-3xl">
                 {t.home.cta.title}
               </h2>
-              <p className="mx-auto mt-3 max-w-xl leading-relaxed text-primary-foreground/80">
+              <p className="mx-auto mt-3 max-w-xl leading-relaxed text-ink-foreground/75">
                 {t.home.cta.description}
               </p>
               <div className="mt-7 flex flex-col justify-center gap-3 sm:flex-row">
-                <Button
-                  size="xl"
-                  asChild
-                  className="bg-white text-primary shadow-lg hover:bg-white/90"
-                >
+                <Button size="xl" variant="electric" asChild>
                   <Link href="/projects/new">
                     <FileText className="h-5 w-5" />
                     {t.home.cta.uploadBtn}
@@ -660,7 +814,7 @@ export function HomeContent({
                   size="xl"
                   variant="outline"
                   asChild
-                  className="border-white/25 bg-white/5 text-white hover:bg-white/10 hover:text-white"
+                  className="border-ink-foreground/25 bg-ink-foreground/5 text-ink-foreground hover:border-ink-foreground/40 hover:bg-ink-foreground/10"
                 >
                   <Link href="/items">
                     <Package className="h-5 w-5" />

@@ -14,6 +14,7 @@ interface CommissionRecord {
   id: string;
   subOrderId: string | null;
   projectOrderId: string | null;
+  cabinOrderId: string | null;
   orderId: string | null;
   supplierPrice: number;
   sellingPrice: number;
@@ -27,6 +28,12 @@ interface CommissionRecord {
     deliveredAt: Date | null;
   } | null;
   projectOrder?: {
+    id: string;
+    orderNumber: string;
+    total: number;
+    deliveredAt: Date | null;
+  } | null;
+  cabinOrder?: {
     id: string;
     orderNumber: string;
     total: number;
@@ -88,6 +95,7 @@ export default function BalancePage() {
   const getOrderType = (record: CommissionRecord) => {
     if (record.subOrderId) return "SubOrder";
     if (record.projectOrderId) return "ProjectOrder";
+    if (record.cabinOrderId) return "CabinOrder";
     return "Unknown";
   };
 
@@ -98,6 +106,9 @@ export default function BalancePage() {
     if (record.projectOrder) {
       return record.projectOrder.orderNumber;
     }
+    if (record.cabinOrder) {
+      return record.cabinOrder.orderNumber;
+    }
     return record.orderId || "-";
   };
 
@@ -107,6 +118,9 @@ export default function BalancePage() {
     }
     if (record.projectOrder?.deliveredAt) {
       return formatDate(record.projectOrder.deliveredAt);
+    }
+    if (record.cabinOrder?.deliveredAt) {
+      return formatDate(record.cabinOrder.deliveredAt);
     }
     return formatDate(record.accruedAt);
   };

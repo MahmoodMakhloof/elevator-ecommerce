@@ -18,6 +18,8 @@ import {
   Wallet,
   FolderKanban,
   ShoppingBag,
+  Boxes,
+  ClipboardList,
 } from "lucide-react";
 import { LanguageSwitcher } from "@/components/layout/LanguageSwitcher";
 import { cn } from "@/lib/utils";
@@ -30,70 +32,35 @@ export default function DashboardLayout({
 }) {
   const router = useRouter();
   const pathname = usePathname();
-  const { isAuthenticated, isTrader, logout, user } = useAuthStore();
-  const { t } = useI18n();
+  const { isAuthenticated, canAccessDashboard, logout, user } = useAuthStore();
+  const { t, locale } = useI18n();
+  const L = (ar: string, en: string) => (locale === "ar" ? ar : en);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
-  const navigation = [
-    {
-      name: t.nav.dashboard,
-      href: "/dashboard",
-      icon: LayoutDashboard,
-      key: "dashboard",
-    },
-   
-    {
-      name: t.nav.listings,
-      href: "/dashboard/listings",
-      icon: Package,
-      key: "listings",
-    },
-    {
-      name: t.nav.projects,
-      href: "/dashboard/projects",
-      icon: FolderKanban,
-      key: "projects",
-    },
-   
-    {
-      name: t.nav.orders,
-      href: "/dashboard/sub-orders",
-      icon: ShoppingBag,
-      key: "orders",
-    },
-    {
-      name: t.nav.balance,
-      href: "/dashboard/balance",
-      icon: Wallet,
-      key: "balance",
-    },
-    {
-      name: t.nav.returns,
-      href: "/dashboard/returns",
-      icon: RotateCcw,
-      key: "returns",
-    },
-    {
-      name: t.nav.support,
-      href: "/dashboard/support",
-      icon: MessageSquare,
-      key: "support",
-    },
-    {
-      name: t.nav.settings,
-      href: "/dashboard/settings",
-      icon: Settings,
-      key: "settings",
-    },
+  const role = user?.role;
+  const allNavigation = [
+    { name: t.nav.dashboard, href: "/dashboard", icon: LayoutDashboard, key: "dashboard" },
+    { name: t.nav.listings, href: "/dashboard/listings", icon: Package, key: "listings", roles: ["TRADER"] },
+    { name: L("كتالوج الكابينة", "Cabin Catalog"), href: "/dashboard/cabin-catalog", icon: Boxes, key: "cabin-catalog", roles: ["CABIN_MANUFACTURER"] },
+    { name: t.nav.projects, href: "/dashboard/projects", icon: FolderKanban, key: "projects", roles: ["TRADER"] },
+    { name: t.nav.orders, href: "/dashboard/sub-orders", icon: ShoppingBag, key: "orders", roles: ["TRADER"] },
+    { name: L("طلبات الكابينة", "Cabin Orders"), href: "/dashboard/cabin-orders", icon: ClipboardList, key: "cabin-orders", roles: ["CABIN_MANUFACTURER"] },
+    { name: t.nav.balance, href: "/dashboard/balance", icon: Wallet, key: "balance" },
+    { name: t.nav.returns, href: "/dashboard/returns", icon: RotateCcw, key: "returns", roles: ["TRADER"] },
+    { name: t.nav.support, href: "/dashboard/support", icon: MessageSquare, key: "support" },
+    { name: t.nav.settings, href: "/dashboard/settings", icon: Settings, key: "settings" },
   ];
+  const navigation = allNavigation.filter(
+    (item) => !("roles" in item) || (item.roles as string[]).includes(role ?? ""),
+  );
 
   useEffect(() => {
-    if (!isAuthenticated || !isTrader()) {
+    if (!isAuthenticated || !canAccessDashboard()) {
       router.push("/login");
     }
-  }, [isAuthenticated, isTrader, router]);
+  }, [isAuthenticated, canAccessDashboard, router]);
 
-  if (!isAuthenticated || !isTrader()) {
+  if (!isAuthenticated || !canAccessDashboard()) {
     return null;
   }
 

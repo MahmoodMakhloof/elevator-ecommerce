@@ -1,0 +1,104 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import { ClipboardList, ChevronRight } from "lucide-react";
+import { Card } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { useI18n } from "@/lib/i18n";
+import { apiClient } from "@/lib/api/client";
+import { RoleGate } from "@/components/RoleGate";
+
+const STATUSES = ["", "PENDING", "CONFIRMED", "SHIPPED", "DELIVERED", "CANCELLED"];
+
+const statusBadge: Record<string, "default" | "secondary" | "outline" | "destructive"> = {
+  PENDING: "secondary",
+  CONFIRMED: "default",
+  SHIPPED: "default",
+  DELIVERED: "default",
+  CANCELLED: "destructive",
+};
+
+export default function CabinOrdersPage() {
+  return (
+    <RoleGate allow={["CABIN_MANUFACTURER"]}>
+      <Inner />
+    </RoleGate>
+  );
+}
+
+function Inner() {
+  const { locale } = useI18n();
+  const L = (ar: string, en: string) => (locale === "ar" ? ar : en);
+  const [orders, setOrders] = useState<any[] | null>(null);
+  const [filter, setFilter] = useState("");
+
+  useEffect(() => {
+    apiClient.getCabinOrders(filter || undefined).then(setOrders).catch(() => setOrders([]));
+  }, [filter]);
+
+  const label = (s: string) =>
+    ({
+      PENDING: L("قيد الانتظار", "Pending"),
+      CONFIRMED: L("مؤكد", "Confirmed"),
+      SHIPPED: L("تم الشحن", "Shipped"),
+      DELIVERED: L("تم التسليم", "Delivered"),
+      CANCELLED: L("ملغي", "Cancelled"),
+    }[s] ?? s);
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center gap-2">
+        <ClipboardList className="h-6 w-6 text-primary" />
+        <h1 className="text-2xl font-bold">{L("طلبات الكابينة", "Cabin Orders")}</h1>
+      </div>
+
+      <div className="flex flex-wrap gap-2">
+        {STATUSES.map((s) => (
+          <button
+            key={s || "all"}
+            onClick={() => setFilter(s)}
+            className={`rounded-full border px-3 py-1 text-sm ${
+              filter === s ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground hover:bg-muted"
+            }`}
+          >
+            {s ? label(s) : L("الكل", "All")}
+          </button>
+        ))}
+      </div>
+
+      {!orders && <p className="text-sm text-muted-foreground">{L("جارٍ التحميل…", "Loading…")}</p>}
+      {orders && orders.length === 0 && (
+        <Card className="p-10 text-center text-sm text-muted-foreground">
+          {L("لا توجد طلبات.", "No orders.")}
+        </Card>
+      )}
+
+      <div className="space-y-3">
+        {orders?.map((o) => (
+          <Link key={o.id} href={`/dashboard/cabin-orders/${o.id}`}>
+            <Card className="flex items-center justify-between p-4 transition-shadow hover:shadow-md">
+              <div>
+                <p className="font-mono text-sm font-semibold" dir="ltr">{o.orderNumber}</p>
+                <p className="text-xs text-muted-foreground">
+                  {o.user?.name} ·{" "}
+                  <span dir="ltr">
+                    {o.configSnapshot?.dimensions?.widthMm}×{o.configSnapshot?.dimensions?.depthMm}×
+                    {o.configSnapshot?.dimensions?.heightMm} mm
+                  </span>
+                </p>
+              </div>
+              <div className="flex items-center gap-3">
+                <span className="text-sm font-semibold" dir="ltr">
+                  {o.total?.toLocaleString()} {o.currency}
+                </span>
+                <Badge variant={statusBadge[o.status] ?? "secondary"}>{label(o.status)}</Badge>
+                <ChevronRight className="h-4 w-4 text-muted-foreground rtl:rotate-180" />
+              </div>
+            </Card>
+          </Link>
+        ))}
+      </div>
+    </div>
+  );
+}

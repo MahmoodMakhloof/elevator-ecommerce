@@ -27,6 +27,8 @@ interface AuthState {
   logout: () => void;
   checkAuth: () => Promise<void>;
   isTrader: () => boolean;
+  isCabinManufacturer: () => boolean;
+  canAccessDashboard: () => boolean;
 }
 
 export const useAuthStore = create<AuthState>()(
@@ -151,6 +153,16 @@ export const useAuthStore = create<AuthState>()(
       isTrader: () => {
         const { user } = get();
         return user?.role === "TRADER";
+      },
+
+      isCabinManufacturer: () => {
+        const { user } = get();
+        return user?.role === "CABIN_MANUFACTURER";
+      },
+
+      canAccessDashboard: () => {
+        const role = get().user?.role;
+        return role === "TRADER" || role === "CABIN_MANUFACTURER";
       },
     }),
     {

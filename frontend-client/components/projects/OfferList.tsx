@@ -1,10 +1,12 @@
 "use client";
 
 import React from "react";
+import { motion } from "framer-motion";
 import type { SupplierOffer } from "@/lib/types";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { SectionHeader } from "@/components/ui/section-header";
 import {
   ChevronDown,
   ChevronUp,
@@ -16,6 +18,8 @@ import {
   Sparkles,
   AlertTriangle,
   Inbox,
+  Trophy,
+  Truck,
 } from "lucide-react";
 import {
   Dialog,
@@ -54,7 +58,7 @@ export function OfferList({
   const [selectedOffer, setSelectedOffer] = React.useState<SupplierOffer | null>(null);
   const { toast } = useToast();
   const router = useRouter();
-  const { t } = useLanguage();
+  const { t, locale } = useLanguage();
 
   const handleGenerate = async () => {
     setHasGenerated(true);
@@ -106,6 +110,12 @@ export function OfferList({
   };
 
   const isProjectOrdered = projectStatus === 'ORDERED';
+
+  // Presentation-only helper: cheapest total across offers, for compare deltas.
+  const bestPrice =
+    offers.length > 0
+      ? Math.min(...offers.map((o) => o.totalPrice))
+      : 0;
 
   const handlePrint = (offer: SupplierOffer) => {
     const printWindow = window.open('', '_blank');
@@ -271,19 +281,17 @@ export function OfferList({
 
   return (
     <div className="space-y-5">
-      <div className="flex items-center justify-between gap-4">
-        <div>
-          <h2 className="text-xl font-semibold tracking-tight">
-            {t.projectDetails.offerList.title}
-          </h2>
-          <p className="mt-1 text-sm text-muted-foreground">
-            {t.projectDetails.offerList.subtitle}
-          </p>
-        </div>
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <SectionHeader
+          title={t.projectDetails.offerList.title}
+          description={t.projectDetails.offerList.subtitle}
+        />
         {onGenerateOffers && (
           <Button
+            variant="electric"
             onClick={handleGenerate}
             disabled={generating || !canGenerate}
+            className="shrink-0"
             title={
               !canGenerate ? t.projectDetails.offerList.confirmBomFirst : undefined
             }
@@ -341,60 +349,94 @@ export function OfferList({
         </Card>
       ) : (
         <div className="space-y-4">
-          {offers.map((offer) => {
+          {offers.map((offer, idx) => {
             const isExpanded = expandedOfferId === offer.id;
             const isBest = offer.rank === 1;
+            const priceDelta = offer.totalPrice - bestPrice;
             return (
-              <Card
+              <motion.div
                 key={offer.id}
-                className={isBest ? "border-primary/40 ring-1 ring-primary/15" : ""}
+                initial={{ opacity: 0, y: 12 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{
+                  duration: 0.4,
+                  ease: "easeOut",
+                  delay: Math.min(idx * 0.04, 0.24),
+                }}
               >
-                <CardContent className="p-0">
-                  {/* Header - Always Visible */}
-                  <div className="flex flex-col gap-4 p-5 md:flex-row md:items-center md:justify-between">
-                    <div className="flex-1 space-y-1.5">
-                      <div className="flex items-center gap-2">
-                        {isBest ? (
-                          <Badge variant="success">
-                            <Sparkles className="size-3" />
-                            {t.projectDetails.offerList.rank} #{offer.rank}
-                          </Badge>
-                        ) : (
-                          <Badge variant="secondary">
-                            {t.projectDetails.offerList.rank} #{offer.rank}
-                          </Badge>
-                        )}
+                <Card
+                  className={
+                    isBest
+                      ? "hover-lift relative overflow-hidden border-electric/40 ring-1 ring-electric/20"
+                      : "hover-lift relative overflow-hidden"
+                  }
+                >
+                  {isBest && (
+                    <span
+                      aria-hidden
+                      className="absolute inset-y-0 start-0 w-1 bg-electric"
+                    />
+                  )}
+                  <CardContent className="p-0">
+                    {/* Header - Always Visible */}
+                    <div className="flex flex-col gap-4 p-5 md:flex-row md:items-center md:justify-between">
+                      <div className="flex-1 space-y-1.5">
+                        <div className="flex items-center gap-2">
+                          {isBest ? (
+                            <Badge variant="electric">
+                              <Trophy className="size-3" />
+                              {t.projectDetails.offerList.rank} #{offer.rank}
+                            </Badge>
+                          ) : (
+                            <Badge variant="secondary">
+                              {t.projectDetails.offerList.rank} #{offer.rank}
+                            </Badge>
+                          )}
+                        </div>
+                        <p className="text-base font-semibold tracking-tight">
+                          {offer.supplier?.companyName ||
+                            t.projectDetails.offerList.supplier}
+                        </p>
+                        <p className="text-xs text-muted-foreground">
+                          {t.projectDetails.offerList.coverage}:{" "}
+                          <span className="font-semibold text-success">
+                            {(offer.coverageRatio * 100).toFixed(0)}%
+                          </span>{" "}
+                          • {t.projectDetails.offerList.availability}:{" "}
+                          <span className="font-semibold text-foreground">
+                            {offer.availabilityScore.toFixed(0)}
+                          </span>
+                        </p>
                       </div>
-                      <p className="text-base font-semibold tracking-tight">
-                        {offer.supplier?.companyName ||
-                          t.projectDetails.offerList.supplier}
-                      </p>
-                      <p className="text-xs text-muted-foreground">
-                        {t.projectDetails.offerList.coverage}:{" "}
-                        <span className="font-semibold text-success">
-                          {(offer.coverageRatio * 100).toFixed(0)}%
-                        </span>{" "}
-                        • {t.projectDetails.offerList.availability}:{" "}
-                        <span className="font-semibold text-foreground">
-                          {offer.availabilityScore.toFixed(0)}
-                        </span>
-                      </p>
-                    </div>
-                    <div className="space-y-1 md:text-end">
-                      <p className="text-xs uppercase tracking-wide text-muted-foreground">
-                        {t.projectDetails.offerList.totalPrice}
-                      </p>
-                      <p className="text-lg font-semibold tracking-tight text-primary">
-                        {offer.totalPrice.toFixed(2)} {offer.currency}
-                      </p>
-                      <p className="text-xs text-muted-foreground">
-                        {t.projectDetails.offerList.delivery}:{" "}
-                        <span className="font-semibold text-foreground">
+                      <div className="space-y-1 md:text-end">
+                        <p className="text-xs uppercase tracking-wide text-muted-foreground">
+                          {t.projectDetails.offerList.totalPrice}
+                        </p>
+                        <p className="text-xl font-bold tracking-tight tabular-nums text-primary">
+                          {offer.totalPrice.toFixed(2)} {offer.currency}
+                        </p>
+                        {priceDelta > 0 ? (
+                          <p className="text-xs font-semibold text-warning tabular-nums">
+                            +{priceDelta.toFixed(2)} {offer.currency}{" "}
+                            <span className="font-normal text-muted-foreground">
+                              {locale === "ar"
+                                ? "مقابل الأفضل"
+                                : "vs best"}
+                            </span>
+                          </p>
+                        ) : (
+                          <p className="text-xs font-semibold text-success">
+                            {locale === "ar"
+                              ? "أفضل سعر"
+                              : "Lowest price"}
+                          </p>
+                        )}
+                        <p className="flex items-center gap-1 text-xs text-muted-foreground md:justify-end">
+                          <Truck className="size-3.5" />
                           {offer.deliveryEstimateDays}{" "}
                           {t.projectDetails.offerList.days}
-                        </span>
-                      </p>
-                    </div>
+                        </p>
+                      </div>
                     <div className="flex gap-2 md:flex-col">
                       <Button
                         size="sm"
@@ -442,15 +484,15 @@ export function OfferList({
 
                   {/* Expanded Details */}
                   {isExpanded && (
-                    <div className="space-y-5 border-t border-border bg-surface p-5">
+                    <div className="space-y-5 border-t border-border bg-surface/60 p-5">
                       {/* Summary Stats */}
                       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-                        <div className="rounded-lg border border-border bg-card p-3">
+                        <div className="rounded-lg border border-electric/20 bg-electric/5 p-3">
                           <div className="mb-1 flex items-center gap-2 text-xs text-muted-foreground">
                             <DollarSign className="size-3.5" />
                             <span>{t.projectDetails.offerList.totalPrice}</span>
                           </div>
-                          <p className="text-lg font-semibold text-primary">
+                          <p className="text-lg font-bold tabular-nums text-primary">
                             {offer.totalPrice.toFixed(2)}
                           </p>
                           <p className="text-xs text-muted-foreground">
@@ -591,10 +633,11 @@ export function OfferList({
                           </div>
                         </div>
                       )}
-                    </div>
-                  )}
-                </CardContent>
-              </Card>
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
+              </motion.div>
             );
           })}
         </div>

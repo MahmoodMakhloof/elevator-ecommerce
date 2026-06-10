@@ -9,16 +9,19 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Badge, type BadgeProps } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
+import { PageHeader } from "@/components/ui/page-header";
+import { EmptyState } from "@/components/ui/empty-state";
+import { ErrorState } from "@/components/ui/error-state";
 import { PageContainer } from "@/components/layout/PageContainer";
 import { formatDate } from "@/lib/utils";
 import { useAuthStore } from "@/lib/store/auth.store";
 import { useI18n } from "@/lib/i18n";
 import {
-  PackageX,
-  ChevronRight,
   ChevronLeft,
   RotateCcw,
-  AlertCircle,
+  ArrowLeft,
+  Repeat,
+  Layers,
 } from "lucide-react";
 
 type StatusVariant = NonNullable<BadgeProps["variant"]>;
@@ -148,159 +151,172 @@ export default function ReturnsPage() {
 
   return (
     <PageContainer>
-      <div className="space-y-8">
-        {/* Header */}
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-          <div className="max-w-2xl">
-            <Badge variant="outline" className="mb-3">
-              {locale === "ar" ? "حسابي" : "My account"}
-            </Badge>
-            <h1 className="text-2xl font-semibold tracking-tight md:text-3xl">
-              {locale === "ar" ? "مرتجعاتي" : "My returns"}
-            </h1>
-            <p className="mt-2 leading-relaxed text-muted-foreground">
-              {locale === "ar"
-                ? "تابع حالة طلبات الإرجاع والاستبدال الخاصة بك."
-                : "Track the status of your return and exchange requests."}
-            </p>
-          </div>
+      <PageHeader
+        breadcrumb={
+          <Badge variant="outline" className="uppercase tracking-wide">
+            {locale === "ar" ? "حسابي" : "My account"}
+          </Badge>
+        }
+        title={locale === "ar" ? "مرتجعاتي" : "My returns"}
+        description={
+          locale === "ar"
+            ? "تابع حالة طلبات الإرجاع والاستبدال الخاصة بك."
+            : "Track the status of your return and exchange requests."
+        }
+        actions={
           <Button variant="outline" asChild>
             <Link href="/orders">
-              <ChevronRight className="size-4 ltr:rotate-180 rtl:rotate-0" />
+              <ArrowLeft className="rtl:rotate-180" />
               {locale === "ar" ? "العودة للطلبات" : "Back to orders"}
             </Link>
           </Button>
-        </div>
+        }
+      />
 
-        {/* Content states */}
-        {loading ? (
-          <ReturnsSkeleton headerless />
-        ) : error ? (
-          <div className="rounded-xl border border-border bg-destructive-soft p-8 text-center">
-            <AlertCircle className="mx-auto mb-3 size-8 text-destructive" />
-            <p className="font-medium text-foreground">
-              {locale === "ar" ? "تعذر تحميل المرتجعات" : "We couldn't load your returns"}
-            </p>
-            <Button onClick={loadReturns} variant="outline" className="mt-5">
-              {locale === "ar" ? "إعادة المحاولة" : "Try again"}
-            </Button>
-          </div>
-        ) : returns.length === 0 ? (
-          <div className="flex flex-col items-center justify-center rounded-xl border border-border bg-card px-6 py-16 text-center shadow-sm">
-            <div className="mb-5 flex size-16 items-center justify-center rounded-full bg-accent text-accent-foreground">
-              <RotateCcw className="size-7" />
-            </div>
-            <h2 className="text-lg font-semibold tracking-tight">
-              {locale === "ar" ? "لا توجد مرتجعات حتى الآن" : "No returns yet"}
-            </h2>
-            <p className="mt-2 max-w-sm text-sm leading-relaxed text-muted-foreground">
-              {locale === "ar"
-                ? "يمكنك طلب الإرجاع أو الاستبدال من صفحة الطلبات المسلّمة."
-                : "You can request a return or exchange from any delivered order."}
-            </p>
-            <Button asChild className="mt-6">
+      {/* Content states */}
+      {loading ? (
+        <ReturnsSkeleton headerless />
+      ) : error ? (
+        <ErrorState
+          onRetry={loadReturns}
+          title={locale === "ar" ? "تعذر تحميل المرتجعات" : "We couldn't load your returns"}
+          description={
+            locale === "ar"
+              ? "حدث خطأ أثناء جلب مرتجعاتك. يرجى المحاولة مرة أخرى."
+              : "An error occurred while fetching your returns. Please try again."
+          }
+        />
+      ) : returns.length === 0 ? (
+        <EmptyState
+          icon={<RotateCcw />}
+          title={locale === "ar" ? "لا توجد مرتجعات حتى الآن" : "No returns yet"}
+          description={
+            locale === "ar"
+              ? "يمكنك طلب الإرجاع أو الاستبدال من أي طلب تم تسليمه."
+              : "You can request a return or exchange from any delivered order."
+          }
+          action={
+            <Button asChild>
               <Link href="/orders">{locale === "ar" ? "عرض الطلبات" : "View orders"}</Link>
             </Button>
-          </div>
-        ) : (
-          <div className="grid gap-4">
-            {returns.map((returnRequest, idx) => {
-              const displayStatus =
-                returnRequest.aggregateStatus || returnRequest.status;
-              const isSplit =
-                returnRequest.splitCount && returnRequest.splitCount > 1;
+          }
+        />
+      ) : (
+        <div className="grid gap-4">
+          {returns.map((returnRequest, idx) => {
+            const displayStatus =
+              returnRequest.aggregateStatus || returnRequest.status;
+            const isSplit =
+              returnRequest.splitCount && returnRequest.splitCount > 1;
+            const isExchange = returnRequest.returnType === "EXCHANGE";
 
-              return (
-                <motion.div
-                  key={returnRequest.id}
-                  initial={{ opacity: 0, y: 12 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.35, ease: "easeOut", delay: Math.min(idx * 0.04, 0.2) }}
+            return (
+              <motion.div
+                key={returnRequest.id}
+                initial={{ opacity: 0, y: 12 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.35, ease: "easeOut", delay: Math.min(idx * 0.04, 0.2) }}
+              >
+                <Link
+                  href={`/returns/${returnRequest.id}`}
+                  className="group block rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
                 >
-                  <Link href={`/returns/${returnRequest.id}`} className="block">
-                    <Card className="hover-lift">
-                      <CardContent className="space-y-4 p-5">
-                        <div className="flex items-start justify-between gap-4">
-                          <div className="flex min-w-0 items-center gap-3">
-                            <div className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-accent text-accent-foreground">
+                  <Card className="hover-lift overflow-hidden">
+                    {/* status accent rail */}
+                    <CardContent className="space-y-4 p-5">
+                      <div className="flex items-start justify-between gap-4">
+                        <div className="flex min-w-0 items-center gap-3">
+                          <div className="flex size-11 shrink-0 items-center justify-center rounded-md bg-accent text-accent-foreground">
+                            {isExchange ? (
+                              <Repeat className="size-5" />
+                            ) : (
                               <RotateCcw className="size-5" />
-                            </div>
-                            <div className="min-w-0">
-                              <div className="flex flex-wrap items-center gap-2">
-                                <p className="font-semibold tracking-tight">
-                                  {locale === "ar" ? "مرتجع" : "Return"} #
-                                  {returnRequest.returnNumber}
-                                </p>
-                                {isSplit && (
-                                  <Badge variant="outline" className="text-xs">
-                                    {returnRequest.splitCount}{" "}
-                                    {locale === "ar" ? "طلب فرعي" : "sub-requests"}
-                                  </Badge>
-                                )}
-                              </div>
-                              <p className="mt-0.5 text-sm text-muted-foreground">
-                                {formatDate(returnRequest.requestedAt)}
-                                <span className="mx-1.5 text-border-strong">·</span>
-                                {returnRequest.returnType === "EXCHANGE"
-                                  ? locale === "ar"
-                                    ? "استبدال"
-                                    : "Exchange"
-                                  : locale === "ar"
-                                    ? "إرجاع"
-                                    : "Return"}
-                              </p>
-                            </div>
-                          </div>
-                          <Badge variant={statusVariant(displayStatus)}>
-                            {statusLabel(displayStatus, locale)}
-                          </Badge>
-                        </div>
-
-                        <div className="space-y-2 border-t border-border pt-4 text-sm text-muted-foreground">
-                          <p>
-                            {locale === "ar" ? "الطلب: " : "Order: "}
-                            <span className="font-medium text-foreground">
-                              {returnRequest.order?.orderNumber ||
-                                `#${String(returnRequest.orderId).slice(-6).toUpperCase()}`}
-                            </span>
-                            {returnRequest.isShippingError && (
-                              <Badge variant="destructive" className="ms-2 text-xs">
-                                {locale === "ar" ? "شحن خاطئ" : "Shipping error"}
-                              </Badge>
                             )}
-                          </p>
-                          {returnRequest.reason && (
-                            <p className="line-clamp-2">{returnRequest.reason}</p>
-                          )}
-                          {isSplit && returnRequest.splitReturns && (
-                            <div className="space-y-1 pt-1">
-                              <p className="text-xs font-medium text-foreground">
-                                {locale === "ar"
-                                  ? "حالة الطلبات الفرعية:"
-                                  : "Sub-request statuses:"}
+                          </div>
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <p className="font-semibold tracking-tight">
+                                {locale === "ar" ? "مرتجع" : "Return"} #
+                                {returnRequest.returnNumber}
                               </p>
-                              {returnRequest.splitReturns.map((split: any, index: number) => (
-                                <p key={split.id} className="text-xs">
-                                  • {locale === "ar" ? "طلب فرعي" : "Sub-request"} #{index + 1} (
-                                  {split.returnNumber}): {statusLabel(split.status, locale)}
-                                </p>
-                              ))}
+                              {isSplit && (
+                                <Badge variant="secondary" className="text-xs">
+                                  <Layers className="size-3" />
+                                  {returnRequest.splitCount}{" "}
+                                  {locale === "ar" ? "طلب فرعي" : "sub-requests"}
+                                </Badge>
+                              )}
                             </div>
-                          )}
-                          <span className="inline-flex items-center gap-1 pt-1 font-medium text-primary">
-                            {locale === "ar" ? "عرض التفاصيل" : "View details"}
-                            <ChevronLeft className="size-4 ltr:rotate-180 rtl:rotate-0" />
-                          </span>
+                            <p className="mt-0.5 text-sm text-muted-foreground">
+                              {formatDate(returnRequest.requestedAt)}
+                              <span className="mx-1.5 text-border-strong">·</span>
+                              {isExchange
+                                ? locale === "ar"
+                                  ? "استبدال"
+                                  : "Exchange"
+                                : locale === "ar"
+                                  ? "إرجاع"
+                                  : "Return"}
+                            </p>
+                          </div>
                         </div>
-                      </CardContent>
-                    </Card>
-                  </Link>
-                </motion.div>
-              );
-            })}
-          </div>
-        )}
-      </div>
+                        <Badge variant={statusVariant(displayStatus)}>
+                          {statusLabel(displayStatus, locale)}
+                        </Badge>
+                      </div>
+
+                      <div className="space-y-2 border-t border-border pt-4 text-sm text-muted-foreground">
+                        <p>
+                          {locale === "ar" ? "الطلب: " : "Order: "}
+                          <span className="font-medium text-foreground">
+                            {returnRequest.order?.orderNumber ||
+                              `#${String(returnRequest.orderId).slice(-6).toUpperCase()}`}
+                          </span>
+                          {returnRequest.isShippingError && (
+                            <Badge variant="destructive" className="ms-2 text-xs">
+                              {locale === "ar" ? "شحن خاطئ" : "Shipping error"}
+                            </Badge>
+                          )}
+                        </p>
+                        {returnRequest.reason && (
+                          <p className="line-clamp-2">{returnRequest.reason}</p>
+                        )}
+                        {isSplit && returnRequest.splitReturns && (
+                          <div className="space-y-1.5 rounded-md bg-surface/60 p-3">
+                            <p className="text-xs font-medium text-foreground">
+                              {locale === "ar"
+                                ? "حالة الطلبات الفرعية:"
+                                : "Sub-request statuses:"}
+                            </p>
+                            {returnRequest.splitReturns.map((split: any, index: number) => (
+                              <div
+                                key={split.id}
+                                className="flex items-center justify-between gap-2 text-xs"
+                              >
+                                <span>
+                                  {locale === "ar" ? "طلب فرعي" : "Sub-request"} #{index + 1} (
+                                  {split.returnNumber})
+                                </span>
+                                <Badge variant={statusVariant(split.status)} className="text-[11px]">
+                                  {statusLabel(split.status, locale)}
+                                </Badge>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                        <span className="inline-flex items-center gap-1 pt-1 font-medium text-primary transition-colors group-hover:text-primary-hover">
+                          {locale === "ar" ? "عرض التفاصيل" : "View details"}
+                          <ChevronLeft className="size-4 transition-transform rtl:rotate-180 group-hover:-translate-x-0.5 rtl:group-hover:translate-x-0.5" />
+                        </span>
+                      </div>
+                    </CardContent>
+                  </Card>
+                </Link>
+              </motion.div>
+            );
+          })}
+        </div>
+      )}
     </PageContainer>
   );
 }
@@ -309,15 +325,30 @@ function ReturnsSkeleton({ headerless }: { headerless?: boolean }) {
   return (
     <div className="space-y-8">
       {!headerless && (
-        <div className="space-y-3">
+        <div className="space-y-3 border-b border-border pb-6">
           <Skeleton className="h-5 w-24 rounded-full" />
-          <Skeleton className="h-8 w-48" />
+          <Skeleton className="h-9 w-48" />
           <Skeleton className="h-4 w-80 max-w-full" />
         </div>
       )}
       <div className="grid gap-4">
         {Array.from({ length: 3 }).map((_, idx) => (
-          <Skeleton key={idx} className="h-36 rounded-xl" />
+          <Card key={idx} className="p-5">
+            <div className="flex items-start justify-between gap-4">
+              <div className="flex items-center gap-3">
+                <Skeleton className="size-11 rounded-md" />
+                <div className="space-y-2">
+                  <Skeleton className="h-4 w-32" />
+                  <Skeleton className="h-3 w-40" />
+                </div>
+              </div>
+              <Skeleton className="h-6 w-20 rounded-full" />
+            </div>
+            <div className="mt-4 space-y-2 border-t border-border pt-4">
+              <Skeleton className="h-3 w-48" />
+              <Skeleton className="h-3 w-64 max-w-full" />
+            </div>
+          </Card>
         ))}
       </div>
     </div>

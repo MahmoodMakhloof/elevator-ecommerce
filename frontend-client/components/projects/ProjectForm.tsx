@@ -31,6 +31,7 @@ import {
   ClipboardCheck,
   ArrowRight,
   Check,
+  Loader2,
 } from "lucide-react";
 
 type Step = 1 | 2 | 3;
@@ -129,47 +130,76 @@ export function ProjectForm({
   return (
     <div className="space-y-6">
       {/* Stepper */}
-      <div className="flex items-center gap-2 sm:gap-3">
-        {steps.map((s, i) => {
-          const active = step === s.n;
-          const done = step > s.n;
-          const Icon = s.icon;
-          return (
-            <div key={s.n} className="flex flex-1 items-center gap-2 sm:gap-3">
-              <div className="flex items-center gap-2.5">
-                <div
-                  className={`flex size-9 items-center justify-center rounded-lg border transition-colors ${
-                    active
-                      ? "border-primary bg-primary text-primary-foreground"
-                      : done
-                        ? "border-success/40 bg-success-soft text-success"
-                        : "border-border bg-card text-muted-foreground"
-                  }`}
-                >
-                  {done ? <Check className="size-4" /> : <Icon className="size-4" />}
+      <div className="rounded-lg border border-border bg-card p-4 shadow-sm sm:p-5">
+        <div className="flex items-center gap-2 sm:gap-3">
+          {steps.map((s, i) => {
+            const active = step === s.n;
+            const done = step > s.n;
+            const Icon = s.icon;
+            return (
+              <div key={s.n} className="flex flex-1 items-center gap-2 sm:gap-3">
+                <div className="flex items-center gap-2.5">
+                  <div
+                    className={`flex size-10 items-center justify-center rounded-lg border transition-all ${
+                      active
+                        ? "border-transparent bg-electric text-electric-foreground shadow-electric"
+                        : done
+                          ? "border-success/40 bg-success-soft text-success"
+                          : "border-border bg-surface text-muted-foreground"
+                    }`}
+                  >
+                    {done ? (
+                      <Check className="size-4" />
+                    ) : (
+                      <Icon className="size-4" />
+                    )}
+                  </div>
+                  <div className="hidden sm:block">
+                    <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+                      {L("خطوة", "Step")} {s.n}
+                    </p>
+                    <span
+                      className={`text-sm font-medium ${
+                        active ? "text-foreground" : "text-muted-foreground"
+                      }`}
+                    >
+                      {s.label}
+                    </span>
+                  </div>
                 </div>
-                <span
-                  className={`hidden text-sm font-medium sm:inline ${
-                    active ? "text-foreground" : "text-muted-foreground"
-                  }`}
-                >
-                  {s.label}
-                </span>
+                {i < steps.length - 1 && (
+                  <div
+                    className={`h-0.5 flex-1 rounded-full transition-colors ${
+                      done ? "bg-success/50" : "bg-border"
+                    }`}
+                  />
+                )}
               </div>
-              {i < steps.length - 1 && (
-                <div
-                  className={`h-px flex-1 ${done ? "bg-success/40" : "bg-border"}`}
-                />
-              )}
-            </div>
-          );
-        })}
+            );
+          })}
+        </div>
       </div>
 
       {/* Step 1 — Project basics */}
       {step === 1 && (
         <Card>
           <CardContent className="space-y-5 p-6">
+            <div className="flex items-center gap-3 border-b border-border pb-4">
+              <div className="flex size-10 items-center justify-center rounded-lg bg-accent text-primary">
+                <Building2 className="size-5" />
+              </div>
+              <div>
+                <h3 className="text-base font-semibold tracking-tight">
+                  {L("تفاصيل المشروع", "Project details")}
+                </h3>
+                <p className="text-sm text-muted-foreground">
+                  {L(
+                    "أساسيات المبنى والنطاق.",
+                    "Building basics and scope."
+                  )}
+                </p>
+              </div>
+            </div>
             <div className="space-y-2">
               <Label htmlFor="name">{L("اسم المشروع", "Project name")}</Label>
               <Input
@@ -245,6 +275,22 @@ export function ProjectForm({
       {step === 2 && (
         <Card>
           <CardContent className="space-y-5 p-6">
+            <div className="flex items-center gap-3 border-b border-border pb-4">
+              <div className="flex size-10 items-center justify-center rounded-lg bg-accent text-primary">
+                <SlidersHorizontal className="size-5" />
+              </div>
+              <div>
+                <h3 className="text-base font-semibold tracking-tight">
+                  {L("المواصفات الفنية", "Technical specifications")}
+                </h3>
+                <p className="text-sm text-muted-foreground">
+                  {L(
+                    "تفاصيل المصعد التي تحدد قائمة المواد.",
+                    "Elevator details that drive the bill of materials."
+                  )}
+                </p>
+              </div>
+            </div>
             <div className="grid gap-4 md:grid-cols-3">
               <div className="space-y-2">
                 <Label>{L("الحمولة (كجم)", "Capacity (kg)")}</Label>
@@ -465,18 +511,23 @@ export function ProjectForm({
       {step === 3 && (
         <Card>
           <CardContent className="space-y-5 p-6">
-            <div>
-              <h3 className="text-base font-semibold tracking-tight">
-                {L("ملخص المشروع", "Project summary")}
-              </h3>
-              <p className="mt-1 text-sm text-muted-foreground">
-                {L(
-                  "راجع البيانات قبل إنشاء المشروع.",
-                  "Review the data before creating the project."
-                )}
-              </p>
+            <div className="flex items-center gap-3 border-b border-border pb-4">
+              <div className="flex size-10 items-center justify-center rounded-lg bg-accent text-primary">
+                <ClipboardCheck className="size-5" />
+              </div>
+              <div>
+                <h3 className="text-base font-semibold tracking-tight">
+                  {L("ملخص المشروع", "Project summary")}
+                </h3>
+                <p className="text-sm text-muted-foreground">
+                  {L(
+                    "راجع البيانات قبل إنشاء المشروع.",
+                    "Review the data before creating the project."
+                  )}
+                </p>
+              </div>
             </div>
-            <div className="rounded-lg border border-border bg-surface p-5">
+            <div className="rounded-lg border border-electric/20 bg-electric/5 p-5">
               <p className="text-xs uppercase tracking-wide text-muted-foreground">
                 {L("اسم المشروع", "Project name")}
               </p>
@@ -502,7 +553,7 @@ export function ProjectForm({
       )}
 
       {/* Nav */}
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between border-t border-border pt-6">
         <Button
           variant="ghost"
           disabled={step === 1 || loading}
@@ -512,6 +563,7 @@ export function ProjectForm({
         </Button>
         {step < 3 ? (
           <Button
+            variant="electric"
             disabled={loading || !form.name}
             onClick={() => setStep((s) => ((s + 1) as Step))}
           >
@@ -519,10 +571,23 @@ export function ProjectForm({
             <ArrowRight className="size-4 rtl:rotate-180" />
           </Button>
         ) : (
-          <Button size="lg" disabled={loading} onClick={handleSubmit}>
-            {loading
-              ? L("جاري الإنشاء...", "Creating...")
-              : L("إنشاء المشروع", "Create project")}
+          <Button
+            variant="electric"
+            size="lg"
+            disabled={loading}
+            onClick={handleSubmit}
+          >
+            {loading ? (
+              <>
+                <Loader2 className="size-4 animate-spin" />
+                {L("جاري الإنشاء...", "Creating...")}
+              </>
+            ) : (
+              <>
+                <Check className="size-4" />
+                {L("إنشاء المشروع", "Create project")}
+              </>
+            )}
           </Button>
         )}
       </div>

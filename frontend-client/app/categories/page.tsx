@@ -1,14 +1,18 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { motion } from "framer-motion";
 import { apiClient } from "@/lib/api/client";
 import { useI18n } from "@/lib/i18n";
 import { PageContainer } from "@/components/layout/PageContainer";
-import { Card, CardContent } from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { PageHeader } from "@/components/ui/page-header";
+import { EmptyState } from "@/components/ui/empty-state";
+import { ErrorState } from "@/components/ui/error-state";
 import type { Category } from "@/lib/types";
 import { ArrowRight, ChevronRight, Package, FolderOpen } from "lucide-react";
 
@@ -43,101 +47,122 @@ export default function CategoriesPage() {
 
   return (
     <PageContainer>
-      <div className="space-y-8">
-        {/* Header */}
-        <div className="max-w-2xl">
-          <Badge variant="outline" className="mb-3">
+      <PageHeader
+        breadcrumb={
+          <Badge variant="outline" className="uppercase tracking-wide">
             {locale === "ar" ? "كتالوج المنتجات" : "Catalog"}
           </Badge>
-          <h1 className="text-2xl font-semibold tracking-tight md:text-3xl">
-            {t.nav.categories}
-          </h1>
-          <p className="mt-2 leading-relaxed text-muted-foreground">
-            {locale === "ar"
-              ? "تصفح قطع غيار المصاعد حسب الفئة وانتقل مباشرة إلى المنتجات المتاحة."
-              : "Browse elevator spare parts by category and jump straight to the available products."}
-          </p>
-        </div>
+        }
+        title={t.nav.categories}
+        description={
+          locale === "ar"
+            ? "تصفح قطع غيار المصاعد حسب الفئة وانتقل مباشرة إلى المنتجات المتاحة."
+            : "Browse elevator spare parts by category and jump straight to the available products."
+        }
+        actions={
+          <Button variant="outline" asChild className="gap-1.5">
+            <Link href="/items">
+              {locale === "ar" ? "تصفح كل المنتجات" : "Browse all products"}
+              <ArrowRight className="h-4 w-4 rtl:rotate-180" />
+            </Link>
+          </Button>
+        }
+      />
 
-        {/* Loading */}
-        {loading ? (
-          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            {Array.from({ length: 6 }).map((_, i) => (
-              <Card key={i} className="p-6">
-                <div className="skeleton mb-4 h-11 w-11 rounded-lg" />
-                <div className="skeleton mb-2 h-5 w-2/3 rounded" />
+      {/* Loading */}
+      {loading ? (
+        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          {Array.from({ length: 6 }).map((_, i) => (
+            <Card key={i} className="overflow-hidden p-0">
+              <div className="skeleton aspect-[16/10] w-full rounded-none" />
+              <div className="space-y-3 p-5">
+                <div className="skeleton h-5 w-2/3 rounded" />
                 <div className="skeleton h-4 w-full rounded" />
-              </Card>
-            ))}
-          </div>
-        ) : error ? (
-          /* Error */
-          <div className="mx-auto max-w-md rounded-xl border border-border bg-destructive-soft p-8 text-center">
-            <p className="font-medium text-destructive">
-              {locale === "ar" ? "تعذر تحميل الفئات" : "Couldn't load categories"}
-            </p>
-            <p className="mt-1 text-sm text-destructive/80">
-              {locale === "ar"
-                ? "يرجى المحاولة مرة أخرى."
-                : "Please try again."}
-            </p>
-            <Button variant="outline" size="sm" className="mt-4" onClick={loadCategories}>
-              {locale === "ar" ? "إعادة المحاولة" : "Retry"}
-            </Button>
-          </div>
-        ) : categories.length === 0 ? (
-          /* Empty */
-          <div className="flex flex-col items-center gap-4 rounded-xl border border-border bg-card p-12 text-center shadow-sm">
-            <div className="grid h-16 w-16 place-items-center rounded-full bg-accent">
-              <FolderOpen className="h-7 w-7 text-accent-foreground" />
-            </div>
-            <div className="space-y-1.5">
-              <p className="text-lg font-semibold tracking-tight">
-                {locale === "ar" ? "لا توجد فئات بعد" : "No categories yet"}
-              </p>
-              <p className="text-sm text-muted-foreground">
-                {locale === "ar"
-                  ? "تحقق مرة أخرى قريباً."
-                  : "Check back soon."}
-              </p>
-            </div>
-            <Button variant="outline" asChild>
+                <div className="skeleton h-4 w-1/2 rounded" />
+              </div>
+            </Card>
+          ))}
+        </div>
+      ) : error ? (
+        /* Error */
+        <ErrorState
+          className="mx-auto max-w-md"
+          title={locale === "ar" ? "تعذر تحميل الفئات" : "Couldn't load categories"}
+          description={
+            locale === "ar" ? "يرجى المحاولة مرة أخرى." : "Please try again."
+          }
+          onRetry={loadCategories}
+        />
+      ) : categories.length === 0 ? (
+        /* Empty */
+        <EmptyState
+          icon={<FolderOpen />}
+          title={locale === "ar" ? "لا توجد فئات بعد" : "No categories yet"}
+          description={locale === "ar" ? "تحقق مرة أخرى قريباً." : "Check back soon."}
+          action={
+            <Button variant="outline" asChild className="gap-1.5">
               <Link href="/items">
                 {locale === "ar" ? "تصفح كل المنتجات" : "Browse all products"}
                 <ArrowRight className="h-4 w-4 rtl:rotate-180" />
               </Link>
             </Button>
-          </div>
-        ) : (
-          /* Grid */
-          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            {categories.map((category, index) => (
-              <motion.div
-                key={category.id}
-                initial={{ opacity: 0, y: 12 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                transition={{ delay: Math.min(index * 0.04, 0.24), duration: 0.4, ease: "easeOut" }}
-                viewport={{ once: true }}
-              >
-                <Card className="hover-lift group flex h-full flex-col p-6">
-                  <div className="mb-4 flex items-start justify-between gap-3">
-                    <span className="grid h-11 w-11 shrink-0 place-items-center rounded-lg bg-accent text-accent-foreground">
-                      <Package className="h-5 w-5" />
-                    </span>
-                    {typeof category._count?.items === "number" && (
-                      <Badge variant="secondary">
-                        {category._count.items} {t.common.items}
-                      </Badge>
-                    )}
-                  </div>
+          }
+        />
+      ) : (
+        /* Grid */
+        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          {categories.map((category, index) => (
+            <motion.div
+              key={category.id}
+              initial={{ opacity: 0, y: 12 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              transition={{ delay: Math.min(index * 0.04, 0.24), duration: 0.4, ease: "easeOut" }}
+              viewport={{ once: true }}
+            >
+              <Card className="hover-lift group flex h-full flex-col overflow-hidden p-0">
+                {/* Imagery / icon panel */}
+                <Link
+                  href={`/items?category=${category.id}`}
+                  className="relative block aspect-[16/10] w-full overflow-hidden bg-ink"
+                  aria-label={name(category)}
+                >
+                  {category.image ? (
+                    <>
+                      <Image
+                        src={category.image}
+                        alt={name(category)}
+                        fill
+                        sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+                        className="object-cover transition-transform duration-500 ease-out group-hover:scale-[1.05]"
+                      />
+                      <div className="absolute inset-0 bg-gradient-to-t from-ink/80 via-ink/20 to-transparent" />
+                    </>
+                  ) : (
+                    <div className="blueprint-grid absolute inset-0 grid place-items-center">
+                      <span className="grid h-14 w-14 place-items-center rounded-xl bg-ink-foreground/10 text-ink-foreground backdrop-blur-sm transition-transform duration-300 group-hover:scale-110">
+                        <Package className="h-7 w-7" />
+                      </span>
+                    </div>
+                  )}
 
-                  <Link href={`/items?category=${category.id}`} className="block">
-                    <h2 className="text-lg font-semibold tracking-tight transition-colors group-hover:text-primary">
-                      {name(category)}
-                    </h2>
-                  </Link>
+                  {typeof category._count?.items === "number" && (
+                    <Badge
+                      variant="secondary"
+                      className="absolute top-3 bg-card/90 shadow-xs backdrop-blur-md end-3"
+                    >
+                      {category._count.items} {t.common.items}
+                    </Badge>
+                  )}
+
+                  <h2 className="absolute bottom-3 text-lg font-semibold tracking-tight text-ink-foreground start-4 end-4 line-clamp-1">
+                    {name(category)}
+                  </h2>
+                </Link>
+
+                {/* Body */}
+                <div className="flex flex-1 flex-col p-5">
                   {description(category) && (
-                    <p className="mt-1.5 line-clamp-2 flex-1 text-sm leading-relaxed text-muted-foreground">
+                    <p className="line-clamp-2 flex-1 text-sm leading-relaxed text-muted-foreground">
                       {description(category)}
                     </p>
                   )}
@@ -163,12 +188,12 @@ export default function CategoriesPage() {
                     {locale === "ar" ? "عرض المنتجات" : "View items"}
                     <ChevronRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5 rtl:rotate-180 rtl:group-hover:-translate-x-0.5" />
                   </Link>
-                </Card>
-              </motion.div>
-            ))}
-          </div>
-        )}
-      </div>
+                </div>
+              </Card>
+            </motion.div>
+          ))}
+        </div>
+      )}
     </PageContainer>
   );
 }

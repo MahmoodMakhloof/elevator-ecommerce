@@ -141,9 +141,14 @@ export default async function RootLayout({
       dir="rtl"
       suppressHydrationWarning
       className={`${tajawal.variable} ${inter.variable}`}
-      style={{ backgroundColor: "#09090b", color: "#e5e7eb" }}
     >
       <head>
+        <script
+          dangerouslySetInnerHTML={{
+            __html:
+              "(function(){try{var s=localStorage.getItem('montra-theme');if(s==='dark')document.documentElement.classList.add('dark');}catch(e){}})();",
+          }}
+        />
         <meta charSet="utf-8" />
         <meta
           name="viewport"
@@ -202,10 +207,7 @@ export default async function RootLayout({
       </head>
 
       {/* 🛠️ تأكد من أن الـ body يستخدم الخط العربي (Tajawal) إذا كان هو الخط الأساسي للمحتوى */}
-      <body
-        className={`${tajawal.className} bg-darker-bg`}
-        style={{ backgroundColor: "#09090b", color: "#e5e7eb" }}
-      >
+      <body className={tajawal.className}>
         <AppProvider>
           <div className="flex min-h-screen flex-col">
             <Header />

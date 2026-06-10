@@ -136,6 +136,78 @@ export class AuthService {
     };
   }
 
+  async registerCabinManufacturer(dto: RegisterTraderDto) {
+    const existingUser = await this.prisma.user.findUnique({
+      where: { email: dto.email },
+    });
+
+    if (existingUser) {
+      throw new ConflictException('User with this email already exists');
+    }
+
+    const hashedPassword = await bcrypt.hash(dto.password, 10);
+
+    // Generate company slug (Arabic-safe, mirrors registerTrader)
+    const isArabic = /[؀-ۿ]/.test(dto.companyName);
+    let companySlug: string;
+    if (isArabic) {
+      companySlug = `cabin-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
+    } else {
+      companySlug = dto.companyName
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/(^-|-$)/g, '');
+    }
+
+    const existingSlug = await this.prisma.traderProfile.findUnique({
+      where: { companySlug },
+    });
+    const finalSlug = existingSlug ? `${companySlug}-${Date.now()}` : companySlug;
+
+    const user = await this.prisma.user.create({
+      data: {
+        email: dto.email,
+        password: hashedPassword,
+        name: dto.name,
+        phone: dto.phone,
+        role: 'CABIN_MANUFACTURER',
+        traderProfile: {
+          create: {
+            companyName: dto.companyName,
+            companySlug: finalSlug,
+            description: dto.description,
+            commercialRecord: dto.commercialRecord,
+            taxId: dto.taxId,
+            phone: dto.phone,
+            address: dto.address,
+            city: dto.city,
+            governorate: dto.governorate,
+            isCabinManufacturer: true,
+          },
+        },
+      },
+      include: {
+        traderProfile: true,
+      },
+    });
+
+    const { password, ...userResult } = user;
+    return {
+      user: {
+        id: userResult.id,
+        email: userResult.email,
+        name: userResult.name,
+        phone: userResult.phone,
+        role: userResult.role,
+        createdAt: userResult.createdAt,
+        updatedAt: userResult.updatedAt,
+        isActive: userResult.isActive,
+      },
+      traderProfile: userResult.traderProfile,
+      token: this.generateToken(user.id, user.email, user.role),
+    };
+  }
+
   async login(dto: LoginDto) {
     const user = await this.prisma.user.findUnique({
       where: { email: dto.email },

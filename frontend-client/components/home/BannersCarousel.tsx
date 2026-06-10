@@ -3,8 +3,9 @@
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
-import { ChevronLeft, ChevronRight, ArrowRight } from "lucide-react";
+import { ChevronLeft, ChevronRight, ArrowRight, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import { useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
@@ -47,14 +48,14 @@ export function BannersCarousel({ banners }: BannersCarouselProps) {
   const currentBanner = banners[current];
 
   return (
-    <div className="relative w-full overflow-hidden rounded-xl border border-border bg-foreground text-background shadow-md">
-      <div className="relative h-[280px] w-full md:h-[340px]">
+    <div className="group/carousel relative w-full overflow-hidden rounded-xl border border-border bg-ink text-ink-foreground shadow-lg">
+      <div className="relative h-[300px] w-full md:h-[380px]">
         <AnimatePresence mode="wait">
           <motion.div
             key={currentBanner.id}
-            initial={{ opacity: 0, scale: 1.02 }}
+            initial={{ opacity: 0, scale: 1.04 }}
             animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0, scale: 0.98 }}
+            exit={{ opacity: 0, scale: 0.99 }}
             transition={{ duration: 0.7, ease: "easeOut" }}
             className="absolute inset-0"
           >
@@ -63,28 +64,36 @@ export function BannersCarousel({ banners }: BannersCarouselProps) {
               alt={currentBanner.title}
               className="absolute inset-0 h-full w-full object-cover"
             />
-            <div className="absolute inset-0 bg-gradient-to-r from-black/80 via-black/45 to-transparent rtl:bg-gradient-to-l" />
+            {/* Token-driven scrim: ink wash that reads in both themes */}
+            <div className="absolute inset-0 bg-gradient-to-r from-ink/95 via-ink/70 to-ink/10 rtl:bg-gradient-to-l" />
+            <div className="absolute inset-0 bg-gradient-to-t from-ink/60 via-transparent to-transparent" />
           </motion.div>
         </AnimatePresence>
 
-        <div className="absolute inset-0 flex flex-col justify-center gap-3 px-6 py-8 text-white md:px-12">
-          <p className="text-xs font-medium uppercase tracking-[0.3em] text-white/70">
+        {/* blueprint motif for depth */}
+        <div className="pointer-events-none absolute inset-0 blueprint-grid opacity-40" />
+
+        <div className="relative z-10 flex h-full flex-col justify-center gap-3.5 px-6 py-8 md:px-12">
+          <Badge
+            variant="outline"
+            className="w-fit border-ink-foreground/25 bg-ink-foreground/10 text-ink-foreground backdrop-blur-sm"
+          >
+            <Sparkles className="h-3 w-3" />
             {locale === "ar" ? "موردون مميزون" : "Premium Suppliers"}
-          </p>
-          <h2 className="max-w-xl text-2xl font-semibold tracking-tight md:text-4xl">
+          </Badge>
+
+          <h2 className="max-w-xl text-2xl font-bold leading-tight tracking-tight md:text-4xl">
             {currentBanner.title}
           </h2>
+
           {currentBanner.description && (
-            <p className="max-w-lg text-sm leading-relaxed text-white/80 md:text-base">
+            <p className="max-w-lg text-sm leading-relaxed text-ink-foreground/75 md:text-base">
               {currentBanner.description}
             </p>
           )}
+
           {currentBanner.link && (
-            <Button
-              variant="secondary"
-              asChild
-              className="mt-1 w-fit bg-white text-foreground hover:bg-white/90"
-            >
+            <Button variant="electric" asChild className="mt-2 w-fit">
               <Link href={currentBanner.link}>
                 {locale === "ar" ? "اكتشف المورد" : "Discover supplier"}
                 <ArrowRight className="h-4 w-4 rtl:rotate-180" />
@@ -96,7 +105,7 @@ export function BannersCarousel({ banners }: BannersCarouselProps) {
         {banners.length > 1 && (
           <>
             <button
-              className="absolute top-1/2 grid h-10 w-10 -translate-y-1/2 place-items-center rounded-full border border-white/25 bg-white/15 text-white backdrop-blur transition-colors hover:bg-white/30 start-4"
+              className="absolute top-1/2 z-20 grid h-10 w-10 -translate-y-1/2 place-items-center rounded-full border border-ink-foreground/25 bg-ink-foreground/10 text-ink-foreground backdrop-blur transition-all hover:bg-ink-foreground/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-ink start-4"
               aria-label={locale === "ar" ? "السابق" : "Previous banner"}
               onClick={() =>
                 goTo((current - 1 + banners.length) % banners.length)
@@ -105,7 +114,7 @@ export function BannersCarousel({ banners }: BannersCarouselProps) {
               <ChevronLeft className="h-5 w-5 rtl:rotate-180" />
             </button>
             <button
-              className="absolute top-1/2 grid h-10 w-10 -translate-y-1/2 place-items-center rounded-full border border-white/25 bg-white/15 text-white backdrop-blur transition-colors hover:bg-white/30 end-4"
+              className="absolute top-1/2 z-20 grid h-10 w-10 -translate-y-1/2 place-items-center rounded-full border border-ink-foreground/25 bg-ink-foreground/10 text-ink-foreground backdrop-blur transition-all hover:bg-ink-foreground/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-ink end-4"
               aria-label={locale === "ar" ? "التالي" : "Next banner"}
               onClick={() => goTo((current + 1) % banners.length)}
             >
@@ -116,13 +125,15 @@ export function BannersCarousel({ banners }: BannersCarouselProps) {
       </div>
 
       {banners.length > 1 && (
-        <div className="flex items-center justify-center gap-2 border-t border-white/10 bg-black/40 px-6 py-4">
+        <div className="flex items-center justify-center gap-2 border-t border-ink-foreground/10 bg-ink/60 px-6 py-4 backdrop-blur-sm">
           {banners.map((banner, idx) => (
             <button
               key={banner.id}
               className={cn(
-                "h-2 rounded-full transition-all",
-                current === idx ? "w-8 bg-white" : "w-3 bg-white/40 hover:bg-white/60"
+                "h-2 rounded-full transition-all duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-ink",
+                current === idx
+                  ? "w-8 bg-electric"
+                  : "w-3 bg-ink-foreground/35 hover:bg-ink-foreground/60"
               )}
               aria-label={`${locale === "ar" ? "انتقل إلى الشريحة" : "Go to slide"} ${idx + 1}`}
               onClick={() => goTo(idx)}

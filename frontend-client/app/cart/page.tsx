@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
+import { EmptyState } from "@/components/ui/empty-state";
 import { useI18n } from "@/lib/i18n";
 import { formatCurrency } from "@/lib/utils";
 import {
@@ -22,6 +23,8 @@ import {
   ShieldCheck,
   ArrowRight,
   Lock,
+  Truck,
+  PackageCheck,
 } from "lucide-react";
 
 export default function CartPage() {
@@ -44,6 +47,11 @@ export default function CartPage() {
     );
   }, [items]);
 
+  const unitCount = useMemo(
+    () => items.reduce((sum, ci) => sum + ci.quantity, 0),
+    [items]
+  );
+
   const handleCheckout = () => {
     if (!user) {
       router.push("/login?redirect=/checkout");
@@ -53,9 +61,7 @@ export default function CartPage() {
   };
 
   const itemName = (ci: (typeof items)[number]) =>
-    locale === "ar"
-      ? ci.item.nameAr || ci.item.name
-      : ci.item.name;
+    locale === "ar" ? ci.item.nameAr || ci.item.name : ci.item.name;
 
   const itemDescription = (ci: (typeof items)[number]) =>
     locale === "ar"
@@ -66,14 +72,17 @@ export default function CartPage() {
   if (!mounted) {
     return (
       <div className="container px-4 py-10 sm:px-6 lg:px-8">
-        <Skeleton className="h-9 w-56" />
+        <div className="space-y-2">
+          <Skeleton className="h-9 w-56" />
+          <Skeleton className="h-4 w-32" />
+        </div>
         <div className="mt-8 grid gap-6 lg:gap-8 xl:grid-cols-[1fr,380px]">
-          <div className="space-y-4">
+          <div className="space-y-px overflow-hidden rounded-md border border-border">
             {[0, 1, 2].map((i) => (
-              <Skeleton key={i} className="h-36 w-full rounded-xl" />
+              <Skeleton key={i} className="h-36 w-full rounded-none" />
             ))}
           </div>
-          <Skeleton className="h-72 w-full rounded-xl" />
+          <Skeleton className="h-80 w-full rounded-md" />
         </div>
       </div>
     );
@@ -82,30 +91,30 @@ export default function CartPage() {
   // Empty state
   if (items.length === 0) {
     return (
-      <div className="container px-4 py-20 sm:px-6 lg:px-8">
+      <div className="container px-4 py-16 sm:px-6 lg:px-8 lg:py-24">
         <motion.div
           initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.4, ease: "easeOut" }}
-          className="mx-auto flex max-w-md flex-col items-center text-center"
+          className="mx-auto max-w-xl"
         >
-          <div className="flex h-20 w-20 items-center justify-center rounded-full bg-accent">
-            <ShoppingBag className="h-9 w-9 text-accent-foreground" />
-          </div>
-          <h1 className="mt-6 text-2xl font-semibold tracking-tight">
-            {t.cart.empty}
-          </h1>
-          <p className="mt-2 leading-relaxed text-muted-foreground">
-            {locale === "ar"
-              ? "تصفّح قطع الغيار من موردين معتمدين وأضِف ما تحتاجه هنا."
-              : "Browse spare parts from certified suppliers and add what you need here."}
-          </p>
-          <Button size="lg" className="mt-7 group" asChild>
-            <Link href="/items">
-              {t.cart.continueShopping}
-              <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5 rtl:rotate-180 rtl:group-hover:-translate-x-0.5" />
-            </Link>
-          </Button>
+          <EmptyState
+            icon={<ShoppingBag />}
+            title={t.cart.empty}
+            description={
+              locale === "ar"
+                ? "تصفّح قطع الغيار من موردين معتمدين وأضِف ما تحتاجه إلى سلتك."
+                : "Browse spare parts from certified suppliers and add what you need to your cart."
+            }
+            action={
+              <Button size="lg" variant="electric" className="group" asChild>
+                <Link href="/items">
+                  {t.cart.continueShopping}
+                  <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5 rtl:rotate-180 rtl:group-hover:-translate-x-0.5" />
+                </Link>
+              </Button>
+            }
+          />
         </motion.div>
       </div>
     );
@@ -114,32 +123,42 @@ export default function CartPage() {
   return (
     <div className="container px-4 py-8 sm:px-6 lg:px-8 lg:py-10">
       {/* Header */}
-      <div className="mb-8 flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
+      <div className="mb-8 flex flex-wrap items-end justify-between gap-4 border-b border-border pb-6">
+        <div className="flex flex-col gap-2">
+          <h1 className="text-3xl font-bold tracking-tight text-foreground md:text-4xl">
             {t.cart.title}
           </h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            {items.length}{" "}
-            {items.length === 1
-              ? locale === "ar"
-                ? "منتج"
-                : "item"
-              : t.cart.itemsInCart}
+          <p className="flex items-center gap-2 text-sm text-muted-foreground">
+            <Badge variant="secondary" className="tabular-nums">
+              {items.length}
+            </Badge>
+            <span>
+              {items.length === 1
+                ? locale === "ar"
+                  ? "منتج"
+                  : "item"
+                : t.cart.itemsInCart}
+              {unitCount !== items.length && (
+                <span className="tabular-nums">
+                  {" · "}
+                  {unitCount} {locale === "ar" ? "وحدة" : "units"}
+                </span>
+              )}
+            </span>
           </p>
         </div>
         <Button
           variant="ghost"
           size="sm"
           onClick={clearCart}
-          className="text-muted-foreground hover:text-destructive"
+          className="text-muted-foreground hover:bg-destructive-soft hover:text-destructive"
         >
           <Trash2 className="h-4 w-4" />
           {t.cart.clearCart}
         </Button>
       </div>
 
-      <div className="grid gap-6 lg:gap-8 xl:grid-cols-[1fr,380px]">
+      <div className="grid items-start gap-6 lg:gap-8 xl:grid-cols-[1fr,380px]">
         {/* Line items */}
         <div className="min-w-0">
           <Card className="overflow-hidden">
@@ -154,7 +173,7 @@ export default function CartPage() {
                     ease: "easeOut",
                     delay: Math.min(i * 0.04, 0.2),
                   }}
-                  className="flex gap-4 p-4 sm:gap-5 sm:p-5"
+                  className="group/item flex gap-4 p-4 transition-colors hover:bg-surface/50 sm:gap-5 sm:p-5"
                 >
                   {/* Thumbnail */}
                   <Link
@@ -162,11 +181,13 @@ export default function CartPage() {
                     className="relative h-24 w-24 shrink-0 overflow-hidden rounded-lg border border-border bg-surface sm:h-28 sm:w-28"
                   >
                     <Image
-                      src={cartItem.item.images?.[0] || "/placeholder-product.svg"}
+                      src={
+                        cartItem.item.images?.[0] || "/placeholder-product.svg"
+                      }
                       alt={itemName(cartItem) || ""}
                       fill
                       sizes="112px"
-                      className="object-cover"
+                      className="object-cover transition-transform duration-300 group-hover/item:scale-105"
                     />
                   </Link>
 
@@ -176,20 +197,17 @@ export default function CartPage() {
                       <div className="min-w-0">
                         <Link
                           href={`/items/${cartItem.item.id}`}
-                          className="block truncate text-base font-semibold leading-snug hover:text-primary"
+                          className="block truncate text-base font-semibold leading-snug transition-colors hover:text-primary"
                         >
                           {itemName(cartItem)}
                         </Link>
                         {itemDescription(cartItem) && (
-                          <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">
+                          <p className="mt-1 line-clamp-2 text-sm leading-relaxed text-muted-foreground">
                             {itemDescription(cartItem)}
                           </p>
                         )}
                         {cartItem.selectedSupplierId && (
-                          <Badge
-                            variant="secondary"
-                            className="mt-2 max-w-full"
-                          >
+                          <Badge variant="secondary" className="mt-2 max-w-full">
                             <Store className="h-3 w-3" />
                             <span className="truncate">
                               {locale === "ar" ? "مورد" : "Supplier"}{" "}
@@ -202,7 +220,7 @@ export default function CartPage() {
                         type="button"
                         onClick={() => removeItem(cartItem.item.id)}
                         aria-label={t.cart.removeItem}
-                        className="shrink-0 rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-destructive-soft hover:text-destructive"
+                        className="shrink-0 rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-destructive-soft hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                       >
                         <Trash2 className="h-4 w-4" />
                       </button>
@@ -211,10 +229,10 @@ export default function CartPage() {
                     {/* Footer: qty stepper + price */}
                     <div className="mt-auto flex flex-wrap items-end justify-between gap-3 pt-3">
                       <div>
-                        <span className="mb-1.5 block text-xs text-muted-foreground">
+                        <span className="mb-1.5 block text-xs font-medium text-muted-foreground">
                           {t.cart.quantity}
                         </span>
-                        <div className="inline-flex items-center rounded-lg border border-border bg-card">
+                        <div className="inline-flex items-center rounded-lg border border-border bg-card shadow-xs">
                           <button
                             type="button"
                             onClick={() =>
@@ -245,7 +263,7 @@ export default function CartPage() {
                                 updateQuantity(cartItem.item.id, 1);
                               }
                             }}
-                            className="h-9 w-12 border-x border-border bg-transparent text-center text-sm font-medium text-foreground focus:outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                            className="h-9 w-12 border-x border-border bg-transparent text-center text-sm font-semibold text-foreground focus:outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
                             aria-label={t.cart.quantity}
                           />
                           <button
@@ -265,7 +283,7 @@ export default function CartPage() {
                       </div>
 
                       <div className="text-end">
-                        <p className="text-base font-semibold tabular-nums">
+                        <p className="text-lg font-bold tabular-nums text-foreground">
                           {formatCurrency(cartItem.price * cartItem.quantity)}
                         </p>
                         {cartItem.quantity > 1 && (
@@ -294,16 +312,24 @@ export default function CartPage() {
 
         {/* Order summary */}
         <div className="xl:min-w-0">
-          <Card className="lg:sticky lg:top-24">
-            <CardContent className="p-6">
-              <h2 className="text-lg font-semibold tracking-tight">
+          <Card className="overflow-hidden lg:sticky lg:top-24">
+            {/* Ink summary header */}
+            <div className="bg-ink px-6 py-5 text-ink-foreground">
+              <h2 className="text-base font-semibold tracking-tight">
                 {locale === "ar" ? "ملخص الطلب" : "Order summary"}
               </h2>
+              <p className="mt-0.5 text-sm text-ink-foreground/70">
+                {locale === "ar"
+                  ? "مراجعة قبل الدفع"
+                  : "Review before checkout"}
+              </p>
+            </div>
 
-              <dl className="mt-5 space-y-3 text-sm">
+            <CardContent className="p-6 pt-6">
+              <dl className="space-y-3 text-sm">
                 <div className="flex items-center justify-between">
                   <dt className="text-muted-foreground">{t.cart.subtotal}</dt>
-                  <dd className="font-medium tabular-nums">
+                  <dd className="font-semibold tabular-nums">
                     {formatCurrency(total)}
                   </dd>
                 </div>
@@ -317,9 +343,9 @@ export default function CartPage() {
                 </div>
               </dl>
 
-              <div className="mt-4 flex items-center justify-between border-t border-border pt-4">
+              <div className="mt-4 flex items-baseline justify-between border-t border-border pt-4">
                 <span className="text-sm font-semibold">{t.cart.total}</span>
-                <span className="text-xl font-semibold tabular-nums">
+                <span className="text-2xl font-bold tabular-nums text-foreground">
                   {formatCurrency(total)}
                 </span>
               </div>
@@ -331,8 +357,9 @@ export default function CartPage() {
               )}
 
               <Button
-                size="lg"
-                className="mt-6 w-full group"
+                size="xl"
+                variant="electric"
+                className="mt-6 w-full"
                 onClick={handleCheckout}
                 disabled={items.length === 0}
               >
@@ -341,26 +368,44 @@ export default function CartPage() {
               </Button>
 
               {/* Trust microcopy */}
-              <div className="mt-5 space-y-2.5 border-t border-border pt-5 text-xs text-muted-foreground">
-                <div className="flex items-center gap-2">
+              <ul className="mt-6 space-y-3 border-t border-border pt-6 text-xs text-muted-foreground">
+                <li className="flex items-center gap-2.5">
                   <ShieldCheck className="h-4 w-4 shrink-0 text-success" />
                   <span>
                     {locale === "ar"
                       ? "موردون موثّقون ومعتمدون"
                       : "Verified, certified suppliers"}
                   </span>
-                </div>
-                <div className="flex items-center gap-2">
+                </li>
+                <li className="flex items-center gap-2.5">
                   <Lock className="h-4 w-4 shrink-0 text-success" />
                   <span>
                     {locale === "ar"
                       ? "عملية دفع وإتمام طلب آمنة"
                       : "Secure checkout & order processing"}
                   </span>
-                </div>
-              </div>
+                </li>
+                <li className="flex items-center gap-2.5">
+                  <Truck className="h-4 w-4 shrink-0 text-success" />
+                  <span>
+                    {locale === "ar"
+                      ? "شحن مُتتبَّع إلى موقعك"
+                      : "Tracked delivery to your site"}
+                  </span>
+                </li>
+              </ul>
             </CardContent>
           </Card>
+
+          {/* Reassurance footnote */}
+          <div className="mt-4 flex items-start gap-2 px-1 text-xs leading-relaxed text-muted-foreground">
+            <PackageCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+            <span>
+              {locale === "ar"
+                ? "تُراجَع الأسعار النهائية ومصاريف الشحن قبل تأكيد الطلب."
+                : "Final pricing and shipping are reviewed before you confirm the order."}
+            </span>
+          </div>
         </div>
       </div>
     </div>

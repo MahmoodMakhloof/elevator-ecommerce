@@ -22,6 +22,8 @@ import {
   Package,
   RotateCcw,
   Info,
+  CheckCircle2,
+  ShieldCheck,
 } from "lucide-react";
 
 export default function CreateReturnPage() {
@@ -144,10 +146,14 @@ export default function CreateReturnPage() {
     return (
       <PageContainer>
         <div className="space-y-6">
-          <Skeleton className="h-8 w-56" />
+          <Skeleton className="h-4 w-40" />
+          <Skeleton className="h-9 w-64" />
           <div className="grid gap-6 lg:grid-cols-[1fr,340px]">
-            <Skeleton className="h-96 rounded-xl" />
-            <Skeleton className="h-64 rounded-xl" />
+            <div className="space-y-6">
+              <Skeleton className="h-96 rounded-md" />
+              <Skeleton className="h-48 rounded-md" />
+            </div>
+            <Skeleton className="h-64 rounded-md" />
           </div>
         </div>
       </PageContainer>
@@ -160,9 +166,18 @@ export default function CreateReturnPage() {
   if (order.status !== "DELIVERED") {
     return (
       <PageContainer>
-        <Card className="border-destructive/30 bg-destructive-soft">
+        <Link
+          href={`/orders/${order.id}`}
+          className="mb-6 inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
+        >
+          <ChevronRight className="size-4 rtl:rotate-180" />
+          {locale === "ar" ? "العودة للطلب" : "Back to order"}
+        </Link>
+        <Card className="border-destructive/40 bg-destructive-soft">
           <CardContent className="flex items-start gap-3 p-6">
-            <AlertCircle className="mt-0.5 size-5 shrink-0 text-destructive" />
+            <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-destructive/10 text-destructive">
+              <AlertCircle className="size-5" />
+            </div>
             <div>
               <h3 className="font-semibold text-foreground">
                 {locale === "ar" ? "لا يمكن طلب استبدال" : "Exchange not available"}
@@ -195,32 +210,42 @@ export default function CreateReturnPage() {
             href={`/orders/${order.id}`}
             className="inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
           >
-            <ChevronRight className="size-4 ltr:rotate-180 rtl:rotate-0" />
+            <ChevronRight className="size-4 rtl:rotate-180" />
             {locale === "ar" ? "العودة للطلب" : "Back to order"}
           </Link>
-          <div>
-            <h1 className="text-2xl font-semibold tracking-tight md:text-3xl">
-              {locale === "ar" ? "طلب استبدال جديد" : "New exchange request"}
-            </h1>
-            <p className="mt-1 text-sm text-muted-foreground">
-              {locale === "ar"
-                ? "اختر المنتجات وحدد سبب الاستبدال."
-                : "Select the items and tell us why you'd like an exchange."}
-            </p>
+          <div className="flex items-start gap-3">
+            <div className="flex size-11 shrink-0 items-center justify-center rounded-md bg-accent text-accent-foreground">
+              <RotateCcw className="size-5" />
+            </div>
+            <div>
+              <h1 className="text-2xl font-semibold tracking-tight md:text-3xl">
+                {locale === "ar" ? "طلب استبدال جديد" : "New exchange request"}
+              </h1>
+              <p className="mt-1 text-sm text-muted-foreground">
+                {locale === "ar"
+                  ? "اختر المنتجات وحدد سبب الاستبدال."
+                  : "Select the items and tell us why you'd like an exchange."}
+              </p>
+            </div>
           </div>
         </div>
 
         <div className="grid gap-6 lg:grid-cols-[1fr,340px] lg:items-start">
           {/* Left: items + reason */}
           <div className="space-y-6">
-            {/* Items */}
+            {/* Step 1 — Items */}
             <Card>
               <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <Package className="size-5 text-muted-foreground" />
-                  {locale === "ar" ? "اختر المنتجات المراد استبدالها" : "Select items to exchange"}
-                </CardTitle>
-                <p className="text-sm text-muted-foreground">
+                <div className="flex items-center gap-2">
+                  <span className="flex size-6 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground tabular-nums">
+                    1
+                  </span>
+                  <CardTitle className="flex items-center gap-2">
+                    <Package className="size-5 text-muted-foreground" />
+                    {locale === "ar" ? "اختر المنتجات المراد استبدالها" : "Select items to exchange"}
+                  </CardTitle>
+                </div>
+                <p className="ps-8 text-sm text-muted-foreground">
                   {locale === "ar"
                     ? "يمكنك استبدال المنتج بنفس المنتج فقط (مثلاً منتج تالف بنفس المنتج جديد)."
                     : "You can only exchange an item for the same product (e.g. a damaged unit for a new one)."}
@@ -231,17 +256,19 @@ export default function CreateReturnPage() {
                   const isSelected = !!selectedItems[item.id];
                   const itemData = isSelected ? selectedItems[item.id] : null;
                   return (
-                    <div
+                    <label
                       key={item.id}
+                      htmlFor={`select-${item.id}`}
                       className={cn(
-                        "rounded-lg border p-4 transition-colors",
+                        "block cursor-pointer rounded-md border p-4 transition-colors",
                         isSelected
-                          ? "border-primary/40 bg-accent/40"
-                          : "border-border bg-card"
+                          ? "border-primary/50 bg-accent/40 ring-1 ring-primary/20"
+                          : "border-border bg-card hover:border-border-strong hover:bg-surface/50"
                       )}
                     >
                       <div className="flex items-start gap-4">
                         <Checkbox
+                          id={`select-${item.id}`}
                           checked={isSelected}
                           onCheckedChange={(checked) =>
                             handleItemToggle(item.id, checked as boolean)
@@ -250,16 +277,23 @@ export default function CreateReturnPage() {
                         />
                         <div className="flex-1">
                           <div className="flex items-start justify-between gap-3">
-                            <div>
-                              <p className="font-medium">
-                                {item.item?.name ||
-                                  item.item?.nameAr ||
-                                  (locale === "ar" ? "منتج" : "Item")}
-                              </p>
-                              <p className="text-sm text-muted-foreground">
-                                {locale === "ar" ? "الكمية المشتراة: " : "Purchased qty: "}
-                                {item.quantity}
-                              </p>
+                            <div className="flex min-w-0 items-start gap-3">
+                              <div className="flex size-10 shrink-0 items-center justify-center rounded-md bg-surface text-muted-foreground">
+                                <Package className="size-4" />
+                              </div>
+                              <div className="min-w-0">
+                                <p className="font-medium">
+                                  {item.item?.name ||
+                                    item.item?.nameAr ||
+                                    (locale === "ar" ? "منتج" : "Item")}
+                                </p>
+                                <p className="text-sm text-muted-foreground">
+                                  {locale === "ar" ? "الكمية المشتراة: " : "Purchased qty: "}
+                                  <span className="font-medium text-foreground tabular-nums">
+                                    {item.quantity}
+                                  </span>
+                                </p>
+                              </div>
                             </div>
                             <p className="shrink-0 font-semibold tabular-nums">
                               {formatCurrency(item.price * item.quantity)}
@@ -282,6 +316,7 @@ export default function CreateReturnPage() {
                                     parseInt(e.target.value) || 1
                                   )
                                 }
+                                onClick={(e) => e.preventDefault()}
                               />
                               <p className="text-xs text-muted-foreground">
                                 {locale === "ar"
@@ -292,16 +327,21 @@ export default function CreateReturnPage() {
                           )}
                         </div>
                       </div>
-                    </div>
+                    </label>
                   );
                 })}
               </CardContent>
             </Card>
 
-            {/* Reason */}
+            {/* Step 2 — Reason */}
             <Card>
               <CardHeader>
-                <CardTitle>{locale === "ar" ? "سبب الاستبدال" : "Reason for exchange"}</CardTitle>
+                <div className="flex items-center gap-2">
+                  <span className="flex size-6 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground tabular-nums">
+                    2
+                  </span>
+                  <CardTitle>{locale === "ar" ? "سبب الاستبدال" : "Reason for exchange"}</CardTitle>
+                </div>
               </CardHeader>
               <CardContent className="space-y-2">
                 <Label htmlFor="reason">
@@ -324,38 +364,41 @@ export default function CreateReturnPage() {
           </div>
 
           {/* Right: sticky order summary + submit */}
-          <div className="space-y-6 lg:sticky lg:top-24">
+          <div className="space-y-4 lg:sticky lg:top-24">
             <Card>
               <CardHeader>
-                <CardTitle>{locale === "ar" ? "معلومات الطلب" : "Order details"}</CardTitle>
+                <CardTitle>{locale === "ar" ? "ملخص الطلب" : "Order summary"}</CardTitle>
               </CardHeader>
               <CardContent className="space-y-3 text-sm">
-                <div className="flex justify-between">
+                <div className="flex justify-between gap-3">
                   <span className="text-muted-foreground">{t.orders.orderNumber}</span>
                   <span className="font-medium">
                     {order.orderNumber || `#${String(order.id).slice(-6).toUpperCase()}`}
                   </span>
                 </div>
-                <div className="flex justify-between">
+                <div className="flex justify-between gap-3">
                   <span className="text-muted-foreground">{t.orders.orderDate}</span>
                   <span className="font-medium">{formatDate(order.createdAt)}</span>
                 </div>
-                <div className="flex justify-between border-t border-border pt-3">
+                <div className="flex justify-between gap-3 border-t border-border pt-3">
                   <span className="text-muted-foreground">{t.orders.orderTotal}</span>
                   <span className="font-semibold tabular-nums">
                     {formatCurrency(order.total)}
                   </span>
                 </div>
-                <div className="flex items-center justify-between rounded-md bg-surface px-3 py-2">
-                  <span className="text-muted-foreground">
+                <div className="flex items-center justify-between gap-3 rounded-md bg-accent/50 px-3 py-2.5">
+                  <span className="inline-flex items-center gap-1.5 font-medium text-accent-foreground">
+                    <CheckCircle2 className="size-4" />
                     {locale === "ar" ? "منتجات مختارة" : "Items selected"}
                   </span>
-                  <span className="font-semibold tabular-nums">{selectedCount}</span>
+                  <span className="font-semibold text-accent-foreground tabular-nums">
+                    {selectedCount}
+                  </span>
                 </div>
               </CardContent>
             </Card>
 
-            <div className="flex items-start gap-2 rounded-lg border border-border bg-info-soft px-4 py-3 text-xs text-info">
+            <div className="flex items-start gap-2.5 rounded-md border border-info/20 bg-info-soft px-4 py-3 text-xs leading-relaxed text-info">
               <Info className="mt-0.5 size-4 shrink-0" />
               <span>
                 {locale === "ar"
@@ -369,6 +412,7 @@ export default function CreateReturnPage() {
               disabled={submitting || selectedCount === 0 || !reason.trim()}
               className="w-full"
               size="lg"
+              variant="electric"
             >
               {submitting ? (
                 <>
@@ -385,6 +429,13 @@ export default function CreateReturnPage() {
             <Button variant="outline" asChild className="w-full">
               <Link href={`/orders/${order.id}`}>{t.common.cancel}</Link>
             </Button>
+
+            <p className="flex items-center justify-center gap-1.5 text-xs text-muted-foreground">
+              <ShieldCheck className="size-3.5" />
+              {locale === "ar"
+                ? "طلب آمن وموثّق"
+                : "Secure, tracked request"}
+            </p>
           </div>
         </div>
       </div>

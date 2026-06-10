@@ -4,9 +4,10 @@ import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { apiClient } from "@/lib/api/client";
 import { Card, CardContent } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
+import { Badge, type BadgeProps } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { PageHeader } from "@/components/ui/page-header";
 import { useToast } from "@/hooks/use-toast";
 import {
   ArrowLeft,
@@ -60,6 +61,31 @@ type ProjectOrder = {
       controlType: string;
     }>;
   };
+};
+
+type StatusVariant = NonNullable<BadgeProps["variant"]>;
+
+const statusVariant = (status: string): StatusVariant => {
+  switch (status?.toUpperCase()) {
+    case "DELIVERED":
+    case "COMPLETED":
+    case "ACCEPTED":
+    case "PAID":
+    case "APPROVED":
+      return "success";
+    case "PENDING":
+    case "CONFIRMED":
+    case "PROCESSING":
+    case "SHIPPED":
+    case "ASSIGNED":
+      return "warning";
+    case "CANCELLED":
+    case "REJECTED":
+    case "FAILED":
+      return "destructive";
+    default:
+      return "info";
+  }
 };
 
 export default function ProjectOrderDetailsPage() {
@@ -149,11 +175,18 @@ export default function ProjectOrderDetailsPage() {
 
   if (loading) {
     return (
-      <div className="container mx-auto max-w-7xl px-4 py-12">
+      <div className="container mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-8 lg:px-8 lg:py-10">
         <div className="space-y-6">
-          <Skeleton className="h-10 w-40 rounded-lg" />
-          <Skeleton className="h-44 rounded-xl" />
-          <Skeleton className="h-56 rounded-xl" />
+          <div className="flex items-center justify-between">
+            <Skeleton className="h-10 w-32 rounded-md" />
+            <Skeleton className="h-10 w-28 rounded-md" />
+          </div>
+          <div className="space-y-3 border-b border-border pb-6">
+            <Skeleton className="h-9 w-64" />
+            <Skeleton className="h-4 w-44" />
+          </div>
+          <Skeleton className="h-40 rounded-md" />
+          <Skeleton className="h-56 rounded-md" />
         </div>
       </div>
     );
@@ -175,53 +208,60 @@ export default function ProjectOrderDetailsPage() {
     : [];
 
   return (
-    <div className="container mx-auto max-w-7xl px-4 py-12 lg:py-16">
-      <div className="space-y-10">
-        {/* Back and Print */}
-        <div className="flex items-center justify-between">
-          <Button
-            variant="ghost"
-            className="-ms-2 text-muted-foreground"
+    <div className="container mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-8 lg:px-8 lg:py-10">
+      {/* Hidden Print Template */}
+      <div id="print-order-content" className="hidden">
+        <PrintProjectTemplate project={order.project || {}} order={order} />
+      </div>
+
+      <PageHeader
+        breadcrumb={
+          <button
+            type="button"
             onClick={() => router.push(`/projects/${order.project?.id}`)}
+            className="inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
           >
             <ArrowLeft className="size-4 rtl:rotate-180" />
             {t.common.back}
-          </Button>
+          </button>
+        }
+        title={
+          <span className="flex flex-wrap items-center gap-3">
+            <span>{order.orderNumber}</span>
+            <Badge variant={statusVariant(order.status)} className="align-middle">
+              {order.status}
+            </Badge>
+          </span>
+        }
+        description={
+          <span className="inline-flex items-center gap-1.5">
+            <FileText className="size-3.5" />
+            {t.projectDetails.projectOrder?.createdOn || "Created on"}{" "}
+            {new Date(order.createdAt).toLocaleDateString()}
+          </span>
+        }
+        actions={
           <Button onClick={handlePrint} variant="outline">
             <Printer className="size-4" />
             {t.common.print}
           </Button>
-        </div>
+        }
+      />
 
-        {/* Hidden Print Template */}
-        <div id="print-order-content" className="hidden">
-          <PrintProjectTemplate project={order.project || {}} order={order} />
-        </div>
-
-        {/* Order Header */}
-        <section className="rounded-xl border border-border bg-card p-6 shadow-sm sm:p-8">
-          <div className="flex flex-col gap-6 lg:flex-row lg:items-start lg:justify-between">
-            <div className="flex-1 space-y-4">
-              <div className="flex items-center gap-3">
-                <div className="flex size-12 items-center justify-center rounded-xl bg-accent">
-                  <FileText className="size-6 text-primary" />
+      <div className="space-y-10">
+        {/* Project context */}
+        {order.project && (
+          <Card className="bg-accent/30">
+            <CardContent className="flex flex-col gap-4 p-6 sm:flex-row sm:items-start sm:justify-between">
+              <div className="flex min-w-0 items-start gap-3">
+                <div className="flex size-11 shrink-0 items-center justify-center rounded-lg bg-accent text-accent-foreground">
+                  <FileText className="size-5" />
                 </div>
-                <div>
-                  <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
-                    {order.orderNumber}
-                  </h1>
-                  <p className="mt-0.5 text-sm text-muted-foreground">
-                    {t.projectDetails.projectOrder?.createdOn || "Created on"}{" "}
-                    {new Date(order.createdAt).toLocaleDateString()}
-                  </p>
-                </div>
-              </div>
-              {order.project && (
-                <div className="ps-[3.75rem]">
-                  <p className="text-sm text-muted-foreground">
+                <div className="min-w-0">
+                  <p className="text-xs uppercase tracking-wide text-muted-foreground">
                     {t.projectDetails.projectOrder?.project || "Project"}
                   </p>
-                  <p className="text-lg font-semibold tracking-tight">
+                  <p className="text-lg font-semibold tracking-tight text-foreground">
                     {order.project.name}
                   </p>
                   {order.project.description && (
@@ -230,11 +270,18 @@ export default function ProjectOrderDetailsPage() {
                     </p>
                   )}
                 </div>
-              )}
-            </div>
-            <Badge variant="info">{order.status}</Badge>
-          </div>
-        </section>
+              </div>
+              <Button
+                variant="outline"
+                size="sm"
+                className="shrink-0"
+                onClick={() => router.push(`/projects/${order.project?.id}`)}
+              >
+                {locale === "ar" ? "عرض المشروع" : "View project"}
+              </Button>
+            </CardContent>
+          </Card>
+        )}
 
         {/* Supplier Info */}
         {order.trader && (
@@ -276,16 +323,16 @@ export default function ProjectOrderDetailsPage() {
           </div>
           <Card>
             <CardContent className="space-y-6 p-6 sm:p-8">
-              <div className="rounded-xl border border-border bg-surface p-6">
-                <p className="text-xs uppercase tracking-wide text-muted-foreground">
-                  {t.projectDetails.projectOrder?.totalAmount || "Total Amount"}
-                </p>
-                <p className="mt-2 text-3xl font-semibold tracking-tight text-primary">
-                  {order.total.toFixed(2)}
-                </p>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  {order.currency}
-                </p>
+              <div className="flex flex-wrap items-end justify-between gap-4 rounded-md border border-border bg-surface p-6">
+                <div>
+                  <p className="text-xs uppercase tracking-wide text-muted-foreground">
+                    {t.projectDetails.projectOrder?.totalAmount || "Total Amount"}
+                  </p>
+                  <p className="mt-2 text-3xl font-bold tracking-tight tabular-nums text-primary">
+                    {order.total.toFixed(2)}
+                  </p>
+                </div>
+                <Badge variant="electric">{order.currency}</Badge>
               </div>
 
               {order.items && order.items.length > 0 && (
@@ -293,17 +340,17 @@ export default function ProjectOrderDetailsPage() {
                   <h4 className="font-semibold">
                     {t.projectDetails.projectOrder?.orderItems || "Order Items"}
                   </h4>
-                  <div className="overflow-x-auto rounded-xl border border-border">
+                  <div className="overflow-x-auto rounded-md border border-border">
                     <table className="w-full text-sm">
                       <thead className="bg-surface text-xs uppercase tracking-wide text-muted-foreground">
                         <tr>
                           <th className="px-6 py-3 text-start font-medium">
                             {t.projectDetails.projectOrder?.item || "Item"}
                           </th>
-                          <th className="px-6 py-3 text-end font-medium">
+                          <th className="px-4 py-3 text-end font-medium">
                             {t.projectDetails.projectOrder?.quantity || "Quantity"}
                           </th>
-                          <th className="px-6 py-3 text-end font-medium">
+                          <th className="px-4 py-3 text-end font-medium">
                             {t.projectDetails.projectOrder?.unitPrice || "Unit Price"}
                           </th>
                           <th className="px-6 py-3 text-end font-medium">
@@ -315,18 +362,20 @@ export default function ProjectOrderDetailsPage() {
                         {order.items.map((item) => (
                           <tr
                             key={item.id}
-                            className="transition-colors hover:bg-surface"
+                            className="transition-colors hover:bg-surface/60"
                           >
-                            <td className="px-6 py-4">
+                            <td className="px-6 py-4 font-medium text-foreground">
                               {item.item?.name ||
                                 t.projectDetails.projectOrder?.item ||
                                 "Item"}
                             </td>
-                            <td className="px-6 py-4 text-end">{item.quantity}</td>
-                            <td className="px-6 py-4 text-end">
+                            <td className="px-4 py-4 text-end tabular-nums text-muted-foreground">
+                              {item.quantity}
+                            </td>
+                            <td className="px-4 py-4 text-end tabular-nums text-muted-foreground">
                               {item.unitPrice.toFixed(2)} {order.currency}
                             </td>
-                            <td className="px-6 py-4 text-end font-semibold">
+                            <td className="px-6 py-4 text-end font-semibold tabular-nums text-foreground">
                               {item.totalPrice.toFixed(2)} {order.currency}
                             </td>
                           </tr>

@@ -19,7 +19,7 @@ import { CommissionInvoiceStatus } from '@prisma/client';
 
 @Controller('trader/commissions')
 @UseGuards(JwtAuthGuard, RolesGuard)
-@Roles('TRADER')
+@Roles('TRADER', 'CABIN_MANUFACTURER')
 export class TraderCommissionController {
   constructor(
     private prisma: PrismaService,

@@ -2,6 +2,7 @@
 
 import { ReactNode, useEffect } from "react";
 import { Toaster } from "react-hot-toast";
+import { useThemeStore } from "@/lib/store/theme.store";
 import { I18nProvider } from "@/lib/i18n/context";
 
 interface AppProviderProps {
@@ -9,13 +10,19 @@ interface AppProviderProps {
 }
 
 export function AppProvider({ children }: AppProviderProps) {
+  const { theme } = useThemeStore();
+
   useEffect(() => {
     const root = document.documentElement;
-    // Force dark theme regardless of prior persisted setting
-    root.classList.add("dark");
-    document.body.style.backgroundColor = "#0a0b0f";
-    document.body.style.color = "#f8fafc";
-  }, []);
+    if (theme === "dark") {
+      root.classList.add("dark");
+    } else {
+      root.classList.remove("dark");
+    }
+    try {
+      localStorage.setItem("montra-theme", theme);
+    } catch {}
+  }, [theme]);
 
   return (
     <I18nProvider>

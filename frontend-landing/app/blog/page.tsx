@@ -1,7 +1,9 @@
 import { Metadata } from 'next';
 import Link from 'next/link';
 import { getBlogPosts } from '@/lib/api';
-import { ArrowLeft, BookOpen, Calendar } from 'lucide-react';
+import { ArrowLeft, BookOpen, Calendar, Newspaper, Sparkles } from 'lucide-react';
+import { Badge } from '@/components/ui/badge';
+import { EmptyState } from '@/components/ui/empty-state';
 
 interface BlogPost {
   id: string;
@@ -51,96 +53,181 @@ async function loadPosts(): Promise<BlogPost[]> {
   }
 }
 
+function formatDate(value?: string) {
+  if (!value) return null;
+  try {
+    return new Date(value).toLocaleDateString('ar-EG', {
+      year: 'numeric',
+      month: 'long',
+      day: 'numeric',
+    });
+  } catch {
+    return null;
+  }
+}
+
 export default async function BlogIndexPage() {
   const posts = await loadPosts();
+  const [featured, ...rest] = posts;
 
   return (
-    <main
-      className="min-h-screen bg-darker-bg text-foreground"
-      style={{ backgroundColor: '#09090b', color: '#e5e7eb' }}
-    >
-      <section className="py-16">
-        <div className="container-custom space-y-10">
-          <div className="flex flex-col gap-4">
+    <main className="min-h-screen bg-background text-foreground">
+      {/* Editorial hero band */}
+      <section className="relative overflow-hidden bg-ink text-ink-foreground">
+        <div className="blueprint-grid absolute inset-0 opacity-60" aria-hidden />
+        <div
+          className="absolute inset-0 bg-gradient-to-b from-transparent via-transparent to-ink"
+          aria-hidden
+        />
+        <div className="container-custom relative py-16 md:py-24">
+          <div className="flex max-w-3xl flex-col gap-5">
             <Link
               href="/#blog"
-              className="inline-flex items-center gap-2 text-sm text-primary hover:text-primary/80 transition-colors"
+              className="inline-flex w-fit items-center gap-2 text-sm font-medium text-ink-foreground/70 transition-colors hover:text-ink-foreground"
             >
-              <ArrowLeft className="w-4 h-4" />
+              <ArrowLeft className="size-4 rtl:rotate-180" />
               العودة إلى الرئيسية
             </Link>
-            <div className="flex items-center gap-3 text-primary font-semibold uppercase tracking-widest">
-              <BookOpen className="w-5 h-5" />
-              <span>مدونة مونترا</span>
-            </div>
-            <h1 className="text-4xl md:text-5xl font-bold text-white">
+
+            <Badge
+              variant="electric"
+              className="w-fit gap-1.5 uppercase tracking-widest"
+            >
+              <BookOpen className="size-3" />
+              مدونة مونترا
+            </Badge>
+
+            <h1 className="text-4xl font-bold leading-tight tracking-tight md:text-5xl">
               آخر المقالات والأخبار
             </h1>
-            <p className="text-muted-foreground max-w-3xl">
-              استكشف أحدث المقالات حول السلامة، الصيانة، وابتكارات المصاعد.
+            <p className="max-w-2xl text-base leading-relaxed text-ink-foreground/75 md:text-lg">
+              استكشف أحدث المقالات حول السلامة، الصيانة، وابتكارات المصاعد — رؤى
+              هندسية مكتوبة بعناية لمشغلي وملاك المصاعد.
             </p>
           </div>
+        </div>
+      </section>
 
-          {posts.length === 0 ? (
-            <div className="rounded-2xl border border-white/10 bg-white/5 p-8 text-center">
-              <p className="text-lg text-muted-foreground">
-                لا توجد مقالات حالياً، عد لاحقاً.
-              </p>
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-              {posts.map((post) => (
-                <article
-                  key={post.id}
-                  className="group relative overflow-hidden rounded-3xl border border-white/10 bg-white/5 backdrop-blur-md shadow-2xl shadow-black/30 transition-all duration-300 hover:border-primary/40 hover:shadow-primary/20"
+      <section className="container-custom py-16 md:py-20">
+        {posts.length === 0 ? (
+          <EmptyState
+            icon={Newspaper}
+            title="لا توجد مقالات حالياً"
+            description="عُد لاحقاً للاطلاع على أحدث المقالات والرؤى من فريق مونترا."
+          />
+        ) : (
+          <div className="space-y-12 md:space-y-16">
+            {/* Featured lead post */}
+            {featured && (
+              <article className="group">
+                <Link
+                  href={`/blog/${featured.slug}`}
+                  className="grid overflow-hidden rounded-xl border border-border bg-card shadow-sm transition-all duration-300 hover:border-border-strong hover:shadow-lg lg:grid-cols-2"
                 >
-                  <Link href={`/blog/${post.slug}`}>
-                    <div className="relative h-56 w-full overflow-hidden">
-                      {post.featuredImage ? (
-                        <img
-                          src={post.featuredImage}
-                          alt={post.title}
-                          className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
-                        />
-                      ) : (
-                        <div className="flex h-full w-full items-center justify-center bg-white/10 text-slate-500">
-                          لا توجد صورة
-                        </div>
+                  <div className="relative aspect-[16/10] overflow-hidden bg-muted lg:aspect-auto">
+                    {featured.featuredImage ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={featured.featuredImage}
+                        alt={featured.title}
+                        className="size-full object-cover transition-transform duration-500 group-hover:scale-[1.04]"
+                      />
+                    ) : (
+                      <div className="flex size-full items-center justify-center bg-muted text-muted-foreground">
+                        <Newspaper className="size-10" />
+                      </div>
+                    )}
+                    <div className="absolute inset-block-start-4 inset-inline-start-4">
+                      <Badge variant="electric" className="gap-1.5 shadow-sm">
+                        <Sparkles className="size-3" />
+                        مقال مميز
+                      </Badge>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-col justify-center gap-4 p-6 md:p-10">
+                    <div className="flex flex-wrap items-center gap-2 text-xs">
+                      <Badge variant="primary">{featured.category || 'أخبار'}</Badge>
+                      {formatDate(featured.published_at) && (
+                        <span className="inline-flex items-center gap-1.5 text-muted-foreground">
+                          <Calendar className="size-3.5" />
+                          {formatDate(featured.published_at)}
+                        </span>
                       )}
-                      <div className="absolute inset-0 bg-gradient-to-t from-darker-bg/90 via-darker-bg/30 to-transparent" />
                     </div>
 
-                    <div className="p-6 space-y-3">
-                      <div className="flex items-center gap-2 text-xs text-slate-300">
-                        <span className="rounded-full bg-primary/10 px-3 py-1 font-semibold text-primary">
-                          {post.category || 'أخبار'}
-                        </span>
-                        {post.published_at && (
-                          <span className="inline-flex items-center gap-1 text-slate-400">
-                            <Calendar className="h-4 w-4" />
-                            {new Date(post.published_at).toLocaleDateString('ar-EG')}
+                    <h2 className="text-2xl font-bold leading-tight tracking-tight text-foreground transition-colors group-hover:text-primary md:text-3xl">
+                      {featured.title}
+                    </h2>
+                    <p className="line-clamp-3 text-base leading-relaxed text-muted-foreground">
+                      {featured.excerpt}
+                    </p>
+
+                    <span className="mt-2 inline-flex items-center gap-2 text-sm font-semibold text-primary transition-all group-hover:gap-3">
+                      اقرأ المقال كاملاً
+                      <ArrowLeft className="size-4 rtl:rotate-180" />
+                    </span>
+                  </div>
+                </Link>
+              </article>
+            )}
+
+            {/* Refined card grid */}
+            {rest.length > 0 && (
+              <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+                {rest.map((post) => (
+                  <article
+                    key={post.id}
+                    className="hover-lift group overflow-hidden rounded-lg border border-border bg-card shadow-sm"
+                  >
+                    <Link href={`/blog/${post.slug}`} className="flex h-full flex-col">
+                      <div className="relative aspect-[16/10] overflow-hidden bg-muted">
+                        {post.featuredImage ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
+                            src={post.featuredImage}
+                            alt={post.title}
+                            className="size-full object-cover transition-transform duration-500 group-hover:scale-[1.05]"
+                          />
+                        ) : (
+                          <div className="flex size-full items-center justify-center bg-muted text-muted-foreground">
+                            <Newspaper className="size-8" />
+                          </div>
+                        )}
+                        <div className="absolute inset-block-start-3 inset-inline-start-3">
+                          <Badge variant="primary" className="shadow-sm">
+                            {post.category || 'أخبار'}
+                          </Badge>
+                        </div>
+                      </div>
+
+                      <div className="flex flex-1 flex-col gap-3 p-5">
+                        {formatDate(post.published_at) && (
+                          <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+                            <Calendar className="size-3.5" />
+                            {formatDate(post.published_at)}
                           </span>
                         )}
-                      </div>
 
-                      <h2 className="text-xl font-bold text-white line-clamp-2 group-hover:text-primary">
-                        {post.title}
-                      </h2>
-                      <p className="text-sm text-slate-400 line-clamp-3 leading-relaxed">
-                        {post.excerpt}
-                      </p>
+                        <h3 className="line-clamp-2 text-lg font-semibold leading-snug tracking-tight text-foreground transition-colors group-hover:text-primary">
+                          {post.title}
+                        </h3>
+                        <p className="line-clamp-3 text-sm leading-relaxed text-muted-foreground">
+                          {post.excerpt}
+                        </p>
 
-                      <div className="pt-4 text-primary font-bold inline-flex items-center gap-2 group-hover:gap-3 transition-all">
-                        اقرأ المزيد
-                        <ArrowLeft className="w-4 h-4" />
+                        <span className="mt-auto inline-flex items-center gap-2 pt-1 text-sm font-semibold text-primary transition-all group-hover:gap-3">
+                          اقرأ المزيد
+                          <ArrowLeft className="size-4 rtl:rotate-180" />
+                        </span>
                       </div>
-                    </div>
-                  </Link>
-                </article>
-              ))}
-            </div>
-          )}
-        </div>
+                    </Link>
+                  </article>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
       </section>
     </main>
   );

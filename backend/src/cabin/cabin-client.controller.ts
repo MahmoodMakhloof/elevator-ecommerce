@@ -1,0 +1,94 @@
+import {
+  Controller,
+  Get,
+  Post,
+  Patch,
+  Delete,
+  Param,
+  Body,
+  UseGuards,
+  ParseUUIDPipe,
+} from '@nestjs/common';
+import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
+import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
+import { RolesGuard } from '../common/guards/roles.guard';
+import { Roles } from '../common/decorators/roles.decorator';
+import { CurrentUser } from '../common/decorators/current-user.decorator';
+import { CabinDesignsService } from './cabin-designs.service';
+import { CabinOrdersService } from './cabin-orders.service';
+import {
+  CreateCabinDesignDto,
+  UpdateCabinDesignDto,
+  SubmitCabinOrderDto,
+} from './dto/cabin-design.dto';
+
+/** Customer-facing Design-Your-Cabin endpoints: draft designs + submitted orders. */
+@ApiTags('Cabin (client)')
+@ApiBearerAuth()
+@Controller('cabin')
+@UseGuards(JwtAuthGuard, RolesGuard)
+@Roles('CUSTOMER')
+export class CabinClientController {
+  constructor(
+    private readonly designsService: CabinDesignsService,
+    private readonly ordersService: CabinOrdersService,
+  ) {}
+
+  // ── Designs (DRAFT) ──
+  @Post('designs')
+  @ApiOperation({ summary: 'Save a cabin design (draft)' })
+  createDesign(@CurrentUser() user: any, @Body() dto: CreateCabinDesignDto) {
+    return this.designsService.createDesign(user.id, dto);
+  }
+
+  @Get('designs')
+  @ApiOperation({ summary: 'List my cabin designs' })
+  listDesigns(@CurrentUser() user: any) {
+    return this.designsService.listMyDesigns(user.id);
+  }
+
+  @Get('designs/:id')
+  @ApiOperation({ summary: 'Get one of my cabin designs' })
+  getDesign(@CurrentUser() user: any, @Param('id', ParseUUIDPipe) id: string) {
+    return this.designsService.getMyDesign(user.id, id);
+  }
+
+  @Patch('designs/:id')
+  @ApiOperation({ summary: 'Update a draft cabin design' })
+  updateDesign(
+    @CurrentUser() user: any,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: UpdateCabinDesignDto,
+  ) {
+    return this.designsService.updateDesign(user.id, id, dto);
+  }
+
+  @Delete('designs/:id')
+  @ApiOperation({ summary: 'Delete a draft cabin design' })
+  deleteDesign(@CurrentUser() user: any, @Param('id', ParseUUIDPipe) id: string) {
+    return this.designsService.deleteDesign(user.id, id);
+  }
+
+  @Post('designs/:id/submit')
+  @ApiOperation({ summary: 'Submit a design — creates a custom cabin order' })
+  submit(
+    @CurrentUser() user: any,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: SubmitCabinOrderDto,
+  ) {
+    return this.ordersService.createFromDesign(user.id, id, dto);
+  }
+
+  // ── Orders ──
+  @Get('orders')
+  @ApiOperation({ summary: 'List my cabin orders' })
+  listOrders(@CurrentUser() user: any) {
+    return this.ordersService.listMyOrders(user.id);
+  }
+
+  @Get('orders/:id')
+  @ApiOperation({ summary: 'Get one of my cabin orders' })
+  getOrder(@CurrentUser() user: any, @Param('id', ParseUUIDPipe) id: string) {
+    return this.ordersService.getMyOrder(user.id, id);
+  }
+}

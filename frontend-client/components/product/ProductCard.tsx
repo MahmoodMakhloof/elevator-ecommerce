@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Image from "next/image";
-import { Heart, ShoppingCart } from "lucide-react";
+import { Heart, ShoppingCart, Check } from "lucide-react";
 import { Item } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -59,7 +59,7 @@ export function ProductCard({ item }: ProductCardProps) {
   const categoryName = locale === 'ar' ? (item.category.nameAr || item.category.name) : item.category.name;
 
   return (
-    <Card className="group relative flex h-full flex-col overflow-hidden rounded-xl border border-border bg-card shadow-sm transition-all duration-300 hover:border-border-strong hover:shadow-md">
+    <Card className="group relative flex h-full flex-col overflow-hidden rounded-lg border-border p-0 transition-all duration-300 hover:-translate-y-1 hover:border-border-strong hover:shadow-lg">
       {/* Image */}
       <Link href={`/items/${item.id}`} className="relative block">
         <div className="relative aspect-[4/3] w-full overflow-hidden bg-surface">
@@ -68,8 +68,11 @@ export function ProductCard({ item }: ProductCardProps) {
             alt={itemName}
             fill
             sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
-            className="object-cover transition-transform duration-500 ease-out group-hover:scale-[1.04]"
+            className="object-cover transition-transform duration-500 ease-out group-hover:scale-[1.05]"
           />
+
+          {/* Subtle scrim for legibility of overlaid chips */}
+          <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-foreground/15 via-transparent to-foreground/5 opacity-0 transition-opacity duration-300 group-hover:opacity-100" />
 
           {/* Favorite */}
           <button
@@ -77,7 +80,7 @@ export function ProductCard({ item }: ProductCardProps) {
               e.preventDefault();
               handleFavorite();
             }}
-            className="absolute top-3 z-20 grid h-9 w-9 place-items-center rounded-full border border-border bg-card/90 shadow-sm backdrop-blur-sm transition-colors hover:border-border-strong end-3"
+            className="absolute top-3 z-20 grid h-9 w-9 place-items-center rounded-full border border-border bg-card/85 shadow-sm backdrop-blur-md transition-all hover:scale-105 hover:border-border-strong end-3"
             aria-label="Toggle favorite"
           >
             <Heart
@@ -93,7 +96,7 @@ export function ProductCard({ item }: ProductCardProps) {
           {/* Brand */}
           {item.brand && (
             <div className="absolute top-3 z-10 start-3">
-              <Badge variant="secondary" className="bg-card/90 text-foreground shadow-xs backdrop-blur-sm">
+              <Badge variant="secondary" className="bg-card/85 text-foreground shadow-xs backdrop-blur-md">
                 {item.brand}
               </Badge>
             </div>
@@ -101,10 +104,18 @@ export function ProductCard({ item }: ProductCardProps) {
 
           {/* Stock status */}
           <div className="absolute bottom-3 z-10 start-3">
-            <Badge variant={stockAvailable ? "success" : "destructive"} className="shadow-xs">
-              {stockAvailable
-                ? `${totalStock} ${locale === 'ar' ? 'متوفر' : 'In Stock'}`
-                : locale === 'ar' ? 'غير متوفر' : 'Out of Stock'}
+            <Badge
+              variant={stockAvailable ? "success" : "destructive"}
+              className="shadow-xs backdrop-blur-md [&_svg]:size-3"
+            >
+              {stockAvailable ? (
+                <>
+                  <Check />
+                  {`${totalStock} ${locale === 'ar' ? 'متوفر' : 'In Stock'}`}
+                </>
+              ) : (
+                locale === 'ar' ? 'غير متوفر' : 'Out of Stock'
+              )}
             </Badge>
           </div>
         </div>
@@ -137,12 +148,13 @@ export function ProductCard({ item }: ProductCardProps) {
             <span className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
               {locale === 'ar' ? 'السعر' : 'Price'}
             </span>
-            <span className="text-xl font-bold tracking-tight text-foreground">
+            <span className="text-xl font-bold tracking-tight text-electric">
               {formatCurrency(price)}
             </span>
           </div>
 
           <Button
+            variant="electric"
             size="default"
             onClick={handleAddToCart}
             disabled={!stockAvailable}

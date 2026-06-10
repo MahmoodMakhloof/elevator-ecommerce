@@ -4,6 +4,7 @@ import { useState } from "react";
 import type { BillOfMaterialItem, BOMUnit, Item } from "@/lib/types";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -17,6 +18,7 @@ import { Trash2, Edit2, Check, X, Plus, Package } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { BOMItemSelector } from "./BOMItemSelector";
 import { useLanguage } from "@/components/providers/LanguageProvider";
+import { EmptyState } from "@/components/ui/empty-state";
 
 interface BOMTableProps {
   items: (BillOfMaterialItem & { item?: Item })[];
@@ -161,22 +163,18 @@ export function BOMTable({
 
   if (!items.length && !adding) {
     return (
-      <Card>
-        <CardContent className="flex flex-col items-center gap-4 py-12 text-center">
-          <div className="rounded-full bg-accent p-4">
-            <Package className="size-6 text-primary" />
-          </div>
-          <p className="text-sm text-muted-foreground">
-            {t.projectDetails.bomTable.noItems}
-          </p>
-          {!isConfirmed && (
-            <Button onClick={() => setAdding(true)} size="sm" variant="outline">
+      <EmptyState
+        icon={<Package />}
+        title={t.projectDetails.bomTable.noItems}
+        action={
+          !isConfirmed ? (
+            <Button onClick={() => setAdding(true)} variant="outline">
               <Plus className="size-4" />
               {t.projectDetails.bomTable.addItem}
             </Button>
-          )}
-        </CardContent>
-      </Card>
+          ) : undefined
+        }
+      />
     );
   }
 
@@ -187,20 +185,20 @@ export function BOMTable({
           <table className="min-w-full text-start text-sm">
             <thead className="border-b border-border bg-surface text-xs uppercase tracking-wide text-muted-foreground">
               <tr>
-                <th className="px-4 py-3 text-start font-medium">
+                <th className="px-5 py-3.5 text-start font-semibold">
                   {t.projectDetails.bomTable.item}
                 </th>
-                <th className="px-4 py-3 text-start font-medium">
+                <th className="px-5 py-3.5 text-start font-semibold">
                   {t.projectDetails.bomTable.category}
                 </th>
-                <th className="px-4 py-3 text-start font-medium">
+                <th className="px-5 py-3.5 text-end font-semibold">
                   {t.projectDetails.bomTable.quantity}
                 </th>
-                <th className="px-4 py-3 text-start font-medium">
+                <th className="px-5 py-3.5 text-start font-semibold">
                   {t.projectDetails.bomTable.unit}
                 </th>
                 {!isConfirmed && (
-                  <th className="px-4 py-3 text-start font-medium">
+                  <th className="px-5 py-3.5 text-end font-semibold">
                     {t.projectDetails.bomTable.actions}
                   </th>
                 )}
@@ -212,8 +210,11 @@ export function BOMTable({
                 const isLoading = loading === item.id;
 
                 return (
-                  <tr key={item.id} className="transition-colors hover:bg-surface">
-                    <td className="px-4 py-3">
+                  <tr
+                    key={item.id}
+                    className="transition-colors odd:bg-surface/40 hover:bg-accent/40"
+                  >
+                    <td className="px-5 py-3.5">
                       {isEditing ? (
                         <div className="w-64">
                           <BOMItemSelector
@@ -230,8 +231,10 @@ export function BOMTable({
                           />
                         </div>
                       ) : (
-                        <div className="flex items-center gap-2 font-medium">
-                          <Package className="size-4 text-primary" />
+                        <div className="flex items-center gap-2.5 font-medium">
+                          <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-accent text-primary">
+                            <Package className="size-4" />
+                          </span>
                           <span>
                             {item.item?.name ||
                               t.projectDetails.bomTable.unknownItem}
@@ -239,12 +242,20 @@ export function BOMTable({
                         </div>
                       )}
                     </td>
-                    <td className="px-4 py-3 text-muted-foreground">
-                      {item.item?.category?.name ||
-                        item.category?.toLowerCase() ||
-                        "N/A"}
+                    <td className="px-5 py-3.5 text-muted-foreground">
+                      {item.item?.category?.name ? (
+                        <Badge variant="secondary">
+                          {item.item.category.name}
+                        </Badge>
+                      ) : item.category ? (
+                        <Badge variant="secondary">
+                          {item.category.toLowerCase()}
+                        </Badge>
+                      ) : (
+                        <span className="text-muted-foreground">N/A</span>
+                      )}
                     </td>
-                    <td className="px-4 py-3">
+                    <td className="px-5 py-3.5 text-end">
                       {isEditing ? (
                         <Input
                           type="number"
@@ -260,13 +271,15 @@ export function BOMTable({
                                 : null
                             )
                           }
-                          className="h-9 w-20"
+                          className="h-9 w-20 ms-auto text-end"
                         />
                       ) : (
-                        <span className="font-medium">{item.quantity}</span>
+                        <span className="font-semibold tabular-nums">
+                          {item.quantity}
+                        </span>
                       )}
                     </td>
-                    <td className="px-4 py-3">
+                    <td className="px-5 py-3.5">
                       {isEditing ? (
                         <Select
                           value={editForm?.unit}
@@ -288,13 +301,13 @@ export function BOMTable({
                           </SelectContent>
                         </Select>
                       ) : (
-                        <span className="text-muted-foreground">{item.unit}</span>
+                        <Badge variant="outline">{item.unit}</Badge>
                       )}
                     </td>
                     {!isConfirmed && (
-                      <td className="px-4 py-3">
+                      <td className="px-5 py-3.5">
                         {isEditing ? (
-                          <div className="flex gap-1">
+                          <div className="flex justify-end gap-1">
                             <Button
                               size="icon"
                               variant="ghost"
@@ -315,7 +328,7 @@ export function BOMTable({
                             </Button>
                           </div>
                         ) : (
-                          <div className="flex gap-1">
+                          <div className="flex justify-end gap-1">
                             <Button
                               size="icon"
                               variant="ghost"
@@ -342,8 +355,8 @@ export function BOMTable({
                 );
               })}
               {adding && (
-                <tr className="bg-accent/40">
-                  <td className="px-4 py-3" colSpan={2}>
+                <tr className="bg-electric/5">
+                  <td className="px-5 py-3.5" colSpan={2}>
                     <div className="w-full max-w-md">
                       <BOMItemSelector
                         value={addForm.itemId}
@@ -356,7 +369,7 @@ export function BOMTable({
                       />
                     </div>
                   </td>
-                  <td className="px-4 py-3">
+                  <td className="px-5 py-3.5 text-end">
                     <Input
                       type="number"
                       min="1"
@@ -367,10 +380,10 @@ export function BOMTable({
                           quantity: parseInt(e.target.value) || 1,
                         }))
                       }
-                      className="h-9 w-20"
+                      className="h-9 w-20 ms-auto text-end"
                     />
                   </td>
-                  <td className="px-4 py-3">
+                  <td className="px-5 py-3.5">
                     <Select
                       value={addForm.unit}
                       onValueChange={(value) =>
@@ -389,8 +402,8 @@ export function BOMTable({
                       </SelectContent>
                     </Select>
                   </td>
-                  <td className="px-4 py-3">
-                    <div className="flex gap-1">
+                  <td className="px-5 py-3.5">
+                    <div className="flex justify-end gap-1">
                       <Button
                         size="icon"
                         variant="ghost"
@@ -423,19 +436,26 @@ export function BOMTable({
             </tbody>
           </table>
         </div>
-        {!isConfirmed && !adding && (
-          <div className="border-t border-border p-4">
+        {/* Footer: item count + add action */}
+        <div className="flex flex-col gap-3 border-t border-border bg-surface/40 p-4 sm:flex-row sm:items-center sm:justify-between">
+          <p className="text-xs font-medium text-muted-foreground">
+            <span className="font-semibold text-foreground tabular-nums">
+              {items.length}
+            </span>{" "}
+            {t.projectDetails.bomTable.item}
+          </p>
+          {!isConfirmed && !adding && (
             <Button
               onClick={() => setAdding(true)}
               size="sm"
               variant="outline"
-              className="w-full"
+              className="w-full sm:w-auto"
             >
               <Plus className="size-4" />
               {t.projectDetails.bomTable.addItem}
             </Button>
-          </div>
-        )}
+          )}
+        </div>
       </CardContent>
     </Card>
   );
