@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { cookies } from "next/headers";
 import { Inter, Tajawal } from "next/font/google";
 import "./globals.css";
 import { AppProvider } from "@/components/providers/app-provider";
@@ -7,24 +8,46 @@ import { Footer } from "@/components/layout/Footer";
 import { Toaster } from "sonner";
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
-const tajawal = Tajawal({ 
-  subsets: ["arabic", "latin"], 
+const tajawal = Tajawal({
+  subsets: ["arabic", "latin"],
   variable: "--font-tajawal",
   weight: ["400", "500", "700"]
 });
 
-export const metadata: Metadata = {
-  title: "Montra Marketplace - منصة ذكية لتوريد قطع غيار المصاعد",
-  description: "ارفع قائمة المواد الخاصة بك واحصل على عروض أسعار تنافسية من موردين معتمدين. الطريقة الذكية لتوريد قطع غيار المصاعد في مصر.",
-};
+async function getServerLocale(): Promise<"ar" | "en"> {
+  const cookieStore = await cookies();
+  return cookieStore.get("preferred-locale")?.value === "en" ? "en" : "ar";
+}
 
-export default function RootLayout({
+export async function generateMetadata(): Promise<Metadata> {
+  const locale = await getServerLocale();
+  if (locale === "en") {
+    return {
+      title: "Montra Marketplace — Elevator parts, cabins & projects",
+      description:
+        "Upload your bill of materials and receive competitive quotes from verified suppliers. The smart way to source elevator parts, cabins and projects in Egypt.",
+    };
+  }
+  return {
+    title: "مونترا ماركت بليس — قطع غيار المصاعد والكبائن والمشاريع",
+    description:
+      "ارفع قائمة المواد الخاصة بك واحصل على عروض أسعار تنافسية من موردين معتمدين. الطريقة الذكية لتوريد قطع غيار المصاعد والكبائن والمشاريع في مصر.",
+  };
+}
+
+export default async function RootLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
+  const locale = await getServerLocale();
+
   return (
-    <html lang="ar" dir="rtl" suppressHydrationWarning>
+    <html
+      lang={locale}
+      dir={locale === "en" ? "ltr" : "rtl"}
+      suppressHydrationWarning
+    >
       <head>
         <script
           dangerouslySetInnerHTML={{

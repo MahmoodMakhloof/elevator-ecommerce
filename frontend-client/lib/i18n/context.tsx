@@ -14,15 +14,31 @@ const I18nContext = createContext<I18nContextType | undefined>(undefined);
 
 const LOCALE_STORAGE_KEY = 'preferred-locale';
 
+function isLocale(value: string | null | undefined): value is Locale {
+  return value === 'ar' || value === 'en';
+}
+
+function readLocaleCookie(): Locale | null {
+  const match = document.cookie.match(/(?:^|;\s*)preferred-locale=(ar|en)(?:;|$)/);
+  return match ? (match[1] as Locale) : null;
+}
+
+function writeLocaleCookie(locale: Locale) {
+  document.cookie = `${LOCALE_STORAGE_KEY}=${locale}; path=/; max-age=31536000; samesite=lax`;
+}
+
 export function I18nProvider({ children }: { children: React.ReactNode }) {
   const [locale, setLocaleState] = useState<Locale>('ar'); // Default to Arabic
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
-    // Load saved locale from localStorage
-    const savedLocale = localStorage.getItem(LOCALE_STORAGE_KEY) as Locale;
-    if (savedLocale && (savedLocale === 'ar' || savedLocale === 'en')) {
-      setLocaleState(savedLocale);
+    // Load saved locale: prefer localStorage, fall back to the cookie
+    const savedLocale = localStorage.getItem(LOCALE_STORAGE_KEY);
+    const resolved = isLocale(savedLocale) ? savedLocale : readLocaleCookie();
+    if (resolved) {
+      setLocaleState(resolved);
+      // Keep cookie in sync so SSR renders the right lang/dir next time
+      writeLocaleCookie(resolved);
     }
     setMounted(true);
   }, []);
@@ -30,7 +46,8 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
   const setLocale = (newLocale: Locale) => {
     setLocaleState(newLocale);
     localStorage.setItem(LOCALE_STORAGE_KEY, newLocale);
-    
+    writeLocaleCookie(newLocale);
+
     // Update document direction and lang
     document.documentElement.dir = newLocale === 'ar' ? 'rtl' : 'ltr';
     document.documentElement.lang = newLocale;
