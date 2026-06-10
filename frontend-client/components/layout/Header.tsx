@@ -17,6 +17,8 @@ import {
   LifeBuoy,
   LayoutGrid,
   ChevronRight,
+  ChevronDown,
+  Building2,
   Sun,
   Moon,
   Boxes,
@@ -54,8 +56,36 @@ export function Header() {
     { href: "/", label: t.nav.home, icon: LayoutGrid },
     { href: "/items", label: t.nav.items, icon: Package },
     { href: "/design-cabin", label: locale === "ar" ? "صمّم كابينتك" : "Design your cabin", icon: Boxes },
-    { href: "/how-it-works", label: t.nav.howItWorks, icon: FileText },
     ...(user ? [{ href: "/projects", label: t.nav.projects, icon: FileText }] : []),
+  ];
+
+  const companyLinks = [
+    { href: "/how-it-works", label: t.nav.howItWorks, icon: FileText },
+    { href: "/about", label: t.nav.about, icon: Building2 },
+    { href: "/support", label: t.nav.support, icon: LifeBuoy },
+  ];
+
+  const mobileGroups = [
+    {
+      label: locale === "ar" ? "التسوق" : "Shop",
+      links: [
+        { href: "/", label: t.nav.home, icon: LayoutGrid },
+        { href: "/items", label: t.nav.items, icon: Package },
+        { href: "/categories", label: t.nav.categories, icon: LayoutGrid },
+        { href: "/design-cabin", label: locale === "ar" ? "صمّم كابينتك" : "Design your cabin", icon: Boxes },
+      ],
+    },
+    {
+      label: locale === "ar" ? "أعمالي" : "My work",
+      links: user
+        ? [
+            { href: "/projects", label: t.nav.projects, icon: FileText },
+            { href: "/orders", label: t.nav.orders, icon: Package },
+            { href: "/favorites", label: t.nav.favorites, icon: Heart },
+          ]
+        : [{ href: "/favorites", label: t.nav.favorites, icon: Heart }],
+    },
+    { label: t.nav.company, links: companyLinks },
   ];
 
   useEffect(() => setMounted(true), []);
@@ -163,6 +193,28 @@ export function Header() {
                 )}
               </Link>
             ))}
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <button
+                  className={cn(
+                    "flex items-center gap-1 rounded-full px-3.5 py-2 text-sm font-semibold transition-colors",
+                    companyLinks.some((l) => isActive(l.href))
+                      ? "text-foreground"
+                      : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                  )}
+                >
+                  {t.nav.company}
+                  <ChevronDown className="h-3.5 w-3.5" />
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-48">
+                {companyLinks.map((link) => (
+                  <DropdownMenuItem key={link.href} asChild>
+                    <Link href={link.href}>{link.label}</Link>
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
           </nav>
 
           <div className="flex items-center gap-1 ms-auto md:ms-0">
@@ -325,38 +377,45 @@ export function Header() {
               </form>
 
               <nav className="flex-1 overflow-y-auto p-3">
-                {[
-                  ...navLinks,
-                  { href: "/favorites", label: t.nav.favorites, icon: Heart },
-                  { href: "/categories", label: t.nav.categories, icon: LayoutGrid },
-                  { href: "/support", label: t.nav.support, icon: LifeBuoy },
-                ].map((link) => {
-                  const Icon = link.icon;
-                  const active = isActive(link.href);
-                  return (
-                    <Link
-                      key={link.href}
-                      href={link.href}
+                {mobileGroups.map((group, groupIndex) => (
+                  <div key={group.label}>
+                    <p
                       className={cn(
-                        "flex items-center justify-between rounded-lg px-3 py-3 text-sm font-semibold transition-colors",
-                        active
-                          ? "bg-accent text-accent-foreground"
-                          : "text-foreground hover:bg-muted"
+                        "px-3 pb-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground",
+                        groupIndex === 0 ? "pt-1" : "pt-4"
                       )}
                     >
-                      <span className="flex items-center gap-3">
-                        <Icon
+                      {group.label}
+                    </p>
+                    {group.links.map((link) => {
+                      const Icon = link.icon;
+                      const active = isActive(link.href);
+                      return (
+                        <Link
+                          key={link.href}
+                          href={link.href}
                           className={cn(
-                            "h-4.5 w-4.5",
-                            active ? "text-electric" : "text-muted-foreground"
+                            "flex items-center justify-between rounded-lg px-3 py-3 text-sm font-semibold transition-colors",
+                            active
+                              ? "bg-accent text-accent-foreground"
+                              : "text-foreground hover:bg-muted"
                           )}
-                        />
-                        {link.label}
-                      </span>
-                      <ChevronRight className="h-4 w-4 text-muted-foreground rtl:rotate-180" />
-                    </Link>
-                  );
-                })}
+                        >
+                          <span className="flex items-center gap-3">
+                            <Icon
+                              className={cn(
+                                "h-4.5 w-4.5",
+                                active ? "text-electric" : "text-muted-foreground"
+                              )}
+                            />
+                            {link.label}
+                          </span>
+                          <ChevronRight className="h-4 w-4 text-muted-foreground rtl:rotate-180" />
+                        </Link>
+                      );
+                    })}
+                  </div>
+                ))}
               </nav>
 
               <div className="space-y-3 border-t border-border p-4">
