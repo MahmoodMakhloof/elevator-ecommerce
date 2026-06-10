@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, FormEvent } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
@@ -19,6 +20,7 @@ import {
   Sun,
   Moon,
   Boxes,
+  Languages,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -43,7 +45,7 @@ export function Header() {
   const { user, logout } = useAuthStore();
   const { items } = useCartStore();
   const { toggle: toggleTheme, isDark } = useTheme();
-  const { t, locale } = useI18n();
+  const { t, locale, setLocale } = useI18n();
   const [mounted, setMounted] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -162,7 +164,9 @@ export function Header() {
           </nav>
 
           <div className="flex items-center gap-1 ms-auto md:ms-0">
-            <LanguageSwitcher />
+            {/* hidden on small screens (the drawer has language/theme rows) to
+                keep the action cluster from overflowing narrow viewports */}
+            <LanguageSwitcher className="hidden sm:inline-flex" />
 
             <Button
               variant="ghost"
@@ -170,7 +174,7 @@ export function Header() {
               onClick={toggleTheme}
               aria-label={themeLabel}
               title={themeLabel}
-              className="text-muted-foreground hover:text-foreground"
+              className="hidden text-muted-foreground hover:text-foreground sm:inline-flex"
             >
               {mounted && isDark ? (
                 <Sun className="h-5 w-5" />
@@ -270,9 +274,12 @@ export function Header() {
         </div>
       </div>
 
-      {/* mobile drawer */}
-      <AnimatePresence>
-        {mobileOpen && (
+      {/* mobile drawer — portaled to <body>: the header's backdrop-filter creates
+          a containing block that would otherwise trap the fixed overlay */}
+      {mounted &&
+        createPortal(
+          <AnimatePresence>
+            {mobileOpen && (
           <motion.div
             className="fixed inset-0 z-[60] md:hidden"
             initial={{ opacity: 0 }}
@@ -350,6 +357,17 @@ export function Header() {
               <div className="space-y-3 border-t border-border p-4">
                 <button
                   type="button"
+                  onClick={() => setLocale(locale === "ar" ? "en" : "ar")}
+                  className="flex w-full items-center justify-between rounded-lg border border-border bg-surface px-3 py-2.5 text-sm font-semibold text-foreground transition-colors hover:bg-muted"
+                >
+                  <span className="flex items-center gap-3">
+                    <Languages className="h-4.5 w-4.5 text-muted-foreground" />
+                    {locale === "ar" ? "English" : "العربية"}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
                   onClick={toggleTheme}
                   className="flex w-full items-center justify-between rounded-lg border border-border bg-surface px-3 py-2.5 text-sm font-semibold text-foreground transition-colors hover:bg-muted"
                 >
@@ -384,8 +402,10 @@ export function Header() {
               </div>
             </motion.div>
           </motion.div>
+            )}
+          </AnimatePresence>,
+          document.body
         )}
-      </AnimatePresence>
     </header>
   );
 }

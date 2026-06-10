@@ -3,8 +3,9 @@
 import { useI18n } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { Languages } from "lucide-react";
+import { cn } from "@/lib/utils";
 
-export function LanguageSwitcher() {
+export function LanguageSwitcher({ className }: { className?: string }) {
   const { locale, setLocale } = useI18n();
 
   const toggleLanguage = () => {
@@ -16,7 +17,10 @@ export function LanguageSwitcher() {
       variant="ghost"
       size="sm"
       onClick={toggleLanguage}
-      className="gap-1.5 px-2.5 font-semibold text-muted-foreground hover:text-foreground"
+      className={cn(
+        "gap-1.5 px-2.5 font-semibold text-muted-foreground hover:text-foreground",
+        className
+      )}
       title={locale === "ar" ? "Switch to English" : "التبديل إلى العربية"}
       aria-label={locale === "ar" ? "Switch to English" : "التبديل إلى العربية"}
     >
