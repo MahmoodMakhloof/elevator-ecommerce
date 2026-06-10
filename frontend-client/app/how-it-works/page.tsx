@@ -71,7 +71,7 @@ export default function HowItWorksPage() {
 
   return (
     <div
-      className="-mx-4 -my-4 min-h-screen overflow-x-hidden pb-20 sm:-mx-6 sm:-my-6 lg:-mx-8 lg:-my-8"
+      className="min-h-screen overflow-x-hidden pb-20"
       dir={dir}
     >
       {/* --- HERO --- */}
