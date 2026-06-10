@@ -13,6 +13,13 @@ export function formatCurrency(amount: number, currency = "EGP") {
   }).format(amount);
 }
 
+/** Fallback for untranslated enum values: "CASH_ON_DELIVERY" -> "Cash on delivery" */
+export function humanizeEnum(value?: string) {
+  if (!value) return "";
+  const words = value.replace(/_/g, " ").toLowerCase();
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
 export function truncate(text = "", length = 120) {
   if (text.length <= length) return text;
   return `${text.slice(0, length)}…`;

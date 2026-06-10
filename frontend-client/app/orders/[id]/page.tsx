@@ -8,7 +8,7 @@ import { apiClient } from "@/lib/api/client";
 import type { Order, SubOrder } from "@/lib/types";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge, type BadgeProps } from "@/components/ui/badge";
-import { formatCurrency, formatDate, cn } from "@/lib/utils";
+import { formatCurrency, formatDate, humanizeEnum, cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PageHeader } from "@/components/ui/page-header";
@@ -756,7 +756,11 @@ export default function OrderDetailsPage() {
                   <CardTitle>{t.orders.paymentMethod}</CardTitle>
                 </CardHeader>
                 <CardContent className="text-sm">
-                  <p className="font-medium text-foreground">{order.paymentMethod}</p>
+                  <p className="font-medium text-foreground">
+                    {t.orders.paymentMethods[
+                      order.paymentMethod as keyof typeof t.orders.paymentMethods
+                    ] ?? humanizeEnum(order.paymentMethod)}
+                  </p>
                 </CardContent>
               </Card>
 
