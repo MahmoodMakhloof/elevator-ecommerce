@@ -321,8 +321,9 @@ export default function OrderDetailsPage() {
 
           {/* Main grid: content + sticky summary */}
           <div className="grid gap-6 lg:grid-cols-[1fr_360px] lg:items-start">
-            {/* Left column */}
-            <div className="space-y-6">
+            {/* Left column — min-w-0 so the 1fr track can shrink below the
+                items table's min-content width (table scrolls internally) */}
+            <div className="min-w-0 space-y-6">
               {/* Items — premium B2B line-item table */}
               <Card className="overflow-hidden">
                 <CardHeader className="flex flex-row items-center gap-2 space-y-0">
