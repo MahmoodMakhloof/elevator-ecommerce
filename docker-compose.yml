@@ -38,7 +38,9 @@ services:
       BACKEND_URL: ${BACKEND_URL:-https://api.montralift.com}
       CORS_ORIGINS: ${CORS_ORIGINS:-https://montralift.com,https://www.montralift.com,https://admin.montralift.com,https://trader.montralift.com,https://api.montralift.com}
     ports:
-      - "4422:4422"
+      # Bind to loopback only — nginx reaches the backend over the internal
+      # network by service name; do NOT expose it publicly (Docker bypasses UFW).
+      - "127.0.0.1:4422:4422"
     depends_on:
       mysql:
         condition: service_healthy
@@ -61,7 +63,7 @@ services:
       NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-https://api.montralift.com/api/v1}
       API_URL: http://backend:4422/api/v1
     ports:
-      - "3001:3000"
+      - "127.0.0.1:3001:3000"
     depends_on:
       backend:
         condition: service_healthy
@@ -82,7 +84,7 @@ services:
       NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-https://api.montralift.com/api/v1}
       API_URL: http://backend:4422/api/v1
     ports:
-      - "3002:3000"
+      - "127.0.0.1:3002:3000"
     depends_on:
       backend:
         condition: service_healthy
@@ -103,7 +105,7 @@ services:
       NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-https://api.montralift.com/api/v1}
       API_URL: http://backend:4422/api/v1
     ports:
-      - "3003:3000"
+      - "127.0.0.1:3003:3000"
     depends_on:
       backend:
         condition: service_healthy
@@ -124,7 +126,7 @@ services:
       NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-https://api.montralift.com/api/v1}
       API_URL: http://backend:4422/api/v1
     ports:
-      - "3004:3000"
+      - "127.0.0.1:3004:3000"
     depends_on:
       backend:
         condition: service_healthy
