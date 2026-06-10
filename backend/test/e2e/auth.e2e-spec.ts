@@ -98,7 +98,8 @@ describe('Auth (e2e)', () => {
         where: { userId: res.body.user.id },
       });
       expect(profile).not.toBeNull();
-      expect(profile!.companySlug).toBe('trader-one-parts-co');
+      // Service appends -timestamp on slug collisions; match prefix only.
+      expect(profile!.companySlug).toMatch(/^trader-one-parts-co/);
       expect(profile!.isCabinManufacturer).toBe(false);
     });
 

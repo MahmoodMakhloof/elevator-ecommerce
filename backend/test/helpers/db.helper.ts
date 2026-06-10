@@ -1,5 +1,12 @@
 import { PrismaClient } from '@prisma/client';
 
+/**
+ * WARNING for suite authors: truncateAll runs in beforeAll (once per suite),
+ * NOT beforeEach. Tests within a suite share database state — they must be
+ * order-independent or deliberately sequential. Never assume a clean DB per
+ * test; only the start of the suite is clean.
+ */
+
 /** Truncate every table except _prisma_migrations. Call in beforeAll of each e2e suite. */
 export async function truncateAll(prisma: PrismaClient): Promise<void> {
   // Alias guards against MySQL versions returning lowercase column names.

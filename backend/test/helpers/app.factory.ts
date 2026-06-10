@@ -1,12 +1,17 @@
 import { Test } from '@nestjs/testing';
-import { INestApplication, ValidationPipe } from '@nestjs/common';
+import { INestApplication } from '@nestjs/common';
 import { AppModule } from '../../src/app.module';
-import { AllExceptionsFilter } from '../../src/common/filters/all-exceptions.filter';
+import { configureApp } from '../../src/common/configure-app';
 import { PrismaService } from '../../src/prisma/prisma.service';
 
 /**
- * Boots a full Nest application for e2e tests, mirroring the global
- * prefix/pipe/filter configuration applied in src/main.ts.
+ * Boots a full Nest application for e2e tests, applying the same global
+ * prefix/pipe/filter configuration as src/main.ts via configureApp().
+ *
+ * NOTE for suite authors: truncateAll (db.helper) runs in beforeAll, not
+ * beforeEach — tests within a suite SHARE database state. Write tests that
+ * are order-independent, or make them deliberately sequential. Never assume
+ * a clean DB per test.
  */
 export async function createTestApp(): Promise<INestApplication> {
   const moduleRef = await Test.createTestingModule({
@@ -14,16 +19,7 @@ export async function createTestApp(): Promise<INestApplication> {
   }).compile();
 
   const app = moduleRef.createNestApplication();
-  app.setGlobalPrefix(process.env.API_PREFIX || 'api/v1');
-  app.useGlobalPipes(
-    new ValidationPipe({
-      whitelist: true,
-      forbidNonWhitelisted: false,
-      transform: true,
-      transformOptions: { enableImplicitConversion: true },
-    }),
-  );
-  app.useGlobalFilters(new AllExceptionsFilter());
+  configureApp(app);
   await app.init();
   return app;
 }

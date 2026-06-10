@@ -1,12 +1,11 @@
 import { NestFactory } from "@nestjs/core";
-import { ValidationPipe } from "@nestjs/common";
 import { NestExpressApplication } from "@nestjs/platform-express";
 import { join } from "path";
 import { existsSync } from "fs";
 import { SwaggerModule, DocumentBuilder } from "@nestjs/swagger";
 import helmet from "helmet";
 import { AppModule } from "./app.module";
-import { AllExceptionsFilter } from "./common/filters/all-exceptions.filter";
+import { configureApp } from "./common/configure-app";
 
 // Use require for compression to handle CommonJS module
 const compression = require("compression");
@@ -100,23 +99,8 @@ async function bootstrap() {
     optionsSuccessStatus: 204,
   });
 
-  // Global prefix
-  app.setGlobalPrefix(process.env.API_PREFIX || "api/v1");
-
-  // Validation pipe
-  app.useGlobalPipes(
-    new ValidationPipe({
-      whitelist: true,
-      forbidNonWhitelisted: false,
-      transform: true,
-      transformOptions: {
-        enableImplicitConversion: true,
-      },
-    })
-  );
-
-  // Global exception filter: consistent error shape, no internal leakage in prod
-  app.useGlobalFilters(new AllExceptionsFilter());
+  // Global prefix, validation pipe, exception filter (shared with e2e factory)
+  configureApp(app);
 
   // Swagger Documentation
   // SECURITY: Don't expose the full API surface in production by default. Enable
