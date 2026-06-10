@@ -132,6 +132,7 @@ export default function CategoriesPage() {
                         src={category.image}
                         alt={name(category)}
                         fill
+                        priority={index < 3}
                         sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
                         className="object-cover transition-transform duration-500 ease-out group-hover:scale-[1.05]"
                       />

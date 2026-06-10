@@ -42,7 +42,7 @@ export function ProductGrid({ items }: ProductGridProps) {
             ease: "easeOut",
           }}
         >
-          <ProductCard item={item} />
+          <ProductCard item={item} priority={index < 4} />
         </motion.div>
       ))}
     </div>

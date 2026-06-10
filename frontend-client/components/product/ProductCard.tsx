@@ -16,9 +16,11 @@ import Link from "next/link";
 
 interface ProductCardProps {
   item: Item;
+  /** Mark above-the-fold images as high priority for LCP */
+  priority?: boolean;
 }
 
-export function ProductCard({ item }: ProductCardProps) {
+export function ProductCard({ item, priority = false }: ProductCardProps) {
   const { addItem } = useCartStore();
   const { isFavorite, toggleFavorite } = useFavoritesStore();
   const { t, locale } = useI18n();
@@ -67,6 +69,7 @@ export function ProductCard({ item }: ProductCardProps) {
             src={image}
             alt={itemName}
             fill
+            priority={priority}
             sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
             className="object-cover transition-transform duration-500 ease-out group-hover:scale-[1.05]"
           />
