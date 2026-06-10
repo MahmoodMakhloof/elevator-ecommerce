@@ -128,7 +128,7 @@ export default function CartPage() {
           <h1 className="text-3xl font-bold tracking-tight text-foreground md:text-4xl">
             {t.cart.title}
           </h1>
-          <p className="flex items-center gap-2 text-sm text-muted-foreground">
+          <div className="flex items-center gap-2 text-sm text-muted-foreground">
             <Badge variant="secondary" className="tabular-nums">
               {items.length}
             </Badge>
@@ -145,7 +145,7 @@ export default function CartPage() {
                 </span>
               )}
             </span>
-          </p>
+          </div>
         </div>
         <Button
           variant="ghost"
