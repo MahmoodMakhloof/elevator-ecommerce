@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { useI18n } from "@/lib/i18n";
 import {
   fitScale,
   doorSegmentPlan,
@@ -45,6 +46,7 @@ export function CabinPlanView({
   onMoveDoor,
   onSelectDoor,
 }: Props) {
+  const { locale } = useI18n();
   const svgRef = useRef<SVGSVGElement>(null);
   const [dragId, setDragId] = useState<string | null>(null);
   const g = fitScale(dimensions.widthMm, dimensions.depthMm, VB, VB, MARGIN);
@@ -88,7 +90,9 @@ export function CabinPlanView({
       onPointerUp={endDrag}
       onPointerLeave={endDrag}
       role="img"
-      aria-label="Cabin floor plan (top view)"
+      aria-label={
+        locale === "ar" ? "مخطط أرضية الكابينة (منظر علوي)" : "Cabin floor plan (top view)"
+      }
     >
       {/* floor footprint */}
       <rect
@@ -152,7 +156,7 @@ export function CabinPlanView({
         fontSize={11}
         className="fill-muted-foreground"
       >
-        FRONT
+        {locale === "ar" ? "الواجهة" : "FRONT"}
       </text>
 
       {/* doors */}

@@ -199,9 +199,14 @@ export function CabinConfigurator({ onContinue }: { onContinue: () => void }) {
               />
             </div>
             {limits && (
-              <p className="text-xs text-muted-foreground" dir="ltr">
-                {L("النطاق", "Range")}: W {limits.minWidthMm}–{limits.maxWidthMm} · D {limits.minDepthMm}–
-                {limits.maxDepthMm} · H {limits.minHeightMm}–{limits.maxHeightMm} mm
+              <p className="text-xs text-muted-foreground">
+                {L("النطاق", "Range")}: {L("العرض", "W")}{" "}
+                <span dir="ltr">{limits.minWidthMm}–{limits.maxWidthMm}</span> ·{" "}
+                {L("العمق", "D")}{" "}
+                <span dir="ltr">{limits.minDepthMm}–{limits.maxDepthMm}</span> ·{" "}
+                {L("الارتفاع", "H")}{" "}
+                <span dir="ltr">{limits.minHeightMm}–{limits.maxHeightMm}</span>{" "}
+                {L("مم", "mm")}
               </p>
             )}
           </CardContent>
