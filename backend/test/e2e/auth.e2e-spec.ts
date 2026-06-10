@@ -1,0 +1,305 @@
+import { INestApplication } from '@nestjs/common';
+import * as request from 'supertest';
+import { createTestApp, getPrisma } from '../helpers/app.factory';
+import { createActor, auth, ACTOR_PASSWORD } from '../helpers/auth.helper';
+import { truncateAll } from '../helpers/db.helper';
+
+const P = '/api/v1';
+
+describe('Auth (e2e)', () => {
+  let app: INestApplication;
+
+  beforeAll(async () => {
+    app = await createTestApp();
+    await truncateAll(getPrisma(app));
+  });
+
+  afterAll(async () => {
+    await app.close();
+  });
+
+  const http = () => request(app.getHttpServer());
+
+  // ---------------------------------------------------------------
+  // POST /auth/register
+  // ---------------------------------------------------------------
+  describe('POST /auth/register', () => {
+    const payload = {
+      name: 'Reg Customer',
+      email: 'reg-customer@test.local',
+      password: 'Password123!',
+      phone: '+201234567890',
+    };
+
+    it('201: registers a customer, returns user (no password) + token', async () => {
+      const res = await http().post(`${P}/auth/register`).send(payload).expect(201);
+
+      expect(res.body.token).toEqual(expect.any(String));
+      expect(res.body.user).toMatchObject({
+        email: payload.email,
+        name: payload.name,
+        role: 'CUSTOMER',
+        isActive: true,
+      });
+      expect(res.body.user.id).toEqual(expect.any(String));
+      expect(res.body.user.password).toBeUndefined();
+    });
+
+    it('409: duplicate email', async () => {
+      await http().post(`${P}/auth/register`).send(payload).expect(409);
+    });
+
+    it('400: invalid email', async () => {
+      await http()
+        .post(`${P}/auth/register`)
+        .send({ ...payload, email: 'not-an-email' })
+        .expect(400);
+    });
+
+    it('400: password shorter than 6 chars', async () => {
+      await http()
+        .post(`${P}/auth/register`)
+        .send({ ...payload, email: 'short-pass@test.local', password: '123' })
+        .expect(400);
+    });
+
+    it('400: missing name', async () => {
+      await http()
+        .post(`${P}/auth/register`)
+        .send({ email: 'no-name@test.local', password: 'Password123!' })
+        .expect(400);
+    });
+  });
+
+  // ---------------------------------------------------------------
+  // POST /auth/register-trader
+  // ---------------------------------------------------------------
+  describe('POST /auth/register-trader', () => {
+    it('201: creates user with TRADER role + trader profile row', async () => {
+      const res = await http()
+        .post(`${P}/auth/register-trader`)
+        .send({
+          name: 'Trader One',
+          email: 'trader-one@test.local',
+          password: 'Password123!',
+          phone: '+201111111111',
+          companyName: 'Trader One Parts Co',
+        })
+        .expect(201);
+
+      expect(res.body.token).toEqual(expect.any(String));
+      expect(res.body.user.role).toBe('TRADER');
+      expect(res.body.user.password).toBeUndefined();
+      expect(res.body.traderProfile).toMatchObject({
+        companyName: 'Trader One Parts Co',
+      });
+
+      const profile = await getPrisma(app).traderProfile.findUnique({
+        where: { userId: res.body.user.id },
+      });
+      expect(profile).not.toBeNull();
+      expect(profile!.companySlug).toBe('trader-one-parts-co');
+      expect(profile!.isCabinManufacturer).toBe(false);
+    });
+
+    it('400: missing companyName', async () => {
+      await http()
+        .post(`${P}/auth/register-trader`)
+        .send({
+          name: 'Trader Two',
+          email: 'trader-two@test.local',
+          password: 'Password123!',
+          phone: '+201111111112',
+        })
+        .expect(400);
+    });
+  });
+
+  // ---------------------------------------------------------------
+  // POST /auth/register-cabin-manufacturer
+  // ---------------------------------------------------------------
+  describe('POST /auth/register-cabin-manufacturer', () => {
+    it('201: creates user with CABIN_MANUFACTURER role + flagged profile', async () => {
+      const res = await http()
+        .post(`${P}/auth/register-cabin-manufacturer`)
+        .send({
+          name: 'Cabin Maker',
+          email: 'cabin-maker@test.local',
+          password: 'Password123!',
+          phone: '+201222222222',
+          companyName: 'Cabin Maker Co',
+        })
+        .expect(201);
+
+      expect(res.body.user.role).toBe('CABIN_MANUFACTURER');
+      const profile = await getPrisma(app).traderProfile.findUnique({
+        where: { userId: res.body.user.id },
+      });
+      expect(profile).not.toBeNull();
+      expect(profile!.isCabinManufacturer).toBe(true);
+    });
+  });
+
+  // ---------------------------------------------------------------
+  // POST /auth/login
+  // ---------------------------------------------------------------
+  describe('POST /auth/login', () => {
+    it('200: valid credentials return user + token', async () => {
+      const actor = await createActor(app, 'CUSTOMER');
+      const res = await http()
+        .post(`${P}/auth/login`)
+        .send({ email: actor.email, password: ACTOR_PASSWORD })
+        .expect(200);
+
+      expect(res.body.token).toEqual(expect.any(String));
+      expect(res.body.user.email).toBe(actor.email);
+      expect(res.body.user.password).toBeUndefined();
+    });
+
+    it('401: wrong password', async () => {
+      const actor = await createActor(app, 'CUSTOMER');
+      await http()
+        .post(`${P}/auth/login`)
+        .send({ email: actor.email, password: 'wrong-password' })
+        .expect(401);
+    });
+
+    it('401: nonexistent email', async () => {
+      await http()
+        .post(`${P}/auth/login`)
+        .send({ email: 'ghost@test.local', password: 'Password123!' })
+        .expect(401);
+    });
+
+    it('401: deactivated user cannot login', async () => {
+      const actor = await createActor(app, 'CUSTOMER', { isActive: false });
+      await http()
+        .post(`${P}/auth/login`)
+        .send({ email: actor.email, password: ACTOR_PASSWORD })
+        .expect(401);
+    });
+  });
+
+  // ---------------------------------------------------------------
+  // GET /auth/me
+  // ---------------------------------------------------------------
+  describe('GET /auth/me', () => {
+    it('401: without token', async () => {
+      await http().get(`${P}/auth/me`).expect(401);
+    });
+
+    it('401: with garbage token', async () => {
+      await http()
+        .get(`${P}/auth/me`)
+        .set('Authorization', 'Bearer not.a.jwt')
+        .expect(401);
+    });
+
+    it('200: valid token returns own profile without password', async () => {
+      const actor = await createActor(app, 'CUSTOMER');
+      const res = await http().get(`${P}/auth/me`).set(auth(actor)).expect(200);
+
+      expect(res.body.email).toBe(actor.email);
+      expect(res.body.id).toBe(actor.id);
+      expect(res.body.password).toBeUndefined();
+    });
+
+    it('401: token of a since-deactivated user is rejected', async () => {
+      const actor = await createActor(app, 'CUSTOMER');
+      await getPrisma(app).user.update({
+        where: { id: actor.id },
+        data: { isActive: false },
+      });
+      await http().get(`${P}/auth/me`).set(auth(actor)).expect(401);
+    });
+  });
+
+  // ---------------------------------------------------------------
+  // PATCH /auth/me
+  // ---------------------------------------------------------------
+  describe('PATCH /auth/me', () => {
+    it('401: without token', async () => {
+      await http().patch(`${P}/auth/me`).send({ name: 'Nope' }).expect(401);
+    });
+
+    it('200: updates name', async () => {
+      const actor = await createActor(app, 'CUSTOMER');
+      const res = await http()
+        .patch(`${P}/auth/me`)
+        .set(auth(actor))
+        .send({ name: 'Renamed User' })
+        .expect(200);
+
+      expect(res.body.name).toBe('Renamed User');
+      expect(res.body.password).toBeUndefined();
+
+      const dbUser = await getPrisma(app).user.findUnique({
+        where: { id: actor.id },
+      });
+      expect(dbUser!.name).toBe('Renamed User');
+    });
+
+    it('409: cannot take another user email', async () => {
+      const a = await createActor(app, 'CUSTOMER');
+      const b = await createActor(app, 'CUSTOMER');
+      await http()
+        .patch(`${P}/auth/me`)
+        .set(auth(a))
+        .send({ email: b.email })
+        .expect(409);
+    });
+  });
+
+  // ---------------------------------------------------------------
+  // PATCH /auth/change-password
+  // ---------------------------------------------------------------
+  describe('PATCH /auth/change-password', () => {
+    it('200: changes password; old stops working, new works', async () => {
+      const actor = await createActor(app, 'CUSTOMER');
+      const newPassword = 'NewPassword456!';
+
+      await http()
+        .patch(`${P}/auth/change-password`)
+        .set(auth(actor))
+        .send({ currentPassword: ACTOR_PASSWORD, newPassword })
+        .expect(200);
+
+      // Old password no longer valid.
+      await http()
+        .post(`${P}/auth/login`)
+        .send({ email: actor.email, password: ACTOR_PASSWORD })
+        .expect(401);
+
+      // New password works.
+      await http()
+        .post(`${P}/auth/login`)
+        .send({ email: actor.email, password: newPassword })
+        .expect(200);
+    });
+
+    it('401: wrong current password', async () => {
+      const actor = await createActor(app, 'CUSTOMER');
+      await http()
+        .patch(`${P}/auth/change-password`)
+        .set(auth(actor))
+        .send({ currentPassword: 'totally-wrong', newPassword: 'NewPassword456!' })
+        .expect(401);
+    });
+
+    it('400: new password too short', async () => {
+      const actor = await createActor(app, 'CUSTOMER');
+      await http()
+        .patch(`${P}/auth/change-password`)
+        .set(auth(actor))
+        .send({ currentPassword: ACTOR_PASSWORD, newPassword: '123' })
+        .expect(400);
+    });
+
+    it('401: without token', async () => {
+      await http()
+        .patch(`${P}/auth/change-password`)
+        .send({ currentPassword: 'x', newPassword: 'Password123!' })
+        .expect(401);
+    });
+  });
+});
