@@ -53,6 +53,8 @@ export const translations = {
       logout: 'تسجيل الخروج',
       howItWorks: 'كيف يعمل',
       support: 'الدعم',
+      about: 'من نحن',
+      company: 'الشركة',
     },
 
     // Home Page
@@ -134,6 +136,24 @@ export const translations = {
         description: 'انضم إلى محترفي الصيانة الذين يوفرون الوقت والمال مع منصتنا.',
         uploadBtn: 'أنشئ مشروع',
         createAccountBtn: 'إنشاء حساب مجاني',
+      },
+      welcome: {
+        greeting: 'مرحباً بعودتك',
+        subtitle: 'تابع طلباتك ومشاريعك أو ابحث عن قطعة جديدة',
+        myOrders: 'طلباتي',
+        myProjects: 'مشاريعي',
+        designCabin: 'صمّم كابينتك',
+      },
+      hero2: {
+        shopParts: 'تسوّق قطع الغيار',
+        shopPartsDesc: 'آلاف القطع الأصلية من موردين معتمدين',
+        startProject: 'ابدأ مشروعاً',
+        startProjectDesc: 'ارفع قائمة احتياجاتك واستقبل عروض الموردين',
+        designCabin: 'صمّم كابينتك',
+        designCabinDesc: 'صمّم كابينة مصعدك واطلبها من المصنّع مباشرة',
+        trustVerified: 'موردون معتمدون',
+        trustSecure: 'دفع آمن',
+        trustRegion: 'تغطية مصر والخليج',
       },
     },
 
@@ -642,6 +662,8 @@ export const translations = {
       privacyPolicy: 'سياسة الخصوصية',
       contactInfo: 'معلومات الاتصال',
       allRightsReserved: 'جميع الحقوق محفوظة',
+      company: 'الشركة',
+      marketplace: 'السوق',
     },
 
     // How It Works
@@ -748,6 +770,87 @@ export const translations = {
       startShopping: 'ابدأ التسوق',
       createProject: 'أنشئ مشروع',
       designCabin: 'صمم كابينة',
+    },
+
+    // Guidance
+    guidance: {
+      howThisWorks: 'كيف تعمل هذه الصفحة',
+      hide: 'إخفاء',
+      show: 'عرض الخطوات',
+      learnMore: 'اعرف المزيد',
+      projects: {
+        title: 'كيف تعمل المشاريع',
+        step1: 'أنشئ مشروعاً جديداً وحدّد تفاصيل المبنى والمصعد',
+        step2: 'أضف القطع المطلوبة إلى قائمة الاحتياجات (BOM)',
+        step3: 'استقبل عروض الأسعار من الموردين المعتمدين',
+        step4: 'قارن العروض واقبل الأنسب لك',
+        step5: 'تابع التوريد والفواتير حتى اكتمال المشروع',
+      },
+      bom: {
+        addTip: 'ابحث برقم القطعة أو اختر من الفئات، ثم حدّد الكمية لكل قطعة',
+        quantityTip: 'الكمية الإجمالية المطلوبة لكامل المشروع',
+        offersTip: 'ستصلك العروض هنا فور تقديمها من الموردين — قارن السعر ومدة التوريد قبل القبول',
+      },
+      cabin: {
+        title: 'كيف يعمل مصمم الكابينة',
+        step1: 'حدّد مقاسات الكابينة ونوع الباب',
+        step2: 'اختر الخامات والتشطيبات لكل جزء',
+        step3: 'اختر المصنّع المناسب وقارن الأسعار',
+        step4: 'راجع التصميم والسعر النهائي ثم أكّد الطلب',
+        dimensionsTip: 'المقاسات الداخلية الصافية للكابينة بالمليمتر',
+        materialsTip: 'يتغيّر السعر تلقائياً حسب الخامة المختارة لكل جزء',
+        manufacturerTip: 'الأسعار تشمل التصنيع فقط — يُتفق على التركيب مع المصنّع',
+      },
+      checkout: {
+        title: 'خطوات إتمام الطلب',
+        step1: 'راجع القطع والكميات في سلتك',
+        step2: 'أدخل عنوان التوصيل وبيانات التواصل',
+        step3: 'اختر طريقة الدفع وأكّد الطلب',
+        step4: 'تابع حالة الطلب من صفحة طلباتي',
+      },
+    },
+
+    // About
+    about: {
+      badge: 'عن مونترا',
+      title: 'سوق موثوق لصناعة المصاعد',
+      description: 'مونترا ماركت بليس منصة متخصصة تجمع مشتري قطع غيار المصاعد بالموردين والمصنّعين المعتمدين في مصر والخليج — في مكان واحد وبتجربة احترافية.',
+      story: {
+        eyebrow: 'قصتنا',
+        title: 'من خبرة المصاعد إلى منصة رقمية',
+        p1: 'وُلدت مونترا من داخل صناعة المصاعد، حيث رأينا فرق الصيانة والمقاولين يهدرون أياماً في البحث عن قطعة أصلية أو مقارنة أسعار الموردين عبر المكالمات والرسائل.',
+        p2: 'بنينا المنصة لتختصر هذه الرحلة: كتالوج موحّد، موردون معتمدون، عروض أسعار تنافسية للمشاريع، ومصمم كابينة يصل بك إلى المصنّع مباشرة.',
+      },
+      mission: {
+        eyebrow: 'مهمتنا',
+        title: 'نرفع كفاءة سوق المصاعد',
+        description: 'أن يجد كل مهندس مشتريات ومقاول وشركة صيانة القطعة الصحيحة بالسعر العادل وفي الوقت المناسب — بشفافية كاملة.',
+      },
+      buyers: {
+        title: 'لمشتري القطع والمقاولين',
+        point1: 'كتالوج واسع بأسعار واضحة وتوفر حقيقي',
+        point2: 'عروض موردين تنافسية لمشاريعك الكاملة',
+        point3: 'تتبع الطلبات والفواتير والمرتجعات في حساب واحد',
+      },
+      suppliers: {
+        title: 'للموردين والمصنّعين',
+        point1: 'وصول مباشر إلى مشترين جادّين في مصر والخليج',
+        point2: 'إدارة المنتجات والعروض والطلبات من لوحة واحدة',
+        point3: 'مدفوعات منظمة وتقارير واضحة',
+      },
+      values: {
+        eyebrow: 'قيمنا',
+        title: 'ما نلتزم به',
+        trust: { title: 'الثقة', description: 'موردون معتمدون وتقييمات حقيقية وضمانات واضحة' },
+        quality: { title: 'الجودة الهندسية', description: 'قطع أصلية ومواصفات دقيقة وتوثيق كامل' },
+        region: { title: 'خبرة إقليمية', description: 'فهم عميق لسوق مصر والخليج ومتطلباته' },
+      },
+      cta: {
+        title: 'جاهز تبدأ؟',
+        description: 'تصفّح الكتالوج أو أنشئ مشروعك الأول واستقبل عروض الموردين.',
+        browse: 'تصفّح القطع',
+        contact: 'تواصل معنا',
+      },
     },
 
     // Project Form
@@ -870,6 +973,8 @@ export const translations = {
       logout: 'Logout',
       howItWorks: 'How it works',
       support: 'Support',
+      about: 'About us',
+      company: 'Company',
     },
 
     // Home Page
@@ -951,6 +1056,24 @@ export const translations = {
         description: 'Join maintenance professionals who save time and money with our platform.',
         uploadBtn: 'Create Project',
         createAccountBtn: 'Create Free Account',
+      },
+      welcome: {
+        greeting: 'Welcome back',
+        subtitle: 'Track your orders and projects, or find a new part',
+        myOrders: 'My orders',
+        myProjects: 'My projects',
+        designCabin: 'Design your cabin',
+      },
+      hero2: {
+        shopParts: 'Shop parts',
+        shopPartsDesc: 'Thousands of genuine parts from verified suppliers',
+        startProject: 'Start a project',
+        startProjectDesc: 'Upload your requirements and receive supplier offers',
+        designCabin: 'Design your cabin',
+        designCabinDesc: 'Design your elevator cabin and order it straight from the manufacturer',
+        trustVerified: 'Verified suppliers',
+        trustSecure: 'Secure payment',
+        trustRegion: 'Egypt & Gulf coverage',
       },
     },
 
@@ -1315,6 +1438,8 @@ export const translations = {
       privacyPolicy: 'Privacy Policy',
       contactInfo: 'Contact Info',
       allRightsReserved: 'All rights reserved',
+      company: 'Company',
+      marketplace: 'Marketplace',
     },
 
     // How It Works
@@ -1424,7 +1549,88 @@ export const translations = {
       createFirstProject: 'Create Your First Project',
       browseCatalog: 'Browse Catalog',
     },
-    
+
+    // Guidance
+    guidance: {
+      howThisWorks: 'How this page works',
+      hide: 'Hide',
+      show: 'Show steps',
+      learnMore: 'Learn more',
+      projects: {
+        title: 'How projects work',
+        step1: 'Create a project and define your building & elevator details',
+        step2: 'Add the parts you need to the bill of materials (BOM)',
+        step3: 'Receive price offers from verified suppliers',
+        step4: 'Compare offers and accept the best one',
+        step5: 'Track delivery and invoices until the project completes',
+      },
+      bom: {
+        addTip: 'Search by part number or browse categories, then set a quantity per part',
+        quantityTip: 'Total quantity needed for the whole project',
+        offersTip: 'Supplier offers appear here as they come in — compare price and lead time before accepting',
+      },
+      cabin: {
+        title: 'How the cabin designer works',
+        step1: 'Set your cabin dimensions and door type',
+        step2: 'Pick materials and finishes for each part',
+        step3: 'Choose a manufacturer and compare prices',
+        step4: 'Review the design and final price, then confirm your order',
+        dimensionsTip: 'Net internal cabin dimensions in millimeters',
+        materialsTip: 'The price updates automatically based on the material chosen for each part',
+        manufacturerTip: 'Prices cover manufacturing only — installation is agreed with the manufacturer',
+      },
+      checkout: {
+        title: 'Checkout steps',
+        step1: 'Review the parts and quantities in your cart',
+        step2: 'Enter your delivery address and contact details',
+        step3: 'Choose a payment method and confirm the order',
+        step4: 'Track your order from the My Orders page',
+      },
+    },
+
+    // About
+    about: {
+      badge: 'About Montra',
+      title: 'The trusted marketplace for the elevator industry',
+      description: 'Montra Marketplace connects elevator parts buyers with verified suppliers and manufacturers across Egypt and the Gulf — in one place, with a professional experience.',
+      story: {
+        eyebrow: 'Our story',
+        title: 'From elevator expertise to a digital platform',
+        p1: 'Montra was born inside the elevator industry, where we watched maintenance teams and contractors lose days hunting for a genuine part or comparing supplier prices over calls and messages.',
+        p2: 'We built the platform to shorten that journey: a unified catalog, verified suppliers, competitive project offers, and a cabin designer that connects you straight to the manufacturer.',
+      },
+      mission: {
+        eyebrow: 'Our mission',
+        title: 'Raising the efficiency of the elevator market',
+        description: 'Every procurement engineer, contractor, and maintenance company should find the right part at a fair price, on time — with full transparency.',
+      },
+      buyers: {
+        title: 'For buyers & contractors',
+        point1: 'A wide catalog with clear prices and real availability',
+        point2: 'Competitive supplier offers for your full projects',
+        point3: 'Orders, invoices, and returns tracked in one account',
+      },
+      suppliers: {
+        title: 'For suppliers & manufacturers',
+        point1: 'Direct access to serious buyers in Egypt and the Gulf',
+        point2: 'Manage products, offers, and orders from one dashboard',
+        point3: 'Organized payouts and clear reporting',
+      },
+      values: {
+        eyebrow: 'Our values',
+        title: 'What we stand for',
+        trust: { title: 'Trust', description: 'Verified suppliers, real reviews, and clear guarantees' },
+        quality: { title: 'Engineering quality', description: 'Genuine parts, precise specifications, full documentation' },
+        region: { title: 'Regional expertise', description: 'Deep understanding of the Egypt & Gulf market and its needs' },
+      },
+      cta: {
+        title: 'Ready to start?',
+        description: 'Browse the catalog or create your first project and receive supplier offers.',
+        browse: 'Browse parts',
+        contact: 'Contact us',
+      },
+    },
+
     projectDetails: {
       title: 'Project Details',
       description: 'Description',
