@@ -204,9 +204,13 @@ jobs:
 
             docker compose up -d
 
-            # Run database migrations
-            echo "Running database migrations..."
-            docker compose exec -T backend npx prisma migrate deploy || echo "⚠️ Migrations failed, but continuing..."
+            # Sync the database schema. The migration history diverged from
+            # schema.prisma (changes were made via `db push`), so `migrate deploy`
+            # can fail; fall back to `db push` (additive — refuses destructive
+            # changes without --accept-data-loss) so additive schema changes still land.
+            echo "Syncing database schema..."
+            docker compose exec -T backend sh -c 'npx prisma migrate deploy || npx prisma db push --skip-generate' \
+              || echo "⚠️ Schema sync failed, but continuing..."
 
             docker compose exec -T nginx nginx -s reload
 
