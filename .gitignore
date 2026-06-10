@@ -2,6 +2,8 @@
 .env
 .env.*
 !*.example
+# Test env contains no real secrets — must be committed
+!backend/.env.test
 
 nginx/ssl
 backend/uploads

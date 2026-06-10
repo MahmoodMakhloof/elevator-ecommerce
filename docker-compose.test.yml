@@ -1,0 +1,19 @@
+# Dedicated throwaway MySQL for backend integration tests (port 3307).
+# Data lives on tmpfs: fast and wiped on container stop.
+services:
+  mysql-test:
+    image: mysql:8.0
+    container_name: montra-mysql-test
+    ports:
+      - "127.0.0.1:3307:3306"
+    environment:
+      MYSQL_ROOT_PASSWORD: testroot
+      MYSQL_DATABASE: montra_test
+    tmpfs:
+      - /var/lib/mysql
+    command: --innodb-flush-log-at-trx-commit=0 --skip-name-resolve
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-ptestroot"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
