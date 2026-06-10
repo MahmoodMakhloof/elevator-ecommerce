@@ -16,6 +16,7 @@ import { ErrorState } from "@/components/ui/error-state";
 import { ProductGrid } from "@/components/product/ProductGrid";
 import { BannersCarousel } from "@/components/home/BannersCarousel";
 import { apiClient } from "@/lib/api/client";
+import { useAuthStore } from "@/lib/store/auth.store";
 import { useI18n } from "@/lib/i18n";
 import { localizeCity, localizeAttributeValue } from "@/lib/i18n/labels";
 import {
@@ -35,6 +36,7 @@ import {
   Search,
   Layers,
   BadgeCheck,
+  Boxes,
 } from "lucide-react";
 import type { Item, TraderProfile, Category } from "@/lib/types";
 
@@ -66,10 +68,15 @@ export function HomeContent({
 }: HomeContentProps) {
   const { t, locale } = useI18n();
   const router = useRouter();
+  const { user } = useAuthStore();
+  const [mounted, setMounted] = useState(false);
   const [categories, setCategories] = useState<Category[]>([]);
   const [loadingCategories, setLoadingCategories] = useState(true);
   const [categoriesError, setCategoriesError] = useState(false);
   const [search, setSearch] = useState("");
+
+  useEffect(() => setMounted(true), []);
+  const isCustomer = mounted && !!user;
 
   const stats = [
     { value: "250+", label: t.home.stats.suppliers, icon: Users },
@@ -77,10 +84,25 @@ export function HomeContent({
     { value: "24h", label: t.home.stats.turnaround, icon: Clock },
   ];
 
-  const heroSteps = [
-    { icon: FileText, title: t.home.howItWorks.step1.title },
-    { icon: Zap, title: t.home.howItWorks.step2.title },
-    { icon: Users, title: t.home.howItWorks.step3.title },
+  const entryCards = [
+    {
+      href: "/items",
+      icon: Package,
+      title: t.home.hero2.shopParts,
+      desc: t.home.hero2.shopPartsDesc,
+    },
+    {
+      href: "/projects/new",
+      icon: FileText,
+      title: t.home.hero2.startProject,
+      desc: t.home.hero2.startProjectDesc,
+    },
+    {
+      href: "/design-cabin",
+      icon: Boxes,
+      title: t.home.hero2.designCabin,
+      desc: t.home.hero2.designCabinDesc,
+    },
   ];
 
   const howItWorksSteps = [
@@ -155,7 +177,63 @@ export function HomeContent({
 
   return (
     <div className="bg-background">
-      {/* ============================ HERO ============================ */}
+      {/* ============================ COMPACT CUSTOMER BAND ============================ */}
+      {isCustomer && (
+        <section className="border-b border-border bg-ink text-ink-foreground">
+          <div className="container mx-auto flex flex-col gap-4 px-4 py-8 sm:px-6 md:flex-row md:items-center md:justify-between lg:px-8">
+            <div>
+              <h1 className="text-xl font-bold tracking-tight md:text-2xl">
+                {t.home.welcome.greeting}
+                {user?.name
+                  ? locale === "ar"
+                    ? `، ${user.name}`
+                    : `, ${user.name}`
+                  : ""}
+              </h1>
+              <p className="mt-1 text-sm text-ink-foreground/70">
+                {t.home.welcome.subtitle}
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2.5">
+              <form onSubmit={handleSearch} role="search" className="relative">
+                <Search className="pointer-events-none absolute top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground start-3" />
+                <Input
+                  type="search"
+                  id="home-band-search"
+                  name="home-band-search"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder={t.items.searchPlaceholder}
+                  aria-label={t.items.searchPlaceholder}
+                  className="h-10 w-56 ps-9 md:w-64"
+                />
+              </form>
+              <Button
+                asChild
+                size="sm"
+                variant="outline"
+                className="border-ink-foreground/25 bg-ink-foreground/5 text-ink-foreground hover:bg-ink-foreground/10"
+              >
+                <Link href="/orders">{t.home.welcome.myOrders}</Link>
+              </Button>
+              <Button
+                asChild
+                size="sm"
+                variant="outline"
+                className="border-ink-foreground/25 bg-ink-foreground/5 text-ink-foreground hover:bg-ink-foreground/10"
+              >
+                <Link href="/projects">{t.home.welcome.myProjects}</Link>
+              </Button>
+              <Button asChild size="sm" variant="electric">
+                <Link href="/design-cabin">{t.home.welcome.designCabin}</Link>
+              </Button>
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* ============================ HERO (visitors) ============================ */}
+      {!isCustomer && (
       <section className="relative overflow-hidden bg-ink text-ink-foreground">
         {/* blueprint motif + tasteful luminosity */}
         <div className="pointer-events-none absolute inset-0 blueprint-grid opacity-60" />
@@ -203,6 +281,8 @@ export function HomeContent({
                 <Search className="pointer-events-none absolute top-1/2 h-5 w-5 -translate-y-1/2 text-muted-foreground start-3.5" />
                 <Input
                   type="search"
+                  id="home-hero-search"
+                  name="home-hero-search"
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   placeholder={t.items.searchPlaceholder}
@@ -216,55 +296,47 @@ export function HomeContent({
               </Button>
             </motion.form>
 
-            {/* Primary CTAs */}
+            {/* Entry cards */}
             <motion.div
               {...fadeUp}
               transition={{ ...fadeUp.transition, delay: 0.2 }}
-              className="mt-5 flex flex-col gap-3 sm:flex-row"
+              className="mt-6 grid gap-3 sm:grid-cols-3"
             >
-              <Button
-                size="lg"
-                asChild
-                className="bg-ink-foreground text-ink hover:bg-ink-foreground/90"
-              >
-                <Link href="/projects/new">
-                  <FileText className="h-5 w-5" />
-                  {t.home.hero.createProjectBtn}
-                </Link>
-              </Button>
-              <Button
-                size="lg"
-                variant="outline"
-                asChild
-                className="border-ink-foreground/25 bg-ink-foreground/5 text-ink-foreground hover:border-ink-foreground/40 hover:bg-ink-foreground/10"
-              >
-                <Link href="/items">
-                  <Package className="h-5 w-5" />
-                  {t.home.hero.browseItemsBtn}
-                </Link>
-              </Button>
+              {entryCards.map((card) => {
+                const Icon = card.icon;
+                return (
+                  <Link
+                    key={card.href}
+                    href={card.href}
+                    className="group rounded-lg border border-ink-foreground/12 bg-ink-foreground/[0.06] p-4 backdrop-blur-sm transition-colors hover:border-electric/50 hover:bg-ink-foreground/10"
+                  >
+                    <Icon className="h-5 w-5 text-electric" />
+                    <p className="mt-2.5 text-sm font-semibold text-ink-foreground">
+                      {card.title}
+                    </p>
+                    <p className="mt-1 text-xs leading-relaxed text-ink-foreground/65">
+                      {card.desc}
+                    </p>
+                  </Link>
+                );
+              })}
             </motion.div>
 
-            {/* slim process strip */}
+            {/* Trust strip */}
             <motion.div
               {...fadeUp}
               transition={{ ...fadeUp.transition, delay: 0.25 }}
-              className="mt-10 flex max-w-xl flex-col items-stretch gap-2 sm:flex-row sm:items-center"
+              className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-2 text-sm text-ink-foreground/70"
             >
-              {heroSteps.map((step, i) => (
-                <div key={i} className="flex flex-1 items-center gap-2">
-                  <div className="flex flex-1 items-center gap-3 rounded-lg border border-ink-foreground/10 bg-ink-foreground/5 px-4 py-3 text-start backdrop-blur-sm">
-                    <span className="grid h-7 w-7 shrink-0 place-items-center rounded-md bg-electric text-xs font-bold text-electric-foreground">
-                      {i + 1}
-                    </span>
-                    <span className="text-sm font-medium leading-tight text-ink-foreground/90">
-                      {step.title}
-                    </span>
-                  </div>
-                  {i < heroSteps.length - 1 && (
-                    <ChevronRight className="hidden h-4 w-4 shrink-0 text-ink-foreground/30 sm:block rtl:rotate-180" />
-                  )}
-                </div>
+              {[
+                t.home.hero2.trustVerified,
+                t.home.hero2.trustSecure,
+                t.home.hero2.trustRegion,
+              ].map((item) => (
+                <span key={item} className="flex items-center gap-1.5">
+                  <CheckCircle2 className="h-4 w-4 text-success" />
+                  {item}
+                </span>
               ))}
             </motion.div>
           </div>
@@ -292,6 +364,7 @@ export function HomeContent({
           </motion.div>
         </div>
       </section>
+      )}
 
       {/* ============================ BANNERS CAROUSEL ============================ */}
       {banners.length > 0 && (
