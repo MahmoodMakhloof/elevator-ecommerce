@@ -2,35 +2,39 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import { apiClient } from "@/lib/api/client";
 import type { Project } from "@/lib/types";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
+import { ListPageSkeleton } from "@/components/ui/list-page-skeleton";
 import { PageContainer } from "@/components/layout/PageContainer";
 import { formatDate } from "@/lib/utils";
-import { useAuthStore } from "@/lib/store/auth.store";
+import { useRequireAuth } from "@/hooks/use-require-auth";
 import { useI18n } from "@/lib/i18n";
 import { ChevronLeft, FileText, Package } from "lucide-react";
 
+/** Locale-aware elevator count (Arabic needs four plural forms). */
+const elevatorCountLabel = (count: number, locale: string): string => {
+  if (locale !== "ar") {
+    return `${count} ${count === 1 ? "elevator" : "elevators"}`;
+  }
+  if (count === 1) return "مصعد واحد";
+  if (count === 2) return "مصعدان";
+  if (count >= 3 && count <= 10) return `${count} مصاعد`;
+  return `${count} مصعدًا`;
+};
+
 export default function ProjectOrdersPage() {
-  const router = useRouter();
   const { t, locale } = useI18n();
-  const { user, token, fetchUser } = useAuthStore();
+  const { ready } = useRequireAuth();
   const [orderedProjects, setOrderedProjects] = useState<Project[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
-  const [mounted, setMounted] = useState(false);
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
 
   const loadProjects = async () => {
     setLoading(true);
@@ -49,46 +53,16 @@ export default function ProjectOrdersPage() {
   };
 
   useEffect(() => {
-    // Wait for hydration from localStorage
-    if (!mounted) return;
-
-    // If no token, user is definitely not logged in
-    if (!token) {
-      router.push("/login?redirect=/project-orders");
-      return;
-    }
-
-    // If token exists but no user, try to fetch user
-    if (token && !user) {
-      fetchUser().catch(() => {
-        router.push("/login?redirect=/project-orders");
-      });
-      return;
-    }
-
-    // User is logged in, load projects with orders
-    if (user) {
+    if (ready) {
       loadProjects();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mounted, user, token, router, fetchUser]);
+  }, [ready]);
 
-  if (!mounted) {
+  if (!ready) {
     return (
       <PageContainer>
-        <ProjectOrdersSkeleton />
-      </PageContainer>
-    );
-  }
-
-  if (!token) {
-    return null; // Will redirect to login
-  }
-
-  if (!user) {
-    return (
-      <PageContainer>
-        <ProjectOrdersSkeleton />
+        <ListPageSkeleton />
       </PageContainer>
     );
   }
@@ -98,7 +72,7 @@ export default function ProjectOrdersPage() {
       <PageHeader
         breadcrumb={
           <Badge variant="outline" className="uppercase tracking-wide">
-            {locale === "ar" ? "حسابي" : "My account"}
+            {t.common.myAccount}
           </Badge>
         }
         title={t.projectOrders.title}
@@ -114,15 +88,11 @@ export default function ProjectOrdersPage() {
       />
 
       {loading ? (
-        <ProjectOrdersSkeleton />
+        <ListPageSkeleton />
       ) : error ? (
         <ErrorState
           title={t.projectOrders.loadFailed}
-          description={
-            locale === "ar"
-              ? "حدث خطأ غير متوقع. حاول مرة أخرى."
-              : "Something went wrong. Please try again."
-          }
+          description={t.projectOrders.errorDescription}
           onRetry={loadProjects}
         />
       ) : orderedProjects.length === 0 ? (
@@ -165,8 +135,7 @@ export default function ProjectOrdersPage() {
                         <p className="text-sm text-muted-foreground">
                           {formatDate(project.updatedAt)}
                           <span className="mx-1.5 text-border-strong">·</span>
-                          {project.elevatorsCount}{" "}
-                          {locale === "ar" ? "مصعد" : project.elevatorsCount === 1 ? "elevator" : "elevators"}
+                          {elevatorCountLabel(project.elevatorsCount, locale)}
                         </p>
                       </div>
                     </div>
@@ -188,22 +157,5 @@ export default function ProjectOrdersPage() {
         </div>
       )}
     </PageContainer>
-  );
-}
-
-function ProjectOrdersSkeleton() {
-  return (
-    <div className="space-y-8">
-      <div className="space-y-3 border-b border-border pb-6">
-        <Skeleton className="h-5 w-24 rounded-full" />
-        <Skeleton className="h-9 w-56" />
-        <Skeleton className="h-4 w-80 max-w-full" />
-      </div>
-      <div className="grid gap-4">
-        {Array.from({ length: 3 }).map((_, idx) => (
-          <Skeleton key={idx} className="h-24 rounded-md" />
-        ))}
-      </div>
-    </div>
   );
 }

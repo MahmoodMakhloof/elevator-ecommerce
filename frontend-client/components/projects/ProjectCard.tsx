@@ -28,7 +28,7 @@ const statusTranslationMap: Record<
   DRAFT: "draft",
   PENDING_QUOTES: "pending",
   QUOTED: "quoted",
-  ORDERED: "accepted",
+  ORDERED: "ordered",
   CANCELLED: "cancelled",
 };
 

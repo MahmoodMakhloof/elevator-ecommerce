@@ -2,7 +2,6 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import { apiClient } from "@/lib/api/client";
 import type { Order } from "@/lib/types";
@@ -17,7 +16,7 @@ import { ErrorState } from "@/components/ui/error-state";
 import { Stat } from "@/components/ui/stat";
 import { PageContainer } from "@/components/layout/PageContainer";
 import { formatCurrency, formatDate, cn } from "@/lib/utils";
-import { useAuthStore } from "@/lib/store/auth.store";
+import { useRequireAuth } from "@/hooks/use-require-auth";
 import { useI18n } from "@/lib/i18n";
 import {
   PackageX,
@@ -81,19 +80,13 @@ const statusLabel = (status: string, locale: string) => {
 const getItems = (order: any) => order.items ?? order.orderItems ?? [];
 
 export default function OrdersPage() {
-  const router = useRouter();
   const { t, locale } = useI18n();
-  const { user, token, fetchUser } = useAuthStore();
+  const { ready: authReady } = useRequireAuth();
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
-  const [mounted, setMounted] = useState(false);
   const [activeTab, setActiveTab] = useState<string>("ALL");
   const [query, setQuery] = useState("");
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
 
   const loadOrders = async () => {
     setLoading(true);
@@ -109,30 +102,11 @@ export default function OrdersPage() {
   };
 
   useEffect(() => {
-    // Wait for hydration from localStorage
-    if (!mounted) return;
-
-    // If no token, user is definitely not logged in
-    if (!token) {
-      router.push("/login?redirect=/orders");
-      return;
-    }
-
-    // If token exists but no user, try to fetch user
-    if (token && !user) {
-      fetchUser().catch(() => {
-        // If fetch fails, token is invalid, redirect to login
-        router.push("/login?redirect=/orders");
-      });
-      return;
-    }
-
-    // User is logged in, load orders
-    if (user) {
+    if (authReady) {
       loadOrders();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mounted, user, token, router, fetchUser]);
+  }, [authReady]);
 
   // Build status filter tabs from data (client-side display only)
   const tabs = useMemo(() => {
@@ -187,19 +161,7 @@ export default function OrdersPage() {
     return list;
   }, [orders, activeTab, query]);
 
-  if (!mounted) {
-    return (
-      <PageContainer>
-        <OrdersSkeleton />
-      </PageContainer>
-    );
-  }
-
-  if (!token) {
-    return null; // Will redirect to login
-  }
-
-  if (!user) {
+  if (!authReady) {
     return (
       <PageContainer>
         <OrdersSkeleton />
@@ -214,7 +176,7 @@ export default function OrdersPage() {
       <PageHeader
         breadcrumb={
           <Badge variant="outline" className="uppercase tracking-wide">
-            {locale === "ar" ? "حسابي" : "My account"}
+            {t.common.myAccount}
           </Badge>
         }
         title={t.orders.title}

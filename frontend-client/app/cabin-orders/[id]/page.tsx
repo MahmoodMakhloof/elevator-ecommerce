@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useParams, useRouter } from "next/navigation";
+import { useParams } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft, Boxes, Package } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -9,45 +9,33 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useI18n } from "@/lib/i18n";
-import { useAuthStore } from "@/lib/store/auth.store";
+import { useRequireAuth } from "@/hooks/use-require-auth";
 import { apiClient } from "@/lib/api/client";
 import { CabinDesignSummary, type CabinSummaryData } from "@/components/cabin/CabinDesignSummary";
+import { cabinStatusLabel, cabinStatusVariant } from "@/lib/cabin/status";
 import type { CabinOrder } from "@/lib/cabin/types";
 import type { DoorPlacement } from "@/lib/cabin/geometry";
 
-const STATUS: Record<string, { ar: string; en: string; variant: "default" | "success" | "warning" | "destructive" }> = {
-  PENDING: { ar: "قيد الانتظار", en: "Pending", variant: "warning" },
-  CONFIRMED: { ar: "مؤكد", en: "Confirmed", variant: "default" },
-  SHIPPED: { ar: "تم الشحن", en: "Shipped", variant: "default" },
-  DELIVERED: { ar: "تم التسليم", en: "Delivered", variant: "success" },
-  CANCELLED: { ar: "ملغي", en: "Cancelled", variant: "destructive" },
-};
-
 export default function CabinOrderPage() {
   const params = useParams();
-  const router = useRouter();
   const id = params?.id as string;
   const { locale } = useI18n();
-  const { user } = useAuthStore();
+  const { ready } = useRequireAuth();
   const L = (ar: string, en: string) => (locale === "ar" ? ar : en);
 
   const [order, setOrder] = useState<CabinOrder | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!user) {
-      router.push(`/login?redirect=${encodeURIComponent(`/cabin-orders/${id ?? ""}`)}`);
-      return;
-    }
-    if (!id) return;
+    if (!ready || !id) return;
     apiClient
       .getCabinOrder(id)
       .then(setOrder)
       .catch((e) => setError(e?.response?.data?.message || L("تعذّر تحميل الطلب", "Failed to load order")));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [id, user, router]);
+  }, [ready, id]);
 
-  if (!user) return null;
+  if (!ready) return null;
 
   const snap = order?.configSnapshot ?? {};
   const summary: CabinSummaryData | null = order
@@ -59,7 +47,12 @@ export default function CabinOrderPage() {
       }
     : null;
 
-  const st = order ? STATUS[order.status] ?? { ar: order.status, en: order.status, variant: "default" as const } : null;
+  const st = order
+    ? {
+        label: cabinStatusLabel(order.status, locale),
+        variant: cabinStatusVariant(order.status),
+      }
+    : null;
 
   return (
     <div className="container mx-auto max-w-4xl px-4 sm:px-6 lg:px-8 py-10 lg:py-14">
@@ -104,7 +97,7 @@ export default function CabinOrderPage() {
                   {order.total.toLocaleString()} {order.currency}
                 </p>
               </div>
-              {st && <Badge variant={st.variant}>{L(st.ar, st.en)}</Badge>}
+              {st && <Badge variant={st.variant}>{st.label}</Badge>}
             </CardContent>
           </Card>
 

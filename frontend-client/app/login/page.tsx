@@ -39,7 +39,15 @@ export default function LoginPage() {
   useEffect(() => {
     try {
       const sp = new URLSearchParams(window.location.search);
-      setRedirect(sp.get("redirect") || "/items");
+      const target = sp.get("redirect");
+      // Only follow same-origin relative paths ("/..." but not "//...")
+      // to prevent open redirects to external sites.
+      if (target) {
+        const isSafe = target.startsWith("/") && !target.startsWith("//");
+        setRedirect(isSafe ? target : "/");
+      } else {
+        setRedirect("/items");
+      }
     } catch {
       setRedirect("/items");
     }

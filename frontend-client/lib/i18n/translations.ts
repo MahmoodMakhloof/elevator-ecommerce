@@ -34,6 +34,7 @@ export const translations = {
       followUs: 'تابعنا',
       print: 'طباعة',
       back: 'رجوع',
+      myAccount: 'حسابي',
     },
 
     // Navigation
@@ -795,6 +796,7 @@ export const translations = {
       emptyDescription: 'صمّم كابينتك الخاصة واطلبها من مُصنّع معتمد.',
       designCabin: 'صمّم كابينتك',
       loadFailed: 'تعذّر تحميل طلبات الكبائن',
+      errorDescription: 'حدث خطأ غير متوقع. حاول مرة أخرى.',
     },
 
     // Project orders list
@@ -805,6 +807,7 @@ export const translations = {
       emptyDescription: 'أنشئ مشروعًا واقبل أحد العروض لإنشاء أول طلب مشروع.',
       goToProjects: 'مشاريعي',
       loadFailed: 'تعذّر تحميل طلبات المشاريع',
+      errorDescription: 'حدث خطأ غير متوقع. حاول مرة أخرى.',
       viewOrder: 'عرض الطلب',
     },
   },
@@ -841,6 +844,7 @@ export const translations = {
       followUs: 'Follow us',
       print: 'Print',
       back: 'Back',
+      myAccount: 'My account',
     },
 
     // Navigation
@@ -1603,6 +1607,7 @@ export const translations = {
       emptyDescription: 'Design your own cabin and order it from a certified manufacturer.',
       designCabin: 'Design your cabin',
       loadFailed: "We couldn't load your cabin orders",
+      errorDescription: 'Something went wrong. Please try again.',
     },
 
     // Project orders list
@@ -1613,6 +1618,7 @@ export const translations = {
       emptyDescription: 'Create a project and accept an offer to place your first project order.',
       goToProjects: 'My projects',
       loadFailed: "We couldn't load your project orders",
+      errorDescription: 'Something went wrong. Please try again.',
       viewOrder: 'View order',
     },
   },

@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { apiClient } from "@/lib/api/client";
-import { useAuthStore } from "@/lib/store/auth.store";
+import { useRequireAuth } from "@/hooks/use-require-auth";
 import { useI18n } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -40,7 +40,9 @@ const categories: { value: string; ar: string; en: string }[] = [
 
 export default function NewTicketPage() {
   const router = useRouter();
-  const { user } = useAuthStore();
+  // Gate up front (same as /support) so visitors never type into a form
+  // they can't submit; the redirect param brings them back after login.
+  const { ready } = useRequireAuth();
   const { locale } = useI18n();
   const L = (ar: string, en: string) => (locale === "ar" ? ar : en);
   const [loading, setLoading] = useState(false);
@@ -50,21 +52,8 @@ export default function NewTicketPage() {
     message: "",
   });
 
-  // Gate up front (same as /support) so visitors never type into a form
-  // they can't submit; the redirect param brings them back after login.
-  useEffect(() => {
-    if (!user) {
-      router.push("/login?redirect=/support/new");
-    }
-  }, [user, router]);
-
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!user) {
-      router.push("/login?redirect=/support/new");
-      return;
-    }
-
     setLoading(true);
     try {
       await apiClient.createTicket(formData);
@@ -80,7 +69,7 @@ export default function NewTicketPage() {
     }
   };
 
-  if (!user) return null;
+  if (!ready) return null;
 
   return (
     <div className="min-h-screen bg-background">
