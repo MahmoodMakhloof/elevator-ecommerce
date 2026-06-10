@@ -293,12 +293,12 @@ export interface SupplierOfferItem {
   id: string;
   offerId: string;
   bomItemId: string;
-  productId: string | null;
+  itemId: string | null;
   matchedScore: number;
   quantity: number;
   unitPrice: number;
   totalPrice: number;
-  product?: Item | null;
+  item?: Item | null;
   bomItem?: BillOfMaterialItem;
 }
 

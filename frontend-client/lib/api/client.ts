@@ -172,6 +172,7 @@ class ApiClient {
     shippingCost?: number;
     shippingAddress: Record<string, unknown>;
     billingAddress?: Record<string, unknown>;
+    destinationSectionId?: string;
     notes?: string;
     startPayment?: boolean;
     billingData?: {
