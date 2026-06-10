@@ -13,11 +13,10 @@ interface BannerData {
 }
 
 async function getData() {
-  const [bannersResponse, featuredItemsResponse, regularItemsResponse, tradersResponse] =
+  const [bannersResponse, featuredItemsResponse, tradersResponse] =
     await Promise.all([
       fetchFromApi<{ data?: BannerData[] } | BannerData[]>("/banners"),
       fetchFromApi<{ items: Item[]; total: number; page: number; limit: number }>("/client/items?limit=8&featured=true"),
-      fetchFromApi<{ items: Item[]; total: number; page: number; limit: number }>("/client/items?limit=6"),
       fetchFromApi<TraderProfile[]>("/traders?sortBy=rating&limit=6"),
     ]);
 
@@ -26,7 +25,6 @@ async function getData() {
       ? bannersResponse
       : bannersResponse.data ?? [],
     featuredItems: featuredItemsResponse.items ?? [],
-    regularItems: regularItemsResponse.items ?? [],
     featuredTraders: Array.isArray(tradersResponse)
       ? tradersResponse
       : [],
@@ -41,7 +39,6 @@ export default async function HomePage() {
       <HomeContent
         banners={data.banners}
         featuredItems={data.featuredItems}
-        regularItems={data.regularItems}
         featuredTraders={data.featuredTraders}
       />
     </div>

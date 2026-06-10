@@ -49,7 +49,6 @@ interface HomeContentProps {
     link?: string;
   }>;
   featuredItems: Item[];
-  regularItems: Item[];
   featuredTraders: TraderProfile[];
 }
 
@@ -63,7 +62,6 @@ const fadeUp = {
 export function HomeContent({
   banners,
   featuredItems,
-  regularItems,
   featuredTraders,
 }: HomeContentProps) {
   const { t, locale } = useI18n();
@@ -474,7 +472,7 @@ export function HomeContent({
             </div>
           )}
 
-          {!loadingCategories && !categoriesError && categories.length > 6 && (
+          {!loadingCategories && !categoriesError && categories.length > 0 && (
             <div className="pt-8 text-center">
               <Button size="lg" variant="outline" asChild>
                 <Link href="/categories">
@@ -492,19 +490,21 @@ export function HomeContent({
         <div className="container mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid items-center gap-10 lg:grid-cols-2">
             <motion.div {...fadeUp} className="space-y-6">
-              <Badge variant="electric">
-                {locale === "ar" ? "تصميم مخصص" : "Custom Design"}
-              </Badge>
-              <h2 className="text-2xl font-semibold tracking-tight lg:text-3xl">
-                {locale === "ar"
-                  ? "صمم كابينة المصعد الخاصة بك"
-                  : "Design Your Elevator Cabin"}
-              </h2>
-              <p className="leading-relaxed text-muted-foreground">
-                {locale === "ar"
-                  ? "اختر المواد، الألوان، الإضاءة والتشطيبات لكابينة المصعد. احصل على تصور فوري وعروض أسعار من الموردين."
-                  : "Choose materials, colors, lighting and finishes for your elevator cabin. Get an instant visualization and quotes from suppliers."}
-              </p>
+              <SectionHeader
+                align="start"
+                eyebrow={locale === "ar" ? "تصميم مخصص" : "Custom Design"}
+                eyebrowVariant="electric"
+                title={
+                  locale === "ar"
+                    ? "صمم كابينة المصعد الخاصة بك"
+                    : "Design Your Elevator Cabin"
+                }
+                description={
+                  locale === "ar"
+                    ? "اختر المواد، الألوان، الإضاءة والتشطيبات لكابينة المصعد. احصل على تصور فوري وعروض أسعار من الموردين."
+                    : "Choose materials, colors, lighting and finishes for your elevator cabin. Get an instant visualization and quotes from suppliers."
+                }
+              />
 
               <div className="grid gap-2.5 sm:grid-cols-2">
                 {[
@@ -664,7 +664,7 @@ export function HomeContent({
             <ProductGrid items={featuredItems.slice(0, 8)} />
             <div className="pt-8 text-center">
               <Button size="lg" variant="outline" asChild>
-                <Link href="/items?featured=true">
+                <Link href="/items">
                   {t.common.viewAll}
                   <ArrowRight className="h-4 w-4 rtl:rotate-180" />
                 </Link>
@@ -789,7 +789,8 @@ export function HomeContent({
                                   localizeCity(trader.governorate, locale),
                                 ].filter(Boolean)
                               )
-                            ).join("، ") || t.home.suppliers.specialized}
+                            ).join(locale === "ar" ? "، " : ", ") ||
+                              t.home.suppliers.specialized}
                           </p>
                         </div>
                       </div>
