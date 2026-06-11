@@ -5,6 +5,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
+import { GuidancePanel } from "@/components/ui/guidance-panel";
 import Link from "next/link";
 import {
   FileText,
@@ -77,6 +78,20 @@ export default function NewProjectPage() {
               "حدد مواصفات المبنى والمصعد. سنقوم بتوليد قائمة المواد تلقائياً وإرسال طلبات عروض أسعار للموردين المعتمدين الذين سيتنافسون على مشروعك.",
               "Define your building and elevator specifications. We'll generate a bill of materials and automatically send RFQs to verified suppliers who will compete for your business."
             )}
+          />
+
+          {/* Guidance */}
+          <GuidancePanel
+            storageKey="projects"
+            title={t.guidance.projects.title}
+            steps={[
+              t.guidance.projects.step1,
+              t.guidance.projects.step2,
+              t.guidance.projects.step3,
+              t.guidance.projects.step4,
+              t.guidance.projects.step5,
+            ]}
+            learnMoreHref="/how-it-works#projects"
           />
 
           {/* Tips — premium ink panel */}

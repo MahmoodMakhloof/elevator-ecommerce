@@ -6,6 +6,7 @@ import { Boxes, MapPin, Star, ArrowRight, Clock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import { StepHint } from "@/components/ui/step-hint";
 import { useI18n } from "@/lib/i18n";
 import { apiClient } from "@/lib/api/client";
 import { useCabinDesignStore } from "@/lib/store/cabinDesign.store";
@@ -13,7 +14,7 @@ import type { CabinManufacturer } from "@/lib/cabin/types";
 
 export default function PickManufacturerPage() {
   const router = useRouter();
-  const { locale } = useI18n();
+  const { t, locale } = useI18n();
   const L = (ar: string, en: string) => (locale === "ar" ? ar : en);
   const setManufacturer = useCabinDesignStore((s) => s.setManufacturer);
 
@@ -45,6 +46,7 @@ export default function PickManufacturerPage() {
             "Materials and prices vary by manufacturer. Pick one to design with their catalog and pricing.",
           )}
         </p>
+        <StepHint className="mt-3">{t.guidance.cabin.manufacturerTip}</StepHint>
       </div>
 
       {error && (
