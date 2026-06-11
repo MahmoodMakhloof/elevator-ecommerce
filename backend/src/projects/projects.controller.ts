@@ -81,14 +81,14 @@ export class ProjectsController {
   @Post(':id/generate-offers')
   @ApiOperation({ summary: 'Generate supplier offers for a project' })
   generateOffers(@Param('id') id: string, @CurrentUser() user: any) {
-    // Ensure project belongs to user inside offers service via projectId
-    return this.offersService.generateOffers(id);
+    // Ownership is verified inside the offers service (404 for non-owners)
+    return this.offersService.generateOffers(id, user.id, user.role);
   }
 
   @Get(':id/offers')
   @ApiOperation({ summary: 'Get ranked supplier offers for a project' })
   getOffers(@Param('id') id: string, @CurrentUser() user: any) {
-    return this.offersService.getOffers(id);
+    return this.offersService.getOffers(id, user.id, user.role);
   }
 
   @Post(':id/bom-items')

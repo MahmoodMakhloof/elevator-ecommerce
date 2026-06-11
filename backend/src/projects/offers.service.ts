@@ -9,19 +9,30 @@ export class OffersService {
     private readonly matchingService: MatchingService
   ) {}
 
-  async generateOffers(projectId: string) {
+  async generateOffers(projectId: string, userId: string, userRole?: string) {
     const project = await this.prisma.project.findUnique({
       where: { id: projectId },
-      include: { 
+      include: {
         bomItems: {
           include: {
             item: true, // Include the actual item
           }
-        } 
+        }
       },
     });
-    if (!project) {
+    // Ensure project belongs to the caller (admins may act on any project).
+    // Non-owners get the same 404 as a missing project to avoid leaking existence.
+    if (!project || (project.installerId !== userId && userRole !== "ADMIN")) {
       throw new NotFoundException("Project not found");
+    }
+
+    // Offers must never be regenerated once the project is awarded:
+    // regeneration deletes the historical offers, including the accepted
+    // offer's pricing trail.
+    if (project.status === "ORDERED" || project.projectOrderId) {
+      throw new BadRequestException(
+        "Offers cannot be regenerated after the project has been awarded"
+      );
     }
 
     // Check if BOM is confirmed
@@ -256,11 +267,12 @@ export class OffersService {
     });
   }
 
-  async getOffers(projectId: string) {
+  async getOffers(projectId: string, userId: string, userRole?: string) {
     const project = await this.prisma.project.findUnique({
       where: { id: projectId },
     });
-    if (!project) {
+    // Ensure project belongs to the caller (admins may act on any project).
+    if (!project || (project.installerId !== userId && userRole !== "ADMIN")) {
       throw new NotFoundException("Project not found");
     }
 

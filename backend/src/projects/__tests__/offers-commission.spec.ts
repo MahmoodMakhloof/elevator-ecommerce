@@ -66,6 +66,9 @@ describe('OffersService - Commission Markup', () => {
       // Mock project with confirmed BOM
       mockPrismaService.project.findUnique.mockResolvedValue({
         id: projectId,
+        installerId: 'installer-1',
+        status: 'PENDING_QUOTES',
+        projectOrderId: null,
         bomConfirmedAt: new Date(),
         bomItems: [
           {
@@ -128,7 +131,7 @@ describe('OffersService - Commission Markup', () => {
       ]);
 
       // Execute
-      const result = await service.generateOffers(projectId);
+      const result = await service.generateOffers(projectId, 'installer-1');
 
       // Verify commission was applied
       expect(result).toHaveLength(1);
@@ -168,6 +171,9 @@ describe('OffersService - Commission Markup', () => {
 
       mockPrismaService.project.findUnique.mockResolvedValue({
         id: projectId,
+        installerId: 'installer-1',
+        status: 'PENDING_QUOTES',
+        projectOrderId: null,
         bomConfirmedAt: new Date(),
         bomItems: [
           {
@@ -204,7 +210,7 @@ describe('OffersService - Commission Markup', () => {
       mockPrismaService.supplierOfferItem.createMany.mockResolvedValue({ count: 1 });
       mockPrismaService.supplierOffer.findMany.mockResolvedValue([]);
 
-      await service.generateOffers(projectId);
+      await service.generateOffers(projectId, 'installer-1');
 
       // Verify default commission was applied
       expect(mockPrismaService.supplierOffer.create).toHaveBeenCalledWith(
@@ -224,6 +230,9 @@ describe('OffersService - Commission Markup', () => {
 
       mockPrismaService.project.findUnique.mockResolvedValue({
         id: projectId,
+        installerId: 'installer-1',
+        status: 'PENDING_QUOTES',
+        projectOrderId: null,
         bomConfirmedAt: new Date(),
         bomItems: [
           {
@@ -276,7 +285,7 @@ describe('OffersService - Commission Markup', () => {
       mockPrismaService.supplierOfferItem.createMany.mockResolvedValue({ count: 1 });
       mockPrismaService.supplierOffer.findMany.mockResolvedValue([]);
 
-      await service.generateOffers(projectId);
+      await service.generateOffers(projectId, 'installer-1');
 
       // Verify cheaper supplier got rank 1
       expect(createdOffers[0].supplierId).toBe('supplier-1');

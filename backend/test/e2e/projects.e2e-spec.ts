@@ -688,12 +688,7 @@ describe('Projects (e2e)', () => {
       expect(res.body.message).toMatch(/don't have an item selected/);
     });
 
-    // BUG: src/projects/projects.controller.ts:81-86 + offers.service.ts:12 —
-    // generateOffers never receives/validates the caller, so ANY authenticated
-    // user can trigger offer generation on someone else's project (and, since
-    // generation starts by deleting existing offers, destroy them). Correct
-    // behavior: 404 for a non-owner, like every other project route.
-    it.skip('IDOR: non-owner cannot generate offers (currently allowed & destructive)', async () => {
+    it('IDOR: non-owner cannot generate offers', async () => {
       const p = await apiCreateProject(customerA);
       await apiAddBomItem(customerA, p.id, { itemId: itemDoorId });
       await http().post(`${P}/projects/${p.id}/confirm-bom`).set(auth(customerA)).expect(201);
@@ -704,12 +699,7 @@ describe('Projects (e2e)', () => {
         .expect(404);
     });
 
-    // BUG: src/projects/projects.controller.ts:88-92 + offers.service.ts:259 —
-    // getOffers has no ownership check: any authenticated user can read another
-    // customer's offers, INCLUDING internal supplier prices
-    // (supplierTotalPrice/supplierUnitPrice) and supplier identities that the
-    // platform deliberately hides from clients. Correct behavior: 404.
-    it.skip('IDOR: non-owner cannot read offers (currently leaks supplier pricing)', async () => {
+    it('IDOR: non-owner cannot read offers', async () => {
       const p = await apiCreateProject(customerA);
       await http().get(`${P}/projects/${p.id}/offers`).set(auth(customerB)).expect(404);
     });
@@ -938,12 +928,7 @@ describe('Projects (e2e)', () => {
       expect(winner.id).toBe(winningOfferId);
     });
 
-    // BUG: src/projects/offers.service.ts:28-44,202-204 — generateOffers only
-    // checks bomConfirmedAt; it can be re-run on an ORDERED/awarded project,
-    // where it first DELETES all historical offers (including the accepted
-    // one's pricing trail) and re-creates fresh ones. Correct behavior: 400
-    // once the project has a projectOrderId/ORDERED status.
-    it.skip('400: offers cannot be regenerated on an awarded project (currently wipes history)', async () => {
+    it('400: offers cannot be regenerated on an awarded project', async () => {
       await http()
         .post(`${P}/projects/${projectId}/generate-offers`)
         .set(auth(customerA))
