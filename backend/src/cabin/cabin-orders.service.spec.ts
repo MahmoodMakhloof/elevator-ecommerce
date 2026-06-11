@@ -1,0 +1,200 @@
+import { Test, TestingModule } from '@nestjs/testing';
+import { BadRequestException, NotFoundException } from '@nestjs/common';
+import { CabinOrdersService } from './cabin-orders.service';
+import { CabinPricingService } from './cabin-pricing.service';
+import { CommissionService } from '../commissions/commission.service';
+import { PrismaService } from '../prisma/prisma.service';
+import { createMockPrisma, MockPrisma } from '../../test/helpers/prisma.mock';
+
+describe('CabinOrdersService', () => {
+  let service: CabinOrdersService;
+  let prisma: MockPrisma;
+  const pricing = { quote: jest.fn() };
+  const commission = { accrueCabinOrderCommission: jest.fn() };
+
+  const userId = 'user-1';
+  const manufacturerId = 'mfg-1';
+
+  beforeEach(async () => {
+    prisma = createMockPrisma(['cabinDesign', 'cabinOrder']);
+    const module: TestingModule = await Test.createTestingModule({
+      providers: [
+        CabinOrdersService,
+        { provide: PrismaService, useValue: prisma },
+        { provide: CabinPricingService, useValue: pricing },
+        { provide: CommissionService, useValue: commission },
+      ],
+    }).compile();
+    service = module.get(CabinOrdersService);
+    jest.clearAllMocks();
+  });
+
+  describe('createFromDesign', () => {
+    const draft = {
+      id: 'd1',
+      userId,
+      manufacturerId,
+      status: 'DRAFT',
+      widthMm: 1500,
+      depthMm: 1000,
+      heightMm: 2000,
+      wallMaterialId: 'wall-1',
+      ceilingMaterialId: null,
+      floorOptionId: null,
+      doorStyleId: null,
+      doorPlacements: [{ wall: 'FRONT', offsetMm: 300, widthMm: 900 }],
+    };
+
+    const quote = {
+      manufacturerPrice: 21350,
+      platformMarkup: 533.75,
+      total: 21883.75,
+      commissionRate: 2.5,
+      currency: 'EGP',
+      dimensions: { widthMm: 1500, depthMm: 1000, heightMm: 2000 },
+      selections: {},
+      breakdown: { base: 13000, wall: 6000, ceiling: 950, floor: 1200, doors: 200 },
+    };
+
+    it('404s on cross-user submit (IDOR)', async () => {
+      prisma.cabinDesign.findUnique.mockResolvedValue({ ...draft, userId: 'other' });
+      await expect(service.createFromDesign(userId, 'd1', {})).rejects.toThrow(NotFoundException);
+    });
+
+    it('rejects submitting an already-submitted design', async () => {
+      prisma.cabinDesign.findUnique.mockResolvedValue({ ...draft, status: 'SUBMITTED' });
+      await expect(service.createFromDesign(userId, 'd1', {})).rejects.toThrow(
+        BadRequestException,
+      );
+    });
+
+    it('re-quotes server-side and snapshots the authoritative price (ignores any client price)', async () => {
+      prisma.cabinDesign.findUnique.mockResolvedValue(draft);
+      pricing.quote.mockResolvedValue(quote);
+      prisma.cabinOrder.count.mockResolvedValue(0);
+      prisma.cabinOrder.create.mockImplementation(({ data }: any) => ({ id: 'o1', ...data }));
+      prisma.cabinDesign.update.mockResolvedValue({});
+
+      const order = await service.createFromDesign(userId, 'd1', { notes: 'hi' });
+
+      // Price comes from the SERVER quote, not the client.
+      expect(order.manufacturerPrice).toBe(21350);
+      expect(order.total).toBe(21883.75);
+      expect(order.platformMarkup).toBe(533.75);
+      expect(order.status).toBe('PENDING');
+      expect(order.orderNumber).toMatch(/^CAB-\d{4}-000001$/);
+
+      // Snapshot persisted + design flipped to SUBMITTED inside the txn.
+      const createData = prisma.cabinOrder.create.mock.calls[0][0].data;
+      expect(createData.configSnapshot.breakdown).toEqual(quote.breakdown);
+      expect(prisma.cabinDesign.update).toHaveBeenCalledWith({
+        where: { id: 'd1' },
+        data: { status: 'SUBMITTED', estimatedPrice: 21883.75 },
+      });
+    });
+  });
+
+  describe('IDOR scoping on reads', () => {
+    it('getMyOrder 404s for a non-owner', async () => {
+      prisma.cabinOrder.findUnique.mockResolvedValue({ id: 'o1', userId: 'other' });
+      await expect(service.getMyOrder(userId, 'o1')).rejects.toThrow(NotFoundException);
+    });
+
+    it('getManufacturerOrder 404s for a different manufacturer', async () => {
+      prisma.cabinOrder.findUnique.mockResolvedValue({ id: 'o1', manufacturerId: 'mfg-2' });
+      await expect(service.getManufacturerOrder(manufacturerId, 'o1')).rejects.toThrow(
+        NotFoundException,
+      );
+    });
+
+    it('getAnyOrder (admin) 404s only when missing — no ownership scoping', async () => {
+      prisma.cabinOrder.findUnique.mockResolvedValue({ id: 'o1', manufacturerId: 'whoever' });
+      expect(await service.getAnyOrder('o1')).toMatchObject({ id: 'o1' });
+      prisma.cabinOrder.findUnique.mockResolvedValue(null);
+      await expect(service.getAnyOrder('o1')).rejects.toThrow(NotFoundException);
+    });
+  });
+
+  describe('updateStatus state machine', () => {
+    const orderRow = (over: any = {}) => ({
+      id: 'o1',
+      manufacturerId,
+      status: 'PENDING',
+      paymentStatus: 'PENDING',
+      ...over,
+    });
+
+    it('404s when the order is not the caller manufacturer’s (IDOR)', async () => {
+      prisma.cabinOrder.findUnique.mockResolvedValue(orderRow({ manufacturerId: 'mfg-2' }));
+      await expect(service.updateStatus(manufacturerId, 'o1', 'CONFIRMED' as any)).rejects.toThrow(
+        NotFoundException,
+      );
+    });
+
+    it('rejects an illegal transition (PENDING -> DELIVERED)', async () => {
+      prisma.cabinOrder.findUnique.mockResolvedValue(orderRow());
+      await expect(service.updateStatus(manufacturerId, 'o1', 'DELIVERED' as any)).rejects.toThrow(
+        BadRequestException,
+      );
+      expect(prisma.cabinOrder.update).not.toHaveBeenCalled();
+    });
+
+    it('rejects any transition out of a terminal state', async () => {
+      prisma.cabinOrder.findUnique.mockResolvedValue(orderRow({ status: 'DELIVERED' }));
+      await expect(service.updateStatus(manufacturerId, 'o1', 'CANCELLED' as any)).rejects.toThrow(
+        BadRequestException,
+      );
+    });
+
+    it('SHIPPED stamps shippedAt', async () => {
+      prisma.cabinOrder.findUnique.mockResolvedValue(orderRow({ status: 'CONFIRMED' }));
+      prisma.cabinOrder.update.mockResolvedValue({});
+      await service.updateStatus(manufacturerId, 'o1', 'SHIPPED' as any);
+      expect(prisma.cabinOrder.update.mock.calls[0][0].data.shippedAt).toBeInstanceOf(Date);
+    });
+
+    it('CANCELLED records the reason (default when omitted)', async () => {
+      prisma.cabinOrder.findUnique.mockResolvedValue(orderRow());
+      prisma.cabinOrder.update.mockResolvedValue({});
+      await service.updateStatus(manufacturerId, 'o1', 'CANCELLED' as any);
+      expect(prisma.cabinOrder.update.mock.calls[0][0].data.cancellationReason).toBe(
+        'Cancelled by manufacturer',
+      );
+      expect(commission.accrueCabinOrderCommission).not.toHaveBeenCalled();
+    });
+
+    it('DELIVERED settles a pending COD order and accrues commission', async () => {
+      prisma.cabinOrder.findUnique.mockResolvedValue(
+        orderRow({ status: 'SHIPPED', paymentStatus: 'PENDING' }),
+      );
+      prisma.cabinOrder.update.mockResolvedValue({});
+      commission.accrueCabinOrderCommission.mockResolvedValue({});
+
+      await service.updateStatus(manufacturerId, 'o1', 'DELIVERED' as any);
+      const data = prisma.cabinOrder.update.mock.calls[0][0].data;
+      expect(data.deliveredAt).toBeInstanceOf(Date);
+      expect(data.paymentStatus).toBe('PAID');
+      expect(commission.accrueCabinOrderCommission).toHaveBeenCalledWith('o1');
+    });
+
+    it('DELIVERED does NOT downgrade an already-paid order', async () => {
+      prisma.cabinOrder.findUnique.mockResolvedValue(
+        orderRow({ status: 'SHIPPED', paymentStatus: 'PAID' }),
+      );
+      prisma.cabinOrder.update.mockResolvedValue({});
+      commission.accrueCabinOrderCommission.mockResolvedValue({});
+      await service.updateStatus(manufacturerId, 'o1', 'DELIVERED' as any);
+      // paymentStatus untouched when not PENDING
+      expect(prisma.cabinOrder.update.mock.calls[0][0].data.paymentStatus).toBeUndefined();
+    });
+
+    it('a commission accrual failure does NOT fail the status update', async () => {
+      prisma.cabinOrder.findUnique.mockResolvedValue(orderRow({ status: 'SHIPPED' }));
+      prisma.cabinOrder.update.mockResolvedValue({ id: 'o1', status: 'DELIVERED' });
+      commission.accrueCabinOrderCommission.mockRejectedValue(new Error('ledger hiccup'));
+      await expect(
+        service.updateStatus(manufacturerId, 'o1', 'DELIVERED' as any),
+      ).resolves.toMatchObject({ id: 'o1' });
+    });
+  });
+});

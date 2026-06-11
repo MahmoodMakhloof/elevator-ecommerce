@@ -127,4 +127,57 @@ describe('CabinPricingService', () => {
     mockPrisma.traderProfile.findUnique.mockResolvedValue({ id: manufacturerId, isCabinManufacturer: false, isActive: true });
     await expect(service.quote(manufacturerId, baseDesign as any)).rejects.toThrow(NotFoundException);
   });
+
+  // ── gap coverage ──
+
+  it('400s when the manufacturer has no active pricing profile', async () => {
+    mockPrisma.cabinPricingProfile.findUnique.mockResolvedValue({ ...pricingProfile, isActive: false });
+    await expect(service.quote(manufacturerId, baseDesign as any)).rejects.toThrow(BadRequestException);
+
+    mockPrisma.cabinPricingProfile.findUnique.mockResolvedValue(null);
+    await expect(service.quote(manufacturerId, baseDesign as any)).rejects.toThrow(BadRequestException);
+  });
+
+  it('treats unselected (null) materials as zero cost, not an error', async () => {
+    const q = await service.quote(manufacturerId, {
+      ...baseDesign,
+      wallMaterialId: undefined,
+      ceilingMaterialId: undefined,
+      floorOptionId: undefined,
+      doorStyleId: undefined,
+    } as any);
+    expect(q.breakdown.wall).toBe(0);
+    expect(q.breakdown.ceiling).toBe(0);
+    expect(q.breakdown.floor).toBe(0);
+    expect(q.breakdown.doors).toBe(0);
+    // only the base line remains
+    expect(q.manufacturerPrice).toBe(q.breakdown.base);
+  });
+
+  it('scales door-style cost per door AND charges per extra door (snapshots doorCount)', async () => {
+    mockPrisma.cabinDoorStyle.findFirst.mockResolvedValue({
+      id: 'door-1', name: 'Center', nameAr: null, priceModifier: 300,
+    });
+    const q = await service.quote(manufacturerId, {
+      ...baseDesign,
+      doorPlacements: [
+        { wall: CabinWall.FRONT, offsetMm: 200, widthMm: 800 },
+        { wall: CabinWall.BACK, offsetMm: 200, widthMm: 800 },
+        { wall: CabinWall.LEFT, offsetMm: 200, widthMm: 800 },
+      ],
+    } as any);
+    // 3 doors * 300 (style) + 2 extra * 1200 (profile) = 900 + 2400 = 3300
+    expect(q.breakdown.doors).toBe(3300);
+    expect(q.doorCount).toBe(3);
+  });
+
+  it('derives the commission rate from the trader and applies it to the markup', async () => {
+    mockCommission.calculateCommissionRate.mockResolvedValue(10);
+    const q = await service.quote(manufacturerId, baseDesign as any);
+    expect(mockCommission.calculateCommissionRate).toHaveBeenCalledWith(manufacturerId);
+    expect(q.commissionRate).toBe(10);
+    // manufacturerPrice 36733 * 10% = 3673.30
+    expect(q.platformMarkup).toBe(3673.3);
+    expect(q.total).toBe(40406.3);
+  });
 });

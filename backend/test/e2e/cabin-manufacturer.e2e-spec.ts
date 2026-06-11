@@ -1,0 +1,475 @@
+import { INestApplication } from '@nestjs/common';
+import * as request from 'supertest';
+import { createTestApp, getPrisma } from '../helpers/app.factory';
+import { createActor, auth, TestActor } from '../helpers/auth.helper';
+import { truncateAll } from '../helpers/db.helper';
+import { SeededCabinManufacturer, PINNED } from '../helpers/cabin.fixtures';
+
+const P = '/api/v1';
+const NIL = '00000000-0000-0000-0000-000000000000';
+
+/**
+ * Cabin manufacturer dashboard (src/cabin/cabin-manufacturer.controller.ts,
+ * @Controller('cabin/manufacturer'), @Roles('CABIN_MANUFACTURER')).
+ *
+ * Catalog CRUD (materials/floors/door-styles), pricing profile (GET/PUT),
+ * incoming orders (list/get/status). Everything is scoped to the caller's
+ * own TraderProfile id, resolved from the JWT — so a manufacturer can only
+ * see/mutate their own catalog and only the orders assigned to them.
+ *
+ * Status machine (cabin-orders.service): PENDING -> CONFIRMED -> SHIPPED ->
+ * DELIVERED (terminal); any non-terminal -> CANCELLED. DELIVERED settles a
+ * COD order (paymentStatus PENDING -> PAID) and accrues commission.
+ *
+ * NOTE: schema has NO CabinOrder deposit fields / DepositStatus enum, so there
+ * is no deposit lifecycle to assert here — the payment lifecycle is the COD
+ * PENDING->PAID-on-delivery flow, covered below.
+ */
+describe('Cabin manufacturer (e2e)', () => {
+  let app: INestApplication;
+  let prisma: ReturnType<typeof getPrisma>;
+  let mfgA: SeededCabinManufacturer; // primary
+  let mfgB: SeededCabinManufacturer; // IDOR / cross-manufacturer
+  let mfgAActor: TestActor; // CABIN_MANUFACTURER whose profile IS mfgA
+  let mfgBActor: TestActor;
+  let customer: TestActor;
+  let admin: TestActor;
+
+  /**
+   * Create a real CabinOrder for `mfg` by submitting a design as `customer`.
+   * Returns the order row.
+   */
+  const makeOrderFor = async (mfg: SeededCabinManufacturer, actor: TestActor) => {
+    const design = await prisma.cabinDesign.create({
+      data: {
+        userId: actor.id,
+        manufacturerId: mfg.manufacturerId,
+        widthMm: 1500,
+        depthMm: 1000,
+        heightMm: 2000,
+        wallMaterialId: mfg.wallMaterialId,
+        ceilingMaterialId: mfg.ceilingMaterialId,
+        floorOptionId: mfg.floorOptionId,
+        doorStyleId: mfg.doorStyleId,
+        doorPlacements: [{ wall: 'FRONT', offsetMm: 300, widthMm: 900 }],
+        status: 'DRAFT',
+      },
+    });
+    const res = await request(app.getHttpServer())
+      .post(`${P}/cabin/designs/${design.id}/submit`)
+      .set(auth(actor))
+      .send({})
+      .expect(201);
+    return res.body;
+  };
+
+  beforeAll(async () => {
+    app = await createTestApp();
+    prisma = getPrisma(app);
+    await truncateAll(prisma);
+    customer = await createActor(app, 'CUSTOMER');
+    admin = await createActor(app, 'ADMIN');
+
+    // Two CABIN_MANUFACTURER actors; we attach a deterministic catalog to each
+    // actor's own TraderProfile so the JWT->manufacturerId resolution lines up.
+    mfgAActor = await createActor(app, 'CABIN_MANUFACTURER');
+    mfgBActor = await createActor(app, 'CABIN_MANUFACTURER');
+    mfgA = await attachCatalog(prisma, mfgAActor.traderProfileId!);
+    mfgB = await attachCatalog(prisma, mfgBActor.traderProfileId!);
+  });
+
+  afterAll(async () => {
+    await app.close();
+  });
+
+  const http = () => request(app.getHttpServer());
+
+  // ---------------- Auth matrix ----------------
+
+  describe('auth matrix', () => {
+    const routes: Array<[string, string]> = [
+      ['get', `${P}/cabin/manufacturer/materials`],
+      ['post', `${P}/cabin/manufacturer/materials`],
+      ['get', `${P}/cabin/manufacturer/floors`],
+      ['get', `${P}/cabin/manufacturer/door-styles`],
+      ['get', `${P}/cabin/manufacturer/pricing`],
+      ['put', `${P}/cabin/manufacturer/pricing`],
+      ['get', `${P}/cabin/manufacturer/orders`],
+      ['get', `${P}/cabin/manufacturer/orders/${NIL}`],
+      ['patch', `${P}/cabin/manufacturer/orders/${NIL}/status`],
+    ];
+
+    it.each(routes)('%s %s -> 401 without token', async (method, url) => {
+      await (http() as any)[method](url).expect(401);
+    });
+
+    it.each(routes)('%s %s -> 403 as CUSTOMER', async (method, url) => {
+      await (http() as any)[method](url).set(auth(customer)).expect(403);
+    });
+
+    it.each(routes)('%s %s -> 403 as ADMIN', async (method, url) => {
+      await (http() as any)[method](url).set(auth(admin)).expect(403);
+    });
+
+    it.each(routes)('%s %s -> 403 as plain TRADER (non-cabin role)', async (method, url) => {
+      const trader = await createActor(app, 'TRADER');
+      await (http() as any)[method](url).set(auth(trader)).expect(403);
+    });
+  });
+
+  // ---------------- Materials CRUD + cross-manufacturer scoping ----------------
+
+  describe('materials CRUD', () => {
+    it('lists only the caller’s own materials', async () => {
+      const res = await http()
+        .get(`${P}/cabin/manufacturer/materials`)
+        .set(auth(mfgAActor))
+        .expect(200);
+      const ids = res.body.map((m: any) => m.id);
+      expect(ids).toContain(mfgA.wallMaterialId);
+      expect(ids).not.toContain(mfgB.wallMaterialId); // cross-manufacturer isolation
+    });
+
+    it('400: invalid kind enum', async () => {
+      await http()
+        .post(`${P}/cabin/manufacturer/materials`)
+        .set(auth(mfgAActor))
+        .send({ kind: 'FLOOR', name: 'Nope' })
+        .expect(400);
+    });
+
+    it('create -> update -> delete round-trip (DB-verified, owner-scoped)', async () => {
+      const created = (
+        await http()
+          .post(`${P}/cabin/manufacturer/materials`)
+          .set(auth(mfgAActor))
+          .send({ kind: 'WALL', name: 'Walnut', priceModifier: 700, pricePerSqM: 250 })
+          .expect(201)
+      ).body;
+      expect(created.manufacturerId).toBe(mfgA.manufacturerId);
+
+      await http()
+        .patch(`${P}/cabin/manufacturer/materials/${created.id}`)
+        .set(auth(mfgAActor))
+        .send({ priceModifier: 800 })
+        .expect(200);
+      expect(
+        (await prisma.cabinMaterial.findUnique({ where: { id: created.id } }))!.priceModifier,
+      ).toBe(800);
+
+      await http()
+        .delete(`${P}/cabin/manufacturer/materials/${created.id}`)
+        .set(auth(mfgAActor))
+        .expect(200);
+      expect(await prisma.cabinMaterial.findUnique({ where: { id: created.id } })).toBeNull();
+    });
+
+    it('404 IDOR: manufacturer B cannot UPDATE manufacturer A’s material', async () => {
+      await http()
+        .patch(`${P}/cabin/manufacturer/materials/${mfgA.wallMaterialId}`)
+        .set(auth(mfgBActor))
+        .send({ priceModifier: 1 })
+        .expect(404);
+      // unchanged
+      expect(
+        (await prisma.cabinMaterial.findUnique({ where: { id: mfgA.wallMaterialId } }))!
+          .priceModifier,
+      ).toBe(1000);
+    });
+
+    it('404 IDOR: manufacturer B cannot DELETE manufacturer A’s material', async () => {
+      await http()
+        .delete(`${P}/cabin/manufacturer/materials/${mfgA.wallMaterialId}`)
+        .set(auth(mfgBActor))
+        .expect(404);
+      expect(
+        await prisma.cabinMaterial.findUnique({ where: { id: mfgA.wallMaterialId } }),
+      ).toBeTruthy();
+    });
+  });
+
+  // ---------------- Floors + door styles (scoping smoke + IDOR) ----------------
+
+  describe('floors & door styles', () => {
+    it('floors are owner-scoped; IDOR update 404s', async () => {
+      const listA = await http()
+        .get(`${P}/cabin/manufacturer/floors`)
+        .set(auth(mfgAActor))
+        .expect(200);
+      expect(listA.body.map((f: any) => f.id)).toContain(mfgA.floorOptionId);
+
+      await http()
+        .patch(`${P}/cabin/manufacturer/floors/${mfgA.floorOptionId}`)
+        .set(auth(mfgBActor))
+        .send({ priceModifier: 5 })
+        .expect(404);
+    });
+
+    it('door styles are owner-scoped; IDOR delete 404s', async () => {
+      const listA = await http()
+        .get(`${P}/cabin/manufacturer/door-styles`)
+        .set(auth(mfgAActor))
+        .expect(200);
+      expect(listA.body.map((d: any) => d.id)).toContain(mfgA.doorStyleId);
+
+      await http()
+        .delete(`${P}/cabin/manufacturer/door-styles/${mfgA.doorStyleId}`)
+        .set(auth(mfgBActor))
+        .expect(404);
+    });
+  });
+
+  // ---------------- Pricing profile + price-moves-on-change ----------------
+
+  describe('pricing profile', () => {
+    it('GET returns the caller’s own profile', async () => {
+      const res = await http()
+        .get(`${P}/cabin/manufacturer/pricing`)
+        .set(auth(mfgAActor))
+        .expect(200);
+      expect(res.body.manufacturerId).toBe(mfgA.manufacturerId);
+      expect(res.body.basePrice).toBe(10000);
+    });
+
+    it('PUT changes the profile AND moves a subsequent client quote', async () => {
+      // Use a fresh, isolated manufacturer so we don't disturb the shared mfgA
+      // catalog that other tests depend on.
+      const pmActor = await createActor(app, 'CABIN_MANUFACTURER');
+      const pm = await attachCatalog(prisma, pmActor.traderProfileId!);
+
+      // Baseline public quote == pinned total.
+      const before = await http()
+        .post(`${P}/cabin/manufacturers/${pm.manufacturerId}/quote`)
+        .send(quoteBodyFor(pm))
+        .expect(201);
+      expect(before.body.total).toBe(PINNED.total); // 21883.75
+
+      // Manufacturer raises basePrice 10000 -> 15000 via the dashboard.
+      await http()
+        .put(`${P}/cabin/manufacturer/pricing`)
+        .set(auth(pmActor))
+        .send({ basePrice: 15000 })
+        .expect(200);
+
+      // Re-price as the public client: manufacturerPrice = 21350 + 5000 = 26350,
+      // markup = round2(26350 * 0.025) = 658.75, total = 27008.75.
+      const after = await http()
+        .post(`${P}/cabin/manufacturers/${pm.manufacturerId}/quote`)
+        .send(quoteBodyFor(pm))
+        .expect(201);
+      expect(after.body.manufacturerPrice).toBe(26350);
+      expect(after.body.platformMarkup).toBe(658.75);
+      expect(after.body.total).toBe(27008.75);
+      expect(after.body.total).toBeGreaterThan(before.body.total);
+    });
+  });
+
+  // ---------------- Incoming orders: cross-manufacturer visibility ----------------
+
+  describe('incoming orders (cross-manufacturer isolation)', () => {
+    it('a manufacturer sees ONLY orders assigned to them', async () => {
+      const orderA = await makeOrderFor(mfgA, customer);
+      const orderB = await makeOrderFor(mfgB, customer);
+
+      const listA = await http()
+        .get(`${P}/cabin/manufacturer/orders`)
+        .set(auth(mfgAActor))
+        .expect(200);
+      const idsA = listA.body.map((o: any) => o.id);
+      expect(idsA).toContain(orderA.id);
+      expect(idsA).not.toContain(orderB.id); // B's order invisible to A
+    });
+
+    it('404 IDOR: manufacturer B cannot GET manufacturer A’s order', async () => {
+      const orderA = await makeOrderFor(mfgA, customer);
+      await http()
+        .get(`${P}/cabin/manufacturer/orders/${orderA.id}`)
+        .set(auth(mfgBActor))
+        .expect(404);
+      await http()
+        .get(`${P}/cabin/manufacturer/orders/${orderA.id}`)
+        .set(auth(mfgAActor))
+        .expect(200);
+    });
+
+    it('404 IDOR: manufacturer B cannot advance manufacturer A’s order status', async () => {
+      const orderA = await makeOrderFor(mfgA, customer);
+      await http()
+        .patch(`${P}/cabin/manufacturer/orders/${orderA.id}/status`)
+        .set(auth(mfgBActor))
+        .send({ status: 'CONFIRMED' })
+        .expect(404);
+      // unchanged
+      expect(
+        (await prisma.cabinOrder.findUnique({ where: { id: orderA.id } }))!.status,
+      ).toBe('PENDING');
+    });
+  });
+
+  // ---------------- Status transitions + COD payment lifecycle + commission ----------------
+
+  describe('status transitions', () => {
+    it('400: an invalid transition is rejected (PENDING -> DELIVERED)', async () => {
+      const order = await makeOrderFor(mfgA, customer);
+      await http()
+        .patch(`${P}/cabin/manufacturer/orders/${order.id}/status`)
+        .set(auth(mfgAActor))
+        .send({ status: 'DELIVERED' })
+        .expect(400);
+    });
+
+    it('400: invalid status enum value', async () => {
+      const order = await makeOrderFor(mfgA, customer);
+      await http()
+        .patch(`${P}/cabin/manufacturer/orders/${order.id}/status`)
+        .set(auth(mfgAActor))
+        .send({ status: 'BOGUS' })
+        .expect(400);
+    });
+
+    it('full happy path PENDING->CONFIRMED->SHIPPED->DELIVERED settles COD & accrues commission', async () => {
+      const order = await makeOrderFor(mfgA, customer);
+      const step = (status: string, reason?: string) =>
+        http()
+          .patch(`${P}/cabin/manufacturer/orders/${order.id}/status`)
+          .set(auth(mfgAActor))
+          .send({ status, ...(reason ? { cancellationReason: reason } : {}) })
+          .expect(200);
+
+      await step('CONFIRMED');
+      const shipped = (await step('SHIPPED')).body;
+      expect(shipped.shippedAt).toBeTruthy();
+
+      const delivered = (await step('DELIVERED')).body;
+      expect(delivered.deliveredAt).toBeTruthy();
+      // COD settled on delivery
+      expect(delivered.paymentStatus).toBe('PAID');
+
+      // Commission accrued: margin = total - manufacturerPrice = platformMarkup.
+      const dbOrder = await prisma.cabinOrder.findUnique({ where: { id: order.id } });
+      expect(dbOrder!.commissionAccrued).toBe(true);
+      expect(dbOrder!.commissionAmount).toBe(PINNED.platformMarkup);
+
+      const record = await prisma.commissionRecord.findFirst({
+        where: { cabinOrderId: order.id },
+      });
+      expect(record).toBeTruthy();
+      expect(record!.margin).toBe(PINNED.platformMarkup);
+      expect(record!.supplierPrice).toBe(PINNED.manufacturerPrice);
+      expect(record!.sellingPrice).toBe(PINNED.total);
+
+      // Trader (manufacturer) commission balance moved by the margin.
+      const ledger = await prisma.commissionLedgerEntry.findFirst({
+        where: { traderId: mfgA.manufacturerId, commissionRecordId: record!.id },
+      });
+      expect(ledger).toBeTruthy();
+      expect(ledger!.amount).toBe(PINNED.platformMarkup);
+    });
+
+    it('DELIVERED is terminal — no further transition', async () => {
+      const order = await makeOrderFor(mfgA, customer);
+      const step = (status: string) =>
+        http()
+          .patch(`${P}/cabin/manufacturer/orders/${order.id}/status`)
+          .set(auth(mfgAActor))
+          .send({ status });
+      await step('CONFIRMED').then((r) => expect(r.status).toBe(200));
+      await step('SHIPPED').then((r) => expect(r.status).toBe(200));
+      await step('DELIVERED').then((r) => expect(r.status).toBe(200));
+      await step('CANCELLED').then((r) => expect(r.status).toBe(400));
+    });
+
+    it('CANCELLED records the reason and is terminal', async () => {
+      const order = await makeOrderFor(mfgA, customer);
+      const res = await http()
+        .patch(`${P}/cabin/manufacturer/orders/${order.id}/status`)
+        .set(auth(mfgAActor))
+        .send({ status: 'CANCELLED', cancellationReason: 'Out of stock' })
+        .expect(200);
+      expect(res.body.status).toBe('CANCELLED');
+      expect(res.body.cancellationReason).toBe('Out of stock');
+      // terminal
+      await http()
+        .patch(`${P}/cabin/manufacturer/orders/${order.id}/status`)
+        .set(auth(mfgAActor))
+        .send({ status: 'CONFIRMED' })
+        .expect(400);
+    });
+
+    it('404: status on an unknown order', async () => {
+      await http()
+        .patch(`${P}/cabin/manufacturer/orders/${NIL}/status`)
+        .set(auth(mfgAActor))
+        .send({ status: 'CONFIRMED' })
+        .expect(404);
+    });
+  });
+});
+
+// ───────────────────────── local helpers ─────────────────────────
+
+/**
+ * Attach a deterministic cabin catalog (matching cabin.fixtures defaults) to an
+ * EXISTING TraderProfile id — used so the catalog lives on the same profile the
+ * CABIN_MANUFACTURER actor's JWT resolves to.
+ */
+async function attachCatalog(
+  prisma: ReturnType<typeof getPrisma>,
+  manufacturerId: string,
+): Promise<SeededCabinManufacturer> {
+  await prisma.cabinPricingProfile.create({
+    data: {
+      manufacturerId,
+      currency: 'EGP',
+      basePrice: 10000,
+      pricePerCubicMeter: 1000,
+      pricePerExtraDoor: 500,
+      minWidthMm: 800,
+      maxWidthMm: 2500,
+      minDepthMm: 800,
+      maxDepthMm: 3000,
+      minHeightMm: 1800,
+      maxHeightMm: 3000,
+      leadTimeDays: 14,
+      isActive: true,
+    },
+  });
+  const wall = await prisma.cabinMaterial.create({
+    data: { manufacturerId, kind: 'WALL', name: 'Oak Panel', priceModifier: 1000, pricePerSqM: 500, isActive: true },
+  });
+  const ceiling = await prisma.cabinMaterial.create({
+    data: { manufacturerId, kind: 'CEILING', name: 'LED Ceiling', priceModifier: 500, pricePerSqM: 300, isActive: true },
+  });
+  const inactive = await prisma.cabinMaterial.create({
+    data: { manufacturerId, kind: 'WALL', name: 'Discontinued', priceModifier: 9999, pricePerSqM: 9999, isActive: false },
+  });
+  const floor = await prisma.cabinFloorOption.create({
+    data: { manufacturerId, isMarble: true, name: 'Carrara', priceModifier: 0, pricePerSqM: 800, isActive: true },
+  });
+  const door = await prisma.cabinDoorStyle.create({
+    data: { manufacturerId, name: 'Center Opening', priceModifier: 200, isActive: true },
+  });
+  return {
+    manufacturerId,
+    userId: '',
+    wallMaterialId: wall.id,
+    ceilingMaterialId: ceiling.id,
+    floorOptionId: floor.id,
+    doorStyleId: door.id,
+    inactiveMaterialId: inactive.id,
+    pricingProfileId: '',
+  };
+}
+
+function quoteBodyFor(mfg: SeededCabinManufacturer) {
+  return {
+    widthMm: 1500,
+    depthMm: 1000,
+    heightMm: 2000,
+    wallMaterialId: mfg.wallMaterialId,
+    ceilingMaterialId: mfg.ceilingMaterialId,
+    floorOptionId: mfg.floorOptionId,
+    doorStyleId: mfg.doorStyleId,
+    doorPlacements: [{ wall: 'FRONT', offsetMm: 300, widthMm: 900 }],
+  };
+}

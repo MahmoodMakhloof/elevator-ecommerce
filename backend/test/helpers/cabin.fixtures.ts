@@ -1,0 +1,190 @@
+import { PrismaClient } from '@prisma/client';
+
+/**
+ * Design-Your-Cabin fixtures for e2e tests. Seeds a cabin manufacturer
+ * (TraderProfile isCabinManufacturer:true) with a deterministic pricing
+ * profile + one WALL material, one CEILING material, one floor option and
+ * one door style — enough to produce an exact, hand-computable quote.
+ *
+ * Does NOT run the full prisma/seed-cabin.ts — only the minimal rows a suite
+ * needs, inserted directly.
+ *
+ * ── Pinned quote (validQuoteBody against the default profile) ──
+ *   Dimensions 1500x1000x2000 mm  -> W=1.5 D=1.0 H=2.0
+ *     volume=3.0  floorArea=1.5  wallArea=2*(1.5+1.0)*2.0=10.0
+ *   base    = 10000 + 1000*3.0          = 13000
+ *   wall    = 1000  + 500*10.0          = 6000
+ *   ceiling = 500   + 300*1.5           = 950
+ *   floor   = 0     + 800*1.5           = 1200
+ *   doors   = 200*1 (style) + 500*0     = 200
+ *   manufacturerPrice                   = 21350
+ *   commissionRate (default 2.5%)       = 2.5
+ *   platformMarkup = round2(21350*0.025)= 533.75
+ *   total                               = 21883.75
+ */
+
+let counter = 0;
+const uniq = () => `${Date.now()}-${++counter}-${process.pid}`;
+
+export interface SeededCabinManufacturer {
+  manufacturerId: string; // TraderProfile.id
+  userId: string;
+  wallMaterialId: string;
+  ceilingMaterialId: string;
+  floorOptionId: string;
+  doorStyleId: string;
+  inactiveMaterialId: string; // an isActive:false WALL material (must be hidden)
+  pricingProfileId: string;
+}
+
+export const PINNED = {
+  manufacturerPrice: 21350,
+  commissionRate: 2.5,
+  platformMarkup: 533.75,
+  total: 21883.75,
+  breakdown: { base: 13000, wall: 6000, ceiling: 950, floor: 1200, doors: 200 },
+};
+
+/**
+ * Create a fully-stocked cabin manufacturer with a deterministic catalog.
+ * `overrides` apply to the TraderProfile (companyName, isActive, isCabinManufacturer,
+ * customCommissionRate, ...). `pricing` overrides the pricing profile.
+ */
+export async function seedCabinManufacturer(
+  prisma: PrismaClient,
+  overrides: Record<string, any> = {},
+  pricing: Record<string, any> = {},
+): Promise<SeededCabinManufacturer> {
+  const n = uniq();
+  const { companyName, ...profileRest } = overrides;
+
+  const user = await prisma.user.create({
+    data: {
+      email: `cabin-mfg-${n}@test.local`,
+      password: 'not-a-real-hash',
+      name: `Cabin Mfg ${n}`,
+      role: 'CABIN_MANUFACTURER',
+      isActive: true,
+    },
+  });
+
+  const profile = await prisma.traderProfile.create({
+    data: {
+      userId: user.id,
+      companyName: companyName ?? `Cabin Co ${n}`,
+      companySlug: `cabin-co-${n}`,
+      isVerified: true,
+      isActive: true,
+      isCabinManufacturer: true,
+      ...profileRest,
+    },
+  });
+  const manufacturerId = profile.id;
+
+  const profileRow = await prisma.cabinPricingProfile.create({
+    data: {
+      manufacturerId,
+      currency: 'EGP',
+      basePrice: 10000,
+      pricePerCubicMeter: 1000,
+      pricePerExtraDoor: 500,
+      minWidthMm: 800,
+      maxWidthMm: 2500,
+      minDepthMm: 800,
+      maxDepthMm: 3000,
+      minHeightMm: 1800,
+      maxHeightMm: 3000,
+      leadTimeDays: 14,
+      isActive: true,
+      ...pricing,
+    },
+  });
+
+  const wall = await prisma.cabinMaterial.create({
+    data: {
+      manufacturerId,
+      kind: 'WALL',
+      name: 'Oak Panel',
+      priceModifier: 1000,
+      pricePerSqM: 500,
+      isActive: true,
+      sortOrder: 1,
+    },
+  });
+
+  const ceiling = await prisma.cabinMaterial.create({
+    data: {
+      manufacturerId,
+      kind: 'CEILING',
+      name: 'LED Ceiling',
+      priceModifier: 500,
+      pricePerSqM: 300,
+      isActive: true,
+      sortOrder: 1,
+    },
+  });
+
+  const inactiveWall = await prisma.cabinMaterial.create({
+    data: {
+      manufacturerId,
+      kind: 'WALL',
+      name: 'Discontinued Panel',
+      priceModifier: 9999,
+      pricePerSqM: 9999,
+      isActive: false,
+      sortOrder: 2,
+    },
+  });
+
+  const floor = await prisma.cabinFloorOption.create({
+    data: {
+      manufacturerId,
+      isMarble: true,
+      name: 'Carrara Marble',
+      priceModifier: 0,
+      pricePerSqM: 800,
+      isActive: true,
+      sortOrder: 1,
+    },
+  });
+
+  const door = await prisma.cabinDoorStyle.create({
+    data: {
+      manufacturerId,
+      name: 'Center Opening',
+      priceModifier: 200,
+      isActive: true,
+      sortOrder: 1,
+    },
+  });
+
+  return {
+    manufacturerId,
+    userId: user.id,
+    wallMaterialId: wall.id,
+    ceilingMaterialId: ceiling.id,
+    floorOptionId: floor.id,
+    doorStyleId: door.id,
+    inactiveMaterialId: inactiveWall.id,
+    pricingProfileId: profileRow.id,
+  };
+}
+
+/** A valid quote/design body that resolves to the PINNED numbers above. */
+export function validQuoteBody(mfg: SeededCabinManufacturer) {
+  return {
+    widthMm: 1500,
+    depthMm: 1000,
+    heightMm: 2000,
+    wallMaterialId: mfg.wallMaterialId,
+    ceilingMaterialId: mfg.ceilingMaterialId,
+    floorOptionId: mfg.floorOptionId,
+    doorStyleId: mfg.doorStyleId,
+    doorPlacements: [{ wall: 'FRONT', offsetMm: 300, widthMm: 900 }],
+  };
+}
+
+/** validQuoteBody plus a manufacturerId field (for POST /cabin/designs). */
+export function validDesignBody(mfg: SeededCabinManufacturer) {
+  return { manufacturerId: mfg.manufacturerId, ...validQuoteBody(mfg) };
+}
