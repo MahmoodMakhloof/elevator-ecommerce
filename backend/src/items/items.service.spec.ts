@@ -1,0 +1,126 @@
+import { ForbiddenException, NotFoundException } from '@nestjs/common';
+import { ItemsService } from './items.service';
+import { createMockPrisma } from '../../test/helpers/prisma.mock';
+
+const ADMIN = { id: 'admin-1', role: 'ADMIN' };
+const TRADER = { id: 'trader-1', role: 'TRADER' };
+
+describe('ItemsService', () => {
+  let prisma: ReturnType<typeof createMockPrisma>;
+  let activityLogs: { create: jest.Mock };
+  let service: ItemsService;
+
+  beforeEach(() => {
+    prisma = createMockPrisma(['user', 'category', 'item', 'supplierListing']);
+    activityLogs = { create: jest.fn().mockResolvedValue(undefined) };
+    service = new ItemsService(prisma as any, activityLogs as any);
+  });
+
+  describe('create', () => {
+    it('forbids non-admin users even if they pass the guard', async () => {
+      prisma.user.findUnique.mockResolvedValue(TRADER);
+      await expect(
+        service.create('trader-1', { name: 'X', categoryId: 'c1' } as any),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+      expect(prisma.item.create).not.toHaveBeenCalled();
+    });
+
+    it('404s when the category does not exist', async () => {
+      prisma.user.findUnique.mockResolvedValue(ADMIN);
+      prisma.category.findUnique.mockResolvedValue(null);
+      await expect(
+        service.create('admin-1', { name: 'X', categoryId: 'missing' } as any),
+      ).rejects.toBeInstanceOf(NotFoundException);
+      expect(prisma.item.create).not.toHaveBeenCalled();
+    });
+
+    it('creates with minStock default 10 and logs ITEM_CREATED', async () => {
+      prisma.user.findUnique.mockResolvedValue(ADMIN);
+      prisma.category.findUnique.mockResolvedValue({ id: 'c1' });
+      prisma.item.create.mockResolvedValue({ id: 'i1', name: 'X' });
+
+      await service.create('admin-1', { name: 'X', categoryId: 'c1' } as any);
+
+      expect(prisma.item.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ minStock: 10, categoryId: 'c1' }),
+        }),
+      );
+      expect(activityLogs.create).toHaveBeenCalledWith(
+        expect.objectContaining({ type: 'ITEM_CREATED', entityId: 'i1', userId: 'admin-1' }),
+      );
+    });
+  });
+
+  describe('update', () => {
+    it('forbids non-admins', async () => {
+      prisma.user.findUnique.mockResolvedValue(TRADER);
+      await expect(service.update('trader-1', 'i1', { name: 'Y' } as any)).rejects.toBeInstanceOf(
+        ForbiddenException,
+      );
+      expect(prisma.item.update).not.toHaveBeenCalled();
+    });
+
+    it('404s when a new categoryId does not exist', async () => {
+      prisma.user.findUnique.mockResolvedValue(ADMIN);
+      prisma.item.findUnique.mockResolvedValue({ id: 'i1' });
+      prisma.category.findUnique.mockResolvedValue(null);
+      await expect(
+        service.update('admin-1', 'i1', { categoryId: 'missing' } as any),
+      ).rejects.toBeInstanceOf(NotFoundException);
+      expect(prisma.item.update).not.toHaveBeenCalled();
+    });
+
+    it('only includes provided fields in the update payload', async () => {
+      prisma.user.findUnique.mockResolvedValue(ADMIN);
+      prisma.item.findUnique.mockResolvedValue({ id: 'i1' });
+      prisma.item.update.mockResolvedValue({ id: 'i1', name: 'New' });
+
+      await service.update('admin-1', 'i1', { name: 'New', minStock: 5 } as any);
+
+      const arg = prisma.item.update.mock.calls[0][0];
+      expect(arg.where).toEqual({ id: 'i1' });
+      expect(arg.data).toEqual({ name: 'New', minStock: 5 });
+    });
+  });
+
+  describe('remove', () => {
+    it('forbids non-admins', async () => {
+      prisma.user.findUnique.mockResolvedValue(TRADER);
+      await expect(service.remove('trader-1', 'i1')).rejects.toBeInstanceOf(ForbiddenException);
+      expect(prisma.item.delete).not.toHaveBeenCalled();
+    });
+
+    it('refuses to delete when supplier listings exist', async () => {
+      prisma.user.findUnique.mockResolvedValue(ADMIN);
+      prisma.item.findUnique.mockResolvedValue({ id: 'i1', name: 'X' });
+      prisma.supplierListing.count.mockResolvedValue(2);
+
+      await expect(service.remove('admin-1', 'i1')).rejects.toBeInstanceOf(ForbiddenException);
+      expect(prisma.supplierListing.count).toHaveBeenCalledWith({ where: { itemId: 'i1' } });
+      expect(prisma.item.delete).not.toHaveBeenCalled();
+    });
+
+    it('deletes when no listings exist and logs ITEM_DELETED', async () => {
+      prisma.user.findUnique.mockResolvedValue(ADMIN);
+      prisma.item.findUnique.mockResolvedValue({ id: 'i1', name: 'X' });
+      prisma.supplierListing.count.mockResolvedValue(0);
+      prisma.item.delete.mockResolvedValue({ id: 'i1' });
+
+      const res = await service.remove('admin-1', 'i1');
+
+      expect(prisma.item.delete).toHaveBeenCalledWith({ where: { id: 'i1' } });
+      expect(activityLogs.create).toHaveBeenCalledWith(
+        expect.objectContaining({ type: 'ITEM_DELETED', entityId: 'i1' }),
+      );
+      expect(res.message).toMatch(/deleted/i);
+    });
+  });
+
+  describe('findOne', () => {
+    it('404s when missing', async () => {
+      prisma.item.findUnique.mockResolvedValue(null);
+      await expect(service.findOne('missing')).rejects.toBeInstanceOf(NotFoundException);
+    });
+  });
+});

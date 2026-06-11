@@ -1,0 +1,241 @@
+import { INestApplication } from '@nestjs/common';
+import * as request from 'supertest';
+import { createTestApp, getPrisma } from '../helpers/app.factory';
+import { truncateAll } from '../helpers/db.helper';
+import { createCategory, createItem, createListing, createTrader } from '../helpers/fixtures';
+
+const P = '/api/v1';
+const NIL = '00000000-0000-0000-0000-000000000000';
+
+/**
+ * Public catalog endpoints. Pricing is cross-checked against the
+ * pricing-engine algorithm (src/pricing-engine/pricing-engine.service.ts):
+ *   bestSupplier = weighted(price .5, stock .3, leadTime .2) over in-stock ACTIVE listings
+ *   commission   = min(bestPrice * commission_rate, commission_max_cap_egp)
+ *   finalPrice   = round(max(bestPrice + commission,
+ *                            bestPrice * (1 + minimum_margin_rate),
+ *                            maxInStockPrice * (1 + minimum_margin_rate)))
+ */
+describe('Client Items (e2e, public)', () => {
+  let app: INestApplication;
+
+  let catXId: string;
+  let catYId: string;
+  let itemAId: string; // 2 in-stock listings (1000/10/5d, 1200/5/2d) + 1 zero-stock
+  let itemBId: string; // single ACTIVE listing with stock 0 -> fallback avg price
+  let itemCId: string; // no listings at all
+  let itemEId: string; // 1 ACTIVE (stock 4) + 1 INACTIVE (stock 50) listing
+  let itemDId: string; // sole listing belongs to a deactivated, unverified trader
+
+  beforeAll(async () => {
+    app = await createTestApp();
+    const prisma = getPrisma(app);
+    await truncateAll(prisma);
+
+    // Deterministic commission config for the price cross-check.
+    await prisma.systemSetting.createMany({
+      data: [
+        { key: 'commission_rate', value: '0.05', category: 'pricing' },
+        { key: 'commission_max_cap_egp', value: '1000', category: 'pricing' },
+        { key: 'minimum_margin_rate', value: '0.01', category: 'pricing' },
+      ],
+    });
+
+    const catX = await createCategory(prisma);
+    catXId = catX.id;
+    const catY = await createCategory(prisma);
+    catYId = catY.id;
+    const catZ = await createCategory(prisma);
+
+    const t1 = await createTrader(prisma);
+    const t2 = await createTrader(prisma);
+    const t3 = await createTrader(prisma);
+    const deadTrader = await createTrader(prisma, { isActive: false, isVerified: false });
+
+    const itemA = await createItem(prisma, {
+      categoryId: catXId,
+      name: 'Traction Machine X',
+      brand: 'Montra',
+    });
+    itemAId = itemA.id;
+    await createListing(prisma, {
+      itemId: itemAId, supplierId: t1.id, supplierPrice: 1000, stock: 10, leadTimeDays: 5,
+    });
+    await createListing(prisma, {
+      itemId: itemAId, supplierId: t2.id, supplierPrice: 1200, stock: 5, leadTimeDays: 2,
+    });
+    // Zero-stock listing: ignored for price/stock but counts toward popularity.
+    await createListing(prisma, {
+      itemId: itemAId, supplierId: t3.id, supplierPrice: 1100, stock: 0, leadTimeDays: 1,
+    });
+
+    const itemB = await createItem(prisma, { categoryId: catYId, name: 'Out Of Stock Buffer' });
+    itemBId = itemB.id;
+    await createListing(prisma, {
+      itemId: itemBId, supplierId: t1.id, supplierPrice: 500, stock: 0, leadTimeDays: 3,
+    });
+
+    const itemC = await createItem(prisma, { categoryId: catYId, name: 'Unlisted Item' });
+    itemCId = itemC.id;
+
+    const itemE = await createItem(prisma, { categoryId: catYId, name: 'Mixed Status Item' });
+    itemEId = itemE.id;
+    await createListing(prisma, {
+      itemId: itemEId, supplierId: t1.id, supplierPrice: 200, stock: 4, leadTimeDays: 1,
+    });
+    await createListing(prisma, {
+      itemId: itemEId, supplierId: t2.id, supplierPrice: 150, stock: 50, leadTimeDays: 1,
+      status: 'INACTIVE',
+    });
+
+    const itemD = await createItem(prisma, { categoryId: catZ.id, name: 'Dead Trader Item' });
+    itemDId = itemD.id;
+    await createListing(prisma, {
+      itemId: itemDId, supplierId: deadTrader.id, supplierPrice: 800, stock: 5, leadTimeDays: 2,
+    });
+  });
+
+  afterAll(async () => {
+    await app.close();
+  });
+
+  const http = () => request(app.getHttpServer());
+
+  // ---------------- GET /client/items/:id ----------------
+
+  describe('GET /client/items/:id', () => {
+    it('200: returns the exact engine-computed price and aggregated stock', async () => {
+      const res = await http().get(`${P}/client/items/${itemAId}`).expect(200);
+
+      // best supplier = 1000 (weighted score wins); commission = min(1000*0.05, 1000) = 50
+      // initial = 1050; minMargin = 1010; maxInStock = 1200 -> floor = 1212
+      // finalPrice = round(max(1050, 1010, 1212)) = 1212
+      expect(res.body.finalPrice).toBe(1212);
+      expect(res.body.stockAvailability).toEqual({
+        totalStock: 15, // 10 + 5; zero-stock listing excluded
+        lowestLeadTime: 2,
+        isAvailable: true,
+      });
+      expect(res.body.category.id).toBe(catXId);
+      expect(res.body.brand).toBe('Montra');
+    });
+
+    it('200: never exposes supplier internals', async () => {
+      const res = await http().get(`${P}/client/items/${itemAId}`).expect(200);
+      expect(res.body).not.toHaveProperty('supplierListings');
+      expect(res.body).not.toHaveProperty('selectedSupplierId');
+      expect(res.body).not.toHaveProperty('internalSupplierPrice');
+      expect(res.body).not.toHaveProperty('adminMargin');
+      expect(res.body).not.toHaveProperty('commission');
+      expect(JSON.stringify(res.body)).not.toContain('supplierPrice');
+    });
+
+    it('200: all-listings-out-of-stock falls back to avg supplier price, unavailable', async () => {
+      const res = await http().get(`${P}/client/items/${itemBId}`).expect(200);
+      expect(res.body.finalPrice).toBe(500); // avg of supplier prices, no commission
+      expect(res.body.stockAvailability).toEqual({
+        totalStock: 0,
+        lowestLeadTime: 999,
+        isAvailable: false,
+      });
+    });
+
+    it('200: INACTIVE listings are excluded from price and stock', async () => {
+      const res = await http().get(`${P}/client/items/${itemEId}`).expect(200);
+      // Only the ACTIVE listing (200 EGP, stock 4) participates:
+      // commission = 10 -> initial 210; floors 202 -> finalPrice 210
+      expect(res.body.finalPrice).toBe(210);
+      expect(res.body.stockAvailability.totalStock).toBe(4);
+    });
+
+    it('400: item with no listings at all has no computable price', async () => {
+      // Actual contract: pricing engine throws BadRequest and findOne does not
+      // soften it (unlike the list endpoint, which falls back to price 0).
+      await http().get(`${P}/client/items/${itemCId}`).expect(400);
+    });
+
+    it('404: nonexistent item id', async () => {
+      await http().get(`${P}/client/items/${NIL}`).expect(404);
+    });
+
+    // BUG: src/pricing-engine/pricing-engine.service.ts:251-255 (getItemPrice) filters
+    // listings only by `status: "ACTIVE"` and never checks the owning trader's
+    // TraderProfile.isActive / isVerified. src/client-items/client-items.service.ts
+    // surfaces those listings to the public catalog, so a deactivated or
+    // unverified supplier still drives the public price and stock (same class
+    // of leak previously found in the traders module). Correct behavior:
+    // listings of inactive/unverified traders must not be publicly purchasable.
+    it.skip('listings of deactivated/unverified traders are hidden from the public catalog', async () => {
+      const res = await http().get(`${P}/client/items/${itemDId}`).expect(200);
+      expect(res.body.stockAvailability.totalStock).toBe(0);
+      expect(res.body.stockAvailability.isAvailable).toBe(false);
+    });
+  });
+
+  // ---------------- GET /client/items ----------------
+
+  describe('GET /client/items', () => {
+    it('200: returns paginated shape with computed prices per item', async () => {
+      const res = await http().get(`${P}/client/items`).expect(200);
+      expect(res.body).toEqual(
+        expect.objectContaining({ total: expect.any(Number), page: 1, limit: 20 }),
+      );
+      const a = res.body.items.find((i: any) => i.id === itemAId);
+      expect(a.finalPrice).toBe(1212);
+      // Items where pricing fails (no listings) degrade to price 0, not an error.
+      const c = res.body.items.find((i: any) => i.id === itemCId);
+      expect(c.finalPrice).toBe(0);
+      expect(c.stockAvailability.isAvailable).toBe(false);
+    });
+
+    it('200: categoryId filter returns exactly the items of that category', async () => {
+      const res = await http().get(`${P}/client/items`).query({ categoryId: catXId }).expect(200);
+      expect(res.body.items.map((i: any) => i.id)).toEqual([itemAId]);
+      expect(res.body.total).toBe(1);
+    });
+
+    it('200: pagination splits a category into disjoint pages covering all items', async () => {
+      const page1 = await http()
+        .get(`${P}/client/items`)
+        .query({ categoryId: catYId, limit: 2, page: 1 })
+        .expect(200);
+      const page2 = await http()
+        .get(`${P}/client/items`)
+        .query({ categoryId: catYId, limit: 2, page: 2 })
+        .expect(200);
+
+      expect(page1.body.total).toBe(3);
+      expect(page2.body.total).toBe(3);
+      expect(page1.body.items).toHaveLength(2);
+      expect(page2.body.items).toHaveLength(1);
+      const all = [...page1.body.items, ...page2.body.items].map((i: any) => i.id);
+      expect(new Set(all).size).toBe(3);
+      expect(all.sort()).toEqual([itemBId, itemCId, itemEId].sort());
+    });
+
+    it('200: featured=true orders by listing count (most-listed item first)', async () => {
+      const res = await http().get(`${P}/client/items`).query({ featured: 'true' }).expect(200);
+      expect(res.body.items[0].id).toBe(itemAId); // 3 listings, the maximum
+    });
+
+    it('200: list responses never expose supplier internals', async () => {
+      const res = await http().get(`${P}/client/items`).expect(200);
+      expect(JSON.stringify(res.body)).not.toContain('supplierPrice');
+      expect(JSON.stringify(res.body)).not.toContain('selectedSupplierId');
+    });
+
+    // BUG: src/client-items/client-items.service.ts:50-54 — the search filter uses
+    // `{ contains: ..., mode: 'insensitive' }`. Prisma's `mode` argument is not
+    // supported on MySQL (this project's provider), so EVERY search request throws
+    // PrismaClientValidationError ("Unknown argument `mode`"), surfaced as 400
+    // "Invalid data provided." Public catalog search is completely broken.
+    // Correct behavior: 200 with the matching subset.
+    it.skip('200: search returns only items matching name/description', async () => {
+      const res = await http().get(`${P}/client/items`).query({ search: 'Traction' }).expect(200);
+      const ids = res.body.items.map((i: any) => i.id);
+      expect(ids).toContain(itemAId);
+      expect(ids).not.toContain(itemBId);
+      expect(ids).not.toContain(itemCId);
+    });
+  });
+});

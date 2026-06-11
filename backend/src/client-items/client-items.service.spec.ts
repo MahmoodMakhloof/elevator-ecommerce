@@ -1,0 +1,131 @@
+import { NotFoundException } from '@nestjs/common';
+import { ClientItemsService } from './client-items.service';
+import { createMockPrisma } from '../../test/helpers/prisma.mock';
+
+const dbItem = (id: string) => ({
+  id,
+  name: `Item ${id}`,
+  nameAr: null,
+  description: null,
+  descriptionAr: null,
+  brand: 'Montra',
+  specifications: null,
+  images: ['a.jpg'],
+  category: { id: 'c1', name: 'Cat', nameAr: null },
+});
+
+describe('ClientItemsService', () => {
+  let prisma: ReturnType<typeof createMockPrisma>;
+  let pricingEngine: { getItemPrice: jest.Mock };
+  let service: ClientItemsService;
+
+  beforeEach(() => {
+    prisma = createMockPrisma(['item']);
+    pricingEngine = { getItemPrice: jest.fn() };
+    service = new ClientItemsService(prisma as any, pricingEngine as any);
+  });
+
+  describe('findAll', () => {
+    it('applies categoryId filter and page/limit skip-take math', async () => {
+      prisma.item.findMany.mockResolvedValue([]);
+      prisma.item.count.mockResolvedValue(0);
+
+      const res = await service.findAll({ categoryId: 'c1', page: 3, limit: 5 });
+
+      expect(prisma.item.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { categoryId: 'c1' },
+          skip: 10, // (3 - 1) * 5
+          take: 5,
+        }),
+      );
+      expect(prisma.item.count).toHaveBeenCalledWith({ where: { categoryId: 'c1' } });
+      expect(res).toEqual({ items: [], total: 0, page: 3, limit: 5 });
+    });
+
+    it('featured=true orders by supplier-listing count descending', async () => {
+      prisma.item.findMany.mockResolvedValue([]);
+      prisma.item.count.mockResolvedValue(0);
+
+      await service.findAll({ page: 1, limit: 20, featured: true });
+
+      expect(prisma.item.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          orderBy: [{ supplierListings: { _count: 'desc' } }, { createdAt: 'desc' }],
+        }),
+      );
+    });
+
+    it('maps engine pricing into the client DTO without supplier internals', async () => {
+      prisma.item.findMany.mockResolvedValue([dbItem('i1')]);
+      prisma.item.count.mockResolvedValue(1);
+      pricingEngine.getItemPrice.mockResolvedValue({
+        finalPrice: 1212,
+        stockAvailability: { totalStock: 15, lowestLeadTime: 2 },
+        selectedSupplierId: 'SECRET',
+        internalSupplierPrice: 1000,
+      });
+
+      const res = await service.findAll({ page: 1, limit: 20 });
+
+      expect(res.items[0]).toEqual(
+        expect.objectContaining({
+          id: 'i1',
+          finalPrice: 1212,
+          stockAvailability: { totalStock: 15, lowestLeadTime: 2, isAvailable: true },
+        }),
+      );
+      expect(JSON.stringify(res.items[0])).not.toContain('SECRET');
+      expect(JSON.stringify(res.items[0])).not.toContain('internalSupplierPrice');
+    });
+
+    it('degrades items whose pricing throws to price 0 / unavailable instead of failing the list', async () => {
+      prisma.item.findMany.mockResolvedValue([dbItem('i1'), dbItem('i2')]);
+      prisma.item.count.mockResolvedValue(2);
+      pricingEngine.getItemPrice
+        .mockResolvedValueOnce({
+          finalPrice: 100,
+          stockAvailability: { totalStock: 1, lowestLeadTime: 1 },
+        })
+        .mockRejectedValueOnce(new Error('no listings'));
+
+      const res = await service.findAll({ page: 1, limit: 20 });
+
+      const broken = res.items.find((i) => i.id === 'i2')!;
+      expect(broken.finalPrice).toBe(0);
+      expect(broken.stockAvailability).toEqual({
+        totalStock: 0,
+        lowestLeadTime: 999,
+        isAvailable: false,
+      });
+    });
+  });
+
+  describe('findOne', () => {
+    it('404s when the item does not exist and never prices it', async () => {
+      prisma.item.findUnique.mockResolvedValue(null);
+      await expect(service.findOne('missing')).rejects.toBeInstanceOf(NotFoundException);
+      expect(pricingEngine.getItemPrice).not.toHaveBeenCalled();
+    });
+
+    it('propagates the engine failure (no soft fallback, unlike findAll)', async () => {
+      prisma.item.findUnique.mockResolvedValue(dbItem('i1'));
+      pricingEngine.getItemPrice.mockRejectedValue(new Error('No active supplier listings'));
+      await expect(service.findOne('i1')).rejects.toThrow('No active supplier listings');
+    });
+
+    it('returns the DTO with isAvailable derived from totalStock', async () => {
+      prisma.item.findUnique.mockResolvedValue(dbItem('i1'));
+      pricingEngine.getItemPrice.mockResolvedValue({
+        finalPrice: 500,
+        stockAvailability: { totalStock: 0, lowestLeadTime: 999 },
+      });
+
+      const res = await service.findOne('i1', 'client-9');
+
+      expect(pricingEngine.getItemPrice).toHaveBeenCalledWith('i1', 'client-9');
+      expect(res.stockAvailability.isAvailable).toBe(false);
+      expect(res.category).toEqual({ id: 'c1', name: 'Cat', nameAr: null });
+    });
+  });
+});

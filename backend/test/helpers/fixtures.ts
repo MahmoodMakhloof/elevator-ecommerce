@@ -129,6 +129,23 @@ export async function createListing(
 }
 
 /**
+ * Creates a SubOrder for an order. Requires `orderId` in overrides;
+ * pass `traderId` to assign a trader (e.g. for review flows).
+ */
+export async function createSubOrder(
+  prisma: PrismaClient,
+  overrides: Record<string, any> & { orderId: string },
+) {
+  return prisma.subOrder.create({
+    data: {
+      total: 1000,
+      status: 'PENDING',
+      ...overrides,
+    },
+  });
+}
+
+/**
  * Creates an Order. Requires `userId` in overrides.
  */
 export async function createOrder(
