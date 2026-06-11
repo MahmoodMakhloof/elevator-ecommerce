@@ -73,8 +73,11 @@ export class SubOrdersController {
   @Roles("ADMIN", "TRADER", "CUSTOMER")
   @ApiOperation({ summary: "Get all SubOrders for an order" })
   @ApiResponse({ status: 200, description: "SubOrders retrieved successfully" })
-  async getSubOrdersByOrder(@Param("orderId", ParseUUIDPipe) orderId: string) {
-    return this.subOrdersService.getSubOrdersByOrder(orderId);
+  async getSubOrdersByOrder(
+    @Param("orderId", ParseUUIDPipe) orderId: string,
+    @CurrentUser() user: any
+  ) {
+    return this.subOrdersService.getSubOrdersByOrder(orderId, user.id, user.role);
   }
 
   @Get(":id")

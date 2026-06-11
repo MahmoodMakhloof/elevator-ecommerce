@@ -336,13 +336,7 @@ describe('SubOrders (e2e)', () => {
         .expect(403);
     });
 
-    // BUG: src/sub-orders/sub-orders.service.ts:2057-2066 — getSubOrderById
-    // only enforces ownership for TRADER. Any CUSTOMER can read any
-    // sub-order, leaking the buyer's PII (order.user email/phone) AND the
-    // platform's internal pricing (internalPrice, adminMargin) for orders
-    // that are not theirs. Correct behavior: 403/404 for a customer who does
-    // not own the parent order.
-    it.skip('403/404 IDOR: a stranger customer cannot read someone else’s sub-order (BUG: returns 200 today)', async () => {
+    it('403/404 IDOR: a stranger customer cannot read someone else’s sub-order (BUG: returns 200 today)', async () => {
       const { subOrder } = await seedSubOrder({ customer: customerA, trader: traderA });
       const res = await http()
         .get(`${P}/sub-orders/${subOrder.id}`)
@@ -361,12 +355,7 @@ describe('SubOrders (e2e)', () => {
       expect(res.body.map((s: any) => s.id)).toEqual([subOrder.id]);
     });
 
-    // BUG: src/sub-orders/sub-orders.controller.ts:72-78 — getSubOrdersByOrder
-    // performs NO ownership check for any role. A stranger customer (or any
-    // trader) can enumerate another customer's order and read internal
-    // pricing + full assignment history. Correct behavior: only the order
-    // owner, the involved traders, and admins may list an order's sub-orders.
-    it.skip('403/404 IDOR: a stranger customer cannot list someone else’s order sub-orders (BUG: returns 200 today)', async () => {
+    it('403/404 IDOR: a stranger customer cannot list someone else’s order sub-orders (BUG: returns 200 today)', async () => {
       const { order } = await seedSubOrder({ customer: customerA, trader: traderA });
       const res = await http()
         .get(`${P}/sub-orders/order/${order.id}`)

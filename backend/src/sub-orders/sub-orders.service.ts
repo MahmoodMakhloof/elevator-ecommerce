@@ -2054,13 +2054,19 @@ export class SubOrdersService {
       throw new NotFoundException("SubOrder not found");
     }
 
-    // Permission check for traders
+    // Ownership checks. ADMIN sees everything.
     if (userRole === "TRADER" && userId) {
+      // A trader may only read a sub-order assigned to them.
       const trader = await this.prisma.traderProfile.findUnique({
         where: { userId },
       });
 
       if (trader && subOrder.traderId !== trader.id) {
+        throw new ForbiddenException("You do not have access to this SubOrder");
+      }
+    } else if (userRole === "CUSTOMER" && userId) {
+      // A customer may only read a sub-order that belongs to their own order.
+      if (subOrder.order.userId !== userId) {
         throw new ForbiddenException("You do not have access to this SubOrder");
       }
     }
@@ -2071,7 +2077,68 @@ export class SubOrdersService {
   /**
    * Get all SubOrders for an order
    */
-  async getSubOrdersByOrder(orderId: string): Promise<any[]> {
+  async getSubOrdersByOrder(orderId: string, userId?: string, userRole?: string): Promise<any[]> {
+    // Ownership checks. ADMIN sees everything.
+    if (userRole === "CUSTOMER" && userId) {
+      // A customer may only list sub-orders of their own order.
+      const order = await this.prisma.order.findUnique({
+        where: { id: orderId },
+        select: { userId: true },
+      });
+      if (!order) {
+        throw new NotFoundException("Order not found");
+      }
+      if (order.userId !== userId) {
+        throw new ForbiddenException("You do not have access to this order");
+      }
+    } else if (userRole === "TRADER" && userId) {
+      // A trader may only list the sub-orders of this order that are assigned to them.
+      const trader = await this.prisma.traderProfile.findUnique({
+        where: { userId },
+      });
+      if (!trader) {
+        throw new ForbiddenException("You do not have access to this order");
+      }
+      return this.prisma.subOrder.findMany({
+        where: { orderId, traderId: trader.id },
+        include: {
+          trader: {
+            include: {
+              user: {
+                select: { id: true, name: true, email: true },
+              },
+            },
+          },
+          subOrderItems: {
+            include: {
+              orderItem: {
+                include: {
+                  item: {
+                    include: {
+                      category: true,
+                    },
+                  },
+                },
+              },
+            },
+          },
+          assignmentHistory: {
+            include: {
+              trader: {
+                include: {
+                  user: {
+                    select: { id: true, name: true, email: true },
+                  },
+                },
+              },
+            },
+            orderBy: { assignedAt: "desc" },
+          },
+        },
+        orderBy: { createdAt: "asc" },
+      });
+    }
+
     return this.prisma.subOrder.findMany({
       where: { orderId },
       include: {
