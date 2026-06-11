@@ -4,6 +4,8 @@ import { useMemo, useState } from "react";
 import { Plus, Trash2, DoorOpen, Ruler, Layers } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { InfoTip } from "@/components/ui/info-tip";
+import { StepHint } from "@/components/ui/step-hint";
 import { useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { useCabinDesignStore } from "@/lib/store/cabinDesign.store";
@@ -20,7 +22,7 @@ const WALL_LABELS: Record<string, [string, string]> = {
 };
 
 export function CabinConfigurator({ onContinue }: { onContinue: () => void }) {
-  const { locale } = useI18n();
+  const { t, locale } = useI18n();
   const L = (ar: string, en: string) => (locale === "ar" ? ar : en);
 
   const catalog = useCabinDesignStore((s) => s.catalog);
@@ -174,6 +176,7 @@ export function CabinConfigurator({ onContinue }: { onContinue: () => void }) {
           <CardContent className="space-y-3 p-4">
             <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
               <Ruler className="size-4 text-primary" /> {L("الأبعاد (مم)", "Dimensions (mm)")}
+              <InfoTip text={t.guidance.cabin.dimensionsTip} />
             </div>
             <div className="flex gap-3">
               <DimField
@@ -272,6 +275,7 @@ export function CabinConfigurator({ onContinue }: { onContinue: () => void }) {
             <div className="mb-3 flex items-center gap-2 text-sm font-semibold text-foreground">
               <Layers className="size-4 text-primary" /> {L("الخامات", "Materials")}
             </div>
+            <StepHint className="mb-3">{t.guidance.cabin.materialsTip}</StepHint>
             <MaterialPalette />
           </CardContent>
         </Card>

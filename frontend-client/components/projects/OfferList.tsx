@@ -7,6 +7,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { SectionHeader } from "@/components/ui/section-header";
+import { StepHint } from "@/components/ui/step-hint";
 import {
   ChevronDown,
   ChevronUp,
@@ -303,6 +304,8 @@ export function OfferList({
           </Button>
         )}
       </div>
+
+      <StepHint>{t.guidance.bom.offersTip}</StepHint>
 
       {offers.length === 0 ? (
         <Card>

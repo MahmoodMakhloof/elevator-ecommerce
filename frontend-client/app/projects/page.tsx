@@ -15,6 +15,7 @@ import { Stat } from "@/components/ui/stat";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
 import { PageHeader } from "@/components/ui/page-header";
+import { GuidancePanel } from "@/components/ui/guidance-panel";
 import Link from "next/link";
 import {
   FileText,
@@ -103,6 +104,20 @@ export default function ProjectsPage() {
                 </Link>
               </Button>
             }
+          />
+
+          {/* Guidance */}
+          <GuidancePanel
+            storageKey="projects"
+            title={t.guidance.projects.title}
+            steps={[
+              t.guidance.projects.step1,
+              t.guidance.projects.step2,
+              t.guidance.projects.step3,
+              t.guidance.projects.step4,
+              t.guidance.projects.step5,
+            ]}
+            learnMoreHref="/how-it-works#projects"
           />
 
           {/* Stats */}

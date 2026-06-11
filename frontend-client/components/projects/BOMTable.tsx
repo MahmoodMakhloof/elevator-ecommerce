@@ -19,6 +19,8 @@ import { useToast } from "@/hooks/use-toast";
 import { BOMItemSelector } from "./BOMItemSelector";
 import { useLanguage } from "@/components/providers/LanguageProvider";
 import { EmptyState } from "@/components/ui/empty-state";
+import { StepHint } from "@/components/ui/step-hint";
+import { InfoTip } from "@/components/ui/info-tip";
 
 interface BOMTableProps {
   items: (BillOfMaterialItem & { item?: Item })[];
@@ -168,10 +170,13 @@ export function BOMTable({
         title={t.projectDetails.bomTable.noItems}
         action={
           !isConfirmed ? (
-            <Button onClick={() => setAdding(true)} variant="outline">
-              <Plus className="size-4" />
-              {t.projectDetails.bomTable.addItem}
-            </Button>
+            <div className="flex flex-col items-center gap-3">
+              <StepHint>{t.guidance.bom.addTip}</StepHint>
+              <Button onClick={() => setAdding(true)} variant="outline">
+                <Plus className="size-4" />
+                {t.projectDetails.bomTable.addItem}
+              </Button>
+            </div>
           ) : undefined
         }
       />
@@ -192,7 +197,10 @@ export function BOMTable({
                   {t.projectDetails.bomTable.category}
                 </th>
                 <th className="px-5 py-3.5 text-end font-semibold">
-                  {t.projectDetails.bomTable.quantity}
+                  <span className="inline-flex items-center gap-1">
+                    {t.projectDetails.bomTable.quantity}
+                    <InfoTip text={t.guidance.bom.quantityTip} side="bottom" />
+                  </span>
                 </th>
                 <th className="px-5 py-3.5 text-start font-semibold">
                   {t.projectDetails.bomTable.unit}
@@ -437,7 +445,9 @@ export function BOMTable({
           </table>
         </div>
         {/* Footer: item count + add action */}
-        <div className="flex flex-col gap-3 border-t border-border bg-surface/40 p-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="space-y-3 border-t border-border bg-surface/40 p-4">
+          {!isConfirmed && <StepHint>{t.guidance.bom.addTip}</StepHint>}
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <p className="text-xs font-medium text-muted-foreground">
             <span className="font-semibold text-foreground tabular-nums">
               {items.length}
@@ -455,6 +465,7 @@ export function BOMTable({
               {t.projectDetails.bomTable.addItem}
             </Button>
           )}
+          </div>
         </div>
       </CardContent>
     </Card>
