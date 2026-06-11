@@ -245,21 +245,13 @@ describe('Projects (e2e)', () => {
       expect(orphans).toBe(0);
     });
 
-    // BUG: src/projects/dto/create-project.dto.ts:20-24 (OriginPreferenceEnum
-    // = LOCAL | IMPORTED | ANY) vs prisma/schema.prisma:105-112
-    // (OriginPreference = EGYPT | TURKEY | CHINA | EUROPE | ITALY | OTHER).
-    // The two enums share NO values: every origin preference the API validator
-    // accepts is rejected by the database (PrismaClientValidationError -> 400
-    // "Invalid data provided."), again after the Project row was created ->
-    // orphan row. It is impossible to persist any origin preference. Correct
-    // behavior: a DTO-valid value round-trips to 201 with the value stored.
-    it.skip('201: doorOriginPreference accepted by the DTO is persisted (currently always 400)', async () => {
+    it('201: doorOriginPreference accepted by the DTO is persisted', async () => {
       const res = await http()
         .post(`${P}/projects`)
         .set(auth(customerA))
-        .send(projectPayload({}, { doorOriginPreference: 'LOCAL' }))
+        .send(projectPayload({}, { doorOriginPreference: 'EGYPT' }))
         .expect(201);
-      expect(res.body.specifications[0].doorOriginPreference).toBe('LOCAL');
+      expect(res.body.specifications[0].doorOriginPreference).toBe('EGYPT');
     });
 
     it.each([

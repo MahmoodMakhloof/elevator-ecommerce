@@ -18,10 +18,15 @@ export enum DoorTypeEnum {
   AUTOMATIC = "AUTOMATIC",
 }
 
+// Must stay in sync with prisma OriginPreference (schema.prisma) — these
+// values are written to the database as-is and are what the client app sends.
 export enum OriginPreferenceEnum {
-  LOCAL = "LOCAL",
-  IMPORTED = "IMPORTED",
-  ANY = "ANY",
+  EGYPT = "EGYPT",
+  TURKEY = "TURKEY",
+  CHINA = "CHINA",
+  EUROPE = "EUROPE",
+  ITALY = "ITALY",
+  OTHER = "OTHER",
 }
 
 export enum MachineTypeEnum {
