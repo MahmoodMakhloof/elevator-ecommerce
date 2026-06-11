@@ -9,6 +9,7 @@ import {
   ParseUUIDPipe,
   NotFoundException,
   BadRequestException,
+  ForbiddenException,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth, ApiResponse } from '@nestjs/swagger';
 import { ProjectOrdersService } from './project-orders.service';
@@ -154,6 +155,20 @@ export class ProjectOrdersController {
 
     if (!trader) {
       throw new NotFoundException('Trader profile not found');
+    }
+
+    // Validate trader owns the project order before reading (or creating)
+    // its delivery note — the note HTML contains the customer's PII.
+    const projectOrder = await this.prisma.projectOrder.findUnique({
+      where: { id },
+    });
+
+    if (!projectOrder) {
+      throw new NotFoundException('Project order not found');
+    }
+
+    if (projectOrder.traderId !== trader.id) {
+      throw new ForbiddenException('Project order not assigned to you');
     }
 
     // Try to get existing delivery note, or create one if it doesn't exist

@@ -417,15 +417,7 @@ describe('Trader ProjectOrders (e2e)', () => {
       expect(res.body.html).toContain('DN-');
     });
 
-    // BUG: src/projects/project-orders.controller.ts:159-172 — when a delivery
-    // note already exists, the handler returns it via
-    // deliveryNotesService.getDeliveryNoteByProjectOrder (delivery-notes.service.ts:739),
-    // which performs NO trader-ownership check. Any TRADER can therefore pull
-    // another trader's delivery-note HTML, leaking the customer's name, phone
-    // and address. (The create path incidentally rejects non-owners, so the
-    // hole opens exactly once the rightful owner has created the note.)
-    // Correct behavior: 403/404 for a non-assigned trader.
-    it.skip('IDOR: trader B cannot fetch an existing delivery note (currently 200 + PII)', async () => {
+    it('IDOR: trader B cannot fetch an existing delivery note', async () => {
       const po = await makeOrder({ status: 'SHIPPED' });
       // Owner creates the note first
       await http()

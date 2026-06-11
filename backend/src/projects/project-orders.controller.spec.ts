@@ -265,6 +265,7 @@ describe('ProjectOrdersController', () => {
   describe('getDeliveryNoteHTML', () => {
     it('should successfully get existing delivery note HTML', async () => {
       mockPrismaService.traderProfile.findUnique.mockResolvedValue(mockTrader);
+      mockPrismaService.projectOrder.findUnique.mockResolvedValue(mockProjectOrder);
       const mockDeliveryNote = { id: 'dn-123', deliveryNoteNumber: 'DN-2025-000001' };
       const mockHTML = '<html><body>Delivery Note</body></html>';
       mockDeliveryNotesService.getDeliveryNoteByProjectOrder.mockResolvedValue(mockDeliveryNote);
@@ -281,6 +282,7 @@ describe('ProjectOrdersController', () => {
 
     it('should create delivery note if it does not exist', async () => {
       mockPrismaService.traderProfile.findUnique.mockResolvedValue(mockTrader);
+      mockPrismaService.projectOrder.findUnique.mockResolvedValue(mockProjectOrder);
       const mockDeliveryNote = { id: 'dn-123', deliveryNoteNumber: 'DN-2025-000001' };
       const mockHTML = '<html><body>Delivery Note</body></html>';
       mockDeliveryNotesService.getDeliveryNoteByProjectOrder.mockRejectedValue(
