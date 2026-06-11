@@ -1,5 +1,5 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { NotFoundException } from '@nestjs/common';
+import { NotFoundException, ForbiddenException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InvoiceService } from './invoice.service';
 import { PrismaService } from '../prisma/prisma.service';
@@ -46,20 +46,25 @@ describe('InvoiceService', () => {
       await expect(service.getInvoice('inv-1')).resolves.toBe(inv);
     });
 
-    // BUG: src/payments/invoice.service.ts:108-144 — getInvoice does NO
-    // ownership/role check; the controller route GET /invoices/:id has only
-    // JwtAuthGuard. Any authenticated user (and, via /invoices/public/:id, any
-    // unauthenticated caller) who knows an invoice id reads another customer's
-    // full invoice incl. user name/email/phone (IDOR + PII leak). Correct
-    // behaviour: getInvoice must take the caller identity and reject a
-    // non-owner / non-admin. Enable once the service enforces ownership.
-    it.skip('BUG: rejects a caller who does not own the invoice (IDOR/PII)', async () => {
+    // FIXED: getInvoice now accepts a caller {userId, role} and rejects a
+    // non-owner non-admin with ForbiddenException (was an IDOR + PII leak).
+    it('rejects a caller who does not own the invoice (IDOR/PII)', async () => {
       const inv = { id: 'inv-1', userId: 'owner', user: { email: 'a@x.io' } };
       prisma.invoice.findUnique.mockResolvedValue(inv);
-      // Intended signature once fixed, e.g. getInvoice(id, callerId, role).
       await expect(
-        (service as any).getInvoice('inv-1', 'attacker', 'CUSTOMER'),
-      ).rejects.toBeInstanceOf(NotFoundException);
+        service.getInvoice('inv-1', { userId: 'attacker', role: 'CUSTOMER' }),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+    });
+
+    it('allows the owner and an ADMIN to read the invoice', async () => {
+      const inv = { id: 'inv-1', userId: 'owner', user: { email: 'a@x.io' } };
+      prisma.invoice.findUnique.mockResolvedValue(inv);
+      await expect(
+        service.getInvoice('inv-1', { userId: 'owner', role: 'CUSTOMER' }),
+      ).resolves.toBe(inv);
+      await expect(
+        service.getInvoice('inv-1', { userId: 'someone-else', role: 'ADMIN' }),
+      ).resolves.toBe(inv);
     });
   });
 
@@ -90,18 +95,21 @@ describe('InvoiceService', () => {
       );
     });
 
-    // BUG: src/payments/invoice.service.ts:419-433 — a TRADER with no
-    // TraderProfile, and ANY unrecognised role, fall through to an empty
-    // `where` and therefore receive EVERY invoice in the system. The controller
-    // passes req.user.role unvalidated. Correct behaviour: an unknown/role-less
-    // caller must be scoped to nothing (or rejected), never to all invoices.
-    it.skip('BUG: a TRADER without a profile must NOT see every invoice', async () => {
+    // FIXED: a TRADER with no TraderProfile (and any unknown/missing role) now
+    // default-denies — listInvoices returns [] without a match-all query, so it
+    // can never leak every invoice.
+    it('a TRADER without a profile must NOT see every invoice (default-deny)', async () => {
       prisma.traderProfile.findUnique.mockResolvedValue(null);
-      await service.listInvoices('orphan-trader', 'TRADER');
-      // Correct: scoped to nothing, not an empty (match-all) where.
-      expect(prisma.invoice.findMany).not.toHaveBeenCalledWith(
-        expect.objectContaining({ where: {} }),
-      );
+      const result = await service.listInvoices('orphan-trader', 'TRADER');
+      expect(result).toEqual([]);
+      // Never falls through to an empty (match-all) where.
+      expect(prisma.invoice.findMany).not.toHaveBeenCalled();
+    });
+
+    it('an unknown/missing role default-denies (returns nothing, no match-all query)', async () => {
+      const result = await service.listInvoices('whoever', 'MYSTERY' as any);
+      expect(result).toEqual([]);
+      expect(prisma.invoice.findMany).not.toHaveBeenCalled();
     });
   });
 });

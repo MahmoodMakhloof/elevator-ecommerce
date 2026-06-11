@@ -115,13 +115,10 @@ describe('Invoices (e2e)', () => {
       expect(res.body.invoiceNumber).toBe(inv.invoiceNumber);
     });
 
-    // BUG: src/payments/invoice.service.ts:108-144 + invoice.controller.ts:23-29
-    // GET /invoices/:id has only JwtAuthGuard and getInvoice does NO ownership
-    // check, so customer B reads customer A's full invoice (IDOR + PII: name,
-    // email, phone, clientAddress). CORRECT: a non-owner non-admin must be
-    // rejected with 403 (or 404). This test asserts the correct behaviour and
-    // is skipped until the service enforces ownership.
-    it.skip('BUG: customer B must NOT read customer A’s invoice (IDOR/PII)', async () => {
+    // FIXED: src/payments/invoice.service.ts getInvoice now takes a caller
+    // context and invoice.controller.ts:GET /invoices/:id threads it through, so
+    // a non-owner non-admin is rejected. (Previously an IDOR + PII leak.)
+    it('customer B must NOT read customer A’s invoice (IDOR/PII)', async () => {
       const inv = await makeInvoice(customerA);
       await http()
         .get(`${P}/invoices/${inv.id}`)
@@ -132,46 +129,42 @@ describe('Invoices (e2e)', () => {
           }
         });
     });
-
-    it('pins the CURRENT (vulnerable) behaviour: cross-customer read returns 200 with PII', async () => {
-      // Documents the live IDOR so a future fix flips this test (and we know).
-      const inv = await makeInvoice(customerA);
-      const res = await http()
-        .get(`${P}/invoices/${inv.id}`)
-        .set(auth(customerB))
-        .expect(200);
-      // The leak exposes the owner's client PII.
-      expect(res.body.clientPhone).toBe('01099999999');
-    });
   });
 
   // ---------------- GET /invoices/public/:id ----------------
 
   describe('GET /invoices/public/:id', () => {
-    it('404 for a non-existent invoice', async () => {
-      await http().get(`${P}/invoices/public/${NIL}`).expect(404);
+    it('404 for a non-existent invoice (authenticated)', async () => {
+      await http().get(`${P}/invoices/public/${NIL}`).set(auth(admin)).expect(404);
     });
 
-    // BUG: src/payments/invoice.controller.ts:48-57 — the public route has NO
-    // guard, so an UNAUTHENTICATED caller gets the full invoice object + HTML,
-    // leaking clientName/clientPhone/clientAddress and the order user's
-    // name/email/phone. CORRECT: public access must require a token (or expose
-    // only a redacted, non-PII view). Skipped until the route is locked down.
-    it.skip('BUG: public route must require auth / not leak PII', async () => {
+    // FIXED: src/payments/invoice.controller.ts — the "public" route now has a
+    // JwtAuthGuard and enforces owner/admin ownership in the service, so an
+    // UNAUTHENTICATED caller no longer gets the full invoice object + PII.
+    it('public route requires auth (401 without a token)', async () => {
+      const inv = await makeInvoice(customerA);
+      await http().get(`${P}/invoices/public/${inv.id}`).expect(401);
+    });
+
+    it('public route rejects a non-owner non-admin (403, no PII leak)', async () => {
       const inv = await makeInvoice(customerA);
       await http()
         .get(`${P}/invoices/public/${inv.id}`)
+        .set(auth(customerB))
         .expect((r) => {
-          if (r.status === 200 && r.body?.invoice?.clientPhone) {
-            throw new Error('public route leaked client PII without auth');
+          if (r.status !== 403 && r.status !== 404) {
+            throw new Error(`expected 403/404, got ${r.status} (public PII leak)`);
           }
         });
     });
 
-    it('pins the CURRENT (vulnerable) behaviour: unauthenticated read returns 200 with PII', async () => {
+    it('owner reads their own invoice + html via the public route', async () => {
       const inv = await makeInvoice(customerA);
-      const res = await http().get(`${P}/invoices/public/${inv.id}`).expect(200);
-      expect(res.body.invoice.clientPhone).toBe('01099999999');
+      const res = await http()
+        .get(`${P}/invoices/public/${inv.id}`)
+        .set(auth(customerA))
+        .expect(200);
+      expect(res.body.invoice.id).toBe(inv.id);
       expect(typeof res.body.html).toBe('string');
     });
   });

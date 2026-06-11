@@ -1,4 +1,10 @@
-import { Injectable, Logger, NotFoundException, BadRequestException } from "@nestjs/common";
+import {
+  Injectable,
+  Logger,
+  NotFoundException,
+  BadRequestException,
+  ForbiddenException,
+} from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
 import { ConfigService } from "@nestjs/config";
 import * as fs from "fs";
@@ -103,9 +109,18 @@ export class InvoiceService {
   }
 
   /**
-   * Get invoice by ID
+   * Get invoice by ID.
+   *
+   * Pass `caller` ({ userId, role }) to enforce ownership: only the invoice's
+   * owner (invoice.userId === caller.userId) or an ADMIN may read it; anyone
+   * else gets a 403. Internal/trusted callers (e.g. HTML/send helpers) omit
+   * `caller` to bypass the check — those paths are reached only after the
+   * controller has already authorized the caller.
    */
-  async getInvoice(invoiceId: string) {
+  async getInvoice(
+    invoiceId: string,
+    caller?: { userId?: string; role?: string }
+  ) {
     const invoice = await this.prisma.invoice.findUnique({
       where: { id: invoiceId },
       include: {
@@ -138,6 +153,17 @@ export class InvoiceService {
 
     if (!invoice) {
       throw new NotFoundException("Invoice not found");
+    }
+
+    // Ownership enforcement (default-deny): only the owner or an ADMIN may read.
+    if (caller) {
+      const isAdmin = caller.role === "ADMIN";
+      const isOwner = !!invoice.userId && invoice.userId === caller.userId;
+      if (!isAdmin && !isOwner) {
+        throw new ForbiddenException(
+          "You are not authorized to access this invoice"
+        );
+      }
     }
 
     return invoice;
@@ -419,7 +445,9 @@ export class InvoiceService {
   async listInvoices(userId: string, userRole: string) {
     const where: any = {};
 
-    if (userRole === "CUSTOMER") {
+    if (userRole === "ADMIN") {
+      // ADMIN sees all — leave `where` empty.
+    } else if (userRole === "CUSTOMER") {
       where.userId = userId;
     } else if (userRole === "TRADER") {
       // Get trader's related orders
@@ -428,9 +456,14 @@ export class InvoiceService {
       });
       if (trader) {
         where.order = { traderId: trader.id };
+      } else {
+        // Default-deny: a trader without a profile sees nothing (never all).
+        return [];
       }
+    } else {
+      // Default-deny: unknown/missing role sees nothing (never all).
+      return [];
     }
-    // ADMIN sees all
 
     return this.prisma.invoice.findMany({
       where,

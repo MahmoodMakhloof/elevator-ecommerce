@@ -24,8 +24,11 @@ export class InvoiceController {
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @ApiOperation({ summary: "Get invoice by ID" })
-  async getInvoice(@Param("id") id: string) {
-    return this.invoiceService.getInvoice(id);
+  async getInvoice(@Param("id") id: string, @Req() req: any) {
+    return this.invoiceService.getInvoice(id, {
+      userId: req.user?.id,
+      role: req.user?.role,
+    });
   }
 
   @Get(":id/html")
@@ -46,10 +49,15 @@ export class InvoiceController {
   }
 
   @Get("public/:id")
-  @ApiOperation({ summary: "Get invoice by public ID (no auth required)" })
-  async getPublicInvoice(@Param("id") id: string) {
-    // Get invoice without requiring authentication
-    const invoice = await this.invoiceService.getInvoice(id);
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "Get invoice + rendered HTML (owner/admin only)" })
+  async getPublicInvoice(@Param("id") id: string, @Req() req: any) {
+    // Enforce auth + ownership (was previously unauthenticated → PII leak).
+    const invoice = await this.invoiceService.getInvoice(id, {
+      userId: req.user?.id,
+      role: req.user?.role,
+    });
     return {
       invoice,
       html: await this.invoiceService.generateInvoiceHTML(id),
