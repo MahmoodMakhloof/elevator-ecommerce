@@ -158,10 +158,31 @@ describe('Client Items (e2e, public)', () => {
       await http().get(`${P}/client/items/${NIL}`).expect(404);
     });
 
-    it('listings of deactivated/unverified traders are hidden from the public catalog', async () => {
+    it('200: item whose ONLY listings belong to disabled traders is unpriced and unavailable', async () => {
+      // Contract (post pricing fix): the item is still publicly visible, but
+      // since every ACTIVE listing belongs to a deactivated/unverified trader
+      // it must read as unpurchasable — finalPrice 0, no stock — rather than
+      // throwing or leaking the disabled trader's price.
       const res = await http().get(`${P}/client/items/${itemDId}`).expect(200);
-      expect(res.body.stockAvailability.totalStock).toBe(0);
-      expect(res.body.stockAvailability.isAvailable).toBe(false);
+
+      expect(res.body.id).toBe(itemDId);
+      expect(res.body.finalPrice).toBe(0);
+      expect(res.body.stockAvailability).toEqual({
+        totalStock: 0,
+        lowestLeadTime: 999,
+        isAvailable: false,
+      });
+
+      // And no supplier internals may surface in the body — in particular not
+      // the disabled trader's wholesale price (800) or identity.
+      expect(res.body).not.toHaveProperty('supplierListings');
+      expect(res.body).not.toHaveProperty('selectedSupplierId');
+      expect(res.body).not.toHaveProperty('internalSupplierPrice');
+      expect(res.body).not.toHaveProperty('adminMargin');
+      const raw = JSON.stringify(res.body);
+      expect(raw).not.toContain('supplierPrice');
+      expect(raw).not.toContain('supplierId');
+      expect(raw).not.toContain('Fixture Co'); // trader company name fixture prefix
     });
   });
 
