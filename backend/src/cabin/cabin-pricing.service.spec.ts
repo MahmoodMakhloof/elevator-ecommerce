@@ -20,6 +20,7 @@ describe('CabinPricingService', () => {
 
   const mockCommission = {
     calculateCommissionRate: jest.fn().mockResolvedValue(5),
+    calculateCommissionRateForType: jest.fn().mockResolvedValue(5),
   };
 
   const pricingProfile = {
@@ -79,6 +80,7 @@ describe('CabinPricingService', () => {
       id: 'door-1', name: 'Center', nameAr: null, priceModifier: 0,
     });
     mockCommission.calculateCommissionRate.mockResolvedValue(5);
+    mockCommission.calculateCommissionRateForType.mockResolvedValue(5);
   });
 
   it('computes the authoritative price from the manufacturer catalog', async () => {

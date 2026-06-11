@@ -3,6 +3,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { CommissionStatus, CommissionInvoiceStatus } from '@prisma/client';
 import { startOfMonth, endOfMonth, addDays, format } from 'date-fns';
 import { TraderLedgerService } from './trader-ledger.service';
+import { CommissionService } from './commission.service';
 
 @Injectable()
 export class CommissionInvoiceService {
@@ -10,7 +11,8 @@ export class CommissionInvoiceService {
 
   constructor(
     private prisma: PrismaService,
-    private traderLedgerService: TraderLedgerService
+    private traderLedgerService: TraderLedgerService,
+    private commissionService: CommissionService
   ) {}
 
   /**
@@ -128,8 +130,8 @@ export class CommissionInvoiceService {
       throw new BadRequestException(`No accrued commissions found for trader ${traderId}`);
     }
 
-    // Calculate total commission
-    const totalCommission = commissions.reduce((sum, c) => sum + c.margin, 0);
+    // Calculate total commission, net of any partial reversals from refund returns
+    const totalCommission = commissions.reduce((sum, c) => sum + (c.margin - (c.reversedAmount || 0)), 0);
 
     // Generate invoice number
     const invoiceNumber = await this.generateInvoiceNumber();
@@ -245,8 +247,8 @@ export class CommissionInvoiceService {
       throw new BadRequestException(`No accrued commissions found for trader ${traderId} in this period`);
     }
 
-    // 2. Calculate total commission
-    const totalCommission = commissions.reduce((sum, c) => sum + c.margin, 0);
+    // 2. Calculate total commission, net of any partial reversals from refund returns
+    const totalCommission = commissions.reduce((sum, c) => sum + (c.margin - (c.reversedAmount || 0)), 0);
 
     // 3. Generate invoice number (COMM-YYYY-NNN)
     const invoiceNumber = await this.generateInvoiceNumber();
@@ -430,6 +432,9 @@ export class CommissionInvoiceService {
     this.logger.log(
       `Invoice ${invoice.invoiceNumber} marked as paid: ${invoice.totalCommission} EGP (Trader: ${invoice.trader.companyName})`
     );
+
+    // Balance dropped — lift the credit block if the trader is now under their limit
+    await this.commissionService.checkCreditLimit(invoice.traderId);
 
     // Update trader ledger for the payment period
     try {

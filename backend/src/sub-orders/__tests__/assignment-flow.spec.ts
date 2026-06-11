@@ -41,6 +41,14 @@ describe("Assignment Flow Integration Tests", () => {
     },
     systemSetting: {
       findUnique: jest.fn(),
+      findMany: jest.fn().mockResolvedValue([]),
+    },
+    notification: {
+      create: jest.fn(),
+      createMany: jest.fn(),
+    },
+    user: {
+      findMany: jest.fn().mockResolvedValue([]),
     },
     $transaction: jest.fn((callback) => callback(mockPrisma)),
   };

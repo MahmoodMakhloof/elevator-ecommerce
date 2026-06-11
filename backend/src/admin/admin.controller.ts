@@ -101,7 +101,19 @@ export class AdminController {
   @Patch("settings/pricing")
   @ApiOperation({ summary: "Update commission pricing settings (Admin only)" })
   updatePricingSettings(
-    @Body() dto: { commissionRate?: number; commissionMaxCap?: number; minimumMarginRate?: number; platformCommissionRate?: number },
+    @Body() dto: {
+      commissionRate?: number;
+      commissionMaxCap?: number;
+      minimumMarginRate?: number;
+      platformCommissionRate?: number;
+      projectCommissionRate?: number;
+      cabinCommissionRate?: number;
+      creditLimitDefault?: number;
+      cabinDepositPercent?: number;
+      returnWindowDays?: number;
+      listingStaleDays?: number;
+      reliabilityMinScore?: number;
+    },
     @CurrentUser() user: any
   ) {
     return this.adminService.updatePricingSettings(dto, user.id);

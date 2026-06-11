@@ -64,6 +64,15 @@ enum CommissionStatus {
   INVOICED // Included in an invoice
   PAID // Trader paid the commission
   WAIVED // Commission waived (exceptional cases)
+  REVERSED // Fully reversed due to a completed refund return
+}
+
+// Cabin order deposit lifecycle
+enum DepositStatus {
+  NOT_REQUIRED // Deposits disabled or zero percent
+  PENDING // Awaiting customer deposit payment confirmation
+  CONFIRMED // Manufacturer/admin confirmed deposit received
+  WAIVED // Admin waived the deposit (exceptional)
 }
 
 enum CommissionInvoiceStatus {
@@ -222,6 +231,20 @@ model TraderProfile {
   defaultCommissionRate Float  @default(2.5) // Percentage (2.5%)
   customCommissionRate  Float? // Override default if VIP/special deal
   commissionBalance     Float  @default(0) // Current outstanding balance
+
+  // Credit control: max outstanding commission balance before new assignments stop.
+  // null = use global system setting credit_limit_default_egp; 0 = unlimited for this trader.
+  creditLimit   Float?
+  creditBlocked Boolean @default(false) // Informational flag, set when balance >= effective limit
+
+  // Reliability scoring (0-100): decremented on rejections/delivery failures, recovers on delivered orders.
+  reliabilityScore      Float @default(100)
+  totalRejections       Int   @default(0)
+  totalDeliveryFailures Int   @default(0)
+
+  // Supplier agreement + brand authorizations (vetting)
+  agreementAcceptedAt DateTime?
+  brandAuthorizations Json? // [{brand, docUrl?, verifiedAt?}] for sensitive parts (traction, brakes, safety gear)
 
   // Relations
   user                User                    @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -1143,6 +1166,7 @@ model ReturnRequest {
   completedAt     DateTime? // تاريخ الإكمال
   exchangeOrderId String? // طلب الاستبدال (إن وُجد)
   returnGroupId   String? // معرف المجموعة للمرتجعات المجمعة
+  commissionReversedAt DateTime? // تاريخ عكس العمولة (للإرجاع المالي) — يضمن عدم التكرار
 
   // Relations
   order         Order               @relation(fields: [orderId], references: [id])
@@ -1278,6 +1302,10 @@ model CommissionRecord {
 
   // Status Tracking
   status CommissionStatus @default(ACCRUED)
+
+  // Reversal tracking (refund returns) — amount reversed so far; full reversal flips status to REVERSED
+  reversedAmount Float     @default(0)
+  reversedAt     DateTime?
 
   // Invoice Link
   invoiceId String?
@@ -1697,6 +1725,13 @@ model CabinOrder {
   commissionRate    Float?
   commissionAmount  Float?
   commissionAccrued Boolean @default(false)
+
+  // Mandatory deposit: custom manufacturing starts only after deposit confirmation
+  depositPercent     Float         @default(0)
+  depositAmount      Float         @default(0)
+  depositStatus      DepositStatus @default(NOT_REQUIRED)
+  depositConfirmedAt DateTime?
+  depositConfirmedBy String? // userId of manufacturer/admin who confirmed
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

@@ -790,6 +790,11 @@ export class TradersService {
       phone?: string;
       logo?: string;
       isActive?: boolean;
+      isVerified?: boolean;
+      customCommissionRate?: number | null;
+      creditLimit?: number | null;
+      reliabilityScore?: number;
+      brandAuthorizations?: any;
     }
   ) {
     const trader = await this.prisma.traderProfile.findUnique({
@@ -817,6 +822,14 @@ export class TradersService {
     if (data.phone !== undefined) updateData.phone = data.phone;
     if (data.logo !== undefined) updateData.logo = data.logo;
     if (data.isActive !== undefined) updateData.isActive = data.isActive;
+    if (data.isVerified !== undefined) updateData.isVerified = data.isVerified;
+    if (data.customCommissionRate !== undefined)
+      updateData.customCommissionRate = data.customCommissionRate;
+    if (data.creditLimit !== undefined) updateData.creditLimit = data.creditLimit;
+    if (data.reliabilityScore !== undefined)
+      updateData.reliabilityScore = Math.max(0, Math.min(100, data.reliabilityScore));
+    if (data.brandAuthorizations !== undefined)
+      updateData.brandAuthorizations = data.brandAuthorizations;
 
     const updatedTrader = await this.prisma.traderProfile.update({
       where: { id },

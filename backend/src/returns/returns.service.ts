@@ -11,6 +11,23 @@ import { UpdateReturnStatusDto } from "./dto/update-return-status.dto";
 import { ReturnStatus, ReturnType, OrderStatus } from "@prisma/client";
 import { NotificationsService } from "../notifications/notifications.service";
 import { OrdersService } from "../orders/orders.service";
+import { CommissionService } from "../commissions/commission.service";
+import { POLICY_KEYS, getNumericSetting } from "../common/platform-settings.util";
+
+/**
+ * Enforced return-request state machine. Any transition not listed here is
+ * rejected — previously only terminal states were guarded, which allowed
+ * nonsense like COMPLETED-without-APPROVED or APPROVED→REQUESTED.
+ */
+const RETURN_TRANSITIONS: Record<ReturnStatus, ReturnStatus[]> = {
+  REQUESTED: [ReturnStatus.UNDER_REVIEW, ReturnStatus.APPROVED, ReturnStatus.REJECTED, ReturnStatus.CANCELLED],
+  UNDER_REVIEW: [ReturnStatus.APPROVED, ReturnStatus.REJECTED, ReturnStatus.CANCELLED],
+  APPROVED: [ReturnStatus.PROCESSING, ReturnStatus.CANCELLED],
+  PROCESSING: [ReturnStatus.COMPLETED, ReturnStatus.CANCELLED],
+  REJECTED: [],
+  COMPLETED: [],
+  CANCELLED: [],
+};
 
 @Injectable()
 export class ReturnsService {
@@ -19,16 +36,20 @@ export class ReturnsService {
   constructor(
     private prisma: PrismaService,
     private notificationsService: NotificationsService,
-    private ordersService: OrdersService
+    private ordersService: OrdersService,
+    private commissionService: CommissionService
   ) {}
 
   /**
-   * Check if order is within return window (7 days)
+   * Check if order is within the configurable return window
+   * (SystemSetting return_window_days, default 14 — aligned with Egyptian
+   * consumer-protection law).
    */
-  private isWithinReturnWindow(deliveredAt: Date): boolean {
+  private async isWithinReturnWindow(deliveredAt: Date): Promise<boolean> {
+    const windowDays = await getNumericSetting(this.prisma, POLICY_KEYS.RETURN_WINDOW_DAYS);
     const daysSinceDelivery =
       (Date.now() - deliveredAt.getTime()) / (1000 * 60 * 60 * 24);
-    return daysSinceDelivery <= 7;
+    return daysSinceDelivery <= windowDays;
   }
 
   /**
@@ -190,13 +211,13 @@ export class ReturnsService {
       );
     }
 
-    // Verify return window (7 days from delivery)
+    // Verify return window (configurable, default 14 days from delivery)
     // We'll use updatedAt as proxy for delivery date if status is DELIVERED
-    // In production, you might want to add a deliveredAt field
     const deliveredAt = order.updatedAt; // Assuming delivery updates the order
-    if (!this.isWithinReturnWindow(deliveredAt)) {
+    if (!(await this.isWithinReturnWindow(deliveredAt))) {
+      const windowDays = await getNumericSetting(this.prisma, POLICY_KEYS.RETURN_WINDOW_DAYS);
       throw new BadRequestException(
-        "Return window has expired. Returns must be requested within 7 days of delivery"
+        `Return window has expired. Returns must be requested within ${windowDays} days of delivery`
       );
     }
 
@@ -789,13 +810,11 @@ export class ReturnsService {
       );
     }
 
-    // Validate status transition
-    if (
-      returnRequest.status === ReturnStatus.COMPLETED ||
-      returnRequest.status === ReturnStatus.CANCELLED
-    ) {
+    // Validate status transition against the enforced state machine
+    const allowedNext = RETURN_TRANSITIONS[returnRequest.status] ?? [];
+    if (!allowedNext.includes(dto.status)) {
       throw new BadRequestException(
-        `Cannot update return with status ${returnRequest.status}`
+        `Invalid return transition from ${returnRequest.status} to ${dto.status}. Allowed: ${allowedNext.join(", ") || "none (final status)"}`
       );
     }
 
@@ -816,6 +835,35 @@ export class ReturnsService {
     // Note: We don't create an exchange order anymore
     // Exchange is just replacing the same product with the same product
     // We only track the return status to manage the exchange process
+
+    // Money-back returns undo the sale, so the platform commission gets
+    // reversed proportionally in the trader's ledger. Exchanges keep the sale
+    // (same product replaced) so no reversal is needed.
+    if (
+      dto.status === ReturnStatus.COMPLETED &&
+      returnRequest.returnType === ReturnType.REFUND_ONLY &&
+      !returnRequest.commissionReversedAt
+    ) {
+      try {
+        const refundedValue = returnRequest.returnItems.reduce(
+          (sum, ri) => sum + (ri.orderItem?.price || 0) * ri.quantity,
+          0
+        );
+        await this.commissionService.reverseCommissionForReturn({
+          returnRequestId: returnRequest.id,
+          returnNumber: returnRequest.returnNumber,
+          orderId: returnRequest.orderId,
+          traderId: returnRequest.traderId,
+          refundedValue,
+        });
+        updateData.commissionReversedAt = new Date();
+      } catch (error) {
+        // Reversal failure must not block the return completion; it can be replayed.
+        this.logger.error(
+          `Commission reversal failed for return ${returnRequest.returnNumber}: ${(error as Error).message}`
+        );
+      }
+    }
 
     const updatedReturn = await this.prisma.returnRequest.update({
       where: { id: returnId },

@@ -107,8 +107,9 @@ export class CabinPricingService {
 
     const manufacturerPrice = round2(base + wallCost + ceilingCost + floorCost + doorsCost);
 
-    // 8. Platform markup via the existing commission-rate logic (reused for manufacturers)
-    const commissionRate = await this.commissionService.calculateCommissionRate(manufacturerId);
+    // 8. Platform markup — tiered: cabins use cabin_commission_rate (uncapped %)
+    // unless the manufacturer has a custom VIP rate.
+    const commissionRate = await this.commissionService.calculateCommissionRateForType(manufacturerId, 'CABIN');
     const platformMarkup = round2(manufacturerPrice * (commissionRate / 100));
     const total = round2(manufacturerPrice + platformMarkup);
 

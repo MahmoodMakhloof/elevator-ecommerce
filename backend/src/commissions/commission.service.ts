@@ -1,6 +1,11 @@
 import { Injectable, Logger, NotFoundException, BadRequestException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { CommissionStatus, SubOrderStatus } from '@prisma/client';
+import {
+  POLICY_KEYS,
+  getNumericSetting,
+  effectiveCreditLimit,
+} from '../common/platform-settings.util';
 
 @Injectable()
 export class CommissionService {
@@ -130,8 +135,7 @@ export class CommissionService {
       `Commission accrued: ${result.margin} EGP for SubOrder ${subOrderId} (Trader: ${subOrder.trader.companyName})`
     );
 
-    // 9. Send notification to trader (TODO: implement notification service integration)
-    // await this.notificationService.sendCommissionAccruedNotification(subOrder.traderId, result);
+    await this.checkCreditLimit(subOrder.traderId);
 
     return result;
   }
@@ -274,6 +278,8 @@ export class CommissionService {
       `Commission accrued: ${result.margin} EGP for ProjectOrder ${projectOrderId} (Trader: ${projectOrder.trader.companyName})`
     );
 
+    await this.checkCreditLimit(projectOrder.traderId);
+
     return result;
   }
 
@@ -374,6 +380,8 @@ export class CommissionService {
       `Commission accrued: ${result.margin} EGP for CabinOrder ${cabinOrderId} (Manufacturer: ${cabinOrder.manufacturer.companyName})`
     );
 
+    await this.checkCreditLimit(traderId);
+
     return result;
   }
 
@@ -405,6 +413,227 @@ export class CommissionService {
 
     // Fallback to 2.5%
     return 2.5;
+  }
+
+  /**
+   * Commission rate (percent points) by order type.
+   * Tiered structure: big-ticket flows (cabins) get their own configurable rate
+   * instead of inheriting the spare-parts default.
+   * Priority: trader customCommissionRate > type-specific SystemSetting > trader default.
+   */
+  async calculateCommissionRateForType(
+    traderId: string,
+    orderType: 'CABIN' | 'PROJECT' | 'STANDARD'
+  ): Promise<number> {
+    const trader = await this.prisma.traderProfile.findUnique({
+      where: { id: traderId },
+      select: { customCommissionRate: true, defaultCommissionRate: true },
+    });
+    if (!trader) {
+      throw new NotFoundException(`Trader ${traderId} not found`);
+    }
+
+    if (trader.customCommissionRate !== null) {
+      return trader.customCommissionRate;
+    }
+
+    if (orderType === 'CABIN') {
+      const cabinRate = await getNumericSetting(this.prisma, POLICY_KEYS.CABIN_COMMISSION_RATE);
+      if (cabinRate > 0) return cabinRate;
+    } else if (orderType === 'PROJECT') {
+      const projectRate = await getNumericSetting(this.prisma, POLICY_KEYS.PROJECT_COMMISSION_RATE);
+      // project rate is stored as a fraction (0.03); convert to percent points
+      if (projectRate > 0) return projectRate * 100;
+    }
+
+    return trader.defaultCommissionRate ?? 2.5;
+  }
+
+  /**
+   * Credit control: when a trader's outstanding balance reaches their effective
+   * credit limit, flag them as creditBlocked (assignment excludes them live) and
+   * notify the trader + admins. Unblocks happen in markInvoicePaid.
+   * Never throws — accruals must not fail because of notification plumbing.
+   */
+  async checkCreditLimit(traderId: string): Promise<void> {
+    try {
+      const [trader, globalDefault] = await Promise.all([
+        this.prisma.traderProfile.findUnique({
+          where: { id: traderId },
+          select: { id: true, companyName: true, commissionBalance: true, creditLimit: true, creditBlocked: true },
+        }),
+        getNumericSetting(this.prisma, POLICY_KEYS.CREDIT_LIMIT_DEFAULT),
+      ]);
+      if (!trader) return;
+
+      const limit = effectiveCreditLimit(trader.creditLimit, globalDefault);
+      const shouldBlock = trader.commissionBalance >= limit;
+
+      if (shouldBlock === trader.creditBlocked) return;
+
+      await this.prisma.traderProfile.update({
+        where: { id: traderId },
+        data: { creditBlocked: shouldBlock },
+      });
+
+      if (shouldBlock) {
+        this.logger.warn(
+          `Trader ${trader.companyName} credit-blocked: balance ${trader.commissionBalance} >= limit ${limit}`
+        );
+        await this.prisma.notification.create({
+          data: {
+            traderId,
+            type: 'SYSTEM_ALERT',
+            title: 'تم إيقاف استقبال طلبات جديدة مؤقتاً',
+            message: `رصيد العمولات المستحق عليك (${Math.round(trader.commissionBalance)} ج) وصل للحد الائتماني المسموح (${Math.round(limit)} ج). سدّد فاتورة العمولة لاستئناف استقبال الطلبات.`,
+            link: '/dashboard/balance',
+            metadata: { balance: trader.commissionBalance, limit },
+          },
+        });
+        await this.notifyAdmins(
+          'مورّد تجاوز الحد الائتماني',
+          `المورّد «${trader.companyName}» وصل رصيده المستحق ${Math.round(trader.commissionBalance)} ج (الحد: ${Math.round(limit)} ج) وتم إيقاف إسناد طلبات جديدة له تلقائياً.`,
+          { traderId, balance: trader.commissionBalance, limit }
+        );
+      } else {
+        this.logger.log(`Trader ${trader.companyName} credit-unblocked (balance ${trader.commissionBalance} < ${limit})`);
+        await this.prisma.notification.create({
+          data: {
+            traderId,
+            type: 'SYSTEM_ALERT',
+            title: 'تم استئناف استقبال الطلبات',
+            message: 'انخفض رصيدك المستحق تحت الحد الائتماني وتم تفعيل استقبال الطلبات الجديدة تلقائياً.',
+            link: '/dashboard/balance',
+          },
+        });
+      }
+    } catch (error) {
+      this.logger.error(`checkCreditLimit failed for trader ${traderId}: ${(error as Error).message}`);
+    }
+  }
+
+  /** Notify all active admin users with a SYSTEM_ALERT. */
+  private async notifyAdmins(title: string, message: string, metadata?: any): Promise<void> {
+    try {
+      const admins = await this.prisma.user.findMany({
+        where: { role: 'ADMIN', isActive: true },
+        select: { id: true },
+      });
+      if (!admins.length) return;
+      await this.prisma.notification.createMany({
+        data: admins.map((a) => ({
+          userId: a.id,
+          type: 'SYSTEM_ALERT' as any,
+          title,
+          message,
+          metadata,
+        })),
+      });
+    } catch (error) {
+      this.logger.error(`notifyAdmins failed: ${(error as Error).message}`);
+    }
+  }
+
+  /**
+   * Reverse the platform commission for a completed refund return.
+   * Reversal amount is proportional to the refunded value relative to the
+   * original selling price, capped at what hasn't been reversed yet.
+   * Idempotency is the caller's responsibility (ReturnRequest.commissionReversedAt).
+   * Works for ACCRUED, INVOICED and PAID records: the trader balance and the
+   * immutable ledger always carry the correction; a fully-reversed ACCRUED
+   * record flips to REVERSED so it never gets invoiced.
+   */
+  async reverseCommissionForReturn(params: {
+    returnRequestId: string;
+    returnNumber: string;
+    orderId: string;
+    traderId: string;
+    refundedValue: number; // EGP value of refunded items at customer prices
+  }): Promise<{ reversed: number } | null> {
+    const { returnRequestId, returnNumber, orderId, traderId, refundedValue } = params;
+
+    if (refundedValue <= 0) return null;
+
+    // Find commission records for this order + trader (regular orders accrue per SubOrder)
+    const records = await this.prisma.commissionRecord.findMany({
+      where: {
+        traderId,
+        orderId,
+        status: { in: [CommissionStatus.ACCRUED, CommissionStatus.INVOICED, CommissionStatus.PAID] },
+      },
+    });
+
+    if (!records.length) {
+      this.logger.warn(`No commission records to reverse for return ${returnNumber} (order ${orderId})`);
+      return null;
+    }
+
+    let totalReversed = 0;
+
+    await this.prisma.$transaction(async (tx) => {
+      for (const record of records) {
+        const remaining = record.margin - record.reversedAmount;
+        if (remaining <= 0) continue;
+
+        // Proportional share of this record's margin
+        const proportional = record.sellingPrice > 0
+          ? record.margin * (refundedValue / record.sellingPrice)
+          : remaining;
+        const reversal = Math.round(Math.min(remaining, proportional) * 100) / 100;
+        if (reversal <= 0) continue;
+
+        const previousEntry = await tx.commissionLedgerEntry.findFirst({
+          where: { traderId },
+          orderBy: { createdAt: 'desc' },
+        });
+        const balanceBefore = previousEntry?.balanceAfter || 0;
+        const balanceAfter = balanceBefore - reversal;
+
+        const fullyReversed = record.reversedAmount + reversal >= record.margin - 0.01;
+
+        await tx.commissionRecord.update({
+          where: { id: record.id },
+          data: {
+            reversedAmount: { increment: reversal },
+            reversedAt: new Date(),
+            // Only un-invoiced records can flip status; invoiced/paid keep their
+            // status and the ledger adjustment carries the correction.
+            ...(fullyReversed && record.status === CommissionStatus.ACCRUED
+              ? { status: CommissionStatus.REVERSED }
+              : {}),
+          },
+        });
+
+        await tx.traderProfile.update({
+          where: { id: traderId },
+          data: { commissionBalance: { decrement: reversal } },
+        });
+
+        await tx.commissionLedgerEntry.create({
+          data: {
+            traderId,
+            entryType: 'REVERSED',
+            amount: -reversal,
+            balanceBefore,
+            balanceAfter,
+            commissionRecordId: record.id,
+            description: `Commission reversed for return ${returnNumber} (refund)`,
+          },
+        });
+
+        totalReversed += reversal;
+      }
+    });
+
+    if (totalReversed > 0) {
+      this.logger.log(
+        `Reversed ${totalReversed} EGP commission for return ${returnNumber} (trader ${traderId})`
+      );
+      // Balance may have dropped below the credit limit — re-evaluate the block.
+      await this.checkCreditLimit(traderId);
+    }
+
+    return { reversed: totalReversed };
   }
 
   /**

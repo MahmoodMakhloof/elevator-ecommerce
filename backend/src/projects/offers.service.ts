@@ -44,13 +44,17 @@ export class OffersService {
       );
     }
 
-    // Get platform commission rate from system settings
-    const commissionRateSetting = await this.prisma.systemSetting.findUnique({
-      where: { key: "platform_commission_rate" },
-    });
-    const platformCommissionRate = commissionRateSetting 
-      ? parseFloat(commissionRateSetting.value) 
-      : 0.025; // Default 2.5% if not set
+    // Tiered commission: projects use their own rate (uncapped percentage),
+    // falling back to the generic platform rate if not configured.
+    const [projectRateSetting, platformRateSetting] = await Promise.all([
+      this.prisma.systemSetting.findUnique({ where: { key: "project_commission_rate" } }),
+      this.prisma.systemSetting.findUnique({ where: { key: "platform_commission_rate" } }),
+    ]);
+    const platformCommissionRate = projectRateSetting
+      ? parseFloat(projectRateSetting.value)
+      : platformRateSetting
+        ? parseFloat(platformRateSetting.value)
+        : 0.03; // Default 3% for project orders
 
     // Group suppliers by their ability to fulfill ALL BOM items
     const supplierMap = new Map<

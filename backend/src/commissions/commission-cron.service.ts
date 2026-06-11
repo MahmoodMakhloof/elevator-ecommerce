@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { CommissionInvoiceService } from './commission-invoice.service';
 import { TraderLedgerService } from './trader-ledger.service';
+import { PrismaService } from '../prisma/prisma.service';
 import { subMonths } from 'date-fns';
 
 @Injectable()
@@ -10,7 +11,8 @@ export class CommissionCronService {
 
   constructor(
     private commissionInvoiceService: CommissionInvoiceService,
-    private traderLedgerService: TraderLedgerService
+    private traderLedgerService: TraderLedgerService,
+    private prisma: PrismaService
   ) {}
 
   /**
@@ -116,6 +118,72 @@ export class CommissionCronService {
       }
     } catch (error) {
       this.logger.error('Failed to check overdue invoices:', error);
+    }
+  }
+
+  /**
+   * Daily ledger-integrity verification.
+   * The immutable ledger is the financial source of truth — any drift between
+   * ledger-derived balances and stored trader balances must surface loudly.
+   * Runs daily at 3 AM Egypt time; alerts all admins on any discrepancy.
+   */
+  @Cron('0 3 * * *', {
+    name: 'verify-ledger-integrity',
+    timeZone: 'Africa/Cairo',
+  })
+  async verifyLedgerIntegrity() {
+    this.logger.log('=== Starting daily ledger integrity verification ===');
+
+    try {
+      const traders = await this.prisma.traderProfile.findMany({
+        select: { id: true, companyName: true },
+      });
+
+      const broken: Array<{ traderId: string; companyName: string; discrepancy: number; badEntries: number }> = [];
+
+      for (const trader of traders) {
+        try {
+          const result = await this.traderLedgerService.verifyLedgerBalance(trader.id);
+          if (!result.integrity) {
+            broken.push({
+              traderId: trader.id,
+              companyName: trader.companyName,
+              discrepancy: result.discrepancy,
+              badEntries: result.discrepancies.length,
+            });
+          }
+        } catch (error) {
+          this.logger.error(`Ledger verification failed for trader ${trader.id}:`, error);
+        }
+      }
+
+      if (broken.length === 0) {
+        this.logger.log(`=== Ledger integrity OK for all ${traders.length} traders ===`);
+        return;
+      }
+
+      this.logger.error(`=== LEDGER INTEGRITY FAILURES: ${broken.length} trader(s) ===`, broken);
+
+      const admins = await this.prisma.user.findMany({
+        where: { role: 'ADMIN', isActive: true },
+        select: { id: true },
+      });
+      if (admins.length) {
+        const summary = broken
+          .map((b) => `${b.companyName}: فرق ${b.discrepancy.toFixed(2)} ج (${b.badEntries} قيد غير متطابق)`)
+          .join(' · ');
+        await this.prisma.notification.createMany({
+          data: admins.map((a) => ({
+            userId: a.id,
+            type: 'SYSTEM_ALERT' as any,
+            title: `⚠️ خلل في توازن دفتر العمولات (${broken.length} مورّد)`,
+            message: `فحص الدفتر اليومي اكتشف عدم تطابق بين الأرصدة والقيود: ${summary}. راجع صفحة دفاتر الموردين فوراً.`,
+            metadata: { broken } as any,
+          })),
+        });
+      }
+    } catch (error) {
+      this.logger.error('Ledger integrity verification crashed:', error);
     }
   }
 
