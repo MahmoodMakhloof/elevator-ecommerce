@@ -312,14 +312,11 @@ describe('Returns (e2e)', () => {
       },
     );
 
-    // BUG: src/returns/returns.service.ts:792-800 — updateReturnStatus enforces
-    // ONLY a terminal-state guard (COMPLETED/CANCELLED). There is NO transition
-    // matrix, so illegal jumps succeed: a brand-new REQUESTED return can be set
-    // straight to COMPLETED, skipping review/approval/processing entirely. A
-    // proper state machine should reject REQUESTED -> COMPLETED (and similar
-    // skips / backward moves) with a 4xx. These tests assert the CORRECT
-    // behaviour and are skipped until a transition matrix is added.
-    it.skip('BUG: REQUESTED -> COMPLETED must be rejected (state-machine bypass)', async () => {
+    // FIXED: src/returns/returns.service.ts updateReturnStatus now enforces an
+    // explicit allowed-transitions matrix, so illegal jumps are rejected with
+    // 400: a brand-new REQUESTED return can no longer be set straight to
+    // COMPLETED, and a REJECTED return cannot be resurrected to APPROVED.
+    it('REQUESTED -> COMPLETED must be rejected (state-machine bypass)', async () => {
       const ret = await seedReturn(customerA, traderA, 'REQUESTED');
       await http()
         .patch(`${P}/returns/${ret.id}/status`)
@@ -328,7 +325,7 @@ describe('Returns (e2e)', () => {
         .expect(400);
     });
 
-    it.skip('BUG: REJECTED -> APPROVED must be rejected (no resurrection of a rejected return)', async () => {
+    it('REJECTED -> APPROVED must be rejected (no resurrection of a rejected return)', async () => {
       const ret = await seedReturn(customerA, traderA, 'REJECTED');
       await http()
         .patch(`${P}/returns/${ret.id}/status`)
@@ -337,24 +334,10 @@ describe('Returns (e2e)', () => {
         .expect(400);
     });
 
-    it('pins CURRENT behaviour: REQUESTED -> COMPLETED is (wrongly) accepted today', async () => {
-      // Documents the live state-machine gap so a future fix flips this test.
-      const ret = await seedReturn(customerA, traderA, 'REQUESTED');
-      await http()
-        .patch(`${P}/returns/${ret.id}/status`)
-        .set(auth(traderA))
-        .send({ status: 'COMPLETED' })
-        .expect(200);
-      const row = await prisma.returnRequest.findUnique({ where: { id: ret.id } });
-      expect(row!.status).toBe('COMPLETED');
-    });
-
-    // BUG: src/returns/returns.service.ts — completing/approving a return never
-    // restores inventory. No transition increments Item/SupplierListing stock
-    // anywhere in the service. A completed EXCHANGE/REFUND should restore the
-    // returned quantity to stock. This asserts the CORRECT behaviour (stock
-    // increases after COMPLETED) and is skipped until restoration is implemented.
-    it.skip('BUG: completing a return restores stock to the supplier listing', async () => {
+    // FIXED: src/returns/returns.service.ts — completing a return now restores
+    // the returned quantity to the responsible supplier's listing, exactly once
+    // (guarded by the completedAt marker).
+    it('completing a return restores stock to the supplier listing', async () => {
       const item = await createItem(prisma);
       const { order, orderItem, subOrder } = await createReturnableOrder(prisma, {
         userId: customerA.id,
@@ -386,6 +369,13 @@ describe('Returns (e2e)', () => {
         },
       });
 
+      // Drive through the legal flow APPROVED -> PROCESSING -> COMPLETED
+      // (the state machine requires PROCESSING before COMPLETED).
+      await http()
+        .patch(`${P}/returns/${ret.id}/status`)
+        .set(auth(traderA))
+        .send({ status: 'PROCESSING' })
+        .expect(200);
       await http()
         .patch(`${P}/returns/${ret.id}/status`)
         .set(auth(traderA))
@@ -395,6 +385,21 @@ describe('Returns (e2e)', () => {
       const after = await prisma.supplierListing.findUnique({ where: { id: listing.id } });
       // Correct: returned qty (2) restored -> stock 12.
       expect(after!.stock).toBe(12);
+
+      // Idempotent: re-completing (no-op self-transition) must NOT restore again.
+      await http()
+        .patch(`${P}/returns/${ret.id}/status`)
+        .set(auth(traderA))
+        .send({ status: 'COMPLETED' })
+        .expect((r) => {
+          // COMPLETED is terminal: a further COMPLETED is a 400 no-op; either
+          // way stock must not move a second time.
+          if (![200, 400].includes(r.status)) {
+            throw new Error(`unexpected status ${r.status}`);
+          }
+        });
+      const again = await prisma.supplierListing.findUnique({ where: { id: listing.id } });
+      expect(again!.stock).toBe(12);
       // silence unused-var lints for the suborder handle
       expect(subOrder.id).toBeDefined();
     });

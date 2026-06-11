@@ -789,7 +789,37 @@ export class ReturnsService {
       );
     }
 
-    // Validate status transition
+    // Validate status transition against an explicit allowed-transitions map.
+    // Terminal states (REJECTED/COMPLETED/CANCELLED) allow no further moves;
+    // illegal jumps (e.g. REQUESTED -> COMPLETED, REJECTED -> APPROVED) are
+    // rejected with 400. Mirrors the trader UI flow (REQUESTED/UNDER_REVIEW ->
+    // APPROVED/REJECTED; APPROVED -> PROCESSING; PROCESSING -> COMPLETED).
+    const allowedTransitions: Record<ReturnStatus, ReturnStatus[]> = {
+      [ReturnStatus.REQUESTED]: [
+        ReturnStatus.UNDER_REVIEW,
+        ReturnStatus.APPROVED,
+        ReturnStatus.REJECTED,
+        ReturnStatus.CANCELLED,
+      ],
+      [ReturnStatus.UNDER_REVIEW]: [
+        ReturnStatus.APPROVED,
+        ReturnStatus.REJECTED,
+        ReturnStatus.CANCELLED,
+      ],
+      [ReturnStatus.APPROVED]: [
+        ReturnStatus.PROCESSING,
+        ReturnStatus.CANCELLED,
+      ],
+      [ReturnStatus.PROCESSING]: [
+        ReturnStatus.COMPLETED,
+        ReturnStatus.CANCELLED,
+      ],
+      [ReturnStatus.REJECTED]: [],
+      [ReturnStatus.COMPLETED]: [],
+      [ReturnStatus.CANCELLED]: [],
+    };
+
+    // Terminal states keep the original (clearer) error message.
     if (
       returnRequest.status === ReturnStatus.COMPLETED ||
       returnRequest.status === ReturnStatus.CANCELLED
@@ -799,17 +829,33 @@ export class ReturnsService {
       );
     }
 
+    // No-op self-transition is allowed (idempotent notes update); otherwise the
+    // target must be in the allowed set for the current status.
+    if (
+      dto.status !== returnRequest.status &&
+      !allowedTransitions[returnRequest.status].includes(dto.status)
+    ) {
+      throw new BadRequestException(
+        `Invalid status transition: ${returnRequest.status} -> ${dto.status}`
+      );
+    }
+
     const updateData: any = {
       status: dto.status,
       notes: dto.notes || returnRequest.notes,
     };
+
+    // Restore stock exactly once: only when this call is the transition that
+    // first sets completedAt (guarded by the absent completedAt marker).
+    const isFirstCompletion =
+      dto.status === ReturnStatus.COMPLETED && !returnRequest.completedAt;
 
     if (dto.status === ReturnStatus.APPROVED && !returnRequest.reviewedAt) {
       updateData.reviewedAt = new Date();
       updateData.approvedAt = new Date();
     } else if (dto.status === ReturnStatus.REJECTED && !returnRequest.reviewedAt) {
       updateData.reviewedAt = new Date();
-    } else if (dto.status === ReturnStatus.COMPLETED) {
+    } else if (isFirstCompletion) {
       updateData.completedAt = new Date();
     }
 
@@ -854,6 +900,29 @@ export class ReturnsService {
         },
       },
     });
+
+    // On first completion, restore the returned quantity to the responsible
+    // supplier's listing. Mirrors the order-time decrement (keyed by itemId +
+    // supplierId) in reverse. Idempotent: only the single transition that first
+    // sets completedAt reaches here.
+    if (isFirstCompletion) {
+      for (const ri of returnRequest.returnItems) {
+        const itemId = ri.orderItem?.itemId;
+        const qty = ri.quantity || 0;
+        if (!itemId || qty <= 0) continue;
+        try {
+          await this.prisma.supplierListing.updateMany({
+            where: { itemId, supplierId: returnRequest.traderId },
+            data: { stock: { increment: qty } },
+          });
+        } catch (err) {
+          this.logger.error(
+            `Failed to restore stock for return ${returnRequest.returnNumber} (item ${itemId}):`,
+            err
+          );
+        }
+      }
+    }
 
     // If this return is part of a group, get all returns in the group and calculate aggregate status
     let aggregateStatus = updatedReturn.status;
