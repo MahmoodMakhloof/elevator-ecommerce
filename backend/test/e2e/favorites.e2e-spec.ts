@@ -107,19 +107,24 @@ describe('Favorites (e2e)', () => {
       expect(res2.body.map((f: any) => f.itemId)).toEqual([item2Id]);
     });
 
-    // BUG: src/favorites/favorites.service.ts:74-87 — findAll includes the
-    // item's raw `supplierListings` rows (supplierPrice, supplierId, stock)
-    // plus the supplier's user name. ClientItemsService deliberately strips
-    // all supplier internals from the public catalog ("Supplier info is
-    // HIDDEN from client"), but the favorites list of the very same items
-    // leaks the wholesale supplierPrice — letting any customer compute the
-    // platform margin. Correct behavior: favorites responses must not
-    // contain supplierPrice or supplier identity.
-    it.skip('200: favorites list never exposes supplier internals', async () => {
+    it('200: favorites list never exposes supplier internals', async () => {
       const res = await http().get(`${P}/favorites`).set(auth(customer1)).expect(200);
       const raw = JSON.stringify(res.body);
       expect(raw).not.toContain('supplierPrice');
       expect(raw).not.toContain('"supplier"');
+      expect(raw).not.toContain('supplierListings');
+      expect(raw).not.toContain('supplierId');
+
+      // Safe contract kept for the frontend: the favorite row plus the
+      // item's public fields with its category.
+      const fav = res.body.find((f: any) => f.itemId === item1Id);
+      expect(fav).toEqual(
+        expect.objectContaining({ userId: customer1.id, itemId: item1Id }),
+      );
+      expect(fav.item).toEqual(
+        expect.objectContaining({ id: item1Id, name: expect.any(String) }),
+      );
+      expect(fav.item.category.id).toBe(categoryId);
     });
   });
 

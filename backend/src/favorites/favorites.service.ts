@@ -65,26 +65,16 @@ export class FavoritesService {
   }
 
   async findAll(userId: string) {
+    // Supplier listings (wholesale supplierPrice, supplierId, supplier user
+    // identity) are deliberately hidden from customers — see
+    // ClientItemsService, which never exposes supplier internals. The
+    // frontend favorites page only consumes the item's public fields.
     return this.prisma.favorite.findMany({
       where: { userId },
       include: {
         item: {
           include: {
             category: true,
-            supplierListings: {
-              where: { status: "ACTIVE" },
-              include: {
-                supplier: {
-                  include: {
-                    user: {
-                      select: {
-                        name: true,
-                      },
-                    },
-                  },
-                },
-              },
-            },
           },
         },
       },
