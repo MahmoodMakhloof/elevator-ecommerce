@@ -85,11 +85,19 @@ export class OffersService {
     for (const bomItem of bomItems) {
       if (!bomItem.itemId) continue; // Skip if no item selected
 
-      // Get all supplier listings for this item
+      // Get all supplier listings for this item.
+      // Only ACTIVE listings owned by active + verified suppliers may
+      // participate in RFQ offers (same eligibility rule as public pricing
+      // and order assignment).
       const supplierListings = await this.prisma.supplierListing.findMany({
         where: {
           itemId: bomItem.itemId,
           stock: { gte: bomItem.quantity }, // Must have enough stock
+          status: "ACTIVE",
+          supplier: {
+            isActive: true,
+            isVerified: true,
+          },
         },
         include: {
           supplier: true,

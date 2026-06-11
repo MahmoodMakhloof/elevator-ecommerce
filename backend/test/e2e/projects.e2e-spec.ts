@@ -704,23 +704,16 @@ describe('Projects (e2e)', () => {
       await http().get(`${P}/projects/${p.id}/offers`).set(auth(customerB)).expect(404);
     });
 
-    // BUG: src/projects/offers.service.ts:78-86 — the supplier listing query
-    // filters only by itemId + stock; it ignores listing.status and the
-    // supplier's isActive/isVerified flags. PAUSED/INACTIVE listings and
-    // deactivated or unverified suppliers can therefore win RFQ offers (the
-    // same supplier-eligibility class fixed for orders/pricing in d8c9021/
-    // 04e416a). Correct behavior: only ACTIVE listings of active+verified
-    // suppliers participate.
-    it.skip('offers exclude non-ACTIVE listings and deactivated suppliers (currently included)', async () => {
+    it('offers exclude non-ACTIVE listings and deactivated suppliers', async () => {
       const deadTrader = await createTrader(prisma, { isActive: false });
       await createListing(prisma, {
         itemId: itemDoorId, supplierId: deadTrader.id,
         supplierPrice: 1, stock: 100, leadTimeDays: 1,
       });
-      const pausedTrader = await createTrader(prisma);
+      const inactiveListingTrader = await createTrader(prisma);
       await createListing(prisma, {
-        itemId: itemDoorId, supplierId: pausedTrader.id,
-        supplierPrice: 2, stock: 100, leadTimeDays: 1, status: 'PAUSED',
+        itemId: itemDoorId, supplierId: inactiveListingTrader.id,
+        supplierPrice: 2, stock: 100, leadTimeDays: 1, status: 'INACTIVE',
       });
 
       const p = await apiCreateProject(customerA);
@@ -733,7 +726,7 @@ describe('Projects (e2e)', () => {
 
       const supplierIds = res.body.map((o: any) => o.supplierId);
       expect(supplierIds).not.toContain(deadTrader.id);
-      expect(supplierIds).not.toContain(pausedTrader.id);
+      expect(supplierIds).not.toContain(inactiveListingTrader.id);
     });
   });
 
