@@ -1,0 +1,88 @@
+import { INestApplication } from '@nestjs/common';
+import * as request from 'supertest';
+import { existsSync } from 'fs';
+import { unlink } from 'fs/promises';
+import { join } from 'path';
+import { createTestApp, getPrisma } from '../helpers/app.factory';
+import { createActor, auth, TestActor } from '../helpers/auth.helper';
+import { truncateAll } from '../helpers/db.helper';
+
+const P = '/api/v1';
+
+// A 1x1 transparent PNG (real binary payload, not just text).
+const PNG_1X1 = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
+  'base64',
+);
+
+describe('Upload (e2e)', () => {
+  let app: INestApplication;
+  let customer: TestActor;
+  const writtenFiles: string[] = [];
+
+  beforeAll(async () => {
+    app = await createTestApp();
+    await truncateAll(getPrisma(app));
+    customer = await createActor(app, 'CUSTOMER');
+  });
+
+  afterAll(async () => {
+    // Remove files the suite wrote into <cwd>/uploads.
+    await Promise.all(
+      writtenFiles.map((f) => unlink(f).catch(() => undefined)),
+    );
+    await app.close();
+  });
+
+  const http = () => request(app.getHttpServer());
+
+  describe('POST /upload/image', () => {
+    it('401: without token', async () => {
+      await http()
+        .post(`${P}/upload/image`)
+        .attach('file', PNG_1X1, 'pixel.png')
+        .expect(401);
+    });
+
+    it('400: authenticated but no file attached', async () => {
+      const res = await http()
+        .post(`${P}/upload/image`)
+        .set(auth(customer))
+        .expect(400);
+      expect(JSON.stringify(res.body)).toMatch(/no file/i);
+    });
+
+    it('201: any authenticated user uploads an image; file is written to local disk', async () => {
+      const res = await http()
+        .post(`${P}/upload/image`)
+        .set(auth(customer))
+        .attach('file', PNG_1X1, 'pixel.png')
+        .expect(201);
+
+      // URL contract: <backend-host>/uploads/<timestamp>-<hex>.png
+      expect(res.body.url).toMatch(/\/uploads\/\d+-[0-9a-f]{12}\.png$/);
+
+      // The service stores on local disk under <cwd>/uploads (Cloudinary is
+      // not used by this service at all).
+      const filename = res.body.url.split('/uploads/')[1];
+      const filePath = join(process.cwd(), 'uploads', filename);
+      writtenFiles.push(filePath);
+      expect(existsSync(filePath)).toBe(true);
+    });
+
+    it('201: a dot-less original name becomes the stored extension (split(".").pop() quirk)', async () => {
+      const res = await http()
+        .post(`${P}/upload/image`)
+        .set(auth(customer))
+        .attach('file', PNG_1X1, 'no-extension')
+        .expect(201);
+
+      // upload.service.ts: ext = originalname.split('.').pop() || 'bin' —
+      // for a name without a dot, pop() returns the whole name, so the
+      // ".bin" fallback only triggers for an empty originalname.
+      expect(res.body.url).toMatch(/\.no-extension$/);
+      const filename = res.body.url.split('/uploads/')[1];
+      writtenFiles.push(join(process.cwd(), 'uploads', filename));
+    });
+  });
+});

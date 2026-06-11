@@ -84,3 +84,65 @@ export async function createSection(
     },
   });
 }
+
+/**
+ * Creates an Item. Creates a Category automatically unless `categoryId`
+ * is provided in overrides.
+ */
+export async function createItem(
+  prisma: PrismaClient,
+  overrides: Record<string, any> = {},
+) {
+  const n = uniq();
+  let categoryId: string = overrides.categoryId;
+  if (!categoryId) {
+    const category = await createCategory(prisma);
+    categoryId = category.id;
+  }
+  const { categoryId: _ignored, ...rest } = overrides;
+  return prisma.item.create({
+    data: {
+      name: `Test Item ${n}`,
+      categoryId,
+      ...rest,
+    },
+  });
+}
+
+/**
+ * Creates a SupplierListing for an item. Requires `itemId` and `supplierId`
+ * (TraderProfile id) in overrides; everything else has sane defaults.
+ */
+export async function createListing(
+  prisma: PrismaClient,
+  overrides: Record<string, any> & { itemId: string; supplierId: string },
+) {
+  return prisma.supplierListing.create({
+    data: {
+      supplierPrice: 100,
+      stock: 10,
+      leadTimeDays: 2,
+      status: 'ACTIVE',
+      ...overrides,
+    },
+  });
+}
+
+/**
+ * Creates an Order. Requires `userId` in overrides.
+ */
+export async function createOrder(
+  prisma: PrismaClient,
+  overrides: Record<string, any> & { userId: string },
+) {
+  const n = uniq();
+  return prisma.order.create({
+    data: {
+      orderNumber: `TEST-ORD-${n}`,
+      total: 1000,
+      status: 'PENDING',
+      paymentStatus: 'PENDING',
+      ...overrides,
+    },
+  });
+}
