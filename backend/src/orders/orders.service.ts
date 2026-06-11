@@ -285,9 +285,16 @@ export class OrdersService {
 
     const qtyMap = new Map(items.map((i) => [i.itemId, i.quantity]));
 
-    // Filter listings that have enough stock
+    // Filter listings that have enough stock. Listings owned by deactivated
+    // or unverified traders must never be selected for assignment — this
+    // mirrors PricingEngineService.getItemPrice, which excludes them from the
+    // public price/stock; otherwise an order could be committed to a trader
+    // the platform has disabled.
     const viable = listings.filter(
-      (l) => (l.stock || 0) >= (qtyMap.get(l.itemId) || 1)
+      (l) =>
+        l.supplier?.isActive &&
+        l.supplier?.isVerified &&
+        (l.stock || 0) >= (qtyMap.get(l.itemId) || 1)
     );
 
     // Build supplier -> items mapping and item -> supplier candidates

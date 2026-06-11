@@ -115,3 +115,120 @@ describe("OrdersService.updateStatus", () => {
     });
   });
 });
+
+/**
+ * Regression tests for supplier selection during order creation.
+ * planSuppliersForOrder must never pick a listing whose trader is
+ * deactivated or unverified, even if it is the cheapest ACTIVE listing —
+ * mirroring PricingEngineService.getItemPrice, which already excludes such
+ * suppliers from the public price and stock.
+ */
+describe("OrdersService.planSuppliersForOrder", () => {
+  let service: OrdersService;
+
+  const mockPrisma = {
+    supplierListing: {
+      findMany: jest.fn(),
+    },
+  };
+
+  const makeListing = (overrides: Record<string, any>) => ({
+    id: "listing-x",
+    itemId: "item-1",
+    supplierId: "trader-x",
+    supplierPrice: 100,
+    shippingCost: 0,
+    stock: 10,
+    leadTimeDays: 2,
+    supplierScore: 50,
+    status: "ACTIVE",
+    supplier: { isActive: true, isVerified: true },
+    ...overrides,
+  });
+
+  beforeEach(async () => {
+    const module: TestingModule = await Test.createTestingModule({
+      providers: [
+        OrdersService,
+        { provide: PrismaService, useValue: mockPrisma },
+        { provide: NotificationsService, useValue: {} },
+        { provide: ActivityLogsService, useValue: {} },
+        { provide: PricingEngineService, useValue: {} },
+        { provide: SupplierAssignService, useValue: {} },
+        { provide: SubOrdersService, useValue: {} },
+        { provide: ShippingCostService, useValue: {} },
+        { provide: SectionsService, useValue: {} },
+      ],
+    }).compile();
+
+    service = module.get<OrdersService>(OrdersService);
+    jest.clearAllMocks();
+  });
+
+  const plan = (items: { itemId: string; quantity: number }[]) =>
+    (service as any).planSuppliersForOrder(items) as Promise<
+      Map<string, { supplierId: string; listingId: string; internalSupplierPrice: number }>
+    >;
+
+  it("skips a cheaper ACTIVE listing from a deactivated supplier and picks the verified one", async () => {
+    mockPrisma.supplierListing.findMany.mockResolvedValue([
+      makeListing({
+        id: "listing-dead",
+        supplierId: "trader-dead",
+        supplierPrice: 100, // cheaper, but its trader is disabled
+        supplier: { isActive: false, isVerified: false },
+      }),
+      makeListing({
+        id: "listing-alive",
+        supplierId: "trader-alive",
+        supplierPrice: 200,
+        supplier: { isActive: true, isVerified: true },
+      }),
+    ]);
+
+    const result = await plan([{ itemId: "item-1", quantity: 1 }]);
+
+    expect(result.get("item-1")).toEqual(
+      expect.objectContaining({
+        supplierId: "trader-alive",
+        listingId: "listing-alive",
+        internalSupplierPrice: 200,
+      })
+    );
+  });
+
+  it("skips an active-but-unverified supplier the same way", async () => {
+    mockPrisma.supplierListing.findMany.mockResolvedValue([
+      makeListing({
+        id: "listing-unverified",
+        supplierId: "trader-unverified",
+        supplierPrice: 100,
+        supplier: { isActive: true, isVerified: false },
+      }),
+      makeListing({
+        id: "listing-alive",
+        supplierId: "trader-alive",
+        supplierPrice: 200,
+      }),
+    ]);
+
+    const result = await plan([{ itemId: "item-1", quantity: 1 }]);
+
+    expect(result.get("item-1")?.supplierId).toBe("trader-alive");
+  });
+
+  it("returns no plan entry when every ACTIVE listing belongs to a disabled supplier", async () => {
+    mockPrisma.supplierListing.findMany.mockResolvedValue([
+      makeListing({
+        id: "listing-dead",
+        supplierId: "trader-dead",
+        supplier: { isActive: false, isVerified: false },
+      }),
+    ]);
+
+    const result = await plan([{ itemId: "item-1", quantity: 1 }]);
+
+    expect(result.get("item-1")).toBeUndefined();
+    expect(result.size).toBe(0);
+  });
+});

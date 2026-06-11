@@ -85,8 +85,14 @@ export class SupplierAssignService {
     supplierScore: number;
     assignmentId?: string;
   }> {
+    // Never assign listings owned by deactivated or unverified traders
+    // (mirrors PricingEngineService.getItemPrice and the order planner).
     const listings = await this.prisma.supplierListing.findMany({
-      where: { itemId, status: "ACTIVE" },
+      where: {
+        itemId,
+        status: "ACTIVE",
+        supplier: { isActive: true, isVerified: true },
+      },
     });
 
     if (!listings || listings.length === 0) {

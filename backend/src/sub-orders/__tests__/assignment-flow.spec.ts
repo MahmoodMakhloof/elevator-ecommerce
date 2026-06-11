@@ -176,6 +176,17 @@ describe("Assignment Flow Integration Tests", () => {
           }),
         })
       );
+
+      // Trader eligibility is enforced inside the listing query itself:
+      // deactivated or unverified traders must never even reach scoring.
+      expect(mockPrisma.supplierListing.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            status: "ACTIVE",
+            supplier: { isActive: true, isVerified: true },
+          }),
+        })
+      );
     });
 
     it("should create SubOrder with CONFIRMED status", async () => {
@@ -365,6 +376,12 @@ describe("Assignment Flow Integration Tests", () => {
       });
 
       await subOrdersService.assignSubOrderToTrader(subOrderId, traderId, "automatic");
+
+      // Eligibility gate at the assignment commit point: the trader lookup
+      // itself requires an active AND verified profile (manual or automatic).
+      expect(mockPrisma.traderProfile.findUnique).toHaveBeenCalledWith({
+        where: { id: traderId, isActive: true, isVerified: true },
+      });
 
       expect(mockPrisma.subOrder.update).toHaveBeenCalledWith(
         expect.objectContaining({

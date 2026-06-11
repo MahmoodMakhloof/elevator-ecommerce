@@ -320,6 +320,7 @@ export class SubOrdersService {
           stock: { gte: orderItem.quantity },
           supplier: {
             isActive: true,
+            isVerified: true,
           },
       };
 
@@ -1142,6 +1143,7 @@ export class SubOrdersService {
         status: "ACTIVE",
         supplier: {
           isActive: true,
+          isVerified: true,
         },
       },
       include: {
@@ -1308,13 +1310,14 @@ export class SubOrdersService {
       );
     }
 
-    // Verify trader exists and is active
+    // Verify trader exists, is active and is verified — a deactivated or
+    // unverified trader must never receive an assignment, even manually.
     const trader = await this.prisma.traderProfile.findUnique({
-      where: { id: traderId, isActive: true },
+      where: { id: traderId, isActive: true, isVerified: true },
     });
 
     if (!trader) {
-      throw new NotFoundException("Trader not found or inactive");
+      throw new NotFoundException("Trader not found, inactive or unverified");
     }
 
     // Verify trader can fulfill all items in SubOrder
@@ -1863,6 +1866,7 @@ export class SubOrdersService {
         supplierId: { notIn: Array.from(attemptedTraderIds) as string[] }, // Exclude attempted traders
         supplier: {
           isActive: true,
+          isVerified: true,
         },
       },
       include: {
@@ -1943,6 +1947,7 @@ export class SubOrdersService {
         status: "ACTIVE",
         supplier: {
           isActive: true,
+          isVerified: true,
         },
       },
       include: {
@@ -2889,6 +2894,7 @@ export class SubOrdersService {
           stock: { gte: quantity },
           supplier: {
             isActive: true,
+            isVerified: true,
           },
         },
       });
@@ -2989,6 +2995,7 @@ export class SubOrdersService {
         supplierId: excludeTraderIds.length > 0 ? { notIn: excludeTraderIds } : undefined,
         supplier: {
           isActive: true,
+          isVerified: true,
         },
       },
       include: {
@@ -3108,6 +3115,7 @@ export class SubOrdersService {
         supplierId: excludeTraderIds.length > 0 ? { notIn: excludeTraderIds } : undefined,
         supplier: {
           isActive: true,
+          isVerified: true,
         },
       },
       include: {
@@ -3240,6 +3248,7 @@ export class SubOrdersService {
         supplierId: excludeTraderIds.length > 0 ? { notIn: excludeTraderIds } : undefined,
         supplier: {
           isActive: true,
+          isVerified: true,
         },
       },
       include: {
