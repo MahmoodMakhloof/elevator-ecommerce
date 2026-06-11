@@ -34,8 +34,15 @@ export class InvoiceController {
   @Get(":id/html")
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
-  @ApiOperation({ summary: "Get invoice HTML" })
-  async getInvoiceHTML(@Param("id") id: string) {
+  @ApiOperation({ summary: "Get invoice HTML (owner/admin only)" })
+  async getInvoiceHTML(@Param("id") id: string, @Req() req: any) {
+    // The rendered HTML embeds customer PII; enforce ownership before
+    // generating it (generateInvoiceHTML itself is reused by authorized
+    // internal callers, so the gate lives here at the route).
+    await this.invoiceService.getInvoice(id, {
+      userId: req.user?.id,
+      role: req.user?.role,
+    });
     return this.invoiceService.generateInvoiceHTML(id);
   }
 

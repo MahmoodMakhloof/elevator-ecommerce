@@ -169,6 +169,44 @@ describe('Invoices (e2e)', () => {
     });
   });
 
+  // ---------------- GET /invoices/:id/html ----------------
+
+  describe('GET /invoices/:id/html', () => {
+    it('401 without a token', async () => {
+      const inv = await makeInvoice(customerA);
+      await http().get(`${P}/invoices/${inv.id}/html`).expect(401);
+    });
+
+    it('owner reads their own invoice HTML', async () => {
+      const inv = await makeInvoice(customerA);
+      const res = await http()
+        .get(`${P}/invoices/${inv.id}/html`)
+        .set(auth(customerA))
+        .expect(200);
+      // generateInvoiceHTML returns a raw HTML string
+      const body = typeof res.body === 'string' ? res.body : res.text;
+      expect(typeof body).toBe('string');
+      expect(body.length).toBeGreaterThan(0);
+    });
+
+    it('customer B must NOT read customer A’s invoice HTML (IDOR/PII)', async () => {
+      const inv = await makeInvoice(customerA);
+      await http()
+        .get(`${P}/invoices/${inv.id}/html`)
+        .set(auth(customerB))
+        .expect((r) => {
+          if (r.status !== 403 && r.status !== 404) {
+            throw new Error(`expected 403/404, got ${r.status} (HTML IDOR — PII leaked)`);
+          }
+        });
+    });
+
+    it('admin can read any invoice HTML', async () => {
+      const inv = await makeInvoice(customerA);
+      await http().get(`${P}/invoices/${inv.id}/html`).set(auth(admin)).expect(200);
+    });
+  });
+
   // ---------------- GET /invoices (role-filtered list) ----------------
 
   describe('GET /invoices (list)', () => {
