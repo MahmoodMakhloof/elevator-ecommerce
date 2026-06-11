@@ -11,8 +11,9 @@ export default async function globalSetup() {
       'Refusing to run e2e: DATABASE_URL must target the montra_test database on port 3307',
     );
   }
-  // migrate deploy is broken on fresh DBs (mis-named migration dirs); db push is the supported path
-  execSync('npx prisma db push --skip-generate', {
+  // migrate deploy is broken on fresh DBs (mis-named migration dirs); db push is the supported path.
+  // --accept-data-loss: the test DB is throwaway; schema may move between branches/worktrees.
+  execSync('npx prisma db push --skip-generate --accept-data-loss', {
     cwd: backendDir,
     env: process.env,
     stdio: 'inherit',
