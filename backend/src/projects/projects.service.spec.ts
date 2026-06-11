@@ -1,0 +1,637 @@
+import { Test, TestingModule } from '@nestjs/testing';
+import {
+  BadRequestException,
+  ForbiddenException,
+  NotFoundException,
+} from '@nestjs/common';
+import { ProjectsService } from './projects.service';
+import { PrismaService } from '../prisma/prisma.service';
+import { MatchingService } from './matching.service';
+import { createMockPrisma, MockPrisma } from '../../test/helpers/prisma.mock';
+
+/**
+ * Unit coverage for ProjectsService branches that are hard or impossible to
+ * reach over HTTP (inactive-user guard short-circuits at the JWT strategy,
+ * formula-evaluator edge cases, commission fallbacks in acceptOffer).
+ */
+describe('ProjectsService', () => {
+  let service: ProjectsService;
+  let prisma: MockPrisma;
+
+  const matchingService = {
+    matchItemsToBomItem: jest.fn(),
+  };
+
+  const baseSpecDto = {
+    capacityKg: 630,
+    speedMps: 1.0,
+    stops: 6,
+    doorType: 'AUTOMATIC',
+    machineType: 'GEARLESS',
+    controlType: 'MICROPROCESSOR',
+  } as any;
+
+  const createDto = (over: Record<string, any> = {}) =>
+    ({
+      name: 'P',
+      buildingsCount: 1,
+      floorsPerBuilding: 6,
+      elevatorsCount: 2,
+      spec: baseSpecDto,
+      ...over,
+    }) as any;
+
+  const projectRow = (over: Record<string, any> = {}) => ({
+    id: 'proj-1',
+    installerId: 'user-1',
+    patternId: null,
+    name: 'P',
+    buildingsCount: 1,
+    floorsPerBuilding: 6,
+    elevatorsCount: 2,
+    status: 'DRAFT',
+    bomConfirmedAt: null,
+    projectOrderId: null,
+    ...over,
+  });
+
+  const specRow = (over: Record<string, any> = {}) => ({
+    id: 'spec-1',
+    projectId: 'proj-1',
+    elevatorIndex: 0,
+    capacityKg: 630,
+    speedMps: 1.0,
+    stops: 6,
+    doorType: 'AUTOMATIC',
+    doorOriginPreference: 'LOCAL',
+    machineType: 'GEARLESS',
+    machineOriginPreference: null,
+    controlType: 'MICROPROCESSOR',
+    cabinType: null,
+    ...over,
+  });
+
+  beforeEach(async () => {
+    jest.clearAllMocks();
+    prisma = createMockPrisma([
+      'user',
+      'project',
+      'projectSpecification',
+      'billOfMaterialItem',
+      'item',
+      'bomPattern',
+      'supplierOffer',
+      'projectOrder',
+    ]);
+
+    const module: TestingModule = await Test.createTestingModule({
+      providers: [
+        ProjectsService,
+        { provide: PrismaService, useValue: prisma },
+        { provide: MatchingService, useValue: matchingService },
+      ],
+    }).compile();
+
+    service = module.get(ProjectsService);
+  });
+
+  // ---------------- create ----------------
+
+  describe('create', () => {
+    it('forbids creation when the user does not exist', async () => {
+      prisma.user.findUnique.mockResolvedValue(null);
+      await expect(service.create('ghost', createDto())).rejects.toThrow(
+        ForbiddenException,
+      );
+    });
+
+    it('forbids creation when the user is deactivated', async () => {
+      prisma.user.findUnique.mockResolvedValue({ id: 'user-1', isActive: false });
+      await expect(service.create('user-1', createDto())).rejects.toThrow(
+        ForbiddenException,
+      );
+    });
+
+    const arrangeCreate = (project: any, spec: any, pattern: any) => {
+      prisma.user.findUnique.mockResolvedValue({ id: 'user-1', isActive: true });
+      prisma.project.create.mockResolvedValue(project);
+      prisma.projectSpecification.create.mockResolvedValue(spec);
+      prisma.bomPattern.findUnique.mockResolvedValue(pattern);
+      prisma.bomPattern.findFirst.mockResolvedValue(pattern);
+      prisma.billOfMaterialItem.createMany.mockResolvedValue({ count: 0 });
+      prisma.project.findFirst.mockResolvedValue(project); // findOne at the end
+    };
+
+    it('generates BOM lines from pattern formulas, rounding fractional quantities', async () => {
+      const project = projectRow({ patternId: 'pat-1' });
+      const pattern = {
+        id: 'pat-1',
+        items: [
+          {
+            bomCategory: 'DOOR',
+            label: 'Landing Doors',
+            productRole: 'landing-door',
+            quantityFormula: 'stops * elevatorsCount', // 12
+            unit: 'PCS',
+            requiredAttributes: { grade: 'A' },
+            itemSelectionRules: null,
+            attributesFormula: { floors: '=stops', fixed: 'X' },
+          },
+          {
+            bomCategory: 'RAIL',
+            productRole: 'rail',
+            quantityFormula: 'stops / 4', // 1.5 -> rounds to 2
+            unit: 'M',
+          },
+          {
+            bomCategory: 'CABLE',
+            productRole: 'zero',
+            quantityFormula: '0', // skipped
+            unit: 'M',
+          },
+          {
+            bomCategory: 'ACCESSORY',
+            productRole: 'invalid',
+            quantityFormula: 'stops *', // throws -> skipped
+            unit: 'PCS',
+          },
+          {
+            bomCategory: 'ACCESSORY',
+            productRole: 'negative',
+            quantityFormula: '-3', // skipped
+            unit: 'PCS',
+          },
+        ],
+      };
+      arrangeCreate(project, specRow(), pattern);
+
+      await service.create('user-1', createDto({ patternId: 'pat-1' }));
+
+      expect(prisma.billOfMaterialItem.createMany).toHaveBeenCalledTimes(1);
+      const rows = prisma.billOfMaterialItem.createMany.mock.calls[0][0].data;
+      expect(rows).toHaveLength(2);
+      expect(rows[0]).toMatchObject({
+        category: 'DOOR',
+        productRole: 'Landing Doors', // label wins
+        quantity: 12,
+        requiredAttributes: { grade: 'A', floors: 6, fixed: 'X' },
+        itemId: undefined,
+      });
+      expect(rows[1]).toMatchObject({ category: 'RAIL', quantity: 2 });
+    });
+
+    it('resolves itemId from conditional selection rules, with default fallback', async () => {
+      const project = projectRow({ patternId: 'pat-1' });
+      const rules = [
+        { when: { doorType: 'SEMI_AUTOMATIC' }, useItemId: 'item-semi' },
+        { when: { doorType: 'AUTOMATIC' }, useItemId: 'item-auto' },
+        { default: true, useItemId: 'item-default' },
+      ];
+      const mkPattern = () => ({
+        id: 'pat-1',
+        items: [
+          {
+            bomCategory: 'DOOR',
+            productRole: 'door',
+            quantityFormula: '1',
+            unit: 'PCS',
+            itemSelectionRules: rules,
+          },
+        ],
+      });
+
+      // Condition matches -> rule item
+      arrangeCreate(project, specRow({ doorType: 'AUTOMATIC' }), mkPattern());
+      await service.create('user-1', createDto({ patternId: 'pat-1' }));
+      expect(
+        prisma.billOfMaterialItem.createMany.mock.calls[0][0].data[0].itemId,
+      ).toBe('item-auto');
+
+      // No condition matches -> default rule
+      jest.clearAllMocks();
+      arrangeCreate(project, specRow({ doorType: 'CENTER_OPENING' }), mkPattern());
+      await service.create('user-1', createDto({ patternId: 'pat-1' }));
+      expect(
+        prisma.billOfMaterialItem.createMany.mock.calls[0][0].data[0].itemId,
+      ).toBe('item-default');
+    });
+
+    it('falls back to the highest-priority active pattern when no patternId given', async () => {
+      const project = projectRow({ patternId: null });
+      const pattern = {
+        id: 'pat-active',
+        items: [
+          {
+            bomCategory: 'DOOR',
+            productRole: 'door',
+            quantityFormula: '1',
+            unit: 'PCS',
+          },
+        ],
+      };
+      arrangeCreate(project, specRow(), pattern);
+
+      await service.create('user-1', createDto());
+
+      expect(prisma.bomPattern.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { isActive: true },
+          orderBy: { priority: 'desc' },
+        }),
+      );
+      expect(prisma.billOfMaterialItem.createMany).toHaveBeenCalled();
+    });
+
+    it('creates no BOM rows when no pattern exists', async () => {
+      arrangeCreate(projectRow(), specRow(), null);
+      await service.create('user-1', createDto());
+      expect(prisma.billOfMaterialItem.createMany).not.toHaveBeenCalled();
+    });
+  });
+
+  // ---------------- update ----------------
+
+  describe('update', () => {
+    it('404 when the project does not belong to the caller', async () => {
+      prisma.project.findFirst.mockResolvedValue(null);
+      await expect(
+        service.update('proj-1', 'intruder', { name: 'x' } as any),
+      ).rejects.toThrow(NotFoundException);
+    });
+
+    it('spec update rewrites the spec and regenerates the BOM', async () => {
+      const project = projectRow();
+      prisma.project.findFirst.mockResolvedValue(project);
+      prisma.project.update.mockResolvedValue(project);
+      prisma.projectSpecification.findFirst.mockResolvedValue(specRow());
+      prisma.projectSpecification.update.mockResolvedValue(specRow({ stops: 8 }));
+      prisma.billOfMaterialItem.deleteMany.mockResolvedValue({ count: 2 });
+      prisma.bomPattern.findFirst.mockResolvedValue(null); // no pattern -> no recreate
+
+      await service.update('proj-1', 'user-1', { spec: baseSpecDto } as any);
+
+      expect(prisma.billOfMaterialItem.deleteMany).toHaveBeenCalledWith({
+        where: { projectId: 'proj-1' },
+      });
+      expect(prisma.projectSpecification.update).toHaveBeenCalled();
+    });
+  });
+
+  // ---------------- addBomItem ----------------
+
+  describe('addBomItem', () => {
+    const dto = { itemId: 'item-1', quantity: 2, unit: 'PCS' } as any;
+
+    it('404 when project not owned', async () => {
+      prisma.project.findFirst.mockResolvedValue(null);
+      await expect(service.addBomItem('proj-1', 'u', dto)).rejects.toThrow(
+        NotFoundException,
+      );
+    });
+
+    it('400 when the project has no specification', async () => {
+      prisma.project.findFirst.mockResolvedValue({
+        ...projectRow(),
+        specifications: [],
+      });
+      await expect(service.addBomItem('proj-1', 'user-1', dto)).rejects.toThrow(
+        BadRequestException,
+      );
+    });
+
+    it('400 when the item does not exist', async () => {
+      prisma.project.findFirst.mockResolvedValue({
+        ...projectRow(),
+        specifications: [specRow()],
+      });
+      prisma.item.findUnique.mockResolvedValue(null);
+      await expect(service.addBomItem('proj-1', 'user-1', dto)).rejects.toThrow(
+        BadRequestException,
+      );
+    });
+
+    it.each([
+      ['Premium Doors', 'DOOR'],
+      ['Traction Machines', 'MACHINE'],
+      ['Motors & Drives', 'MACHINE'],
+      ['Control Panels', 'CONTROLLER'],
+      ['Guide Rails', 'RAIL'],
+      ['Travelling Cables', 'CABLE'],
+      ['Spare Parts', 'ACCESSORY'],
+    ])('maps item category "%s" to BOM category %s', async (catName, expected) => {
+      prisma.project.findFirst.mockResolvedValue({
+        ...projectRow(),
+        specifications: [specRow()],
+      });
+      prisma.item.findUnique.mockResolvedValue({
+        id: 'item-1',
+        name: 'Some Item',
+        category: { name: catName },
+      });
+      prisma.project.update.mockResolvedValue(projectRow());
+      prisma.billOfMaterialItem.create.mockResolvedValue({ id: 'bom-1' });
+
+      await service.addBomItem('proj-1', 'user-1', dto);
+
+      expect(prisma.billOfMaterialItem.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            category: expected,
+            productRole: 'Some Item', // defaults to item name
+          }),
+        }),
+      );
+      // adding always invalidates a previous confirmation
+      expect(prisma.project.update).toHaveBeenCalledWith({
+        where: { id: 'proj-1' },
+        data: { bomConfirmedAt: null },
+      });
+    });
+  });
+
+  // ---------------- confirm / unconfirm ----------------
+
+  describe('confirmBom', () => {
+    it('400 when the BOM is empty', async () => {
+      prisma.project.findFirst.mockResolvedValue({ ...projectRow(), bomItems: [] });
+      await expect(service.confirmBom('proj-1', 'user-1')).rejects.toThrow(
+        BadRequestException,
+      );
+    });
+
+    it('stamps bomConfirmedAt when items exist', async () => {
+      prisma.project.findFirst.mockResolvedValue({
+        ...projectRow(),
+        bomItems: [{ id: 'bom-1' }],
+      });
+      prisma.project.update.mockResolvedValue(projectRow());
+
+      await service.confirmBom('proj-1', 'user-1');
+
+      expect(prisma.project.update).toHaveBeenCalledWith({
+        where: { id: 'proj-1' },
+        data: { bomConfirmedAt: expect.any(Date) },
+      });
+    });
+  });
+
+  // ---------------- acceptOffer ----------------
+
+  describe('acceptOffer', () => {
+    const confirmedProject = (over: Record<string, any> = {}) => ({
+      ...projectRow({ bomConfirmedAt: new Date(), projectOrderId: null }),
+      bomItems: [],
+      ...over,
+    });
+
+    const offerRow = (over: Record<string, any> = {}) => ({
+      id: 'offer-1',
+      projectId: 'proj-1',
+      supplierId: 'trader-1',
+      totalPrice: 500,
+      supplierTotalPrice: 400,
+      currency: 'EGP',
+      items: [
+        {
+          itemId: 'item-door',
+          bomItemId: 'bom-door',
+          quantity: 2,
+          unitPrice: 125,
+          totalPrice: 250,
+          supplierUnitPrice: 100,
+          supplierTotalPrice: 200,
+        },
+        {
+          itemId: 'item-machine',
+          bomItemId: 'bom-machine',
+          quantity: 1,
+          unitPrice: 250,
+          totalPrice: 250,
+          supplierUnitPrice: 200,
+          supplierTotalPrice: 200,
+        },
+      ],
+      ...over,
+    });
+
+    const arrangeAccept = (project: any, offer: any, orderCount = 0) => {
+      prisma.project.findFirst.mockResolvedValue(project);
+      prisma.supplierOffer.findFirst.mockResolvedValue(offer);
+      prisma.projectOrder.count.mockResolvedValue(orderCount);
+      prisma.projectOrder.create.mockResolvedValue({
+        id: 'po-1',
+        orderNumber: 'PRJ-X',
+        total: 500,
+        currency: 'EGP',
+        status: 'PENDING',
+        items: [],
+      });
+      prisma.project.update.mockResolvedValue({
+        id: 'proj-1',
+        status: 'ORDERED',
+        assignedTraderId: 'trader-1',
+        assignedTrader: null,
+        projectOrder: null,
+      });
+    };
+
+    it('404 when the project is not owned by the caller', async () => {
+      prisma.project.findFirst.mockResolvedValue(null);
+      await expect(
+        service.acceptOffer('proj-1', 'intruder', 'offer-1'),
+      ).rejects.toThrow(NotFoundException);
+    });
+
+    it('400 when the BOM is not confirmed', async () => {
+      prisma.project.findFirst.mockResolvedValue(
+        confirmedProject({ bomConfirmedAt: null }),
+      );
+      await expect(
+        service.acceptOffer('proj-1', 'user-1', 'offer-1'),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('400 when the project already has an accepted offer', async () => {
+      prisma.project.findFirst.mockResolvedValue(
+        confirmedProject({ projectOrderId: 'po-existing' }),
+      );
+      await expect(
+        service.acceptOffer('proj-1', 'user-1', 'offer-2'),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('404 when the offer does not belong to the project', async () => {
+      prisma.project.findFirst.mockResolvedValue(confirmedProject());
+      prisma.supplierOffer.findFirst.mockResolvedValue(null);
+      await expect(
+        service.acceptOffer('proj-1', 'user-1', 'foreign-offer'),
+      ).rejects.toThrow(NotFoundException);
+      expect(prisma.supplierOffer.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: 'foreign-offer', projectId: 'proj-1' },
+        }),
+      );
+    });
+
+    it('creates the order with commission = clientTotal - supplierTotal and supplier-priced items', async () => {
+      arrangeAccept(confirmedProject(), offerRow(), 41);
+
+      const result = await service.acceptOffer('proj-1', 'user-1', 'offer-1');
+      expect(result.success).toBe(true);
+
+      const createArg = prisma.projectOrder.create.mock.calls[0][0].data;
+      expect(createArg.total).toBe(500);
+      expect(createArg.traderId).toBe('trader-1');
+      expect(createArg.commissionAmount).toBeCloseTo(100, 6); // 500 - 400
+      expect(createArg.commissionRate).toBeCloseTo(25, 6); // 100/400*100
+      expect(createArg.orderNumber).toBe(
+        `PRJ-${new Date().getFullYear()}-000042`, // count 41 -> seq 42
+      );
+      // Items persisted at supplier prices, not marked-up client prices
+      expect(createArg.items.create).toEqual([
+        expect.objectContaining({ itemId: 'item-door', unitPrice: 100, totalPrice: 200 }),
+        expect.objectContaining({ itemId: 'item-machine', unitPrice: 200, totalPrice: 200 }),
+      ]);
+
+      expect(prisma.project.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: 'proj-1' },
+          data: expect.objectContaining({
+            projectOrderId: 'po-1',
+            assignedTraderId: 'trader-1',
+            status: 'ORDERED',
+          }),
+        }),
+      );
+    });
+
+    it('derives the supplier total from offer items when supplierTotalPrice is null', async () => {
+      const offer = offerRow({
+        supplierTotalPrice: null,
+        items: [
+          {
+            itemId: 'a',
+            bomItemId: 'b1',
+            quantity: 1,
+            unitPrice: 375,
+            totalPrice: 375,
+            supplierUnitPrice: 300,
+            supplierTotalPrice: 300,
+          },
+          {
+            // legacy row without supplier pricing -> falls back to totalPrice
+            itemId: 'b',
+            bomItemId: 'b2',
+            quantity: 1,
+            unitPrice: 125,
+            totalPrice: 125,
+            supplierUnitPrice: null,
+            supplierTotalPrice: null,
+          },
+        ],
+      });
+      arrangeAccept(confirmedProject(), offer);
+
+      await service.acceptOffer('proj-1', 'user-1', 'offer-1');
+
+      const createArg = prisma.projectOrder.create.mock.calls[0][0].data;
+      // supplierTotal = 300 + 125 (fallback) = 425
+      expect(createArg.commissionAmount).toBeCloseTo(75, 6);
+      expect(createArg.commissionRate).toBeCloseTo((75 / 425) * 100, 6);
+      // legacy item falls back to client unitPrice/totalPrice
+      expect(createArg.items.create[1]).toMatchObject({
+        unitPrice: 125,
+        totalPrice: 125,
+      });
+    });
+  });
+
+  // ---------------- getProjectOrder ----------------
+
+  describe('getProjectOrder', () => {
+    it('404 when project not owned', async () => {
+      prisma.project.findFirst.mockResolvedValue(null);
+      await expect(service.getProjectOrder('proj-1', 'u')).rejects.toThrow(
+        NotFoundException,
+      );
+    });
+
+    it('404 when the project has no order yet', async () => {
+      prisma.project.findFirst.mockResolvedValue({
+        ...projectRow(),
+        projectOrder: null,
+      });
+      await expect(service.getProjectOrder('proj-1', 'user-1')).rejects.toThrow(
+        NotFoundException,
+      );
+    });
+
+    it('returns the project order', async () => {
+      const order = { id: 'po-1', orderNumber: 'PRJ-2026-000001' };
+      prisma.project.findFirst.mockResolvedValue({
+        ...projectRow(),
+        projectOrder: order,
+      });
+      await expect(service.getProjectOrder('proj-1', 'user-1')).resolves.toBe(order);
+    });
+  });
+
+  // ---------------- getMatchingItems ----------------
+
+  describe('getMatchingItems', () => {
+    it('400 when the BOM is not confirmed', async () => {
+      prisma.project.findFirst.mockResolvedValue({
+        ...projectRow({ bomConfirmedAt: null }),
+        bomItems: [{ id: 'bom-1' }],
+      });
+      await expect(service.getMatchingItems('proj-1', 'user-1')).rejects.toThrow(
+        BadRequestException,
+      );
+    });
+
+    it('400 when there are no BOM items', async () => {
+      prisma.project.findFirst.mockResolvedValue({
+        ...projectRow({ bomConfirmedAt: new Date() }),
+        bomItems: [],
+      });
+      await expect(service.getMatchingItems('proj-1', 'user-1')).rejects.toThrow(
+        BadRequestException,
+      );
+    });
+
+    it('dedupes candidates keeping the best score and hides supplier listings', async () => {
+      prisma.project.findFirst.mockResolvedValue({
+        ...projectRow({ bomConfirmedAt: new Date() }),
+        bomItems: [
+          { id: 'bom-1', category: 'DOOR' },
+          { id: 'bom-2', category: 'MACHINE' },
+        ],
+      });
+      const item = {
+        id: 'item-1',
+        supplierListings: [
+          { supplierPrice: 80, stock: 3, leadTimeDays: 2 },
+          { supplierPrice: 60, stock: 0, leadTimeDays: 9 },
+        ],
+      };
+      matchingService.matchItemsToBomItem
+        .mockResolvedValueOnce([{ item, score: 70 }]) // for bom-1
+        .mockResolvedValueOnce([{ item, score: 90 }]); // for bom-2 (better)
+
+      const res = await service.getMatchingItems('proj-1', 'user-1');
+
+      expect(res.totalBomItems).toBe(2);
+      expect(res.matchingItems).toHaveLength(1); // deduped
+      const m = res.matchingItems[0];
+      expect(m.matchScore).toBe(90); // best score wins
+      expect(m.matchingBomCategories).toEqual(['DOOR', 'MACHINE']);
+      expect(m.supplierListings).toBeUndefined(); // supplier details hidden
+      expect(m.finalPrice).toBe(60); // min supplier price
+      expect(m.stockAvailability).toEqual({
+        totalStock: 3,
+        lowestLeadTime: 2,
+        isAvailable: true,
+      });
+    });
+  });
+});

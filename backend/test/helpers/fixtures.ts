@@ -146,6 +146,89 @@ export async function createSubOrder(
 }
 
 /**
+ * Creates a Project (+ one ProjectSpecification at elevatorIndex 0).
+ * Requires `installerId` in overrides. Spec overrides go in `specOverrides`.
+ * Returns the project with `specifications` included.
+ */
+export async function createProject(
+  prisma: PrismaClient,
+  overrides: Record<string, any> & { installerId: string },
+  specOverrides: Record<string, any> = {},
+) {
+  const n = uniq();
+  const project = await prisma.project.create({
+    data: {
+      name: `Test Project ${n}`,
+      buildingsCount: 1,
+      floorsPerBuilding: 6,
+      elevatorsCount: 1,
+      status: 'DRAFT',
+      ...overrides,
+    },
+  });
+  await prisma.projectSpecification.create({
+    data: {
+      projectId: project.id,
+      elevatorIndex: 0,
+      capacityKg: 630,
+      speedMps: 1.0,
+      stops: 6,
+      doorType: 'AUTOMATIC',
+      machineType: 'GEARLESS',
+      controlType: 'MICROPROCESSOR',
+      features: [],
+      ...specOverrides,
+    },
+  });
+  return prisma.project.findUniqueOrThrow({
+    where: { id: project.id },
+    include: { specifications: true },
+  });
+}
+
+/**
+ * Creates a ProjectOrder (+ its backing Project). Requires `userId`
+ * (customer) and `traderId` (TraderProfile id). Pass `items` as
+ * [{ itemId, quantity, unitPrice }] to create ProjectOrderItems
+ * (totalPrice computed). Default total is 500.
+ */
+export async function createProjectOrder(
+  prisma: PrismaClient,
+  overrides: Record<string, any> & { userId: string; traderId: string },
+  items: Array<{ itemId: string; quantity: number; unitPrice: number }> = [],
+) {
+  const n = uniq();
+  const { projectId: givenProjectId, items: _i, ...rest } = overrides as any;
+  let projectId: string = givenProjectId;
+  if (!projectId) {
+    const project = await createProject(prisma, { installerId: overrides.userId });
+    projectId = project.id;
+  }
+  return prisma.projectOrder.create({
+    data: {
+      orderNumber: `PRJ-TEST-${n}`,
+      projectId,
+      status: 'PENDING',
+      paymentStatus: 'PENDING',
+      total: 500,
+      currency: 'EGP',
+      ...rest,
+      items: items.length
+        ? {
+            create: items.map((it) => ({
+              itemId: it.itemId,
+              quantity: it.quantity,
+              unitPrice: it.unitPrice,
+              totalPrice: it.unitPrice * it.quantity,
+            })),
+          }
+        : undefined,
+    },
+    include: { items: true },
+  });
+}
+
+/**
  * Creates an Order. Requires `userId` in overrides.
  */
 export async function createOrder(
