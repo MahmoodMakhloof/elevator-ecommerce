@@ -10,6 +10,7 @@ import {
   ParseUUIDPipe,
   NotFoundException,
   BadRequestException,
+  ForbiddenException,
 } from "@nestjs/common";
 import { ApiTags, ApiOperation, ApiBearerAuth, ApiResponse } from "@nestjs/swagger";
 import { DeliveryNotesService } from "./delivery-notes.service";
@@ -169,6 +170,29 @@ export class DeliveryNotesController {
     @Param("id", ParseUUIDPipe) id: string,
     @CurrentUser() user: any
   ) {
+    // Traders may only read their own delivery notes — the payload carries
+    // the customer's PII. 404 if the note is missing, 403 if it belongs to
+    // another trader (same semantics as the project-orders delivery-note
+    // read path). Admins are allowed by the route.
+    if (user.role === "TRADER") {
+      const trader = await this.prisma.traderProfile.findUnique({
+        where: { userId: user.id },
+      });
+      if (!trader) {
+        throw new NotFoundException("Trader profile not found");
+      }
+      const deliveryNote = await this.prisma.deliveryNote.findUnique({
+        where: { id },
+        select: { deliveredBy: true },
+      });
+      if (!deliveryNote) {
+        throw new NotFoundException(`Delivery note ${id} not found`);
+      }
+      if (deliveryNote.deliveredBy !== trader.id) {
+        throw new ForbiddenException("Delivery note does not belong to you");
+      }
+    }
+
     return this.deliveryNotesService.getDeliveryNote(id);
   }
 

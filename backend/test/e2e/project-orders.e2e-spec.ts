@@ -431,4 +431,75 @@ describe('Trader ProjectOrders (e2e)', () => {
         .expect(403);
     });
   });
+
+  // ---------------- delivery-note confirmation for ProjectOrder notes ----------------
+
+  describe('POST /delivery-notes/:id/confirm on a ProjectOrder-backed note', () => {
+    /** Drives a fresh order to DELIVERED (which accrues the commission and
+     *  creates its ACCRUED ledger entry) and returns the order + its note. */
+    const makeDeliveredOrder = async () => {
+      const po = await makeOrder();
+      for (const status of ['CONFIRMED', 'SHIPPED', 'DELIVERED']) {
+        await http()
+          .patch(`${P}/trader/project-orders/${po.id}/status`)
+          .set(auth(traderA))
+          .send({ status })
+          .expect(200);
+      }
+      const note = await prisma.deliveryNote.findFirst({
+        where: { projectOrderId: po.id },
+      });
+      expect(note).not.toBeNull();
+      return { po, note: note! };
+    };
+
+    it('confirms the note when the commission record already exists', async () => {
+      // The DELIVERED transition already accrued the commission, so the
+      // confirm call takes the existing-commission branch (subOrderId null).
+      const { po, note } = await makeDeliveredOrder();
+
+      const res = await http()
+        .post(`${P}/delivery-notes/${note.id}/confirm`)
+        .set(auth(traderA))
+        .send({})
+        .expect(201);
+      expect(res.body.updatedNote.status).toBe('CONFIRMED');
+
+      const commission = await prisma.commissionRecord.findFirst({
+        where: { projectOrderId: po.id },
+      });
+      expect(res.body.commissionRecord.id).toBe(commission!.id);
+      const row = await prisma.deliveryNote.findUnique({ where: { id: note.id } });
+      expect(row!.commissionRecordId).toBe(commission!.id);
+    });
+
+    it('regression: backfills a missing ACCRUED ledger entry instead of crashing on the null subOrderId', async () => {
+      // Existing commission record but no ACCRUED ledger entry — the exact
+      // "backfill" state the existing-commission branch repairs. Before the
+      // fix this 500ed with `Cannot read properties of null (reading 'slice')`
+      // because the ledger description was built from the null subOrderId.
+      const { po, note } = await makeDeliveredOrder();
+      const commission = await prisma.commissionRecord.findFirst({
+        where: { projectOrderId: po.id },
+      });
+      await prisma.commissionLedgerEntry.deleteMany({
+        where: { commissionRecordId: commission!.id },
+      });
+
+      const res = await http()
+        .post(`${P}/delivery-notes/${note.id}/confirm`)
+        .set(auth(traderA))
+        .send({})
+        .expect(201);
+      expect(res.body.updatedNote.status).toBe('CONFIRMED');
+
+      // The backfilled ledger entry references the ProjectOrder, not a SubOrder
+      const ledger = await prisma.commissionLedgerEntry.findFirst({
+        where: { commissionRecordId: commission!.id, entryType: 'ACCRUED' },
+      });
+      expect(ledger).not.toBeNull();
+      expect(ledger!.amount).toBeCloseTo(commission!.margin, 6);
+      expect(ledger!.description).toContain(`ProjectOrder ${po.id.slice(0, 8)}`);
+    });
+  });
 });

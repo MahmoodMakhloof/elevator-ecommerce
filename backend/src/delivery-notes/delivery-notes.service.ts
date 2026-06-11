@@ -425,6 +425,13 @@ export class DeliveryNotesService {
           `Commission accrued: ${commissionRecord.margin} EGP for SubOrder ${deliveryNote.subOrderId}`
         );
       } else {
+        // Reference label for logs/ledger descriptions. Delivery notes belong
+        // to either a SubOrder or a ProjectOrder, so derive the label from
+        // whichever id is present (subOrderId is null for ProjectOrder notes).
+        const orderRef = deliveryNote.subOrderId
+          ? `SubOrder ${deliveryNote.subOrderId.slice(0, 8)}...`
+          : `ProjectOrder ${deliveryNote.projectOrderId?.slice(0, 8)}...`;
+
         // Link existing commission to delivery note
         await tx.deliveryNote.update({
           where: { id: deliveryNoteId },
@@ -474,7 +481,7 @@ export class DeliveryNotesService {
               balanceBefore,
               balanceAfter,
               commissionRecordId: commissionRecord.id,
-              description: `Commission accrued for SubOrder ${deliveryNote.subOrderId.slice(0, 8)}...`,
+              description: `Commission accrued for ${orderRef}`,
             },
           });
 
@@ -484,7 +491,7 @@ export class DeliveryNotesService {
         }
 
         this.logger.warn(
-          `Commission already exists for SubOrder ${deliveryNote.subOrderId}, linked to delivery note`
+          `Commission already exists for ${orderRef}, linked to delivery note`
         );
       }
 
