@@ -119,7 +119,7 @@ describe('SectionsService', () => {
       prisma.traderSection.findMany.mockResolvedValue([]);
 
       await service.updateTraderSections('t1', []);
-      expect(prisma.traderSection.deleteMany).toHaveBeenCalled();
+      expect(prisma.traderSection.deleteMany).toHaveBeenCalledWith({ where: { traderId: 't1' } });
       expect(prisma.traderSection.createMany).not.toHaveBeenCalled();
     });
   });

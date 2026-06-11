@@ -7,7 +7,6 @@ import { createItem, createListing, createOrder } from '../helpers/fixtures';
 
 const P = '/api/v1';
 const NIL = '00000000-0000-0000-0000-000000000000';
-const today = () => new Date().toISOString().slice(0, 10);
 
 describe('Admin (e2e)', () => {
   let app: INestApplication;
@@ -15,6 +14,7 @@ describe('Admin (e2e)', () => {
   let trader: TestActor;
   let customer: TestActor;
   let deliveredOrderId: string;
+  let seedDate: string; // ISO date (YYYY-MM-DD) captured at seed time
 
   beforeAll(async () => {
     app = await createTestApp();
@@ -23,6 +23,10 @@ describe('Admin (e2e)', () => {
     admin = await createActor(app, 'ADMIN');
     trader = await createActor(app, 'TRADER');
     customer = await createActor(app, 'CUSTOMER');
+
+    // Capture the date at seed time so trend-bucket assertions are not
+    // susceptible to midnight rollovers between seeding and assertion.
+    seedDate = new Date().toISOString().slice(0, 10);
 
     // ---- deterministic platform data (suite owns the DB) ----
     const item = await createItem(prisma, { name: 'Admin Suite Item' });
@@ -192,10 +196,15 @@ describe('Admin (e2e)', () => {
       expect(res.body.commission.recordsCount).toBe(2);
       expect(res.body.traders.total).toBe(1);
 
-      // Daily trends: today's bucket carries the delivered total / margins.
-      expect(res.body.trends.salesByDay[today()]).toBe(1000);
-      expect(res.body.trends.ordersByDay[today()]).toBe(1);
-      expect(res.body.trends.commissionByDay[today()]).toBe(50);
+      // Daily trends: the seed-day bucket must carry the delivered total /
+      // margins.  seedDate is captured at beforeAll time so this never flakes
+      // across a midnight rollover.
+      expect(Object.keys(res.body.trends.salesByDay)).toHaveLength(1);
+      expect(res.body.trends.salesByDay[seedDate]).toBe(1000);
+      expect(Object.keys(res.body.trends.ordersByDay)).toHaveLength(1);
+      expect(res.body.trends.ordersByDay[seedDate]).toBe(1);
+      expect(Object.keys(res.body.trends.commissionByDay)).toHaveLength(1);
+      expect(res.body.trends.commissionByDay[seedDate]).toBe(50);
 
       // Top traders are keyed off commission records.
       expect(res.body.traders.topPerformers[0]).toMatchObject({

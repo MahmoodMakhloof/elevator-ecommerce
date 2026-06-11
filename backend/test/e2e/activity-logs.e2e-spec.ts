@@ -21,7 +21,11 @@ describe('ActivityLogs (e2e)', () => {
     trader = await createActor(app, 'TRADER');
     customer = await createActor(app, 'CUSTOMER');
 
-    // Seed three logs directly (the module exposes no write endpoint).
+    // Seed three logs with explicit, distinct createdAt values so the
+    // DESC-order assertion is always meaningful even when all inserts land
+    // within the same DB timestamp tick.
+    const now = Date.now();
+
     const orderLog = await prisma.activityLog.create({
       data: {
         userId: customer.id,
@@ -31,6 +35,7 @@ describe('ActivityLogs (e2e)', () => {
         action: 'created',
         description: 'Order #1001 created',
         metadata: { orderNumber: '1001' },
+        createdAt: new Date(now - 2000),
       },
     });
     orderLogId = orderLog.id;
@@ -44,6 +49,7 @@ describe('ActivityLogs (e2e)', () => {
         action: 'created',
         description: 'Listing created',
         metadata: {},
+        createdAt: new Date(now - 1000),
       },
     });
 
@@ -56,6 +62,7 @@ describe('ActivityLogs (e2e)', () => {
         action: 'updated',
         description: 'User updated',
         metadata: {},
+        createdAt: new Date(now),
       },
     });
   });

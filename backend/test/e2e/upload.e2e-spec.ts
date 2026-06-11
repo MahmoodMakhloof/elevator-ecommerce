@@ -59,14 +59,17 @@ describe('Upload (e2e)', () => {
         .attach('file', PNG_1X1, 'pixel.png')
         .expect(201);
 
+      // Register the file for cleanup BEFORE any assertion that could throw,
+      // so afterAll always removes it even on assertion failure.
+      const filename = res.body.url.split('/uploads/')[1];
+      const filePath = join(process.cwd(), 'uploads', filename);
+      writtenFiles.push(filePath);
+
       // URL contract: <backend-host>/uploads/<timestamp>-<hex>.png
       expect(res.body.url).toMatch(/\/uploads\/\d+-[0-9a-f]{12}\.png$/);
 
       // The service stores on local disk under <cwd>/uploads (Cloudinary is
       // not used by this service at all).
-      const filename = res.body.url.split('/uploads/')[1];
-      const filePath = join(process.cwd(), 'uploads', filename);
-      writtenFiles.push(filePath);
       expect(existsSync(filePath)).toBe(true);
     });
 
@@ -77,12 +80,14 @@ describe('Upload (e2e)', () => {
         .attach('file', PNG_1X1, 'no-extension')
         .expect(201);
 
+      // Register the file for cleanup BEFORE any assertion that could throw.
+      const filename = res.body.url.split('/uploads/')[1];
+      writtenFiles.push(join(process.cwd(), 'uploads', filename));
+
       // upload.service.ts: ext = originalname.split('.').pop() || 'bin' —
       // for a name without a dot, pop() returns the whole name, so the
       // ".bin" fallback only triggers for an empty originalname.
       expect(res.body.url).toMatch(/\.no-extension$/);
-      const filename = res.body.url.split('/uploads/')[1];
-      writtenFiles.push(join(process.cwd(), 'uploads', filename));
     });
   });
 });
