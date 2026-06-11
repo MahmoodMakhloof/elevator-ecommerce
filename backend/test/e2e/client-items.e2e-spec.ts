@@ -224,18 +224,22 @@ describe('Client Items (e2e, public)', () => {
       expect(JSON.stringify(res.body)).not.toContain('selectedSupplierId');
     });
 
-    // BUG: src/client-items/client-items.service.ts:50-54 — the search filter uses
-    // `{ contains: ..., mode: 'insensitive' }`. Prisma's `mode` argument is not
-    // supported on MySQL (this project's provider), so EVERY search request throws
-    // PrismaClientValidationError ("Unknown argument `mode`"), surfaced as 400
-    // "Invalid data provided." Public catalog search is completely broken.
-    // Correct behavior: 200 with the matching subset.
-    it.skip('200: search returns only items matching name/description', async () => {
+    it('200: search returns only items matching name/description', async () => {
       const res = await http().get(`${P}/client/items`).query({ search: 'Traction' }).expect(200);
       const ids = res.body.items.map((i: any) => i.id);
       expect(ids).toContain(itemAId);
       expect(ids).not.toContain(itemBId);
       expect(ids).not.toContain(itemCId);
+
+      // Case-insensitivity must survive without Prisma's Postgres-only
+      // `mode: 'insensitive'` (MySQL utf8mb4 collation handles it).
+      const mixed = await http()
+        .get(`${P}/client/items`)
+        .query({ search: 'tRaCtIoN mAcHiNe' })
+        .expect(200);
+      const mixedIds = mixed.body.items.map((i: any) => i.id);
+      expect(mixedIds).toContain(itemAId);
+      expect(mixedIds).not.toContain(itemBId);
     });
   });
 });

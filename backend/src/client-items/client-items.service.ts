@@ -47,10 +47,12 @@ export class ClientItemsService {
     }
 
     if (filters.search) {
+      // NOTE: no `mode: 'insensitive'` here — Prisma rejects it on MySQL.
+      // The default utf8mb4 collation is already case-insensitive.
       where.OR = [
-        { name: { contains: filters.search, mode: 'insensitive' } },
-        { nameAr: { contains: filters.search, mode: 'insensitive' } },
-        { description: { contains: filters.search, mode: 'insensitive' } },
+        { name: { contains: filters.search } },
+        { nameAr: { contains: filters.search } },
+        { description: { contains: filters.search } },
       ];
     }
 
