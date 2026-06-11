@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   Dialog,
   DialogContent,
@@ -64,6 +65,11 @@ export default function TraderDetailsPage() {
     city: "",
     governorate: "",
     phone: "",
+    isVerified: false,
+    customCommissionRate: "",
+    creditLimit: "",
+    reliabilityScore: "",
+    brandAuthorizationsText: "",
   });
 
   useEffect(() => {
@@ -89,6 +95,26 @@ export default function TraderDetailsPage() {
         city: data.city || "",
         governorate: data.governorate || "",
         phone: data.user?.phone || "",
+        isVerified: data.isVerified === true,
+        customCommissionRate:
+          data.customCommissionRate !== null &&
+          data.customCommissionRate !== undefined
+            ? String(data.customCommissionRate)
+            : "",
+        creditLimit:
+          data.creditLimit !== null && data.creditLimit !== undefined
+            ? String(data.creditLimit)
+            : "",
+        reliabilityScore:
+          data.reliabilityScore !== null && data.reliabilityScore !== undefined
+            ? String(data.reliabilityScore)
+            : "",
+        brandAuthorizationsText: (Array.isArray(data.brandAuthorizations)
+          ? data.brandAuthorizations
+          : []
+        )
+          .map((b: { brand: string }) => b.brand)
+          .join("\n"),
       });
     } catch (error) {
       console.error("Error loading trader:", error);
@@ -126,9 +152,67 @@ export default function TraderDetailsPage() {
     e.preventDefault();
     if (!trader) return;
 
+    const customCommissionRate =
+      editForm.customCommissionRate.trim() === ""
+        ? null
+        : parseFloat(editForm.customCommissionRate);
+    if (customCommissionRate !== null && isNaN(customCommissionRate)) {
+      toast.error("Custom commission rate must be a number");
+      return;
+    }
+
+    const creditLimit =
+      editForm.creditLimit.trim() === ""
+        ? null
+        : parseFloat(editForm.creditLimit);
+    if (creditLimit !== null && (isNaN(creditLimit) || creditLimit < 0)) {
+      toast.error("Credit limit must be 0 or greater");
+      return;
+    }
+
+    let reliabilityScore: number | undefined;
+    if (editForm.reliabilityScore.trim() !== "") {
+      reliabilityScore = parseFloat(editForm.reliabilityScore);
+      if (
+        isNaN(reliabilityScore) ||
+        reliabilityScore < 0 ||
+        reliabilityScore > 100
+      ) {
+        toast.error("Reliability score must be between 0 and 100");
+        return;
+      }
+    }
+
+    const existingAuthorizations = Array.isArray(trader.brandAuthorizations)
+      ? trader.brandAuthorizations
+      : [];
+    const brandAuthorizations = editForm.brandAuthorizationsText
+      .split("\n")
+      .map((line) => line.trim())
+      .filter((line) => line.length > 0)
+      .map(
+        (brand) =>
+          existingAuthorizations.find((b) => b.brand === brand) || { brand }
+      );
+
     try {
       setSaving(true);
-      await apiClient.updateTrader(trader.id, editForm);
+      await apiClient.updateTrader(trader.id, {
+        companyName: editForm.companyName,
+        description: editForm.description,
+        descriptionAr: editForm.descriptionAr,
+        commercialRecord: editForm.commercialRecord,
+        taxId: editForm.taxId,
+        address: editForm.address,
+        city: editForm.city,
+        governorate: editForm.governorate,
+        phone: editForm.phone,
+        isVerified: editForm.isVerified,
+        customCommissionRate,
+        creditLimit,
+        ...(reliabilityScore !== undefined ? { reliabilityScore } : {}),
+        brandAuthorizations,
+      });
       toast.success("Trader updated successfully");
       setEditOpen(false);
       loadTrader();
@@ -335,6 +419,119 @@ export default function TraderDetailsPage() {
                         setEditForm({ ...editForm, taxId: e.target.value })
                       }
                     />
+                  </div>
+                </div>
+
+                <div className="border-t pt-4 space-y-4">
+                  <p className="text-sm font-semibold">
+                    Trust & Economics
+                  </p>
+
+                  <div className="flex items-center gap-2">
+                    <Checkbox
+                      id="isVerified"
+                      checked={editForm.isVerified}
+                      onCheckedChange={(checked) =>
+                        setEditForm({
+                          ...editForm,
+                          isVerified: checked === true,
+                        })
+                      }
+                    />
+                    <Label htmlFor="isVerified" className="cursor-pointer">
+                      Verified trader
+                    </Label>
+                  </div>
+
+                  <div className="grid gap-4 md:grid-cols-3">
+                    <div className="space-y-2">
+                      <Label htmlFor="creditLimit">Credit Limit (EGP)</Label>
+                      <Input
+                        id="creditLimit"
+                        type="number"
+                        step="1"
+                        min="0"
+                        value={editForm.creditLimit}
+                        onChange={(e) =>
+                          setEditForm({
+                            ...editForm,
+                            creditLimit: e.target.value,
+                          })
+                        }
+                        placeholder="Default"
+                      />
+                      <p className="text-xs text-muted-foreground">
+                        Empty = global default, 0 = unlimited
+                      </p>
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="customCommissionRate">
+                        Custom Commission (%)
+                      </Label>
+                      <Input
+                        id="customCommissionRate"
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        max="100"
+                        value={editForm.customCommissionRate}
+                        onChange={(e) =>
+                          setEditForm({
+                            ...editForm,
+                            customCommissionRate: e.target.value,
+                          })
+                        }
+                        placeholder="Default"
+                      />
+                      <p className="text-xs text-muted-foreground">
+                        Empty = global commission rate
+                      </p>
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="reliabilityScore">
+                        Reliability Score
+                      </Label>
+                      <Input
+                        id="reliabilityScore"
+                        type="number"
+                        step="1"
+                        min="0"
+                        max="100"
+                        value={editForm.reliabilityScore}
+                        onChange={(e) =>
+                          setEditForm({
+                            ...editForm,
+                            reliabilityScore: e.target.value,
+                          })
+                        }
+                        placeholder="0-100"
+                      />
+                      <p className="text-xs text-muted-foreground">
+                        0-100; low scores are excluded from auto-assignment
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label htmlFor="brandAuthorizations">
+                      Brand Authorizations
+                    </Label>
+                    <Textarea
+                      id="brandAuthorizations"
+                      value={editForm.brandAuthorizationsText}
+                      onChange={(e) =>
+                        setEditForm({
+                          ...editForm,
+                          brandAuthorizationsText: e.target.value,
+                        })
+                      }
+                      rows={3}
+                      placeholder={"Mitsubishi\nKone\nOtis"}
+                    />
+                    <p className="text-xs text-muted-foreground">
+                      One brand per line; the trader is authorized to sell
+                      these brands
+                    </p>
                   </div>
                 </div>
 

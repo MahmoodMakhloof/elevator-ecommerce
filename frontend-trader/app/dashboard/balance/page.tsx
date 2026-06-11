@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Loader2, ArrowRight, DollarSign } from "lucide-react";
 import { toast } from "react-hot-toast";
 import { useI18n } from "@/lib/i18n";
+import { CreditStatusBanner } from "@/components/dashboard/CreditStatusBanner";
 
 interface CommissionRecord {
   id: string;
@@ -172,6 +173,9 @@ export default function BalancePage() {
 
   return (
     <div className="container mx-auto py-6 space-y-6">
+      {/* Credit usage / block status */}
+      <CreditStatusBanner />
+
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-4">
           <Link href="/dashboard">

@@ -12,6 +12,12 @@ import { Loader2, Search, Users, X, CheckCircle2, XCircle, Plus, FileText } from
 import { toast } from "react-hot-toast";
 import Image from "next/image";
 
+function reliabilityBadgeClass(score: number): string {
+  if (score >= 80) return "bg-green-50 text-green-700 border-green-300";
+  if (score >= 50) return "bg-amber-50 text-amber-700 border-amber-300";
+  return "bg-red-50 text-red-700 border-red-300";
+}
+
 export default function TradersPage() {
   const [traders, setTraders] = useState<TraderProfile[]>([]);
   const [loading, setLoading] = useState(true);
@@ -258,6 +264,35 @@ export default function TradersPage() {
                               {trader.isVerified && (
                                 <Badge variant="outline" className="bg-green-50">
                                   Verified
+                                </Badge>
+                              )}
+                              {typeof trader.reliabilityScore === "number" && (
+                                <Badge
+                                  variant="outline"
+                                  className={reliabilityBadgeClass(
+                                    trader.reliabilityScore
+                                  )}
+                                >
+                                  Reliability: {trader.reliabilityScore}
+                                </Badge>
+                              )}
+                              {trader.creditBlocked && (
+                                <Badge variant="destructive">
+                                  محظور ائتمانياً / Credit blocked
+                                </Badge>
+                              )}
+                              {typeof trader.commissionBalance === "number" && (
+                                <Badge
+                                  variant="outline"
+                                  className={
+                                    trader.commissionBalance > 0
+                                      ? "bg-amber-50 text-amber-700 border-amber-300"
+                                      : "text-muted-foreground"
+                                  }
+                                >
+                                  Balance:{" "}
+                                  {trader.commissionBalance.toLocaleString()}{" "}
+                                  EGP
                                 </Badge>
                               )}
                             </div>

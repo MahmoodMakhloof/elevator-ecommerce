@@ -128,6 +128,22 @@ export const translations: Record<Locale, TranslationStructure> = {
       // Reviews
       averageRating: 'متوسط التقييم',
       basedOnReviews: 'بناءً على {count} تقييم',
+
+      // Credit Status
+      creditUsageTitle: 'استخدام الحد الائتماني',
+      creditCommissionBalance: 'رصيد العمولات المستحق',
+      creditLimitLabel: 'الحد الائتماني',
+      creditNoLimit: 'بدون حد',
+      creditBlockedTitle: '⛔ تم إيقاف استقبال طلبات جديدة',
+      creditBlockedBody: 'رصيد العمولات المستحق ({balance} ج) وصل للحد الائتماني ({limit} ج). سدّد فاتورتك لاستئناف الإسناد فوراً.',
+      creditNearLimit: 'اقتربت من الحد الائتماني',
+      creditPayInvoice: 'سداد الفاتورة',
+
+      // Reliability
+      reliabilityTitle: 'مؤشر الاعتمادية',
+      reliabilityHint: 'بيتأثر بالرفض وفشل التسليم وبيتعافى مع التسليم الناجح',
+      reliabilityRejections: 'مرات الرفض',
+      reliabilityDeliveryFailures: 'مرات فشل التسليم',
     },
 
     // Auth
@@ -993,6 +1009,22 @@ export const translations: Record<Locale, TranslationStructure> = {
       
       averageRating: 'Average Rating',
       basedOnReviews: 'Based on {count} reviews',
+
+      // Credit Status
+      creditUsageTitle: 'Credit Limit Usage',
+      creditCommissionBalance: 'Outstanding Commission Balance',
+      creditLimitLabel: 'Credit Limit',
+      creditNoLimit: 'No limit',
+      creditBlockedTitle: '⛔ New order assignment is paused',
+      creditBlockedBody: 'Your outstanding commission balance ({balance} EGP) has reached your credit limit ({limit} EGP). Pay your invoice to resume assignment immediately.',
+      creditNearLimit: 'You are approaching your credit limit',
+      creditPayInvoice: 'Pay Invoice',
+
+      // Reliability
+      reliabilityTitle: 'Reliability Score',
+      reliabilityHint: 'Affected by rejections and delivery failures; recovers with successful deliveries',
+      reliabilityRejections: 'Rejections',
+      reliabilityDeliveryFailures: 'Delivery failures',
     },
 
     // Auth

@@ -46,6 +46,28 @@ function Inner() {
       CANCELLED: L("ملغي", "Cancelled"),
     }[s] ?? s);
 
+  const depositBadge = (o: any) => {
+    if (!o.depositStatus || o.depositStatus === "NOT_REQUIRED") return null;
+    const amount = (o.depositAmount ?? 0).toLocaleString();
+    const cls: Record<string, string> = {
+      PENDING: "border-amber-300 bg-amber-50 text-amber-700 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-400",
+      CONFIRMED: "border-green-300 bg-green-50 text-green-700 dark:border-green-800 dark:bg-green-950/30 dark:text-green-400",
+      WAIVED: "border-gray-300 bg-gray-50 text-gray-600 dark:border-gray-700 dark:bg-gray-900/30 dark:text-gray-400",
+    };
+    const txt: Record<string, string> = {
+      PENDING: L("بانتظار العربون", "Deposit pending"),
+      CONFIRMED: L("تم استلام العربون", "Deposit received"),
+      WAIVED: L("عربون معفى", "Deposit waived"),
+    };
+    return (
+      <Badge variant="outline" className={cls[o.depositStatus] ?? ""}>
+        <span dir="ltr">{amount}</span>
+        <span className="mx-1">·</span>
+        {txt[o.depositStatus] ?? o.depositStatus}
+      </Badge>
+    );
+  };
+
   return (
     <div className="space-y-6">
       <div className="flex items-center gap-2">
@@ -92,6 +114,7 @@ function Inner() {
                 <span className="text-sm font-semibold" dir="ltr">
                   {o.total?.toLocaleString()} {o.currency}
                 </span>
+                {depositBadge(o)}
                 <Badge variant={statusBadge[o.status] ?? "secondary"}>{label(o.status)}</Badge>
                 <ChevronRight className="h-4 w-4 text-muted-foreground rtl:rotate-180" />
               </div>

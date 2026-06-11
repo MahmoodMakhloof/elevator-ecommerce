@@ -1,11 +1,23 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { Boxes, ChevronRight } from "lucide-react";
+import { Boxes, ChevronRight, Loader2 } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { apiClient } from "@/lib/api/client";
+import { toast } from "react-hot-toast";
 
 const STATUSES = ["", "PENDING", "CONFIRMED", "SHIPPED", "DELIVERED", "CANCELLED"];
 
@@ -17,16 +29,69 @@ const badgeVariant: Record<string, "default" | "secondary" | "outline" | "destru
   CANCELLED: "destructive",
 };
 
+const depositBadgeClass: Record<string, string> = {
+  PENDING: "bg-amber-100 text-amber-800 border-amber-300",
+  CONFIRMED: "bg-green-100 text-green-800 border-green-300",
+  WAIVED: "bg-gray-100 text-gray-600 border-gray-300",
+  NOT_REQUIRED: "text-muted-foreground",
+};
+
+const depositLabel: Record<string, string> = {
+  PENDING: "Deposit pending",
+  CONFIRMED: "Deposit confirmed",
+  WAIVED: "Deposit waived",
+  NOT_REQUIRED: "No deposit",
+};
+
 export default function AdminCabinOrdersPage() {
   const [orders, setOrders] = useState<any[] | null>(null);
   const [status, setStatus] = useState("");
+  const [processingId, setProcessingId] = useState<string | null>(null);
+  const [waiveTarget, setWaiveTarget] = useState<any | null>(null);
 
-  useEffect(() => {
+  const loadOrders = useCallback(() => {
     apiClient
       .get("/admin/cabin/orders", { params: status ? { status } : {} })
       .then((d: any) => setOrders(d))
       .catch(() => setOrders([]));
   }, [status]);
+
+  useEffect(() => {
+    loadOrders();
+  }, [loadOrders]);
+
+  const handleConfirmDeposit = async (orderId: string) => {
+    setProcessingId(orderId);
+    try {
+      await apiClient.confirmCabinOrderDeposit(orderId);
+      toast.success("تم تأكيد العربون بنجاح");
+      loadOrders();
+    } catch (error: any) {
+      const message =
+        error.response?.data?.message || error.message || "فشل تأكيد العربون";
+      toast.error(message);
+    } finally {
+      setProcessingId(null);
+    }
+  };
+
+  const handleWaiveDeposit = async () => {
+    if (!waiveTarget) return;
+    const orderId = waiveTarget.id;
+    setWaiveTarget(null);
+    setProcessingId(orderId);
+    try {
+      await apiClient.waiveCabinOrderDeposit(orderId);
+      toast.success("تم إعفاء العربون");
+      loadOrders();
+    } catch (error: any) {
+      const message =
+        error.response?.data?.message || error.message || "فشل إعفاء العربون";
+      toast.error(message);
+    } finally {
+      setProcessingId(null);
+    }
+  };
 
   return (
     <div className="space-y-6">
@@ -57,7 +122,7 @@ export default function AdminCabinOrdersPage() {
       <div className="space-y-3">
         {orders?.map((o) => (
           <Link key={o.id} href={`/dashboard/cabin-orders/${o.id}`}>
-            <Card className="flex items-center justify-between p-4 transition-shadow hover:shadow-md">
+            <Card className="flex flex-wrap items-center justify-between gap-3 p-4 transition-shadow hover:shadow-md">
               <div>
                 <p className="font-mono text-sm font-semibold">{o.orderNumber}</p>
                 <p className="text-xs text-muted-foreground">
@@ -66,7 +131,53 @@ export default function AdminCabinOrdersPage() {
                   {o.configSnapshot?.dimensions?.heightMm} mm
                 </p>
               </div>
-              <div className="flex items-center gap-3">
+              <div className="flex flex-wrap items-center gap-3">
+                {o.depositStatus && (
+                  <div className="flex items-center gap-2">
+                    {o.depositStatus !== "NOT_REQUIRED" && (
+                      <span className="text-xs text-muted-foreground">
+                        عربون {o.depositAmount?.toLocaleString()} {o.currency}
+                      </span>
+                    )}
+                    <Badge
+                      variant="outline"
+                      className={depositBadgeClass[o.depositStatus] ?? ""}
+                    >
+                      {depositLabel[o.depositStatus] ?? o.depositStatus}
+                    </Badge>
+                  </div>
+                )}
+                {o.depositStatus === "PENDING" && (
+                  <div className="flex items-center gap-2">
+                    <Button
+                      size="sm"
+                      disabled={processingId === o.id}
+                      onClick={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        handleConfirmDeposit(o.id);
+                      }}
+                    >
+                      {processingId === o.id ? (
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                      ) : (
+                        "تأكيد العربون"
+                      )}
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={processingId === o.id}
+                      onClick={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        setWaiveTarget(o);
+                      }}
+                    >
+                      إعفاء
+                    </Button>
+                  </div>
+                )}
                 <span className="text-sm font-semibold">
                   {o.total?.toLocaleString()} {o.currency}
                 </span>
@@ -77,6 +188,30 @@ export default function AdminCabinOrdersPage() {
           </Link>
         ))}
       </div>
+
+      <AlertDialog
+        open={!!waiveTarget}
+        onOpenChange={(open) => {
+          if (!open) setWaiveTarget(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>إعفاء من العربون؟</AlertDialogTitle>
+            <AlertDialogDescription>
+              سيتم إعفاء الطلب {waiveTarget?.orderNumber} من عربون{" "}
+              {waiveTarget?.depositAmount?.toLocaleString()}{" "}
+              {waiveTarget?.currency}. لا يمكن التراجع عن هذا الإجراء.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>إلغاء</AlertDialogCancel>
+            <AlertDialogAction onClick={handleWaiveDeposit}>
+              تأكيد الإعفاء
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

@@ -4,10 +4,21 @@ import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
 import { toast } from "react-hot-toast";
-import { ArrowLeft, Loader2, Package, User } from "lucide-react";
+import { ArrowLeft, Banknote, Loader2, Package, User } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 import { useI18n } from "@/lib/i18n";
 import { apiClient } from "@/lib/api/client";
 import { RoleGate } from "@/components/RoleGate";
@@ -101,8 +112,34 @@ function Inner() {
     }
   };
 
+  const confirmDeposit = async () => {
+    setBusy("DEPOSIT");
+    try {
+      await apiClient.confirmCabinOrderDeposit(id);
+      toast.success(L("تم تأكيد استلام العربون", "Deposit confirmed"));
+      load();
+    } catch (e: any) {
+      toast.error(e?.response?.data?.message || L("فشل تأكيد العربون", "Failed to confirm deposit"));
+    } finally {
+      setBusy(null);
+    }
+  };
+
   const label = (s: string) =>
     ({ PENDING: L("قيد الانتظار", "Pending"), CONFIRMED: L("مؤكد", "Confirmed"), SHIPPED: L("تم الشحن", "Shipped"), DELIVERED: L("تم التسليم", "Delivered"), CANCELLED: L("ملغي", "Cancelled") }[s] ?? s);
+
+  const depositLabel = (s: string) =>
+    ({
+      PENDING: L("بانتظار العربون", "Deposit pending"),
+      CONFIRMED: L("تم استلام العربون", "Deposit received"),
+      WAIVED: L("عربون معفى", "Deposit waived"),
+    }[s] ?? s);
+
+  const depositBadgeClass: Record<string, string> = {
+    PENDING: "border-amber-300 bg-amber-50 text-amber-700 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-400",
+    CONFIRMED: "border-green-300 bg-green-50 text-green-700 dark:border-green-800 dark:bg-green-950/30 dark:text-green-400",
+    WAIVED: "border-gray-300 bg-gray-50 text-gray-600 dark:border-gray-700 dark:bg-gray-900/30 dark:text-gray-400",
+  };
 
   if (!order) return <p className="text-sm text-muted-foreground">{L("جارٍ التحميل…", "Loading…")}</p>;
 
@@ -147,6 +184,59 @@ function Inner() {
           </p>
         </div>
       </Card>
+
+      {/* deposit */}
+      {order.depositStatus && order.depositStatus !== "NOT_REQUIRED" && (
+        <Card className="flex flex-wrap items-center justify-between gap-4 p-4">
+          <div className="flex items-center gap-3">
+            <div className="rounded-lg bg-primary/10 p-2">
+              <Banknote className="h-5 w-5 text-primary" />
+            </div>
+            <div>
+              <p className="text-sm font-semibold">
+                {L("العربون", "Deposit")}
+                {order.depositPercent ? (
+                  <span className="text-xs font-normal text-muted-foreground" dir="ltr"> ({order.depositPercent}%)</span>
+                ) : null}
+              </p>
+              <p className="text-sm font-bold" dir="ltr">
+                {(order.depositAmount ?? 0).toLocaleString()} {order.currency}
+              </p>
+            </div>
+            <Badge variant="outline" className={depositBadgeClass[order.depositStatus] ?? ""}>
+              {depositLabel(order.depositStatus)}
+            </Badge>
+          </div>
+
+          {order.depositStatus === "PENDING" && (
+            <AlertDialog>
+              <AlertDialogTrigger asChild>
+                <Button size="sm" disabled={!!busy}>
+                  {busy === "DEPOSIT" && <Loader2 className="h-4 w-4 animate-spin" />}
+                  {L("تأكيد استلام العربون", "Confirm deposit received")}
+                </Button>
+              </AlertDialogTrigger>
+              <AlertDialogContent>
+                <AlertDialogHeader>
+                  <AlertDialogTitle>{L("تأكيد استلام العربون", "Confirm deposit received")}</AlertDialogTitle>
+                  <AlertDialogDescription>
+                    {L(
+                      `هل تؤكد أنك استلمت عربون بقيمة ${(order.depositAmount ?? 0).toLocaleString()} ${order.currency} لهذا الطلب؟ لا يمكن التراجع عن هذا الإجراء.`,
+                      `Do you confirm that you received a deposit of ${(order.depositAmount ?? 0).toLocaleString()} ${order.currency} for this order? This action cannot be undone.`
+                    )}
+                  </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel>{L("إلغاء", "Cancel")}</AlertDialogCancel>
+                  <AlertDialogAction onClick={confirmDeposit}>
+                    {L("تأكيد", "Confirm")}
+                  </AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
+          )}
+        </Card>
+      )}
 
       {/* status actions */}
       {NEXT[order.status]?.length > 0 && (

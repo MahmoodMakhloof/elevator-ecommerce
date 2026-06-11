@@ -556,8 +556,8 @@ export default function OrderDetailsPage() {
                         </p>
                         <p className="mt-1 text-sm">
                           {locale === "ar"
-                            ? "يمكنك طلب الاستبدال خلال 7 أيام من التسليم"
-                            : "You can request a return within 7 days of delivery"}
+                            ? "يمكنك طلب الإرجاع أو الاستبدال خلال 14 يوم من التسليم"
+                            : "You can request a return within 14 days of delivery"}
                         </p>
                       </div>
                     ) : (

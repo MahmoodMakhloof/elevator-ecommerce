@@ -29,9 +29,18 @@ export interface TraderProfile {
   bankAccountNumber?: string;
   isVerified: boolean;
   verifiedAt?: string;
+  // Credit & reliability (commission system)
+  creditLimit?: number | null;
+  creditBlocked?: boolean;
+  commissionBalance?: number;
+  reliabilityScore?: number;
+  totalRejections?: number;
+  totalDeliveryFailures?: number;
   createdAt: string;
   updatedAt: string;
 }
+
+export type DepositStatus = "NOT_REQUIRED" | "PENDING" | "CONFIRMED" | "WAIVED";
 
 // Category types
 export interface Category {

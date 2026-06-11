@@ -14,7 +14,14 @@ import { Label } from "@/components/ui/label";
 import { apiClient } from "@/lib/api/client";
 import { isAxiosError } from "axios";
 import { toast } from "react-hot-toast";
-import { Loader2, Save, Calculator, TrendingUp, Timer } from "lucide-react";
+import {
+  Loader2,
+  Save,
+  Calculator,
+  TrendingUp,
+  Timer,
+  ShieldCheck,
+} from "lucide-react";
 
 interface PricingSettings {
   commissionRate: number;
@@ -22,6 +29,15 @@ interface PricingSettings {
   commissionMaxCap: number;
   minimumMarginRate?: number;
   minimumMarginRatePercent?: number;
+  projectCommissionRate?: number;
+  projectCommissionRatePercent?: number;
+  cabinCommissionRatePercent?: number;
+  creditLimitDefault?: number;
+  cabinDepositPercent?: number;
+  cabinDepositPercentDisplay?: number;
+  returnWindowDays?: number;
+  listingStaleDays?: number;
+  reliabilityMinScore?: number;
   currency: string;
   examples: Array<{
     supplierPrice: number;
@@ -47,6 +63,16 @@ export default function PricingSettingsPage() {
   const [supplierTimeoutMinutes, setSupplierTimeoutMinutes] = useState("");
   const [savingTimeout, setSavingTimeout] = useState(false);
 
+  // Marketplace & credit policy settings
+  const [projectCommissionRate, setProjectCommissionRate] = useState("");
+  const [cabinCommissionRate, setCabinCommissionRate] = useState("");
+  const [creditLimitDefault, setCreditLimitDefault] = useState("");
+  const [cabinDepositPercent, setCabinDepositPercent] = useState("");
+  const [returnWindowDays, setReturnWindowDays] = useState("");
+  const [listingStaleDays, setListingStaleDays] = useState("");
+  const [reliabilityMinScore, setReliabilityMinScore] = useState("");
+  const [savingPolicies, setSavingPolicies] = useState(false);
+
   useEffect(() => {
     fetchSettings();
   }, []);
@@ -63,6 +89,22 @@ export default function PricingSettingsPage() {
       setCommissionRate((pricing.commissionRatePercent || 3).toString());
       setCommissionMaxCap((pricing.commissionMaxCap || 1000).toString());
       setMinimumMarginRate((pricing.minimumMarginRatePercent || 1).toString());
+      setProjectCommissionRate(
+        (pricing.projectCommissionRatePercent ?? 3).toString()
+      );
+      setCabinCommissionRate(
+        (pricing.cabinCommissionRatePercent ?? 4).toString()
+      );
+      setCreditLimitDefault((pricing.creditLimitDefault ?? 0).toString());
+      setCabinDepositPercent(
+        (
+          pricing.cabinDepositPercentDisplay ??
+          (pricing.cabinDepositPercent ?? 0) * 100
+        ).toString()
+      );
+      setReturnWindowDays((pricing.returnWindowDays ?? 14).toString());
+      setListingStaleDays((pricing.listingStaleDays ?? 0).toString());
+      setReliabilityMinScore((pricing.reliabilityMinScore ?? 0).toString());
 
       try {
         const ordersSettings: Array<{
@@ -132,6 +174,86 @@ export default function PricingSettingsPage() {
       toast.error(message);
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleSavePolicies = async () => {
+    try {
+      setSavingPolicies(true);
+
+      const projectRateValue = parseFloat(projectCommissionRate);
+      const cabinRateValue = parseFloat(cabinCommissionRate);
+      const creditLimitValue = parseFloat(creditLimitDefault);
+      const depositValue = parseFloat(cabinDepositPercent);
+      const returnWindowValue = parseInt(returnWindowDays, 10);
+      const staleDaysValue = parseInt(listingStaleDays, 10);
+      const minScoreValue = parseFloat(reliabilityMinScore);
+
+      if (
+        isNaN(projectRateValue) ||
+        projectRateValue < 0 ||
+        projectRateValue > 100
+      ) {
+        toast.error("Project commission rate must be between 0 and 100");
+        return;
+      }
+
+      if (isNaN(cabinRateValue) || cabinRateValue < 0 || cabinRateValue > 100) {
+        toast.error("Cabin commission rate must be between 0 and 100");
+        return;
+      }
+
+      if (isNaN(creditLimitValue) || creditLimitValue < 0) {
+        toast.error("Default credit limit must be 0 or greater");
+        return;
+      }
+
+      if (isNaN(depositValue) || depositValue < 0 || depositValue > 100) {
+        toast.error("Cabin deposit percent must be between 0 and 100");
+        return;
+      }
+
+      if (
+        isNaN(returnWindowValue) ||
+        returnWindowValue < 1 ||
+        returnWindowValue > 60
+      ) {
+        toast.error("Return window must be between 1 and 60 days");
+        return;
+      }
+
+      if (isNaN(staleDaysValue) || staleDaysValue < 0) {
+        toast.error("Listing stale days must be 0 or greater");
+        return;
+      }
+
+      if (isNaN(minScoreValue) || minScoreValue < 0 || minScoreValue > 100) {
+        toast.error("Reliability minimum score must be between 0 and 100");
+        return;
+      }
+
+      await apiClient.updateAdminPricingSettings({
+        projectCommissionRate: projectRateValue / 100, // Convert percentage to fraction
+        cabinCommissionRate: cabinRateValue, // Percent points as-is
+        creditLimitDefault: creditLimitValue,
+        cabinDepositPercent: depositValue / 100, // Convert percentage to fraction
+        returnWindowDays: returnWindowValue,
+        listingStaleDays: staleDaysValue,
+        reliabilityMinScore: minScoreValue,
+      });
+
+      toast.success("Marketplace & credit policies updated successfully");
+      await fetchSettings();
+    } catch (error: unknown) {
+      console.error("Error saving marketplace policies:", error);
+      let message = "Failed to save settings";
+      if (isAxiosError(error)) {
+        const data = (error.response?.data as ApiErrorPayload) || {};
+        message = data.message || message;
+      }
+      toast.error(message);
+    } finally {
+      setSavingPolicies(false);
     }
   };
 
@@ -335,6 +457,170 @@ export default function PricingSettingsPage() {
           </CardContent>
         </Card>
       </div>
+
+      {/* Marketplace & Credit Policies */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <ShieldCheck className="h-5 w-5" />
+            Marketplace & Credit Policies
+          </CardTitle>
+          <CardDescription>
+            Configure project/cabin commissions, trader credit, deposits, and
+            trust thresholds
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+            <div className="space-y-2">
+              <Label htmlFor="projectCommissionRate">
+                Project Commission Rate (%)
+              </Label>
+              <Input
+                id="projectCommissionRate"
+                type="number"
+                step="0.01"
+                min="0"
+                max="100"
+                value={projectCommissionRate}
+                onChange={(e) => setProjectCommissionRate(e.target.value)}
+                placeholder="3.0"
+              />
+              <p className="text-xs text-muted-foreground">
+                Commission percentage applied to elevator project orders
+              </p>
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="cabinCommissionRate">
+                Cabin Commission Rate (%)
+              </Label>
+              <Input
+                id="cabinCommissionRate"
+                type="number"
+                step="0.01"
+                min="0"
+                max="100"
+                value={cabinCommissionRate}
+                onChange={(e) => setCabinCommissionRate(e.target.value)}
+                placeholder="4.0"
+              />
+              <p className="text-xs text-muted-foreground">
+                Commission percentage applied to custom cabin orders
+              </p>
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="creditLimitDefault">
+                Default Credit Limit (EGP)
+              </Label>
+              <Input
+                id="creditLimitDefault"
+                type="number"
+                step="1"
+                min="0"
+                value={creditLimitDefault}
+                onChange={(e) => setCreditLimitDefault(e.target.value)}
+                placeholder="0"
+              />
+              <p className="text-xs text-muted-foreground">
+                Maximum unpaid commission balance per trader; 0 disables credit
+                limits
+              </p>
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="cabinDepositPercent">Cabin Deposit (%)</Label>
+              <Input
+                id="cabinDepositPercent"
+                type="number"
+                step="0.01"
+                min="0"
+                max="100"
+                value={cabinDepositPercent}
+                onChange={(e) => setCabinDepositPercent(e.target.value)}
+                placeholder="20"
+              />
+              <p className="text-xs text-muted-foreground">
+                Upfront deposit required from customers on cabin orders
+              </p>
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="returnWindowDays">Return Window (days)</Label>
+              <Input
+                id="returnWindowDays"
+                type="number"
+                step="1"
+                min="1"
+                max="60"
+                value={returnWindowDays}
+                onChange={(e) => setReturnWindowDays(e.target.value)}
+                placeholder="14"
+              />
+              <p className="text-xs text-muted-foreground">
+                How many days after delivery a customer can request a return
+                (1-60)
+              </p>
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="listingStaleDays">Listing Stale (days)</Label>
+              <Input
+                id="listingStaleDays"
+                type="number"
+                step="1"
+                min="0"
+                value={listingStaleDays}
+                onChange={(e) => setListingStaleDays(e.target.value)}
+                placeholder="30"
+              />
+              <p className="text-xs text-muted-foreground">
+                Listings not updated within this period are flagged as stale; 0
+                disables
+              </p>
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="reliabilityMinScore">
+                Reliability Minimum Score
+              </Label>
+              <Input
+                id="reliabilityMinScore"
+                type="number"
+                step="1"
+                min="0"
+                max="100"
+                value={reliabilityMinScore}
+                onChange={(e) => setReliabilityMinScore(e.target.value)}
+                placeholder="50"
+              />
+              <p className="text-xs text-muted-foreground">
+                Traders scoring below this (0-100) are excluded from automatic
+                assignment
+              </p>
+            </div>
+          </div>
+
+          <Button
+            onClick={handleSavePolicies}
+            disabled={savingPolicies}
+            className="w-full"
+          >
+            {savingPolicies ? (
+              <>
+                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                Saving...
+              </>
+            ) : (
+              <>
+                <Save className="h-4 w-4 mr-2" />
+                Save Policies
+              </>
+            )}
+          </Button>
+        </CardContent>
+      </Card>
 
       {/* Supplier Assignment Settings */}
       <Card>
