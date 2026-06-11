@@ -133,6 +133,33 @@ All should return `200`/`301→200` over HTTPS. 🎉
 Just push to `master`. CI rebuilds only the apps that changed, pushes images, and redeploys
 automatically (see `.github/workflows/deploy.yml`).
 
+## Daily database backups (MANDATORY before real users)
+
+The commission ledger is the financial source of truth — it must survive a total VPS loss.
+
+```bash
+# 1. Copy the script (already in the repo) and make it executable
+chmod +x /opt/elevator/scripts/backup-db.sh
+
+# 2. Test it once manually
+MYSQL_CONTAINER=elevator-mysql DB_NAME=elevator /opt/elevator/scripts/backup-db.sh
+
+# 3. Schedule daily at 02:30 Cairo time
+crontab -e
+# add:
+30 2 * * * MYSQL_CONTAINER=elevator-mysql DB_NAME=elevator RCLONE_REMOTE=b2:montra-backups /opt/elevator/scripts/backup-db.sh >> /var/log/montra-backup.log 2>&1
+
+# 4. OFF-SITE is not optional: a backup on the same VPS dies with the VPS.
+apt install rclone && rclone config        # Backblaze B2 free tier (10GB) is fine
+# name the remote and pass it via RCLONE_REMOTE as above
+
+# 5. Restore drill (run once now so you know it works):
+gunzip -c /var/backups/montra/montra-<stamp>.sql.gz | \
+  docker exec -i elevator-mysql mysql -uroot -p"$MYSQL_ROOT_PASSWORD" elevator
+```
+
+Retention: 14 days local, 60 days off-site (configurable via `KEEP_DAYS` / `RCLONE_KEEP_DAYS`).
+
 ## Troubleshooting
 
 - **nginx restarting** → SSL certs not obtained yet → run step 7.
