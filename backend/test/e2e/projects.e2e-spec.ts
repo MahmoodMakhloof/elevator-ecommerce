@@ -235,14 +235,7 @@ describe('Projects (e2e)', () => {
   // ---------------- POST /projects ----------------
 
   describe('POST /projects', () => {
-    // BUG: src/projects/dto/create-project.dto.ts:137-139 — `spec` has
-    // @ValidateNested but no @IsDefined/@IsNotEmptyObject, and class-validator
-    // skips undefined properties. A payload without `spec` passes validation,
-    // then projects.service.create:50 dereferences spec.capacityKg -> 500.
-    // Worse, the Project row was already inserted (line 41), so every such
-    // request leaks an orphan DRAFT project with no specification. Correct
-    // behavior: 400 from validation, nothing persisted.
-    it.skip('400: spec missing (currently 500 + orphan project row)', async () => {
+    it('400: spec missing', async () => {
       const { spec: _s, ...rest } = projectPayload();
       await http().post(`${P}/projects`).set(auth(customerA)).send(rest).expect(400);
 

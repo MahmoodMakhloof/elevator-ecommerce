@@ -96,12 +96,7 @@ describe('BomPatterns (e2e)', () => {
         .expect(400);
     });
 
-    // BUG: src/projects/dto/create-bom-pattern.dto.ts:122-125 — `items` lacks
-    // @ValidateNested({ each: true }) + @Type(() => CreateBomPatternItemDto),
-    // so nested pattern items are never validated. A malformed item (missing
-    // required quantityFormula/bomCategory/unit) sails past the pipe and blows
-    // up inside Prisma with a 500. Correct behavior: 400 from validation.
-    it.skip('400: nested item missing required fields (currently 500)', async () => {
+    it('400: nested item missing required fields', async () => {
       await http()
         .post(`${P}/bom-patterns`)
         .set(auth(admin))
@@ -235,17 +230,7 @@ describe('BomPatterns (e2e)', () => {
       expect(res.body.items[0].id).toBe(created.body.items[0].id);
     });
 
-    // BUG: src/projects/dto/create-bom-pattern.dto.ts:114,120 +
-    // bom-patterns.controller.ts:46 — PATCH reuses CreateBomPatternDto, whose
-    // property initializers (`isActive?: boolean = true`, `priority?: number
-    // = 0`) are materialized by the global ValidationPipe (transform: true)
-    // whenever the fields are omitted. The service's preserve logic
-    // (`patternData.isActive ?? existing.isActive`, bom-patterns.service.ts:97-101)
-    // therefore never sees `undefined`: a rename-only PATCH silently
-    // re-activates a deactivated pattern and resets its priority to 0 —
-    // changing which pattern wins BOM auto-generation. Correct behavior:
-    // omitted fields are preserved.
-    it.skip('200: rename-only PATCH preserves isActive and priority (currently resets them)', async () => {
+    it('200: rename-only PATCH preserves isActive and priority', async () => {
       const created = await http()
         .post(`${P}/bom-patterns`)
         .set(auth(admin))

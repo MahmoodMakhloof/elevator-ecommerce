@@ -7,6 +7,7 @@ import {
   IsEnum,
   IsArray,
   IsNumber,
+  IsDefined,
   ValidateNested,
 } from "class-validator";
 import { Type } from "class-transformer";
@@ -134,6 +135,7 @@ export class CreateProjectDto {
     type: CreateProjectSpecificationDto,
     description: "Shared specification for all elevators in this project (v1)",
   })
+  @IsDefined()
   @ValidateNested()
   @Type(() => CreateProjectSpecificationDto)
   spec: CreateProjectSpecificationDto;

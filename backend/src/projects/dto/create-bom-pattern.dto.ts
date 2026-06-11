@@ -7,7 +7,9 @@ import {
   Min,
   IsEnum,
   IsArray,
+  ValidateNested,
 } from "class-validator";
+import { Type } from "class-transformer";
 
 // Define enum values for validation
 export const BOM_CATEGORIES = {
@@ -108,19 +110,25 @@ export class CreateBomPatternDto {
   @IsString()
   description?: string;
 
+  // NOTE: no property initializers here — defaults live in the service.
+  // Initializers would be materialized by the global ValidationPipe
+  // (transform: true) on PATCH payloads that omit these fields, silently
+  // resetting persisted values instead of preserving them.
   @ApiPropertyOptional({ default: true })
   @IsOptional()
   @IsBoolean()
-  isActive?: boolean = true;
+  isActive?: boolean;
 
   @ApiPropertyOptional({ default: 0 })
   @IsOptional()
   @IsInt()
   @Min(0)
-  priority?: number = 0;
+  priority?: number;
 
   @ApiPropertyOptional({ type: [CreateBomPatternItemDto] })
   @IsOptional()
   @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => CreateBomPatternItemDto)
   items?: CreateBomPatternItemDto[];
 }
