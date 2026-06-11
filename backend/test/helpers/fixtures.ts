@@ -23,6 +23,38 @@ export async function createCategory(
   });
 }
 
+/**
+ * Creates a User (role TRADER) + TraderProfile pair directly in the DB.
+ * `overrides` apply to the TraderProfile (e.g. isActive, isVerified).
+ * Returns the profile with its user included.
+ */
+export async function createTrader(
+  prisma: PrismaClient,
+  overrides: Record<string, any> = {},
+) {
+  const n = uniq();
+  const user = await prisma.user.create({
+    data: {
+      email: `fixture-trader-${n}@test.local`,
+      password: 'not-a-real-hash',
+      name: `Fixture Trader ${n}`,
+      role: 'TRADER',
+      isActive: true,
+    },
+  });
+  return prisma.traderProfile.create({
+    data: {
+      userId: user.id,
+      companyName: `Fixture Co ${n}`,
+      companySlug: `fixture-co-${n}`,
+      isActive: true,
+      isVerified: true,
+      ...overrides,
+    },
+    include: { user: true },
+  });
+}
+
 export async function createSection(
   prisma: PrismaClient,
   overrides: Record<string, any> = {},

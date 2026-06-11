@@ -173,6 +173,80 @@ details.case.hidden{display:none}
 .lc-body h4{margin:0 0 4px;font-size:15px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .lc-body p{margin:0;color:var(--muted);font-size:14px}
 footer{text-align:center;color:var(--muted);font-size:13px;padding:30px 20px 50px;max-width:1240px;margin:0 auto}
+/* ===== diagrams ===== */
+.dg{margin:18px 0;background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:16px;overflow-x:auto}
+.dg-title{font-size:13px;font-weight:800;color:var(--muted);margin-bottom:12px;display:flex;align-items:center;gap:8px}
+.dg-title::before{content:"◆";color:var(--primary-l);font-size:11px}
+.dg svg{display:block;min-width:680px;width:100%;height:auto}
+.dg svg text{font-family:inherit}
+.dg-note{margin:12px 0 0;font-size:12.5px;color:var(--muted);line-height:1.7}
+.dg-legend{display:flex;gap:16px;flex-wrap:wrap;margin-top:12px;font-size:12px;color:var(--muted)}
+.dg-legend span{display:inline-flex;align-items:center;gap:6px}
+.dg-legend i{width:11px;height:11px;border-radius:4px;display:inline-block}
+/* svg node + edge classes (theme-aware) */
+.dg .sn{fill:var(--card);stroke:var(--border);stroke-width:1.2}
+.dg .sn-p{fill:var(--primary)}
+.dg .sn-ok{fill:var(--ok-bg);stroke:var(--ok);stroke-width:1}
+.dg .sn-dn{fill:var(--danger-bg);stroke:var(--danger);stroke-width:1}
+.dg .sn-wn{fill:var(--warn-bg);stroke:var(--warn);stroke-width:1}
+.dg .sn-in{fill:var(--info-bg);stroke:var(--info);stroke-width:1}
+.dg .sn-gy{fill:var(--gray-bg);stroke:var(--gray);stroke-width:1}
+.dg .sn-ac{fill:var(--accent);stroke:var(--primary-l);stroke-width:1}
+.dg .sn-cb{fill:#efe7fb;stroke:#7c43d4;stroke-width:1}
+html[data-theme="dark"] .dg .sn-cb{fill:#26193f;stroke:#b78cf2}
+.dg .tt{fill:var(--ink);font-weight:700;font-size:14px}
+.dg .ts{fill:var(--muted);font-size:11.5px}
+.dg .tst{fill:var(--ink);font-size:12.5px;font-weight:600}
+.dg .tw{fill:#fff;font-weight:800;font-size:16px}
+.dg .tws{fill:#dfe7ff;font-size:11.5px}
+.dg .t-ok{fill:var(--ok);font-weight:700;font-size:13px}
+.dg .t-dn{fill:var(--danger);font-weight:700;font-size:13px}
+.dg .t-wn{fill:var(--warn);font-weight:700;font-size:13px}
+.dg .t-in{fill:var(--info);font-weight:700;font-size:13px}
+.dg .t-gy{fill:var(--gray);font-weight:700;font-size:13px}
+.dg .t-pr{fill:var(--primary-l);font-weight:700;font-size:13px}
+.dg .t-cb{fill:#7c43d4;font-weight:700;font-size:13px}
+html[data-theme="dark"] .dg .t-cb{fill:#b78cf2}
+.dg .ed{stroke:var(--gray);fill:none;stroke-width:1.6}
+.dg .ed-p{stroke:var(--primary-l);fill:none;stroke-width:1.8}
+.dg .ed-ok{stroke:var(--ok);fill:none;stroke-width:1.6}
+.dg .ed-dn{stroke:var(--danger);fill:none;stroke-width:1.6}
+.dg .ed-w3{stroke-width:3}
+.dg .dash{stroke-dasharray:6 5}
+.dg .el{fill:var(--muted);font-size:11px;font-weight:600}
+.dg .lane-bg{fill:var(--card);stroke:var(--border);stroke-width:1}
+.dg .lane-bg2{fill:var(--surface);stroke:var(--border);stroke-width:1}
+.dg .stn{fill:var(--primary)}
+.dg .stt{fill:#fff;font-size:12px;font-weight:800}
+.dg .c-cust{fill:var(--primary)}.dg .c-sys{fill:var(--gray)}.dg .c-trad{fill:var(--ok)}.dg .c-adm{fill:var(--warn)}
+.dg .cn{fill:#fff;font-weight:800;font-size:13px}
+.dg .lt{fill:var(--ink);font-weight:700;font-size:13px}
+.dg .ls{fill:var(--muted);font-size:11px}
+/* money-section svg recolor */
+.money .dg .sn{fill:rgba(255,255,255,.13);stroke:rgba(255,255,255,.3)}
+.money .dg .sn-hl{fill:rgba(255,255,255,.28);stroke:#fff;stroke-width:1.4}
+.money .dg .tt{fill:#fff}
+.money .dg .ts{fill:#cfdcff}
+.money .dg .ed{stroke:rgba(255,255,255,.7)}
+.money .dg .el{fill:#cfdcff}
+.money .dg{background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.22)}
+.money .dg-title{color:#dfe7ff}
+.money .dg-title::before{color:#9fc3ff}
+.money .dg-note{color:#cfdcff}
+/* ===== user stories ===== */
+.stories{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:6px}
+@media(max-width:860px){.stories{grid-template-columns:1fr}}
+.story{background:var(--surface);border:1px solid var(--border);border-radius:13px;padding:16px 18px;position:relative;overflow:hidden}
+.story::before{content:"";position:absolute;inset-inline-start:0;top:0;bottom:0;width:4px;background:var(--sc,var(--primary-l))}
+.story-head{display:flex;align-items:center;gap:11px;margin-bottom:10px}
+.story-ava{width:42px;height:42px;border-radius:12px;background:var(--card);border:1px solid var(--border);display:grid;place-items:center;font-size:21px;flex:none}
+.story-head b{font-size:14.5px;display:block;line-height:1.4}
+.story-text{margin:0;font-size:14.5px;line-height:1.85;color:var(--ink)}
+.story-text b{color:var(--primary-l)}
+.story-ac-h{font-size:11px;font-weight:800;color:var(--muted);letter-spacing:.3px;margin:12px 0 4px}
+.story-ac{margin:0;padding:10px 13px;background:var(--card);border:1px dashed var(--border);border-radius:10px;list-style:none;font-size:13px}
+.story-ac li{padding:3px 0;display:flex;gap:8px;align-items:flex-start;line-height:1.6}
+.story-ac li::before{content:"✓";color:var(--ok);font-weight:800;flex:none}
 </style>
 </head>
 <body>
@@ -207,7 +281,7 @@ footer{text-align:center;color:var(--muted);font-size:13px;padding:30px 20px 50p
 <div class="layout">
  <nav class="nav" aria-label="فهرس">
   <div class="nav-h">المحتويات</div>
-  <a href="#overview" data-target="overview">نظرة عامة وسلسلة القيمة</a><a href="#roles" data-target="roles">الأطراف وأدوارهم</a><a href="#money" data-target="money">رحلة المال — إزاي المنصّة بتكسب</a><a href="#journeys" data-target="journeys">الرحلات الرئيسية</a><a href="#sub-0" data-target="sub-0">الأدوار والمصادقة والتسجيل</a><a href="#sub-1" data-target="sub-1">الكتالوج والقوائم والتسعير والمناطق</a><a href="#sub-2" data-target="sub-2">المشاريع / طلبات الأسعار والقائمة المواد والعروض</a><a href="#sub-3" data-target="sub-3">نظام الدفع والفواتير والعمولات</a><a href="#sub-4" data-target="sub-4">الإخطارات والدعم والسجلات والتحليلات</a><a href="#sub-6" data-target="sub-6">محرك العمولات ودفتر التاجر</a><a href="#sub-7" data-target="sub-7">مُعَرِّف تصميم الكابينة والطلبات المخصصة</a><a href="#sub-8" data-target="sub-8">المرتجعات والتبديلات والتقييمات والمفضلة</a><a href="#sub-9" data-target="sub-9">الطلبات المعيارية والطلبات الفرعية متعددة الموردين والتعيين</a><a href="#sub-10" data-target="sub-10">ملاحظات التسليم والتأكيد والشحن</a><a href="#sub-11" data-target="sub-11">نظام إدارة المحتوى والإعدادات والبيانات المنصة</a><a href="#lifecycle" data-target="lifecycle">ملخّص دورة حياة الطلب</a>
+  <a href="#overview" data-target="overview">نظرة عامة وسلسلة القيمة</a><a href="#roles" data-target="roles">الأطراف وأدوارهم</a><a href="#money" data-target="money">رحلة المال — إزاي المنصّة بتكسب</a><a href="#journeys" data-target="journeys">الرحلات الرئيسية</a><a href="#stories" data-target="stories">قصص المستخدمين</a><a href="#sub-0" data-target="sub-0">الأدوار والمصادقة والتسجيل</a><a href="#sub-1" data-target="sub-1">الكتالوج والقوائم والتسعير والمناطق</a><a href="#sub-2" data-target="sub-2">المشاريع / طلبات الأسعار والقائمة المواد والعروض</a><a href="#sub-3" data-target="sub-3">نظام الدفع والفواتير والعمولات</a><a href="#sub-4" data-target="sub-4">الإخطارات والدعم والسجلات والتحليلات</a><a href="#sub-6" data-target="sub-6">محرك العمولات ودفتر التاجر</a><a href="#sub-7" data-target="sub-7">مُعَرِّف تصميم الكابينة والطلبات المخصصة</a><a href="#sub-8" data-target="sub-8">المرتجعات والتبديلات والتقييمات والمفضلة</a><a href="#sub-9" data-target="sub-9">الطلبات المعيارية والطلبات الفرعية متعددة الموردين والتعيين</a><a href="#sub-10" data-target="sub-10">ملاحظات التسليم والتأكيد والشحن</a><a href="#sub-11" data-target="sub-11">نظام إدارة المحتوى والإعدادات والبيانات المنصة</a><a href="#lifecycle" data-target="lifecycle">ملخّص دورة حياة الطلب</a>
  </nav>
  <main class="main">
 
@@ -224,6 +298,57 @@ footer{text-align:center;color:var(--muted);font-size:13px;padding:30px 20px 50p
     <div class="vblock"><div class="vi">🏢</div><h4>منصّة مونترا</h4><p>الوسيط اللي بيجمع العروض، يسعّر، يقسّم الطلبات، ويدير الفلوس والعمولة.</p></div>
     <div class="varrow">⇄</div>
     <div class="vblock"><div class="vi">🏭</div><h4>الموردون والمصنّعون</h4><p>اللي بيوفّروا قطع الغيار والكابينات بأسعارهم ومخزونهم.</p></div>
+   </div>
+   <div class="dg">
+    <div class="dg-title">خريطة المنظومة — مين بيتعامل مع مين وإيه اللي بيتحرّك بينهم</div>
+    <svg viewBox="0 0 960 410" role="img" aria-label="خريطة منظومة مونترا">
+     <defs>
+      <marker id="ecoG" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="var(--gray)"/></marker>
+      <marker id="ecoP" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="var(--primary-l)"/></marker>
+      <marker id="ecoK" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="var(--ok)"/></marker>
+     </defs>
+     <!-- edges -->
+     <path class="ed-p" d="M752,205 L588,198" marker-end="url(#ecoP)"/>
+     <text class="el" x="668" y="186" text-anchor="middle">يتصفّح · يطلب · يصمّم كابينة</text>
+     <path class="ed-p" d="M582,242 L746,238" marker-end="url(#ecoP)"/>
+     <text class="el" x="668" y="262" text-anchor="middle">سعر نهائي واحد + تتبّع موحّد</text>
+     <path class="ed" d="M378,196 L206,150" marker-end="url(#ecoG)"/>
+     <text class="el" x="298" y="156" text-anchor="middle">طلبات فرعية مُسندة</text>
+     <path class="ed" d="M200,168 L372,228" marker-end="url(#ecoG)"/>
+     <text class="el" x="278" y="216" text-anchor="middle">عروض: سعر + مخزون</text>
+     <path class="ed" d="M200,330 L372,262" marker-end="url(#ecoG)"/>
+     <text class="el" x="282" y="286" text-anchor="middle">كتالوج كابينات + تنفيذ التصميمات</text>
+     <path class="ed" d="M480,76 L480,162" marker-end="url(#ecoG)"/>
+     <text class="el" x="548" y="124" text-anchor="middle">تحكّم كامل</text>
+     <path class="ed-ok dash" d="M110,176 C360,345 620,338 794,260" marker-start="url(#ecoK)" marker-end="url(#ecoK)"/>
+     <text class="el" x="452" y="308" text-anchor="middle">🚚 شحن وتسليم مباشر</text>
+     <text class="el" x="452" y="328" text-anchor="middle">💵 تحصيل قيمة الطلب كاش عند الاستلام</text>
+     <!-- nodes -->
+     <rect class="sn-wn" x="390" y="20" width="180" height="56" rx="12"/>
+     <text class="t-wn" x="480" y="44" text-anchor="middle">🛡️ إدارة المنصّة</text>
+     <text class="ts" x="480" y="63" text-anchor="middle">اعتماد · كتالوج · نسب عمولة · فواتير</text>
+     <rect class="sn-p" x="378" y="168" width="204" height="104" rx="16"/>
+     <text class="tw" x="480" y="210" text-anchor="middle">🏢 منصّة مونترا</text>
+     <text class="tws" x="480" y="234" text-anchor="middle">تسعير · تقسيم · عمولة · تتبّع</text>
+     <rect class="sn-ac" x="752" y="182" width="188" height="76" rx="12"/>
+     <text class="t-pr" x="846" y="212" text-anchor="middle" font-size="14">👥 العميل</text>
+     <text class="ts" x="846" y="234" text-anchor="middle">شركات وفنّيو تركيب</text>
+     <rect class="sn-ok" x="20" y="96" width="180" height="76" rx="12"/>
+     <text class="t-ok" x="110" y="126" text-anchor="middle" font-size="14">🏭 المورّد / التاجر</text>
+     <text class="ts" x="110" y="148" text-anchor="middle">قطع غيار بأسعاره ومخزونه</text>
+     <rect class="sn-wn" x="10" y="190" width="200" height="34" rx="9"/>
+     <text class="t-wn" x="110" y="212" text-anchor="middle" font-size="11">💰 فاتورة عمولة شهرية ← سداد</text>
+     <rect class="sn-cb" x="20" y="300" width="180" height="76" rx="12"/>
+     <text class="t-cb" x="110" y="330" text-anchor="middle" font-size="14">🛗 مصنّع الكابينة</text>
+     <text class="ts" x="110" y="352" text-anchor="middle">خامات · أرضيات · أبواب · تصنيع</text>
+    </svg>
+    <div class="dg-legend">
+     <span><i style="background:var(--primary)"></i> المنصّة (الوسيط)</span>
+     <span><i style="background:var(--primary-l);opacity:.35"></i> العميل</span>
+     <span><i style="background:var(--ok)"></i> المورّد</span>
+     <span><i style="background:#9a6bd8"></i> مصنّع الكابينة</span>
+     <span><i style="background:var(--warn)"></i> الإدارة</span>
+    </div>
    </div>
    <h3>إزاي الأجزاء بتترابط (نظرة عمل)</h3>
    <p class="sub-summary" style="margin-bottom:0">
@@ -391,6 +516,48 @@ footer{text-align:center;color:var(--muted);font-size:13px;padding:30px 20px 50p
      <span class="big">بحدّ أقصى ثابت لكل طلب</span> (افتراضياً ١٠٠٠ جنيه)، وممكن يكون لبعض الموردين نسبة خاصّة.</p>
     </div>
    </div>
+   <div class="dg">
+    <div class="dg-title">مثال رقمي — رحلة فلوس قطعة واحدة من أولها لآخرها</div>
+    <svg viewBox="0 0 960 320" role="img" aria-label="مثال رقمي على رحلة المال">
+     <defs>
+      <marker id="mny" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="#cfdcff"/></marker>
+     </defs>
+     <!-- equation row -->
+     <rect class="sn" x="696" y="24" width="240" height="60" rx="12"/>
+     <text class="ts" x="816" y="47" text-anchor="middle">سعر المورّد (اللي هو حدّده)</text>
+     <text class="tt" x="816" y="70" text-anchor="middle">١٠٬٠٠٠ جنيه</text>
+     <text class="tw" x="668" y="62" text-anchor="middle" font-size="22">+</text>
+     <rect class="sn" x="420" y="24" width="220" height="60" rx="12"/>
+     <text class="ts" x="530" y="47" text-anchor="middle">هامش مونترا (مش ظاهر للعميل)</text>
+     <text class="tt" x="530" y="70" text-anchor="middle">٨٠٠ جنيه</text>
+     <text class="tw" x="392" y="62" text-anchor="middle" font-size="22">=</text>
+     <rect class="sn-hl" x="60" y="24" width="300" height="60" rx="12"/>
+     <text class="ts" x="210" y="47" text-anchor="middle">السعر النهائي الوحيد اللي العميل بيشوفه</text>
+     <text class="tt" x="210" y="70" text-anchor="middle">١٠٬٨٠٠ جنيه</text>
+     <!-- divider -->
+     <line x1="40" y1="112" x2="920" y2="112" stroke="rgba(255,255,255,.3)" stroke-dasharray="6 5"/>
+     <text class="tw" x="480" y="138" text-anchor="middle" font-size="13">⬇ كل اللي جاي ده مابيحصلش غير بعد تأكيد التسليم الفعلي</text>
+     <!-- flow row -->
+     <rect class="sn" x="746" y="156" width="194" height="64" rx="12"/>
+     <text class="ts" x="843" y="179" text-anchor="middle">العميل يدفع للمورّد كاش</text>
+     <text class="tt" x="843" y="202" text-anchor="middle">١٠٬٨٠٠ ج عند الاستلام 💵</text>
+     <path class="ed" d="M746,188 L702,188" marker-end="url(#mny)"/>
+     <rect class="sn" x="506" y="156" width="194" height="64" rx="12"/>
+     <text class="ts" x="603" y="179" text-anchor="middle">عمولة مونترا تتقيّد على المورّد</text>
+     <text class="tt" x="603" y="202" text-anchor="middle">٨٠٠ ج في الدفتر 📒</text>
+     <path class="ed" d="M506,188 L462,188" marker-end="url(#mny)"/>
+     <rect class="sn" x="266" y="156" width="194" height="64" rx="12"/>
+     <text class="ts" x="363" y="179" text-anchor="middle">آخر الشهر</text>
+     <text class="tt" x="363" y="202" text-anchor="middle">فاتورة عمولة مجمّعة 🧾</text>
+     <path class="ed" d="M266,188 L222,188" marker-end="url(#mny)"/>
+     <rect class="sn" x="20" y="156" width="200" height="64" rx="12"/>
+     <text class="ts" x="120" y="179" text-anchor="middle">المورّد يسدّد للمنصّة</text>
+     <text class="tt" x="120" y="202" text-anchor="middle">تسوية الرصيد ✓</text>
+     <!-- footnotes -->
+     <text class="el" x="480" y="262" text-anchor="middle">لو الفرق عدّى الحدّ الأقصى للطلب الواحد (افتراضياً ١٬٠٠٠ ج) بيتسجّل الحدّ الأقصى بس — وفيه نسب خاصّة لبعض الموردين.</text>
+     <text class="el" x="480" y="288" text-anchor="middle">لو الطلب اتلغى أو فشل تسليمه: مفيش عمولة خالص · ولو حصل إرجاع بعدها: العمولة بتتعكس ورصيد المورّد بيتعدّل.</text>
+    </svg>
+   </div>
    <div class="note">
     <b>القاعدة الذهبية:</b> العمولة مابتُحتسبش إلا بعد ما الطلب يتسلّم فعلاً ويتأكّد إذن تسليمه.
     لو الطلب اتلغى أو فشل تسليمه، مفيش عمولة خالص. وبعد التسليم، العمولة بتتجمّع لكل مورّد في
@@ -404,20 +571,318 @@ footer{text-align:center;color:var(--muted);font-size:13px;padding:30px 20px 50p
    <div class="journey" id="j-buy">
   <div class="journey-head"><span class="jicon">🛒</span><div><h3>(١) طلب شراء عادي</h3><p>العميل بيشتري قطع غيار جاهزة من السوق.</p></div></div>
   <div class="flow"><div class="chain-title">رحلة الطلب العادي</div><div class="chain"><span class="pill k-inprog">تم التأكيد</span><span class="arrow"><span class="arr-note">تعيين أول مورّد</span><span class="arr-glyph">←</span></span><span class="pill k-inprog">جاري التجهيز</span><span class="arrow"><span class="arr-note">شحن كل القطع</span><span class="arr-glyph">←</span></span><span class="pill k-inprog">تم الشحن</span><span class="arrow"><span class="arr-note">تأكيد الاستلام</span><span class="arr-glyph">←</span></span><span class="pill k-success">تم التسليم</span><span class="arrow"><span class="arr-note">إلغاء</span><span class="arr-glyph">←</span></span><span class="pill k-danger">مُلغى</span></div></div>
+  <div class="dg">
+   <div class="dg-title">مسار الرحلة عبر الأطراف — مين بيعمل إيه وبأي ترتيب</div>
+   <svg viewBox="0 0 980 318" role="img" aria-label="مخطّط مسار طلب الشراء العادي">
+    <defs><marker id="swB" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="var(--primary-l)"/></marker></defs>
+    <rect class="lane-bg" x="16" y="30" width="944" height="92" rx="10"/>
+    <rect class="lane-bg2" x="16" y="122" width="944" height="92" rx="10"/>
+    <rect class="lane-bg" x="16" y="214" width="944" height="92" rx="10"/>
+    <line x1="836" y1="30" x2="836" y2="306" stroke="var(--border)"/>
+    <text class="t-pr" x="898" y="81" text-anchor="middle">العميل</text>
+    <text class="t-gy" x="898" y="173" text-anchor="middle">النظام</text>
+    <text class="t-ok" x="898" y="265" text-anchor="middle">المورّد</text>
+    <path class="ed-p" d="M698,76 L686,76" marker-end="url(#swB)"/>
+    <path class="ed-p" d="M564,76 C536,76 582,168 552,168" marker-end="url(#swB)"/>
+    <path class="ed-p" d="M430,168 C402,168 448,260 418,260" marker-end="url(#swB)"/>
+    <path class="ed-p" d="M296,260 C268,260 314,76 284,76" marker-end="url(#swB)"/>
+    <path class="ed-p" d="M162,76 C134,76 180,260 150,260" marker-end="url(#swB)"/>
+    <rect class="sn" x="698" y="47" width="122" height="58" rx="10"/>
+    <circle class="stn" cx="810" cy="57" r="11"/><text class="stt" x="810" y="61.5" text-anchor="middle">1</text>
+    <text class="tst" x="759" y="71" text-anchor="middle">تصفّح السوق</text>
+    <text class="tst" x="759" y="89" text-anchor="middle">وإضافة للسلّة</text>
+    <rect class="sn" x="564" y="47" width="122" height="58" rx="10"/>
+    <circle class="stn" cx="676" cy="57" r="11"/><text class="stt" x="676" y="61.5" text-anchor="middle">2</text>
+    <text class="tst" x="625" y="71" text-anchor="middle">تأكيد الطلب</text>
+    <text class="tst" x="625" y="89" text-anchor="middle">بعنوان التوصيل</text>
+    <rect class="sn" x="430" y="139" width="122" height="58" rx="10"/>
+    <circle class="stn" cx="542" cy="149" r="11"/><text class="stt" x="542" y="153.5" text-anchor="middle">3</text>
+    <text class="tst" x="491" y="163" text-anchor="middle">تقسيم تلقائي</text>
+    <text class="tst" x="491" y="181" text-anchor="middle">+ حجز المخزون</text>
+    <rect class="sn" x="296" y="231" width="122" height="58" rx="10"/>
+    <circle class="stn" cx="408" cy="241" r="11"/><text class="stt" x="408" y="245.5" text-anchor="middle">4</text>
+    <text class="tst" x="357" y="255" text-anchor="middle">شحن + إنشاء</text>
+    <text class="tst" x="357" y="273" text-anchor="middle">إذن تسليم</text>
+    <rect class="sn" x="162" y="47" width="122" height="58" rx="10"/>
+    <circle class="stn" cx="274" cy="57" r="11"/><text class="stt" x="274" y="61.5" text-anchor="middle">5</text>
+    <text class="tst" x="223" y="71" text-anchor="middle">تأكيد التسليم</text>
+    <text class="tst" x="223" y="89" text-anchor="middle">(أو تلقائي ٤٨ س)</text>
+    <rect class="sn" x="28" y="231" width="122" height="58" rx="10"/>
+    <circle class="stn" cx="140" cy="241" r="11"/><text class="stt" x="140" y="245.5" text-anchor="middle">6</text>
+    <text class="tst" x="89" y="255" text-anchor="middle">تحصيل القيمة</text>
+    <text class="tst" x="89" y="273" text-anchor="middle">+ تسجيل العمولة</text>
+   </svg>
+  </div>
   <ol class="journey-steps"><li><span class="jn">1</span><div class="jt">العميل بيتصفّح السوق، يشوف أسعار نهائية واضحة، ويحطّ القطع في السلّة. <span class="badge a-customer">العميل</span></div></li><li><span class="jn">2</span><div class="jt">العميل بيأكّد الطلب بعنوان التوصيل، فالطلب بيتأكّد فوراً ويبدأ التجهيز. <span class="badge a-customer">العميل</span></div></li><li><span class="jn">3</span><div class="jt">المنصّة بتقسّم الطلب على أنسب الموردين تلقائياً، وكل مورّد بياخد جزءه ويتحجز مخزونه فوراً. <span class="badge a-system">النظام</span></div></li><li><span class="jn">4</span><div class="jt">كل مورّد بيشحن جزءه، فبيُنشأ إذن تسليم في انتظار التأكيد. <span class="badge a-trader">المورّد</span></div></li><li><span class="jn">5</span><div class="jt">عند تأكيد التسليم (من المورّد أو العميل أو تلقائياً)، الطلب بيبقى «تم التسليم». <span class="badge a-customer">العميل</span></div></li><li><span class="jn">6</span><div class="jt">المورّد بيحصّل قيمة الطلب، وعمولة المنصّة بتتسجّل وتتجهّز للفاتورة الشهرية. <span class="badge a-trader">المورّد</span></div></li></ol>
 </div><div class="journey" id="j-rfq">
   <div class="journey-head"><span class="jicon">🏗️</span><div><h3>(٢) مشروع / طلب أسعار لمصعد كامل</h3><p>شركة تركيب عايزة تجهّز مصعد كامل أو أكتر.</p></div></div>
   <div class="flow"><div class="chain-title">رحلة طلب الأسعار (المشروع)</div><div class="chain"><span class="pill k-pending">مسودّة</span><span class="arrow"><span class="arr-note">تأكيد قائمة المكوّنات</span><span class="arr-glyph">←</span></span><span class="pill k-inprog">بانتظار العروض</span><span class="arrow"><span class="arr-note">تجهيز عروض الموردين</span><span class="arr-glyph">←</span></span><span class="pill k-inprog">وصلت العروض</span><span class="arrow"><span class="arr-note">قبول عرض</span><span class="arr-glyph">←</span></span><span class="pill k-success">تم الطلب</span><span class="arrow"><span class="arr-note">إلغاء</span><span class="arr-glyph">←</span></span><span class="pill k-danger">مُلغى</span></div></div>
+  <div class="dg">
+   <div class="dg-title">مسار الرحلة عبر الأطراف — مين بيعمل إيه وبأي ترتيب</div>
+   <svg viewBox="0 0 980 318" role="img" aria-label="مخطّط مسار مشروع طلب الأسعار">
+    <defs><marker id="swR" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="var(--primary-l)"/></marker></defs>
+    <rect class="lane-bg" x="16" y="30" width="944" height="92" rx="10"/>
+    <rect class="lane-bg2" x="16" y="122" width="944" height="92" rx="10"/>
+    <rect class="lane-bg" x="16" y="214" width="944" height="92" rx="10"/>
+    <line x1="836" y1="30" x2="836" y2="306" stroke="var(--border)"/>
+    <text class="t-pr" x="898" y="81" text-anchor="middle">العميل</text>
+    <text class="t-gy" x="898" y="173" text-anchor="middle">النظام</text>
+    <text class="t-ok" x="898" y="265" text-anchor="middle">المورّد</text>
+    <path class="ed-p" d="M698,76 C670,76 716,168 686,168" marker-end="url(#swR)"/>
+    <path class="ed-p" d="M564,168 C536,168 582,76 552,76" marker-end="url(#swR)"/>
+    <path class="ed-p" d="M430,76 C402,76 448,168 418,168" marker-end="url(#swR)"/>
+    <path class="ed-p" d="M296,168 C268,168 314,76 284,76" marker-end="url(#swR)"/>
+    <path class="ed-p" d="M162,76 C134,76 180,260 150,260" marker-end="url(#swR)"/>
+    <rect class="sn" x="698" y="47" width="122" height="58" rx="10"/>
+    <circle class="stn" cx="810" cy="57" r="11"/><text class="stt" x="810" y="61.5" text-anchor="middle">1</text>
+    <text class="tst" x="759" y="71" text-anchor="middle">إدخال مواصفات</text>
+    <text class="tst" x="759" y="89" text-anchor="middle">المصعد والمشروع</text>
+    <rect class="sn" x="564" y="139" width="122" height="58" rx="10"/>
+    <circle class="stn" cx="676" cy="149" r="11"/><text class="stt" x="676" y="153.5" text-anchor="middle">2</text>
+    <text class="tst" x="625" y="163" text-anchor="middle">توليد قائمة</text>
+    <text class="tst" x="625" y="181" text-anchor="middle">المكوّنات تلقائياً</text>
+    <rect class="sn" x="430" y="47" width="122" height="58" rx="10"/>
+    <circle class="stn" cx="542" cy="57" r="11"/><text class="stt" x="542" y="61.5" text-anchor="middle">3</text>
+    <text class="tst" x="491" y="71" text-anchor="middle">مراجعة القائمة</text>
+    <text class="tst" x="491" y="89" text-anchor="middle">وتأكيدها</text>
+    <rect class="sn" x="296" y="139" width="122" height="58" rx="10"/>
+    <circle class="stn" cx="408" cy="149" r="11"/><text class="stt" x="408" y="153.5" text-anchor="middle">4</text>
+    <text class="tst" x="357" y="163" text-anchor="middle">تجميع عروض</text>
+    <text class="tst" x="357" y="181" text-anchor="middle">الموردين المؤهّلين</text>
+    <rect class="sn" x="162" y="47" width="122" height="58" rx="10"/>
+    <circle class="stn" cx="274" cy="57" r="11"/><text class="stt" x="274" y="61.5" text-anchor="middle">5</text>
+    <text class="tst" x="223" y="71" text-anchor="middle">مقارنة العروض</text>
+    <text class="tst" x="223" y="89" text-anchor="middle">وقبول الأنسب</text>
+    <rect class="sn" x="28" y="231" width="122" height="58" rx="10"/>
+    <circle class="stn" cx="140" cy="241" r="11"/><text class="stt" x="140" y="245.5" text-anchor="middle">6</text>
+    <text class="tst" x="89" y="255" text-anchor="middle">تنفيذ: شحن</text>
+    <text class="tst" x="89" y="273" text-anchor="middle">وتسليم + عمولة</text>
+   </svg>
+  </div>
   <ol class="journey-steps"><li><span class="jn">1</span><div class="jt">العميل بيدخّل بيانات المشروع ومواصفات المصاعد (الحمولة، السرعة، عدد الأدوار...). <span class="badge a-customer">العميل</span></div></li><li><span class="jn">2</span><div class="jt">المنصّة بتولّد قائمة المكوّنات المطلوبة تلقائياً بالكميات. <span class="badge a-system">النظام</span></div></li><li><span class="jn">3</span><div class="jt">العميل بيراجع القائمة، يضيف أو يشيل بنود، وبعدين يأكّدها. <span class="badge a-customer">العميل</span></div></li><li><span class="jn">4</span><div class="jt">المنصّة بتجمع عروض من الموردين اللي عندهم كل المكوّنات، مرتّبة من الأرخص والأسرع. <span class="badge a-system">النظام</span></div></li><li><span class="jn">5</span><div class="jt">العميل بيقارن العروض ويقبل الأنسب، فبيتعمل طلب ويتسند للمورّد. <span class="badge a-customer">العميل</span></div></li><li><span class="jn">6</span><div class="jt">المورّد بيؤكّد ويشحن ويسلّم، وبعد التأكيد بتتسجّل عمولة المنصّة. <span class="badge a-trader">المورّد</span></div></li></ol>
 </div><div class="journey" id="j-cabin">
   <div class="journey-head"><span class="jicon">🛗</span><div><h3>(٣) تصميم وطلب كابينة</h3><p>العميل بيصمّم كابينة المصعد بنفسه ويطلبها.</p></div></div>
   <div class="flow"><div class="chain-title">رحلة تصميم الكابينة</div><div class="chain"><span class="pill k-pending">مسودّة</span><span class="arrow"><span class="arr-note">اعتماد التصميم وطلبه</span><span class="arr-glyph">←</span></span><span class="pill k-inprog">تم الإرسال</span></div></div>
+  <div class="dg">
+   <div class="dg-title">مسار الرحلة عبر الأطراف — مين بيعمل إيه وبأي ترتيب</div>
+   <svg viewBox="0 0 980 318" role="img" aria-label="مخطّط مسار تصميم الكابينة">
+    <defs><marker id="swC" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="var(--primary-l)"/></marker></defs>
+    <rect class="lane-bg" x="16" y="30" width="944" height="92" rx="10"/>
+    <rect class="lane-bg2" x="16" y="122" width="944" height="92" rx="10"/>
+    <rect class="lane-bg" x="16" y="214" width="944" height="92" rx="10"/>
+    <line x1="836" y1="30" x2="836" y2="306" stroke="var(--border)"/>
+    <text class="t-pr" x="898" y="81" text-anchor="middle">العميل</text>
+    <text class="t-gy" x="898" y="173" text-anchor="middle">النظام</text>
+    <text class="t-cb" x="898" y="265" text-anchor="middle">مصنّع الكابينة</text>
+    <path class="ed-p" d="M698,76 C670,76 716,168 686,168" marker-end="url(#swC)"/>
+    <path class="ed-p" d="M564,168 C536,168 582,76 552,76" marker-end="url(#swC)"/>
+    <path class="ed-p" d="M430,76 C402,76 448,168 418,168" marker-end="url(#swC)"/>
+    <path class="ed-p" d="M296,168 C268,168 314,260 284,260" marker-end="url(#swC)"/>
+    <path class="ed-p" d="M162,260 L150,260" marker-end="url(#swC)"/>
+    <rect class="sn" x="698" y="47" width="122" height="58" rx="10"/>
+    <circle class="stn" cx="810" cy="57" r="11"/><text class="stt" x="810" y="61.5" text-anchor="middle">1</text>
+    <text class="tst" x="759" y="71" text-anchor="middle">اختيار مصنّع</text>
+    <text class="tst" x="759" y="89" text-anchor="middle">وبدء التصميم</text>
+    <rect class="sn" x="564" y="139" width="122" height="58" rx="10"/>
+    <circle class="stn" cx="676" cy="149" r="11"/><text class="stt" x="676" y="153.5" text-anchor="middle">2</text>
+    <text class="tst" x="625" y="163" text-anchor="middle">تسعير لحظي</text>
+    <text class="tst" x="625" y="181" text-anchor="middle">مع كل اختيار</text>
+    <rect class="sn" x="430" y="47" width="122" height="58" rx="10"/>
+    <circle class="stn" cx="542" cy="57" r="11"/><text class="stt" x="542" y="61.5" text-anchor="middle">3</text>
+    <text class="tst" x="491" y="71" text-anchor="middle">حفظ مسودّة</text>
+    <text class="tst" x="491" y="89" text-anchor="middle">والرجوع للتعديل</text>
+    <rect class="sn" x="296" y="139" width="122" height="58" rx="10"/>
+    <circle class="stn" cx="408" cy="149" r="11"/><text class="stt" x="408" y="153.5" text-anchor="middle">4</text>
+    <text class="tst" x="357" y="163" text-anchor="middle">تثبيت السعر</text>
+    <text class="tst" x="357" y="181" text-anchor="middle">وتحويله لطلب</text>
+    <rect class="sn" x="162" y="231" width="122" height="58" rx="10"/>
+    <circle class="stn" cx="274" cy="241" r="11"/><text class="stt" x="274" y="245.5" text-anchor="middle">5</text>
+    <text class="tst" x="223" y="255" text-anchor="middle">تأكيد وتجهيز</text>
+    <text class="tst" x="223" y="273" text-anchor="middle">الكابينة</text>
+    <rect class="sn" x="28" y="231" width="122" height="58" rx="10"/>
+    <circle class="stn" cx="140" cy="241" r="11"/><text class="stt" x="140" y="245.5" text-anchor="middle">6</text>
+    <text class="tst" x="89" y="255" text-anchor="middle">شحن وتسليم</text>
+    <text class="tst" x="89" y="273" text-anchor="middle">ثم العمولة</text>
+   </svg>
+  </div>
   <ol class="journey-steps"><li><span class="jn">1</span><div class="jt">العميل بيختار مصنّع كابينات ويبدأ يصمّم: المقاسات، الخامات، الأرضية، الأبواب. <span class="badge a-customer">العميل</span></div></li><li><span class="jn">2</span><div class="jt">السعر بيتحدّث مباشرة وهو بيختار، فيشوف التكلفة لحظة بلحظة. <span class="badge a-system">النظام</span></div></li><li><span class="jn">3</span><div class="jt">العميل بيحفظ التصميم كمسودّة ويقدر يرجع له ويعدّله. <span class="badge a-customer">العميل</span></div></li><li><span class="jn">4</span><div class="jt">لما يعتمد التصميم، المنصّة بتثبّت السعر والتفاصيل وبتحوّله لطلب رسمي يروح للمصنّع. <span class="badge a-system">النظام</span></div></li><li><span class="jn">5</span><div class="jt">المصنّع بيؤكّد، يجهّز الكابينة، ويشحنها. <span class="badge a-cabin">مصنّع الكابينة</span></div></li><li><span class="jn">6</span><div class="jt">بعد تسليم الكابينة، عمولة المنصّة بتتسجّل. <span class="badge a-cabin">مصنّع الكابينة</span></div></li></ol>
 </div><div class="journey" id="j-return">
   <div class="journey-head"><span class="jicon">↩️</span><div><h3>(٤) إرجاع / استبدال</h3><p>العميل عايز يرجّع أو يستبدل قطعة بعد الاستلام.</p></div></div>
   <div class="flow"><div class="chain-title">رحلة الإرجاع / الاستبدال</div><div class="chain"><span class="pill k-pending">طلب إرجاع</span><span class="arrow"><span class="arr-note">مراجعة المورّد</span><span class="arr-glyph">←</span></span><span class="pill k-inprog">قيد المراجعة</span><span class="arrow"><span class="arr-note">الموافقة</span><span class="arr-glyph">←</span></span><span class="pill k-inprog">مقبول</span><span class="arrow"><span class="arr-note">استلام المُرتجع</span><span class="arr-glyph">←</span></span><span class="pill k-inprog">جاري الاستلام</span><span class="arrow"><span class="arr-glyph">←</span></span><span class="pill k-success">تم الاستبدال/الإرجاع</span><span class="arrow"><span class="arr-note">رفض الطلب</span><span class="arr-glyph">←</span></span><span class="pill k-danger">مرفوض</span><span class="arrow"><span class="arr-note">إلغاء</span><span class="arr-glyph">←</span></span><span class="pill k-danger">مُلغى</span></div></div>
+  <div class="dg">
+   <div class="dg-title">مسار الرحلة عبر الأطراف — مين بيعمل إيه وبأي ترتيب</div>
+   <svg viewBox="0 0 980 318" role="img" aria-label="مخطّط مسار الإرجاع والاستبدال">
+    <defs><marker id="swT" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="var(--primary-l)"/></marker></defs>
+    <rect class="lane-bg" x="16" y="30" width="944" height="92" rx="10"/>
+    <rect class="lane-bg2" x="16" y="122" width="944" height="92" rx="10"/>
+    <rect class="lane-bg" x="16" y="214" width="944" height="92" rx="10"/>
+    <line x1="836" y1="30" x2="836" y2="306" stroke="var(--border)"/>
+    <text class="t-pr" x="898" y="81" text-anchor="middle">العميل</text>
+    <text class="t-gy" x="898" y="173" text-anchor="middle">النظام</text>
+    <text class="t-ok" x="898" y="265" text-anchor="middle">المورّد</text>
+    <path class="ed-p" d="M698,76 C670,76 716,168 686,168" marker-end="url(#swT)"/>
+    <path class="ed-p" d="M564,168 C536,168 582,260 552,260" marker-end="url(#swT)"/>
+    <path class="ed-p" d="M430,260 L418,260" marker-end="url(#swT)"/>
+    <path class="ed-p" d="M296,260 L284,260" marker-end="url(#swT)"/>
+    <path class="ed-p" d="M162,260 C134,260 180,168 150,168" marker-end="url(#swT)"/>
+    <rect class="sn" x="698" y="47" width="122" height="58" rx="10"/>
+    <circle class="stn" cx="810" cy="57" r="11"/><text class="stt" x="810" y="61.5" text-anchor="middle">1</text>
+    <text class="tst" x="759" y="71" text-anchor="middle">طلب إرجاع</text>
+    <text class="tst" x="759" y="89" text-anchor="middle">خلال ٧ أيام</text>
+    <rect class="sn" x="564" y="139" width="122" height="58" rx="10"/>
+    <circle class="stn" cx="676" cy="149" r="11"/><text class="stt" x="676" y="153.5" text-anchor="middle">2</text>
+    <text class="tst" x="625" y="163" text-anchor="middle">تقسيم تلقائي</text>
+    <text class="tst" x="625" y="181" text-anchor="middle">لكل مورّد</text>
+    <rect class="sn" x="430" y="231" width="122" height="58" rx="10"/>
+    <circle class="stn" cx="542" cy="241" r="11"/><text class="stt" x="542" y="245.5" text-anchor="middle">3</text>
+    <text class="tst" x="491" y="255" text-anchor="middle">مراجعة المورّد:</text>
+    <text class="tst" x="491" y="273" text-anchor="middle">قبول أو رفض</text>
+    <rect class="sn" x="296" y="231" width="122" height="58" rx="10"/>
+    <circle class="stn" cx="408" cy="241" r="11"/><text class="stt" x="408" y="245.5" text-anchor="middle">4</text>
+    <text class="tst" x="357" y="255" text-anchor="middle">استلام البضاعة</text>
+    <text class="tst" x="357" y="273" text-anchor="middle">المُرتجعة</text>
+    <rect class="sn" x="162" y="231" width="122" height="58" rx="10"/>
+    <circle class="stn" cx="274" cy="241" r="11"/><text class="stt" x="274" y="245.5" text-anchor="middle">5</text>
+    <text class="tst" x="223" y="255" text-anchor="middle">استبدال أو</text>
+    <text class="tst" x="223" y="273" text-anchor="middle">استرداد القيمة</text>
+    <rect class="sn" x="28" y="139" width="122" height="58" rx="10"/>
+    <circle class="stn" cx="140" cy="149" r="11"/><text class="stt" x="140" y="153.5" text-anchor="middle">6</text>
+    <text class="tst" x="89" y="163" text-anchor="middle">عكس العمولة</text>
+    <text class="tst" x="89" y="181" text-anchor="middle">وتعديل الرصيد</text>
+   </svg>
+  </div>
   <ol class="journey-steps"><li><span class="jn">1</span><div class="jt">العميل بيقدّم طلب إرجاع خلال ٧ أيام من الاستلام، ويحدّد القطع والسبب. <span class="badge a-customer">العميل</span></div></li><li><span class="jn">2</span><div class="jt">لو الطلب فيه قطع من أكتر من مورّد، بيتقسّم طلب الإرجاع تلقائياً لكل مورّد، والعميل بيشوف ملخّص موحّد. <span class="badge a-system">النظام</span></div></li><li><span class="jn">3</span><div class="jt">كل مورّد بيراجع طلب الإرجاع: يقبل أو يرفض. <span class="badge a-trader">المورّد</span></div></li><li><span class="jn">4</span><div class="jt">بعد القبول، المورّد بيستلم البضاعة المُرتجعة. <span class="badge a-trader">المورّد</span></div></li><li><span class="jn">5</span><div class="jt">المورّد بيتمّ الإرجاع: استبدال بنفس المنتج أو استرداد القيمة. <span class="badge a-trader">المورّد</span></div></li><li><span class="jn">6</span><div class="jt">لو كان فيه عمولة اتحسبت، بتترجع وتتعكس، ورصيد المورّد بيتعدّل. <span class="badge a-system">النظام</span></div></li></ol>
 </div>
+  </section>
+
+  <section id="stories">
+   <div class="sub-head">
+    <h2>قصص المستخدمين</h2>
+    <span class="count-chip">12 قصة</span>
+   </div>
+   <p class="sub-summary">دي أهم الاحتياجات الحقيقية لكل طرف، محكية بصيغة «بصفتي… عايز… عشان…»، ومع كل قصة إزاي المنصّة بتحقّقها فعلاً.</p>
+   <div class="stories">
+    <div class="story" style="--sc:var(--primary-l)">
+     <div class="story-head"><span class="story-ava">👷</span><div><b>فنّي تركيب واقف على عطل</b><span class="badge a-customer">العميل</span></div></div>
+     <p class="story-text">«بصفتي فنّي تركيب عندي مصعد واقف، <b>عايز</b> ألاقي القطعة وأطلبها في دقايق بسعر نهائي واضح، <b>عشان</b> أرجّع المصعد يشتغل في أسرع وقت.»</p>
+     <div class="story-ac-h">إزاي المنصّة بتحقّقها</div>
+     <ul class="story-ac">
+      <li>بحث وفلترة في كتالوج موحّد بسعر نهائي واحد شامل</li>
+      <li>تأكيد فوري للطلب وبدء التجهيز على طول</li>
+      <li>تتبّع حالة الطلب خطوة بخطوة لحد التسليم</li>
+     </ul>
+    </div>
+    <div class="story" style="--sc:var(--primary-l)">
+     <div class="story-head"><span class="story-ava">🏗️</span><div><b>شركة تركيب بتجهّز عمارة</b><span class="badge a-customer">العميل</span></div></div>
+     <p class="story-text">«بصفتي شركة تركيب معايا مشروع مصعدين، <b>عايز</b> أدخّل المواصفات وأستلم قائمة مكوّنات كاملة بعروض أسعار جاهزة، <b>عشان</b> ماجمّعش الأسعار من عشرة موردين بنفسي.»</p>
+     <div class="story-ac-h">إزاي المنصّة بتحقّقها</div>
+     <ul class="story-ac">
+      <li>توليد قائمة المكوّنات تلقائياً من مواصفات المصعد</li>
+      <li>عروض مجمّعة من موردين مؤهّلين مرتّبة بالسعر والسرعة</li>
+      <li>قبول العرض بيحوّله طلب مُسند جاهز للتنفيذ</li>
+     </ul>
+    </div>
+    <div class="story" style="--sc:var(--primary-l)">
+     <div class="story-head"><span class="story-ava">🎨</span><div><b>عميل عايز كابينة على ذوقه</b><span class="badge a-customer">العميل</span></div></div>
+     <p class="story-text">«بصفتي عميل بجهّز مصعد، <b>عايز</b> أصمّم الكابينة بنفسي وأشوف سعرها بيتغيّر مع كل اختيار، <b>عشان</b> أوازن بين الشكل والميزانية قبل ما ألتزم.»</p>
+     <div class="story-ac-h">إزاي المنصّة بتحقّقها</div>
+     <ul class="story-ac">
+      <li>مُصمّم كابينة تفاعلي: مقاسات وخامات وأرضيات وأبواب</li>
+      <li>السعر بيتحدّث لحظياً مع كل اختيار</li>
+      <li>حفظ مسودّات والاعتماد بيثبّت السعر ويبعت الطلب للمصنّع</li>
+     </ul>
+    </div>
+    <div class="story" style="--sc:var(--primary-l)">
+     <div class="story-head"><span class="story-ava">📦</span><div><b>عميل استلم قطعة مش مطابقة</b><span class="badge a-customer">العميل</span></div></div>
+     <p class="story-text">«بصفتي عميل استلمت قطعة فيها مشكلة، <b>عايز</b> أقدّم طلب إرجاع واحد حتى لو القطع من موردين مختلفين، <b>عشان</b> ماتشتّتش بين أطراف كتير.»</p>
+     <div class="story-ac-h">إزاي المنصّة بتحقّقها</div>
+     <ul class="story-ac">
+      <li>طلب إرجاع خلال ٧ أيام بيتقسّم تلقائياً لكل مورّد</li>
+      <li>ملخّص موحّد للعميل من غير ما يعرف هوية الموردين</li>
+      <li>استبدال بنفس المنتج أو استرداد، وعكس العمولة تلقائياً</li>
+     </ul>
+    </div>
+    <div class="story" style="--sc:var(--ok)">
+     <div class="story-head"><span class="story-ava">🏪</span><div><b>مورّد جديد عايز ينضم</b><span class="badge a-trader">المورّد / التاجر</span></div></div>
+     <p class="story-text">«بصفتي تاجر قطع غيار، <b>عايز</b> أسجّل ببيانات شركتي وأبدأ أبيع لسوق أوسع من زبايني الحاليين، <b>عشان</b> أكبّر مبيعاتي من غير ما أفتح فروع.»</p>
+     <div class="story-ac-h">إزاي المنصّة بتحقّقها</div>
+     <ul class="story-ac">
+      <li>تسجيل بالسجل التجاري والرقم الضريبي وملف شركة تلقائي</li>
+      <li>اعتماد الإدارة قبل الظهور بيحمي سمعة السوق كله</li>
+      <li>هوية المورّد مخفية عن العميل — المنافسة بالسعر والخدمة</li>
+     </ul>
+    </div>
+    <div class="story" style="--sc:var(--ok)">
+     <div class="story-head"><span class="story-ava">📊</span><div><b>مورّد عنده ٥٠٠ صنف</b><span class="badge a-trader">المورّد / التاجر</span></div></div>
+     <p class="story-text">«بصفتي مورّد عندي مئات الأصناف، <b>عايز</b> أرفع أسعاري ومخزوني كلهم مرّة واحدة بملف إكسل، <b>عشان</b> ماقعدش أدخّلهم صنف صنف.»</p>
+     <div class="story-ac-h">إزاي المنصّة بتحقّقها</div>
+     <ul class="story-ac">
+      <li>رفع جماعي بالإكسل لكل القوائم دفعة واحدة</li>
+      <li>تحديث الأسعار والمخزون في أي وقت من اللوحة</li>
+      <li>عروضه بتدخل المنافسة فوراً في التسعير التلقائي</li>
+     </ul>
+    </div>
+    <div class="story" style="--sc:var(--ok)">
+     <div class="story-head"><span class="story-ava">🚚</span><div><b>مورّد وصله طلب جديد</b><span class="badge a-trader">المورّد / التاجر</span></div></div>
+     <p class="story-text">«بصفتي مورّد اتسند لي طلب فرعي، <b>عايز</b> أقبله وأشحنه وأأكّد تسليمه من مكان واحد، <b>عشان</b> مستحقّاتي تتسجّل من غير لف ودوران.»</p>
+     <div class="story-ac-h">إزاي المنصّة بتحقّقها</div>
+     <ul class="story-ac">
+      <li>الطلبات المسندة بتظهر في لوحته مع مهلة قبول واضحة</li>
+      <li>إذن تسليم عربي مطبوع بباركود لكل شحنة</li>
+      <li>تأكيد التسليم بيسجّل العمولة ويحدّد المستحقّات فوراً</li>
+     </ul>
+    </div>
+    <div class="story" style="--sc:var(--ok)">
+     <div class="story-head"><span class="story-ava">💰</span><div><b>مورّد بيراجع حساباته</b><span class="badge a-trader">المورّد / التاجر</span></div></div>
+     <p class="story-text">«بصفتي مورّد بحاسب آخر الشهر، <b>عايز</b> أشوف رصيد عمولاتي ودفتري وفواتيري بشكل مفصّل، <b>عشان</b> أعرف بالظبط أنا مديون بكام وليه.»</p>
+     <div class="story-ac-h">إزاي المنصّة بتحقّقها</div>
+     <ul class="story-ac">
+      <li>دفتر حسابات ثابت لا يتغيّر فيه الرصيد قبل وبعد كل حركة</li>
+      <li>فاتورة شهرية واحدة مجمّعة لكل العمولات المستحقّة</li>
+      <li>كل مورّد يشوف بياناته هو بس — خصوصية كاملة</li>
+     </ul>
+    </div>
+    <div class="story" style="--sc:#9a6bd8">
+     <div class="story-head"><span class="story-ava">🏭</span><div><b>مصنّع كابينات متخصّص</b><span class="badge a-cabin">مصنّع الكابينة</span></div></div>
+     <p class="story-text">«بصفتي مصنّع كابينات، <b>عايز</b> أعرض خاماتي وأرضياتي وأبوابي بأسعارها، <b>عشان</b> توصلني طلبات تصميم جاهزة مسعّرة ومثبّتة من غير مكالمات ومساومات.»</p>
+     <div class="story-ac-h">إزاي المنصّة بتحقّقها</div>
+     <ul class="story-ac">
+      <li>كتالوج خاص بالمصنّع: خامات وأرضيات وأبواب بأسعارها</li>
+      <li>طلبات التصميم بتوصله معتمدة وبسعر مثبّت</li>
+      <li>نفس دورة الشحن والتسليم والعمولة بتاعة أي مورّد</li>
+     </ul>
+    </div>
+    <div class="story" style="--sc:var(--warn)">
+     <div class="story-head"><span class="story-ava">🛡️</span><div><b>الإدارة بتتحكّم في السوق</b><span class="badge a-admin">إدارة المنصّة</span></div></div>
+     <p class="story-text">«بصفتي إدارة المنصّة, <b>عايزة</b> أعتمد الموردين وأتحكّم في ظهورهم ونسب عمولاتهم، <b>عشان</b> جودة السوق وهامش الربح يفضلوا تحت السيطرة.»</p>
+     <div class="story-ac-h">إزاي المنصّة بتحقّقها</div>
+     <ul class="story-ac">
+      <li>اعتماد البيانات منفصل عن تفعيل الظهور — تحكّم مزدوج</li>
+      <li>نسبة عمولة افتراضية + نسب خاصّة لكل مورّد</li>
+      <li>إيقاف أي حساب بيقطع وصوله فوراً</li>
+     </ul>
+    </div>
+    <div class="story" style="--sc:var(--warn)">
+     <div class="story-head"><span class="story-ava">🧾</span><div><b>الإدارة بتقفل الشهر</b><span class="badge a-admin">إدارة المنصّة</span></div></div>
+     <p class="story-text">«بصفتي إدارة المنصّة، <b>عايزة</b> أصدر فواتير العمولة الشهرية وأتابع تحصيلها، <b>عشان</b> دخل المنصّة يتحصّل بانتظام وبسجلّ مالي مظبوط.»</p>
+     <div class="story-ac-h">إزاي المنصّة بتحقّقها</div>
+     <ul class="story-ac">
+      <li>فوترة شهرية تلقائية أو يدوية لكل مورّد</li>
+      <li>إلغاء فاتورة غير مدفوعة بيرجّع عمولاتها «مستحقّة»</li>
+      <li>الفاتورة المدفوعة نهائية ومقيّدة في الدفتر للأبد</li>
+     </ul>
+    </div>
+    <div class="story" style="--sc:var(--gray)">
+     <div class="story-head"><span class="story-ava">⚙️</span><div><b>النظام بيشتغل في الخلفية</b><span class="badge a-system">النظام (تلقائي)</span></div></div>
+     <p class="story-text">«بصفتي النظام، <b>لازم</b> أقسّم كل طلب على أنسب الموردين وأحجز المخزون في نفس اللحظة، <b>عشان</b> ولا قطعة تتباع مرّتين ولا طلب يقف مستنّي حد.»</p>
+     <div class="story-ac-h">إزاي المنصّة بتحقّقها</div>
+     <ul class="story-ac">
+      <li>تقسيم تلقائي + حجز مخزون ذرّي يمنع البيع المزدوج</li>
+      <li>لو مورّد رفض: إعادة إسناد فورية لبديل مع استبعاد الرافض</li>
+      <li>تأكيد تلقائي لأي إذن تسليم معلّق أكتر من ٤٨ ساعة</li>
+     </ul>
+    </div>
+   </div>
   </section>
 
   <section class="sub" id="sub-0">
@@ -1435,6 +1900,47 @@ footer{text-align:center;color:var(--muted);font-size:13px;padding:30px 20px 50p
   </div>
   <p class="sub-summary">محرّك العمولات هو مصدر دخل المنصّة. لما أي طلب يتسلّم فعلاً، المنصّة بتسجّل عمولتها كـ«مستحقّة»، بتضيفها لرصيد المورّد، وبتقيّدها في دفتر حسابات لا يتغيّر. آخر الشهر بتتجمّع العمولات المستحقّة في فاتورة واحدة للمورّد، وبعد السداد بتتحدّث أرصدته. العمولة مابتتسجّلش لو الطلب اتلغى أو فشل تسليمه.</p>
   <div class="flows"><div class="flow"><div class="chain-title">رحلة عمولة المنصّة</div><div class="chain"><span class="pill k-inprog">مستحقّة</span><span class="arrow"><span class="arr-note">الفاتورة الشهرية</span><span class="arr-glyph">←</span></span><span class="pill k-inprog">تمت فوترتها</span><span class="arrow"><span class="arr-note">سداد المورّد</span><span class="arr-glyph">←</span></span><span class="pill k-success">مدفوعة</span><span class="arrow"><span class="arr-note">إعفاء استثنائي</span><span class="arr-glyph">←</span></span><span class="pill k-warn">مُعفاة</span></div></div></div>
+  <div class="dg">
+   <div class="dg-title">آلة حالات العمولة — كل المسارات الممكنة بما فيها التراجع والإعفاء</div>
+   <svg viewBox="0 0 960 310" role="img" aria-label="آلة حالات العمولة">
+    <defs>
+     <marker id="cmG" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="var(--gray)"/></marker>
+     <marker id="cmD" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="var(--danger)"/></marker>
+    </defs>
+    <!-- no-commission branch -->
+    <rect class="sn-dn" x="790" y="24" width="150" height="48" rx="24"/>
+    <text class="t-dn" x="865" y="53" text-anchor="middle" font-size="12.5">إلغاء أو فشل تسليم</text>
+    <path class="ed-dn dash" d="M790,48 L726,48" marker-end="url(#cmD)"/>
+    <rect class="sn-dn" x="580" y="24" width="140" height="48" rx="24"/>
+    <text class="t-dn" x="650" y="53" text-anchor="middle">✗ لا عمولة</text>
+    <!-- main path -->
+    <rect class="sn-in" x="790" y="128" width="150" height="56" rx="28"/>
+    <text class="t-in" x="865" y="152" text-anchor="middle">تأكيد تسليم ✓</text>
+    <text class="ts" x="865" y="171" text-anchor="middle">نقطة الانطلاق الوحيدة</text>
+    <path class="ed" d="M790,156 L726,156" marker-end="url(#cmG)"/>
+    <text class="el" x="755" y="118" text-anchor="middle">تسجيل تلقائي</text>
+    <rect class="sn-wn" x="580" y="128" width="140" height="56" rx="28"/>
+    <text class="t-wn" x="650" y="161" text-anchor="middle">مستحقّة</text>
+    <path class="ed" d="M580,156 L516,156" marker-end="url(#cmG)"/>
+    <text class="el" x="548" y="207" text-anchor="middle">فاتورة آخر الشهر</text>
+    <rect class="sn-in" x="360" y="128" width="150" height="56" rx="28"/>
+    <text class="t-in" x="435" y="161" text-anchor="middle">تمت فوترتها</text>
+    <path class="ed" d="M360,156 L296,156" marker-end="url(#cmG)"/>
+    <text class="el" x="328" y="118" text-anchor="middle">سداد المورّد</text>
+    <rect class="sn-ok" x="150" y="128" width="140" height="56" rx="28"/>
+    <text class="t-ok" x="220" y="161" text-anchor="middle">مدفوعة ✓</text>
+    <text class="el" x="220" y="208" text-anchor="middle">نهائية — مفيش رجوع ولا إعفاء بعدها</text>
+    <!-- back edge: cancel unpaid invoice -->
+    <path class="ed dash" d="M435,124 C435,66 650,66 650,122" marker-end="url(#cmG)"/>
+    <text class="el" x="543" y="103" text-anchor="middle">إلغاء فاتورة لسّه ما اتدفعتش</text>
+    <!-- exemption branch -->
+    <path class="ed dash" d="M650,184 L650,234" marker-end="url(#cmG)"/>
+    <text class="el" x="762" y="214" text-anchor="middle">إعفاء إداري استثنائي (قبل السداد بس)</text>
+    <rect class="sn-gy" x="580" y="238" width="140" height="52" rx="26"/>
+    <text class="t-gy" x="650" y="269" text-anchor="middle">مُعفاة</text>
+   </svg>
+   <p class="dg-note">التسجيل والقيد في الدفتر وتحديث الرصيد بيحصلوا في خطوة واحدة (يا كلهم يا ولا حاجة) · تأكيد التسليم مرّتين مايسجّلش العمولة مرّتين · العمولة لازم تكون موجبة وإلا التسجيل بيتوقف.</p>
+  </div>
   <div class="rules"><h3>قواعد العمل</h3><ul><li>العمولة بتتسجّل بس لما أي طلب (عادي أو مشروع أو كابينة) يتسلّم ويتأكّد إذن تسليمه؛ مفيش عمولة لو اتلغى أو فشل التسليم.</li><li>العمولة = الفرق بين السعر اللي العميل دفعه وسعر المورّد/المصنّع.</li><li>تسجيل العمولة وتحديث رصيد المورّد وقيد الحسابات بيتمّوا كلهم مع بعض في خطوة واحدة، يا كلهم يا لا حاجة.</li><li>تأكيد نفس التسليم أكتر من مرّة مابيسجّلش العمولة مرّتين.</li><li>كل تسجيل عمولة وكل سداد بيتقيّد في الدفتر مع الرصيد قبل وبعد، والرصيد التراكمي لازم يطابق رصيد المورّد دايماً.</li><li>العمولات بتتجمّع في فاتورة شهرية لكل مورّد بتحوّل العمولات من «مستحقّة» لـ«تمت فوترتها».</li><li>بمجرّد ما العمولة تتدفع، مينفعش تترجع ولا تتعفى.</li><li>رصيد المورّد بيمثّل العمولة المستحقّة عليه لحظياً، وبيتحدّث مع كل تسجيل وكل سداد.</li><li>العمولة لازم تكون موجبة؛ لو سعر البيع أقل من سعر المورّد، التسجيل بيتوقف.</li><li>فاتورة صادرة لكنها لسّه ما اتدفعتش ممكن تتلغى، فترجع عمولاتها «مستحقّة» تاني؛ الفاتورة المدفوعة مينفعش.</li><li>الإعفاء بيتم قبل السداد بس، بقرار استثنائي من الإدارة.</li><li>المورّد يشوف عمولاته وفواتيره ودفتره هو بس؛ الإدارة تشوف الكل.</li></ul></div>
   <div class="cases">
     <h3>حالات العمل</h3>
@@ -1747,6 +2253,48 @@ footer{text-align:center;color:var(--muted);font-size:13px;padding:30px 20px 50p
   </div>
   <p class="sub-summary">إدارة المرتجعات والاستبدال خلال ٧ أيام من الاستلام، مع نظام تقييمات للموردين والمنتجات، وقوائم المفضّلة. لو الطلب فيه قطع من أكتر من مورّد، بيتقسّم طلب الإرجاع تلقائياً لكل مورّد على حدة، والعميل بيشوف ملخّص موحّد من غير ما يعرف هوية الموردين.</p>
   <div class="flows"><div class="flow"><div class="chain-title">رحلة الإرجاع / الاستبدال</div><div class="chain"><span class="pill k-pending">طلب إرجاع</span><span class="arrow"><span class="arr-note">مراجعة المورّد</span><span class="arr-glyph">←</span></span><span class="pill k-inprog">قيد المراجعة</span><span class="arrow"><span class="arr-note">الموافقة</span><span class="arr-glyph">←</span></span><span class="pill k-inprog">مقبول</span><span class="arrow"><span class="arr-note">استلام المُرتجع</span><span class="arr-glyph">←</span></span><span class="pill k-inprog">جاري الاستلام</span><span class="arrow"><span class="arr-glyph">←</span></span><span class="pill k-success">تم الاستبدال/الإرجاع</span><span class="arrow"><span class="arr-note">رفض الطلب</span><span class="arr-glyph">←</span></span><span class="pill k-danger">مرفوض</span><span class="arrow"><span class="arr-note">إلغاء</span><span class="arr-glyph">←</span></span><span class="pill k-danger">مُلغى</span></div></div></div>
+  <div class="dg">
+   <div class="dg-title">شجرة قرار الإرجاع — من الطلب لحد عكس العمولة</div>
+   <svg viewBox="0 0 960 380" role="img" aria-label="شجرة قرار الإرجاع والاستبدال">
+    <defs>
+     <marker id="rtG" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="var(--gray)"/></marker>
+     <marker id="rtK" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="var(--ok)"/></marker>
+     <marker id="rtD" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="var(--danger)"/></marker>
+    </defs>
+    <rect class="sn-ac" x="760" y="36" width="180" height="64" rx="12"/>
+    <text class="t-pr" x="850" y="62" text-anchor="middle">📦 طلب إرجاع</text>
+    <text class="ts" x="850" y="84" text-anchor="middle">خلال ٧ أيام من الاستلام بس</text>
+    <path class="ed" d="M760,68 L716,68" marker-end="url(#rtG)"/>
+    <rect class="sn-gy" x="540" y="36" width="170" height="64" rx="12"/>
+    <text class="t-gy" x="625" y="62" text-anchor="middle">تقسيم تلقائي</text>
+    <text class="ts" x="625" y="84" text-anchor="middle">طلب لكل مورّد على حدة</text>
+    <path class="ed" d="M540,68 L496,68" marker-end="url(#rtG)"/>
+    <polygon class="sn-wn" points="400,20 490,68 400,116 310,68"/>
+    <text class="t-wn" x="400" y="64" text-anchor="middle">مراجعة</text>
+    <text class="t-wn" x="400" y="82" text-anchor="middle">المورّد</text>
+    <!-- reject -->
+    <path class="ed-dn" d="M310,68 L256,68" marker-end="url(#rtD)"/>
+    <text class="t-dn" x="283" y="56" text-anchor="middle" font-size="11.5">يرفض</text>
+    <rect class="sn-dn" x="80" y="40" width="170" height="56" rx="12"/>
+    <text class="t-dn" x="165" y="64" text-anchor="middle">مرفوض ✗</text>
+    <text class="ts" x="165" y="84" text-anchor="middle">مع توضيح السبب للعميل</text>
+    <!-- accept -->
+    <path class="ed-ok" d="M400,116 L400,164" marker-end="url(#rtK)"/>
+    <text class="t-ok" x="434" y="146" text-anchor="middle" font-size="11.5">يقبل ✓</text>
+    <rect class="sn" x="310" y="170" width="180" height="56" rx="12"/>
+    <text class="tt" x="400" y="194" text-anchor="middle">استلام المُرتجع</text>
+    <text class="ts" x="400" y="214" text-anchor="middle">المورّد بيستلم البضاعة</text>
+    <path class="ed-ok" d="M310,198 L266,198" marker-end="url(#rtK)"/>
+    <rect class="sn-ok" x="80" y="170" width="180" height="56" rx="12"/>
+    <text class="t-ok" x="170" y="192" text-anchor="middle" font-size="12.5">استبدال بنفس المنتج</text>
+    <text class="ts" x="170" y="214" text-anchor="middle">أو استرداد (في خطأ الشحن بس)</text>
+    <path class="ed" d="M170,226 L170,284" marker-end="url(#rtG)"/>
+    <rect class="sn-gy" x="60" y="290" width="240" height="56" rx="12"/>
+    <text class="t-gy" x="180" y="313" text-anchor="middle">عكس العمولة في الدفتر 📒</text>
+    <text class="ts" x="180" y="333" text-anchor="middle">وتعديل رصيد المورّد تلقائياً</text>
+   </svg>
+   <p class="dg-note">العميل مايشوفش هوية المورّد في شاشات الإرجاع — كل التواصل من خلال المنصّة · بعد اكتمال الطلب أو إلغائه مينفعش يتعدّل · الكمية المُرتجعة مايصحّش تزيد عن المشتراة.</p>
+  </div>
   <div class="rules"><h3>قواعد العمل</h3><ul><li>الإرجاع لازم يتطلب خلال ٧ أيام من الاستلام؛ بعد كده مينفعش.</li><li>الطلبات المُسلّمة بس هي اللي تتطلب إرجاع.</li><li>الكمية المُرتجعة مايصحّش تزيد عن الكمية المشتراة.</li><li>لو الطلب فيه قطع من أكتر من مورّد، بيتعمل طلب إرجاع منفصل لكل مورّد، والكل تحت مجموعة إرجاع واحدة.</li><li>الإرجاع باسترداد فلوس بس مسموح في حالة خطأ الشحن؛ غير كده الأصل استبدال بنفس المنتج/القيمة.</li><li>المورّد يعدّل طلبات الإرجاع الخاصّة بيه بس.</li><li>بعد ما طلب الإرجاع يكتمل أو يتلغى، مينفعش يتعدّل تاني.</li><li>العميل مايشوفش هوية المورّد في شاشات الإرجاع.</li><li>تقييم المورّد والمنتج بيتحسب كمتوسّط لكل التقييمات تلقائياً.</li><li>التقييم بيتسمح بيه للطلبات المُسلّمة بس، وتقييم واحد لكل طلب من نفس العميل.</li><li>المفضّلة فريدة لكل (عميل + منتج)؛ والمنتج اللي بقى غير متاح بيظهر في المفضّلة بعلامة «غير متوفّر».</li></ul></div>
   <div class="cases">
     <h3>حالات العمل</h3>
@@ -1939,6 +2487,46 @@ footer{text-align:center;color:var(--muted);font-size:13px;padding:30px 20px 50p
   </div>
   <p class="sub-summary">دورة حياة الطلب العادي من السلّة لحد التسليم. أول ما العميل يطلب، المنصّة بتقسّم الطلب على الموردين الأنسب تلقائياً (كل مورّد بياخد طلب فرعي خاص بيه)، وبتحجز المخزون فوراً عشان مايتباعش مرتين. كل طلب فرعي بيمشي لوحده: تعيين، شحن، تسليم. لو مورّد رفض، النظام بيدوّر على بديل.</p>
   <div class="flows"><div class="flow"><div class="chain-title">رحلة الطلب العادي</div><div class="chain"><span class="pill k-inprog">تم التأكيد</span><span class="arrow"><span class="arr-note">تعيين أول مورّد</span><span class="arr-glyph">←</span></span><span class="pill k-inprog">جاري التجهيز</span><span class="arrow"><span class="arr-note">شحن كل القطع</span><span class="arr-glyph">←</span></span><span class="pill k-inprog">تم الشحن</span><span class="arrow"><span class="arr-note">تأكيد الاستلام</span><span class="arr-glyph">←</span></span><span class="pill k-success">تم التسليم</span><span class="arrow"><span class="arr-note">إلغاء</span><span class="arr-glyph">←</span></span><span class="pill k-danger">مُلغى</span></div></div><div class="flow"><div class="chain-title">رحلة الطلب الفرعي لكل مورّد</div><div class="chain"><span class="pill k-pending">تم التأكيد</span><span class="arrow"><span class="arr-note">إسناد لمورّد وحجز المخزون</span><span class="arr-glyph">←</span></span><span class="pill k-inprog">تم التعيين</span><span class="arrow"><span class="arr-glyph">←</span></span><span class="pill k-inprog">تم الشحن</span><span class="arrow"><span class="arr-glyph">←</span></span><span class="pill k-success">تم التسليم</span><span class="arrow"><span class="arr-note">إعادة جدولة</span><span class="arr-glyph">←</span></span><span class="pill k-danger">فشل التسليم</span><span class="arrow"><span class="arr-note">رفض المورّد</span><span class="arr-glyph">←</span></span><span class="pill k-danger">مرفوض</span></div></div></div>
+  <div class="dg">
+   <div class="dg-title">تشريح طلب متعدّد الموردين — طلب واحد للعميل = طلبات فرعية مستقلّة</div>
+   <svg viewBox="0 0 960 420" role="img" aria-label="تقسيم الطلب على الموردين">
+    <defs>
+     <marker id="spG" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="var(--gray)"/></marker>
+     <marker id="spD" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="var(--danger)"/></marker>
+    </defs>
+    <rect class="sn-ac" x="730" y="160" width="210" height="96" rx="14"/>
+    <text class="t-pr" x="835" y="196" text-anchor="middle" font-size="15">🛒 طلب واحد</text>
+    <text class="ts" x="835" y="220" text-anchor="middle">٣ أصناف متوفّرة عند</text>
+    <text class="ts" x="835" y="238" text-anchor="middle">٣ موردين مختلفين</text>
+    <path class="ed" d="M730,208 L676,208" marker-end="url(#spG)"/>
+    <rect class="sn-gy" x="520" y="172" width="150" height="72" rx="12"/>
+    <text class="t-gy" x="595" y="200" text-anchor="middle">النظام يقسّم</text>
+    <text class="ts" x="595" y="222" text-anchor="middle">أنسب مورّد لكل صنف</text>
+    <path class="ed" d="M520,196 C480,90 480,67 456,67" marker-end="url(#spG)"/>
+    <path class="ed" d="M520,208 L456,210" marker-end="url(#spG)"/>
+    <path class="ed" d="M520,220 C480,326 480,353 456,353" marker-end="url(#spG)"/>
+    <rect class="sn-ok" x="200" y="24" width="250" height="86" rx="12"/>
+    <text class="t-ok" x="325" y="52" text-anchor="middle">طلب فرعي ١ ← المورّد «أ»</text>
+    <text class="ts" x="325" y="74" text-anchor="middle">تعيين + حجز مخزون فوري ← شحن ← تسليم</text>
+    <text class="ts" x="325" y="92" text-anchor="middle">إذن تسليم وعمولة مستقلّين</text>
+    <rect class="sn-ok" x="200" y="167" width="250" height="86" rx="12"/>
+    <text class="t-ok" x="325" y="195" text-anchor="middle">طلب فرعي ٢ ← المورّد «ب»</text>
+    <text class="ts" x="325" y="217" text-anchor="middle">تعيين + حجز مخزون فوري ← شحن ← تسليم</text>
+    <text class="ts" x="325" y="235" text-anchor="middle">شحن مستقل بتكلفة حسب المسافة والوزن</text>
+    <rect class="sn-ok" x="200" y="310" width="250" height="86" rx="12"/>
+    <text class="t-ok" x="325" y="338" text-anchor="middle">طلب فرعي ٣ ← المورّد «ج»</text>
+    <text class="ts" x="325" y="360" text-anchor="middle">المورّد رفض في مرحلة التعيين؟</text>
+    <text class="ts" x="325" y="378" text-anchor="middle">القطع بترجع متاحة فوراً</text>
+    <path class="ed-dn dash" d="M200,353 L176,353" marker-end="url(#spD)"/>
+    <rect class="sn-dn" x="20" y="310" width="150" height="86" rx="12"/>
+    <text class="t-dn" x="95" y="340" text-anchor="middle" font-size="12.5">إعادة إسناد لبديل</text>
+    <text class="ts" x="95" y="362" text-anchor="middle">مع استبعاد الرافض نهائياً</text>
+    <text class="ts" x="95" y="380" text-anchor="middle">مفيش بديل؟ الإدارة تتدخّل</text>
+    <text class="el" x="595" y="280" text-anchor="middle">الطلب الكلي بيبقى «تم التسليم»</text>
+    <text class="el" x="595" y="298" text-anchor="middle">لما كل أجزائه تتسلّم</text>
+   </svg>
+   <p class="dg-note">كل قطعة مسندة لطلب فرعي واحد بس في أي لحظة · لو تعيينين حصلوا لنفس المخزون في نفس اللحظة، واحد بس بينجح — مفيش بيع مزدوج أبداً · الرفض متاح قبل الشحن بس.</p>
+  </div>
   <div class="rules"><h3>قواعد العمل</h3><ul><li>الطلب بيتأكّد فوراً وقت إنشائه عشان يبدأ التجهيز على طول.</li><li>حجز المخزون بيتمّ في نفس لحظة التعيين؛ لو المخزون مش كافي، التعيين بيتلغى بالكامل ومفيش بيع زيادة.</li><li>الطلبات الفرعية بتتعمل واحد ورا التاني عشان نقدر نختار موردين بدلاء لو حصل رفض.</li><li>العمولة بتتسجّل بس لما الطلب الفرعي يتسلّم فعلاً، أبداً قبل كده.</li><li>المورّد اللي رفض طلب فرعي بيتستبعد من أي محاولة تعيين تانية لنفس الطلب.</li><li>تكلفة الشحن بتتحسب لكل طلب فرعي حسب مكان المورّد ومكان العميل.</li><li>لو مورّد رفض، قطعه بترجع تتاح فوراً عشان تتسند لمورّد تاني.</li><li>لو مفيش مورّد يقدر يكمّل الباقي، بيتعمل طلب فرعي مؤكّد عشان الإدارة تسنده يدوياً.</li><li>كل قطعة بتكون مسندة لطلب فرعي واحد بس في كل لحظة.</li><li>المورّد مايقدرش يرفض بعد ما يبدأ الشحن؛ الرفض متاح في مرحلة التعيين بس.</li></ul></div>
   <div class="cases">
     <h3>حالات العمل</h3>
@@ -2059,6 +2647,49 @@ footer{text-align:center;color:var(--muted);font-size:13px;padding:30px 20px 50p
   </div>
   <p class="sub-summary">إذن التسليم هو نقطة التحوّل في كل عملية: لما المورّد يشحن، بيتعمل إذن تسليم في انتظار التأكيد. التأكيد ممكن يجي من المورّد، أو من العميل، أو من الإدارة، أو تلقائياً بعد فترة. بمجرّد التأكيد بتُحتسب عمولة المنصّة. بنحسب كمان تكلفة الشحن حسب المسافة والوزن والحجم، وبنطبع إذن تسليم عربي جاهز.</p>
   <div class="flows"><div class="flow"><div class="chain-title">رحلة إذن التسليم</div><div class="chain"><span class="pill k-pending">بانتظار التأكيد</span><span class="arrow"><span class="arr-note">تأكيد المورّد/العميل أو تلقائي</span><span class="arr-glyph">←</span></span><span class="pill k-success">مؤكّد</span><span class="arrow"><span class="arr-note">نزاع على التسليم</span><span class="arr-glyph">←</span></span><span class="pill k-danger">مرفوض</span></div></div></div>
+  <div class="dg">
+   <div class="dg-title">إذن التسليم — ٤ طرق للتأكيد ونتيجتين بس</div>
+   <svg viewBox="0 0 960 380" role="img" aria-label="مصادر تأكيد إذن التسليم">
+    <defs>
+     <marker id="dnG" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="var(--gray)"/></marker>
+     <marker id="dnK" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="var(--ok)"/></marker>
+     <marker id="dnD" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="var(--danger)"/></marker>
+    </defs>
+    <!-- sources -->
+    <rect class="sn-ok" x="760" y="24" width="180" height="56" rx="12"/>
+    <text class="t-ok" x="850" y="48" text-anchor="middle">المورّد يأكّد</text>
+    <text class="ts" x="850" y="68" text-anchor="middle">من لوحته بعد التسليم</text>
+    <rect class="sn-ac" x="760" y="112" width="180" height="56" rx="12"/>
+    <text class="t-pr" x="850" y="136" text-anchor="middle">العميل يأكّد</text>
+    <text class="ts" x="850" y="156" text-anchor="middle">«استلمت شحنتي ✓»</text>
+    <rect class="sn-wn" x="760" y="200" width="180" height="56" rx="12"/>
+    <text class="t-wn" x="850" y="224" text-anchor="middle">الإدارة تتدخّل</text>
+    <text class="ts" x="850" y="244" text-anchor="middle">مع تسجيل السبب في السجلّ</text>
+    <rect class="sn-gy" x="760" y="288" width="180" height="56" rx="12"/>
+    <text class="t-gy" x="850" y="312" text-anchor="middle">تأكيد تلقائي ⏱</text>
+    <text class="ts" x="850" y="332" text-anchor="middle">أي إذن معلّق أكتر من ٤٨ ساعة</text>
+    <!-- arrows to hub -->
+    <path class="ed" d="M760,52 C700,52 690,158 626,168" marker-end="url(#dnG)"/>
+    <path class="ed" d="M760,140 C715,140 680,172 626,178" marker-end="url(#dnG)"/>
+    <path class="ed" d="M760,228 C715,228 680,196 626,190" marker-end="url(#dnG)"/>
+    <path class="ed" d="M760,316 C700,316 690,212 626,200" marker-end="url(#dnG)"/>
+    <!-- hub -->
+    <rect class="sn" x="400" y="140" width="220" height="88" rx="14"/>
+    <text class="tt" x="510" y="172" text-anchor="middle">📦 إذن التسليم</text>
+    <text class="ts" x="510" y="194" text-anchor="middle">بانتظار التأكيد</text>
+    <text class="ts" x="510" y="212" text-anchor="middle">واحد بس لكل طلب فرعي</text>
+    <!-- outcomes -->
+    <path class="ed-ok" d="M400,166 C360,166 356,128 316,128" marker-end="url(#dnK)"/>
+    <rect class="sn-ok" x="110" y="96" width="200" height="64" rx="12"/>
+    <text class="t-ok" x="210" y="122" text-anchor="middle">مؤكّد ✓</text>
+    <text class="ts" x="210" y="144" text-anchor="middle">العمولة بتتسجّل فوراً في نفس الخطوة</text>
+    <path class="ed-dn" d="M400,202 C360,202 356,272 316,272" marker-end="url(#dnD)"/>
+    <rect class="sn-dn" x="110" y="240" width="200" height="64" rx="12"/>
+    <text class="t-dn" x="210" y="266" text-anchor="middle">مرفوض ✗ (نزاع)</text>
+    <text class="ts" x="210" y="288" text-anchor="middle">مفيش عمولة — بيتحوّل للمرتجعات</text>
+   </svg>
+   <p class="dg-note">التأكيد بأي طريقة من الأربعة هو الزرّ الوحيد اللي بيشغّل تسجيل العمولة · تأكيد نفس الإذن مرّتين مابيكرّرهاش · الإذن بيتطبع مستند عربي بباركود من غير أسعار.</p>
+  </div>
   <div class="rules"><h3>قواعد العمل</h3><ul><li>إذن تسليم واحد بس لكل طلب فرعي أو طلب مشروع؛ أي محاولة تكرار بترجّع الإذن الموجود.</li><li>إذن التسليم مينفعش يتعمل إلا بعد ما الطلب يتشحن.</li><li>إذن التسليم بيحتوي على تفاصيل القطع وبيانات العميل بس، من غير أسعار.</li><li>تأكيد التسليم بأي طريقة (المورّد، العميل، الإدارة، أو تلقائي) هو الزرّ الوحيد اللي بيشغّل تسجيل العمولة؛ من غير تأكيد مفيش عمولة.</li><li>تسجيل العمولة بيتمّ مع تأكيد التسليم في خطوة واحدة؛ لو حصل خطأ بيترجع كله.</li><li>رفض إذن التسليم بيمنع العمولة تماماً، والإرجاع/الاسترداد بيتعالج في وحدة المرتجعات.</li><li>الإدارة تقدر تأكّد إذن معلّق أو ترجع إذن مرفوض، مع تسجيل السبب في السجلّ.</li><li>التأكيد التلقائي بيشتغل يومياً على أي إذن تسليم معلّق من أكتر من ٤٨ ساعة.</li><li>تكلفة الشحن بتتحسب من تكلفة أساسية زائد المسافة والوزن والحجم، بحدّ أقصى ثابت.</li><li>كل مورّد في الطلب بياخد إذن تسليم مستقل وتأكيد مستقل وعمولة مستقلة.</li><li>إذن التسليم بيتطبع كمستند عربي جاهز فيه باركود، ببيانات وشعار الشركة.</li><li>المورّد مايقدرش يأكّد تسليم طلب مش بتاعه، والعميل يأكّد طلباته هو بس.</li></ul></div>
   <div class="cases">
     <h3>حالات العمل</h3>
@@ -2321,6 +2952,45 @@ footer{text-align:center;color:var(--muted);font-size:13px;padding:30px 20px 50p
   <section id="lifecycle">
    <h2>ملخّص دورة حياة الطلب</h2>
    <p class="sub-summary">دي الرحلة الموحّدة لأي طلب من لحظة إنشائه لحد تسوية عمولته — جامعة كل المراحل في خط زمني واحد.</p>
+   <div class="dg">
+    <div class="dg-title">خط الرحلة الكامل — ٨ محطات من الطلب للتسوية</div>
+    <svg viewBox="0 0 1100 215" role="img" aria-label="الخط الزمني لدورة حياة الطلب">
+     <defs><marker id="lcP" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="var(--primary-l)"/></marker></defs>
+     <path class="ed ed-w3" d="M1060,105 L505,105"/>
+     <path class="ed-p ed-w3" d="M505,105 L48,105" marker-end="url(#lcP)"/>
+     <circle class="c-cust" cx="1010" cy="105" r="17"/><text class="cn" x="1010" y="110" text-anchor="middle">١</text>
+     <text class="lt" x="1010" y="52" text-anchor="middle">الطلب</text>
+     <text class="ls" x="1010" y="72" text-anchor="middle">تأكيد فوري</text>
+     <circle class="c-sys" cx="875" cy="105" r="17"/><text class="cn" x="875" y="110" text-anchor="middle">٢</text>
+     <text class="lt" x="875" y="152" text-anchor="middle">التقسيم والتعيين</text>
+     <text class="ls" x="875" y="172" text-anchor="middle">حجز المخزون فوراً</text>
+     <circle class="c-trad" cx="740" cy="105" r="17"/><text class="cn" x="740" y="110" text-anchor="middle">٣</text>
+     <text class="lt" x="740" y="52" text-anchor="middle">الشحن</text>
+     <text class="ls" x="740" y="72" text-anchor="middle">إنشاء إذن تسليم</text>
+     <circle class="c-cust" cx="605" cy="105" r="17"/><text class="cn" x="605" y="110" text-anchor="middle">٤</text>
+     <text class="lt" x="605" y="152" text-anchor="middle">تأكيد التسليم</text>
+     <text class="ls" x="605" y="172" text-anchor="middle">مورّد / عميل / تلقائي</text>
+     <circle class="c-trad" cx="470" cy="105" r="17"/><text class="cn" x="470" y="110" text-anchor="middle">٥</text>
+     <text class="lt" x="470" y="52" text-anchor="middle">التحصيل 💵</text>
+     <text class="ls" x="470" y="72" text-anchor="middle">كاش عند الاستلام</text>
+     <circle class="c-sys" cx="335" cy="105" r="17"/><text class="cn" x="335" y="110" text-anchor="middle">٦</text>
+     <text class="lt" x="335" y="152" text-anchor="middle">تسجيل العمولة</text>
+     <text class="ls" x="335" y="172" text-anchor="middle">قيد في الدفتر</text>
+     <circle class="c-adm" cx="200" cy="105" r="17"/><text class="cn" x="200" y="110" text-anchor="middle">٧</text>
+     <text class="lt" x="200" y="52" text-anchor="middle">الفوترة الشهرية</text>
+     <text class="ls" x="200" y="72" text-anchor="middle">فاتورة لكل مورّد</text>
+     <circle class="c-adm" cx="65" cy="105" r="17"/><text class="cn" x="65" y="110" text-anchor="middle">٨</text>
+     <text class="lt" x="65" y="152" text-anchor="middle">السداد والتسوية</text>
+     <text class="ls" x="65" y="172" text-anchor="middle">الرصيد يتصفّر</text>
+     <text class="el" x="267" y="205" text-anchor="middle">⬅ من المحطة ٥: مرحلة الفلوس والتسوية (باللون الأزرق)</text>
+    </svg>
+    <div class="dg-legend">
+     <span><i style="background:var(--primary)"></i> العميل</span>
+     <span><i style="background:var(--gray)"></i> النظام</span>
+     <span><i style="background:var(--ok)"></i> المورّد</span>
+     <span><i style="background:var(--warn)"></i> الإدارة</span>
+    </div>
+   </div>
    <ol class="lc"><li><span class="lc-n">1</span><div class="lc-body"><h4>الطلب <span class="badge a-customer">العميل</span></h4><p>العميل بيأكّد الطلب بعنوان التوصيل، فبيتأكّد فوراً ويبدأ التجهيز.</p></div></li><li><span class="lc-n">2</span><div class="lc-body"><h4>التقسيم والتعيين <span class="badge a-system">النظام</span></h4><p>المنصّة بتقسّم الطلب على أنسب الموردين تلقائياً وبتحجز المخزون فوراً.</p></div></li><li><span class="lc-n">3</span><div class="lc-body"><h4>الشحن <span class="badge a-trader">المورّد</span></h4><p>كل مورّد بيشحن جزءه، فبيُنشأ إذن تسليم في انتظار التأكيد.</p></div></li><li><span class="lc-n">4</span><div class="lc-body"><h4>التسليم <span class="badge a-customer">العميل</span></h4><p>عند تأكيد التسليم (من المورّد أو العميل أو تلقائياً بعد فترة)، الطلب بيبقى «تم التسليم».</p></div></li><li><span class="lc-n">5</span><div class="lc-body"><h4>التحصيل <span class="badge a-trader">المورّد</span></h4><p>المورّد بيحصّل قيمة الطلب من العميل، فالطلب بيتسجّل «مدفوع».</p></div></li><li><span class="lc-n">6</span><div class="lc-body"><h4>تسجيل العمولة <span class="badge a-system">النظام</span></h4><p>بمجرّد تأكيد التسليم، عمولة المنصّة بتتسجّل «مستحقّة» وبتتضاف لرصيد المورّد.</p></div></li><li><span class="lc-n">7</span><div class="lc-body"><h4>الفوترة الشهرية <span class="badge a-admin">الإدارة</span></h4><p>آخر الشهر، عمولات كل مورّد بتتجمّع في فاتورة واحدة وتصدر له.</p></div></li><li><span class="lc-n">8</span><div class="lc-body"><h4>السداد والتسوية <span class="badge a-admin">الإدارة</span></h4><p>المورّد بيسدّد فاتورة العمولة، فبتتحوّل العمولات لـ«مدفوعة» ورصيده بيتعدّل.</p></div></li></ol>
   </section>
 
