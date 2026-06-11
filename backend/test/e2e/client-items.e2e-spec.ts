@@ -158,14 +158,7 @@ describe('Client Items (e2e, public)', () => {
       await http().get(`${P}/client/items/${NIL}`).expect(404);
     });
 
-    // BUG: src/pricing-engine/pricing-engine.service.ts:251-255 (getItemPrice) filters
-    // listings only by `status: "ACTIVE"` and never checks the owning trader's
-    // TraderProfile.isActive / isVerified. src/client-items/client-items.service.ts
-    // surfaces those listings to the public catalog, so a deactivated or
-    // unverified supplier still drives the public price and stock (same class
-    // of leak previously found in the traders module). Correct behavior:
-    // listings of inactive/unverified traders must not be publicly purchasable.
-    it.skip('listings of deactivated/unverified traders are hidden from the public catalog', async () => {
+    it('listings of deactivated/unverified traders are hidden from the public catalog', async () => {
       const res = await http().get(`${P}/client/items/${itemDId}`).expect(200);
       expect(res.body.stockAvailability.totalStock).toBe(0);
       expect(res.body.stockAvailability.isAvailable).toBe(false);

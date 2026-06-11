@@ -248,15 +248,38 @@ export class PricingEngineService {
     clientId?: string
   ): Promise<PricingResult> {
     // Fetch all active supplier listings for this item
-    const listings = await this.prisma.supplierListing.findMany({
+    const allListings = await this.prisma.supplierListing.findMany({
       where: {
         itemId,
         status: "ACTIVE",
       },
+      include: {
+        supplier: {
+          select: { isActive: true, isVerified: true },
+        },
+      },
     });
 
-    if (listings.length === 0) {
+    if (allListings.length === 0) {
       throw new BadRequestException("No active supplier listings found for this item");
+    }
+
+    // Listings owned by deactivated or unverified traders must never drive
+    // the public price or count as purchasable stock.
+    const listings = allListings.filter(
+      (l) => l.supplier.isActive && l.supplier.isVerified
+    );
+
+    if (listings.length === 0) {
+      // The item is listed, but only by suppliers the platform has disabled
+      // or not yet verified — publicly it is unavailable and unpriced.
+      return {
+        finalPrice: 0,
+        stockAvailability: {
+          totalStock: 0,
+          lowestLeadTime: 999,
+        },
+      };
     }
 
     // Get client history if clientId provided
