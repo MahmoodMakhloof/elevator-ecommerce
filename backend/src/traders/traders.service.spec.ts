@@ -135,6 +135,9 @@ describe('TradersService', () => {
 
       const result = await service.deleteTrader('t1');
 
+      // The deletions must actually run inside a transaction — tx === mock, so
+      // the per-model assertions below can't tell the difference on their own.
+      expect(prisma.$transaction).toHaveBeenCalledTimes(1);
       expect(prisma.supplierListing.deleteMany).toHaveBeenCalledWith({
         where: { supplierId: 't1' },
       });

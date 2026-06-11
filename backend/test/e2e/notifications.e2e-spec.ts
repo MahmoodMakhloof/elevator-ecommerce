@@ -86,7 +86,10 @@ describe('Notifications (e2e)', () => {
         .get(`${P}/notifications?unreadOnly=true`)
         .set(auth(customerA))
         .expect(200);
-      expect(res.body.map((n: any) => n.id)).toEqual([aUnreadId]);
+      // Containment, not exact equality: later tests mutate read-state.
+      const ids = res.body.map((n: any) => n.id);
+      expect(ids).toContain(aUnreadId);
+      expect(ids).not.toContain(aReadId);
     });
 
     it('200: trader sees only notifications addressed to their trader profile', async () => {

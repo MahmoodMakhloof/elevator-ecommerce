@@ -211,6 +211,10 @@ describe('Support (e2e)', () => {
     });
 
     it('400: invalid status value is rejected and ticket unchanged', async () => {
+      const before = await getPrisma(app).supportTicket.findUnique({
+        where: { id: ticketAId },
+      });
+
       await http()
         .patch(`${P}/support/tickets/${ticketAId}/status`)
         .set(auth(admin))
@@ -220,7 +224,7 @@ describe('Support (e2e)', () => {
       const db = await getPrisma(app).supportTicket.findUnique({
         where: { id: ticketAId },
       });
-      expect(db!.status).toBe('RESOLVED');
+      expect(db!.status).toBe(before!.status);
     });
 
     it('404: nonexistent ticket', async () => {
