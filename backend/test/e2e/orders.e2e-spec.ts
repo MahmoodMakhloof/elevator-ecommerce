@@ -1,0 +1,586 @@
+import { INestApplication } from '@nestjs/common';
+import * as request from 'supertest';
+import { createTestApp, getPrisma } from '../helpers/app.factory';
+import { createActor, auth, TestActor } from '../helpers/auth.helper';
+import { truncateAll } from '../helpers/db.helper';
+import {
+  createItem,
+  createListing,
+  createOrder,
+  createSection,
+  createTrader,
+} from '../helpers/fixtures';
+
+const P = '/api/v1';
+const NIL = '00000000-0000-0000-0000-000000000000';
+
+/**
+ * Orders (src/orders/orders.controller.ts) — the money/stock-critical path.
+ *
+ * Behavioral contract (orders.service.ts + sub-orders.service.ts):
+ * - POST /orders prices items via the pricing engine (default commission 3%
+ *   => finalPrice = supplierPrice * 1.03 for a single listing), creates the
+ *   order CONFIRMED, then creates SubOrders and force-assigns them. The
+ *   forced assignment DECREMENTS listing stock inside a transaction guarded
+ *   by `stock >= quantity`, so stock can never go negative.
+ * - Status machine: forward-only + cancellation; terminal DELIVERED/CANCELLED;
+ *   customers may never change status (2026-06-09 regression).
+ */
+describe('Orders (e2e)', () => {
+  let app: INestApplication;
+  let prisma: ReturnType<typeof getPrisma>;
+  let admin: TestActor;
+  let customerA: TestActor;
+  let customerB: TestActor;
+  let traderA: TestActor;
+
+  beforeAll(async () => {
+    app = await createTestApp();
+    prisma = getPrisma(app);
+    await truncateAll(prisma);
+    admin = await createActor(app, 'ADMIN');
+    customerA = await createActor(app, 'CUSTOMER');
+    customerB = await createActor(app, 'CUSTOMER');
+    traderA = await createActor(app, 'TRADER');
+  });
+
+  afterAll(async () => {
+    await app.close();
+  });
+
+  const http = () => request(app.getHttpServer());
+
+  /** Item listed by `supplierId` with the given stock/price. */
+  const listedItem = async (
+    supplierId: string,
+    { stock = 10, price = 100 }: { stock?: number; price?: number } = {},
+  ) => {
+    const item = await createItem(prisma);
+    const listing = await createListing(prisma, {
+      itemId: item.id,
+      supplierId,
+      stock,
+      supplierPrice: price,
+    });
+    return { item, listing };
+  };
+
+  const shippingAddress = {
+    name: 'Buyer',
+    street: '1 Test St',
+    city: 'Cairo',
+    governorate: 'NowhereGov',
+    phone: '01000000000',
+  };
+
+  const postOrder = (actor: TestActor, items: any[], extra: any = {}) =>
+    http()
+      .post(`${P}/orders`)
+      .set(auth(actor))
+      .send({ items, shippingAddress, ...extra });
+
+  // ---------------- Auth matrix ----------------
+
+  describe('auth matrix', () => {
+    const routes: Array<[string, string]> = [
+      ['post', `${P}/orders`],
+      ['get', `${P}/orders`],
+      ['get', `${P}/orders/${NIL}`],
+      ['patch', `${P}/orders/${NIL}/status`],
+      ['get', `${P}/orders/${NIL}/assignments`],
+      ['post', `${P}/orders/${NIL}/assignments/manual`],
+      ['get', `${P}/orders/items/${NIL}/available-traders`],
+      ['post', `${P}/orders/shipping-cost`],
+    ];
+
+    it.each(routes)('%s %s -> 401 without token', async (method, url) => {
+      await (http() as any)[method](url).expect(401);
+    });
+
+    it.each([
+      ['get', `${P}/orders/${NIL}/assignments`],
+      ['post', `${P}/orders/${NIL}/assignments/manual`],
+      ['get', `${P}/orders/items/${NIL}/available-traders`],
+    ] as Array<[string, string]>)(
+      '%s %s -> 403 for non-admin roles',
+      async (method, url) => {
+        await (http() as any)[method](url).set(auth(customerA)).expect(403);
+        await (http() as any)[method](url).set(auth(traderA)).expect(403);
+      },
+    );
+  });
+
+  // ---------------- POST /orders validation ----------------
+
+  describe('POST /orders validation', () => {
+    it('400: items missing entirely', async () => {
+      await http()
+        .post(`${P}/orders`)
+        .set(auth(customerA))
+        .send({ shippingAddress })
+        .expect(400);
+    });
+
+    it('400: empty items array', async () => {
+      await postOrder(customerA, []).expect(400);
+    });
+
+    it('400: item entry without itemId', async () => {
+      await postOrder(customerA, [{ quantity: 1 }]).expect(400);
+    });
+
+    it('400: shippingAddress missing', async () => {
+      const { item } = await listedItem(traderA.traderProfileId!);
+      await http()
+        .post(`${P}/orders`)
+        .set(auth(customerA))
+        .send({ items: [{ itemId: item.id, quantity: 1 }] })
+        .expect(400);
+    });
+  });
+
+  // ---------------- POST /orders happy path ----------------
+
+  describe('POST /orders happy path (DB side effects)', () => {
+    it('creates order + sub-order and decrements listing stock by the exact quantity', async () => {
+      const { item, listing } = await listedItem(traderA.traderProfileId!, {
+        stock: 5,
+        price: 100,
+      });
+
+      const res = await postOrder(customerA, [
+        { itemId: item.id, quantity: 2 },
+      ]).expect(201);
+
+      const orderId = res.body.order.id;
+      expect(res.body.paymentMethod).toBe('CASH_ON_DELIVERY');
+      // Single listing @100, default commission 3% -> finalPrice 103, qty 2.
+      expect(res.body.order.total).toBe(206);
+
+      // Order row + items
+      const dbOrder = await prisma.order.findUniqueOrThrow({
+        where: { id: orderId },
+        include: { orderItems: true },
+      });
+      expect(dbOrder.userId).toBe(customerA.id);
+      expect(dbOrder.paymentStatus).toBe('PENDING');
+      expect(dbOrder.orderItems).toHaveLength(1);
+      expect(dbOrder.orderItems[0].quantity).toBe(2);
+      expect(dbOrder.orderItems[0].price).toBe(103);
+      expect(dbOrder.orderItems[0].subtotal).toBe(206);
+      expect(dbOrder.orderItems[0].internalSupplierPrice).toBe(100);
+
+      // STOCK: decremented by exactly the ordered quantity (forced assignment)
+      const dbListing = await prisma.supplierListing.findUniqueOrThrow({
+        where: { id: listing.id },
+      });
+      expect(dbListing.stock).toBe(3);
+
+      // SubOrder force-assigned to the only lister, money split consistent
+      const subOrders = await prisma.subOrder.findMany({
+        where: { orderId },
+      });
+      expect(subOrders).toHaveLength(1);
+      expect(subOrders[0].status).toBe('ASSIGNED');
+      expect(subOrders[0].traderId).toBe(traderA.traderProfileId);
+      expect(subOrders[0].total).toBe(206);
+      expect(subOrders[0].internalPrice).toBe(200);
+      expect(subOrders[0].adminMargin).toBe(6);
+
+      // Assignment history recorded as ACCEPTED (forced acceptance)
+      const assignments = await prisma.subOrderAssignment.findMany({
+        where: { subOrderId: subOrders[0].id },
+      });
+      expect(assignments).toHaveLength(1);
+      expect(assignments[0].status).toBe('ACCEPTED');
+      expect(assignments[0].traderId).toBe(traderA.traderProfileId);
+    });
+
+    it('400 + stock unchanged when ordering more than available stock', async () => {
+      const { item, listing } = await listedItem(traderA.traderProfileId!, {
+        stock: 3,
+      });
+
+      const res = await postOrder(customerA, [
+        { itemId: item.id, quantity: 4 },
+      ]).expect(400);
+      expect(res.body.message).toMatch(/Insufficient stock/i);
+
+      const dbListing = await prisma.supplierListing.findUniqueOrThrow({
+        where: { id: listing.id },
+      });
+      expect(dbListing.stock).toBe(3);
+      const orders = await prisma.orderItem.findMany({
+        where: { itemId: item.id },
+      });
+      expect(orders).toHaveLength(0);
+    });
+
+    it('400 when the only lister is unverified (publicly out of stock)', async () => {
+      const ghost = await createTrader(prisma, { isVerified: false });
+      const { item, listing } = await listedItem(ghost.id, { stock: 10 });
+
+      await postOrder(customerA, [{ itemId: item.id, quantity: 1 }]).expect(400);
+
+      const dbListing = await prisma.supplierListing.findUniqueOrThrow({
+        where: { id: listing.id },
+      });
+      expect(dbListing.stock).toBe(10);
+    });
+  });
+
+  // ---------------- CONCURRENCY: race for the last unit ----------------
+
+  describe('CONCURRENCY: two parallel orders for the last unit', () => {
+    it('stock never goes negative and only one sub-order is ever assigned', async () => {
+      const { item, listing } = await listedItem(traderA.traderProfileId!, {
+        stock: 1,
+        price: 100,
+      });
+
+      const [r1, r2] = await Promise.all([
+        postOrder(customerA, [{ itemId: item.id, quantity: 1 }]),
+        postOrder(customerB, [{ itemId: item.id, quantity: 1 }]),
+      ]);
+
+      const statuses = [r1.status, r2.status].sort();
+      // OBSERVED (2026-06-11, 3 runs): both requests return 201 — order
+      // creation never fails for the loser because the stock-guarded
+      // assignment transaction aborts but createSubOrdersForOrder swallows
+      // the error. The decisive invariants are asserted below. We still
+      // tolerate a 400 in case the requests fully serialize.
+      for (const s of statuses) {
+        expect([201, 400]).toContain(s);
+      }
+      expect(statuses).toContain(201);
+
+      // INVARIANT 1: stock is exactly 0 and never negative.
+      const dbListing = await prisma.supplierListing.findUniqueOrThrow({
+        where: { id: listing.id },
+      });
+      expect(dbListing.stock).toBe(0);
+
+      // INVARIANT 2: the single unit is force-assigned exactly once. The
+      // losing request (if it returned 201) keeps an UNASSIGNED sub-order
+      // (status CONFIRMED, traderId null) because assignment failures are
+      // swallowed during order creation — admin must reassign manually.
+      const subOrders = await prisma.subOrder.findMany({
+        where: { subOrderItems: { some: { orderItem: { itemId: item.id } } } },
+      });
+      const assigned = subOrders.filter((s) => s.status === 'ASSIGNED');
+      expect(assigned).toHaveLength(1);
+      expect(assigned[0].traderId).toBe(traderA.traderProfileId);
+      for (const so of subOrders) {
+        if (so.id !== assigned[0].id) {
+          expect(so.status).toBe('CONFIRMED');
+          expect(so.traderId).toBeNull();
+        }
+      }
+    });
+  });
+
+  // ---------------- GET /orders (role scoping) ----------------
+
+  describe('GET /orders role scoping', () => {
+    it('customer sees only their own orders', async () => {
+      const res = await http().get(`${P}/orders`).set(auth(customerA)).expect(200);
+      expect(res.body.length).toBeGreaterThan(0);
+      for (const order of res.body) {
+        expect(order.userId).toBe(customerA.id);
+      }
+    });
+
+    it('admin sees orders of multiple customers', async () => {
+      const res = await http().get(`${P}/orders`).set(auth(admin)).expect(200);
+      const userIds = new Set(res.body.map((o: any) => o.userId));
+      expect(userIds.has(customerA.id)).toBe(true);
+      expect(userIds.has(customerB.id)).toBe(true);
+    });
+
+    it('trader sees only orders assigned to them', async () => {
+      const res = await http().get(`${P}/orders`).set(auth(traderA)).expect(200);
+      for (const order of res.body) {
+        expect(order.traderId).toBe(traderA.traderProfileId);
+      }
+    });
+  });
+
+  // ---------------- GET /orders/:id (IDOR) ----------------
+
+  describe('GET /orders/:id', () => {
+    let orderAId: string;
+
+    beforeAll(async () => {
+      const order = await createOrder(prisma, {
+        userId: customerA.id,
+        status: 'CONFIRMED',
+      });
+      orderAId = order.id;
+    });
+
+    it('404: nonexistent order', async () => {
+      await http().get(`${P}/orders/${NIL}`).set(auth(admin)).expect(404);
+    });
+
+    it('200: owner reads their own order', async () => {
+      const res = await http()
+        .get(`${P}/orders/${orderAId}`)
+        .set(auth(customerA))
+        .expect(200);
+      expect(res.body.id).toBe(orderAId);
+    });
+
+    it('404 IDOR: customer B cannot read customer A’s order', async () => {
+      await http().get(`${P}/orders/${orderAId}`).set(auth(customerB)).expect(404);
+    });
+
+    it('200: admin reads any order', async () => {
+      await http().get(`${P}/orders/${orderAId}`).set(auth(admin)).expect(200);
+    });
+  });
+
+  // ---------------- PATCH /orders/:id/status (state machine) ----------------
+
+  describe('PATCH /orders/:id/status', () => {
+    const makeOrder = (status: string, userId = customerA.id) =>
+      createOrder(prisma, { userId, status });
+
+    it('400: invalid enum value', async () => {
+      const order = await makeOrder('CONFIRMED');
+      await http()
+        .patch(`${P}/orders/${order.id}/status`)
+        .set(auth(admin))
+        .send({ status: 'NOT_A_STATUS' })
+        .expect(400);
+    });
+
+    it('403 regression: customer cannot set ANY status on their own order', async () => {
+      const order = await makeOrder('CONFIRMED');
+      for (const status of ['DELIVERED', 'SHIPPED', 'CANCELLED']) {
+        await http()
+          .patch(`${P}/orders/${order.id}/status`)
+          .set(auth(customerA))
+          .send({ status })
+          .expect(403);
+      }
+      const db = await prisma.order.findUniqueOrThrow({ where: { id: order.id } });
+      expect(db.status).toBe('CONFIRMED');
+    });
+
+    it('404 IDOR: customer B cannot touch customer A’s order', async () => {
+      const order = await makeOrder('CONFIRMED');
+      await http()
+        .patch(`${P}/orders/${order.id}/status`)
+        .set(auth(customerB))
+        .send({ status: 'CANCELLED' })
+        .expect(404);
+    });
+
+    it('200: admin walks the legal chain CONFIRMED -> SHIPPED -> DELIVERED', async () => {
+      const order = await makeOrder('CONFIRMED');
+      await http()
+        .patch(`${P}/orders/${order.id}/status`)
+        .set(auth(admin))
+        .send({ status: 'SHIPPED' })
+        .expect(200);
+      await http()
+        .patch(`${P}/orders/${order.id}/status`)
+        .set(auth(admin))
+        .send({ status: 'DELIVERED' })
+        .expect(200);
+      const db = await prisma.order.findUniqueOrThrow({ where: { id: order.id } });
+      expect(db.status).toBe('DELIVERED');
+    });
+
+    it('400: backward move SHIPPED -> CONFIRMED is rejected', async () => {
+      const order = await makeOrder('SHIPPED');
+      await http()
+        .patch(`${P}/orders/${order.id}/status`)
+        .set(auth(admin))
+        .send({ status: 'CONFIRMED' })
+        .expect(400);
+    });
+
+    it('400: terminal DELIVERED cannot be cancelled or resurrected', async () => {
+      const order = await makeOrder('DELIVERED');
+      for (const status of ['CANCELLED', 'PENDING', 'SHIPPED']) {
+        await http()
+          .patch(`${P}/orders/${order.id}/status`)
+          .set(auth(admin))
+          .send({ status })
+          .expect(400);
+      }
+      const db = await prisma.order.findUniqueOrThrow({ where: { id: order.id } });
+      expect(db.status).toBe('DELIVERED');
+    });
+
+    it('400: terminal CANCELLED cannot be resurrected', async () => {
+      const order = await makeOrder('CANCELLED');
+      await http()
+        .patch(`${P}/orders/${order.id}/status`)
+        .set(auth(admin))
+        .send({ status: 'SHIPPED' })
+        .expect(400);
+    });
+  });
+
+  // ---------------- Manual assignment (admin) ----------------
+
+  describe('POST /orders/:id/assignments/manual + GET assignments', () => {
+    it('404: unknown order', async () => {
+      await http()
+        .post(`${P}/orders/${NIL}/assignments/manual`)
+        .set(auth(admin))
+        .send({ itemId: NIL, traderId: NIL })
+        .expect(404);
+    });
+
+    it('happy: creates a PENDING assignment and reserves stock', async () => {
+      const { item, listing } = await listedItem(traderA.traderProfileId!, {
+        stock: 10,
+      });
+      const order = await createOrder(prisma, {
+        userId: customerA.id,
+        status: 'CONFIRMED',
+        orderItems: {
+          create: [{ itemId: item.id, quantity: 3, price: 103, subtotal: 309 }],
+        },
+      });
+
+      const res = await http()
+        .post(`${P}/orders/${order.id}/assignments/manual`)
+        .set(auth(admin))
+        .send({ itemId: item.id, traderId: traderA.traderProfileId })
+        .expect(201);
+      expect(res.body.assignment.status).toBe('PENDING');
+      expect(res.body.wasChanged).toBe(false);
+
+      const dbListing = await prisma.supplierListing.findUniqueOrThrow({
+        where: { id: listing.id },
+      });
+      expect(dbListing.reservedStock).toBe(3);
+      expect(dbListing.stock).toBe(10); // reserved, not yet decremented
+
+      // Admin can read the assignment back
+      const list = await http()
+        .get(`${P}/orders/${order.id}/assignments`)
+        .set(auth(admin))
+        .expect(200);
+      expect(list.body).toHaveLength(1);
+      expect(list.body[0].supplierId).toBe(traderA.traderProfileId);
+    });
+
+    it('404: itemId not part of the order', async () => {
+      const { item } = await listedItem(traderA.traderProfileId!);
+      const stranger = await createItem(prisma);
+      const order = await createOrder(prisma, {
+        userId: customerA.id,
+        orderItems: {
+          create: [{ itemId: item.id, quantity: 1, price: 103, subtotal: 103 }],
+        },
+      });
+      await http()
+        .post(`${P}/orders/${order.id}/assignments/manual`)
+        .set(auth(admin))
+        .send({ itemId: stranger.id, traderId: traderA.traderProfileId })
+        .expect(404);
+    });
+
+    it('400: trader has no active listing for the item', async () => {
+      const otherTrader = await createTrader(prisma);
+      const { item } = await listedItem(traderA.traderProfileId!);
+      const order = await createOrder(prisma, {
+        userId: customerA.id,
+        orderItems: {
+          create: [{ itemId: item.id, quantity: 1, price: 103, subtotal: 103 }],
+        },
+      });
+      await http()
+        .post(`${P}/orders/${order.id}/assignments/manual`)
+        .set(auth(admin))
+        .send({ itemId: item.id, traderId: otherTrader.id })
+        .expect(400);
+    });
+
+    it('400: insufficient stock for the requested quantity', async () => {
+      const { item } = await listedItem(traderA.traderProfileId!, { stock: 1 });
+      const order = await createOrder(prisma, {
+        userId: customerA.id,
+        orderItems: {
+          create: [{ itemId: item.id, quantity: 5, price: 103, subtotal: 515 }],
+        },
+      });
+      await http()
+        .post(`${P}/orders/${order.id}/assignments/manual`)
+        .set(auth(admin))
+        .send({ itemId: item.id, traderId: traderA.traderProfileId })
+        .expect(400);
+    });
+  });
+
+  // ---------------- Available traders for an item ----------------
+
+  describe('GET /orders/items/:itemId/available-traders', () => {
+    it('lists only traders whose stock covers the requested quantity', async () => {
+      const richTrader = await createTrader(prisma);
+      const poorTrader = await createTrader(prisma);
+      const item = await createItem(prisma);
+      await createListing(prisma, {
+        itemId: item.id,
+        supplierId: richTrader.id,
+        stock: 10,
+      });
+      await createListing(prisma, {
+        itemId: item.id,
+        supplierId: poorTrader.id,
+        stock: 1,
+      });
+
+      const res = await http()
+        .get(`${P}/orders/items/${item.id}/available-traders?quantity=5`)
+        .set(auth(admin))
+        .expect(200);
+      const ids = res.body.map((t: any) => t.id);
+      expect(ids).toContain(richTrader.id);
+      expect(ids).not.toContain(poorTrader.id);
+    });
+  });
+
+  // ---------------- POST /orders/shipping-cost ----------------
+
+  describe('POST /orders/shipping-cost', () => {
+    it('200: returns base-cost estimate when no other sections exist', async () => {
+      const section = await createSection(prisma);
+      const { item } = await listedItem(traderA.traderProfileId!);
+      const res = await http()
+        .post(`${P}/orders/shipping-cost`)
+        .set(auth(customerA))
+        .send({
+          items: [{ itemId: item.id, quantity: 1 }],
+          destinationSectionId: section.id,
+        })
+        .expect(201);
+      expect(res.body.cost).toBeGreaterThanOrEqual(res.body.breakdown.baseCost);
+      expect(res.body.breakdown).toEqual(
+        expect.objectContaining({
+          baseCost: expect.any(Number),
+          distanceCost: expect.any(Number),
+          volumeCost: expect.any(Number),
+          weightCost: expect.any(Number),
+        }),
+      );
+    });
+
+    it('400: unknown item id', async () => {
+      const section = await createSection(prisma);
+      await http()
+        .post(`${P}/orders/shipping-cost`)
+        .set(auth(customerA))
+        .send({
+          items: [{ itemId: NIL, quantity: 1 }],
+          destinationSectionId: section.id,
+        })
+        .expect(400);
+    });
+  });
+});
