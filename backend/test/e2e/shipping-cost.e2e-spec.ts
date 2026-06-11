@@ -78,17 +78,7 @@ describe('ShippingCost (e2e)', () => {
   // ---------------- POST /shipping/calculate ----------------
 
   describe('POST /shipping/calculate (public)', () => {
-    // BUG: src/shipping/dto/calculate-shipping-cost.dto.ts:10-11 —
-    // ShippingItemDto.quantity carries no class-validator decorator, so the
-    // global ValidationPipe (whitelist: true, configure-app.ts) STRIPS it
-    // from every HTTP payload. calculateTotalVolume/Weight then multiply by
-    // undefined, the NaN is coerced to 0, and the public calculate endpoints
-    // (POST /shipping/calculate and POST /orders/shipping-cost) silently
-    // ignore quantity, volume and weight — customers are quoted base+distance
-    // only. The DB-backed routes (GET /shipping/suborder|order) are correct
-    // because they bypass the DTO (see the 172 assertions below).
-    // Correct behavior asserted here; observed today: cost 70, volume/weight 0.
-    it.skip('computes the exact documented cost for qty 2 over 100 km (BUG: quantity stripped by whitelist)', async () => {
+    it('computes the exact documented cost for qty 2 over 100 km (BUG: quantity stripped by whitelist)', async () => {
       const res = await http()
         .post(`${P}/shipping/calculate`)
         .send({

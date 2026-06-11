@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsString, IsArray, ValidateNested, IsOptional } from 'class-validator';
+import { IsString, IsArray, ValidateNested, IsOptional, IsInt, IsPositive } from 'class-validator';
 import { Type } from 'class-transformer';
 
 export class ShippingItemDto {
@@ -8,6 +8,8 @@ export class ShippingItemDto {
   itemId: string;
 
   @ApiProperty({ example: 2 })
+  @IsInt()
+  @IsPositive()
   quantity: number;
 }
 
