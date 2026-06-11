@@ -18,6 +18,24 @@ jobs:
   backend:
     name: Backend · build + test
     runs-on: ubuntu-latest
+
+    # Real MySQL for the e2e suite. Mapped to host port 3307 with database
+    # montra_test_cov so it matches backend/.env.test verbatim — the e2e
+    # global-setup refuses to run unless DATABASE_URL targets that DB/port.
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: testroot
+          MYSQL_DATABASE: montra_test_cov
+        ports:
+          - "3307:3306"
+        options: >-
+          --health-cmd "mysqladmin ping -h 127.0.0.1 -u root -ptestroot"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+
     steps:
       - uses: actions/checkout@v4
 
@@ -39,9 +57,13 @@ jobs:
         working-directory: backend
         run: npm run build
 
-      - name: Unit & integration tests
+      - name: Unit tests
         working-directory: backend
         run: npm test -- --ci
+
+      - name: E2E integration tests (real MySQL)
+        working-directory: backend
+        run: npm run test:e2e -- --ci
 
   frontend:
     name: Frontend · ${{ matrix.app }} build
