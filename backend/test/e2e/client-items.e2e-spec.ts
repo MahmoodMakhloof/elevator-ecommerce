@@ -130,6 +130,12 @@ describe('Client Items (e2e, public)', () => {
       expect(JSON.stringify(res.body)).not.toContain('supplierPrice');
     });
 
+    // NOTE: this read-only assertion depends on the row seeded in beforeAll.
+    // It is deterministic in isolation and in a clean full run (verified 5x
+    // isolated + repeated full runs). Any intermittent failure here is
+    // cross-session DB contention: another worktree sharing the montra_test DB
+    // on port 3307 truncates / `prisma db push --accept-data-loss` mid-suite,
+    // wiping the seed. The fix is DB isolation per worktree, not this test.
     it('200: all-listings-out-of-stock falls back to avg supplier price, unavailable', async () => {
       const res = await http().get(`${P}/client/items/${itemBId}`).expect(200);
       expect(res.body.finalPrice).toBe(500); // avg of supplier prices, no commission

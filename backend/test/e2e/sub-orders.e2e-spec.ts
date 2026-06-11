@@ -771,5 +771,58 @@ describe('SubOrders (e2e)', () => {
         .set(auth(traderB))
         .expect(404);
     });
+
+    // GET /sub-orders/:id/delivery-note/html (sub-orders.controller.ts:247)
+    // lazily CREATES the note for the owning trader when none exists yet.
+    describe('GET /sub-orders/:id/delivery-note/html', () => {
+      it('owner trader: 200 + html, and the note is created on demand', async () => {
+        const { subOrder, item } = await seedSubOrder({
+          trader: traderA,
+          status: 'SHIPPED',
+        });
+
+        // No note exists yet.
+        expect(
+          await prisma.deliveryNote.findFirst({ where: { subOrderId: subOrder.id } }),
+        ).toBeNull();
+
+        const res = await http()
+          .get(`${P}/sub-orders/${subOrder.id}/delivery-note/html`)
+          .set(auth(traderA))
+          .expect(200);
+        expect(res.body.html).toEqual(expect.any(String));
+        expect(res.body.html).toContain(item.name);
+
+        // The handler created the note for the owning trader.
+        const note = await prisma.deliveryNote.findFirstOrThrow({
+          where: { subOrderId: subOrder.id },
+        });
+        expect(note.deliveredBy).toBe(traderA.traderProfileId);
+      });
+
+      it('404 IDOR: another trader cannot pull (or create) the html', async () => {
+        const { subOrder } = await seedSubOrder({ trader: traderA, status: 'SHIPPED' });
+        await http()
+          .get(`${P}/sub-orders/${subOrder.id}/delivery-note/html`)
+          .set(auth(traderB))
+          .expect(404);
+        // No note was created as a side effect of the rejected request.
+        expect(
+          await prisma.deliveryNote.findFirst({ where: { subOrderId: subOrder.id } }),
+        ).toBeNull();
+      });
+
+      it('403: customer is not allowed by the route @Roles', async () => {
+        const { subOrder } = await seedSubOrder({
+          customer: customerA,
+          trader: traderA,
+          status: 'SHIPPED',
+        });
+        await http()
+          .get(`${P}/sub-orders/${subOrder.id}/delivery-note/html`)
+          .set(auth(customerA))
+          .expect(403);
+      });
+    });
   });
 });

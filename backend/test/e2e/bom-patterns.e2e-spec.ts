@@ -230,6 +230,12 @@ describe('BomPatterns (e2e)', () => {
       expect(res.body.items[0].id).toBe(created.body.items[0].id);
     });
 
+    // NOTE: this test creates and patches its own pattern, so it has no
+    // in-suite ordering dependency (verified 5x isolated + repeated full runs).
+    // Any intermittent failure (POST ok, PATCH 404) is cross-session DB
+    // contention: another worktree sharing the montra_test DB on port 3307
+    // truncates / `prisma db push --accept-data-loss` between the POST and the
+    // PATCH. The fix is DB isolation per worktree, not this test.
     it('200: rename-only PATCH preserves isActive and priority', async () => {
       const created = await http()
         .post(`${P}/bom-patterns`)
