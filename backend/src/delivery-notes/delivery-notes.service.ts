@@ -11,6 +11,7 @@ import {
   DeliveryNoteStatus,
   DeliveryConfirmationType,
   SubOrderStatus,
+  OrderStatus,
 } from "@prisma/client";
 
 @Injectable()
@@ -378,6 +379,10 @@ export class DeliveryNotesService {
       );
     }
 
+    // Deferred ProjectOrder commission accrual flag (see branch below): the
+    // project-order accrual opens its own transaction, so it runs after this one.
+    let needsProjectOrderAccrual = false;
+
     // ✅ ATOMIC TRANSACTION: Update delivery note + Trigger commission
     const result = await this.prisma.$transaction(async (tx) => {
       // 1. Update delivery note
@@ -398,18 +403,31 @@ export class DeliveryNotesService {
           where: { id: deliveryNote.subOrderId },
           data: { status: SubOrderStatus.DELIVERED },
         });
+      } else if (deliveryNote.projectOrderId) {
+        // ProjectOrder-backed note: mark the project order delivered so the
+        // project-order commission accrual (which requires DELIVERED) can run.
+        await tx.projectOrder.update({
+          where: { id: deliveryNote.projectOrderId },
+          data: { status: OrderStatus.DELIVERED },
+        });
       }
 
       // 3. Accrue commission (if not already done)
       const whereClause = deliveryNote.subOrderId
         ? { subOrderId: deliveryNote.subOrderId }
         : { projectOrderId: deliveryNote.projectOrderId };
-      
+
       let commissionRecord = await tx.commissionRecord.findFirst({
         where: whereClause,
       });
 
-      if (!commissionRecord) {
+      if (!commissionRecord && deliveryNote.projectOrderId) {
+        // ProjectOrder-backed note with no prior commission: defer to the
+        // project-order accrual path after this transaction commits. It is
+        // idempotent and opens its own transaction, so it must not run nested
+        // here. Mirrors project-orders.service triggerCommissionAccrual.
+        needsProjectOrderAccrual = true;
+      } else if (!commissionRecord) {
         commissionRecord = await this.accrueCommission(
           tx,
           deliveryNote.subOrder
@@ -497,6 +515,23 @@ export class DeliveryNotesService {
 
       return { updatedNote, commissionRecord };
     });
+
+    // ProjectOrder-backed note with no prior commission: accrue from the
+    // project margin now that the project order is DELIVERED. This method is
+    // idempotent and manages its own transaction (it also links the commission
+    // record to the delivery note).
+    if (needsProjectOrderAccrual && deliveryNote.projectOrderId) {
+      const commissionRecord =
+        await this.commissionService.accrueProjectOrderCommission(
+          deliveryNote.projectOrderId
+        );
+      if (commissionRecord) {
+        result.commissionRecord = commissionRecord;
+        this.logger.log(
+          `Commission accrued: ${commissionRecord.margin} EGP for ProjectOrder ${deliveryNote.projectOrderId}`
+        );
+      }
+    }
 
     this.logger.log(
       `Delivery note ${deliveryNote.deliveryNoteNumber} confirmed by ${confirmedBy}`

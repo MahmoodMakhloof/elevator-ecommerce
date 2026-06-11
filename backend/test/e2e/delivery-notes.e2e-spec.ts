@@ -257,16 +257,7 @@ describe('DeliveryNotes (e2e)', () => {
       expect(res.body.updatedNote.status).toBe('CONFIRMED');
     });
 
-    // BUG: delivery-notes.service.ts:413 — confirmDelivery's no-commission
-    // branch calls accrueCommission(tx, deliveryNote.subOrder); for a
-    // ProjectOrder-backed note subOrderId is null so the included subOrder is
-    // null too, and accrueCommission (delivery-notes.service.ts:514,518)
-    // dereferences subOrder.internalPrice / subOrder.adminMargin -> 500
-    // "Cannot read properties of null (reading 'internalPrice')". A SHIPPED
-    // ProjectOrder note confirmed before any commission exists should accrue
-    // the commission from the project-order margin and return 201, exactly as
-    // a SubOrder-backed note does above.
-    it.skip('201: confirming a ProjectOrder-backed note with no prior commission accrues from the project margin', async () => {
+    it('201: confirming a ProjectOrder-backed note with no prior commission accrues from the project margin', async () => {
       const po = await createProjectOrder(
         prisma,
         {
