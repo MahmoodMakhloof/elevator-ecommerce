@@ -32,9 +32,14 @@
   --primary-hover: 224 62% 33%;    /* #2445A8 */
   --primary-foreground: 0 0% 100%;
 
-  /* Navy "Ink" — deep authority surface / hero depths */
-  --ink: 222 52% 14%;              /* #111C3E */
-  --ink-foreground: 210 22% 94%;   /* #EDF0F5 */
+  /* "Ink" feature surface — light mode stays light (soft indigo wash);
+     dark mode keeps the deep navy (see .dark override) */
+  --ink: 222 41% 96%;              /* #F2F4F9 */
+  --ink-foreground: 222 47% 13%;   /* #121C31 */
+
+  /* Scrim — fixed dark wash for text over photography (theme-independent) */
+  --scrim: 222 52% 14%;            /* #111C3E */
+  --scrim-foreground: 210 22% 94%; /* #EDF0F5 */
 
   /* Electric Accent — RESERVED for primary CTAs, focus rings, price tags, "new" badges */
   --electric: 213 94% 55%;         /* #1A8FFF */
@@ -146,6 +151,8 @@
   --color-popover-foreground: hsl(var(--popover-foreground));
   --color-ink: hsl(var(--ink));
   --color-ink-foreground: hsl(var(--ink-foreground));
+  --color-scrim: hsl(var(--scrim));
+  --color-scrim-foreground: hsl(var(--scrim-foreground));
 
   --color-primary: hsl(var(--primary));
   --color-primary-hover: hsl(var(--primary-hover));

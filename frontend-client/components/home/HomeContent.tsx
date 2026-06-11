@@ -15,6 +15,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
 import { ProductGrid } from "@/components/product/ProductGrid";
 import { BannersCarousel } from "@/components/home/BannersCarousel";
+import { HeroBannerSlider } from "@/components/home/HeroBannerSlider";
 import { apiClient } from "@/lib/api/client";
 import { useAuthStore } from "@/lib/store/auth.store";
 import { useI18n } from "@/lib/i18n";
@@ -231,7 +232,9 @@ export function HomeContent({
       )}
 
       {/* ============================ HERO (visitors) ============================ */}
-      {!isCustomer && (
+      {/* Admin-managed banner slider when banners exist; static hero fallback */}
+      {!isCustomer && banners.length > 0 && <HeroBannerSlider banners={banners} />}
+      {!isCustomer && banners.length === 0 && (
       <section className="relative overflow-hidden bg-ink text-ink-foreground">
         {/* blueprint motif + tasteful luminosity */}
         <div className="pointer-events-none absolute inset-0 blueprint-grid opacity-60" />
@@ -365,7 +368,9 @@ export function HomeContent({
       )}
 
       {/* ============================ BANNERS CAROUSEL ============================ */}
-      {banners.length > 0 && (
+      {/* Visitors already see the banners as the hero slider — show the
+          in-page carousel only to logged-in customers */}
+      {isCustomer && banners.length > 0 && (
         <section className="border-b border-border bg-surface py-12 md:py-16">
           <div className="container mx-auto px-4 sm:px-6 lg:px-8">
             <motion.div {...fadeUp}>

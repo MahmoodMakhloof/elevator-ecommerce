@@ -74,7 +74,8 @@ export function MontraLogo({
   return (
     <span className={cn("flex items-center gap-2.5", className)}>
       <MontraMark className={cn("h-9 w-9", markClassName)} />
-      <span className="flex flex-col">
+
+      <span className="flex flex-col leading-none">
         <span
           className={cn(
             "text-lg font-bold uppercase leading-none tracking-[0.14em] text-foreground",
@@ -83,8 +84,9 @@ export function MontraLogo({
         >
           Montra
         </span>
+
         {descriptor ? (
-          <span className="mt-0.5 text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
+          <span className="-mt-1 text-[10px] leading-none font-medium tracking-[0.04em] text-muted-foreground">
             {descriptor}
           </span>
         ) : null}
