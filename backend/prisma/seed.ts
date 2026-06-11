@@ -1133,7 +1133,19 @@ async function main() {
       value: "1000",
       category: "pricing",
       label: "Max Commission Cap (EGP)",
-      description: "Maximum commission amount per item unit in EGP",
+      description: "LEGACY fallback: maximum commission per item unit in EGP. Only used when commission_bands is blank/invalid.",
+    },
+    {
+      key: "commission_bands",
+      value: JSON.stringify([
+        { upTo: 25000, rate: 0.05 },
+        { upTo: 100000, rate: 0.03 },
+        { upTo: null, rate: 0.015 },
+      ]),
+      category: "pricing",
+      label: "Degressive Commission Bands",
+      description:
+        "Marginal commission brackets applied to each item's supplier price (like tax brackets). JSON array ordered by upTo ascending; last band upTo=null. Blank/invalid value falls back to flat commission_rate + commission_max_cap_egp.",
     },
     {
       key: "minimum_margin_rate",

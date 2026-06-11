@@ -1,6 +1,14 @@
 import { Injectable, BadRequestException } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
 import { FinancialService } from "../payments/financial.service";
+import {
+  CommissionBand,
+  COMMISSION_BANDS_KEY,
+  DEFAULT_COMMISSION_BANDS,
+  calculateBandedCommission,
+  parseCommissionBands,
+  validateCommissionBands,
+} from "../pricing-engine/commission-bands";
 
 @Injectable()
 export class AdminService {
@@ -736,6 +744,7 @@ export class AdminService {
       "return_window_days",
       "listing_stale_days",
       "reliability_min_score",
+      COMMISSION_BANDS_KEY,
     ];
     const rows = await this.prisma.systemSetting.findMany({ where: { key: { in: keys } } });
     const byKey = new Map(rows.map((r) => [r.key, r]));
@@ -764,47 +773,38 @@ export class AdminService {
     const listingStaleDays = num("listing_stale_days", 30);
     const reliabilityMinScore = num("reliability_min_score", 30);
 
-    // Calculate example scenarios with minimum margin guarantee
-    const examples = [
-      {
-        supplierPrice: 5000,
-        commission: Math.min(5000 * commissionRate, commissionMaxCap),
-        minimumRequired: 5000 * (1 + minimumMarginRate),
-        finalPrice: Math.max(
-          5000 + Math.min(5000 * commissionRate, commissionMaxCap),
-          5000 * (1 + minimumMarginRate)
-        ),
-      },
-      {
-        supplierPrice: 20000,
-        commission: Math.min(20000 * commissionRate, commissionMaxCap),
-        minimumRequired: 20000 * (1 + minimumMarginRate),
-        finalPrice: Math.max(
-          20000 + Math.min(20000 * commissionRate, commissionMaxCap),
-          20000 * (1 + minimumMarginRate)
-        ),
-      },
-      {
-        supplierPrice: 50000,
-        commission: Math.min(50000 * commissionRate, commissionMaxCap),
-        minimumRequired: 50000 * (1 + minimumMarginRate),
-        finalPrice: Math.max(
-          50000 + Math.min(50000 * commissionRate, commissionMaxCap),
-          50000 * (1 + minimumMarginRate)
-        ),
-      },
-      {
-        supplierPrice: 100000,
-        commission: Math.min(100000 * commissionRate, commissionMaxCap),
-        minimumRequired: 100000 * (1 + minimumMarginRate),
-        finalPrice: Math.max(
-          100000 + Math.min(100000 * commissionRate, commissionMaxCap),
-          100000 * (1 + minimumMarginRate)
-        ),
-      },
-    ];
+    // Degressive commission bands (primary scheme for spare-part pricing).
+    // Row missing → pricing engine lazily creates defaults, so report defaults as active.
+    // Row present but invalid JSON → legacy flat rate + cap is what actually runs.
+    const bandsRow = byKey.get(COMMISSION_BANDS_KEY);
+    const parsedBands = parseCommissionBands(bandsRow?.value);
+    const commissionBands: CommissionBand[] = parsedBands ?? (bandsRow ? [] : DEFAULT_COMMISSION_BANDS);
+    const commissionBandsActive = parsedBands !== null || !bandsRow;
+
+    // Commission for a supplier price under the ACTIVE scheme — mirrors PricingEngineService
+    const commissionFor = (supplierPrice: number) =>
+      commissionBandsActive
+        ? calculateBandedCommission(supplierPrice, commissionBands)
+        : Math.min(supplierPrice * commissionRate, commissionMaxCap);
+
+    // Example scenarios with minimum margin guarantee
+    const examples = [5000, 20000, 50000, 100000, 300000].map((supplierPrice) => {
+      const commission = commissionFor(supplierPrice);
+      const minimumRequired = supplierPrice * (1 + minimumMarginRate);
+      return {
+        supplierPrice,
+        commission: Math.round(commission),
+        effectiveRatePercent: supplierPrice > 0 ? Math.round((commission / supplierPrice) * 10000) / 100 : 0,
+        minimumRequired,
+        finalPrice: Math.round(Math.max(supplierPrice + commission, minimumRequired)),
+      };
+    });
 
     return {
+      // Degressive bands (primary spare-parts commission scheme)
+      commissionBands,
+      commissionBandsActive,
+      // Legacy flat scheme (fallback when bands are blanked/invalid)
       commissionRate,
       commissionRatePercent: commissionRate * 100,
       commissionMaxCap,
@@ -845,6 +845,7 @@ export class AdminService {
       returnWindowDays?: number;
       listingStaleDays?: number;
       reliabilityMinScore?: number;
+      commissionBands?: CommissionBand[];
     },
     adminUserId: string
   ) {
@@ -1018,6 +1019,32 @@ export class AdminService {
         "Minimum Reliability Score",
         "Traders below this score (0-100) are excluded from automatic assignment"
       ));
+    }
+
+    if (dto.commissionBands !== undefined) {
+      const bandsError = validateCommissionBands(dto.commissionBands);
+      if (bandsError) {
+        throw new BadRequestException(`Invalid commission bands: ${bandsError}`);
+      }
+      updates.push(
+        this.prisma.systemSetting.upsert({
+          where: { key: COMMISSION_BANDS_KEY },
+          update: {
+            value: JSON.stringify(dto.commissionBands),
+            updatedBy: adminUserId,
+            updatedAt: new Date(),
+          },
+          create: {
+            key: COMMISSION_BANDS_KEY,
+            value: JSON.stringify(dto.commissionBands),
+            category: "pricing",
+            label: "Degressive Commission Bands",
+            description:
+              "Marginal commission brackets applied to each item's supplier price. JSON array ordered by upTo ascending; last band upTo=null.",
+            updatedBy: adminUserId,
+          },
+        })
+      );
     }
 
     await Promise.all(updates);

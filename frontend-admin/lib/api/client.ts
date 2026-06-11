@@ -137,6 +137,8 @@ class ApiClient {
   }
 
   async getAdminPricingSettings(): Promise<{
+    commissionBands?: { upTo: number | null; rate: number }[];
+    commissionBandsActive?: boolean;
     commissionRate: number;
     commissionRatePercent: number;
     commissionMaxCap: number;
@@ -155,6 +157,7 @@ class ApiClient {
     examples: Array<{
       supplierPrice: number;
       commission: number;
+      effectiveRatePercent?: number;
       minimumRequired?: number;
       finalPrice: number;
     }>;
@@ -176,6 +179,7 @@ class ApiClient {
     returnWindowDays?: number; // 1..60
     listingStaleDays?: number; // >= 0
     reliabilityMinScore?: number; // 0..100
+    commissionBands?: { upTo: number | null; rate: number }[]; // marginal brackets; last upTo=null
   }) {
     const response = await this.client.patch("/admin/settings/pricing", data);
     return response.data;

@@ -113,6 +113,7 @@ export class AdminController {
       returnWindowDays?: number;
       listingStaleDays?: number;
       reliabilityMinScore?: number;
+      commissionBands?: { upTo: number | null; rate: number }[];
     },
     @CurrentUser() user: any
   ) {
