@@ -296,4 +296,338 @@ describe('Admin commissions + ledger (e2e)', () => {
       );
     });
   });
+
+  // ---------------- remaining admin route coverage ----------------
+  //
+  // Routes previously without e2e coverage (all @Roles('ADMIN')):
+  //   GET   traders/:id/has-accrued
+  //   GET   invoices/:id
+  //   POST  invoices/generate-for-all
+  //   PATCH invoices/:id/cancel
+  //   GET   invoices/:id/html
+  //   GET   invoices/:id/pdf
+  //   POST  traders/:id/ledger/recalculate
+  //   POST  ledger/generate
+  //   GET   traders/:id/ledger-entries
+  //   GET   traders/:id/ledger-entries/export   (CSV)
+  //   GET   reports/summary
+
+  describe('admin route coverage — auth matrix', () => {
+    const routes: Array<[string, string]> = [
+      ['get', `${P}/admin/commissions/traders/${NIL}/has-accrued`],
+      ['get', `${P}/admin/commissions/invoices/${NIL}`],
+      ['post', `${P}/admin/commissions/invoices/generate-for-all`],
+      ['patch', `${P}/admin/commissions/invoices/${NIL}/cancel`],
+      ['get', `${P}/admin/commissions/invoices/${NIL}/html`],
+      ['get', `${P}/admin/commissions/invoices/${NIL}/pdf`],
+      ['post', `${P}/admin/commissions/traders/${NIL}/ledger/recalculate`],
+      ['post', `${P}/admin/commissions/ledger/generate`],
+      ['get', `${P}/admin/commissions/traders/${NIL}/ledger-entries`],
+      ['get', `${P}/admin/commissions/traders/${NIL}/ledger-entries/export`],
+      ['get', `${P}/admin/commissions/reports/summary`],
+    ];
+
+    it.each(routes)('%s %s -> 401 without token', async (method, url) => {
+      await (http() as any)[method](url).expect(401);
+    });
+
+    it.each(routes)('%s %s -> 403 as TRADER', async (method, url) => {
+      await (http() as any)[method](url).set(auth(traderA)).expect(403);
+    });
+
+    it.each(routes)('%s %s -> 403 as CUSTOMER', async (method, url) => {
+      await (http() as any)[method](url).set(auth(customer)).expect(403);
+    });
+  });
+
+  describe('has-accrued', () => {
+    it('reports hasAccrued=false / count 0 for a trader with no commissions', async () => {
+      const fresh = await createActor(app, 'TRADER', {});
+      const res = await http()
+        .get(`${P}/admin/commissions/traders/${fresh.traderProfileId}/has-accrued`)
+        .set(auth(admin))
+        .expect(200);
+      expect(res.body.hasAccrued).toBe(false);
+      expect(res.body.count).toBe(0);
+    });
+
+    it('reports hasAccrued=true with a positive count after an accrual', async () => {
+      await driveDelivered(traderB); // +1 ACCRUED record for traderB
+      const res = await http()
+        .get(`${P}/admin/commissions/traders/${traderB.traderProfileId}/has-accrued`)
+        .set(auth(admin))
+        .expect(200);
+      expect(res.body.hasAccrued).toBe(true);
+      expect(res.body.count).toBeGreaterThanOrEqual(1);
+      // Matches the DB's ACCRUED record count for this trader.
+      const dbCount = await prisma.commissionRecord.count({
+        where: { traderId: traderB.traderProfileId!, status: 'ACCRUED' },
+      });
+      expect(res.body.count).toBe(dbCount);
+    });
+  });
+
+  describe('invoices/:id (get + html + pdf + cancel)', () => {
+    let invoiceId: string;
+
+    beforeAll(async () => {
+      // Fresh trader so the generated invoice is self-contained.
+      const t = await createActor(app, 'TRADER', {});
+      await prisma.traderProfile.update({
+        where: { id: t.traderProfileId! },
+        data: { defaultCommissionRate: 2.5, customCommissionRate: null },
+      });
+      await driveDelivered(t);
+      const gen = await http()
+        .post(`${P}/admin/commissions/invoices/generate-for-trader/${t.traderProfileId}`)
+        .set(auth(admin))
+        .expect(201);
+      invoiceId = gen.body.id;
+    });
+
+    it('404: get a non-existent invoice', async () => {
+      await http()
+        .get(`${P}/admin/commissions/invoices/${NIL}`)
+        .set(auth(admin))
+        .expect(404);
+    });
+
+    it('200: get the invoice with its trader + commission records', async () => {
+      const res = await http()
+        .get(`${P}/admin/commissions/invoices/${invoiceId}`)
+        .set(auth(admin))
+        .expect(200);
+      expect(res.body.id).toBe(invoiceId);
+      expect(res.body.trader).toBeDefined();
+      expect(Array.isArray(res.body.commissionRecords)).toBe(true);
+      expect(res.body.commissionRecords.length).toBeGreaterThanOrEqual(1);
+    });
+
+    it('200: invoice HTML is a rendered string containing the invoice number', async () => {
+      const inv = await prisma.commissionInvoice.findUnique({ where: { id: invoiceId } });
+      const res = await http()
+        .get(`${P}/admin/commissions/invoices/${invoiceId}/html`)
+        .set(auth(admin))
+        .expect(200);
+      expect(res.headers['content-type']).toMatch(/text\/html/);
+      expect(res.text).toContain(inv!.invoiceNumber);
+    });
+
+    it('200: invoice PDF export returns a url and persists pdfUrl on the row', async () => {
+      const res = await http()
+        .get(`${P}/admin/commissions/invoices/${invoiceId}/pdf`)
+        .set(auth(admin))
+        .expect(200);
+      expect(res.text).toContain(invoiceId);
+      const row = await prisma.commissionInvoice.findUnique({ where: { id: invoiceId } });
+      expect(row!.pdfUrl).toBeTruthy();
+    });
+
+    it('200: cancel reverts the invoice to CANCELLED and its records back to ACCRUED', async () => {
+      const before = await prisma.commissionRecord.count({
+        where: { invoiceId, status: 'INVOICED' },
+      });
+      expect(before).toBeGreaterThanOrEqual(1);
+
+      const res = await http()
+        .patch(`${P}/admin/commissions/invoices/${invoiceId}/cancel`)
+        .set(auth(admin))
+        .send({ reason: 'duplicate' })
+        .expect(200);
+      expect(res.body.status).toBe('CANCELLED');
+
+      const stillInvoiced = await prisma.commissionRecord.count({
+        where: { invoiceId, status: 'INVOICED' },
+      });
+      expect(stillInvoiced).toBe(0);
+      const row = await prisma.commissionInvoice.findUnique({ where: { id: invoiceId } });
+      expect(row!.status).toBe('CANCELLED');
+    });
+  });
+
+  describe('invoices/generate-for-all', () => {
+    it('generates invoices for every trader currently holding ACCRUED commissions', async () => {
+      // Ensure at least one trader has fresh ACCRUED commissions.
+      const t = await createActor(app, 'TRADER', {});
+      await prisma.traderProfile.update({
+        where: { id: t.traderProfileId! },
+        data: { defaultCommissionRate: 2.5, customCommissionRate: null },
+      });
+      await driveDelivered(t);
+
+      const res = await http()
+        .post(`${P}/admin/commissions/invoices/generate-for-all`)
+        .set(auth(admin))
+        .expect(201);
+      expect(Array.isArray(res.body)).toBe(true);
+      const mine = res.body.find((r: any) => r.traderId === t.traderProfileId);
+      expect(mine).toBeDefined();
+      expect(mine.success).toBe(true);
+      expect(mine.invoiceId).toBeTruthy();
+
+      // The generated invoice exists and the trader's ACCRUED records are now INVOICED.
+      const invoice = await prisma.commissionInvoice.findUnique({
+        where: { id: mine.invoiceId },
+      });
+      expect(invoice).not.toBeNull();
+      const accrued = await prisma.commissionRecord.count({
+        where: { traderId: t.traderProfileId!, status: 'ACCRUED' },
+      });
+      expect(accrued).toBe(0);
+    });
+  });
+
+  describe('ledger/generate + recalculate', () => {
+    it('400: ledger/generate rejects an out-of-range month', async () => {
+      await http()
+        .post(`${P}/admin/commissions/ledger/generate`)
+        .set(auth(admin))
+        .send({ year: 2026, month: 12 })
+        .expect(400);
+    });
+
+    it('generates ledgers for traders with activity in the given month and persists a TraderLedger', async () => {
+      const t = await createActor(app, 'TRADER', {});
+      await prisma.traderProfile.update({
+        where: { id: t.traderProfileId! },
+        data: { defaultCommissionRate: 2.5, customCommissionRate: null },
+      });
+      await driveDelivered(t);
+      const now = new Date();
+
+      const res = await http()
+        .post(`${P}/admin/commissions/ledger/generate`)
+        .set(auth(admin))
+        .send({ year: now.getFullYear(), month: now.getMonth() }) // 0-based month
+        .expect(201);
+      expect(Array.isArray(res.body)).toBe(true);
+      const mine = res.body.find((r: any) => r.traderId === t.traderProfileId);
+      expect(mine).toBeDefined();
+      expect(mine.success).toBe(true);
+
+      const ledger = await prisma.traderLedger.findFirst({
+        where: { traderId: t.traderProfileId! },
+      });
+      expect(ledger).not.toBeNull();
+    });
+
+    it('recalculate returns a per-period result list (empty when no ledgers exist)', async () => {
+      const fresh = await createActor(app, 'TRADER', {});
+      const res = await http()
+        .post(`${P}/admin/commissions/traders/${fresh.traderProfileId}/ledger/recalculate`)
+        .set(auth(admin))
+        .expect(201);
+      expect(Array.isArray(res.body)).toBe(true);
+      expect(res.body).toHaveLength(0); // no ledgers yet
+    });
+
+    it('recalculate succeeds for a trader that already has a generated ledger', async () => {
+      const t = await createActor(app, 'TRADER', {});
+      await prisma.traderProfile.update({
+        where: { id: t.traderProfileId! },
+        data: { defaultCommissionRate: 2.5, customCommissionRate: null },
+      });
+      await driveDelivered(t);
+      const now = new Date();
+      await http()
+        .post(`${P}/admin/commissions/ledger/generate`)
+        .set(auth(admin))
+        .send({ year: now.getFullYear(), month: now.getMonth() })
+        .expect(201);
+
+      const res = await http()
+        .post(`${P}/admin/commissions/traders/${t.traderProfileId}/ledger/recalculate`)
+        .set(auth(admin))
+        .expect(201);
+      expect(Array.isArray(res.body)).toBe(true);
+      expect(res.body.length).toBeGreaterThanOrEqual(1);
+      expect(res.body.every((r: any) => r.success)).toBe(true);
+    });
+  });
+
+  describe('ledger-entries (json + CSV export)', () => {
+    let entryTrader: TestActor;
+
+    beforeAll(async () => {
+      entryTrader = await createActor(app, 'TRADER', {});
+      await prisma.traderProfile.update({
+        where: { id: entryTrader.traderProfileId! },
+        data: { defaultCommissionRate: 2.5, customCommissionRate: null },
+      });
+      await driveDelivered(entryTrader); // writes an ACCRUED CommissionLedgerEntry
+    });
+
+    it('returns the ledger entries for a trader (matches the DB rows)', async () => {
+      const res = await http()
+        .get(`${P}/admin/commissions/traders/${entryTrader.traderProfileId}/ledger-entries`)
+        .set(auth(admin))
+        .expect(200);
+      expect(Array.isArray(res.body)).toBe(true);
+      expect(res.body.length).toBeGreaterThanOrEqual(1);
+      const dbCount = await prisma.commissionLedgerEntry.count({
+        where: { traderId: entryTrader.traderProfileId! },
+      });
+      expect(res.body.length).toBe(dbCount);
+      expect(res.body[0].entryType).toBeDefined();
+      expect(typeof res.body[0].amount).toBe('number');
+    });
+
+    it('paginated form returns {entries,total,page,limit,totalPages}', async () => {
+      const res = await http()
+        .get(`${P}/admin/commissions/traders/${entryTrader.traderProfileId}/ledger-entries`)
+        .query({ page: 1, limit: 10 })
+        .set(auth(admin))
+        .expect(200);
+      expect(Array.isArray(res.body.entries)).toBe(true);
+      expect(res.body.page).toBe(1);
+      expect(res.body.limit).toBe(10);
+      expect(res.body.total).toBeGreaterThanOrEqual(1);
+    });
+
+    it('CSV export returns text/csv with a header row and one row per entry', async () => {
+      const res = await http()
+        .get(
+          `${P}/admin/commissions/traders/${entryTrader.traderProfileId}/ledger-entries/export`,
+        )
+        .set(auth(admin))
+        .expect(200);
+      expect(res.headers['content-type']).toMatch(/text\/csv/);
+      expect(res.headers['content-disposition']).toMatch(/attachment; filename=/);
+      const lines = res.text.trim().split('\n');
+      // header + at least one data row
+      expect(lines[0]).toContain('Date');
+      expect(lines[0]).toContain('Type');
+      expect(lines[0]).toContain('Amount');
+      const dbCount = await prisma.commissionLedgerEntry.count({
+        where: { traderId: entryTrader.traderProfileId! },
+      });
+      expect(lines.length).toBe(dbCount + 1); // + header
+    });
+  });
+
+  describe('reports/summary', () => {
+    it('returns an aggregated platform summary whose totals reconcile with the records', async () => {
+      const res = await http()
+        .get(`${P}/admin/commissions/reports/summary`)
+        .set(auth(admin))
+        .expect(200);
+      expect(res.body).toMatchObject({
+        totalCommissions: expect.any(Number),
+        totalAccrued: expect.any(Number),
+        totalInvoiced: expect.any(Number),
+        totalPaid: expect.any(Number),
+        totalWaived: expect.any(Number),
+        recordCount: expect.any(Number),
+      });
+      // The bucketed sub-totals add up to totalCommissions (each record's margin
+      // is counted once, in exactly one status bucket).
+      const bucketSum =
+        res.body.totalAccrued +
+        res.body.totalInvoiced +
+        res.body.totalPaid +
+        res.body.totalWaived;
+      expect(bucketSum).toBeCloseTo(res.body.totalCommissions, 4);
+      expect(res.body.recordCount).toBeGreaterThanOrEqual(1);
+    });
+  });
 });
