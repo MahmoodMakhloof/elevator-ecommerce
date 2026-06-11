@@ -24,11 +24,11 @@ describe('TradersService', () => {
       { id: 't3', rating: 4 },
     ];
 
-    it('queries only active profiles', async () => {
+    it('queries only active and verified profiles', async () => {
       prisma.traderProfile.findMany.mockResolvedValue([...traders]);
       await service.findAll();
       expect(prisma.traderProfile.findMany).toHaveBeenCalledWith(
-        expect.objectContaining({ where: { isActive: true } }),
+        expect.objectContaining({ where: { isActive: true, isVerified: true } }),
       );
     });
 

@@ -58,11 +58,7 @@ describe('Traders (e2e)', () => {
       expect(ids).not.toContain(inactiveProfileId);
     });
 
-    // BUG: src/traders/traders.service.ts:198-199 — public findAll filters
-    // only { isActive: true }; unverified trader profiles (isVerified=false)
-    // leak into the public marketplace listing. The where clause should also
-    // require isVerified: true.
-    it.skip('200: excludes unverified profiles', async () => {
+    it('200: excludes unverified profiles', async () => {
       const res = await http().get(`${P}/traders`).expect(200);
       const ids = res.body.map((t: any) => t.id);
       expect(ids).not.toContain(unverifiedProfileId);
