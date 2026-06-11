@@ -1,0 +1,132 @@
+import { NotificationsService } from './notifications.service';
+import { createMockPrisma } from '../../test/helpers/prisma.mock';
+
+describe('NotificationsService', () => {
+  let prisma: ReturnType<typeof createMockPrisma>;
+  let service: NotificationsService;
+
+  beforeEach(() => {
+    prisma = createMockPrisma(['notification', 'subOrder']);
+    service = new NotificationsService(prisma as any);
+  });
+
+  describe('findAll scoping', () => {
+    beforeEach(() => prisma.notification.findMany.mockResolvedValue([]));
+
+    it('scopes to userId for customers', async () => {
+      await service.findAll('u1', undefined);
+      expect(prisma.notification.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { userId: 'u1' } }),
+      );
+    });
+
+    it('scopes to traderId for traders', async () => {
+      await service.findAll(undefined, 't1');
+      expect(prisma.notification.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { traderId: 't1' } }),
+      );
+    });
+
+    it('admin (no ids) only sees unaddressed notifications', async () => {
+      await service.findAll(undefined, undefined);
+      expect(prisma.notification.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { userId: null, traderId: null } }),
+      );
+    });
+
+    it('unreadOnly adds read:false to the filter', async () => {
+      await service.findAll('u1', undefined, true);
+      expect(prisma.notification.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { userId: 'u1', read: false } }),
+      );
+    });
+  });
+
+  describe('markAsRead scoping', () => {
+    beforeEach(() => prisma.notification.updateMany.mockResolvedValue({ count: 1 }));
+
+    it('customer update is scoped to their own userId', async () => {
+      await service.markAsRead('n1', 'u1', undefined);
+      expect(prisma.notification.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: 'n1', userId: 'u1' },
+          data: expect.objectContaining({ read: true }),
+        }),
+      );
+    });
+
+    it('trader update is scoped to their traderId', async () => {
+      await service.markAsRead('n1', undefined, 't1');
+      expect(prisma.notification.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { id: 'n1', traderId: 't1' } }),
+      );
+    });
+  });
+
+  describe('markAllAsRead scoping', () => {
+    beforeEach(() => prisma.notification.updateMany.mockResolvedValue({ count: 2 }));
+
+    it('customer scope only touches own unread rows', async () => {
+      await service.markAllAsRead('u1', undefined);
+      expect(prisma.notification.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { read: false, userId: 'u1' } }),
+      );
+    });
+
+    it('admin scope only touches unaddressed rows', async () => {
+      await service.markAllAsRead(undefined, undefined);
+      expect(prisma.notification.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { read: false, userId: null, traderId: null },
+        }),
+      );
+    });
+  });
+
+  describe('getUnreadCount', () => {
+    it('counts unread rows in the caller scope', async () => {
+      prisma.notification.count.mockResolvedValue(3);
+      await expect(service.getUnreadCount(undefined, 't1')).resolves.toBe(3);
+      expect(prisma.notification.count).toHaveBeenCalledWith({
+        where: { read: false, traderId: 't1' },
+      });
+    });
+  });
+
+  describe('notifyOrderCreated', () => {
+    it('creates one admin notification plus one per trader', async () => {
+      prisma.notification.create.mockResolvedValue({});
+
+      await service.notifyOrderCreated('o1', 'ORD-1', 'Customer X', ['t1', 't2']);
+
+      expect(prisma.notification.create).toHaveBeenCalledTimes(3);
+      const datas = prisma.notification.create.mock.calls.map((c) => c[0].data);
+      // First call: admin notification (no userId/traderId).
+      expect(datas[0].userId).toBeUndefined();
+      expect(datas[0].traderId).toBeUndefined();
+      expect(datas.map((d) => d.traderId)).toEqual(
+        expect.arrayContaining(['t1', 't2']),
+      );
+    });
+  });
+
+  describe('notifySubOrderStatusChanged', () => {
+    it('does nothing for statuses without a message template', async () => {
+      await service.notifySubOrderStatusChanged('so1', 'u1', 'PROCESSING', 'ORD-1');
+      expect(prisma.notification.create).not.toHaveBeenCalled();
+    });
+
+    it('notifies the customer for DELIVERED', async () => {
+      prisma.notification.create.mockResolvedValue({});
+      await service.notifySubOrderStatusChanged('so1', 'u1', 'DELIVERED', 'ORD-1');
+      expect(prisma.notification.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            userId: 'u1',
+            title: 'SubOrder Delivered',
+          }),
+        }),
+      );
+    });
+  });
+});
