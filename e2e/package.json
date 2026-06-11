@@ -1,0 +1,24 @@
+{
+  "name": "montra-e2e",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Playwright critical-flow e2e suites for the Montra marketplace (client, trader, admin)",
+  "directories": {
+    "test": "tests"
+  },
+  "scripts": {
+    "test": "playwright test",
+    "test:headed": "playwright test --headed",
+    "test:ui": "playwright test --ui",
+    "test:client": "playwright test tests/client-flows.spec.ts",
+    "test:trader": "playwright test tests/trader-smoke.spec.ts",
+    "test:admin": "playwright test tests/admin-smoke.spec.ts",
+    "report": "playwright show-report"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "devDependencies": {
+    "@playwright/test": "^1.60.0"
+  }
+}

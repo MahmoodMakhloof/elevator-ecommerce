@@ -1,0 +1,54 @@
+import { defineConfig, devices } from "@playwright/test";
+
+/**
+ * Playwright config for the Montra marketplace critical-flow e2e suites.
+ *
+ * The stack is expected to be ALREADY RUNNING externally (Playwright does NOT
+ * manage a webServer):
+ *   - Backend API : http://localhost:4422 (prefix /api/v1)
+ *   - Client app  : http://localhost:3004  (customer marketplace — served at root)
+ *   - Admin app   : http://localhost:3003
+ *   - Trader app  : http://localhost:3002
+ *
+ * URLs are overridable via env so the same suites can run against other hosts:
+ *   CLIENT_URL, ADMIN_URL, TRADER_URL, API_URL
+ */
+export const CLIENT_URL = process.env.CLIENT_URL || "http://localhost:3004";
+export const ADMIN_URL = process.env.ADMIN_URL || "http://localhost:3003";
+export const TRADER_URL = process.env.TRADER_URL || "http://localhost:3002";
+export const API_URL = process.env.API_URL || "http://localhost:4422/api/v1";
+
+export default defineConfig({
+  testDir: "./tests",
+  // Each test is independent; keep them serial-safe but allow parallel files.
+  fullyParallel: true,
+  forbidOnly: !!process.env.CI,
+  retries: 1,
+  // The whole suite runs against a SINGLE shared dev stack (Next.js dev servers
+  // + one MySQL). Too many parallel browser contexts starve the dev servers and
+  // make web-first assertions flake, so cap concurrency. Override with -j/--workers.
+  workers: process.env.CI ? 1 : 2,
+  reporter: [["list"], ["html", { open: "never" }]],
+
+  timeout: 60_000,
+  expect: { timeout: 15_000 },
+
+  use: {
+    // Default baseURL targets the CLIENT (customer) app. Admin/trader specs
+    // navigate with absolute URLs (see ADMIN_URL / TRADER_URL).
+    baseURL: CLIENT_URL,
+    trace: "on-first-retry",
+    screenshot: "only-on-failure",
+    video: "off",
+    actionTimeout: 15_000,
+    navigationTimeout: 30_000,
+    locale: "en-US",
+  },
+
+  projects: [
+    {
+      name: "chromium",
+      use: { ...devices["Desktop Chrome"] },
+    },
+  ],
+});
