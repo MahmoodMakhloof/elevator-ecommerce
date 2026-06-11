@@ -18,6 +18,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
+import { GuidancePanel } from "@/components/ui/guidance-panel";
 import { useI18n } from "@/lib/i18n";
 import { formatCurrency } from "@/lib/utils";
 import { toast } from "react-hot-toast";
@@ -251,6 +252,19 @@ export default function CheckoutPage() {
             : "Complete your order details to place it securely — every step is simple and protected."}
         </p>
       </div>
+
+      {/* Guidance */}
+      <GuidancePanel
+        storageKey="checkout"
+        title={t.guidance.checkout.title}
+        steps={[
+          t.guidance.checkout.step1,
+          t.guidance.checkout.step2,
+          t.guidance.checkout.step3,
+          t.guidance.checkout.step4,
+        ]}
+        className="mt-6"
+      />
 
       {/* Progress tracker */}
       <div className="mt-6 overflow-x-auto">

@@ -13,7 +13,7 @@ export class TradersService {
 
   async findAll(sortBy?: string, limit?: number) {
     const traders = await this.prisma.traderProfile.findMany({
-      where: { isActive: true },
+      where: { isActive: true, isVerified: true },
       include: {
         user: {
           select: {

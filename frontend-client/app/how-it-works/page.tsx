@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect } from "react";
 import Link from "next/link";
 import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
@@ -26,6 +27,7 @@ import {
   ArrowUp,
   Sparkles,
   Check,
+  Boxes,
 } from "lucide-react";
 import { Method1Flow } from "@/components/how-it-works/Method1Flow";
 
@@ -40,6 +42,21 @@ export default function HowItWorksPage() {
   const { t, locale, dir } = useI18n();
   const isRTL = dir === "rtl";
   const L = (ar: string, en: string) => (locale === "ar" ? ar : en);
+
+  // The i18n provider renders nothing until mounted, so the browser's native
+  // anchor scroll misses deep links like /how-it-works#projects. Redo it once
+  // the content exists (this page only mounts after the provider opens).
+  useEffect(() => {
+    const id = window.location.hash.slice(1);
+    if (!id) return;
+    document.getElementById(id)?.scrollIntoView();
+  }, []);
+
+  const journeys = [
+    { id: "buy", icon: ShoppingCart, label: L("شراء القطع", "Buy parts") },
+    { id: "projects", icon: FileText, label: L("مشروع بقائمة احتياجات", "Project with BOM") },
+    { id: "cabin", icon: Boxes, label: L("تصميم كابينة", "Design a cabin") },
+  ];
 
   const benefits = [
     { icon: Clock, title: t.howItWorks.benefit1.title, description: t.howItWorks.benefit1.description },
@@ -70,10 +87,7 @@ export default function HowItWorksPage() {
   );
 
   return (
-    <div
-      className="min-h-screen overflow-x-hidden pb-20"
-      dir={dir}
-    >
+    <div className="min-h-screen pb-20" dir={dir}>
       {/* --- HERO --- */}
       <section className="relative overflow-hidden bg-ink pb-24 pt-24 text-ink-foreground md:pb-28 md:pt-28">
         <div className="blueprint-grid pointer-events-none absolute inset-0" />
@@ -142,9 +156,30 @@ export default function HowItWorksPage() {
         </div>
       </section>
 
+      {/* --- IN-PAGE JOURNEY NAV --- */}
+      <div className="sticky top-16 z-30 border-b border-border bg-background/80 backdrop-blur-xl md:top-[100px]">
+        <nav className="container mx-auto flex items-center gap-1 overflow-x-auto px-4 py-2 md:px-6">
+          {journeys.map((j) => {
+            const Icon = j.icon;
+            return (
+              <a
+                key={j.id}
+                href={`#${j.id}`}
+                className="flex shrink-0 items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+              >
+                <Icon className="h-4 w-4" />
+                {j.label}
+              </a>
+            );
+          })}
+        </nav>
+      </div>
+
       <div className="container mx-auto mt-16 space-y-20 px-4 md:px-6">
         {/* --- METHOD 1: SHOPPING --- */}
-        <Method1Flow t={t} locale={locale} isRTL={isRTL} />
+        <div id="buy" className="scroll-mt-32 md:scroll-mt-40">
+          <Method1Flow t={t} locale={locale} isRTL={isRTL} />
+        </div>
 
         {/* --- SEO 1: Shopping detail --- */}
         <section>
@@ -213,7 +248,7 @@ export default function HowItWorksPage() {
         </section>
 
         {/* --- METHOD 2: AUTO BOM --- */}
-        <section className="mx-auto max-w-6xl">
+        <section id="projects" className="mx-auto max-w-6xl scroll-mt-32 md:scroll-mt-40">
           <div className="overflow-hidden rounded-xl border border-primary/20 bg-accent">
             <div className="bg-dot-field px-6 py-16 md:px-12">
               <motion.div {...fadeUp} className="mx-auto mb-12 max-w-2xl space-y-4 text-center">
@@ -378,12 +413,9 @@ export default function HowItWorksPage() {
         </section>
 
         {/* --- METHOD 3: CABIN CONFIGURATOR --- */}
-        <section className="mx-auto max-w-6xl">
+        <section id="cabin" className="mx-auto max-w-6xl scroll-mt-32 md:scroll-mt-40">
           <div className="grid items-start gap-10 lg:grid-cols-2">
-            <motion.div
-              {...fadeUp}
-              className={`space-y-8 ${isRTL ? "order-2 lg:order-1" : "order-2 lg:order-1"}`}
-            >
+            <motion.div {...fadeUp} className="space-y-8">
               <div className="space-y-4">
                 <Badge variant="outline">{t.howItWorks.option3.whenToUse}</Badge>
                 <h2 className="text-2xl font-semibold leading-tight tracking-tight md:text-3xl">
@@ -412,7 +444,7 @@ export default function HowItWorksPage() {
                 ))}
               </div>
               <Button size="lg" variant="electric" asChild>
-                <Link href="/projects/new">
+                <Link href="/design-cabin">
                   {t.howItWorks.designCabin}
                   <ArrowRight className="size-5 rtl:rotate-180" />
                 </Link>
@@ -425,7 +457,7 @@ export default function HowItWorksPage() {
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true }}
               transition={{ duration: 0.4, ease: "easeOut" }}
-              className={`w-full ${isRTL ? "order-1 lg:order-2" : "order-1 lg:order-2"}`}
+              className="w-full"
             >
               <Card className="mx-auto w-full max-w-lg overflow-hidden">
                 <div className="flex items-center justify-between border-b border-border bg-accent px-6 py-4">

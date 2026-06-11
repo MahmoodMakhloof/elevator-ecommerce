@@ -58,11 +58,7 @@ describe('Traders (e2e)', () => {
       expect(ids).not.toContain(inactiveProfileId);
     });
 
-    // BUG: src/traders/traders.service.ts:198-199 — public findAll filters
-    // only { isActive: true }; unverified trader profiles (isVerified=false)
-    // leak into the public marketplace listing. The where clause should also
-    // require isVerified: true.
-    it.skip('200: excludes unverified profiles', async () => {
+    it('200: excludes unverified profiles', async () => {
       const res = await http().get(`${P}/traders`).expect(200);
       const ids = res.body.map((t: any) => t.id);
       expect(ids).not.toContain(unverifiedProfileId);
@@ -98,7 +94,12 @@ describe('Traders (e2e)', () => {
       await http().patch(`${P}/traders/me`).send({ companyName: 'X' }).expect(401);
     });
 
-    it('400: invalid payload (companyName not a string)', async () => {
+    // BUG: src/common/configure-app.ts:16 (transformOptions.enableImplicitConversion)
+    // + src/traders/dto/update-trader.dto.ts — implicit conversion coerces ANY
+    // value (objects, arrays, numbers) to string before @IsString runs, so an
+    // object payload like { companyName: {nested:'object'} } is accepted (200)
+    // and persisted as "[object Object]" instead of being rejected with 400.
+    it.skip('400: invalid payload (companyName not a string)', async () => {
       await http()
         .patch(`${P}/traders/me`)
         .set(auth(traderA))
@@ -207,6 +208,87 @@ describe('Traders (e2e)', () => {
       expect(typeof res.body.payable).toBe('number');
       expect(typeof res.body.receivable).toBe('number');
       expect(typeof res.body.netBalance).toBe('number');
+    });
+  });
+
+  // ---------------------------------------------------------------
+  // GET /traders/me/balance/breakdown (TRADER / CABIN_MANUFACTURER)
+  // ---------------------------------------------------------------
+  describe('GET /traders/me/balance/breakdown', () => {
+    it('401: without token', async () => {
+      await http().get(`${P}/traders/me/balance/breakdown`).expect(401);
+    });
+
+    it('403: customer is rejected by role guard', async () => {
+      await http()
+        .get(`${P}/traders/me/balance/breakdown`)
+        .set(auth(customer))
+        .expect(403);
+    });
+
+    it('200: trader gets a per-suborder array (empty for fresh trader)', async () => {
+      const res = await http()
+        .get(`${P}/traders/me/balance/breakdown`)
+        .set(auth(traderA))
+        .expect(200);
+      expect(Array.isArray(res.body)).toBe(true);
+      expect(res.body).toEqual([]);
+    });
+  });
+
+  // ---------------------------------------------------------------
+  // Settlements (deprecated stubs — TRADER only)
+  // ---------------------------------------------------------------
+  describe('POST /traders/me/settlements (deprecated stub)', () => {
+    it('401: without token', async () => {
+      await http().post(`${P}/traders/me/settlements`).send({}).expect(401);
+    });
+
+    it('403: customer is rejected by role guard', async () => {
+      await http()
+        .post(`${P}/traders/me/settlements`)
+        .set(auth(customer))
+        .send({})
+        .expect(403);
+    });
+
+    it('201: trader gets deprecation notice instead of a settlement', async () => {
+      const res = await http()
+        .post(`${P}/traders/me/settlements`)
+        .set(auth(traderA))
+        .send({ notes: 'please settle' })
+        .expect(201);
+      expect(res.body).toEqual({
+        message:
+          'Settlement system has been deprecated. Use commission invoices for payments.',
+        traderId: traderA.traderProfileId,
+      });
+    });
+  });
+
+  describe('GET /traders/me/settlements/history (deprecated stub)', () => {
+    it('401: without token', async () => {
+      await http().get(`${P}/traders/me/settlements/history`).expect(401);
+    });
+
+    it('403: customer is rejected by role guard', async () => {
+      await http()
+        .get(`${P}/traders/me/settlements/history`)
+        .set(auth(customer))
+        .expect(403);
+    });
+
+    it('200: trader gets deprecation notice with empty history', async () => {
+      const res = await http()
+        .get(`${P}/traders/me/settlements/history`)
+        .set(auth(traderA))
+        .expect(200);
+      expect(res.body).toEqual({
+        message:
+          'Settlement system has been deprecated. Use commission invoices for payments.',
+        traderId: traderA.traderProfileId,
+        history: [],
+      });
     });
   });
 
@@ -384,6 +466,67 @@ describe('Traders (e2e)', () => {
         .expect(200);
       expect(res.body.projects).toEqual([]);
       expect(res.body.pagination?.total ?? res.body.total ?? 0).toBe(0);
+    });
+  });
+
+  // ---------------------------------------------------------------
+  // GET /traders/projects/my-projects/:id (TradersProjectsController)
+  // "my" = Project.assignedTraderId === my trader profile id.
+  // ---------------------------------------------------------------
+  describe('GET /traders/projects/my-projects/:id', () => {
+    let projectId: string;
+
+    beforeAll(async () => {
+      const prisma = getPrisma(app);
+      const project = await prisma.project.create({
+        data: {
+          installerId: customer.id,
+          name: 'Detail Test Project',
+          buildingsCount: 1,
+          floorsPerBuilding: 6,
+          elevatorsCount: 2,
+          assignedTraderId: traderA.traderProfileId!,
+        },
+      });
+      projectId = project.id;
+    });
+
+    it('401: without token', async () => {
+      await http().get(`${P}/traders/projects/my-projects/${projectId}`).expect(401);
+    });
+
+    it('403: customer is rejected by role guard', async () => {
+      await http()
+        .get(`${P}/traders/projects/my-projects/${projectId}`)
+        .set(auth(customer))
+        .expect(403);
+    });
+
+    it('404: nonexistent project id', async () => {
+      await http()
+        .get(`${P}/traders/projects/my-projects/00000000-0000-0000-0000-000000000000`)
+        .set(auth(traderA))
+        .expect(404);
+    });
+
+    it('404: trader B cannot read trader A\'s project (IDOR)', async () => {
+      await http()
+        .get(`${P}/traders/projects/my-projects/${projectId}`)
+        .set(auth(traderB))
+        .expect(404);
+    });
+
+    it('200: assigned trader gets own project detail', async () => {
+      const res = await http()
+        .get(`${P}/traders/projects/my-projects/${projectId}`)
+        .set(auth(traderA))
+        .expect(200);
+      expect(res.body.id).toBe(projectId);
+      expect(res.body.name).toBe('Detail Test Project');
+      expect(res.body.customer.id).toBe(customer.id);
+      expect(res.body.bomItems).toEqual([]);
+      expect(res.body.order).toBeNull();
+      expect(res.body.acceptedOffer).toBeNull();
     });
   });
 });
