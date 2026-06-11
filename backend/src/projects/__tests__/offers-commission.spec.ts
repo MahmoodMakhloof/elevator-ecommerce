@@ -1,4 +1,5 @@
 import { Test, TestingModule } from '@nestjs/testing';
+import { NotFoundException } from '@nestjs/common';
 import { OffersService } from '../offers.service';
 import { PrismaService } from '../../prisma/prisma.service';
 import { MatchingService } from '../matching.service';
@@ -50,6 +51,67 @@ describe('OffersService - Commission Markup', () => {
 
   afterEach(() => {
     jest.clearAllMocks();
+  });
+
+  describe('generateOffers ownership', () => {
+    const ownedProject = {
+      id: 'project-1',
+      installerId: 'installer-1',
+      status: 'PENDING_QUOTES',
+      projectOrderId: null,
+      bomConfirmedAt: new Date(),
+      bomItems: [
+        {
+          id: 'bom-1',
+          itemId: 'item-1',
+          quantity: 1,
+          item: { id: 'item-1', name: 'Test Item' },
+        },
+      ],
+    };
+
+    it('rejects a non-owner non-admin with the same 404 as a missing project', async () => {
+      mockPrismaService.project.findUnique.mockResolvedValue(ownedProject);
+
+      await expect(
+        service.generateOffers('project-1', 'someone-else')
+      ).rejects.toThrow(NotFoundException);
+
+      // Short-circuits before touching offers or listings
+      expect(mockPrismaService.supplierListing.findMany).not.toHaveBeenCalled();
+      expect(mockPrismaService.supplierOffer.deleteMany).not.toHaveBeenCalled();
+    });
+
+    it('lets an ADMIN generate offers for a project they do not own', async () => {
+      mockPrismaService.project.findUnique.mockResolvedValue(ownedProject);
+      mockPrismaService.systemSetting.findUnique.mockResolvedValue(null);
+      mockPrismaService.supplierListing.findMany.mockResolvedValue([
+        {
+          supplierId: 'supplier-1',
+          itemId: 'item-1',
+          supplierPrice: 1000,
+          stock: 10,
+          leadTimeDays: 5,
+          supplier: { id: 'supplier-1', companyName: 'Test Supplier' },
+        },
+      ]);
+      mockPrismaService.supplierOffer.deleteMany.mockResolvedValue({ count: 0 });
+      mockPrismaService.supplierOffer.create.mockResolvedValue({
+        id: 'offer-1',
+        projectId: 'project-1',
+        supplierId: 'supplier-1',
+        rank: 1,
+      });
+      mockPrismaService.supplierOfferItem.createMany.mockResolvedValue({ count: 1 });
+      mockPrismaService.supplierOffer.findMany.mockResolvedValue([]);
+
+      await expect(
+        service.generateOffers('project-1', 'admin-user', 'ADMIN')
+      ).resolves.toEqual([]);
+
+      // The ownership bypass actually ran the generation pipeline
+      expect(mockPrismaService.supplierOffer.create).toHaveBeenCalled();
+    });
   });
 
   describe('generateOffers with commission markup', () => {

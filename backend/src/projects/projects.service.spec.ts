@@ -63,7 +63,7 @@ describe('ProjectsService', () => {
     speedMps: 1.0,
     stops: 6,
     doorType: 'AUTOMATIC',
-    doorOriginPreference: 'LOCAL',
+    doorOriginPreference: 'EGYPT',
     machineType: 'GEARLESS',
     machineOriginPreference: null,
     controlType: 'MICROPROCESSOR',

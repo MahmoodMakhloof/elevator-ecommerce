@@ -1,4 +1,5 @@
 import { Injectable, NotFoundException, BadRequestException } from "@nestjs/common";
+import { ProjectStatus } from "@prisma/client";
 import { PrismaService } from "../prisma/prisma.service";
 import { MatchingService } from "./matching.service";
 
@@ -29,7 +30,7 @@ export class OffersService {
     // Offers must never be regenerated once the project is awarded:
     // regeneration deletes the historical offers, including the accepted
     // offer's pricing trail.
-    if (project.status === "ORDERED" || project.projectOrderId) {
+    if (project.status === ProjectStatus.ORDERED || project.projectOrderId) {
       throw new BadRequestException(
         "Offers cannot be regenerated after the project has been awarded"
       );
