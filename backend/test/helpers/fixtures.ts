@@ -246,3 +246,69 @@ export async function createOrder(
     },
   });
 }
+
+/**
+ * Creates a DELIVERED Order with one OrderItem that is mapped to a SubOrder
+ * (owned by `traderId`) via a SubOrderItem — the exact shape ReturnsService
+ * needs to resolve a return to its trader. Returns
+ * `{ order, orderItem, subOrder }`. Pass `itemId` to reuse an Item, otherwise
+ * one is created. `quantity` defaults to 3 (so partial-quantity returns work).
+ * Order status defaults to DELIVERED so returns are eligible.
+ */
+export async function createReturnableOrder(
+  prisma: PrismaClient,
+  overrides: Record<string, any> & { userId: string; traderId: string },
+) {
+  const n = uniq();
+  const {
+    userId,
+    traderId,
+    itemId: givenItemId,
+    quantity = 3,
+    orderStatus = 'DELIVERED',
+    ...rest
+  } = overrides as any;
+
+  let itemId: string = givenItemId;
+  if (!itemId) {
+    itemId = (await createItem(prisma)).id;
+  }
+
+  const order = await prisma.order.create({
+    data: {
+      orderNumber: `RET-ORD-${n}`,
+      userId,
+      total: 1000,
+      status: orderStatus,
+      paymentStatus: 'PAID',
+      ...rest,
+    },
+  });
+
+  const orderItem = await prisma.orderItem.create({
+    data: {
+      orderId: order.id,
+      itemId,
+      quantity,
+      price: 100,
+      subtotal: 100 * quantity,
+    },
+  });
+
+  const subOrder = await prisma.subOrder.create({
+    data: {
+      orderId: order.id,
+      traderId,
+      status: 'DELIVERED',
+      total: 100 * quantity,
+      internalPrice: 80 * quantity,
+      adminMargin: 20 * quantity,
+    },
+  });
+
+  await prisma.subOrderItem.create({
+    data: { subOrderId: subOrder.id, orderItemId: orderItem.id },
+  });
+
+  return { order, orderItem, subOrder };
+}
