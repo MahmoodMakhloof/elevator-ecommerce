@@ -1,0 +1,264 @@
+import { DeliveryNotesService } from './delivery-notes.service';
+import { createMockPrisma } from '../../test/helpers/prisma.mock';
+
+/**
+ * Unit coverage for DeliveryNotesService — the parts with real logic that the
+ * e2e suite cannot pin down precisely: the DN-YYYY-NNNNNN numbering sequence,
+ * the "one note per SubOrder" idempotency short-circuit, listDeliveryNotes
+ * filter -> where mapping + pagination, and getTraderSummary aggregation.
+ */
+describe('DeliveryNotesService', () => {
+  let prisma: ReturnType<typeof createMockPrisma>;
+  let service: DeliveryNotesService;
+
+  beforeEach(() => {
+    prisma = createMockPrisma([
+      'deliveryNote',
+      'subOrder',
+      'commissionRecord',
+      'commissionLedgerEntry',
+      'traderProfile',
+    ]);
+    service = new DeliveryNotesService(
+      prisma as any,
+      {} as any, // CommissionService — unused on these paths
+      {} as any, // SettingsService — unused on these paths
+    );
+  });
+
+  // ---------------- note numbering ----------------
+
+  describe('generateDeliveryNoteNumber (via createDeliveryNote)', () => {
+    const year = new Date().getFullYear();
+
+    const subOrderWithItems = {
+      id: 'so-1',
+      traderId: 'trader-1',
+      orderId: 'order-1',
+      status: 'SHIPPED',
+      subOrderItems: [
+        {
+          orderItem: {
+            itemId: 'item-1',
+            quantity: 2,
+            item: { name: 'Rail', nameAr: null },
+          },
+        },
+      ],
+      order: { shippingAddress: null, user: { name: 'Cust', email: 'c@x', phone: '1' } },
+      trader: { user: {} },
+    };
+
+    it('starts the sequence at 000001 for the first note of the year', async () => {
+      prisma.deliveryNote.findFirst.mockResolvedValueOnce(null); // idempotency check: none exists
+      prisma.deliveryNote.findFirst.mockResolvedValueOnce(null); // numbering: no prior note
+      prisma.subOrder.findUnique.mockResolvedValue(subOrderWithItems);
+      prisma.deliveryNote.create.mockImplementation(async ({ data }: any) => ({
+        id: 'dn-1',
+        ...data,
+      }));
+
+      await service.createDeliveryNote({ subOrderId: 'so-1', traderId: 'trader-1' });
+
+      const created = prisma.deliveryNote.create.mock.calls[0][0].data;
+      expect(created.deliveryNoteNumber).toBe(`DN-${year}-000001`);
+    });
+
+    it('increments from the last note of the year', async () => {
+      prisma.deliveryNote.findFirst.mockResolvedValueOnce(null); // idempotency check
+      prisma.deliveryNote.findFirst.mockResolvedValueOnce({
+        deliveryNoteNumber: `DN-${year}-000041`,
+      });
+      prisma.subOrder.findUnique.mockResolvedValue(subOrderWithItems);
+      prisma.deliveryNote.create.mockImplementation(async ({ data }: any) => ({
+        id: 'dn-2',
+        ...data,
+      }));
+
+      await service.createDeliveryNote({ subOrderId: 'so-1', traderId: 'trader-1' });
+
+      const created = prisma.deliveryNote.create.mock.calls[0][0].data;
+      expect(created.deliveryNoteNumber).toBe(`DN-${year}-000042`);
+    });
+  });
+
+  // ---------------- idempotency ----------------
+
+  describe('createDeliveryNote idempotency', () => {
+    it('returns the existing note without creating a second one', async () => {
+      const existing = { id: 'dn-existing', subOrderId: 'so-1' };
+      prisma.deliveryNote.findFirst.mockResolvedValue(existing);
+
+      const result = await service.createDeliveryNote({
+        subOrderId: 'so-1',
+        traderId: 'trader-1',
+      });
+
+      expect(result).toBe(existing);
+      expect(prisma.deliveryNote.create).not.toHaveBeenCalled();
+      expect(prisma.subOrder.findUnique).not.toHaveBeenCalled();
+    });
+  });
+
+  // ---------------- listDeliveryNotes ----------------
+
+  describe('listDeliveryNotes', () => {
+    beforeEach(() => {
+      prisma.deliveryNote.findMany.mockResolvedValue([{ id: 'dn-1' }, { id: 'dn-2' }]);
+      prisma.deliveryNote.count.mockResolvedValue(2);
+    });
+
+    it('maps traderId -> deliveredBy and status into the where clause; defaults pagination', async () => {
+      const res = await service.listDeliveryNotes({
+        status: 'CONFIRMED' as any,
+        traderId: 'trader-9',
+      });
+
+      const findArgs = prisma.deliveryNote.findMany.mock.calls[0][0];
+      expect(findArgs.where).toEqual({
+        status: 'CONFIRMED',
+        deliveredBy: 'trader-9',
+      });
+      // Defaults: page 1, limit 20
+      expect(findArgs.skip).toBe(0);
+      expect(findArgs.take).toBe(20);
+      expect(res.pagination).toEqual({ total: 2, page: 1, limit: 20, totalPages: 1 });
+    });
+
+    it('builds a deliveredAt range from startDate/endDate and computes skip from the page', async () => {
+      const start = new Date('2026-01-01');
+      const end = new Date('2026-02-01');
+      await service.listDeliveryNotes({ startDate: start, endDate: end, page: 3, limit: 10 });
+
+      const findArgs = prisma.deliveryNote.findMany.mock.calls[0][0];
+      expect(findArgs.where.deliveredAt).toEqual({ gte: start, lte: end });
+      expect(findArgs.skip).toBe(20); // (3 - 1) * 10
+      expect(findArgs.take).toBe(10);
+    });
+
+    it('totalPages is ceil(total / limit)', async () => {
+      prisma.deliveryNote.count.mockResolvedValue(25);
+      const res = await service.listDeliveryNotes({ limit: 10 });
+      expect(res.pagination.totalPages).toBe(3); // ceil(25/10)
+    });
+  });
+
+  // ---------------- getTraderSummary ----------------
+
+  describe('getTraderSummary', () => {
+    it('aggregates per-status counts and sums commission over CONFIRMED notes', async () => {
+      // count() is called four times in order: total, pending, confirmed, rejected.
+      prisma.deliveryNote.count
+        .mockResolvedValueOnce(10) // total
+        .mockResolvedValueOnce(3) // pending
+        .mockResolvedValueOnce(6) // confirmed
+        .mockResolvedValueOnce(1); // rejected
+      // Then the CONFIRMED notes are fetched to sum commission margins.
+      prisma.deliveryNote.findMany.mockResolvedValue([
+        { commissionRecord: { margin: 100 } },
+        { commissionRecord: { margin: 250 } },
+        { commissionRecord: null }, // contributes 0
+      ]);
+
+      const res = await service.getTraderSummary('trader-1');
+
+      expect(res.traderId).toBe('trader-1');
+      expect(res.summary).toEqual({
+        total: 10,
+        pending: 3,
+        confirmed: 6,
+        rejected: 1,
+        totalCommission: 350,
+      });
+      // Every count is scoped to this trader via deliveredBy.
+      for (const call of prisma.deliveryNote.count.mock.calls) {
+        expect(call[0].where).toEqual(
+          expect.objectContaining({ deliveredBy: 'trader-1' }),
+        );
+      }
+    });
+
+    it('applies a deliveredAt date range to every count and the commission fetch', async () => {
+      prisma.deliveryNote.count.mockResolvedValue(0);
+      prisma.deliveryNote.findMany.mockResolvedValue([]);
+      const start = new Date('2026-03-01');
+      const end = new Date('2026-03-31');
+
+      await service.getTraderSummary('trader-1', start, end);
+
+      for (const call of prisma.deliveryNote.count.mock.calls) {
+        expect(call[0].where.deliveredAt).toEqual({ gte: start, lte: end });
+      }
+      const findWhere = prisma.deliveryNote.findMany.mock.calls[0][0].where;
+      expect(findWhere.deliveredAt).toEqual({ gte: start, lte: end });
+    });
+  });
+
+  // ---------------- confirmDelivery transaction shape ----------------
+
+  describe('confirmDelivery', () => {
+    it('rejects re-confirming an already CONFIRMED note before opening a transaction', async () => {
+      prisma.deliveryNote.findUnique.mockResolvedValue({
+        id: 'dn-1',
+        status: 'CONFIRMED',
+        subOrderId: 'so-1',
+        subOrder: { trader: {} },
+      });
+
+      await expect(
+        service.confirmDelivery('dn-1', 'VENDOR_CLICK' as any, 'user-1'),
+      ).rejects.toThrow(/already confirmed/i);
+      expect(prisma.$transaction).not.toHaveBeenCalled();
+    });
+
+    it('rejects confirming a REJECTED note', async () => {
+      prisma.deliveryNote.findUnique.mockResolvedValue({
+        id: 'dn-1',
+        status: 'REJECTED',
+        subOrderId: 'so-1',
+        subOrder: { trader: {} },
+      });
+
+      await expect(
+        service.confirmDelivery('dn-1', 'VENDOR_CLICK' as any, 'user-1'),
+      ).rejects.toThrow(/rejected/i);
+      expect(prisma.$transaction).not.toHaveBeenCalled();
+    });
+
+    it('confirms a SubOrder note: one transaction, links the existing commission, no duplicate accrual', async () => {
+      prisma.deliveryNote.findUnique.mockResolvedValue({
+        id: 'dn-1',
+        deliveryNoteNumber: 'DN-2026-000001',
+        status: 'PENDING',
+        subOrderId: 'so-1',
+        projectOrderId: null,
+        notes: null,
+        subOrder: { id: 'so-1', trader: {} },
+      });
+      prisma.deliveryNote.update.mockResolvedValue({ id: 'dn-1', status: 'CONFIRMED' });
+      prisma.subOrder.update.mockResolvedValue({});
+      // A commission already exists -> takes the link/backfill branch, never accrues.
+      prisma.commissionRecord.findFirst.mockResolvedValue({
+        id: 'cr-1',
+        traderId: 'trader-1',
+        margin: 300,
+      });
+      // ACCRUED ledger entry already present -> no backfill write.
+      prisma.commissionLedgerEntry.findFirst.mockResolvedValue({ id: 'le-1' });
+
+      const result = await service.confirmDelivery('dn-1', 'VENDOR_CLICK' as any, 'user-1');
+
+      expect(prisma.$transaction).toHaveBeenCalledTimes(1);
+      expect(prisma.commissionRecord.create).not.toHaveBeenCalled();
+      expect(prisma.commissionLedgerEntry.create).not.toHaveBeenCalled();
+      // SubOrder note -> sub-order marked DELIVERED.
+      expect(prisma.subOrder.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: 'so-1' },
+          data: { status: 'DELIVERED' },
+        }),
+      );
+      expect(result.commissionRecord.id).toBe('cr-1');
+    });
+  });
+});
