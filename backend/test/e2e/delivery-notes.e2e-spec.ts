@@ -419,14 +419,7 @@ describe('DeliveryNotes (e2e)', () => {
       expect(res.body.html).toContain('DN-');
     });
 
-    // BUG: delivery-notes.controller.ts:203 getDeliveryNoteHTML has NO trader
-    // ownership check — every other trader-facing read route (getDeliveryNote
-    // at :169, getDeliveryNoteBySubOrder at :142) gates traders on
-    // note.deliveredBy === trader.id, but the /html handler renders the note
-    // (with the customer's name/address/phone/email PII) for ANY authenticated
-    // trader. A trader who did not deliver the note must get 403, mirroring the
-    // GET /:id IDOR check.
-    it.skip('403 IDOR: a trader who did not deliver the note cannot pull its HTML (customer PII)', async () => {
+    it('403 IDOR: a trader who did not deliver the note cannot pull its HTML (customer PII)', async () => {
       await http()
         .get(`${P}/delivery-notes/${noteId}/html`)
         .set(auth(traderB))

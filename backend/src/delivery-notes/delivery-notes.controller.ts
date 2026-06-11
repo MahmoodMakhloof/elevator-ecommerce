@@ -204,6 +204,29 @@ export class DeliveryNotesController {
     @Param("id", ParseUUIDPipe) id: string,
     @CurrentUser() user: any
   ) {
+    // Traders may only read their own delivery-note HTML — the rendered page
+    // carries the customer's PII. 404 if the note is missing, 403 if it belongs
+    // to another trader (same gate as GET /:id). Admins and customers are
+    // allowed by the route.
+    if (user.role === "TRADER") {
+      const trader = await this.prisma.traderProfile.findUnique({
+        where: { userId: user.id },
+      });
+      if (!trader) {
+        throw new NotFoundException("Trader profile not found");
+      }
+      const deliveryNote = await this.prisma.deliveryNote.findUnique({
+        where: { id },
+        select: { deliveredBy: true },
+      });
+      if (!deliveryNote) {
+        throw new NotFoundException(`Delivery note ${id} not found`);
+      }
+      if (deliveryNote.deliveredBy !== trader.id) {
+        throw new ForbiddenException("Delivery note does not belong to you");
+      }
+    }
+
     const html = await this.deliveryNotesService.generateDeliveryNoteHTML(id);
     return { html };
   }
