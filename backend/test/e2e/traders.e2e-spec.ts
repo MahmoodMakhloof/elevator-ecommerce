@@ -471,7 +471,8 @@ describe('Traders (e2e)', () => {
 
   // ---------------------------------------------------------------
   // GET /traders/projects/my-projects/:id (TradersProjectsController)
-  // "my" = Project.assignedTraderId === my trader profile id.
+  // "my" = the project has a ProjectOrder assigned to my trader profile
+  // (composite awards may assign several suppliers to one project).
   // ---------------------------------------------------------------
   describe('GET /traders/projects/my-projects/:id', () => {
     let projectId: string;
@@ -486,6 +487,17 @@ describe('Traders (e2e)', () => {
           floorsPerBuilding: 6,
           elevatorsCount: 2,
           assignedTraderId: traderA.traderProfileId!,
+          // Awarding always creates the per-supplier order; trader project
+          // visibility is defined by order membership, not assignedTraderId.
+          projectOrders: {
+            create: {
+              orderNumber: `PRJ-TEST-${Date.now()}`,
+              userId: customer.id,
+              traderId: traderA.traderProfileId!,
+              status: 'PENDING',
+              total: 0,
+            },
+          },
         },
       });
       projectId = project.id;
@@ -525,7 +537,8 @@ describe('Traders (e2e)', () => {
       expect(res.body.name).toBe('Detail Test Project');
       expect(res.body.customer.id).toBe(customer.id);
       expect(res.body.bomItems).toEqual([]);
-      expect(res.body.order).toBeNull();
+      // The award fixture creates this trader's order
+      expect(res.body.order.orderNumber).toMatch(/^PRJ-TEST-/);
       expect(res.body.acceptedOffer).toBeNull();
     });
   });

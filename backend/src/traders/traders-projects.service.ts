@@ -178,9 +178,29 @@ export class TradersProjectsService {
       bomItems: project.bomItems,
       specifications: project.specifications,
       order: this.mapTraderOrder(project.projectOrders[0]),
-      acceptedOffer: project.offers[0] || null,
+      acceptedOffer: this.scopeOfferToTrader(project.offers[0]),
       createdAt: project.createdAt,
       updatedAt: project.updatedAt,
+    };
+  }
+
+  /**
+   * Offer-level totals on a composite offer cover the WHOLE project; what a
+   * single supplier sees must be recomputed from their own lines only.
+   */
+  private scopeOfferToTrader(offer: any) {
+    if (!offer) return null;
+    return {
+      ...offer,
+      totalPrice: offer.items.reduce(
+        (sum: number, i: any) => sum + (i.totalPrice || 0),
+        0,
+      ),
+      supplierTotalPrice: offer.items.reduce(
+        (sum: number, i: any) =>
+          sum + (i.supplierTotalPrice ?? i.totalPrice ?? 0),
+        0,
+      ),
     };
   }
 

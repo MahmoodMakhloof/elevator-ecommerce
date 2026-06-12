@@ -316,23 +316,39 @@ export interface BillOfMaterialItem {
   updatedAt: string;
 }
 
+export interface OfferItemSupplier {
+  id: string;
+  companyName: string;
+  city?: string | null;
+  governorate?: string | null;
+  isVerified?: boolean;
+  rating?: number;
+}
+
 export interface SupplierOfferItem {
   id: string;
   offerId: string;
   bomItemId: string;
   itemId: string | null;
+  /** Supplier fulfilling this line (set on composite offers; null on legacy rows) */
+  supplierId?: string | null;
+  leadTimeDays?: number | null;
   matchedScore: number;
   quantity: number;
   unitPrice: number;
   totalPrice: number;
   item?: Item | null;
   bomItem?: BillOfMaterialItem;
+  supplier?: OfferItemSupplier | null;
 }
 
 export interface SupplierOffer {
   id: string;
   projectId: string;
-  supplierId: string;
+  /** null for COMPOSITE offers — suppliers live on the items */
+  supplierId: string | null;
+  type?: "SINGLE" | "COMPOSITE";
+  supplierCount?: number;
   totalPrice: number;
   currency: string;
   availabilityScore: number;
@@ -340,8 +356,19 @@ export interface SupplierOffer {
   deliveryEstimateDays: number;
   rank: number;
   createdAt: string;
-  supplier?: TraderProfile;
+  supplier?: TraderProfile | null;
   items?: SupplierOfferItem[];
+}
+
+export interface UnfulfillableBomItem {
+  bomItemId: string;
+  itemName: string | null;
+  quantity: number;
+}
+
+export interface GenerateOffersResult {
+  offers: SupplierOffer[];
+  unfulfillableItems: UnfulfillableBomItem[];
 }
 
 export interface CreateProjectPayload {

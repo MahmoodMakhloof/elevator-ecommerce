@@ -44,6 +44,19 @@ interface ProjectStats {
   };
 }
 
+interface ProjectOrderSummary {
+  id: string;
+  orderNumber: string;
+  total: number;
+  currency: string;
+  status: string;
+  itemsCount: number;
+  trader?: { id: string; companyName: string } | null;
+  commissionRate: number | null;
+  commissionAmount: number | null;
+  commissionAccrued: boolean;
+}
+
 interface Project {
   id: string;
   name: string;
@@ -61,17 +74,9 @@ interface Project {
     id: string;
     companyName: string;
   };
-  order?: {
-    id: string;
-    orderNumber: string;
-    total: number;
-    currency: string;
-    status: string;
-    itemsCount: number;
-    commissionRate: number | null;
-    commissionAmount: number | null;
-    commissionAccrued: boolean;
-  };
+  order?: ProjectOrderSummary;
+  /** One per supplier — composite awards create several */
+  orders?: ProjectOrderSummary[];
   offersCount: number;
   createdAt: string;
 }
@@ -123,8 +128,8 @@ export default function AdminProjectsPage() {
           new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()
         );
       } else if (sortBy === "value") {
-        projectsList.sort((a: Project, b: Project) => 
-          (b.order?.total || 0) - (a.order?.total || 0)
+        projectsList.sort(
+          (a: Project, b: Project) => projectValue(b) - projectValue(a)
         );
       }
 
@@ -141,6 +146,12 @@ export default function AdminProjectsPage() {
     await Promise.all([loadStats(), loadProjects()]);
     setRefreshing(false);
   };
+
+  // Composite awards split a project across several supplier orders
+  const projectOrders = (p: Project): ProjectOrderSummary[] =>
+    p.orders ?? (p.order ? [p.order] : []);
+  const projectValue = (p: Project) =>
+    projectOrders(p).reduce((sum, o) => sum + (o?.total || 0), 0);
 
   const getStatusColor = (status: string) => {
     const colors: Record<string, string> = {
@@ -165,9 +176,7 @@ export default function AdminProjectsPage() {
   };
 
   const getTotalProjectValue = () => {
-    return projects
-      .filter(p => p.order)
-      .reduce((sum, p) => sum + (p.order?.total || 0), 0);
+    return projects.reduce((sum, p) => sum + projectValue(p), 0);
   };
 
   return (
@@ -379,7 +388,7 @@ export default function AdminProjectsPage() {
                       <Badge className={getStatusColor(project.status)}>
                         {getStatusLabel(project.status)}
                       </Badge>
-                      {project.order?.commissionAccrued && (
+                      {projectOrders(project).some((o) => o.commissionAccrued) && (
                         <Badge variant="outline" className="bg-green-50 text-green-700 border-green-300">
                           <CheckCircle2 className="h-3 w-3 mr-1" />
                           عمولة مستحقة
@@ -447,13 +456,13 @@ export default function AdminProjectsPage() {
                       </p>
                     </div>
                   </div>
-                  {project.order && (
+                  {projectOrders(project).length > 0 && (
                     <div className="flex items-center gap-2 p-2 bg-green-50 dark:bg-green-950 rounded-lg">
                       <DollarSign className="h-4 w-4 text-green-600" />
                       <div>
                         <p className="text-xs text-green-700 dark:text-green-300">القيمة</p>
                         <p className="font-semibold text-green-900 dark:text-green-100 text-xs">
-                          {project.order.total.toLocaleString()} EGP
+                          {projectValue(project).toLocaleString()} EGP
                         </p>
                       </div>
                     </div>
@@ -488,6 +497,21 @@ export default function AdminProjectsPage() {
                         </p>
                       </div>
                     </div>
+                  ) : projectOrders(project).length > 1 ? (
+                    <div className="flex items-center gap-3 p-3 bg-gradient-to-r from-purple-50 to-purple-100/50 dark:from-purple-950 dark:to-purple-900/50 rounded-lg border border-purple-200 dark:border-purple-800">
+                      <div className="p-2 bg-purple-100 dark:bg-purple-900 rounded-full">
+                        <Package className="h-4 w-4 text-purple-600 dark:text-purple-400" />
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <p className="text-xs text-purple-700 dark:text-purple-300 font-medium">موردون متعددون (عرض مركّب)</p>
+                        <p className="text-sm font-semibold truncate text-purple-900 dark:text-purple-100">
+                          {projectOrders(project)
+                            .map((o) => o.trader?.companyName)
+                            .filter(Boolean)
+                            .join('، ')}
+                        </p>
+                      </div>
+                    </div>
                   ) : (
                     <div className="flex items-center gap-3 p-3 bg-muted/50 rounded-lg border border-dashed">
                       <Package className="h-5 w-5 text-muted-foreground" />
@@ -498,9 +522,9 @@ export default function AdminProjectsPage() {
                   )}
                 </div>
 
-                {/* Order Info */}
-                {project.order && (
-                  <div className="mt-4 p-4 bg-gradient-to-r from-green-50 to-emerald-50 dark:from-green-950 dark:to-emerald-950 rounded-lg border border-green-200 dark:border-green-800">
+                {/* Order Info — one row per supplier order */}
+                {projectOrders(project).map((order) => (
+                  <div key={order.id} className="mt-4 p-4 bg-gradient-to-r from-green-50 to-emerald-50 dark:from-green-950 dark:to-emerald-950 rounded-lg border border-green-200 dark:border-green-800">
                     <div className="flex items-center justify-between mb-2">
                       <div className="flex items-center gap-3">
                         <div className="p-2 bg-green-100 dark:bg-green-900 rounded-full">
@@ -508,29 +532,34 @@ export default function AdminProjectsPage() {
                         </div>
                         <div>
                           <p className="text-sm font-semibold text-green-900 dark:text-green-100">
-                            {project.order.orderNumber}
+                            {order.orderNumber}
+                            {order.trader?.companyName && (
+                              <span className="ms-2 text-xs font-normal text-green-700 dark:text-green-300">
+                                ({order.trader.companyName})
+                              </span>
+                            )}
                           </p>
                           <p className="text-xs text-green-700 dark:text-green-300">
-                            {project.order.itemsCount} منتج • {project.order.total.toLocaleString()} {project.order.currency}
+                            {order.itemsCount} منتج • {order.total.toLocaleString()} {order.currency}
                           </p>
                         </div>
                       </div>
                       <Badge variant="outline" className="text-xs bg-white dark:bg-gray-900">
-                        {project.order.status}
+                        {order.status}
                       </Badge>
                     </div>
-                    {project.order.commissionAmount && (
+                    {order.commissionAmount && (
                       <div className="flex items-center justify-between pt-2 border-t border-green-200 dark:border-green-800">
                         <p className="text-xs text-green-700 dark:text-green-300">
-                          العمولة ({(project.order.commissionRate ?? 0).toFixed(2)}%)
+                          العمولة ({(order.commissionRate ?? 0).toFixed(2)}%)
                         </p>
                         <p className="text-sm font-bold text-green-900 dark:text-green-100">
-                          {project.order.commissionAmount.toLocaleString()} EGP
+                          {order.commissionAmount.toLocaleString()} EGP
                         </p>
                       </div>
                     )}
                   </div>
-                )}
+                ))}
               </CardContent>
             </Card>
           ))}

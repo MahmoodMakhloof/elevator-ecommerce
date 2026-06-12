@@ -2,7 +2,7 @@
 
 import React from "react";
 import { motion } from "framer-motion";
-import type { SupplierOffer } from "@/lib/types";
+import type { SupplierOffer, UnfulfillableBomItem } from "@/lib/types";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -21,6 +21,7 @@ import {
   Inbox,
   Trophy,
   Truck,
+  Building2,
 } from "lucide-react";
 import {
   Dialog,
@@ -42,15 +43,20 @@ interface OfferListProps {
   onGenerateOffers?: () => Promise<void> | void;
   generating?: boolean;
   canGenerate?: boolean;
+  /** BOM items no supplier carries — shown in the empty state */
+  unfulfillableItems?: UnfulfillableBomItem[];
 }
 
-export function OfferList({ 
-  offers, 
+const isComposite = (offer: SupplierOffer) => offer.type === "COMPOSITE";
+
+export function OfferList({
+  offers,
   projectId,
   projectStatus,
-  onGenerateOffers, 
-  generating, 
-  canGenerate = true 
+  onGenerateOffers,
+  generating,
+  canGenerate = true,
+  unfulfillableItems = [],
 }: OfferListProps) {
   const [hasGenerated, setHasGenerated] = React.useState(false);
   const [expandedOfferId, setExpandedOfferId] = React.useState<string | null>(null);
@@ -83,10 +89,19 @@ export function OfferList({
     setAcceptingOfferId(selectedOffer.id);
     try {
       const result = await apiClient.acceptOffer(projectId, selectedOffer.id);
-      
+
       toast({
         title: t.projectDetails.offerList.offerAccepted,
-        description: t.projectDetails.offerList.orderCreated.replace('{orderNumber}', result.order.orderNumber),
+        description:
+          result.orders && result.orders.length > 1
+            ? t.projectDetails.offerList.ordersCreated.replace(
+                "{count}",
+                result.orders.length.toString()
+              )
+            : t.projectDetails.offerList.orderCreated.replace(
+                "{orderNumber}",
+                result.order.orderNumber
+              ),
       });
 
       setConfirmDialogOpen(false);
@@ -126,7 +141,7 @@ export function OfferList({
       <!DOCTYPE html>
       <html>
         <head>
-          <title>Supplier Offer - ${offer.supplier?.companyName}</title>
+          <title>Supplier Offer - ${offer.supplier?.companyName || "Composite Offer"}</title>
           <style>
             body {
               font-family: Arial, sans-serif;
@@ -214,7 +229,12 @@ export function OfferList({
         </head>
         <body>
           <div class="header">
-            <h1>${offer.supplier?.companyName || 'Supplier'}</h1>
+            <h1>${
+              offer.supplier?.companyName ||
+              (isComposite(offer)
+                ? `Composite Offer — ${offer.supplierCount ?? 0} suppliers`
+                : "Supplier")
+            }</h1>
             <div class="rank">Offer Rank #${offer.rank}</div>
           </div>
 
@@ -250,7 +270,11 @@ export function OfferList({
             <tbody>
               ${offer.items?.map(item => `
                 <tr>
-                  <td>${item.item?.name || item.bomItem?.productRole || 'Item'}</td>
+                  <td>${item.item?.name || item.bomItem?.productRole || 'Item'}${
+                    isComposite(offer) && item.supplier?.companyName
+                      ? ` — ${item.supplier.companyName}`
+                      : ''
+                  }</td>
                   <td>${item.quantity} ${item.bomItem?.unit || 'PCS'}</td>
                   <td>${item.unitPrice.toFixed(2)} ${offer.currency}</td>
                   <td>${item.totalPrice.toFixed(2)} ${offer.currency}</td>
@@ -337,15 +361,35 @@ export function OfferList({
                     {t.projectDetails.offerList.noOffersMessage}
                   </p>
                 </div>
-                <div className="space-y-2 pt-1 text-xs text-muted-foreground">
-                  <p>{t.projectDetails.offerList.possibleReasons}</p>
-                  <ul className="mx-auto max-w-md list-inside list-disc space-y-1 text-start">
-                    <li>{t.projectDetails.offerList.reason1}</li>
-                    <li>{t.projectDetails.offerList.reason2}</li>
-                    <li>{t.projectDetails.offerList.reason3}</li>
-                  </ul>
-                  <p className="pt-2">{t.projectDetails.offerList.tryAdjusting}</p>
-                </div>
+                {unfulfillableItems.length > 0 ? (
+                  <div className="space-y-2 pt-1 text-xs">
+                    <p className="font-medium text-foreground">
+                      {t.projectDetails.offerList.unfulfillableTitle}
+                    </p>
+                    <ul className="mx-auto max-w-md list-inside list-disc space-y-1 text-start text-muted-foreground">
+                      {unfulfillableItems.map((item) => (
+                        <li key={item.bomItemId}>
+                          {item.itemName ||
+                            t.projectDetails.offerList.supplier}{" "}
+                          × {item.quantity}
+                        </li>
+                      ))}
+                    </ul>
+                    <p className="pt-2 text-muted-foreground">
+                      {t.projectDetails.offerList.tryAdjusting}
+                    </p>
+                  </div>
+                ) : (
+                  <div className="space-y-2 pt-1 text-xs text-muted-foreground">
+                    <p>{t.projectDetails.offerList.possibleReasons}</p>
+                    <ul className="mx-auto max-w-md list-inside list-disc space-y-1 text-start">
+                      <li>{t.projectDetails.offerList.reason1}</li>
+                      <li>{t.projectDetails.offerList.reason2}</li>
+                      <li>{t.projectDetails.offerList.reason3}</li>
+                    </ul>
+                    <p className="pt-2">{t.projectDetails.offerList.tryAdjusting}</p>
+                  </div>
+                )}
               </div>
             )}
           </CardContent>
@@ -395,11 +439,27 @@ export function OfferList({
                               {t.projectDetails.offerList.rank} #{offer.rank}
                             </Badge>
                           )}
+                          {isComposite(offer) && (
+                            <Badge variant="info">
+                              <Building2 className="size-3" />
+                              {t.projectDetails.offerList.compositeOffer}
+                            </Badge>
+                          )}
                         </div>
                         <p className="text-base font-semibold tracking-tight">
-                          {offer.supplier?.companyName ||
-                            t.projectDetails.offerList.supplier}
+                          {isComposite(offer)
+                            ? t.projectDetails.offerList.compositeSuppliers.replace(
+                                "{count}",
+                                String(offer.supplierCount ?? 0)
+                              )
+                            : offer.supplier?.companyName ||
+                              t.projectDetails.offerList.supplier}
                         </p>
+                        {isComposite(offer) && (
+                          <p className="max-w-xl text-xs leading-relaxed text-muted-foreground">
+                            {t.projectDetails.offerList.compositeHint}
+                          </p>
+                        )}
                         <p className="text-xs text-muted-foreground">
                           {t.projectDetails.offerList.coverage}:{" "}
                           <span className="font-semibold text-success">
@@ -555,6 +615,11 @@ export function OfferList({
                                 <th className="px-3 py-2 text-start font-medium">
                                   {t.projectDetails.bomTable.category}
                                 </th>
+                                {isComposite(offer) && (
+                                  <th className="px-3 py-2 text-start font-medium">
+                                    {t.projectDetails.offerList.supplier}
+                                  </th>
+                                )}
                                 <th className="px-3 py-2 text-end font-medium">
                                   {t.projectDetails.offerList.qty}
                                 </th>
@@ -586,6 +651,13 @@ export function OfferList({
                                       item.bomItem?.category ||
                                       "-"}
                                   </td>
+                                  {isComposite(offer) && (
+                                    <td className="px-3 py-3">
+                                      <span className="font-medium">
+                                        {item.supplier?.companyName || "-"}
+                                      </span>
+                                    </td>
+                                  )}
                                   <td className="px-3 py-3 text-end">
                                     {item.quantity} {item.bomItem?.unit || "PCS"}
                                   </td>
@@ -598,7 +670,10 @@ export function OfferList({
                                 </tr>
                               ))}
                               <tr className="bg-surface font-semibold">
-                                <td colSpan={4} className="px-3 py-3 text-end">
+                                <td
+                                  colSpan={isComposite(offer) ? 5 : 4}
+                                  className="px-3 py-3 text-end"
+                                >
                                   {t.projectDetails.offerList.total}:
                                 </td>
                                 <td className="px-3 py-3 text-end text-primary">
@@ -652,8 +727,14 @@ export function OfferList({
           <DialogHeader>
             <DialogTitle>{t.projectDetails.offerList.confirmOrder}</DialogTitle>
             <DialogDescription>
-              {t.projectDetails.offerList.confirmMessage}{" "}
-              <strong>{selectedOffer?.supplier?.companyName}</strong>?
+              {selectedOffer && isComposite(selectedOffer) ? (
+                t.projectDetails.offerList.compositeConfirmMessage
+              ) : (
+                <>
+                  {t.projectDetails.offerList.confirmMessage}{" "}
+                  <strong>{selectedOffer?.supplier?.companyName}</strong>?
+                </>
+              )}
             </DialogDescription>
           </DialogHeader>
           {selectedOffer && (

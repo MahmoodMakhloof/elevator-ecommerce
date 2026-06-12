@@ -9,6 +9,7 @@ import type {
   BillOfMaterialItem,
   SupplierOffer,
   TraderProfile,
+  UnfulfillableBomItem,
 } from "@/lib/types";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -59,10 +60,12 @@ type ProjectWithRelations = Project & {
   bomItems?: BillOfMaterialItem[];
   offers?: SupplierOffer[];
   bomConfirmedAt?: string | null;
-  projectOrderId?: string | null;
   assignedTraderId?: string | null;
   assignedTrader?: TraderProfile;
-  projectOrder?: ProjectOrder;
+  /** One per supplier — composite awards create several */
+  projectOrders?: (ProjectOrder & {
+    trader?: { id: string; companyName: string };
+  })[];
 };
 
 export default function ProjectDetailsPage() {
@@ -74,12 +77,17 @@ export default function ProjectDetailsPage() {
 
   const [project, setProject] = useState<ProjectWithRelations | null>(null);
   const [offers, setOffers] = useState<SupplierOffer[]>([]);
+  const [unfulfillableItems, setUnfulfillableItems] = useState<
+    UnfulfillableBomItem[]
+  >([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const [generating, setGenerating] = useState(false);
   const [confirming, setConfirming] = useState(false);
 
-  const hasAcceptedOffer = !!project?.projectOrderId;
+  const projectOrders = project?.projectOrders ?? [];
+  const hasAcceptedOffer =
+    projectOrders.length > 0 || project?.status === "ORDERED";
 
   const handlePrint = () => {
     if (!project) return;
@@ -171,8 +179,9 @@ export default function ProjectDetailsPage() {
     setGenerating(true);
     try {
       const data = await apiClient.generateProjectOffers(id);
-      setOffers(data || []);
-      if (data.length === 0) {
+      setOffers(data.offers || []);
+      setUnfulfillableItems(data.unfulfillableItems || []);
+      if (!data.offers || data.offers.length === 0) {
         toast({
           title: t.projectDetails.offers.noOffers,
           description: t.projectDetails.offers.noOffersMessage,
@@ -183,7 +192,7 @@ export default function ProjectDetailsPage() {
           title: t.common.success,
           description: t.projectDetails.offers.generateSuccess.replace(
             "{count}",
-            data.length.toString()
+            data.offers.length.toString()
           ),
         });
       }
@@ -336,8 +345,7 @@ export default function ProjectDetailsPage() {
         {project && (
           <PrintProjectTemplate
             project={project}
-            offer={offers.find((o) => o.id === project.projectOrderId)}
-            order={project.projectOrder}
+            order={projectOrders[0]}
           />
         )}
       </div>
@@ -407,6 +415,58 @@ export default function ProjectDetailsPage() {
           </div>
         </section>
 
+        {/* Accepted Suppliers — composite awards list one card per supplier order */}
+        {hasAcceptedOffer && !project.assignedTrader && projectOrders.length > 0 && (
+          <section className="space-y-5">
+            <div className="flex items-center gap-3">
+              <div className="flex size-10 items-center justify-center rounded-lg bg-success-soft">
+                <Building2 className="size-5 text-success" />
+              </div>
+              <h2 className="text-xl font-semibold tracking-tight">
+                {t.projectDetails.acceptedSupplier.multipleTitle}
+              </h2>
+              <Badge variant="success">
+                {t.projectDetails.acceptedSupplier.multipleSelected.replace(
+                  "{count}",
+                  projectOrders.length.toString()
+                )}
+              </Badge>
+            </div>
+            <div className="grid gap-4 md:grid-cols-2">
+              {projectOrders.map((order) => (
+                <Card key={order.id} className="border-success/30 bg-success-soft/40">
+                  <CardContent className="flex items-center justify-between gap-4 p-5">
+                    <div className="flex items-center gap-3">
+                      <div className="flex size-11 items-center justify-center rounded-xl bg-success-soft ring-1 ring-success/30">
+                        <CheckCircle2 className="size-5 text-success" />
+                      </div>
+                      <div>
+                        <p className="font-semibold tracking-tight">
+                          {order.trader?.companyName ||
+                            t.projectDetails.offerList.supplier}
+                        </p>
+                        <p className="text-xs text-muted-foreground">
+                          {order.orderNumber} •{" "}
+                          {order.total.toFixed(2)} {order.currency}
+                        </p>
+                      </div>
+                    </div>
+                    <Badge variant="info">{order.status}</Badge>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+            <Button
+              variant="electric"
+              size="lg"
+              onClick={() => router.push(`/project-orders/${project.id}`)}
+            >
+              <Eye className="size-5" />
+              {t.projectDetails.acceptedSupplier.viewOrderDetails}
+            </Button>
+          </section>
+        )}
+
         {/* Accepted Supplier */}
         {hasAcceptedOffer && project.assignedTrader && (
           <section className="space-y-5">
@@ -459,7 +519,7 @@ export default function ProjectDetailsPage() {
                       )}
                     </div>
                   </div>
-                  {project.projectOrder && (
+                  {projectOrders.length > 0 && (
                     <Button
                       variant="electric"
                       size="lg"
@@ -475,51 +535,62 @@ export default function ProjectDetailsPage() {
           </section>
         )}
 
-        {/* Project Order Details */}
-        {hasAcceptedOffer && project.projectOrder && (
+        {/* Project Order Details — one card per supplier order */}
+        {hasAcceptedOffer && projectOrders.length > 0 && (
           <section className="space-y-5">
             <div className="flex items-center gap-3">
               <div className="flex size-10 items-center justify-center rounded-lg bg-accent">
                 <Package className="size-5 text-primary" />
               </div>
               <h2 className="text-xl font-semibold tracking-tight">
-                {t.projectDetails.projectOrder.title}
+                {projectOrders.length > 1
+                  ? t.projectDetails.projectOrder.titleMultiple
+                  : t.projectDetails.projectOrder.title}
               </h2>
             </div>
-            <Card>
-              <CardContent className="space-y-6 p-6 sm:p-8">
-                {/* Order Header */}
-                <div className="flex flex-col gap-4 border-b border-border pb-6 lg:flex-row lg:items-center lg:justify-between">
-                  <div>
-                    <h3 className="text-xl font-semibold tracking-tight">
-                      {project.projectOrder.orderNumber}
-                    </h3>
+            {projectOrders.map((order) => (
+              <Card key={order.id}>
+                <CardContent className="space-y-6 p-6 sm:p-8">
+                  {/* Order Header */}
+                  <div className="flex flex-col gap-4 border-b border-border pb-6 lg:flex-row lg:items-center lg:justify-between">
+                    <div>
+                      <h3 className="text-xl font-semibold tracking-tight">
+                        {order.orderNumber}
+                      </h3>
+                      <p className="mt-1 text-sm text-muted-foreground">
+                        {order.trader?.companyName && (
+                          <>
+                            {t.projectDetails.projectOrder.supplier}:{" "}
+                            <span className="font-medium text-foreground">
+                              {order.trader.companyName}
+                            </span>{" "}
+                            •{" "}
+                          </>
+                        )}
+                        {t.projectDetails.projectOrder.createdOn}{" "}
+                        {new Date(order.createdAt).toLocaleDateString(
+                          locale === "ar" ? "ar-EG" : "en-GB"
+                        )}
+                      </p>
+                    </div>
+                    <Badge variant="info">{order.status}</Badge>
+                  </div>
+
+                  {/* Order Summary */}
+                  <div className="rounded-md border border-electric/20 bg-electric/5 p-6">
+                    <p className="text-xs uppercase tracking-wide text-muted-foreground">
+                      {t.projectDetails.projectOrder.totalAmount}
+                    </p>
+                    <p className="mt-2 text-3xl font-bold tracking-tight tabular-nums text-primary">
+                      {order.total.toFixed(2)}
+                    </p>
                     <p className="mt-1 text-sm text-muted-foreground">
-                      {t.projectDetails.projectOrder.createdOn}{" "}
-                      {new Date(
-                        project.projectOrder.createdAt
-                      ).toLocaleDateString(locale === "ar" ? "ar-EG" : "en-GB")}
+                      {order.currency}
                     </p>
                   </div>
-                  <Badge variant="info">{project.projectOrder.status}</Badge>
-                </div>
 
-                {/* Order Summary */}
-                <div className="rounded-md border border-electric/20 bg-electric/5 p-6">
-                  <p className="text-xs uppercase tracking-wide text-muted-foreground">
-                    {t.projectDetails.projectOrder.totalAmount}
-                  </p>
-                  <p className="mt-2 text-3xl font-bold tracking-tight tabular-nums text-primary">
-                    {project.projectOrder.total.toFixed(2)}
-                  </p>
-                  <p className="mt-1 text-sm text-muted-foreground">
-                    {project.projectOrder.currency}
-                  </p>
-                </div>
-
-                {/* Order Items */}
-                {project.projectOrder.items &&
-                  project.projectOrder.items.length > 0 && (
+                  {/* Order Items */}
+                  {order.items && order.items.length > 0 && (
                     <div className="space-y-4">
                       <h4 className="font-semibold">
                         {t.projectDetails.projectOrder.orderItems}
@@ -543,7 +614,7 @@ export default function ProjectDetailsPage() {
                             </tr>
                           </thead>
                           <tbody className="divide-y divide-border">
-                            {project.projectOrder.items.map((item) => (
+                            {order.items.map((item) => (
                               <tr
                                 key={item.id}
                                 className="transition-colors odd:bg-surface/40 hover:bg-accent/40"
@@ -556,12 +627,10 @@ export default function ProjectDetailsPage() {
                                   {item.quantity}
                                 </td>
                                 <td className="px-6 py-4 text-end tabular-nums">
-                                  {item.unitPrice.toFixed(2)}{" "}
-                                  {project.projectOrder?.currency}
+                                  {item.unitPrice.toFixed(2)} {order.currency}
                                 </td>
                                 <td className="px-6 py-4 text-end font-semibold tabular-nums">
-                                  {item.totalPrice.toFixed(2)}{" "}
-                                  {project.projectOrder?.currency}
+                                  {item.totalPrice.toFixed(2)} {order.currency}
                                 </td>
                               </tr>
                             ))}
@@ -570,20 +639,18 @@ export default function ProjectDetailsPage() {
                       </div>
                     </div>
                   )}
-
-                <div className="border-t border-border pt-6">
-                  <Button
-                    onClick={() => router.push(`/project-orders/${project.id}`)}
-                    className="w-full"
-                    variant="outline"
-                    size="lg"
-                  >
-                    <Eye className="size-5" />
-                    {t.projectDetails.projectOrder.viewFullOrderDetails}
-                  </Button>
-                </div>
-              </CardContent>
-            </Card>
+                </CardContent>
+              </Card>
+            ))}
+            <Button
+              onClick={() => router.push(`/project-orders/${project.id}`)}
+              className="w-full"
+              variant="outline"
+              size="lg"
+            >
+              <Eye className="size-5" />
+              {t.projectDetails.projectOrder.viewFullOrderDetails}
+            </Button>
           </section>
         )}
 
@@ -695,6 +762,7 @@ export default function ProjectDetailsPage() {
               onGenerateOffers={handleGenerateOffers}
               generating={generating}
               canGenerate={!!project.bomConfirmedAt && !hasAcceptedOffer}
+              unfulfillableItems={unfulfillableItems}
             />
           </section>
         )}

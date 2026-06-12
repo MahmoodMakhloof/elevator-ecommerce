@@ -95,8 +95,11 @@ export default function ProjectOrderDetailsPage() {
   const { t, locale } = useLanguage();
   const router = useRouter();
 
-  const [order, setOrder] = useState<ProjectOrder | null>(null);
+  // One order per supplier — composite awards return several
+  const [orders, setOrders] = useState<ProjectOrder[]>([]);
   const [loading, setLoading] = useState(true);
+  const order = orders[0] ?? null;
+  const isMultiple = orders.length > 1;
 
   const handlePrint = () => {
     const printWindow = window.open("", "_blank");
@@ -153,8 +156,8 @@ export default function ProjectOrderDetailsPage() {
       if (!projectId) return;
       setLoading(true);
       try {
-        const data = await apiClient.getProjectOrder(projectId);
-        setOrder(data);
+        const data = await apiClient.getProjectOrders(projectId);
+        setOrders(Array.isArray(data) ? data : [data]);
       } catch (error: any) {
         toast({
           title: t.common.error,
@@ -227,10 +230,16 @@ export default function ProjectOrderDetailsPage() {
         }
         title={
           <span className="flex flex-wrap items-center gap-3">
-            <span>{order.orderNumber}</span>
-            <Badge variant={statusVariant(order.status)} className="align-middle">
-              {order.status}
-            </Badge>
+            <span>
+              {isMultiple
+                ? `${t.projectDetails.projectOrder?.titleMultiple || "Project Orders"} (${orders.length})`
+                : order.orderNumber}
+            </span>
+            {!isMultiple && (
+              <Badge variant={statusVariant(order.status)} className="align-middle">
+                {order.status}
+              </Badge>
+            )}
           </span>
         }
         description={
@@ -283,111 +292,115 @@ export default function ProjectOrderDetailsPage() {
           </Card>
         )}
 
-        {/* Supplier Info */}
-        {order.trader && (
-          <section className="space-y-5">
-            <div className="flex items-center gap-3">
-              <div className="flex size-10 items-center justify-center rounded-lg bg-success-soft">
-                <Building2 className="size-5 text-success" />
+        {/* One supplier + order block per ProjectOrder (composite awards have several) */}
+        {orders.map((projectOrder) => (
+          <section key={projectOrder.id} className="space-y-5">
+            <div className="flex flex-wrap items-center gap-3">
+              <div className="flex size-10 items-center justify-center rounded-lg bg-accent">
+                <Package className="size-5 text-primary" />
               </div>
               <h2 className="text-xl font-semibold tracking-tight">
-                {t.projectDetails.acceptedSupplier?.title || "Supplier"}
+                {projectOrder.orderNumber}
               </h2>
+              <Badge variant={statusVariant(projectOrder.status)}>
+                {projectOrder.status}
+              </Badge>
             </div>
+
+            {projectOrder.trader && (
+              <Card>
+                <CardContent className="flex items-start gap-3 p-6">
+                  <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-success-soft">
+                    <Building2 className="size-5 text-success" />
+                  </div>
+                  <div>
+                    <p className="text-xs uppercase tracking-wide text-muted-foreground">
+                      {t.projectDetails.acceptedSupplier?.title || "Supplier"}
+                    </p>
+                    <h3 className="text-lg font-semibold tracking-tight">
+                      {projectOrder.trader.companyName}
+                    </h3>
+                    {(projectOrder.trader.city || projectOrder.trader.governorate) && (
+                      <p className="mt-1 flex items-center gap-1.5 text-sm text-muted-foreground">
+                        <MapPin className="size-4" />
+                        {projectOrder.trader.city}
+                        {projectOrder.trader.governorate &&
+                          `, ${projectOrder.trader.governorate}`}
+                      </p>
+                    )}
+                  </div>
+                </CardContent>
+              </Card>
+            )}
+
             <Card>
-              <CardContent className="p-6">
-                <h3 className="text-lg font-semibold tracking-tight">
-                  {order.trader.companyName}
-                </h3>
-                {(order.trader.city || order.trader.governorate) && (
-                  <p className="mt-2 flex items-center gap-1.5 text-sm text-muted-foreground">
-                    <MapPin className="size-4" />
-                    {order.trader.city}
-                    {order.trader.governorate && `, ${order.trader.governorate}`}
-                  </p>
+              <CardContent className="space-y-6 p-6 sm:p-8">
+                <div className="flex flex-wrap items-end justify-between gap-4 rounded-md border border-border bg-surface p-6">
+                  <div>
+                    <p className="text-xs uppercase tracking-wide text-muted-foreground">
+                      {t.projectDetails.projectOrder?.totalAmount || "Total Amount"}
+                    </p>
+                    <p className="mt-2 text-3xl font-bold tracking-tight tabular-nums text-primary">
+                      {projectOrder.total.toFixed(2)}
+                    </p>
+                  </div>
+                  <Badge variant="electric">{projectOrder.currency}</Badge>
+                </div>
+
+                {projectOrder.items && projectOrder.items.length > 0 && (
+                  <div className="space-y-4">
+                    <h4 className="font-semibold">
+                      {t.projectDetails.projectOrder?.orderItems || "Order Items"}
+                    </h4>
+                    <div className="overflow-x-auto rounded-md border border-border">
+                      <table className="w-full text-sm">
+                        <thead className="bg-surface text-xs uppercase tracking-wide text-muted-foreground">
+                          <tr>
+                            <th className="px-6 py-3 text-start font-medium">
+                              {t.projectDetails.projectOrder?.item || "Item"}
+                            </th>
+                            <th className="px-4 py-3 text-end font-medium">
+                              {t.projectDetails.projectOrder?.quantity || "Quantity"}
+                            </th>
+                            <th className="px-4 py-3 text-end font-medium">
+                              {t.projectDetails.projectOrder?.unitPrice || "Unit Price"}
+                            </th>
+                            <th className="px-6 py-3 text-end font-medium">
+                              {t.projectDetails.projectOrder?.total || "Total"}
+                            </th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-border">
+                          {projectOrder.items.map((item) => (
+                            <tr
+                              key={item.id}
+                              className="transition-colors hover:bg-surface/60"
+                            >
+                              <td className="px-6 py-4 font-medium text-foreground">
+                                {item.item?.name ||
+                                  t.projectDetails.projectOrder?.item ||
+                                  "Item"}
+                              </td>
+                              <td className="px-4 py-4 text-end tabular-nums text-muted-foreground">
+                                {item.quantity}
+                              </td>
+                              <td className="px-4 py-4 text-end tabular-nums text-muted-foreground">
+                                {item.unitPrice.toFixed(2)} {projectOrder.currency}
+                              </td>
+                              <td className="px-6 py-4 text-end font-semibold tabular-nums text-foreground">
+                                {item.totalPrice.toFixed(2)} {projectOrder.currency}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
                 )}
               </CardContent>
             </Card>
           </section>
-        )}
-
-        {/* Order Summary */}
-        <section className="space-y-5">
-          <div className="flex items-center gap-3">
-            <div className="flex size-10 items-center justify-center rounded-lg bg-accent">
-              <Package className="size-5 text-primary" />
-            </div>
-            <h2 className="text-xl font-semibold tracking-tight">
-              {t.projectDetails.projectOrder?.title || "Order Summary"}
-            </h2>
-          </div>
-          <Card>
-            <CardContent className="space-y-6 p-6 sm:p-8">
-              <div className="flex flex-wrap items-end justify-between gap-4 rounded-md border border-border bg-surface p-6">
-                <div>
-                  <p className="text-xs uppercase tracking-wide text-muted-foreground">
-                    {t.projectDetails.projectOrder?.totalAmount || "Total Amount"}
-                  </p>
-                  <p className="mt-2 text-3xl font-bold tracking-tight tabular-nums text-primary">
-                    {order.total.toFixed(2)}
-                  </p>
-                </div>
-                <Badge variant="electric">{order.currency}</Badge>
-              </div>
-
-              {order.items && order.items.length > 0 && (
-                <div className="space-y-4">
-                  <h4 className="font-semibold">
-                    {t.projectDetails.projectOrder?.orderItems || "Order Items"}
-                  </h4>
-                  <div className="overflow-x-auto rounded-md border border-border">
-                    <table className="w-full text-sm">
-                      <thead className="bg-surface text-xs uppercase tracking-wide text-muted-foreground">
-                        <tr>
-                          <th className="px-6 py-3 text-start font-medium">
-                            {t.projectDetails.projectOrder?.item || "Item"}
-                          </th>
-                          <th className="px-4 py-3 text-end font-medium">
-                            {t.projectDetails.projectOrder?.quantity || "Quantity"}
-                          </th>
-                          <th className="px-4 py-3 text-end font-medium">
-                            {t.projectDetails.projectOrder?.unitPrice || "Unit Price"}
-                          </th>
-                          <th className="px-6 py-3 text-end font-medium">
-                            {t.projectDetails.projectOrder?.total || "Total"}
-                          </th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-border">
-                        {order.items.map((item) => (
-                          <tr
-                            key={item.id}
-                            className="transition-colors hover:bg-surface/60"
-                          >
-                            <td className="px-6 py-4 font-medium text-foreground">
-                              {item.item?.name ||
-                                t.projectDetails.projectOrder?.item ||
-                                "Item"}
-                            </td>
-                            <td className="px-4 py-4 text-end tabular-nums text-muted-foreground">
-                              {item.quantity}
-                            </td>
-                            <td className="px-4 py-4 text-end tabular-nums text-muted-foreground">
-                              {item.unitPrice.toFixed(2)} {order.currency}
-                            </td>
-                            <td className="px-6 py-4 text-end font-semibold tabular-nums text-foreground">
-                              {item.totalPrice.toFixed(2)} {order.currency}
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-              )}
-            </CardContent>
-          </Card>
-        </section>
+        ))}
 
         {/* Project Specification */}
         {spec && (

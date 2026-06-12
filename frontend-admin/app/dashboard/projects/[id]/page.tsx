@@ -336,8 +336,8 @@ export default function AdminProjectDetailsPage() {
       </div>
 
       {/* Order Info */}
-      {project.order && (
-        <Card className="border-green-200 dark:border-green-800">
+      {(project.orders ?? (project.order ? [project.order] : [])).filter(Boolean).map((order: any) => (
+        <Card key={order.id} className="border-green-200 dark:border-green-800">
           <CardHeader className="bg-gradient-to-r from-green-50 to-emerald-50 dark:from-green-950 dark:to-emerald-900">
             <div className="flex items-center justify-between">
               <CardTitle className="flex items-center gap-2 text-green-900 dark:text-green-100">
@@ -346,9 +346,14 @@ export default function AdminProjectDetailsPage() {
                 </div>
                 معلومات الطلب
               </CardTitle>
-              <Badge variant="outline" className="bg-white dark:bg-gray-900">
-                {project.order.orderNumber}
-              </Badge>
+              <div className="flex items-center gap-2">
+                {order.trader?.companyName && (
+                  <Badge variant="secondary">{order.trader.companyName}</Badge>
+                )}
+                <Badge variant="outline" className="bg-white dark:bg-gray-900">
+                  {order.orderNumber}
+                </Badge>
+              </div>
             </div>
           </CardHeader>
           <CardContent className="pt-6">
@@ -359,7 +364,7 @@ export default function AdminProjectDetailsPage() {
                   <p className="text-xs text-green-700 dark:text-green-300 font-medium">الإجمالي</p>
                 </div>
                 <p className="text-2xl font-bold text-green-900 dark:text-green-100">
-                  {project.order.total.toLocaleString()} <span className="text-sm">{project.order.currency}</span>
+                  {order.total.toLocaleString()} <span className="text-sm">{order.currency}</span>
                 </p>
               </div>
               <div className="p-4 bg-muted/50 rounded-lg border">
@@ -367,19 +372,19 @@ export default function AdminProjectDetailsPage() {
                   <Package className="h-4 w-4 text-muted-foreground" />
                   <p className="text-xs text-muted-foreground font-medium">حالة الطلب</p>
                 </div>
-                <Badge variant="outline" className="text-sm">{project.order.status}</Badge>
+                <Badge variant="outline" className="text-sm">{order.status}</Badge>
               </div>
               <div className="p-4 bg-muted/50 rounded-lg border">
                 <div className="flex items-center gap-2 mb-2">
                   <FileText className="h-4 w-4 text-muted-foreground" />
                   <p className="text-xs text-muted-foreground font-medium">عدد المنتجات</p>
                 </div>
-                <p className="text-2xl font-bold">{project.order.items.length}</p>
+                <p className="text-2xl font-bold">{order.items.length}</p>
               </div>
             </div>
 
             {/* Commission Info */}
-            {project.order.commissionAmount && (
+            {order.commissionAmount && (
               <div className="mb-6 p-4 bg-gradient-to-r from-amber-50 to-yellow-50 dark:from-amber-950 dark:to-yellow-950 rounded-lg border border-amber-200 dark:border-amber-800">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-3">
@@ -389,15 +394,15 @@ export default function AdminProjectDetailsPage() {
                     <div>
                       <p className="text-sm font-medium text-amber-900 dark:text-amber-100">عمولة المنصة</p>
                       <p className="text-xs text-amber-700 dark:text-amber-300">
-                        نسبة العمولة: {project.order.commissionRate.toFixed(2)}%
+                        نسبة العمولة: {order.commissionRate.toFixed(2)}%
                       </p>
                     </div>
                   </div>
                   <div className="text-right">
                     <p className="text-2xl font-bold text-amber-900 dark:text-amber-100">
-                      {project.order.commissionAmount.toLocaleString()} EGP
+                      {order.commissionAmount.toLocaleString()} EGP
                     </p>
-                    {project.order.commissionAccrued && (
+                    {order.commissionAccrued && (
                       <Badge variant="outline" className="mt-1 bg-green-50 text-green-700 border-green-300">
                         <CheckCircle2 className="h-3 w-3 mr-1" />
                         مستحقة
@@ -409,20 +414,20 @@ export default function AdminProjectDetailsPage() {
             )}
 
             {/* Delivery Status */}
-            {(project.order.shippedAt || project.order.deliveredAt || project.order.deliveryFailedAt) && (
+            {(order.shippedAt || order.deliveredAt || order.deliveryFailedAt) && (
               <div className="mb-6 space-y-2">
                 <h4 className="font-semibold flex items-center gap-2 mb-3">
                   <Truck className="h-4 w-4" />
                   حالة التوصيل
                 </h4>
                 <div className="space-y-2">
-                  {project.order.shippedAt && (
+                  {order.shippedAt && (
                     <div className="flex items-center gap-3 p-3 bg-blue-50 dark:bg-blue-950 rounded-lg">
                       <CheckCircle2 className="h-5 w-5 text-blue-600" />
                       <div>
                         <p className="text-sm font-medium">تم الشحن</p>
                         <p className="text-xs text-muted-foreground">
-                          {new Date(project.order.shippedAt).toLocaleDateString("ar-EG", {
+                          {new Date(order.shippedAt).toLocaleDateString("ar-EG", {
                             year: "numeric",
                             month: "long",
                             day: "numeric",
@@ -433,13 +438,13 @@ export default function AdminProjectDetailsPage() {
                       </div>
                     </div>
                   )}
-                  {project.order.deliveredAt && (
+                  {order.deliveredAt && (
                     <div className="flex items-center gap-3 p-3 bg-green-50 dark:bg-green-950 rounded-lg">
                       <CheckCircle2 className="h-5 w-5 text-green-600" />
                       <div>
                         <p className="text-sm font-medium">تم التوصيل</p>
                         <p className="text-xs text-muted-foreground">
-                          {new Date(project.order.deliveredAt).toLocaleDateString("ar-EG", {
+                          {new Date(order.deliveredAt).toLocaleDateString("ar-EG", {
                             year: "numeric",
                             month: "long",
                             day: "numeric",
@@ -450,21 +455,21 @@ export default function AdminProjectDetailsPage() {
                       </div>
                     </div>
                   )}
-                  {project.order.deliveryFailedAt && (
+                  {order.deliveryFailedAt && (
                     <div className="flex items-center gap-3 p-3 bg-red-50 dark:bg-red-950 rounded-lg">
                       <AlertCircle className="h-5 w-5 text-red-600" />
                       <div className="flex-1">
                         <p className="text-sm font-medium">فشل التوصيل</p>
                         <p className="text-xs text-muted-foreground">
-                          {new Date(project.order.deliveryFailedAt).toLocaleDateString("ar-EG", {
+                          {new Date(order.deliveryFailedAt).toLocaleDateString("ar-EG", {
                             year: "numeric",
                             month: "long",
                             day: "numeric",
                           })}
                         </p>
-                        {project.order.deliveryFailureReason && (
+                        {order.deliveryFailureReason && (
                           <p className="text-xs text-red-700 dark:text-red-300 mt-1">
-                            السبب: {project.order.deliveryFailureReason}
+                            السبب: {order.deliveryFailureReason}
                           </p>
                         )}
                       </div>
@@ -478,10 +483,10 @@ export default function AdminProjectDetailsPage() {
             <div>
               <h4 className="font-semibold mb-3 flex items-center gap-2">
                 <Package className="h-4 w-4" />
-                المنتجات ({project.order.items.length})
+                المنتجات ({order.items.length})
               </h4>
               <div className="space-y-2">
-                {project.order.items.map((item: any) => (
+                {order.items.map((item: any) => (
                   <div
                     key={item.id}
                     className="flex items-center justify-between p-4 bg-muted/50 rounded-lg border hover:border-primary/50 transition-colors"
@@ -500,7 +505,7 @@ export default function AdminProjectDetailsPage() {
                     </div>
                     <div className="text-right">
                       <p className="font-bold text-lg">
-                        {item.totalPrice.toLocaleString()} {project.order.currency}
+                        {item.totalPrice.toLocaleString()} {order.currency}
                       </p>
                       <p className="text-sm text-muted-foreground">
                         {item.unitPrice.toLocaleString()} / وحدة
@@ -512,7 +517,7 @@ export default function AdminProjectDetailsPage() {
             </div>
           </CardContent>
         </Card>
-      )}
+      ))}
 
       {/* Offers */}
       {project.offers && project.offers.length > 0 && (
@@ -538,7 +543,8 @@ export default function AdminProjectDetailsPage() {
                     <div className="flex-1">
                       <div className="flex items-center gap-2 mb-2">
                         <p className="font-semibold text-lg">
-                          {offer.supplier.companyName}
+                          {offer.supplier?.companyName ||
+                            `عرض مركّب (${offer.supplierCount ?? '-'} موردين)`}
                         </p>
                         {offer.rank === 1 && (
                           <Badge className="bg-green-500">

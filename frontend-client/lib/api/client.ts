@@ -3,6 +3,7 @@ import type {
   ApiError,
   Project,
   SupplierOffer,
+  GenerateOffersResult,
   CreateProjectPayload,
   LoyaltyProfile,
 } from "@/lib/types";
@@ -267,7 +268,7 @@ class ApiClient {
     await this.client.delete(`/projects/${id}`);
   }
 
-  async generateProjectOffers(id: string): Promise<SupplierOffer[]> {
+  async generateProjectOffers(id: string): Promise<GenerateOffersResult> {
     const response = await this.client.post(
       `/projects/${id}/generate-offers`,
       {}
@@ -336,8 +337,9 @@ class ApiClient {
     return response.data;
   }
 
-  async getProjectOrder(projectId: string) {
-    const response = await this.client.get(`/projects/${projectId}/order`);
+  /** One order per supplier — composite awards return several. */
+  async getProjectOrders(projectId: string) {
+    const response = await this.client.get(`/projects/${projectId}/orders`);
     return response.data;
   }
 
