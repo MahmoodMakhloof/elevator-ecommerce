@@ -172,6 +172,12 @@ model User {
   phone     String?
   role      UserRole @default(CUSTOMER)
   isActive  Boolean  @default(true)
+
+  // Fake-order protection: counts customer-caused delivery failures; ordering
+  // is blocked once the counter reaches the policy threshold (admin can reset).
+  failedDeliveries  Int       @default(0)
+  orderingBlockedAt DateTime?
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
