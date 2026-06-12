@@ -685,6 +685,45 @@ export const translations = {
       compactMediation: 'وساطة في النزاعات',
     },
 
+    // Loyalty program (Montra Rewards)
+    loyalty: {
+      navLink: 'المكافآت',
+      pageTitle: 'مكافآت مونترا',
+      heroBadge: 'برنامج ولاء العملاء',
+      heroTitle: 'كل ما تشتري أكتر… توفّر أكتر',
+      heroDescription: 'مكافآت مونترا بترقّيك تلقائياً حسب مشترياتك المُسلّمة عبر المنصّة — من غير تسجيل ولا كوبونات. كل درجة أعلى يعني خصم تلقائي أكبر على كل طلب.',
+      tiersTitle: 'درجات البرنامج',
+      tiersDescription: 'درجتك بتتحدد من قيمة مشترياتك المُسلّمة خلال فترة الحساب — والترقية بتحصل تلقائياً.',
+      tierBronze: 'برونزي',
+      tierSilver: 'فضي',
+      tierGold: 'ذهبي',
+      yourTier: 'درجتك الحالية',
+      yourTierBadge: 'درجتك',
+      currentDiscount: 'خصمك الحالي',
+      automaticDiscount: 'خصم تلقائي',
+      deliveredWindow: 'مشترياتك المُسلّمة في آخر {days} يوم: {amount}',
+      progressMotivator: 'اشتري بـ {amount} كمان واترقَّ لـ{tier} وخصم {discount}٪ تلقائي على كل طلباتك',
+      unlockMotivator: 'اشتري بـ {amount} كمان وافتح خصم {discount}٪',
+      goldTopTier: 'أنت في أعلى درجة — خصم 2٪ تلقائي على كل طلب',
+      monthlyCapUsage: 'استخدمت {used} من سقف الخصم الشهري ({cap}) — متبقي {remaining}',
+      bronzeThreshold: 'درجة البداية لكل عملاء مونترا',
+      tierThreshold: 'مشتريات مُسلّمة {amount}+ خلال {days} يوم',
+      bronzePerk1: 'تتبُّع كامل لطلباتك',
+      bronzePerk2: 'حماية ضمان مونترا',
+      silverPerk1: 'خصم 1٪ تلقائي على كل طلب',
+      silverPerk2: 'أولوية تجهيز',
+      goldPerk1: 'خصم 2٪ تلقائي على كل طلب',
+      goldPerk2: 'أولوية تجهيز وشحن',
+      goldPerk3: 'مهلة إرجاع ممتدة',
+      autoApplyNote: 'الخصم بيتحسب تلقائياً عند إتمام الطلب وبيظهر في ملخص السلة — من غير كوبونات.',
+      estimatedDiscount: 'خصم عميل {tier} (~{percent}٪)',
+      finalizedAtOrderNote: 'الخصم النهائي بيتأكد عند إنشاء الطلب وبيُموَّل من هامش المنصّة.',
+      loyaltyDiscountLabel: 'خصم الولاء',
+      completeMotivator: 'الطلب ده قرّبك للدرجة الجاية 🎉',
+      seeRewards: 'اعرف أكتر عن مكافآت مونترا',
+      guaranteeFooter: 'وكل مشترياتك محمية بـ',
+    },
+
     // How It Works
     howItWorks: {
       title: 'ثلاث طرق للحصول على قطع الغيار',
@@ -766,7 +805,7 @@ export const translations = {
       
       faq3: {
         question: 'كم يستغرق الحصول على عروض الأسعار؟',
-        answer: 'في المشاريع المخصصة، تستلم عروض الأسعار خلال 24-48 ساعة. في مصمم الكابينة، تحصل على عرض سعر فوري.',
+        answer: 'في المشاريع، تبدأ عروض الموردين في الوصول عادةً خلال يوم أو يومين وتقدر تقارنها أول بأول. أما في مصمم الكابينة فالتقدير فوري.',
       },
       
       faq4: {
@@ -783,7 +822,17 @@ export const translations = {
         question: 'ما هي طرق الدفع المتاحة؟',
         answer: 'ندعم الدفع عند الاستلام، التحويل البنكي، المحفظة الإلكترونية (فودافون كاش، إلخ)، وبطاقات الائتمان/الخصم.',
       },
-      
+
+      faq7: {
+        question: 'هل أحتاج لدفع مقدّم؟',
+        answer: 'الطلبات الصغيرة بدون مقدّم. المشاريع الكبيرة وطلبات الكبائن المخصصة قد تحتاج دفعة مقدّمة لحجز التوريد وبدء التنفيذ، والباقي يُدفع عند التوصيل.',
+      },
+
+      faq8: {
+        question: 'وماذا لو وصلتني قطعة بها مشكلة؟',
+        answer: 'تقدر تطلب الإرجاع أو الاستبدال من صفحة طلباتك خلال فترة الإرجاع، ونتابع الأمر مع المورد نيابةً عنك.',
+      },
+
       readyTitle: 'هل أنت مستعد للبدء؟',
       readyDescription: 'اختر الطريقة المناسبة لك وابدأ الآن',
       startShopping: 'ابدأ التسوق',
@@ -1480,6 +1529,45 @@ export const translations = {
       compactMediation: 'Dispute mediation',
     },
 
+    // Loyalty program (Montra Rewards)
+    loyalty: {
+      navLink: 'Rewards',
+      pageTitle: 'Montra Rewards',
+      heroBadge: 'Customer loyalty program',
+      heroTitle: 'The more you buy… the more you save',
+      heroDescription: 'Montra Rewards upgrades you automatically based on your delivered purchases through the platform — no sign-up, no coupons. Every higher tier means a bigger automatic discount on every order.',
+      tiersTitle: 'Program tiers',
+      tiersDescription: 'Your tier is based on the value of your delivered purchases within the qualification window — upgrades happen automatically.',
+      tierBronze: 'Bronze',
+      tierSilver: 'Silver',
+      tierGold: 'Gold',
+      yourTier: 'Your current tier',
+      yourTierBadge: 'Your tier',
+      currentDiscount: 'Your current discount',
+      automaticDiscount: 'Automatic discount',
+      deliveredWindow: 'Your delivered purchases in the last {days} days: {amount}',
+      progressMotivator: 'Buy {amount} more to reach {tier} and get an automatic {discount}% off all your orders',
+      unlockMotivator: 'Buy {amount} more to unlock {discount}% off',
+      goldTopTier: "You're at the top tier — automatic 2% off every order",
+      monthlyCapUsage: "You've used {used} of your monthly discount cap ({cap}) — {remaining} remaining",
+      bronzeThreshold: 'Starting tier for all Montra customers',
+      tierThreshold: '{amount}+ delivered purchases within {days} days',
+      bronzePerk1: 'Full order tracking',
+      bronzePerk2: 'Montra Guarantee protection',
+      silverPerk1: 'Automatic 1% off every order',
+      silverPerk2: 'Priority preparation',
+      goldPerk1: 'Automatic 2% off every order',
+      goldPerk2: 'Priority preparation & shipping',
+      goldPerk3: 'Extended return window',
+      autoApplyNote: 'The discount is calculated automatically at checkout and appears in your cart summary — no coupons needed.',
+      estimatedDiscount: '{tier} customer discount (~{percent}%)',
+      finalizedAtOrderNote: 'The final discount is confirmed when the order is created and is funded from the platform margin.',
+      loyaltyDiscountLabel: 'Loyalty discount',
+      completeMotivator: 'This order brought you closer to the next tier 🎉',
+      seeRewards: 'Learn more about Montra Rewards',
+      guaranteeFooter: 'And every purchase is protected by the',
+    },
+
     // How It Works
     howItWorks: {
       title: 'Three Ways to Get Spare Parts',
@@ -1561,7 +1649,7 @@ export const translations = {
       
       faq3: {
         question: 'How long does it take to receive quotes?',
-        answer: 'In custom projects, you receive quotes within 24-48 hours. In cabin designer, you get an instant price quote.',
+        answer: 'For projects, supplier offers usually start arriving within a day or two and you can compare them as they come in. In the cabin designer, the estimate is instant.',
       },
       
       faq4: {
@@ -1578,7 +1666,17 @@ export const translations = {
         question: 'What payment methods are available?',
         answer: 'We support cash on delivery, bank transfer, mobile wallet (Vodafone Cash, etc.), and credit/debit cards.',
       },
-      
+
+      faq7: {
+        question: 'Do I need to pay a deposit?',
+        answer: 'Small orders need no deposit. Large projects and custom cabin orders may require a deposit to reserve stock and start the work, with the balance due on delivery.',
+      },
+
+      faq8: {
+        question: 'What if a part arrives with a problem?',
+        answer: 'You can request a return or exchange from your orders page within the return window, and we follow it up with the supplier on your behalf.',
+      },
+
       readyTitle: 'Ready to Get Started?',
       readyDescription: 'Choose the right method for you and start now',
       startShopping: 'Start Shopping',

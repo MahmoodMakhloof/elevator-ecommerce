@@ -20,7 +20,12 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { GuidancePanel } from "@/components/ui/guidance-panel";
 import { useI18n } from "@/lib/i18n";
-import { formatCurrency } from "@/lib/utils";
+import { formatCurrency, tFmt } from "@/lib/utils";
+import {
+  LoyaltyCard,
+  useLoyalty,
+  useLoyaltyTierName,
+} from "@/components/loyalty/LoyaltyCard";
 import { toast } from "react-hot-toast";
 import {
   Truck,
@@ -58,6 +63,9 @@ export default function CheckoutPage() {
   const [sections, setSections] = useState<
     Array<{ id: string; name: string; nameAr?: string }>
   >([]);
+  // Loyalty profile (fetched once; null for guests / disabled program)
+  const { profile: loyalty } = useLoyalty();
+  const tierName = useLoyaltyTierName();
 
   // Update form data when user is loaded
   useEffect(() => {
@@ -137,6 +145,19 @@ export default function CheckoutPage() {
   }, [mounted, items.length, user, token, router, fetchUser, orderSubmitted]);
 
   const subtotal = getTotal();
+
+  // Estimated loyalty discount (confirmed server-side at order creation)
+  const loyaltyPercent =
+    loyalty?.enabled && loyalty.discountPercent > 0
+      ? loyalty.discountPercent
+      : 0;
+  const estimatedLoyaltyDiscount =
+    loyaltyPercent > 0 && loyalty
+      ? Math.min(
+          (subtotal * loyaltyPercent) / 100,
+          loyalty.monthlyCapRemaining ?? Number.POSITIVE_INFINITY
+        )
+      : 0;
 
   // Loading skeleton while hydrating / checking auth / empty cart
   if (!mounted || !token || (token && !user) || items.length === 0) {
@@ -562,6 +583,22 @@ export default function CheckoutPage() {
                       {formatCurrency(subtotal)}
                     </dd>
                   </div>
+                  {estimatedLoyaltyDiscount > 0 && loyalty && (
+                    <div className="flex items-center justify-between">
+                      <dt
+                        className="text-success"
+                        title={t.loyalty.finalizedAtOrderNote}
+                      >
+                        {tFmt(t.loyalty.estimatedDiscount, {
+                          tier: tierName(loyalty.tier),
+                          percent: loyalty.discountPercent,
+                        })}
+                      </dt>
+                      <dd className="font-semibold tabular-nums text-success">
+                        −{formatCurrency(estimatedLoyaltyDiscount)}
+                      </dd>
+                    </div>
+                  )}
                   <div className="flex items-center justify-between">
                     <dt className="text-muted-foreground">{t.cart.shipping}</dt>
                     <dd className="text-muted-foreground">
@@ -579,9 +616,19 @@ export default function CheckoutPage() {
                 <div className="mt-4 flex items-baseline justify-between border-t border-border pt-4">
                   <span className="text-sm font-semibold">{t.cart.total}</span>
                   <span className="text-2xl font-bold tabular-nums text-foreground">
-                    {formatCurrency(subtotal)}
+                    {formatCurrency(
+                      Math.max(0, subtotal - estimatedLoyaltyDiscount)
+                    )}
                   </span>
                 </div>
+
+                {/* Loyalty discount note */}
+                {estimatedLoyaltyDiscount > 0 && (
+                  <p className="mt-3 flex items-start gap-2 text-xs leading-relaxed text-muted-foreground">
+                    <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                    {t.loyalty.finalizedAtOrderNote}
+                  </p>
+                )}
 
                 {/* Notes */}
                 <div className="mt-4 flex items-start gap-2 rounded-lg bg-info-soft px-3 py-2.5 text-xs text-info">
@@ -642,6 +689,15 @@ export default function CheckoutPage() {
                 </ul>
               </CardContent>
             </Card>
+
+            {/* Loyalty upsell — BRONZE customers: "buy more, unlock 1%" */}
+            {loyalty?.enabled && loyalty.tier === "BRONZE" && (
+              <LoyaltyCard
+                variant="strip"
+                profile={loyalty}
+                className="mt-4"
+              />
+            )}
           </div>
         </div>
       </form>

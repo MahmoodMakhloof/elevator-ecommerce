@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useI18n } from "@/lib/i18n";
+import { useLoyalty } from "@/components/loyalty/LoyaltyCard";
 import {
   CheckCircle2,
   XCircle,
@@ -20,12 +21,14 @@ import {
   UserCheck,
   Truck,
   ClipboardList,
+  TrendingUp,
 } from "lucide-react";
 
 function CheckoutCompleteContent() {
   const params = useSearchParams();
   const router = useRouter();
   const { t, locale } = useI18n();
+  const { profile: loyalty } = useLoyalty();
   const [result, setResult] = useState<{
     success: boolean;
     paymentId?: string;
@@ -163,6 +166,14 @@ function CheckoutCompleteContent() {
                 </ol>
               </CardContent>
             </Card>
+
+            {/* Loyalty motivator — this order counts toward the next tier */}
+            {loyalty?.enabled && (
+              <div className="mt-6 flex items-center justify-center gap-2.5 rounded-lg bg-success-soft px-4 py-3 text-sm font-semibold text-success">
+                <TrendingUp className="h-4 w-4 shrink-0 rtl:-scale-x-100" />
+                {t.loyalty.completeMotivator}
+              </div>
+            )}
 
             <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:justify-center">
               <Button

@@ -154,6 +154,31 @@ export interface SubOrder {
   };
 }
 
+// Loyalty (Montra Rewards) types
+export type LoyaltyTier = "BRONZE" | "SILVER" | "GOLD";
+
+export interface LoyaltyTierConfig {
+  tier: LoyaltyTier;
+  threshold: number;
+  discountPercent: number;
+}
+
+export interface LoyaltyProfile {
+  enabled: boolean;
+  tier: LoyaltyTier;
+  discountPercent: number;
+  deliveredValueInWindow: number;
+  windowDays: number;
+  nextTier: LoyaltyTier | null;
+  nextTierThreshold: number | null;
+  amountToNextTier: number | null;
+  progressToNextTier: number | null;
+  monthlyCap: number;
+  monthlyDiscountUsed: number;
+  monthlyCapRemaining: number;
+  tiers: LoyaltyTierConfig[];
+}
+
 export interface Order {
   id: string;
   orderNumber?: string;
@@ -164,6 +189,8 @@ export interface Order {
   paymentStatus?: string;
   shippingCost: number;
   total: number;
+  loyaltyTier?: LoyaltyTier | null;
+  loyaltyDiscount?: number;
   shippingAddress: Address | string;
   billingAddress?: Address | string;
   notes?: string;

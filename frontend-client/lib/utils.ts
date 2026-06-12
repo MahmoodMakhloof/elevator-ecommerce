@@ -13,6 +13,16 @@ export function formatCurrency(amount: number, currency = "EGP") {
   }).format(amount);
 }
 
+/** Replace {placeholders} in a translation template: tFmt("Hi {name}", { name: "Ali" }) */
+export function tFmt(
+  template: string,
+  vars: Record<string, string | number>
+) {
+  return template.replace(/\{(\w+)\}/g, (_, key: string) =>
+    vars[key] !== undefined ? String(vars[key]) : `{${key}}`
+  );
+}
+
 /** Fallback for untranslated enum values: "CASH_ON_DELIVERY" -> "Cash on delivery" */
 export function humanizeEnum(value?: string) {
   if (!value) return "";

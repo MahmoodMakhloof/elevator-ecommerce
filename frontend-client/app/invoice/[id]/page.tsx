@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { Card, CardContent } from "@/components/ui/card";
@@ -26,8 +26,11 @@ export default function PublicInvoicePage() {
   const isAr = locale === "ar";
   const invoiceId = params.id as string;
   const [invoiceHTML, setInvoiceHTML] = useState<string>("");
+  const [invoiceNumber, setInvoiceNumber] = useState<string>("");
   const [loading, setLoading] = useState(true);
+  const [downloading, setDownloading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const frameRef = useRef<HTMLIFrameElement>(null);
 
   const fetchInvoice = async () => {
     try {
@@ -35,6 +38,7 @@ export default function PublicInvoicePage() {
       setLoading(true);
       const data = await apiClient.getPublicInvoice(invoiceId);
       setInvoiceHTML(data.html || "");
+      setInvoiceNumber(data.invoice?.invoiceNumber || "");
     } catch (err: any) {
       console.error("Error fetching invoice:", err);
       setError(
@@ -57,25 +61,32 @@ export default function PublicInvoicePage() {
   }, [invoiceId]);
 
   const handlePrint = () => {
-    const printWindow = window.open("", "_blank");
-    if (printWindow) {
-      printWindow.document.write(invoiceHTML);
-      printWindow.document.close();
-      printWindow.print();
+    // Print the isolated invoice document inside the iframe.
+    const frame = frameRef.current;
+    if (frame?.contentWindow) {
+      frame.contentWindow.focus();
+      frame.contentWindow.print();
     }
   };
 
-  const handleDownload = () => {
-    const blob = new Blob([invoiceHTML], { type: "text/html" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `invoice-${invoiceId}.html`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
-    toast.success(isAr ? "تم تحميل الفاتورة" : "Invoice downloaded");
+  const handleDownload = async () => {
+    try {
+      setDownloading(true);
+      const blob = await apiClient.downloadInvoicePdf(invoiceId);
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `${invoiceNumber || `invoice-${invoiceId}`}.pdf`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      toast.success(isAr ? "تم تحميل الفاتورة" : "Invoice downloaded");
+    } catch {
+      toast.error(isAr ? "تعذّر تحميل الـ PDF" : "Couldn't download the PDF");
+    } finally {
+      setDownloading(false);
+    }
   };
 
   // Loading skeleton
@@ -151,9 +162,19 @@ export default function PublicInvoicePage() {
               <Printer className="size-4" />
               {t.common.print}
             </Button>
-            <Button onClick={handleDownload} variant="electric">
+            <Button
+              onClick={handleDownload}
+              variant="electric"
+              disabled={downloading}
+            >
               <Download className="size-4" />
-              {isAr ? "تحميل" : "Download"}
+              {downloading
+                ? isAr
+                  ? "جاري التحميل…"
+                  : "Downloading…"
+                : isAr
+                ? "تحميل PDF"
+                : "Download PDF"}
             </Button>
           </div>
         </div>
@@ -201,11 +222,14 @@ export default function PublicInvoicePage() {
             </div>
           </div>
 
-          {/* Server-rendered invoice body (untouched markup) */}
+          {/* Server-rendered invoice document, isolated in an iframe so its
+              own styles (@page, body, web font) don't leak into the app. */}
           <CardContent className="p-0">
-            <div
-              dangerouslySetInnerHTML={{ __html: invoiceHTML }}
-              className="invoice-container"
+            <iframe
+              ref={frameRef}
+              srcDoc={invoiceHTML}
+              title={isAr ? "الفاتورة" : "Invoice"}
+              className="h-[1180px] w-full border-0 bg-white"
             />
           </CardContent>
         </Card>

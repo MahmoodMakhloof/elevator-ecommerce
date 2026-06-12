@@ -156,7 +156,8 @@ export default function OrderDetailsPage() {
     return sum + (subOrder.shippingCost || 0);
   }, 0);
 
-  const grandTotal = itemsSubtotal + shippingTotal;
+  const loyaltyDiscount = order.loyaltyDiscount ?? 0;
+  const grandTotal = Math.max(0, itemsSubtotal + shippingTotal - loyaltyDiscount);
   const hasUnassigned = subOrders.some((so) => !so.traderId);
 
   const getSubOrderStatusLabel = (status: string) => {
@@ -668,6 +669,14 @@ export default function OrderDetailsPage() {
                       )}
                     </span>
                   </div>
+                  {loyaltyDiscount > 0 && (
+                    <div className="flex justify-between text-success">
+                      <span>{t.loyalty.loyaltyDiscountLabel}</span>
+                      <span className="font-semibold tabular-nums">
+                        −{formatCurrency(loyaltyDiscount)}
+                      </span>
+                    </div>
+                  )}
                   {hasUnassigned && (
                     <p className="rounded-md bg-warning-soft px-3 py-2 text-xs text-warning">
                       {locale === "ar"

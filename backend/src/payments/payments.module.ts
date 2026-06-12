@@ -5,9 +5,10 @@ import { InvoiceService } from "./invoice.service";
 import { FinancialService } from "./financial.service";
 import { ConfigModule } from "@nestjs/config";
 import { RolesGuard } from "../common/guards/roles.guard";
+import { SettingsModule } from "../settings/settings.module";
 
 @Module({
-  imports: [PrismaModule, ConfigModule],
+  imports: [PrismaModule, ConfigModule, SettingsModule],
   providers: [
     InvoiceService,
     FinancialService,

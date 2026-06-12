@@ -11,6 +11,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Checkbox } from "@/components/ui/checkbox";
 import { apiClient } from "@/lib/api/client";
 import { isAxiosError } from "axios";
 import { toast } from "react-hot-toast";
@@ -21,6 +22,7 @@ import {
   TrendingUp,
   Timer,
   ShieldCheck,
+  Award,
 } from "lucide-react";
 
 interface CommissionBand {
@@ -45,6 +47,14 @@ interface PricingSettings {
   returnWindowDays?: number;
   listingStaleDays?: number;
   reliabilityMinScore?: number;
+  loyaltyEnabled?: boolean;
+  loyaltyWindowDays?: number;
+  loyaltySilverThreshold?: number;
+  loyaltyGoldThreshold?: number;
+  loyaltySilverDiscountPercent?: number;
+  loyaltyGoldDiscountPercent?: number;
+  loyaltyMarginGuardPercent?: number;
+  loyaltyMonthlyCap?: number;
   currency: string;
   examples: Array<{
     supplierPrice: number;
@@ -135,6 +145,17 @@ export default function PricingSettingsPage() {
   const [bandRows, setBandRows] = useState<BandRow[]>([]);
   const [savingBands, setSavingBands] = useState(false);
 
+  // Loyalty program settings
+  const [loyaltyEnabled, setLoyaltyEnabled] = useState(false);
+  const [loyaltyWindowDays, setLoyaltyWindowDays] = useState("");
+  const [loyaltySilverThreshold, setLoyaltySilverThreshold] = useState("");
+  const [loyaltyGoldThreshold, setLoyaltyGoldThreshold] = useState("");
+  const [loyaltySilverDiscount, setLoyaltySilverDiscount] = useState("");
+  const [loyaltyGoldDiscount, setLoyaltyGoldDiscount] = useState("");
+  const [loyaltyMarginGuard, setLoyaltyMarginGuard] = useState("");
+  const [loyaltyMonthlyCap, setLoyaltyMonthlyCap] = useState("");
+  const [savingLoyalty, setSavingLoyalty] = useState(false);
+
   useEffect(() => {
     fetchSettings();
   }, []);
@@ -167,6 +188,25 @@ export default function PricingSettingsPage() {
       setReturnWindowDays((pricing.returnWindowDays ?? 14).toString());
       setListingStaleDays((pricing.listingStaleDays ?? 0).toString());
       setReliabilityMinScore((pricing.reliabilityMinScore ?? 0).toString());
+
+      setLoyaltyEnabled(pricing.loyaltyEnabled ?? false);
+      setLoyaltyWindowDays((pricing.loyaltyWindowDays ?? 90).toString());
+      setLoyaltySilverThreshold(
+        (pricing.loyaltySilverThreshold ?? 50000).toString()
+      );
+      setLoyaltyGoldThreshold(
+        (pricing.loyaltyGoldThreshold ?? 150000).toString()
+      );
+      setLoyaltySilverDiscount(
+        (pricing.loyaltySilverDiscountPercent ?? 1).toString()
+      );
+      setLoyaltyGoldDiscount(
+        (pricing.loyaltyGoldDiscountPercent ?? 2).toString()
+      );
+      setLoyaltyMarginGuard(
+        (pricing.loyaltyMarginGuardPercent ?? 50).toString()
+      );
+      setLoyaltyMonthlyCap((pricing.loyaltyMonthlyCap ?? 5000).toString());
 
       const bands: CommissionBand[] =
         pricing.commissionBands && pricing.commissionBands.length > 0
@@ -355,6 +395,92 @@ export default function PricingSettingsPage() {
       toast.error(message);
     } finally {
       setSavingPolicies(false);
+    }
+  };
+
+  const handleSaveLoyalty = async () => {
+    try {
+      setSavingLoyalty(true);
+
+      const windowValue = parseInt(loyaltyWindowDays, 10);
+      const silverThresholdValue = parseFloat(loyaltySilverThreshold);
+      const goldThresholdValue = parseFloat(loyaltyGoldThreshold);
+      const silverDiscountValue = parseFloat(loyaltySilverDiscount);
+      const goldDiscountValue = parseFloat(loyaltyGoldDiscount);
+      const marginGuardValue = parseFloat(loyaltyMarginGuard);
+      const monthlyCapValue = parseFloat(loyaltyMonthlyCap);
+
+      if (isNaN(windowValue) || windowValue < 7 || windowValue > 365) {
+        toast.error("Loyalty window must be between 7 and 365 days");
+        return;
+      }
+
+      if (isNaN(silverThresholdValue) || silverThresholdValue < 0) {
+        toast.error("Silver threshold must be 0 or greater");
+        return;
+      }
+
+      if (isNaN(goldThresholdValue) || goldThresholdValue < 0) {
+        toast.error("Gold threshold must be 0 or greater");
+        return;
+      }
+
+      if (goldThresholdValue <= silverThresholdValue) {
+        toast.error("Gold threshold must be greater than silver threshold");
+        return;
+      }
+
+      if (
+        isNaN(silverDiscountValue) ||
+        silverDiscountValue < 0 ||
+        silverDiscountValue > 20
+      ) {
+        toast.error("Silver discount must be between 0 and 20");
+        return;
+      }
+
+      if (
+        isNaN(goldDiscountValue) ||
+        goldDiscountValue < 0 ||
+        goldDiscountValue > 20
+      ) {
+        toast.error("Gold discount must be between 0 and 20");
+        return;
+      }
+
+      if (isNaN(marginGuardValue) || marginGuardValue < 0 || marginGuardValue > 100) {
+        toast.error("Margin guard must be between 0 and 100");
+        return;
+      }
+
+      if (isNaN(monthlyCapValue) || monthlyCapValue < 0) {
+        toast.error("Monthly cap must be 0 or greater");
+        return;
+      }
+
+      await apiClient.updateAdminPricingSettings({
+        loyaltyEnabled,
+        loyaltyWindowDays: windowValue,
+        loyaltySilverThreshold: silverThresholdValue,
+        loyaltyGoldThreshold: goldThresholdValue,
+        loyaltySilverDiscount: silverDiscountValue / 100, // Convert percentage to fraction
+        loyaltyGoldDiscount: goldDiscountValue / 100, // Convert percentage to fraction
+        loyaltyMarginGuard: marginGuardValue / 100, // Convert percentage to fraction
+        loyaltyMonthlyCap: monthlyCapValue,
+      });
+
+      toast.success("Loyalty program settings updated successfully");
+      await fetchSettings();
+    } catch (error: unknown) {
+      console.error("Error saving loyalty settings:", error);
+      let message = "Failed to save settings";
+      if (isAxiosError(error)) {
+        const data = (error.response?.data as ApiErrorPayload) || {};
+        message = data.message || message;
+      }
+      toast.error(message);
+    } finally {
+      setSavingLoyalty(false);
     }
   };
 
@@ -908,6 +1034,209 @@ export default function PricingSettingsPage() {
               <>
                 <Save className="h-4 w-4 mr-2" />
                 Save Policies
+              </>
+            )}
+          </Button>
+        </CardContent>
+      </Card>
+
+      {/* Loyalty Program */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Award className="h-5 w-5" />
+            Loyalty Program (Customer Rewards)
+          </CardTitle>
+          <CardDescription>
+            Tiered discounts for repeat customers based on delivered order
+            value over a rolling window
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+            <div className="space-y-2">
+              <Label htmlFor="loyaltyEnabled">Enabled</Label>
+              <div className="flex items-center gap-2 h-10">
+                <Checkbox
+                  id="loyaltyEnabled"
+                  checked={loyaltyEnabled}
+                  onCheckedChange={(checked) =>
+                    setLoyaltyEnabled(checked === true)
+                  }
+                />
+                <span className="text-sm">
+                  {loyaltyEnabled ? "On" : "Off"}
+                </span>
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Master switch for tiered customer discounts
+              </p>
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="loyaltyWindowDays">Window (days)</Label>
+              <Input
+                id="loyaltyWindowDays"
+                type="number"
+                step="1"
+                min="7"
+                max="365"
+                value={loyaltyWindowDays}
+                onChange={(e) => setLoyaltyWindowDays(e.target.value)}
+                placeholder="90"
+              />
+              <p className="text-xs text-muted-foreground">
+                Rolling window of delivered order value used for tier
+                computation
+              </p>
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="loyaltySilverThreshold">
+                Silver Threshold (EGP)
+              </Label>
+              <Input
+                id="loyaltySilverThreshold"
+                type="number"
+                step="1"
+                min="0"
+                value={loyaltySilverThreshold}
+                onChange={(e) => setLoyaltySilverThreshold(e.target.value)}
+                placeholder="50000"
+              />
+              <p className="text-xs text-muted-foreground">
+                Delivered value to reach SILVER
+              </p>
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="loyaltyGoldThreshold">
+                Gold Threshold (EGP)
+              </Label>
+              <Input
+                id="loyaltyGoldThreshold"
+                type="number"
+                step="1"
+                min="0"
+                value={loyaltyGoldThreshold}
+                onChange={(e) => setLoyaltyGoldThreshold(e.target.value)}
+                placeholder="150000"
+              />
+              <p className="text-xs text-muted-foreground">
+                Delivered value to reach GOLD
+              </p>
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="loyaltySilverDiscount">
+                Silver Discount (%)
+              </Label>
+              <Input
+                id="loyaltySilverDiscount"
+                type="number"
+                step="0.01"
+                min="0"
+                max="20"
+                value={loyaltySilverDiscount}
+                onChange={(e) => setLoyaltySilverDiscount(e.target.value)}
+                placeholder="1"
+              />
+              <p className="text-xs text-muted-foreground">
+                Discount applied to SILVER customers&apos; orders
+              </p>
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="loyaltyGoldDiscount">Gold Discount (%)</Label>
+              <Input
+                id="loyaltyGoldDiscount"
+                type="number"
+                step="0.01"
+                min="0"
+                max="20"
+                value={loyaltyGoldDiscount}
+                onChange={(e) => setLoyaltyGoldDiscount(e.target.value)}
+                placeholder="2"
+              />
+              <p className="text-xs text-muted-foreground">
+                Discount applied to GOLD customers&apos; orders
+              </p>
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="loyaltyMarginGuard">Margin Guard (%)</Label>
+              <Input
+                id="loyaltyMarginGuard"
+                type="number"
+                step="1"
+                min="0"
+                max="100"
+                value={loyaltyMarginGuard}
+                onChange={(e) => setLoyaltyMarginGuard(e.target.value)}
+                placeholder="50"
+              />
+              <p className="text-xs text-muted-foreground">
+                Loss-proof cap: discount never exceeds this share of the
+                order&apos;s platform margin
+              </p>
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="loyaltyMonthlyCap">Monthly Cap (EGP)</Label>
+              <Input
+                id="loyaltyMonthlyCap"
+                type="number"
+                step="1"
+                min="0"
+                value={loyaltyMonthlyCap}
+                onChange={(e) => setLoyaltyMonthlyCap(e.target.value)}
+                placeholder="5000"
+              />
+              <p className="text-xs text-muted-foreground">
+                Max discount per customer per calendar month; 0 = no cap
+              </p>
+            </div>
+          </div>
+
+          {/* Live example */}
+          {(() => {
+            const exampleOrder = 50000;
+            const exampleMargin = 2000;
+            const goldPct = parseFloat(loyaltyGoldDiscount);
+            const guardPct = parseFloat(loyaltyMarginGuard);
+            if (isNaN(goldPct) || isNaN(guardPct)) return null;
+            const discount = Math.min(
+              exampleOrder * (goldPct / 100),
+              exampleMargin * (guardPct / 100)
+            );
+            return (
+              <p className="text-xs text-muted-foreground pt-2 border-t">
+                Example: a GOLD customer placing a{" "}
+                {exampleOrder.toLocaleString()} EGP order with{" "}
+                {exampleMargin.toLocaleString()} EGP margin gets min(
+                {goldPct}%, guard×margin) ={" "}
+                <span className="font-semibold text-foreground">
+                  {Math.round(discount).toLocaleString()} EGP
+                </span>{" "}
+                off
+              </p>
+            );
+          })()}
+
+          <Button
+            onClick={handleSaveLoyalty}
+            disabled={savingLoyalty}
+            className="w-full"
+          >
+            {savingLoyalty ? (
+              <>
+                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                Saving...
+              </>
+            ) : (
+              <>
+                <Save className="h-4 w-4 mr-2" />
+                Save Loyalty Settings
               </>
             )}
           </Button>

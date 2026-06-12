@@ -1,3 +1,4 @@
+import { SAFE_USER_SELECT } from "../common/safe-user.select";
 import {
   Injectable,
   Logger,
@@ -9,6 +10,8 @@ import { PrismaService } from "../prisma/prisma.service";
 import { CommissionService } from "../commissions/commission.service";
 import { SettingsService } from "../settings/settings.service";
 import { escapeHtml } from "../common/html.util";
+import { montraMarkSvg } from "../common/invoice-template";
+import { retryOnUniqueCollision } from "../common/unique-retry.util";
 import {
   DeliveryNoteStatus,
   DeliveryConfirmationType,
@@ -141,9 +144,6 @@ export class DeliveryNotesService {
       );
     }
 
-    // Generate delivery note number
-    const deliveryNoteNumber = await this.generateDeliveryNoteNumber();
-
     // Prepare items (without prices)
     const items = subOrder.subOrderItems.map((soi) => ({
       itemId: soi.orderItem.itemId,
@@ -162,45 +162,50 @@ export class DeliveryNotesService {
       email: subOrder.order.user?.email || "",
     };
 
-    // Create delivery note
-    const deliveryNote = await this.prisma.deliveryNote.create({
-      data: {
-        deliveryNoteNumber,
-        subOrderId,
-        orderId: subOrder.orderId,
-        items,
-        customerDetails,
-        deliveredBy: traderId,
-        deliveredAt: new Date(),
-        status: DeliveryNoteStatus.PENDING,
-        notes,
-      },
-      include: {
-        subOrder: {
-          include: {
-            order: {
-              include: {
-                user: true,
+    // Create delivery note. Number allocation is read-max-then-insert, so a
+    // concurrent creation can collide on @unique deliveryNoteNumber — retry
+    // regenerates from the new max.
+    const deliveryNote = await retryOnUniqueCollision(async () => {
+      const deliveryNoteNumber = await this.generateDeliveryNoteNumber();
+      return this.prisma.deliveryNote.create({
+        data: {
+          deliveryNoteNumber,
+          subOrderId,
+          orderId: subOrder.orderId,
+          items,
+          customerDetails,
+          deliveredBy: traderId,
+          deliveredAt: new Date(),
+          status: DeliveryNoteStatus.PENDING,
+          notes,
+        },
+        include: {
+          subOrder: {
+            include: {
+              order: {
+                include: {
+                  user: { select: SAFE_USER_SELECT },
+                },
+              },
+            },
+          },
+          vendor: {
+            include: {
+              user: {
+                select: {
+                  id: true,
+                  name: true,
+                  email: true,
+                },
               },
             },
           },
         },
-        vendor: {
-          include: {
-            user: {
-              select: {
-                id: true,
-                name: true,
-                email: true,
-              },
-            },
-          },
-        },
-      },
+      });
     });
 
     this.logger.log(
-      `Delivery note ${deliveryNoteNumber} created for SubOrder ${subOrderId}`
+      `Delivery note ${deliveryNote.deliveryNoteNumber} created for SubOrder ${subOrderId}`
     );
 
     return deliveryNote;
@@ -273,9 +278,6 @@ export class DeliveryNotesService {
       );
     }
 
-    // Generate delivery note number
-    const deliveryNoteNumber = await this.generateDeliveryNoteNumber();
-
     // Prepare items (names and quantities only, no prices)
     const items = projectOrder.items.map((item) => ({
       itemId: item.itemId,
@@ -294,8 +296,11 @@ export class DeliveryNotesService {
       email: projectOrder.user?.email || '',
     };
 
-    // Create delivery note
-    const deliveryNote = await this.prisma.deliveryNote.create({
+    // Create delivery note (retry regenerates the number on a concurrent
+    // @unique deliveryNoteNumber collision).
+    const deliveryNote = await retryOnUniqueCollision(async () => {
+      const deliveryNoteNumber = await this.generateDeliveryNoteNumber();
+      return this.prisma.deliveryNote.create({
       data: {
         deliveryNoteNumber,
         projectOrderId,
@@ -309,7 +314,7 @@ export class DeliveryNotesService {
       include: {
         projectOrder: {
           include: {
-            user: true,
+            user: { select: SAFE_USER_SELECT },
             trader: {
               include: {
                 user: {
@@ -335,10 +340,11 @@ export class DeliveryNotesService {
           },
         },
       },
+      });
     });
 
     this.logger.log(
-      `Delivery note ${deliveryNoteNumber} created for ProjectOrder ${projectOrderId}`
+      `Delivery note ${deliveryNote.deliveryNoteNumber} created for ProjectOrder ${projectOrderId}`
     );
 
     return deliveryNote;
@@ -482,12 +488,14 @@ export class DeliveryNotesService {
           const balanceBefore = lastEntry?.balanceAfter || traderProfile?.commissionBalance || 0;
           const balanceAfter = balanceBefore + commissionRecord.margin;
 
-          // Update trader balance if it's not already updated
+          // Update trader balance if it's not already updated. Atomic
+          // increment — an absolute write of balanceAfter would clobber any
+          // concurrent ledger activity that landed since we read the balance.
           if (traderProfile && Math.abs(traderProfile.commissionBalance - balanceAfter) > 0.01) {
             await tx.traderProfile.update({
               where: { id: commissionRecord.traderId },
               data: {
-                commissionBalance: balanceAfter,
+                commissionBalance: { increment: commissionRecord.margin },
               },
             });
           }
@@ -592,11 +600,13 @@ export class DeliveryNotesService {
     const commissionMargin = commissionRecord.margin;
     const balanceAfter = balanceBefore + commissionMargin;
 
-    // Update trader balance
+    // Update trader balance. Atomic increment — an absolute balanceAfter
+    // write would erase any concurrent accrual/payment between our read of
+    // the balance and this update.
     await tx.traderProfile.update({
       where: { id: subOrder.traderId },
       data: {
-        commissionBalance: balanceAfter,
+        commissionBalance: { increment: commissionMargin },
       },
     });
 
@@ -812,7 +822,7 @@ export class DeliveryNotesService {
           include: {
             order: {
               include: {
-                user: true,
+                user: { select: SAFE_USER_SELECT },
               },
             },
           },
@@ -854,7 +864,7 @@ export class DeliveryNotesService {
       include: {
         projectOrder: {
           include: {
-            user: true,
+            user: { select: SAFE_USER_SELECT },
             trader: {
               include: {
                 user: {
@@ -1147,9 +1157,8 @@ export class DeliveryNotesService {
         : "قيد الانتظار";
 
     // Build header with company logo
-    const logoHtml = companyInfo.logo 
-      ? `<img src="${companyInfo.logo}" alt="${companyInfo.name}" class="logo-img" />`
-      : '';
+    // Montra brand mark (inline SVG) — always present, crisp at any size.
+    const logoHtml = `<div style="margin-bottom:10px;">${montraMarkSvg(54)}</div>`;
 
     // Helper to format currency
     const formatCurrency = (amount) => {
@@ -1187,7 +1196,7 @@ export class DeliveryNotesService {
   <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.5/dist/JsBarcode.all.min.js"></script>
   <style>
     :root {
-      --primary: #1e293b; /* Deep Midnight Blue - Formal */
+      --primary: #16213F; /* Deep Midnight Blue - Formal */ /* Montra navy */
       --secondary: #64748b; /* Slate Gray - Subtle text */
       --border: #e2e8f0;    /* Light Gray - Borders */
       --bg-header: #f8fafc; /* Very light blue-gray for headers */
@@ -1605,10 +1614,10 @@ export class DeliveryNotesService {
                 item: true,
               },
             },
-            user: true,
+            user: { select: SAFE_USER_SELECT },
             trader: {
               include: {
-                user: true,
+                user: { select: SAFE_USER_SELECT },
               },
             },
             project: true,
@@ -1681,9 +1690,8 @@ export class DeliveryNotesService {
       : "قيد الانتظار";
 
     // Build header with company logo
-    const logoHtml = companyInfo.logo 
-      ? `<img src="${companyInfo.logo}" alt="${companyInfo.name}" class="logo-img" />`
-      : '';
+    // Montra brand mark (inline SVG) — always present, crisp at any size.
+    const logoHtml = `<div style="margin-bottom:10px;">${montraMarkSvg(54)}</div>`;
 
     // Helper to format address
     const formatAddress = (address: any): string => {
@@ -1712,7 +1720,7 @@ export class DeliveryNotesService {
   <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.5/dist/JsBarcode.all.min.js"></script>
   <style>
     :root {
-      --primary: #1e293b;
+      --primary: #16213F; /* Montra navy */
       --secondary: #64748b;
       --border: #e2e8f0;
       --bg-header: #f8fafc;

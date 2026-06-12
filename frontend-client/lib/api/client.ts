@@ -4,6 +4,7 @@ import type {
   Project,
   SupplierOffer,
   CreateProjectPayload,
+  LoyaltyProfile,
 } from "@/lib/types";
 import type {
   CabinManufacturer,
@@ -203,6 +204,12 @@ class ApiClient {
     return response.data;
   }
 
+
+  // Loyalty (Montra Rewards) methods
+  async getMyLoyalty(): Promise<LoyaltyProfile> {
+    const response = await this.client.get("/client/loyalty/me");
+    return response.data;
+  }
 
   // Favorite methods
   async getFavorites() {
@@ -437,6 +444,13 @@ class ApiClient {
   async getPublicInvoice(invoiceId: string) {
     const response = await this.client.get(`/invoices/public/${invoiceId}`);
     return response.data;
+  }
+
+  async downloadInvoicePdf(invoiceId: string): Promise<Blob> {
+    const response = await this.client.get(`/invoices/${invoiceId}/pdf`, {
+      responseType: "blob",
+    });
+    return response.data as Blob;
   }
 
   // Sections methods

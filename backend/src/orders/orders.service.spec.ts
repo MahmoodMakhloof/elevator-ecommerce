@@ -9,6 +9,8 @@ import { SupplierAssignService } from "../services/supplier-assign.service";
 import { SubOrdersService } from "../sub-orders/sub-orders.service";
 import { ShippingCostService } from "../shipping/shipping-cost.service";
 import { SectionsService } from "../sections/sections.service";
+import { InvoiceService } from "../payments/invoice.service";
+import { LoyaltyService } from "../loyalty/loyalty.service";
 
 /**
  * Regression tests for the order-status state machine and authorization
@@ -54,6 +56,17 @@ describe("OrdersService.updateStatus", () => {
         { provide: SubOrdersService, useValue: {} },
         { provide: ShippingCostService, useValue: {} },
         { provide: SectionsService, useValue: {} },
+        { provide: InvoiceService, useValue: {} },
+        {
+          provide: LoyaltyService,
+          useValue: {
+            // Default: BRONZE customer, no discount — keeps legacy pricing
+            // expectations intact. Tests that exercise loyalty override this.
+            computeOrderDiscount: jest
+              .fn()
+              .mockResolvedValue({ tier: "BRONZE", discount: 0 }),
+          },
+        },
       ],
     }).compile();
 
@@ -158,6 +171,17 @@ describe("OrdersService.planSuppliersForOrder", () => {
         { provide: SubOrdersService, useValue: {} },
         { provide: ShippingCostService, useValue: {} },
         { provide: SectionsService, useValue: {} },
+        { provide: InvoiceService, useValue: {} },
+        {
+          provide: LoyaltyService,
+          useValue: {
+            // Default: BRONZE customer, no discount — keeps legacy pricing
+            // expectations intact. Tests that exercise loyalty override this.
+            computeOrderDiscount: jest
+              .fn()
+              .mockResolvedValue({ tier: "BRONZE", discount: 0 }),
+          },
+        },
       ],
     }).compile();
 

@@ -153,6 +153,14 @@ class ApiClient {
     returnWindowDays?: number;
     listingStaleDays?: number;
     reliabilityMinScore?: number;
+    loyaltyEnabled?: boolean;
+    loyaltyWindowDays?: number;
+    loyaltySilverThreshold?: number;
+    loyaltyGoldThreshold?: number;
+    loyaltySilverDiscountPercent?: number;
+    loyaltyGoldDiscountPercent?: number;
+    loyaltyMarginGuardPercent?: number;
+    loyaltyMonthlyCap?: number;
     currency: string;
     examples: Array<{
       supplierPrice: number;
@@ -180,6 +188,14 @@ class ApiClient {
     listingStaleDays?: number; // >= 0
     reliabilityMinScore?: number; // 0..100
     commissionBands?: { upTo: number | null; rate: number }[]; // marginal brackets; last upTo=null
+    loyaltyEnabled?: boolean;
+    loyaltyWindowDays?: number; // 7..365
+    loyaltySilverThreshold?: number; // EGP, >= 0
+    loyaltyGoldThreshold?: number; // EGP, > silver
+    loyaltySilverDiscount?: number; // fraction 0..1
+    loyaltyGoldDiscount?: number; // fraction 0..1
+    loyaltyMarginGuard?: number; // fraction 0..1
+    loyaltyMonthlyCap?: number; // EGP, >= 0 (0 = no cap)
   }) {
     const response = await this.client.patch("/admin/settings/pricing", data);
     return response.data;

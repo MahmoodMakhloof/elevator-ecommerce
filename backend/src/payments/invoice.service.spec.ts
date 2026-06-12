@@ -3,6 +3,7 @@ import { NotFoundException, ForbiddenException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InvoiceService } from './invoice.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { SettingsService } from '../settings/settings.service';
 import { createMockPrisma, MockPrisma } from '../../test/helpers/prisma.mock';
 
 /**
@@ -27,6 +28,20 @@ describe('InvoiceService', () => {
         InvoiceService,
         { provide: PrismaService, useValue: prisma },
         { provide: ConfigService, useValue: { get: jest.fn() } },
+        {
+          provide: SettingsService,
+          useValue: {
+            getCompanyInfo: jest.fn().mockResolvedValue({
+              name: 'Montra',
+              tagline: 'سوق قطع غيار وتجهيزات المصاعد',
+              logo: '',
+              phone: '+20 100 000 0000',
+              email: 'support@montralift.com',
+              website: 'montralift.com',
+              address: 'القاهرة، جمهورية مصر العربية',
+            }),
+          },
+        },
       ],
     }).compile();
     service = module.get(InvoiceService);

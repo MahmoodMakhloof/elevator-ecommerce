@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PageContainer } from "@/components/layout/PageContainer";
+import { LoyaltyCard } from "@/components/loyalty/LoyaltyCard";
 import { useAuthStore } from "@/lib/store/auth.store";
 import { useI18n } from "@/lib/i18n";
 import { toast } from "react-hot-toast";
@@ -178,6 +179,9 @@ export default function ProfilePage() {
             </div>
           </CardContent>
         </Card>
+
+        {/* Montra Rewards — loyalty status */}
+        <LoyaltyCard />
 
         <div className="grid gap-8 lg:grid-cols-[240px,1fr] lg:items-start">
           {/* Sidebar nav */}

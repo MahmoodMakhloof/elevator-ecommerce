@@ -12,6 +12,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/ui/empty-state";
+import { LoyaltyCard } from "@/components/loyalty/LoyaltyCard";
 import { useI18n } from "@/lib/i18n";
 import { formatCurrency } from "@/lib/utils";
 import {
@@ -396,6 +397,9 @@ export default function CartPage() {
               </ul>
             </CardContent>
           </Card>
+
+          {/* Loyalty status / upsell strip (renders null for guests) */}
+          <LoyaltyCard variant="strip" className="mt-4" />
 
           {/* Reassurance footnote */}
           <div className="mt-4 flex items-start gap-2 px-1 text-xs leading-relaxed text-muted-foreground">

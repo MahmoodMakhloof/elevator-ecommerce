@@ -3,10 +3,12 @@ import {
   Get,
   Param,
   Query,
+  Res,
   UseGuards,
   ParseUUIDPipe,
   NotFoundException,
 } from '@nestjs/common';
+import { Response } from 'express';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../common/guards/roles.guard';
 import { Roles } from '../common/decorators/roles.decorator';
@@ -122,7 +124,8 @@ export class TraderCommissionController {
   @Get('invoices/:id/pdf')
   async downloadInvoicePDF(
     @CurrentUser() user: any,
-    @Param('id', ParseUUIDPipe) id: string
+    @Param('id', ParseUUIDPipe) id: string,
+    @Res() res: Response
   ) {
     const traderId = await this.getTraderIdFromUser(user.id);
     const invoice = await this.commissionInvoiceService.getInvoice(id);
@@ -132,7 +135,13 @@ export class TraderCommissionController {
       throw new NotFoundException('Invoice not found');
     }
 
-    return this.commissionInvoiceService.exportInvoicePDF(id);
+    const pdf = await this.commissionInvoiceService.exportInvoicePDF(id);
+    res.set({
+      'Content-Type': 'application/pdf',
+      'Content-Disposition': `attachment; filename="${invoice.invoiceNumber}.pdf"`,
+      'Content-Length': pdf.length,
+    });
+    res.end(pdf);
   }
 
   // ============================================

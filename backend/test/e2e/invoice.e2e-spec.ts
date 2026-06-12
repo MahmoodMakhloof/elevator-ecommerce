@@ -4,6 +4,15 @@ import { createTestApp, getPrisma } from '../helpers/app.factory';
 import { createActor, auth, TestActor } from '../helpers/auth.helper';
 import { truncateAll } from '../helpers/db.helper';
 import { createOrder } from '../helpers/fixtures';
+import { InvoiceService } from '../../src/payments/invoice.service';
+
+// The real Chromium render is verified by an out-of-band render smoke; launching
+// a browser inside Jest's VM isn't supported (native dynamic import is gated
+// behind --experimental-vm-modules). Mock only the PDF renderer so the route's
+// HTTP contract (auth, ownership, headers, streaming) is exercised for real.
+jest.mock('../../src/common/pdf.util', () => ({
+  htmlToPdf: jest.fn(async () => Buffer.from('%PDF-1.4\n%mock\n')),
+}));
 
 const P = '/api/v1';
 const NIL = '00000000-0000-0000-0000-000000000000';
@@ -40,18 +49,21 @@ describe('Invoices (e2e)', () => {
   const makeInvoice = async (user: TestActor, overrides: Record<string, any> = {}) => {
     const order = await createOrder(prisma, {
       userId: user.id,
-      total: 1234,
+      total: 1140,
       paymentMethod: 'CASH_ON_DELIVERY',
     });
     const n = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    // VAT-inclusive: total = what the customer paid; VAT broken out of it.
     return prisma.invoice.create({
       data: {
         invoiceNumber: `INV-E2E-${n}`,
         orderId: order.id,
         userId: user.id,
         subtotal: 1000,
-        total: 1234,
-        items: [{ name: 'Test line', quantity: 1, unitPrice: 1000, subtotal: 1000 }],
+        vatPercentage: 14,
+        vatAmount: 140,
+        total: 1140,
+        items: [{ name: 'Test line', quantity: 1, unitPrice: 1140, lineTotal: 1140 }],
         clientName: 'Secret Client',
         clientPhone: '01099999999',
         clientAddress: 'Confidential address',
@@ -169,6 +181,45 @@ describe('Invoices (e2e)', () => {
     });
   });
 
+  // ---------------- GET /invoices/:id/pdf ----------------
+
+  describe('GET /invoices/:id/pdf', () => {
+    it('401 without a token', async () => {
+      const inv = await makeInvoice(customerA);
+      await http().get(`${P}/invoices/${inv.id}/pdf`).expect(401);
+    });
+
+    it('owner downloads a real PDF (application/pdf, %PDF header)', async () => {
+      const inv = await makeInvoice(customerA);
+      const res = await http()
+        .get(`${P}/invoices/${inv.id}/pdf`)
+        .set(auth(customerA))
+        .buffer(true)
+        .parse((response, cb) => {
+          const chunks: Buffer[] = [];
+          response.on('data', (c: Buffer) => chunks.push(c));
+          response.on('end', () => cb(null, Buffer.concat(chunks)));
+        })
+        .expect(200);
+      expect(res.headers['content-type']).toContain('application/pdf');
+      expect(res.headers['content-disposition']).toContain('.pdf');
+      const buf: Buffer = res.body;
+      expect(buf.slice(0, 5).toString()).toBe('%PDF-');
+    }, 60000);
+
+    it('customer B must NOT download customer A’s PDF (IDOR/PII)', async () => {
+      const inv = await makeInvoice(customerA);
+      await http()
+        .get(`${P}/invoices/${inv.id}/pdf`)
+        .set(auth(customerB))
+        .expect((r) => {
+          if (r.status !== 403 && r.status !== 404) {
+            throw new Error(`expected 403/404, got ${r.status} (PDF IDOR — PII leaked)`);
+          }
+        });
+    });
+  });
+
   // ---------------- GET /invoices/:id/html ----------------
 
   describe('GET /invoices/:id/html', () => {
@@ -187,6 +238,23 @@ describe('Invoices (e2e)', () => {
       const body = typeof res.body === 'string' ? res.body : res.text;
       expect(typeof body).toBe('string');
       expect(body.length).toBeGreaterThan(0);
+    });
+
+    it('renders the Montra brand + a reconciling VAT breakdown', async () => {
+      const inv = await makeInvoice(customerA);
+      const res = await http()
+        .get(`${P}/invoices/${inv.id}/html`)
+        .set(auth(customerA))
+        .expect(200);
+      const body = typeof res.body === 'string' ? res.body : res.text;
+      // Branding: Montra wordmark + embedded logo gradient.
+      expect(body).toContain('MONTRA');
+      expect(body).toContain('montraGrad');
+      // VAT shown explicitly, and net + VAT == gross total (1000 + 140 = 1140).
+      expect(body).toContain('ضريبة القيمة المضافة');
+      expect(body).toContain('1,000.00');
+      expect(body).toContain('140.00');
+      expect(body).toContain('1,140.00');
     });
 
     it('customer B must NOT read customer A’s invoice HTML (IDOR/PII)', async () => {
@@ -228,6 +296,63 @@ describe('Invoices (e2e)', () => {
       const res = await http().get(`${P}/invoices`).set(auth(admin)).expect(200);
       const ids = res.body.map((i: any) => i.id);
       expect(ids).toEqual(expect.arrayContaining([a.id, b.id]));
+    });
+  });
+
+  // ---------------- createInvoiceForOrder (auto-issue + VAT) ----------------
+
+  describe('createInvoiceForOrder', () => {
+    it('issues one invoice whose total equals order.total with VAT broken out', async () => {
+      const svc = app.get(InvoiceService);
+      const order = await createOrder(prisma, {
+        userId: customerA.id,
+        total: 1140,
+        paymentStatus: 'PENDING',
+        paymentMethod: 'CASH_ON_DELIVERY',
+      });
+
+      const inv: any = await svc.createInvoiceForOrder(order.id);
+
+      expect(inv.total).toBe(1140); // exactly what the customer pays
+      expect(inv.vatPercentage).toBe(14);
+      expect(inv.vatAmount).toBeCloseTo(140, 2);
+      expect(inv.subtotal).toBeCloseTo(1000, 2);
+      // Reconciles, and is unpaid until the COD order is paid.
+      expect(inv.subtotal + inv.vatAmount).toBeCloseTo(inv.total, 2);
+      expect(inv.status).toBe('ISSUED');
+      expect(inv.invoiceNumber).toMatch(/^INV-\d{4}-\d{6}$/);
+    });
+
+    it('is idempotent — a second call returns the same invoice (no duplicate)', async () => {
+      const svc = app.get(InvoiceService);
+      const order = await createOrder(prisma, {
+        userId: customerA.id,
+        total: 500,
+        paymentMethod: 'CASH_ON_DELIVERY',
+      });
+
+      const first: any = await svc.createInvoiceForOrder(order.id);
+      const second: any = await svc.createInvoiceForOrder(order.id);
+
+      expect(second.id).toBe(first.id);
+      const count = await prisma.invoice.count({
+        where: { orderId: order.id, invoiceType: 'CLIENT' },
+      });
+      expect(count).toBe(1);
+    });
+
+    it('issues as PAID when the order is already paid', async () => {
+      const svc = app.get(InvoiceService);
+      const order = await createOrder(prisma, {
+        userId: customerA.id,
+        total: 800,
+        paymentStatus: 'PAID',
+        paymentMethod: 'CASH_ON_DELIVERY',
+      });
+
+      const inv: any = await svc.createInvoiceForOrder(order.id);
+      expect(inv.status).toBe('PAID');
+      expect(inv.paidAt).toBeTruthy();
     });
   });
 });

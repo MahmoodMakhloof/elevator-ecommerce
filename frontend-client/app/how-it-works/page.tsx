@@ -7,7 +7,6 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { SectionHeader } from "@/components/ui/section-header";
-import { Stat } from "@/components/ui/stat";
 import { useI18n } from "@/lib/i18n";
 import {
   ShoppingCart,
@@ -28,8 +27,22 @@ import {
   Sparkles,
   Check,
   Boxes,
+  Search,
+  CreditCard,
+  Truck,
+  PackageCheck,
+  UserRound,
+  Building2,
+  BadgeCheck,
+  ShieldCheck,
+  ListChecks,
+  Factory,
+  HelpCircle,
+  MapPin,
+  Workflow,
 } from "lucide-react";
-import { Method1Flow } from "@/components/how-it-works/Method1Flow";
+import { FlowDiagram, type FlowStep } from "@/components/how-it-works/FlowDiagram";
+import { AfterYouOrder } from "@/components/how-it-works/AfterYouOrder";
 
 const fadeUp = {
   initial: { opacity: 0, y: 12 },
@@ -53,9 +66,137 @@ export default function HowItWorksPage() {
   }, []);
 
   const journeys = [
+    { id: "overview", icon: Workflow, label: L("نظرة عامة", "Overview") },
     { id: "buy", icon: ShoppingCart, label: L("شراء القطع", "Buy parts") },
     { id: "projects", icon: FileText, label: L("مشروع بقائمة احتياجات", "Project with BOM") },
     { id: "cabin", icon: Boxes, label: L("تصميم كابينة", "Design a cabin") },
+    { id: "after", icon: Truck, label: L("بعد الطلب", "After you order") },
+  ];
+
+  // The big picture: who does what, in order. Montra is the hub everything
+  // flows through. Reused by the FlowDiagram so it reads like the rest.
+  const overviewSteps: FlowStep[] = [
+    {
+      icon: UserRound,
+      title: L("أنت", "You"),
+      sub: L("قُل لنا اللي محتاجه", "Tell us what you need"),
+    },
+    {
+      icon: Building2,
+      title: L("منصة مونترا", "Montra Marketplace"),
+      sub: L("قارن · ادفع · تابع في مكان واحد", "Compare · pay · track, one place"),
+      highlight: true,
+    },
+    {
+      icon: BadgeCheck,
+      title: L("موردون معتمدون", "Vetted suppliers"),
+      sub: L("يتنافسون لتنفيذ طلبك", "Compete to fulfil your order"),
+    },
+    {
+      icon: PackageCheck,
+      title: L("يصل إليك", "Delivered to you"),
+      sub: L("موثّق وبضمان", "Documented, with warranty"),
+      tone: "success",
+    },
+  ];
+
+  // Path 1 — direct catalog purchase.
+  const buySteps: FlowStep[] = [
+    {
+      icon: Search,
+      title: L("تصفّح وأضف للسلة", "Browse & add to cart"),
+      sub: L("ابحث في الكتالوج", "Search the catalog"),
+    },
+    {
+      icon: CreditCard,
+      title: L("أكمل الطلب وادفع", "Checkout & pay"),
+      sub: L("دفع آمن", "Secure payment"),
+    },
+    {
+      icon: Cpu,
+      title: L("توجيه لأفضل الموردين", "Routed to best suppliers"),
+      sub: L("تلقائياً لكل قطعة", "Automatically, per item"),
+      highlight: true,
+    },
+    {
+      icon: Truck,
+      title: L("تابع كل شحنة", "Track each shipment"),
+      sub: L("حالة مباشرة", "Live status"),
+    },
+    {
+      icon: CheckCircle2,
+      title: L("تم التوصيل", "Delivered & confirmed"),
+      sub: L("بتأكيد الاستلام", "Signed off"),
+      tone: "success",
+    },
+  ];
+
+  // Path 2 — project / BOM with competitive supplier offers.
+  const projectSteps: FlowStep[] = [
+    {
+      icon: FileText,
+      title: L("أدخل مواصفات المشروع", "Enter project specs"),
+      sub: L("الحمولة والأدوار والسرعة", "Capacity, floors, speed"),
+    },
+    {
+      icon: Boxes,
+      title: L("قائمة مواد تلقائية", "Auto-BOM built"),
+      sub: L("من مواصفاتك، بدون مجهود", "From your specs, no manual work"),
+      highlight: true,
+    },
+    {
+      icon: Users,
+      title: L("عروض من الموردين", "Suppliers send offers"),
+      sub: L("أسعار تنافسية", "Competitive quotes"),
+    },
+    {
+      icon: ListChecks,
+      title: L("قارن واختر الأفضل", "Compare & pick"),
+      sub: L("أفضل سعر ومدة توريد", "Best price & lead time"),
+    },
+    {
+      icon: CreditCard,
+      title: L("أكّد وادفع", "Confirm & pay"),
+      sub: L("مقدّم للطلبات الكبيرة", "Deposit for big orders"),
+    },
+    {
+      icon: Truck,
+      title: L("تابع حتى التوصيل", "Track to delivery"),
+      sub: L("بمستندات كاملة", "Full documentation"),
+    },
+  ];
+
+  // Path 3 — custom cabin configurator.
+  const cabinSteps: FlowStep[] = [
+    {
+      icon: Settings,
+      title: L("صمّم كابينتك", "Configure your cabin"),
+      sub: L("المقاس والخامات والأبواب", "Size, materials, doors"),
+    },
+    {
+      icon: Sparkles,
+      title: L("تقدير فوري للسعر", "Live price estimate"),
+      sub: L("يتحدّث مع كل اختيار", "Updates as you choose"),
+      highlight: true,
+    },
+    {
+      icon: ShoppingCart,
+      title: L("أكّد الطلب", "Place your order"),
+    },
+    {
+      icon: ShieldCheck,
+      title: L("ادفع المقدّم", "Pay the deposit"),
+      sub: L("لبدء التصنيع", "Starts manufacturing"),
+    },
+    {
+      icon: Factory,
+      title: L("تصنيع حسب الطلب", "Built to your spec"),
+    },
+    {
+      icon: PackageCheck,
+      title: L("التوصيل", "Delivered"),
+      tone: "success",
+    },
   ];
 
   const benefits = [
@@ -176,10 +317,50 @@ export default function HowItWorksPage() {
       </div>
 
       <div className="container mx-auto mt-16 space-y-20 px-4 md:px-6">
+        {/* --- OVERVIEW: the big picture --- */}
+        <section id="overview" className="mx-auto max-w-6xl scroll-mt-32 md:scroll-mt-40">
+          <ExplainerHeader
+            eyebrow={L("كيف تعمل المنصة", "How Montra Works")}
+            title={L(
+              "نربطك بأفضل الموردين — أنت تقارن وتدفع وتتابع، ونحن نتولّى الباقي",
+              "We connect you to the best suppliers — you compare, pay and track; we handle the rest"
+            )}
+            description={L(
+              "مونترا سوق إلكتروني يجمع موردي قطع غيار وكبائن المصاعد في مكان واحد. مهما كانت طريقتك في الطلب، الرحلة دايماً واضحة من أول طلبك لحد ما يوصلك.",
+              "Montra is a marketplace that brings elevator parts and cabin suppliers into one place. Whichever way you order, the journey is always the same clear path — from your request to your door."
+            )}
+          />
+          <motion.div
+            {...fadeUp}
+            className="rounded-xl border border-primary/20 bg-accent p-6 md:p-10"
+          >
+            <FlowDiagram steps={overviewSteps} isRTL={isRTL} />
+          </motion.div>
+        </section>
+
         {/* --- METHOD 1: SHOPPING --- */}
-        <div id="buy" className="scroll-mt-32 md:scroll-mt-40">
-          <Method1Flow t={t} locale={locale} isRTL={isRTL} />
-        </div>
+        <section id="buy" className="mx-auto max-w-6xl scroll-mt-32 md:scroll-mt-40 space-y-10">
+          <motion.div {...fadeUp}>
+            <SectionHeader
+              align="center"
+              className="mx-auto max-w-2xl"
+              eyebrow={t.howItWorks.option1.whenToUse}
+              title={t.howItWorks.option1.title}
+              description={t.howItWorks.option1.description}
+            />
+          </motion.div>
+          <motion.div {...fadeUp}>
+            <FlowDiagram steps={buySteps} isRTL={isRTL} />
+          </motion.div>
+          <div className="text-center">
+            <Button variant="electric" size="lg" asChild>
+              <Link href="/items">
+                <ShoppingCart className="size-5" />
+                {t.howItWorks.startShopping}
+              </Link>
+            </Button>
+          </div>
+        </section>
 
         {/* --- SEO 1: Shopping detail --- */}
         <section>
@@ -230,18 +411,40 @@ export default function HowItWorksPage() {
 
             <div className="grid grid-cols-2 gap-4">
               {[
-                { icon: Package, value: "12,000+", label: L("قطعة غيار", "Spare Parts") },
-                { icon: Users, value: "250+", label: L("مورد معتمد", "Certified Suppliers") },
-                { icon: Clock, value: "24/7", label: L("خدمة عملاء", "Customer Service") },
-                { icon: Shield, value: "100%", label: L("ضمان الجودة", "Quality Guarantee") },
-              ].map((stat, idx) => (
-                <Stat
-                  key={idx}
-                  className="hover-lift"
-                  value={stat.value}
-                  label={stat.label}
-                  icon={<stat.icon className="text-primary" />}
-                />
+                {
+                  icon: Package,
+                  title: L("قطع أصلية ومتوافقة", "Genuine & compatible"),
+                  desc: L("لكل الماركات العالمية", "For every major brand"),
+                },
+                {
+                  icon: Users,
+                  title: L("أكثر من مورد لكل قطعة", "Many suppliers per part"),
+                  desc: L("تنافس حقيقي على السعر", "Real price competition"),
+                },
+                {
+                  icon: ListChecks,
+                  title: L("قارن قبل الشراء", "Compare before you buy"),
+                  desc: L("السعر والتقييم والتوافر", "Price, rating & stock"),
+                },
+                {
+                  icon: ShieldCheck,
+                  title: L("قوائم مفحوصة", "Quality-checked listings"),
+                  desc: L("موردون معتمدون", "Vetted suppliers"),
+                },
+              ].map((item, idx) => (
+                <Card key={idx} className="hover-lift h-full">
+                  <CardContent className="space-y-3 p-5">
+                    <div className="flex size-10 items-center justify-center rounded-lg bg-accent">
+                      <item.icon className="size-5 text-primary" />
+                    </div>
+                    <div>
+                      <h4 className="text-sm font-semibold leading-tight tracking-tight">
+                        {item.title}
+                      </h4>
+                      <p className="mt-1 text-xs text-muted-foreground">{item.desc}</p>
+                    </div>
+                  </CardContent>
+                </Card>
               ))}
             </div>
           </motion.div>
@@ -264,57 +467,9 @@ export default function HowItWorksPage() {
                 </p>
               </motion.div>
 
-              <div className="grid gap-6 md:grid-cols-3">
-                {[
-                  {
-                    icon: FileText,
-                    title: t.howItWorks.option2.step1,
-                    sub: L("حدد المواصفات", "Define Specs"),
-                    n: "1",
-                  },
-                  {
-                    icon: Cpu,
-                    title: L("توليد تلقائي", "Auto Generation"),
-                    sub: L("قائمة مواد تلقائية", "Auto-BOM Created"),
-                    n: "2",
-                    highlight: true,
-                  },
-                  {
-                    icon: Users,
-                    title: t.howItWorks.option2.step3,
-                    sub: L("استلم العروض", "Receive Bids"),
-                    n: "3",
-                  },
-                ].map((item, i) => (
-                  <motion.div
-                    key={i}
-                    initial={{ opacity: 0, y: 12 }}
-                    whileInView={{ opacity: 1, y: 0 }}
-                    viewport={{ once: true }}
-                    transition={{ delay: i * 0.04, duration: 0.4, ease: "easeOut" }}
-                    className={`relative flex flex-col rounded-lg border bg-card p-6 shadow-sm ${
-                      item.highlight ? "border-primary/40 ring-1 ring-primary/15" : "border-border"
-                    }`}
-                  >
-                    <div className="mb-4 flex items-center justify-between">
-                      <div className="flex size-12 items-center justify-center rounded-lg bg-accent">
-                        <item.icon className="size-6 text-primary" />
-                      </div>
-                      <span className="text-2xl font-semibold tracking-tight text-muted-foreground/40">
-                        0{item.n}
-                      </span>
-                    </div>
-                    {item.highlight && (
-                      <Badge variant="default" className="mb-3 w-fit">
-                        <Sparkles className="size-3" />
-                        {L("ذكاء اصطناعي", "AI Powered")}
-                      </Badge>
-                    )}
-                    <h3 className="font-semibold tracking-tight">{item.title}</h3>
-                    <p className="mt-1 text-sm text-muted-foreground">{item.sub}</p>
-                  </motion.div>
-                ))}
-              </div>
+              <motion.div {...fadeUp}>
+                <FlowDiagram steps={projectSteps} isRTL={isRTL} />
+              </motion.div>
 
               <motion.div {...fadeUp} className="mt-12 text-center">
                 <Button size="lg" variant="electric" asChild>
@@ -413,24 +568,40 @@ export default function HowItWorksPage() {
         </section>
 
         {/* --- METHOD 3: CABIN CONFIGURATOR --- */}
-        <section id="cabin" className="mx-auto max-w-6xl scroll-mt-32 md:scroll-mt-40">
-          <div className="grid items-start gap-10 lg:grid-cols-2">
-            <motion.div {...fadeUp} className="space-y-8">
-              <div className="space-y-4">
-                <Badge variant="outline">{t.howItWorks.option3.whenToUse}</Badge>
-                <h2 className="text-2xl font-semibold leading-tight tracking-tight md:text-3xl">
-                  {t.howItWorks.option3.title}
-                </h2>
-                <p className="leading-relaxed text-muted-foreground">
-                  {t.howItWorks.option3.description}
-                </p>
-              </div>
+        <section id="cabin" className="mx-auto max-w-6xl scroll-mt-32 md:scroll-mt-40 space-y-10">
+          <motion.div {...fadeUp}>
+            <SectionHeader
+              align="center"
+              className="mx-auto max-w-2xl"
+              eyebrow={t.howItWorks.option3.whenToUse}
+              title={t.howItWorks.option3.title}
+              description={t.howItWorks.option3.description}
+            />
+          </motion.div>
+
+          <motion.div {...fadeUp}>
+            <FlowDiagram steps={cabinSteps} isRTL={isRTL} />
+          </motion.div>
+
+          <div className="grid items-center gap-10 lg:grid-cols-2">
+            <motion.div {...fadeUp} className="space-y-6">
+              <h3 className="text-xl font-semibold leading-tight tracking-tight md:text-2xl">
+                {L(
+                  "كل تفصيلة في كابينتك باختيارك — وبسعر واضح من أول لحظة",
+                  "Every detail your way — with a clear price from the first click"
+                )}
+              </h3>
+              <p className="leading-relaxed text-muted-foreground">
+                {L(
+                  "اختر المقاسات والخامات والأبواب والإضاءة، وشوف التقدير بيتحدّث مع كل اختيار. بعد ما تأكّد، بتدفع مقدّم بسيط لبدء التصنيع، ويتولّى المصنّع المعتمد التنفيذ.",
+                  "Pick the dimensions, materials, doors and lighting, and watch the estimate update with every choice. Once you confirm, a small deposit starts manufacturing and a vetted maker builds it."
+                )}
+              </p>
               <div className="space-y-3">
                 {[
-                  t.howItWorks.option3.step1,
-                  t.howItWorks.option3.step2,
-                  t.howItWorks.option3.step3,
-                  t.howItWorks.option3.step5,
+                  L("تقدير فوري للسعر مع كل اختيار", "Live price estimate as you choose"),
+                  L("خامات وأبواب وإضاءة قابلة للتخصيص", "Custom materials, doors & lighting"),
+                  L("مقدّم بسيط لبدء التصنيع", "A small deposit starts the build"),
                 ].map((text, i) => (
                   <div
                     key={i}
@@ -669,6 +840,11 @@ export default function HowItWorksPage() {
           </motion.div>
         </section>
 
+        {/* --- AFTER YOU ORDER --- */}
+        <section id="after" className="mx-auto max-w-6xl scroll-mt-32 md:scroll-mt-40">
+          <AfterYouOrder locale={locale} isRTL={isRTL} />
+        </section>
+
         {/* --- BENEFITS --- */}
         <section>
           <ExplainerHeader
@@ -785,6 +961,47 @@ export default function HowItWorksPage() {
           </div>
         </section>
 
+        {/* --- FAQ --- */}
+        <section className="mx-auto max-w-4xl">
+          <ExplainerHeader
+            eyebrow={L("الأسئلة الشائعة", "FAQ")}
+            title={t.howItWorks.faqTitle}
+            description={t.howItWorks.faqDescription}
+          />
+          <div className="grid gap-4 md:grid-cols-2">
+            {[
+              t.howItWorks.faq1,
+              t.howItWorks.faq2,
+              t.howItWorks.faq3,
+              t.howItWorks.faq4,
+              t.howItWorks.faq5,
+              t.howItWorks.faq6,
+              t.howItWorks.faq7,
+              t.howItWorks.faq8,
+            ].map((f, i) => (
+              <motion.div
+                key={i}
+                {...fadeUp}
+                transition={{ delay: (i % 2) * 0.04, duration: 0.4, ease: "easeOut" }}
+              >
+                <Card className="h-full">
+                  <CardContent className="space-y-2.5 p-6">
+                    <div className="flex items-start gap-3">
+                      <HelpCircle className="mt-0.5 size-5 shrink-0 text-primary" />
+                      <h4 className="font-semibold leading-snug tracking-tight">
+                        {f.question}
+                      </h4>
+                    </div>
+                    <p className="text-sm leading-relaxed text-muted-foreground">
+                      {f.answer}
+                    </p>
+                  </CardContent>
+                </Card>
+              </motion.div>
+            ))}
+          </div>
+        </section>
+
         {/* --- FINAL CTA --- */}
         <section className="mx-auto max-w-6xl">
           <motion.div
@@ -825,9 +1042,9 @@ export default function HowItWorksPage() {
               </div>
               <div className="flex flex-wrap justify-center gap-8 pt-6 text-muted-foreground">
                 {[
-                  { icon: Users, text: L("250+ مورد", "250+ Suppliers") },
-                  { icon: Package, text: L("12k+ منتج", "12k+ Products") },
-                  { icon: Shield, text: L("موثوق 100%", "100% Trusted") },
+                  { icon: BadgeCheck, text: L("موردون معتمدون", "Vetted suppliers") },
+                  { icon: ShieldCheck, text: L("دفع آمن", "Secure payment") },
+                  { icon: MapPin, text: L("تغطية مصر والخليج", "Egypt & Gulf coverage") },
                 ].map((item, idx) => (
                   <div key={idx} className="flex items-center gap-2">
                     <item.icon className="size-5" />

@@ -114,6 +114,14 @@ export class AdminController {
       listingStaleDays?: number;
       reliabilityMinScore?: number;
       commissionBands?: { upTo: number | null; rate: number }[];
+      loyaltyEnabled?: boolean;
+      loyaltyWindowDays?: number;
+      loyaltySilverThreshold?: number;
+      loyaltyGoldThreshold?: number;
+      loyaltySilverDiscount?: number;
+      loyaltyGoldDiscount?: number;
+      loyaltyMarginGuard?: number;
+      loyaltyMonthlyCap?: number;
     },
     @CurrentUser() user: any
   ) {

@@ -6,6 +6,7 @@ import { ActivityLogsService } from "../../activity-logs/activity-logs.service";
 import { CommissionService } from "../../commissions/commission.service";
 import { ShippingCostService } from "../../shipping/shipping-cost.service";
 import { SectionsService } from "../../sections/sections.service";
+import { InvoiceService } from "../../payments/invoice.service";
 import { SubOrderStatus } from "@prisma/client";
 import { BadRequestException } from "@nestjs/common";
 
@@ -77,6 +78,10 @@ describe("Assignment Flow Integration Tests", () => {
     findAll: jest.fn().mockResolvedValue([]),
   };
 
+  const mockInvoiceService = {
+    updateInvoiceStatusByOrder: jest.fn(),
+  };
+
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -104,6 +109,10 @@ describe("Assignment Flow Integration Tests", () => {
         {
           provide: SectionsService,
           useValue: mockSectionsService,
+        },
+        {
+          provide: InvoiceService,
+          useValue: mockInvoiceService,
         },
       ],
     }).compile();
