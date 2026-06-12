@@ -213,7 +213,7 @@ describe('Projects (e2e)', () => {
       ['get', `${P}/projects`],
       ['get', `${P}/projects/patterns/active`],
       ['get', `${P}/projects/${NIL}`],
-      ['get', `${P}/projects/${NIL}/order`],
+      ['get', `${P}/projects/${NIL}/orders`],
       ['patch', `${P}/projects/${NIL}`],
       ['delete', `${P}/projects/${NIL}`],
       ['post', `${P}/projects/${NIL}/generate-offers`],
@@ -368,21 +368,21 @@ describe('Projects (e2e)', () => {
       expect(res.body.id).toBe(p.id);
       expect(res.body.specifications).toHaveLength(1);
       expect(res.body.offers).toEqual([]);
-      expect(res.body.projectOrder).toBeNull();
+      expect(res.body.projectOrders).toEqual([]);
     });
   });
 
-  // ---------------- GET /projects/:id/order ----------------
+  // ---------------- GET /projects/:id/orders ----------------
 
-  describe('GET /projects/:id/order', () => {
+  describe('GET /projects/:id/orders', () => {
     it('404: project without an order', async () => {
       const p = await apiCreateProject(customerA);
-      await http().get(`${P}/projects/${p.id}/order`).set(auth(customerA)).expect(404);
+      await http().get(`${P}/projects/${p.id}/orders`).set(auth(customerA)).expect(404);
     });
 
-    it('404 IDOR: another customer cannot probe the order', async () => {
+    it('404 IDOR: another customer cannot probe the orders', async () => {
       const p = await apiCreateProject(customerA);
-      await http().get(`${P}/projects/${p.id}/order`).set(auth(customerB)).expect(404);
+      await http().get(`${P}/projects/${p.id}/orders`).set(auth(customerB)).expect(404);
     });
   });
 
@@ -709,7 +709,7 @@ describe('Projects (e2e)', () => {
         .set(auth(customerA))
         .expect(201);
 
-      const supplierIds = res.body.map((o: any) => o.supplierId);
+      const supplierIds = res.body.offers.map((o: any) => o.supplierId);
       expect(supplierIds).not.toContain(deadTrader.id);
       expect(supplierIds).not.toContain(inactiveListingTrader.id);
     });
@@ -760,9 +760,10 @@ describe('Projects (e2e)', () => {
         .set(auth(customerA))
         .expect(201);
 
-      expect(res.body).toHaveLength(2); // trader3 lacks the machine -> excluded
+      expect(res.body.offers).toHaveLength(2); // trader3 lacks the machine -> excluded
+      expect(res.body.unfulfillableItems).toEqual([]);
 
-      const [first, second] = res.body;
+      const [first, second] = res.body.offers;
       // Rank 1: trader1 — supplier total 2*100 + 200 = 400; client 400*1.25 = 500
       expect(first.rank).toBe(1);
       expect(first.supplierId).toBe(trader1.traderProfileId);
@@ -871,17 +872,19 @@ describe('Projects (e2e)', () => {
       const project = await prisma.project.findUnique({ where: { id: projectId } });
       expect(project!.status).toBe('ORDERED');
       expect(project!.assignedTraderId).toBe(trader1.traderProfileId);
-      expect(project!.projectOrderId).toBe(order!.id);
+      const projectOrders = await prisma.projectOrder.findMany({ where: { projectId } });
+      expect(projectOrders.map((o) => o.id)).toEqual([order!.id]);
     });
 
-    it('GET /projects/:id/order now returns the created order', async () => {
+    it('GET /projects/:id/orders now returns the created order', async () => {
       const res = await http()
-        .get(`${P}/projects/${projectId}/order`)
+        .get(`${P}/projects/${projectId}/orders`)
         .set(auth(customerA))
         .expect(200);
-      expect(res.body.orderNumber).toMatch(/^PRJ-\d{4}-\d{6}$/);
-      expect(res.body.items).toHaveLength(2);
-      expect(res.body.trader.id).toBe(trader1.traderProfileId);
+      expect(res.body).toHaveLength(1);
+      expect(res.body[0].orderNumber).toMatch(/^PRJ-\d{4}-\d{6}$/);
+      expect(res.body[0].items).toHaveLength(2);
+      expect(res.body[0].trader.id).toBe(trader1.traderProfileId);
     });
 
     it('400: owner cannot accept a second offer once awarded', async () => {
@@ -917,6 +920,177 @@ describe('Projects (e2e)', () => {
         .set(auth(customerA))
         .expect(200);
       expect(res.body.map((o: any) => o.id)).toContain(winningOfferId);
+    });
+  });
+
+  // ---------------- Composite offers: no single supplier covers the BOM ----------------
+
+  describe('composite offer lifecycle: BOM split across suppliers', () => {
+    let trader4: TestActor; // stocks only the rail item
+    let itemRailId: string;
+    let projectId: string;
+    let compositeOfferId: string;
+
+    beforeAll(async () => {
+      trader4 = await createActor(app, 'TRADER');
+      const catRail = await createCategory(prisma, { name: `Guide Rails ${Date.now()}` });
+      itemRailId = (await createItem(prisma, { categoryId: catRail.id })).id;
+      // Only trader4 stocks the rail; nobody who stocks the machine has it.
+      await createListing(prisma, {
+        itemId: itemRailId, supplierId: trader4.traderProfileId!,
+        supplierPrice: 60, stock: 10, leadTimeDays: 4,
+      });
+    });
+
+    it('generates a single COMPOSITE offer when only the union covers the BOM', async () => {
+      const p = await apiCreateProject(customerA, { name: 'Composite project' });
+      projectId = p.id;
+      await apiAddBomItem(customerA, projectId, { itemId: itemMachineId, quantity: 1 });
+      await apiAddBomItem(customerA, projectId, { itemId: itemRailId, quantity: 2 });
+      await http().post(`${P}/projects/${projectId}/confirm-bom`).set(auth(customerA)).expect(201);
+
+      const res = await http()
+        .post(`${P}/projects/${projectId}/generate-offers`)
+        .set(auth(customerA))
+        .expect(201);
+
+      expect(res.body.unfulfillableItems).toEqual([]);
+      expect(res.body.offers).toHaveLength(1);
+      const offer = res.body.offers[0];
+      compositeOfferId = offer.id;
+
+      expect(offer.type).toBe('COMPOSITE');
+      expect(offer.supplierId).toBeNull();
+      expect(offer.supplierCount).toBe(2);
+      expect(offer.rank).toBe(1);
+      expect(offer.coverageRatio).toBe(1);
+      // machine from trader1 (cheapest: 200) + rail x2 from trader4 (60 each)
+      // supplier total 320 -> client total 320 * 1.25 = 400
+      expect(offer.totalPrice).toBeCloseTo(400, 6);
+      expect(offer.supplierTotalPrice).toBeCloseTo(320, 6);
+      expect(offer.deliveryEstimateDays).toBe(7); // machine lead time dominates
+
+      const machineLine = offer.items.find((i: any) => i.itemId === itemMachineId);
+      const railLine = offer.items.find((i: any) => i.itemId === itemRailId);
+      expect(machineLine.supplierId).toBe(trader1.traderProfileId);
+      expect(railLine.supplierId).toBe(trader4.traderProfileId);
+      expect(railLine.quantity).toBe(2);
+    });
+
+    it('accepting the composite offer creates one ProjectOrder per supplier', async () => {
+      const res = await http()
+        .post(`${P}/projects/${projectId}/accept-offer`)
+        .set(auth(customerA))
+        .send({ offerId: compositeOfferId })
+        .expect(201);
+
+      expect(res.body.success).toBe(true);
+      expect(res.body.orders).toHaveLength(2);
+      expect(res.body.project.status).toBe('ORDERED');
+      // Composite award: no single assigned trader on the project
+      expect(res.body.project.assignedTraderId).toBeNull();
+
+      const orders = await prisma.projectOrder.findMany({
+        where: { projectId },
+        include: { items: true },
+        orderBy: { createdAt: 'asc' },
+      });
+      expect(orders).toHaveLength(2);
+      // Distinct sequential order numbers
+      expect(new Set(orders.map((o) => o.orderNumber)).size).toBe(2);
+
+      const machineOrder = orders.find((o) => o.traderId === trader1.traderProfileId)!;
+      const railOrder = orders.find((o) => o.traderId === trader4.traderProfileId)!;
+
+      // Per-order totals are client-facing; items stored at supplier prices.
+      // machine: client 250, supplier 200 -> commission 50 (25%)
+      expect(machineOrder.total).toBeCloseTo(250, 6);
+      expect(machineOrder.commissionAmount).toBeCloseTo(50, 6);
+      expect(machineOrder.commissionRate).toBeCloseTo(25, 6);
+      expect(machineOrder.items).toHaveLength(1);
+      expect(machineOrder.items[0].unitPrice).toBeCloseTo(200, 6);
+
+      // rail x2: client 150, supplier 120 -> commission 30 (25%)
+      expect(railOrder.total).toBeCloseTo(150, 6);
+      expect(railOrder.commissionAmount).toBeCloseTo(30, 6);
+      expect(railOrder.items[0].quantity).toBe(2);
+    });
+
+    it('GET /projects/:id/orders returns both per-supplier orders', async () => {
+      const res = await http()
+        .get(`${P}/projects/${projectId}/orders`)
+        .set(auth(customerA))
+        .expect(200);
+      expect(res.body).toHaveLength(2);
+      const traderIds = res.body.map((o: any) => o.trader.id).sort();
+      expect(traderIds).toEqual(
+        [trader1.traderProfileId, trader4.traderProfileId].sort(),
+      );
+    });
+
+    it('400: cannot accept again once the composite award exists', async () => {
+      await http()
+        .post(`${P}/projects/${projectId}/accept-offer`)
+        .set(auth(customerA))
+        .send({ offerId: compositeOfferId })
+        .expect(400);
+    });
+
+    it('rejects acceptance when supplier stock dropped below the offer quantities', async () => {
+      // Fresh project needing the rail; drain trader4's stock after the offer.
+      const p = await apiCreateProject(customerA, { name: 'Stale composite' });
+      await apiAddBomItem(customerA, p.id, { itemId: itemMachineId, quantity: 1 });
+      await apiAddBomItem(customerA, p.id, { itemId: itemRailId, quantity: 2 });
+      await http().post(`${P}/projects/${p.id}/confirm-bom`).set(auth(customerA)).expect(201);
+      const gen = await http()
+        .post(`${P}/projects/${p.id}/generate-offers`)
+        .set(auth(customerA))
+        .expect(201);
+      const offerId = gen.body.offers[0].id;
+
+      await prisma.supplierListing.updateMany({
+        where: { supplierId: trader4.traderProfileId!, itemId: itemRailId },
+        data: { stock: 1 },
+      });
+
+      const res = await http()
+        .post(`${P}/projects/${p.id}/accept-offer`)
+        .set(auth(customerA))
+        .send({ offerId })
+        .expect(400);
+      expect(res.body.message).toMatch(/no longer available/);
+
+      // No partial award was committed
+      expect(
+        await prisma.projectOrder.count({ where: { projectId: p.id } }),
+      ).toBe(0);
+
+      // restore for any later suites
+      await prisma.supplierListing.updateMany({
+        where: { supplierId: trader4.traderProfileId!, itemId: itemRailId },
+        data: { stock: 10 },
+      });
+    });
+
+    it('reports unfulfillable items when even the union cannot cover the BOM', async () => {
+      const catOrphan = await createCategory(prisma, { name: `Orphans ${Date.now()}` });
+      const orphanItemId = (await createItem(prisma, { categoryId: catOrphan.id })).id;
+
+      const p = await apiCreateProject(customerA, { name: 'Unfulfillable' });
+      await apiAddBomItem(customerA, p.id, { itemId: itemDoorId, quantity: 1 });
+      await apiAddBomItem(customerA, p.id, { itemId: orphanItemId, quantity: 3 });
+      await http().post(`${P}/projects/${p.id}/confirm-bom`).set(auth(customerA)).expect(201);
+
+      const res = await http()
+        .post(`${P}/projects/${p.id}/generate-offers`)
+        .set(auth(customerA))
+        .expect(201);
+
+      expect(res.body.offers).toEqual([]);
+      expect(res.body.unfulfillableItems).toHaveLength(1);
+      expect(res.body.unfulfillableItems[0]).toMatchObject({
+        quantity: 3,
+      });
     });
   });
 });

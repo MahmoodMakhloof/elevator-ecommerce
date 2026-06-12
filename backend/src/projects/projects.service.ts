@@ -84,12 +84,23 @@ export class ProjectsService {
             items: {
               include: {
                 bomItem: true,
+                supplier: {
+                  select: {
+                    id: true,
+                    companyName: true,
+                    city: true,
+                    governorate: true,
+                    isVerified: true,
+                    rating: true,
+                  },
+                },
               },
             },
           },
         },
         assignedTrader: true,
-        projectOrder: {
+        projectOrders: {
+          orderBy: { createdAt: "asc" },
           include: {
             items: {
               include: {
@@ -752,6 +763,10 @@ export class ProjectsService {
             item: true,
           },
         },
+        projectOrders: {
+          select: { id: true },
+          take: 1,
+        },
       },
     });
 
@@ -767,7 +782,7 @@ export class ProjectsService {
     }
 
     // Check if project already has an order
-    if (project.projectOrderId) {
+    if (project.projectOrders.length > 0) {
       throw new BadRequestException(
         "Project already has an accepted offer"
       );
@@ -794,79 +809,147 @@ export class ProjectsService {
       throw new NotFoundException("Offer not found");
     }
 
-    // Calculate commission
-    // supplierTotalPrice is the sum of all item supplier prices
-    // totalPrice is the marked-up price shown to client
-    // commission = totalPrice - supplierTotalPrice
-    const supplierTotalPrice = offer.supplierTotalPrice || 
-      offer.items.reduce((sum, item) => sum + (item.supplierTotalPrice || item.totalPrice), 0);
-    const commissionAmount = offer.totalPrice - supplierTotalPrice;
-    const commissionRate = supplierTotalPrice > 0 
-      ? (commissionAmount / supplierTotalPrice) * 100 
-      : 0;
+    // Group offer lines by fulfilling supplier. Composite offers carry the
+    // supplier on each line; legacy/single offers fall back to the offer-level
+    // supplier.
+    const itemsBySupplier = new Map<string, typeof offer.items>();
+    for (const item of offer.items) {
+      const supplierId = item.supplierId || offer.supplierId;
+      if (!supplierId) {
+        throw new BadRequestException(
+          "Offer is malformed (no supplier on offer or its items). Please regenerate offers."
+        );
+      }
+      const group = itemsBySupplier.get(supplierId) || [];
+      group.push(item);
+      itemsBySupplier.set(supplierId, group);
+    }
 
-    // Generate order number
+    // Offers are computed against a stock snapshot that may be stale by
+    // acceptance time. Re-validate every line before committing orders.
+    for (const [supplierId, items] of itemsBySupplier.entries()) {
+      const listings = await this.prisma.supplierListing.findMany({
+        where: {
+          supplierId,
+          itemId: { in: items.map((i) => i.itemId!) },
+          status: "ACTIVE",
+          supplier: { isActive: true, isVerified: true },
+        },
+      });
+      const listingByItem = new Map(listings.map((l) => [l.itemId, l]));
+      for (const item of items) {
+        const listing = listingByItem.get(item.itemId!);
+        if (!listing || (listing.stock || 0) < item.quantity) {
+          throw new BadRequestException(
+            "This offer is no longer available (supplier stock changed). Please regenerate offers."
+          );
+        }
+      }
+    }
+
+    // One ProjectOrder per supplier (composite offers create several), all in
+    // one transaction together with the project award so a failure leaves no
+    // partial award behind.
     const orderCount = await this.prisma.projectOrder.count();
-    const orderNumber = `PRJ-${new Date().getFullYear()}-${String(orderCount + 1).padStart(6, "0")}`;
+    const year = new Date().getFullYear();
+    const supplierGroups = Array.from(itemsBySupplier.entries());
+    const singleSupplierId =
+      supplierGroups.length === 1 ? supplierGroups[0][0] : null;
 
-    // Create project order from offer
-    const projectOrder = await this.prisma.projectOrder.create({
-      data: {
-        orderNumber,
-        projectId: project.id,
-        userId: installerId,
-        traderId: offer.supplierId,
-        status: "PENDING",
-        paymentStatus: "PENDING",
-        total: offer.totalPrice,
-        currency: offer.currency,
-        commissionRate,
-        commissionAmount,
-        items: {
-          create: offer.items.map((item) => ({
-            itemId: item.itemId!,
-            bomItemId: item.bomItemId,
-            quantity: item.quantity,
-            unitPrice: item.supplierUnitPrice || item.unitPrice, // Use supplier price for items
-            totalPrice: item.supplierTotalPrice || item.totalPrice,
-          })),
-        },
-      },
-      include: {
-        items: {
-          include: {
-            item: true,
+    const { createdOrders, updatedProject } = await this.prisma.$transaction(
+      async (tx) => {
+        const createdOrders = [];
+        for (let i = 0; i < supplierGroups.length; i++) {
+          const [supplierId, items] = supplierGroups[i];
+
+          // Commission per order: marked-up (client) total minus supplier total
+          const groupTotal = items.reduce((sum, item) => sum + item.totalPrice, 0);
+          const groupSupplierTotal = items.reduce(
+            (sum, item) => sum + (item.supplierTotalPrice || item.totalPrice),
+            0
+          );
+          const commissionAmount = groupTotal - groupSupplierTotal;
+          const commissionRate =
+            groupSupplierTotal > 0
+              ? (commissionAmount / groupSupplierTotal) * 100
+              : 0;
+
+          const orderNumber = `PRJ-${year}-${String(orderCount + 1 + i).padStart(6, "0")}`;
+
+          const projectOrder = await tx.projectOrder.create({
+            data: {
+              orderNumber,
+              projectId: project.id,
+              userId: installerId,
+              traderId: supplierId,
+              status: "PENDING",
+              paymentStatus: "PENDING",
+              total: groupTotal,
+              currency: offer.currency,
+              commissionRate,
+              commissionAmount,
+              items: {
+                create: items.map((item) => ({
+                  itemId: item.itemId!,
+                  bomItemId: item.bomItemId,
+                  quantity: item.quantity,
+                  unitPrice: item.supplierUnitPrice || item.unitPrice, // Use supplier price for items
+                  totalPrice: item.supplierTotalPrice || item.totalPrice,
+                })),
+              },
+            },
+            include: {
+              items: {
+                include: {
+                  item: true,
+                },
+              },
+              trader: true,
+            },
+          });
+          createdOrders.push(projectOrder);
+        }
+
+        // assignedTraderId is display-only: meaningful for single-supplier
+        // awards, null for composite (suppliers live on the orders).
+        const updatedProject = await tx.project.update({
+          where: { id: projectId },
+          data: {
+            assignedTraderId: singleSupplierId,
+            status: "ORDERED",
           },
-        },
-        trader: true,
-      },
-    });
+          include: {
+            assignedTrader: true,
+            projectOrders: true,
+          },
+        });
 
-    // Update project with order and trader assignment
-    const updatedProject = await this.prisma.project.update({
-      where: { id: projectId },
-      data: {
-        projectOrderId: projectOrder.id,
-        assignedTraderId: offer.supplierId,
-        status: "ORDERED",
+        return { createdOrders, updatedProject };
+      }
+    );
+
+    const orders = createdOrders.map((projectOrder) => ({
+      id: projectOrder.id,
+      orderNumber: projectOrder.orderNumber,
+      total: projectOrder.total,
+      currency: projectOrder.currency,
+      status: projectOrder.status,
+      trader: {
+        id: projectOrder.trader.id,
+        companyName: projectOrder.trader.companyName,
       },
-      include: {
-        assignedTrader: true,
-        projectOrder: true,
-      },
-    });
+      items: projectOrder.items,
+    }));
 
     return {
       success: true,
-      message: "Project order created successfully",
-      order: {
-        id: projectOrder.id,
-        orderNumber: projectOrder.orderNumber,
-        total: projectOrder.total,
-        currency: projectOrder.currency,
-        status: projectOrder.status,
-        items: projectOrder.items,
-      },
+      message:
+        orders.length === 1
+          ? "Project order created successfully"
+          : `Project awarded to ${orders.length} suppliers successfully`,
+      // Kept for backward compatibility with existing consumers
+      order: orders[0],
+      orders,
       project: {
         id: updatedProject.id,
         status: updatedProject.status,
@@ -876,12 +959,13 @@ export class ProjectsService {
     };
   }
 
-  async getProjectOrder(projectId: string, installerId: string) {
+  async getProjectOrders(projectId: string, installerId: string) {
     // Ensure project belongs to installer
     const project = await this.prisma.project.findFirst({
       where: { id: projectId, installerId },
       include: {
-        projectOrder: {
+        projectOrders: {
+          orderBy: { createdAt: "asc" },
           include: {
             items: {
               include: {
@@ -907,10 +991,10 @@ export class ProjectsService {
       throw new NotFoundException("Project not found");
     }
 
-    if (!project.projectOrder) {
+    if (project.projectOrders.length === 0) {
       throw new NotFoundException("Project order not found");
     }
 
-    return project.projectOrder;
+    return project.projectOrders;
   }
 }

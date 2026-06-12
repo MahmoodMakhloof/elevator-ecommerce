@@ -33,6 +33,10 @@ describe('CommissionService', () => {
     deliveryNote: {
       findFirst: jest.fn(),
     },
+    systemSetting: {
+      findUnique: jest.fn(),
+      create: jest.fn(),
+    },
     $transaction: jest.fn((callback) => callback(mockPrismaService)),
   };
 
@@ -51,6 +55,8 @@ describe('CommissionService', () => {
     prisma = module.get<PrismaService>(PrismaService);
 
     jest.clearAllMocks();
+    // No commission_bands SystemSetting row → service falls back to DEFAULT_COMMISSION_BANDS
+    mockPrismaService.systemSetting.findUnique.mockResolvedValue(null);
   });
 
   it('should be defined', () => {
@@ -76,7 +82,9 @@ describe('CommissionService', () => {
       order: { id: 'order-1' },
     };
 
-    it('should accrue commission for delivered SubOrder', async () => {
+    it('should accrue priceMargin + banded supplier commission for delivered SubOrder', async () => {
+      // supplierPrice 9000 → banded commission 9000×5% = 450
+      // priceMargin = adminMargin = 1000 → total dues = 1450
       mockPrismaService.subOrder.findUnique.mockResolvedValue(mockSubOrder);
       mockPrismaService.commissionLedgerEntry.findFirst.mockResolvedValue(null);
       mockPrismaService.commissionRecord.create.mockResolvedValue({
@@ -85,20 +93,124 @@ describe('CommissionService', () => {
         traderId: 'trader-1',
         supplierPrice: 9000,
         sellingPrice: 10000,
-        margin: 1000,
+        margin: 1450,
+        priceMargin: 1000,
+        supplierCommission: 450,
         status: CommissionStatus.ACCRUED,
       });
 
       const result = await service.accrueCommission('suborder-1');
 
-      expect(result.margin).toBe(1000);
+      expect(result.margin).toBe(1450);
       expect(result.status).toBe(CommissionStatus.ACCRUED);
       expect(mockPrismaService.commissionRecord.create).toHaveBeenCalledWith(
         expect.objectContaining({
           data: expect.objectContaining({
             supplierPrice: 9000,
             sellingPrice: 10000,
-            margin: 1000,
+            margin: 1450,
+            priceMargin: 1000,
+            supplierCommission: 450,
+          }),
+        })
+      );
+    });
+
+    it('should accrue dual revenue for the canonical 1000/1050 example', async () => {
+      // Supplier price 1000, sold at 1050: margin 50 + banded commission 50 = dues 100
+      mockPrismaService.subOrder.findUnique.mockResolvedValue({
+        ...mockSubOrder,
+        total: 1050,
+        internalPrice: 1000,
+        adminMargin: 50,
+      });
+      mockPrismaService.commissionLedgerEntry.findFirst.mockResolvedValue(null);
+      mockPrismaService.commissionRecord.create.mockResolvedValue({ id: 'commission-1', margin: 100 });
+
+      await service.accrueCommission('suborder-1');
+
+      expect(mockPrismaService.commissionRecord.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            supplierPrice: 1000,
+            sellingPrice: 1050,
+            priceMargin: 50,
+            supplierCommission: 50,
+            margin: 100,
+          }),
+        })
+      );
+    });
+
+    it('should apply marginal bands across brackets for big-ticket supplier prices', async () => {
+      // supplierPrice 30000 → 25000×5% + 5000×3% = 1400 (marginal, not flat 5%)
+      mockPrismaService.subOrder.findUnique.mockResolvedValue({
+        ...mockSubOrder,
+        total: 31000,
+        internalPrice: 30000,
+        adminMargin: 1000,
+      });
+      mockPrismaService.commissionLedgerEntry.findFirst.mockResolvedValue(null);
+      mockPrismaService.commissionRecord.create.mockResolvedValue({ id: 'commission-1', margin: 2400 });
+
+      await service.accrueCommission('suborder-1');
+
+      expect(mockPrismaService.commissionRecord.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            supplierCommission: 1400,
+            priceMargin: 1000,
+            margin: 2400,
+          }),
+        })
+      );
+    });
+
+    it('should use custom bands from SystemSetting when configured', async () => {
+      // Flat 10% single band overrides the defaults
+      mockPrismaService.systemSetting.findUnique.mockResolvedValue({
+        key: 'commission_bands',
+        value: JSON.stringify([{ upTo: null, rate: 0.1 }]),
+      });
+      mockPrismaService.subOrder.findUnique.mockResolvedValue({
+        ...mockSubOrder,
+        total: 1050,
+        internalPrice: 1000,
+        adminMargin: 50,
+      });
+      mockPrismaService.commissionLedgerEntry.findFirst.mockResolvedValue(null);
+      mockPrismaService.commissionRecord.create.mockResolvedValue({ id: 'commission-1', margin: 150 });
+
+      await service.accrueCommission('suborder-1');
+
+      expect(mockPrismaService.commissionRecord.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            supplierCommission: 100,
+            margin: 150,
+          }),
+        })
+      );
+    });
+
+    it('should accrue commission-only dues when sold exactly at supplier price (zero markup)', async () => {
+      mockPrismaService.subOrder.findUnique.mockResolvedValue({
+        ...mockSubOrder,
+        total: 1000,
+        internalPrice: 1000,
+        adminMargin: 0,
+      });
+      mockPrismaService.commissionLedgerEntry.findFirst.mockResolvedValue(null);
+      mockPrismaService.commissionRecord.create.mockResolvedValue({ id: 'commission-1', margin: 50 });
+
+      await service.accrueCommission('suborder-1');
+
+      expect(mockPrismaService.commissionRecord.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            priceMargin: 0,
+            supplierCommission: 50,
+            margin: 50,
           }),
         })
       );
@@ -141,6 +253,7 @@ describe('CommissionService', () => {
     });
 
     it('should accrue commission with correct prices', async () => {
+      // priceMargin 2000 + banded(10000) = 500 → total dues 2500
       const testSubOrder = {
         ...mockSubOrder,
         total: 12000,
@@ -153,14 +266,49 @@ describe('CommissionService', () => {
         id: 'commission-1',
         supplierPrice: 10000,
         sellingPrice: 12000,
-        margin: 2000,
+        margin: 2500,
       });
 
       const result = await service.accrueCommission('suborder-1');
 
-      expect(result.margin).toBe(2000);
       expect(result.supplierPrice).toBe(10000);
       expect(result.sellingPrice).toBe(12000);
+      expect(mockPrismaService.commissionRecord.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            margin: 2500,
+            priceMargin: 2000,
+            supplierCommission: 500,
+          }),
+        })
+      );
+    });
+  });
+
+  describe('quoteSupplierCommission', () => {
+    it('should quote banded commission and net amount for a supplier price', async () => {
+      const quote = await service.quoteSupplierCommission(1000);
+
+      expect(quote.supplierPrice).toBe(1000);
+      expect(quote.commission).toBe(50);
+      expect(quote.netAmount).toBe(950);
+      expect(quote.effectiveRate).toBeCloseTo(0.05);
+    });
+
+    it('should apply marginal bands in the quote', async () => {
+      // 300000 → 1250 + 2250 + 3000 = 6500 (effective ≈ 2.17%)
+      const quote = await service.quoteSupplierCommission(300000);
+
+      expect(quote.commission).toBe(6500);
+      expect(quote.netAmount).toBe(293500);
+      expect(quote.effectiveRate).toBeCloseTo(6500 / 300000);
+    });
+
+    it('should return zero commission for non-positive prices', async () => {
+      const quote = await service.quoteSupplierCommission(0);
+
+      expect(quote.commission).toBe(0);
+      expect(quote.netAmount).toBe(0);
     });
   });
 
@@ -335,7 +483,8 @@ describe('CommissionService', () => {
       };
     });
 
-    it('should handle commission with zero margin', async () => {
+    it('should accrue commission-only dues when project sold at supplier price (zero markup)', async () => {
+      // supplierPrice 9000 = sellingPrice → priceMargin 0, banded commission 450 → dues 450
       const zeroMarginOrder = {
         ...mockProjectOrder,
         total: 9000,
@@ -350,18 +499,19 @@ describe('CommissionService', () => {
         traderId: 'trader-1',
         supplierPrice: 9000,
         sellingPrice: 9000,
-        margin: 0,
+        margin: 450,
         status: CommissionStatus.ACCRUED,
       });
 
       const result = await service.accrueProjectOrderCommission('project-order-1');
 
-      expect(result.margin).toBe(0);
       expect(result.status).toBe(CommissionStatus.ACCRUED);
       expect(mockPrismaService.commissionRecord.create).toHaveBeenCalledWith(
         expect.objectContaining({
           data: expect.objectContaining({
-            margin: 0,
+            priceMargin: 0,
+            supplierCommission: 450,
+            margin: 450,
           }),
         })
       );

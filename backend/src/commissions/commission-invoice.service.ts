@@ -155,6 +155,8 @@ export class CommissionInvoiceService {
       supplierPrice: c.supplierPrice,
       sellingPrice: c.sellingPrice,
       margin: c.margin,
+      priceMargin: c.priceMargin,
+      supplierCommission: c.supplierCommission,
       deliveredAt: c.subOrder?.deliveredAt || c.projectOrder?.createdAt || c.accruedAt,
     }));
 
@@ -272,6 +274,8 @@ export class CommissionInvoiceService {
       supplierPrice: c.supplierPrice,
       sellingPrice: c.sellingPrice,
       margin: c.margin,
+      priceMargin: c.priceMargin,
+      supplierCommission: c.supplierCommission,
       deliveredAt: c.subOrder?.deliveredAt || c.projectOrder?.createdAt || c.accruedAt,
     }));
 
@@ -645,9 +649,20 @@ export class CommissionInvoiceService {
       .filter(Boolean)
       .join("، ");
 
+    // Legacy records (pre dual-revenue) carry the whole margin as price spread
+    const breakdownOf = (record: any) => {
+      const hasBreakdown =
+        (record.priceMargin || 0) + (record.supplierCommission || 0) > 0;
+      return {
+        priceMargin: hasBreakdown ? record.priceMargin || 0 : record.margin,
+        supplierCommission: hasBreakdown ? record.supplierCommission || 0 : 0,
+      };
+    };
+
     const rows = invoice.commissionRecords
-      .map(
-        (record: any) => `
+      .map((record: any) => {
+        const b = breakdownOf(record);
+        return `
           <tr>
             <td>${escapeHtml(
               record.subOrder?.order?.orderNumber ||
@@ -656,15 +671,26 @@ export class CommissionInvoiceService {
             )}</td>
             <td class="num">${formatEGP(record.supplierPrice)}</td>
             <td class="num">${formatEGP(record.sellingPrice)}</td>
+            <td class="num">${formatEGP(b.priceMargin)}</td>
+            <td class="num">${formatEGP(b.supplierCommission)}</td>
             <td class="num">${formatEGP(record.margin)}</td>
             <td>${
               record.subOrder?.deliveredAt
                 ? formatInvoiceDate(record.subOrder.deliveredAt)
                 : "—"
             }</td>
-          </tr>`
-      )
+          </tr>`;
+      })
       .join("");
+
+    const totalPriceMargin = invoice.commissionRecords.reduce(
+      (sum: number, r: any) => sum + breakdownOf(r).priceMargin,
+      0
+    );
+    const totalSupplierCommission = invoice.commissionRecords.reduce(
+      (sum: number, r: any) => sum + breakdownOf(r).supplierCommission,
+      0
+    );
 
     const bodyHtml = `
       <div class="info-grid">
@@ -715,12 +741,14 @@ export class CommissionInvoiceService {
             <th>رقم الطلب</th>
             <th class="num">سعر المورد</th>
             <th class="num">سعر البيع</th>
-            <th class="num">العمولة</th>
+            <th class="num">فرق التسعير</th>
+            <th class="num">عمولة المنصة</th>
+            <th class="num">إجمالي المستحق</th>
             <th>تاريخ التسليم</th>
           </tr>
         </thead>
         <tbody>
-          ${rows || `<tr><td colspan="5" style="text-align:center;color:#94a3b8;">لا توجد سجلات</td></tr>`}
+          ${rows || `<tr><td colspan="7" style="text-align:center;color:#94a3b8;">لا توجد سجلات</td></tr>`}
         </tbody>
       </table>
 
@@ -729,7 +757,13 @@ export class CommissionInvoiceService {
           <div class="line"><span>عدد السجلات</span><span class="v">${
             invoice.commissionRecords.length
           }</span></div>
-          <div class="grand"><span>إجمالي العمولة المستحقة</span><span class="v">${formatEGP(
+          <div class="line"><span>إجمالي فرق التسعير</span><span class="v">${formatEGP(
+            totalPriceMargin
+          )}</span></div>
+          <div class="line"><span>إجمالي عمولة المنصة</span><span class="v">${formatEGP(
+            totalSupplierCommission
+          )}</span></div>
+          <div class="grand"><span>إجمالي المستحق للمنصة</span><span class="v">${formatEGP(
             invoice.totalCommission
           )}</span></div>
         </div>

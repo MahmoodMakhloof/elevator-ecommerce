@@ -58,7 +58,7 @@ describe('OffersService - Commission Markup', () => {
       id: 'project-1',
       installerId: 'installer-1',
       status: 'PENDING_QUOTES',
-      projectOrderId: null,
+      projectOrders: [],
       bomConfirmedAt: new Date(),
       bomItems: [
         {
@@ -107,7 +107,7 @@ describe('OffersService - Commission Markup', () => {
 
       await expect(
         service.generateOffers('project-1', 'admin-user', 'ADMIN')
-      ).resolves.toEqual([]);
+      ).resolves.toEqual({ offers: [], unfulfillableItems: [] });
 
       // The ownership bypass actually ran the generation pipeline
       expect(mockPrismaService.supplierOffer.create).toHaveBeenCalled();
@@ -130,7 +130,7 @@ describe('OffersService - Commission Markup', () => {
         id: projectId,
         installerId: 'installer-1',
         status: 'PENDING_QUOTES',
-        projectOrderId: null,
+        projectOrders: [],
         bomConfirmedAt: new Date(),
         bomItems: [
           {
@@ -196,9 +196,9 @@ describe('OffersService - Commission Markup', () => {
       const result = await service.generateOffers(projectId, 'installer-1');
 
       // Verify commission was applied
-      expect(result).toHaveLength(1);
-      expect(result[0].totalPrice).toBe(expectedMarkedUpPrice * quantity); // 20,500 EGP
-      expect(result[0].items[0].unitPrice).toBe(expectedMarkedUpPrice); // 10,250 EGP
+      expect(result.offers).toHaveLength(1);
+      expect(result.offers[0].totalPrice).toBe(expectedMarkedUpPrice * quantity); // 20,500 EGP
+      expect(result.offers[0].items[0].unitPrice).toBe(expectedMarkedUpPrice); // 10,250 EGP
 
       // Verify offer was created with marked-up price
       expect(mockPrismaService.supplierOffer.create).toHaveBeenCalledWith(
@@ -235,7 +235,7 @@ describe('OffersService - Commission Markup', () => {
         id: projectId,
         installerId: 'installer-1',
         status: 'PENDING_QUOTES',
-        projectOrderId: null,
+        projectOrders: [],
         bomConfirmedAt: new Date(),
         bomItems: [
           {
@@ -294,7 +294,7 @@ describe('OffersService - Commission Markup', () => {
         id: projectId,
         installerId: 'installer-1',
         status: 'PENDING_QUOTES',
-        projectOrderId: null,
+        projectOrders: [],
         bomConfirmedAt: new Date(),
         bomItems: [
           {
@@ -358,6 +358,159 @@ describe('OffersService - Commission Markup', () => {
       expect(createdOffers[1].supplierId).toBe('supplier-2');
       expect(createdOffers[1].rank).toBe(2);
       expect(createdOffers[1].totalPrice).toBe(12000 * 1.025); // 12,300
+    });
+  });
+
+  describe('composite offers (no single supplier covers the BOM)', () => {
+    const projectId = 'project-1';
+    const twoItemProject = () => ({
+      id: projectId,
+      installerId: 'installer-1',
+      status: 'PENDING_QUOTES',
+      projectOrders: [],
+      bomConfirmedAt: new Date(),
+      bomItems: [
+        { id: 'bom-1', itemId: 'item-1', quantity: 2, item: { id: 'item-1', name: 'Door' } },
+        { id: 'bom-2', itemId: 'item-2', quantity: 1, item: { id: 'item-2', name: 'Machine' } },
+      ],
+    });
+
+    const listingsByItem = (map: Record<string, any[]>) => {
+      // Emulate the service's query-level stock filter (stock >= quantity)
+      mockPrismaService.supplierListing.findMany.mockImplementation(
+        async (args: any) =>
+          (map[args.where.itemId] || []).filter(
+            (l: any) => l.stock >= (args.where.stock?.gte ?? 0),
+          ),
+      );
+    };
+
+    beforeEach(() => {
+      mockPrismaService.systemSetting.findUnique.mockResolvedValue(null); // default 3%
+      mockPrismaService.supplierOffer.deleteMany.mockResolvedValue({ count: 0 });
+      mockPrismaService.supplierOfferItem.createMany.mockResolvedValue({ count: 2 });
+      mockPrismaService.supplierOffer.findMany.mockResolvedValue([]);
+      mockPrismaService.supplierOffer.create.mockImplementation(async (args: any) => ({
+        id: 'offer-composite',
+        ...args.data,
+      }));
+    });
+
+    it('generates one COMPOSITE offer splitting the BOM across suppliers', async () => {
+      mockPrismaService.project.findUnique.mockResolvedValue(twoItemProject());
+      listingsByItem({
+        'item-1': [
+          {
+            supplierId: 'supplier-A',
+            itemId: 'item-1',
+            supplierPrice: 100,
+            stock: 10,
+            leadTimeDays: 5,
+            supplier: { id: 'supplier-A' },
+          },
+        ],
+        'item-2': [
+          {
+            supplierId: 'supplier-B',
+            itemId: 'item-2',
+            supplierPrice: 200,
+            stock: 10,
+            leadTimeDays: 9,
+            supplier: { id: 'supplier-B' },
+          },
+        ],
+      });
+
+      const result = await service.generateOffers(projectId, 'installer-1');
+      expect(result.unfulfillableItems).toEqual([]);
+
+      const createArg =
+        mockPrismaService.supplierOffer.create.mock.calls[0][0].data;
+      expect(createArg.type).toBe('COMPOSITE');
+      expect(createArg.supplierId).toBeNull();
+      expect(createArg.supplierCount).toBe(2);
+      expect(createArg.rank).toBe(1);
+      // total = (100*1.03)*2 + (200*1.03)*1
+      expect(createArg.totalPrice).toBeCloseTo(100 * 1.03 * 2 + 200 * 1.03, 6);
+      expect(createArg.supplierTotalPrice).toBeCloseTo(400, 6);
+      expect(createArg.deliveryEstimateDays).toBe(9); // max lead time
+
+      const itemsArg =
+        mockPrismaService.supplierOfferItem.createMany.mock.calls[0][0].data;
+      const line1 = itemsArg.find((i: any) => i.itemId === 'item-1');
+      const line2 = itemsArg.find((i: any) => i.itemId === 'item-2');
+      expect(line1.supplierId).toBe('supplier-A');
+      expect(line2.supplierId).toBe('supplier-B');
+    });
+
+    it('prefers fewer suppliers: a partial supplier covering both items wins over two singles', async () => {
+      mockPrismaService.project.findUnique.mockResolvedValue(twoItemProject());
+      // supplier-C covers both items but with stock only for item-1 qty... no:
+      // it covers both but is slightly more expensive per line; greedy picks it
+      // because it covers more remaining items in one step.
+      listingsByItem({
+        'item-1': [
+          { supplierId: 'supplier-A', itemId: 'item-1', supplierPrice: 90, stock: 10, leadTimeDays: 2, supplier: { id: 'supplier-A' } },
+          { supplierId: 'supplier-C', itemId: 'item-1', supplierPrice: 100, stock: 1, leadTimeDays: 3, supplier: { id: 'supplier-C' } },
+        ],
+        'item-2': [
+          { supplierId: 'supplier-B', itemId: 'item-2', supplierPrice: 190, stock: 10, leadTimeDays: 2, supplier: { id: 'supplier-B' } },
+          { supplierId: 'supplier-C', itemId: 'item-2', supplierPrice: 200, stock: 5, leadTimeDays: 3, supplier: { id: 'supplier-C' } },
+        ],
+      });
+
+      const result = await service.generateOffers(projectId, 'installer-1');
+      expect(result.unfulfillableItems).toEqual([]);
+
+      const createArg =
+        mockPrismaService.supplierOffer.create.mock.calls[0][0].data;
+      // supplier-C has stock 1 < qty 2 for item-1, so it is NOT a candidate for
+      // bom-1 (stock filter happens in the listing query); supplier map only
+      // holds viable lines -> composite across A + B.
+      expect(createArg.type).toBe('COMPOSITE');
+      expect(createArg.supplierCount).toBe(2);
+    });
+
+    it('reports unfulfillable items when no supplier carries one of them', async () => {
+      mockPrismaService.project.findUnique.mockResolvedValue(twoItemProject());
+      listingsByItem({
+        'item-1': [
+          { supplierId: 'supplier-A', itemId: 'item-1', supplierPrice: 100, stock: 10, leadTimeDays: 5, supplier: { id: 'supplier-A' } },
+        ],
+        'item-2': [], // nobody carries the machine
+      });
+
+      const result = await service.generateOffers(projectId, 'installer-1');
+
+      expect(result.offers).toEqual([]);
+      expect(result.unfulfillableItems).toEqual([
+        { bomItemId: 'bom-2', itemName: 'Machine', quantity: 1 },
+      ]);
+      // Stale offers cleared, nothing created
+      expect(mockPrismaService.supplierOffer.deleteMany).toHaveBeenCalled();
+      expect(mockPrismaService.supplierOffer.create).not.toHaveBeenCalled();
+    });
+
+    it('does NOT generate a composite when a single supplier covers everything', async () => {
+      mockPrismaService.project.findUnique.mockResolvedValue(twoItemProject());
+      listingsByItem({
+        'item-1': [
+          { supplierId: 'supplier-A', itemId: 'item-1', supplierPrice: 100, stock: 10, leadTimeDays: 5, supplier: { id: 'supplier-A' } },
+        ],
+        'item-2': [
+          { supplierId: 'supplier-A', itemId: 'item-2', supplierPrice: 200, stock: 10, leadTimeDays: 5, supplier: { id: 'supplier-A' } },
+          { supplierId: 'supplier-B', itemId: 'item-2', supplierPrice: 150, stock: 10, leadTimeDays: 5, supplier: { id: 'supplier-B' } },
+        ],
+      });
+
+      await service.generateOffers(projectId, 'installer-1');
+
+      const created = mockPrismaService.supplierOffer.create.mock.calls.map(
+        (c: any[]) => c[0].data,
+      );
+      expect(created).toHaveLength(1);
+      expect(created[0].type).toBe('SINGLE');
+      expect(created[0].supplierId).toBe('supplier-A');
     });
   });
 });

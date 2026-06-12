@@ -6,12 +6,26 @@ import {
   getNumericSetting,
   effectiveCreditLimit,
 } from '../common/platform-settings.util';
+import {
+  calculateBandedCommission,
+  getActiveCommissionBands,
+} from '../pricing-engine/commission-bands';
 
 @Injectable()
 export class CommissionService {
   private readonly logger = new Logger(CommissionService.name);
 
   constructor(private prisma: PrismaService) {}
+
+  /**
+   * Supplier-side commission: degressive banded commission charged on the
+   * supplier's own price (deducted from the supplier's payout). This is
+   * revenue ON TOP of the price margin the platform keeps from the client.
+   */
+  private async calculateSupplierCommission(supplierPrice: number): Promise<number> {
+    const bands = await getActiveCommissionBands(this.prisma);
+    return Math.round(calculateBandedCommission(supplierPrice, bands) * 100) / 100;
+  }
 
   /**
    * Accrue commission for a delivered SubOrder
@@ -57,16 +71,21 @@ export class CommissionService {
     // 3. Get prices from SubOrder
     const supplierPrice = subOrder.internalPrice || 0;
     const sellingPrice = subOrder.total;
-    const margin = subOrder.adminMargin || 0;
 
-    if (!subOrder.internalPrice || !subOrder.adminMargin) {
+    // adminMargin may legitimately be 0 (sold at supplier price — dues are commission-only)
+    if (!subOrder.internalPrice || subOrder.adminMargin == null) {
       throw new BadRequestException(
         `SubOrder ${subOrderId} is missing required pricing information (internalPrice or adminMargin)`
       );
     }
 
+    // Dual revenue: markup kept from the client + banded commission charged to the supplier
+    const priceMargin = subOrder.adminMargin;
+    const supplierCommission = await this.calculateSupplierCommission(supplierPrice);
+    const margin = priceMargin + supplierCommission;
+
     this.logger.log(
-      `Creating commission record: supplierPrice=${supplierPrice} EGP, sellingPrice=${sellingPrice} EGP, margin=${margin} EGP`
+      `Creating commission record: supplierPrice=${supplierPrice} EGP, sellingPrice=${sellingPrice} EGP, priceMargin=${priceMargin} + supplierCommission=${supplierCommission} → dues=${margin} EGP`
     );
 
     // 4-6. Create CommissionRecord, update SubOrder, update TraderProfile, and create LedgerEntry in a transaction
@@ -88,6 +107,8 @@ export class CommissionService {
           supplierPrice,
           sellingPrice,
           margin,
+          priceMargin,
+          supplierCommission,
           status: CommissionStatus.ACCRUED,
           accruedAt: new Date(),
         },
@@ -181,23 +202,27 @@ export class CommissionService {
       );
     }
 
-    // 3. Calculate commission: margin = total - sum(item.unitPrice * item.quantity)
+    // 3. Dual revenue: priceMargin = total - sum(item.unitPrice * item.quantity),
+    // plus banded commission charged on the supplier price
     const supplierPrice = projectOrder.items.reduce(
       (sum, item) => sum + item.unitPrice * item.quantity,
       0
     );
     const sellingPrice = projectOrder.total;
-    const margin = sellingPrice - supplierPrice;
+    const priceMargin = sellingPrice - supplierPrice;
 
-    // Validate margin is not negative
-    if (margin < 0) {
+    // Validate price margin is not negative
+    if (priceMargin < 0) {
       throw new BadRequestException(
-        `Cannot accrue commission for ProjectOrder ${projectOrderId}. Negative margin detected: ${margin} EGP. Selling price (${sellingPrice}) is less than supplier price (${supplierPrice}).`
+        `Cannot accrue commission for ProjectOrder ${projectOrderId}. Negative margin detected: ${priceMargin} EGP. Selling price (${sellingPrice}) is less than supplier price (${supplierPrice}).`
       );
     }
 
+    const supplierCommission = await this.calculateSupplierCommission(supplierPrice);
+    const margin = priceMargin + supplierCommission;
+
     this.logger.log(
-      `Creating commission record: supplierPrice=${supplierPrice} EGP, sellingPrice=${sellingPrice} EGP, margin=${margin} EGP`
+      `Creating commission record: supplierPrice=${supplierPrice} EGP, sellingPrice=${sellingPrice} EGP, priceMargin=${priceMargin} + supplierCommission=${supplierCommission} → dues=${margin} EGP`
     );
 
     // 4-6. Create CommissionRecord, update ProjectOrder, update TraderProfile, and create LedgerEntry in a transaction
@@ -218,6 +243,8 @@ export class CommissionService {
           supplierPrice,
           sellingPrice,
           margin,
+          priceMargin,
+          supplierCommission,
           status: CommissionStatus.ACCRUED,
           accruedAt: new Date(),
         },
@@ -319,13 +346,16 @@ export class CommissionService {
 
     const supplierPrice = cabinOrder.manufacturerPrice;
     const sellingPrice = cabinOrder.total;
-    const margin = sellingPrice - supplierPrice;
+    const priceMargin = sellingPrice - supplierPrice;
 
-    if (margin < 0) {
+    if (priceMargin < 0) {
       throw new BadRequestException(
-        `Cannot accrue commission for CabinOrder ${cabinOrderId}. Negative margin: ${margin} EGP.`
+        `Cannot accrue commission for CabinOrder ${cabinOrderId}. Negative margin: ${priceMargin} EGP.`
       );
     }
+
+    const supplierCommission = await this.calculateSupplierCommission(supplierPrice);
+    const margin = priceMargin + supplierCommission;
 
     const traderId = cabinOrder.manufacturerId;
 
@@ -343,6 +373,8 @@ export class CommissionService {
           supplierPrice,
           sellingPrice,
           margin,
+          priceMargin,
+          supplierCommission,
           status: CommissionStatus.ACCRUED,
           accruedAt: new Date(),
         },
@@ -383,6 +415,27 @@ export class CommissionService {
     await this.checkCreditLimit(traderId);
 
     return result;
+  }
+
+  /**
+   * Quote the supplier-side banded commission for a given supplier price.
+   * Used by the trader UI to show "your price / platform commission / your net"
+   * live while the supplier types a listing price.
+   */
+  async quoteSupplierCommission(supplierPrice: number): Promise<{
+    supplierPrice: number;
+    commission: number;
+    netAmount: number;
+    effectiveRate: number;
+  }> {
+    const price = Number.isFinite(supplierPrice) && supplierPrice > 0 ? supplierPrice : 0;
+    const commission = await this.calculateSupplierCommission(price);
+    return {
+      supplierPrice: price,
+      commission,
+      netAmount: Math.round((price - commission) * 100) / 100,
+      effectiveRate: price > 0 ? commission / price : 0,
+    };
   }
 
   /**

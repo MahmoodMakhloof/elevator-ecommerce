@@ -26,7 +26,9 @@ export class AdminProjectsService {
     }
 
     if (traderId) {
-      where.assignedTraderId = traderId;
+      // Composite awards assign several suppliers via project orders, so the
+      // trader filter must match order membership, not assignedTraderId.
+      where.projectOrders = { some: { traderId } };
     }
 
     if (search) {
@@ -74,11 +76,18 @@ export class AdminProjectsService {
               },
             },
           },
-          projectOrder: {
+          projectOrders: {
+            orderBy: { createdAt: 'asc' },
             include: {
               items: {
                 include: {
                   item: true,
+                },
+              },
+              trader: {
+                select: {
+                  id: true,
+                  companyName: true,
                 },
               },
             },
@@ -113,26 +122,12 @@ export class AdminProjectsService {
         assignedTrader: project.assignedTrader,
         bomItems: project.bomItems,
         specifications: project.specifications,
-        order: project.projectOrder
-          ? {
-              id: project.projectOrder.id,
-              orderNumber: project.projectOrder.orderNumber,
-              total: project.projectOrder.total,
-              currency: project.projectOrder.currency,
-              status: project.projectOrder.status,
-              paymentStatus: project.projectOrder.paymentStatus,
-              itemsCount: project.projectOrder.items.length,
-              // Backward compatibility: provide default values for new fields
-              shippedAt: project.projectOrder.shippedAt ?? null,
-              deliveredAt: project.projectOrder.deliveredAt ?? null,
-              deliveryFailedAt: project.projectOrder.deliveryFailedAt ?? null,
-              deliveryFailureReason: project.projectOrder.deliveryFailureReason ?? null,
-              cancellationReason: project.projectOrder.cancellationReason ?? null,
-              commissionRate: project.projectOrder.commissionRate ?? null,
-              commissionAmount: project.projectOrder.commissionAmount ?? null,
-              commissionAccrued: project.projectOrder.commissionAccrued ?? false,
-            }
-          : null,
+        // Backward compatibility: `order` is the first order; composite awards
+        // expose the full list in `orders`.
+        order: this.mapOrderSummary(project.projectOrders[0]),
+        orders: project.projectOrders.map((order) =>
+          this.mapOrderSummary(order),
+        ),
         offersCount: project.offers.length,
         createdAt: project.createdAt,
         updatedAt: project.updatedAt,
@@ -140,6 +135,28 @@ export class AdminProjectsService {
       total,
       page,
       totalPages: Math.ceil(total / limit),
+    };
+  }
+
+  private mapOrderSummary(order: any) {
+    if (!order) return null;
+    return {
+      id: order.id,
+      orderNumber: order.orderNumber,
+      total: order.total,
+      currency: order.currency,
+      status: order.status,
+      paymentStatus: order.paymentStatus,
+      itemsCount: order.items.length,
+      trader: order.trader ?? null,
+      shippedAt: order.shippedAt ?? null,
+      deliveredAt: order.deliveredAt ?? null,
+      deliveryFailedAt: order.deliveryFailedAt ?? null,
+      deliveryFailureReason: order.deliveryFailureReason ?? null,
+      cancellationReason: order.cancellationReason ?? null,
+      commissionRate: order.commissionRate ?? null,
+      commissionAmount: order.commissionAmount ?? null,
+      commissionAccrued: order.commissionAccrued ?? false,
     };
   }
 
@@ -202,11 +219,18 @@ export class AdminProjectsService {
             },
           },
         },
-        projectOrder: {
+        projectOrders: {
+          orderBy: { createdAt: 'asc' },
           include: {
             items: {
               include: {
                 item: true,
+              },
+            },
+            trader: {
+              select: {
+                id: true,
+                companyName: true,
               },
             },
           },
@@ -225,6 +249,12 @@ export class AdminProjectsService {
               include: {
                 item: true,
                 bomItem: true,
+                supplier: {
+                  select: {
+                    id: true,
+                    companyName: true,
+                  },
+                },
               },
             },
           },
@@ -250,29 +280,35 @@ export class AdminProjectsService {
       assignedTrader: project.assignedTrader,
       bomItems: project.bomItems,
       specifications: project.specifications,
-      order: project.projectOrder
-        ? {
-            id: project.projectOrder.id,
-            orderNumber: project.projectOrder.orderNumber,
-            total: project.projectOrder.total,
-            currency: project.projectOrder.currency,
-            status: project.projectOrder.status,
-            paymentStatus: project.projectOrder.paymentStatus,
-            items: project.projectOrder.items,
-            // Backward compatibility: provide default values for new fields
-            shippedAt: project.projectOrder.shippedAt ?? null,
-            deliveredAt: project.projectOrder.deliveredAt ?? null,
-            deliveryFailedAt: project.projectOrder.deliveryFailedAt ?? null,
-            deliveryFailureReason: project.projectOrder.deliveryFailureReason ?? null,
-            cancellationReason: project.projectOrder.cancellationReason ?? null,
-            commissionRate: project.projectOrder.commissionRate ?? null,
-            commissionAmount: project.projectOrder.commissionAmount ?? null,
-            commissionAccrued: project.projectOrder.commissionAccrued ?? false,
-          }
-        : null,
+      // Backward compatibility: `order` is the first order; composite awards
+      // expose the full list in `orders`.
+      order: this.mapOrderDetails(project.projectOrders[0]),
+      orders: project.projectOrders.map((order) => this.mapOrderDetails(order)),
       offers: project.offers,
       createdAt: project.createdAt,
       updatedAt: project.updatedAt,
+    };
+  }
+
+  private mapOrderDetails(order: any) {
+    if (!order) return null;
+    return {
+      id: order.id,
+      orderNumber: order.orderNumber,
+      total: order.total,
+      currency: order.currency,
+      status: order.status,
+      paymentStatus: order.paymentStatus,
+      items: order.items,
+      trader: order.trader ?? null,
+      shippedAt: order.shippedAt ?? null,
+      deliveredAt: order.deliveredAt ?? null,
+      deliveryFailedAt: order.deliveryFailedAt ?? null,
+      deliveryFailureReason: order.deliveryFailureReason ?? null,
+      cancellationReason: order.cancellationReason ?? null,
+      commissionRate: order.commissionRate ?? null,
+      commissionAmount: order.commissionAmount ?? null,
+      commissionAccrued: order.commissionAccrued ?? false,
     };
   }
 }

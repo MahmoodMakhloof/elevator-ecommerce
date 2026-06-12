@@ -50,6 +50,18 @@ export class TraderCommissionController {
   // ============================================
 
   /**
+   * Quote the banded platform commission for a supplier price.
+   * Lets the listing form show "سعرك / عمولة المنصة / صافيك" live.
+   */
+  @Get('quote')
+  async quoteCommission(@Query('price') price?: string) {
+    const supplierPrice = Number(price);
+    return this.commissionService.quoteSupplierCommission(
+      Number.isFinite(supplierPrice) ? supplierPrice : 0
+    );
+  }
+
+  /**
    * Get my commission records
    */
   @Get('records')

@@ -3,6 +3,17 @@ import { ProjectStatus } from "@prisma/client";
 import { PrismaService } from "../prisma/prisma.service";
 import { MatchingService } from "./matching.service";
 
+// Public-safe supplier fields for per-line display on composite offers
+// (never expose balances, commission rates, or contact internals here).
+const SUPPLIER_PUBLIC_SELECT = {
+  id: true,
+  companyName: true,
+  city: true,
+  governorate: true,
+  isVerified: true,
+  rating: true,
+} as const;
+
 @Injectable()
 export class OffersService {
   constructor(
@@ -18,7 +29,11 @@ export class OffersService {
           include: {
             item: true, // Include the actual item
           }
-        }
+        },
+        projectOrders: {
+          select: { id: true },
+          take: 1,
+        },
       },
     });
     // Ensure project belongs to the caller (admins may act on any project).
@@ -30,7 +45,7 @@ export class OffersService {
     // Offers must never be regenerated once the project is awarded:
     // regeneration deletes the historical offers, including the accepted
     // offer's pricing trail.
-    if (project.status === ProjectStatus.ORDERED || project.projectOrderId) {
+    if (project.status === ProjectStatus.ORDERED || project.projectOrders.length > 0) {
       throw new BadRequestException(
         "Offers cannot be regenerated after the project has been awarded"
       );
@@ -148,7 +163,9 @@ export class OffersService {
     }
 
     const offersData: {
-      supplierId: string;
+      supplierId: string | null; // null for composite offers
+      type: "SINGLE" | "COMPOSITE";
+      supplierCount: number;
       totalPrice: number; // Marked-up price shown to client
       supplierTotalPrice: number; // Original supplier price (internal)
       coverageRatio: number;
@@ -157,6 +174,8 @@ export class OffersService {
       items: {
         bomItemId: string;
         itemId: string;
+        supplierId: string; // Supplier fulfilling this line
+        leadTimeDays: number;
         quantity: number;
         unitPrice: number; // Marked-up price
         supplierUnitPrice: number; // Original supplier price
@@ -186,6 +205,8 @@ export class OffersService {
 
           offersData.push({
             supplierId,
+            type: "SINGLE",
+            supplierCount: 1,
             totalPrice, // Marked-up price shown to client
             supplierTotalPrice, // Original supplier price (internal)
             coverageRatio,
@@ -194,6 +215,8 @@ export class OffersService {
             items: items.map(item => ({
               bomItemId: item.bomItemId,
               itemId: item.itemId,
+              supplierId,
+              leadTimeDays: item.leadTimeDays,
               quantity: item.quantity,
               unitPrice: item.unitPrice, // Marked-up price
               supplierUnitPrice: item.supplierUnitPrice, // Original supplier price
@@ -205,13 +228,124 @@ export class OffersService {
       }
     }
 
-    // If no suppliers have all items, return empty array
+    // No single supplier covers the whole BOM. Instead of losing the sale,
+    // try a COMPOSITE offer: split the BOM across the fewest suppliers whose
+    // union covers every item (greedy set cover, same approach as marketplace
+    // checkout's planSuppliersForOrder).
+    const unfulfillableItems: {
+      bomItemId: string;
+      itemName: string | null;
+      quantity: number;
+    }[] = [];
+
     if (offersData.length === 0) {
-      // Clear old offers
+      // Index candidate lines per BOM item from the already-built supplier map
+      const candidatesByBomItem = new Map<
+        string,
+        { supplierId: string; line: (typeof offersData)[number]["items"][number] }[]
+      >();
+      for (const [supplierId, { items }] of supplierMap.entries()) {
+        for (const line of items) {
+          const list = candidatesByBomItem.get(line.bomItemId) || [];
+          list.push({
+            supplierId,
+            line: {
+              bomItemId: line.bomItemId,
+              itemId: line.itemId,
+              supplierId,
+              leadTimeDays: line.leadTimeDays,
+              quantity: line.quantity,
+              unitPrice: line.unitPrice,
+              supplierUnitPrice: line.supplierUnitPrice,
+              totalPrice: line.totalPrice,
+              supplierTotalPrice: line.supplierTotalPrice,
+            },
+          });
+          candidatesByBomItem.set(line.bomItemId, list);
+        }
+      }
+
+      for (const bomItem of bomItems) {
+        if (!candidatesByBomItem.has(bomItem.id)) {
+          unfulfillableItems.push({
+            bomItemId: bomItem.id,
+            itemName: bomItem.item?.name ?? null,
+            quantity: bomItem.quantity,
+          });
+        }
+      }
+
+      // A composite offer is only possible when the union covers everything
+      if (unfulfillableItems.length === 0) {
+        const remaining = new Set(bomItems.map((b) => b.id));
+        const assignment = new Map<
+          string,
+          (typeof offersData)[number]["items"][number]
+        >();
+
+        while (remaining.size > 0) {
+          // Pick the supplier covering the most remaining BOM items,
+          // tie-break by lower supplier cost for those items
+          let bestSupplierId: string | null = null;
+          let bestCover: string[] = [];
+          let bestCost = Infinity;
+
+          for (const [supplierId, { items }] of supplierMap.entries()) {
+            const cover = items.filter((i) => remaining.has(i.bomItemId));
+            if (cover.length === 0) continue;
+            const cost = cover.reduce((sum, i) => sum + i.supplierTotalPrice, 0);
+            if (
+              cover.length > bestCover.length ||
+              (cover.length === bestCover.length && cost < bestCost)
+            ) {
+              bestSupplierId = supplierId;
+              bestCover = cover.map((i) => i.bomItemId);
+              bestCost = cost;
+            }
+          }
+
+          if (!bestSupplierId) break; // Defensive: should not happen when union covers all
+
+          for (const bomItemId of bestCover) {
+            const candidate = candidatesByBomItem
+              .get(bomItemId)!
+              .find((c) => c.supplierId === bestSupplierId)!;
+            assignment.set(bomItemId, candidate.line);
+            remaining.delete(bomItemId);
+          }
+        }
+
+        if (remaining.size === 0) {
+          const lines = Array.from(assignment.values());
+          const supplierIds = new Set(lines.map((l) => l.supplierId));
+          offersData.push({
+            supplierId: null,
+            type: "COMPOSITE",
+            supplierCount: supplierIds.size,
+            totalPrice: lines.reduce((sum, l) => sum + l.totalPrice, 0),
+            supplierTotalPrice: lines.reduce(
+              (sum, l) => sum + l.supplierTotalPrice,
+              0
+            ),
+            coverageRatio: 1.0,
+            availabilityScore: 100,
+            deliveryEstimateDays: lines.reduce(
+              (max, l) => Math.max(max, l.leadTimeDays),
+              0
+            ),
+            items: lines,
+          });
+        }
+      }
+    }
+
+    // Nothing covers the BOM, not even combined: clear stale offers and
+    // report which items no supplier can fulfil so the client/admin can act.
+    if (offersData.length === 0) {
       await this.prisma.supplierOffer.deleteMany({
         where: { projectId },
       });
-      return [];
+      return { offers: [], unfulfillableItems };
     }
 
     // Rank offers: lower price first, then lower delivery time
@@ -235,6 +369,8 @@ export class OffersService {
         data: {
           projectId,
           supplierId: offer.supplierId,
+          type: offer.type,
+          supplierCount: offer.supplierCount,
           totalPrice: offer.totalPrice,
           supplierTotalPrice: offer.supplierTotalPrice,
           currency: "EGP",
@@ -249,6 +385,8 @@ export class OffersService {
         offerId: created.id,
         bomItemId: item.bomItemId,
         itemId: item.itemId,
+        supplierId: item.supplierId,
+        leadTimeDays: item.leadTimeDays,
         matchedScore: 100, // Perfect match since it's the exact item
         quantity: item.quantity,
         unitPrice: item.unitPrice,
@@ -265,7 +403,7 @@ export class OffersService {
     }
 
     // Return offers with details
-    return this.prisma.supplierOffer.findMany({
+    const offers = await this.prisma.supplierOffer.findMany({
       where: { projectId },
       orderBy: { rank: "asc" },
       include: {
@@ -274,10 +412,14 @@ export class OffersService {
           include: {
             item: true,
             bomItem: true,
+            supplier: {
+              select: SUPPLIER_PUBLIC_SELECT,
+            },
           },
         },
       },
     });
+    return { offers, unfulfillableItems };
   }
 
   async getOffers(projectId: string, userId: string, userRole?: string) {
@@ -298,6 +440,9 @@ export class OffersService {
           include: {
             item: true,
             bomItem: true,
+            supplier: {
+              select: SUPPLIER_PUBLIC_SELECT,
+            },
           },
         },
       },

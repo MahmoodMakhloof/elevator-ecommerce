@@ -51,7 +51,6 @@ describe('ProjectsService', () => {
     elevatorsCount: 2,
     status: 'DRAFT',
     bomConfirmedAt: null,
-    projectOrderId: null,
     ...over,
   });
 
@@ -81,6 +80,7 @@ describe('ProjectsService', () => {
       'item',
       'bomPattern',
       'supplierOffer',
+      'supplierListing',
       'projectOrder',
     ]);
 
@@ -379,8 +379,9 @@ describe('ProjectsService', () => {
 
   describe('acceptOffer', () => {
     const confirmedProject = (over: Record<string, any> = {}) => ({
-      ...projectRow({ bomConfirmedAt: new Date(), projectOrderId: null }),
+      ...projectRow({ bomConfirmedAt: new Date() }),
       bomItems: [],
+      projectOrders: [],
       ...over,
     });
 
@@ -418,20 +419,33 @@ describe('ProjectsService', () => {
       prisma.project.findFirst.mockResolvedValue(project);
       prisma.supplierOffer.findFirst.mockResolvedValue(offer);
       prisma.projectOrder.count.mockResolvedValue(orderCount);
-      prisma.projectOrder.create.mockResolvedValue({
-        id: 'po-1',
-        orderNumber: 'PRJ-X',
-        total: 500,
-        currency: 'EGP',
+      // Acceptance-time availability check: by default every requested line
+      // has a healthy ACTIVE listing for the queried supplier.
+      prisma.supplierListing.findMany.mockImplementation(async (args: any) =>
+        (args.where.itemId.in as string[]).map((itemId) => ({
+          id: `listing-${itemId}`,
+          itemId,
+          supplierId: args.where.supplierId,
+          status: 'ACTIVE',
+          stock: 9999,
+        })),
+      );
+      let orderSeq = 0;
+      prisma.projectOrder.create.mockImplementation(async (args: any) => ({
+        id: `po-${++orderSeq}`,
+        orderNumber: args.data.orderNumber,
+        total: args.data.total,
+        currency: args.data.currency,
         status: 'PENDING',
+        trader: { id: args.data.traderId, companyName: `Trader ${args.data.traderId}` },
         items: [],
-      });
+      }));
       prisma.project.update.mockResolvedValue({
         id: 'proj-1',
         status: 'ORDERED',
         assignedTraderId: 'trader-1',
         assignedTrader: null,
-        projectOrder: null,
+        projectOrders: [],
       });
     };
 
@@ -453,7 +467,7 @@ describe('ProjectsService', () => {
 
     it('400 when the project already has an accepted offer', async () => {
       prisma.project.findFirst.mockResolvedValue(
-        confirmedProject({ projectOrderId: 'po-existing' }),
+        confirmedProject({ projectOrders: [{ id: 'po-existing' }] }),
       );
       await expect(
         service.acceptOffer('proj-1', 'user-1', 'offer-2'),
@@ -497,12 +511,115 @@ describe('ProjectsService', () => {
         expect.objectContaining({
           where: { id: 'proj-1' },
           data: expect.objectContaining({
-            projectOrderId: 'po-1',
             assignedTraderId: 'trader-1',
             status: 'ORDERED',
           }),
         }),
       );
+    });
+
+    it('400 when supplier stock changed since the offer was generated', async () => {
+      arrangeAccept(confirmedProject(), offerRow());
+      // door line asks for qty 2 but only 1 left in stock
+      prisma.supplierListing.findMany.mockImplementation(async (args: any) =>
+        (args.where.itemId.in as string[]).map((itemId) => ({
+          id: `listing-${itemId}`,
+          itemId,
+          supplierId: args.where.supplierId,
+          status: 'ACTIVE',
+          stock: itemId === 'item-door' ? 1 : 9999,
+        })),
+      );
+      await expect(
+        service.acceptOffer('proj-1', 'user-1', 'offer-1'),
+      ).rejects.toThrow(/no longer available/);
+      expect(prisma.projectOrder.create).not.toHaveBeenCalled();
+    });
+
+    it('composite offer: creates one order per supplier with per-group commissions', async () => {
+      const offer = offerRow({
+        supplierId: null,
+        type: 'COMPOSITE',
+        supplierCount: 2,
+        items: [
+          {
+            itemId: 'item-door',
+            bomItemId: 'bom-door',
+            supplierId: 'trader-1',
+            quantity: 2,
+            unitPrice: 125,
+            totalPrice: 250,
+            supplierUnitPrice: 100,
+            supplierTotalPrice: 200,
+          },
+          {
+            itemId: 'item-machine',
+            bomItemId: 'bom-machine',
+            supplierId: 'trader-2',
+            quantity: 1,
+            unitPrice: 250,
+            totalPrice: 250,
+            supplierUnitPrice: 200,
+            supplierTotalPrice: 200,
+          },
+        ],
+      });
+      arrangeAccept(confirmedProject(), offer, 41);
+
+      const result = await service.acceptOffer('proj-1', 'user-1', 'offer-1');
+
+      expect(result.success).toBe(true);
+      expect(result.orders).toHaveLength(2);
+      expect(prisma.projectOrder.create).toHaveBeenCalledTimes(2);
+
+      const createArgs = prisma.projectOrder.create.mock.calls.map(
+        (c: any[]) => c[0].data,
+      );
+      const order1 = createArgs.find((a: any) => a.traderId === 'trader-1');
+      const order2 = createArgs.find((a: any) => a.traderId === 'trader-2');
+      expect(order1.total).toBe(250);
+      expect(order1.commissionAmount).toBeCloseTo(50, 6); // 250 - 200
+      expect(order2.total).toBe(250);
+      expect(order2.commissionAmount).toBeCloseTo(50, 6);
+      // Sequential order numbers from the same count snapshot
+      const year = new Date().getFullYear();
+      expect(createArgs.map((a: any) => a.orderNumber).sort()).toEqual([
+        `PRJ-${year}-000042`,
+        `PRJ-${year}-000043`,
+      ]);
+
+      // Composite award: no single assigned trader on the project
+      expect(prisma.project.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            assignedTraderId: null,
+            status: 'ORDERED',
+          }),
+        }),
+      );
+    });
+
+    it('400 when a composite offer line is missing its supplier', async () => {
+      const offer = offerRow({
+        supplierId: null,
+        type: 'COMPOSITE',
+        items: [
+          {
+            itemId: 'item-door',
+            bomItemId: 'bom-door',
+            supplierId: null,
+            quantity: 1,
+            unitPrice: 125,
+            totalPrice: 125,
+            supplierUnitPrice: 100,
+            supplierTotalPrice: 100,
+          },
+        ],
+      });
+      arrangeAccept(confirmedProject(), offer);
+      await expect(
+        service.acceptOffer('proj-1', 'user-1', 'offer-1'),
+      ).rejects.toThrow(/malformed/);
     });
 
     it('derives the supplier total from offer items when supplierTotalPrice is null', async () => {
@@ -546,33 +663,38 @@ describe('ProjectsService', () => {
     });
   });
 
-  // ---------------- getProjectOrder ----------------
+  // ---------------- getProjectOrders ----------------
 
-  describe('getProjectOrder', () => {
+  describe('getProjectOrders', () => {
     it('404 when project not owned', async () => {
       prisma.project.findFirst.mockResolvedValue(null);
-      await expect(service.getProjectOrder('proj-1', 'u')).rejects.toThrow(
+      await expect(service.getProjectOrders('proj-1', 'u')).rejects.toThrow(
         NotFoundException,
       );
     });
 
-    it('404 when the project has no order yet', async () => {
+    it('404 when the project has no orders yet', async () => {
       prisma.project.findFirst.mockResolvedValue({
         ...projectRow(),
-        projectOrder: null,
+        projectOrders: [],
       });
-      await expect(service.getProjectOrder('proj-1', 'user-1')).rejects.toThrow(
+      await expect(service.getProjectOrders('proj-1', 'user-1')).rejects.toThrow(
         NotFoundException,
       );
     });
 
-    it('returns the project order', async () => {
-      const order = { id: 'po-1', orderNumber: 'PRJ-2026-000001' };
+    it('returns all project orders (one per supplier)', async () => {
+      const orders = [
+        { id: 'po-1', orderNumber: 'PRJ-2026-000001' },
+        { id: 'po-2', orderNumber: 'PRJ-2026-000002' },
+      ];
       prisma.project.findFirst.mockResolvedValue({
         ...projectRow(),
-        projectOrder: order,
+        projectOrders: orders,
       });
-      await expect(service.getProjectOrder('proj-1', 'user-1')).resolves.toBe(order);
+      await expect(service.getProjectOrders('proj-1', 'user-1')).resolves.toBe(
+        orders,
+      );
     });
   });
 

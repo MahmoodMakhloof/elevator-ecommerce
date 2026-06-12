@@ -11,8 +11,10 @@ export class TradersProjectsService {
     page: number = 1,
     limit: number = 20,
   ) {
+    // A project may be awarded to several suppliers (composite offers), so
+    // membership is defined by having a ProjectOrder, not by assignedTraderId.
     const where: any = {
-      assignedTraderId: traderId,
+      projectOrders: { some: { traderId } },
     };
 
     if (status) {
@@ -43,7 +45,10 @@ export class TradersProjectsService {
               },
             },
           },
-          projectOrder: {
+          // Only this trader's order — other suppliers' orders on the same
+          // project must not leak here.
+          projectOrders: {
+            where: { traderId },
             include: {
               items: {
                 include: {
@@ -76,17 +81,7 @@ export class TradersProjectsService {
         },
         bomItems: project.bomItems,
         specifications: project.specifications,
-        order: project.projectOrder
-          ? {
-              id: project.projectOrder.id,
-              orderNumber: project.projectOrder.orderNumber,
-              total: project.projectOrder.total,
-              currency: project.projectOrder.currency,
-              status: project.projectOrder.status,
-              paymentStatus: project.projectOrder.paymentStatus,
-              items: project.projectOrder.items,
-            }
-          : null,
+        order: this.mapTraderOrder(project.projectOrders[0]),
         createdAt: project.createdAt,
         updatedAt: project.updatedAt,
       })),
@@ -100,7 +95,7 @@ export class TradersProjectsService {
     const project = await this.prisma.project.findFirst({
       where: {
         id: projectId,
-        assignedTraderId: traderId,
+        projectOrders: { some: { traderId } },
       },
       include: {
         installer: {
@@ -120,7 +115,8 @@ export class TradersProjectsService {
             },
           },
         },
-        projectOrder: {
+        projectOrders: {
+          where: { traderId },
           include: {
             items: {
               include: {
@@ -130,12 +126,26 @@ export class TradersProjectsService {
           },
         },
         specifications: true,
+        // The accepted offer as it concerns THIS supplier: their single offer,
+        // or their lines of a composite offer. Other suppliers' lines/prices
+        // must not be exposed.
         offers: {
           where: {
-            supplierId: traderId,
+            OR: [
+              { supplierId: traderId },
+              { items: { some: { supplierId: traderId } } },
+            ],
           },
           include: {
             items: {
+              where: {
+                OR: [
+                  { supplierId: traderId },
+                  // Legacy single-offer rows have no per-line supplier; the
+                  // offer-level filter already scopes them to this trader.
+                  { supplierId: null },
+                ],
+              },
               include: {
                 item: true,
                 bomItem: true,
@@ -167,20 +177,23 @@ export class TradersProjectsService {
       },
       bomItems: project.bomItems,
       specifications: project.specifications,
-      order: project.projectOrder
-        ? {
-            id: project.projectOrder.id,
-            orderNumber: project.projectOrder.orderNumber,
-            total: project.projectOrder.total,
-            currency: project.projectOrder.currency,
-            status: project.projectOrder.status,
-            paymentStatus: project.projectOrder.paymentStatus,
-            items: project.projectOrder.items,
-          }
-        : null,
+      order: this.mapTraderOrder(project.projectOrders[0]),
       acceptedOffer: project.offers[0] || null,
       createdAt: project.createdAt,
       updatedAt: project.updatedAt,
+    };
+  }
+
+  private mapTraderOrder(projectOrder: any) {
+    if (!projectOrder) return null;
+    return {
+      id: projectOrder.id,
+      orderNumber: projectOrder.orderNumber,
+      total: projectOrder.total,
+      currency: projectOrder.currency,
+      status: projectOrder.status,
+      paymentStatus: projectOrder.paymentStatus,
+      items: projectOrder.items,
     };
   }
 }

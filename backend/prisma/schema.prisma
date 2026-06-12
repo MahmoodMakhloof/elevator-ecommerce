@@ -253,6 +253,7 @@ model TraderProfile {
   notifications       Notification[]
   activityLogs        ActivityLog[]
   supplierOffers      SupplierOffer[]
+  supplierOfferItems  SupplierOfferItem[]     @relation("SupplierOfferItemSupplier")
   returnRequests      ReturnRequest[]
   supplierListings    SupplierListing[]       @relation("SupplierListings")
   assignments         OrderAssignment[]       @relation("SupplierAssignments")
@@ -323,8 +324,9 @@ model Project {
   elevatorsCount    Int
   status            ProjectStatus @default(DRAFT)
   bomConfirmedAt    DateTime? // Timestamp when BOM was confirmed by client
-  assignedTraderId  String? // Trader assigned when offer is accepted
-  projectOrderId    String?       @unique // ProjectOrder created from accepted offer
+  // Display-only: the single supplier when the accepted offer has exactly one;
+  // null for composite (multi-supplier) awards. Logic must use projectOrders.
+  assignedTraderId  String?
   createdAt         DateTime      @default(now())
   updatedAt         DateTime      @updatedAt
 
@@ -332,7 +334,7 @@ model Project {
   installer      User                   @relation(fields: [installerId], references: [id])
   pattern        BomPattern?            @relation(fields: [patternId], references: [id])
   assignedTrader TraderProfile?         @relation("ProjectAssignments", fields: [assignedTraderId], references: [id])
-  projectOrder   ProjectOrder?          @relation("ProjectToOrder")
+  projectOrders  ProjectOrder[]         @relation("ProjectToOrder") // One per supplier (composite offers create several)
   specifications ProjectSpecification[]
   bomItems       BillOfMaterialItem[]
   offers         SupplierOffer[]
@@ -341,7 +343,6 @@ model Project {
   @@index([patternId])
   @@index([status])
   @@index([assignedTraderId])
-  @@index([projectOrderId])
   @@map("projects")
 }
 
@@ -450,22 +451,31 @@ model BillOfMaterialItem {
   @@map("bom_items")
 }
 
+// SINGLE: one supplier fulfils the whole BOM. COMPOSITE: the BOM is split across
+// several suppliers (generated only when no single supplier covers everything).
+enum OfferType {
+  SINGLE
+  COMPOSITE
+}
+
 model SupplierOffer {
-  id                   String   @id @default(uuid())
+  id                   String    @id @default(uuid())
   projectId            String
-  supplierId           String // traderId
+  supplierId           String? // traderId; null for COMPOSITE offers (suppliers live on the items)
+  type                 OfferType @default(SINGLE)
+  supplierCount        Int       @default(1)
   totalPrice           Float // Marked-up price shown to client
   supplierTotalPrice   Float? // Original supplier price (for commission calculation)
-  currency             String   @default("EGP")
+  currency             String    @default("EGP")
   availabilityScore    Float // 0-100
   coverageRatio        Float // 0-1
   deliveryEstimateDays Int
   rank                 Int
-  createdAt            DateTime @default(now())
+  createdAt            DateTime  @default(now())
 
   // Relations
   project  Project             @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  supplier TraderProfile       @relation(fields: [supplierId], references: [id])
+  supplier TraderProfile?      @relation(fields: [supplierId], references: [id])
   items    SupplierOfferItem[]
 
   @@index([projectId])
@@ -479,6 +489,8 @@ model SupplierOfferItem {
   offerId            String
   bomItemId          String
   itemId             String? // Reference to Item instead of Product
+  supplierId         String? // Supplier fulfilling this line; null on legacy rows (use offer.supplierId)
+  leadTimeDays       Int? // Per-line lead time from the supplier listing
   matchedScore       Float // Matching score for this item
   quantity           Int
   unitPrice          Float // Marked-up price shown to client
@@ -487,13 +499,15 @@ model SupplierOfferItem {
   supplierTotalPrice Float? // Original supplier total (for commission calculation)
 
   // Relations
-  offer   SupplierOffer      @relation(fields: [offerId], references: [id], onDelete: Cascade)
-  bomItem BillOfMaterialItem @relation(fields: [bomItemId], references: [id], onDelete: Cascade)
-  item    Item?              @relation(fields: [itemId], references: [id])
+  offer    SupplierOffer      @relation(fields: [offerId], references: [id], onDelete: Cascade)
+  bomItem  BillOfMaterialItem @relation(fields: [bomItemId], references: [id], onDelete: Cascade)
+  item     Item?              @relation(fields: [itemId], references: [id])
+  supplier TraderProfile?     @relation("SupplierOfferItemSupplier", fields: [supplierId], references: [id])
 
   @@index([offerId])
   @@index([bomItemId])
   @@index([itemId])
+  @@index([supplierId])
   @@map("supplier_offer_items")
 }
 
@@ -552,7 +566,7 @@ model Order {
 model ProjectOrder {
   id              String         @id @default(uuid())
   orderNumber     String         @unique
-  projectId       String         @unique
+  projectId       String // Not unique: composite offers create one ProjectOrder per supplier
   userId          String // Customer who created the project
   traderId        String // Assigned trader/supplier
   status          OrderStatus    @default(PENDING)
@@ -1308,7 +1322,11 @@ model CommissionRecord {
   // Commission Details
   supplierPrice Float // Price supplier sells to platform (from SubOrder.internalPrice or ProjectOrder items)
   sellingPrice  Float // Price sold to customer (from SubOrder.total or ProjectOrder.total)
-  margin        Float // Platform commission/margin (from SubOrder.adminMargin) = sellingPrice - supplierPrice
+  margin        Float // TOTAL platform dues = priceMargin + supplierCommission
+  // Dual-revenue breakdown: the platform earns a price spread (sellingPrice - supplierPrice)
+  // PLUS a degressive banded commission charged on the supplier's own price.
+  priceMargin        Float @default(0) // sellingPrice - supplierPrice (markup kept by platform)
+  supplierCommission Float @default(0) // banded commission on supplierPrice (deducted from supplier)
 
   // Status Tracking
   status CommissionStatus @default(ACCRUED)

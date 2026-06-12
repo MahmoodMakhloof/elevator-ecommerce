@@ -111,3 +111,14 @@ export function parseCommissionBands(raw: string | null | undefined): Commission
     return null;
   }
 }
+
+/**
+ * Active bands for charging the supplier-side commission: the configured
+ * SystemSetting row when valid, otherwise the recommended defaults.
+ */
+export async function getActiveCommissionBands(prisma: {
+  systemSetting: { findUnique: (args: { where: { key: string } }) => Promise<{ value: string } | null> };
+}): Promise<CommissionBand[]> {
+  const row = await prisma.systemSetting.findUnique({ where: { key: COMMISSION_BANDS_KEY } });
+  return parseCommissionBands(row?.value) ?? DEFAULT_COMMISSION_BANDS;
+}
