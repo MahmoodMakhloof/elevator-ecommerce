@@ -9,6 +9,8 @@ import { ServicesModule } from "../services/services.module";
 import { SubOrdersModule } from "../sub-orders/sub-orders.module";
 import { ShippingModule } from "../shipping/shipping.module";
 import { SectionsModule } from "../sections/sections.module";
+import { PaymentsModule } from "../payments/payments.module";
+import { LoyaltyModule } from "../loyalty/loyalty.module";
 
 @Module({
   imports: [
@@ -20,6 +22,8 @@ import { SectionsModule } from "../sections/sections.module";
     SubOrdersModule,
     ShippingModule,
     SectionsModule,
+    PaymentsModule,
+    LoyaltyModule,
   ],
   controllers: [OrdersController],
   providers: [OrdersService],

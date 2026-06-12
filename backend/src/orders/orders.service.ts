@@ -15,6 +15,8 @@ import { SupplierAssignService } from "../services/supplier-assign.service";
 import { SubOrdersService } from "../sub-orders/sub-orders.service";
 import { ShippingCostService } from "../shipping/shipping-cost.service";
 import { SectionsService } from "../sections/sections.service";
+import { InvoiceService } from "../payments/invoice.service";
+import { LoyaltyService } from "../loyalty/loyalty.service";
 
 @Injectable()
 export class OrdersService {
@@ -28,7 +30,9 @@ export class OrdersService {
     private supplierAssign: SupplierAssignService,
     private subOrdersService: SubOrdersService,
     private shippingCostService: ShippingCostService,
-    private sectionsService: SectionsService
+    private sectionsService: SectionsService,
+    private invoiceService: InvoiceService,
+    private loyaltyService: LoyaltyService
   ) {}
 
   async create(userId: string, dto: CreateOrderDto) {
@@ -103,6 +107,45 @@ export class OrdersService {
         internalSupplierPrice: chosen.internalSupplierPrice,
         adminMargin: calculatedAdminMargin > 0 ? calculatedAdminMargin : pricing.adminMargin,
       });
+    }
+
+    // ── Loyalty discount ─────────────────────────────────────────────────
+    // Funded entirely from the platform margin (never from suppliers), hard-
+    // capped by the margin guard so a discounted order can't lose money.
+    // The discount is distributed across item prices proportionally to each
+    // item's margin contribution, so sub-order totals/margins — and therefore
+    // supplier commissions — absorb it automatically downstream.
+    const orderMarginForLoyalty = orderItemsData.reduce(
+      (sum, oi) => sum + (oi.adminMargin || 0) * oi.quantity,
+      0
+    );
+    const { tier: loyaltyTier, discount: loyaltyDiscount } =
+      await this.loyaltyService.computeOrderDiscount(userId, total, orderMarginForLoyalty);
+
+    if (loyaltyDiscount > 0 && orderMarginForLoyalty > 0) {
+      let allocated = 0;
+      for (let i = 0; i < orderItemsData.length; i++) {
+        const oi = orderItemsData[i];
+        const itemMarginTotal = (oi.adminMargin || 0) * oi.quantity;
+        const isLast = i === orderItemsData.length - 1;
+        // Last item absorbs the rounding remainder so Σ shares === discount exactly
+        const share = isLast
+          ? loyaltyDiscount - allocated
+          : Math.min(
+              Math.round((loyaltyDiscount * itemMarginTotal) / orderMarginForLoyalty),
+              loyaltyDiscount - allocated
+            );
+        allocated += share;
+        if (share <= 0) continue;
+
+        oi.subtotal = Math.round((oi.subtotal - share) * 100) / 100;
+        oi.price = Math.round((oi.subtotal / oi.quantity) * 100) / 100;
+        oi.adminMargin = Math.round((oi.price - oi.internalSupplierPrice) * 100) / 100;
+      }
+      total -= loyaltyDiscount;
+      this.logger.log(
+        `Applied loyalty discount ${loyaltyDiscount} EGP (tier ${loyaltyTier}) for user ${userId}`
+      );
     }
 
     // Extract destination section from dto or shipping address
@@ -184,6 +227,8 @@ export class OrdersService {
         internalSupplierPrice:
           totalInternalSupplierPrice > 0 ? totalInternalSupplierPrice : null,
         adminMargin: adminMargin > 0 ? adminMargin : null,
+        loyaltyTier,
+        loyaltyDiscount,
         orderItems: {
           create: orderItemsData,
         },
@@ -222,6 +267,14 @@ export class OrdersService {
     } catch (err) {
       this.logger.error(`Failed to create SubOrders for order ${order.id}:`, err);
       // Don't fail order creation if SubOrder creation fails
+    }
+
+    // Issue the customer invoice (idempotent). Non-fatal: never block checkout
+    // on invoice generation — it can be regenerated later from the order.
+    try {
+      await this.invoiceService.createInvoiceForOrder(order.id);
+    } catch (err) {
+      this.logger.error(`Failed to create invoice for order ${order.id}:`, err);
     }
 
     // Do NOT decrement stock here; decrement on supplier acceptance for best practice

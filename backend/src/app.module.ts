@@ -9,6 +9,7 @@ import { UsersModule } from "./users/users.module";
 import { TradersModule } from "./traders/traders.module";
 import { CategoriesModule } from "./categories/categories.module";
 import { OrdersModule } from "./orders/orders.module";
+import { LoyaltyModule } from "./loyalty/loyalty.module";
 import { ReviewsModule } from "./reviews/reviews.module";
 import { FavoritesModule } from "./favorites/favorites.module";
 import { UploadModule } from "./upload/upload.module";
@@ -58,6 +59,7 @@ import { CabinModule } from "./cabin/cabin.module";
     TradersModule,
     CategoriesModule,
     OrdersModule,
+    LoyaltyModule,
     ReviewsModule,
     FavoritesModule,
     UploadModule,

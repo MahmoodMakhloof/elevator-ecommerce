@@ -744,6 +744,14 @@ export class AdminService {
       "return_window_days",
       "listing_stale_days",
       "reliability_min_score",
+      "loyalty_enabled",
+      "loyalty_window_days",
+      "loyalty_silver_threshold_egp",
+      "loyalty_gold_threshold_egp",
+      "loyalty_silver_discount",
+      "loyalty_gold_discount",
+      "loyalty_margin_guard",
+      "loyalty_monthly_cap_egp",
       COMMISSION_BANDS_KEY,
     ];
     const rows = await this.prisma.systemSetting.findMany({ where: { key: { in: keys } } });
@@ -772,6 +780,15 @@ export class AdminService {
     const returnWindowDays = num("return_window_days", 14);
     const listingStaleDays = num("listing_stale_days", 30);
     const reliabilityMinScore = num("reliability_min_score", 30);
+    // Loyalty program
+    const loyaltyEnabled = num("loyalty_enabled", 1) === 1;
+    const loyaltyWindowDays = num("loyalty_window_days", 90);
+    const loyaltySilverThreshold = num("loyalty_silver_threshold_egp", 50000);
+    const loyaltyGoldThreshold = num("loyalty_gold_threshold_egp", 150000);
+    const loyaltySilverDiscount = num("loyalty_silver_discount", 0.01);
+    const loyaltyGoldDiscount = num("loyalty_gold_discount", 0.02);
+    const loyaltyMarginGuard = num("loyalty_margin_guard", 0.5);
+    const loyaltyMonthlyCap = num("loyalty_monthly_cap_egp", 5000);
 
     // Degressive commission bands (primary scheme for spare-part pricing).
     // Row missing → pricing engine lazily creates defaults, so report defaults as active.
@@ -823,6 +840,15 @@ export class AdminService {
       returnWindowDays,
       listingStaleDays,
       reliabilityMinScore,
+      // Loyalty program
+      loyaltyEnabled,
+      loyaltyWindowDays,
+      loyaltySilverThreshold,
+      loyaltyGoldThreshold,
+      loyaltySilverDiscountPercent: loyaltySilverDiscount * 100,
+      loyaltyGoldDiscountPercent: loyaltyGoldDiscount * 100,
+      loyaltyMarginGuardPercent: loyaltyMarginGuard * 100,
+      loyaltyMonthlyCap,
       currency: "EGP",
       examples,
       updatedAt: rateConfig?.updatedAt || capConfig?.updatedAt || marginConfig?.updatedAt || platformCommissionConfig?.updatedAt,
@@ -846,6 +872,14 @@ export class AdminService {
       listingStaleDays?: number;
       reliabilityMinScore?: number;
       commissionBands?: CommissionBand[];
+      loyaltyEnabled?: boolean;
+      loyaltyWindowDays?: number;
+      loyaltySilverThreshold?: number;
+      loyaltyGoldThreshold?: number;
+      loyaltySilverDiscount?: number; // fraction 0..1
+      loyaltyGoldDiscount?: number; // fraction 0..1
+      loyaltyMarginGuard?: number; // fraction 0..1
+      loyaltyMonthlyCap?: number; // EGP, 0 = no cap
     },
     adminUserId: string
   ) {
@@ -1018,6 +1052,91 @@ export class AdminService {
         "reliability_min_score", dto.reliabilityMinScore, "assignment",
         "Minimum Reliability Score",
         "Traders below this score (0-100) are excluded from automatic assignment"
+      ));
+    }
+
+    if (dto.loyaltyEnabled !== undefined) {
+      updates.push(upsertSetting(
+        "loyalty_enabled", dto.loyaltyEnabled ? 1 : 0, "loyalty",
+        "Loyalty Program Enabled",
+        "1 enables tiered customer discounts, 0 disables the whole program"
+      ));
+    }
+
+    if (dto.loyaltyWindowDays !== undefined) {
+      if (dto.loyaltyWindowDays < 7 || dto.loyaltyWindowDays > 365) {
+        throw new BadRequestException("Loyalty window must be between 7 and 365 days");
+      }
+      updates.push(upsertSetting(
+        "loyalty_window_days", dto.loyaltyWindowDays, "loyalty",
+        "Loyalty Window (days)",
+        "Rolling window of DELIVERED order value used to compute the customer tier"
+      ));
+    }
+
+    if (dto.loyaltySilverThreshold !== undefined) {
+      if (dto.loyaltySilverThreshold < 0) {
+        throw new BadRequestException("Silver threshold must be >= 0");
+      }
+      updates.push(upsertSetting(
+        "loyalty_silver_threshold_egp", dto.loyaltySilverThreshold, "loyalty",
+        "Silver Tier Threshold (EGP)",
+        "Delivered order value in the window required for the SILVER tier"
+      ));
+    }
+
+    if (dto.loyaltyGoldThreshold !== undefined) {
+      if (dto.loyaltyGoldThreshold < 0) {
+        throw new BadRequestException("Gold threshold must be >= 0");
+      }
+      updates.push(upsertSetting(
+        "loyalty_gold_threshold_egp", dto.loyaltyGoldThreshold, "loyalty",
+        "Gold Tier Threshold (EGP)",
+        "Delivered order value in the window required for the GOLD tier"
+      ));
+    }
+
+    if (dto.loyaltySilverDiscount !== undefined) {
+      if (dto.loyaltySilverDiscount < 0 || dto.loyaltySilverDiscount > 0.2) {
+        throw new BadRequestException("Silver discount must be a fraction between 0 and 0.2 (20%)");
+      }
+      updates.push(upsertSetting(
+        "loyalty_silver_discount", dto.loyaltySilverDiscount, "loyalty",
+        "Silver Discount (fraction)",
+        "Checkout discount for SILVER customers, e.g. 0.01 = 1%"
+      ));
+    }
+
+    if (dto.loyaltyGoldDiscount !== undefined) {
+      if (dto.loyaltyGoldDiscount < 0 || dto.loyaltyGoldDiscount > 0.2) {
+        throw new BadRequestException("Gold discount must be a fraction between 0 and 0.2 (20%)");
+      }
+      updates.push(upsertSetting(
+        "loyalty_gold_discount", dto.loyaltyGoldDiscount, "loyalty",
+        "Gold Discount (fraction)",
+        "Checkout discount for GOLD customers, e.g. 0.02 = 2%"
+      ));
+    }
+
+    if (dto.loyaltyMarginGuard !== undefined) {
+      if (dto.loyaltyMarginGuard < 0 || dto.loyaltyMarginGuard > 1) {
+        throw new BadRequestException("Margin guard must be a fraction between 0 and 1");
+      }
+      updates.push(upsertSetting(
+        "loyalty_margin_guard", dto.loyaltyMarginGuard, "loyalty",
+        "Loyalty Margin Guard (fraction)",
+        "Hard cap: a discount can never exceed this fraction of the order's platform margin (loss-proof guarantee)"
+      ));
+    }
+
+    if (dto.loyaltyMonthlyCap !== undefined) {
+      if (dto.loyaltyMonthlyCap < 0) {
+        throw new BadRequestException("Monthly cap must be >= 0 (0 disables the cap)");
+      }
+      updates.push(upsertSetting(
+        "loyalty_monthly_cap_egp", dto.loyaltyMonthlyCap, "loyalty",
+        "Loyalty Monthly Cap (EGP)",
+        "Max total loyalty discount a single customer can receive per calendar month. 0 = no cap."
       ));
     }
 

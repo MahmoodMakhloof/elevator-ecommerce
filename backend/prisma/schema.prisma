@@ -508,6 +508,11 @@ model Order {
   currency              String         @default("EGP")
   shippingCost          Float          @default(0)
   tax                   Float          @default(0)
+
+  // Loyalty program: tier snapshot at checkout + discount funded from platform margin.
+  // The discount is already reflected in total/orderItem prices — never charged to suppliers.
+  loyaltyTier     String? // BRONZE | SILVER | GOLD (null = pre-program or program disabled)
+  loyaltyDiscount Float   @default(0) // EGP discount applied to this order
   notes                 String?
   shippingAddress       Json? // Store as JSON
   billingAddress        Json?
