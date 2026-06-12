@@ -631,6 +631,46 @@ class ApiClient {
     return response.data;
   }
 
+  // Item Requests methods (Admin review of supplier-proposed items)
+  async getItemRequests(status?: string) {
+    const response = await this.client.get("/item-requests", {
+      params: status ? { status } : {},
+    });
+    return response.data;
+  }
+
+  async approveItemRequest(
+    id: string,
+    overrides: {
+      name?: string;
+      nameAr?: string;
+      description?: string;
+      descriptionAr?: string;
+      categoryId?: string;
+      brand?: string;
+    } = {}
+  ) {
+    const response = await this.client.patch(
+      `/item-requests/${id}/approve`,
+      overrides
+    );
+    return response.data;
+  }
+
+  async mergeItemRequest(id: string, itemId: string) {
+    const response = await this.client.patch(`/item-requests/${id}/merge`, {
+      itemId,
+    });
+    return response.data;
+  }
+
+  async rejectItemRequest(id: string, reason: string) {
+    const response = await this.client.patch(`/item-requests/${id}/reject`, {
+      reason,
+    });
+    return response.data;
+  }
+
   // Items methods (Admin only)
   async getItems() {
     const response = await this.client.get("/items");

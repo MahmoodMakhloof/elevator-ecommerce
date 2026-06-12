@@ -1,0 +1,383 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import toast from "react-hot-toast";
+import {
+  CheckCircle,
+  GitMerge,
+  Loader2,
+  PackagePlus,
+  XCircle,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
+import { apiClient } from "@/lib/api/client";
+
+interface Category {
+  id: string;
+  name: string;
+  children?: Category[];
+}
+
+interface CatalogItem {
+  id: string;
+  name: string;
+  brand?: string | null;
+}
+
+interface ItemRequest {
+  id: string;
+  name: string;
+  nameAr?: string | null;
+  description?: string | null;
+  descriptionAr?: string | null;
+  brand?: string | null;
+  categoryId: string;
+  categoryNote?: string | null;
+  status: "PENDING" | "APPROVED" | "MERGED" | "REJECTED" | "CANCELLED";
+  rejectionReason?: string | null;
+  resultingItemId?: string | null;
+  createdAt: string;
+  category?: { id: string; name: string };
+  supplier?: {
+    id: string;
+    companyName?: string | null;
+    user?: { name?: string; email?: string };
+  };
+}
+
+const statusColors: Record<string, string> = {
+  PENDING: "bg-orange-500",
+  APPROVED: "bg-green-600",
+  MERGED: "bg-blue-500",
+  REJECTED: "bg-red-500",
+  CANCELLED: "bg-gray-400",
+};
+
+const STATUSES = ["PENDING", "APPROVED", "MERGED", "REJECTED", "CANCELLED"] as const;
+
+type ActionMode = { type: "approve" | "merge" | "reject"; request: ItemRequest } | null;
+
+export default function AdminItemRequestsPage() {
+  const [requests, setRequests] = useState<ItemRequest[]>([]);
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [items, setItems] = useState<CatalogItem[]>([]);
+  const [statusFilter, setStatusFilter] = useState<string>("PENDING");
+  const [loading, setLoading] = useState(true);
+  const [acting, setActing] = useState(false);
+  const [mode, setMode] = useState<ActionMode>(null);
+
+  // approve-mode editable fields
+  const [edit, setEdit] = useState({
+    name: "",
+    nameAr: "",
+    brand: "",
+    categoryId: "",
+  });
+  // merge-mode picker
+  const [mergeItemId, setMergeItemId] = useState("");
+  const [itemFilter, setItemFilter] = useState("");
+  // reject-mode reason
+  const [reason, setReason] = useState("");
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      const [reqs, cats, allItems] = await Promise.all([
+        apiClient.getItemRequests(statusFilter || undefined),
+        apiClient.getCategories(),
+        apiClient.getItems(),
+      ]);
+      setRequests(reqs);
+      setCategories(cats);
+      setItems(allItems);
+    } catch (error: any) {
+      toast.error(
+        error?.response?.data?.message || "Failed to load item requests"
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, [statusFilter]);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  const openAction = (type: "approve" | "merge" | "reject", request: ItemRequest) => {
+    setMode({ type, request });
+    setEdit({
+      name: request.name,
+      nameAr: request.nameAr || "",
+      brand: request.brand || "",
+      categoryId: request.categoryId,
+    });
+    setMergeItemId("");
+    setItemFilter("");
+    setReason("");
+  };
+
+  const runAction = async () => {
+    if (!mode) return;
+    setActing(true);
+    try {
+      if (mode.type === "approve") {
+        await apiClient.approveItemRequest(mode.request.id, {
+          name: edit.name.trim() || undefined,
+          nameAr: edit.nameAr.trim() || undefined,
+          brand: edit.brand.trim() || undefined,
+          categoryId: edit.categoryId || undefined,
+        });
+        toast.success("Request approved — item created");
+      } else if (mode.type === "merge") {
+        if (!mergeItemId) {
+          toast.error("Pick the existing item to merge into");
+          setActing(false);
+          return;
+        }
+        await apiClient.mergeItemRequest(mode.request.id, mergeItemId);
+        toast.success("Request merged into existing item");
+      } else {
+        if (!reason.trim()) {
+          toast.error("Rejection reason is required");
+          setActing(false);
+          return;
+        }
+        await apiClient.rejectItemRequest(mode.request.id, reason.trim());
+        toast.success("Request rejected");
+      }
+      setMode(null);
+      await load();
+    } catch (error: any) {
+      toast.error(error?.response?.data?.message || "Action failed");
+    } finally {
+      setActing(false);
+    }
+  };
+
+  const flatCategories: Category[] = categories.flatMap((c) => [
+    c,
+    ...(c.children || []),
+  ]);
+  const filteredItems = itemFilter.trim()
+    ? items.filter((i) =>
+        `${i.name} ${i.brand || ""}`
+          .toLowerCase()
+          .includes(itemFilter.toLowerCase())
+      )
+    : items;
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center min-h-[400px]">
+        <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-2xl font-bold">Item Requests</h1>
+          <p className="text-muted-foreground">
+            Supplier-proposed catalog items awaiting review
+          </p>
+        </div>
+        <select
+          className="h-10 rounded-md border border-input bg-background px-3 text-sm"
+          value={statusFilter}
+          onChange={(e) => setStatusFilter(e.target.value)}
+        >
+          <option value="">All statuses</option>
+          {STATUSES.map((s) => (
+            <option key={s} value={s}>
+              {s}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      {requests.length === 0 ? (
+        <Card>
+          <CardContent className="flex flex-col items-center justify-center py-12">
+            <PackagePlus className="h-12 w-12 text-muted-foreground mb-3" />
+            <p className="text-muted-foreground">No item requests</p>
+          </CardContent>
+        </Card>
+      ) : (
+        <div className="space-y-3">
+          {requests.map((req) => (
+            <Card key={req.id}>
+              <CardContent className="py-4 space-y-3">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <p className="font-medium">
+                      {req.name}
+                      {req.nameAr ? ` / ${req.nameAr}` : ""}
+                      {req.brand ? ` — ${req.brand}` : ""}
+                    </p>
+                    <p className="text-sm text-muted-foreground">
+                      {req.category?.name} ·{" "}
+                      {req.supplier?.companyName || req.supplier?.user?.name} ·{" "}
+                      {new Date(req.createdAt).toLocaleString()}
+                    </p>
+                    {req.description && (
+                      <p className="text-sm mt-1">{req.description}</p>
+                    )}
+                    {req.categoryNote && (
+                      <p className="text-sm text-amber-700 mt-1">
+                        Category note: {req.categoryNote}
+                      </p>
+                    )}
+                    {req.rejectionReason && (
+                      <p className="text-sm text-red-600 mt-1">
+                        Rejected: {req.rejectionReason}
+                      </p>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Badge className={statusColors[req.status]}>
+                      {req.status}
+                    </Badge>
+                    {req.status === "PENDING" && (
+                      <>
+                        <Button size="sm" onClick={() => openAction("approve", req)}>
+                          <CheckCircle className="h-4 w-4 mr-1" /> Approve
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => openAction("merge", req)}
+                        >
+                          <GitMerge className="h-4 w-4 mr-1" /> Merge
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="destructive"
+                          onClick={() => openAction("reject", req)}
+                        >
+                          <XCircle className="h-4 w-4 mr-1" /> Reject
+                        </Button>
+                      </>
+                    )}
+                  </div>
+                </div>
+
+                {mode?.request.id === req.id && (
+                  <div className="rounded-md border p-4 space-y-3 bg-muted/30">
+                    {mode.type === "approve" && (
+                      <div className="grid gap-3 md:grid-cols-2">
+                        <div>
+                          <label className="text-sm font-medium">Name (EN)</label>
+                          <Input
+                            value={edit.name}
+                            onChange={(e) =>
+                              setEdit((s) => ({ ...s, name: e.target.value }))
+                            }
+                          />
+                        </div>
+                        <div>
+                          <label className="text-sm font-medium">Name (AR)</label>
+                          <Input
+                            dir="rtl"
+                            value={edit.nameAr}
+                            onChange={(e) =>
+                              setEdit((s) => ({ ...s, nameAr: e.target.value }))
+                            }
+                          />
+                        </div>
+                        <div>
+                          <label className="text-sm font-medium">Brand</label>
+                          <Input
+                            value={edit.brand}
+                            onChange={(e) =>
+                              setEdit((s) => ({ ...s, brand: e.target.value }))
+                            }
+                          />
+                        </div>
+                        <div>
+                          <label className="text-sm font-medium">Category</label>
+                          <select
+                            className="w-full h-10 rounded-md border border-input bg-background px-3 text-sm"
+                            value={edit.categoryId}
+                            onChange={(e) =>
+                              setEdit((s) => ({ ...s, categoryId: e.target.value }))
+                            }
+                          >
+                            {flatCategories.map((c) => (
+                              <option key={c.id} value={c.id}>
+                                {c.name}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                      </div>
+                    )}
+
+                    {mode.type === "merge" && (
+                      <div className="space-y-2">
+                        <label className="text-sm font-medium">
+                          Merge into existing item
+                        </label>
+                        <Input
+                          placeholder="Filter items..."
+                          value={itemFilter}
+                          onChange={(e) => setItemFilter(e.target.value)}
+                        />
+                        <select
+                          className="w-full h-10 rounded-md border border-input bg-background px-3 text-sm"
+                          value={mergeItemId}
+                          onChange={(e) => setMergeItemId(e.target.value)}
+                        >
+                          <option value="">— pick item —</option>
+                          {filteredItems.slice(0, 50).map((i) => (
+                            <option key={i.id} value={i.id}>
+                              {i.name}
+                              {i.brand ? ` — ${i.brand}` : ""}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    )}
+
+                    {mode.type === "reject" && (
+                      <div>
+                        <label className="text-sm font-medium">
+                          Rejection reason *
+                        </label>
+                        <textarea
+                          className="w-full min-h-[80px] rounded-md border border-input bg-background px-3 py-2 text-sm"
+                          value={reason}
+                          onChange={(e) => setReason(e.target.value)}
+                        />
+                      </div>
+                    )}
+
+                    <div className="flex gap-2">
+                      <Button size="sm" onClick={runAction} disabled={acting}>
+                        {acting && (
+                          <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                        )}
+                        Confirm {mode.type}
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => setMode(null)}
+                      >
+                        Cancel
+                      </Button>
+                    </div>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
