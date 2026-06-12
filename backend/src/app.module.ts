@@ -19,6 +19,7 @@ import { ActivityLogsModule } from "./activity-logs/activity-logs.module";
 import { BannersModule } from "./banners/banners.module";
 import { ProjectsModule } from "./projects/projects.module";
 import { ItemsModule } from "./items/items.module";
+import { ItemRequestsModule } from "./item-requests/item-requests.module";
 import { SupplierListingsModule } from "./supplier-listings/supplier-listings.module";
 import { PricingEngineModule } from "./pricing-engine/pricing-engine.module";
 import { ExcelModule } from "./excel/excel.module";
@@ -68,6 +69,7 @@ import { CabinModule } from "./cabin/cabin.module";
     BannersModule,
     ProjectsModule,
     ItemsModule,
+    ItemRequestsModule,
     SupplierListingsModule,
     PricingEngineModule,
     ExcelModule,
