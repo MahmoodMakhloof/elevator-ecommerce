@@ -10,7 +10,6 @@ import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { MontraLogo } from "@/components/brand/MontraLogo";
 import { useAuthStore } from "@/lib/store/auth.store";
 import { useI18n } from "@/lib/i18n";
 import { toast } from "react-hot-toast";
@@ -21,6 +20,8 @@ import {
   Users,
   ArrowLeft,
   Star,
+  Eye,
+  EyeOff,
 } from "lucide-react";
 
 const schema = z.object({
@@ -55,6 +56,7 @@ export default function LoginPage() {
 
   const { login } = useAuthStore();
   const [error, setError] = useState<string | null>(null);
+  const [showPassword, setShowPassword] = useState(false);
   const {
     register,
     handleSubmit,
@@ -103,7 +105,7 @@ export default function LoginPage() {
   return (
     <div className="grid min-h-screen bg-background lg:grid-cols-[1.05fr_1fr]">
       {/* Brand / value panel — ink depth */}
-      <div className="relative hidden overflow-hidden bg-ink text-ink-foreground lg:flex lg:flex-col lg:justify-between lg:p-12 xl:p-14">
+      <div className="relative hidden overflow-hidden border-e border-border bg-ink text-ink-foreground lg:flex lg:flex-col lg:justify-center lg:gap-12 lg:p-12 xl:p-14">
         <div className="blueprint-grid pointer-events-none absolute inset-0" />
         <div
           className="pointer-events-none absolute inset-0 bg-gradient-to-t from-ink via-ink/60 to-transparent"
@@ -113,15 +115,6 @@ export default function LoginPage() {
           className="pointer-events-none absolute -top-24 size-[28rem] rounded-full bg-electric/20 blur-3xl ltr:-right-24 rtl:-left-24"
           aria-hidden
         />
-
-        <div className="relative">
-          <Link href="/" className="inline-flex">
-            <MontraLogo
-              wordmarkClassName="text-ink-foreground"
-              markClassName="shadow-none"
-            />
-          </Link>
-        </div>
 
         <div className="relative space-y-9">
           <div className="space-y-4">
@@ -170,12 +163,9 @@ export default function LoginPage() {
       </div>
 
       {/* Form panel */}
-      <div className="flex items-center justify-center px-4 py-10 sm:px-6 lg:px-8">
-        <div className="w-full max-w-sm">
-          <div className="mb-8 flex items-center justify-between lg:hidden">
-            <Link href="/">
-              <MontraLogo />
-            </Link>
+      <div className="flex items-center justify-center bg-surface px-4 py-10 sm:px-6 lg:bg-background lg:px-8">
+        <div className="w-full max-w-md">
+          <div className="mb-6 flex items-center justify-end lg:hidden">
             <Button variant="ghost" size="sm" asChild>
               <Link href="/">
                 <ArrowLeft className="size-4 rtl:rotate-180" />
@@ -184,6 +174,7 @@ export default function LoginPage() {
             </Button>
           </div>
 
+          <div className="rounded-lg border border-border bg-card p-7 shadow-sm sm:p-9">
           <div className="space-y-2">
             <h1 className="text-3xl font-bold tracking-tight">
               {t.auth.login.title}
@@ -221,14 +212,33 @@ export default function LoginPage() {
               <div className="flex items-center justify-between">
                 <Label htmlFor="password">{t.auth.login.password}</Label>
               </div>
-              <Input
-                id="password"
-                type="password"
-                autoComplete="current-password"
-                placeholder={t.auth.login.passwordPlaceholder}
-                aria-invalid={!!errors.password}
-                {...register("password")}
-              />
+              <div className="relative">
+                <Input
+                  id="password"
+                  type={showPassword ? "text" : "password"}
+                  autoComplete="current-password"
+                  placeholder={t.auth.login.passwordPlaceholder}
+                  aria-invalid={!!errors.password}
+                  className="pe-10"
+                  {...register("password")}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((v) => !v)}
+                  aria-label={
+                    showPassword
+                      ? L("إخفاء كلمة المرور", "Hide password")
+                      : L("إظهار كلمة المرور", "Show password")
+                  }
+                  className="absolute top-1/2 -translate-y-1/2 rounded p-1 text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring end-2"
+                >
+                  {showPassword ? (
+                    <EyeOff className="size-4" />
+                  ) : (
+                    <Eye className="size-4" />
+                  )}
+                </button>
+              </div>
               {errors.password && (
                 <p className="text-xs font-medium text-destructive">
                   {t.auth.login.passwordRequired}
@@ -262,6 +272,7 @@ export default function LoginPage() {
               {t.auth.login.signUp}
             </Link>
           </p>
+          </div>
         </div>
       </div>
     </div>

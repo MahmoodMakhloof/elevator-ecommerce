@@ -9,7 +9,6 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { MontraLogo } from "@/components/brand/MontraLogo";
 import { useAuthStore } from "@/lib/store/auth.store";
 import { useI18n } from "@/lib/i18n";
 import { toast } from "react-hot-toast";
@@ -93,15 +92,6 @@ export default function RegisterPage() {
           aria-hidden
         />
 
-        <div className="relative">
-          <Link href="/" className="inline-flex">
-            <MontraLogo
-              wordmarkClassName="text-ink-foreground"
-              markClassName="shadow-none"
-            />
-          </Link>
-        </div>
-
         <div className="relative space-y-9">
           <div className="space-y-4">
             <Badge variant="electric" className="bg-electric/15">
@@ -149,10 +139,7 @@ export default function RegisterPage() {
       {/* Form panel */}
       <div className="flex items-center justify-center px-4 py-10 sm:px-6 lg:px-8">
         <div className="w-full max-w-sm">
-          <div className="mb-8 flex items-center justify-between lg:hidden">
-            <Link href="/">
-              <MontraLogo />
-            </Link>
+          <div className="mb-8 flex items-center justify-end lg:hidden">
             <Button variant="ghost" size="sm" asChild>
               <Link href="/">
                 <ArrowLeft className="size-4 rtl:rotate-180" />
