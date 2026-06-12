@@ -19,6 +19,7 @@ import {
   ProjectSpecification,
 } from "@prisma/client";
 import { MatchingService } from "./matching.service";
+import { evaluateSafeExpression } from "../common/safe-expression";
 
 @Injectable()
 export class ProjectsService {
@@ -634,15 +635,13 @@ export class ProjectsService {
   }
 
   /**
-   * Minimal expression evaluator scoped to our context.
-   * Only admins can configure formulas.
+   * Closed expression interpreter scoped to our context. Formulas are
+   * admin-authored, but evaluation must never be able to execute arbitrary
+   * JS in the API process (Function/eval escape via constructor chains), so
+   * this delegates to a whitelist-only parser instead of `new Function`.
    */
   private safeEvalExpression(expr: string, ctx: Record<string, any>) {
-    const argNames = Object.keys(ctx);
-    const argValues = Object.values(ctx);
-    // eslint-disable-next-line no-new-func
-    const fn = new Function(...argNames, `return (${expr});`);
-    return fn(...argValues);
+    return evaluateSafeExpression(expr, ctx);
   }
 
   private getValueFromContext(ctx: Record<string, any>, path: string) {

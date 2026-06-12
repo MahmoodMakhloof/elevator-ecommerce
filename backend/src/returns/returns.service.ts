@@ -1,3 +1,4 @@
+import { SAFE_USER_SELECT } from "../common/safe-user.select";
 import {
   Injectable,
   NotFoundException,
@@ -13,6 +14,7 @@ import { NotificationsService } from "../notifications/notifications.service";
 import { OrdersService } from "../orders/orders.service";
 import { CommissionService } from "../commissions/commission.service";
 import { POLICY_KEYS, getNumericSetting } from "../common/platform-settings.util";
+import { retryOnUniqueCollision } from "../common/unique-retry.util";
 
 /**
  * Enforced return-request state machine. Any transition not listed here is
@@ -190,7 +192,7 @@ export class ReturnsService {
             },
           },
         },
-        user: true,
+        user: { select: SAFE_USER_SELECT },
         trader: true,
       },
     });
@@ -319,10 +321,11 @@ export class ReturnsService {
     const tradersToNotify = new Set<string>();
 
     for (const [traderId, traderData] of traderReturnItemsMap.entries()) {
-      // Generate unique return number for each split return
-      const returnNumber = await this.generateReturnNumber();
-
-      const returnRequest = await this.prisma.returnRequest.create({
+      // Number allocation is count-then-insert; a concurrent return can pick
+      // the same number, so the @unique constraint + retry regenerates it.
+      const returnRequest = await retryOnUniqueCollision(async () => {
+        const returnNumber = await this.generateReturnNumber();
+        return this.prisma.returnRequest.create({
         data: {
           returnNumber,
           orderId: dto.orderId,
@@ -364,6 +367,7 @@ export class ReturnsService {
             select: { id: true, name: true, email: true },
           },
         },
+        });
       });
 
       createdReturns.push(returnRequest);
@@ -375,7 +379,7 @@ export class ReturnsService {
           traderId,
           type: "RETURN_REQUESTED",
           title: "طلب مرتجع جديد",
-          message: `طلب مرتجع جديد ${returnNumber} للطلب ${order.orderNumber}`,
+          message: `طلب مرتجع جديد ${returnRequest.returnNumber} للطلب ${order.orderNumber}`,
           link: `/dashboard/returns/${returnRequest.id}`,
           metadata: {
             returnId: returnRequest.id,
@@ -795,7 +799,7 @@ export class ReturnsService {
             exchangeItem: true,
           },
         },
-        user: true,
+        user: { select: SAFE_USER_SELECT },
       },
     });
 
@@ -883,7 +887,7 @@ export class ReturnsService {
             orderItems: {
               include: { item: true },
             },
-            user: true,
+            user: { select: SAFE_USER_SELECT },
           },
         },
         returnItems: {
@@ -901,7 +905,7 @@ export class ReturnsService {
             },
           },
         },
-        user: true,
+        user: { select: SAFE_USER_SELECT },
         exchangeOrder: {
           include: {
             orderItems: {

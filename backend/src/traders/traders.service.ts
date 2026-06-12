@@ -1,3 +1,4 @@
+import { SAFE_USER_SELECT } from "../common/safe-user.select";
 import {
   Injectable,
   NotFoundException,
@@ -124,7 +125,7 @@ export class TradersService {
     const trader = await this.prisma.traderProfile.findUnique({
       where: { userId },
       include: {
-        user: true,
+        user: { select: SAFE_USER_SELECT },
         _count: {
           select: {
             supplierListings: true,
@@ -186,7 +187,7 @@ export class TradersService {
       where: { userId },
       data: updateData,
       include: {
-        user: true,
+        user: { select: SAFE_USER_SELECT },
       },
     });
 

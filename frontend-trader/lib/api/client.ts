@@ -322,6 +322,38 @@ class ApiClient {
     return response.data;
   }
 
+  // Item Requests methods (supplier proposes new catalog items)
+  async getMyItemRequests() {
+    const response = await this.client.get("/item-requests/mine");
+    return response.data;
+  }
+
+  async createItemRequest(data: {
+    name: string;
+    nameAr?: string;
+    description?: string;
+    descriptionAr?: string;
+    categoryId: string;
+    categoryNote?: string;
+    brand?: string;
+    images?: string[];
+  }) {
+    const response = await this.client.post("/item-requests", data);
+    return response.data;
+  }
+
+  async cancelItemRequest(id: string) {
+    const response = await this.client.patch(`/item-requests/${id}/cancel`);
+    return response.data;
+  }
+
+  async getSimilarItems(q: string) {
+    const response = await this.client.get("/item-requests/similar", {
+      params: { q },
+    });
+    return response.data;
+  }
+
   // Supplier Listings methods
   async getListings() {
     const response = await this.client.get("/supplier/listings");

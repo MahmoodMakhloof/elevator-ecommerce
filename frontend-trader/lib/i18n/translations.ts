@@ -7,6 +7,7 @@ interface TranslationStructure {
   dashboard: Record<string, any>;
   auth: Record<string, any>;
   listings: Record<string, any>;
+  itemRequests: Record<string, string>;
   projects: Record<string, any>;
   orders: Record<string, any>;
   analytics: Record<string, any>;
@@ -61,6 +62,7 @@ export const translations: Record<Locale, TranslationStructure> = {
       dashboard: 'لوحة التحكم',
       analytics: 'التحليلات',
       listings: 'منتجاتي',
+      itemRequests: 'طلبات الأصناف',
       projects: 'المشاريع',
       projectOrders: 'طلبات المشاريع',
       orders: 'الطلبات',
@@ -73,6 +75,37 @@ export const translations: Record<Locale, TranslationStructure> = {
       settings: 'الإعدادات',
       support: 'الدعم',
       logout: 'تسجيل الخروج',
+    },
+
+    // Item Requests (supplier proposes new catalog items)
+    itemRequests: {
+      title: 'طلبات إضافة أصناف',
+      subtitle: 'اطلب إضافة منتجات غير موجودة في الكتالوج',
+      requestNew: 'طلب صنف جديد',
+      name: 'اسم الصنف (إنجليزي)',
+      nameAr: 'اسم الصنف (عربي)',
+      description: 'الوصف',
+      category: 'الفئة',
+      categoryNote: 'ملاحظة عن الفئة (اختياري)',
+      categoryNotePlaceholder: 'مثال: محتاج فئة جديدة باسم...',
+      brand: 'الماركة',
+      submit: 'إرسال الطلب',
+      cancel: 'إلغاء',
+      cancelRequest: 'سحب الطلب',
+      similarFound: 'أصناف مشابهة موجودة بالفعل — أضف عرضك عليها بدلاً من طلب جديد:',
+      addListingInstead: 'أضف عرضك على هذا الصنف',
+      status: 'الحالة',
+      statusPending: 'قيد المراجعة',
+      statusApproved: 'تمت الموافقة',
+      statusMerged: 'موجود بالفعل (تم الدمج)',
+      statusRejected: 'مرفوض',
+      statusCancelled: 'ملغي',
+      rejectionReason: 'سبب الرفض',
+      viewItem: 'عرض الصنف',
+      empty: 'لا توجد طلبات بعد',
+      submitted: 'تم إرسال الطلب بنجاح',
+      cancelled: 'تم سحب الطلب',
+      requiredFields: 'اسم الصنف والفئة مطلوبان',
     },
 
     // Dashboard
@@ -949,6 +982,7 @@ export const translations: Record<Locale, TranslationStructure> = {
       dashboard: 'Dashboard',
       analytics: 'Analytics',
       listings: 'My Listings',
+      itemRequests: 'Item Requests',
       projects: 'Projects',
       projectOrders: 'Project Orders',
       orders: 'Orders',
@@ -961,6 +995,37 @@ export const translations: Record<Locale, TranslationStructure> = {
       settings: 'Settings',
       support: 'Support',
       logout: 'Logout',
+    },
+
+    // Item Requests (supplier proposes new catalog items)
+    itemRequests: {
+      title: 'Item Requests',
+      subtitle: 'Request products that are not in the catalog yet',
+      requestNew: 'Request New Item',
+      name: 'Item name (English)',
+      nameAr: 'Item name (Arabic)',
+      description: 'Description',
+      category: 'Category',
+      categoryNote: 'Category note (optional)',
+      categoryNotePlaceholder: 'e.g. needs a new category called...',
+      brand: 'Brand',
+      submit: 'Submit Request',
+      cancel: 'Cancel',
+      cancelRequest: 'Withdraw Request',
+      similarFound: 'Similar items already exist — add your listing instead:',
+      addListingInstead: 'Add your listing to this item',
+      status: 'Status',
+      statusPending: 'Pending Review',
+      statusApproved: 'Approved',
+      statusMerged: 'Already exists (merged)',
+      statusRejected: 'Rejected',
+      statusCancelled: 'Cancelled',
+      rejectionReason: 'Rejection reason',
+      viewItem: 'View item',
+      empty: 'No requests yet',
+      submitted: 'Request submitted successfully',
+      cancelled: 'Request withdrawn',
+      requiredFields: 'Item name and category are required',
     },
 
     // Dashboard

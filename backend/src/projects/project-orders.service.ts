@@ -1,3 +1,4 @@
+import { SAFE_USER_SELECT } from "../common/safe-user.select";
 import { Injectable, BadRequestException, NotFoundException, ForbiddenException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { OrderStatus } from '@prisma/client';
@@ -262,7 +263,7 @@ export class ProjectOrdersService {
             item: true,
           },
         },
-        user: true,
+        user: { select: SAFE_USER_SELECT },
         trader: true,
       },
     });
@@ -305,7 +306,7 @@ export class ProjectOrdersService {
             item: true,
           },
         },
-        user: true,
+        user: { select: SAFE_USER_SELECT },
         trader: true,
         deliveryNote: true,
         commissionRecords: true,
@@ -384,7 +385,7 @@ export class ProjectOrdersService {
             item: true,
           },
         },
-        user: true,
+        user: { select: SAFE_USER_SELECT },
         trader: true,
         deliveryNote: true,
         commissionRecords: true,

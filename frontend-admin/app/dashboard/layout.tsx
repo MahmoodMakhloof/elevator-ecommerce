@@ -35,6 +35,7 @@ import {
   Receipt,
   MapPin,
   FolderKanban,
+  PackagePlus,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -56,6 +57,12 @@ const navigation = [
   },
   { name: "Traders", href: "/dashboard/traders", icon: Users, key: "traders" },
   { name: "Items", href: "/dashboard/items", icon: Package, key: "items" },
+  {
+    name: "Item Requests",
+    href: "/dashboard/item-requests",
+    icon: PackagePlus,
+    key: "item-requests",
+  },
   {
     name: "Stock",
     href: "/dashboard/stock",

@@ -275,6 +275,7 @@ model TraderProfile {
   cabinPricingProfile CabinPricingProfile?
   cabinDesigns        CabinDesign[]           @relation("ManufacturerCabinDesigns")
   cabinOrders         CabinOrder[]            @relation("ManufacturerCabinOrders")
+  itemRequests        ItemRequest[]           @relation("ItemRequests")
 
   @@index([companySlug])
   @@index([isActive])
@@ -302,6 +303,7 @@ model Category {
   children        Category[]       @relation("CategoryHierarchy")
   bomPatternItems BomPatternItem[] @relation("PatternCategory")
   items           Item[]
+  itemRequests    ItemRequest[]
 
   @@index([slug])
   @@index([parentId])
@@ -737,6 +739,8 @@ enum NotificationType {
   SYSTEM_ALERT
   RETURN_REQUESTED
   RETURN_STATUS_UPDATED
+  ITEM_REQUEST_SUBMITTED
+  ITEM_REQUEST_REVIEWED
 }
 
 model Notification {
@@ -881,6 +885,7 @@ model Item {
   supplierOfferItems  SupplierOfferItem[]
   exchangeReturnItems ReturnRequestItem[]
   projectOrderItems   ProjectOrderItem[]   @relation("ProjectOrderItems")
+  itemRequests        ItemRequest[]
 
   @@index([categoryId])
   @@index([name])
@@ -1746,4 +1751,43 @@ model CabinOrder {
   @@index([status])
   @@index([orderNumber])
   @@map("cabin_orders")
+}
+
+// Item Request Model (suppliers propose new catalog items; admin reviews)
+enum ItemRequestStatus {
+  PENDING
+  APPROVED
+  MERGED
+  REJECTED
+  CANCELLED
+}
+
+model ItemRequest {
+  id              String            @id @default(uuid())
+  supplierId      String // traderId (FK to TraderProfile)
+  name            String
+  nameAr          String?
+  description     String?           @db.Text
+  descriptionAr   String?           @db.Text
+  categoryId      String
+  categoryNote    String? // supplier asks for a new/changed category in free text
+  brand           String?
+  specifications  Json?
+  images          Json? // Array of image URLs
+  status          ItemRequestStatus @default(PENDING)
+  reviewedById    String? // admin User.id (no relation on purpose — audit field)
+  reviewedAt      DateTime?
+  rejectionReason String?           @db.Text
+  resultingItemId String? // Item created on APPROVED or linked on MERGED
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+
+  // Relations
+  supplier      TraderProfile @relation("ItemRequests", fields: [supplierId], references: [id], onDelete: Cascade)
+  category      Category      @relation(fields: [categoryId], references: [id])
+  resultingItem Item?         @relation(fields: [resultingItemId], references: [id])
+
+  @@index([supplierId])
+  @@index([status])
+  @@map("item_requests")
 }

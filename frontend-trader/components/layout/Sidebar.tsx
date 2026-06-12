@@ -15,6 +15,7 @@ import {
   HelpCircle,
   RotateCcw,
   ClipboardList,
+  PackagePlus,
 } from "lucide-react";
 
 const navigationItems = [
@@ -27,6 +28,11 @@ const navigationItems = [
     key: 'listings',
     href: '/dashboard/listings',
     icon: Package,
+  },
+  {
+    key: 'itemRequests',
+    href: '/dashboard/item-requests',
+    icon: PackagePlus,
   },
   {
     key: 'projects',
