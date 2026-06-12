@@ -16,7 +16,9 @@ describe('PricingEngineService', () => {
   let service: PricingEngineService;
   let prisma: MockPrisma;
 
-  // Helper: stub getCommissionConfig's three SystemSetting reads.
+  // Helper: stub getCommissionConfig's SystemSetting reads for the LEGACY flat
+  // rate+cap scheme. A present-but-blank `commission_bands` row disables the
+  // (now-default) degressive bands so the flat math below is what runs.
   const stubConfig = (rate: number, maxCap: number, minMargin: number) => {
     prisma.systemSetting.findUnique.mockImplementation(({ where }: any) => {
       switch (where.key) {
@@ -26,6 +28,9 @@ describe('PricingEngineService', () => {
           return Promise.resolve({ value: String(maxCap) });
         case 'minimum_margin_rate':
           return Promise.resolve({ value: String(minMargin) });
+        case 'commission_bands':
+          // Blank value → bands inactive → legacy flat rate + cap applies.
+          return Promise.resolve({ value: '' });
         default:
           return Promise.resolve(null);
       }
@@ -101,9 +106,11 @@ describe('PricingEngineService', () => {
       expect(res.finalPrice).toBe(2100);
     });
 
-    it('uses config DEFAULTS (3% / 1000 cap / 1% margin) when no SystemSetting rows exist', async () => {
-      // findUnique returns null for every key. minimum_margin_rate is missing
-      // so the service tries to create it (create resolves) and uses 0.01.
+    it('uses the default degressive bands when no SystemSetting rows exist (auto-created)', async () => {
+      // findUnique returns null for every key, so the engine lazily creates the
+      // default bands (5% / 3% / 1.5%) and minimum_margin_rate (1%), then prices
+      // off the bands — this is the NEW default scheme (flat rate+cap is only a
+      // fallback for a blank bands row).
       prisma.systemSetting.findUnique.mockResolvedValue(null);
       prisma.systemSetting.create.mockResolvedValue({});
       const ctx: PricingContext = {
@@ -113,10 +120,10 @@ describe('PricingEngineService', () => {
         ],
       };
       const res = await service.calculatePrice(ctx);
-      // default rate 3%: commission = 15. final = 500 + 15 = 515.
-      expect(res.commissionRate).toBe(0.03);
-      expect(res.commission).toBe(15);
-      expect(res.finalPrice).toBe(515);
+      // 500 sits entirely in the first 5% band: commission = 25. final = 525.
+      expect(res.commission).toBe(25);
+      expect(res.commissionRate).toBeCloseTo(0.05);
+      expect(res.finalPrice).toBe(525);
     });
 
     it('enforces the minimum-margin-rate floor when commission alone is too small', async () => {

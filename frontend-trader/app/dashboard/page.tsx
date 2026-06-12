@@ -22,10 +22,13 @@ import {
   BarChart3,
   Activity,
   Clock,
+  ShieldCheck,
 } from "lucide-react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { CreditStatusBanner } from "@/components/dashboard/CreditStatusBanner";
+import type { TraderProfile } from "@/lib/types";
 import { toast } from "react-hot-toast";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -173,6 +176,7 @@ export default function EnhancedDashboardPage() {
   const [period, setPeriod] = useState("30");
   const [traderLogo, setTraderLogo] = useState<string | null>(null);
   const [companyName, setCompanyName] = useState<string>("");
+  const [traderProfile, setTraderProfile] = useState<TraderProfile | null>(null);
 
   const loadAnalytics = useCallback(async () => {
     setLoading(true);
@@ -186,6 +190,7 @@ export default function EnhancedDashboardPage() {
       }
       setTraderLogo(logoUrl);
       setCompanyName(trader.companyName || "");
+      setTraderProfile(trader);
 
       // Get analytics
       const data = await apiClient.getMyAnalytics(parseInt(period));
@@ -271,8 +276,21 @@ export default function EnhancedDashboardPage() {
     })
   );
 
+  const reliabilityScore = traderProfile?.reliabilityScore ?? null;
+  const reliabilityColor =
+    reliabilityScore === null
+      ? ""
+      : reliabilityScore >= 80
+        ? "text-green-600 dark:text-green-400"
+        : reliabilityScore >= 50
+          ? "text-amber-600 dark:text-amber-400"
+          : "text-red-600 dark:text-red-400";
+
   return (
     <div className="space-y-6 p-4 md:p-6 lg:p-8">
+      {/* Credit usage / block status */}
+      <CreditStatusBanner trader={traderProfile} />
+
       {/* Enhanced Header with Gradient Background */}
       <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-primary/10 via-primary/5 to-background border-2 border-primary/20 p-6 md:p-8 shadow-lg">
         <div className="absolute inset-0 bg-grid-white/10 [mask-image:linear-gradient(0deg,white,rgba(255,255,255,0.6))]" />
@@ -443,6 +461,32 @@ export default function EnhancedDashboardPage() {
             </div>
           </CardContent>
         </Card>
+
+        {reliabilityScore !== null && (
+          <Card className="border-2 shadow-lg hover:shadow-xl transition-all duration-300 bg-gradient-to-br from-teal-50 via-emerald-50 to-teal-50 dark:from-teal-950/30 dark:via-emerald-950/20 hover:scale-[1.02] group">
+            <CardHeader className="pb-3">
+              <CardTitle className="text-sm font-medium flex items-center gap-2">
+                <div className="p-2 rounded-lg bg-teal-100 dark:bg-teal-900/30 group-hover:bg-teal-200 dark:group-hover:bg-teal-900/50 transition-colors">
+                  <ShieldCheck className="h-4 w-4 text-teal-600 dark:text-teal-400" />
+                </div>
+                <span className="text-muted-foreground">{t.dashboard.reliabilityTitle}</span>
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className={`text-2xl md:text-3xl font-bold mb-2 ${reliabilityColor}`} dir="ltr" title={t.dashboard.reliabilityHint}>
+                {Math.round(reliabilityScore)}/100
+              </div>
+              <p className="text-xs text-muted-foreground mb-2">{t.dashboard.reliabilityHint}</p>
+              <p className="text-xs text-muted-foreground">
+                {t.dashboard.reliabilityRejections}:{" "}
+                <span className="font-semibold text-foreground">{traderProfile?.totalRejections ?? 0}</span>
+                {" · "}
+                {t.dashboard.reliabilityDeliveryFailures}:{" "}
+                <span className="font-semibold text-foreground">{traderProfile?.totalDeliveryFailures ?? 0}</span>
+              </p>
+            </CardContent>
+          </Card>
+        )}
       </div>
 
       {/* Enhanced Revenue Trend Chart */}

@@ -15,7 +15,10 @@ services:
     volumes:
       - mysql_dev_data:/var/lib/mysql
     ports:
-      - "3306:3306"
+      # Bind to loopback only. Docker bypasses host firewalls (UFW), so a plain
+      # "3306:3306" would expose the dev DB (default root/password) on every
+      # network interface of the host.
+      - "127.0.0.1:3306:3306"
     networks:
       - elevator-network
     healthcheck:

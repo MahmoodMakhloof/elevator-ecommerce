@@ -14,22 +14,96 @@ import { Label } from "@/components/ui/label";
 import { apiClient } from "@/lib/api/client";
 import { isAxiosError } from "axios";
 import { toast } from "react-hot-toast";
-import { Loader2, Save, Calculator, TrendingUp, Timer } from "lucide-react";
+import {
+  Loader2,
+  Save,
+  Calculator,
+  TrendingUp,
+  Timer,
+  ShieldCheck,
+} from "lucide-react";
+
+interface CommissionBand {
+  upTo: number | null;
+  rate: number;
+}
 
 interface PricingSettings {
+  commissionBands?: CommissionBand[];
+  commissionBandsActive?: boolean;
   commissionRate: number;
   commissionRatePercent: number;
   commissionMaxCap: number;
   minimumMarginRate?: number;
   minimumMarginRatePercent?: number;
+  projectCommissionRate?: number;
+  projectCommissionRatePercent?: number;
+  cabinCommissionRatePercent?: number;
+  creditLimitDefault?: number;
+  cabinDepositPercent?: number;
+  cabinDepositPercentDisplay?: number;
+  returnWindowDays?: number;
+  listingStaleDays?: number;
+  reliabilityMinScore?: number;
   currency: string;
   examples: Array<{
     supplierPrice: number;
     commission: number;
+    effectiveRatePercent?: number;
     minimumRequired?: number;
     finalPrice: number;
   }>;
   updatedAt?: string;
+}
+
+/** Editable band row: rate kept in percent points for the inputs. */
+interface BandRow {
+  upTo: string; // "" for the last (open-ended) band
+  ratePercent: string;
+}
+
+const PREVIEW_PRICES = [10000, 50000, 100000, 300000, 500000];
+
+/** Marginal (tax-bracket style) commission — mirrors backend calculateBandedCommission. */
+function bandedCommission(supplierPrice: number, bands: CommissionBand[]): number {
+  let commission = 0;
+  let previousUpTo = 0;
+  for (const band of bands) {
+    const ceiling = band.upTo ?? Infinity;
+    const sliceEnd = Math.min(supplierPrice, ceiling);
+    if (sliceEnd > previousUpTo) commission += (sliceEnd - previousUpTo) * band.rate;
+    if (supplierPrice <= ceiling) break;
+    previousUpTo = ceiling;
+  }
+  return commission;
+}
+
+/** Parse editor rows → bands; returns error string or the parsed bands. */
+function parseBandRows(rows: BandRow[]): { bands?: CommissionBand[]; error?: string } {
+  if (rows.length === 0) return { error: "At least one band is required" };
+  const bands: CommissionBand[] = [];
+  let previousUpTo = 0;
+  for (let i = 0; i < rows.length; i++) {
+    const isLast = i === rows.length - 1;
+    const rate = parseFloat(rows[i].ratePercent);
+    if (isNaN(rate) || rate < 0 || rate > 100) {
+      return { error: `Band #${i + 1}: rate must be between 0 and 100 (%)` };
+    }
+    if (isLast) {
+      bands.push({ upTo: null, rate: rate / 100 });
+    } else {
+      const upTo = parseFloat(rows[i].upTo);
+      if (isNaN(upTo) || upTo <= 0) {
+        return { error: `Band #${i + 1}: "up to" must be a positive amount (EGP)` };
+      }
+      if (upTo <= previousUpTo) {
+        return { error: `Band #${i + 1}: "up to" must be greater than the previous band (${previousUpTo.toLocaleString()} EGP)` };
+      }
+      bands.push({ upTo, rate: rate / 100 });
+      previousUpTo = upTo;
+    }
+  }
+  return { bands };
 }
 
 type ApiErrorPayload = {
@@ -47,6 +121,20 @@ export default function PricingSettingsPage() {
   const [supplierTimeoutMinutes, setSupplierTimeoutMinutes] = useState("");
   const [savingTimeout, setSavingTimeout] = useState(false);
 
+  // Marketplace & credit policy settings
+  const [projectCommissionRate, setProjectCommissionRate] = useState("");
+  const [cabinCommissionRate, setCabinCommissionRate] = useState("");
+  const [creditLimitDefault, setCreditLimitDefault] = useState("");
+  const [cabinDepositPercent, setCabinDepositPercent] = useState("");
+  const [returnWindowDays, setReturnWindowDays] = useState("");
+  const [listingStaleDays, setListingStaleDays] = useState("");
+  const [reliabilityMinScore, setReliabilityMinScore] = useState("");
+  const [savingPolicies, setSavingPolicies] = useState(false);
+
+  // Degressive commission bands editor
+  const [bandRows, setBandRows] = useState<BandRow[]>([]);
+  const [savingBands, setSavingBands] = useState(false);
+
   useEffect(() => {
     fetchSettings();
   }, []);
@@ -63,6 +151,37 @@ export default function PricingSettingsPage() {
       setCommissionRate((pricing.commissionRatePercent || 3).toString());
       setCommissionMaxCap((pricing.commissionMaxCap || 1000).toString());
       setMinimumMarginRate((pricing.minimumMarginRatePercent || 1).toString());
+      setProjectCommissionRate(
+        (pricing.projectCommissionRatePercent ?? 3).toString()
+      );
+      setCabinCommissionRate(
+        (pricing.cabinCommissionRatePercent ?? 4).toString()
+      );
+      setCreditLimitDefault((pricing.creditLimitDefault ?? 0).toString());
+      setCabinDepositPercent(
+        (
+          pricing.cabinDepositPercentDisplay ??
+          (pricing.cabinDepositPercent ?? 0) * 100
+        ).toString()
+      );
+      setReturnWindowDays((pricing.returnWindowDays ?? 14).toString());
+      setListingStaleDays((pricing.listingStaleDays ?? 0).toString());
+      setReliabilityMinScore((pricing.reliabilityMinScore ?? 0).toString());
+
+      const bands: CommissionBand[] =
+        pricing.commissionBands && pricing.commissionBands.length > 0
+          ? pricing.commissionBands
+          : [
+              { upTo: 25000, rate: 0.05 },
+              { upTo: 100000, rate: 0.03 },
+              { upTo: null, rate: 0.015 },
+            ];
+      setBandRows(
+        bands.map((b) => ({
+          upTo: b.upTo === null ? "" : b.upTo.toString(),
+          ratePercent: (b.rate * 100).toString(),
+        }))
+      );
 
       try {
         const ordersSettings: Array<{
@@ -135,6 +254,110 @@ export default function PricingSettingsPage() {
     }
   };
 
+  const handleSaveBands = async () => {
+    const parsed = parseBandRows(bandRows);
+    if (parsed.error || !parsed.bands) {
+      toast.error(parsed.error || "Invalid bands");
+      return;
+    }
+    try {
+      setSavingBands(true);
+      await apiClient.updateAdminPricingSettings({ commissionBands: parsed.bands });
+      toast.success("Commission bands updated");
+      await fetchSettings();
+    } catch (error: unknown) {
+      console.error("Error saving commission bands:", error);
+      let message = "Failed to save commission bands";
+      if (isAxiosError(error)) {
+        const data = (error.response?.data as ApiErrorPayload) || {};
+        message = data.message || message;
+      }
+      toast.error(message);
+    } finally {
+      setSavingBands(false);
+    }
+  };
+
+  const handleSavePolicies = async () => {
+    try {
+      setSavingPolicies(true);
+
+      const projectRateValue = parseFloat(projectCommissionRate);
+      const cabinRateValue = parseFloat(cabinCommissionRate);
+      const creditLimitValue = parseFloat(creditLimitDefault);
+      const depositValue = parseFloat(cabinDepositPercent);
+      const returnWindowValue = parseInt(returnWindowDays, 10);
+      const staleDaysValue = parseInt(listingStaleDays, 10);
+      const minScoreValue = parseFloat(reliabilityMinScore);
+
+      if (
+        isNaN(projectRateValue) ||
+        projectRateValue < 0 ||
+        projectRateValue > 100
+      ) {
+        toast.error("Project commission rate must be between 0 and 100");
+        return;
+      }
+
+      if (isNaN(cabinRateValue) || cabinRateValue < 0 || cabinRateValue > 100) {
+        toast.error("Cabin commission rate must be between 0 and 100");
+        return;
+      }
+
+      if (isNaN(creditLimitValue) || creditLimitValue < 0) {
+        toast.error("Default credit limit must be 0 or greater");
+        return;
+      }
+
+      if (isNaN(depositValue) || depositValue < 0 || depositValue > 100) {
+        toast.error("Cabin deposit percent must be between 0 and 100");
+        return;
+      }
+
+      if (
+        isNaN(returnWindowValue) ||
+        returnWindowValue < 1 ||
+        returnWindowValue > 60
+      ) {
+        toast.error("Return window must be between 1 and 60 days");
+        return;
+      }
+
+      if (isNaN(staleDaysValue) || staleDaysValue < 0) {
+        toast.error("Listing stale days must be 0 or greater");
+        return;
+      }
+
+      if (isNaN(minScoreValue) || minScoreValue < 0 || minScoreValue > 100) {
+        toast.error("Reliability minimum score must be between 0 and 100");
+        return;
+      }
+
+      await apiClient.updateAdminPricingSettings({
+        projectCommissionRate: projectRateValue / 100, // Convert percentage to fraction
+        cabinCommissionRate: cabinRateValue, // Percent points as-is
+        creditLimitDefault: creditLimitValue,
+        cabinDepositPercent: depositValue / 100, // Convert percentage to fraction
+        returnWindowDays: returnWindowValue,
+        listingStaleDays: staleDaysValue,
+        reliabilityMinScore: minScoreValue,
+      });
+
+      toast.success("Marketplace & credit policies updated successfully");
+      await fetchSettings();
+    } catch (error: unknown) {
+      console.error("Error saving marketplace policies:", error);
+      let message = "Failed to save settings";
+      if (isAxiosError(error)) {
+        const data = (error.response?.data as ApiErrorPayload) || {};
+        message = data.message || message;
+      }
+      toast.error(message);
+    } finally {
+      setSavingPolicies(false);
+    }
+  };
+
   const handleSaveTimeout = async () => {
     try {
       setSavingTimeout(true);
@@ -183,16 +406,185 @@ export default function PricingSettingsPage() {
         </p>
       </div>
 
+      {/* Degressive Commission Bands — primary spare-parts scheme */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Calculator className="h-5 w-5" />
+            Degressive Commission Bands
+            {settings?.commissionBandsActive === false && (
+              <span className="text-xs font-semibold text-destructive bg-destructive/10 px-2 py-0.5 rounded">
+                Inactive — legacy flat rate in use
+              </span>
+            )}
+          </CardTitle>
+          <CardDescription>
+            Marginal brackets applied to each item&apos;s supplier price (like tax
+            brackets): each rate only applies to the slice inside its bracket, so
+            large orders pay more in total but a lower effective percentage.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-5">
+          <div className="space-y-2">
+            {bandRows.map((row, i) => {
+              const isLast = i === bandRows.length - 1;
+              const from =
+                i === 0 ? 0 : parseFloat(bandRows[i - 1].upTo) || 0;
+              return (
+                <div key={i} className="flex flex-wrap items-end gap-3">
+                  <div className="w-36">
+                    {i === 0 && (
+                      <Label className="text-xs text-muted-foreground">
+                        From (EGP)
+                      </Label>
+                    )}
+                    <Input value={from.toLocaleString()} disabled />
+                  </div>
+                  <div className="w-40">
+                    {i === 0 && (
+                      <Label className="text-xs text-muted-foreground">
+                        Up to (EGP)
+                      </Label>
+                    )}
+                    {isLast ? (
+                      <Input value="∞ (no limit)" disabled />
+                    ) : (
+                      <Input
+                        type="number"
+                        min="1"
+                        step="1000"
+                        value={row.upTo}
+                        onChange={(e) =>
+                          setBandRows((rows) =>
+                            rows.map((r, j) =>
+                              j === i ? { ...r, upTo: e.target.value } : r
+                            )
+                          )
+                        }
+                        placeholder="25000"
+                      />
+                    )}
+                  </div>
+                  <div className="w-32">
+                    {i === 0 && (
+                      <Label className="text-xs text-muted-foreground">
+                        Rate (%)
+                      </Label>
+                    )}
+                    <Input
+                      type="number"
+                      min="0"
+                      max="100"
+                      step="0.1"
+                      value={row.ratePercent}
+                      onChange={(e) =>
+                        setBandRows((rows) =>
+                          rows.map((r, j) =>
+                            j === i ? { ...r, ratePercent: e.target.value } : r
+                          )
+                        )
+                      }
+                      placeholder="5"
+                    />
+                  </div>
+                  {!isLast && bandRows.length > 2 && (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="text-destructive"
+                      onClick={() =>
+                        setBandRows((rows) => rows.filter((_, j) => j !== i))
+                      }
+                    >
+                      Remove
+                    </Button>
+                  )}
+                </div>
+              );
+            })}
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() =>
+                setBandRows((rows) => {
+                  const lastFinite = rows.length > 1 ? parseFloat(rows[rows.length - 2].upTo) || 0 : 0;
+                  const inserted: BandRow = {
+                    upTo: (lastFinite * 2 || 25000).toString(),
+                    ratePercent: rows[rows.length - 1]?.ratePercent || "3",
+                  };
+                  return [...rows.slice(0, -1), inserted, rows[rows.length - 1]];
+                })
+              }
+            >
+              + Add band
+            </Button>
+          </div>
+
+          {/* Live preview */}
+          {(() => {
+            const parsed = parseBandRows(bandRows);
+            if (parsed.error) {
+              return (
+                <p className="text-sm text-destructive">{parsed.error}</p>
+              );
+            }
+            const bands = parsed.bands!;
+            return (
+              <div className="pt-4 border-t">
+                <p className="text-sm font-medium mb-2">
+                  Live preview — commission per supplier price:
+                </p>
+                <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+                  {PREVIEW_PRICES.map((price) => {
+                    const c = bandedCommission(price, bands);
+                    return (
+                      <div
+                        key={price}
+                        className="bg-muted rounded-md p-3 text-center"
+                      >
+                        <p className="text-xs text-muted-foreground">
+                          {price.toLocaleString()} EGP
+                        </p>
+                        <p className="text-lg font-bold text-primary">
+                          {Math.round(c).toLocaleString()}
+                        </p>
+                        <p className="text-xs text-muted-foreground">
+                          {((c / price) * 100).toFixed(2)}% effective
+                        </p>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            );
+          })()}
+
+          <Button onClick={handleSaveBands} disabled={savingBands}>
+            {savingBands ? (
+              <>
+                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                Saving...
+              </>
+            ) : (
+              <>
+                <Save className="h-4 w-4 mr-2" />
+                Save Commission Bands
+              </>
+            )}
+          </Button>
+        </CardContent>
+      </Card>
+
       <div className="grid gap-6 md:grid-cols-2">
         {/* Settings Form */}
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <Calculator className="h-5 w-5" />
-              Commission Configuration
+              Legacy Flat Commission (Fallback)
             </CardTitle>
             <CardDescription>
-              Set the platform commission rate and maximum cap per item
+              Used only when the degressive bands above are blank or invalid
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
@@ -315,12 +707,34 @@ export default function PricingSettingsPage() {
             <div className="pt-4 border-t">
               <p className="text-sm font-medium mb-2">Pricing Formula:</p>
               <div className="bg-muted p-3 rounded-md space-y-1 text-sm font-mono">
-                <div>Commission = min(</div>
-                <div className="pl-4">
-                  Supplier Price × {settings?.commissionRatePercent}%,
-                </div>
-                <div className="pl-4">{settings?.commissionMaxCap} EGP</div>
-                <div>)</div>
+                {settings?.commissionBandsActive !== false &&
+                settings?.commissionBands?.length ? (
+                  <>
+                    <div>Commission = marginal bands:</div>
+                    {settings.commissionBands.map((b, i) => {
+                      const from =
+                        i === 0
+                          ? 0
+                          : settings.commissionBands![i - 1].upTo || 0;
+                      return (
+                        <div key={i} className="pl-4">
+                          {from.toLocaleString()} →{" "}
+                          {b.upTo === null ? "∞" : b.upTo.toLocaleString()} EGP
+                          : {(b.rate * 100).toFixed(2)}%
+                        </div>
+                      );
+                    })}
+                  </>
+                ) : (
+                  <>
+                    <div>Commission = min(</div>
+                    <div className="pl-4">
+                      Supplier Price × {settings?.commissionRatePercent}%,
+                    </div>
+                    <div className="pl-4">{settings?.commissionMaxCap} EGP</div>
+                    <div>)</div>
+                  </>
+                )}
                 <div className="pt-2 border-t border-border mt-2">
                   Initial Price = Supplier Price + Commission
                 </div>
@@ -335,6 +749,170 @@ export default function PricingSettingsPage() {
           </CardContent>
         </Card>
       </div>
+
+      {/* Marketplace & Credit Policies */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <ShieldCheck className="h-5 w-5" />
+            Marketplace & Credit Policies
+          </CardTitle>
+          <CardDescription>
+            Configure project/cabin commissions, trader credit, deposits, and
+            trust thresholds
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+            <div className="space-y-2">
+              <Label htmlFor="projectCommissionRate">
+                Project Commission Rate (%)
+              </Label>
+              <Input
+                id="projectCommissionRate"
+                type="number"
+                step="0.01"
+                min="0"
+                max="100"
+                value={projectCommissionRate}
+                onChange={(e) => setProjectCommissionRate(e.target.value)}
+                placeholder="3.0"
+              />
+              <p className="text-xs text-muted-foreground">
+                Commission percentage applied to elevator project orders
+              </p>
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="cabinCommissionRate">
+                Cabin Commission Rate (%)
+              </Label>
+              <Input
+                id="cabinCommissionRate"
+                type="number"
+                step="0.01"
+                min="0"
+                max="100"
+                value={cabinCommissionRate}
+                onChange={(e) => setCabinCommissionRate(e.target.value)}
+                placeholder="4.0"
+              />
+              <p className="text-xs text-muted-foreground">
+                Commission percentage applied to custom cabin orders
+              </p>
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="creditLimitDefault">
+                Default Credit Limit (EGP)
+              </Label>
+              <Input
+                id="creditLimitDefault"
+                type="number"
+                step="1"
+                min="0"
+                value={creditLimitDefault}
+                onChange={(e) => setCreditLimitDefault(e.target.value)}
+                placeholder="0"
+              />
+              <p className="text-xs text-muted-foreground">
+                Maximum unpaid commission balance per trader; 0 disables credit
+                limits
+              </p>
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="cabinDepositPercent">Cabin Deposit (%)</Label>
+              <Input
+                id="cabinDepositPercent"
+                type="number"
+                step="0.01"
+                min="0"
+                max="100"
+                value={cabinDepositPercent}
+                onChange={(e) => setCabinDepositPercent(e.target.value)}
+                placeholder="20"
+              />
+              <p className="text-xs text-muted-foreground">
+                Upfront deposit required from customers on cabin orders
+              </p>
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="returnWindowDays">Return Window (days)</Label>
+              <Input
+                id="returnWindowDays"
+                type="number"
+                step="1"
+                min="1"
+                max="60"
+                value={returnWindowDays}
+                onChange={(e) => setReturnWindowDays(e.target.value)}
+                placeholder="14"
+              />
+              <p className="text-xs text-muted-foreground">
+                How many days after delivery a customer can request a return
+                (1-60)
+              </p>
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="listingStaleDays">Listing Stale (days)</Label>
+              <Input
+                id="listingStaleDays"
+                type="number"
+                step="1"
+                min="0"
+                value={listingStaleDays}
+                onChange={(e) => setListingStaleDays(e.target.value)}
+                placeholder="30"
+              />
+              <p className="text-xs text-muted-foreground">
+                Listings not updated within this period are flagged as stale; 0
+                disables
+              </p>
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="reliabilityMinScore">
+                Reliability Minimum Score
+              </Label>
+              <Input
+                id="reliabilityMinScore"
+                type="number"
+                step="1"
+                min="0"
+                max="100"
+                value={reliabilityMinScore}
+                onChange={(e) => setReliabilityMinScore(e.target.value)}
+                placeholder="50"
+              />
+              <p className="text-xs text-muted-foreground">
+                Traders scoring below this (0-100) are excluded from automatic
+                assignment
+              </p>
+            </div>
+          </div>
+
+          <Button
+            onClick={handleSavePolicies}
+            disabled={savingPolicies}
+            className="w-full"
+          >
+            {savingPolicies ? (
+              <>
+                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                Saving...
+              </>
+            ) : (
+              <>
+                <Save className="h-4 w-4 mr-2" />
+                Save Policies
+              </>
+            )}
+          </Button>
+        </CardContent>
+      </Card>
 
       {/* Supplier Assignment Settings */}
       <Card>

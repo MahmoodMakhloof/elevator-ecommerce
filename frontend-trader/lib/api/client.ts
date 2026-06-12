@@ -782,6 +782,9 @@ class ApiClient {
   async updateCabinOrderStatus(id: string, status: string, cancellationReason?: string) {
     return (await this.client.patch(`/cabin/manufacturer/orders/${id}/status`, { status, cancellationReason })).data;
   }
+  async confirmCabinOrderDeposit(id: string) {
+    return (await this.client.patch(`/cabin/manufacturer/orders/${id}/confirm-deposit`)).data;
+  }
 }
 
 export const apiClient = new ApiClient();

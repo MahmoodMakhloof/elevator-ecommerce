@@ -31,6 +31,18 @@ export interface TraderProfile {
   isActive?: boolean;
   isVerified?: boolean;
   logo?: string;
+  customCommissionRate?: number | null;
+  creditLimit?: number | null;
+  creditBlocked?: boolean;
+  reliabilityScore?: number;
+  totalRejections?: number;
+  totalDeliveryFailures?: number;
+  commissionBalance?: number;
+  brandAuthorizations?: Array<{
+    brand: string;
+    docUrl?: string;
+    verifiedAt?: string;
+  }> | null;
   user?: User;
   supplierListings?: any[];
   _count?: {

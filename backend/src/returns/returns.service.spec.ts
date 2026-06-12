@@ -4,6 +4,7 @@ import { ReturnsService } from "./returns.service";
 import { PrismaService } from "../prisma/prisma.service";
 import { NotificationsService } from "../notifications/notifications.service";
 import { OrdersService } from "../orders/orders.service";
+import { CommissionService } from "../commissions/commission.service";
 
 /**
  * Regression tests for the returns ownership check (BUG-07). A logged-in user
@@ -25,6 +26,7 @@ describe("ReturnsService.getReturnsByOrder", () => {
         { provide: PrismaService, useValue: mockPrisma },
         { provide: NotificationsService, useValue: {} },
         { provide: OrdersService, useValue: {} },
+        { provide: CommissionService, useValue: { reverseCommissionForReturn: jest.fn() } },
       ],
     }).compile();
 

@@ -157,6 +157,14 @@ export class DeliveryNotesController {
       if (!subOrder || subOrder.traderId !== trader.id) {
         throw new NotFoundException("SubOrder not found or access denied");
       }
+    } else if (user.role === "CUSTOMER") {
+      const subOrder = await this.prisma.subOrder.findUnique({
+        where: { id: subOrderId },
+        include: { order: { select: { userId: true } } },
+      });
+      if (!subOrder || subOrder.order?.userId !== user.id) {
+        throw new NotFoundException("SubOrder not found or access denied");
+      }
     }
 
     return this.deliveryNotesService.getDeliveryNoteBySubOrder(subOrderId);
@@ -170,30 +178,14 @@ export class DeliveryNotesController {
     @Param("id", ParseUUIDPipe) id: string,
     @CurrentUser() user: any
   ) {
-    // Traders may only read their own delivery notes — the payload carries
-    // the customer's PII. 404 if the note is missing, 403 if it belongs to
-    // another trader (same semantics as the project-orders delivery-note
-    // read path). Admins are allowed by the route.
-    if (user.role === "TRADER") {
-      const trader = await this.prisma.traderProfile.findUnique({
-        where: { userId: user.id },
-      });
-      if (!trader) {
-        throw new NotFoundException("Trader profile not found");
-      }
-      const deliveryNote = await this.prisma.deliveryNote.findUnique({
-        where: { id },
-        select: { deliveredBy: true },
-      });
-      if (!deliveryNote) {
-        throw new NotFoundException(`Delivery note ${id} not found`);
-      }
-      if (deliveryNote.deliveredBy !== trader.id) {
-        throw new ForbiddenException("Delivery note does not belong to you");
-      }
-    }
-
-    return this.deliveryNotesService.getDeliveryNote(id);
+    // Ownership is enforced in the service for every role (trader: own notes,
+    // customer: own (sub)order/project order, admin: all). The payload carries
+    // customer PII + commission margin, so unrelated principals get a 403.
+    return this.deliveryNotesService.getDeliveryNoteForUser(
+      id,
+      user.id,
+      user.role
+    );
   }
 
   @Get(":id/html")
@@ -204,30 +196,13 @@ export class DeliveryNotesController {
     @Param("id", ParseUUIDPipe) id: string,
     @CurrentUser() user: any
   ) {
-    // Traders may only read their own delivery-note HTML — the rendered page
-    // carries the customer's PII. 404 if the note is missing, 403 if it belongs
-    // to another trader (same gate as GET /:id). Admins and customers are
-    // allowed by the route.
-    if (user.role === "TRADER") {
-      const trader = await this.prisma.traderProfile.findUnique({
-        where: { userId: user.id },
-      });
-      if (!trader) {
-        throw new NotFoundException("Trader profile not found");
-      }
-      const deliveryNote = await this.prisma.deliveryNote.findUnique({
-        where: { id },
-        select: { deliveredBy: true },
-      });
-      if (!deliveryNote) {
-        throw new NotFoundException(`Delivery note ${id} not found`);
-      }
-      if (deliveryNote.deliveredBy !== trader.id) {
-        throw new ForbiddenException("Delivery note does not belong to you");
-      }
-    }
-
-    const html = await this.deliveryNotesService.generateDeliveryNoteHTML(id);
+    // Ownership enforced in the service for every role (the rendered page
+    // carries customer PII), so unrelated principals get a 403.
+    const html = await this.deliveryNotesService.generateDeliveryNoteHTMLForUser(
+      id,
+      user.id,
+      user.role
+    );
     return { html };
   }
 

@@ -222,14 +222,14 @@ describe('OffersService - Commission Markup', () => {
       );
     });
 
-    it('should use default 2.5% commission if setting not found', async () => {
+    it('should use default 3% project commission if settings not found', async () => {
       const projectId = 'project-1';
       const supplierId = 'supplier-1';
       const itemId = 'item-1';
       const bomItemId = 'bom-1';
       const supplierPrice = 10000;
       const quantity = 1;
-      const expectedMarkedUpPrice = supplierPrice * 1.025; // Default 2.5%
+      const expectedMarkedUpPrice = supplierPrice * 1.03; // Default 3% for project orders
 
       mockPrismaService.project.findUnique.mockResolvedValue({
         id: projectId,

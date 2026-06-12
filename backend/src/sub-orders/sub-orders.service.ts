@@ -14,6 +14,11 @@ import { ActivityLogsService } from "../activity-logs/activity-logs.service";
 import { CommissionService } from "../commissions/commission.service";
 import { ShippingCostService } from "../shipping/shipping-cost.service";
 import { SectionsService } from "../sections/sections.service";
+import {
+  POLICY_KEYS,
+  getNumericSettings,
+  effectiveCreditLimit,
+} from "../common/platform-settings.util";
 
 @Injectable()
 export class SubOrdersService {
@@ -1808,6 +1813,9 @@ export class SubOrdersService {
       this.logger.error(`Failed to send SubOrder rejection notification:`, error);
     }
 
+    // Reliability penalty for rejecting an assigned SubOrder
+    await this.applyReliabilityEvent(traderId, "REJECTION");
+
     // Log activity
     try {
       await this.activityLogsService.logSubOrderRejected(subOrderId, traderId, reason);
@@ -2066,7 +2074,7 @@ export class SubOrdersService {
       }
     } else if (userRole === "CUSTOMER" && userId) {
       // A customer may only read a sub-order that belongs to their own order.
-      if (subOrder.order.userId !== userId) {
+      if (subOrder.order?.userId !== userId) {
         throw new ForbiddenException("You do not have access to this SubOrder");
       }
     }
@@ -2077,70 +2085,37 @@ export class SubOrdersService {
   /**
    * Get all SubOrders for an order
    */
-  async getSubOrdersByOrder(orderId: string, userId?: string, userRole?: string): Promise<any[]> {
-    // Ownership checks. ADMIN sees everything.
+  async getSubOrdersByOrder(
+    orderId: string,
+    userId?: string,
+    userRole?: string
+  ): Promise<any[]> {
+    const where: any = { orderId };
+
     if (userRole === "CUSTOMER" && userId) {
-      // A customer may only list sub-orders of their own order.
+      // A customer may only read sub-orders of an order they own.
       const order = await this.prisma.order.findUnique({
         where: { id: orderId },
         select: { userId: true },
       });
-      if (!order) {
-        throw new NotFoundException("Order not found");
-      }
-      if (order.userId !== userId) {
+      if (!order || order.userId !== userId) {
         throw new ForbiddenException("You do not have access to this order");
       }
     } else if (userRole === "TRADER" && userId) {
-      // A trader may only list the sub-orders of this order that are assigned to them.
+      // A trader may only see their own sub-orders within a split order,
+      // never sibling sub-orders assigned to other traders.
       const trader = await this.prisma.traderProfile.findUnique({
         where: { userId },
       });
       if (!trader) {
-        throw new ForbiddenException("You do not have access to this order");
+        throw new NotFoundException("Trader profile not found");
       }
-      return this.prisma.subOrder.findMany({
-        where: { orderId, traderId: trader.id },
-        include: {
-          trader: {
-            include: {
-              user: {
-                select: { id: true, name: true, email: true },
-              },
-            },
-          },
-          subOrderItems: {
-            include: {
-              orderItem: {
-                include: {
-                  item: {
-                    include: {
-                      category: true,
-                    },
-                  },
-                },
-              },
-            },
-          },
-          assignmentHistory: {
-            include: {
-              trader: {
-                include: {
-                  user: {
-                    select: { id: true, name: true, email: true },
-                  },
-                },
-              },
-            },
-            orderBy: { assignedAt: "desc" },
-          },
-        },
-        orderBy: { createdAt: "asc" },
-      });
+      where.traderId = trader.id;
     }
+    // ADMIN: no additional constraint
 
     return this.prisma.subOrder.findMany({
-      where: { orderId },
+      where,
       include: {
         trader: {
           include: {
@@ -2261,6 +2236,10 @@ export class SubOrdersService {
 
     // Accrue commission and log payment when SubOrder is DELIVERED
     if (newStatus === "DELIVERED" && !options?.skipFinancialLogging) {
+      // Successful delivery slowly restores trader reliability
+      if (subOrder.traderId) {
+        await this.applyReliabilityEvent(subOrder.traderId, "DELIVERED");
+      }
       try {
         // Accrue commission
         await this.commissionService.accrueCommission(subOrderId);
@@ -2565,6 +2544,9 @@ export class SubOrdersService {
 
       return cancelledSubOrder;
     }
+
+    // Reliability penalty for a failed delivery
+    await this.applyReliabilityEvent(traderId, "DELIVERY_FAILURE");
 
     // Update SubOrder to DELIVERY_FAILED (first failure - can be rescheduled)
     const updatedSubOrder = await this.prisma.subOrder.update({
@@ -3004,6 +2986,155 @@ export class SubOrdersService {
    * Find trader with most availability for unassigned items
    * Uses combined score: (itemCount * weight_count) + (avgSupplierScore * weight_quality)
    */
+  /**
+   * Supplier gating + scoring context, read once per assignment pass.
+   */
+  private async getSupplierGatingContext(): Promise<{
+    creditLimitDefault: number;
+    staleDays: number;
+    reliabilityMin: number;
+  }> {
+    const settings = await getNumericSettings(this.prisma, [
+      POLICY_KEYS.CREDIT_LIMIT_DEFAULT,
+      POLICY_KEYS.LISTING_STALE_DAYS,
+      POLICY_KEYS.RELIABILITY_MIN_SCORE,
+    ]);
+    return {
+      creditLimitDefault: settings[POLICY_KEYS.CREDIT_LIMIT_DEFAULT],
+      staleDays: settings[POLICY_KEYS.LISTING_STALE_DAYS],
+      reliabilityMin: settings[POLICY_KEYS.RELIABILITY_MIN_SCORE],
+    };
+  }
+
+  /**
+   * Business gates applied to candidate listings before assignment ranking:
+   *  1. Credit gate  — suppliers at/over their effective credit limit are excluded
+   *     until they settle their commission invoice.
+   *  2. Reliability gate — suppliers below the minimum reliability score are
+   *     excluded from automatic assignment (admin can still assign manually).
+   *  3. Staleness penalty — listings not updated within listing_stale_days get a
+   *     50% score haircut so fresh, confirmed stock wins ties.
+   * Each surviving listing gains `effectiveScore` (supplierScore × reliability ×
+   * staleness factor) which the ranking uses instead of raw supplierScore.
+   */
+  private filterAndScoreListings(
+    listings: any[],
+    ctx: { creditLimitDefault: number; staleDays: number; reliabilityMin: number }
+  ): any[] {
+    const now = Date.now();
+    const gated: any[] = [];
+
+    for (const listing of listings) {
+      const supplier = listing.supplier;
+      if (!supplier) continue;
+
+      const limit = effectiveCreditLimit(supplier.creditLimit, ctx.creditLimitDefault);
+      if ((supplier.commissionBalance ?? 0) >= limit) {
+        this.logger.debug(
+          `Gating: supplier ${supplier.companyName} excluded (credit limit ${limit} reached)`
+        );
+        continue;
+      }
+
+      const reliability = supplier.reliabilityScore ?? 100;
+      if (reliability < ctx.reliabilityMin) {
+        this.logger.debug(
+          `Gating: supplier ${supplier.companyName} excluded (reliability ${reliability} < ${ctx.reliabilityMin})`
+        );
+        continue;
+      }
+
+      let factor = reliability / 100;
+      if (ctx.staleDays > 0) {
+        const ageDays = (now - new Date(listing.updatedAt).getTime()) / 86400000;
+        if (ageDays > ctx.staleDays) factor *= 0.5;
+      }
+
+      gated.push({ ...listing, effectiveScore: (listing.supplierScore || 0) * factor });
+    }
+
+    return gated;
+  }
+
+  /**
+   * Reliability event tracking: rejections and delivery failures lower the
+   * trader's score; successful deliveries slowly restore it. Crossing the
+   * warning (60) or exclusion (reliability_min_score) thresholds notifies the
+   * trader, and exclusion alerts admins. Never throws.
+   */
+  private async applyReliabilityEvent(
+    traderId: string,
+    event: "REJECTION" | "DELIVERY_FAILURE" | "DELIVERED"
+  ): Promise<void> {
+    try {
+      const trader = await this.prisma.traderProfile.findUnique({
+        where: { id: traderId },
+        select: { id: true, companyName: true, reliabilityScore: true },
+      });
+      if (!trader) return;
+
+      const delta = event === "REJECTION" ? -5 : event === "DELIVERY_FAILURE" ? -8 : +1;
+      const before = trader.reliabilityScore ?? 100;
+      const after = Math.max(0, Math.min(100, before + delta));
+      if (after === before) return;
+
+      await this.prisma.traderProfile.update({
+        where: { id: traderId },
+        data: {
+          reliabilityScore: after,
+          ...(event === "REJECTION" ? { totalRejections: { increment: 1 } } : {}),
+          ...(event === "DELIVERY_FAILURE" ? { totalDeliveryFailures: { increment: 1 } } : {}),
+        },
+      });
+
+      const { reliabilityMin } = await this.getSupplierGatingContext();
+
+      // Escalating penalties: warning at 60, auto-exclusion below the configured minimum
+      if (before >= 60 && after < 60) {
+        await this.prisma.notification.create({
+          data: {
+            traderId,
+            type: "SYSTEM_ALERT",
+            title: "تنبيه: انخفاض مؤشر الاعتمادية",
+            message: `مؤشر اعتماديتك انخفض إلى ${Math.round(after)}/100 بسبب الرفض أو فشل التسليم المتكرر. استمرار الانخفاض هيقلل ترتيبك في إسناد الطلبات وقد يوقفه.`,
+            metadata: { reliabilityScore: after },
+          },
+        });
+      }
+
+      if (before >= reliabilityMin && after < reliabilityMin) {
+        await this.prisma.notification.create({
+          data: {
+            traderId,
+            type: "SYSTEM_ALERT",
+            title: "تم إيقاف الإسناد التلقائي لحسابك",
+            message: `مؤشر اعتماديتك (${Math.round(after)}/100) نزل تحت الحد الأدنى (${reliabilityMin}). راجع فريق المنصّة لإعادة التفعيل.`,
+            metadata: { reliabilityScore: after },
+          },
+        });
+        const admins = await this.prisma.user.findMany({
+          where: { role: "ADMIN", isActive: true },
+          select: { id: true },
+        });
+        if (admins.length) {
+          await this.prisma.notification.createMany({
+            data: admins.map((a) => ({
+              userId: a.id,
+              type: "SYSTEM_ALERT" as any,
+              title: "مورّد خرج من الإسناد التلقائي",
+              message: `المورّد «${trader.companyName}» نزلت اعتماديته إلى ${Math.round(after)}/100 (تحت الحد ${reliabilityMin}) وتم استبعاده من الإسناد التلقائي.`,
+              metadata: { traderId, reliabilityScore: after },
+            })),
+          });
+        }
+      }
+    } catch (error) {
+      this.logger.error(
+        `applyReliabilityEvent(${event}) failed for trader ${traderId}: ${(error as Error).message}`
+      );
+    }
+  }
+
   private async findTraderWithMostAvailability(
     orderItems: Array<{ id: string; itemId: string | null; quantity: number; price: number; subtotal: number }>,
     excludeTraderIds: string[] = []
@@ -3055,7 +3186,7 @@ export class SubOrdersService {
     }
 
     // Get all listings for these items
-    const allListings = await this.prisma.supplierListing.findMany({
+    const rawListings = await this.prisma.supplierListing.findMany({
       where: {
         itemId: { in: itemIds },
         status: "ACTIVE",
@@ -3069,6 +3200,10 @@ export class SubOrdersService {
         supplier: true,
       },
     });
+
+    // Apply business gates (credit limit, reliability, staleness)
+    const gatingCtx = await this.getSupplierGatingContext();
+    const allListings = this.filterAndScoreListings(rawListings, gatingCtx);
 
     // Group listings by trader
     const traderListingsMap = new Map<string, Array<{ itemId: string; listing: any; quantity: number }>>();
@@ -3106,9 +3241,9 @@ export class SubOrdersService {
 
       if (fulfilledItemIds.length === 0) continue;
 
-      // Calculate average supplierScore for fulfilled items
+      // Calculate average effective score (supplierScore × reliability × staleness) for fulfilled items
       const avgScore =
-        listings.reduce((sum, l) => sum + (l.listing.supplierScore || 0), 0) / listings.length;
+        listings.reduce((sum, l) => sum + (l.listing.effectiveScore ?? l.listing.supplierScore ?? 0), 0) / listings.length;
 
       // Calculate combined score
       const combinedScore = fulfilledItemIds.length * weightCount + avgScore * weightQuality;
@@ -3175,7 +3310,7 @@ export class SubOrdersService {
     const itemIds = Array.from(itemOrderItemMap.keys());
 
     // Get all listings for these items
-    const allListings = await this.prisma.supplierListing.findMany({
+    const rawPerItemListings = await this.prisma.supplierListing.findMany({
       where: {
         itemId: { in: itemIds },
         status: "ACTIVE",
@@ -3192,6 +3327,12 @@ export class SubOrdersService {
         supplierScore: "desc", // Get best scores first
       },
     });
+
+    // Apply business gates (credit limit, reliability, staleness), re-rank by effective score
+    const perItemCtx = await this.getSupplierGatingContext();
+    const allListings = this.filterAndScoreListings(rawPerItemListings, perItemCtx).sort(
+      (a, b) => (b.effectiveScore ?? 0) - (a.effectiveScore ?? 0)
+    );
 
     // For each item, find the best trader (highest score with sufficient stock)
     for (const itemId of itemIds) {
@@ -3245,7 +3386,7 @@ export class SubOrdersService {
       );
 
       const avgScore = traderListings.length > 0
-        ? traderListings.reduce((sum, l) => sum + (l.supplierScore || 0), 0) / traderListings.length
+        ? traderListings.reduce((sum, l) => sum + (l.effectiveScore ?? l.supplierScore ?? 0), 0) / traderListings.length
         : 0;
 
       result.push({
@@ -3308,7 +3449,7 @@ export class SubOrdersService {
     }
 
     // Get all listings for these items
-    const allListings = await this.prisma.supplierListing.findMany({
+    const rawGroupingListings = await this.prisma.supplierListing.findMany({
       where: {
         itemId: { in: itemIds },
         status: "ACTIVE",
@@ -3322,6 +3463,10 @@ export class SubOrdersService {
         supplier: true,
       },
     });
+
+    // Apply business gates (credit limit, reliability, staleness)
+    const groupingCtx = await this.getSupplierGatingContext();
+    const allListings = this.filterAndScoreListings(rawGroupingListings, groupingCtx);
 
     // Build trader-item availability map: traderId -> Set of itemIds they can fulfill
     const traderItemMap = new Map<string, Set<string>>();
@@ -3406,7 +3551,7 @@ export class SubOrdersService {
       const listings = traderListingMap.get(bestTraderId)!;
       const traderListings = Array.from(listings.values());
       const avgScore = traderListings.length > 0
-        ? traderListings.reduce((sum, l) => sum + (l.supplierScore || 0), 0) / traderListings.length
+        ? traderListings.reduce((sum, l) => sum + (l.effectiveScore ?? l.supplierScore ?? 0), 0) / traderListings.length
         : 0;
 
       result.push({

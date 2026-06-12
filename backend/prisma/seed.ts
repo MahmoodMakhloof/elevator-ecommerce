@@ -5,6 +5,8 @@ import { seedFinancials } from "./seed-financials";
 
 const prisma = new PrismaClient();
 
+const IS_PRODUCTION = process.env.NODE_ENV === "production";
+
 async function main() {
   console.log("🌱 Starting comprehensive database seeding...\n");
 
@@ -13,11 +15,25 @@ async function main() {
   // ============================================
   console.log("👥 Creating users...");
 
+  // SECURITY: never seed a hardcoded, publicly-known admin password into a
+  // production database. In production the password MUST be supplied via
+  // ADMIN_SEED_PASSWORD; the well-known dev default is used only off-prod.
+  const adminPlainPassword = process.env.ADMIN_SEED_PASSWORD;
+  if (IS_PRODUCTION && !adminPlainPassword) {
+    throw new Error(
+      "Refusing to seed a default admin password in production. " +
+        "Set ADMIN_SEED_PASSWORD to a strong, unique value before seeding."
+    );
+  }
+
   // Admin User (Main)
-  const adminPassword = await bcrypt.hash("Admin@123", 10);
+  const adminPassword = await bcrypt.hash(adminPlainPassword || "Admin@123", 10);
   const admin = await prisma.user.upsert({
     where: { email: "admin@montralift.com" },
-    update: { password: adminPassword, isActive: true },
+    // In production, don't clobber a rotated admin password on re-seed.
+    update: IS_PRODUCTION
+      ? { isActive: true }
+      : { password: adminPassword, isActive: true },
     create: {
       email: "admin@montralift.com",
       password: adminPassword,
@@ -29,21 +45,24 @@ async function main() {
   });
   console.log("✅ Admin created:", admin.email);
 
-  // Legacy Admin User (for backward compatibility)
-  const legacyAdminPassword = await bcrypt.hash("admin123", 10);
-  const legacyAdmin = await prisma.user.upsert({
-    where: { email: "admin@elevatorparts.com" },
-    update: { password: legacyAdminPassword, isActive: true },
-    create: {
-      email: "admin@elevatorparts.com",
-      password: legacyAdminPassword,
-      name: "Legacy Admin User",
-      phone: "+201234567890",
-      role: "ADMIN",
-      isActive: true,
-    },
-  });
-  console.log("✅ Legacy Admin created:", legacyAdmin.email);
+  // Legacy Admin User (for backward compatibility) — well-known credentials,
+  // never created in production.
+  if (!IS_PRODUCTION) {
+    const legacyAdminPassword = await bcrypt.hash("admin123", 10);
+    const legacyAdmin = await prisma.user.upsert({
+      where: { email: "admin@elevatorparts.com" },
+      update: { password: legacyAdminPassword, isActive: true },
+      create: {
+        email: "admin@elevatorparts.com",
+        password: legacyAdminPassword,
+        name: "Legacy Admin User",
+        phone: "+201234567890",
+        role: "ADMIN",
+        isActive: true,
+      },
+    });
+    console.log("✅ Legacy Admin created:", legacyAdmin.email);
+  }
 
   // Helper function to create traders
   const createTrader = async (data: {
@@ -1133,7 +1152,19 @@ async function main() {
       value: "1000",
       category: "pricing",
       label: "Max Commission Cap (EGP)",
-      description: "Maximum commission amount per item unit in EGP",
+      description: "LEGACY fallback: maximum commission per item unit in EGP. Only used when commission_bands is blank/invalid.",
+    },
+    {
+      key: "commission_bands",
+      value: JSON.stringify([
+        { upTo: 25000, rate: 0.05 },
+        { upTo: 100000, rate: 0.03 },
+        { upTo: null, rate: 0.015 },
+      ]),
+      category: "pricing",
+      label: "Degressive Commission Bands",
+      description:
+        "Marginal commission brackets applied to each item's supplier price (like tax brackets). JSON array ordered by upTo ascending; last band upTo=null. Blank/invalid value falls back to flat commission_rate + commission_max_cap_egp.",
     },
     {
       key: "minimum_margin_rate",
@@ -1631,14 +1662,18 @@ async function main() {
   console.log(`   📍 Sections: ${sectionsCreated + sectionsUpdated} governorates`);
   console.log(`   🏢 Company Settings: ${cmsSettings.length}`);
   console.log(`   📋 BOM Patterns: 1 pattern with ${bomPatternItems.length} items`);
-  console.log("\n🔑 Credentials:");
-  console.log("   Admin: admin@montralift.com / Admin@123");
-  console.log("   Trader 1 (Cairo): trader1@elevatorparts.com / trader123");
-  console.log("   Trader 2 (Alexandria): trader2@elevatorparts.com / trader123");
-  console.log("   Trader 3 (Giza): trader3@elevatorparts.com / trader123");
-  console.log("   Trader 4 (Mansoura): trader4@elevatorparts.com / trader123");
-  console.log("   Trader 5 (Luxor): trader5@elevatorparts.com / trader123");
-  console.log("   Customer: customer@elevatorparts.com / customer123");
+  if (IS_PRODUCTION) {
+    console.log("\n🔑 Admin: admin@montralift.com (password set via ADMIN_SEED_PASSWORD)");
+  } else {
+    console.log("\n🔑 Credentials (development only):");
+    console.log("   Admin: admin@montralift.com / Admin@123");
+    console.log("   Trader 1 (Cairo): trader1@elevatorparts.com / trader123");
+    console.log("   Trader 2 (Alexandria): trader2@elevatorparts.com / trader123");
+    console.log("   Trader 3 (Giza): trader3@elevatorparts.com / trader123");
+    console.log("   Trader 4 (Mansoura): trader4@elevatorparts.com / trader123");
+    console.log("   Trader 5 (Luxor): trader5@elevatorparts.com / trader123");
+    console.log("   Customer: customer@elevatorparts.com / customer123");
+  }
   
   console.log("\n📦 Sample Item IDs (for testing orders):");
   const sampleIndices = [0, 4, 7, 13, 19, 24, 28, 33]; // Motors, Doors, Control, Cables, Rails, Safety, Accessories

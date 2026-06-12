@@ -1,4 +1,4 @@
-import { IsString, IsOptional, IsBoolean } from "class-validator";
+import { IsString, IsOptional, IsBoolean, IsNumber, Min, Max } from "class-validator";
 import { ApiProperty } from "@nestjs/swagger";
 
 export class UpdateTraderDto {
@@ -61,4 +61,39 @@ export class UpdateTraderDto {
   @IsOptional()
   @IsBoolean()
   isActive?: boolean;
+
+  @ApiProperty({ required: false, description: "Supplier data verified by admin" })
+  @IsOptional()
+  @IsBoolean()
+  isVerified?: boolean;
+
+  @ApiProperty({ required: false, description: "Custom (VIP) commission rate in percent points; null clears it" })
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  @Max(100)
+  customCommissionRate?: number | null;
+
+  @ApiProperty({
+    required: false,
+    description: "Credit limit (EGP). null = global default, 0 = unlimited for this trader",
+  })
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  creditLimit?: number | null;
+
+  @ApiProperty({ required: false, description: "Manual reliability score override (0-100)" })
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  @Max(100)
+  reliabilityScore?: number;
+
+  @ApiProperty({
+    required: false,
+    description: "Brand authorizations for sensitive parts: [{brand, docUrl?, verifiedAt?}]",
+  })
+  @IsOptional()
+  brandAuthorizations?: any;
 }

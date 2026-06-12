@@ -136,7 +136,33 @@ class ApiClient {
     return response.data;
   }
 
-  async getAdminPricingSettings() {
+  async getAdminPricingSettings(): Promise<{
+    commissionBands?: { upTo: number | null; rate: number }[];
+    commissionBandsActive?: boolean;
+    commissionRate: number;
+    commissionRatePercent: number;
+    commissionMaxCap: number;
+    minimumMarginRate?: number;
+    minimumMarginRatePercent?: number;
+    projectCommissionRate?: number;
+    projectCommissionRatePercent?: number;
+    cabinCommissionRatePercent?: number;
+    creditLimitDefault?: number;
+    cabinDepositPercent?: number;
+    cabinDepositPercentDisplay?: number;
+    returnWindowDays?: number;
+    listingStaleDays?: number;
+    reliabilityMinScore?: number;
+    currency: string;
+    examples: Array<{
+      supplierPrice: number;
+      commission: number;
+      effectiveRatePercent?: number;
+      minimumRequired?: number;
+      finalPrice: number;
+    }>;
+    updatedAt?: string;
+  }> {
     const response = await this.client.get("/admin/settings/pricing");
     return response.data;
   }
@@ -146,6 +172,14 @@ class ApiClient {
     commissionMaxCap?: number;
     minimumMarginRate?: number;
     platformCommissionRate?: number;
+    projectCommissionRate?: number; // fraction 0..1
+    cabinCommissionRate?: number; // percent points 0..100
+    creditLimitDefault?: number; // EGP, >= 0 (0 disables)
+    cabinDepositPercent?: number; // fraction 0..1
+    returnWindowDays?: number; // 1..60
+    listingStaleDays?: number; // >= 0
+    reliabilityMinScore?: number; // 0..100
+    commissionBands?: { upTo: number | null; rate: number }[]; // marginal brackets; last upTo=null
   }) {
     const response = await this.client.patch("/admin/settings/pricing", data);
     return response.data;
@@ -215,6 +249,15 @@ class ApiClient {
       phone?: string;
       logo?: string;
       isActive?: boolean;
+      isVerified?: boolean;
+      customCommissionRate?: number | null; // percent points, null = global default
+      creditLimit?: number | null; // EGP, null = global default, 0 = unlimited
+      reliabilityScore?: number; // 0..100
+      brandAuthorizations?: Array<{
+        brand: string;
+        docUrl?: string;
+        verifiedAt?: string;
+      }>;
     }
   ) {
     const response = await this.client.patch(`/traders/admin/${id}`, data);
@@ -1037,6 +1080,21 @@ class ApiClient {
         "Content-Type": undefined,
       },
     });
+    return response.data;
+  }
+
+  // Cabin order deposit methods
+  async confirmCabinOrderDeposit(id: string) {
+    const response = await this.client.patch(
+      `/admin/cabin/orders/${id}/confirm-deposit`
+    );
+    return response.data;
+  }
+
+  async waiveCabinOrderDeposit(id: string) {
+    const response = await this.client.patch(
+      `/admin/cabin/orders/${id}/waive-deposit`
+    );
     return response.data;
   }
 

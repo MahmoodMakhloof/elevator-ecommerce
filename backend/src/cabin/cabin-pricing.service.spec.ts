@@ -20,6 +20,7 @@ describe('CabinPricingService', () => {
 
   const mockCommission = {
     calculateCommissionRate: jest.fn().mockResolvedValue(5),
+    calculateCommissionRateForType: jest.fn().mockResolvedValue(5),
   };
 
   const pricingProfile = {
@@ -79,6 +80,7 @@ describe('CabinPricingService', () => {
       id: 'door-1', name: 'Center', nameAr: null, priceModifier: 0,
     });
     mockCommission.calculateCommissionRate.mockResolvedValue(5);
+    mockCommission.calculateCommissionRateForType.mockResolvedValue(5);
   });
 
   it('computes the authoritative price from the manufacturer catalog', async () => {
@@ -171,10 +173,13 @@ describe('CabinPricingService', () => {
     expect(q.doorCount).toBe(3);
   });
 
-  it('derives the commission rate from the trader and applies it to the markup', async () => {
-    mockCommission.calculateCommissionRate.mockResolvedValue(10);
+  it('derives the cabin commission rate from the trader and applies it to the markup', async () => {
+    mockCommission.calculateCommissionRateForType.mockResolvedValue(10);
     const q = await service.quote(manufacturerId, baseDesign as any);
-    expect(mockCommission.calculateCommissionRate).toHaveBeenCalledWith(manufacturerId);
+    expect(mockCommission.calculateCommissionRateForType).toHaveBeenCalledWith(
+      manufacturerId,
+      'CABIN',
+    );
     expect(q.commissionRate).toBe(10);
     // manufacturerPrice 36733 * 10% = 3673.30
     expect(q.platformMarkup).toBe(3673.3);

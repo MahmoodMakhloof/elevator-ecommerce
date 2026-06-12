@@ -3,10 +3,23 @@
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
-import { ArrowLeft, Package } from "lucide-react";
+import { ArrowLeft, Loader2, Package } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 import { apiClient } from "@/lib/api/client";
+import { toast } from "react-hot-toast";
 
 const badgeVariant: Record<string, "default" | "secondary" | "outline" | "destructive"> = {
   PENDING: "secondary",
@@ -14,6 +27,20 @@ const badgeVariant: Record<string, "default" | "secondary" | "outline" | "destru
   SHIPPED: "default",
   DELIVERED: "default",
   CANCELLED: "destructive",
+};
+
+const depositBadgeClass: Record<string, string> = {
+  PENDING: "bg-amber-100 text-amber-800 border-amber-300",
+  CONFIRMED: "bg-green-100 text-green-800 border-green-300",
+  WAIVED: "bg-gray-100 text-gray-600 border-gray-300",
+  NOT_REQUIRED: "text-muted-foreground",
+};
+
+const depositLabel: Record<string, string> = {
+  PENDING: "Deposit pending",
+  CONFIRMED: "Deposit confirmed",
+  WAIVED: "Deposit waived",
+  NOT_REQUIRED: "No deposit",
 };
 
 function swatchColor(name = ""): string {
@@ -55,10 +82,46 @@ export default function AdminCabinOrderDetail() {
   const params = useParams();
   const id = params?.id as string;
   const [order, setOrder] = useState<any | null>(null);
+  const [processing, setProcessing] = useState(false);
+
+  const loadOrder = () => {
+    if (id) apiClient.get(`/admin/cabin/orders/${id}`).then(setOrder).catch(() => setOrder(null));
+  };
 
   useEffect(() => {
-    if (id) apiClient.get(`/admin/cabin/orders/${id}`).then(setOrder).catch(() => setOrder(null));
+    loadOrder();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
+
+  const handleConfirmDeposit = async () => {
+    setProcessing(true);
+    try {
+      await apiClient.confirmCabinOrderDeposit(id);
+      toast.success("تم تأكيد العربون بنجاح");
+      loadOrder();
+    } catch (error: any) {
+      const message =
+        error.response?.data?.message || error.message || "فشل تأكيد العربون";
+      toast.error(message);
+    } finally {
+      setProcessing(false);
+    }
+  };
+
+  const handleWaiveDeposit = async () => {
+    setProcessing(true);
+    try {
+      await apiClient.waiveCabinOrderDeposit(id);
+      toast.success("تم إعفاء العربون");
+      loadOrder();
+    } catch (error: any) {
+      const message =
+        error.response?.data?.message || error.message || "فشل إعفاء العربون";
+      toast.error(message);
+    } finally {
+      setProcessing(false);
+    }
+  };
 
   if (!order) return <p className="text-sm text-muted-foreground">Loading…</p>;
 
@@ -103,6 +166,71 @@ export default function AdminCabinOrderDetail() {
           </p>
         </div>
       </Card>
+
+      {order.depositStatus && (
+        <Card className="flex flex-wrap items-center justify-between gap-3 p-5">
+          <div>
+            <p className="text-xs text-muted-foreground">Deposit (العربون)</p>
+            <div className="mt-1 flex items-center gap-2">
+              {order.depositStatus !== "NOT_REQUIRED" && (
+                <p className="text-sm font-semibold">
+                  {order.depositAmount?.toLocaleString()} {order.currency}
+                  {order.depositPercent != null && (
+                    <span className="ml-1 text-xs font-normal text-muted-foreground">
+                      ({Math.round(order.depositPercent * 100)}%)
+                    </span>
+                  )}
+                </p>
+              )}
+              <Badge
+                variant="outline"
+                className={depositBadgeClass[order.depositStatus] ?? ""}
+              >
+                {depositLabel[order.depositStatus] ?? order.depositStatus}
+              </Badge>
+            </div>
+            {order.depositConfirmedAt && (
+              <p className="mt-1 text-xs text-muted-foreground">
+                Confirmed at {new Date(order.depositConfirmedAt).toLocaleString()}
+              </p>
+            )}
+          </div>
+          {order.depositStatus === "PENDING" && (
+            <div className="flex items-center gap-2">
+              <Button size="sm" disabled={processing} onClick={handleConfirmDeposit}>
+                {processing ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  "تأكيد العربون"
+                )}
+              </Button>
+              <AlertDialog>
+                <AlertDialogTrigger asChild>
+                  <Button size="sm" variant="outline" disabled={processing}>
+                    إعفاء
+                  </Button>
+                </AlertDialogTrigger>
+                <AlertDialogContent>
+                  <AlertDialogHeader>
+                    <AlertDialogTitle>إعفاء من العربون؟</AlertDialogTitle>
+                    <AlertDialogDescription>
+                      سيتم إعفاء الطلب {order.orderNumber} من عربون{" "}
+                      {order.depositAmount?.toLocaleString()} {order.currency}.
+                      لا يمكن التراجع عن هذا الإجراء.
+                    </AlertDialogDescription>
+                  </AlertDialogHeader>
+                  <AlertDialogFooter>
+                    <AlertDialogCancel>إلغاء</AlertDialogCancel>
+                    <AlertDialogAction onClick={handleWaiveDeposit}>
+                      تأكيد الإعفاء
+                    </AlertDialogAction>
+                  </AlertDialogFooter>
+                </AlertDialogContent>
+              </AlertDialog>
+            </div>
+          )}
+        </Card>
+      )}
 
       <Card className="p-5">
         <div className="mb-4 flex items-center gap-2 text-sm font-semibold">

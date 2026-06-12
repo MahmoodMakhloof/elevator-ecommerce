@@ -14,9 +14,8 @@ import { SectionHeader } from "@/components/ui/section-header";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
 import { ProductGrid } from "@/components/product/ProductGrid";
-import { BannersCarousel } from "@/components/home/BannersCarousel";
+import { HeroBannerSlider } from "@/components/home/HeroBannerSlider";
 import { apiClient } from "@/lib/api/client";
-import { useAuthStore } from "@/lib/store/auth.store";
 import { useI18n } from "@/lib/i18n";
 import { localizeCity, localizeAttributeValue } from "@/lib/i18n/labels";
 import {
@@ -66,15 +65,10 @@ export function HomeContent({
 }: HomeContentProps) {
   const { t, locale } = useI18n();
   const router = useRouter();
-  const { user } = useAuthStore();
-  const [mounted, setMounted] = useState(false);
   const [categories, setCategories] = useState<Category[]>([]);
   const [loadingCategories, setLoadingCategories] = useState(true);
   const [categoriesError, setCategoriesError] = useState(false);
   const [search, setSearch] = useState("");
-
-  useEffect(() => setMounted(true), []);
-  const isCustomer = mounted && !!user;
 
   const stats = [
     { value: "250+", label: t.home.stats.suppliers, icon: Users },
@@ -175,63 +169,14 @@ export function HomeContent({
 
   return (
     <div className="bg-background">
-      {/* ============================ COMPACT CUSTOMER BAND ============================ */}
-      {isCustomer && (
-        <section className="border-b border-border bg-ink text-ink-foreground">
-          <div className="container mx-auto flex flex-col gap-4 px-4 py-8 sm:px-6 md:flex-row md:items-center md:justify-between lg:px-8">
-            <div>
-              <h1 className="text-xl font-bold tracking-tight md:text-2xl">
-                {t.home.welcome.greeting}
-                {user?.name
-                  ? locale === "ar"
-                    ? `، ${user.name}`
-                    : `, ${user.name}`
-                  : ""}
-              </h1>
-              <p className="mt-1 text-sm text-ink-foreground/70">
-                {t.home.welcome.subtitle}
-              </p>
-            </div>
-            <div className="flex flex-wrap items-center gap-2.5">
-              <form onSubmit={handleSearch} role="search" className="relative">
-                <Search className="pointer-events-none absolute top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground start-3" />
-                <Input
-                  type="search"
-                  id="home-band-search"
-                  name="home-band-search"
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  placeholder={t.items.searchPlaceholder}
-                  aria-label={t.items.searchPlaceholder}
-                  className="h-10 w-56 ps-9 md:w-64"
-                />
-              </form>
-              <Button
-                asChild
-                size="sm"
-                variant="outline"
-                className="border-ink-foreground/25 bg-ink-foreground/5 text-ink-foreground hover:bg-ink-foreground/10"
-              >
-                <Link href="/orders">{t.home.welcome.myOrders}</Link>
-              </Button>
-              <Button
-                asChild
-                size="sm"
-                variant="outline"
-                className="border-ink-foreground/25 bg-ink-foreground/5 text-ink-foreground hover:bg-ink-foreground/10"
-              >
-                <Link href="/projects">{t.home.welcome.myProjects}</Link>
-              </Button>
-              <Button asChild size="sm" variant="electric">
-                <Link href="/design-cabin">{t.home.welcome.designCabin}</Link>
-              </Button>
-            </div>
-          </div>
-        </section>
-      )}
-
-      {/* ============================ HERO (visitors) ============================ */}
-      {!isCustomer && (
+      {/* ============================ HERO ============================ */}
+      {/* Admin-managed banner slider whenever banners exist — shown to
+          visitors and logged-in customers alike; static hero fallback when
+          there are no banners. Everything that used to live in a logged-in
+          "welcome band" (search, my orders/projects, design cabin) already
+          lives in the header and the hero's entry pills, so no band here. */}
+      {banners.length > 0 && <HeroBannerSlider banners={banners} />}
+      {banners.length === 0 && (
       <section className="relative overflow-hidden bg-ink text-ink-foreground">
         {/* blueprint motif + tasteful luminosity */}
         <div className="pointer-events-none absolute inset-0 blueprint-grid opacity-60" />
@@ -362,17 +307,6 @@ export function HomeContent({
           </motion.div>
         </div>
       </section>
-      )}
-
-      {/* ============================ BANNERS CAROUSEL ============================ */}
-      {banners.length > 0 && (
-        <section className="border-b border-border bg-surface py-12 md:py-16">
-          <div className="container mx-auto px-4 sm:px-6 lg:px-8">
-            <motion.div {...fadeUp}>
-              <BannersCarousel banners={banners} />
-            </motion.div>
-          </div>
-        </section>
       )}
 
       {/* ============================ CATEGORIES ============================ */}

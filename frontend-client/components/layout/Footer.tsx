@@ -30,6 +30,12 @@ export function Footer() {
     { label: t.nav.support, href: "/support" },
   ];
 
+  const trustLinks = [
+    { label: t.footer.warranty, href: "/warranty" },
+    { label: t.footer.termsOfService, href: "/terms" },
+    { label: t.footer.privacyPolicy, href: "/privacy" },
+  ];
+
   const socials = [
     { Icon: Facebook, label: "Facebook" },
     { Icon: Linkedin, label: "LinkedIn" },
@@ -44,7 +50,7 @@ export function Footer() {
       <div className="container mx-auto px-4 sm:px-6 lg:px-8">
         <div className="grid gap-10 py-16 sm:grid-cols-2 lg:grid-cols-12 lg:gap-8">
           {/* brand */}
-          <div className="space-y-4 lg:col-span-4">
+          <div className="space-y-4 lg:col-span-3">
             <div className="flex items-center gap-2.5">
               <MontraMark className="h-10 w-10" />
               <span className="text-xl font-bold tracking-tight text-foreground">Montra</span>
@@ -98,8 +104,28 @@ export function Footer() {
             </ul>
           </div>
 
+          {/* trust & policies */}
+          <div className="lg:col-span-2">
+            <p className="mb-4 text-xs font-semibold uppercase tracking-wider text-foreground/80">
+              {t.footer.trust}
+            </p>
+            <ul className="space-y-3 text-sm">
+              {trustLinks.map((link) => (
+                <li key={link.label}>
+                  <Link
+                    href={link.href}
+                    className="group inline-flex items-center gap-1.5 text-muted-foreground transition-colors hover:text-primary"
+                  >
+                    <span className="h-1 w-0 rounded-full bg-electric transition-all duration-200 group-hover:w-2.5" />
+                    {link.label}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+
           {/* contact */}
-          <div className="space-y-4 lg:col-span-4">
+          <div className="space-y-4 lg:col-span-3">
             <p className="text-xs font-semibold uppercase tracking-wider text-foreground/80">
               {t.footer.contactInfo}
             </p>

@@ -33,6 +33,7 @@ import {
   Loader2,
   Check,
 } from "lucide-react";
+import { MontraGuarantee } from "@/components/shared/MontraGuarantee";
 
 type PaymentMethod = "CASH_ON_DELIVERY";
 
@@ -493,6 +494,9 @@ export default function CheckoutPage() {
                 </div>
               </CardContent>
             </Card>
+
+            {/* Montra Guarantee — buyer protection */}
+            <MontraGuarantee variant="full" />
           </div>
 
           {/* Right column — sticky summary */}

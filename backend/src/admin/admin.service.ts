@@ -1,6 +1,14 @@
 import { Injectable, BadRequestException } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
 import { FinancialService } from "../payments/financial.service";
+import {
+  CommissionBand,
+  COMMISSION_BANDS_KEY,
+  DEFAULT_COMMISSION_BANDS,
+  calculateBandedCommission,
+  parseCommissionBands,
+  validateCommissionBands,
+} from "../pricing-engine/commission-bands";
 
 @Injectable()
 export class AdminService {
@@ -724,67 +732,79 @@ export class AdminService {
    * Get commission pricing settings
    */
   async getPricingSettings() {
-    const [rateConfig, capConfig, marginConfig, platformCommissionConfig] = await Promise.all([
-      this.prisma.systemSetting.findUnique({
-        where: { key: "commission_rate" },
-      }),
-      this.prisma.systemSetting.findUnique({
-        where: { key: "commission_max_cap_egp" },
-      }),
-      this.prisma.systemSetting.findUnique({
-        where: { key: "minimum_margin_rate" },
-      }),
-      this.prisma.systemSetting.findUnique({
-        where: { key: "platform_commission_rate" },
-      }),
-    ]);
-
-    const commissionRate = rateConfig ? parseFloat(rateConfig.value) : 0.03;
-    const commissionMaxCap = capConfig ? parseFloat(capConfig.value) : 1000;
-    const minimumMarginRate = marginConfig ? parseFloat(marginConfig.value) : 0.01;
-    const platformCommissionRate = platformCommissionConfig ? parseFloat(platformCommissionConfig.value) : 0.025;
-
-    // Calculate example scenarios with minimum margin guarantee
-    const examples = [
-      {
-        supplierPrice: 5000,
-        commission: Math.min(5000 * commissionRate, commissionMaxCap),
-        minimumRequired: 5000 * (1 + minimumMarginRate),
-        finalPrice: Math.max(
-          5000 + Math.min(5000 * commissionRate, commissionMaxCap),
-          5000 * (1 + minimumMarginRate)
-        ),
-      },
-      {
-        supplierPrice: 20000,
-        commission: Math.min(20000 * commissionRate, commissionMaxCap),
-        minimumRequired: 20000 * (1 + minimumMarginRate),
-        finalPrice: Math.max(
-          20000 + Math.min(20000 * commissionRate, commissionMaxCap),
-          20000 * (1 + minimumMarginRate)
-        ),
-      },
-      {
-        supplierPrice: 50000,
-        commission: Math.min(50000 * commissionRate, commissionMaxCap),
-        minimumRequired: 50000 * (1 + minimumMarginRate),
-        finalPrice: Math.max(
-          50000 + Math.min(50000 * commissionRate, commissionMaxCap),
-          50000 * (1 + minimumMarginRate)
-        ),
-      },
-      {
-        supplierPrice: 100000,
-        commission: Math.min(100000 * commissionRate, commissionMaxCap),
-        minimumRequired: 100000 * (1 + minimumMarginRate),
-        finalPrice: Math.max(
-          100000 + Math.min(100000 * commissionRate, commissionMaxCap),
-          100000 * (1 + minimumMarginRate)
-        ),
-      },
+    const keys = [
+      "commission_rate",
+      "commission_max_cap_egp",
+      "minimum_margin_rate",
+      "platform_commission_rate",
+      "project_commission_rate",
+      "cabin_commission_rate",
+      "credit_limit_default_egp",
+      "cabin_deposit_percent",
+      "return_window_days",
+      "listing_stale_days",
+      "reliability_min_score",
+      COMMISSION_BANDS_KEY,
     ];
+    const rows = await this.prisma.systemSetting.findMany({ where: { key: { in: keys } } });
+    const byKey = new Map(rows.map((r) => [r.key, r]));
+    const num = (key: string, fallback: number) => {
+      const row = byKey.get(key);
+      if (!row) return fallback;
+      const parsed = parseFloat(row.value);
+      return Number.isFinite(parsed) ? parsed : fallback;
+    };
+
+    const rateConfig = byKey.get("commission_rate");
+    const capConfig = byKey.get("commission_max_cap_egp");
+    const marginConfig = byKey.get("minimum_margin_rate");
+    const platformCommissionConfig = byKey.get("platform_commission_rate");
+
+    const commissionRate = num("commission_rate", 0.03);
+    const commissionMaxCap = num("commission_max_cap_egp", 1000);
+    const minimumMarginRate = num("minimum_margin_rate", 0.01);
+    const platformCommissionRate = num("platform_commission_rate", 0.025);
+    // Trust & economics policies
+    const projectCommissionRate = num("project_commission_rate", 0.03);
+    const cabinCommissionRate = num("cabin_commission_rate", 4); // percent points
+    const creditLimitDefault = num("credit_limit_default_egp", 30000);
+    const cabinDepositPercent = num("cabin_deposit_percent", 0.4);
+    const returnWindowDays = num("return_window_days", 14);
+    const listingStaleDays = num("listing_stale_days", 30);
+    const reliabilityMinScore = num("reliability_min_score", 30);
+
+    // Degressive commission bands (primary scheme for spare-part pricing).
+    // Row missing → pricing engine lazily creates defaults, so report defaults as active.
+    // Row present but invalid JSON → legacy flat rate + cap is what actually runs.
+    const bandsRow = byKey.get(COMMISSION_BANDS_KEY);
+    const parsedBands = parseCommissionBands(bandsRow?.value);
+    const commissionBands: CommissionBand[] = parsedBands ?? (bandsRow ? [] : DEFAULT_COMMISSION_BANDS);
+    const commissionBandsActive = parsedBands !== null || !bandsRow;
+
+    // Commission for a supplier price under the ACTIVE scheme — mirrors PricingEngineService
+    const commissionFor = (supplierPrice: number) =>
+      commissionBandsActive
+        ? calculateBandedCommission(supplierPrice, commissionBands)
+        : Math.min(supplierPrice * commissionRate, commissionMaxCap);
+
+    // Example scenarios with minimum margin guarantee
+    const examples = [5000, 20000, 50000, 100000, 300000].map((supplierPrice) => {
+      const commission = commissionFor(supplierPrice);
+      const minimumRequired = supplierPrice * (1 + minimumMarginRate);
+      return {
+        supplierPrice,
+        commission: Math.round(commission),
+        effectiveRatePercent: supplierPrice > 0 ? Math.round((commission / supplierPrice) * 10000) / 100 : 0,
+        minimumRequired,
+        finalPrice: Math.round(Math.max(supplierPrice + commission, minimumRequired)),
+      };
+    });
 
     return {
+      // Degressive bands (primary spare-parts commission scheme)
+      commissionBands,
+      commissionBandsActive,
+      // Legacy flat scheme (fallback when bands are blanked/invalid)
       commissionRate,
       commissionRatePercent: commissionRate * 100,
       commissionMaxCap,
@@ -792,6 +812,17 @@ export class AdminService {
       minimumMarginRatePercent: minimumMarginRate * 100,
       platformCommissionRate,
       platformCommissionRatePercent: platformCommissionRate * 100,
+      // Tiered commission (projects/cabins — uncapped percentages)
+      projectCommissionRate,
+      projectCommissionRatePercent: projectCommissionRate * 100,
+      cabinCommissionRatePercent: cabinCommissionRate,
+      // Credit control + policies
+      creditLimitDefault,
+      cabinDepositPercent,
+      cabinDepositPercentDisplay: cabinDepositPercent * 100,
+      returnWindowDays,
+      listingStaleDays,
+      reliabilityMinScore,
       currency: "EGP",
       examples,
       updatedAt: rateConfig?.updatedAt || capConfig?.updatedAt || marginConfig?.updatedAt || platformCommissionConfig?.updatedAt,
@@ -802,7 +833,20 @@ export class AdminService {
    * Update commission pricing settings
    */
   async updatePricingSettings(
-    dto: { commissionRate?: number; commissionMaxCap?: number; minimumMarginRate?: number; platformCommissionRate?: number },
+    dto: {
+      commissionRate?: number;
+      commissionMaxCap?: number;
+      minimumMarginRate?: number;
+      platformCommissionRate?: number;
+      projectCommissionRate?: number;
+      cabinCommissionRate?: number;
+      creditLimitDefault?: number;
+      cabinDepositPercent?: number;
+      returnWindowDays?: number;
+      listingStaleDays?: number;
+      reliabilityMinScore?: number;
+      commissionBands?: CommissionBand[];
+    },
     adminUserId: string
   ) {
     // Validate inputs
@@ -887,6 +931,117 @@ export class AdminService {
             value: dto.platformCommissionRate.toString(),
             updatedBy: adminUserId,
             updatedAt: new Date(),
+          },
+        })
+      );
+    }
+
+    // Trust & economics policy settings — upserted (keys may not exist yet)
+    const upsertSetting = (key: string, value: number, category: string, label: string, description: string) =>
+      this.prisma.systemSetting.upsert({
+        where: { key },
+        update: { value: value.toString(), updatedBy: adminUserId, updatedAt: new Date() },
+        create: { key, value: value.toString(), category, label, description, updatedBy: adminUserId },
+      });
+
+    if (dto.projectCommissionRate !== undefined) {
+      if (dto.projectCommissionRate < 0 || dto.projectCommissionRate > 1) {
+        throw new BadRequestException("Project commission rate must be between 0 and 1 (fraction)");
+      }
+      updates.push(upsertSetting(
+        "project_commission_rate", dto.projectCommissionRate, "pricing",
+        "Project (RFQ) Commission Rate",
+        "Uncapped fractional markup applied to project offers (e.g. 0.03 = 3%)"
+      ));
+    }
+
+    if (dto.cabinCommissionRate !== undefined) {
+      if (dto.cabinCommissionRate < 0 || dto.cabinCommissionRate > 100) {
+        throw new BadRequestException("Cabin commission rate must be between 0 and 100 (percent points)");
+      }
+      updates.push(upsertSetting(
+        "cabin_commission_rate", dto.cabinCommissionRate, "pricing",
+        "Cabin Commission Rate (%)",
+        "Uncapped percentage markup applied to Design-Your-Cabin orders (e.g. 4 = 4%)"
+      ));
+    }
+
+    if (dto.creditLimitDefault !== undefined) {
+      if (dto.creditLimitDefault < 0) {
+        throw new BadRequestException("Credit limit default must be >= 0 (0 disables credit control)");
+      }
+      updates.push(upsertSetting(
+        "credit_limit_default_egp", dto.creditLimitDefault, "credit",
+        "Default Trader Credit Limit (EGP)",
+        "Max outstanding commission balance before a trader stops receiving new assignments. 0 disables."
+      ));
+    }
+
+    if (dto.cabinDepositPercent !== undefined) {
+      if (dto.cabinDepositPercent < 0 || dto.cabinDepositPercent > 1) {
+        throw new BadRequestException("Cabin deposit percent must be between 0 and 1 (fraction)");
+      }
+      updates.push(upsertSetting(
+        "cabin_deposit_percent", dto.cabinDepositPercent, "payment",
+        "Cabin Order Deposit (fraction)",
+        "Mandatory deposit fraction collected before cabin manufacturing starts (e.g. 0.4 = 40%). 0 disables."
+      ));
+    }
+
+    if (dto.returnWindowDays !== undefined) {
+      if (dto.returnWindowDays < 1 || dto.returnWindowDays > 60) {
+        throw new BadRequestException("Return window must be between 1 and 60 days");
+      }
+      updates.push(upsertSetting(
+        "return_window_days", dto.returnWindowDays, "returns",
+        "Return Window (days)",
+        "Days after delivery during which customers can request a return (Egyptian consumer law baseline: 14)"
+      ));
+    }
+
+    if (dto.listingStaleDays !== undefined) {
+      if (dto.listingStaleDays < 0) {
+        throw new BadRequestException("Listing stale days must be >= 0 (0 disables staleness penalty)");
+      }
+      updates.push(upsertSetting(
+        "listing_stale_days", dto.listingStaleDays, "assignment",
+        "Listing Staleness Threshold (days)",
+        "Listings not updated within this many days get a 50% score penalty in assignment ranking. 0 disables."
+      ));
+    }
+
+    if (dto.reliabilityMinScore !== undefined) {
+      if (dto.reliabilityMinScore < 0 || dto.reliabilityMinScore > 100) {
+        throw new BadRequestException("Reliability minimum score must be between 0 and 100");
+      }
+      updates.push(upsertSetting(
+        "reliability_min_score", dto.reliabilityMinScore, "assignment",
+        "Minimum Reliability Score",
+        "Traders below this score (0-100) are excluded from automatic assignment"
+      ));
+    }
+
+    if (dto.commissionBands !== undefined) {
+      const bandsError = validateCommissionBands(dto.commissionBands);
+      if (bandsError) {
+        throw new BadRequestException(`Invalid commission bands: ${bandsError}`);
+      }
+      updates.push(
+        this.prisma.systemSetting.upsert({
+          where: { key: COMMISSION_BANDS_KEY },
+          update: {
+            value: JSON.stringify(dto.commissionBands),
+            updatedBy: adminUserId,
+            updatedAt: new Date(),
+          },
+          create: {
+            key: COMMISSION_BANDS_KEY,
+            value: JSON.stringify(dto.commissionBands),
+            category: "pricing",
+            label: "Degressive Commission Bands",
+            description:
+              "Marginal commission brackets applied to each item's supplier price. JSON array ordered by upTo ascending; last band upTo=null.",
+            updatedBy: adminUserId,
           },
         })
       );

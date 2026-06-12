@@ -33,6 +33,7 @@ import {
   MessageSquare,
 } from "lucide-react";
 import { ProductCard } from "@/components/product/ProductCard";
+import { MontraGuarantee } from "@/components/shared/MontraGuarantee";
 
 export default function ItemDetailsPage() {
   const params = useParams<{ id: string }>();
@@ -344,6 +345,9 @@ export default function ItemDetailsPage() {
               </Button>
             </div>
           </div>
+
+          {/* Montra Guarantee — buyer protection strip */}
+          <MontraGuarantee variant="compact" />
 
           {/* Trust signals */}
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">

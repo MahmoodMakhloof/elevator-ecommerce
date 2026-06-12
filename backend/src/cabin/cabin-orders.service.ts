@@ -10,6 +10,7 @@ import { OrderStatus, Prisma } from '@prisma/client';
 import { CommissionService } from '../commissions/commission.service';
 import { CabinPricingService } from './cabin-pricing.service';
 import { CabinDesignInputDto, SubmitCabinOrderDto } from './dto/cabin-design.dto';
+import { POLICY_KEYS, getNumericSetting } from '../common/platform-settings.util';
 
 /**
  * Cabin order status state machine — mirrors ProjectOrders.
@@ -68,6 +69,11 @@ export class CabinOrdersService {
 
     const quote = await this.pricingService.quote(design.manufacturerId, input);
 
+    // Mandatory deposit: custom manufacturing carries real cost risk for the
+    // manufacturer, so production starts only after the deposit is confirmed.
+    const depositPercent = await getNumericSetting(this.prisma, POLICY_KEYS.CABIN_DEPOSIT_PERCENT);
+    const depositAmount = depositPercent > 0 ? Math.round(quote.total * depositPercent) : 0;
+
     const orderNumber = await this.generateOrderNumber();
 
     const configSnapshot = {
@@ -98,6 +104,9 @@ export class CabinOrdersService {
           notes: dto.notes,
           shippingAddress: dto.shippingAddress ?? undefined,
           billingAddress: dto.billingAddress ?? undefined,
+          depositPercent,
+          depositAmount,
+          depositStatus: depositAmount > 0 ? 'PENDING' : 'NOT_REQUIRED',
         },
         include: ORDER_INCLUDE,
       });
@@ -148,6 +157,13 @@ export class CabinOrdersService {
     if (!allowed.includes(next)) {
       throw new BadRequestException(
         `Invalid status transition from ${order.status} to ${next}`,
+      );
+    }
+
+    // Deposit gate: manufacturing must not start before the deposit is settled
+    if (next === 'CONFIRMED' && order.depositStatus === 'PENDING') {
+      throw new BadRequestException(
+        `Cannot confirm cabin order before the deposit (${order.depositAmount} ${order.currency}) is confirmed. Confirm deposit receipt first.`,
       );
     }
 
@@ -213,6 +229,70 @@ export class CabinOrdersService {
     const order = await this.prisma.cabinOrder.findUnique({ where: { id }, include: ORDER_INCLUDE });
     if (!order) throw new NotFoundException('Cabin order not found');
     return order;
+  }
+
+  // ───────────────────── Deposit management ─────────────────────
+
+  /**
+   * Confirm the deposit was received (manufacturer for their own orders, or admin).
+   * Unlocks the PENDING → CONFIRMED transition.
+   */
+  async confirmDeposit(orderId: string, confirmedByUserId: string, manufacturerId?: string) {
+    const order = await this.prisma.cabinOrder.findUnique({ where: { id: orderId } });
+    if (!order || (manufacturerId && order.manufacturerId !== manufacturerId)) {
+      throw new NotFoundException('Cabin order not found');
+    }
+    if (order.depositStatus === 'NOT_REQUIRED') {
+      throw new BadRequestException('This order does not require a deposit');
+    }
+    if (order.depositStatus === 'CONFIRMED' || order.depositStatus === 'WAIVED') {
+      return this.prisma.cabinOrder.findUnique({ where: { id: orderId }, include: ORDER_INCLUDE });
+    }
+
+    const updated = await this.prisma.cabinOrder.update({
+      where: { id: orderId },
+      data: {
+        depositStatus: 'CONFIRMED',
+        depositConfirmedAt: new Date(),
+        depositConfirmedBy: confirmedByUserId,
+      },
+      include: ORDER_INCLUDE,
+    });
+
+    await this.prisma.notification.create({
+      data: {
+        userId: order.userId,
+        type: 'ORDER_STATUS_CHANGED',
+        title: 'تم تأكيد استلام العربون',
+        message: `تم تأكيد استلام عربون طلب الكابينة ${order.orderNumber} (${order.depositAmount} ج). جاري بدء التصنيع.`,
+        link: `/cabin-orders/${order.id}`,
+      },
+    });
+
+    this.logger.log(`Deposit confirmed for cabin order ${order.orderNumber} by ${confirmedByUserId}`);
+    return updated;
+  }
+
+  /** Admin-only: waive the deposit for exceptional cases (trusted repeat customers). */
+  async waiveDeposit(orderId: string, adminUserId: string) {
+    const order = await this.prisma.cabinOrder.findUnique({ where: { id: orderId } });
+    if (!order) throw new NotFoundException('Cabin order not found');
+    if (order.depositStatus !== 'PENDING') {
+      throw new BadRequestException(`Cannot waive deposit with status ${order.depositStatus}`);
+    }
+
+    const updated = await this.prisma.cabinOrder.update({
+      where: { id: orderId },
+      data: {
+        depositStatus: 'WAIVED',
+        depositConfirmedAt: new Date(),
+        depositConfirmedBy: adminUserId,
+      },
+      include: ORDER_INCLUDE,
+    });
+
+    this.logger.log(`Deposit waived for cabin order ${order.orderNumber} by admin ${adminUserId}`);
+    return updated;
   }
 
   private async generateOrderNumber(): Promise<string> {

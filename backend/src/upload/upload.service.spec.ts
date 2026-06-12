@@ -1,4 +1,4 @@
-import { InternalServerErrorException } from '@nestjs/common';
+import { BadRequestException, InternalServerErrorException } from '@nestjs/common';
 import { UploadService } from './upload.service';
 
 jest.mock('fs/promises', () => ({
@@ -12,6 +12,7 @@ const fs = require('fs/promises') as { writeFile: jest.Mock; mkdir: jest.Mock };
 const file = (overrides: Partial<Express.Multer.File> = {}): Express.Multer.File =>
   ({
     originalname: 'photo.png',
+    mimetype: 'image/png',
     buffer: Buffer.from('png-bytes'),
     ...overrides,
   }) as Express.Multer.File;
@@ -31,7 +32,7 @@ describe('UploadService', () => {
     process.env = { ...OLD_ENV };
   });
 
-  it('writes the buffer to <cwd>/uploads and returns a public URL preserving the extension', async () => {
+  it('writes the buffer to <cwd>/uploads and returns a public URL with the mime-derived extension', async () => {
     process.env.BACKEND_URL = 'https://api.montralift.com';
 
     const url = await service.uploadImage(file());
@@ -58,24 +59,41 @@ describe('UploadService', () => {
     expect(url).toMatch(/^http:\/\/localhost:5000\/uploads\//);
   });
 
-  it('uses .bin extension when originalname is empty', async () => {
+  it('derives the extension from the MIME type, ignoring a hostile originalname', async () => {
     process.env.BACKEND_URL = 'http://x';
-    const url = await service.uploadImage(file({ originalname: '' }));
-    expect(url).toMatch(/\.bin$/);
+    // Attacker tries to smuggle an .html extension; the stored file is .webp
+    // because the extension comes from the validated mimetype, not the name.
+    const url = await service.uploadImage(
+      file({ originalname: 'evil.html', mimetype: 'image/webp' }),
+    );
+    expect(url).toMatch(/\.webp$/);
+    expect(url).not.toMatch(/\.html$/);
   });
 
-  it('wraps disk failures in InternalServerErrorException', async () => {
+  it('rejects unsupported file types with BadRequestException (no .html/.svg uploads)', async () => {
+    await expect(
+      service.uploadImage(file({ originalname: 'x.html', mimetype: 'text/html' })),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    await expect(
+      service.uploadImage(file({ originalname: 'x.svg', mimetype: 'image/svg+xml' })),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    // Nothing is written to disk for a rejected type.
+    expect(fs.writeFile).not.toHaveBeenCalled();
+  });
+
+  it('wraps unexpected disk failures in InternalServerErrorException', async () => {
     fs.writeFile.mockRejectedValue(new Error('disk full'));
     await expect(service.uploadImage(file())).rejects.toBeInstanceOf(
       InternalServerErrorException,
     );
   });
 
-  it('a missing buffer also surfaces as InternalServerErrorException (caught and rewrapped)', async () => {
-    // The service throws BadRequestException inside its own try block, then
-    // catches and rewraps it — callers must pre-validate (the controller does).
+  it('a missing buffer is rejected as a BadRequestException (client error, not 500)', async () => {
     await expect(
-      service.uploadImage({ originalname: 'x.png' } as Express.Multer.File),
-    ).rejects.toBeInstanceOf(InternalServerErrorException);
+      service.uploadImage({
+        originalname: 'x.png',
+        mimetype: 'image/png',
+      } as Express.Multer.File),
+    ).rejects.toBeInstanceOf(BadRequestException);
   });
 });

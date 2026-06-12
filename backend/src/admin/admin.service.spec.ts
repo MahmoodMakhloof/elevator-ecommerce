@@ -29,7 +29,7 @@ describe('AdminService', () => {
 
     it('updates only the provided keys and stamps updatedBy', async () => {
       prisma.systemSetting.update.mockResolvedValue({});
-      prisma.systemSetting.findUnique.mockResolvedValue(null); // getPricingSettings re-read
+      prisma.systemSetting.findMany.mockResolvedValue([]); // getPricingSettings re-read (batch)
 
       await service.updatePricingSettings({ commissionRate: 0.05 }, 'admin-1');
 
@@ -45,7 +45,7 @@ describe('AdminService', () => {
 
   describe('getPricingSettings', () => {
     it('falls back to documented defaults when no settings exist', async () => {
-      prisma.systemSetting.findUnique.mockResolvedValue(null);
+      prisma.systemSetting.findMany.mockResolvedValue([]);
 
       const res = await service.getPricingSettings();
 
@@ -56,11 +56,13 @@ describe('AdminService', () => {
         platformCommissionRate: 0.025,
         currency: 'EGP',
       });
-      expect(res.examples).toHaveLength(4);
-      // 50000 * 0.03 = 1500 -> capped at 1000; min margin 1% -> 50500.
+      // No commission_bands row → the default degressive bands are the active scheme.
+      expect(res.commissionBandsActive).toBe(true);
+      expect(res.examples).toHaveLength(5);
+      // Banded: 25000*5% + 25000*3% = 2000; min margin 1% -> 50500; final 52000.
       const ex = res.examples.find((e: any) => e.supplierPrice === 50000)!;
-      expect(ex.commission).toBe(1000);
-      expect(ex.finalPrice).toBe(51000);
+      expect(ex.commission).toBe(2000);
+      expect(ex.finalPrice).toBe(52000);
     });
   });
 
