@@ -15,6 +15,10 @@ import { SupplierAssignService } from "../services/supplier-assign.service";
 import { SubOrdersService } from "../sub-orders/sub-orders.service";
 import { ShippingCostService } from "../shipping/shipping-cost.service";
 import { SectionsService } from "../sections/sections.service";
+import {
+  POLICY_KEYS,
+  getNumericSettings,
+} from "../common/platform-settings.util";
 import { InvoiceService } from "../payments/invoice.service";
 import { LoyaltyService } from "../loyalty/loyalty.service";
 
@@ -35,7 +39,57 @@ export class OrdersService {
     private loyaltyService: LoyaltyService
   ) {}
 
+  /** 403 when the customer was auto-blocked for repeated failed deliveries. */
+  private async assertCustomerCanOrder(userId: string) {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { orderingBlockedAt: true },
+    });
+    if (user?.orderingBlockedAt) {
+      throw new ForbiddenException(
+        "Ordering is blocked on this account after repeated failed deliveries. Please contact support."
+      );
+    }
+  }
+
+  /**
+   * Tiered COD exposure cap (everything is cash-on-delivery, so undelivered
+   * orders are pure platform/supplier risk): outstanding order value plus the
+   * new order must stay within cap = min(base + step × delivered, ceiling).
+   */
+  private async assertWithinCodCap(userId: string, newTotal: number) {
+    const settings = await getNumericSettings(this.prisma, [
+      POLICY_KEYS.COD_CAP_NEW_CUSTOMER,
+      POLICY_KEYS.COD_CAP_STEP,
+      POLICY_KEYS.COD_CAP_MAX,
+    ]);
+    const base = settings[POLICY_KEYS.COD_CAP_NEW_CUSTOMER];
+    if (base <= 0) return; // feature disabled
+
+    const deliveredCount = await this.prisma.order.count({
+      where: { userId, status: "DELIVERED" },
+    });
+    const cap = Math.min(
+      base + deliveredCount * settings[POLICY_KEYS.COD_CAP_STEP],
+      settings[POLICY_KEYS.COD_CAP_MAX]
+    );
+    const outstanding = await this.prisma.order.aggregate({
+      where: { userId, status: { notIn: ["DELIVERED", "CANCELLED"] } },
+      _sum: { total: true },
+    });
+    const exposure = (outstanding._sum.total || 0) + newTotal;
+    if (exposure > cap) {
+      throw new BadRequestException(
+        `Order exceeds your cash-on-delivery limit (${cap} EGP including undelivered orders). ` +
+          `Complete your current orders or contact support to raise the limit.`
+      );
+    }
+  }
+
   async create(userId: string, dto: CreateOrderDto) {
+    // Fake-order protection: blocked customers cannot order at all.
+    await this.assertCustomerCanOrder(userId);
+
     // Validate and get items/products
     if (!dto.items || dto.items.length === 0) {
       throw new BadRequestException("Order must contain at least one item");
@@ -195,6 +249,10 @@ export class OrdersService {
 
     // Add shipping cost and round total to integer
     total = Math.round(total + calculatedShippingCost);
+
+    // Fake-order protection: enforce the tiered COD exposure cap on the
+    // final total before creating anything.
+    await this.assertWithinCodCap(userId, total);
 
     // Always use CASH_ON_DELIVERY for the order payment method
     const paymentMethod: PaymentMethod = PaymentMethod.CASH_ON_DELIVERY;
