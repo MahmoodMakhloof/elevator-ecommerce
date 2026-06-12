@@ -5,6 +5,13 @@ import { createActor, auth, TestActor } from '../helpers/auth.helper';
 import { truncateAll } from '../helpers/db.helper';
 import { createItem, createProjectOrder } from '../helpers/fixtures';
 
+// Real Chromium rendering is verified out-of-band; launching a browser inside
+// Jest's VM isn't supported. Mock only the renderer so the PDF route's HTTP
+// contract (auth, headers, streaming) runs for real.
+jest.mock('../../src/common/pdf.util', () => ({
+  htmlToPdf: jest.fn(async () => Buffer.from('%PDF-1.4\n%mock\n')),
+}));
+
 const P = '/api/v1';
 const NIL = '00000000-0000-0000-0000-000000000000';
 
@@ -413,14 +420,21 @@ describe('Admin commissions + ledger (e2e)', () => {
       expect(res.text).toContain(inv!.invoiceNumber);
     });
 
-    it('200: invoice PDF export returns a url and persists pdfUrl on the row', async () => {
+    it('200: invoice PDF export streams a real application/pdf document', async () => {
+      const inv = await prisma.commissionInvoice.findUnique({ where: { id: invoiceId } });
       const res = await http()
         .get(`${P}/admin/commissions/invoices/${invoiceId}/pdf`)
         .set(auth(admin))
+        .buffer(true)
+        .parse((response, cb) => {
+          const chunks: Buffer[] = [];
+          response.on('data', (c: Buffer) => chunks.push(c));
+          response.on('end', () => cb(null, Buffer.concat(chunks)));
+        })
         .expect(200);
-      expect(res.text).toContain(invoiceId);
-      const row = await prisma.commissionInvoice.findUnique({ where: { id: invoiceId } });
-      expect(row!.pdfUrl).toBeTruthy();
+      expect(res.headers['content-type']).toContain('application/pdf');
+      expect(res.headers['content-disposition']).toContain(`${inv!.invoiceNumber}.pdf`);
+      expect((res.body as Buffer).slice(0, 5).toString()).toBe('%PDF-');
     });
 
     it('200: cancel reverts the invoice to CANCELLED and its records back to ACCRUED', async () => {

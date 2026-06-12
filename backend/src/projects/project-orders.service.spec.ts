@@ -7,6 +7,7 @@ import * as fc from 'fast-check';
 import { CommissionService } from '../commissions/commission.service';
 import { DeliveryNotesService } from '../delivery-notes/delivery-notes.service';
 import { SettingsService } from '../settings/settings.service';
+import { escapeHtml } from '../common/html.util';
 
 describe('ProjectOrdersService - Status Transition Validation', () => {
   let service: ProjectOrdersService;
@@ -563,42 +564,40 @@ describe('ProjectOrdersService - Status Transition Validation', () => {
             expect(typeof html).toBe('string');
             expect(html.length).toBeGreaterThan(0);
 
-            // Verify required fields are present in the HTML
+            // Verify required fields are present in the HTML.
+            // User/trader-controlled fields are HTML-escaped by the template,
+            // so compare against their escaped form.
             // Order information
-            expect(html).toContain(projectOrder.orderNumber);
-            expect(html).toContain(projectOrder.id.slice(0, 8));
+            expect(html).toContain(escapeHtml(projectOrder.orderNumber));
 
-            // Customer information
-            expect(html).toContain(projectOrder.user.name);
-            expect(html).toContain(projectOrder.user.phone);
-            expect(html).toContain(projectOrder.user.email);
+            // Customer information (email is deliberately NOT on the document —
+            // PII minimization on branded invoices)
+            expect(html).toContain(escapeHtml(projectOrder.user.name));
+            expect(html).toContain(escapeHtml(projectOrder.user.phone));
+            expect(html).not.toContain(escapeHtml(projectOrder.user.email));
 
             // Shipping address
             if (projectOrder.shippingAddress) {
-              expect(html).toContain(projectOrder.shippingAddress.street);
-              expect(html).toContain(projectOrder.shippingAddress.city);
+              expect(html).toContain(escapeHtml(projectOrder.shippingAddress.street));
+              expect(html).toContain(escapeHtml(projectOrder.shippingAddress.city));
             }
 
             // Trader information
-            expect(html).toContain(projectOrder.trader.companyName);
-            expect(html).toContain(projectOrder.trader.phone);
+            expect(html).toContain(escapeHtml(projectOrder.trader.companyName));
+            expect(html).toContain(escapeHtml(projectOrder.trader.phone));
 
             // Items - verify each item appears in the HTML
             projectOrder.items.forEach((item) => {
-              // Item name (Arabic or English)
+              // Item name (Arabic preferred, same precedence as the template)
               const itemName = item.item.nameAr || item.item.name;
-              expect(html).toContain(itemName);
+              expect(html).toContain(escapeHtml(itemName));
 
               // Quantity
               expect(html).toContain(item.quantity.toString());
-
-              // Prices - check if formatted currency appears
-              // The HTML uses formatCurrency which formats as EGP
-              expect(html).toMatch(new RegExp(item.quantity.toString()));
             });
 
             // Financial totals
-            expect(html).toMatch(/المجموع الفرعي|سعر المورد/);
+            expect(html).toMatch(/مجموع الأصناف/);
             expect(html).toMatch(/المبلغ الإجمالي/);
 
             // Shipping cost (if present)
@@ -616,19 +615,19 @@ describe('ProjectOrdersService - Status Transition Validation', () => {
               expect(html).toContain('عمولة المنصة');
             }
 
-            // Payment method (if present)
+            // Payment method renders as Arabic text, never the raw enum value
             if (projectOrder.paymentMethod) {
-              expect(html).toContain(projectOrder.paymentMethod);
+              expect(html).toMatch(/الدفع عند الاستلام|دفع إلكتروني/);
             }
 
             // Notes (if present)
             if (projectOrder.notes) {
-              expect(html).toContain(projectOrder.notes);
+              expect(html).toContain(escapeHtml(projectOrder.notes));
             }
 
             // Project name (if present)
             if (projectOrder.project?.name) {
-              expect(html).toContain(projectOrder.project.name);
+              expect(html).toContain(escapeHtml(projectOrder.project.name));
             }
 
             // Verify HTML structure
@@ -646,7 +645,6 @@ describe('ProjectOrdersService - Status Transition Validation', () => {
 
             // Verify barcode generation script is present
             expect(html).toContain('JsBarcode');
-            expect(html).toContain(projectOrder.orderNumber);
           }
         ),
         { numRuns: 100 }

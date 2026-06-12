@@ -19,6 +19,7 @@ describe("SubOrdersService.confirmCashPaymentForSubOrder", () => {
   const commissionServiceMock: any = {};
   const shippingCostServiceMock: any = {};
   const sectionsServiceMock: any = {};
+  const invoiceServiceMock: any = { updateInvoiceStatusByOrder: jest.fn() };
 
   beforeEach(() => {
     jest.clearAllMocks();
@@ -54,7 +55,8 @@ describe("SubOrdersService.confirmCashPaymentForSubOrder", () => {
       activityLogsServiceMock,
       commissionServiceMock as any,
       shippingCostServiceMock,
-      sectionsServiceMock
+      sectionsServiceMock,
+      invoiceServiceMock
     );
 
     const result = await service.confirmCashPaymentForSubOrder(subOrderId, traderId, userId);
@@ -93,7 +95,8 @@ describe("SubOrdersService.confirmCashPaymentForSubOrder", () => {
       activityLogsServiceMock,
       commissionServiceMock as any,
       shippingCostServiceMock,
-      sectionsServiceMock
+      sectionsServiceMock,
+      invoiceServiceMock
     );
 
     await expect(
@@ -129,7 +132,8 @@ describe("SubOrdersService.confirmCashPaymentForSubOrder", () => {
       activityLogsServiceMock,
       commissionServiceMock as any,
       shippingCostServiceMock,
-      sectionsServiceMock
+      sectionsServiceMock,
+      invoiceServiceMock
     );
 
     await expect(

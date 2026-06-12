@@ -1,4 +1,13 @@
-import { Controller, Get, UseGuards, Req, Param, Post } from "@nestjs/common";
+import {
+  Controller,
+  Get,
+  UseGuards,
+  Req,
+  Res,
+  Param,
+  Post,
+} from "@nestjs/common";
+import type { Response } from "express";
 import { ApiTags, ApiBearerAuth, ApiOperation } from "@nestjs/swagger";
 import { InvoiceService } from "./invoice.service";
 import { JwtAuthGuard } from "../common/guards/jwt-auth.guard";
@@ -44,6 +53,29 @@ export class InvoiceController {
       role: req.user?.role,
     });
     return this.invoiceService.generateInvoiceHTML(id);
+  }
+
+  @Get(":id/pdf")
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "Download invoice as PDF (owner/admin only)" })
+  async getInvoicePDF(
+    @Param("id") id: string,
+    @Req() req: any,
+    @Res() res: Response
+  ) {
+    // PDF embeds customer PII; enforce ownership before rendering.
+    const invoice = await this.invoiceService.getInvoice(id, {
+      userId: req.user?.id,
+      role: req.user?.role,
+    });
+    const pdf = await this.invoiceService.generateInvoicePDF(id);
+    res.set({
+      "Content-Type": "application/pdf",
+      "Content-Disposition": `attachment; filename="${invoice.invoiceNumber}.pdf"`,
+      "Content-Length": pdf.length,
+    });
+    res.end(pdf);
   }
 
   @Post(":id/send")

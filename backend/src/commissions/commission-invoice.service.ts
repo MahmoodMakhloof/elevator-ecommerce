@@ -1,6 +1,14 @@
 import { Injectable, Logger, NotFoundException, BadRequestException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { escapeHtml } from '../common/html.util';
+import {
+  renderInvoiceShell,
+  formatEGP,
+  formatInvoiceDate,
+  statusBadge,
+} from '../common/invoice-template';
+import { htmlToPdf } from '../common/pdf.util';
+import { SettingsService } from '../settings/settings.service';
 import { CommissionStatus, CommissionInvoiceStatus } from '@prisma/client';
 import { startOfMonth, endOfMonth, addDays, format } from 'date-fns';
 import { TraderLedgerService } from './trader-ledger.service';
@@ -13,7 +21,8 @@ export class CommissionInvoiceService {
   constructor(
     private prisma: PrismaService,
     private traderLedgerService: TraderLedgerService,
-    private commissionService: CommissionService
+    private commissionService: CommissionService,
+    private settingsService: SettingsService
   ) {}
 
   /**
@@ -480,6 +489,7 @@ export class CommissionInvoiceService {
                 orderId: true,
                 total: true,
                 deliveredAt: true,
+                order: { select: { orderNumber: true } },
               },
             },
           },
@@ -629,214 +639,128 @@ export class CommissionInvoiceService {
    */
   async generateInvoiceHTML(invoiceId: string): Promise<string> {
     const invoice = await this.getInvoice(invoiceId);
+    const company = await this.settingsService.getCompanyInfo();
 
-    const html = `
-<!DOCTYPE html>
-<html lang="ar" dir="rtl">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>فاتورة العمولة - ${invoice.invoiceNumber}</title>
-  <style>
-    body {
-      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-      direction: rtl;
-      margin: 0;
-      padding: 20px;
-      background: #f5f5f5;
-    }
-    .invoice-container {
-      max-width: 800px;
-      margin: 0 auto;
-      background: white;
-      padding: 40px;
-      box-shadow: 0 0 10px rgba(0,0,0,0.1);
-    }
-    .header {
-      border-bottom: 3px solid #2563eb;
-      padding-bottom: 20px;
-      margin-bottom: 30px;
-    }
-    .header h1 {
-      color: #2563eb;
-      margin: 0;
-      font-size: 32px;
-    }
-    .invoice-info {
-      display: flex;
-      justify-content: space-between;
-      margin-bottom: 30px;
-      flex-wrap: wrap;
-    }
-    .info-section {
-      flex: 1;
-      min-width: 200px;
-      margin-bottom: 20px;
-    }
-    .info-section h3 {
-      color: #374151;
-      margin-bottom: 10px;
-    }
-    .info-section p {
-      margin: 5px 0;
-      color: #6b7280;
-    }
-    table {
-      width: 100%;
-      border-collapse: collapse;
-      margin: 30px 0;
-    }
-    th, td {
-      padding: 12px;
-      text-align: right;
-      border-bottom: 1px solid #e5e7eb;
-    }
-    th {
-      background: #f9fafb;
-      font-weight: bold;
-      color: #374151;
-    }
-    .total-section {
-      margin-top: 30px;
-      text-align: left;
-    }
-    .total-row {
-      display: flex;
-      justify-content: space-between;
-      padding: 10px 0;
-      border-bottom: 1px solid #e5e7eb;
-    }
-    .total-row.final {
-      font-size: 20px;
-      font-weight: bold;
-      color: #2563eb;
-      border-bottom: 3px solid #2563eb;
-      margin-top: 10px;
-    }
-    .footer {
-      margin-top: 40px;
-      padding-top: 20px;
-      border-top: 1px solid #e5e7eb;
-      text-align: center;
-      color: #6b7280;
-      font-size: 14px;
-    }
-    .status-badge {
-      display: inline-block;
-      padding: 4px 12px;
-      border-radius: 12px;
-      font-size: 14px;
-      font-weight: 500;
-    }
-    .status-ISSUED {
-      background: #dbeafe;
-      color: #1e40af;
-    }
-    .status-PAID {
-      background: #d1fae5;
-      color: #065f46;
-    }
-    .status-OVERDUE {
-      background: #fee2e2;
-      color: #991b1b;
-    }
-    @media print {
-      body { background: white; }
-      .invoice-container { box-shadow: none; }
-    }
-  </style>
-</head>
-<body>
-  <div class="invoice-container">
-    <div class="header">
-      <h1>فاتورة العمولة</h1>
-      <p>رقم الفاتورة: ${invoice.invoiceNumber}</p>
-      <p>الحالة: <span class="status-badge status-${invoice.status}">${invoice.status}</span></p>
-    </div>
+    const traderContact = [invoice.trader?.city, invoice.trader?.address]
+      .filter(Boolean)
+      .join("، ");
 
-    <div class="invoice-info">
-      <div class="info-section">
-        <h3>معلومات التاجر</h3>
-        <p><strong>اسم الشركة:</strong> ${escapeHtml(invoice.trader.companyName || "غير متاح")}</p>
-      </div>
-      <div class="info-section">
-        <h3>معلومات الفاتورة</h3>
-        <p><strong>تاريخ الإصدار:</strong> ${new Date(invoice.issuedAt || invoice.createdAt).toLocaleDateString("ar-EG")}</p>
-        <p><strong>الفترة:</strong> ${new Date(invoice.periodStart).toLocaleDateString("ar-EG")} - ${new Date(invoice.periodEnd).toLocaleDateString("ar-EG")}</p>
-        <p><strong>تاريخ الاستحقاق:</strong> ${new Date(invoice.dueDate).toLocaleDateString("ar-EG")}</p>
-        ${invoice.paidAt ? `<p><strong>تاريخ الدفع:</strong> ${new Date(invoice.paidAt).toLocaleDateString("ar-EG")}</p>` : ""}
-      </div>
-    </div>
-
-    <table>
-      <thead>
-        <tr>
-          <th>رقم الطلب</th>
-          <th>سعر المورد</th>
-          <th>سعر البيع</th>
-          <th>العمولة</th>
-          <th>تاريخ التسليم</th>
-        </tr>
-      </thead>
-      <tbody>
-        ${invoice.commissionRecords.map((record: any) => `
+    const rows = invoice.commissionRecords
+      .map(
+        (record: any) => `
           <tr>
-            <td>${record.subOrder?.orderId?.slice(0, 8) || "N/A"}</td>
-            <td>${record.supplierPrice.toFixed(2)} جنيه</td>
-            <td>${record.sellingPrice.toFixed(2)} جنيه</td>
-            <td>${record.margin.toFixed(2)} جنيه</td>
-            <td>${record.subOrder?.deliveredAt ? new Date(record.subOrder.deliveredAt).toLocaleDateString("ar-EG") : "N/A"}</td>
+            <td>${escapeHtml(
+              record.subOrder?.order?.orderNumber ||
+                record.subOrder?.orderId?.slice(0, 8) ||
+                "—"
+            )}</td>
+            <td class="num">${formatEGP(record.supplierPrice)}</td>
+            <td class="num">${formatEGP(record.sellingPrice)}</td>
+            <td class="num">${formatEGP(record.margin)}</td>
+            <td>${
+              record.subOrder?.deliveredAt
+                ? formatInvoiceDate(record.subOrder.deliveredAt)
+                : "—"
+            }</td>
+          </tr>`
+      )
+      .join("");
+
+    const bodyHtml = `
+      <div class="info-grid">
+        <div class="info-card">
+          <h3>بيانات التاجر</h3>
+          <div class="row"><span class="k">الشركة</span><span class="v">${escapeHtml(
+            invoice.trader?.companyName || "غير متاح"
+          )}</span></div>
+          ${
+            invoice.trader?.phone
+              ? `<div class="row"><span class="k">الهاتف</span><span class="v">${escapeHtml(
+                  invoice.trader.phone
+                )}</span></div>`
+              : ""
+          }
+          ${
+            traderContact
+              ? `<div class="row"><span class="k">العنوان</span><span class="v">${escapeHtml(
+                  traderContact
+                )}</span></div>`
+              : ""
+          }
+        </div>
+        <div class="info-card">
+          <h3>بيانات الفاتورة</h3>
+          <div class="row"><span class="k">تاريخ الإصدار</span><span class="v">${formatInvoiceDate(
+            invoice.issuedAt || invoice.createdAt
+          )}</span></div>
+          <div class="row"><span class="k">الفترة</span><span class="v">${formatInvoiceDate(
+            invoice.periodStart
+          )} — ${formatInvoiceDate(invoice.periodEnd)}</span></div>
+          <div class="row"><span class="k">الاستحقاق</span><span class="v">${formatInvoiceDate(
+            invoice.dueDate
+          )}</span></div>
+          ${
+            invoice.paidAt
+              ? `<div class="row"><span class="k">تاريخ الدفع</span><span class="v">${formatInvoiceDate(
+                  invoice.paidAt
+                )}</span></div>`
+              : ""
+          }
+        </div>
+      </div>
+
+      <table>
+        <thead>
+          <tr>
+            <th>رقم الطلب</th>
+            <th class="num">سعر المورد</th>
+            <th class="num">سعر البيع</th>
+            <th class="num">العمولة</th>
+            <th>تاريخ التسليم</th>
           </tr>
-        `).join("")}
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          ${rows || `<tr><td colspan="5" style="text-align:center;color:#94a3b8;">لا توجد سجلات</td></tr>`}
+        </tbody>
+      </table>
 
-    <div class="total-section">
-      <div class="total-row">
-        <span>عدد السجلات:</span>
-        <span>${invoice.commissionRecords.length}</span>
+      <div class="totals">
+        <div class="box">
+          <div class="line"><span>عدد السجلات</span><span class="v">${
+            invoice.commissionRecords.length
+          }</span></div>
+          <div class="grand"><span>إجمالي العمولة المستحقة</span><span class="v">${formatEGP(
+            invoice.totalCommission
+          )}</span></div>
+        </div>
       </div>
-      <div class="total-row final">
-        <span>إجمالي العمولة:</span>
-        <span>${invoice.totalCommission.toFixed(2)} جنيه</span>
-      </div>
-    </div>
 
-    ${invoice.notes ? `
-    <div style="margin-top: 30px; padding: 15px; background: #f9fafb; border-radius: 5px;">
-      <strong>ملاحظات:</strong>
-      <p>${escapeHtml(invoice.notes)}</p>
-    </div>
-    ` : ""}
-
-    <div class="footer">
-      <p>شكراً لعملك معنا</p>
-    </div>
-  </div>
-</body>
-</html>
+      ${
+        invoice.notes
+          ? `<div class="note"><strong>ملاحظات:</strong> ${escapeHtml(
+              invoice.notes
+            )}</div>`
+          : ""
+      }
     `;
-    return html;
+
+    return renderInvoiceShell({
+      documentTitle: "فاتورة عمولة",
+      documentSubtitle: "COMMISSION INVOICE",
+      invoiceNumber: invoice.invoiceNumber,
+      statusHtml: statusBadge(invoice.status),
+      company,
+      bodyHtml,
+      footerNote: "هذه فاتورة عمولة مستحقة على المنصة مقابل المبيعات المسلَّمة.",
+    });
   }
 
   /**
-   * Export invoice as PDF (placeholder)
-   * TODO: Implement PDF generation
+   * Render the commission invoice as a real PDF buffer.
    */
-  async exportInvoicePDF(invoiceId: string): Promise<string> {
-    const invoice = await this.getInvoice(invoiceId);
-
-    // TODO: Generate PDF using a library like puppeteer or pdfkit
-    // For now, return a placeholder URL
-    const pdfUrl = `/api/invoices/${invoiceId}/pdf`;
-
-    // Update invoice with PDF URL
-    await this.prisma.commissionInvoice.update({
-      where: { id: invoiceId },
-      data: { pdfUrl },
-    });
-
-    return pdfUrl;
+  async exportInvoicePDF(invoiceId: string): Promise<Buffer> {
+    const html = await this.generateInvoiceHTML(invoiceId);
+    return htmlToPdf(html);
   }
 
   /**

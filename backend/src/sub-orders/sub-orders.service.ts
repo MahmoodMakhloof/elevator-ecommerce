@@ -1,3 +1,4 @@
+import { SAFE_USER_SELECT } from "../common/safe-user.select";
 import {
   Injectable,
   NotFoundException,
@@ -14,6 +15,7 @@ import { ActivityLogsService } from "../activity-logs/activity-logs.service";
 import { CommissionService } from "../commissions/commission.service";
 import { ShippingCostService } from "../shipping/shipping-cost.service";
 import { SectionsService } from "../sections/sections.service";
+import { InvoiceService } from "../payments/invoice.service";
 import {
   POLICY_KEYS,
   getNumericSettings,
@@ -31,7 +33,8 @@ export class SubOrdersService {
     @Inject(forwardRef(() => CommissionService))
     private commissionService: CommissionService,
     private shippingCostService: ShippingCostService,
-    private sectionsService: SectionsService
+    private sectionsService: SectionsService,
+    private invoiceService: InvoiceService
   ) {}
 
 
@@ -2170,12 +2173,12 @@ export class SubOrdersService {
       include: {
         order: {
           include: {
-            user: true,
+            user: { select: SAFE_USER_SELECT },
           },
         },
         trader: {
           include: {
-            user: true,
+            user: { select: SAFE_USER_SELECT },
           },
         },
       },
@@ -2223,12 +2226,12 @@ export class SubOrdersService {
       include: {
         order: {
           include: {
-            user: true,
+            user: { select: SAFE_USER_SELECT },
           },
         },
         trader: {
           include: {
-            user: true,
+            user: { select: SAFE_USER_SELECT },
           },
         },
       },
@@ -2264,7 +2267,7 @@ export class SubOrdersService {
             include: {
               order: {
                 include: {
-                  user: true,
+                  user: { select: SAFE_USER_SELECT },
                 },
               },
               trader: {
@@ -2359,6 +2362,16 @@ export class SubOrdersService {
       this.logger.log(
         `Order ${subOrder.orderId} paymentStatus updated to PAID (COD delivered)`
       );
+
+      // Keep the customer invoice in sync with the order's payment status.
+      try {
+        await this.invoiceService.updateInvoiceStatusByOrder(subOrder.orderId);
+      } catch (invErr) {
+        this.logger.error(
+          `Failed to sync invoice status for order ${subOrder.orderId}:`,
+          invErr
+        );
+      }
     } catch (error) {
       this.logger.error(
         `Failed to update Order ${subOrder.orderId} paymentStatus:`,
@@ -2453,12 +2466,12 @@ export class SubOrdersService {
       include: {
         order: {
           include: {
-            user: true,
+            user: { select: SAFE_USER_SELECT },
           },
         },
         trader: {
           include: {
-            user: true,
+            user: { select: SAFE_USER_SELECT },
           },
         },
       },
@@ -2496,12 +2509,12 @@ export class SubOrdersService {
         include: {
           order: {
             include: {
-              user: true,
+              user: { select: SAFE_USER_SELECT },
             },
           },
           trader: {
             include: {
-              user: true,
+              user: { select: SAFE_USER_SELECT },
             },
           },
         },
@@ -2563,12 +2576,12 @@ export class SubOrdersService {
       include: {
         order: {
           include: {
-            user: true,
+            user: { select: SAFE_USER_SELECT },
           },
         },
         trader: {
           include: {
-            user: true,
+            user: { select: SAFE_USER_SELECT },
           },
         },
       },
@@ -2627,7 +2640,7 @@ export class SubOrdersService {
       include: {
         order: {
           include: {
-            user: true,
+            user: { select: SAFE_USER_SELECT },
           },
         },
         trader: true,
@@ -2674,12 +2687,12 @@ export class SubOrdersService {
         include: {
           order: {
             include: {
-              user: true,
+              user: { select: SAFE_USER_SELECT },
             },
           },
           trader: {
             include: {
-              user: true,
+              user: { select: SAFE_USER_SELECT },
             },
           },
         },

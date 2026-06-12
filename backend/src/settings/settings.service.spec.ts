@@ -115,10 +115,10 @@ describe('SettingsService', () => {
 
       expect(info.name).toBe('Montra Lifts');
       expect(info.phone).toBe('+2010');
-      // Fallbacks for keys with no stored setting:
-      expect(info.tagline).toBe('منصة متخصصة في توريد وتركيب المصاعد');
+      // Fallbacks for keys with no stored setting (Montra-branded defaults):
+      expect(info.tagline).toBe('سوق قطع غيار وتجهيزات المصاعد');
       expect(info.logo).toBe('');
-      expect(info.email).toBe('');
+      expect(info.email).toBe('support@montralift.com');
     });
   });
 });

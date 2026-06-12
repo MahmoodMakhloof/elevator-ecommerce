@@ -10,6 +10,7 @@ import { CommissionsModule } from "../commissions/commissions.module";
 import { SettingsModule } from "../settings/settings.module";
 import { ShippingModule } from "../shipping/shipping.module";
 import { SectionsModule } from "../sections/sections.module";
+import { PaymentsModule } from "../payments/payments.module";
 
 @Module({
   imports: [
@@ -21,6 +22,7 @@ import { SectionsModule } from "../sections/sections.module";
     SettingsModule,
     ShippingModule,
     SectionsModule,
+    PaymentsModule,
   ],
   controllers: [SubOrdersController],
   providers: [SubOrdersService, OrderDetailsService],

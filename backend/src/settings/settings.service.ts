@@ -120,14 +120,18 @@ export class SettingsService {
     const settings = await this.getSettings(keys);
     const settingsMap = new Map(settings.map(s => [s.key, s.value]));
 
+    // Defaults are placeholders branded for Montra (montralift.com); admins can
+    // override any of these in company settings.
     return {
-      name: settingsMap.get('company.name') || 'Elevator Marketplace',
-      tagline: settingsMap.get('company.tagline') || 'منصة متخصصة في توريد وتركيب المصاعد',
+      name: settingsMap.get('company.name') || 'Montra',
+      tagline:
+        settingsMap.get('company.tagline') || 'سوق قطع غيار وتجهيزات المصاعد',
       logo: settingsMap.get('company.logo') || '',
-      phone: settingsMap.get('company.phone') || '',
-      email: settingsMap.get('company.email') || '',
-      website: settingsMap.get('company.website') || '',
-      address: settingsMap.get('company.address') || '',
+      phone: settingsMap.get('company.phone') || '+20 100 000 0000',
+      email: settingsMap.get('company.email') || 'support@montralift.com',
+      website: settingsMap.get('company.website') || 'montralift.com',
+      address:
+        settingsMap.get('company.address') || 'القاهرة، جمهورية مصر العربية',
     };
   }
 }

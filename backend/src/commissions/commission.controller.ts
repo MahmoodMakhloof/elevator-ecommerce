@@ -224,8 +224,18 @@ export class CommissionController {
    * Export invoice as PDF
    */
   @Get('invoices/:id/pdf')
-  async exportInvoicePDF(@Param('id', ParseUUIDPipe) id: string) {
-    return this.commissionInvoiceService.exportInvoicePDF(id);
+  async exportInvoicePDF(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Res() res: Response
+  ) {
+    const invoice = await this.commissionInvoiceService.getInvoice(id);
+    const pdf = await this.commissionInvoiceService.exportInvoicePDF(id);
+    res.set({
+      'Content-Type': 'application/pdf',
+      'Content-Disposition': `attachment; filename="${invoice.invoiceNumber}.pdf"`,
+      'Content-Length': pdf.length,
+    });
+    res.end(pdf);
   }
 
   // ============================================
