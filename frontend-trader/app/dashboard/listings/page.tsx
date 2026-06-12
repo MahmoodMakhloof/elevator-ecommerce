@@ -17,6 +17,7 @@ import {
   Plus,
   Download,
   Upload,
+  PackagePlus,
 } from "lucide-react";
 import Image from "next/image";
 import { toast } from "react-hot-toast";
@@ -193,6 +194,12 @@ export default function ListingsPage() {
               disabled={importing}
             />
           </label>
+          <Button variant="outline" asChild>
+            <Link href="/dashboard/item-requests">
+              <PackagePlus className="h-4 w-4 mr-2" />
+              {t.itemRequests.requestNew}
+            </Link>
+          </Button>
           <Button asChild>
             <Link href="/dashboard/listings/new">
               <Plus className="h-4 w-4 mr-2" />
