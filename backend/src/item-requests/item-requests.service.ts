@@ -1,0 +1,262 @@
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from "@nestjs/common";
+import { PrismaService } from "../prisma/prisma.service";
+import { NotificationsService } from "../notifications/notifications.service";
+import { CreateItemRequestDto } from "./dto/create-item-request.dto";
+import { ApproveItemRequestDto } from "./dto/approve-item-request.dto";
+import { MergeItemRequestDto } from "./dto/merge-item-request.dto";
+import { RejectItemRequestDto } from "./dto/reject-item-request.dto";
+
+@Injectable()
+export class ItemRequestsService {
+  constructor(
+    private prisma: PrismaService,
+    private notifications: NotificationsService
+  ) {}
+
+  /** Resolves the caller's trader profile or throws 403. */
+  private async getTraderProfile(userId: string) {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      include: { traderProfile: true },
+    });
+    if (!user || user.role !== "TRADER" || !user.traderProfile) {
+      throw new ForbiddenException("Only suppliers can access item requests");
+    }
+    return user.traderProfile;
+  }
+
+  /** Loads a request and enforces it is still PENDING (409 otherwise). */
+  private async getPendingRequest(id: string) {
+    const request = await this.prisma.itemRequest.findUnique({ where: { id } });
+    if (!request) {
+      throw new NotFoundException("Item request not found");
+    }
+    if (request.status !== "PENDING") {
+      throw new ConflictException(
+        `Item request was already ${request.status.toLowerCase()}`
+      );
+    }
+    return request;
+  }
+
+  async create(userId: string, dto: CreateItemRequestDto) {
+    const profile = await this.getTraderProfile(userId);
+
+    const category = await this.prisma.category.findUnique({
+      where: { id: dto.categoryId },
+    });
+    if (!category) {
+      throw new NotFoundException("Category not found");
+    }
+
+    const request = await this.prisma.itemRequest.create({
+      data: {
+        supplierId: profile.id,
+        name: dto.name,
+        nameAr: dto.nameAr,
+        description: dto.description,
+        descriptionAr: dto.descriptionAr,
+        categoryId: dto.categoryId,
+        categoryNote: dto.categoryNote,
+        brand: dto.brand,
+        specifications: dto.specifications,
+        images: dto.images,
+      },
+      include: { category: true },
+    });
+
+    // Admin notification: neither userId nor traderId set
+    await this.notifications.create({
+      type: "ITEM_REQUEST_SUBMITTED",
+      title: "New item request",
+      message: `Supplier requested a new catalog item: ${dto.name}`,
+      link: "/dashboard/item-requests",
+      metadata: { itemRequestId: request.id },
+    });
+
+    return request;
+  }
+
+  async findMine(userId: string) {
+    const profile = await this.getTraderProfile(userId);
+    return this.prisma.itemRequest.findMany({
+      where: { supplierId: profile.id },
+      include: { category: true, resultingItem: true },
+      orderBy: { createdAt: "desc" },
+    });
+  }
+
+  async cancel(userId: string, id: string) {
+    const profile = await this.getTraderProfile(userId);
+    const request = await this.prisma.itemRequest.findUnique({ where: { id } });
+    if (!request) {
+      throw new NotFoundException("Item request not found");
+    }
+    if (request.supplierId !== profile.id) {
+      throw new ForbiddenException("Not your item request");
+    }
+    if (request.status !== "PENDING") {
+      throw new ConflictException(
+        `Item request was already ${request.status.toLowerCase()}`
+      );
+    }
+    return this.prisma.itemRequest.update({
+      where: { id },
+      data: { status: "CANCELLED" },
+    });
+  }
+
+  async findSimilarItems(userId: string, query: string) {
+    await this.getTraderProfile(userId);
+    const q = (query || "").trim();
+    if (q.length < 2) {
+      throw new BadRequestException("Query must be at least 2 characters");
+    }
+    return this.prisma.item.findMany({
+      where: {
+        OR: [
+          { name: { contains: q } },
+          { nameAr: { contains: q } },
+          { brand: { contains: q } },
+        ],
+      },
+      include: { category: true },
+      take: 8,
+    });
+  }
+
+  async findAllForAdmin(status?: string) {
+    const where: any = {};
+    if (status) {
+      where.status = status;
+    }
+    return this.prisma.itemRequest.findMany({
+      where,
+      include: {
+        category: true,
+        resultingItem: true,
+        supplier: {
+          select: {
+            id: true,
+            companyName: true,
+            user: { select: { name: true, email: true } },
+          },
+        },
+      },
+      orderBy: { createdAt: "desc" },
+    });
+  }
+
+  async approve(adminUserId: string, id: string, dto: ApproveItemRequestDto) {
+    const request = await this.getPendingRequest(id);
+
+    const categoryId = dto.categoryId ?? request.categoryId;
+    const category = await this.prisma.category.findUnique({
+      where: { id: categoryId },
+    });
+    if (!category) {
+      throw new NotFoundException("Category not found");
+    }
+
+    const updated = await this.prisma.$transaction(async (tx) => {
+      const item = await tx.item.create({
+        data: {
+          name: dto.name ?? request.name,
+          nameAr: dto.nameAr ?? request.nameAr,
+          description: dto.description ?? request.description,
+          descriptionAr: dto.descriptionAr ?? request.descriptionAr,
+          categoryId,
+          brand: dto.brand ?? request.brand,
+          specifications:
+            dto.specifications ?? request.specifications ?? undefined,
+          images: dto.images ?? request.images ?? undefined,
+        },
+      });
+      return tx.itemRequest.update({
+        where: { id },
+        data: {
+          status: "APPROVED",
+          resultingItemId: item.id,
+          reviewedById: adminUserId,
+          reviewedAt: new Date(),
+        },
+        include: { resultingItem: true },
+      });
+    });
+
+    await this.notifications.create({
+      traderId: request.supplierId,
+      type: "ITEM_REQUEST_REVIEWED",
+      title: "Item request approved",
+      message: `Your item request "${request.name}" was approved. You can now add your listing.`,
+      link: "/dashboard/listings",
+      metadata: { itemRequestId: id, itemId: updated.resultingItemId },
+    });
+
+    return updated;
+  }
+
+  async merge(adminUserId: string, id: string, dto: MergeItemRequestDto) {
+    const request = await this.getPendingRequest(id);
+
+    const item = await this.prisma.item.findUnique({
+      where: { id: dto.itemId },
+    });
+    if (!item) {
+      throw new NotFoundException("Item not found");
+    }
+
+    const updated = await this.prisma.itemRequest.update({
+      where: { id },
+      data: {
+        status: "MERGED",
+        resultingItemId: item.id,
+        reviewedById: adminUserId,
+        reviewedAt: new Date(),
+      },
+      include: { resultingItem: true },
+    });
+
+    await this.notifications.create({
+      traderId: request.supplierId,
+      type: "ITEM_REQUEST_REVIEWED",
+      title: "Item request merged",
+      message: `"${request.name}" already exists in the catalog as "${item.name}". You can add your listing to it.`,
+      link: "/dashboard/listings",
+      metadata: { itemRequestId: id, itemId: item.id },
+    });
+
+    return updated;
+  }
+
+  async reject(adminUserId: string, id: string, dto: RejectItemRequestDto) {
+    const request = await this.getPendingRequest(id);
+
+    const updated = await this.prisma.itemRequest.update({
+      where: { id },
+      data: {
+        status: "REJECTED",
+        rejectionReason: dto.reason,
+        reviewedById: adminUserId,
+        reviewedAt: new Date(),
+      },
+    });
+
+    await this.notifications.create({
+      traderId: request.supplierId,
+      type: "ITEM_REQUEST_REVIEWED",
+      title: "Item request rejected",
+      message: `Your item request "${request.name}" was rejected: ${dto.reason}`,
+      link: "/dashboard/item-requests",
+      metadata: { itemRequestId: id },
+    });
+
+    return updated;
+  }
+}
