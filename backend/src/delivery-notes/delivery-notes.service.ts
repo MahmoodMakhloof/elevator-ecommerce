@@ -3,10 +3,12 @@ import {
   Logger,
   NotFoundException,
   BadRequestException,
+  ForbiddenException,
 } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
 import { CommissionService } from "../commissions/commission.service";
 import { SettingsService } from "../settings/settings.service";
+import { escapeHtml } from "../common/html.util";
 import {
   DeliveryNoteStatus,
   DeliveryConfirmationType,
@@ -661,6 +663,12 @@ export class DeliveryNotesService {
             },
           },
         },
+        projectOrder: {
+          select: {
+            userId: true,
+            traderId: true,
+          },
+        },
         vendor: {
           include: {
             user: {
@@ -687,6 +695,68 @@ export class DeliveryNotesService {
     }
 
     return deliveryNote;
+  }
+
+  /**
+   * Object-level authorization for a delivery note.
+   * - ADMIN: full access
+   * - TRADER: must be the delivering / assigned trader
+   * - CUSTOMER: must own the underlying (sub)order or project order
+   * A delivery note carries customer + trader PII and the internal commission
+   * margin, so it must never be readable by an unrelated principal.
+   */
+  private async assertDeliveryNoteAccess(
+    note: any,
+    userId?: string,
+    userRole?: string
+  ): Promise<void> {
+    if (userRole === "ADMIN") return;
+
+    if (userRole === "TRADER") {
+      const trader = await this.prisma.traderProfile.findUnique({
+        where: { userId },
+      });
+      if (trader) {
+        if (note.deliveredBy && note.deliveredBy === trader.id) return;
+        if (note.subOrder?.traderId && note.subOrder.traderId === trader.id) return;
+        if (note.projectOrder?.traderId && note.projectOrder.traderId === trader.id) return;
+      }
+      throw new ForbiddenException("You do not have access to this delivery note");
+    }
+
+    if (userRole === "CUSTOMER" && userId) {
+      const customerId =
+        note.subOrder?.order?.userId ?? note.projectOrder?.userId ?? null;
+      if (customerId && customerId === userId) return;
+      if (note.orderId) {
+        const order = await this.prisma.order.findUnique({
+          where: { id: note.orderId },
+          select: { userId: true },
+        });
+        if (order && order.userId === userId) return;
+      }
+      throw new ForbiddenException("You do not have access to this delivery note");
+    }
+
+    throw new ForbiddenException("You do not have access to this delivery note");
+  }
+
+  /** Authorized fetch used by request handlers. */
+  async getDeliveryNoteForUser(id: string, userId?: string, userRole?: string) {
+    const note = await this.getDeliveryNote(id);
+    await this.assertDeliveryNoteAccess(note, userId, userRole);
+    return note;
+  }
+
+  /** Authorized HTML render — enforces ownership before generating the document. */
+  async generateDeliveryNoteHTMLForUser(
+    id: string,
+    userId?: string,
+    userRole?: string
+  ): Promise<string> {
+    const note = await this.getDeliveryNote(id);
+    await this.assertDeliveryNoteAccess(note, userId, userRole);
+    return this.generateDeliveryNoteHTML(id);
   }
 
   /**
@@ -1355,11 +1425,11 @@ export class DeliveryNotesService {
       <div class="info-box">
         <h3>بيانات العميل</h3>
         <div class="info-content">
-          <p><strong>${customerDetails.name || (order.user ? order.user.name : "غير متوفر")}</strong></p>
-          <p class="info-sub">${customerDetails.phone || (order.user ? order.user.phone : "")}</p>
-          <p class="info-sub">${customerDetails.email || (order.user ? order.user.email : "")}</p>
+          <p><strong>${escapeHtml(customerDetails.name || (order.user ? order.user.name : "غير متوفر"))}</strong></p>
+          <p class="info-sub">${escapeHtml(customerDetails.phone || (order.user ? order.user.phone : ""))}</p>
+          <p class="info-sub">${escapeHtml(customerDetails.email || (order.user ? order.user.email : ""))}</p>
           <p style="margin-top: 8px; font-size: 12px;">
-            ${customerDetails.address || formatAddress(order.shippingAddress) || "غير متوفر"}
+            ${escapeHtml(customerDetails.address || formatAddress(order.shippingAddress) || "غير متوفر")}
           </p>
         </div>
       </div>
@@ -1381,9 +1451,9 @@ export class DeliveryNotesService {
       <div class="info-box">
         <h3>معلومات المورد</h3>
         <div class="info-content">
-          <p><strong>${subOrder.trader.companyName || subOrder.trader.user?.name || "مورد"}</strong></p>
-          ${subOrder.trader.user?.name && subOrder.trader.user.name !== subOrder.trader.companyName ? `<p class="info-sub">${subOrder.trader.user.name}</p>` : ''}
-          <p class="info-sub">${subOrder.trader.user?.email || ''}</p>
+          <p><strong>${escapeHtml(subOrder.trader.companyName || subOrder.trader.user?.name || "مورد")}</strong></p>
+          ${subOrder.trader.user?.name && subOrder.trader.user.name !== subOrder.trader.companyName ? `<p class="info-sub">${escapeHtml(subOrder.trader.user.name)}</p>` : ''}
+          <p class="info-sub">${escapeHtml(subOrder.trader.user?.email || '')}</p>
         </div>
       </div>
       ` : `
@@ -1408,10 +1478,10 @@ export class DeliveryNotesService {
           ${items.map((item) => `
             <tr>
               <td>
-                <strong>${item.itemName}</strong>
+                <strong>${escapeHtml(item.itemName)}</strong>
               </td>
               <td style="font-family: monospace; color: var(--secondary);">${item.itemId ? item.itemId.slice(0, 8) : "N/A"}</td>
-              <td style="text-align: center; font-weight: bold;">${item.quantity} ${item.unit || "قطعة"}</td>
+              <td style="text-align: center; font-weight: bold;">${item.quantity} ${escapeHtml(item.unit || "قطعة")}</td>
             </tr>
           `).join("")}
         </tbody>
@@ -1434,7 +1504,7 @@ export class DeliveryNotesService {
       <div class="notes-section">
         <div class="notes-title">ملاحظات:</div>
         <div class="notes-text">
-          ${deliveryNote.notes}
+          ${escapeHtml(deliveryNote.notes)}
         </div>
       </div>
     </div>
@@ -1832,7 +1902,7 @@ export class DeliveryNotesService {
         <div class="meta-data">
           <span class="meta-val">${deliveryNote.deliveryNoteNumber}</span> <span class="meta-label">رقم إذن التسليم</span>
           <span class="meta-val">${projectOrder.orderNumber}</span> <span class="meta-label">رقم الطلب</span>
-          <span class="meta-val">${projectOrder.project?.name || 'N/A'}</span> <span class="meta-label">اسم المشروع</span>
+          <span class="meta-val">${escapeHtml(projectOrder.project?.name || 'N/A')}</span> <span class="meta-label">اسم المشروع</span>
           <span class="meta-val">${new Date(deliveryNote.deliveredAt || deliveryNote.createdAt).toLocaleDateString("ar-EG")}</span> <span class="meta-label">تاريخ الإصدار</span>
         </div>
       </div>
@@ -1843,11 +1913,11 @@ export class DeliveryNotesService {
       <div class="info-box">
         <h3>بيانات العميل</h3>
         <div class="info-content">
-          <p><strong>${customerDetails.name || (projectOrder.user ? projectOrder.user.name : "غير متوفر")}</strong></p>
-          <p class="info-sub">${customerDetails.phone || (projectOrder.user ? projectOrder.user.phone : "")}</p>
-          <p class="info-sub">${customerDetails.email || (projectOrder.user ? projectOrder.user.email : "")}</p>
+          <p><strong>${escapeHtml(customerDetails.name || (projectOrder.user ? projectOrder.user.name : "غير متوفر"))}</strong></p>
+          <p class="info-sub">${escapeHtml(customerDetails.phone || (projectOrder.user ? projectOrder.user.phone : ""))}</p>
+          <p class="info-sub">${escapeHtml(customerDetails.email || (projectOrder.user ? projectOrder.user.email : ""))}</p>
           <p style="margin-top: 8px; font-size: 12px;">
-            ${customerDetails.address || formatAddress(projectOrder.shippingAddress) || "غير متوفر"}
+            ${escapeHtml(customerDetails.address || formatAddress(projectOrder.shippingAddress) || "غير متوفر")}
           </p>
         </div>
       </div>
@@ -1869,9 +1939,9 @@ export class DeliveryNotesService {
       <div class="info-box">
         <h3>معلومات المورد</h3>
         <div class="info-content">
-          <p><strong>${projectOrder.trader.companyName || projectOrder.trader.user?.name || "مورد"}</strong></p>
-          ${projectOrder.trader.user?.name && projectOrder.trader.user.name !== projectOrder.trader.companyName ? `<p class="info-sub">${projectOrder.trader.user.name}</p>` : ''}
-          <p class="info-sub">${projectOrder.trader.user?.email || ''}</p>
+          <p><strong>${escapeHtml(projectOrder.trader.companyName || projectOrder.trader.user?.name || "مورد")}</strong></p>
+          ${projectOrder.trader.user?.name && projectOrder.trader.user.name !== projectOrder.trader.companyName ? `<p class="info-sub">${escapeHtml(projectOrder.trader.user.name)}</p>` : ''}
+          <p class="info-sub">${escapeHtml(projectOrder.trader.user?.email || '')}</p>
         </div>
       </div>
       ` : `
@@ -1896,10 +1966,10 @@ export class DeliveryNotesService {
           ${items.map((item) => `
             <tr>
               <td>
-                <strong>${item.itemName}</strong>
+                <strong>${escapeHtml(item.itemName)}</strong>
               </td>
               <td style="font-family: monospace; color: var(--secondary);">${item.itemId ? item.itemId.slice(0, 8) : "N/A"}</td>
-              <td style="text-align: center; font-weight: bold;">${item.quantity} ${item.unit || "قطعة"}</td>
+              <td style="text-align: center; font-weight: bold;">${item.quantity} ${escapeHtml(item.unit || "قطعة")}</td>
             </tr>
           `).join("")}
         </tbody>

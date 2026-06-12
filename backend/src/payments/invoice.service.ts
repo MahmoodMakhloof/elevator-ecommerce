@@ -1,6 +1,7 @@
-import { Injectable, Logger, NotFoundException, BadRequestException } from "@nestjs/common";
+import { Injectable, Logger, NotFoundException, BadRequestException, ForbiddenException } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
 import { ConfigService } from "@nestjs/config";
+import { escapeHtml } from "../common/html.util";
 import * as fs from "fs";
 import * as path from "path";
 
@@ -105,6 +106,15 @@ export class InvoiceService {
   /**
    * Get invoice by ID
    */
+  // Only non-sensitive user fields may ever leave the API. Never include the
+  // raw User relation (it carries the bcrypt password hash and other fields).
+  private static readonly SAFE_USER_SELECT = {
+    id: true,
+    name: true,
+    email: true,
+    phone: true,
+  } as const;
+
   async getInvoice(invoiceId: string) {
     const invoice = await this.prisma.invoice.findUnique({
       where: { id: invoiceId },
@@ -112,7 +122,7 @@ export class InvoiceService {
         order: {
           include: {
             orderItems: { include: { item: true } },
-            user: true,
+            user: { select: InvoiceService.SAFE_USER_SELECT },
           },
         },
         subOrder: {
@@ -120,7 +130,7 @@ export class InvoiceService {
             order: {
               include: {
                 orderItems: { include: { item: true } },
-                user: true,
+                user: { select: InvoiceService.SAFE_USER_SELECT },
                 subOrders: {
                   select: {
                     id: true,
@@ -132,7 +142,7 @@ export class InvoiceService {
             },
           },
         },
-        user: true,
+        user: { select: InvoiceService.SAFE_USER_SELECT },
       },
     });
 
@@ -144,6 +154,64 @@ export class InvoiceService {
   }
 
   /**
+   * Enforce object-level authorization for an invoice.
+   * - ADMIN: full access
+   * - CUSTOMER: must own the invoice / underlying order
+   * - TRADER: must own the related (sub)order
+   * Anyone else (or unknown role on an authenticated route) is denied.
+   */
+  private async assertInvoiceAccess(
+    invoice: any,
+    userId?: string,
+    userRole?: string
+  ): Promise<void> {
+    if (userRole === "ADMIN") return;
+
+    const order = invoice.order ?? invoice.subOrder?.order;
+
+    if (userRole === "CUSTOMER") {
+      const ownerId = invoice.userId ?? order?.userId;
+      if (ownerId && userId && ownerId === userId) return;
+      throw new ForbiddenException("You do not have access to this invoice");
+    }
+
+    if (userRole === "TRADER") {
+      const trader = await this.prisma.traderProfile.findUnique({
+        where: { userId },
+      });
+      const invoiceTraderId =
+        invoice.order?.traderId ?? invoice.subOrder?.traderId;
+      if (trader && invoiceTraderId && invoiceTraderId === trader.id) return;
+      throw new ForbiddenException("You do not have access to this invoice");
+    }
+
+    throw new ForbiddenException("You do not have access to this invoice");
+  }
+
+  /**
+   * Authorized fetch — used by request handlers. Loads the invoice then
+   * enforces ownership for the requesting principal.
+   */
+  async getInvoiceForUser(invoiceId: string, userId?: string, userRole?: string) {
+    const invoice = await this.getInvoice(invoiceId);
+    await this.assertInvoiceAccess(invoice, userId, userRole);
+    return invoice;
+  }
+
+  /**
+   * Authorized HTML render — enforces ownership before generating the document.
+   */
+  async generateInvoiceHTMLForUser(
+    invoiceId: string,
+    userId?: string,
+    userRole?: string
+  ): Promise<string> {
+    const invoice = await this.getInvoice(invoiceId);
+    await this.assertInvoiceAccess(invoice, userId, userRole);
+    return this.generateInvoiceHTML(invoiceId);
+  }
+
+  /**
    * Get invoice by order ID
    */
   async getInvoiceByOrder(orderId: string) {
@@ -151,9 +219,12 @@ export class InvoiceService {
       where: { orderId },
       include: {
         order: {
-          include: { orderItems: { include: { item: true } }, user: true },
+          include: {
+            orderItems: { include: { item: true } },
+            user: { select: InvoiceService.SAFE_USER_SELECT },
+          },
         },
-        user: true,
+        user: { select: InvoiceService.SAFE_USER_SELECT },
       },
     });
   }
@@ -249,7 +320,7 @@ export class InvoiceService {
     const order = await this.prisma.order.findUnique({
       where: { id: invoice.orderId },
       include: {
-        user: true,
+        user: { select: InvoiceService.SAFE_USER_SELECT },
       },
     });
 
@@ -328,9 +399,9 @@ export class InvoiceService {
     ${invoice.paidAt ? `<p><strong>تاريخ الدفع:</strong> ${new Date(invoice.paidAt).toLocaleDateString("ar-EG")}</p>` : ""}
     <div style="margin-top: 15px; padding-top: 15px; border-top: 1px solid #ddd;">
       <h3 style="margin-top: 0;">معلومات العميل:</h3>
-      <p><strong>الاسم:</strong> ${order.user.name}</p>
-      <p><strong>البريد الإلكتروني:</strong> ${order.user.email}</p>
-      ${order.user.phone ? `<p><strong>الهاتف:</strong> ${order.user.phone}</p>` : ""}
+      <p><strong>الاسم:</strong> ${escapeHtml(order.user.name)}</p>
+      <p><strong>البريد الإلكتروني:</strong> ${escapeHtml(order.user.email)}</p>
+      ${order.user.phone ? `<p><strong>الهاتف:</strong> ${escapeHtml(order.user.phone)}</p>` : ""}
     </div>
   </div>
 
@@ -349,8 +420,8 @@ export class InvoiceService {
         .map(
           (item) => `
         <tr>
-          <td>${item.name}</td>
-          <td>${item.sku}</td>
+          <td>${escapeHtml(item.name)}</td>
+          <td>${escapeHtml(item.sku)}</td>
           <td>${item.quantity}</td>
           <td>${item.unitPrice.toFixed(2)} جنيه</td>
           <td>${item.subtotal.toFixed(2)} جنيه</td>
@@ -581,9 +652,9 @@ export class InvoiceService {
     <div class="invoice-info">
       <div class="info-section">
         <h3>معلومات العميل</h3>
-        <p><strong>الاسم:</strong> ${order.user?.name || "غير متاح"}</p>
-        <p><strong>البريد الإلكتروني:</strong> ${order.user?.email || "غير متاح"}</p>
-        <p><strong>الهاتف:</strong> ${order.user?.phone || "غير متاح"}</p>
+        <p><strong>الاسم:</strong> ${order.user?.name ? escapeHtml(order.user.name) : "غير متاح"}</p>
+        <p><strong>البريد الإلكتروني:</strong> ${order.user?.email ? escapeHtml(order.user.email) : "غير متاح"}</p>
+        <p><strong>الهاتف:</strong> ${order.user?.phone ? escapeHtml(order.user.phone) : "غير متاح"}</p>
       </div>
       <div class="info-section">
         <h3>معلومات الفاتورة</h3>
@@ -605,7 +676,7 @@ export class InvoiceService {
       <tbody>
         ${items.map(item => `
           <tr>
-            <td>${item.name}</td>
+            <td>${escapeHtml(item.name)}</td>
             <td>${item.quantity}</td>
             <td>${item.unitPrice.toFixed(2)} جنيه</td>
             <td>${item.subtotal.toFixed(2)} جنيه</td>
@@ -628,7 +699,7 @@ export class InvoiceService {
     ${invoice.notes ? `
     <div style="margin-top: 30px; padding: 15px; background: #f9fafb; border-radius: 5px;">
       <strong>ملاحظات:</strong>
-      <p>${invoice.notes}</p>
+      <p>${escapeHtml(invoice.notes)}</p>
     </div>
     ` : ""}
 
@@ -783,15 +854,15 @@ export class InvoiceService {
     <div class="invoice-info">
       <div class="info-section">
         <h3>معلومات المورد</h3>
-        <p><strong>الاسم:</strong> ${subOrder.trader?.user?.name || "غير متاح"}</p>
-        <p><strong>البريد الإلكتروني:</strong> ${subOrder.trader?.user?.email || "غير متاح"}</p>
-        <p><strong>الهاتف:</strong> ${subOrder.trader?.user?.phone || "غير متاح"}</p>
+        <p><strong>الاسم:</strong> ${subOrder.trader?.user?.name ? escapeHtml(subOrder.trader.user.name) : "غير متاح"}</p>
+        <p><strong>البريد الإلكتروني:</strong> ${subOrder.trader?.user?.email ? escapeHtml(subOrder.trader.user.email) : "غير متاح"}</p>
+        <p><strong>الهاتف:</strong> ${subOrder.trader?.user?.phone ? escapeHtml(subOrder.trader.user.phone) : "غير متاح"}</p>
       </div>
       <div class="info-section">
         <h3>معلومات العميل</h3>
-        <p><strong>الاسم:</strong> ${order.user?.name || "غير متاح"}</p>
-        <p><strong>البريد الإلكتروني:</strong> ${order.user?.email || "غير متاح"}</p>
-        <p><strong>الهاتف:</strong> ${order.user?.phone || "غير متاح"}</p>
+        <p><strong>الاسم:</strong> ${order.user?.name ? escapeHtml(order.user.name) : "غير متاح"}</p>
+        <p><strong>البريد الإلكتروني:</strong> ${order.user?.email ? escapeHtml(order.user.email) : "غير متاح"}</p>
+        <p><strong>الهاتف:</strong> ${order.user?.phone ? escapeHtml(order.user.phone) : "غير متاح"}</p>
       </div>
       <div class="info-section">
         <h3>معلومات الفاتورة</h3>
@@ -813,7 +884,7 @@ export class InvoiceService {
       <tbody>
         ${items.map(item => `
           <tr>
-            <td>${item.name}</td>
+            <td>${escapeHtml(item.name)}</td>
             <td>${item.quantity}</td>
             <td>${item.unitPrice.toFixed(2)} جنيه</td>
             <td>${item.subtotal.toFixed(2)} جنيه</td>
@@ -842,7 +913,7 @@ export class InvoiceService {
     ${invoice.notes ? `
     <div style="margin-top: 30px; padding: 15px; background: #f9fafb; border-radius: 5px;">
       <strong>ملاحظات:</strong>
-      <p>${invoice.notes}</p>
+      <p>${escapeHtml(invoice.notes)}</p>
     </div>
     ` : ""}
 

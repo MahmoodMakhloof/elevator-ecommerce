@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException, BadRequestException } from "@nestjs/common";
+import { Injectable, NotFoundException, BadRequestException, ForbiddenException } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
 import { MatchingService } from "./matching.service";
 
@@ -9,19 +9,24 @@ export class OffersService {
     private readonly matchingService: MatchingService
   ) {}
 
-  async generateOffers(projectId: string) {
+  async generateOffers(projectId: string, installerId?: string) {
     const project = await this.prisma.project.findUnique({
       where: { id: projectId },
-      include: { 
+      include: {
         bomItems: {
           include: {
             item: true, // Include the actual item
           }
-        } 
+        }
       },
     });
     if (!project) {
       throw new NotFoundException("Project not found");
+    }
+    // Object-level authorization: only the project's owner (installer) may
+    // (re)generate offers for it. Omitted installerId = trusted internal call.
+    if (installerId && project.installerId !== installerId) {
+      throw new ForbiddenException("You do not have access to this project");
     }
 
     // Check if BOM is confirmed
@@ -260,15 +265,20 @@ export class OffersService {
     });
   }
 
-  async getOffers(projectId: string) {
+  async getOffers(projectId: string, installerId?: string) {
     const project = await this.prisma.project.findUnique({
       where: { id: projectId },
     });
     if (!project) {
       throw new NotFoundException("Project not found");
     }
+    // Object-level authorization: only the project's owner (installer) may view
+    // its offers. Omitted installerId = trusted internal call.
+    if (installerId && project.installerId !== installerId) {
+      throw new ForbiddenException("You do not have access to this project");
+    }
 
-    return this.prisma.supplierOffer.findMany({
+    const offers = await this.prisma.supplierOffer.findMany({
       where: { projectId },
       orderBy: { rank: "asc" },
       include: {
@@ -281,5 +291,12 @@ export class OffersService {
         },
       },
     });
+
+    // Strip internal supplier cost from the client-facing payload — exposing it
+    // would reveal the platform's per-item margin to the installer.
+    return offers.map((offer) => ({
+      ...offer,
+      items: offer.items.map(({ supplierUnitPrice, supplierTotalPrice, ...rest }) => rest),
+    }));
   }
 }

@@ -24,16 +24,20 @@ export class InvoiceController {
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @ApiOperation({ summary: "Get invoice by ID" })
-  async getInvoice(@Param("id") id: string) {
-    return this.invoiceService.getInvoice(id);
+  async getInvoice(@Param("id") id: string, @Req() req: any) {
+    return this.invoiceService.getInvoiceForUser(id, req.user?.id, req.user?.role);
   }
 
   @Get(":id/html")
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @ApiOperation({ summary: "Get invoice HTML" })
-  async getInvoiceHTML(@Param("id") id: string) {
-    return this.invoiceService.generateInvoiceHTML(id);
+  async getInvoiceHTML(@Param("id") id: string, @Req() req: any) {
+    return this.invoiceService.generateInvoiceHTMLForUser(
+      id,
+      req.user?.id,
+      req.user?.role
+    );
   }
 
   @Post(":id/send")
@@ -46,12 +50,15 @@ export class InvoiceController {
   }
 
   @Get("public/:id")
-  @ApiOperation({ summary: "Get invoice by public ID (no auth required)" })
+  @ApiOperation({
+    summary:
+      "Get a printable invoice document by its unguessable invoice id (share-by-link).",
+  })
   async getPublicInvoice(@Param("id") id: string) {
-    // Get invoice without requiring authentication
-    const invoice = await this.invoiceService.getInvoice(id);
+    // Share-by-link access keyed on the unguessable invoice UUID. Return ONLY
+    // the rendered document — never the raw invoice object (which would expose
+    // structured PII/financial fields and relations to anyone with the link).
     return {
-      invoice,
       html: await this.invoiceService.generateInvoiceHTML(id),
     };
   }

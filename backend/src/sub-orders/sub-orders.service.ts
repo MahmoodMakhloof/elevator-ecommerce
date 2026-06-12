@@ -2068,15 +2068,50 @@ export class SubOrdersService {
       }
     }
 
+    // Permission check for customers: must own the parent order
+    if (userRole === "CUSTOMER" && userId) {
+      if (subOrder.order?.userId !== userId) {
+        throw new ForbiddenException("You do not have access to this SubOrder");
+      }
+    }
+
     return subOrder;
   }
 
   /**
    * Get all SubOrders for an order
    */
-  async getSubOrdersByOrder(orderId: string): Promise<any[]> {
+  async getSubOrdersByOrder(
+    orderId: string,
+    userId?: string,
+    userRole?: string
+  ): Promise<any[]> {
+    const where: any = { orderId };
+
+    if (userRole === "CUSTOMER" && userId) {
+      // A customer may only read sub-orders of an order they own.
+      const order = await this.prisma.order.findUnique({
+        where: { id: orderId },
+        select: { userId: true },
+      });
+      if (!order || order.userId !== userId) {
+        throw new ForbiddenException("You do not have access to this order");
+      }
+    } else if (userRole === "TRADER" && userId) {
+      // A trader may only see their own sub-orders within a split order,
+      // never sibling sub-orders assigned to other traders.
+      const trader = await this.prisma.traderProfile.findUnique({
+        where: { userId },
+      });
+      if (!trader) {
+        throw new NotFoundException("Trader profile not found");
+      }
+      where.traderId = trader.id;
+    }
+    // ADMIN: no additional constraint
+
     return this.prisma.subOrder.findMany({
-      where: { orderId },
+      where,
       include: {
         trader: {
           include: {

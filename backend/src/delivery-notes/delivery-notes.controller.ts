@@ -156,6 +156,14 @@ export class DeliveryNotesController {
       if (!subOrder || subOrder.traderId !== trader.id) {
         throw new NotFoundException("SubOrder not found or access denied");
       }
+    } else if (user.role === "CUSTOMER") {
+      const subOrder = await this.prisma.subOrder.findUnique({
+        where: { id: subOrderId },
+        include: { order: { select: { userId: true } } },
+      });
+      if (!subOrder || subOrder.order?.userId !== user.id) {
+        throw new NotFoundException("SubOrder not found or access denied");
+      }
     }
 
     return this.deliveryNotesService.getDeliveryNoteBySubOrder(subOrderId);
@@ -169,7 +177,11 @@ export class DeliveryNotesController {
     @Param("id", ParseUUIDPipe) id: string,
     @CurrentUser() user: any
   ) {
-    return this.deliveryNotesService.getDeliveryNote(id);
+    return this.deliveryNotesService.getDeliveryNoteForUser(
+      id,
+      user.id,
+      user.role
+    );
   }
 
   @Get(":id/html")
@@ -180,7 +192,11 @@ export class DeliveryNotesController {
     @Param("id", ParseUUIDPipe) id: string,
     @CurrentUser() user: any
   ) {
-    const html = await this.deliveryNotesService.generateDeliveryNoteHTML(id);
+    const html = await this.deliveryNotesService.generateDeliveryNoteHTMLForUser(
+      id,
+      user.id,
+      user.role
+    );
     return { html };
   }
 

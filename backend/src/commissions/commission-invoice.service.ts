@@ -1,5 +1,6 @@
 import { Injectable, Logger, NotFoundException, BadRequestException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { escapeHtml } from '../common/html.util';
 import { CommissionStatus, CommissionInvoiceStatus } from '@prisma/client';
 import { startOfMonth, endOfMonth, addDays, format } from 'date-fns';
 import { TraderLedgerService } from './trader-ledger.service';
@@ -756,7 +757,7 @@ export class CommissionInvoiceService {
     <div class="invoice-info">
       <div class="info-section">
         <h3>معلومات التاجر</h3>
-        <p><strong>اسم الشركة:</strong> ${invoice.trader.companyName || "غير متاح"}</p>
+        <p><strong>اسم الشركة:</strong> ${escapeHtml(invoice.trader.companyName || "غير متاح")}</p>
       </div>
       <div class="info-section">
         <h3>معلومات الفاتورة</h3>
@@ -804,7 +805,7 @@ export class CommissionInvoiceService {
     ${invoice.notes ? `
     <div style="margin-top: 30px; padding: 15px; background: #f9fafb; border-radius: 5px;">
       <strong>ملاحظات:</strong>
-      <p>${invoice.notes}</p>
+      <p>${escapeHtml(invoice.notes)}</p>
     </div>
     ` : ""}
 

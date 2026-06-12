@@ -67,7 +67,10 @@ async function bootstrap() {
 
   // Log allowed origins for debugging
   if (allowAllOrigins) {
-    console.log("🌐 CORS: Allowing all origins (*)");
+    console.warn(
+      "🌐 CORS: Allowing all origins (*) — credentials are DISABLED in this mode. " +
+        "Set CORS_ORIGINS to an explicit allow-list to use cookie/credentialed requests."
+    );
   } else {
     console.log("🌐 Allowed CORS origins:", allowedOrigins);
   }
@@ -87,7 +90,11 @@ async function bootstrap() {
       console.warn(`   Allowed origins: ${allowedOrigins.join(", ")}`);
       return callback(new Error(`Not allowed by CORS: ${origin}`), false);
     },
-    credentials: true,
+    // SECURITY: reflecting an arbitrary Origin (the `*` mode) together with
+    // Access-Control-Allow-Credentials lets any site make credentialed
+    // cross-origin requests and read the responses. Only enable credentials
+    // when origins are pinned to an explicit allow-list.
+    credentials: !allowAllOrigins,
     methods: ["GET", "HEAD", "PUT", "PATCH", "POST", "DELETE", "OPTIONS"],
     allowedHeaders: [
       "Content-Type",
