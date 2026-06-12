@@ -23,6 +23,7 @@ import {
   Moon,
   Boxes,
   Languages,
+  Gift,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -56,6 +57,7 @@ export function Header() {
     { href: "/", label: t.nav.home, icon: LayoutGrid },
     { href: "/items", label: t.nav.items, icon: Package },
     { href: "/design-cabin", label: locale === "ar" ? "صمّم كابينتك" : "Design your cabin", icon: Boxes },
+    { href: "/rewards", label: t.loyalty.navLink, icon: Gift },
     ...(user ? [{ href: "/projects", label: t.nav.projects, icon: FileText }] : []),
   ];
 
@@ -73,6 +75,7 @@ export function Header() {
         { href: "/items", label: t.nav.items, icon: Package },
         { href: "/categories", label: t.nav.categories, icon: LayoutGrid },
         { href: "/design-cabin", label: locale === "ar" ? "صمّم كابينتك" : "Design your cabin", icon: Boxes },
+        { href: "/rewards", label: t.loyalty.navLink, icon: Gift },
       ],
     },
     {

@@ -32,6 +32,7 @@ export function Footer() {
 
   const trustLinks = [
     { label: t.footer.warranty, href: "/warranty" },
+    { label: t.loyalty.navLink, href: "/rewards" },
     { label: t.footer.termsOfService, href: "/terms" },
     { label: t.footer.privacyPolicy, href: "/privacy" },
   ];
