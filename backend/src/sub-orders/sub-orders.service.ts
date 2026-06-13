@@ -18,6 +18,7 @@ import { SectionsService } from "../sections/sections.service";
 import { InvoiceService } from "../payments/invoice.service";
 import {
   POLICY_KEYS,
+  getNumericSetting,
   getNumericSettings,
   effectiveCreditLimit,
 } from "../common/platform-settings.util";
@@ -2455,6 +2456,73 @@ export class SubOrdersService {
    * Report delivery failure (TRADER only)
    * Updates SubOrder status to DELIVERY_FAILED with mandatory reason
    */
+  /**
+   * Delivery-failure reasons that are the CUSTOMER's fault. These count toward
+   * the customer's failedDeliveries (auto-block at the policy threshold) and
+   * must NOT damage the supplier's reliability score — otherwise a fake-order
+   * attacker can weaponize our own penalty system against suppliers.
+   */
+  private static readonly CUSTOMER_FAULT_REASONS = new Set([
+    "CLIENT_NOT_AVAILABLE",
+    "CLIENT_REFUSED",
+    "PAYMENT_NOT_READY",
+  ]);
+
+  /**
+   * Record a customer-caused delivery failure: increment the counter and
+   * auto-block ordering once the policy threshold is reached. Never throws —
+   * the delivery-failure flow must proceed regardless.
+   */
+  private async applyCustomerDeliveryFailure(userId: string) {
+    try {
+      const user = await this.prisma.user.update({
+        where: { id: userId },
+        data: { failedDeliveries: { increment: 1 } },
+        select: { failedDeliveries: true, orderingBlockedAt: true },
+      });
+
+      const threshold = await getNumericSetting(
+        this.prisma,
+        POLICY_KEYS.CUSTOMER_FAILED_DELIVERY_BLOCK_THRESHOLD
+      );
+      if (
+        threshold > 0 &&
+        user.failedDeliveries >= threshold &&
+        !user.orderingBlockedAt
+      ) {
+        await this.prisma.user.update({
+          where: { id: userId },
+          data: { orderingBlockedAt: new Date() },
+        });
+        try {
+          // Tell the customer…
+          await this.notificationsService.create({
+            userId,
+            type: "SYSTEM_ALERT",
+            title: "Ordering temporarily blocked",
+            message: `Your account was blocked from placing new orders after ${user.failedDeliveries} failed deliveries. Please contact support.`,
+          });
+          // …and the admins (admin notifications carry neither userId nor traderId).
+          await this.notificationsService.create({
+            type: "SYSTEM_ALERT",
+            title: "Customer auto-blocked",
+            message: `Customer ${userId} was auto-blocked after ${user.failedDeliveries} customer-caused delivery failures.`,
+            metadata: { customerId: userId },
+          });
+        } catch (error) {
+          this.logger.error("Failed to send auto-block notifications:", error);
+        }
+        this.logger.warn(
+          `Customer ${userId} auto-blocked from ordering (${user.failedDeliveries} failed deliveries)`
+        );
+      }
+    } catch (error) {
+      this.logger.error(
+        `applyCustomerDeliveryFailure failed for user ${userId}: ${(error as Error).message}`
+      );
+    }
+  }
+
   async reportDeliveryFailure(
     subOrderId: string,
     traderId: string,
@@ -2498,8 +2566,15 @@ export class SubOrdersService {
       throw new BadRequestException("Delivery failure reason is mandatory");
     }
 
+    const customerFault =
+      SubOrdersService.CUSTOMER_FAULT_REASONS.has(reason);
+
     // If already rescheduled once, cancel the SubOrder instead of marking as DELIVERY_FAILED
     if (subOrder.reScheduledAt) {
+      // Attribute the (second) failure before cancelling.
+      if (customerFault) {
+        await this.applyCustomerDeliveryFailure(subOrder.order.userId);
+      }
       const cancelledSubOrder = await this.prisma.subOrder.update({
         where: { id: subOrderId },
         data: {
@@ -2558,8 +2633,14 @@ export class SubOrdersService {
       return cancelledSubOrder;
     }
 
-    // Reliability penalty for a failed delivery
-    await this.applyReliabilityEvent(traderId, "DELIVERY_FAILURE");
+    // Attribute the failure: customer-caused failures hit the customer's
+    // counter (never the supplier); unattributed (OTHER) keeps the trader
+    // penalty; SITE_NOT_READY is neutral — a reschedule is expected.
+    if (customerFault) {
+      await this.applyCustomerDeliveryFailure(subOrder.order.userId);
+    } else if (reason === "OTHER") {
+      await this.applyReliabilityEvent(traderId, "DELIVERY_FAILURE");
+    }
 
     // Update SubOrder to DELIVERY_FAILED (first failure - can be rescheduled)
     const updatedSubOrder = await this.prisma.subOrder.update({

@@ -19,6 +19,18 @@ export const POLICY_KEYS = {
   LISTING_STALE_DAYS: "listing_stale_days",
   /** Traders below this reliability score (0-100) are excluded from automatic assignment. */
   RELIABILITY_MIN_SCORE: "reliability_min_score",
+  /** COD cap (EGP) for a customer with zero delivered orders. 0 = COD caps disabled. */
+  COD_CAP_NEW_CUSTOMER: "cod_cap_new_customer_egp",
+  /** COD cap increase (EGP) per successfully delivered order. */
+  COD_CAP_STEP: "cod_cap_step_egp",
+  /** Absolute COD cap ceiling (EGP) regardless of history. */
+  COD_CAP_MAX: "cod_cap_max_egp",
+  /** Customer-caused delivery failures before ordering is auto-blocked. 0 = never block. */
+  CUSTOMER_FAILED_DELIVERY_BLOCK_THRESHOLD: "customer_failed_delivery_block_threshold",
+  /** Customer-caused delivery failures before the account shows a WARNING trust status. */
+  CUSTOMER_FAILED_DELIVERY_WARNING_THRESHOLD: "customer_failed_delivery_warning_threshold",
+  /** Deposit fraction for orders over the COD cap, e.g. 0.25 = 25%. 0 = reject over-cap orders instead. */
+  ORDER_DEPOSIT_PERCENT: "order_deposit_percent",
 } as const;
 
 export const POLICY_DEFAULTS: Record<string, number> = {
@@ -29,6 +41,12 @@ export const POLICY_DEFAULTS: Record<string, number> = {
   [POLICY_KEYS.RETURN_WINDOW_DAYS]: 14,
   [POLICY_KEYS.LISTING_STALE_DAYS]: 30,
   [POLICY_KEYS.RELIABILITY_MIN_SCORE]: 30,
+  [POLICY_KEYS.COD_CAP_NEW_CUSTOMER]: 20000,
+  [POLICY_KEYS.COD_CAP_STEP]: 10000,
+  [POLICY_KEYS.COD_CAP_MAX]: 200000,
+  [POLICY_KEYS.CUSTOMER_FAILED_DELIVERY_BLOCK_THRESHOLD]: 3,
+  [POLICY_KEYS.CUSTOMER_FAILED_DELIVERY_WARNING_THRESHOLD]: 2,
+  [POLICY_KEYS.ORDER_DEPOSIT_PERCENT]: 0.25,
 };
 
 /** Read a numeric SystemSetting with a fallback default. */

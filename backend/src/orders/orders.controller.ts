@@ -10,6 +10,7 @@ import {
   ForbiddenException,
 } from "@nestjs/common";
 import { ApiTags, ApiOperation, ApiBearerAuth } from "@nestjs/swagger";
+import { Throttle } from "@nestjs/throttler";
 import { OrdersService } from "./orders.service";
 import { CreateOrderDto } from "./dto/create-order.dto";
 import { UpdateOrderStatusDto } from "./dto/update-order-status.dto";
@@ -25,6 +26,15 @@ export class OrdersController {
   constructor(private readonly ordersService: OrdersService) {}
 
   @Post()
+  // Fake-order protection: much tighter than the global limit — nobody
+  // legitimately places more than a few orders per minute. Env-overridable
+  // (tests raise it the same way they raise RATE_LIMIT_LIMIT).
+  @Throttle({
+    default: {
+      limit: parseInt(process.env.ORDER_CREATE_RATE_LIMIT || "5", 10),
+      ttl: parseInt(process.env.RATE_LIMIT_TTL_MS || "60000", 10),
+    },
+  })
   @ApiOperation({ summary: "Create a new order" })
   create(@CurrentUser() user: any, @Body() dto: CreateOrderDto) {
     return this.ordersService.create(user.id, dto);
@@ -56,6 +66,26 @@ export class OrdersController {
       user.id,
       user.role
     );
+  }
+
+  @Patch(":id/confirm-deposit")
+  @ApiOperation({
+    summary: "Confirm deposit received for an over-cap order (admin only)",
+  })
+  confirmDeposit(@Param("id") id: string, @CurrentUser() user: any) {
+    if (user.role !== "ADMIN") {
+      throw new ForbiddenException("Only admins can confirm deposits");
+    }
+    return this.ordersService.confirmDeposit(id, user.id);
+  }
+
+  @Patch(":id/waive-deposit")
+  @ApiOperation({ summary: "Waive deposit for an over-cap order (admin only)" })
+  waiveDeposit(@Param("id") id: string, @CurrentUser() user: any) {
+    if (user.role !== "ADMIN") {
+      throw new ForbiddenException("Only admins can waive deposits");
+    }
+    return this.ordersService.waiveDeposit(id, user.id);
   }
 
   @Get(":id/assignments")

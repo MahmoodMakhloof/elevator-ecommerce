@@ -172,6 +172,12 @@ model User {
   phone     String?
   role      UserRole @default(CUSTOMER)
   isActive  Boolean  @default(true)
+
+  // Fake-order protection: counts customer-caused delivery failures; ordering
+  // is blocked once the counter reaches the policy threshold (admin can reset).
+  failedDeliveries  Int       @default(0)
+  orderingBlockedAt DateTime?
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -525,10 +531,20 @@ model Order {
   shippingCost          Float          @default(0)
   tax                   Float          @default(0)
 
+  // Fake-order protection: orders that push the customer's COD exposure over
+  // their tiered cap require a deposit; suppliers are only assigned after the
+  // deposit is confirmed (mirrors CabinOrder deposits).
+  depositPercent     Float         @default(0)
+  depositAmount      Float         @default(0)
+  depositStatus      DepositStatus @default(NOT_REQUIRED)
+  depositConfirmedAt DateTime?
+  depositConfirmedBy String? // userId of the admin who confirmed/waived
+
   // Loyalty program: tier snapshot at checkout + discount funded from platform margin.
   // The discount is already reflected in total/orderItem prices — never charged to suppliers.
   loyaltyTier     String? // BRONZE | SILVER | GOLD (null = pre-program or program disabled)
   loyaltyDiscount Float   @default(0) // EGP discount applied to this order
+
   notes                 String?
   shippingAddress       Json? // Store as JSON
   billingAddress        Json?

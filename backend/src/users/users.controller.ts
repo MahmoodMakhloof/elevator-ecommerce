@@ -46,5 +46,15 @@ export class UsersController {
   ) {
     return this.usersService.update(id, data, user.id);
   }
+
+  @Patch(':id/unblock-ordering')
+  @UseGuards(RolesGuard)
+  @Roles('ADMIN')
+  @ApiOperation({
+    summary: 'Reset failed-delivery counter and unblock ordering (Admin only)',
+  })
+  unblockOrdering(@Param('id') id: string) {
+    return this.usersService.unblockOrdering(id);
+  }
 }
 
