@@ -2,7 +2,7 @@ import type { MaintenanceGuide } from '@/content/guides/types'
 import { STEP_TITLES_AR } from '@/content/guides/types'
 
 const SITE = 'https://montralift.com'
-const HUB_PATH = '/دليل-صيانة-المصاعد'
+const HUB_PATH = '/guides'
 
 export function GuideJsonLd({ guide }: { guide: MaintenanceGuide }) {
   const url = `${SITE}${HUB_PATH}/${encodeURIComponent(guide.slug)}`

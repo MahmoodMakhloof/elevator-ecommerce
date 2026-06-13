@@ -15,7 +15,7 @@ export function GuideArticle({ guide }: { guide: MaintenanceGuide }) {
       <nav className="mb-4 text-sm text-muted-foreground">
         <Link href="/" className="hover:underline">الرئيسية</Link>
         {' / '}
-        <Link href="/دليل-صيانة-المصاعد" className="hover:underline">دليل صيانة المصاعد</Link>
+        <Link href="/guides" className="hover:underline">دليل صيانة المصاعد</Link>
       </nav>
 
       <h1 className="mb-4 text-2xl font-extrabold leading-relaxed md:text-3xl">{guide.titleAr}</h1>
@@ -48,7 +48,7 @@ export function GuideArticle({ guide }: { guide: MaintenanceGuide }) {
           <ul className="space-y-1">
             {related.map((g) => (
               <li key={g.slug}>
-                <Link href={`/دليل-صيانة-المصاعد/${encodeURIComponent(g.slug)}`} className="text-primary hover:underline">
+                <Link href={`/guides/${encodeURIComponent(g.slug)}`} className="text-primary hover:underline">
                   {g.titleAr}
                 </Link>
               </li>

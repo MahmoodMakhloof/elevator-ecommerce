@@ -6,7 +6,7 @@ export const metadata: Metadata = {
   title: 'دليل صيانة المصاعد — تشخيص وإصلاح الأعطال | Montra',
   description:
     'دليل عملي شامل لفنّي المصاعد: تشخيص وإصلاح أعطال المصاعد الكهربائية والميكانيكية خطوة بخطوة، مع تحذيرات الأمان وقطع الغيار المناسبة من Montra.',
-  alternates: { canonical: 'https://montralift.com/دليل-صيانة-المصاعد' },
+  alternates: { canonical: 'https://montralift.com/guides' },
 }
 
 export default function GuidesHubPage() {

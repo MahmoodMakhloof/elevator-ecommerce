@@ -11,7 +11,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const { slug } = await params
   const guide = guideBySlug(decodeURIComponent(slug))
   if (!guide) return {}
-  const url = `https://montralift.com/دليل-صيانة-المصاعد/${encodeURIComponent(guide.slug)}`
+  const url = `https://montralift.com/guides/${encodeURIComponent(guide.slug)}`
   return {
     title: guide.metaTitleAr,
     description: guide.metaDescriptionAr,

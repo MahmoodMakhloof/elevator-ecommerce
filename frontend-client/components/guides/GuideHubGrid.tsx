@@ -20,7 +20,7 @@ export function GuideHubGrid({ guides }: { guides: MaintenanceGuide[] }) {
             <h2 className="mb-4 text-xl font-bold">{GROUP_TITLES[cat]}</h2>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {list.map((g) => (
-                <Link key={g.slug} href={`/دليل-صيانة-المصاعد/${encodeURIComponent(g.slug)}`}
+                <Link key={g.slug} href={`/guides/${encodeURIComponent(g.slug)}`}
                   className="rounded-xl border border-border bg-card p-4 transition hover:border-primary">
                   <div className="font-bold">{g.titleAr}</div>
                   <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">{g.metaDescriptionAr}</p>
