@@ -690,6 +690,101 @@ export class CommissionService {
   }
 
   /**
+   * Case 7: a SHIPPED sub-order cancelled through customer fault wasted real
+   * shipping money the supplier already paid (COD: he collected nothing).
+   * Compensate him with a negative ACCRUED commission record: it reduces his
+   * commissionBalance now and shows up as a credit line in the next monthly
+   * invoice (invoice totals already sum margin over ACCRUED records).
+   */
+  async creditShippingCompensation(params: {
+    subOrderId: string;
+    traderId: string;
+    orderId?: string | null;
+    shippingCost: number;
+    reason: string;
+  }): Promise<{ credited: number } | null> {
+    const { subOrderId, traderId, orderId, shippingCost, reason } = params;
+
+    const amount = Math.round((shippingCost || 0) * 100) / 100;
+    if (amount <= 0) return null;
+
+    // Idempotent: one compensation per sub-order
+    const existing = await this.prisma.commissionRecord.findFirst({
+      where: { subOrderId, margin: { lt: 0 } },
+    });
+    if (existing) {
+      this.logger.warn(`Shipping compensation already credited for SubOrder ${subOrderId}`);
+      return null;
+    }
+
+    await this.prisma.$transaction(async (tx) => {
+      const previousEntry = await tx.commissionLedgerEntry.findFirst({
+        where: { traderId },
+        orderBy: { createdAt: 'desc' },
+      });
+      const balanceBefore = previousEntry?.balanceAfter || 0;
+      const balanceAfter = balanceBefore - amount;
+
+      const record = await tx.commissionRecord.create({
+        data: {
+          subOrderId,
+          traderId,
+          orderId: orderId || null,
+          supplierPrice: 0,
+          sellingPrice: 0,
+          margin: -amount,
+          priceMargin: -amount,
+          supplierCommission: 0,
+          status: CommissionStatus.ACCRUED,
+          accruedAt: new Date(),
+          notes: `تعويض تكلفة شحن: إلغاء بعد الشحن بسبب العميل (${reason}) — SubOrder ${subOrderId.slice(0, 8)}`,
+        },
+      });
+
+      await tx.traderProfile.update({
+        where: { id: traderId },
+        data: { commissionBalance: { decrement: amount } },
+      });
+
+      await tx.commissionLedgerEntry.create({
+        data: {
+          traderId,
+          entryType: 'SHIPPING_COMPENSATION',
+          amount: -amount,
+          balanceBefore,
+          balanceAfter,
+          commissionRecordId: record.id,
+          description: `Shipping compensation for customer-fault cancellation of SubOrder ${subOrderId.slice(0, 8)}...`,
+        },
+      });
+    });
+
+    try {
+      await this.prisma.notification.create({
+        data: {
+          traderId,
+          type: 'SYSTEM_ALERT',
+          title: 'تم تعويضك عن تكلفة شحن',
+          message: `تم خصم ${Math.round(amount)} ج من مستحقات المنصة عليك تعويضاً عن تكلفة شحن طلب أُلغي بعد الشحن بسبب العميل. ستظهر كبند خصم في فاتورة العمولة القادمة.`,
+          link: '/dashboard/balance',
+          metadata: { subOrderId, amount, reason },
+        },
+      });
+    } catch (error) {
+      this.logger.error(`Failed to notify trader about shipping compensation: ${(error as Error).message}`);
+    }
+
+    this.logger.log(
+      `Credited ${amount} EGP shipping compensation to trader ${traderId} for SubOrder ${subOrderId}`
+    );
+
+    // Balance dropped — the trader may exit a credit block.
+    await this.checkCreditLimit(traderId);
+
+    return { credited: amount };
+  }
+
+  /**
    * Get trader's commission summary
    */
   async getTraderCommissionSummary(
