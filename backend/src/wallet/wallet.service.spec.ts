@@ -97,3 +97,30 @@ describe("WalletService.getWalletSummary / getTransactions", () => {
     expect(res.data).toHaveLength(1);
   });
 });
+
+describe("WalletService.reconcile", () => {
+  let prisma: any;
+  let service: WalletService;
+  beforeEach(() => {
+    prisma = createMockPrisma(["customerWallet", "walletTransaction", "walletTopup"]);
+    service = new WalletService(prisma as any);
+  });
+  it("reports consistent when cached balance equals sum(CREDIT) - sum(DEBIT)", async () => {
+    prisma.customerWallet.upsert.mockResolvedValue({ id: "w1", userId: "u1", balance: 70 });
+    prisma.walletTransaction.findMany.mockResolvedValue([
+      { type: "CREDIT", amount: 100 },
+      { type: "DEBIT", amount: 30 },
+    ]);
+    const res = await service.reconcile("u1");
+    expect(res.cached).toBe(70);
+    expect(res.computed).toBe(70);
+    expect(res.consistent).toBe(true);
+  });
+  it("reports inconsistent when the cached balance drifts from the ledger sum", async () => {
+    prisma.customerWallet.upsert.mockResolvedValue({ id: "w1", userId: "u1", balance: 999 });
+    prisma.walletTransaction.findMany.mockResolvedValue([{ type: "CREDIT", amount: 100 }]);
+    const res = await service.reconcile("u1");
+    expect(res.computed).toBe(100);
+    expect(res.consistent).toBe(false);
+  });
+});
