@@ -6,7 +6,7 @@ import { validateGuides } from '../frontend-client/content/guides/types'
 
 validateGuides(ALL_GUIDES)
 
-const HUB = '/دليل-صيانة-المصاعد'
+const HUB = '/guides'
 
 const stepText = (g: (typeof ALL_GUIDES)[number], key: string): string => {
   const step = g.steps.find((s) => s.key === key)
