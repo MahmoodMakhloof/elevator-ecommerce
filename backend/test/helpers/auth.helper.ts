@@ -4,7 +4,7 @@ import * as bcrypt from 'bcrypt';
 import { PrismaService } from '../../src/prisma/prisma.service';
 import { getJwtSecret } from '../../src/common/config/jwt.config';
 
-export type Role = 'ADMIN' | 'TRADER' | 'CUSTOMER' | 'CABIN_MANUFACTURER';
+export type Role = 'ADMIN' | 'TRADER' | 'CUSTOMER' | 'CABIN_MANUFACTURER' | 'FINANCE';
 
 export interface TestActor {
   id: string;
