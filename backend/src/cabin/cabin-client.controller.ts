@@ -16,11 +16,13 @@ import { Roles } from '../common/decorators/roles.decorator';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { CabinDesignsService } from './cabin-designs.service';
 import { CabinOrdersService } from './cabin-orders.service';
+import { DepositEscrowService } from './deposit-escrow.service';
 import {
   CreateCabinDesignDto,
   UpdateCabinDesignDto,
   SubmitCabinOrderDto,
 } from './dto/cabin-design.dto';
+import { SubmitDepositReceiptDto } from './dto/deposit.dto';
 
 /** Customer-facing Design-Your-Cabin endpoints: draft designs + submitted orders. */
 @ApiTags('Cabin (client)')
@@ -32,6 +34,7 @@ export class CabinClientController {
   constructor(
     private readonly designsService: CabinDesignsService,
     private readonly ordersService: CabinOrdersService,
+    private readonly escrowService: DepositEscrowService,
   ) {}
 
   // ── Designs (DRAFT) ──
@@ -90,5 +93,23 @@ export class CabinClientController {
   @ApiOperation({ summary: 'Get one of my cabin orders' })
   getOrder(@CurrentUser() user: any, @Param('id', ParseUUIDPipe) id: string) {
     return this.ordersService.getMyOrder(user.id, id);
+  }
+
+  // ── Deposit (paid to the platform account, held in escrow) ──
+
+  @Get('payment-details')
+  @ApiOperation({ summary: 'Platform bank/InstaPay details for paying a cabin deposit' })
+  paymentDetails() {
+    return this.escrowService.getPaymentDetails();
+  }
+
+  @Post('orders/:id/deposit-receipt')
+  @ApiOperation({ summary: 'Submit proof of the deposit transfer (receipt URL + reference)' })
+  submitDepositReceipt(
+    @CurrentUser() user: any,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: SubmitDepositReceiptDto,
+  ) {
+    return this.escrowService.submitReceipt(user.id, id, dto.receiptUrl, dto.reference);
   }
 }

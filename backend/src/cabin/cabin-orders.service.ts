@@ -160,16 +160,26 @@ export class CabinOrdersService {
       );
     }
 
-    // Deposit gate: manufacturing must not start before the deposit is settled
-    if (next === 'CONFIRMED' && order.depositStatus === 'PENDING') {
+    // Deposit gate: manufacturing must not start until funds are verified in the
+    // platform account (CONFIRMED) or explicitly waived. PENDING/RECEIPT_SUBMITTED
+    // both mean money hasn't been confirmed yet.
+    if (
+      next === 'CONFIRMED' &&
+      (order.depositStatus === 'PENDING' || order.depositStatus === 'RECEIPT_SUBMITTED')
+    ) {
       throw new BadRequestException(
-        `Cannot confirm cabin order before the deposit (${order.depositAmount} ${order.currency}) is confirmed. Confirm deposit receipt first.`,
+        `Cannot confirm cabin order before the deposit (${order.depositAmount} ${order.currency}) is confirmed by the platform.`,
       );
     }
 
     const data: Prisma.CabinOrderUpdateInput = { status: next };
     if (next === 'SHIPPED') data.shippedAt = new Date();
-    if (next === 'CANCELLED') data.cancellationReason = cancellationReason ?? 'Cancelled by manufacturer';
+    if (next === 'CANCELLED') {
+      data.cancellationReason = cancellationReason ?? 'Cancelled by manufacturer';
+      // Record the status we cancelled from — drives the refund vs forfeit policy
+      // for any deposit held in escrow.
+      data.cancelledFromStatus = order.status;
+    }
     if (next === 'DELIVERED') {
       data.deliveredAt = new Date();
       // Cash-on-delivery is settled when delivered
@@ -231,69 +241,8 @@ export class CabinOrdersService {
     return order;
   }
 
-  // ───────────────────── Deposit management ─────────────────────
-
-  /**
-   * Confirm the deposit was received (manufacturer for their own orders, or admin).
-   * Unlocks the PENDING → CONFIRMED transition.
-   */
-  async confirmDeposit(orderId: string, confirmedByUserId: string, manufacturerId?: string) {
-    const order = await this.prisma.cabinOrder.findUnique({ where: { id: orderId } });
-    if (!order || (manufacturerId && order.manufacturerId !== manufacturerId)) {
-      throw new NotFoundException('Cabin order not found');
-    }
-    if (order.depositStatus === 'NOT_REQUIRED') {
-      throw new BadRequestException('This order does not require a deposit');
-    }
-    if (order.depositStatus === 'CONFIRMED' || order.depositStatus === 'WAIVED') {
-      return this.prisma.cabinOrder.findUnique({ where: { id: orderId }, include: ORDER_INCLUDE });
-    }
-
-    const updated = await this.prisma.cabinOrder.update({
-      where: { id: orderId },
-      data: {
-        depositStatus: 'CONFIRMED',
-        depositConfirmedAt: new Date(),
-        depositConfirmedBy: confirmedByUserId,
-      },
-      include: ORDER_INCLUDE,
-    });
-
-    await this.prisma.notification.create({
-      data: {
-        userId: order.userId,
-        type: 'ORDER_STATUS_CHANGED',
-        title: 'تم تأكيد استلام العربون',
-        message: `تم تأكيد استلام عربون طلب الكابينة ${order.orderNumber} (${order.depositAmount} ج). جاري بدء التصنيع.`,
-        link: `/cabin-orders/${order.id}`,
-      },
-    });
-
-    this.logger.log(`Deposit confirmed for cabin order ${order.orderNumber} by ${confirmedByUserId}`);
-    return updated;
-  }
-
-  /** Admin-only: waive the deposit for exceptional cases (trusted repeat customers). */
-  async waiveDeposit(orderId: string, adminUserId: string) {
-    const order = await this.prisma.cabinOrder.findUnique({ where: { id: orderId } });
-    if (!order) throw new NotFoundException('Cabin order not found');
-    if (order.depositStatus !== 'PENDING') {
-      throw new BadRequestException(`Cannot waive deposit with status ${order.depositStatus}`);
-    }
-
-    const updated = await this.prisma.cabinOrder.update({
-      where: { id: orderId },
-      data: {
-        depositStatus: 'WAIVED',
-        depositConfirmedAt: new Date(),
-        depositConfirmedBy: adminUserId,
-      },
-      include: ORDER_INCLUDE,
-    });
-
-    this.logger.log(`Deposit waived for cabin order ${order.orderNumber} by admin ${adminUserId}`);
-    return updated;
-  }
+  // Deposit lifecycle now lives in DepositEscrowService (funds are held by the
+  // platform, so only the platform/admin can verify and settle them).
 
   private async generateOrderNumber(): Promise<string> {
     const year = new Date().getFullYear();
