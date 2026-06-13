@@ -68,6 +68,26 @@ export class OrdersController {
     );
   }
 
+  @Patch(":id/confirm-deposit")
+  @ApiOperation({
+    summary: "Confirm deposit received for an over-cap order (admin only)",
+  })
+  confirmDeposit(@Param("id") id: string, @CurrentUser() user: any) {
+    if (user.role !== "ADMIN") {
+      throw new ForbiddenException("Only admins can confirm deposits");
+    }
+    return this.ordersService.confirmDeposit(id, user.id);
+  }
+
+  @Patch(":id/waive-deposit")
+  @ApiOperation({ summary: "Waive deposit for an over-cap order (admin only)" })
+  waiveDeposit(@Param("id") id: string, @CurrentUser() user: any) {
+    if (user.role !== "ADMIN") {
+      throw new ForbiddenException("Only admins can waive deposits");
+    }
+    return this.ordersService.waiveDeposit(id, user.id);
+  }
+
   @Get(":id/assignments")
   @ApiOperation({ summary: "Get order assignments (admin only)" })
   async getOrderAssignments(@Param("id") id: string, @CurrentUser() user: any) {

@@ -73,7 +73,7 @@ describe('Fake-order protection (e2e)', () => {
     ]).expect(201);
 
     const subOrder = await prisma.subOrder.findFirst({
-      where: { orderId: orderRes.body.id },
+      where: { orderId: orderRes.body.order.id },
     });
     expect(subOrder).toBeTruthy();
     await prisma.subOrder.update({
@@ -93,35 +93,65 @@ describe('Fake-order protection (e2e)', () => {
       .set(auth(trader))
       .send(body);
 
-  describe('COD cap', () => {
-    it('400: a new customer cannot exceed the base cap (default 20000 EGP)', async () => {
+  describe('COD cap → deposit on over-cap orders', () => {
+    it('within the cap: order is CONFIRMED with no deposit, suppliers assigned', async () => {
+      const customer = await createActor(app, 'CUSTOMER');
+      const trader = await createActor(app, 'TRADER');
+      const cheap = await listedItem(trader, { price: 9000 }); // final ≈ 9270 < 20000
+
+      const res = await postOrder(customer, [
+        { itemId: cheap.id, quantity: 1 },
+      ]).expect(201);
+      expect(res.body.order.status).toBe('CONFIRMED');
+      expect(res.body.order.depositStatus).toBe('NOT_REQUIRED');
+
+      // suppliers were assigned (sub-orders exist)
+      const subCount = await prisma.subOrder.count({
+        where: { orderId: res.body.order.id },
+      });
+      expect(subCount).toBeGreaterThan(0);
+    });
+
+    it('over the cap: order stays PENDING with a 25% deposit and NO sub-orders', async () => {
       const customer = await createActor(app, 'CUSTOMER');
       const trader = await createActor(app, 'TRADER');
       const expensive = await listedItem(trader, { price: 25000 }); // final ≈ 25750 > 20000
 
       const res = await postOrder(customer, [
         { itemId: expensive.id, quantity: 1 },
-      ]);
-      expect(res.status).toBe(400);
-      expect(res.body.message).toContain('cash-on-delivery limit');
+      ]).expect(201);
+      expect(res.body.order.status).toBe('PENDING');
+      expect(res.body.order.depositStatus).toBe('PENDING');
+      expect(res.body.order.depositAmount).toBeGreaterThan(0);
+      // 25% of the ~25750 total
+      expect(res.body.order.depositAmount).toBe(
+        Math.round(res.body.order.total * 0.25)
+      );
+
+      // suppliers are NOT assigned until the deposit is confirmed
+      const subCount = await prisma.subOrder.count({
+        where: { orderId: res.body.order.id },
+      });
+      expect(subCount).toBe(0);
     });
 
-    it('201: within the cap is fine, and outstanding exposure counts', async () => {
+    it('outstanding exposure counts toward the cap (third order needs a deposit)', async () => {
       const customer = await createActor(app, 'CUSTOMER');
       const trader = await createActor(app, 'TRADER');
       const cheap = await listedItem(trader, { price: 9000 }); // final ≈ 9270
 
-      await postOrder(customer, [{ itemId: cheap.id, quantity: 1 }]).expect(201);
-      // 9270 outstanding + 9270 = 18540 < 20000 → allowed
-      await postOrder(customer, [{ itemId: cheap.id, quantity: 1 }]).expect(201);
+      const r1 = await postOrder(customer, [{ itemId: cheap.id, quantity: 1 }]).expect(201);
+      expect(r1.body.order.depositStatus).toBe('NOT_REQUIRED');
+      // 9270 outstanding + 9270 = 18540 < 20000 → still no deposit
+      const r2 = await postOrder(customer, [{ itemId: cheap.id, quantity: 1 }]).expect(201);
+      expect(r2.body.order.depositStatus).toBe('NOT_REQUIRED');
 
-      // 18540 outstanding + 9270 = 27810 > 20000 → rejected
-      const res = await postOrder(customer, [{ itemId: cheap.id, quantity: 1 }]);
-      expect(res.status).toBe(400);
-      expect(res.body.message).toContain('cash-on-delivery limit');
+      // 18540 outstanding + 9270 = 27810 > 20000 → deposit required
+      const r3 = await postOrder(customer, [{ itemId: cheap.id, quantity: 1 }]).expect(201);
+      expect(r3.body.order.depositStatus).toBe('PENDING');
     });
 
-    it('delivered orders raise the cap by the step', async () => {
+    it('delivered orders raise the cap by the step (no deposit under the higher cap)', async () => {
       const customer = await createActor(app, 'CUSTOMER');
       const trader = await createActor(app, 'TRADER');
       // Two DELIVERED orders in history → cap = 20000 + 2×10000 = 40000
@@ -137,7 +167,39 @@ describe('Fake-order protection (e2e)', () => {
       }
 
       const item = await listedItem(trader, { price: 30000 }); // final ≈ 30900 < 40000
-      await postOrder(customer, [{ itemId: item.id, quantity: 1 }]).expect(201);
+      const res = await postOrder(customer, [
+        { itemId: item.id, quantity: 1 },
+      ]).expect(201);
+      expect(res.body.order.depositStatus).toBe('NOT_REQUIRED');
+    });
+
+    it('admin confirms the deposit → order CONFIRMED and suppliers assigned; non-admin 403', async () => {
+      const customer = await createActor(app, 'CUSTOMER');
+      const trader = await createActor(app, 'TRADER');
+      const expensive = await listedItem(trader, { price: 25000 });
+
+      const res = await postOrder(customer, [
+        { itemId: expensive.id, quantity: 1 },
+      ]).expect(201);
+      const orderId = res.body.order.id;
+      expect(res.body.order.depositStatus).toBe('PENDING');
+
+      // a non-admin cannot confirm the deposit
+      await http()
+        .patch(`${P}/orders/${orderId}/confirm-deposit`)
+        .set(auth(customer))
+        .expect(403);
+
+      // admin confirms → order released to suppliers
+      const confirmed = await http()
+        .patch(`${P}/orders/${orderId}/confirm-deposit`)
+        .set(auth(admin))
+        .expect(200);
+      expect(confirmed.body.depositStatus).toBe('CONFIRMED');
+      expect(confirmed.body.status).toBe('CONFIRMED');
+
+      const subCount = await prisma.subOrder.count({ where: { orderId } });
+      expect(subCount).toBeGreaterThan(0);
     });
   });
 
