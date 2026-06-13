@@ -53,6 +53,8 @@ export class OrdersService {
       );
     }
 
+    await this.assertWalletNotInDebt(userId);
+
     // Validate and get items/products
     if (!dto.items || dto.items.length === 0) {
       throw new BadRequestException("Order must contain at least one item");
@@ -358,6 +360,16 @@ export class OrdersService {
           }
         : null,
     };
+  }
+
+  /** Blocks new orders while the customer's wallet carries debt (negative balance). */
+  async assertWalletNotInDebt(userId: string): Promise<void> {
+    const wallet = await this.prisma.customerWallet.findUnique({ where: { userId } });
+    if (wallet && wallet.balance < -0.005) {
+      throw new BadRequestException(
+        "Your wallet has an outstanding balance. Please settle it before placing new orders.",
+      );
+    }
   }
 
   /**

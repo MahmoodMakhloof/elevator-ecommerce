@@ -275,6 +275,7 @@ describe("OrdersService.create — fake-order protection", () => {
     order: { count: jest.fn(), create: jest.fn() },
     supplierListing: { findMany: jest.fn() },
     systemSetting: { findMany: jest.fn(), findUnique: jest.fn() },
+    customerWallet: { findUnique: jest.fn().mockResolvedValue(null) },
   };
 
   const mockPricingEngine = { getItemPrice: jest.fn() };
@@ -336,6 +337,7 @@ describe("OrdersService.create — fake-order protection", () => {
     mockPrisma.order.count.mockResolvedValue(0);
     mockPrisma.systemSetting.findMany.mockResolvedValue([]); // -> POLICY_DEFAULTS
     mockPrisma.systemSetting.findUnique.mockResolvedValue(null);
+    mockPrisma.customerWallet.findUnique.mockResolvedValue(null); // no debt by default
     mockSections.findAll.mockResolvedValue([]);
     mockPrisma.supplierListing.findMany.mockResolvedValue([
       {
@@ -519,5 +521,37 @@ describe("OrdersService.settleDeposit", () => {
     await expect(
       service.settleDeposit("missing", "admin-1", "CONFIRM")
     ).rejects.toBeInstanceOf(NotFoundException);
+  });
+});
+
+/**
+ * Guard: order creation is blocked when the customer's wallet balance is
+ * negative (unpaid penalty/forfeit debt). Independent of the trustStatus check.
+ */
+describe("OrdersService.assertWalletNotInDebt", () => {
+  function make(walletBalance: number | null) {
+    const service = Object.create(OrdersService.prototype) as any;
+    service.prisma = {
+      customerWallet: {
+        findUnique: jest.fn().mockResolvedValue(
+          walletBalance === null ? null : { id: "w1", userId: "u1", balance: walletBalance }
+        ),
+      },
+    };
+    return service;
+  }
+
+  it("throws when the wallet balance is negative", async () => {
+    const service = make(-250);
+    await expect(service.assertWalletNotInDebt("u1")).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it("allows when balance is zero or positive", async () => {
+    await expect(make(0).assertWalletNotInDebt("u1")).resolves.toBeUndefined();
+    await expect(make(500).assertWalletNotInDebt("u1")).resolves.toBeUndefined();
+  });
+
+  it("allows when the customer has no wallet yet", async () => {
+    await expect(make(null).assertWalletNotInDebt("u1")).resolves.toBeUndefined();
   });
 });
