@@ -48,6 +48,16 @@ export const TOOL_DECLARATIONS: ToolDeclaration[] = [
       required: ['itemId'],
     },
   },
+  {
+    name: 'get_maintenance_guide',
+    description:
+      'هات خطوات تشخيص وإصلاح عطل في مكوّن مصعد معيّن (مثل الأوفرلود، الكونتاكتور). استخدمها لما الفني يسأل عن إصلاح عطل، عشان تجيب الأعراض والسبب وخطوات الإصلاح وتحذيرات الأمان. الـ slug بيكون اسم المكوّن بالعربي.',
+    parameters: {
+      type: 'object',
+      properties: { slug: { type: 'string', description: 'اسم المكوّن/العطل بالعربي، مثل: الأوفرلود' } },
+      required: ['slug'],
+    },
+  },
 ];
 
 export async function executeTool(
@@ -64,6 +74,8 @@ export async function executeTool(
       return tools.listCategories();
     case 'add_to_cart':
       return tools.addToCart(args);
+    case 'get_maintenance_guide':
+      return tools.getMaintenanceGuide(args);
     default:
       return { error: `unknown tool: ${name}` };
   }

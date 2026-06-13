@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import { PricingEngineService } from '../../pricing-engine/pricing-engine.service';
+import { MAINTENANCE_GUIDES, MaintenanceGuideEntry } from '../knowledge/maintenance-guides.generated';
 
 export interface ChatPart {
   itemId: string;
@@ -141,5 +142,9 @@ export class ChatToolsService {
         quantity,
       },
     };
+  }
+
+  getMaintenanceGuide(args: { slug: string }): MaintenanceGuideEntry | null {
+    return MAINTENANCE_GUIDES.find((g) => g.slug === args.slug) ?? null;
   }
 }
