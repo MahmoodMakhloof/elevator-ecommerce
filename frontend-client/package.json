@@ -10,7 +10,9 @@
     "install:fix": "npm install --legacy-peer-deps",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint"
+    "lint": "next lint",
+    "test": "vitest run",
+    "test:watch": "vitest"
   },
   "dependencies": {
     "@hookform/resolvers": "^3.9.1",
@@ -50,6 +52,7 @@
     "eslint-config-next": "16.0.3",
     "postcss": "^8.4.47",
     "tailwindcss": "^4.0.0-beta.4",
-    "typescript": "^5.6.3"
+    "typescript": "^5.6.3",
+    "vitest": "^2.1.9"
   }
 }
