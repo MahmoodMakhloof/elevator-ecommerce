@@ -26,4 +26,5 @@ export interface ChatResponse {
   reply: string;
   parts: ChatPart[];
   actions: ChatAction[];
+  conversationId: string;
 }

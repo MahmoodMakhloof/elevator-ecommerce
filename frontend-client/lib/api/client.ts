@@ -141,16 +141,17 @@ class ApiClient {
     return response.data;
   }
 
-  async sendChatMessage(messages: ChatTurn[]): Promise<ChatResponse> {
-    const res = await this.client.post("/chat/message", { messages });
+  async sendChatMessage(messages: ChatTurn[], conversationId?: string): Promise<ChatResponse> {
+    const res = await this.client.post("/chat/message", { messages, conversationId });
     return res.data;
   }
 
-  async sendChatImage(image: Blob, text: string, history: ChatTurn[]): Promise<ChatResponse> {
+  async sendChatImage(image: Blob, text: string, history: ChatTurn[], conversationId?: string): Promise<ChatResponse> {
     const form = new FormData();
     form.append("image", image, "part.jpg");
     form.append("text", text);
     form.append("history", JSON.stringify(history));
+    if (conversationId) form.append("conversationId", conversationId);
     const res = await this.client.post("/chat/image", form, {
       headers: { "Content-Type": "multipart/form-data" },
     });

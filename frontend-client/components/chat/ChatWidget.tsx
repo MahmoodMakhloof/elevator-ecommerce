@@ -19,6 +19,7 @@ export function ChatWidget() {
   const [messages, setMessages] = useState<DisplayMessage[]>([]);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
+  const [conversationId, setConversationId] = useState<string | undefined>(undefined);
   const addItem = useCartStore((s) => s.addItem);
   const [confirmed, setConfirmed] = useState<Record<string, boolean>>({});
   const fileRef = useRef<HTMLInputElement>(null);
@@ -37,8 +38,9 @@ export function ChatWidget() {
     setInput("");
     setLoading(true);
     try {
-      const res = await apiClient.sendChatMessage(history);
+      const res = await apiClient.sendChatMessage(history, conversationId);
       setMessages((prev) => [...prev, { role: "model", text: res.reply, parts: res.parts, actions: res.actions }]);
+      setConversationId(res.conversationId);
     } catch {
       setMessages((prev) => [...prev, { role: "model", text: "حصل خطأ، حاول تاني." }]);
     } finally {
@@ -58,8 +60,9 @@ export function ChatWidget() {
     setLoading(true);
     try {
       const blob = await downscaleImage(file);
-      const res = await apiClient.sendChatImage(blob, caption, history);
+      const res = await apiClient.sendChatImage(blob, caption, history, conversationId);
       setMessages((prev) => [...prev, { role: "model", text: res.reply, parts: res.parts, actions: res.actions }]);
+      setConversationId(res.conversationId);
     } catch {
       setMessages((prev) => [...prev, { role: "model", text: "حصل خطأ في تحليل الصورة، حاول تاني." }]);
     } finally {
