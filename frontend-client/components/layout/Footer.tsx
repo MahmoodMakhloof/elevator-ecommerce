@@ -25,6 +25,7 @@ export function Footer() {
   ];
 
   const companyLinks = [
+    { label: locale === "ar" ? "دليل الصيانة" : "Maintenance Guides", href: "/guides" },
     { label: t.nav.about, href: "/about" },
     { label: t.nav.howItWorks, href: "/how-it-works" },
     { label: t.nav.support, href: "/support" },
@@ -134,13 +135,12 @@ export function Footer() {
               <li>
                 <a
                   href="tel:+201005551212"
-                  dir="ltr"
-                  className="flex items-center gap-2.5 transition-colors hover:text-primary ltr:justify-start rtl:flex-row-reverse rtl:justify-end"
+                  className="flex items-center gap-2.5 transition-colors hover:text-primary"
                 >
                   <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-card text-primary shadow-xs">
                     <Phone className="h-4 w-4" />
                   </span>
-                  +20 100 555 1212
+                  <span dir="ltr">+20 100 555 1212</span>
                 </a>
               </li>
               <li>

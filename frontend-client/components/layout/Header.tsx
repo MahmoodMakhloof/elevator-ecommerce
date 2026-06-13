@@ -24,6 +24,8 @@ import {
   Boxes,
   Languages,
   Gift,
+  Wallet,
+  BookOpen,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -62,6 +64,7 @@ export function Header() {
   ];
 
   const companyLinks = [
+    { href: "/guides", label: locale === "ar" ? "دليل الصيانة" : "Maintenance Guides", icon: BookOpen },
     { href: "/how-it-works", label: t.nav.howItWorks, icon: FileText },
     { href: "/about", label: t.nav.about, icon: Building2 },
     { href: "/support", label: t.nav.support, icon: LifeBuoy },
@@ -84,6 +87,7 @@ export function Header() {
         ? [
             { href: "/projects", label: t.nav.projects, icon: FileText },
             { href: "/orders", label: t.nav.orders, icon: Package },
+            { href: "/wallet", label: t.nav.wallet, icon: Wallet },
             { href: "/favorites", label: t.nav.favorites, icon: Heart },
           ]
         : [{ href: "/favorites", label: t.nav.favorites, icon: Heart }],
@@ -290,6 +294,9 @@ export function Header() {
                   <DropdownMenuSeparator />
                   <DropdownMenuItem asChild>
                     <Link href="/orders">{t.nav.orders}</Link>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem asChild>
+                    <Link href="/wallet">{t.nav.wallet}</Link>
                   </DropdownMenuItem>
                   <DropdownMenuItem asChild>
                     <Link href="/favorites">{t.nav.favorites}</Link>
