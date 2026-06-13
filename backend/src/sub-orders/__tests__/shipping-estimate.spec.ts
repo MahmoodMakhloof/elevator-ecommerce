@@ -141,3 +141,65 @@ describe("assignSubOrderToTrader — shipping deviation alert", () => {
     ).resolves.toBeUndefined();
   });
 });
+
+describe("reportDeliveryFailure — shipping compensation on customer-fault cancel", () => {
+  function buildService(reason: string) {
+    const subOrder = {
+      id: "so-1",
+      traderId: "trader-1",
+      orderId: "order-1",
+      status: "SHIPPED",
+      reScheduledAt: new Date(), // second failure → cancel branch
+      shippingCost: 120,
+      order: { id: "order-1", userId: "user-1", orderNumber: "ORD-1", user: {} },
+      trader: { user: {} },
+    };
+    const prisma: any = {
+      subOrder: {
+        findUnique: jest.fn().mockResolvedValue(subOrder),
+        update: jest.fn().mockResolvedValue({ ...subOrder, status: "CANCELLED" }),
+      },
+    };
+    const service = Object.create(SubOrdersService.prototype) as any;
+    service.prisma = prisma;
+    service.logger = { log: jest.fn(), warn: jest.fn(), error: jest.fn() };
+    service.activityLogsService = { logSubOrderStatusChanged: jest.fn() };
+    service.notificationsService = { notifySubOrderStatusChanged: jest.fn() };
+    service.updateOrderStatusBasedOnSubOrders = jest.fn();
+    service.commissionService = {
+      creditShippingCompensation: jest.fn().mockResolvedValue({ credited: 120 }),
+    };
+    return { service };
+  }
+
+  it("credits compensation for CLIENT_REFUSED", async () => {
+    const { service } = buildService("CLIENT_REFUSED");
+    await service.reportDeliveryFailure("so-1", "trader-1", "CLIENT_REFUSED");
+    expect(service.commissionService.creditShippingCompensation).toHaveBeenCalledWith({
+      subOrderId: "so-1",
+      traderId: "trader-1",
+      orderId: "order-1",
+      shippingCost: 120,
+      reason: "CLIENT_REFUSED",
+    });
+  });
+
+  it.each(["CLIENT_NOT_AVAILABLE", "PAYMENT_NOT_READY"])("credits for %s", async (reason) => {
+    const { service } = buildService(reason);
+    await service.reportDeliveryFailure("so-1", "trader-1", reason);
+    expect(service.commissionService.creditShippingCompensation).toHaveBeenCalled();
+  });
+
+  it("does NOT credit for OTHER (not customer fault)", async () => {
+    const { service } = buildService("OTHER");
+    await service.reportDeliveryFailure("so-1", "trader-1", "OTHER");
+    expect(service.commissionService.creditShippingCompensation).not.toHaveBeenCalled();
+  });
+
+  it("cancellation still succeeds when compensation throws", async () => {
+    const { service } = buildService("CLIENT_REFUSED");
+    service.commissionService.creditShippingCompensation.mockRejectedValue(new Error("db down"));
+    const result = await service.reportDeliveryFailure("so-1", "trader-1", "CLIENT_REFUSED");
+    expect(result.status).toBe("CANCELLED");
+  });
+});

@@ -27,6 +27,13 @@ import {
 export class SubOrdersService {
   private readonly logger = new Logger(SubOrdersService.name);
 
+  /** Delivery-failure reasons attributable to the customer (case 7 + fake-order plan). */
+  private static readonly CUSTOMER_FAULT_REASONS = new Set([
+    "CLIENT_NOT_AVAILABLE",
+    "CLIENT_REFUSED",
+    "PAYMENT_NOT_READY",
+  ]);
+
   constructor(
     private prisma: PrismaService,
     private notificationsService: NotificationsService,
@@ -2612,6 +2619,27 @@ export class SubOrdersService {
           },
         },
       });
+
+      // Case 7: the truck moved and the sale died because of the customer —
+      // give the supplier his wasted shipping cost back as a commission credit.
+      if (
+        SubOrdersService.CUSTOMER_FAULT_REASONS.has(reason) &&
+        (subOrder.shippingCost || 0) > 0
+      ) {
+        try {
+          await this.commissionService.creditShippingCompensation({
+            subOrderId,
+            traderId,
+            orderId: subOrder.orderId,
+            shippingCost: subOrder.shippingCost,
+            reason,
+          });
+        } catch (error) {
+          this.logger.error(
+            `Failed to credit shipping compensation for SubOrder ${subOrderId}: ${(error as Error).message}`
+          );
+        }
+      }
 
       // Log activity
       try {
