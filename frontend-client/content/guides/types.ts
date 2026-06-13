@@ -55,10 +55,19 @@ export function validateGuides(guides: MaintenanceGuide[]): void {
     if (slugs.has(g.slug)) throw new Error(`duplicate slug: ${g.slug}`)
     slugs.add(g.slug)
     if (!g.slug.trim()) throw new Error(`empty slug on "${g.titleAr}"`)
-    if (g.steps.length !== STEP_KEYS.length)
+    // Fault & symptom guides follow the full 5-step framework; foundational
+    // reference content may use fewer steps (1–5), but always a valid,
+    // in-order, non-repeating subset of STEP_KEYS.
+    const requiresFiveSteps = g.category !== 'foundational'
+    if (requiresFiveSteps && g.steps.length !== STEP_KEYS.length)
       throw new Error(`${g.slug}: expected ${STEP_KEYS.length} steps, got ${g.steps.length}`)
-    g.steps.forEach((s, i) => {
-      if (s.key !== STEP_KEYS[i]) throw new Error(`${g.slug}: step ${i} key ${s.key} != ${STEP_KEYS[i]}`)
+    if (g.steps.length < 1) throw new Error(`${g.slug}: needs at least 1 step`)
+    let lastIdx = -1
+    g.steps.forEach((s) => {
+      const idx = (STEP_KEYS as readonly string[]).indexOf(s.key)
+      if (idx === -1) throw new Error(`${g.slug}: invalid step key ${s.key}`)
+      if (idx <= lastIdx) throw new Error(`${g.slug}: step keys must be in order and unique (at ${s.key})`)
+      lastIdx = idx
       if (!(s.body?.length) && !s.list) throw new Error(`${g.slug}: step ${s.key} is empty`)
     })
     if (g.safetyWarnings.length < 1) throw new Error(`${g.slug}: needs >=1 safety warning`)

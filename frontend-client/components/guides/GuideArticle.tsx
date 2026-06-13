@@ -33,7 +33,9 @@ export function GuideArticle({ guide }: { guide: MaintenanceGuide }) {
       <SafetyCallout warnings={guide.safetyWarnings} />
 
       <section className="mt-8">
-        <h2 className="mb-4 text-xl font-bold">خطوات التشخيص والإصلاح</h2>
+        <h2 className="mb-4 text-xl font-bold">
+          {guide.category === 'foundational' ? 'الشرح بالتفصيل' : 'خطوات التشخيص والإصلاح'}
+        </h2>
         <GuideSteps steps={guide.steps} />
       </section>
 

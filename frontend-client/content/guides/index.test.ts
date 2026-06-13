@@ -10,8 +10,9 @@ describe('guides registry', () => {
     const slugs = ALL_GUIDES.map((g) => g.slug)
     expect(new Set(slugs).size).toBe(slugs.length)
   })
-  it('every guide has the 5 steps in order', () => {
-    for (const g of ALL_GUIDES) expect(g.steps.map((s) => s.key)).toEqual([...STEP_KEYS])
+  it('every fault/symptom guide has the 5 steps in order', () => {
+    for (const g of ALL_GUIDES.filter((x) => x.category !== 'foundational'))
+      expect(g.steps.map((s) => s.key)).toEqual([...STEP_KEYS])
   })
   it('lookup helpers work', () => {
     if (ALL_GUIDES.length) {
