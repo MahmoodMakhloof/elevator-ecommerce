@@ -16,6 +16,7 @@ enum UserRole {
   TRADER
   CUSTOMER
   CABIN_MANUFACTURER // Cabin manufacturer (reuses TraderProfile + commission engine)
+  FINANCE // Confirms wallet top-ups and posts manual ledger entries
 }
 
 enum OrderStatus {
@@ -101,6 +102,34 @@ enum CommissionInvoiceStatus {
   PAID // Trader paid
   OVERDUE // Past due date
   CANCELLED // Cancelled/voided
+}
+
+enum WalletEntryType {
+  CREDIT // money into the wallet (+)
+  DEBIT  // money out of the wallet (-)
+}
+
+enum WalletEntryReason {
+  CASHBACK
+  COMPENSATION
+  REFUND
+  TOPUP
+  PENALTY_FAILED_DELIVERY
+  DEPOSIT_FORFEIT
+  ADJUSTMENT
+}
+
+enum WalletTopupMethod {
+  BANK_TRANSFER
+  INSTAPAY
+}
+
+enum WalletTopupStatus {
+  PENDING
+  RECEIPT_SUBMITTED
+  CONFIRMED
+  REJECTED
+  CANCELLED
 }
 
 // DeliveryNote System Enums
@@ -222,6 +251,8 @@ model User {
   // Design-Your-Cabin relations
   cabinDesigns   CabinDesign[]   @relation("UserCabinDesigns")
   cabinOrders    CabinOrder[]    @relation("UserCabinOrders")
+  // Wallet relation
+  wallet         CustomerWallet?
 
   @@map("users")
 }
@@ -1908,4 +1939,63 @@ model ItemRequest {
   @@index([supplierId])
   @@index([status])
   @@map("item_requests")
+}
+
+// ============================================
+// CUSTOMER WALLET SYSTEM
+// ============================================
+
+model CustomerWallet {
+  id        String   @id @default(uuid())
+  userId    String   @unique
+  user      User     @relation(fields: [userId], references: [id])
+  balance   Float    @default(0)
+  currency  String   @default("EGP")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  transactions WalletTransaction[]
+  topups       WalletTopup[]
+
+  @@map("customer_wallets")
+}
+
+model WalletTransaction {
+  id            String            @id @default(uuid())
+  walletId      String
+  wallet        CustomerWallet    @relation(fields: [walletId], references: [id])
+  type          WalletEntryType
+  reason        WalletEntryReason
+  amount        Float
+  balanceBefore Float
+  balanceAfter  Float
+  reference     String?
+  topupId       String? @unique
+  description   String? @db.Text
+  createdById   String
+  createdAt     DateTime @default(now())
+
+  @@index([walletId, createdAt])
+  @@index([reason])
+  @@map("wallet_transactions")
+}
+
+model WalletTopup {
+  id              String            @id @default(uuid())
+  walletId        String
+  wallet          CustomerWallet    @relation(fields: [walletId], references: [id])
+  amount          Float
+  method          WalletTopupMethod @default(BANK_TRANSFER)
+  referenceCode   String            @unique
+  proofImageUrl   String?
+  status          WalletTopupStatus @default(PENDING)
+  reviewedById    String?
+  reviewedAt      DateTime?
+  rejectionReason String?           @db.Text
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+
+  @@index([status])
+  @@index([walletId])
+  @@map("wallet_topups")
 }
