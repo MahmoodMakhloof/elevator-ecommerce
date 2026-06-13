@@ -8,11 +8,13 @@ describe('ChatService', () => {
     addToCart: jest.fn(),
   } as any;
   const llm = { generate: jest.fn() } as any;
+  let persistence: any;
   let service: ChatService;
 
   beforeEach(() => {
     jest.clearAllMocks();
-    service = new ChatService(llm, tools);
+    persistence = { recordTurn: jest.fn().mockResolvedValue({ conversationId: 'conv1' }) } as any;
+    service = new ChatService(llm, tools, persistence);
   });
 
   it('returns the final text directly when no tools are called', async () => {
@@ -88,5 +90,31 @@ describe('ChatService', () => {
 
     const res = await service.sendMessage({ userId: 'u1', messages: [{ role: 'user', text: 'تفاصيل' }] });
     expect(res.parts).toContainEqual(detail);
+  });
+
+  it('persists the turn (user text + reply + tool calls) and returns the conversationId', async () => {
+    persistence.recordTurn.mockResolvedValue({ conversationId: 'conv9' });
+    tools.searchParts.mockResolvedValue([]);
+    llm.generate
+      .mockResolvedValueOnce({ toolCalls: [{ name: 'search_parts', args: { query: 'x' }, id: 'f1' }] })
+      .mockResolvedValueOnce({ text: 'تمام' });
+    const res = await service.sendMessage({ userId: 'u1', messages: [{ role: 'user', text: 'عايز x' }] });
+    expect(persistence.recordTurn).toHaveBeenCalledWith(
+      expect.objectContaining({
+        userId: 'u1',
+        userText: 'عايز x',
+        assistantText: 'تمام',
+        toolCalls: [{ name: 'search_parts', args: { query: 'x' } }],
+      }),
+    );
+    expect(res.conversationId).toBe('conv9');
+  });
+
+  it('still returns the reply when persistence fails (best-effort), falling back to the given conversationId', async () => {
+    persistence.recordTurn.mockRejectedValue(new Error('db down'));
+    llm.generate.mockResolvedValue({ text: 'أهلاً' });
+    const res = await service.sendMessage({ userId: 'u1', conversationId: 'c1', messages: [{ role: 'user', text: 'هاي' }] });
+    expect(res.reply).toBe('أهلاً');
+    expect(res.conversationId).toBe('c1');
   });
 });

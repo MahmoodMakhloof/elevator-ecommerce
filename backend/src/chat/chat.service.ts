@@ -3,6 +3,7 @@ import { LlmService, LlmMessage } from './llm/llm.service';
 import { ChatToolsService, ChatPart } from './tools/chat-tools.service';
 import { TOOL_DECLARATIONS, executeTool } from './tools/tool-declarations';
 import { ELEVATOR_FAULTS_KB } from './knowledge/elevator-faults-kb';
+import { ChatPersistenceService } from './persistence/chat-persistence.service';
 
 const MAX_ITERATIONS = 5;
 
@@ -24,6 +25,7 @@ export interface ChatRequestMessage {
 }
 
 export interface ChatResult {
+  conversationId: string;
   reply: string;
   parts: ChatPart[];
   actions: { type: 'add_to_cart'; itemId: string; supplierId: string | null; price: number; quantity: number }[];
@@ -34,9 +36,10 @@ export class ChatService {
   constructor(
     private readonly llm: LlmService,
     private readonly tools: ChatToolsService,
+    private readonly persistence: ChatPersistenceService,
   ) {}
 
-  async sendMessage(params: { userId: string; messages: ChatRequestMessage[] }): Promise<ChatResult> {
+  async sendMessage(params: { userId: string; conversationId?: string; messages: ChatRequestMessage[] }): Promise<ChatResult> {
     const history: LlmMessage[] = params.messages.map((m) => ({
       role: m.role,
       text: m.text,
@@ -44,6 +47,7 @@ export class ChatService {
     }));
     const parts: ChatPart[] = [];
     const actions: ChatResult['actions'] = [];
+    const toolCallsLog: { name: string; args: unknown }[] = [];
 
     let turn = await this.llm.generate({ system: SYSTEM_PROMPT, history, tools: TOOL_DECLARATIONS });
 
@@ -53,6 +57,7 @@ export class ChatService {
 
       const toolResults: { name: string; id?: string; response: unknown }[] = [];
       for (const call of turn.toolCalls) {
+        toolCallsLog.push({ name: call.name, args: call.args });
         const response = await executeTool(this.tools, call.name, call.args);
         toolResults.push({ name: call.name, id: call.id, response });
 
@@ -72,11 +77,23 @@ export class ChatService {
       turn = await this.llm.generate({ system: SYSTEM_PROMPT, history, tools: TOOL_DECLARATIONS });
     }
 
-    return {
-      reply: turn.text && turn.text.length > 0 ? turn.text : 'معلش، مقدرتش أكمّل دلوقتي. ممكن تجرب تاني أو تكلّم الدعم؟',
-      parts: dedupeParts(parts),
-      actions,
-    };
+    const reply = turn.text && turn.text.length > 0 ? turn.text : 'معلش، مقدرتش أكمّل دلوقتي. ممكن تجرب تاني أو تكلّم الدعم؟';
+    const lastUser = params.messages[params.messages.length - 1];
+    let conversationId = params.conversationId ?? '';
+    try {
+      const recorded = await this.persistence.recordTurn({
+        userId: params.userId,
+        conversationId: params.conversationId,
+        userText: lastUser?.text ?? '',
+        hadImage: !!lastUser?.image,
+        assistantText: reply,
+        toolCalls: toolCallsLog.length ? toolCallsLog : undefined,
+      });
+      conversationId = recorded.conversationId;
+    } catch {
+      // Persistence is a best-effort audit trail; never fail the chat response on a DB error.
+    }
+    return { conversationId, reply, parts: dedupeParts(parts), actions };
   }
 }
 

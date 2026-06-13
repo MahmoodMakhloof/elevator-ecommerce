@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsArray, IsIn, IsString, ValidateNested, ArrayMinSize, ArrayMaxSize, MaxLength } from 'class-validator';
+import { IsArray, IsIn, IsOptional, IsString, ValidateNested, ArrayMinSize, ArrayMaxSize, MaxLength } from 'class-validator';
 import { Type } from 'class-transformer';
 
 export class ChatTurnDto {
@@ -14,6 +14,11 @@ export class ChatTurnDto {
 }
 
 export class ChatMessageDto {
+  @ApiProperty({ required: false, description: 'معرّف المحادثة لاستكمالها (اختياري)' })
+  @IsOptional()
+  @IsString()
+  conversationId?: string;
+
   @ApiProperty({ type: [ChatTurnDto], description: 'تاريخ المحادثة بما فيه آخر رسالة من العميل' })
   @IsArray()
   @ArrayMinSize(1)

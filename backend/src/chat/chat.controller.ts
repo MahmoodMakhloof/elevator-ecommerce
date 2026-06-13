@@ -1,4 +1,4 @@
-import { Controller, Post, Body, UseGuards, UseInterceptors, UploadedFile, BadRequestException } from '@nestjs/common';
+import { Controller, Post, Get, Body, UseGuards, UseInterceptors, UploadedFile, BadRequestException } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth, ApiConsumes } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { FileInterceptor } from '@nestjs/platform-express';
@@ -8,20 +8,24 @@ import { Roles } from '../common/decorators/roles.decorator';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { ChatService } from './chat.service';
 import { ChatMessageDto } from './dto/chat-message.dto';
+import { ChatAnalyticsService } from './analytics/chat-analytics.service';
 
 @ApiTags('Chat')
 @Controller('chat')
 @UseGuards(JwtAuthGuard, RolesGuard)
 @ApiBearerAuth()
 export class ChatController {
-  constructor(private readonly chatService: ChatService) {}
+  constructor(
+    private readonly chatService: ChatService,
+    private readonly analyticsService: ChatAnalyticsService,
+  ) {}
 
   @Post('message')
   @Roles('CUSTOMER')
   @Throttle({ default: { limit: 10, ttl: 60000 } })
   @ApiOperation({ summary: 'Send a chat message; get a reply with recommended parts and proposed actions' })
   sendMessage(@CurrentUser('id') userId: string, @Body() dto: ChatMessageDto) {
-    return this.chatService.sendMessage({ userId, messages: dto.messages });
+    return this.chatService.sendMessage({ userId, conversationId: dto.conversationId, messages: dto.messages });
   }
 
   @Post('image')
@@ -38,6 +42,7 @@ export class ChatController {
     @UploadedFile() file: Express.Multer.File,
     @Body('text') text?: string,
     @Body('history') history?: string,
+    @Body('conversationId') conversationId?: string,
   ) {
     if (!file) {
       throw new BadRequestException('image file is required');
@@ -65,6 +70,17 @@ export class ChatController {
       },
     ];
 
-    return this.chatService.sendMessage({ userId, messages });
+    return this.chatService.sendMessage({ userId, conversationId, messages });
+  }
+
+  @Get('analytics')
+  @Roles('ADMIN')
+  @ApiOperation({ summary: 'Chat analytics: overview + top search queries (admin only)' })
+  async analytics() {
+    const [overview, topQueries] = await Promise.all([
+      this.analyticsService.getOverview(),
+      this.analyticsService.getTopSearchQueries(10),
+    ]);
+    return { overview, topQueries };
   }
 }
