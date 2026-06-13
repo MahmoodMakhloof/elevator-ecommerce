@@ -10,28 +10,34 @@ export class FinancialService {
   /**
    * Get trader balance (payable and receivable)
    * Payable: 0
-   * Receivable (عليه): Sum of adminMargin from all DELIVERED SubOrders (COD orders)
+   * Receivable (عليه): total platform dues from CommissionRecords of DELIVERED
+   * COD suborders — margin = priceMargin + supplierCommission, net of reversals.
    */
   async getTraderBalance(traderId: string): Promise<{
     payable: number;
     receivable: number;
     netBalance: number;
   }> {
-    // Get sum of adminMargin from DELIVERED SubOrders (payment auto-logged on DELIVERED for COD)
-    const receivableResult = await this.prisma.subOrder.aggregate({
+    const receivableResult = await this.prisma.commissionRecord.aggregate({
       where: {
         traderId,
-        status: "DELIVERED",
-        order: {
-          paymentMethod: "CASH_ON_DELIVERY", // Only COD orders
+        status: { notIn: ["WAIVED", "REVERSED"] },
+        subOrder: {
+          status: "DELIVERED",
+          order: {
+            paymentMethod: "CASH_ON_DELIVERY", // Only COD orders
+          },
         },
       },
       _sum: {
-        adminMargin: true,
+        margin: true,
+        reversedAmount: true,
       },
     });
 
-    const receivable = receivableResult._sum.adminMargin || 0;
+    const receivable =
+      (receivableResult._sum.margin || 0) -
+      (receivableResult._sum.reversedAmount || 0);
 
     // Payable is always 0
     const payable = 0;
@@ -88,13 +94,26 @@ export class FinancialService {
       },
     })) as any[];
 
+    // Per-suborder dues come from the accrued CommissionRecord (priceMargin +
+    // supplierCommission); fall back to the price spread when not accrued yet.
+    const records = await this.prisma.commissionRecord.findMany({
+      where: { traderId, subOrderId: { in: subOrders.map((so) => so.id) } },
+      select: { subOrderId: true, margin: true, reversedAmount: true },
+    });
+    const duesBySubOrder = new Map<string, number>();
+    records.forEach((r) => {
+      if (r.subOrderId) {
+        duesBySubOrder.set(r.subOrderId, r.margin - (r.reversedAmount || 0));
+      }
+    });
+
     return subOrders.map((so) => {
       return {
         subOrderId: so.id,
         orderId: so.orderId,
         orderNumber: so.order.orderNumber,
         subOrderTotal: so.total,
-        adminMargin: so.adminMargin || 0,
+        adminMargin: duesBySubOrder.get(so.id) ?? (so.adminMargin || 0),
         status: so.status,
         deliveredAt: so.deliveredAt,
       };
@@ -779,6 +798,47 @@ export class FinancialService {
       totalOwed,
       byTrader,
       byPeriod,
+    };
+  }
+
+  /**
+   * Deposit escrow overview for the admin financial dashboard.
+   *  - heldTotal/heldCount: customer deposits currently held by the platform
+   *    (CONFIRMED, not yet settled/refunded/forfeited).
+   *  - lifetime totals per DepositTransaction.type, including the platform dues
+   *    collected out of settled deposits.
+   */
+  async getDepositEscrowSummary(): Promise<{
+    heldCount: number;
+    heldTotal: number;
+    receivedTotal: number;
+    settledTotal: number;
+    duesCollectedTotal: number;
+    refundedTotal: number;
+    forfeitedTotal: number;
+  }> {
+    const held = await this.prisma.cabinOrder.aggregate({
+      where: { depositStatus: "CONFIRMED" },
+      _count: { _all: true },
+      _sum: { depositAmount: true },
+    });
+
+    const grouped = await this.prisma.depositTransaction.groupBy({
+      by: ["type"],
+      _sum: { amount: true, duesCollected: true },
+    });
+
+    const byType = new Map(grouped.map((g: any) => [g.type, g._sum]));
+    const sumFor = (type: string) => byType.get(type)?.amount || 0;
+
+    return {
+      heldCount: held._count?._all || 0,
+      heldTotal: held._sum?.depositAmount || 0,
+      receivedTotal: sumFor("RECEIVED"),
+      settledTotal: sumFor("SETTLED"),
+      duesCollectedTotal: byType.get("SETTLED")?.duesCollected || 0,
+      refundedTotal: sumFor("REFUNDED"),
+      forfeitedTotal: sumFor("FORFEITED"),
     };
   }
 }

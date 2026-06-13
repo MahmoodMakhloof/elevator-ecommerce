@@ -173,6 +173,12 @@ export class AdminController {
     return this.financialService.getOrderFinancialDetails(orderId);
   }
 
+  @Get("financial/deposit-escrow")
+  @ApiOperation({ summary: "Cabin deposit escrow summary — held + lifetime movements (Admin only)" })
+  getDepositEscrowSummary() {
+    return this.financialService.getDepositEscrowSummary();
+  }
+
   @Post("settlements/traders/:traderId")
   @ApiOperation({ summary: "DEPRECATED: Initiate settlement for a trader (Admin only)" })
   @ApiResponse({ status: 200, description: "Settlements are now handled via commission system" })
