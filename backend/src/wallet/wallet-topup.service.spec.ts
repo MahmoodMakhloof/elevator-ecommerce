@@ -49,3 +49,35 @@ describe("WalletTopupService.submitReceipt", () => {
     expect(prisma.walletTopup.update).toHaveBeenCalledWith(expect.objectContaining({ where: { id: "tp1" }, data: expect.objectContaining({ status: "RECEIPT_SUBMITTED", proofImageUrl: "https://img/r.png" }) }));
   });
 });
+
+describe("WalletTopupService.confirmTopup", () => {
+  it("credits the wallet and marks CONFIRMED", async () => {
+    const { prisma, service } = setup();
+    prisma.walletTopup.findUnique.mockResolvedValue({ id: "tp1", walletId: "w1", amount: 5000, status: "RECEIPT_SUBMITTED" });
+    prisma.$queryRaw.mockResolvedValue([{ balance: 0 }]);
+    prisma.walletTransaction.create.mockImplementation(({ data }: any) => ({ id: "t1", ...data }));
+    prisma.customerWallet.update.mockResolvedValue({});
+    prisma.walletTopup.update.mockImplementation(({ data }: any) => ({ id: "tp1", ...data }));
+    const res = await service.confirmTopup("tp1", "fin1");
+    expect(res.status).toBe("CONFIRMED");
+    expect(prisma.walletTransaction.create).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ reason: "TOPUP", type: "CREDIT", amount: 5000, topupId: "tp1", createdById: "fin1" }) }));
+  });
+  it("is idempotent: confirming an already-CONFIRMED top-up throws and posts no credit", async () => {
+    const { prisma, service } = setup();
+    prisma.walletTopup.findUnique.mockResolvedValue({ id: "tp1", walletId: "w1", amount: 5000, status: "CONFIRMED" });
+    await expect(service.confirmTopup("tp1", "fin1")).rejects.toBeInstanceOf(BadRequestException);
+    expect(prisma.walletTransaction.create).not.toHaveBeenCalled();
+  });
+});
+
+describe("WalletTopupService.rejectTopup", () => {
+  it("marks REJECTED with a reason, no credit", async () => {
+    const { prisma, service } = setup();
+    prisma.walletTopup.findUnique.mockResolvedValue({ id: "tp1", walletId: "w1", amount: 5000, status: "RECEIPT_SUBMITTED" });
+    prisma.walletTopup.update.mockImplementation(({ data }: any) => ({ id: "tp1", ...data }));
+    const res = await service.rejectTopup("tp1", "fin1", "no funds received");
+    expect(res.status).toBe("REJECTED");
+    expect(res.rejectionReason).toBe("no funds received");
+    expect(prisma.walletTransaction.create).not.toHaveBeenCalled();
+  });
+});
