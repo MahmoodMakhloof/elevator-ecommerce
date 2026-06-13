@@ -48,6 +48,60 @@ describe("WalletTopupService.submitReceipt", () => {
     expect(res.status).toBe("RECEIPT_SUBMITTED");
     expect(prisma.walletTopup.update).toHaveBeenCalledWith(expect.objectContaining({ where: { id: "tp1" }, data: expect.objectContaining({ status: "RECEIPT_SUBMITTED", proofImageUrl: "https://img/r.png" }) }));
   });
+  it("rejects a receipt on a CONFIRMED top-up", async () => {
+    const { prisma, service } = setup();
+    prisma.walletTopup.findUnique.mockResolvedValue({ id: "tp1", status: "CONFIRMED", wallet: { userId: "u1" } });
+    await expect(service.submitReceipt("u1", "tp1", { proofImageUrl: "u" })).rejects.toBeInstanceOf(BadRequestException);
+    expect(prisma.walletTopup.update).not.toHaveBeenCalled();
+  });
+});
+
+describe("WalletTopupService.cancelTopup", () => {
+  it("throws when cancelling a CONFIRMED top-up", async () => {
+    const { prisma, service } = setup();
+    prisma.walletTopup.findUnique.mockResolvedValue({ id: "tp1", status: "CONFIRMED", wallet: { userId: "u1" } });
+    await expect(service.cancelTopup("u1", "tp1")).rejects.toBeInstanceOf(BadRequestException);
+    expect(prisma.walletTopup.update).not.toHaveBeenCalled();
+  });
+  it("no-ops on an already-CANCELLED top-up (no DB write)", async () => {
+    const { prisma, service } = setup();
+    prisma.walletTopup.findUnique.mockResolvedValue({ id: "tp1", status: "CANCELLED", wallet: { userId: "u1" } });
+    const res = await service.cancelTopup("u1", "tp1");
+    expect(res.status).toBe("CANCELLED");
+    expect(prisma.walletTopup.update).not.toHaveBeenCalled();
+  });
+  it("cancels a PENDING top-up", async () => {
+    const { prisma, service } = setup();
+    prisma.walletTopup.findUnique.mockResolvedValue({ id: "tp1", status: "PENDING", wallet: { userId: "u1" } });
+    prisma.walletTopup.update.mockImplementation(({ data }: any) => ({ id: "tp1", ...data }));
+    const res = await service.cancelTopup("u1", "tp1");
+    expect(res.status).toBe("CANCELLED");
+  });
+});
+
+describe("WalletTopupService.listMyTopups", () => {
+  it("queries by the caller's walletId, newest first", async () => {
+    const { prisma, service } = setup();
+    prisma.walletTopup.findMany.mockResolvedValue([{ id: "tp1" }]);
+    const res = await service.listMyTopups("u1");
+    expect(prisma.walletTopup.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { walletId: "w1" }, orderBy: { createdAt: "desc" } }));
+    expect(res).toHaveLength(1);
+  });
+});
+
+describe("WalletTopupService.listQueue", () => {
+  it("defaults to RECEIPT_SUBMITTED, oldest first, with the customer included", async () => {
+    const { prisma, service } = setup();
+    prisma.walletTopup.findMany.mockResolvedValue([]);
+    await service.listQueue();
+    expect(prisma.walletTopup.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { status: "RECEIPT_SUBMITTED" },
+        orderBy: { createdAt: "asc" },
+        include: { wallet: { include: { user: { select: { id: true, name: true, email: true } } } } },
+      }),
+    );
+  });
 });
 
 describe("WalletTopupService.confirmTopup", () => {

@@ -6,8 +6,8 @@ import { round2 } from "../common/money.util";
 const CREDIT_REASONS: WalletEntryReason[] = ["CASHBACK", "COMPENSATION", "REFUND", "TOPUP", "ADJUSTMENT"];
 const DEBIT_REASONS: WalletEntryReason[] = ["PENALTY_FAILED_DELIVERY", "DEPOSIT_FORFEIT", "ADJUSTMENT"];
 
-export interface ApplyEntryParams {
-  userId: string;
+/** A ledger entry without the owner — used when the wallet row is already known (inside a transaction). */
+export interface LedgerEntryParams {
   type: WalletEntryType;
   reason: WalletEntryReason;
   amount: number;
@@ -15,6 +15,11 @@ export interface ApplyEntryParams {
   description?: string;
   createdById: string;
   topupId?: string;
+}
+
+/** A ledger entry addressed by owner — used by the public, self-contained applyEntry. */
+export interface ApplyEntryParams extends LedgerEntryParams {
+  userId: string;
 }
 
 @Injectable()
@@ -47,7 +52,7 @@ export class WalletService {
   async applyEntryTx(
     tx: Prisma.TransactionClient,
     walletId: string,
-    params: ApplyEntryParams,
+    params: LedgerEntryParams,
   ): Promise<{ transactionId: string; balanceAfter: number }> {
     const rows = (await (tx as any).$queryRaw(
       Prisma.sql`SELECT balance FROM customer_wallets WHERE id = ${walletId} FOR UPDATE`,

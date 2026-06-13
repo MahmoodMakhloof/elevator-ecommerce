@@ -73,7 +73,6 @@ export class WalletTopupService {
         throw new BadRequestException(`Top-up already ${topup.status}`);
       }
       await this.wallet.applyEntryTx(tx, topup.walletId, {
-        userId: "",
         type: "CREDIT",
         reason: "TOPUP",
         amount: topup.amount,
