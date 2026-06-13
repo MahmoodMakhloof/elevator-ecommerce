@@ -149,4 +149,17 @@ describe('ChatToolsService', () => {
       expect(res.action?.quantity).toBe(1);
     });
   });
+
+  describe('getMaintenanceGuide', () => {
+    it('returns full guide entry by slug', () => {
+      const res = service.getMaintenanceGuide({ slug: 'الأوفرلود' });
+      expect(res).toBeTruthy();
+      expect(res?.titleAr).toContain('الأوفرلود');
+      expect(res?.symptoms.length).toBeGreaterThan(0);
+      expect(res?.safety.length).toBeGreaterThan(0);
+    });
+    it('returns null for unknown slug', () => {
+      expect(service.getMaintenanceGuide({ slug: 'لا-يوجد' })).toBeNull();
+    });
+  });
 });
