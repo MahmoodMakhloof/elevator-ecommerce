@@ -79,12 +79,12 @@ export class WalletService {
     }
   }
 
-  manualCredit(userId: string, body: { amount: number; reason: WalletEntryReason; note: string; reference?: string }, financeUserId: string) {
+  async manualCredit(userId: string, body: { amount: number; reason: WalletEntryReason; note: string; reference?: string }, financeUserId: string) {
     this.assertNote(body.note);
     return this.applyEntry({ userId, type: "CREDIT", reason: body.reason, amount: body.amount, description: body.note.trim(), reference: body.reference, createdById: financeUserId });
   }
 
-  manualDebit(userId: string, body: { amount: number; reason: WalletEntryReason; note: string; reference?: string }, financeUserId: string) {
+  async manualDebit(userId: string, body: { amount: number; reason: WalletEntryReason; note: string; reference?: string }, financeUserId: string) {
     this.assertNote(body.note);
     return this.applyEntry({ userId, type: "DEBIT", reason: body.reason, amount: body.amount, description: body.note.trim(), reference: body.reference, createdById: financeUserId });
   }
