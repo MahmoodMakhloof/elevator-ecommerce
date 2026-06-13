@@ -35,6 +35,11 @@ export function truncate(text = "", length = 120) {
   return `${text.slice(0, length)}…`;
 }
 
+/** Convert Western digits to Arabic-Indic numerals: toArabicDigits(26) -> "٢٦" */
+export function toArabicDigits(value: number | string) {
+  return String(value).replace(/[0-9]/g, (d) => "٠١٢٣٤٥٦٧٨٩"[Number(d)]);
+}
+
 export function formatDate(input?: string | Date, locale: "ar" | "en" = "en") {
   if (!input) return "";
   return new Intl.DateTimeFormat(locale === "ar" ? "ar-EG" : "en-GB", {

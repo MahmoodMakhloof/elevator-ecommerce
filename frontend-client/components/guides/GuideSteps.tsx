@@ -1,14 +1,19 @@
 import type { GuideStep } from '@/content/guides/types'
 import { STEP_TITLES_AR } from '@/content/guides/types'
+import { toArabicDigits } from '@/lib/utils'
 
 export function GuideSteps({ steps }: { steps: GuideStep[] }) {
   return (
     <ol dir="rtl" className="space-y-6">
       {steps.map((step, i) => (
-        <li key={step.key} className="rounded-xl border border-border bg-card p-5">
+        <li
+          key={step.key}
+          id={`step-${step.key}`}
+          className="scroll-mt-24 rounded-xl border border-border bg-card p-5 shadow-sm"
+        >
           <h3 className="mb-3 flex items-center gap-3 text-lg font-bold">
-            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary/10 text-sm font-bold text-primary">
-              {i + 1}
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-electric/10 text-base font-bold text-electric">
+              {toArabicDigits(i + 1)}
             </span>
             {step.titleAr ?? STEP_TITLES_AR[step.key]}
           </h3>
