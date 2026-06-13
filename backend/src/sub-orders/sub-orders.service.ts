@@ -132,6 +132,31 @@ export class SubOrdersService {
         }
       }
 
+      // Checkout-time shipping estimate (no source section yet — uses the
+      // average-distance fallback). Stored so the assignment flow can detect
+      // big deviations between what the client saw and the final cost.
+      let estimatedShippingCost = 0;
+      if (order.destinationSectionId) {
+        try {
+          const estimateItems = order.orderItems
+            .filter(
+              (oi: any) => grouping.orderItemIds.includes(oi.id) && oi.itemId
+            )
+            .map((oi: any) => ({ itemId: oi.itemId, quantity: oi.quantity }));
+          if (estimateItems.length > 0) {
+            const estimate = await this.shippingCostService.calculateShippingCost({
+              items: estimateItems,
+              destinationSectionId: order.destinationSectionId,
+            });
+            estimatedShippingCost = estimate.cost;
+          }
+        } catch (error) {
+          this.logger.warn(
+            `Could not estimate shipping for order ${orderId}: ${(error as Error).message}`
+          );
+        }
+      }
+
       // Create suborder
       const subOrderData: any = {
         orderId,
@@ -140,6 +165,7 @@ export class SubOrdersService {
         total: Math.round(total),
         internalPrice: Math.round(internalPrice),
         adminMargin: Math.round(adminMargin),
+        estimatedShippingCost: Math.round(estimatedShippingCost * 100) / 100,
         subOrderItems: {
           create: grouping.orderItemIds.map((orderItemId) => ({
             orderItemId,
