@@ -19,6 +19,9 @@ export const POLICY_KEYS = {
   LISTING_STALE_DAYS: "listing_stale_days",
   /** Traders below this reliability score (0-100) are excluded from automatic assignment. */
   RELIABILITY_MIN_SCORE: "reliability_min_score",
+  /** Relative deviation (fraction, e.g. 0.25 = 25%) between final and estimated
+   *  shipping cost above which the customer gets a free-cancellation alert. 0 = off. */
+  SHIPPING_ESTIMATE_DEVIATION_ALERT: "shipping_estimate_deviation_alert_pct",
 } as const;
 
 export const POLICY_DEFAULTS: Record<string, number> = {
@@ -29,6 +32,7 @@ export const POLICY_DEFAULTS: Record<string, number> = {
   [POLICY_KEYS.RETURN_WINDOW_DAYS]: 14,
   [POLICY_KEYS.LISTING_STALE_DAYS]: 30,
   [POLICY_KEYS.RELIABILITY_MIN_SCORE]: 30,
+  [POLICY_KEYS.SHIPPING_ESTIMATE_DEVIATION_ALERT]: 0.25,
 };
 
 /** Read a numeric SystemSetting with a fallback default. */

@@ -1027,6 +1027,9 @@ model SubOrder {
   internalPrice         Float? // Internal supplier price
   adminMargin           Float? // Admin margin
   shippingCost          Float          @default(0) // Calculated shipping cost for this suborder
+  // Checkout-time estimate (no-source average-distance fallback). Compared with the
+  // final shippingCost at assignment; big deviations trigger a customer notification.
+  estimatedShippingCost Float          @default(0)
   sourceSectionId       String? // Trader's section (where shipment originates)
   destinationSectionId  String? // Customer's section (where shipment goes)
   assignedAt            DateTime? // When assigned to trader
