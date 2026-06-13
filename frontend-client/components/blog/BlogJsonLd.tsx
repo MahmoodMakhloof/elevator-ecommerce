@@ -1,0 +1,33 @@
+import type { Locale } from "@/lib/i18n";
+import type { BlogPost } from "@/lib/blog/types";
+import { postTitle, postExcerpt, fullImageUrl } from "@/lib/blog/localize";
+
+const SITE = "https://montralift.com";
+
+export function BlogJsonLd({ post, locale }: { post: BlogPost; locale: Locale }) {
+  const url = `${SITE}/blog/${encodeURIComponent(post.slug)}`;
+  const title = postTitle(post, locale);
+  const description = postExcerpt(post, locale) || title;
+  const image = fullImageUrl(post.coverImage);
+
+  const json = {
+    "@context": "https://schema.org",
+    "@type": "Article",
+    headline: title,
+    description,
+    inLanguage: locale,
+    ...(image ? { image: [image] } : {}),
+    ...(post.publishedAt ? { datePublished: post.publishedAt } : {}),
+    dateModified: post.updatedAt,
+    author: { "@type": post.author ? "Person" : "Organization", name: post.author || "Montra" },
+    publisher: { "@type": "Organization", name: "Montra", url: SITE },
+    mainEntityOfPage: url,
+  };
+
+  return (
+    <script
+      type="application/ld+json"
+      dangerouslySetInnerHTML={{ __html: JSON.stringify(json) }}
+    />
+  );
+}

@@ -25,6 +25,7 @@ export function Footer() {
   ];
 
   const companyLinks = [
+    { label: t.nav.blog, href: "/blog" },
     { label: locale === "ar" ? "دليل الصيانة" : "Maintenance Guides", href: "/guides" },
     { label: t.nav.about, href: "/about" },
     { label: t.nav.howItWorks, href: "/how-it-works" },
