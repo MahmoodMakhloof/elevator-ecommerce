@@ -11,6 +11,7 @@ import { SettingsModule } from "../settings/settings.module";
 import { ShippingModule } from "../shipping/shipping.module";
 import { SectionsModule } from "../sections/sections.module";
 import { PaymentsModule } from "../payments/payments.module";
+import { WalletModule } from "../wallet/wallet.module";
 
 @Module({
   imports: [
@@ -23,6 +24,7 @@ import { PaymentsModule } from "../payments/payments.module";
     ShippingModule,
     SectionsModule,
     PaymentsModule,
+    WalletModule,
   ],
   controllers: [SubOrdersController],
   providers: [SubOrdersService, OrderDetailsService],

@@ -19,8 +19,10 @@ import { InvoiceService } from "../payments/invoice.service";
 import {
   POLICY_KEYS,
   getNumericSettings,
+  getNumericSetting,
   effectiveCreditLimit,
 } from "../common/platform-settings.util";
+import { WalletService } from "../wallet/wallet.service";
 
 @Injectable()
 export class SubOrdersService {
@@ -34,7 +36,8 @@ export class SubOrdersService {
     private commissionService: CommissionService,
     private shippingCostService: ShippingCostService,
     private sectionsService: SectionsService,
-    private invoiceService: InvoiceService
+    private invoiceService: InvoiceService,
+    private readonly walletService: WalletService
   ) {}
 
 
@@ -2455,6 +2458,26 @@ export class SubOrdersService {
    * Report delivery failure (TRADER only)
    * Updates SubOrder status to DELIVERY_FAILED with mandatory reason
    */
+  /** Debit a customer's wallet by the configured penalty for a customer-fault delivery failure. */
+  async applyFailedDeliveryPenalty(userId: string, subOrderId: string): Promise<void> {
+    try {
+      const penalty = await getNumericSetting(this.prisma, POLICY_KEYS.WALLET_PENALTY_FAILED_DELIVERY, 0);
+      if (penalty > 0) {
+        await this.walletService.applyEntry({
+          userId,
+          type: "DEBIT",
+          reason: "PENALTY_FAILED_DELIVERY",
+          amount: penalty,
+          reference: subOrderId,
+          description: "Customer-fault delivery failure penalty",
+          createdById: "SYSTEM",
+        });
+      }
+    } catch (err) {
+      // Penalty must never block the delivery-failure flow; swallow and continue.
+    }
+  }
+
   async reportDeliveryFailure(
     subOrderId: string,
     traderId: string,
@@ -2507,6 +2530,7 @@ export class SubOrdersService {
     if (subOrder.reScheduledAt) {
       if (customerFault) {
         await this.applyCustomerTrustEvent(subOrder.order.userId);
+        await this.applyFailedDeliveryPenalty(subOrder.order.userId, subOrderId);
       }
 
       const cancelledSubOrder = await this.prisma.subOrder.update({
@@ -2578,6 +2602,7 @@ export class SubOrdersService {
     // reliability penalty (the pre-existing behavior).
     if (customerFault) {
       await this.applyCustomerTrustEvent(subOrder.order.userId);
+      await this.applyFailedDeliveryPenalty(subOrder.order.userId, subOrderId);
     } else {
       await this.applyReliabilityEvent(traderId, "DELIVERY_FAILURE");
     }
