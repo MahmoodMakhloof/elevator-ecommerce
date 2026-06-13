@@ -35,9 +35,7 @@ const statusColors: Record<string, string> = {
 
 const methodLabels: Record<string, string> = {
   BANK_TRANSFER: "تحويل بنكي",
-  MOBILE_WALLET: "محفظة إلكترونية",
-  CASH: "نقدي",
-  OTHER: "أخرى",
+  INSTAPAY: "إنستاباي",
 };
 
 export default function WalletTopupsPage() {

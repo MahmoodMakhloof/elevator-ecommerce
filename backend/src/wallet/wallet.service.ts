@@ -54,6 +54,10 @@ export class WalletService {
     walletId: string,
     params: LedgerEntryParams,
   ): Promise<{ transactionId: string; balanceAfter: number }> {
+    // Defensive: this is public and callable directly (e.g. from confirmTopup),
+    // so it must enforce the same invariants as applyEntry — never trust the caller.
+    if (!(params.amount > 0)) throw new BadRequestException("amount must be greater than 0");
+    this.assertReasonMatchesType(params.reason, params.type);
     const rows = (await (tx as any).$queryRaw(
       Prisma.sql`SELECT balance FROM customer_wallets WHERE id = ${walletId} FOR UPDATE`,
     )) as { balance: number }[];

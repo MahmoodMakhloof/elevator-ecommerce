@@ -183,7 +183,8 @@ export default function WalletPage() {
             ) : (
               <div className="divide-y divide-border rounded-lg border border-border bg-card">
                 {transactions.map((tx, idx) => {
-                  const isCredit = tx.amount >= 0;
+                  // amount is always a positive magnitude; direction comes from type.
+                  const isCredit = tx.type === "CREDIT";
                   return (
                     <motion.div
                       key={tx.id}

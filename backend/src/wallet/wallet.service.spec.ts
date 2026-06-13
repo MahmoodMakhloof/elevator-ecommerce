@@ -37,6 +37,16 @@ describe("WalletService.applyEntry", () => {
     const res = await service.applyEntry({ userId: "u1", type: "DEBIT", reason: "PENALTY_FAILED_DELIVERY", amount: 50, createdById: "SYSTEM" });
     expect(res.balanceAfter).toBe(-30);
   });
+
+  it("applyEntryTx defends itself against bad input (callable directly)", async () => {
+    await expect(
+      service.applyEntryTx(prisma as any, "w1", { type: "CREDIT", reason: "TOPUP", amount: 0, createdById: "f1" }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    await expect(
+      service.applyEntryTx(prisma as any, "w1", { type: "CREDIT", reason: "PENALTY_FAILED_DELIVERY", amount: 10, createdById: "f1" }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    expect(prisma.walletTransaction.create).not.toHaveBeenCalled();
+  });
 });
 
 describe("WalletService.getBalance", () => {

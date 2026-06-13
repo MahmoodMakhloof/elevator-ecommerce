@@ -67,6 +67,12 @@ export class WalletTopupService {
 
   async confirmTopup(topupId: string, financeUserId: string) {
     return this.prisma.$transaction(async (tx: Prisma.TransactionClient) => {
+      // Lock the top-up row so two concurrent confirms serialize: the second
+      // waits, then sees CONFIRMED and fails cleanly instead of racing into a
+      // duplicate-credit DB error.
+      await (tx as any).$queryRaw(
+        Prisma.sql`SELECT id FROM wallet_topups WHERE id = ${topupId} FOR UPDATE`,
+      );
       const topup = await (tx as any).walletTopup.findUnique({ where: { id: topupId } });
       if (!topup) throw new NotFoundException("Top-up not found");
       if (topup.status !== "PENDING" && topup.status !== "RECEIPT_SUBMITTED") {

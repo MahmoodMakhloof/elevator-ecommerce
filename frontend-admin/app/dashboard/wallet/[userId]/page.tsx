@@ -348,7 +348,8 @@ export default function CustomerWalletPage() {
           ) : (
             <div className="space-y-3">
               {transactions.map((tx: any) => {
-                const isCredit = tx.amount >= 0;
+                // amount is always a positive magnitude; direction comes from type.
+                const isCredit = tx.type === "CREDIT";
                 return (
                   <div
                     key={tx.id}
