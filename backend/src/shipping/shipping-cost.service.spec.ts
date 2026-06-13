@@ -186,3 +186,78 @@ describe('ShippingCostService.calculateShippingCost', () => {
     ).rejects.toBeInstanceOf(NotFoundException);
   });
 });
+
+/**
+ * calculateShippingCostRange — the checkout shows the customer a "from X to Y"
+ * band because the real cost depends on which supplier (origin) is assigned.
+ * The band spans the cost at the CLOSEST active section (min) and the FARTHEST
+ * (max); the constant base/volume/weight terms shift both ends equally.
+ */
+describe('ShippingCostService.calculateShippingCostRange', () => {
+  let prisma: ReturnType<typeof createMockPrisma>;
+  let sections: { getDistance: jest.Mock };
+  let service: ShippingCostService;
+
+  const DST = 'section-dst';
+  // Cairo destination; near section ~0 km, far section ~hundreds of km.
+  const destCoords = { latitude: 30.0444, longitude: 31.2357 };
+
+  beforeEach(() => {
+    prisma = createMockPrisma(['item', 'section', 'systemSetting']);
+    prisma.systemSetting.findMany.mockResolvedValue([]); // defaults
+    sections = { getDistance: jest.fn() };
+    service = new ShippingCostService(prisma as any, sections as any);
+  });
+
+  const bareItem = { id: 'bare', length: null, width: null, height: null, weight: null };
+
+  it('spans min (closest) to max (farthest) active section', async () => {
+    prisma.item.findMany.mockResolvedValue([bareItem]);
+    prisma.section.findUnique.mockResolvedValue(destCoords);
+    // One section basically on top of the destination (~0 km) and one ~570 km away (Aswan).
+    prisma.section.findMany.mockResolvedValue([
+      { latitude: 30.0444, longitude: 31.2357 }, // ~0 km -> distance cost ~0
+      { latitude: 24.0889, longitude: 32.8998 }, // ~far -> distance cost > 0
+    ]);
+
+    const res = await service.calculateShippingCostRange({
+      items: [{ itemId: 'bare', quantity: 1 }],
+      destinationSectionId: DST,
+    });
+
+    expect(res.min).toBe(20); // base only at ~0 km
+    expect(res.max).toBeGreaterThan(res.min);
+    expect(res.average).toBeGreaterThanOrEqual(res.min);
+    expect(res.average).toBeLessThanOrEqual(res.max);
+  });
+
+  it('collapses to a single value when no other active sections exist', async () => {
+    prisma.item.findMany.mockResolvedValue([bareItem]);
+    prisma.section.findUnique.mockResolvedValue(destCoords);
+    prisma.section.findMany.mockResolvedValue([]); // only the destination is active
+
+    const res = await service.calculateShippingCostRange({
+      items: [{ itemId: 'bare', quantity: 1 }],
+      destinationSectionId: DST,
+    });
+
+    expect(res.min).toBe(20);
+    expect(res.max).toBe(20); // distance 0 -> base only, both ends equal
+  });
+
+  it('caps the max end at shipping_max_cost', async () => {
+    prisma.item.findMany.mockResolvedValue([bareItem]);
+    prisma.section.findUnique.mockResolvedValue(destCoords);
+    prisma.section.findMany.mockResolvedValue([
+      { latitude: 30.0444, longitude: 31.2357 }, // near
+      { latitude: -33.8688, longitude: 151.2093 }, // Sydney: > 10,000 km -> distance cost huge
+    ]);
+
+    const res = await service.calculateShippingCostRange({
+      items: [{ itemId: 'bare', quantity: 1 }],
+      destinationSectionId: DST,
+    });
+
+    expect(res.max).toBe(500); // capped at default maxCost
+  });
+});

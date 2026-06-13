@@ -63,9 +63,12 @@ export default function CheckoutPage() {
   const [sections, setSections] = useState<
     Array<{ id: string; name: string; nameAr?: string }>
   >([]);
-  // Case-7 transparency: estimated shipping for the selected destination,
-  // fetched from the public estimate endpoint (informational, not added to total).
-  const [shippingEstimate, setShippingEstimate] = useState<number | null>(null);
+  // Case-7 transparency: estimated shipping BAND (min–max) for the selected
+  // destination — the real cost depends on which supplier is assigned, so we
+  // show "from X to Y" (informational, not added to the order total).
+  const [shippingEstimate, setShippingEstimate] = useState<
+    { min: number; max: number } | null
+  >(null);
   // Loyalty profile (fetched once; null for guests / disabled program)
   const { profile: loyalty } = useLoyalty();
   const tierName = useLoyaltyTierName();
@@ -135,8 +138,15 @@ export default function CheckoutPage() {
         destinationSectionId: formData.destinationSectionId,
       })
       .then((res) => {
-        if (!cancelled)
-          setShippingEstimate(typeof res?.cost === "number" ? res.cost : null);
+        if (cancelled) return;
+        // Prefer the min–max band; fall back to the single `cost` if absent.
+        const min = typeof res?.min === "number" ? res.min : res?.cost;
+        const max = typeof res?.max === "number" ? res.max : res?.cost;
+        setShippingEstimate(
+          typeof min === "number" && typeof max === "number"
+            ? { min, max }
+            : null
+        );
       })
       .catch(() => {
         if (!cancelled) setShippingEstimate(null);
@@ -640,9 +650,11 @@ export default function CheckoutPage() {
                           : "text-muted-foreground"
                       }
                     >
-                      {shippingEstimate !== null
-                        ? `≈ ${formatCurrency(shippingEstimate)}`
-                        : t.cart.shippingSetLater}
+                      {shippingEstimate === null
+                        ? t.cart.shippingSetLater
+                        : shippingEstimate.min === shippingEstimate.max
+                          ? `≈ ${formatCurrency(shippingEstimate.min)}`
+                          : `${formatCurrency(shippingEstimate.min)} – ${formatCurrency(shippingEstimate.max)}`}
                     </dd>
                   </div>
                   {shippingEstimate !== null && (

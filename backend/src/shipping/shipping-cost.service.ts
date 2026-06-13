@@ -92,6 +92,142 @@ export class ShippingCostService {
   }
 
   /**
+   * Resolve the requested items to their total volume (cm³) and weight (kg),
+   * scaled by quantity. Throws if any item id cannot be resolved.
+   */
+  private async resolveItemTotals(
+    items: Array<{ itemId: string; quantity: number }>
+  ): Promise<{ totalVolume: number; totalWeight: number }> {
+    const itemIds = items.map((item) => item.itemId);
+    const dbItems = await this.prisma.item.findMany({
+      where: { id: { in: itemIds } },
+      select: { id: true, length: true, width: true, height: true, weight: true },
+    });
+
+    if (dbItems.length !== itemIds.length) {
+      throw new NotFoundException('One or more items not found');
+    }
+
+    const itemDataMap = new Map(
+      dbItems.map((item) => [
+        item.id,
+        { length: item.length, width: item.width, height: item.height, weight: item.weight },
+      ])
+    );
+
+    return {
+      totalVolume: this.calculateTotalVolume(items, itemDataMap) || 0,
+      totalWeight: this.calculateTotalWeight(items, itemDataMap) || 0,
+    };
+  }
+
+  /**
+   * Single source of truth for the cost formula:
+   * base + distance + volume + weight, floored at base and capped at maxCost.
+   */
+  private composeCost(
+    distanceKm: number,
+    totalVolume: number,
+    totalWeight: number,
+    config: { baseCost: number; perKmRate: number; perVolumeRate: number; perWeightRate: number; maxCost: number }
+  ): number {
+    const baseCost = config.baseCost || 0;
+    const distanceCost = (distanceKm || 0) * (config.perKmRate || 0);
+    const volumeCost = ((totalVolume || 0) / 1000) * (config.perVolumeRate || 0);
+    const weightCost = (totalWeight || 0) * (config.perWeightRate || 0);
+
+    let totalCost = baseCost + distanceCost + volumeCost + weightCost;
+    if (totalCost < baseCost) totalCost = baseCost;
+    totalCost = Math.min(totalCost, config.maxCost || 500);
+
+    const finalCost = isNaN(totalCost) || totalCost < 0 ? baseCost : totalCost;
+    return Math.round(finalCost * 100) / 100;
+  }
+
+  /**
+   * Haversine great-circle distance (km) between two lat/lon points.
+   */
+  private haversineKm(lat1: number, lon1: number, lat2: number, lon2: number): number {
+    const R = 6371; // Earth's radius in km
+    const dLat = this.degreesToRadians(lat2 - lat1);
+    const dLon = this.degreesToRadians(lon2 - lon1);
+    const a =
+      Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+      Math.cos(this.degreesToRadians(lat1)) *
+        Math.cos(this.degreesToRadians(lat2)) *
+        Math.sin(dLon / 2) *
+        Math.sin(dLon / 2);
+    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    return R * c;
+  }
+
+  /**
+   * Distances (km) from every OTHER active section (potential supplier origin)
+   * to the destination. Empty when the destination has no coordinates or is the
+   * only active section.
+   */
+  private async activeSectionDistances(destinationSectionId: string): Promise<number[]> {
+    const destination = await this.prisma.section.findUnique({
+      where: { id: destinationSectionId },
+      select: { latitude: true, longitude: true },
+    });
+    if (!destination?.latitude || !destination?.longitude) return [];
+
+    const sections = await this.prisma.section.findMany({
+      where: {
+        isActive: true,
+        id: { not: destinationSectionId },
+        latitude: { not: null },
+        longitude: { not: null },
+      },
+      select: { latitude: true, longitude: true },
+    });
+
+    return sections
+      .filter((s) => s.latitude != null && s.longitude != null)
+      .map((s) => this.haversineKm(s.latitude!, s.longitude!, destination.latitude!, destination.longitude!));
+  }
+
+  /**
+   * Checkout-time estimate as a BAND: the real shipping cost depends on which
+   * supplier (origin) is assigned, so we show the customer "from X to Y" — the
+   * cost at the nearest active section (min) and the farthest (max). Falls back
+   * to a single value (min === max) when there are no other active sections.
+   */
+  async calculateShippingCostRange(dto: CalculateShippingCostDto): Promise<{
+    min: number;
+    max: number;
+    average: number;
+  }> {
+    const { totalVolume, totalWeight } = await this.resolveItemTotals(dto.items);
+    const config = await this.getShippingConfig();
+
+    let distances: number[] = [];
+    if (dto.destinationSectionId) {
+      try {
+        distances = await this.activeSectionDistances(dto.destinationSectionId);
+      } catch (error) {
+        distances = [];
+      }
+    }
+
+    if (distances.length === 0) {
+      const flat = this.composeCost(0, totalVolume, totalWeight, config);
+      return { min: flat, max: flat, average: flat };
+    }
+
+    const minDistance = Math.min(...distances);
+    const maxDistance = Math.max(...distances);
+    const avgDistance = distances.reduce((sum, d) => sum + d, 0) / distances.length;
+
+    return {
+      min: this.composeCost(minDistance, totalVolume, totalWeight, config),
+      max: this.composeCost(maxDistance, totalVolume, totalWeight, config),
+      average: this.composeCost(avgDistance, totalVolume, totalWeight, config),
+    };
+  }
+
+  /**
    * Calculate shipping cost for a suborder or order
    */
   async calculateShippingCost(dto: CalculateShippingCostDto): Promise<{

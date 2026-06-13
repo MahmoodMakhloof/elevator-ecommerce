@@ -1065,13 +1065,22 @@ export class OrdersService {
    */
   async estimateShippingCost(items: Array<{ itemId: string; quantity: number }>, destinationSectionId: string) {
     try {
-      const result = await this.shippingCostService.calculateShippingCost({
-        items,
-        destinationSectionId,
-        sourceSectionId: undefined, // Will be calculated per suborder after assignment
-      });
+      // Single average-distance estimate (kept for backward compatibility) plus a
+      // min–max band: the real cost depends on which supplier (origin) is assigned,
+      // so the checkout shows the customer "from X to Y" instead of one number.
+      const [result, range] = await Promise.all([
+        this.shippingCostService.calculateShippingCost({
+          items,
+          destinationSectionId,
+          sourceSectionId: undefined, // Will be calculated per suborder after assignment
+        }),
+        this.shippingCostService.calculateShippingCostRange({
+          items,
+          destinationSectionId,
+        }),
+      ]);
 
-      return result;
+      return { ...result, min: range.min, max: range.max };
     } catch (error) {
       this.logger.error(`Error estimating shipping cost: ${error.message}`);
       throw new BadRequestException(`Could not estimate shipping cost: ${error.message}`);

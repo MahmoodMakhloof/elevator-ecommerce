@@ -94,6 +94,29 @@ describe('Shipping estimate + supplier compensation (e2e)', () => {
       // At least the base cost (default 20 EGP) plus volume/weight contributions.
       expect(res.body.cost).toBeGreaterThan(0);
     });
+
+    it('returns a min–max shipping band for the order estimate endpoint', async () => {
+      const section = await createSection(prisma);
+      const item = await createItem(prisma, {
+        length: 50,
+        width: 40,
+        height: 30,
+        weight: 12,
+      });
+
+      const res = await http()
+        .post(`${P}/orders/shipping-cost`)
+        .set(auth(customer))
+        .send({
+          items: [{ itemId: item.id, quantity: 1 }],
+          destinationSectionId: section.id,
+        })
+        .expect(201);
+
+      expect(typeof res.body.min).toBe('number');
+      expect(typeof res.body.max).toBe('number');
+      expect(res.body.max).toBeGreaterThanOrEqual(res.body.min);
+    });
   });
 
   describe('supplier compensation on customer-fault cancel', () => {
