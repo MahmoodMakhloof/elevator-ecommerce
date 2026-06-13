@@ -37,6 +37,8 @@ export const POLICY_KEYS = {
    * Read with getJsonSetting (not numeric).
    */
   PLATFORM_BANK_DETAILS: "platform_bank_details",
+  /** EGP penalty deducted from wallet when a delivery fails due to customer fault. 0 = auto-penalty disabled. */
+  WALLET_PENALTY_FAILED_DELIVERY: "wallet_penalty_failed_delivery_egp",
 } as const;
 
 export const POLICY_DEFAULTS: Record<string, number> = {
@@ -53,6 +55,7 @@ export const POLICY_DEFAULTS: Record<string, number> = {
   [POLICY_KEYS.COD_CAP_INCREMENT]: 10000,
   [POLICY_KEYS.COD_CAP_MAX]: 200000,
   [POLICY_KEYS.ORDER_DEPOSIT_PERCENT]: 0.25,
+  [POLICY_KEYS.WALLET_PENALTY_FAILED_DELIVERY]: 0,
 };
 
 /** Read a numeric SystemSetting with a fallback default. */
