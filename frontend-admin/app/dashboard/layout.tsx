@@ -129,6 +129,12 @@ const navigation = [
     key: "returns",
   },
   {
+    name: "محافظ العملاء",
+    href: "/dashboard/wallet",
+    icon: Wallet,
+    key: "wallet",
+  },
+  {
     name: "Commissions",
     href: "/dashboard/commissions",
     icon: TrendingUp,

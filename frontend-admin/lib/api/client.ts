@@ -1222,6 +1222,32 @@ class ApiClient {
     return response.data;
   }
 
+  // Customer wallet methods
+  async getWalletTopups(status?: string) {
+    const q = status && status !== "all" ? `?status=${status}` : "";
+    return (await this.client.get(`/admin/wallet/topups${q}`)).data;
+  }
+
+  async confirmWalletTopup(id: string) {
+    return (await this.client.post(`/admin/wallet/topups/${id}/confirm`, {})).data;
+  }
+
+  async rejectWalletTopup(id: string, reason: string) {
+    return (await this.client.post(`/admin/wallet/topups/${id}/reject`, { reason })).data;
+  }
+
+  async getCustomerWallet(userId: string) {
+    return (await this.client.get(`/admin/wallet/${userId}`)).data;
+  }
+
+  async creditWallet(userId: string, data: { amount: number; reason: string; note: string; reference?: string }) {
+    return (await this.client.post(`/admin/wallet/${userId}/credit`, data)).data;
+  }
+
+  async debitWallet(userId: string, data: { amount: number; reason: string; note: string; reference?: string }) {
+    return (await this.client.post(`/admin/wallet/${userId}/debit`, data)).data;
+  }
+
   // Generic HTTP methods for flexibility
   async get(url: string, config?: any) {
     const response = await this.client.get(url, config);
