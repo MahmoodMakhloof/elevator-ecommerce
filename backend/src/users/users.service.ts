@@ -64,6 +64,25 @@ export class UsersService {
     return user;
   }
 
+  /** Reset the failed-delivery counter and lift the ordering block (admin action). */
+  async unblockOrdering(id: string) {
+    const user = await this.prisma.user.findUnique({ where: { id } });
+    if (!user) {
+      throw new NotFoundException('User not found');
+    }
+    return this.prisma.user.update({
+      where: { id },
+      data: { failedDeliveries: 0, orderingBlockedAt: null },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        failedDeliveries: true,
+        orderingBlockedAt: true,
+      },
+    });
+  }
+
   async update(id: string, data: { isActive?: boolean; role?: string }, adminId?: string) {
     const user = await this.prisma.user.findUnique({
       where: { id },
