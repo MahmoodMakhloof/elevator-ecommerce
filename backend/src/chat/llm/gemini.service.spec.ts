@@ -30,6 +30,20 @@ describe('GeminiService', () => {
     expect(turn.toolCalls).toEqual([{ name: 'search_parts', args: { query: 'موتور' }, id: undefined }]);
   });
 
+  it('maps an image message to an inlineData part (with optional text)', async () => {
+    generateContent.mockResolvedValue({ text: 'شفت الصورة', functionCalls: undefined });
+    await service.generate({
+      system: 's',
+      history: [{ role: 'user', text: 'إيه القطعة دي؟', image: { mimeType: 'image/jpeg', data: 'BASE64DATA' } }],
+      tools: [],
+    });
+    const contents = generateContent.mock.calls[0][0].contents;
+    expect(contents[0]).toEqual({
+      role: 'user',
+      parts: [{ inlineData: { mimeType: 'image/jpeg', data: 'BASE64DATA' } }, { text: 'إيه القطعة دي؟' }],
+    });
+  });
+
   it('maps a model tool-call turn and a tool-result turn to functionCall/functionResponse parts', async () => {
     generateContent.mockResolvedValue({ text: 'ok', functionCalls: undefined });
     await service.generate({

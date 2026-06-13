@@ -53,6 +53,16 @@ export class GeminiService extends LlmService {
         })),
       };
     }
-    return { role: m.role, parts: [{ text: m.text ?? '' }] };
+    const parts: any[] = [];
+    if (m.image) {
+      parts.push({ inlineData: { mimeType: m.image.mimeType, data: m.image.data } });
+    }
+    if (m.text) {
+      parts.push({ text: m.text });
+    }
+    if (parts.length === 0) {
+      parts.push({ text: '' });
+    }
+    return { role: m.role, parts };
   }
 }

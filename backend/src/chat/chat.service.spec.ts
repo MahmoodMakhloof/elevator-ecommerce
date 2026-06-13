@@ -72,6 +72,13 @@ describe('ChatService', () => {
     expect(secondCallHistory[2]).toMatchObject({ role: 'user', toolResults: [{ name: 'search_parts', id: 'fc1' }] });
   });
 
+  it('forwards an attached image to the LLM', async () => {
+    llm.generate.mockResolvedValue({ text: 'ok' });
+    await service.sendMessage({ userId: 'u1', messages: [{ role: 'user', text: '', image: { mimeType: 'image/png', data: 'X' } }] });
+    const history = llm.generate.mock.calls[0][0].history;
+    expect(history[0].image).toEqual({ mimeType: 'image/png', data: 'X' });
+  });
+
   it('collects get_part_details results into parts', async () => {
     const detail = { itemId: 'i9', name: 'Gear', nameAr: 'ترس', price: 500, inStock: true, supplierId: 'tp1', image: null, category: 'محركات' };
     tools.getPartDetails.mockResolvedValue(detail);

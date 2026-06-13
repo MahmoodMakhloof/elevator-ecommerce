@@ -12,6 +12,7 @@ const SYSTEM_PROMPT = `أنت مساعد ذكي لمتجر قطع غيار مص�
 - ماترشّحش أي قطعة إلا اللي ترجع فعلاً من أداة search_parts أو get_part_details. ممنوع تخترع قطع أو أسعار.
 - لما العميل يطلب يضيف قطعة للسلة، استخدم أداة add_to_cart.
 - لو مش لاقي قطعة مناسبة، قول كده بوضوح واقترح إنه يكلّم الدعم.
+- لو العميل رفع صورة قطعة، اوصفها (نوع، ماركة، شكل مميز) واستخدم search_parts بالوصف عشان تلاقي الأقرب في الكتالوج.
 - خليك في مجال قطع غيار المصاعد فقط.
 
 ${ELEVATOR_FAULTS_KB}`;
@@ -19,6 +20,7 @@ ${ELEVATOR_FAULTS_KB}`;
 export interface ChatRequestMessage {
   role: 'user' | 'model';
   text: string;
+  image?: { mimeType: string; data: string };
 }
 
 export interface ChatResult {
@@ -35,7 +37,11 @@ export class ChatService {
   ) {}
 
   async sendMessage(params: { userId: string; messages: ChatRequestMessage[] }): Promise<ChatResult> {
-    const history: LlmMessage[] = params.messages.map((m) => ({ role: m.role, text: m.text }));
+    const history: LlmMessage[] = params.messages.map((m) => ({
+      role: m.role,
+      text: m.text,
+      ...(m.image ? { image: m.image } : {}),
+    }));
     const parts: ChatPart[] = [];
     const actions: ChatResult['actions'] = [];
 

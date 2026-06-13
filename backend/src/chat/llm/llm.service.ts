@@ -7,6 +7,7 @@ export interface LlmToolCall {
 export interface LlmMessage {
   role: 'user' | 'model';
   text?: string;
+  image?: { mimeType: string; data: string }; // base64 image (vision)
   toolCalls?: LlmToolCall[]; // a model turn that requested tool calls
   toolResults?: { name: string; id?: string; response: unknown }[];
 }
