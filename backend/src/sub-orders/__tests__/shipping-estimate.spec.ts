@@ -85,3 +85,59 @@ describe("createSubOrdersForOrder — estimated shipping", () => {
     );
   });
 });
+
+describe("assignSubOrderToTrader — shipping deviation alert", () => {
+  function buildService() {
+    const prisma: any = {
+      // no systemSetting row → getNumericSetting falls back to default 0.25
+      systemSetting: { findUnique: jest.fn().mockResolvedValue(null) },
+    };
+    const notificationsService: any = { create: jest.fn().mockResolvedValue({}) };
+    const service = Object.create(SubOrdersService.prototype) as any;
+    service.prisma = prisma;
+    service.notificationsService = notificationsService;
+    service.logger = { log: jest.fn(), warn: jest.fn(), error: jest.fn() };
+    return { service, notificationsService };
+  }
+
+  const subOrder = (estimatedShippingCost: number) => ({
+    id: "so-1",
+    estimatedShippingCost,
+    order: { id: "order-1", userId: "user-1", orderNumber: "ORD-1" },
+  });
+
+  it("notifies the customer when final cost deviates more than the threshold", async () => {
+    const { service, notificationsService } = buildService();
+    await service.notifyShippingDeviation(subOrder(100), 140); // +40% > 25%
+    expect(notificationsService.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        userId: "user-1",
+        type: "SYSTEM_ALERT",
+        metadata: expect.objectContaining({ estimated: 100, final: 140 }),
+      })
+    );
+    const message = notificationsService.create.mock.calls[0][0].message;
+    expect(message).toContain("140");
+    expect(message).toContain("100");
+  });
+
+  it("stays silent within the threshold", async () => {
+    const { service, notificationsService } = buildService();
+    await service.notifyShippingDeviation(subOrder(100), 110); // +10% < 25%
+    expect(notificationsService.create).not.toHaveBeenCalled();
+  });
+
+  it("stays silent when there is no stored estimate", async () => {
+    const { service, notificationsService } = buildService();
+    await service.notifyShippingDeviation(subOrder(0), 140);
+    expect(notificationsService.create).not.toHaveBeenCalled();
+  });
+
+  it("never throws when notification creation fails", async () => {
+    const { service, notificationsService } = buildService();
+    notificationsService.create.mockRejectedValue(new Error("notif down"));
+    await expect(
+      service.notifyShippingDeviation(subOrder(100), 140)
+    ).resolves.toBeUndefined();
+  });
+});

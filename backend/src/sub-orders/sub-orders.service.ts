@@ -18,6 +18,7 @@ import { SectionsService } from "../sections/sections.service";
 import { InvoiceService } from "../payments/invoice.service";
 import {
   POLICY_KEYS,
+  getNumericSetting,
   getNumericSettings,
   effectiveCreditLimit,
 } from "../common/platform-settings.util";
@@ -1494,6 +1495,22 @@ export class SubOrdersService {
       `Assigned SubOrder ${subOrderId} to trader ${traderId} (mode: ${mode}${adminId ? `, admin: ${adminId}` : ""}) | Status: ASSIGNED (forced assignment - stock available) | Stock decremented`
     );
 
+    // Alert the customer if the final cost drifted far from the checkout estimate
+    if (subOrder.order) {
+      await this.notifyShippingDeviation(
+        {
+          id: subOrderId,
+          estimatedShippingCost: (subOrder as any).estimatedShippingCost,
+          order: {
+            id: subOrder.order.id,
+            userId: subOrder.order.userId,
+            orderNumber: (subOrder.order as any).orderNumber ?? null,
+          },
+        },
+        Math.round(shippingCost * 100) / 100
+      );
+    }
+
     // Notify trader (suborder accepted, not just assigned)
     try {
       await this.notificationsService.notifySubOrderAccepted(subOrderId, traderId);
@@ -2481,6 +2498,56 @@ export class SubOrdersService {
    * Report delivery failure (TRADER only)
    * Updates SubOrder status to DELIVERY_FAILED with mandatory reason
    */
+  /**
+   * Case-7 transparency: the client saw an estimate at checkout; if the final
+   * cost (known only after supplier assignment) deviates beyond the policy
+   * threshold, tell them — and remind them cancellation is still free now.
+   * Never throws: assignment must not fail over a notification.
+   */
+  async notifyShippingDeviation(
+    subOrder: {
+      id: string;
+      estimatedShippingCost: number | null;
+      order: { id: string; userId: string; orderNumber: string | null };
+    },
+    finalShippingCost: number
+  ): Promise<void> {
+    try {
+      const estimated = subOrder.estimatedShippingCost || 0;
+      if (estimated <= 0) return;
+
+      const threshold = await getNumericSetting(
+        this.prisma,
+        POLICY_KEYS.SHIPPING_ESTIMATE_DEVIATION_ALERT
+      );
+      if (threshold <= 0) return;
+
+      const deviation = Math.abs(finalShippingCost - estimated) / estimated;
+      if (deviation <= threshold) return;
+
+      await this.notificationsService.create({
+        userId: subOrder.order.userId,
+        type: "SYSTEM_ALERT" as any,
+        title: "تحديث تكلفة الشحن لطلبك",
+        message:
+          `تكلفة الشحن النهائية لجزء من طلبك ${subOrder.order.orderNumber || ""} أصبحت ` +
+          `${Math.round(finalShippingCost)} ج بدلاً من التقدير المبدئي ${Math.round(estimated)} ج ` +
+          `بعد إسناد المورد. إذا لم يناسبك الفرق يمكنك إلغاء الطلب الآن مجاناً قبل الشحن.`,
+        link: `/orders/${subOrder.order.id}`,
+        metadata: {
+          subOrderId: subOrder.id,
+          estimated,
+          final: finalShippingCost,
+          deviation: Math.round(deviation * 100) / 100,
+        },
+      });
+    } catch (error) {
+      this.logger.error(
+        `Failed to send shipping-deviation notification for SubOrder ${subOrder.id}: ${(error as Error).message}`
+      );
+    }
+  }
+
   async reportDeliveryFailure(
     subOrderId: string,
     traderId: string,
