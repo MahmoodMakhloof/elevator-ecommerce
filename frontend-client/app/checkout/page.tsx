@@ -63,6 +63,9 @@ export default function CheckoutPage() {
   const [sections, setSections] = useState<
     Array<{ id: string; name: string; nameAr?: string }>
   >([]);
+  // Case-7 transparency: estimated shipping for the selected destination,
+  // fetched from the public estimate endpoint (informational, not added to total).
+  const [shippingEstimate, setShippingEstimate] = useState<number | null>(null);
   // Loyalty profile (fetched once; null for guests / disabled program)
   const { profile: loyalty } = useLoyalty();
   const tierName = useLoyaltyTierName();
@@ -117,6 +120,31 @@ export default function CheckoutPage() {
     };
     loadSections();
   }, []);
+
+  // Estimated shipping for the selected destination (case 7 transparency).
+  // Recomputed when the destination or cart contents change.
+  useEffect(() => {
+    if (!formData.destinationSectionId || items.length === 0) {
+      setShippingEstimate(null);
+      return;
+    }
+    let cancelled = false;
+    apiClient
+      .estimateOrderShippingCost({
+        items: items.map((ci) => ({ itemId: ci.item.id, quantity: ci.quantity })),
+        destinationSectionId: formData.destinationSectionId,
+      })
+      .then((res) => {
+        if (!cancelled)
+          setShippingEstimate(typeof res?.cost === "number" ? res.cost : null);
+      })
+      .catch(() => {
+        if (!cancelled) setShippingEstimate(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [formData.destinationSectionId, items]);
 
   // Wait for hydration before checking auth/items
   useEffect(() => {
@@ -600,11 +628,28 @@ export default function CheckoutPage() {
                     </div>
                   )}
                   <div className="flex items-center justify-between">
-                    <dt className="text-muted-foreground">{t.cart.shipping}</dt>
-                    <dd className="text-muted-foreground">
-                      {locale === "ar" ? "يُحدّد لاحقًا" : "Set later"}
+                    <dt className="text-muted-foreground">
+                      {shippingEstimate !== null
+                        ? t.cart.estimatedShipping
+                        : t.cart.shipping}
+                    </dt>
+                    <dd
+                      className={
+                        shippingEstimate !== null
+                          ? "font-semibold tabular-nums"
+                          : "text-muted-foreground"
+                      }
+                    >
+                      {shippingEstimate !== null
+                        ? `≈ ${formatCurrency(shippingEstimate)}`
+                        : t.cart.shippingSetLater}
                     </dd>
                   </div>
+                  {shippingEstimate !== null && (
+                    <p className="text-xs leading-relaxed text-muted-foreground">
+                      {t.cart.estimatedShippingNote}
+                    </p>
+                  )}
                   <div className="flex items-center justify-between">
                     <dt className="text-muted-foreground">{t.cart.tax}</dt>
                     <dd className="text-muted-foreground">
