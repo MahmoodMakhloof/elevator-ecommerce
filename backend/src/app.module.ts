@@ -18,6 +18,7 @@ import { PaymentsModule } from "./payments/payments.module";
 import { NotificationsModule } from "./notifications/notifications.module";
 import { ActivityLogsModule } from "./activity-logs/activity-logs.module";
 import { BannersModule } from "./banners/banners.module";
+import { BlogsModule } from "./blogs/blogs.module";
 import { ProjectsModule } from "./projects/projects.module";
 import { ItemsModule } from "./items/items.module";
 import { ItemRequestsModule } from "./item-requests/item-requests.module";
@@ -71,6 +72,7 @@ import { WalletModule } from "./wallet/wallet.module";
     NotificationsModule,
     ActivityLogsModule,
     BannersModule,
+    BlogsModule,
     ProjectsModule,
     ItemsModule,
     ItemRequestsModule,
