@@ -2568,6 +2568,9 @@ export class SubOrdersService {
 
     const customerFault =
       SubOrdersService.CUSTOMER_FAULT_REASONS.has(reason);
+    this.logger.warn(
+      `DEBUG-ATTRIB reason=${reason} customerFault=${customerFault} userId=${subOrder.order?.userId}`
+    );
 
     // If already rescheduled once, cancel the SubOrder instead of marking as DELIVERY_FAILED
     if (subOrder.reScheduledAt) {

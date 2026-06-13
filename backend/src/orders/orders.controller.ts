@@ -26,9 +26,15 @@ export class OrdersController {
   constructor(private readonly ordersService: OrdersService) {}
 
   @Post()
-  // Fake-order protection: much tighter than the global 100/min limit —
-  // nobody legitimately places more than a few orders per minute.
-  @Throttle({ default: { limit: 5, ttl: 60000 } })
+  // Fake-order protection: much tighter than the global limit — nobody
+  // legitimately places more than a few orders per minute. Env-overridable
+  // (tests raise it the same way they raise RATE_LIMIT_LIMIT).
+  @Throttle({
+    default: {
+      limit: parseInt(process.env.ORDER_CREATE_RATE_LIMIT || "5", 10),
+      ttl: parseInt(process.env.RATE_LIMIT_TTL_MS || "60000", 10),
+    },
+  })
   @ApiOperation({ summary: "Create a new order" })
   create(@CurrentUser() user: any, @Body() dto: CreateOrderDto) {
     return this.ordersService.create(user.id, dto);
