@@ -1,7 +1,8 @@
 import { MaintenanceGuide, GuideCategory, validateGuides } from './types'
+import { overload } from './overload.data'
 
 // Guides are registered here as their .data.ts files are added.
-export const ALL_GUIDES: MaintenanceGuide[] = []
+export const ALL_GUIDES: MaintenanceGuide[] = [overload]
 
 validateGuides(ALL_GUIDES)
 

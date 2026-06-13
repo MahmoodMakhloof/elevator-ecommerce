@@ -23,7 +23,7 @@ export type GuideList = { intro?: string; ordered?: boolean; items: string[] }
 
 export type GuideStep = {
   key: StepKey
-  body: string[]            // paragraphs
+  body?: string[]           // paragraphs (optional when the step is list-only)
   list?: GuideList          // optional labeled/ordered list (أ/ب/ج)
 }
 
@@ -59,7 +59,7 @@ export function validateGuides(guides: MaintenanceGuide[]): void {
       throw new Error(`${g.slug}: expected ${STEP_KEYS.length} steps, got ${g.steps.length}`)
     g.steps.forEach((s, i) => {
       if (s.key !== STEP_KEYS[i]) throw new Error(`${g.slug}: step ${i} key ${s.key} != ${STEP_KEYS[i]}`)
-      if (!s.body.length && !s.list) throw new Error(`${g.slug}: step ${s.key} is empty`)
+      if (!(s.body?.length) && !s.list) throw new Error(`${g.slug}: step ${s.key} is empty`)
     })
     if (g.safetyWarnings.length < 1) throw new Error(`${g.slug}: needs >=1 safety warning`)
     if (g.metaDescriptionAr.length < 80 || g.metaDescriptionAr.length > 180)
