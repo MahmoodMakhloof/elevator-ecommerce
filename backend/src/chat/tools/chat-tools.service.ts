@@ -1,0 +1,145 @@
+import { Injectable } from '@nestjs/common';
+import { PrismaService } from '../../prisma/prisma.service';
+import { PricingEngineService } from '../../pricing-engine/pricing-engine.service';
+
+export interface ChatPart {
+  itemId: string;
+  name: string;
+  nameAr: string | null;
+  price: number;
+  inStock: boolean;
+  supplierId: string | null;
+  image: string | null;
+  category: string | null;
+}
+
+export interface SearchPartsArgs {
+  query: string;
+  category?: string;
+  brand?: string;
+}
+
+export interface AddToCartResult {
+  ok: boolean;
+  message: string;
+  action?: { type: 'add_to_cart'; itemId: string; supplierId: string | null; price: number; quantity: number };
+}
+
+@Injectable()
+export class ChatToolsService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly pricing: PricingEngineService,
+  ) {}
+
+  async searchParts(args: SearchPartsArgs): Promise<ChatPart[]> {
+    // NOTE: no `mode: 'insensitive'` — Prisma rejects it on MySQL; the
+    // default utf8mb4 collation is already case-insensitive.
+    const where: any = {
+      OR: [
+        { name: { contains: args.query } },
+        { nameAr: { contains: args.query } },
+        { description: { contains: args.query } },
+        { descriptionAr: { contains: args.query } },
+      ],
+    };
+    if (args.category) {
+      where.category = { nameAr: { contains: args.category } };
+    }
+    if (args.brand) {
+      where.brand = { contains: args.brand };
+    }
+
+    const items = await this.prisma.item.findMany({
+      where,
+      include: { category: true },
+      take: 5,
+    });
+
+    return Promise.all(
+      items.map(async (item: any) => {
+        const pricing = await this.pricing
+          .getItemPrice(item.id)
+          .catch(() => ({
+            finalPrice: 0,
+            selectedSupplierId: undefined,
+            stockAvailability: { totalStock: 0, lowestLeadTime: 999 },
+          }));
+        const images = Array.isArray(item.images) ? item.images : [];
+        return {
+          itemId: item.id,
+          name: item.name,
+          nameAr: item.nameAr ?? null,
+          price: pricing.finalPrice,
+          inStock: (pricing.stockAvailability?.totalStock ?? 0) > 0,
+          supplierId: pricing.selectedSupplierId ?? null,
+          image: images.length > 0 ? images[0] : null,
+          category: item.category?.nameAr ?? null,
+        };
+      }),
+    );
+  }
+
+  async getPartDetails(args: { itemId: string }): Promise<
+    (ChatPart & { description: string | null; descriptionAr: string | null; brand: string | null; leadTimeDays: number }) | null
+  > {
+    const item: any = await this.prisma.item.findUnique({
+      where: { id: args.itemId },
+      include: { category: true },
+    });
+    if (!item) return null;
+
+    const pricing = await this.pricing
+      .getItemPrice(item.id)
+      .catch(() => ({
+        finalPrice: 0,
+        selectedSupplierId: undefined,
+        stockAvailability: { totalStock: 0, lowestLeadTime: 999 },
+      }));
+    const images = Array.isArray(item.images) ? item.images : [];
+    return {
+      itemId: item.id,
+      name: item.name,
+      nameAr: item.nameAr ?? null,
+      description: item.description ?? null,
+      descriptionAr: item.descriptionAr ?? null,
+      brand: item.brand ?? null,
+      price: pricing.finalPrice,
+      inStock: (pricing.stockAvailability?.totalStock ?? 0) > 0,
+      leadTimeDays: pricing.stockAvailability?.lowestLeadTime ?? 999,
+      supplierId: pricing.selectedSupplierId ?? null,
+      image: images.length > 0 ? images[0] : null,
+      category: item.category?.nameAr ?? null,
+    };
+  }
+
+  async listCategories(): Promise<string[]> {
+    const categories = await this.prisma.category.findMany({ select: { nameAr: true } });
+    return categories.map((c: any) => c.nameAr).filter(Boolean);
+  }
+
+  async addToCart(args: { itemId: string; quantity?: number }): Promise<AddToCartResult> {
+    const quantity = args.quantity && args.quantity > 0 ? args.quantity : 1;
+    const item: any = await this.prisma.item.findUnique({ where: { id: args.itemId } });
+    if (!item) {
+      return { ok: false, message: 'القطعة دي مش موجودة في الكتالوج.' };
+    }
+    const pricing = await this.pricing
+      .getItemPrice(item.id)
+      .catch(() => ({ finalPrice: 0, selectedSupplierId: undefined, stockAvailability: { totalStock: 0, lowestLeadTime: 999 } }));
+    if ((pricing.stockAvailability?.totalStock ?? 0) <= 0) {
+      return { ok: false, message: `${item.nameAr ?? item.name} مش متوفر في المخزون حالياً.` };
+    }
+    return {
+      ok: true,
+      message: `${item.nameAr ?? item.name} متوفر — جاهز للإضافة للسلة.`,
+      action: {
+        type: 'add_to_cart',
+        itemId: item.id,
+        supplierId: pricing.selectedSupplierId ?? null,
+        price: pricing.finalPrice,
+        quantity,
+      },
+    };
+  }
+}

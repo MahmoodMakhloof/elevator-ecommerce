@@ -15,6 +15,7 @@ import type {
   CabinDesign,
   CabinOrder,
 } from "@/lib/cabin/types";
+import type { ChatTurn, ChatResponse } from "@/lib/chat/types";
 import https from "https";
 
 // Use server-side API_URL for SSR, fallback to client-side NEXT_PUBLIC_API_URL
@@ -138,6 +139,11 @@ class ApiClient {
   async getItem(id: string) {
     const response = await this.client.get(`/client/items/${id}`);
     return response.data;
+  }
+
+  async sendChatMessage(messages: ChatTurn[]): Promise<ChatResponse> {
+    const res = await this.client.post("/chat/message", { messages });
+    return res.data;
   }
 
   // Category methods

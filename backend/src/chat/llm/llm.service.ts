@@ -1,0 +1,28 @@
+export interface LlmToolCall {
+  name: string;
+  args: Record<string, any>;
+  id?: string;
+}
+
+export interface LlmMessage {
+  role: 'user' | 'model';
+  text?: string;
+  toolCalls?: LlmToolCall[]; // a model turn that requested tool calls
+  toolResults?: { name: string; id?: string; response: unknown }[];
+}
+
+/** One model turn: either it produced text, or it requested tool calls. */
+export interface LlmTurn {
+  text?: string;
+  toolCalls?: LlmToolCall[];
+}
+
+export interface LlmGenerateParams {
+  system: string;
+  history: LlmMessage[];
+  tools: { name: string; description: string; parameters: any }[];
+}
+
+export abstract class LlmService {
+  abstract generate(params: LlmGenerateParams): Promise<LlmTurn>;
+}

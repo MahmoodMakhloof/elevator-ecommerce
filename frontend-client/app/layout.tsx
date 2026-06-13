@@ -6,6 +6,7 @@ import { AppProvider } from "@/components/providers/app-provider";
 import { Header } from "@/components/layout/Header";
 import { Footer } from "@/components/layout/Footer";
 import { Toaster } from "sonner";
+import { ChatWidget } from "@/components/chat/ChatWidget";
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
 const tajawal = Tajawal({
@@ -67,6 +68,7 @@ export default async function RootLayout({
             <Footer />
           </div>
           <Toaster position="top-right" richColors />
+          <ChatWidget />
         </AppProvider>
       </body>
     </html>

@@ -1,0 +1,152 @@
+import { ChatToolsService } from './chat-tools.service';
+import { createMockPrisma } from '../../../test/helpers/prisma.mock';
+
+describe('ChatToolsService', () => {
+  let prisma: ReturnType<typeof createMockPrisma>;
+  let pricing: { getItemPrice: jest.Mock };
+  let service: ChatToolsService;
+
+  beforeEach(() => {
+    prisma = createMockPrisma(['item', 'category']);
+    pricing = { getItemPrice: jest.fn() };
+    service = new ChatToolsService(prisma as any, pricing as any);
+  });
+
+  describe('searchParts', () => {
+    it('searches name/nameAr/description and returns priced, in-stock-aware parts', async () => {
+      prisma.item.findMany.mockResolvedValue([
+        { id: 'i1', name: 'Door Sensor', nameAr: 'حساس باب', images: ['/img/a.png'], category: { nameAr: 'أبواب' } },
+      ]);
+      pricing.getItemPrice.mockResolvedValue({
+        finalPrice: 1200,
+        selectedSupplierId: 'tp1',
+        stockAvailability: { totalStock: 4, lowestLeadTime: 3 },
+      });
+
+      const result = await service.searchParts({ query: 'حساس باب' });
+
+      expect(prisma.item.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            OR: [
+              { name: { contains: 'حساس باب' } },
+              { nameAr: { contains: 'حساس باب' } },
+              { description: { contains: 'حساس باب' } },
+              { descriptionAr: { contains: 'حساس باب' } },
+            ],
+          }),
+          take: 5,
+        }),
+      );
+      expect(result).toEqual([
+        {
+          itemId: 'i1',
+          name: 'Door Sensor',
+          nameAr: 'حساس باب',
+          price: 1200,
+          inStock: true,
+          supplierId: 'tp1',
+          image: '/img/a.png',
+          category: 'أبواب',
+        },
+      ]);
+    });
+
+    it('filters by category name when provided', async () => {
+      prisma.item.findMany.mockResolvedValue([]);
+      await service.searchParts({ query: 'موتور', category: 'محركات' });
+      expect(prisma.item.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({ category: { nameAr: { contains: 'محركات' } } }),
+        }),
+      );
+    });
+
+    it('marks parts with zero stock as out of stock', async () => {
+      prisma.item.findMany.mockResolvedValue([
+        { id: 'i2', name: 'X', nameAr: 'إكس', images: [], category: { nameAr: 'كابلات' } },
+      ]);
+      pricing.getItemPrice.mockResolvedValue({
+        finalPrice: 0,
+        selectedSupplierId: undefined,
+        stockAvailability: { totalStock: 0, lowestLeadTime: 999 },
+      });
+      const [part] = await service.searchParts({ query: 'X' });
+      expect(part.inStock).toBe(false);
+      expect(part.image).toBeNull();
+    });
+  });
+
+  describe('getPartDetails', () => {
+    it('returns the part with priced suppliers, or null when missing', async () => {
+      prisma.item.findUnique.mockResolvedValue({
+        id: 'i1', name: 'Door Sensor', nameAr: 'حساس باب', description: 'IR sensor',
+        descriptionAr: 'حساس أشعة', brand: 'Selcom', images: ['/img/a.png'],
+        category: { nameAr: 'أبواب' },
+      });
+      pricing.getItemPrice.mockResolvedValue({
+        finalPrice: 1200, selectedSupplierId: 'tp1',
+        stockAvailability: { totalStock: 4, lowestLeadTime: 3 },
+      });
+
+      const details = await service.getPartDetails({ itemId: 'i1' });
+      expect(details).toMatchObject({
+        itemId: 'i1', name: 'Door Sensor', nameAr: 'حساس باب',
+        brand: 'Selcom', price: 1200, inStock: true, leadTimeDays: 3, category: 'أبواب',
+      });
+
+      prisma.item.findUnique.mockResolvedValue(null);
+      expect(await service.getPartDetails({ itemId: 'missing' })).toBeNull();
+    });
+  });
+
+  describe('listCategories', () => {
+    it('returns category Arabic names', async () => {
+      prisma.category.findMany.mockResolvedValue([{ nameAr: 'محركات' }, { nameAr: 'أبواب' }]);
+      expect(await service.listCategories()).toEqual(['محركات', 'أبواب']);
+    });
+  });
+
+  describe('addToCart', () => {
+    it('returns an add_to_cart action for an in-stock item', async () => {
+      prisma.item.findUnique.mockResolvedValue({ id: 'i1', name: 'Door Sensor', nameAr: 'حساس باب' });
+      pricing.getItemPrice.mockResolvedValue({
+        finalPrice: 1200, selectedSupplierId: 'tp1',
+        stockAvailability: { totalStock: 4, lowestLeadTime: 3 },
+      });
+
+      expect(await service.addToCart({ itemId: 'i1', quantity: 2 })).toEqual({
+        ok: true,
+        action: { type: 'add_to_cart', itemId: 'i1', supplierId: 'tp1', price: 1200, quantity: 2 },
+        message: 'حساس باب متوفر — جاهز للإضافة للسلة.',
+      });
+    });
+
+    it('refuses when the item is missing', async () => {
+      prisma.item.findUnique.mockResolvedValue(null);
+      const res = await service.addToCart({ itemId: 'missing', quantity: 1 });
+      expect(res.ok).toBe(false);
+      expect(res.action).toBeUndefined();
+    });
+
+    it('refuses when out of stock', async () => {
+      prisma.item.findUnique.mockResolvedValue({ id: 'i2', name: 'X', nameAr: 'إكس' });
+      pricing.getItemPrice.mockResolvedValue({
+        finalPrice: 0, selectedSupplierId: undefined,
+        stockAvailability: { totalStock: 0, lowestLeadTime: 999 },
+      });
+      const res = await service.addToCart({ itemId: 'i2', quantity: 1 });
+      expect(res.ok).toBe(false);
+    });
+
+    it('defaults quantity to 1 when not provided', async () => {
+      prisma.item.findUnique.mockResolvedValue({ id: 'i1', name: 'D', nameAr: 'د' });
+      pricing.getItemPrice.mockResolvedValue({
+        finalPrice: 500, selectedSupplierId: 'tp1',
+        stockAvailability: { totalStock: 1, lowestLeadTime: 2 },
+      });
+      const res = await service.addToCart({ itemId: 'i1' });
+      expect(res.action?.quantity).toBe(1);
+    });
+  });
+});

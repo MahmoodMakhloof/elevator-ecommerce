@@ -1,0 +1,47 @@
+"use client";
+
+import { useState } from "react";
+import { apiClient } from "@/lib/api/client";
+import { useCartStore } from "@/lib/store/cart.store";
+import type { ChatPart } from "@/lib/chat/types";
+import type { Item } from "@/lib/types";
+
+export function PartCard({ part }: { part: ChatPart }) {
+  const addItem = useCartStore((s) => s.addItem);
+  const [adding, setAdding] = useState(false);
+  const [added, setAdded] = useState(false);
+
+  const handleAdd = async () => {
+    setAdding(true);
+    try {
+      const item = (await apiClient.getItem(part.itemId)) as Item;
+      addItem(item, 1, part.supplierId ?? undefined, part.price);
+      setAdded(true);
+    } finally {
+      setAdding(false);
+    }
+  };
+
+  return (
+    <div className="flex items-center gap-3 rounded-lg border border-border bg-card p-3" dir="rtl">
+      {part.image ? (
+        <img src={part.image} alt={part.nameAr ?? part.name} className="h-14 w-14 rounded object-cover" />
+      ) : (
+        <div className="h-14 w-14 rounded bg-muted" />
+      )}
+      <div className="flex-1">
+        <p className="text-sm font-medium">{part.nameAr ?? part.name}</p>
+        <p className="text-xs text-muted-foreground">{part.category}</p>
+        <p className="text-sm font-semibold">{part.price.toLocaleString("ar-EG")} ج.م</p>
+      </div>
+      <button
+        type="button"
+        disabled={!part.inStock || adding || added}
+        onClick={handleAdd}
+        className="rounded-md bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground disabled:opacity-50"
+      >
+        {!part.inStock ? "غير متوفر" : added ? "تمت الإضافة ✓" : adding ? "..." : "أضف للسلة"}
+      </button>
+    </div>
+  );
+}
