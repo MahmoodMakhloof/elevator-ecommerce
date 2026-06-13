@@ -3,20 +3,28 @@ import { LlmService, LlmMessage } from './llm/llm.service';
 import { ChatToolsService, ChatPart } from './tools/chat-tools.service';
 import { TOOL_DECLARATIONS, executeTool } from './tools/tool-declarations';
 import { ELEVATOR_FAULTS_KB } from './knowledge/elevator-faults-kb';
+import { MAINTENANCE_GUIDES_KB } from './knowledge/maintenance-guides.generated';
 import { ChatPersistenceService } from './persistence/chat-persistence.service';
 
 const MAX_ITERATIONS = 5;
 
-const SYSTEM_PROMPT = `أنت مساعد ذكي لمتجر قطع غيار مصاعد (Montra). مهمتك:
+const SYSTEM_PROMPT_INSTRUCTIONS_EXTRA = `
+- لو الفني وصف عطل صيانة، شخّصه: استخدم أداة get_maintenance_guide لجلب خطوات التشخيص والإصلاح، واعرضها مرتّبة.
+- أي رد فيه خطوات إصلاح لازم يتضمّن تحذير أمان واضح (افصل الكهرباء، خطر الجهد العالي، وللأعطال الخطيرة زي الباراشوت أو الوايرات انصح بفني مختص).
+- بعد التشخيص، رشّح قطع الغيار المناسبة من الكتالوج بأداة search_parts، واعرض رابط صفحة الدليل الكامل.`;
+
+export const SYSTEM_PROMPT = `أنت مساعد ذكي لمتجر قطع غيار مصاعد (Montra). مهمتك:
 - تفهم العطل اللي العميل بيوصفه وترشّح قطع غيار مناسبة من الكتالوج بتاعنا.
 - ترد بالعربي المصري بشكل ودود ومختصر.
 - ماترشّحش أي قطعة إلا اللي ترجع فعلاً من أداة search_parts أو get_part_details. ممنوع تخترع قطع أو أسعار.
 - لما العميل يطلب يضيف قطعة للسلة، استخدم أداة add_to_cart.
 - لو مش لاقي قطعة مناسبة، قول كده بوضوح واقترح إنه يكلّم الدعم.
 - لو العميل رفع صورة قطعة، اوصفها (نوع، ماركة، شكل مميز) واستخدم search_parts بالوصف عشان تلاقي الأقرب في الكتالوج.
-- خليك في مجال قطع غيار المصاعد فقط.
+- خليك في مجال قطع غيار وصيانة المصاعد فقط.${SYSTEM_PROMPT_INSTRUCTIONS_EXTRA}
 
-${ELEVATOR_FAULTS_KB}`;
+${ELEVATOR_FAULTS_KB}
+
+${MAINTENANCE_GUIDES_KB}`;
 
 export interface ChatRequestMessage {
   role: 'user' | 'model';

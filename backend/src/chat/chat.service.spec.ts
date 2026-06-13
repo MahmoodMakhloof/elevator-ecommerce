@@ -1,4 +1,14 @@
-import { ChatService } from './chat.service';
+import { ChatService, SYSTEM_PROMPT } from './chat.service';
+import { MAINTENANCE_GUIDES_KB } from './knowledge/maintenance-guides.generated';
+
+describe('SYSTEM_PROMPT', () => {
+  it('includes the maintenance guides KB', () => {
+    expect(SYSTEM_PROMPT).toContain(MAINTENANCE_GUIDES_KB);
+  });
+  it('mandates a safety warning with repair steps', () => {
+    expect(SYSTEM_PROMPT).toMatch(/تحذير.*أمان|الأمان/);
+  });
+});
 
 describe('ChatService', () => {
   const tools = {
