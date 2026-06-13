@@ -7,45 +7,12 @@ import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
 import { GuidancePanel } from "@/components/ui/guidance-panel";
 import Link from "next/link";
-import {
-  FileText,
-  CheckCircle2,
-  LifeBuoy,
-  Sparkles,
-  ArrowLeft,
-} from "lucide-react";
+import { FileText, LifeBuoy, ArrowLeft } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
 
 export default function NewProjectPage() {
   const { t, locale } = useI18n();
   const L = (ar: string, en: string) => (locale === "ar" ? ar : en);
-
-  const tips = [
-    {
-      icon: FileText,
-      title: L("حضّر مواصفاتك", "Prepare your specs"),
-      description: L(
-        "حدد مواصفات المشروع بدقة للحصول على قائمة مواد دقيقة.",
-        "Define your project specifications accurately for a precise BOM."
-      ),
-    },
-    {
-      icon: Sparkles,
-      title: L("توليد تلقائي", "Auto generation"),
-      description: L(
-        "نولّد قائمة المواد تلقائياً بناءً على مواصفاتك.",
-        "We automatically generate the Bill of Materials from your specs."
-      ),
-    },
-    {
-      icon: CheckCircle2,
-      title: L("كن محدداً", "Be specific"),
-      description: L(
-        "كلما كانت التفاصيل أكثر، كانت العروض أدق.",
-        "The more detail you provide, the more accurate your quotes."
-      ),
-    },
-  ];
 
   return (
     <div className="min-h-screen bg-background">
@@ -75,8 +42,8 @@ export default function NewProjectPage() {
             }
             title={L("إنشاء مشروع تركيب", "Create installation project")}
             description={L(
-              "حدد مواصفات المبنى والمصعد. سنقوم بتوليد قائمة المواد تلقائياً وإرسال طلبات عروض أسعار للموردين المعتمدين الذين سيتنافسون على مشروعك.",
-              "Define your building and elevator specifications. We'll generate a bill of materials and automatically send RFQs to verified suppliers who will compete for your business."
+              "املأ مواصفات مشروعك ودع الموردين المعتمدين يتنافسون على توريده.",
+              "Fill in your project specs and let verified suppliers compete to supply it."
             )}
           />
 
@@ -93,50 +60,6 @@ export default function NewProjectPage() {
             ]}
             learnMoreHref="/how-it-works#projects"
           />
-
-          {/* Tips — premium ink panel */}
-          <Card className="relative overflow-hidden rounded-lg border-0 bg-ink text-ink-foreground">
-            <div className="blueprint-grid pointer-events-none absolute inset-0 opacity-60" />
-            <CardContent className="relative p-6 sm:p-8">
-              <div className="mb-5 flex items-start gap-3">
-                <div className="rounded-lg bg-electric/15 p-2.5 text-electric">
-                  <Sparkles className="size-5" />
-                </div>
-                <div>
-                  <h3 className="font-semibold tracking-tight">
-                    {L("نصائح لإنشاء مشروعك", "Tips for creating your project")}
-                  </h3>
-                  <p className="mt-0.5 text-sm text-ink-foreground/70">
-                    {L(
-                      "اتبع هذه الإرشادات للحصول على أفضل العروض.",
-                      "Follow these guidelines to get the best supplier quotes."
-                    )}
-                  </p>
-                </div>
-              </div>
-              <div className="grid gap-3 md:grid-cols-3">
-                {tips.map((tip) => {
-                  const Icon = tip.icon;
-                  return (
-                    <div
-                      key={tip.title}
-                      className="flex items-start gap-3 rounded-lg border border-ink-foreground/10 bg-ink-foreground/5 p-4"
-                    >
-                      <div className="shrink-0 rounded-lg bg-ink-foreground/10 p-2 text-electric">
-                        <Icon className="size-4" />
-                      </div>
-                      <div className="min-w-0">
-                        <p className="text-sm font-medium">{tip.title}</p>
-                        <p className="mt-1 text-xs leading-relaxed text-ink-foreground/65">
-                          {tip.description}
-                        </p>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </CardContent>
-          </Card>
 
           {/* Form */}
           <ProjectForm />

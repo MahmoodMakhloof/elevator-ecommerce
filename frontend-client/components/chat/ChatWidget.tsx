@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useRef } from "react";
+import { MessageCircle, X } from "lucide-react";
 import { apiClient } from "@/lib/api/client";
 import { PartCard } from "./PartCard";
 import { useCartStore } from "@/lib/store/cart.store";
@@ -75,10 +76,14 @@ export function ChatWidget() {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="fixed bottom-6 left-6 z-50 rounded-full bg-primary p-4 text-primary-foreground shadow-lg"
         aria-label="افتح المساعد"
+        className="group fixed bottom-6 left-6 z-50 flex h-14 w-14 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg shadow-primary/25 ring-1 ring-primary/20 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-xl hover:shadow-primary/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background"
       >
-        💬
+        <span className="absolute -right-0.5 -top-0.5 flex h-3 w-3">
+          <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-electric/70" />
+          <span className="relative inline-flex h-3 w-3 rounded-full bg-electric ring-2 ring-background" />
+        </span>
+        <MessageCircle className="h-6 w-6 transition-transform duration-200 group-hover:scale-110" />
       </button>
     );
   }
@@ -87,7 +92,14 @@ export function ChatWidget() {
     <div dir="rtl" className="fixed bottom-6 left-6 z-50 flex h-[32rem] w-80 flex-col rounded-xl border border-border bg-background shadow-2xl">
       <div className="flex items-center justify-between border-b border-border p-3">
         <span className="font-semibold">مساعد قطع الغيار</span>
-        <button type="button" onClick={() => setOpen(false)} aria-label="إغلاق">✕</button>
+        <button
+          type="button"
+          onClick={() => setOpen(false)}
+          aria-label="إغلاق"
+          className="flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+        >
+          <X className="h-4 w-4" />
+        </button>
       </div>
 
       <div className="flex-1 space-y-3 overflow-y-auto p-3">

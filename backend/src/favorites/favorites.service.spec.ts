@@ -4,11 +4,21 @@ import { createMockPrisma } from '../../test/helpers/prisma.mock';
 
 describe('FavoritesService', () => {
   let prisma: ReturnType<typeof createMockPrisma>;
+  let clientItems: { enrichItem: jest.Mock };
   let service: FavoritesService;
 
   beforeEach(() => {
     prisma = createMockPrisma(['favorite']);
-    service = new FavoritesService(prisma as any);
+    // Mirrors ClientItemsService.enrichItem: attaches the pricing-engine
+    // shape (finalPrice + stockAvailability) the client grid relies on.
+    clientItems = {
+      enrichItem: jest.fn(async (item: any) => ({
+        ...item,
+        finalPrice: 5757,
+        stockAvailability: { totalStock: 89, lowestLeadTime: 7, isAvailable: true },
+      })),
+    };
+    service = new FavoritesService(prisma as any, clientItems as any);
   });
 
   describe('add', () => {
@@ -64,6 +74,29 @@ describe('FavoritesService', () => {
           orderBy: { createdAt: 'desc' },
         }),
       );
+    });
+
+    it('enriches each favorite item with pricing/stock (not the raw DB row)', async () => {
+      // The grid renders fav.item via ProductCard, which reads
+      // item.stockAvailability.isAvailable and item.finalPrice. A raw item
+      // lacks both, so every saved item falsely shows "Out of Stock" / EGP 0.
+      prisma.favorite.findMany.mockResolvedValue([
+        {
+          id: 'f1',
+          itemId: 'i1',
+          item: { id: 'i1', name: 'Overspeed Governor', category: { id: 'c1' } },
+        },
+      ]);
+
+      const res = await service.findAll('u1');
+
+      expect(clientItems.enrichItem).toHaveBeenCalledWith(
+        expect.objectContaining({ id: 'i1' }),
+      );
+      expect(res[0].item.stockAvailability.isAvailable).toBe(true);
+      expect(res[0].item.finalPrice).toBe(5757);
+      // The favorite wrapper fields the frontend reads must survive enrichment.
+      expect(res[0].itemId).toBe('i1');
     });
   });
 });

@@ -85,21 +85,7 @@ export class ClientItemsService {
 
     // Get pricing for each item
     const itemsWithPricing = await Promise.all(
-      items.map(async (item) => {
-        try {
-          const pricing = await this.pricingEngine.getItemPrice(item.id);
-          return this.mapToClientDto(item, pricing);
-        } catch (error) {
-          // If pricing fails, return item with default values
-          return this.mapToClientDto(item, {
-            finalPrice: 0,
-            stockAvailability: {
-              totalStock: 0,
-              lowestLeadTime: 999,
-            },
-          });
-        }
-      }),
+      items.map((item) => this.enrichItem(item)),
     );
 
     return {
@@ -108,6 +94,31 @@ export class ClientItemsService {
       page: filters.page,
       limit: filters.limit,
     };
+  }
+
+  /**
+   * Attach pricing-engine data (finalPrice + stockAvailability) to a raw item
+   * row and strip it down to the public client DTO. Any consumer that surfaces
+   * items to customers (catalog, favorites, …) MUST funnel through this so the
+   * client-visible price/stock shape is computed consistently. The item must be
+   * loaded with its `category` relation.
+   *
+   * If pricing fails (e.g. no active supplier listings) the item is presented
+   * as unpriced and out of stock — identical to the catalog grid's fallback.
+   */
+  async enrichItem(item: any, clientId?: string): Promise<ClientItemDto> {
+    try {
+      const pricing = await this.pricingEngine.getItemPrice(item.id, clientId);
+      return this.mapToClientDto(item, pricing);
+    } catch (error) {
+      return this.mapToClientDto(item, {
+        finalPrice: 0,
+        stockAvailability: {
+          totalStock: 0,
+          lowestLeadTime: 999,
+        },
+      });
+    }
   }
 
   async findOne(itemId: string, clientId?: string): Promise<ClientItemDto> {

@@ -12,6 +12,8 @@ import { PageContainer } from "@/components/layout/PageContainer";
 import { LoyaltyCard } from "@/components/loyalty/LoyaltyCard";
 import { useAuthStore } from "@/lib/store/auth.store";
 import { useI18n } from "@/lib/i18n";
+import { apiClient } from "@/lib/api/client";
+import { formatCurrency, cn } from "@/lib/utils";
 import { toast } from "react-hot-toast";
 import {
   User as UserIcon,
@@ -19,11 +21,8 @@ import {
   Phone,
   ShieldCheck,
   CalendarDays,
-  Lock,
-  Building2,
-  MapPin,
-  SlidersHorizontal,
-  Check,
+  Wallet,
+  ArrowRight,
 } from "lucide-react";
 
 export default function ProfilePage() {
@@ -142,18 +141,10 @@ export default function ProfilePage() {
     ? new Date(user.createdAt).toLocaleDateString(isAr ? "ar-EG" : "en-GB")
     : "—";
 
-  const navItems: { id: string; label: string; icon: typeof UserIcon }[] = [
-    { id: "personal", label: t.profile.personalInfo, icon: UserIcon },
-    { id: "company", label: isAr ? "الشركة" : "Company", icon: Building2 },
-    { id: "addresses", label: t.profile.addresses, icon: MapPin },
-    { id: "security", label: isAr ? "الأمان" : "Security", icon: Lock },
-    { id: "preferences", label: t.profile.preferences, icon: SlidersHorizontal },
-  ];
-
   return (
     <PageContainer>
       <div className="space-y-8">
-        {/* Identity header */}
+        {/* Identity header — avatar, name, contact + account meta */}
         <Card className="overflow-hidden">
           <div className="h-24 bg-engineered-grid bg-accent" />
           <CardContent className="p-6">
@@ -165,10 +156,16 @@ export default function ProfilePage() {
                 <h1 className="text-2xl font-bold tracking-tight md:text-3xl">
                   {user.name || (isAr ? "مستخدم" : "User")}
                 </h1>
-                <p className="mt-0.5 flex items-center gap-1.5 text-sm text-muted-foreground">
-                  <Mail className="size-3.5" />
-                  {user.email}
-                </p>
+                <div className="mt-1.5 flex flex-col gap-1.5 text-sm text-muted-foreground sm:flex-row sm:items-center sm:gap-4">
+                  <span className="flex items-center gap-1.5">
+                    <Mail className="size-3.5 shrink-0" />
+                    {user.email}
+                  </span>
+                  <span className="flex items-center gap-1.5">
+                    <CalendarDays className="size-3.5 shrink-0" />
+                    {isAr ? "عضو منذ" : "Member since"} {memberSince}
+                  </span>
+                </div>
               </div>
               {user.role && (
                 <Badge variant="secondary" className="self-start sm:self-auto">
@@ -183,262 +180,172 @@ export default function ProfilePage() {
         {/* Montra Rewards — loyalty status */}
         <LoyaltyCard />
 
-        <div className="grid gap-8 lg:grid-cols-[240px,1fr] lg:items-start">
-          {/* Sidebar nav */}
-          <nav className="lg:sticky lg:top-24">
-            <ul className="flex gap-2 overflow-x-auto pb-1 lg:flex-col lg:overflow-visible lg:pb-0">
-              {navItems.map((item) => {
-                const Icon = item.icon;
-                return (
-                  <li key={item.id} className="shrink-0">
-                    <a
-                      href={`#${item.id}`}
-                      className="group flex items-center gap-2.5 rounded-md border border-transparent px-3 py-2.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-                    >
-                      <Icon className="size-4 shrink-0" />
-                      <span className="whitespace-nowrap">{item.label}</span>
-                    </a>
-                  </li>
-                );
-              })}
-            </ul>
+        {/* Wallet balance — links through to full history + top-up */}
+        <WalletSummaryCard />
 
-            {/* Account summary chips */}
-            <div className="mt-4 hidden space-y-3 rounded-md border border-border bg-surface p-4 lg:block">
-              <div className="flex items-start gap-3">
-                <ShieldCheck className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
-                <div className="min-w-0">
-                  <p className="text-xs uppercase tracking-wide text-muted-foreground">
-                    {isAr ? "الدور" : "Role"}
-                  </p>
-                  <p className="truncate text-sm font-semibold">{user.role}</p>
+        {/* Personal information — the only editable section */}
+        <Card>
+          <CardHeader className="border-b border-border">
+            <CardTitle className="flex items-center gap-2">
+              <UserIcon className="size-4 text-muted-foreground" />
+              {t.profile.personalInfo}
+            </CardTitle>
+            <p className="text-sm text-muted-foreground">
+              {isAr
+                ? "حدّث بياناتك الأساسية وتفاصيل التواصل."
+                : "Update your basic identity and contact details."}
+            </p>
+          </CardHeader>
+          <CardContent className="pt-6">
+            <form onSubmit={handleSubmit} className="space-y-5">
+              <div className="grid gap-5 sm:grid-cols-2">
+                <div className="space-y-2">
+                  <Label htmlFor="name" className="flex items-center gap-1.5">
+                    <UserIcon className="size-3.5 text-muted-foreground" />
+                    {t.profile.name}
+                  </Label>
+                  <Input
+                    id="name"
+                    name="name"
+                    value={formData.name}
+                    onChange={handleChange}
+                    placeholder={isAr ? "اسمك الكامل" : "Your full name"}
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="phone" className="flex items-center gap-1.5">
+                    <Phone className="size-3.5 text-muted-foreground" />
+                    {t.profile.phone}
+                  </Label>
+                  <Input
+                    id="phone"
+                    name="phone"
+                    value={formData.phone}
+                    onChange={handleChange}
+                    placeholder={isAr ? "رقم هاتفك" : "Your phone number"}
+                  />
                 </div>
               </div>
-              <div className="flex items-start gap-3 border-t border-border pt-3">
-                <CalendarDays className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
-                <div className="min-w-0">
-                  <p className="text-xs uppercase tracking-wide text-muted-foreground">
-                    {isAr ? "عضو منذ" : "Member since"}
-                  </p>
-                  <p className="truncate text-sm font-semibold">{memberSince}</p>
-                </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="email" className="flex items-center gap-1.5">
+                  <Mail className="size-3.5 text-muted-foreground" />
+                  {t.profile.email}
+                </Label>
+                <Input
+                  id="email"
+                  name="email"
+                  value={formData.email}
+                  disabled
+                  className="bg-muted/40"
+                />
+                <p className="text-xs text-muted-foreground">
+                  {isAr
+                    ? "لا يمكن تغيير البريد الإلكتروني."
+                    : "Email address can't be changed."}
+                </p>
               </div>
-            </div>
-          </nav>
 
-          {/* Sectioned content */}
-          <div className="space-y-6">
-            {/* Personal details */}
-            <Card id="personal" className="scroll-mt-24">
-              <CardHeader className="border-b border-border">
-                <CardTitle className="flex items-center gap-2">
-                  <UserIcon className="size-4 text-muted-foreground" />
-                  {t.profile.personalInfo}
-                </CardTitle>
-                <p className="text-sm text-muted-foreground">
-                  {isAr
-                    ? "حدّث بياناتك الأساسية وتفاصيل التواصل."
-                    : "Update your basic identity and contact details."}
-                </p>
-              </CardHeader>
-              <CardContent className="pt-6">
-                <form onSubmit={handleSubmit} className="space-y-5">
-                  <div className="grid gap-5 sm:grid-cols-2">
-                    <div className="space-y-2">
-                      <Label htmlFor="name" className="flex items-center gap-1.5">
-                        <UserIcon className="size-3.5 text-muted-foreground" />
-                        {t.profile.name}
-                      </Label>
-                      <Input
-                        id="name"
-                        name="name"
-                        value={formData.name}
-                        onChange={handleChange}
-                        placeholder={isAr ? "اسمك الكامل" : "Your full name"}
-                      />
-                    </div>
-
-                    <div className="space-y-2">
-                      <Label htmlFor="phone" className="flex items-center gap-1.5">
-                        <Phone className="size-3.5 text-muted-foreground" />
-                        {t.profile.phone}
-                      </Label>
-                      <Input
-                        id="phone"
-                        name="phone"
-                        value={formData.phone}
-                        onChange={handleChange}
-                        placeholder={isAr ? "رقم هاتفك" : "Your phone number"}
-                      />
-                    </div>
-                  </div>
-
-                  <div className="space-y-2">
-                    <Label htmlFor="email" className="flex items-center gap-1.5">
-                      <Mail className="size-3.5 text-muted-foreground" />
-                      {t.profile.email}
-                    </Label>
-                    <Input
-                      id="email"
-                      name="email"
-                      value={formData.email}
-                      disabled
-                      className="bg-muted/40"
-                    />
-                    <p className="text-xs text-muted-foreground">
-                      {isAr
-                        ? "لا يمكن تغيير البريد الإلكتروني."
-                        : "Email address can't be changed."}
-                    </p>
-                  </div>
-
-                  <div className="flex justify-end border-t border-border pt-5">
-                    <Button type="submit" variant="electric" disabled={loading}>
-                      {loading ? t.profile.updating : t.common.save}
-                    </Button>
-                  </div>
-                </form>
-              </CardContent>
-            </Card>
-
-            {/* Company */}
-            <Card id="company" className="scroll-mt-24">
-              <CardHeader className="border-b border-border">
-                <CardTitle className="flex items-center gap-2">
-                  <Building2 className="size-4 text-muted-foreground" />
-                  {isAr ? "بيانات الشركة" : "Company"}
-                </CardTitle>
-                <p className="text-sm text-muted-foreground">
-                  {isAr
-                    ? "ربط حسابك بمؤسستك لتسهيل الفوترة والطلبات."
-                    : "Link your account to your organization for billing and orders."}
-                </p>
-              </CardHeader>
-              <CardContent className="pt-6">
-                <div className="flex flex-col items-start gap-3 rounded-md bg-surface p-4 sm:flex-row sm:items-center sm:justify-between">
-                  <div className="flex items-center gap-3">
-                    <div className="flex size-10 shrink-0 items-center justify-center rounded-md bg-accent text-accent-foreground">
-                      <Building2 className="size-5" />
-                    </div>
-                    <div>
-                      <p className="text-sm font-semibold">
-                        {isAr ? "لا توجد شركة مرتبطة" : "No company linked"}
-                      </p>
-                      <p className="text-xs text-muted-foreground">
-                        {isAr
-                          ? "تواصل مع الدعم لربط حساب مؤسستك."
-                          : "Contact support to link your organization account."}
-                      </p>
-                    </div>
-                  </div>
-                  <Button variant="outline" size="sm" asChild className="shrink-0">
-                    <a href="/support/new">{isAr ? "طلب الربط" : "Request link"}</a>
-                  </Button>
-                </div>
-              </CardContent>
-            </Card>
-
-            {/* Addresses */}
-            <Card id="addresses" className="scroll-mt-24">
-              <CardHeader className="border-b border-border">
-                <CardTitle className="flex items-center gap-2">
-                  <MapPin className="size-4 text-muted-foreground" />
-                  {t.profile.addresses}
-                </CardTitle>
-                <p className="text-sm text-muted-foreground">
-                  {isAr
-                    ? "عناوين الشحن المحفوظة لطلباتك."
-                    : "Saved shipping addresses for your orders."}
-                </p>
-              </CardHeader>
-              <CardContent className="pt-6">
-                <div className="flex flex-col items-center justify-center gap-2 rounded-md border border-dashed border-border bg-surface px-4 py-8 text-center">
-                  <MapPin className="size-6 text-muted-foreground" />
-                  <p className="text-sm font-medium">
-                    {isAr ? "لا توجد عناوين محفوظة" : "No saved addresses"}
-                  </p>
-                  <p className="max-w-xs text-xs leading-relaxed text-muted-foreground">
-                    {isAr
-                      ? "ستظهر عناوينك هنا بعد إتمام أول طلب."
-                      : "Your addresses will appear here after your first order."}
-                  </p>
-                </div>
-              </CardContent>
-            </Card>
-
-            {/* Security */}
-            <Card id="security" className="scroll-mt-24">
-              <CardHeader className="border-b border-border">
-                <CardTitle className="flex items-center gap-2">
-                  <Lock className="size-4 text-muted-foreground" />
-                  {isAr ? "الأمان" : "Security"}
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-3 pt-6">
-                <div className="flex items-center justify-between gap-3 rounded-md bg-surface p-4">
-                  <div className="flex items-center gap-3">
-                    <ShieldCheck className="size-5 text-success" />
-                    <div>
-                      <p className="text-sm font-semibold">
-                        {isAr ? "الحساب محمي" : "Account protected"}
-                      </p>
-                      <p className="text-xs text-muted-foreground">
-                        {isAr
-                          ? "تواصل مع الدعم لأي تغييرات أمنية."
-                          : "Contact support for any security changes."}
-                      </p>
-                    </div>
-                  </div>
-                  <Badge variant="success">
-                    <Check className="size-3" />
-                    {isAr ? "نشط" : "Active"}
-                  </Badge>
-                </div>
-              </CardContent>
-            </Card>
-
-            {/* Preferences */}
-            <Card id="preferences" className="scroll-mt-24">
-              <CardHeader className="border-b border-border">
-                <CardTitle className="flex items-center gap-2">
-                  <SlidersHorizontal className="size-4 text-muted-foreground" />
-                  {t.profile.preferences}
-                </CardTitle>
-                <p className="text-sm text-muted-foreground">
-                  {isAr
-                    ? "اللغة والمظهر يُداران من شريط التنقل العلوي."
-                    : "Language and appearance are managed from the top navigation bar."}
-                </p>
-              </CardHeader>
-              <CardContent className="pt-6">
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <div className="flex items-center gap-3 rounded-md bg-surface p-4">
-                    <SlidersHorizontal className="size-5 text-muted-foreground" />
-                    <div>
-                      <p className="text-xs uppercase tracking-wide text-muted-foreground">
-                        {isAr ? "اللغة" : "Language"}
-                      </p>
-                      <p className="text-sm font-semibold">
-                        {isAr ? "العربية" : "English"}
-                      </p>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-3 rounded-md bg-surface p-4">
-                    <CalendarDays className="size-5 text-muted-foreground" />
-                    <div>
-                      <p className="text-xs uppercase tracking-wide text-muted-foreground">
-                        {isAr ? "عضو منذ" : "Member since"}
-                      </p>
-                      <p className="text-sm font-semibold">{memberSince}</p>
-                    </div>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-          </div>
-        </div>
+              <div className="flex justify-end border-t border-border pt-5">
+                <Button type="submit" variant="electric" disabled={loading}>
+                  {loading ? t.profile.updating : t.common.save}
+                </Button>
+              </div>
+            </form>
+          </CardContent>
+        </Card>
       </div>
     </PageContainer>
+  );
+}
+
+interface WalletSummary {
+  balance: number;
+  currency: string;
+  isInDebt: boolean;
+}
+
+function WalletSummaryCard() {
+  const { t } = useI18n();
+  const tw = t.wallet;
+  const [wallet, setWallet] = useState<WalletSummary | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    (apiClient.getWallet() as Promise<WalletSummary>)
+      .then((data) => {
+        if (active) setWallet(data);
+      })
+      .catch(() => {
+        if (active) setFailed(true);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  if (loading) {
+    return <Skeleton className="h-24 rounded-md" />;
+  }
+
+  // Hide silently on error so the profile page never breaks.
+  if (failed || !wallet) {
+    return null;
+  }
+
+  return (
+    <Card
+      className={cn(
+        "overflow-hidden",
+        wallet.isInDebt
+          ? "border-destructive/40 bg-destructive/5"
+          : "border-primary/30 bg-primary/5"
+      )}
+    >
+      <CardContent className="flex flex-col gap-4 p-6 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex items-center gap-3">
+          <div
+            className={cn(
+              "flex size-12 shrink-0 items-center justify-center rounded-full",
+              wallet.isInDebt
+                ? "bg-destructive/10 text-destructive"
+                : "bg-primary/10 text-primary"
+            )}
+          >
+            <Wallet className="size-6" />
+          </div>
+          <div>
+            <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+              {tw.balance}
+            </p>
+            <p
+              className={cn(
+                "text-2xl font-bold tabular-nums sm:text-3xl",
+                wallet.isInDebt ? "text-destructive" : "text-foreground"
+              )}
+              dir="ltr"
+            >
+              {formatCurrency(wallet.balance)}
+            </p>
+            {wallet.isInDebt && (
+              <p className="mt-1 text-sm font-medium text-destructive">{tw.inDebt}</p>
+            )}
+          </div>
+        </div>
+        <Button variant="outline" asChild className="shrink-0">
+          <a href="/wallet" className="flex items-center gap-1.5">
+            {tw.history}
+            <ArrowRight className="size-4 rtl:rotate-180" />
+          </a>
+        </Button>
+      </CardContent>
+    </Card>
   );
 }
 
@@ -446,13 +353,9 @@ function ProfileSkeleton() {
   return (
     <div className="space-y-8">
       <Skeleton className="h-48 rounded-md" />
-      <div className="grid gap-8 lg:grid-cols-[240px,1fr]">
-        <Skeleton className="h-72 rounded-md" />
-        <div className="space-y-6">
-          <Skeleton className="h-80 rounded-md" />
-          <Skeleton className="h-40 rounded-md" />
-        </div>
-      </div>
+      <Skeleton className="h-32 rounded-md" />
+      <Skeleton className="h-24 rounded-md" />
+      <Skeleton className="h-80 rounded-md" />
     </div>
   );
 }
