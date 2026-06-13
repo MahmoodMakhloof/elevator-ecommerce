@@ -19,11 +19,27 @@ import { governor } from './governor.data'
 import { cam } from './cam.data'
 import { doorLock } from './door-lock.data'
 import { doors } from './doors.data'
+// Foundational / appendices
+import { voltageCircuits } from './voltage-circuits.data'
+import { userGuidelines } from './user-guidelines.data'
+import { maintenanceRequirements } from './maintenance-requirements.data'
+// Symptom (SEO routing)
+import { symNotMoving } from './sym-not-moving.data'
+import { symLoudNoise } from './sym-loud-noise.data'
+import { symDoors } from './sym-doors.data'
+import { symVibration } from './sym-vibration.data'
+import { symStopsBetween } from './sym-stops-between.data'
 
 export const ALL_GUIDES: MaintenanceGuide[] = [
+  // electrical
   overload, contactor, controlCard, bridge, transformer, breaker,
   phaseSequence, relay, inverter, motor, callBox, sensors,
+  // mechanical
   brake, gearbox, governor, cam, doorLock, doors,
+  // foundational
+  voltageCircuits, userGuidelines, maintenanceRequirements,
+  // symptom
+  symNotMoving, symLoudNoise, symDoors, symVibration, symStopsBetween,
 ]
 
 validateGuides(ALL_GUIDES)
