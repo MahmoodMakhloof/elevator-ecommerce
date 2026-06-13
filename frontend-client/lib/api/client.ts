@@ -146,6 +146,17 @@ class ApiClient {
     return res.data;
   }
 
+  async sendChatImage(image: Blob, text: string, history: ChatTurn[]): Promise<ChatResponse> {
+    const form = new FormData();
+    form.append("image", image, "part.jpg");
+    form.append("text", text);
+    form.append("history", JSON.stringify(history));
+    const res = await this.client.post("/chat/image", form, {
+      headers: { "Content-Type": "multipart/form-data" },
+    });
+    return res.data;
+  }
+
   // Category methods
   async getCategories() {
     const response = await this.client.get("/categories");

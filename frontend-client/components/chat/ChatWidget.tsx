@@ -1,15 +1,17 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { apiClient } from "@/lib/api/client";
 import { PartCard } from "./PartCard";
 import { useCartStore } from "@/lib/store/cart.store";
 import type { ChatTurn, ChatPart, ChatAction } from "@/lib/chat/types";
 import type { Item } from "@/lib/types";
+import { downscaleImage } from "@/lib/chat/image";
 
 interface DisplayMessage extends ChatTurn {
   parts?: ChatPart[];
   actions?: ChatAction[];
+  imagePreview?: string;
 }
 
 export function ChatWidget() {
@@ -19,6 +21,7 @@ export function ChatWidget() {
   const [loading, setLoading] = useState(false);
   const addItem = useCartStore((s) => s.addItem);
   const [confirmed, setConfirmed] = useState<Record<string, boolean>>({});
+  const fileRef = useRef<HTMLInputElement>(null);
 
   const applyAction = async (action: ChatAction) => {
     const item = (await apiClient.getItem(action.itemId)) as Item;
@@ -38,6 +41,27 @@ export function ChatWidget() {
       setMessages((prev) => [...prev, { role: "model", text: res.reply, parts: res.parts, actions: res.actions }]);
     } catch {
       setMessages((prev) => [...prev, { role: "model", text: "حصل خطأ، حاول تاني." }]);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file || loading) return;
+    const preview = URL.createObjectURL(file);
+    const caption = input.trim();
+    const history = messages.map((m) => ({ role: m.role, text: m.text }));
+    setMessages((prev) => [...prev, { role: "user", text: caption || "📷 صورة قطعة", imagePreview: preview }]);
+    setInput("");
+    setLoading(true);
+    try {
+      const blob = await downscaleImage(file);
+      const res = await apiClient.sendChatImage(blob, caption, history);
+      setMessages((prev) => [...prev, { role: "model", text: res.reply, parts: res.parts, actions: res.actions }]);
+    } catch {
+      setMessages((prev) => [...prev, { role: "model", text: "حصل خطأ في تحليل الصورة، حاول تاني." }]);
     } finally {
       setLoading(false);
     }
@@ -72,6 +96,9 @@ export function ChatWidget() {
             <div className={`inline-block max-w-[85%] rounded-lg px-3 py-2 text-sm ${m.role === "user" ? "bg-primary text-primary-foreground" : "bg-muted"}`}>
               {m.text}
             </div>
+            {m.imagePreview && (
+              <img src={m.imagePreview} alt="صورة مرفوعة" className="mt-1 max-h-32 rounded-md border border-border" />
+            )}
             {m.parts && m.parts.length > 0 && (
               <div className="mt-2 space-y-2">
                 {m.parts.map((p) => <PartCard key={p.itemId} part={p} />)}
@@ -98,6 +125,16 @@ export function ChatWidget() {
       </div>
 
       <div className="flex gap-2 border-t border-border p-3">
+        <input ref={fileRef} type="file" accept="image/*" onChange={handleFile} className="hidden" />
+        <button
+          type="button"
+          onClick={() => fileRef.current?.click()}
+          disabled={loading}
+          aria-label="ارفع صورة"
+          className="rounded-md border border-border px-2 text-sm disabled:opacity-50"
+        >
+          🖼️
+        </button>
         <input
           value={input}
           onChange={(e) => setInput(e.target.value)}
