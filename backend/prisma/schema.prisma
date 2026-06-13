@@ -200,6 +200,8 @@ model User {
   // Design-Your-Cabin relations
   cabinDesigns   CabinDesign[]   @relation("UserCabinDesigns")
   cabinOrders    CabinOrder[]    @relation("UserCabinOrders")
+  // AI chatbot conversation history
+  chatConversations ChatConversation[]
 
   @@map("users")
 }
@@ -1829,4 +1831,35 @@ model ItemRequest {
   @@index([supplierId])
   @@index([status])
   @@map("item_requests")
+}
+
+// AI chatbot conversation persistence (audit trail + demand analytics)
+model ChatConversation {
+  id        String   @id @default(uuid())
+  userId    String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user     User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  messages ChatMessage[]
+
+  @@index([userId])
+  @@index([createdAt])
+  @@map("chat_conversations")
+}
+
+model ChatMessage {
+  id             String   @id @default(uuid())
+  conversationId String
+  role           String // 'user' | 'assistant'
+  content        String   @db.Text
+  toolCalls      Json? // tool calls the assistant made this turn (audit + analytics)
+  hadImage       Boolean  @default(false) // whether the user attached an image (image itself not stored)
+  createdAt      DateTime @default(now())
+
+  conversation ChatConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@index([conversationId])
+  @@index([createdAt])
+  @@map("chat_messages")
 }
