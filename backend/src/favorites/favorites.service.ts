@@ -4,10 +4,14 @@ import {
   NotFoundException,
 } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
+import { ClientItemsService } from "../client-items/client-items.service";
 
 @Injectable()
 export class FavoritesService {
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private prisma: PrismaService,
+    private clientItems: ClientItemsService,
+  ) {}
 
   async add(userId: string, itemId: string) {
     const existing = await this.prisma.favorite.findUnique({
@@ -67,9 +71,8 @@ export class FavoritesService {
   async findAll(userId: string) {
     // Supplier listings (wholesale supplierPrice, supplierId, supplier user
     // identity) are deliberately hidden from customers — see
-    // ClientItemsService, which never exposes supplier internals. The
-    // frontend favorites page only consumes the item's public fields.
-    return this.prisma.favorite.findMany({
+    // ClientItemsService, which never exposes supplier internals.
+    const favorites = await this.prisma.favorite.findMany({
       where: { userId },
       include: {
         item: {
@@ -80,5 +83,17 @@ export class FavoritesService {
       },
       orderBy: { createdAt: "desc" },
     });
+
+    // The raw item row carries no finalPrice/stockAvailability — those are
+    // computed by the pricing engine. Without enrichment the favorites grid
+    // renders every saved item as "Out of Stock" / EGP 0 even when it is in
+    // stock and orderable on its detail page. Funnel each item through the
+    // same client DTO mapping the catalog uses.
+    return Promise.all(
+      favorites.map(async (favorite) => ({
+        ...favorite,
+        item: await this.clientItems.enrichItem(favorite.item),
+      })),
+    );
   }
 }

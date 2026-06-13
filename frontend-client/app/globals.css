@@ -373,3 +373,90 @@ h1, h2, h3, h4 {
     scroll-behavior: auto !important;
   }
 }
+
+/* ==========================================================================
+   BLOG ARTICLE PROSE — styles the admin-authored (sanitized) HTML body.
+   Tailwind v4 here has no typography plugin, so we scope our own rhythm.
+   ========================================================================== */
+.blog-prose {
+  color: hsl(var(--foreground));
+  font-size: 1.0625rem;
+  line-height: 1.85;
+}
+.blog-prose > * + * {
+  margin-top: 1.15em;
+}
+.blog-prose h2 {
+  font-size: 1.6rem;
+  font-weight: 800;
+  line-height: 1.3;
+  margin-top: 2em;
+  margin-bottom: 0.6em;
+  letter-spacing: -0.01em;
+}
+.blog-prose h3 {
+  font-size: 1.3rem;
+  font-weight: 700;
+  margin-top: 1.6em;
+  margin-bottom: 0.5em;
+}
+.blog-prose h4 {
+  font-size: 1.1rem;
+  font-weight: 700;
+  margin-top: 1.4em;
+  margin-bottom: 0.4em;
+}
+.blog-prose p {
+  margin: 0;
+}
+.blog-prose a {
+  color: hsl(var(--primary));
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.blog-prose ul,
+.blog-prose ol {
+  padding-inline-start: 1.5rem;
+}
+.blog-prose ul {
+  list-style: disc;
+}
+.blog-prose ol {
+  list-style: decimal;
+}
+.blog-prose li {
+  margin-top: 0.4em;
+}
+.blog-prose blockquote {
+  border-inline-start: 4px solid hsl(var(--primary));
+  padding-inline-start: 1rem;
+  color: hsl(var(--muted-foreground));
+  font-style: italic;
+}
+.blog-prose img {
+  border-radius: 0.75rem;
+  margin-block: 1.5em;
+  max-width: 100%;
+  height: auto;
+}
+.blog-prose pre {
+  background: hsl(var(--muted));
+  padding: 1rem;
+  border-radius: 0.75rem;
+  overflow-x: auto;
+}
+.blog-prose code {
+  background: hsl(var(--muted));
+  padding: 0.15em 0.35em;
+  border-radius: 0.35rem;
+  font-size: 0.9em;
+}
+.blog-prose pre code {
+  background: transparent;
+  padding: 0;
+}
+.blog-prose hr {
+  border: 0;
+  border-top: 1px solid hsl(var(--border));
+  margin-block: 2em;
+}

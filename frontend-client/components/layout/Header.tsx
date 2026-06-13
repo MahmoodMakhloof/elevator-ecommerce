@@ -26,6 +26,7 @@ import {
   Gift,
   Wallet,
   BookOpen,
+  Newspaper,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -64,6 +65,7 @@ export function Header() {
   ];
 
   const companyLinks = [
+    { href: "/blog", label: t.nav.blog, icon: Newspaper },
     { href: "/guides", label: locale === "ar" ? "دليل الصيانة" : "Maintenance Guides", icon: BookOpen },
     { href: "/how-it-works", label: t.nav.howItWorks, icon: FileText },
     { href: "/about", label: t.nav.about, icon: Building2 },

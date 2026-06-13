@@ -2034,3 +2034,59 @@ model WalletTopup {
   @@index([walletId])
   @@map("wallet_topups")
 }
+
+// ============================================
+// BLOG SYSTEM
+// ============================================
+
+enum BlogStatus {
+  DRAFT
+  PUBLISHED
+}
+
+model BlogCategory {
+  id        String     @id @default(uuid())
+  name      String
+  nameAr    String?
+  slug      String     @unique
+  order     Int        @default(0)
+  isActive  Boolean    @default(true)
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+  posts     BlogPost[]
+
+  @@index([slug])
+  @@index([isActive])
+  @@map("blog_categories")
+}
+
+model BlogPost {
+  id                String        @id @default(uuid())
+  slug              String        @unique
+  title             String
+  titleAr           String?
+  excerpt           String?       @db.Text
+  excerptAr         String?       @db.Text
+  content           String        @db.LongText
+  contentAr         String?       @db.LongText
+  coverImage        String?
+  author            String?
+  metaTitle         String?
+  metaTitleAr       String?
+  metaDescription   String?       @db.Text
+  metaDescriptionAr String?       @db.Text
+  categoryId        String?
+  category          BlogCategory? @relation(fields: [categoryId], references: [id])
+  isFeatured        Boolean       @default(false)
+  status            BlogStatus    @default(DRAFT)
+  publishedAt       DateTime?
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+
+  @@index([status])
+  @@index([slug])
+  @@index([categoryId])
+  @@index([isFeatured])
+  @@index([publishedAt])
+  @@map("blog_posts")
+}

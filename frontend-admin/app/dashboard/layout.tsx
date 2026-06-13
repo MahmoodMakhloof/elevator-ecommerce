@@ -179,6 +179,13 @@ const navigation = [
     key: "sections",
   },
   { name: "Banners", href: "/dashboard/banners", icon: Image, key: "banners" },
+  { name: "Blog", href: "/dashboard/blogs", icon: BookOpen, key: "blogs" },
+  {
+    name: "Blog Categories",
+    href: "/dashboard/blog-categories",
+    icon: FolderTree,
+    key: "blog-categories",
+  },
   {
     name: "BOM Patterns",
     href: "/dashboard/bom-patterns",

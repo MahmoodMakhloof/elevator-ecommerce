@@ -592,6 +592,56 @@ class ApiClient {
     return response.data;
   }
 
+  // Blog methods
+  async getBlogPostsAdmin(params?: {
+    status?: string;
+    page?: number;
+    limit?: number;
+  }) {
+    const response = await this.client.get("/blog-posts/admin", { params });
+    return response.data;
+  }
+
+  async getBlogPost(id: string) {
+    const response = await this.client.get(`/blog-posts/admin/${id}`);
+    return response.data;
+  }
+
+  async createBlogPost(data: Record<string, unknown>) {
+    const response = await this.client.post("/blog-posts", data);
+    return response.data;
+  }
+
+  async updateBlogPost(id: string, data: Record<string, unknown>) {
+    const response = await this.client.patch(`/blog-posts/${id}`, data);
+    return response.data;
+  }
+
+  async deleteBlogPost(id: string) {
+    const response = await this.client.delete(`/blog-posts/${id}`);
+    return response.data;
+  }
+
+  async getBlogCategoriesAdmin() {
+    const response = await this.client.get("/blog-categories/admin");
+    return response.data;
+  }
+
+  async createBlogCategory(data: Record<string, unknown>) {
+    const response = await this.client.post("/blog-categories", data);
+    return response.data;
+  }
+
+  async updateBlogCategory(id: string, data: Record<string, unknown>) {
+    const response = await this.client.patch(`/blog-categories/${id}`, data);
+    return response.data;
+  }
+
+  async deleteBlogCategory(id: string) {
+    const response = await this.client.delete(`/blog-categories/${id}`);
+    return response.data;
+  }
+
   // BOM Patterns methods
   async getBomPatterns() {
     const response = await this.client.get("/bom-patterns");
