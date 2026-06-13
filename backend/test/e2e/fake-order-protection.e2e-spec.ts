@@ -13,6 +13,10 @@ const P = '/api/v1';
  * - customer-attributed delivery failures (supplier reliability untouched)
  * - auto-block after the threshold + admin unblock
  *
+ * Every test creates its OWN customer/trader actors — counters and reliability
+ * scores are cumulative state, so sharing actors across tests makes the suite
+ * order-dependent and flaky.
+ *
  * NOTE: the POST /orders throttle (ORDER_CREATE_RATE_LIMIT) is raised to
  * 1,000,000 in .env.test exactly like the global RATE_LIMIT_LIMIT, so it is
  * not e2e-testable here — it is covered by configuration, not assertions.
@@ -21,18 +25,12 @@ describe('Fake-order protection (e2e)', () => {
   let app: INestApplication;
   let prisma: ReturnType<typeof getPrisma>;
   let admin: TestActor;
-  let attacker: TestActor; // customer who will get blocked
-  let buyer: TestActor; // well-behaved customer
-  let trader: TestActor;
 
   beforeAll(async () => {
     app = await createTestApp();
     prisma = getPrisma(app);
     await truncateAll(prisma);
     admin = await createActor(app, 'ADMIN');
-    attacker = await createActor(app, 'CUSTOMER');
-    buyer = await createActor(app, 'CUSTOMER');
-    trader = await createActor(app, 'TRADER');
   });
 
   afterAll(async () => {
@@ -49,8 +47,11 @@ describe('Fake-order protection (e2e)', () => {
     phone: '01000000000',
   };
 
-  /** Item listed by the trader with the given stock/price. */
-  const listedItem = async ({ stock = 50, price = 100 } = {}) => {
+  /** Item listed by the given trader with the given stock/price. */
+  const listedItem = async (
+    trader: TestActor,
+    { stock = 50, price = 100 } = {}
+  ) => {
     const item = await createItem(prisma);
     await createListing(prisma, {
       itemId: item.id,
@@ -64,10 +65,41 @@ describe('Fake-order protection (e2e)', () => {
   const postOrder = (actor: TestActor, items: any[]) =>
     http().post(`${P}/orders`).set(auth(actor)).send({ items, shippingAddress });
 
+  /** Creates an order for `customer` and walks its sub-order to SHIPPED. */
+  const shippedSubOrder = async (customer: TestActor, trader: TestActor) => {
+    const item = await listedItem(trader, { price: 100 });
+    const orderRes = await postOrder(customer, [
+      { itemId: item.id, quantity: 1 },
+    ]).expect(201);
+
+    const subOrder = await prisma.subOrder.findFirst({
+      where: { orderId: orderRes.body.id },
+    });
+    expect(subOrder).toBeTruthy();
+    await prisma.subOrder.update({
+      where: { id: subOrder!.id },
+      data: { status: 'SHIPPED' },
+    });
+    return subOrder!.id;
+  };
+
+  const failDelivery = (
+    subOrderId: string,
+    trader: TestActor,
+    body: Record<string, any>
+  ) =>
+    http()
+      .post(`${P}/sub-orders/${subOrderId}/delivery-failed`)
+      .set(auth(trader))
+      .send(body);
+
   describe('COD cap', () => {
     it('400: a new customer cannot exceed the base cap (default 20000 EGP)', async () => {
-      const expensive = await listedItem({ price: 25000 }); // final ≈ 25750 > 20000
-      const res = await postOrder(buyer, [
+      const customer = await createActor(app, 'CUSTOMER');
+      const trader = await createActor(app, 'TRADER');
+      const expensive = await listedItem(trader, { price: 25000 }); // final ≈ 25750 > 20000
+
+      const res = await postOrder(customer, [
         { itemId: expensive.id, quantity: 1 },
       ]);
       expect(res.status).toBe(400);
@@ -75,56 +107,54 @@ describe('Fake-order protection (e2e)', () => {
     });
 
     it('201: within the cap is fine, and outstanding exposure counts', async () => {
-      const cheap = await listedItem({ price: 9000 }); // final ≈ 9270
-      await postOrder(buyer, [{ itemId: cheap.id, quantity: 1 }]).expect(201);
+      const customer = await createActor(app, 'CUSTOMER');
+      const trader = await createActor(app, 'TRADER');
+      const cheap = await listedItem(trader, { price: 9000 }); // final ≈ 9270
 
-      // Second 9270 order: 18540 outstanding < 20000 → allowed
-      await postOrder(buyer, [{ itemId: cheap.id, quantity: 1 }]).expect(201);
+      await postOrder(customer, [{ itemId: cheap.id, quantity: 1 }]).expect(201);
+      // 9270 outstanding + 9270 = 18540 < 20000 → allowed
+      await postOrder(customer, [{ itemId: cheap.id, quantity: 1 }]).expect(201);
 
-      // Third: 27810 > 20000 → rejected because of the OUTSTANDING orders
-      const res = await postOrder(buyer, [{ itemId: cheap.id, quantity: 1 }]);
+      // 18540 outstanding + 9270 = 27810 > 20000 → rejected
+      const res = await postOrder(customer, [{ itemId: cheap.id, quantity: 1 }]);
       expect(res.status).toBe(400);
       expect(res.body.message).toContain('cash-on-delivery limit');
     });
+
+    it('delivered orders raise the cap by the step', async () => {
+      const customer = await createActor(app, 'CUSTOMER');
+      const trader = await createActor(app, 'TRADER');
+      // Two DELIVERED orders in history → cap = 20000 + 2×10000 = 40000
+      for (let i = 0; i < 2; i++) {
+        await prisma.order.create({
+          data: {
+            orderNumber: `ORD-HIST-${customer.id.slice(0, 6)}-${i}`,
+            userId: customer.id,
+            status: 'DELIVERED',
+            total: 1000,
+          },
+        });
+      }
+
+      const item = await listedItem(trader, { price: 30000 }); // final ≈ 30900 < 40000
+      await postOrder(customer, [{ itemId: item.id, quantity: 1 }]).expect(201);
+    });
   });
 
-  describe('delivery-failure attribution + auto-block + unblock', () => {
-    /** Creates an order for the attacker and walks its sub-order to SHIPPED. */
-    const shippedSubOrderForAttacker = async () => {
-      const item = await listedItem({ price: 100 });
-      const orderRes = await postOrder(attacker, [
-        { itemId: item.id, quantity: 1 },
-      ]).expect(201);
-
-      const subOrder = await prisma.subOrder.findFirst({
-        where: { orderId: orderRes.body.id },
-      });
-      expect(subOrder).toBeTruthy();
-      // Walk to SHIPPED through the trader transitions (ASSIGNED → ... → SHIPPED)
-      await prisma.subOrder.update({
-        where: { id: subOrder!.id },
-        data: { status: 'SHIPPED' },
-      });
-      return subOrder!.id;
-    };
-
-    const failDelivery = (subOrderId: string, reason: string) =>
-      http()
-        .post(`${P}/sub-orders/${subOrderId}/delivery-failed`)
-        .set(auth(trader))
-        .send({ reason });
-
+  describe('delivery-failure attribution', () => {
     it('customer-caused failure increments the counter and leaves trader reliability untouched', async () => {
+      const customer = await createActor(app, 'CUSTOMER');
+      const trader = await createActor(app, 'TRADER');
       const before = await prisma.traderProfile.findUnique({
         where: { id: trader.traderProfileId! },
         select: { reliabilityScore: true },
       });
 
-      const subOrderId = await shippedSubOrderForAttacker();
-      await failDelivery(subOrderId, 'CLIENT_REFUSED').expect(201);
+      const subOrderId = await shippedSubOrder(customer, trader);
+      await failDelivery(subOrderId, trader, { reason: 'CLIENT_REFUSED' }).expect(201);
 
       const user = await prisma.user.findUnique({
-        where: { id: attacker.id },
+        where: { id: customer.id },
         select: { failedDeliveries: true, orderingBlockedAt: true },
       });
       expect(user!.failedDeliveries).toBe(1);
@@ -138,18 +168,20 @@ describe('Fake-order protection (e2e)', () => {
     });
 
     it('OTHER failure penalizes the trader, not the customer', async () => {
+      const customer = await createActor(app, 'CUSTOMER');
+      const trader = await createActor(app, 'TRADER');
       const before = await prisma.traderProfile.findUnique({
         where: { id: trader.traderProfileId! },
         select: { reliabilityScore: true },
       });
 
-      const subOrderId = await shippedSubOrderForAttacker();
-      await failDelivery(subOrderId, 'OTHER').expect(400); // notes required for OTHER
-      await http()
-        .post(`${P}/sub-orders/${subOrderId}/delivery-failed`)
-        .set(auth(trader))
-        .send({ reason: 'OTHER', notes: 'courier truck broke down' })
-        .expect(201);
+      const subOrderId = await shippedSubOrder(customer, trader);
+      // notes are mandatory for OTHER
+      await failDelivery(subOrderId, trader, { reason: 'OTHER' }).expect(400);
+      await failDelivery(subOrderId, trader, {
+        reason: 'OTHER',
+        notes: 'courier truck broke down',
+      }).expect(201);
 
       const after = await prisma.traderProfile.findUnique({
         where: { id: trader.traderProfileId! },
@@ -158,53 +190,87 @@ describe('Fake-order protection (e2e)', () => {
       expect(after!.reliabilityScore).toBeLessThan(before!.reliabilityScore);
 
       const user = await prisma.user.findUnique({
-        where: { id: attacker.id },
+        where: { id: customer.id },
         select: { failedDeliveries: true },
       });
-      expect(user!.failedDeliveries).toBe(1); // unchanged from previous test
+      expect(user!.failedDeliveries).toBe(0);
     });
 
-    it('auto-blocks after the threshold (3) and POST /orders then returns 403', async () => {
-      // failures #2 and #3 (counter already at 1)
-      for (const reason of ['CLIENT_NOT_AVAILABLE', 'PAYMENT_NOT_READY']) {
-        const subOrderId = await shippedSubOrderForAttacker();
-        await failDelivery(subOrderId, reason).expect(201);
+    it('SITE_NOT_READY is neutral for both sides', async () => {
+      const customer = await createActor(app, 'CUSTOMER');
+      const trader = await createActor(app, 'TRADER');
+      const before = await prisma.traderProfile.findUnique({
+        where: { id: trader.traderProfileId! },
+        select: { reliabilityScore: true },
+      });
+
+      const subOrderId = await shippedSubOrder(customer, trader);
+      await failDelivery(subOrderId, trader, { reason: 'SITE_NOT_READY' }).expect(201);
+
+      const after = await prisma.traderProfile.findUnique({
+        where: { id: trader.traderProfileId! },
+        select: { reliabilityScore: true },
+      });
+      expect(after!.reliabilityScore).toBe(before!.reliabilityScore);
+      const user = await prisma.user.findUnique({
+        where: { id: customer.id },
+        select: { failedDeliveries: true },
+      });
+      expect(user!.failedDeliveries).toBe(0);
+    });
+  });
+
+  describe('auto-block + admin unblock', () => {
+    it('blocks after 3 customer-caused failures; POST /orders 403; admin unblock restores', async () => {
+      const customer = await createActor(app, 'CUSTOMER');
+      const trader = await createActor(app, 'TRADER');
+
+      for (const reason of [
+        'CLIENT_REFUSED',
+        'CLIENT_NOT_AVAILABLE',
+        'PAYMENT_NOT_READY',
+      ]) {
+        const subOrderId = await shippedSubOrder(customer, trader);
+        await failDelivery(subOrderId, trader, { reason }).expect(201);
       }
 
-      const user = await prisma.user.findUnique({
-        where: { id: attacker.id },
+      const blocked = await prisma.user.findUnique({
+        where: { id: customer.id },
         select: { failedDeliveries: true, orderingBlockedAt: true },
       });
-      expect(user!.failedDeliveries).toBe(3);
-      expect(user!.orderingBlockedAt).not.toBeNull();
+      expect(blocked!.failedDeliveries).toBe(3);
+      expect(blocked!.orderingBlockedAt).not.toBeNull();
 
-      const item = await listedItem({ price: 100 });
-      const res = await postOrder(attacker, [{ itemId: item.id, quantity: 1 }]);
-      expect(res.status).toBe(403);
-      expect(res.body.message).toContain('blocked');
+      // ordering is now refused
+      const item = await listedItem(trader, { price: 100 });
+      const refused = await postOrder(customer, [
+        { itemId: item.id, quantity: 1 },
+      ]);
+      expect(refused.status).toBe(403);
+      expect(refused.body.message).toContain('blocked');
 
-      // admin notification about the block exists
+      // an admin SYSTEM_ALERT about the block exists
       const alert = await prisma.notification.findFirst({
         where: { type: 'SYSTEM_ALERT', userId: null, traderId: null },
+        orderBy: { createdAt: 'desc' },
       });
       expect(alert).toBeTruthy();
-    });
 
-    it('admin unblock resets the counter and ordering works again; non-admins are 403', async () => {
+      // non-admin cannot unblock
       await http()
-        .patch(`${P}/users/${attacker.id}/unblock-ordering`)
-        .set(auth(buyer))
+        .patch(`${P}/users/${customer.id}/unblock-ordering`)
+        .set(auth(customer))
         .expect(403);
 
+      // admin unblocks → counter reset, ordering works again
       const res = await http()
-        .patch(`${P}/users/${attacker.id}/unblock-ordering`)
+        .patch(`${P}/users/${customer.id}/unblock-ordering`)
         .set(auth(admin))
         .expect(200);
       expect(res.body.failedDeliveries).toBe(0);
       expect(res.body.orderingBlockedAt).toBeNull();
 
-      const item = await listedItem({ price: 100 });
-      await postOrder(attacker, [{ itemId: item.id, quantity: 1 }]).expect(201);
+      await postOrder(customer, [{ itemId: item.id, quantity: 1 }]).expect(201);
     });
   });
 });
