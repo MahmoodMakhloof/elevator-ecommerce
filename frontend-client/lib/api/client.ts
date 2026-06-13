@@ -580,6 +580,31 @@ class ApiClient {
     const res = await this.client.post(`/cabin/orders/${orderId}/deposit-receipt`, payload);
     return res.data;
   }
+
+  // Wallet methods
+  async getWallet() {
+    return (await this.client.get("/wallet")).data;
+  }
+
+  async getWalletTransactions(page = 1) {
+    return (await this.client.get(`/wallet/transactions?page=${page}`)).data;
+  }
+
+  async getWalletTopups() {
+    return (await this.client.get("/wallet/topups")).data;
+  }
+
+  async createWalletTopup(data: { amount: number; method: "BANK_TRANSFER" | "INSTAPAY" }) {
+    return (await this.client.post("/wallet/topups", data)).data;
+  }
+
+  async submitWalletTopupReceipt(id: string, proofImageUrl: string) {
+    return (await this.client.post(`/wallet/topups/${id}/receipt`, { proofImageUrl })).data;
+  }
+
+  async cancelWalletTopup(id: string) {
+    return (await this.client.post(`/wallet/topups/${id}/cancel`, {})).data;
+  }
 }
 
 export const apiClient = new ApiClient();
