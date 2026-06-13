@@ -270,7 +270,11 @@ export const translations: Record<Locale, TranslationStructure> = {
       
       supplierPrice: 'سعر المورد (ج.م)',
       supplierPriceRequired: 'سعر المورد (ج.م) *',
-      supplierPriceDescription: 'السعر الذي تبيع به للمنصة',
+      supplierPriceDescription: 'سعرك المُدرج — تُخصم منه عمولة المنصة حسب الشرائح',
+      commissionQuoteTitle: 'حساب مستحقاتك',
+      commissionQuoteCommission: 'عمولة المنصة',
+      commissionQuoteNet: 'صافي مستحقاتك',
+      commissionQuoteRate: 'النسبة الفعلية',
       price: 'السعر',
       pricePlaceholder: 'أدخل السعر',
       
@@ -297,9 +301,37 @@ export const translations: Record<Locale, TranslationStructure> = {
       status: 'الحالة',
       active: 'نشط',
       inactive: 'غير نشط',
+      pendingReview: 'قيد المراجعة',
       outOfStock: 'نفذ من المخزون',
       lowStock: 'مخزون منخفض',
-      
+
+      // Price deviation guard
+      priceGuardReviewTitle: 'تم تعليق القائمة للمراجعة',
+      priceGuardReviewMessage: 'سعرك أبعد كثيرًا عن سعر السوق لهذا الصنف — سيراجعه فريق المنصة قبل تفعيله.',
+      priceGuardWarnMessage: 'تنبيه: سعرك يبعد حوالي {pct}% عن وسيط أسعار السوق. تأكد أنه صحيح.',
+      priceHistory: 'سجل تغيّر الأسعار',
+      priceHistoryEmpty: 'لا يوجد تغييرات مسجلة',
+      priceHistoryOld: 'السعر السابق',
+      priceHistoryNew: 'السعر الجديد',
+      priceHistoryDeviation: 'الانحراف',
+      priceHistorySource: 'المصدر',
+      // Excel import preview
+      importPreviewTitle: 'مراجعة ملف الأسعار قبل الاعتماد',
+      importPreviewSubtitle: 'راجع الصفوف المشبوهة قبل تطبيق التغييرات',
+      importPreviewConfirm: 'اعتماد الاستيراد',
+      importPreviewCancel: 'إلغاء',
+      importColCurrent: 'السعر الحالي',
+      importColNew: 'السعر الجديد',
+      importColVerdict: 'النتيجة',
+      importVerdictOk: 'سليم',
+      importVerdictWarn: 'مرتفع الانحراف',
+      importVerdictReview: 'سيُعلّق للمراجعة',
+      importVerdictError: 'خطأ',
+      importSummaryFlagged: 'صف(وف) ستُعلّق للمراجعة بسبب انحراف السعر',
+      importNothingToApply: 'لا يوجد صفوف صالحة للاستيراد',
+      importCompleted: 'اكتمل الاستيراد',
+      importFlaggedNote: 'منها {n} قيد المراجعة',
+
       // Actions & Messages
       pleaseSelectItem: 'الرجاء اختيار منتج',
       failedToLoadItems: 'فشل تحميل المنتجات المتاحة',
@@ -1183,7 +1215,11 @@ export const translations: Record<Locale, TranslationStructure> = {
       
       supplierPrice: 'Supplier Price (EGP)',
       supplierPriceRequired: 'Supplier Price (EGP) *',
-      supplierPriceDescription: 'Price you sell to the platform',
+      supplierPriceDescription: 'Your listed price — the platform commission is deducted from it (banded)',
+      commissionQuoteTitle: 'Your payout breakdown',
+      commissionQuoteCommission: 'Platform commission',
+      commissionQuoteNet: 'Your net payout',
+      commissionQuoteRate: 'Effective rate',
       price: 'Price',
       pricePlaceholder: 'Enter price',
       
@@ -1210,9 +1246,37 @@ export const translations: Record<Locale, TranslationStructure> = {
       status: 'Status',
       active: 'Active',
       inactive: 'Inactive',
+      pendingReview: 'Under review',
       outOfStock: 'Out of Stock',
       lowStock: 'Low Stock',
-      
+
+      // Price deviation guard
+      priceGuardReviewTitle: 'Listing held for review',
+      priceGuardReviewMessage: 'Your price is far from the market price for this item — the team will review it before it goes live.',
+      priceGuardWarnMessage: 'Heads up: your price is about {pct}% from the market median. Make sure it is correct.',
+      priceHistory: 'Price change history',
+      priceHistoryEmpty: 'No recorded changes',
+      priceHistoryOld: 'Old price',
+      priceHistoryNew: 'New price',
+      priceHistoryDeviation: 'Deviation',
+      priceHistorySource: 'Source',
+      // Excel import preview
+      importPreviewTitle: 'Review price file before applying',
+      importPreviewSubtitle: 'Check the flagged rows before applying changes',
+      importPreviewConfirm: 'Apply import',
+      importPreviewCancel: 'Cancel',
+      importColCurrent: 'Current price',
+      importColNew: 'New price',
+      importColVerdict: 'Verdict',
+      importVerdictOk: 'OK',
+      importVerdictWarn: 'High deviation',
+      importVerdictReview: 'Will be held',
+      importVerdictError: 'Error',
+      importSummaryFlagged: 'row(s) will be held for review due to price deviation',
+      importNothingToApply: 'No valid rows to import',
+      importCompleted: 'Import completed',
+      importFlaggedNote: '{n} held for review',
+
       // Actions & Messages
       pleaseSelectItem: 'Please select an item',
       failedToLoadItems: 'Failed to load available items',

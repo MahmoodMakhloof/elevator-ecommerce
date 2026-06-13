@@ -10,6 +10,7 @@ import {
   ForbiddenException,
 } from "@nestjs/common";
 import { ApiTags, ApiOperation, ApiBearerAuth } from "@nestjs/swagger";
+import { Throttle } from "@nestjs/throttler";
 import { OrdersService } from "./orders.service";
 import { CreateOrderDto } from "./dto/create-order.dto";
 import { UpdateOrderStatusDto } from "./dto/update-order-status.dto";
@@ -24,6 +25,15 @@ import { CalculateShippingCostDto } from "../shipping/dto/calculate-shipping-cos
 export class OrdersController {
   constructor(private readonly ordersService: OrdersService) {}
 
+  // Stricter than the global limit: order creation is the fake-order attack
+  // surface, so cap bursts per client (overrides the app-wide limit). Tunable
+  // via env (ORDER_CREATE_RATE_LIMIT) so ops can adjust and tests can disable.
+  @Throttle({
+    default: {
+      limit: Number(process.env.ORDER_CREATE_RATE_LIMIT) || 5,
+      ttl: Number(process.env.ORDER_CREATE_RATE_TTL_MS) || 60000,
+    },
+  })
   @Post()
   @ApiOperation({ summary: "Create a new order" })
   create(@CurrentUser() user: any, @Body() dto: CreateOrderDto) {
@@ -36,6 +46,31 @@ export class OrdersController {
     return this.ordersService.findAll(user.id, user.role);
   }
 
+  @Get("pending-deposit")
+  @ApiOperation({ summary: "Orders held awaiting a large-order deposit (admin only)" })
+  async findPendingDeposit(@CurrentUser() user: any) {
+    if (user.role !== "ADMIN") {
+      throw new ForbiddenException("Only admins can view pending-deposit orders");
+    }
+    return this.ordersService.findPendingDeposit();
+  }
+
+  @Patch(":id/deposit")
+  @ApiOperation({ summary: "Confirm or waive a held large-order deposit (admin only)" })
+  async settleDeposit(
+    @Param("id") id: string,
+    @Body() body: { action: "CONFIRM" | "WAIVE" },
+    @CurrentUser() user: any
+  ) {
+    if (user.role !== "ADMIN") {
+      throw new ForbiddenException("Only admins can settle order deposits");
+    }
+    return this.ordersService.settleDeposit(
+      id,
+      user.id,
+      body?.action === "WAIVE" ? "WAIVE" : "CONFIRM"
+    );
+  }
 
   @Get(":id")
   @ApiOperation({ summary: "Get order by ID" })

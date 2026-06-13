@@ -1,5 +1,37 @@
 import axios, { AxiosError, AxiosInstance } from "axios";
-import { ApiError } from "../types/index";
+import { ApiError, CabinOrder } from "../types/index";
+
+export type PriceGuardVerdict = "OK" | "WARN" | "REVIEW";
+
+export interface ImportPreviewRow {
+  item_id: string;
+  item_name: string;
+  supplier_price: number;
+  stock: number;
+  current_price?: number | null;
+  verdict?: PriceGuardVerdict;
+  deviationPct?: number | null;
+  referencePrice?: number | null;
+  basis?: string;
+  error?: string;
+}
+
+export interface ImportPreview {
+  dryRun: true;
+  total: number;
+  rows: ImportPreviewRow[];
+  summary: { ok: number; warn: number; review: number; errors: number };
+}
+
+export interface ListingPriceHistoryEntry {
+  id: string;
+  source: string;
+  oldPrice: number | null;
+  newPrice: number;
+  deviationPct: number | null;
+  verdict: PriceGuardVerdict;
+  createdAt: string;
+}
 
 // Use server-side API_URL for SSR, fallback to client-side NEXT_PUBLIC_API_URL
 const API_URL =
@@ -354,6 +386,19 @@ class ApiClient {
     return response.data;
   }
 
+  // Commission quote: banded platform commission + supplier net for a price
+  async getCommissionQuote(price: number) {
+    const response = await this.client.get("/trader/commissions/quote", {
+      params: { price },
+    });
+    return response.data as {
+      supplierPrice: number;
+      commission: number;
+      netAmount: number;
+      effectiveRate: number;
+    };
+  }
+
   // Supplier Listings methods
   async getListings() {
     const response = await this.client.get("/supplier/listings");
@@ -420,7 +465,36 @@ class ApiClient {
         },
       }
     );
-    return response.data;
+    return response.data as {
+      created: number;
+      updated: number;
+      flagged: number;
+      errors: string[];
+    };
+  }
+
+  // Dry run: preview the price-guard verdicts for an Excel file without writing
+  async previewListingsImport(file: File) {
+    const formData = new FormData();
+    formData.append("file", file);
+    const response = await this.client.post(
+      "/supplier/listings/upload/excel?dryRun=true",
+      formData,
+      {
+        headers: {
+          "Content-Type": "multipart/form-data",
+        },
+      }
+    );
+    return response.data as ImportPreview;
+  }
+
+  // Price audit trail for one of the supplier's own listings
+  async getListingPriceHistory(id: string) {
+    const response = await this.client.get(
+      `/supplier/listings/${id}/price-history`
+    );
+    return response.data as ListingPriceHistoryEntry[];
   }
 
   // Items methods (to get available items for listing)
@@ -805,17 +879,14 @@ class ApiClient {
     return (await this.client.put("/cabin/manufacturer/pricing", data)).data;
   }
 
-  async getCabinOrders(status?: string) {
+  async getCabinOrders(status?: string): Promise<CabinOrder[]> {
     return (await this.client.get("/cabin/manufacturer/orders", { params: status ? { status } : {} })).data;
   }
-  async getCabinOrder(id: string) {
+  async getCabinOrder(id: string): Promise<CabinOrder> {
     return (await this.client.get(`/cabin/manufacturer/orders/${id}`)).data;
   }
-  async updateCabinOrderStatus(id: string, status: string, cancellationReason?: string) {
+  async updateCabinOrderStatus(id: string, status: string, cancellationReason?: string): Promise<CabinOrder> {
     return (await this.client.patch(`/cabin/manufacturer/orders/${id}/status`, { status, cancellationReason })).data;
-  }
-  async confirmCabinOrderDeposit(id: string) {
-    return (await this.client.patch(`/cabin/manufacturer/orders/${id}/confirm-deposit`)).data;
   }
 }
 

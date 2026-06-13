@@ -66,6 +66,12 @@ export interface Item {
   brand?: string;
   specifications?: Record<string, any>;
   images?: string[];
+  /**
+   * True when the backend returned a generic, identity-stripped item because
+   * the project is not yet awarded (disintermediation guard). Masked items
+   * carry only id + category + a generic name — brand/specs are absent.
+   */
+  masked?: boolean;
   // Client-visible pricing (from pricing engine)
   finalPrice: number;
   stockAvailability: {
@@ -317,26 +323,30 @@ export interface BillOfMaterialItem {
 }
 
 export interface OfferItemSupplier {
-  id: string;
-  companyName: string;
+  id?: string;
+  companyName?: string;
   city?: string | null;
   governorate?: string | null;
-  isVerified?: boolean;
-  rating?: number;
+  isVerified?: boolean | null;
+  rating?: number | null;
 }
 
 export interface SupplierOfferItem {
   id: string;
   offerId: string;
   bomItemId: string;
+  /** null until the project is awarded (item identity masked pre-award) */
   itemId: string | null;
-  /** Supplier fulfilling this line (set on composite offers; null on legacy rows) */
+  /** Supplier fulfilling this line (set post-award on composite offers; null pre-award) */
   supplierId?: string | null;
+  /** Anonymous per-offer supplier index, shown pre-award instead of identity */
+  supplierNumber?: number | null;
   leadTimeDays?: number | null;
   matchedScore: number;
   quantity: number;
-  unitPrice: number;
-  totalPrice: number;
+  /** undefined pre-award — per-line prices are hidden until an offer is accepted */
+  unitPrice?: number;
+  totalPrice?: number;
   item?: Item | null;
   bomItem?: BillOfMaterialItem;
   supplier?: OfferItemSupplier | null;
@@ -345,7 +355,7 @@ export interface SupplierOfferItem {
 export interface SupplierOffer {
   id: string;
   projectId: string;
-  /** null for COMPOSITE offers — suppliers live on the items */
+  /** null for COMPOSITE offers, and null pre-award on every offer (anonymized) */
   supplierId: string | null;
   type?: "SINGLE" | "COMPOSITE";
   supplierCount?: number;
@@ -356,6 +366,8 @@ export interface SupplierOffer {
   deliveryEstimateDays: number;
   rank: number;
   createdAt: string;
+  /** "A", "B", … — anonymous label shown pre-award in place of the supplier name */
+  supplierAlias?: string | null;
   supplier?: TraderProfile | null;
   items?: SupplierOfferItem[];
 }

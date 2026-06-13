@@ -687,6 +687,26 @@ class ApiClient {
     return response.data;
   }
 
+  // Supplier-listing price review (price deviation guard)
+  async getPendingReviewListings() {
+    const response = await this.client.get("/admin/listings/pending-review");
+    return response.data;
+  }
+
+  async reviewListing(id: string, action: "APPROVE" | "REJECT") {
+    const response = await this.client.patch(`/admin/listings/${id}/review`, {
+      action,
+    });
+    return response.data;
+  }
+
+  async getListingPriceHistory(id: string) {
+    const response = await this.client.get(
+      `/admin/listings/${id}/price-history`
+    );
+    return response.data;
+  }
+
   // Items methods (Admin only)
   async getItems() {
     const response = await this.client.get("/items");
@@ -1151,6 +1171,54 @@ class ApiClient {
     const response = await this.client.patch(
       `/admin/cabin/orders/${id}/waive-deposit`
     );
+    return response.data;
+  }
+
+  // Deposit escrow work queue (admin)
+  async getCabinDeposits(status?: string) {
+    const response = await this.client.get("/admin/cabin/deposits", {
+      params: status ? { status } : {},
+    });
+    return response.data;
+  }
+
+  async rejectCabinOrderDepositReceipt(id: string, reason: string) {
+    const response = await this.client.patch(
+      `/admin/cabin/orders/${id}/reject-deposit-receipt`,
+      { reason }
+    );
+    return response.data;
+  }
+
+  async settleCabinOrderDeposit(
+    id: string,
+    data: { reference: string; notes?: string }
+  ) {
+    const response = await this.client.patch(
+      `/admin/cabin/orders/${id}/settle-deposit`,
+      data
+    );
+    return response.data;
+  }
+
+  async refundCabinOrderDeposit(id: string, data: { reference: string }) {
+    const response = await this.client.patch(
+      `/admin/cabin/orders/${id}/refund-deposit`,
+      data
+    );
+    return response.data;
+  }
+
+  async forfeitCabinOrderDeposit(id: string, data: { reference: string }) {
+    const response = await this.client.patch(
+      `/admin/cabin/orders/${id}/forfeit-deposit`,
+      data
+    );
+    return response.data;
+  }
+
+  async getDepositEscrowSummary() {
+    const response = await this.client.get("/admin/financial/deposit-escrow");
     return response.data;
   }
 

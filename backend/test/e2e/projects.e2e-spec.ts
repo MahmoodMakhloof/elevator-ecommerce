@@ -618,7 +618,7 @@ describe('Projects (e2e)', () => {
         .expect(404);
     });
 
-    it('200: returns scored matches with supplier listings hidden and min price exposed', async () => {
+    it('200: returns scored matches with supplier listings hidden, marked-up price, masked identity', async () => {
       const p = await apiCreateProject(customerA);
       await apiAddBomItem(customerA, p.id, { itemId: itemDoorId, quantity: 2 });
       await http().post(`${P}/projects/${p.id}/confirm-bom`).set(auth(customerA)).expect(201);
@@ -634,8 +634,14 @@ describe('Projects (e2e)', () => {
       expect(door).toBeDefined();
       expect(door.matchScore).toBeGreaterThan(0);
       expect(door.supplierListings).toBeUndefined(); // supplier details hidden
-      expect(door.finalPrice).toBe(50); // min supplier price (trader3)
+      // Min supplier price (trader3, 50) carries the platform markup — raw
+      // supplier prices would expose the margin when compared with offers.
+      expect(door.finalPrice).toBeCloseTo(62.5, 6);
       expect(door.stockAvailability.isAvailable).toBe(true);
+      // Pre-award the item identity is masked (disintermediation guard)
+      expect(door.masked).toBe(true);
+      expect(door.brand).toBeUndefined();
+      expect(door.specifications).toBeUndefined();
     });
   });
 
@@ -704,12 +710,17 @@ describe('Projects (e2e)', () => {
       const p = await apiCreateProject(customerA);
       await apiAddBomItem(customerA, p.id, { itemId: itemDoorId, quantity: 1 });
       await http().post(`${P}/projects/${p.id}/confirm-bom`).set(auth(customerA)).expect(201);
-      const res = await http()
+      await http()
         .post(`${P}/projects/${p.id}/generate-offers`)
         .set(auth(customerA))
         .expect(201);
 
-      const supplierIds = res.body.offers.map((o: any) => o.supplierId);
+      // Supplier ids are anonymized in the customer response — assert on the
+      // persisted offers instead.
+      const stored = await prisma.supplierOffer.findMany({
+        where: { projectId: p.id },
+      });
+      const supplierIds = stored.map((o) => o.supplierId);
       expect(supplierIds).not.toContain(deadTrader.id);
       expect(supplierIds).not.toContain(inactiveListingTrader.id);
     });
@@ -763,27 +774,51 @@ describe('Projects (e2e)', () => {
       expect(res.body.offers).toHaveLength(2); // trader3 lacks the machine -> excluded
       expect(res.body.unfulfillableItems).toEqual([]);
 
+      // Customer response is anonymized pre-award: totals + delivery only,
+      // no supplier identity/ids, no per-line prices, no internal costs.
       const [first, second] = res.body.offers;
       // Rank 1: trader1 — supplier total 2*100 + 200 = 400; client 400*1.25 = 500
       expect(first.rank).toBe(1);
-      expect(first.supplierId).toBe(trader1.traderProfileId);
+      expect(first.supplierAlias).toBe('A');
+      expect(first.supplierId).toBeNull();
+      expect(first.supplier).toBeNull();
+      expect(first.supplierTotalPrice).toBeUndefined();
       expect(first.totalPrice).toBeCloseTo(500, 6);
-      expect(first.supplierTotalPrice).toBeCloseTo(400, 6);
       expect(first.deliveryEstimateDays).toBe(7); // max lead time of its items
       expect(first.coverageRatio).toBe(1);
 
       const doorLine = first.items.find((i: any) => i.bomItemId === bomDoorId);
       expect(doorLine.quantity).toBe(2);
-      expect(doorLine.supplierUnitPrice).toBeCloseTo(100, 6);
-      expect(doorLine.unitPrice).toBeCloseTo(125, 6); // marked-up client price
-      expect(doorLine.totalPrice).toBeCloseTo(250, 6);
+      expect(doorLine.supplierUnitPrice).toBeUndefined();
+      expect(doorLine.unitPrice).toBeUndefined();
+      expect(doorLine.totalPrice).toBeUndefined();
+      expect(doorLine.itemId).toBeNull();
+      expect(doorLine.supplierId).toBeNull();
 
       // Rank 2: trader2 — supplier total 2*120 + 250 = 490; client 612.5
       expect(second.rank).toBe(2);
-      expect(second.supplierId).toBe(trader2.traderProfileId);
+      expect(second.supplierAlias).toBe('B');
+      expect(second.supplierId).toBeNull();
       expect(second.totalPrice).toBeCloseTo(612.5, 6);
-      expect(second.supplierTotalPrice).toBeCloseTo(490, 6);
       expect(second.deliveryEstimateDays).toBe(3);
+
+      // Pricing trail and supplier assignment persist in full on the stored
+      // offers (admin/accounting view).
+      const stored = await prisma.supplierOffer.findMany({
+        where: { projectId },
+        orderBy: { rank: 'asc' },
+        include: { items: true },
+      });
+      expect(stored[0].supplierId).toBe(trader1.traderProfileId);
+      expect(stored[0].supplierTotalPrice).toBeCloseTo(400, 6);
+      const storedDoorLine = stored[0].items.find(
+        (i) => i.bomItemId === bomDoorId,
+      )!;
+      expect(storedDoorLine.supplierUnitPrice).toBeCloseTo(100, 6);
+      expect(storedDoorLine.unitPrice).toBeCloseTo(125, 6); // marked-up client price
+      expect(storedDoorLine.totalPrice).toBeCloseTo(250, 6);
+      expect(stored[1].supplierId).toBe(trader2.traderProfileId);
+      expect(stored[1].supplierTotalPrice).toBeCloseTo(490, 6);
 
       winningOfferId = first.id;
       losingOfferId = second.id;
@@ -967,11 +1002,26 @@ describe('Projects (e2e)', () => {
       // machine from trader1 (cheapest: 200) + rail x2 from trader4 (60 each)
       // supplier total 320 -> client total 320 * 1.25 = 400
       expect(offer.totalPrice).toBeCloseTo(400, 6);
-      expect(offer.supplierTotalPrice).toBeCloseTo(320, 6);
+      // Internal supplier cost never reaches the customer payload
+      expect(offer.supplierTotalPrice).toBeUndefined();
       expect(offer.deliveryEstimateDays).toBe(7); // machine lead time dominates
 
-      const machineLine = offer.items.find((i: any) => i.itemId === itemMachineId);
-      const railLine = offer.items.find((i: any) => i.itemId === itemRailId);
+      // Pre-award lines carry anonymous per-offer supplier numbers, not ids;
+      // grouping stays visible while identity stays hidden.
+      const lineSupplierNumbers = offer.items.map((i: any) => i.supplierNumber);
+      expect(new Set(lineSupplierNumbers).size).toBe(2);
+      for (const line of offer.items) {
+        expect(line.supplierId).toBeNull();
+        expect(line.itemId).toBeNull();
+        expect(line.supplier?.companyName).toBeUndefined();
+      }
+
+      // The real assignment persists on the stored offer items.
+      const storedLines = await prisma.supplierOfferItem.findMany({
+        where: { offerId: offer.id },
+      });
+      const machineLine = storedLines.find((i) => i.itemId === itemMachineId)!;
+      const railLine = storedLines.find((i) => i.itemId === itemRailId)!;
       expect(machineLine.supplierId).toBe(trader1.traderProfileId);
       expect(railLine.supplierId).toBe(trader4.traderProfileId);
       expect(railLine.quantity).toBe(2);

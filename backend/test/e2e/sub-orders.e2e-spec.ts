@@ -423,21 +423,25 @@ describe('SubOrders (e2e)', () => {
       expect(db.deliveredAt).not.toBeNull();
       expect(db.commissionAccrued).toBe(true);
 
-      // Commission accrued: margin = adminMargin (3/unit * 2)
+      // Dual revenue: dues = adminMargin (price spread) + banded supplier
+      // commission on internalPrice (5% in the first band).
       const commission = await prisma.commissionRecord.findFirstOrThrow({
         where: { subOrderId: subOrder.id },
       });
-      expect(commission.margin).toBe(6);
+      const expectedDues = db.adminMargin! + db.internalPrice! * 0.05;
+      expect(commission.priceMargin).toBeCloseTo(db.adminMargin!, 6);
+      expect(commission.supplierCommission).toBeCloseTo(db.internalPrice! * 0.05, 6);
+      expect(commission.margin).toBeCloseTo(expectedDues, 6);
       expect(commission.status).toBe('ACCRUED');
       expect(commission.traderId).toBe(traderA.traderProfileId);
 
-      // Trader balance moved by exactly the margin
+      // Trader balance moved by exactly the total dues
       const balanceAfter = (
         await prisma.traderProfile.findUniqueOrThrow({
           where: { id: traderA.traderProfileId! },
         })
       ).commissionBalance;
-      expect(balanceAfter - balanceBefore).toBe(6);
+      expect(balanceAfter - balanceBefore).toBeCloseTo(expectedDues, 6);
 
       // COD order flips to PAID
       const dbOrder = await prisma.order.findUniqueOrThrow({ where: { id: order.id } });
@@ -575,6 +579,117 @@ describe('SubOrders (e2e)', () => {
         .post(`${P}/sub-orders/${subOrder.id}/reschedule`)
         .set(auth(admin))
         .expect(400);
+    });
+  });
+
+  // ---------------- Delivery-failure attribution (anti fake-order) ----------------
+
+  describe('delivery-failure attribution to customer trust', () => {
+    const failDelivery = (subOrderId: string, trader: TestActor, body: any) =>
+      http()
+        .post(`${P}/sub-orders/${subOrderId}/delivery-failed`)
+        .set(auth(trader))
+        .send(body)
+        .expect(201);
+
+    it('customer-fault reason: trader keeps reliability, customer counter +1, reason flagged', async () => {
+      const customer = await createActor(app, 'CUSTOMER');
+      const { subOrder } = await seedSubOrder({ customer, trader: traderA, status: 'SHIPPED' });
+      const before = await prisma.traderProfile.findUniqueOrThrow({
+        where: { id: traderA.traderProfileId! },
+      });
+
+      await failDelivery(subOrder.id, traderA, { reason: 'CLIENT_NOT_AVAILABLE' });
+
+      const after = await prisma.traderProfile.findUniqueOrThrow({
+        where: { id: traderA.traderProfileId! },
+      });
+      expect(after.reliabilityScore).toBe(before.reliabilityScore);
+
+      const user = await prisma.user.findUniqueOrThrow({ where: { id: customer.id } });
+      expect(user.failedDeliveries).toBe(1);
+      expect(user.trustStatus).toBe('NORMAL');
+
+      const db = await prisma.subOrder.findUniqueOrThrow({ where: { id: subOrder.id } });
+      expect((db.deliveryFailureReason as any).customerFault).toBe(true);
+    });
+
+    it('OTHER reason: trader penalized, customer counter untouched', async () => {
+      const customer = await createActor(app, 'CUSTOMER');
+      const { subOrder } = await seedSubOrder({ customer, trader: traderB, status: 'SHIPPED' });
+      const before = await prisma.traderProfile.findUniqueOrThrow({
+        where: { id: traderB.traderProfileId! },
+      });
+
+      await failDelivery(subOrder.id, traderB, { reason: 'OTHER', notes: 'truck broke down' });
+
+      const after = await prisma.traderProfile.findUniqueOrThrow({
+        where: { id: traderB.traderProfileId! },
+      });
+      expect(after.reliabilityScore).toBeLessThan(before.reliabilityScore!);
+
+      const user = await prisma.user.findUniqueOrThrow({ where: { id: customer.id } });
+      expect(user.failedDeliveries).toBe(0);
+
+      const db = await prisma.subOrder.findUniqueOrThrow({ where: { id: subOrder.id } });
+      expect((db.deliveryFailureReason as any).customerFault).toBe(false);
+    });
+
+    it('second customer-fault failure flips trustStatus to WARNING', async () => {
+      const customer = await createActor(app, 'CUSTOMER');
+      await prisma.user.update({
+        where: { id: customer.id },
+        data: { failedDeliveries: 1 },
+      });
+      const { subOrder } = await seedSubOrder({ customer, trader: traderA, status: 'SHIPPED' });
+
+      await failDelivery(subOrder.id, traderA, { reason: 'CLIENT_REFUSED' });
+
+      const user = await prisma.user.findUniqueOrThrow({ where: { id: customer.id } });
+      expect(user.failedDeliveries).toBe(2);
+      expect(user.trustStatus).toBe('WARNING');
+      expect(user.blockedAt).toBeNull();
+    });
+
+    it('third customer-fault failure auto-blocks the customer', async () => {
+      const customer = await createActor(app, 'CUSTOMER');
+      await prisma.user.update({
+        where: { id: customer.id },
+        data: { failedDeliveries: 2, trustStatus: 'WARNING' },
+      });
+      const { subOrder } = await seedSubOrder({ customer, trader: traderA, status: 'SHIPPED' });
+
+      await failDelivery(subOrder.id, traderA, { reason: 'PAYMENT_NOT_READY' });
+
+      const user = await prisma.user.findUniqueOrThrow({ where: { id: customer.id } });
+      expect(user.failedDeliveries).toBe(3);
+      expect(user.trustStatus).toBe('BLOCKED');
+      expect(user.blockedAt).not.toBeNull();
+    });
+
+    it('post-reschedule cancellation also counts toward the customer', async () => {
+      const customer = await createActor(app, 'CUSTOMER');
+      const { subOrder } = await seedSubOrder({ customer, trader: traderA, status: 'SHIPPED' });
+      await prisma.subOrder.update({
+        where: { id: subOrder.id },
+        data: { reScheduledAt: new Date() },
+      });
+      const before = await prisma.traderProfile.findUniqueOrThrow({
+        where: { id: traderA.traderProfileId! },
+      });
+
+      await failDelivery(subOrder.id, traderA, { reason: 'CLIENT_REFUSED' });
+
+      const db = await prisma.subOrder.findUniqueOrThrow({ where: { id: subOrder.id } });
+      expect(db.status).toBe('CANCELLED');
+
+      const after = await prisma.traderProfile.findUniqueOrThrow({
+        where: { id: traderA.traderProfileId! },
+      });
+      expect(after.reliabilityScore).toBe(before.reliabilityScore);
+
+      const user = await prisma.user.findUniqueOrThrow({ where: { id: customer.id } });
+      expect(user.failedDeliveries).toBe(1);
     });
   });
 

@@ -14,6 +14,7 @@ import type {
   CabinQuote,
   CabinDesign,
   CabinOrder,
+  CabinPaymentDetails,
 } from "@/lib/cabin/types";
 import https from "https";
 
@@ -562,6 +563,21 @@ class ApiClient {
 
   async getCabinOrder(id: string): Promise<CabinOrder> {
     const res = await this.client.get(`/cabin/orders/${id}`);
+    return res.data;
+  }
+
+  /** Platform bank / InstaPay details for the deposit transfer (null if not configured). */
+  async getCabinPaymentDetails(): Promise<CabinPaymentDetails | null> {
+    const res = await this.client.get("/cabin/payment-details");
+    return res.data;
+  }
+
+  /** Submit the deposit transfer receipt for admin verification. */
+  async submitCabinDepositReceipt(
+    orderId: string,
+    payload: { receiptUrl: string; reference: string },
+  ): Promise<CabinOrder> {
+    const res = await this.client.post(`/cabin/orders/${orderId}/deposit-receipt`, payload);
     return res.data;
   }
 }

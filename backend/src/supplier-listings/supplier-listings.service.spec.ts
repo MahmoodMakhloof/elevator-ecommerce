@@ -4,6 +4,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { SupplierListingsService } from './supplier-listings.service';
+import { PriceGuardService } from './price-guard.service';
 import { createMockPrisma } from '../../test/helpers/prisma.mock';
 
 const TRADER_USER = {
@@ -16,15 +17,23 @@ const CUSTOMER_USER = { id: 'u2', role: 'CUSTOMER', traderProfile: null };
 describe('SupplierListingsService', () => {
   let prisma: ReturnType<typeof createMockPrisma>;
   let excel: { exportListingsToExcel: jest.Mock; parseListingsFromExcel: jest.Mock };
+  let notifications: { create: jest.Mock };
   let service: SupplierListingsService;
 
   beforeEach(() => {
-    prisma = createMockPrisma(['user', 'item', 'supplierListing']);
+    prisma = createMockPrisma(['user', 'item', 'supplierListing', 'listingPriceHistory']);
+    prisma.supplierListing.findMany.mockResolvedValue([]); // default: no market for the item
     excel = {
       exportListingsToExcel: jest.fn().mockReturnValue(Buffer.from('xlsx')),
       parseListingsFromExcel: jest.fn(),
     };
-    service = new SupplierListingsService(prisma as any, excel as any);
+    notifications = { create: jest.fn() };
+    service = new SupplierListingsService(
+      prisma as any,
+      excel as any,
+      new PriceGuardService(prisma as any),
+      notifications as any,
+    );
   });
 
   describe('create', () => {
@@ -95,7 +104,7 @@ describe('SupplierListingsService', () => {
       prisma.supplierListing.findUnique.mockResolvedValue(listing);
 
       const res = await service.update('u1', 'l1', {});
-      expect(res).toBe(listing);
+      expect(res).toMatchObject(listing);
       expect(prisma.supplierListing.update).not.toHaveBeenCalled();
     });
 
@@ -157,6 +166,7 @@ describe('SupplierListingsService', () => {
       expect(res).toEqual({
         created: 1,
         updated: 1,
+        flagged: 0,
         errors: [expect.stringContaining('i-missing')],
       });
       expect(prisma.supplierListing.update).toHaveBeenCalledWith({
@@ -179,6 +189,95 @@ describe('SupplierListingsService', () => {
       await expect(service.importFromExcel('u2', Buffer.from(''))).rejects.toBeInstanceOf(
         ForbiddenException,
       );
+    });
+
+    it('dry run previews verdicts per row without writing anything', async () => {
+      excel.parseListingsFromExcel.mockReturnValue([
+        { item_id: 'i-a', item_name: 'A', supplier_price: 10, stock: 1 },
+        { item_id: 'i-missing', item_name: 'Ghost', supplier_price: 1, stock: 1 },
+      ]);
+      prisma.item.findUnique
+        .mockResolvedValueOnce({ id: 'i-a' })
+        .mockResolvedValueOnce(null);
+      prisma.supplierListing.findUnique.mockResolvedValueOnce({
+        id: 'l-a',
+        supplierPrice: 100,
+      });
+      prisma.supplierListing.findMany.mockResolvedValue([
+        { supplierPrice: 9000 },
+        { supplierPrice: 11000 },
+      ]);
+
+      const res = await service.importFromExcel('u1', Buffer.from(''), true);
+
+      expect(res.dryRun).toBe(true);
+      expect(res.rows[0]).toMatchObject({
+        item_id: 'i-a',
+        current_price: 100,
+        verdict: 'REVIEW',
+        basis: 'MARKET_MEDIAN',
+      });
+      expect(res.rows[1]).toMatchObject({
+        item_id: 'i-missing',
+        error: expect.stringContaining('not found'),
+      });
+      expect(res.summary).toEqual({ ok: 0, warn: 0, review: 1, errors: 1 });
+
+      expect(prisma.supplierListing.create).not.toHaveBeenCalled();
+      expect(prisma.supplierListing.update).not.toHaveBeenCalled();
+      expect(prisma.listingPriceHistory.create).not.toHaveBeenCalled();
+      expect(notifications.create).not.toHaveBeenCalled();
+    });
+
+    it('commit holds deviant rows as PENDING_REVIEW, records EXCEL audit rows and one aggregate notification pair', async () => {
+      excel.parseListingsFromExcel.mockReturnValue([
+        { item_id: 'i-dev', item_name: 'Deviant', supplier_price: 500, stock: 2 },
+      ]);
+      prisma.item.findUnique.mockResolvedValue({ id: 'i-dev', name: 'Deviant' });
+      prisma.supplierListing.findUnique.mockResolvedValue(null);
+      prisma.supplierListing.findMany.mockResolvedValue([{ supplierPrice: 100 }]);
+      prisma.supplierListing.create.mockResolvedValue({ id: 'l-dev' });
+
+      const res = await service.importFromExcel('u1', Buffer.from(''));
+
+      expect(res).toEqual({ created: 1, updated: 0, flagged: 1, errors: [] });
+      expect(prisma.supplierListing.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({ status: 'PENDING_REVIEW', supplierPrice: 500 }),
+      });
+      expect(prisma.listingPriceHistory.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          source: 'EXCEL',
+          verdict: 'REVIEW',
+          oldPrice: null,
+          newPrice: 500,
+        }),
+      });
+      // one admin + one supplier aggregate notification, not one pair per row
+      expect(notifications.create).toHaveBeenCalledTimes(2);
+      const calls = notifications.create.mock.calls.map((c) => c[0]);
+      expect(calls.some((c) => c.type === 'LISTING_PRICE_FLAGGED' && c.traderId === 'tp1')).toBe(true);
+      expect(calls.some((c) => c.type === 'LISTING_PRICE_FLAGGED' && !c.traderId && !c.userId)).toBe(true);
+    });
+
+    it('commit forces PENDING_REVIEW on updates of existing listings when the new price is deviant', async () => {
+      excel.parseListingsFromExcel.mockReturnValue([
+        { item_id: 'i-upd', item_name: 'Upd', supplier_price: 500, stock: 7 },
+      ]);
+      prisma.item.findUnique.mockResolvedValue({ id: 'i-upd', name: 'Upd' });
+      prisma.supplierListing.findUnique.mockResolvedValue({ id: 'l-upd', supplierPrice: 100 });
+      prisma.supplierListing.findMany.mockResolvedValue([{ supplierPrice: 100 }]);
+      prisma.supplierListing.update.mockResolvedValue({});
+
+      const res = await service.importFromExcel('u1', Buffer.from(''));
+
+      expect(res.flagged).toBe(1);
+      expect(prisma.supplierListing.update).toHaveBeenCalledWith({
+        where: { id: 'l-upd' },
+        data: { supplierPrice: 500, stock: 7, status: 'PENDING_REVIEW' },
+      });
+      expect(prisma.listingPriceHistory.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({ source: 'EXCEL', oldPrice: 100, newPrice: 500 }),
+      });
     });
   });
 
@@ -203,6 +302,235 @@ describe('SupplierListingsService', () => {
       expect(excel.exportListingsToExcel).toHaveBeenCalledWith([
         { item_id: 'i1', item_name: 'Motor', supplier_price: 500, stock: 20 },
       ]);
+    });
+  });
+
+  describe('getPriceHistory', () => {
+    it('returns own listing audit trail newest first', async () => {
+      prisma.user.findUnique.mockResolvedValue(TRADER_USER);
+      prisma.supplierListing.findUnique.mockResolvedValue({ id: 'l1', supplierId: 'tp1' });
+      prisma.listingPriceHistory.findMany.mockResolvedValue([{ id: 'h1' }]);
+
+      const res = await service.getPriceHistory('u1', 'l1');
+
+      expect(prisma.listingPriceHistory.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { listingId: 'l1' },
+          orderBy: { createdAt: 'desc' },
+        }),
+      );
+      expect(res).toEqual([{ id: 'h1' }]);
+    });
+
+    it("403s on another supplier's listing", async () => {
+      prisma.user.findUnique.mockResolvedValue(TRADER_USER);
+      prisma.supplierListing.findUnique.mockResolvedValue({ id: 'l9', supplierId: 'OTHER' });
+
+      await expect(service.getPriceHistory('u1', 'l9')).rejects.toBeInstanceOf(
+        ForbiddenException,
+      );
+      expect(prisma.listingPriceHistory.findMany).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('priceHistory', () => {
+    it('returns the audit trail for an own listing, newest first', async () => {
+      prisma.user.findUnique.mockResolvedValue(TRADER_USER);
+      prisma.supplierListing.findUnique.mockResolvedValue({ id: 'l1', supplierId: 'tp1' });
+      prisma.listingPriceHistory.findMany.mockResolvedValue([{ id: 'h1' }]);
+
+      const res = await service.getPriceHistory('u1', 'l1');
+
+      expect(prisma.listingPriceHistory.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { listingId: 'l1' },
+          orderBy: { createdAt: 'desc' },
+        }),
+      );
+      expect(res).toEqual([{ id: 'h1' }]);
+    });
+
+    it("403s on another supplier's listing", async () => {
+      prisma.user.findUnique.mockResolvedValue(TRADER_USER);
+      prisma.supplierListing.findUnique.mockResolvedValue({ id: 'l9', supplierId: 'OTHER' });
+      await expect(service.getPriceHistory('u1', 'l9')).rejects.toBeInstanceOf(ForbiddenException);
+      expect(prisma.listingPriceHistory.findMany).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('priceHistory', () => {
+    it("returns the audit trail for the supplier's own listing, newest first", async () => {
+      prisma.user.findUnique.mockResolvedValue(TRADER_USER);
+      prisma.supplierListing.findUnique.mockResolvedValue({ id: 'l1', supplierId: 'tp1' });
+      prisma.listingPriceHistory.findMany.mockResolvedValue([{ id: 'h1' }]);
+
+      const res = await service.getPriceHistory('u1', 'l1');
+
+      expect(prisma.listingPriceHistory.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { listingId: 'l1' },
+          orderBy: { createdAt: 'desc' },
+        }),
+      );
+      expect(res).toEqual([{ id: 'h1' }]);
+    });
+
+    it("403s on another supplier's listing", async () => {
+      prisma.user.findUnique.mockResolvedValue(TRADER_USER);
+      prisma.supplierListing.findUnique.mockResolvedValue({ id: 'l9', supplierId: 'OTHER' });
+      await expect(service.getPriceHistory('u1', 'l9')).rejects.toBeInstanceOf(ForbiddenException);
+      expect(prisma.listingPriceHistory.findMany).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('price deviation guard', () => {
+    beforeEach(() => {
+      prisma.user.findUnique.mockResolvedValue(TRADER_USER);
+      prisma.item.findUnique.mockResolvedValue({ id: 'i1', name: 'Motor' });
+    });
+
+    describe('on create', () => {
+      beforeEach(() => {
+        prisma.supplierListing.findUnique.mockResolvedValue(null); // no duplicate
+      });
+
+      it('forces PENDING_REVIEW and notifies admin + supplier when price deviates >50% from market median', async () => {
+        prisma.supplierListing.findMany.mockResolvedValue([
+          { supplierPrice: 10000 },
+          { supplierPrice: 9000 },
+        ]);
+        prisma.supplierListing.create.mockResolvedValue({ id: 'l1', status: 'PENDING_REVIEW' });
+
+        const res = await service.create('u1', {
+          itemId: 'i1',
+          supplierPrice: 10,
+          stock: 1,
+          leadTimeDays: 0,
+        });
+
+        expect(prisma.supplierListing.create).toHaveBeenCalledWith(
+          expect.objectContaining({
+            data: expect.objectContaining({ status: 'PENDING_REVIEW' }),
+          }),
+        );
+        expect(res.priceGuard).toEqual(
+          expect.objectContaining({ verdict: 'REVIEW', basis: 'MARKET_MEDIAN' }),
+        );
+
+        const calls = notifications.create.mock.calls.map((c) => c[0]);
+        expect(calls).toHaveLength(2);
+        // supplier notification (traderId set) + admin notification (no userId/traderId)
+        expect(calls.some((c) => c.type === 'LISTING_PRICE_FLAGGED' && c.traderId === 'tp1')).toBe(true);
+        expect(calls.some((c) => c.type === 'LISTING_PRICE_FLAGGED' && !c.traderId && !c.userId)).toBe(true);
+      });
+
+      it('records an audit row with null oldPrice and the verdict', async () => {
+        prisma.supplierListing.findMany.mockResolvedValue([{ supplierPrice: 9500 }]);
+        prisma.supplierListing.create.mockResolvedValue({ id: 'l1', status: 'PENDING_REVIEW' });
+
+        await service.create('u1', { itemId: 'i1', supplierPrice: 10, stock: 1, leadTimeDays: 0 });
+
+        expect(prisma.listingPriceHistory.create).toHaveBeenCalledWith({
+          data: expect.objectContaining({
+            listingId: 'l1',
+            itemId: 'i1',
+            supplierId: 'tp1',
+            changedById: 'u1',
+            source: 'MANUAL',
+            oldPrice: null,
+            newPrice: 10,
+            verdict: 'REVIEW',
+          }),
+        });
+      });
+
+      it('activates with a WARN verdict in the response (no notifications) for 25-50% deviation', async () => {
+        prisma.supplierListing.findMany.mockResolvedValue([{ supplierPrice: 100 }]);
+        prisma.supplierListing.create.mockResolvedValue({ id: 'l1', status: 'ACTIVE' });
+
+        const res = await service.create('u1', {
+          itemId: 'i1',
+          supplierPrice: 140,
+          stock: 1,
+          leadTimeDays: 0,
+        });
+
+        expect(prisma.supplierListing.create).toHaveBeenCalledWith(
+          expect.objectContaining({ data: expect.objectContaining({ status: 'ACTIVE' }) }),
+        );
+        expect(res.priceGuard.verdict).toBe('WARN');
+        expect(notifications.create).not.toHaveBeenCalled();
+      });
+
+      it('stays OK with no market and no history (first listing ever)', async () => {
+        prisma.supplierListing.create.mockResolvedValue({ id: 'l1', status: 'ACTIVE' });
+
+        const res = await service.create('u1', {
+          itemId: 'i1',
+          supplierPrice: 123,
+          stock: 1,
+          leadTimeDays: 0,
+        });
+
+        expect(res.priceGuard).toEqual(
+          expect.objectContaining({ verdict: 'OK', basis: 'NONE' }),
+        );
+        expect(notifications.create).not.toHaveBeenCalled();
+      });
+    });
+
+    describe('on update', () => {
+      const OWN_LISTING = {
+        id: 'l1',
+        supplierId: 'tp1',
+        itemId: 'i1',
+        supplierPrice: 100,
+        status: 'ACTIVE',
+      };
+
+      beforeEach(() => {
+        prisma.supplierListing.findUnique.mockResolvedValue(OWN_LISTING);
+        prisma.supplierListing.update.mockResolvedValue({ id: 'l1' });
+      });
+
+      it('forces PENDING_REVIEW when the new price deviates >60% from own last price (no market)', async () => {
+        const res = await service.update('u1', 'l1', { supplierPrice: 300 });
+
+        const arg = prisma.supplierListing.update.mock.calls[0][0];
+        expect(arg.data.supplierPrice).toBe(300);
+        expect(arg.data.status).toBe('PENDING_REVIEW');
+        expect(res.priceGuard).toEqual(
+          expect.objectContaining({ verdict: 'REVIEW', basis: 'OWN_LAST', referencePrice: 100 }),
+        );
+        expect(prisma.listingPriceHistory.create).toHaveBeenCalledWith({
+          data: expect.objectContaining({ oldPrice: 100, newPrice: 300, verdict: 'REVIEW' }),
+        });
+        expect(notifications.create).toHaveBeenCalledTimes(2);
+      });
+
+      it('prefers the market median over own last price when other suppliers exist', async () => {
+        prisma.supplierListing.findMany.mockResolvedValue([{ supplierPrice: 290 }]);
+
+        const res = await service.update('u1', 'l1', { supplierPrice: 300 });
+
+        expect(res.priceGuard.basis).toBe('MARKET_MEDIAN');
+        expect(res.priceGuard.verdict).toBe('OK');
+        expect(prisma.supplierListing.update.mock.calls[0][0].data.status).toBeUndefined();
+      });
+
+      it('skips the guard and audit when the price did not change', async () => {
+        await service.update('u1', 'l1', { supplierPrice: 100, stock: 9 });
+
+        expect(prisma.listingPriceHistory.create).not.toHaveBeenCalled();
+        expect(notifications.create).not.toHaveBeenCalled();
+        const arg = prisma.supplierListing.update.mock.calls[0][0];
+        expect(arg.data.status).toBeUndefined();
+      });
+
+      it('skips the guard when the price is not in the dto', async () => {
+        await service.update('u1', 'l1', { stock: 3 });
+        expect(prisma.listingPriceHistory.create).not.toHaveBeenCalled();
+      });
     });
   });
 });

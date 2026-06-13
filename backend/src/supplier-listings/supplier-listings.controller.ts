@@ -10,6 +10,7 @@ import {
   Res,
   UseInterceptors,
   UploadedFile,
+  Query,
 } from "@nestjs/common";
 import { FileInterceptor } from "@nestjs/platform-express";
 import {
@@ -65,6 +66,13 @@ export class SupplierListingsController {
     return this.listingsService.findOne(userId, id);
   }
 
+  @Get(":id/price-history")
+  @Roles("TRADER")
+  @ApiOperation({ summary: "Price audit trail for own listing" })
+  priceHistory(@CurrentUser("id") userId: string, @Param("id") id: string) {
+    return this.listingsService.getPriceHistory(userId, id);
+  }
+
   @Patch(":id")
   @Roles("TRADER")
   @ApiOperation({ summary: "Update listing" })
@@ -101,15 +109,22 @@ export class SupplierListingsController {
   @Roles("TRADER")
   @UseInterceptors(FileInterceptor("file"))
   @ApiConsumes("multipart/form-data")
-  @ApiOperation({ summary: "Upload Excel file to bulk update listings" })
+  @ApiOperation({
+    summary:
+      "Upload Excel file to bulk update listings (dryRun=true returns a preview without writing)",
+  })
   async uploadExcel(
     @CurrentUser("id") userId: string,
-    @UploadedFile() file: Express.Multer.File
+    @UploadedFile() file: Express.Multer.File,
+    @Query("dryRun") dryRun?: string
   ) {
     if (!file) {
       throw new Error("No file uploaded");
     }
 
+    if (dryRun === "true") {
+      return this.listingsService.importFromExcel(userId, file.buffer, true);
+    }
     return this.listingsService.importFromExcel(userId, file.buffer);
   }
 }

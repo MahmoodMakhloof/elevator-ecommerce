@@ -82,6 +82,7 @@ describe('ProjectsService', () => {
       'supplierOffer',
       'supplierListing',
       'projectOrder',
+      'systemSetting',
     ]);
 
     const module: TestingModule = await Test.createTestingModule({
@@ -748,7 +749,11 @@ describe('ProjectsService', () => {
       expect(m.matchScore).toBe(90); // best score wins
       expect(m.matchingBomCategories).toEqual(['DOOR', 'MACHINE']);
       expect(m.supplierListings).toBeUndefined(); // supplier details hidden
-      expect(m.finalPrice).toBe(60); // min supplier price
+      // Min supplier price marked up with the default 3% project commission —
+      // raw supplier prices are never shown to the customer.
+      expect(m.finalPrice).toBeCloseTo(60 * 1.03, 6);
+      // Pre-award the item identity is masked (disintermediation guard).
+      expect(m.masked).toBe(true);
       expect(m.stockAvailability).toEqual({
         totalStock: 3,
         lowestLeadTime: 2,

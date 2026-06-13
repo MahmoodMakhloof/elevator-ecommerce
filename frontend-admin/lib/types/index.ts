@@ -324,3 +324,66 @@ export interface StockSummaryItem {
   traderCount: number;
   status: 'EMPTY' | 'LOW' | 'OK';
 }
+
+// Cabin order deposit / escrow types
+export type DepositStatus =
+  | "NOT_REQUIRED"
+  | "PENDING"
+  | "RECEIPT_SUBMITTED"
+  | "CONFIRMED"
+  | "SETTLED"
+  | "REFUNDED"
+  | "FORFEITED"
+  | "WAIVED";
+
+export type CabinOrderStatus =
+  | "PENDING"
+  | "CONFIRMED"
+  | "SHIPPED"
+  | "DELIVERED"
+  | "CANCELLED";
+
+export interface DepositTransaction {
+  id: string;
+  type: string; // e.g. RECEIVED, SETTLEMENT, DUES_COLLECTED, REFUND, FORFEIT
+  amount: number;
+  duesCollected?: number | null;
+  reference?: string | null;
+  notes?: string | null;
+  createdAt: string;
+}
+
+export interface CabinOrder {
+  id: string;
+  orderNumber: string;
+  status: CabinOrderStatus | string;
+  cancelledFromStatus?: CabinOrderStatus | string | null;
+  currency: string;
+  total?: number;
+  manufacturerPrice?: number;
+  platformMarkup?: number;
+  commissionAmount?: number | null;
+  user?: { id: string; name: string; email?: string; phone?: string } | null;
+  manufacturer?: { id: string; companyName: string } | null;
+  // Deposit / escrow
+  depositStatus: DepositStatus | string;
+  depositPercent?: number | null;
+  depositAmount?: number | null;
+  depositReceiptUrl?: string | null;
+  depositReference?: string | null;
+  depositConfirmedAt?: string | null;
+  depositSettledAt?: string | null;
+  depositTransactions?: DepositTransaction[];
+  // Design
+  configSnapshot?: any;
+}
+
+export interface DepositEscrowSummary {
+  heldCount: number;
+  heldTotal: number;
+  receivedTotal: number;
+  settledTotal: number;
+  duesCollectedTotal: number;
+  refundedTotal: number;
+  forfeitedTotal: number;
+}

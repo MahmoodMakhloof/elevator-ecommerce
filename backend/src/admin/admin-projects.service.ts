@@ -183,6 +183,123 @@ export class AdminProjectsService {
     };
   }
 
+  /**
+   * Disintermediation signals (docs/BREAK-THE-SYSTEM-CASES.md, case 2).
+   *
+   * Two patterns indicate the client and/or supplier may be closing the deal
+   * off-platform after the platform did the engineering/matchmaking work:
+   * - A project whose offers were generated but that never converted: the
+   *   client took the BOM/quotes and bought elsewhere.
+   * - A supplier whose awarded project orders keep getting cancelled after
+   *   their identity was revealed: a likely direct-deal pattern.
+   */
+  async getDisintermediationSignals(options: {
+    staleDays?: number;
+    minOrders?: number;
+  } = {}) {
+    const staleDays = Number.isFinite(options.staleDays)
+      ? Math.max(0, options.staleDays!)
+      : 14;
+    const minOrders = Number.isFinite(options.minOrders)
+      ? Math.max(1, options.minOrders!)
+      : 3;
+    const cutoff = new Date(Date.now() - staleDays * 24 * 60 * 60 * 1000);
+
+    // 1) Offers generated, never converted, oldest offer past the window.
+    const staleProjects = await this.prisma.project.findMany({
+      where: {
+        status: { notIn: ['ORDERED', 'CANCELLED'] },
+        projectOrders: { none: {} },
+        offers: { some: { createdAt: { lt: cutoff } } },
+      },
+      include: {
+        installer: {
+          select: { id: true, name: true, email: true, phone: true },
+        },
+        offers: {
+          orderBy: { rank: 'asc' },
+          take: 1,
+          select: { totalPrice: true, currency: true, createdAt: true },
+        },
+        _count: { select: { offers: true } },
+      },
+      orderBy: { updatedAt: 'asc' },
+      take: 200,
+    });
+
+    const abandonedAfterOffers = staleProjects.map((project) => ({
+      projectId: project.id,
+      projectName: project.name,
+      status: project.status,
+      customer: project.installer,
+      offersCount: project._count.offers,
+      bestOfferTotal: project.offers[0]?.totalPrice ?? null,
+      currency: project.offers[0]?.currency ?? 'EGP',
+      offersGeneratedAt: project.offers[0]?.createdAt ?? null,
+      daysSinceOffers: project.offers[0]
+        ? Math.floor(
+            (Date.now() - project.offers[0].createdAt.getTime()) /
+              (24 * 60 * 60 * 1000),
+          )
+        : null,
+    }));
+
+    // Same customer abandoning repeatedly = strongest BOM-harvesting signal.
+    const byCustomer = new Map<string, { customer: any; count: number }>();
+    for (const entry of abandonedAfterOffers) {
+      const existing = byCustomer.get(entry.customer.id);
+      if (existing) existing.count += 1;
+      else byCustomer.set(entry.customer.id, { customer: entry.customer, count: 1 });
+    }
+    const repeatCustomers = Array.from(byCustomer.values())
+      .filter((c) => c.count >= 2)
+      .sort((a, b) => b.count - a.count);
+
+    // 2) Post-award cancellation rate per supplier.
+    const [awarded, cancelled] = await Promise.all([
+      this.prisma.projectOrder.groupBy({
+        by: ['traderId'],
+        _count: { _all: true },
+      }),
+      this.prisma.projectOrder.groupBy({
+        by: ['traderId'],
+        where: { status: 'CANCELLED' },
+        _count: { _all: true },
+      }),
+    ]);
+    const cancelledByTrader = new Map(
+      cancelled.map((row) => [row.traderId, row._count._all]),
+    );
+    const traderIds = awarded.map((row) => row.traderId);
+    const traders = await this.prisma.traderProfile.findMany({
+      where: { id: { in: traderIds } },
+      select: { id: true, companyName: true, isVerified: true, rating: true },
+    });
+    const traderById = new Map(traders.map((t) => [t.id, t]));
+
+    const supplierCancellationStats = awarded
+      .map((row) => {
+        const total = row._count._all;
+        const cancelledCount = cancelledByTrader.get(row.traderId) ?? 0;
+        return {
+          trader: traderById.get(row.traderId) ?? { id: row.traderId },
+          awardedOrders: total,
+          cancelledOrders: cancelledCount,
+          cancellationRate: total > 0 ? cancelledCount / total : 0,
+          flagged: total >= minOrders && cancelledCount / total >= 0.3,
+        };
+      })
+      .sort((a, b) => b.cancellationRate - a.cancellationRate);
+
+    return {
+      staleDays,
+      abandonedAfterOffers,
+      repeatCustomers,
+      supplierCancellationStats,
+      flaggedSuppliers: supplierCancellationStats.filter((s) => s.flagged),
+    };
+  }
+
   async getProjectDetails(projectId: string) {
     const project = await this.prisma.project.findUnique({
       where: { id: projectId },

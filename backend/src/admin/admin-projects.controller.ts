@@ -45,6 +45,23 @@ export class AdminProjectsController {
     return this.adminProjectsService.getProjectStats();
   }
 
+  @Get('disintermediation-signals')
+  @ApiOperation({
+    summary:
+      'Circumvention signals: clients abandoning after offers, suppliers with high post-award cancellation rates (admin)',
+  })
+  @ApiQuery({ name: 'staleDays', required: false, type: Number })
+  @ApiQuery({ name: 'minOrders', required: false, type: Number })
+  getDisintermediationSignals(
+    @Query('staleDays') staleDays?: string,
+    @Query('minOrders') minOrders?: string,
+  ) {
+    return this.adminProjectsService.getDisintermediationSignals({
+      staleDays: staleDays !== undefined ? parseInt(staleDays) : undefined,
+      minOrders: minOrders !== undefined ? parseInt(minOrders) : undefined,
+    });
+  }
+
   @Get(':id')
   @ApiOperation({ summary: 'Get project details (admin)' })
   getProjectDetails(@Param('id') id: string) {

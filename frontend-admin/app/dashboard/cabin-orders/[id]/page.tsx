@@ -3,10 +3,13 @@
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
-import { ArrowLeft, Loader2, Package } from "lucide-react";
+import { ArrowLeft, Loader2, Package, Receipt, ShieldCheck } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -18,8 +21,17 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { apiClient } from "@/lib/api/client";
 import { toast } from "react-hot-toast";
+import type { CabinOrder } from "@/lib/types/index";
 
 const badgeVariant: Record<string, "default" | "secondary" | "outline" | "destructive"> = {
   PENDING: "secondary",
@@ -31,16 +43,24 @@ const badgeVariant: Record<string, "default" | "secondary" | "outline" | "destru
 
 const depositBadgeClass: Record<string, string> = {
   PENDING: "bg-amber-100 text-amber-800 border-amber-300",
+  RECEIPT_SUBMITTED: "bg-blue-100 text-blue-800 border-blue-300",
   CONFIRMED: "bg-green-100 text-green-800 border-green-300",
+  SETTLED: "bg-emerald-100 text-emerald-800 border-emerald-300",
+  REFUNDED: "bg-sky-100 text-sky-800 border-sky-300",
+  FORFEITED: "bg-rose-100 text-rose-800 border-rose-300",
   WAIVED: "bg-gray-100 text-gray-600 border-gray-300",
   NOT_REQUIRED: "text-muted-foreground",
 };
 
 const depositLabel: Record<string, string> = {
-  PENDING: "Deposit pending",
-  CONFIRMED: "Deposit confirmed",
-  WAIVED: "Deposit waived",
-  NOT_REQUIRED: "No deposit",
+  PENDING: "بانتظار التحويل",
+  RECEIPT_SUBMITTED: "إيصال بانتظار المراجعة",
+  CONFIRMED: "العربون محفوظ (Escrow)",
+  SETTLED: "تمت التسوية للمصنع",
+  REFUNDED: "تم رد العربون للعميل",
+  FORFEITED: "تم تحويل العربون للمصنع",
+  WAIVED: "تم إعفاء العربون",
+  NOT_REQUIRED: "لا يوجد عربون",
 };
 
 function swatchColor(name = ""): string {
@@ -78,14 +98,40 @@ function MiniPlan({ snap }: { snap: any }) {
   );
 }
 
+const txTypeLabel: Record<string, string> = {
+  RECEIVED: "استلام العربون",
+  SETTLEMENT: "تسوية للمصنع",
+  SETTLE: "تسوية للمصنع",
+  DUES_COLLECTED: "تحصيل عمولة المنصة",
+  REFUND: "رد للعميل",
+  REFUNDED: "رد للعميل",
+  FORFEIT: "تحويل للمصنع",
+  FORFEITED: "تحويل للمصنع",
+};
+
 export default function AdminCabinOrderDetail() {
   const params = useParams();
   const id = params?.id as string;
-  const [order, setOrder] = useState<any | null>(null);
+  const [order, setOrder] = useState<CabinOrder | null>(null);
   const [processing, setProcessing] = useState(false);
 
+  // dialog state
+  const [rejectOpen, setRejectOpen] = useState(false);
+  const [rejectReason, setRejectReason] = useState("");
+  const [settleOpen, setSettleOpen] = useState(false);
+  const [settleRef, setSettleRef] = useState("");
+  const [settleNotes, setSettleNotes] = useState("");
+  const [refundOpen, setRefundOpen] = useState(false);
+  const [refundRef, setRefundRef] = useState("");
+  const [forfeitOpen, setForfeitOpen] = useState(false);
+  const [forfeitRef, setForfeitRef] = useState("");
+
   const loadOrder = () => {
-    if (id) apiClient.get(`/admin/cabin/orders/${id}`).then(setOrder).catch(() => setOrder(null));
+    if (id)
+      apiClient
+        .get(`/admin/cabin/orders/${id}`)
+        .then((d: CabinOrder) => setOrder(d))
+        .catch(() => setOrder(null));
   };
 
   useEffect(() => {
@@ -93,33 +139,93 @@ export default function AdminCabinOrderDetail() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
 
-  const handleConfirmDeposit = async () => {
+  const run = async (fn: () => Promise<unknown>, ok: string, fail: string) => {
     setProcessing(true);
     try {
-      await apiClient.confirmCabinOrderDeposit(id);
-      toast.success("تم تأكيد العربون بنجاح");
+      await fn();
+      toast.success(ok);
       loadOrder();
+      return true;
     } catch (error: any) {
-      const message =
-        error.response?.data?.message || error.message || "فشل تأكيد العربون";
-      toast.error(message);
+      toast.error(error.response?.data?.message || error.message || fail);
+      return false;
     } finally {
       setProcessing(false);
     }
   };
 
-  const handleWaiveDeposit = async () => {
-    setProcessing(true);
-    try {
-      await apiClient.waiveCabinOrderDeposit(id);
-      toast.success("تم إعفاء العربون");
-      loadOrder();
-    } catch (error: any) {
-      const message =
-        error.response?.data?.message || error.message || "فشل إعفاء العربون";
-      toast.error(message);
-    } finally {
-      setProcessing(false);
+  const handleConfirmDeposit = () =>
+    run(() => apiClient.confirmCabinOrderDeposit(id), "تم تأكيد استلام العربون", "فشل تأكيد العربون");
+
+  const handleWaiveDeposit = () =>
+    run(() => apiClient.waiveCabinOrderDeposit(id), "تم إعفاء العربون", "فشل إعفاء العربون");
+
+  const handleRejectReceipt = async () => {
+    if (!rejectReason.trim()) {
+      toast.error("يرجى كتابة سبب الرفض");
+      return;
+    }
+    const ok = await run(
+      () => apiClient.rejectCabinOrderDepositReceipt(id, rejectReason.trim()),
+      "تم رفض الإيصال",
+      "فشل رفض الإيصال"
+    );
+    if (ok) {
+      setRejectOpen(false);
+      setRejectReason("");
+    }
+  };
+
+  const handleSettle = async () => {
+    if (!settleRef.trim()) {
+      toast.error("يرجى إدخال رقم/مرجع التحويل");
+      return;
+    }
+    const ok = await run(
+      () =>
+        apiClient.settleCabinOrderDeposit(id, {
+          reference: settleRef.trim(),
+          notes: settleNotes.trim() || undefined,
+        }),
+      "تمت تسوية العربون للمصنع",
+      "فشل تسوية العربون"
+    );
+    if (ok) {
+      setSettleOpen(false);
+      setSettleRef("");
+      setSettleNotes("");
+    }
+  };
+
+  const handleRefund = async () => {
+    if (!refundRef.trim()) {
+      toast.error("يرجى إدخال رقم/مرجع التحويل");
+      return;
+    }
+    const ok = await run(
+      () => apiClient.refundCabinOrderDeposit(id, { reference: refundRef.trim() }),
+      "تم رد العربون للعميل",
+      "فشل رد العربون"
+    );
+    if (ok) {
+      setRefundOpen(false);
+      setRefundRef("");
+    }
+  };
+
+  const handleForfeit = async () => {
+    if (!forfeitRef.trim()) {
+      toast.error("يرجى إدخال رقم/مرجع التحويل");
+      return;
+    }
+    const ok = await run(
+      () => apiClient.forfeitCabinOrderDeposit(id, { reference: forfeitRef.trim() }),
+      "تم تحويل العربون للمصنع",
+      "فشل تحويل العربون"
+    );
+    if (ok) {
+      setForfeitOpen(false);
+      setForfeitRef("");
     }
   };
 
@@ -133,6 +239,18 @@ export default function AdminCabinOrderDetail() {
     ["Floor / Marble", sel.floor],
     ["Door style", sel.doorStyle],
   ];
+
+  const cur = order.currency;
+  const deposit = order.depositAmount ?? 0;
+  const duesKnown = order.status === "DELIVERED" && order.commissionAmount != null;
+  const dues = order.commissionAmount ?? 0;
+  const payout = deposit - dues;
+
+  const ds = order.depositStatus;
+  const awaitingVerification = ds === "RECEIPT_SUBMITTED" || ds === "PENDING";
+  const showSettle = ds === "CONFIRMED" && order.status === "DELIVERED";
+  const showCancelActions = ds === "CONFIRMED" && order.status === "CANCELLED";
+  const refundable = order.cancelledFromStatus === "PENDING";
 
   return (
     <div className="space-y-6">
@@ -155,11 +273,14 @@ export default function AdminCabinOrderDetail() {
         <div>
           <p className="text-xs text-muted-foreground">Customer</p>
           <p className="text-sm font-medium">{order.user?.name}</p>
+          {(order.user?.phone || order.user?.email) && (
+            <p className="text-xs text-muted-foreground">{order.user?.phone || order.user?.email}</p>
+          )}
         </div>
         <div>
           <p className="text-xs text-muted-foreground">Total / Net</p>
           <p className="text-sm font-semibold">
-            {order.total?.toLocaleString()} {order.currency}
+            {order.total?.toLocaleString()} {cur}
           </p>
           <p className="text-xs text-muted-foreground">
             net {order.manufacturerPrice?.toLocaleString()} · markup {order.platformMarkup?.toLocaleString()}
@@ -167,66 +288,173 @@ export default function AdminCabinOrderDetail() {
         </div>
       </Card>
 
+      {/* Deposit escrow panel */}
       {order.depositStatus && (
-        <Card className="flex flex-wrap items-center justify-between gap-3 p-5">
-          <div>
-            <p className="text-xs text-muted-foreground">Deposit (العربون)</p>
-            <div className="mt-1 flex items-center gap-2">
-              {order.depositStatus !== "NOT_REQUIRED" && (
-                <p className="text-sm font-semibold">
-                  {order.depositAmount?.toLocaleString()} {order.currency}
-                  {order.depositPercent != null && (
-                    <span className="ml-1 text-xs font-normal text-muted-foreground">
-                      ({Math.round(order.depositPercent * 100)}%)
-                    </span>
-                  )}
+        <Card className="space-y-4 p-5">
+          <div className="flex items-center gap-2 text-sm font-semibold">
+            <ShieldCheck className="h-4 w-4 text-primary" /> العربون (Deposit escrow)
+          </div>
+
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div className="space-y-1">
+              <div className="flex items-center gap-2">
+                {ds !== "NOT_REQUIRED" && (
+                  <p className="text-sm font-semibold">
+                    {deposit.toLocaleString()} {cur}
+                    {order.depositPercent != null && (
+                      <span className="ml-1 text-xs font-normal text-muted-foreground">
+                        ({Math.round((order.depositPercent ?? 0) * 100)}%)
+                      </span>
+                    )}
+                  </p>
+                )}
+                <Badge variant="outline" className={depositBadgeClass[ds] ?? ""}>
+                  {depositLabel[ds] ?? ds}
+                </Badge>
+              </div>
+              {order.depositReference && (
+                <p className="text-xs text-muted-foreground">
+                  مرجع التحويل: <span className="font-mono">{order.depositReference}</span>
                 </p>
               )}
-              <Badge
-                variant="outline"
-                className={depositBadgeClass[order.depositStatus] ?? ""}
-              >
-                {depositLabel[order.depositStatus] ?? order.depositStatus}
-              </Badge>
+              {order.depositConfirmedAt && (
+                <p className="text-xs text-muted-foreground">
+                  تم التأكيد: {new Date(order.depositConfirmedAt).toLocaleString()}
+                </p>
+              )}
+              {order.depositSettledAt && (
+                <p className="text-xs text-muted-foreground">
+                  تمت التسوية: {new Date(order.depositSettledAt).toLocaleString()}
+                </p>
+              )}
             </div>
-            {order.depositConfirmedAt && (
-              <p className="mt-1 text-xs text-muted-foreground">
-                Confirmed at {new Date(order.depositConfirmedAt).toLocaleString()}
-              </p>
-            )}
-          </div>
-          {order.depositStatus === "PENDING" && (
-            <div className="flex items-center gap-2">
-              <Button size="sm" disabled={processing} onClick={handleConfirmDeposit}>
-                {processing ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  "تأكيد العربون"
-                )}
-              </Button>
-              <AlertDialog>
-                <AlertDialogTrigger asChild>
-                  <Button size="sm" variant="outline" disabled={processing}>
-                    إعفاء
+
+            {/* Action buttons */}
+            <div className="flex flex-wrap items-center gap-2">
+              {awaitingVerification && (
+                <>
+                  <Button size="sm" disabled={processing} onClick={handleConfirmDeposit}>
+                    {processing ? <Loader2 className="h-4 w-4 animate-spin" /> : "تأكيد استلام المبلغ"}
                   </Button>
-                </AlertDialogTrigger>
-                <AlertDialogContent>
-                  <AlertDialogHeader>
-                    <AlertDialogTitle>إعفاء من العربون؟</AlertDialogTitle>
-                    <AlertDialogDescription>
-                      سيتم إعفاء الطلب {order.orderNumber} من عربون{" "}
-                      {order.depositAmount?.toLocaleString()} {order.currency}.
-                      لا يمكن التراجع عن هذا الإجراء.
-                    </AlertDialogDescription>
-                  </AlertDialogHeader>
-                  <AlertDialogFooter>
-                    <AlertDialogCancel>إلغاء</AlertDialogCancel>
-                    <AlertDialogAction onClick={handleWaiveDeposit}>
-                      تأكيد الإعفاء
-                    </AlertDialogAction>
-                  </AlertDialogFooter>
-                </AlertDialogContent>
-              </AlertDialog>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={processing}
+                    onClick={() => setRejectOpen(true)}
+                  >
+                    رفض الإيصال
+                  </Button>
+                  <AlertDialog>
+                    <AlertDialogTrigger asChild>
+                      <Button size="sm" variant="ghost" disabled={processing}>
+                        إعفاء
+                      </Button>
+                    </AlertDialogTrigger>
+                    <AlertDialogContent>
+                      <AlertDialogHeader>
+                        <AlertDialogTitle>إعفاء من العربون؟</AlertDialogTitle>
+                        <AlertDialogDescription>
+                          سيتم إعفاء الطلب {order.orderNumber} من عربون{" "}
+                          {deposit.toLocaleString()} {cur}. لا يمكن التراجع عن هذا الإجراء.
+                        </AlertDialogDescription>
+                      </AlertDialogHeader>
+                      <AlertDialogFooter>
+                        <AlertDialogCancel>إلغاء</AlertDialogCancel>
+                        <AlertDialogAction onClick={handleWaiveDeposit}>تأكيد الإعفاء</AlertDialogAction>
+                      </AlertDialogFooter>
+                    </AlertDialogContent>
+                  </AlertDialog>
+                </>
+              )}
+
+              {showSettle && (
+                <Button size="sm" disabled={processing} onClick={() => setSettleOpen(true)}>
+                  تسوية للمصنع
+                </Button>
+              )}
+
+              {showCancelActions && refundable && (
+                <Button size="sm" disabled={processing} onClick={() => setRefundOpen(true)}>
+                  رد العربون للعميل
+                </Button>
+              )}
+              {showCancelActions && !refundable && (
+                <Button
+                  size="sm"
+                  variant="destructive"
+                  disabled={processing}
+                  onClick={() => setForfeitOpen(true)}
+                >
+                  تحويل العربون للمصنع
+                </Button>
+              )}
+            </div>
+          </div>
+
+          {/* Receipt image */}
+          {order.depositReceiptUrl && (
+            <div className="space-y-1">
+              <p className="text-xs font-medium text-muted-foreground">إيصال التحويل من العميل</p>
+              <a href={order.depositReceiptUrl} target="_blank" rel="noopener noreferrer">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={order.depositReceiptUrl}
+                  alt="Deposit receipt"
+                  className="max-h-72 rounded-lg border object-contain"
+                />
+              </a>
+            </div>
+          )}
+
+          {/* Settlement breakdown preview when confirmed + delivered */}
+          {showSettle && (
+            <div className="grid gap-2 rounded-lg border bg-muted/30 p-3 text-sm sm:grid-cols-3">
+              <div>
+                <p className="text-xs text-muted-foreground">العربون المحفوظ</p>
+                <p className="font-semibold">{deposit.toLocaleString()} {cur}</p>
+              </div>
+              <div>
+                <p className="text-xs text-muted-foreground">عمولة المنصة (Dues)</p>
+                <p className="font-semibold">{duesKnown ? `${dues.toLocaleString()} ${cur}` : "tbd"}</p>
+              </div>
+              <div>
+                <p className="text-xs text-muted-foreground">صافي للمصنع (Payout)</p>
+                <p className="font-semibold text-primary">
+                  {duesKnown ? `${payout.toLocaleString()} ${cur}` : "tbd"}
+                </p>
+              </div>
+            </div>
+          )}
+
+          {/* Transactions history */}
+          {order.depositTransactions && order.depositTransactions.length > 0 && (
+            <div className="space-y-2">
+              <div className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
+                <Receipt className="h-3.5 w-3.5" /> سجل حركات العربون
+              </div>
+              <div className="divide-y rounded-lg border">
+                {order.depositTransactions.map((t) => (
+                  <div key={t.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm">
+                    <div>
+                      <span className="font-medium">{txTypeLabel[t.type] ?? t.type}</span>
+                      {t.reference && (
+                        <span className="ml-2 font-mono text-xs text-muted-foreground">{t.reference}</span>
+                      )}
+                      <div className="text-xs text-muted-foreground">
+                        {new Date(t.createdAt).toLocaleString()}
+                      </div>
+                    </div>
+                    <div className="text-right">
+                      <span className="font-semibold">{t.amount?.toLocaleString()} {cur}</span>
+                      {t.duesCollected != null && t.duesCollected > 0 && (
+                        <div className="text-xs text-muted-foreground">
+                          عمولة: {t.duesCollected.toLocaleString()} {cur}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
             </div>
           )}
         </Card>
@@ -258,6 +486,142 @@ export default function AdminCabinOrderDetail() {
           </dl>
         </div>
       </Card>
+
+      {/* Reject receipt dialog */}
+      <Dialog open={rejectOpen} onOpenChange={(o) => { if (!o) { setRejectOpen(false); setRejectReason(""); } }}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>رفض إيصال العربون</DialogTitle>
+            <DialogDescription>
+              سيتم إخطار العميل بإعادة إرفاق إيصال صحيح. اكتب سبب الرفض.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-2">
+            <Label htmlFor="reject-reason">سبب الرفض</Label>
+            <Textarea
+              id="reject-reason"
+              value={rejectReason}
+              onChange={(e) => setRejectReason(e.target.value)}
+              placeholder="مثال: المبلغ المحوّل غير مطابق / الإيصال غير واضح"
+            />
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => { setRejectOpen(false); setRejectReason(""); }} disabled={processing}>
+              إلغاء
+            </Button>
+            <Button variant="destructive" onClick={handleRejectReceipt} disabled={processing}>
+              {processing ? <Loader2 className="h-4 w-4 animate-spin" /> : "تأكيد الرفض"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Settle dialog */}
+      <Dialog open={settleOpen} onOpenChange={(o) => { if (!o) setSettleOpen(false); }}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>تسوية العربون للمصنع</DialogTitle>
+            <DialogDescription>
+              سيتم تحويل صافي العربون للمصنع بعد خصم عمولة المنصة.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="grid gap-2 rounded-lg border bg-muted/30 p-3 text-sm sm:grid-cols-3">
+            <div>
+              <p className="text-xs text-muted-foreground">العربون المحفوظ</p>
+              <p className="font-semibold">{deposit.toLocaleString()} {cur}</p>
+            </div>
+            <div>
+              <p className="text-xs text-muted-foreground">عمولة المنصة (Dues)</p>
+              <p className="font-semibold">{duesKnown ? `${dues.toLocaleString()} ${cur}` : "tbd"}</p>
+            </div>
+            <div>
+              <p className="text-xs text-muted-foreground">صافي للمصنع (Payout)</p>
+              <p className="font-semibold text-primary">{duesKnown ? `${payout.toLocaleString()} ${cur}` : "tbd"}</p>
+            </div>
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="settle-ref">رقم/مرجع التحويل *</Label>
+            <Input
+              id="settle-ref"
+              value={settleRef}
+              onChange={(e) => setSettleRef(e.target.value)}
+              placeholder="رقم العملية البنكية / Instapay"
+            />
+            <Label htmlFor="settle-notes">ملاحظات (اختياري)</Label>
+            <Textarea
+              id="settle-notes"
+              value={settleNotes}
+              onChange={(e) => setSettleNotes(e.target.value)}
+            />
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setSettleOpen(false)} disabled={processing}>
+              إلغاء
+            </Button>
+            <Button onClick={handleSettle} disabled={processing}>
+              {processing ? <Loader2 className="h-4 w-4 animate-spin" /> : "تأكيد التسوية"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Refund dialog */}
+      <Dialog open={refundOpen} onOpenChange={(o) => { if (!o) setRefundOpen(false); }}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>رد العربون للعميل</DialogTitle>
+            <DialogDescription>
+              تم الإلغاء قبل بدء التصنيع، سيتم رد كامل العربون ({deposit.toLocaleString()} {cur}) للعميل.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-2">
+            <Label htmlFor="refund-ref">رقم/مرجع التحويل *</Label>
+            <Input
+              id="refund-ref"
+              value={refundRef}
+              onChange={(e) => setRefundRef(e.target.value)}
+              placeholder="رقم العملية البنكية / Instapay"
+            />
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setRefundOpen(false)} disabled={processing}>
+              إلغاء
+            </Button>
+            <Button onClick={handleRefund} disabled={processing}>
+              {processing ? <Loader2 className="h-4 w-4 animate-spin" /> : "تأكيد الرد"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Forfeit dialog */}
+      <Dialog open={forfeitOpen} onOpenChange={(o) => { if (!o) setForfeitOpen(false); }}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>تحويل العربون للمصنع</DialogTitle>
+            <DialogDescription>
+              تم الإلغاء بعد بدء التصنيع، سيتم تحويل العربون ({deposit.toLocaleString()} {cur}) للمصنع كتعويض.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-2">
+            <Label htmlFor="forfeit-ref">رقم/مرجع التحويل *</Label>
+            <Input
+              id="forfeit-ref"
+              value={forfeitRef}
+              onChange={(e) => setForfeitRef(e.target.value)}
+              placeholder="رقم العملية البنكية / Instapay"
+            />
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setForfeitOpen(false)} disabled={processing}>
+              إلغاء
+            </Button>
+            <Button variant="destructive" onClick={handleForfeit} disabled={processing}>
+              {processing ? <Loader2 className="h-4 w-4 animate-spin" /> : "تأكيد التحويل"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

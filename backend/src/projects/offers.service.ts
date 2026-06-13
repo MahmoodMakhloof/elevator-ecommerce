@@ -2,17 +2,12 @@ import { Injectable, NotFoundException, BadRequestException } from "@nestjs/comm
 import { ProjectStatus } from "@prisma/client";
 import { PrismaService } from "../prisma/prisma.service";
 import { MatchingService } from "./matching.service";
-
-// Public-safe supplier fields for per-line display on composite offers
-// (never expose balances, commission rates, or contact internals here).
-const SUPPLIER_PUBLIC_SELECT = {
-  id: true,
-  companyName: true,
-  city: true,
-  governorate: true,
-  isVerified: true,
-  rating: true,
-} as const;
+import {
+  SUPPLIER_PUBLIC_SELECT,
+  anonymizeOfferForClient,
+  isProjectRevealed,
+  stripInternalOfferCosts,
+} from "./project-privacy";
 
 @Injectable()
 export class OffersService {
@@ -269,7 +264,12 @@ export class OffersService {
         if (!candidatesByBomItem.has(bomItem.id)) {
           unfulfillableItems.push({
             bomItemId: bomItem.id,
-            itemName: bomItem.item?.name ?? null,
+            // Customers get the generic BOM role, not the brand/model —
+            // pre-award item identities are masked (project-privacy.ts).
+            itemName:
+              userRole === "ADMIN"
+                ? (bomItem.item?.name ?? null)
+                : (bomItem.productRole ?? bomItem.item?.name ?? null),
             quantity: bomItem.quantity,
           });
         }
@@ -407,7 +407,7 @@ export class OffersService {
       where: { projectId },
       orderBy: { rank: "asc" },
       include: {
-        supplier: true,
+        supplier: { select: SUPPLIER_PUBLIC_SELECT },
         items: {
           include: {
             item: true,
@@ -419,12 +419,23 @@ export class OffersService {
         },
       },
     });
-    return { offers, unfulfillableItems };
+
+    // Generation always happens pre-award (guarded above), so customers get
+    // the anonymized view: totals + delivery, no supplier identity, no
+    // per-line prices, no internal supplier costs (= platform margin).
+    return {
+      offers:
+        userRole === "ADMIN" ? offers : offers.map(anonymizeOfferForClient),
+      unfulfillableItems,
+    };
   }
 
   async getOffers(projectId: string, userId: string, userRole?: string) {
     const project = await this.prisma.project.findUnique({
       where: { id: projectId },
+      include: {
+        projectOrders: { select: { id: true }, take: 1 },
+      },
     });
     // Ensure project belongs to the caller (admins may act on any project).
     if (!project || (project.installerId !== userId && userRole !== "ADMIN")) {
@@ -435,7 +446,7 @@ export class OffersService {
       where: { projectId },
       orderBy: { rank: "asc" },
       include: {
-        supplier: true,
+        supplier: { select: SUPPLIER_PUBLIC_SELECT },
         items: {
           include: {
             item: true,
@@ -448,11 +459,16 @@ export class OffersService {
       },
     });
 
-    // Strip internal supplier cost from the client-facing payload — exposing it
-    // would reveal the platform's per-item margin to the installer.
-    return offers.map((offer) => ({
-      ...offer,
-      items: offer.items.map(({ supplierUnitPrice, supplierTotalPrice, ...rest }) => rest),
-    }));
+    if (userRole === "ADMIN") {
+      return offers;
+    }
+
+    // Customer view: internal supplier costs (= platform margin) are never
+    // exposed; before the award, supplier identities, item identities and
+    // per-line prices are anonymized too (disintermediation guard).
+    const revealed = isProjectRevealed(project);
+    return offers.map((offer) =>
+      revealed ? stripInternalOfferCosts(offer) : anonymizeOfferForClient(offer)
+    );
   }
 }

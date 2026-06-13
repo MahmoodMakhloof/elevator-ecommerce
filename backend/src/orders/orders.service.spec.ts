@@ -1,5 +1,5 @@
 import { Test, TestingModule } from "@nestjs/testing";
-import { ForbiddenException, BadRequestException } from "@nestjs/common";
+import { ForbiddenException, BadRequestException, NotFoundException } from "@nestjs/common";
 import { OrdersService } from "./orders.service";
 import { PrismaService } from "../prisma/prisma.service";
 import { NotificationsService } from "../notifications/notifications.service";
@@ -254,5 +254,270 @@ describe("OrdersService.planSuppliersForOrder", () => {
 
     expect(result.get("item-1")).toBeUndefined();
     expect(result.size).toBe(0);
+  });
+});
+
+/**
+ * Fake-order protection at checkout (BREAK-THE-SYSTEM case 3):
+ *  - A customer auto-BLOCKED for repeated customer-fault delivery failures is
+ *    refused before any pricing/assignment work happens.
+ *  - COD orders above the customer's tiered cap don't get rejected; they're
+ *    held pending a deposit (depositStatus PENDING) and suppliers are NOT
+ *    notified / sub-orders NOT created until the deposit is settled.
+ *  - Orders at or below the cap flow through normally.
+ *  - The cap grows with the customer's successfully delivered orders.
+ */
+describe("OrdersService.create — fake-order protection", () => {
+  let service: OrdersService;
+
+  const mockPrisma: any = {
+    user: { findUnique: jest.fn() },
+    order: { count: jest.fn(), create: jest.fn() },
+    supplierListing: { findMany: jest.fn() },
+    systemSetting: { findMany: jest.fn(), findUnique: jest.fn() },
+  };
+
+  const mockPricingEngine = { getItemPrice: jest.fn() };
+  const mockSubOrders = { createSubOrdersForOrder: jest.fn() };
+  const mockInvoice = { createInvoiceForOrder: jest.fn() };
+  const mockNotifications = {
+    notifyOrderCreated: jest.fn(),
+    create: jest.fn(),
+  };
+  const mockActivityLogs = { logOrderCreated: jest.fn() };
+  const mockSections = { findAll: jest.fn().mockResolvedValue([]) };
+
+  const itemDto = {
+    items: [{ itemId: "item-1", quantity: 1 }],
+    shippingAddress: { governorate: "Cairo" },
+  } as any;
+
+  const setItemPrice = (finalPrice: number) =>
+    mockPricingEngine.getItemPrice.mockResolvedValue({
+      finalPrice,
+      adminMargin: Math.round(finalPrice * 0.2),
+      stockAvailability: { totalStock: 100 },
+    });
+
+  beforeEach(async () => {
+    const module: TestingModule = await Test.createTestingModule({
+      providers: [
+        OrdersService,
+        { provide: PrismaService, useValue: mockPrisma },
+        { provide: NotificationsService, useValue: mockNotifications },
+        { provide: ActivityLogsService, useValue: mockActivityLogs },
+        { provide: PricingEngineService, useValue: mockPricingEngine },
+        { provide: SupplierAssignService, useValue: {} },
+        { provide: SubOrdersService, useValue: mockSubOrders },
+        { provide: ShippingCostService, useValue: {} },
+        { provide: SectionsService, useValue: mockSections },
+        { provide: InvoiceService, useValue: mockInvoice },
+        {
+          provide: LoyaltyService,
+          useValue: {
+            computeOrderDiscount: jest
+              .fn()
+              .mockResolvedValue({ tier: "BRONZE", discount: 0 }),
+          },
+        },
+      ],
+    }).compile();
+
+    service = module.get<OrdersService>(OrdersService);
+    jest.clearAllMocks();
+
+    // Defaults: NORMAL customer, no delivered history, policy defaults (cap 15k,
+    // +10k/delivered, deposit 25%), one viable supplier for item-1.
+    mockPrisma.user.findUnique.mockResolvedValue({
+      id: "user-1",
+      name: "Customer",
+      trustStatus: "NORMAL",
+    });
+    mockPrisma.order.count.mockResolvedValue(0);
+    mockPrisma.systemSetting.findMany.mockResolvedValue([]); // -> POLICY_DEFAULTS
+    mockPrisma.systemSetting.findUnique.mockResolvedValue(null);
+    mockSections.findAll.mockResolvedValue([]);
+    mockPrisma.supplierListing.findMany.mockResolvedValue([
+      {
+        id: "listing-1",
+        itemId: "item-1",
+        supplierId: "trader-1",
+        supplierPrice: 100,
+        shippingCost: 0,
+        stock: 100,
+        supplierScore: 50,
+        status: "ACTIVE",
+        supplier: { isActive: true, isVerified: true },
+      },
+    ]);
+    mockPrisma.order.create.mockImplementation(({ data }: any) =>
+      Promise.resolve({
+        id: "order-1",
+        ...data,
+        user: { name: "Customer" },
+        orderItems: [],
+      })
+    );
+  });
+
+  it("refuses a BLOCKED customer before any pricing work", async () => {
+    mockPrisma.user.findUnique.mockResolvedValue({
+      id: "user-1",
+      name: "Customer",
+      trustStatus: "BLOCKED",
+    });
+
+    await expect(service.create("user-1", itemDto)).rejects.toBeInstanceOf(
+      ForbiddenException
+    );
+
+    expect(mockPricingEngine.getItemPrice).not.toHaveBeenCalled();
+    expect(mockPrisma.order.create).not.toHaveBeenCalled();
+  });
+
+  it("lets an order at or below the cap through with no deposit", async () => {
+    setItemPrice(10000); // cap for a new customer is 15000
+
+    await service.create("user-1", itemDto);
+
+    const created = mockPrisma.order.create.mock.calls[0][0].data;
+    expect(created.depositStatus).toBe("NOT_REQUIRED");
+    expect(created.depositAmount).toBe(0);
+    expect(created.status).toBe("CONFIRMED");
+    // fulfillment proceeds normally
+    expect(mockSubOrders.createSubOrdersForOrder).toHaveBeenCalledWith("order-1");
+  });
+
+  it("holds an over-cap order pending a 25% deposit and does NOT notify suppliers", async () => {
+    setItemPrice(50000); // > 15000 cap
+
+    await service.create("user-1", itemDto);
+
+    const created = mockPrisma.order.create.mock.calls[0][0].data;
+    expect(created.depositStatus).toBe("PENDING");
+    expect(created.depositPercent).toBe(0.25);
+    expect(created.depositAmount).toBe(12500); // round(50000 * 0.25)
+    expect(created.status).toBe("PENDING");
+    // fulfillment is held until the deposit is confirmed
+    expect(mockSubOrders.createSubOrdersForOrder).not.toHaveBeenCalled();
+    expect(mockNotifications.notifyOrderCreated).not.toHaveBeenCalled();
+  });
+
+  it("grows the cap with each delivered order (no deposit once history earns it)", async () => {
+    mockPrisma.order.count.mockResolvedValue(4); // cap = 15000 + 4*10000 = 55000
+    setItemPrice(50000);
+
+    await service.create("user-1", itemDto);
+
+    const created = mockPrisma.order.create.mock.calls[0][0].data;
+    expect(created.depositStatus).toBe("NOT_REQUIRED");
+    expect(mockSubOrders.createSubOrdersForOrder).toHaveBeenCalledWith("order-1");
+  });
+
+  it("disables deposits entirely when the base cap policy is 0", async () => {
+    mockPrisma.systemSetting.findMany.mockResolvedValue([
+      { key: "cod_cap_base_egp", value: "0" },
+    ]);
+    setItemPrice(500000);
+
+    await service.create("user-1", itemDto);
+
+    const created = mockPrisma.order.create.mock.calls[0][0].data;
+    expect(created.depositStatus).toBe("NOT_REQUIRED");
+    expect(mockSubOrders.createSubOrdersForOrder).toHaveBeenCalledWith("order-1");
+  });
+});
+
+/**
+ * Admin settles a held large-order deposit. CONFIRM/WAIVE both release the held
+ * fulfillment (sub-orders + supplier assignment happen now, not at checkout);
+ * a non-pending order can't be settled twice.
+ */
+describe("OrdersService.settleDeposit", () => {
+  let service: OrdersService;
+
+  const mockPrisma: any = {
+    order: { findUnique: jest.fn(), update: jest.fn() },
+    user: { findMany: jest.fn().mockResolvedValue([]) },
+    notification: { createMany: jest.fn() },
+  };
+  const mockSubOrders = { createSubOrdersForOrder: jest.fn() };
+  const mockNotifications = { create: jest.fn() };
+  const mockActivityLogs = { logOrderStatusChanged: jest.fn() };
+
+  const pendingOrder = {
+    id: "order-1",
+    orderNumber: "ORD-1",
+    userId: "user-1",
+    status: "PENDING",
+    depositStatus: "PENDING",
+    depositAmount: 12500,
+  };
+
+  beforeEach(async () => {
+    const module: TestingModule = await Test.createTestingModule({
+      providers: [
+        OrdersService,
+        { provide: PrismaService, useValue: mockPrisma },
+        { provide: NotificationsService, useValue: mockNotifications },
+        { provide: ActivityLogsService, useValue: mockActivityLogs },
+        { provide: PricingEngineService, useValue: {} },
+        { provide: SupplierAssignService, useValue: {} },
+        { provide: SubOrdersService, useValue: mockSubOrders },
+        { provide: ShippingCostService, useValue: {} },
+        { provide: SectionsService, useValue: {} },
+        { provide: InvoiceService, useValue: {} },
+        { provide: LoyaltyService, useValue: {} },
+      ],
+    }).compile();
+
+    service = module.get<OrdersService>(OrdersService);
+    jest.clearAllMocks();
+    mockPrisma.user.findMany.mockResolvedValue([]);
+    mockPrisma.order.update.mockResolvedValue({});
+  });
+
+  it("confirms a pending deposit and releases fulfillment", async () => {
+    mockPrisma.order.findUnique.mockResolvedValue({ ...pendingOrder });
+
+    await service.settleDeposit("order-1", "admin-1", "CONFIRM");
+
+    const update = mockPrisma.order.update.mock.calls[0][0];
+    expect(update.where).toEqual({ id: "order-1" });
+    expect(update.data.depositStatus).toBe("CONFIRMED");
+    expect(update.data.status).toBe("CONFIRMED");
+    expect(update.data.depositConfirmedBy).toBe("admin-1");
+    expect(update.data.depositConfirmedAt).toBeInstanceOf(Date);
+    expect(mockSubOrders.createSubOrdersForOrder).toHaveBeenCalledWith("order-1");
+  });
+
+  it("waives a pending deposit and still releases fulfillment", async () => {
+    mockPrisma.order.findUnique.mockResolvedValue({ ...pendingOrder });
+
+    await service.settleDeposit("order-1", "admin-1", "WAIVE");
+
+    expect(mockPrisma.order.update.mock.calls[0][0].data.depositStatus).toBe("WAIVED");
+    expect(mockSubOrders.createSubOrdersForOrder).toHaveBeenCalledWith("order-1");
+  });
+
+  it("refuses to settle an order whose deposit is not pending", async () => {
+    mockPrisma.order.findUnique.mockResolvedValue({
+      ...pendingOrder,
+      depositStatus: "CONFIRMED",
+    });
+
+    await expect(
+      service.settleDeposit("order-1", "admin-1", "CONFIRM")
+    ).rejects.toBeInstanceOf(BadRequestException);
+
+    expect(mockSubOrders.createSubOrdersForOrder).not.toHaveBeenCalled();
+  });
+
+  it("throws NotFound for a missing order", async () => {
+    mockPrisma.order.findUnique.mockResolvedValue(null);
+
+    await expect(
+      service.settleDeposit("missing", "admin-1", "CONFIRM")
+    ).rejects.toBeInstanceOf(NotFoundException);
   });
 });

@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import { SupplierListing } from "@/lib/types";
-import { apiClient } from "@/lib/api/client";
+import { apiClient, ImportPreview } from "@/lib/api/client";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -18,6 +18,8 @@ import {
   Download,
   Upload,
   PackagePlus,
+  AlertTriangle,
+  X,
 } from "lucide-react";
 import Image from "next/image";
 import { toast } from "react-hot-toast";
@@ -31,6 +33,9 @@ export default function ListingsPage() {
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [exporting, setExporting] = useState(false);
   const [importing, setImporting] = useState(false);
+  // Excel import dry-run preview before committing
+  const [preview, setPreview] = useState<ImportPreview | null>(null);
+  const [previewFile, setPreviewFile] = useState<File | null>(null);
 
   useEffect(() => {
     loadListings();
@@ -123,32 +128,62 @@ export default function ListingsPage() {
     }
   };
 
+  // Step 1: upload as a dry run and show the preview modal — nothing is written yet
   const handleImport = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
     setImporting(true);
     try {
-      const result = await apiClient.importListingsFromExcel(file);
+      const result = await apiClient.previewListingsImport(file);
+      setPreview(result);
+      setPreviewFile(file);
+    } catch (error: any) {
+      console.error("Error previewing import:", error);
+      toast.error(error?.response?.data?.message || t.common.error);
+    } finally {
+      setImporting(false);
+      // Reset input so re-selecting the same file fires onChange again
+      e.target.value = "";
+    }
+  };
+
+  // Step 2: the supplier confirmed the preview — actually write the rows
+  const handleConfirmImport = async () => {
+    if (!previewFile) return;
+
+    setImporting(true);
+    try {
+      const result = await apiClient.importListingsFromExcel(previewFile);
+      const flaggedNote =
+        result.flagged > 0
+          ? `, ${t.listings.importFlaggedNote.replace(
+              "{n}",
+              String(result.flagged)
+            )}`
+          : "";
+      const errorNote =
+        result.errors.length > 0 ? `, ${result.errors.length} errors` : "";
       toast.success(
-        `Import completed: ${result.created} created, ${
-          result.updated
-        } updated${
-          result.errors.length > 0 ? `, ${result.errors.length} errors` : ""
-        }`
+        `${t.listings.importCompleted}: ${result.created} created, ${result.updated} updated${flaggedNote}${errorNote}`
       );
       if (result.errors.length > 0) {
         console.error("Import errors:", result.errors);
       }
+      setPreview(null);
+      setPreviewFile(null);
       loadListings();
     } catch (error: any) {
       console.error("Error importing listings:", error);
       toast.error(error?.response?.data?.message || t.common.error);
     } finally {
       setImporting(false);
-      // Reset input
-      e.target.value = "";
     }
+  };
+
+  const cancelPreview = () => {
+    setPreview(null);
+    setPreviewFile(null);
   };
 
   if (loading) {
@@ -292,14 +327,26 @@ export default function ListingsPage() {
                           </p>
                         )}
                       </div>
-                      <Badge
-                        variant={
-                          listing.status === "ACTIVE" ? "default" : "secondary"
-                        }
-                        className="ml-2"
-                      >
-                        {listing.status === "ACTIVE" ? t.listings.active : t.listings.inactive}
-                      </Badge>
+                      {listing.status === "PENDING_REVIEW" ? (
+                        <Badge
+                          variant="outline"
+                          className="ml-2 border-amber-500 text-amber-600 dark:text-amber-400"
+                        >
+                          <AlertTriangle className="h-3 w-3 mr-1" />
+                          {t.listings.pendingReview}
+                        </Badge>
+                      ) : (
+                        <Badge
+                          variant={
+                            listing.status === "ACTIVE" ? "default" : "secondary"
+                          }
+                          className="ml-2"
+                        >
+                          {listing.status === "ACTIVE"
+                            ? t.listings.active
+                            : t.listings.inactive}
+                        </Badge>
+                      )}
                     </div>
 
                     <div className="flex flex-wrap gap-2 mb-3">
@@ -355,6 +402,175 @@ export default function ListingsPage() {
           ))}
         </div>
       )}
+
+      {preview && (
+        <ImportPreviewModal
+          preview={preview}
+          importing={importing}
+          onConfirm={handleConfirmImport}
+          onCancel={cancelPreview}
+          t={t}
+        />
+      )}
+    </div>
+  );
+}
+
+function ImportPreviewModal({
+  preview,
+  importing,
+  onConfirm,
+  onCancel,
+  t,
+}: {
+  preview: ImportPreview;
+  importing: boolean;
+  onConfirm: () => void;
+  onCancel: () => void;
+  t: any;
+}) {
+  const verdictBadge = (row: ImportPreview["rows"][number]) => {
+    if (row.error) {
+      return (
+        <Badge variant="destructive">{t.listings.importVerdictError}</Badge>
+      );
+    }
+    if (row.verdict === "REVIEW") {
+      return (
+        <Badge
+          variant="outline"
+          className="border-amber-500 text-amber-600 dark:text-amber-400"
+        >
+          {t.listings.importVerdictReview}
+        </Badge>
+      );
+    }
+    if (row.verdict === "WARN") {
+      return (
+        <Badge
+          variant="outline"
+          className="border-yellow-500 text-yellow-600 dark:text-yellow-400"
+        >
+          {t.listings.importVerdictWarn}
+        </Badge>
+      );
+    }
+    return <Badge variant="secondary">{t.listings.importVerdictOk}</Badge>;
+  };
+
+  const validRows = preview.summary.ok + preview.summary.warn + preview.summary.review;
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+      <Card className="w-full max-w-3xl max-h-[85vh] flex flex-col">
+        <CardContent className="p-6 flex flex-col gap-4 overflow-hidden">
+          <div className="flex items-start justify-between">
+            <div>
+              <h2 className="text-xl font-bold">{t.listings.importPreviewTitle}</h2>
+              <p className="text-sm text-muted-foreground">
+                {t.listings.importPreviewSubtitle}
+              </p>
+            </div>
+            <Button variant="ghost" size="sm" onClick={onCancel}>
+              <X className="h-4 w-4" />
+            </Button>
+          </div>
+
+          <div className="flex flex-wrap gap-2 text-sm">
+            <Badge variant="secondary">
+              {t.listings.importVerdictOk}: {preview.summary.ok}
+            </Badge>
+            <Badge
+              variant="outline"
+              className="border-yellow-500 text-yellow-600 dark:text-yellow-400"
+            >
+              {t.listings.importVerdictWarn}: {preview.summary.warn}
+            </Badge>
+            <Badge
+              variant="outline"
+              className="border-amber-500 text-amber-600 dark:text-amber-400"
+            >
+              {t.listings.importVerdictReview}: {preview.summary.review}
+            </Badge>
+            {preview.summary.errors > 0 && (
+              <Badge variant="destructive">
+                {t.listings.importVerdictError}: {preview.summary.errors}
+              </Badge>
+            )}
+          </div>
+
+          {preview.summary.review > 0 && (
+            <div className="flex items-center gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-amber-700 dark:text-amber-300">
+              <AlertTriangle className="h-4 w-4 flex-shrink-0" />
+              <span>
+                {preview.summary.review} {t.listings.importSummaryFlagged}
+              </span>
+            </div>
+          )}
+
+          <div className="overflow-auto rounded-md border">
+            <table className="w-full text-sm">
+              <thead className="bg-muted/50 text-muted-foreground">
+                <tr>
+                  <th className="px-3 py-2 text-start font-medium">
+                    {t.listings.itemName ?? "Item"}
+                  </th>
+                  <th className="px-3 py-2 text-end font-medium">
+                    {t.listings.importColCurrent}
+                  </th>
+                  <th className="px-3 py-2 text-end font-medium">
+                    {t.listings.importColNew}
+                  </th>
+                  <th className="px-3 py-2 text-end font-medium">
+                    {t.listings.priceHistoryDeviation}
+                  </th>
+                  <th className="px-3 py-2 text-end font-medium">
+                    {t.listings.importColVerdict}
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {preview.rows.map((row, i) => (
+                  <tr key={`${row.item_id}-${i}`} className="border-t">
+                    <td className="px-3 py-2">
+                      <div className="font-medium">{row.item_name}</div>
+                      {row.error && (
+                        <div className="text-xs text-destructive">{row.error}</div>
+                      )}
+                    </td>
+                    <td className="px-3 py-2 text-end">
+                      {row.current_price ?? "—"}
+                    </td>
+                    <td className="px-3 py-2 text-end font-semibold">
+                      {row.supplier_price}
+                    </td>
+                    <td className="px-3 py-2 text-end">
+                      {row.deviationPct !== null && row.deviationPct !== undefined
+                        ? `${row.deviationPct > 0 ? "+" : ""}${Math.round(
+                            row.deviationPct
+                          )}%`
+                        : "—"}
+                    </td>
+                    <td className="px-3 py-2 text-end">{verdictBadge(row)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          <div className="flex justify-end gap-2">
+            <Button variant="outline" onClick={onCancel} disabled={importing}>
+              {t.listings.importPreviewCancel}
+            </Button>
+            <Button onClick={onConfirm} disabled={importing || validRows === 0}>
+              {importing && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+              {validRows === 0
+                ? t.listings.importNothingToApply
+                : t.listings.importPreviewConfirm}
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
     </div>
   );
 }

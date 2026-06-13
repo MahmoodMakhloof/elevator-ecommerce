@@ -51,12 +51,20 @@ function Inner() {
     const amount = (o.depositAmount ?? 0).toLocaleString();
     const cls: Record<string, string> = {
       PENDING: "border-amber-300 bg-amber-50 text-amber-700 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-400",
+      RECEIPT_SUBMITTED: "border-amber-300 bg-amber-50 text-amber-700 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-400",
       CONFIRMED: "border-green-300 bg-green-50 text-green-700 dark:border-green-800 dark:bg-green-950/30 dark:text-green-400",
+      SETTLED: "border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/30 dark:text-emerald-400",
+      REFUNDED: "border-blue-300 bg-blue-50 text-blue-700 dark:border-blue-800 dark:bg-blue-950/30 dark:text-blue-400",
+      FORFEITED: "border-red-300 bg-red-50 text-red-700 dark:border-red-800 dark:bg-red-950/30 dark:text-red-400",
       WAIVED: "border-gray-300 bg-gray-50 text-gray-600 dark:border-gray-700 dark:bg-gray-900/30 dark:text-gray-400",
     };
     const txt: Record<string, string> = {
       PENDING: L("بانتظار العربون", "Deposit pending"),
-      CONFIRMED: L("تم استلام العربون", "Deposit received"),
+      RECEIPT_SUBMITTED: L("بانتظار مراجعة المنصة", "Awaiting review"),
+      CONFIRMED: L("محجوز لدى المنصة", "Deposit held"),
+      SETTLED: L("تمت التسوية", "Settled"),
+      REFUNDED: L("تم الاسترداد", "Refunded"),
+      FORFEITED: L("مصادَر", "Forfeited"),
       WAIVED: L("عربون معفى", "Deposit waived"),
     };
     return (

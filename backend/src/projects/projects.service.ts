@@ -20,6 +20,14 @@ import {
 } from "@prisma/client";
 import { MatchingService } from "./matching.service";
 import { evaluateSafeExpression } from "../common/safe-expression";
+import {
+  SUPPLIER_PROFILE_SELECT,
+  anonymizeOfferForClient,
+  isProjectRevealed,
+  maskBomItemForClient,
+  maskItemForClient,
+  stripInternalOfferCosts,
+} from "./project-privacy";
 
 @Injectable()
 export class ProjectsService {
@@ -80,25 +88,16 @@ export class ProjectsService {
         offers: {
           orderBy: { rank: "asc" },
           include: {
-            supplier: true,
+            supplier: { select: SUPPLIER_PROFILE_SELECT },
             items: {
               include: {
                 bomItem: true,
-                supplier: {
-                  select: {
-                    id: true,
-                    companyName: true,
-                    city: true,
-                    governorate: true,
-                    isVerified: true,
-                    rating: true,
-                  },
-                },
+                supplier: { select: SUPPLIER_PROFILE_SELECT },
               },
             },
           },
         },
-        assignedTrader: true,
+        assignedTrader: { select: SUPPLIER_PROFILE_SELECT },
         projectOrders: {
           orderBy: { createdAt: "asc" },
           include: {
@@ -107,7 +106,7 @@ export class ProjectsService {
                 item: true,
               },
             },
-            trader: true,
+            trader: { select: SUPPLIER_PROFILE_SELECT },
           },
         },
       },
@@ -117,7 +116,19 @@ export class ProjectsService {
       throw new NotFoundException("Project not found");
     }
 
-    return project;
+    // Installer view: supplier prices are never exposed; before the project
+    // is awarded, item identities and supplier identities are masked too
+    // (disintermediation guard — see project-privacy.ts).
+    const revealed = isProjectRevealed(project);
+    return {
+      ...project,
+      bomItems: revealed
+        ? project.bomItems
+        : project.bomItems?.map(maskBomItemForClient),
+      offers: project.offers?.map((offer) =>
+        revealed ? stripInternalOfferCosts(offer) : anonymizeOfferForClient(offer)
+      ),
+    };
   }
 
   async update(id: string, installerId: string, dto: UpdateProjectDto) {
@@ -672,6 +683,7 @@ export class ProjectsService {
       where: { id: projectId, installerId },
       include: {
         bomItems: true,
+        projectOrders: { select: { id: true }, take: 1 },
       },
     });
 
@@ -724,21 +736,39 @@ export class ProjectsService {
       }
     }
 
+    // The spec→item mapping is the platform's engineering value: until the
+    // project is awarded, expose only generic identities (category-level)
+    // alongside price/availability so selection stays possible.
+    const revealed = isProjectRevealed(project);
+
+    // Client prices carry the same markup as offers — raw supplier prices
+    // here would let the customer derive the platform margin per item.
+    const [projectRateSetting, platformRateSetting] = await Promise.all([
+      this.prisma.systemSetting.findUnique({ where: { key: "project_commission_rate" } }),
+      this.prisma.systemSetting.findUnique({ where: { key: "platform_commission_rate" } }),
+    ]);
+    const commissionRate = projectRateSetting
+      ? parseFloat(projectRateSetting.value)
+      : platformRateSetting
+        ? parseFloat(platformRateSetting.value)
+        : 0.03;
+
     // Convert to array and sort by score
     const result = Array.from(itemScoreMap.values())
       .sort((a, b) => b.maxScore - a.maxScore)
       .map(({ item, maxScore, bomCategories }) => ({
-        ...item,
+        ...(revealed ? item : maskItemForClient(item)),
         matchScore: maxScore,
         matchingBomCategories: bomCategories,
         // Transform to client-safe format (hide supplier details)
         supplierListings: undefined, // Remove supplier details
-        finalPrice: item.supplierListings?.length > 0 
-          ? Math.min(...item.supplierListings.map((l: any) => l.supplierPrice))
+        finalPrice: item.supplierListings?.length > 0
+          ? Math.min(...item.supplierListings.map((l: any) => l.supplierPrice)) *
+            (1 + commissionRate)
           : 0,
         stockAvailability: {
           totalStock: item.supplierListings?.reduce((sum: number, l: any) => sum + l.stock, 0) || 0,
-          lowestLeadTime: item.supplierListings?.length > 0 
+          lowestLeadTime: item.supplierListings?.length > 0
             ? Math.min(...item.supplierListings.map((l: any) => l.leadTimeDays))
             : 999,
           isAvailable: item.supplierListings?.some((l: any) => l.stock > 0) || false,
@@ -976,7 +1006,7 @@ export class ProjectsService {
                 },
               },
             },
-            trader: true,
+            trader: { select: SUPPLIER_PROFILE_SELECT },
             project: {
               include: {
                 specifications: true,

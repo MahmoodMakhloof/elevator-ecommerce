@@ -242,7 +242,10 @@ describe('Trader ProjectOrders (e2e)', () => {
       expect(commission!.traderId).toBe(traderA.traderProfileId);
       expect(commission!.supplierPrice).toBeCloseTo(400, 6);
       expect(commission!.sellingPrice).toBeCloseTo(500, 6);
-      expect(commission!.margin).toBeCloseTo(100, 6);
+      // Dual revenue: priceMargin 100 + banded supplier commission 400×5% = 20 → 120
+      expect(commission!.priceMargin).toBeCloseTo(100, 6);
+      expect(commission!.supplierCommission).toBeCloseTo(20, 6);
+      expect(commission!.margin).toBeCloseTo(120, 6);
       expect(commission!.status).toBe('ACCRUED');
 
       // The GET endpoint now surfaces the commission record
@@ -251,7 +254,7 @@ describe('Trader ProjectOrders (e2e)', () => {
         .set(auth(traderA))
         .expect(200);
       expect(res.body.commissionRecord.id).toBe(commission!.id);
-      expect(res.body.commissionRecord.margin).toBeCloseTo(100, 6);
+      expect(res.body.commissionRecord.margin).toBeCloseTo(120, 6);
     });
 
     it('cancellation from PENDING records a default reason', async () => {

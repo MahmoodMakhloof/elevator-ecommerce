@@ -36,6 +36,7 @@ import {
   MapPin,
   FolderKanban,
   PackagePlus,
+  ShieldAlert,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -64,6 +65,12 @@ const navigation = [
     key: "item-requests",
   },
   {
+    name: "Price Reviews",
+    href: "/dashboard/listings/pending-review",
+    icon: ShieldAlert,
+    key: "price-reviews",
+  },
+  {
     name: "Stock",
     href: "/dashboard/stock",
     icon: Warehouse,
@@ -80,12 +87,40 @@ const navigation = [
     href: "/dashboard/cabin-orders",
     icon: Boxes,
     key: "cabin-orders",
+    submenu: [
+      {
+        name: "All Orders",
+        href: "/dashboard/cabin-orders",
+        icon: Boxes,
+        key: "cabin-orders-all",
+      },
+      {
+        name: "Deposits",
+        href: "/dashboard/cabin-orders/deposits",
+        icon: Wallet,
+        key: "cabin-orders-deposits",
+      },
+    ],
   },
   {
     name: "Projects",
     href: "/dashboard/projects",
     icon: FolderKanban,
     key: "projects",
+    submenu: [
+      {
+        name: "All Projects",
+        href: "/dashboard/projects",
+        icon: FolderKanban,
+        key: "projects-all",
+      },
+      {
+        name: "Risk Signals",
+        href: "/dashboard/projects/signals",
+        icon: ShieldAlert,
+        key: "projects-signals",
+      },
+    ],
   },
   {
     name: "Returns",

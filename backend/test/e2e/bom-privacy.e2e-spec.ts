@@ -1,0 +1,330 @@
+import { INestApplication } from '@nestjs/common';
+import * as request from 'supertest';
+import { createTestApp, getPrisma } from '../helpers/app.factory';
+import { createActor, auth, TestActor } from '../helpers/auth.helper';
+import { truncateAll } from '../helpers/db.helper';
+import { createCategory, createItem, createListing } from '../helpers/fixtures';
+
+const P = '/api/v1';
+
+/**
+ * Disintermediation guard (docs/BREAK-THE-SYSTEM-CASES.md, case 2).
+ *
+ * Before a project is awarded, the customer must NOT see:
+ * - brand/model/specs of the catalog items resolved for BOM lines,
+ * - supplier identities (or ids) behind offers,
+ * - per-line offer prices or the platform's internal supplier costs.
+ * Everything except internal supplier costs unlocks once the customer
+ * accepts an offer. Admin endpoints are never masked, and the admin gets a
+ * circumvention-signals report.
+ */
+describe('BOM privacy / disintermediation guard (e2e)', () => {
+  let app: INestApplication;
+  let prisma: ReturnType<typeof getPrisma>;
+  let customer: TestActor;
+  let admin: TestActor;
+  let trader1: TestActor; // cheaper — rank 1
+  let trader2: TestActor;
+
+  let itemDoorId: string;
+  let itemMachineId: string;
+
+  const projectPayload = () => ({
+    name: 'Privacy project',
+    buildingsCount: 1,
+    floorsPerBuilding: 6,
+    elevatorsCount: 1,
+    spec: {
+      capacityKg: 630,
+      speedMps: 1.0,
+      stops: 6,
+      doorType: 'AUTOMATIC',
+      machineType: 'GEARLESS',
+      controlType: 'MICROPROCESSOR',
+    },
+  });
+
+  const http = () => request(app.getHttpServer());
+
+  /** create project + BOM (generic roles) + confirm + generate offers */
+  const setupQuotedProject = async () => {
+    const created = await http()
+      .post(`${P}/projects`)
+      .set(auth(customer))
+      .send(projectPayload())
+      .expect(201);
+    const projectId = created.body.id;
+    await http()
+      .post(`${P}/projects/${projectId}/bom-items`)
+      .set(auth(customer))
+      .send({
+        itemId: itemDoorId,
+        quantity: 2,
+        unit: 'PCS',
+        productRole: 'Landing Door',
+      })
+      .expect(201);
+    await http()
+      .post(`${P}/projects/${projectId}/bom-items`)
+      .set(auth(customer))
+      .send({
+        itemId: itemMachineId,
+        quantity: 1,
+        unit: 'PCS',
+        productRole: 'Traction Machine 6.3kW',
+      })
+      .expect(201);
+    await http()
+      .post(`${P}/projects/${projectId}/confirm-bom`)
+      .set(auth(customer))
+      .expect(201);
+    const gen = await http()
+      .post(`${P}/projects/${projectId}/generate-offers`)
+      .set(auth(customer))
+      .expect(201);
+    return { projectId, offers: gen.body.offers };
+  };
+
+  beforeAll(async () => {
+    app = await createTestApp();
+    prisma = getPrisma(app);
+    await truncateAll(prisma);
+
+    customer = await createActor(app, 'CUSTOMER');
+    admin = await createActor(app, 'ADMIN');
+    trader1 = await createActor(app, 'TRADER');
+    trader2 = await createActor(app, 'TRADER');
+
+    await prisma.systemSetting.create({
+      data: { key: 'platform_commission_rate', value: '0.25', category: 'pricing' },
+    });
+    // Fallback active pattern with no items -> projects start with empty BOM.
+    await prisma.bomPattern.create({
+      data: { name: 'Active empty pattern', isActive: true, priority: 100 },
+    });
+
+    const catDoor = await createCategory(prisma, { name: `Doors ${Date.now()}` });
+    const catMachine = await createCategory(prisma, {
+      name: `Machines ${Date.now()}`,
+    });
+    itemDoorId = (
+      await createItem(prisma, {
+        categoryId: catDoor.id,
+        name: 'Fermator 40/10 Premium',
+        brand: 'Fermator',
+        specifications: { partNumber: 'F-40-10-P' },
+      })
+    ).id;
+    itemMachineId = (
+      await createItem(prisma, {
+        categoryId: catMachine.id,
+        name: 'Montanari MGX25 6.3kW',
+        brand: 'Montanari',
+        specifications: { partNumber: 'MGX25-63' },
+      })
+    ).id;
+
+    for (const [trader, doorPrice, machinePrice] of [
+      [trader1, 100, 200],
+      [trader2, 120, 250],
+    ] as const) {
+      await createListing(prisma, {
+        itemId: itemDoorId,
+        supplierId: trader.traderProfileId!,
+        supplierPrice: doorPrice,
+        stock: 10,
+        leadTimeDays: 5,
+      });
+      await createListing(prisma, {
+        itemId: itemMachineId,
+        supplierId: trader.traderProfileId!,
+        supplierPrice: machinePrice,
+        stock: 10,
+        leadTimeDays: 7,
+      });
+    }
+  });
+
+  afterAll(async () => {
+    await app.close();
+  });
+
+  describe('pre-award masking', () => {
+    let projectId: string;
+
+    it('GET /projects/:id hides brand/model/specs behind the generic BOM role', async () => {
+      ({ projectId } = await setupQuotedProject());
+
+      const res = await http()
+        .get(`${P}/projects/${projectId}`)
+        .set(auth(customer))
+        .expect(200);
+
+      for (const bomItem of res.body.bomItems) {
+        expect(bomItem.item.masked).toBe(true);
+        expect(bomItem.item.name).toBe(bomItem.productRole);
+        expect(bomItem.item.brand).toBeUndefined();
+        expect(bomItem.item.specifications).toBeUndefined();
+        expect(bomItem.item.description).toBeUndefined();
+        // category survives so the table can still group lines
+        expect(bomItem.item.category?.name).toBeTruthy();
+      }
+      const names = JSON.stringify(res.body.bomItems);
+      expect(names).not.toContain('Fermator');
+      expect(names).not.toContain('Montanari');
+    });
+
+    it('GET /projects/:id and /offers anonymize supplier identity and per-line prices', async () => {
+      for (const url of [
+        `${P}/projects/${projectId}`,
+        `${P}/projects/${projectId}/offers`,
+      ]) {
+        const res = await http().get(url).set(auth(customer)).expect(200);
+        const offers = Array.isArray(res.body) ? res.body : res.body.offers;
+        expect(offers.length).toBeGreaterThan(0);
+
+        for (const offer of offers) {
+          expect(offer.supplier).toBeNull();
+          expect(offer.supplierId).toBeNull();
+          expect(offer.supplierAlias).toBeTruthy();
+          expect(offer.supplierTotalPrice).toBeUndefined();
+          expect(offer.totalPrice).toBeGreaterThan(0);
+          for (const line of offer.items) {
+            expect(line.supplierId).toBeNull();
+            expect(line.itemId).toBeNull();
+            expect(line.unitPrice).toBeUndefined();
+            expect(line.totalPrice).toBeUndefined();
+            expect(line.supplierUnitPrice).toBeUndefined();
+            expect(line.supplierTotalPrice).toBeUndefined();
+            expect(line.supplier?.companyName).toBeUndefined();
+            if (line.item) expect(line.item.masked).toBe(true);
+          }
+        }
+        // No trader company name anywhere in the payload
+        expect(JSON.stringify(offers)).not.toContain('Test Co');
+      }
+    });
+
+    it('admin reads the same offers unmasked', async () => {
+      const res = await http()
+        .get(`${P}/projects/${projectId}/offers`)
+        .set(auth(admin))
+        .expect(200);
+
+      const offer = res.body[0];
+      expect(offer.supplier.companyName).toBeTruthy();
+      expect(offer.supplierTotalPrice).toBeGreaterThan(0);
+      expect(offer.items[0].unitPrice).toBeGreaterThan(0);
+      expect(offer.items[0].supplierUnitPrice).toBeGreaterThan(0);
+    });
+  });
+
+  describe('post-award reveal', () => {
+    let projectId: string;
+    let offerId: string;
+
+    it('accepting the offer reveals item identity and supplier identity', async () => {
+      const setup = await setupQuotedProject();
+      projectId = setup.projectId;
+      offerId = setup.offers[0].id;
+
+      await http()
+        .post(`${P}/projects/${projectId}/accept-offer`)
+        .set(auth(customer))
+        .send({ offerId })
+        .expect(201);
+
+      const res = await http()
+        .get(`${P}/projects/${projectId}`)
+        .set(auth(customer))
+        .expect(200);
+
+      // BOM unmasked
+      const machineLine = res.body.bomItems.find(
+        (b: any) => b.itemId === itemMachineId,
+      );
+      expect(machineLine.item.masked).toBeUndefined();
+      expect(machineLine.item.name).toBe('Montanari MGX25 6.3kW');
+      expect(machineLine.item.brand).toBe('Montanari');
+
+      // Orders expose the awarded supplier
+      expect(res.body.projectOrders.length).toBeGreaterThan(0);
+      expect(res.body.projectOrders[0].trader.companyName).toContain(
+        'Test Co',
+      );
+    });
+
+    it('offers reveal supplier identity and line prices but never internal supplier costs', async () => {
+      const res = await http()
+        .get(`${P}/projects/${projectId}/offers`)
+        .set(auth(customer))
+        .expect(200);
+
+      const offer = res.body.find((o: any) => o.id === offerId);
+      expect(offer.supplier.companyName).toContain('Test Co');
+      // public-safe supplier shape only
+      expect(offer.supplier.commissionBalance).toBeUndefined();
+      expect(offer.items[0].unitPrice).toBeGreaterThan(0);
+      // the platform margin trail stays internal even post-award
+      expect(offer.supplierTotalPrice).toBeUndefined();
+      expect(offer.items[0].supplierUnitPrice).toBeUndefined();
+    });
+  });
+
+  describe('GET /admin/projects/disintermediation-signals', () => {
+    it('403: customers cannot read the report', async () => {
+      await http()
+        .get(`${P}/admin/projects/disintermediation-signals`)
+        .set(auth(customer))
+        .expect(403);
+    });
+
+    it('reports projects abandoned after offers and post-award cancellation rates', async () => {
+      // A fresh quoted-but-never-ordered project = abandoned candidate.
+      const { projectId: abandonedId } = await setupQuotedProject();
+
+      // Cancel an awarded order to trip the supplier cancellation signal.
+      const cancelledOrder = await prisma.projectOrder.findFirst({
+        orderBy: { createdAt: 'asc' },
+      });
+      await prisma.projectOrder.update({
+        where: { id: cancelledOrder!.id },
+        data: { status: 'CANCELLED' },
+      });
+
+      const res = await http()
+        .get(
+          `${P}/admin/projects/disintermediation-signals?staleDays=0&minOrders=1`,
+        )
+        .set(auth(admin))
+        .expect(200);
+
+      const abandoned = res.body.abandonedAfterOffers.find(
+        (entry: any) => entry.projectId === abandonedId,
+      );
+      expect(abandoned).toBeDefined();
+      expect(abandoned.customer.id).toBe(customer.id);
+      expect(abandoned.offersCount).toBeGreaterThan(0);
+      expect(abandoned.bestOfferTotal).toBeGreaterThan(0);
+
+      // Awarded (ORDERED) projects never count as abandoned.
+      const abandonedIds = res.body.abandonedAfterOffers.map(
+        (entry: any) => entry.projectId,
+      );
+      const orderedProjects = await prisma.project.findMany({
+        where: { status: 'ORDERED' },
+        select: { id: true },
+      });
+      for (const ordered of orderedProjects) {
+        expect(abandonedIds).not.toContain(ordered.id);
+      }
+
+      const flagged = res.body.flaggedSuppliers.find(
+        (s: any) => s.trader.id === cancelledOrder!.traderId,
+      );
+      expect(flagged).toBeDefined();
+      expect(flagged.cancelledOrders).toBeGreaterThanOrEqual(1);
+      expect(flagged.cancellationRate).toBeGreaterThanOrEqual(0.3);
+    });
+  });
+});

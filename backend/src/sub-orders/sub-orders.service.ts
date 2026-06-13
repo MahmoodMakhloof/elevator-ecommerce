@@ -2498,13 +2498,28 @@ export class SubOrdersService {
       throw new BadRequestException("Delivery failure reason is mandatory");
     }
 
+    // Attribution: every reason except OTHER points at the customer (no-show,
+    // refusal, payment/site not ready). Customer-fault failures must never
+    // punish the supplier — they feed the customer's trust counter instead.
+    const customerFault = reason !== "OTHER";
+
     // If already rescheduled once, cancel the SubOrder instead of marking as DELIVERY_FAILED
     if (subOrder.reScheduledAt) {
+      if (customerFault) {
+        await this.applyCustomerTrustEvent(subOrder.order.userId);
+      }
+
       const cancelledSubOrder = await this.prisma.subOrder.update({
         where: { id: subOrderId },
         data: {
           status: SubOrderStatus.CANCELLED,
           cancellationReason: `Cancelled due to customer: Delivery failed after reschedule. Reason: ${reason}${notes ? ` - ${notes}` : ""}`,
+          deliveryFailureReason: {
+            reason,
+            notes: notes || null,
+            customerFault,
+            reportedAt: new Date().toISOString(),
+          },
         },
         include: {
           order: {
@@ -2558,8 +2573,14 @@ export class SubOrdersService {
       return cancelledSubOrder;
     }
 
-    // Reliability penalty for a failed delivery
-    await this.applyReliabilityEvent(traderId, "DELIVERY_FAILURE");
+    // Attribution decides who pays for the failed trip: a customer-fault
+    // failure feeds the customer's trust counter; anything else is a supplier
+    // reliability penalty (the pre-existing behavior).
+    if (customerFault) {
+      await this.applyCustomerTrustEvent(subOrder.order.userId);
+    } else {
+      await this.applyReliabilityEvent(traderId, "DELIVERY_FAILURE");
+    }
 
     // Update SubOrder to DELIVERY_FAILED (first failure - can be rescheduled)
     const updatedSubOrder = await this.prisma.subOrder.update({
@@ -2570,6 +2591,7 @@ export class SubOrdersService {
         deliveryFailureReason: {
           reason,
           notes: notes || null,
+          customerFault,
           reportedAt: new Date().toISOString(),
         },
       },
@@ -3144,6 +3166,80 @@ export class SubOrdersService {
     } catch (error) {
       this.logger.error(
         `applyReliabilityEvent(${event}) failed for trader ${traderId}: ${(error as Error).message}`
+      );
+    }
+  }
+
+  /**
+   * Customer-fault delivery failure: increment the customer's counter and
+   * escalate WARNING → BLOCKED at the configured thresholds. Transitions are
+   * event-driven (only evaluated when a new failure lands), so an admin trust
+   * reset is not immediately re-derived away. Admins are notified on every
+   * escalation; a BLOCKED customer can no longer place orders.
+   */
+  private async applyCustomerTrustEvent(userId: string): Promise<void> {
+    try {
+      const user = await this.prisma.user.findUnique({
+        where: { id: userId },
+        select: { id: true, name: true, email: true, failedDeliveries: true, trustStatus: true },
+      });
+      if (!user) return;
+
+      const thresholds = await getNumericSettings(this.prisma, [
+        POLICY_KEYS.CUSTOMER_FAILED_WARNING_THRESHOLD,
+        POLICY_KEYS.CUSTOMER_FAILED_BLOCK_THRESHOLD,
+      ]);
+      const warnAt = thresholds[POLICY_KEYS.CUSTOMER_FAILED_WARNING_THRESHOLD];
+      const blockAt = thresholds[POLICY_KEYS.CUSTOMER_FAILED_BLOCK_THRESHOLD];
+
+      const failed = (user.failedDeliveries ?? 0) + 1;
+      let trustStatus = user.trustStatus as string;
+      let justBlocked = false;
+      let justWarned = false;
+
+      if (trustStatus !== "BLOCKED" && blockAt > 0 && failed >= blockAt) {
+        trustStatus = "BLOCKED";
+        justBlocked = true;
+      } else if (trustStatus === "NORMAL" && warnAt > 0 && failed >= warnAt) {
+        trustStatus = "WARNING";
+        justWarned = true;
+      }
+
+      await this.prisma.user.update({
+        where: { id: userId },
+        data: {
+          failedDeliveries: failed,
+          trustStatus: trustStatus as any,
+          ...(justBlocked ? { blockedAt: new Date() } : {}),
+        },
+      });
+
+      if (justBlocked || justWarned) {
+        const admins = await this.prisma.user.findMany({
+          where: { role: "ADMIN", isActive: true },
+          select: { id: true },
+        });
+        if (admins.length) {
+          await this.prisma.notification.createMany({
+            data: admins.map((a) => ({
+              userId: a.id,
+              type: "SYSTEM_ALERT" as any,
+              title: justBlocked ? "تم حظر عميل تلقائياً" : "تحذير: عميل متكرر فشل التوصيل",
+              message: justBlocked
+                ? `العميل «${user.name}» (${user.email}) اتحظر تلقائياً بعد ${failed} مرات فشل توصيل بسببه (مش بيرد / رافض الاستلام). راجع تاريخه من لوحة العملاء.`
+                : `العميل «${user.name}» (${user.email}) فشل توصيل ${failed} طلبات بسببه. لو اتكررت هيتحظر تلقائياً.`,
+              metadata: { customerId: userId, failedDeliveries: failed, trustStatus },
+            })),
+          });
+        }
+      }
+
+      this.logger.log(
+        `Customer trust event for user ${userId}: failedDeliveries=${failed}, trustStatus=${trustStatus}`
+      );
+    } catch (error) {
+      this.logger.error(
+        `applyCustomerTrustEvent failed for user ${userId}: ${(error as Error).message}`
       );
     }
   }
