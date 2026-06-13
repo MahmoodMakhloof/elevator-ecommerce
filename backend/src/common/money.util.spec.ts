@@ -6,6 +6,15 @@ describe("round2", () => {
     expect(round2(122.835)).toBe(122.84);
     expect(round2(1000)).toBe(1000);
   });
+  it("rounds to 2 decimals", () => {
+    expect(round2(1.005)).toBe(1.01);
+    expect(round2(0.1 + 0.2)).toBe(0.3);
+    expect(round2(-50.555)).toBe(-50.56);
+  });
+  it("leaves clean values unchanged", () => {
+    expect(round2(100)).toBe(100);
+    expect(round2(-0)).toBe(0);
+  });
 });
 
 describe("splitVatInclusive", () => {

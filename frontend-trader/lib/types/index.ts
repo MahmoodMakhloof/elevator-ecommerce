@@ -40,7 +40,40 @@ export interface TraderProfile {
   updatedAt: string;
 }
 
-export type DepositStatus = "NOT_REQUIRED" | "PENDING" | "CONFIRMED" | "WAIVED";
+// Deposit escrow lifecycle. The deposit is paid to and held by the platform;
+// only an admin confirms it. After delivery the platform settles it with the
+// manufacturer (payout = deposit − platform dues). The manufacturer cannot
+// confirm deposits — these statuses are read-only on the trader side.
+export type DepositStatus =
+  | "NOT_REQUIRED"
+  | "PENDING"
+  | "RECEIPT_SUBMITTED"
+  | "CONFIRMED"
+  | "SETTLED"
+  | "REFUNDED"
+  | "FORFEITED"
+  | "WAIVED";
+
+// Cabin order as seen by the manufacturer/trader dashboard.
+export interface CabinOrder {
+  id: string;
+  orderNumber: string;
+  status: OrderStatus;
+  currency: string;
+  total: number;
+  manufacturerPrice?: number;
+  commissionAmount?: number;
+  // Deposit escrow (read-only for the manufacturer)
+  depositStatus?: DepositStatus;
+  depositAmount?: number;
+  depositPercent?: number;
+  depositSettledAt?: string | null;
+  notes?: string;
+  user?: Pick<User, "name" | "email" | "phone">;
+  configSnapshot?: any;
+  createdAt?: string;
+  updatedAt?: string;
+}
 
 // Category types
 export interface Category {
@@ -173,7 +206,7 @@ export interface SupplierListing {
   supplierPrice: number;
   stock: number;
   leadTimeDays: number;
-  status: "ACTIVE" | "INACTIVE";
+  status: "ACTIVE" | "INACTIVE" | "PENDING_REVIEW";
   createdAt: string;
   updatedAt: string;
   item: {

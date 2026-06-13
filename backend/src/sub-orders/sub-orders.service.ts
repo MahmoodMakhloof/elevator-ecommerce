@@ -18,10 +18,11 @@ import { SectionsService } from "../sections/sections.service";
 import { InvoiceService } from "../payments/invoice.service";
 import {
   POLICY_KEYS,
-  getNumericSetting,
   getNumericSettings,
+  getNumericSetting,
   effectiveCreditLimit,
 } from "../common/platform-settings.util";
+import { WalletService } from "../wallet/wallet.service";
 
 @Injectable()
 export class SubOrdersService {
@@ -35,7 +36,8 @@ export class SubOrdersService {
     private commissionService: CommissionService,
     private shippingCostService: ShippingCostService,
     private sectionsService: SectionsService,
-    private invoiceService: InvoiceService
+    private invoiceService: InvoiceService,
+    private readonly walletService: WalletService
   ) {}
 
 
@@ -2456,70 +2458,23 @@ export class SubOrdersService {
    * Report delivery failure (TRADER only)
    * Updates SubOrder status to DELIVERY_FAILED with mandatory reason
    */
-  /**
-   * Delivery-failure reasons that are the CUSTOMER's fault. These count toward
-   * the customer's failedDeliveries (auto-block at the policy threshold) and
-   * must NOT damage the supplier's reliability score — otherwise a fake-order
-   * attacker can weaponize our own penalty system against suppliers.
-   */
-  private static readonly CUSTOMER_FAULT_REASONS = new Set([
-    "CLIENT_NOT_AVAILABLE",
-    "CLIENT_REFUSED",
-    "PAYMENT_NOT_READY",
-  ]);
-
-  /**
-   * Record a customer-caused delivery failure: increment the counter and
-   * auto-block ordering once the policy threshold is reached. Never throws —
-   * the delivery-failure flow must proceed regardless.
-   */
-  private async applyCustomerDeliveryFailure(userId: string) {
+  /** Debit a customer's wallet by the configured penalty for a customer-fault delivery failure. */
+  async applyFailedDeliveryPenalty(userId: string, subOrderId: string): Promise<void> {
     try {
-      const user = await this.prisma.user.update({
-        where: { id: userId },
-        data: { failedDeliveries: { increment: 1 } },
-        select: { failedDeliveries: true, orderingBlockedAt: true },
-      });
-
-      const threshold = await getNumericSetting(
-        this.prisma,
-        POLICY_KEYS.CUSTOMER_FAILED_DELIVERY_BLOCK_THRESHOLD
-      );
-      if (
-        threshold > 0 &&
-        user.failedDeliveries >= threshold &&
-        !user.orderingBlockedAt
-      ) {
-        await this.prisma.user.update({
-          where: { id: userId },
-          data: { orderingBlockedAt: new Date() },
+      const penalty = await getNumericSetting(this.prisma, POLICY_KEYS.WALLET_PENALTY_FAILED_DELIVERY, 0);
+      if (penalty > 0) {
+        await this.walletService.applyEntry({
+          userId,
+          type: "DEBIT",
+          reason: "PENALTY_FAILED_DELIVERY",
+          amount: penalty,
+          reference: subOrderId,
+          description: "Customer-fault delivery failure penalty",
+          createdById: "SYSTEM",
         });
-        try {
-          // Tell the customer…
-          await this.notificationsService.create({
-            userId,
-            type: "SYSTEM_ALERT",
-            title: "Ordering temporarily blocked",
-            message: `Your account was blocked from placing new orders after ${user.failedDeliveries} failed deliveries. Please contact support.`,
-          });
-          // …and the admins (admin notifications carry neither userId nor traderId).
-          await this.notificationsService.create({
-            type: "SYSTEM_ALERT",
-            title: "Customer auto-blocked",
-            message: `Customer ${userId} was auto-blocked after ${user.failedDeliveries} customer-caused delivery failures.`,
-            metadata: { customerId: userId },
-          });
-        } catch (error) {
-          this.logger.error("Failed to send auto-block notifications:", error);
-        }
-        this.logger.warn(
-          `Customer ${userId} auto-blocked from ordering (${user.failedDeliveries} failed deliveries)`
-        );
       }
-    } catch (error) {
-      this.logger.error(
-        `applyCustomerDeliveryFailure failed for user ${userId}: ${(error as Error).message}`
-      );
+    } catch (err) {
+      // Penalty must never block the delivery-failure flow; swallow and continue.
     }
   }
 
@@ -2566,20 +2521,29 @@ export class SubOrdersService {
       throw new BadRequestException("Delivery failure reason is mandatory");
     }
 
-    const customerFault =
-      SubOrdersService.CUSTOMER_FAULT_REASONS.has(reason);
+    // Attribution: every reason except OTHER points at the customer (no-show,
+    // refusal, payment/site not ready). Customer-fault failures must never
+    // punish the supplier — they feed the customer's trust counter instead.
+    const customerFault = reason !== "OTHER";
 
     // If already rescheduled once, cancel the SubOrder instead of marking as DELIVERY_FAILED
     if (subOrder.reScheduledAt) {
-      // Attribute the (second) failure before cancelling.
       if (customerFault) {
-        await this.applyCustomerDeliveryFailure(subOrder.order.userId);
+        await this.applyCustomerTrustEvent(subOrder.order.userId);
+        await this.applyFailedDeliveryPenalty(subOrder.order.userId, subOrderId);
       }
+
       const cancelledSubOrder = await this.prisma.subOrder.update({
         where: { id: subOrderId },
         data: {
           status: SubOrderStatus.CANCELLED,
           cancellationReason: `Cancelled due to customer: Delivery failed after reschedule. Reason: ${reason}${notes ? ` - ${notes}` : ""}`,
+          deliveryFailureReason: {
+            reason,
+            notes: notes || null,
+            customerFault,
+            reportedAt: new Date().toISOString(),
+          },
         },
         include: {
           order: {
@@ -2633,12 +2597,13 @@ export class SubOrdersService {
       return cancelledSubOrder;
     }
 
-    // Attribute the failure: customer-caused failures hit the customer's
-    // counter (never the supplier); unattributed (OTHER) keeps the trader
-    // penalty; SITE_NOT_READY is neutral — a reschedule is expected.
+    // Attribution decides who pays for the failed trip: a customer-fault
+    // failure feeds the customer's trust counter; anything else is a supplier
+    // reliability penalty (the pre-existing behavior).
     if (customerFault) {
-      await this.applyCustomerDeliveryFailure(subOrder.order.userId);
-    } else if (reason === "OTHER") {
+      await this.applyCustomerTrustEvent(subOrder.order.userId);
+      await this.applyFailedDeliveryPenalty(subOrder.order.userId, subOrderId);
+    } else {
       await this.applyReliabilityEvent(traderId, "DELIVERY_FAILURE");
     }
 
@@ -2651,6 +2616,7 @@ export class SubOrdersService {
         deliveryFailureReason: {
           reason,
           notes: notes || null,
+          customerFault,
           reportedAt: new Date().toISOString(),
         },
       },
@@ -3225,6 +3191,80 @@ export class SubOrdersService {
     } catch (error) {
       this.logger.error(
         `applyReliabilityEvent(${event}) failed for trader ${traderId}: ${(error as Error).message}`
+      );
+    }
+  }
+
+  /**
+   * Customer-fault delivery failure: increment the customer's counter and
+   * escalate WARNING → BLOCKED at the configured thresholds. Transitions are
+   * event-driven (only evaluated when a new failure lands), so an admin trust
+   * reset is not immediately re-derived away. Admins are notified on every
+   * escalation; a BLOCKED customer can no longer place orders.
+   */
+  private async applyCustomerTrustEvent(userId: string): Promise<void> {
+    try {
+      const user = await this.prisma.user.findUnique({
+        where: { id: userId },
+        select: { id: true, name: true, email: true, failedDeliveries: true, trustStatus: true },
+      });
+      if (!user) return;
+
+      const thresholds = await getNumericSettings(this.prisma, [
+        POLICY_KEYS.CUSTOMER_FAILED_WARNING_THRESHOLD,
+        POLICY_KEYS.CUSTOMER_FAILED_BLOCK_THRESHOLD,
+      ]);
+      const warnAt = thresholds[POLICY_KEYS.CUSTOMER_FAILED_WARNING_THRESHOLD];
+      const blockAt = thresholds[POLICY_KEYS.CUSTOMER_FAILED_BLOCK_THRESHOLD];
+
+      const failed = (user.failedDeliveries ?? 0) + 1;
+      let trustStatus = user.trustStatus as string;
+      let justBlocked = false;
+      let justWarned = false;
+
+      if (trustStatus !== "BLOCKED" && blockAt > 0 && failed >= blockAt) {
+        trustStatus = "BLOCKED";
+        justBlocked = true;
+      } else if (trustStatus === "NORMAL" && warnAt > 0 && failed >= warnAt) {
+        trustStatus = "WARNING";
+        justWarned = true;
+      }
+
+      await this.prisma.user.update({
+        where: { id: userId },
+        data: {
+          failedDeliveries: failed,
+          trustStatus: trustStatus as any,
+          ...(justBlocked ? { blockedAt: new Date() } : {}),
+        },
+      });
+
+      if (justBlocked || justWarned) {
+        const admins = await this.prisma.user.findMany({
+          where: { role: "ADMIN", isActive: true },
+          select: { id: true },
+        });
+        if (admins.length) {
+          await this.prisma.notification.createMany({
+            data: admins.map((a) => ({
+              userId: a.id,
+              type: "SYSTEM_ALERT" as any,
+              title: justBlocked ? "تم حظر عميل تلقائياً" : "تحذير: عميل متكرر فشل التوصيل",
+              message: justBlocked
+                ? `العميل «${user.name}» (${user.email}) اتحظر تلقائياً بعد ${failed} مرات فشل توصيل بسببه (مش بيرد / رافض الاستلام). راجع تاريخه من لوحة العملاء.`
+                : `العميل «${user.name}» (${user.email}) فشل توصيل ${failed} طلبات بسببه. لو اتكررت هيتحظر تلقائياً.`,
+              metadata: { customerId: userId, failedDeliveries: failed, trustStatus },
+            })),
+          });
+        }
+      }
+
+      this.logger.log(
+        `Customer trust event for user ${userId}: failedDeliveries=${failed}, trustStatus=${trustStatus}`
+      );
+    } catch (error) {
+      this.logger.error(
+        `applyCustomerTrustEvent failed for user ${userId}: ${(error as Error).message}`
       );
     }
   }

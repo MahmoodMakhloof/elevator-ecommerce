@@ -37,11 +37,13 @@ export interface SeededCabinManufacturer {
   pricingProfileId: string;
 }
 
+// Cabin platform markup tracks the CABIN_COMMISSION_RATE policy default (4%):
+// platformMarkup = round2(manufacturerPrice * 0.04) = 854; total = 21350 + 854.
 export const PINNED = {
   manufacturerPrice: 21350,
-  commissionRate: 2.5,
-  platformMarkup: 533.75,
-  total: 21883.75,
+  commissionRate: 4,
+  platformMarkup: 854,
+  total: 22204,
   breakdown: { base: 13000, wall: 6000, ceiling: 950, floor: 1200, doors: 200 },
 };
 

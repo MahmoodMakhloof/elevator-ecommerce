@@ -22,6 +22,7 @@ import {
   Package,
   Truck,
   Info,
+  Landmark,
 } from "lucide-react";
 
 interface SystemSetting {
@@ -36,11 +37,50 @@ interface GroupedSettings {
   [category: string]: SystemSetting[];
 }
 
+const BANK_DETAILS_KEY = "platform_bank_details";
+
+interface BankDetails {
+  bankName: string;
+  accountName: string;
+  accountNumber: string;
+  iban: string;
+  instapay: string;
+}
+
+const EMPTY_BANK: BankDetails = {
+  bankName: "",
+  accountName: "",
+  accountNumber: "",
+  iban: "",
+  instapay: "",
+};
+
+const BANK_FIELDS: Array<{ key: keyof BankDetails; label: string; placeholder?: string }> = [
+  { key: "bankName", label: "اسم البنك (Bank name)" },
+  { key: "accountName", label: "اسم الحساب (Account name)" },
+  { key: "accountNumber", label: "رقم الحساب (Account number)" },
+  { key: "iban", label: "IBAN" },
+  { key: "instapay", label: "InstaPay", placeholder: "name@instapay" },
+];
+
+function parseBank(raw: string | undefined): BankDetails {
+  if (!raw) return { ...EMPTY_BANK };
+  try {
+    const parsed = JSON.parse(raw);
+    return { ...EMPTY_BANK, ...parsed };
+  } catch {
+    return { ...EMPTY_BANK };
+  }
+}
+
 export default function SystemSettingsPage() {
   const [settings, setSettings] = useState<GroupedSettings>({});
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [formData, setFormData] = useState<Record<string, string>>({});
+  const [bank, setBank] = useState<BankDetails>({ ...EMPTY_BANK });
+  const [hasBankSetting, setHasBankSetting] = useState(false);
+  const [savingBank, setSavingBank] = useState(false);
 
   useEffect(() => {
     fetchSettings();
@@ -54,18 +94,42 @@ export default function SystemSettingsPage() {
 
       // Initialize form data
       const initial: Record<string, string> = {};
+      let bankRaw: string | undefined;
+      let bankFound = false;
       Object.values(data)
         .flat()
         .forEach((setting) => {
           const s = setting as SystemSetting;
           initial[s.key] = s.value;
+          if (s.key === BANK_DETAILS_KEY) {
+            bankRaw = s.value;
+            bankFound = true;
+          }
         });
       setFormData(initial);
+      setBank(parseBank(bankRaw));
+      setHasBankSetting(bankFound);
     } catch (error: unknown) {
       console.error("Error fetching system settings:", error);
       toast.error("Failed to load settings");
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleSaveBank = async () => {
+    try {
+      setSavingBank(true);
+      await apiClient.updateSystemSettings([
+        { key: BANK_DETAILS_KEY, value: JSON.stringify(bank) },
+      ]);
+      toast.success("Bank details updated");
+      await fetchSettings();
+    } catch (error: unknown) {
+      console.error("Error saving bank details:", error);
+      toast.error("Failed to save bank details");
+    } finally {
+      setSavingBank(false);
     }
   };
 
@@ -144,6 +208,55 @@ export default function SystemSettingsPage() {
         </p>
       </div>
 
+      {/* Platform bank details — shown to customers paying cabin deposits into escrow */}
+      <Card className="border-2">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Landmark className="h-5 w-5" /> Platform bank details
+          </CardTitle>
+          <CardDescription>
+            بيانات الحساب التي يحوّل إليها العملاء عربون الكبائن (تُعرض في صفحة الدفع).
+            {!hasBankSetting && (
+              <span className="ml-1 text-amber-600">
+                لم يتم ضبطها بعد — احفظها لإنشاء الإعداد.
+              </span>
+            )}
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="grid gap-4 md:grid-cols-2">
+            {BANK_FIELDS.map((f) => (
+              <div key={f.key} className="space-y-2">
+                <Label htmlFor={`bank-${f.key}`} className="text-sm font-semibold">
+                  {f.label}
+                </Label>
+                <Input
+                  id={`bank-${f.key}`}
+                  value={bank[f.key] || ""}
+                  placeholder={f.placeholder}
+                  onChange={(e) =>
+                    setBank((prev) => ({ ...prev, [f.key]: e.target.value }))
+                  }
+                />
+              </div>
+            ))}
+          </div>
+          <div className="flex justify-end">
+            <Button onClick={handleSaveBank} disabled={savingBank} className="min-w-[160px]">
+              {savingBank ? (
+                <>
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Saving...
+                </>
+              ) : (
+                <>
+                  <Save className="mr-2 h-4 w-4" /> Save bank details
+                </>
+              )}
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+
       {categories.length === 0 ? (
         <Card className="border-dashed">
           <CardContent className="pt-6">
@@ -191,7 +304,9 @@ export default function SystemSettingsPage() {
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-6">
-                {settings[category]?.map((setting) => (
+                {settings[category]
+                  ?.filter((setting) => setting.key !== BANK_DETAILS_KEY)
+                  .map((setting) => (
                   <div key={setting.key} className="space-y-2">
                     <Label
                       htmlFor={setting.key}

@@ -8,6 +8,10 @@ import {
 } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
 import { CommissionService } from "../commissions/commission.service";
+import {
+  calculateBandedCommission,
+  getActiveCommissionBands,
+} from "../pricing-engine/commission-bands";
 import { SettingsService } from "../settings/settings.service";
 import { escapeHtml } from "../common/html.util";
 import { montraMarkSvg } from "../common/invoice-template";
@@ -558,13 +562,21 @@ export class DeliveryNotesService {
     // Get prices from SubOrder
     const supplierPrice = subOrder.internalPrice || 0;
     const sellingPrice = subOrder.total;
-    const margin = subOrder.adminMargin || 0;
 
-    if (!subOrder.internalPrice || !subOrder.adminMargin) {
+    // adminMargin may legitimately be 0 (sold at supplier price — dues are commission-only)
+    if (!subOrder.internalPrice || subOrder.adminMargin == null) {
       throw new BadRequestException(
         `SubOrder ${subOrder.id} is missing required pricing information (internalPrice or adminMargin)`
       );
     }
+
+    // Dual revenue (must mirror CommissionService.accrueCommission):
+    // price spread kept from the client + banded commission charged to the supplier
+    const priceMargin = subOrder.adminMargin;
+    const bands = await getActiveCommissionBands(tx);
+    const supplierCommission =
+      Math.round(calculateBandedCommission(supplierPrice, bands) * 100) / 100;
+    const margin = priceMargin + supplierCommission;
 
     // Create commission record
     const commissionRecord = await tx.commissionRecord.create({
@@ -575,6 +587,8 @@ export class DeliveryNotesService {
         supplierPrice,
         sellingPrice,
         margin,
+        priceMargin,
+        supplierCommission,
         status: "ACCRUED",
         accruedAt: new Date(),
       },

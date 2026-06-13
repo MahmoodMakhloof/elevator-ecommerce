@@ -118,6 +118,30 @@ export interface CabinDesign {
   manufacturer?: { id: string; companyName: string; logo?: string | null };
 }
 
+/**
+ * Deposit-escrow lifecycle. Customer pays a deposit to the PLATFORM (held in
+ * escrow), an admin confirms the receipt, and the platform settles with the
+ * manufacturer after delivery.
+ */
+export type CabinDepositStatus =
+  | 'NOT_REQUIRED'
+  | 'PENDING'
+  | 'RECEIPT_SUBMITTED'
+  | 'CONFIRMED'
+  | 'SETTLED'
+  | 'REFUNDED'
+  | 'FORFEITED'
+  | 'WAIVED';
+
+/** Platform bank / InstaPay details the customer transfers the deposit to. */
+export interface CabinPaymentDetails {
+  bankName: string;
+  accountName: string;
+  accountNumber: string;
+  iban: string;
+  instapay: string;
+}
+
 export interface CabinOrder {
   id: string;
   orderNumber: string;
@@ -133,4 +157,11 @@ export interface CabinOrder {
   shippedAt?: string | null;
   deliveredAt?: string | null;
   manufacturer?: { id: string; companyName: string; city?: string | null; governorate?: string | null; logo?: string | null };
+  // Deposit escrow
+  depositStatus: CabinDepositStatus;
+  depositPercent: number;
+  depositAmount: number;
+  depositReceiptUrl?: string | null;
+  depositReference?: string | null;
+  depositSettledAt?: string | null;
 }

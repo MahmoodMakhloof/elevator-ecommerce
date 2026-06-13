@@ -687,6 +687,26 @@ class ApiClient {
     return response.data;
   }
 
+  // Supplier-listing price review (price deviation guard)
+  async getPendingReviewListings() {
+    const response = await this.client.get("/admin/listings/pending-review");
+    return response.data;
+  }
+
+  async reviewListing(id: string, action: "APPROVE" | "REJECT") {
+    const response = await this.client.patch(`/admin/listings/${id}/review`, {
+      action,
+    });
+    return response.data;
+  }
+
+  async getListingPriceHistory(id: string) {
+    const response = await this.client.get(
+      `/admin/listings/${id}/price-history`
+    );
+    return response.data;
+  }
+
   // Items methods (Admin only)
   async getItems() {
     const response = await this.client.get("/items");
@@ -1152,6 +1172,80 @@ class ApiClient {
       `/admin/cabin/orders/${id}/waive-deposit`
     );
     return response.data;
+  }
+
+  // Deposit escrow work queue (admin)
+  async getCabinDeposits(status?: string) {
+    const response = await this.client.get("/admin/cabin/deposits", {
+      params: status ? { status } : {},
+    });
+    return response.data;
+  }
+
+  async rejectCabinOrderDepositReceipt(id: string, reason: string) {
+    const response = await this.client.patch(
+      `/admin/cabin/orders/${id}/reject-deposit-receipt`,
+      { reason }
+    );
+    return response.data;
+  }
+
+  async settleCabinOrderDeposit(
+    id: string,
+    data: { reference: string; notes?: string }
+  ) {
+    const response = await this.client.patch(
+      `/admin/cabin/orders/${id}/settle-deposit`,
+      data
+    );
+    return response.data;
+  }
+
+  async refundCabinOrderDeposit(id: string, data: { reference: string }) {
+    const response = await this.client.patch(
+      `/admin/cabin/orders/${id}/refund-deposit`,
+      data
+    );
+    return response.data;
+  }
+
+  async forfeitCabinOrderDeposit(id: string, data: { reference: string }) {
+    const response = await this.client.patch(
+      `/admin/cabin/orders/${id}/forfeit-deposit`,
+      data
+    );
+    return response.data;
+  }
+
+  async getDepositEscrowSummary() {
+    const response = await this.client.get("/admin/financial/deposit-escrow");
+    return response.data;
+  }
+
+  // Customer wallet methods
+  async getWalletTopups(status?: string) {
+    const q = status && status !== "all" ? `?status=${status}` : "";
+    return (await this.client.get(`/admin/wallet/topups${q}`)).data;
+  }
+
+  async confirmWalletTopup(id: string) {
+    return (await this.client.post(`/admin/wallet/topups/${id}/confirm`, {})).data;
+  }
+
+  async rejectWalletTopup(id: string, reason: string) {
+    return (await this.client.post(`/admin/wallet/topups/${id}/reject`, { reason })).data;
+  }
+
+  async getCustomerWallet(userId: string) {
+    return (await this.client.get(`/admin/wallet/${userId}`)).data;
+  }
+
+  async creditWallet(userId: string, data: { amount: number; reason: string; note: string; reference?: string }) {
+    return (await this.client.post(`/admin/wallet/${userId}/credit`, data)).data;
+  }
+
+  async debitWallet(userId: string, data: { amount: number; reason: string; note: string; reference?: string }) {
+    return (await this.client.post(`/admin/wallet/${userId}/debit`, data)).data;
   }
 
   // Generic HTTP methods for flexibility

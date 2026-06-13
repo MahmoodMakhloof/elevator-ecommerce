@@ -21,12 +21,13 @@ describe("UsersService.unblockOrdering", () => {
     expect(prismaMock.user.update).not.toHaveBeenCalled();
   });
 
-  it("resets the counter and lifts the block, returning safe fields only", async () => {
+  it("resets the counter and restores trust, returning safe fields only", async () => {
     prismaMock.user.findUnique.mockResolvedValue({ id: "u1" });
     prismaMock.user.update.mockResolvedValue({
       id: "u1",
       failedDeliveries: 0,
-      orderingBlockedAt: null,
+      trustStatus: "NORMAL",
+      blockedAt: null,
     });
 
     const result = await service.unblockOrdering("u1");
@@ -34,10 +35,11 @@ describe("UsersService.unblockOrdering", () => {
     expect(prismaMock.user.update).toHaveBeenCalledWith(
       expect.objectContaining({
         where: { id: "u1" },
-        data: { failedDeliveries: 0, orderingBlockedAt: null },
+        data: { failedDeliveries: 0, trustStatus: "NORMAL", blockedAt: null },
       })
     );
     expect(result.failedDeliveries).toBe(0);
-    expect(result.orderingBlockedAt).toBeNull();
+    expect(result.trustStatus).toBe("NORMAL");
+    expect(result.blockedAt).toBeNull();
   });
 });

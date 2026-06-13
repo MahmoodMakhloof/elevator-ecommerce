@@ -1,4 +1,5 @@
 import type { BadgeProps } from "@/components/ui/badge";
+import type { CabinDepositStatus } from "./types";
 
 export type CabinStatusVariant = NonNullable<BadgeProps["variant"]>;
 
@@ -55,3 +56,63 @@ export function cabinStatusLabel(status: string, locale: string): string {
   const map = locale === "ar" ? STATUS_LABELS_AR : STATUS_LABELS_EN;
   return map[status?.toUpperCase()] || status;
 }
+
+/* ───────────────────────── Deposit escrow ───────────────────────── */
+
+const DEPOSIT_LABELS_AR: Record<CabinDepositStatus, string> = {
+  NOT_REQUIRED: "لا يتطلب عربون",
+  PENDING: "بانتظار الدفع",
+  RECEIPT_SUBMITTED: "بانتظار التحقق",
+  CONFIRMED: "محجوز لدى المنصة",
+  SETTLED: "تمت التسوية",
+  REFUNDED: "تم الاسترداد",
+  FORFEITED: "تم مصادرة العربون",
+  WAIVED: "تم الإعفاء",
+};
+
+const DEPOSIT_LABELS_EN: Record<CabinDepositStatus, string> = {
+  NOT_REQUIRED: "No deposit required",
+  PENDING: "Awaiting payment",
+  RECEIPT_SUBMITTED: "Under review",
+  CONFIRMED: "Held by platform",
+  SETTLED: "Settled",
+  REFUNDED: "Refunded",
+  FORFEITED: "Forfeited",
+  WAIVED: "Waived",
+};
+
+export function cabinDepositLabel(status: CabinDepositStatus, locale: string): string {
+  const map = locale === "ar" ? DEPOSIT_LABELS_AR : DEPOSIT_LABELS_EN;
+  return map[status] || status;
+}
+
+export function cabinDepositVariant(status: CabinDepositStatus): CabinStatusVariant {
+  switch (status) {
+    case "CONFIRMED":
+    case "SETTLED":
+      return "success";
+    case "PENDING":
+    case "RECEIPT_SUBMITTED":
+      return "warning";
+    case "FORFEITED":
+      return "destructive";
+    case "REFUNDED":
+    case "WAIVED":
+      return "info";
+    case "NOT_REQUIRED":
+    default:
+      return "secondary";
+  }
+}
+
+/**
+ * The happy-path deposit timeline (PENDING → RECEIPT_SUBMITTED → CONFIRMED →
+ * SETTLED). Off-path terminal states (REFUNDED / FORFEITED / WAIVED /
+ * NOT_REQUIRED) are surfaced via the badge instead.
+ */
+export const CABIN_DEPOSIT_TIMELINE: CabinDepositStatus[] = [
+  "PENDING",
+  "RECEIPT_SUBMITTED",
+  "CONFIRMED",
+  "SETTLED",
+];

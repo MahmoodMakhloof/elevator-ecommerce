@@ -39,6 +39,7 @@ import { SectionsModule } from "./sections/sections.module";
 import { ShippingModule } from "./shipping/shipping.module";
 import { CabinModule } from "./cabin/cabin.module";
 import { ChatModule } from "./chat/chat.module";
+import { WalletModule } from "./wallet/wallet.module";
 
 @Module({
   imports: [
@@ -90,6 +91,7 @@ import { ChatModule } from "./chat/chat.module";
     ShippingModule,
     CabinModule,
     ChatModule,
+    WalletModule,
   ],
   providers: [
     {

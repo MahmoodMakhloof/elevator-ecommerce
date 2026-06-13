@@ -11,9 +11,11 @@
 /** Egypt standard VAT rate (%). */
 export const VAT_PERCENTAGE = 14;
 
-/** Round to two decimal places (EGP minor units), avoiding binary FP drift. */
+/** Round an EGP amount to 2 decimal places, avoiding binary-float drift. */
 export function round2(value: number): number {
-  return Math.round((value + Number.EPSILON) * 100) / 100;
+  const sign = value < 0 ? -1 : 1;
+  const r = sign * (Math.round((Math.abs(value) + Number.EPSILON) * 100) / 100);
+  return Object.is(r, -0) ? 0 : r;
 }
 
 export interface VatBreakdown {

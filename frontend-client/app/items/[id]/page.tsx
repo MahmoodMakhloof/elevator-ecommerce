@@ -31,6 +31,7 @@ import {
   RotateCcw,
   BadgeCheck,
   MessageSquare,
+  Tag,
 } from "lucide-react";
 import { ProductCard } from "@/components/product/ProductCard";
 import { MontraGuarantee } from "@/components/shared/MontraGuarantee";
@@ -307,6 +308,14 @@ export default function ItemDetailsPage() {
             ) : (
               <p className="mt-1 text-xs text-muted-foreground">VAT included</p>
             )}
+
+            {/* Fair-pricing cue — pillar 1: one fair price for everyone */}
+            <p className="mt-2 flex items-center gap-1.5 text-xs font-medium text-success">
+              <Tag className="h-3.5 w-3.5 shrink-0" />
+              {locale === "ar"
+                ? "سعر واحد عادل للجميع — من غير مفاجآت"
+                : "One fair price for everyone — no surprises"}
+            </p>
 
             {/* Quantity + Add to cart (desktop) */}
             <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-center">

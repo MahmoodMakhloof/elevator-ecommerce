@@ -19,18 +19,26 @@ export const POLICY_KEYS = {
   LISTING_STALE_DAYS: "listing_stale_days",
   /** Traders below this reliability score (0-100) are excluded from automatic assignment. */
   RELIABILITY_MIN_SCORE: "reliability_min_score",
-  /** COD cap (EGP) for a customer with zero delivered orders. 0 = COD caps disabled. */
-  COD_CAP_NEW_CUSTOMER: "cod_cap_new_customer_egp",
+  /** Customer-fault delivery failures before the customer is flagged WARNING. 0 = disabled. */
+  CUSTOMER_FAILED_WARNING_THRESHOLD: "customer_failed_warning_threshold",
+  /** Customer-fault delivery failures before the customer is auto-BLOCKED. 0 = disabled. */
+  CUSTOMER_FAILED_BLOCK_THRESHOLD: "customer_failed_block_threshold",
+  /** Base COD cap (EGP) for a customer with no delivered orders. 0 = caps disabled. */
+  COD_CAP_BASE: "cod_cap_base_egp",
   /** COD cap increase (EGP) per successfully delivered order. */
-  COD_CAP_STEP: "cod_cap_step_egp",
-  /** Absolute COD cap ceiling (EGP) regardless of history. */
+  COD_CAP_INCREMENT: "cod_cap_increment_egp",
+  /** Upper bound for the tiered COD cap (EGP). 0 = no upper bound. */
   COD_CAP_MAX: "cod_cap_max_egp",
-  /** Customer-caused delivery failures before ordering is auto-blocked. 0 = never block. */
-  CUSTOMER_FAILED_DELIVERY_BLOCK_THRESHOLD: "customer_failed_delivery_block_threshold",
-  /** Customer-caused delivery failures before the account shows a WARNING trust status. */
-  CUSTOMER_FAILED_DELIVERY_WARNING_THRESHOLD: "customer_failed_delivery_warning_threshold",
-  /** Deposit fraction for orders over the COD cap, e.g. 0.25 = 25%. 0 = reject over-cap orders instead. */
+  /** Deposit fraction required on orders above the COD cap, e.g. 0.25 = 25%. */
   ORDER_DEPOSIT_PERCENT: "order_deposit_percent",
+  /**
+   * Platform bank/InstaPay details shown to customers paying a cabin deposit.
+   * JSON value: { bankName, accountName, accountNumber, iban, instapay }.
+   * Read with getJsonSetting (not numeric).
+   */
+  PLATFORM_BANK_DETAILS: "platform_bank_details",
+  /** EGP penalty deducted from wallet when a delivery fails due to customer fault. 0 = auto-penalty disabled. */
+  WALLET_PENALTY_FAILED_DELIVERY: "wallet_penalty_failed_delivery_egp",
 } as const;
 
 export const POLICY_DEFAULTS: Record<string, number> = {
@@ -41,12 +49,13 @@ export const POLICY_DEFAULTS: Record<string, number> = {
   [POLICY_KEYS.RETURN_WINDOW_DAYS]: 14,
   [POLICY_KEYS.LISTING_STALE_DAYS]: 30,
   [POLICY_KEYS.RELIABILITY_MIN_SCORE]: 30,
-  [POLICY_KEYS.COD_CAP_NEW_CUSTOMER]: 20000,
-  [POLICY_KEYS.COD_CAP_STEP]: 10000,
+  [POLICY_KEYS.CUSTOMER_FAILED_WARNING_THRESHOLD]: 2,
+  [POLICY_KEYS.CUSTOMER_FAILED_BLOCK_THRESHOLD]: 3,
+  [POLICY_KEYS.COD_CAP_BASE]: 15000,
+  [POLICY_KEYS.COD_CAP_INCREMENT]: 10000,
   [POLICY_KEYS.COD_CAP_MAX]: 200000,
-  [POLICY_KEYS.CUSTOMER_FAILED_DELIVERY_BLOCK_THRESHOLD]: 3,
-  [POLICY_KEYS.CUSTOMER_FAILED_DELIVERY_WARNING_THRESHOLD]: 2,
   [POLICY_KEYS.ORDER_DEPOSIT_PERCENT]: 0.25,
+  [POLICY_KEYS.WALLET_PENALTY_FAILED_DELIVERY]: 0,
 };
 
 /** Read a numeric SystemSetting with a fallback default. */
@@ -75,6 +84,20 @@ export async function getNumericSettings(
     result[key] = Number.isFinite(parsed) ? parsed : (POLICY_DEFAULTS[key] ?? 0);
   }
   return result;
+}
+
+/** Read a JSON-valued SystemSetting, returning the parsed object or null. */
+export async function getJsonSetting<T = any>(
+  prisma: PrismaService,
+  key: string
+): Promise<T | null> {
+  const row = await prisma.systemSetting.findUnique({ where: { key } });
+  if (!row || !row.value) return null;
+  try {
+    return JSON.parse(row.value) as T;
+  } catch {
+    return null;
+  }
 }
 
 /**

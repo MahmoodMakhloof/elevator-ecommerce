@@ -64,7 +64,7 @@ export class UsersService {
     return user;
   }
 
-  /** Reset the failed-delivery counter and lift the ordering block (admin action). */
+  /** Reset the failed-delivery counter and restore customer trust (admin action). */
   async unblockOrdering(id: string) {
     const user = await this.prisma.user.findUnique({ where: { id } });
     if (!user) {
@@ -72,13 +72,14 @@ export class UsersService {
     }
     return this.prisma.user.update({
       where: { id },
-      data: { failedDeliveries: 0, orderingBlockedAt: null },
+      data: { failedDeliveries: 0, trustStatus: 'NORMAL', blockedAt: null },
       select: {
         id: true,
         name: true,
         email: true,
         failedDeliveries: true,
-        orderingBlockedAt: true,
+        trustStatus: true,
+        blockedAt: true,
       },
     });
   }

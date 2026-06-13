@@ -9,13 +9,96 @@ import { CreateSupplierListingDto } from "./dto/create-supplier-listing.dto";
 import { UpdateSupplierListingDto } from "./dto/update-supplier-listing.dto";
 import { BulkUpdateListingDto } from "./dto/bulk-update-listing.dto";
 import { ExcelService, ListingRow } from "../excel/excel.service";
+import { PriceGuardService, PriceGuardResult } from "./price-guard.service";
+import { NotificationsService } from "../notifications/notifications.service";
+
+export interface ImportResults {
+  created: number;
+  updated: number;
+  flagged: number;
+  errors: string[];
+}
+
+export type ImportPreviewRow = ListingRow & {
+  current_price?: number | null;
+  verdict?: string;
+  deviationPct?: number | null;
+  referencePrice?: number | null;
+  basis?: string;
+  error?: string;
+};
+
+export interface ImportPreview {
+  dryRun: true;
+  total: number;
+  rows: ImportPreviewRow[];
+  summary: { ok: number; warn: number; review: number; errors: number };
+}
 
 @Injectable()
 export class SupplierListingsService {
   constructor(
     private prisma: PrismaService,
-    private excelService: ExcelService
+    private excelService: ExcelService,
+    private priceGuard: PriceGuardService,
+    private notifications: NotificationsService
   ) {}
+
+  private async recordPriceHistory(params: {
+    listingId: string;
+    itemId: string;
+    supplierId: string;
+    changedById: string;
+    source: "MANUAL" | "EXCEL" | "ADMIN_REVIEW";
+    oldPrice: number | null;
+    newPrice: number;
+    guard: PriceGuardResult;
+  }) {
+    await this.prisma.listingPriceHistory.create({
+      data: {
+        listingId: params.listingId,
+        itemId: params.itemId,
+        supplierId: params.supplierId,
+        changedById: params.changedById,
+        source: params.source,
+        oldPrice: params.oldPrice,
+        newPrice: params.newPrice,
+        deviationPct: params.guard.deviationPct,
+        verdict: params.guard.verdict,
+      },
+    });
+  }
+
+  private async notifyPriceFlagged(params: {
+    listingId: string;
+    itemName: string;
+    supplierId: string;
+    price: number;
+    guard: PriceGuardResult;
+  }) {
+    const deviation =
+      params.guard.deviationPct !== null
+        ? `${params.guard.deviationPct > 0 ? "+" : ""}${params.guard.deviationPct}%`
+        : "n/a";
+
+    // Admin notification: neither userId nor traderId set
+    await this.notifications.create({
+      type: "LISTING_PRICE_FLAGGED",
+      title: "Listing price needs review",
+      message: `Price ${params.price} for "${params.itemName}" deviates ${deviation} from the reference (${params.guard.referencePrice}). Listing is on hold.`,
+      link: "/dashboard/listings/pending-review",
+      metadata: { listingId: params.listingId, ...params.guard },
+    });
+
+    await this.notifications.create({
+      traderId: params.supplierId,
+      type: "LISTING_PRICE_FLAGGED",
+      title: "Your listing price is under review",
+      message: `Your price ${params.price} for "${params.itemName}" deviates ${deviation} from the market reference. The listing is paused until an admin reviews it.`,
+      link: "/dashboard/listings",
+      metadata: { listingId: params.listingId, ...params.guard },
+    });
+  }
 
   async create(userId: string, dto: CreateSupplierListingDto) {
     // Get user's trader profile
@@ -51,6 +134,12 @@ export class SupplierListingsService {
       throw new BadRequestException("Listing already exists for this item");
     }
 
+    const guard = await this.priceGuard.evaluateForItem(
+      dto.itemId,
+      user.traderProfile.id,
+      dto.supplierPrice
+    );
+
     const listing = await this.prisma.supplierListing.create({
       data: {
         itemId: dto.itemId,
@@ -58,7 +147,8 @@ export class SupplierListingsService {
         supplierPrice: dto.supplierPrice,
         stock: dto.stock,
         leadTimeDays: dto.leadTimeDays,
-        status: dto.status || "ACTIVE",
+        status:
+          guard.verdict === "REVIEW" ? "PENDING_REVIEW" : dto.status || "ACTIVE",
       },
       include: {
         item: {
@@ -69,7 +159,28 @@ export class SupplierListingsService {
       },
     });
 
-    return listing;
+    await this.recordPriceHistory({
+      listingId: listing.id,
+      itemId: dto.itemId,
+      supplierId: user.traderProfile.id,
+      changedById: userId,
+      source: "MANUAL",
+      oldPrice: null,
+      newPrice: dto.supplierPrice,
+      guard,
+    });
+
+    if (guard.verdict === "REVIEW") {
+      await this.notifyPriceFlagged({
+        listingId: listing.id,
+        itemName: item.name,
+        supplierId: user.traderProfile.id,
+        price: dto.supplierPrice,
+        guard,
+      });
+    }
+
+    return { ...listing, priceGuard: guard };
   }
 
   async findAll(userId: string) {
@@ -168,7 +279,24 @@ export class SupplierListingsService {
 
     // If no fields to update, return the listing as-is
     if (Object.keys(updateData).length === 0) {
-      return listing;
+      return { ...listing, priceGuard: undefined };
+    }
+
+    const priceChanged =
+      dto.supplierPrice !== undefined &&
+      dto.supplierPrice !== listing.supplierPrice;
+
+    let guard: PriceGuardResult | null = null;
+    if (priceChanged) {
+      guard = await this.priceGuard.evaluateForItem(
+        listing.itemId,
+        listing.supplierId,
+        dto.supplierPrice,
+        listing.supplierPrice
+      );
+      if (guard.verdict === "REVIEW") {
+        updateData.status = "PENDING_REVIEW";
+      }
     }
 
     const updated = await this.prisma.supplierListing.update({
@@ -183,7 +311,30 @@ export class SupplierListingsService {
       },
     });
 
-    return updated;
+    if (priceChanged && guard) {
+      await this.recordPriceHistory({
+        listingId: id,
+        itemId: listing.itemId,
+        supplierId: listing.supplierId,
+        changedById: userId,
+        source: "MANUAL",
+        oldPrice: listing.supplierPrice,
+        newPrice: dto.supplierPrice,
+        guard,
+      });
+
+      if (guard.verdict === "REVIEW") {
+        await this.notifyPriceFlagged({
+          listingId: id,
+          itemName: updated.item?.name ?? listing.itemId,
+          supplierId: listing.supplierId,
+          price: dto.supplierPrice,
+          guard,
+        });
+      }
+    }
+
+    return { ...updated, priceGuard: guard ?? undefined };
   }
 
   async remove(userId: string, id: string) {
@@ -194,6 +345,15 @@ export class SupplierListingsService {
     });
 
     return { message: "Listing deleted successfully" };
+  }
+
+  async getPriceHistory(userId: string, id: string) {
+    await this.findOne(userId, id); // Verify ownership
+
+    return this.prisma.listingPriceHistory.findMany({
+      where: { listingId: id },
+      orderBy: { createdAt: "desc" },
+    });
   }
 
   async exportToExcel(userId: string): Promise<Buffer> {
@@ -209,7 +369,21 @@ export class SupplierListingsService {
     return this.excelService.exportListingsToExcel(rows);
   }
 
-  async importFromExcel(userId: string, fileBuffer: Buffer) {
+  async importFromExcel(
+    userId: string,
+    fileBuffer: Buffer,
+    dryRun: true
+  ): Promise<ImportPreview>;
+  async importFromExcel(
+    userId: string,
+    fileBuffer: Buffer,
+    dryRun?: false
+  ): Promise<ImportResults>;
+  async importFromExcel(
+    userId: string,
+    fileBuffer: Buffer,
+    dryRun = false
+  ): Promise<ImportPreview | ImportResults> {
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
       include: { traderProfile: true },
@@ -219,12 +393,19 @@ export class SupplierListingsService {
       throw new ForbiddenException("Only suppliers can import listings");
     }
 
+    const supplierId = user.traderProfile.id;
+
     // Parse Excel file
     const rows = this.excelService.parseListingsFromExcel(fileBuffer);
+
+    if (dryRun) {
+      return this.previewImport(rows, supplierId);
+    }
 
     const results = {
       created: 0,
       updated: 0,
+      flagged: 0,
       errors: [] as string[],
     };
 
@@ -248,33 +429,58 @@ export class SupplierListingsService {
           where: {
             itemId_supplierId: {
               itemId: row.item_id,
-              supplierId: user.traderProfile.id,
+              supplierId,
             },
           },
         });
 
+        const guard = await this.priceGuard.evaluateForItem(
+          row.item_id,
+          supplierId,
+          row.supplier_price,
+          existing?.supplierPrice
+        );
+        if (guard.verdict === "REVIEW") results.flagged++;
+
+        let listingId: string;
         if (existing) {
           await this.prisma.supplierListing.update({
             where: { id: existing.id },
             data: {
               supplierPrice: row.supplier_price,
               stock: row.stock,
+              ...(guard.verdict === "REVIEW"
+                ? { status: "PENDING_REVIEW" as const }
+                : {}),
             },
           });
+          listingId = existing.id;
           results.updated++;
         } else {
-          await this.prisma.supplierListing.create({
+          const created = await this.prisma.supplierListing.create({
             data: {
               itemId: row.item_id,
-              supplierId: user.traderProfile.id,
+              supplierId,
               supplierPrice: row.supplier_price,
               stock: row.stock,
               leadTimeDays: 0, // Default, can be updated later
-              status: "ACTIVE",
+              status: guard.verdict === "REVIEW" ? "PENDING_REVIEW" : "ACTIVE",
             },
           });
+          listingId = created.id;
           results.created++;
         }
+
+        await this.recordPriceHistory({
+          listingId,
+          itemId: row.item_id,
+          supplierId,
+          changedById: userId,
+          source: "EXCEL",
+          oldPrice: existing?.supplierPrice ?? null,
+          newPrice: row.supplier_price,
+          guard,
+        });
       } catch (error) {
         results.errors.push(
           `Error processing ${row.item_name}: ${error.message}`
@@ -282,6 +488,76 @@ export class SupplierListingsService {
       }
     }
 
+    // One aggregate notification pair per import, not one per flagged row
+    if (results.flagged > 0) {
+      await this.notifications.create({
+        type: "LISTING_PRICE_FLAGGED",
+        title: "Excel import prices need review",
+        message: `${results.flagged} listing price(s) from an Excel import deviate strongly from the market and are on hold pending review.`,
+        link: "/dashboard/listings/pending-review",
+        metadata: { supplierId, flagged: results.flagged, source: "EXCEL" },
+      });
+      await this.notifications.create({
+        traderId: supplierId,
+        type: "LISTING_PRICE_FLAGGED",
+        title: "Some imported prices are under review",
+        message: `${results.flagged} price(s) from your Excel import deviate strongly from the market reference. Those listings are paused until an admin reviews them.`,
+        link: "/dashboard/listings",
+        metadata: { flagged: results.flagged, source: "EXCEL" },
+      });
+    }
+
     return results;
+  }
+
+  private async previewImport(
+    rows: ListingRow[],
+    supplierId: string
+  ): Promise<ImportPreview> {
+    const previewRows: ImportPreviewRow[] = [];
+    const summary = { ok: 0, warn: 0, review: 0, errors: 0 };
+
+    for (const row of rows) {
+      const item = await this.prisma.item.findUnique({
+        where: { id: row.item_id },
+      });
+
+      if (!item) {
+        previewRows.push({
+          ...row,
+          error: `Item not found: ${row.item_id}`,
+        });
+        summary.errors++;
+        continue;
+      }
+
+      const existing = await this.prisma.supplierListing.findUnique({
+        where: {
+          itemId_supplierId: { itemId: row.item_id, supplierId },
+        },
+      });
+
+      const guard = await this.priceGuard.evaluateForItem(
+        row.item_id,
+        supplierId,
+        row.supplier_price,
+        existing?.supplierPrice
+      );
+
+      previewRows.push({
+        ...row,
+        current_price: existing?.supplierPrice ?? null,
+        verdict: guard.verdict,
+        deviationPct: guard.deviationPct,
+        referencePrice: guard.referencePrice,
+        basis: guard.basis,
+      });
+
+      if (guard.verdict === "OK") summary.ok++;
+      else if (guard.verdict === "WARN") summary.warn++;
+      else summary.review++;
+    }
+
+    return { dryRun: true as const, total: rows.length, rows: previewRows, summary };
   }
 }

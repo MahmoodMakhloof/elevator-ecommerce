@@ -49,6 +49,19 @@ interface OfferListProps {
 
 const isComposite = (offer: SupplierOffer) => offer.type === "COMPOSITE";
 
+/**
+ * Pre-award, the backend anonymizes offers: no supplier identity, no per-line
+ * prices. We detect that to drive the masked presentation (alias + "revealed
+ * after acceptance" hints) without breaking the post-award detailed view.
+ */
+const isAnonymized = (offer: SupplierOffer) =>
+  !!offer.supplierAlias && !offer.supplier && offer.supplierId == null;
+
+/** Anonymized offers carry trust signals on their lines; surface "verified". */
+const offerIsVerified = (offer: SupplierOffer) =>
+  !!offer.items?.length &&
+  offer.items.every((item) => item.supplier?.isVerified);
+
 export function OfferList({
   offers,
   projectId,
@@ -137,11 +150,26 @@ export function OfferList({
     const printWindow = window.open('', '_blank');
     if (!printWindow) return;
 
+    const anonymized = isAnonymized(offer);
+    const offerTitle = anonymized
+      ? t.projectDetails.offerList.offerAlias.replace(
+          "{alias}",
+          offer.supplierAlias || String(offer.rank)
+        )
+      : offer.supplier?.companyName ||
+        (isComposite(offer)
+          ? `Composite Offer — ${offer.supplierCount ?? 0} suppliers`
+          : "Supplier");
+    const moneyOrPlaceholder = (value?: number) =>
+      typeof value === "number"
+        ? `${value.toFixed(2)} ${offer.currency}`
+        : t.projectDetails.offerList.revealedAfterAccept;
+
     const printContent = `
       <!DOCTYPE html>
       <html>
         <head>
-          <title>Supplier Offer - ${offer.supplier?.companyName || "Composite Offer"}</title>
+          <title>Supplier Offer - ${offerTitle}</title>
           <style>
             body {
               font-family: Arial, sans-serif;
@@ -229,12 +257,7 @@ export function OfferList({
         </head>
         <body>
           <div class="header">
-            <h1>${
-              offer.supplier?.companyName ||
-              (isComposite(offer)
-                ? `Composite Offer — ${offer.supplierCount ?? 0} suppliers`
-                : "Supplier")
-            }</h1>
+            <h1>${offerTitle}</h1>
             <div class="rank">Offer Rank #${offer.rank}</div>
           </div>
 
@@ -271,13 +294,20 @@ export function OfferList({
               ${offer.items?.map(item => `
                 <tr>
                   <td>${item.item?.name || item.bomItem?.productRole || 'Item'}${
-                    isComposite(offer) && item.supplier?.companyName
-                      ? ` — ${item.supplier.companyName}`
+                    isComposite(offer)
+                      ? anonymized
+                        ? ` — ${t.projectDetails.offerList.supplierNumber.replace(
+                            "{number}",
+                            String(item.supplierNumber ?? "?")
+                          )}`
+                        : item.supplier?.companyName
+                        ? ` — ${item.supplier.companyName}`
+                        : ''
                       : ''
                   }</td>
                   <td>${item.quantity} ${item.bomItem?.unit || 'PCS'}</td>
-                  <td>${item.unitPrice.toFixed(2)} ${offer.currency}</td>
-                  <td>${item.totalPrice.toFixed(2)} ${offer.currency}</td>
+                  <td>${moneyOrPlaceholder(item.unitPrice)}</td>
+                  <td>${moneyOrPlaceholder(item.totalPrice)}</td>
                 </tr>
               `).join('') || ''}
               <tr class="total-row">
@@ -396,6 +426,14 @@ export function OfferList({
         </Card>
       ) : (
         <div className="space-y-4">
+          {offers.some((o) => isAnonymized(o)) && (
+            <div className="flex items-start gap-3 rounded-lg border border-electric/20 bg-electric/5 p-4 text-sm text-muted-foreground">
+              <Building2 className="mt-0.5 size-4 shrink-0 text-electric" />
+              <span className="leading-relaxed">
+                {t.projectDetails.offerList.anonymizedHint}
+              </span>
+            </div>
+          )}
           {offers.map((offer, idx) => {
             const isExpanded = expandedOfferId === offer.id;
             const isBest = offer.rank === 1;
@@ -447,7 +485,12 @@ export function OfferList({
                           )}
                         </div>
                         <p className="text-base font-semibold tracking-tight">
-                          {isComposite(offer)
+                          {isAnonymized(offer)
+                            ? t.projectDetails.offerList.offerAlias.replace(
+                                "{alias}",
+                                offer.supplierAlias || String(offer.rank)
+                              )
+                            : isComposite(offer)
                             ? t.projectDetails.offerList.compositeSuppliers.replace(
                                 "{count}",
                                 String(offer.supplierCount ?? 0)
@@ -459,6 +502,12 @@ export function OfferList({
                           <p className="max-w-xl text-xs leading-relaxed text-muted-foreground">
                             {t.projectDetails.offerList.compositeHint}
                           </p>
+                        )}
+                        {isAnonymized(offer) && offerIsVerified(offer) && (
+                          <Badge variant="success" className="w-fit">
+                            <CheckCircle className="size-3" />
+                            {t.projectDetails.offerList.verifiedSupplier}
+                          </Badge>
                         )}
                         <p className="text-xs text-muted-foreground">
                           {t.projectDetails.offerList.coverage}:{" "}
@@ -654,7 +703,12 @@ export function OfferList({
                                   {isComposite(offer) && (
                                     <td className="px-3 py-3">
                                       <span className="font-medium">
-                                        {item.supplier?.companyName || "-"}
+                                        {isAnonymized(offer)
+                                          ? t.projectDetails.offerList.supplierNumber.replace(
+                                              "{number}",
+                                              String(item.supplierNumber ?? "?")
+                                            )
+                                          : item.supplier?.companyName || "-"}
                                       </span>
                                     </td>
                                   )}
@@ -662,10 +716,22 @@ export function OfferList({
                                     {item.quantity} {item.bomItem?.unit || "PCS"}
                                   </td>
                                   <td className="px-3 py-3 text-end">
-                                    {item.unitPrice.toFixed(2)} {offer.currency}
+                                    {typeof item.unitPrice === "number" ? (
+                                      `${item.unitPrice.toFixed(2)} ${offer.currency}`
+                                    ) : (
+                                      <span className="text-xs italic text-muted-foreground">
+                                        {t.projectDetails.offerList.revealedAfterAccept}
+                                      </span>
+                                    )}
                                   </td>
                                   <td className="px-3 py-3 text-end font-semibold">
-                                    {item.totalPrice.toFixed(2)} {offer.currency}
+                                    {typeof item.totalPrice === "number" ? (
+                                      `${item.totalPrice.toFixed(2)} ${offer.currency}`
+                                    ) : (
+                                      <span className="text-xs font-normal italic text-muted-foreground">
+                                        {t.projectDetails.offerList.revealedAfterAccept}
+                                      </span>
+                                    )}
                                   </td>
                                 </tr>
                               ))}
@@ -729,6 +795,8 @@ export function OfferList({
             <DialogDescription>
               {selectedOffer && isComposite(selectedOffer) ? (
                 t.projectDetails.offerList.compositeConfirmMessage
+              ) : selectedOffer && isAnonymized(selectedOffer) ? (
+                t.projectDetails.offerList.confirmAnonymizedMessage
               ) : (
                 <>
                   {t.projectDetails.offerList.confirmMessage}{" "}

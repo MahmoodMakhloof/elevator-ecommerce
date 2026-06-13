@@ -327,8 +327,11 @@ export const translations = {
         deleteError: 'فشل حذف المادة',
         addSuccess: 'تم إضافة المادة بنجاح',
         addError: 'فشل إضافة المادة',
+        maskedHint:
+          'تظهر الفئة والكمية والوصف العام الآن. الماركات وأرقام القطع والمواصفات الكاملة تظهر بعد إنشاء الطلب.',
+        generic: 'وصف عام',
       },
-      
+
       offerList: {
         title: 'عروض الموردين',
         subtitle: 'سيتم عرض الموردين الذين لديهم جميع المواد في المخزون فقط.',
@@ -384,6 +387,14 @@ export const translations = {
         compositeConfirmMessage: 'هل أنت متأكد من قبول هذا العرض المركّب؟ سيتم إنشاء طلب منفصل لكل مورد.',
         unfulfillableTitle: 'بنود لا يوفرها أي مورد حالياً:',
         ordersCreated: 'تم إنشاء {count} طلبات للموردين بنجاح.',
+        offerAlias: 'عرض {alias}',
+        anonymizedHint:
+          'هوية المورد وتفاصيل أسعار كل بند تظهر بعد قبول العرض. قارن بالإجمالي ومدة التوريد ودرجة الثقة.',
+        supplierNumber: 'مورد {number}',
+        revealedAfterAccept: 'يظهر بعد القبول',
+        verifiedSupplier: 'مورد موثّق',
+        confirmAnonymizedMessage:
+          'هل أنت متأكد من قبول هذا العرض؟ ستظهر هوية المورد بعد القبول ويتم إنشاء الطلب.',
       },
 
       acceptedSupplier: {
@@ -987,6 +998,38 @@ export const translations = {
       errorDescription: 'حدث خطأ غير متوقع. حاول مرة أخرى.',
     },
 
+    // Cabin deposit escrow
+    cabinDeposit: {
+      title: 'دفع العربون',
+      heldInEscrow: 'يُدفع العربون إلى المنصة ويُحتجز كأمانة حتى التسليم، ثم تتم التسوية مع المُصنّع.',
+      amountLabel: 'قيمة العربون',
+      percentNote: '{percent}% من إجمالي الطلب',
+      bankDetailsTitle: 'بيانات تحويل المنصة',
+      bankName: 'اسم البنك',
+      accountName: 'اسم الحساب',
+      accountNumber: 'رقم الحساب',
+      iban: 'الآيبان (IBAN)',
+      instapay: 'إنستاباي',
+      noBankDetails: 'بيانات الدفع غير متوفرة حاليًا. يُرجى التواصل مع الدعم لإتمام التحويل.',
+      receiptLabel: 'إيصال التحويل',
+      receiptHint: 'ارفع صورة إيصال التحويل (PNG أو JPG).',
+      uploadReceipt: 'رفع الإيصال',
+      uploading: 'جارٍ الرفع…',
+      uploaded: 'تم رفع الإيصال',
+      referenceLabel: 'رقم مرجع التحويل',
+      referencePlaceholder: 'مثال: 1234567890',
+      submit: 'إرسال إثبات الدفع',
+      submitting: 'جارٍ الإرسال…',
+      submitSuccess: 'تم استلام إثبات الدفع وهو الآن قيد المراجعة.',
+      submitError: 'تعذّر إرسال إثبات الدفع. حاول مرة أخرى.',
+      uploadError: 'تعذّر رفع الإيصال. حاول مرة أخرى.',
+      underReviewTitle: 'إيصالك قيد المراجعة',
+      underReviewBody: 'استلمنا إثبات الدفع وسيقوم فريقنا بالتحقق منه قريبًا. يمكنك رفع إيصال جديد إذا لزم الأمر.',
+      reupload: 'رفع إيصال جديد',
+      viewReceipt: 'عرض الإيصال المرفوع',
+      statusTitle: 'حالة العربون',
+    },
+
     // Project orders list
     projectOrders: {
       title: 'طلبات المشاريع',
@@ -997,6 +1040,38 @@ export const translations = {
       loadFailed: 'تعذّر تحميل طلبات المشاريع',
       errorDescription: 'حدث خطأ غير متوقع. حاول مرة أخرى.',
       viewOrder: 'عرض الطلب',
+    },
+
+    // Wallet
+    wallet: {
+      title: 'محفظتي',
+      balance: 'الرصيد الحالي',
+      inDebt: 'عليك مديونية — برجاء تسويتها لإتمام الطلبات',
+      history: 'سجل الحركات',
+      topUp: 'شحن المحفظة',
+      amount: 'المبلغ',
+      method: 'طريقة التحويل',
+      bankTransfer: 'تحويل بنكي',
+      instapay: 'إنستاباي',
+      companyAccount: 'حوّل إلى الحساب التالي',
+      referenceNote: 'اكتب هذا الكود في خانة ملاحظات التحويل',
+      uploadReceipt: 'رفع إيصال التحويل',
+      uploading: 'جاري الرفع…',
+      submit: 'إرسال للمراجعة',
+      submitting: 'جاري الإرسال…',
+      pending: 'في انتظار التأكيد',
+      uploadError: 'تعذّر رفع الإيصال',
+      submitError: 'تعذّر إرسال الطلب',
+      empty: 'لا توجد حركات بعد',
+      reasons: {
+        CASHBACK: 'كاش باك',
+        COMPENSATION: 'تعويض',
+        REFUND: 'استرداد',
+        TOPUP: 'شحن',
+        PENALTY_FAILED_DELIVERY: 'غرامة فشل توصيل',
+        DEPOSIT_FORFEIT: 'مصادرة عربون',
+        ADJUSTMENT: 'تسوية',
+      },
     },
   },
 
@@ -1839,8 +1914,11 @@ export const translations = {
         deleteError: 'Failed to delete BOM item',
         addSuccess: 'BOM item added successfully',
         addError: 'Failed to add BOM item',
+        maskedHint:
+          'Category, quantity, and a generic description are shown now. Brands, part numbers, and full specs are revealed once you place the order.',
+        generic: 'Generic description',
       },
-      
+
       offerList: {
         title: 'Supplier offers',
         subtitle: 'Only suppliers with ALL items in stock will be shown.',
@@ -1896,6 +1974,14 @@ export const translations = {
         compositeConfirmMessage: 'Are you sure you want to accept this composite offer? A separate order will be created for each supplier.',
         unfulfillableTitle: 'Items no supplier currently carries:',
         ordersCreated: '{count} supplier orders created successfully.',
+        offerAlias: 'Offer {alias}',
+        anonymizedHint:
+          'Supplier identity and per-line pricing are revealed after you accept. Compare on total price, delivery time, and trust score.',
+        supplierNumber: 'Supplier {number}',
+        revealedAfterAccept: 'Shown after acceptance',
+        verifiedSupplier: 'Verified supplier',
+        confirmAnonymizedMessage:
+          'Are you sure you want to accept this offer? The supplier identity will be revealed and the order created.',
       },
 
       acceptedSupplier: {
@@ -1986,6 +2072,38 @@ export const translations = {
       errorDescription: 'Something went wrong. Please try again.',
     },
 
+    // Cabin deposit escrow
+    cabinDeposit: {
+      title: 'Pay your deposit',
+      heldInEscrow: 'The deposit is paid to the platform and held in escrow until delivery, then settled with the manufacturer.',
+      amountLabel: 'Deposit amount',
+      percentNote: '{percent}% of the order total',
+      bankDetailsTitle: 'Platform transfer details',
+      bankName: 'Bank name',
+      accountName: 'Account name',
+      accountNumber: 'Account number',
+      iban: 'IBAN',
+      instapay: 'InstaPay',
+      noBankDetails: 'Payment details are unavailable right now. Please contact support to complete the transfer.',
+      receiptLabel: 'Transfer receipt',
+      receiptHint: 'Upload an image of your transfer receipt (PNG or JPG).',
+      uploadReceipt: 'Upload receipt',
+      uploading: 'Uploading…',
+      uploaded: 'Receipt uploaded',
+      referenceLabel: 'Transfer reference number',
+      referencePlaceholder: 'e.g. 1234567890',
+      submit: 'Submit proof of payment',
+      submitting: 'Submitting…',
+      submitSuccess: 'Your proof of payment has been received and is now under review.',
+      submitError: 'Could not submit your proof of payment. Please try again.',
+      uploadError: 'Could not upload the receipt. Please try again.',
+      underReviewTitle: 'Your receipt is under review',
+      underReviewBody: 'We received your proof of payment and our team will verify it shortly. You can upload a new receipt if needed.',
+      reupload: 'Upload a new receipt',
+      viewReceipt: 'View uploaded receipt',
+      statusTitle: 'Deposit status',
+    },
+
     // Project orders list
     projectOrders: {
       title: 'Project orders',
@@ -1996,6 +2114,38 @@ export const translations = {
       loadFailed: "We couldn't load your project orders",
       errorDescription: 'Something went wrong. Please try again.',
       viewOrder: 'View order',
+    },
+
+    // Wallet
+    wallet: {
+      title: 'My Wallet',
+      balance: 'Current balance',
+      inDebt: 'You have an outstanding balance — please settle it to place orders',
+      history: 'Transaction history',
+      topUp: 'Top up wallet',
+      amount: 'Amount',
+      method: 'Transfer method',
+      bankTransfer: 'Bank transfer',
+      instapay: 'InstaPay',
+      companyAccount: 'Transfer to the following account',
+      referenceNote: 'Enter this code in the transfer note/reference field',
+      uploadReceipt: 'Upload transfer receipt',
+      uploading: 'Uploading…',
+      submit: 'Submit for review',
+      submitting: 'Submitting…',
+      pending: 'Awaiting confirmation',
+      uploadError: 'Could not upload the receipt',
+      submitError: 'Could not submit the request',
+      empty: 'No transactions yet',
+      reasons: {
+        CASHBACK: 'Cashback',
+        COMPENSATION: 'Compensation',
+        REFUND: 'Refund',
+        TOPUP: 'Top-up',
+        PENALTY_FAILED_DELIVERY: 'Failed delivery penalty',
+        DEPOSIT_FORFEIT: 'Deposit forfeited',
+        ADJUSTMENT: 'Adjustment',
+      },
     },
   },
 } as const;

@@ -4,21 +4,10 @@ import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
 import { toast } from "react-hot-toast";
-import { ArrowLeft, Banknote, Loader2, Package, User } from "lucide-react";
+import { ArrowLeft, Banknote, Info, Loader2, Lock, Package, ShieldCheck, User } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from "@/components/ui/alert-dialog";
 import { useI18n } from "@/lib/i18n";
 import { apiClient } from "@/lib/api/client";
 import { RoleGate } from "@/components/RoleGate";
@@ -112,36 +101,38 @@ function Inner() {
     }
   };
 
-  const confirmDeposit = async () => {
-    setBusy("DEPOSIT");
-    try {
-      await apiClient.confirmCabinOrderDeposit(id);
-      toast.success(L("تم تأكيد استلام العربون", "Deposit confirmed"));
-      load();
-    } catch (e: any) {
-      toast.error(e?.response?.data?.message || L("فشل تأكيد العربون", "Failed to confirm deposit"));
-    } finally {
-      setBusy(null);
-    }
-  };
-
   const label = (s: string) =>
     ({ PENDING: L("قيد الانتظار", "Pending"), CONFIRMED: L("مؤكد", "Confirmed"), SHIPPED: L("تم الشحن", "Shipped"), DELIVERED: L("تم التسليم", "Delivered"), CANCELLED: L("ملغي", "Cancelled") }[s] ?? s);
 
   const depositLabel = (s: string) =>
     ({
       PENDING: L("بانتظار العربون", "Deposit pending"),
-      CONFIRMED: L("تم استلام العربون", "Deposit received"),
+      RECEIPT_SUBMITTED: L("بانتظار مراجعة المنصة", "Awaiting platform review"),
+      CONFIRMED: L("محجوز لدى المنصة", "Held by platform"),
+      SETTLED: L("تمت التسوية", "Settled"),
+      REFUNDED: L("تم الاسترداد", "Refunded"),
+      FORFEITED: L("مصادَر", "Forfeited"),
       WAIVED: L("عربون معفى", "Deposit waived"),
     }[s] ?? s);
 
   const depositBadgeClass: Record<string, string> = {
     PENDING: "border-amber-300 bg-amber-50 text-amber-700 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-400",
+    RECEIPT_SUBMITTED: "border-amber-300 bg-amber-50 text-amber-700 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-400",
     CONFIRMED: "border-green-300 bg-green-50 text-green-700 dark:border-green-800 dark:bg-green-950/30 dark:text-green-400",
+    SETTLED: "border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/30 dark:text-emerald-400",
+    REFUNDED: "border-blue-300 bg-blue-50 text-blue-700 dark:border-blue-800 dark:bg-blue-950/30 dark:text-blue-400",
+    FORFEITED: "border-red-300 bg-red-50 text-red-700 dark:border-red-800 dark:bg-red-950/30 dark:text-red-400",
     WAIVED: "border-gray-300 bg-gray-50 text-gray-600 dark:border-gray-700 dark:bg-gray-900/30 dark:text-gray-400",
   };
 
   if (!order) return <p className="text-sm text-muted-foreground">{L("جارٍ التحميل…", "Loading…")}</p>;
+
+  // Deposit gate: manufacturer can only advance PENDING -> CONFIRMED once the
+  // platform has confirmed (or waived) the escrowed deposit.
+  const dep = order.depositStatus as string | undefined;
+  const depositRequired = !!dep && dep !== "NOT_REQUIRED";
+  const depositCleared = !depositRequired || dep === "CONFIRMED" || dep === "WAIVED";
+  const depositGated = order.status === "PENDING" && !depositCleared;
 
   const snap = order.configSnapshot ?? {};
   const sel = snap.selections ?? {};
@@ -185,75 +176,141 @@ function Inner() {
         </div>
       </Card>
 
-      {/* deposit */}
-      {order.depositStatus && order.depositStatus !== "NOT_REQUIRED" && (
-        <Card className="flex flex-wrap items-center justify-between gap-4 p-4">
-          <div className="flex items-center gap-3">
-            <div className="rounded-lg bg-primary/10 p-2">
-              <Banknote className="h-5 w-5 text-primary" />
+      {/* deposit escrow — read-only; held & verified by the platform */}
+      {depositRequired && (
+        <Card className="space-y-3 p-4">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div className="flex items-center gap-3">
+              <div className="rounded-lg bg-primary/10 p-2">
+                <Banknote className="h-5 w-5 text-primary" />
+              </div>
+              <div>
+                <p className="text-sm font-semibold">
+                  {L("عربون محجوز لدى المنصة", "Deposit held in escrow")}
+                  {order.depositPercent ? (
+                    <span className="text-xs font-normal text-muted-foreground" dir="ltr"> ({order.depositPercent}%)</span>
+                  ) : null}
+                </p>
+                <p className="text-sm font-bold" dir="ltr">
+                  {(order.depositAmount ?? 0).toLocaleString()} {order.currency}
+                </p>
+              </div>
+              <Badge variant="outline" className={depositBadgeClass[dep!] ?? ""}>
+                {depositLabel(dep!)}
+              </Badge>
             </div>
-            <div>
-              <p className="text-sm font-semibold">
-                {L("العربون", "Deposit")}
-                {order.depositPercent ? (
-                  <span className="text-xs font-normal text-muted-foreground" dir="ltr"> ({order.depositPercent}%)</span>
-                ) : null}
-              </p>
-              <p className="text-sm font-bold" dir="ltr">
-                {(order.depositAmount ?? 0).toLocaleString()} {order.currency}
-              </p>
-            </div>
-            <Badge variant="outline" className={depositBadgeClass[order.depositStatus] ?? ""}>
-              {depositLabel(order.depositStatus)}
-            </Badge>
           </div>
 
-          {order.depositStatus === "PENDING" && (
-            <AlertDialog>
-              <AlertDialogTrigger asChild>
-                <Button size="sm" disabled={!!busy}>
-                  {busy === "DEPOSIT" && <Loader2 className="h-4 w-4 animate-spin" />}
-                  {L("تأكيد استلام العربون", "Confirm deposit received")}
-                </Button>
-              </AlertDialogTrigger>
-              <AlertDialogContent>
-                <AlertDialogHeader>
-                  <AlertDialogTitle>{L("تأكيد استلام العربون", "Confirm deposit received")}</AlertDialogTitle>
-                  <AlertDialogDescription>
-                    {L(
-                      `هل تؤكد أنك استلمت عربون بقيمة ${(order.depositAmount ?? 0).toLocaleString()} ${order.currency} لهذا الطلب؟ لا يمكن التراجع عن هذا الإجراء.`,
-                      `Do you confirm that you received a deposit of ${(order.depositAmount ?? 0).toLocaleString()} ${order.currency} for this order? This action cannot be undone.`
-                    )}
-                  </AlertDialogDescription>
-                </AlertDialogHeader>
-                <AlertDialogFooter>
-                  <AlertDialogCancel>{L("إلغاء", "Cancel")}</AlertDialogCancel>
-                  <AlertDialogAction onClick={confirmDeposit}>
-                    {L("تأكيد", "Confirm")}
-                  </AlertDialogAction>
-                </AlertDialogFooter>
-              </AlertDialogContent>
-            </AlertDialog>
+          {/* escrow status message */}
+          {(dep === "PENDING" || dep === "RECEIPT_SUBMITTED") && (
+            <div className="flex items-start gap-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-800 dark:bg-amber-950/30 dark:text-amber-300">
+              <Info className="mt-0.5 h-4 w-4 shrink-0" />
+              <span>
+                {L(
+                  "في انتظار تأكيد العربون من المنصة. لا يمكن بدء التصنيع حتى يتم تأكيد العربون.",
+                  "Waiting for the platform to confirm the deposit. Manufacturing cannot start until the deposit is confirmed."
+                )}
+              </span>
+            </div>
+          )}
+          {dep === "CONFIRMED" && (
+            <div className="flex items-start gap-2 rounded-lg bg-green-50 p-3 text-sm text-green-800 dark:bg-green-950/30 dark:text-green-300">
+              <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" />
+              <span>{L("العربون محجوز لدى المنصة — يمكنك بدء التصنيع.", "Deposit secured by the platform — you can start manufacturing.")}</span>
+            </div>
+          )}
+          {dep === "WAIVED" && (
+            <div className="flex items-start gap-2 rounded-lg bg-muted/50 p-3 text-sm text-muted-foreground">
+              <Info className="mt-0.5 h-4 w-4 shrink-0" />
+              <span>{L("تم إعفاء هذا الطلب من العربون — يمكنك بدء التصنيع.", "This order is exempt from a deposit — you can start manufacturing.")}</span>
+            </div>
+          )}
+          {dep === "SETTLED" && (
+            <div className="space-y-2 rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800 dark:bg-emerald-950/30 dark:text-emerald-300">
+              <div className="flex items-start gap-2">
+                <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" />
+                <span>
+                  {L("تمت تسوية العربون من قبل المنصة.", "The deposit has been settled by the platform.")}
+                  {order.depositSettledAt ? (
+                    <span className="text-emerald-700/80 dark:text-emerald-400/80" dir="ltr">
+                      {" "}
+                      ({new Date(order.depositSettledAt).toLocaleDateString(locale === "ar" ? "ar-EG" : "en-US")})
+                    </span>
+                  ) : null}
+                </span>
+              </div>
+              {(() => {
+                const deposit = Number(order.depositAmount ?? 0);
+                const dues = Number(order.commissionAmount ?? 0);
+                if (!deposit) return null;
+                const payout = deposit - dues;
+                return (
+                  <dl className="grid grid-cols-1 gap-1 border-t border-emerald-200/60 pt-2 text-xs dark:border-emerald-800/60" dir="ltr">
+                    <div className="flex items-center justify-between">
+                      <dt>{L("العربون", "Deposit")}</dt>
+                      <dd className="font-medium">{deposit.toLocaleString()} {order.currency}</dd>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <dt>{L("مستحقات المنصة", "Platform dues")}</dt>
+                      <dd className="font-medium">− {dues.toLocaleString()} {order.currency}</dd>
+                    </div>
+                    <div className="flex items-center justify-between border-t border-emerald-200/60 pt-1 font-semibold dark:border-emerald-800/60">
+                      <dt>{L("صافي ما يُحوَّل إليك", "Net paid to you")}</dt>
+                      <dd>{payout.toLocaleString()} {order.currency}</dd>
+                    </div>
+                  </dl>
+                );
+              })()}
+            </div>
+          )}
+          {dep === "REFUNDED" && (
+            <div className="flex items-start gap-2 rounded-lg bg-blue-50 p-3 text-sm text-blue-800 dark:bg-blue-950/30 dark:text-blue-300">
+              <Info className="mt-0.5 h-4 w-4 shrink-0" />
+              <span>{L("تم استرداد العربون للعميل من قبل المنصة.", "The deposit was refunded to the customer by the platform.")}</span>
+            </div>
+          )}
+          {dep === "FORFEITED" && (
+            <div className="flex items-start gap-2 rounded-lg bg-red-50 p-3 text-sm text-red-800 dark:bg-red-950/30 dark:text-red-300">
+              <Info className="mt-0.5 h-4 w-4 shrink-0" />
+              <span>{L("تمت مصادرة العربون من قبل المنصة.", "The deposit was forfeited by the platform.")}</span>
+            </div>
           )}
         </Card>
       )}
 
       {/* status actions */}
       {NEXT[order.status]?.length > 0 && (
-        <Card className="flex flex-wrap items-center gap-2 p-4">
-          <span className="text-sm font-medium">{L("تحديث الحالة:", "Update status:")}</span>
-          {NEXT[order.status].map((s) => (
-            <Button
-              key={s}
-              size="sm"
-              variant={s === "CANCELLED" ? "destructive" : "default"}
-              disabled={!!busy}
-              onClick={() => advance(s)}
-            >
-              {busy === s && <Loader2 className="h-4 w-4 animate-spin" />}
-              {label(s)}
-            </Button>
-          ))}
+        <Card className="space-y-3 p-4">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-sm font-medium">{L("تحديث الحالة:", "Update status:")}</span>
+            {NEXT[order.status].map((s) => {
+              const blocked = s === "CONFIRMED" && depositGated;
+              return (
+                <Button
+                  key={s}
+                  size="sm"
+                  variant={s === "CANCELLED" ? "destructive" : "default"}
+                  disabled={!!busy || blocked}
+                  onClick={() => advance(s)}
+                >
+                  {busy === s && <Loader2 className="h-4 w-4 animate-spin" />}
+                  {blocked && <Lock className="h-3.5 w-3.5" />}
+                  {label(s)}
+                </Button>
+              );
+            })}
+          </div>
+          {depositGated && (
+            <div className="flex items-start gap-2 rounded-lg bg-amber-50 p-3 text-xs text-amber-800 dark:bg-amber-950/30 dark:text-amber-300">
+              <Info className="mt-0.5 h-4 w-4 shrink-0" />
+              <span>
+                {L(
+                  "لا يمكنك بدء التصنيع (تأكيد الطلب) حتى تؤكد المنصة استلام العربون.",
+                  "You cannot start manufacturing (confirm the order) until the platform confirms the deposit."
+                )}
+              </span>
+            </div>
+          )}
         </Card>
       )}
 

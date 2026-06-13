@@ -14,6 +14,7 @@ import type {
   CabinQuote,
   CabinDesign,
   CabinOrder,
+  CabinPaymentDetails,
 } from "@/lib/cabin/types";
 import type { ChatTurn, ChatResponse } from "@/lib/chat/types";
 import https from "https";
@@ -581,6 +582,46 @@ class ApiClient {
   async getCabinOrder(id: string): Promise<CabinOrder> {
     const res = await this.client.get(`/cabin/orders/${id}`);
     return res.data;
+  }
+
+  /** Platform bank / InstaPay details for the deposit transfer (null if not configured). */
+  async getCabinPaymentDetails(): Promise<CabinPaymentDetails | null> {
+    const res = await this.client.get("/cabin/payment-details");
+    return res.data;
+  }
+
+  /** Submit the deposit transfer receipt for admin verification. */
+  async submitCabinDepositReceipt(
+    orderId: string,
+    payload: { receiptUrl: string; reference: string },
+  ): Promise<CabinOrder> {
+    const res = await this.client.post(`/cabin/orders/${orderId}/deposit-receipt`, payload);
+    return res.data;
+  }
+
+  // Wallet methods
+  async getWallet() {
+    return (await this.client.get("/wallet")).data;
+  }
+
+  async getWalletTransactions(page = 1) {
+    return (await this.client.get(`/wallet/transactions?page=${page}`)).data;
+  }
+
+  async getWalletTopups() {
+    return (await this.client.get("/wallet/topups")).data;
+  }
+
+  async createWalletTopup(data: { amount: number; method: "BANK_TRANSFER" | "INSTAPAY" }) {
+    return (await this.client.post("/wallet/topups", data)).data;
+  }
+
+  async submitWalletTopupReceipt(id: string, proofImageUrl: string) {
+    return (await this.client.post(`/wallet/topups/${id}/receipt`, { proofImageUrl })).data;
+  }
+
+  async cancelWalletTopup(id: string) {
+    return (await this.client.post(`/wallet/topups/${id}/cancel`, {})).data;
   }
 }
 

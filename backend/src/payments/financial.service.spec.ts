@@ -5,17 +5,17 @@ import { PrismaService } from '../prisma/prisma.service';
 import { createMockPrisma, MockPrisma } from '../../test/helpers/prisma.mock';
 
 /**
- * Unit coverage for the read-only FinancialService money math. These methods
- * aggregate platform commission as the sum of `adminMargin` over DELIVERED
- * SubOrders of COD orders. No controller exposes them directly (they back
- * admin/financial views), so we test the math at the unit level.
+ * Unit coverage for the read-only FinancialService money math. Under the
+ * dual-revenue model the trader-facing balance methods source dues from
+ * CommissionRecord (margin = priceMargin + supplierCommission, net of
+ * reversals); legacy admin views still aggregate `adminMargin`.
  */
 describe('FinancialService', () => {
   let service: FinancialService;
   let prisma: MockPrisma;
 
   beforeEach(async () => {
-    prisma = createMockPrisma(['subOrder', 'order', 'traderProfile', 'projectOrder', 'commissionRecord']);
+    prisma = createMockPrisma(['subOrder', 'order', 'traderProfile', 'projectOrder', 'commissionRecord', 'cabinOrder', 'depositTransaction']);
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         FinancialService,
@@ -26,30 +26,116 @@ describe('FinancialService', () => {
   });
 
   describe('getTraderBalance', () => {
-    it('receivable = sum of adminMargin over DELIVERED COD suborders; payable is 0; net is -receivable', async () => {
-      prisma.subOrder.aggregate.mockResolvedValue({ _sum: { adminMargin: 750 } });
+    it('receivable = sum of commission-record dues (margin net of reversals) over DELIVERED COD suborders', async () => {
+      // Dual revenue: margin already includes priceMargin + supplierCommission.
+      prisma.commissionRecord.aggregate.mockResolvedValue({
+        _sum: { margin: 800, reversedAmount: 50 },
+      });
       const res = await service.getTraderBalance('trader-1');
       expect(res.receivable).toBe(750);
       expect(res.payable).toBe(0);
       expect(res.netBalance).toBe(-750);
-      // Must filter to DELIVERED + COD.
-      expect(prisma.subOrder.aggregate).toHaveBeenCalledWith(
+      // Must exclude waived/reversed records and filter to DELIVERED + COD suborders.
+      expect(prisma.commissionRecord.aggregate).toHaveBeenCalledWith(
         expect.objectContaining({
           where: expect.objectContaining({
             traderId: 'trader-1',
-            status: 'DELIVERED',
-            order: { paymentMethod: 'CASH_ON_DELIVERY' },
+            status: { notIn: ['WAIVED', 'REVERSED'] },
+            subOrder: expect.objectContaining({
+              status: 'DELIVERED',
+              order: { paymentMethod: 'CASH_ON_DELIVERY' },
+            }),
           }),
-          _sum: { adminMargin: true },
+          _sum: { margin: true, reversedAmount: true },
         }),
       );
     });
 
     it('treats a null aggregate (no delivered suborders) as 0', async () => {
-      prisma.subOrder.aggregate.mockResolvedValue({ _sum: { adminMargin: null } });
+      prisma.commissionRecord.aggregate.mockResolvedValue({
+        _sum: { margin: null, reversedAmount: null },
+      });
       const res = await service.getTraderBalance('trader-2');
       expect(res.receivable).toBe(0);
       expect(res.netBalance).toBe(0);
+    });
+  });
+
+  describe('getDepositEscrowSummary', () => {
+    it('reports held escrow (CONFIRMED deposits) and lifetime movement totals by type', async () => {
+      // Held: CONFIRMED cabin-order deposits currently in the platform account.
+      prisma.cabinOrder.aggregate.mockResolvedValue({ _count: { _all: 3 }, _sum: { depositAmount: 30000 } });
+      // Lifetime movements, grouped by DepositTransaction.type.
+      prisma.depositTransaction.groupBy.mockResolvedValue([
+        { type: 'RECEIVED', _sum: { amount: 50000, duesCollected: 0 } },
+        { type: 'SETTLED', _sum: { amount: 17000, duesCollected: 3000 } },
+        { type: 'REFUNDED', _sum: { amount: 8000, duesCollected: 0 } },
+        { type: 'FORFEITED', _sum: { amount: 5000, duesCollected: 0 } },
+      ]);
+
+      const res = await service.getDepositEscrowSummary();
+
+      expect(res.heldCount).toBe(3);
+      expect(res.heldTotal).toBe(30000);
+      expect(res.receivedTotal).toBe(50000);
+      expect(res.settledTotal).toBe(17000);
+      expect(res.duesCollectedTotal).toBe(3000);
+      expect(res.refundedTotal).toBe(8000);
+      expect(res.forfeitedTotal).toBe(5000);
+
+      // Held figure must filter to CONFIRMED deposits only.
+      expect(prisma.cabinOrder.aggregate).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { depositStatus: 'CONFIRMED' } }),
+      );
+    });
+
+    it('treats absent rows/sums as 0', async () => {
+      prisma.cabinOrder.aggregate.mockResolvedValue({ _count: { _all: 0 }, _sum: { depositAmount: null } });
+      prisma.depositTransaction.groupBy.mockResolvedValue([]);
+      const res = await service.getDepositEscrowSummary();
+      expect(res).toEqual({
+        heldCount: 0,
+        heldTotal: 0,
+        receivedTotal: 0,
+        settledTotal: 0,
+        duesCollectedTotal: 0,
+        refundedTotal: 0,
+        forfeitedTotal: 0,
+      });
+    });
+  });
+
+  describe('getTraderBalanceBreakdown', () => {
+    it('reports per-suborder dues from the commission record, falling back to adminMargin', async () => {
+      prisma.subOrder.findMany.mockResolvedValue([
+        {
+          id: 'so-1',
+          orderId: 'o-1',
+          total: 1050,
+          adminMargin: 50,
+          status: 'DELIVERED',
+          deliveredAt: new Date('2026-06-13'),
+          order: { id: 'o-1', orderNumber: 'ORD-1', total: 1050, subOrders: [] },
+        },
+        {
+          id: 'so-2',
+          orderId: 'o-2',
+          total: 500,
+          adminMargin: 20,
+          status: 'DELIVERED',
+          deliveredAt: new Date('2026-06-13'),
+          order: { id: 'o-2', orderNumber: 'ORD-2', total: 500, subOrders: [] },
+        },
+      ]);
+      // so-1 accrued with dual revenue (dues 100); so-2 has no record yet.
+      prisma.commissionRecord.findMany.mockResolvedValue([
+        { subOrderId: 'so-1', margin: 100, reversedAmount: 0 },
+      ]);
+
+      const rows = await service.getTraderBalanceBreakdown('trader-1');
+
+      expect(rows.find((r) => r.subOrderId === 'so-1')!.adminMargin).toBe(100);
+      expect(rows.find((r) => r.subOrderId === 'so-2')!.adminMargin).toBe(20);
     });
   });
 

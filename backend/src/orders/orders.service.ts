@@ -7,7 +7,11 @@ import {
 } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
 import { CreateOrderDto } from "./dto/create-order.dto";
-import { OrderStatus, PaymentMethod } from "@prisma/client";
+import { OrderStatus, PaymentMethod, DepositStatus } from "@prisma/client";
+import {
+  POLICY_KEYS,
+  getNumericSettings,
+} from "../common/platform-settings.util";
 import { NotificationsService } from "../notifications/notifications.service";
 import { ActivityLogsService } from "../activity-logs/activity-logs.service";
 import { PricingEngineService } from "../pricing-engine/pricing-engine.service";
@@ -15,10 +19,6 @@ import { SupplierAssignService } from "../services/supplier-assign.service";
 import { SubOrdersService } from "../sub-orders/sub-orders.service";
 import { ShippingCostService } from "../shipping/shipping-cost.service";
 import { SectionsService } from "../sections/sections.service";
-import {
-  POLICY_KEYS,
-  getNumericSettings,
-} from "../common/platform-settings.util";
 import { InvoiceService } from "../payments/invoice.service";
 import { LoyaltyService } from "../loyalty/loyalty.service";
 
@@ -39,147 +39,21 @@ export class OrdersService {
     private loyaltyService: LoyaltyService
   ) {}
 
-  /** 403 when the customer was auto-blocked for repeated failed deliveries. */
-  private async assertCustomerCanOrder(userId: string) {
-    const user = await this.prisma.user.findUnique({
-      where: { id: userId },
-      select: { orderingBlockedAt: true },
-    });
-    if (user?.orderingBlockedAt) {
-      throw new ForbiddenException(
-        "Ordering is blocked on this account after repeated failed deliveries. Please contact support."
-      );
-    }
-  }
-
-  /**
-   * Tiered COD exposure cap (everything is cash-on-delivery, so undelivered
-   * orders are pure platform/supplier risk): outstanding order value plus the
-   * new order must stay within cap = min(base + step × delivered, ceiling).
-   *
-   * Over-cap orders are not rejected — they require a deposit before suppliers
-   * are assigned (cabin-order philosophy: large legitimate buyers keep buying,
-   * fake orders never reach a supplier). Returns null when no deposit is due.
-   * When the deposit percent is set to 0 the cap degrades to a hard rejection,
-   * otherwise the cap would gate nothing.
-   */
-  private async computeDepositRequirement(
-    userId: string,
-    newTotal: number
-  ): Promise<{ percent: number; amount: number; cap: number } | null> {
-    const settings = await getNumericSettings(this.prisma, [
-      POLICY_KEYS.COD_CAP_NEW_CUSTOMER,
-      POLICY_KEYS.COD_CAP_STEP,
-      POLICY_KEYS.COD_CAP_MAX,
-      POLICY_KEYS.ORDER_DEPOSIT_PERCENT,
-    ]);
-    const base = settings[POLICY_KEYS.COD_CAP_NEW_CUSTOMER];
-    if (base <= 0) return null; // feature disabled
-
-    const deliveredCount = await this.prisma.order.count({
-      where: { userId, status: "DELIVERED" },
-    });
-    const cap = Math.min(
-      base + deliveredCount * settings[POLICY_KEYS.COD_CAP_STEP],
-      settings[POLICY_KEYS.COD_CAP_MAX]
-    );
-    const outstanding = await this.prisma.order.aggregate({
-      where: { userId, status: { notIn: ["DELIVERED", "CANCELLED"] } },
-      _sum: { total: true },
-    });
-    const exposure = (outstanding._sum.total || 0) + newTotal;
-    if (exposure <= cap) return null;
-
-    const percent = settings[POLICY_KEYS.ORDER_DEPOSIT_PERCENT];
-    if (percent <= 0) {
-      throw new BadRequestException(
-        `Order exceeds your cash-on-delivery limit (${cap} EGP including undelivered orders). ` +
-          `Complete your current orders or contact support to raise the limit.`
-      );
-    }
-    return { percent, amount: Math.round(newTotal * percent), cap };
-  }
-
-  /**
-   * Admin confirms the deposit was received: unlocks the order and assigns
-   * suppliers (who never see the order before this point).
-   */
-  async confirmDeposit(orderId: string, adminUserId: string) {
-    return this.settleDeposit(orderId, adminUserId, "CONFIRMED");
-  }
-
-  /** Admin-only: waive the deposit for exceptional cases (trusted customers). */
-  async waiveDeposit(orderId: string, adminUserId: string) {
-    return this.settleDeposit(orderId, adminUserId, "WAIVED");
-  }
-
-  private async settleDeposit(
-    orderId: string,
-    adminUserId: string,
-    outcome: "CONFIRMED" | "WAIVED"
-  ) {
-    const order = await this.prisma.order.findUnique({
-      where: { id: orderId },
-    });
-    if (!order) throw new NotFoundException("Order not found");
-    if (order.depositStatus === "NOT_REQUIRED") {
-      throw new BadRequestException("This order does not require a deposit");
-    }
-    if (order.depositStatus === "CONFIRMED" || order.depositStatus === "WAIVED") {
-      if (outcome === "CONFIRMED") return order; // idempotent confirm
-      throw new BadRequestException(
-        `Cannot waive deposit with status ${order.depositStatus}`
-      );
-    }
-
-    const updated = await this.prisma.order.update({
-      where: { id: orderId },
-      data: {
-        depositStatus: outcome,
-        depositConfirmedAt: new Date(),
-        depositConfirmedBy: adminUserId,
-        status: "CONFIRMED",
-      },
-    });
-
-    // Suppliers see the order only now. Assignment failures must not roll the
-    // deposit back — admins can retry via createAssignmentsForOrder.
-    try {
-      await this.subOrdersService.createSubOrdersForOrder(orderId);
-    } catch (err) {
-      this.logger.error(
-        `Deposit settled but SubOrder creation failed for order ${orderId}:`,
-        err
-      );
-    }
-
-    try {
-      await this.notificationsService.create({
-        userId: order.userId,
-        type: "ORDER_STATUS_CHANGED",
-        title:
-          outcome === "CONFIRMED"
-            ? "تم تأكيد استلام العربون"
-            : "تم إعفاء طلبك من العربون",
-        message:
-          outcome === "CONFIRMED"
-            ? `تم تأكيد استلام عربون الطلب ${order.orderNumber} (${order.depositAmount} ج). جاري تجهيز طلبك.`
-            : `تم إعفاء الطلب ${order.orderNumber} من العربون. جاري تجهيز طلبك.`,
-        link: `/orders/${order.id}`,
-      });
-    } catch (err) {
-      this.logger.error("Failed to send deposit notification:", err);
-    }
-
-    this.logger.log(
-      `Deposit ${outcome} for order ${order.orderNumber} by admin ${adminUserId}`
-    );
-    return updated;
-  }
-
   async create(userId: string, dto: CreateOrderDto) {
-    // Fake-order protection: blocked customers cannot order at all.
-    await this.assertCustomerCanOrder(userId);
+    // Fake-order protection: a customer auto-blocked for repeated customer-fault
+    // delivery failures (no-show / refusal) cannot place new orders. Checked up
+    // front so no pricing, planning or supplier work is wasted on the attempt.
+    const customer = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { id: true, name: true, trustStatus: true },
+    });
+    if (customer?.trustStatus === "BLOCKED") {
+      throw new ForbiddenException(
+        "حسابك موقوف مؤقتاً عن إنشاء طلبات جديدة بسبب تكرار فشل التوصيل بسببك. تواصل مع خدمة العملاء لإعادة التفعيل."
+      );
+    }
+
+    await this.assertWalletNotInDebt(userId);
 
     // Validate and get items/products
     if (!dto.items || dto.items.length === 0) {
@@ -341,21 +215,24 @@ export class OrdersService {
     // Add shipping cost and round total to integer
     total = Math.round(total + calculatedShippingCost);
 
-    // Fake-order protection: orders pushing COD exposure over the customer's
-    // tiered cap require a deposit and stay PENDING (no suppliers assigned)
-    // until an admin confirms the deposit.
-    const deposit = await this.computeDepositRequirement(userId, total);
-
     // Always use CASH_ON_DELIVERY for the order payment method
     const paymentMethod: PaymentMethod = PaymentMethod.CASH_ON_DELIVERY;
 
     // Calculate admin margin (round to integer)
     const adminMargin = Math.round(total - totalInternalSupplierPrice);
 
+    // Fake-order protection: COD orders above the customer's tiered cap aren't
+    // rejected — they're held pending a deposit so a supplier is never committed
+    // to a large unpaid order from an unproven buyer.
+    const deposit = await this.resolveDepositRequirement(userId, total);
+    const depositRequired = deposit.depositStatus === DepositStatus.PENDING;
+
     // Generate order number
     const orderNumber = `ORD-${Date.now()}-${Math.random().toString(36).substr(2, 9).toUpperCase()}`;
 
-    const initialOrderStatus = deposit ? "PENDING" : "CONFIRMED";
+    // A deposit-held order waits in PENDING until the deposit is confirmed;
+    // otherwise it is CONFIRMED and fulfillment starts immediately.
+    const initialOrderStatus = depositRequired ? "PENDING" : "CONFIRMED";
     const initialPaymentStatus = "PENDING"; // Payment status stays PENDING until full payment
 
     // Create order with items in a transaction
@@ -376,11 +253,11 @@ export class OrdersService {
         internalSupplierPrice:
           totalInternalSupplierPrice > 0 ? totalInternalSupplierPrice : null,
         adminMargin: adminMargin > 0 ? adminMargin : null,
+        depositStatus: deposit.depositStatus,
+        depositPercent: deposit.depositPercent,
+        depositAmount: deposit.depositAmount,
         loyaltyTier,
         loyaltyDiscount,
-        depositPercent: deposit?.percent ?? 0,
-        depositAmount: deposit?.amount ?? 0,
-        depositStatus: deposit ? "PENDING" : "NOT_REQUIRED",
         orderItems: {
           create: orderItemsData,
         },
@@ -412,29 +289,10 @@ export class OrdersService {
       },
     });
 
-    if (deposit) {
-      // Hold supplier assignment until the deposit is confirmed; tell the
-      // customer what is owed and alert the admins to follow up.
-      try {
-        await this.notificationsService.create({
-          userId,
-          type: "ORDER_STATUS_CHANGED",
-          title: "مطلوب عربون لتأكيد الطلب",
-          message: `طلبك ${order.orderNumber} يتجاوز حد الدفع عند الاستلام (${deposit.cap} ج). لتأكيده، يُرجى سداد عربون ${deposit.amount} ج — سيتواصل معك فريق المنصة.`,
-        });
-        await this.notificationsService.create({
-          type: "SYSTEM_ALERT",
-          title: "طلب بانتظار تأكيد العربون",
-          message: `الطلب ${order.orderNumber} (إجمالي ${order.total} ج) يحتاج تأكيد عربون ${deposit.amount} ج قبل إسناده للموردين.`,
-          metadata: { orderId: order.id, depositAmount: deposit.amount },
-        });
-      } catch (error) {
-        this.logger.error("Failed to send deposit-pending notifications:", error);
-      }
-      this.logger.log(
-        `Order ${order.orderNumber} awaiting ${deposit.amount} EGP deposit (cap ${deposit.cap}); SubOrders deferred`
-      );
-    } else {
+    // Deposit-held orders DON'T create sub-orders or notify suppliers yet — no
+    // supplier is committed to a large unpaid order until the deposit settles.
+    // OrdersService.settleDeposit releases this same fulfillment once confirmed.
+    if (!depositRequired) {
       // Create SubOrders for this order
       try {
         await this.subOrdersService.createSubOrdersForOrder(order.id);
@@ -457,13 +315,17 @@ export class OrdersService {
 
     // Create notifications
     try {
-      const userName = (order as any).user?.name || "Customer";
-      await this.notificationsService.notifyOrderCreated(
-        order.id,
-        order.orderNumber,
-        userName,
-        Array.from(supplierIds)
-      );
+      if (depositRequired) {
+        await this.notifyDepositRequired(order.id, order.orderNumber, userId, deposit);
+      } else {
+        const userName = (order as any).user?.name || "Customer";
+        await this.notificationsService.notifyOrderCreated(
+          order.id,
+          order.orderNumber,
+          userName,
+          Array.from(supplierIds)
+        );
+      }
     } catch (error) {
       console.error("Failed to create notifications:", error);
     }
@@ -488,7 +350,196 @@ export class OrdersService {
     return {
       order,
       paymentMethod: paymentMethod,
+      depositRequired,
+      deposit: depositRequired
+        ? {
+            percent: deposit.depositPercent,
+            amount: deposit.depositAmount,
+            message:
+              "هذا الطلب يتجاوز حد الدفع عند الاستلام لحسابك. مطلوب دفع عربون لتأكيد الطلب قبل بدء التنفيذ.",
+          }
+        : null,
     };
+  }
+
+  /** Blocks new orders while the customer's wallet carries debt (negative balance). */
+  async assertWalletNotInDebt(userId: string): Promise<void> {
+    const wallet = await this.prisma.customerWallet.findUnique({ where: { userId } });
+    if (wallet && wallet.balance < -0.005) {
+      throw new BadRequestException(
+        "Your wallet has an outstanding balance. Please settle it before placing new orders.",
+      );
+    }
+  }
+
+  /**
+   * Tiered COD cap → deposit decision for a customer placing a COD order.
+   * Cap = base + (delivered orders × increment), capped at max. Orders within
+   * the cap need no deposit; orders above it are held pending a deposit of
+   * `order_deposit_percent` of the total. base = 0 disables the feature.
+   */
+  private async resolveDepositRequirement(
+    userId: string,
+    total: number
+  ): Promise<{ depositStatus: DepositStatus; depositPercent: number; depositAmount: number }> {
+    const none = {
+      depositStatus: DepositStatus.NOT_REQUIRED,
+      depositPercent: 0,
+      depositAmount: 0,
+    };
+
+    const settings = await getNumericSettings(this.prisma, [
+      POLICY_KEYS.COD_CAP_BASE,
+      POLICY_KEYS.COD_CAP_INCREMENT,
+      POLICY_KEYS.COD_CAP_MAX,
+      POLICY_KEYS.ORDER_DEPOSIT_PERCENT,
+    ]);
+
+    const base = settings[POLICY_KEYS.COD_CAP_BASE];
+    if (!base || base <= 0) return none; // feature disabled
+
+    const deliveredOrders = await this.prisma.order.count({
+      where: { userId, status: "DELIVERED" },
+    });
+
+    const increment = settings[POLICY_KEYS.COD_CAP_INCREMENT] || 0;
+    const max = settings[POLICY_KEYS.COD_CAP_MAX] || 0;
+    let cap = base + deliveredOrders * increment;
+    if (max > 0) cap = Math.min(cap, max);
+
+    if (total <= cap) return none;
+
+    const percent = settings[POLICY_KEYS.ORDER_DEPOSIT_PERCENT] || 0;
+    if (percent <= 0) return none; // deposit disabled but cap set → let it through
+    return {
+      depositStatus: DepositStatus.PENDING,
+      depositPercent: percent,
+      depositAmount: Math.round(total * percent),
+    };
+  }
+
+  /** Notify the buyer (and admins) that a deposit is required to release the order. */
+  private async notifyDepositRequired(
+    orderId: string,
+    orderNumber: string,
+    userId: string,
+    deposit: { depositPercent: number; depositAmount: number }
+  ): Promise<void> {
+    await this.notificationsService.create({
+      userId,
+      type: "SYSTEM_ALERT" as any,
+      title: "مطلوب عربون لتأكيد الطلب",
+      message: `طلبك رقم ${orderNumber} يتجاوز حد الدفع عند الاستلام لحسابك. مطلوب عربون ${Math.round(
+        deposit.depositPercent * 100
+      )}% (${deposit.depositAmount} ج) لتأكيد الطلب وبدء التنفيذ.`,
+      metadata: { orderId, depositAmount: deposit.depositAmount },
+    });
+
+    const admins = await this.prisma.user.findMany({
+      where: { role: "ADMIN", isActive: true },
+      select: { id: true },
+    });
+    if (admins.length) {
+      await this.prisma.notification.createMany({
+        data: admins.map((a) => ({
+          userId: a.id,
+          type: "SYSTEM_ALERT" as any,
+          title: "طلب كبير بانتظار عربون",
+          message: `الطلب ${orderNumber} محجوز بانتظار عربون ${deposit.depositAmount} ج. لن يُسند لمورد قبل تأكيد العربون.`,
+          metadata: { orderId, depositAmount: deposit.depositAmount },
+        })),
+      });
+    }
+  }
+
+  /**
+   * Admin settles a held large-order deposit. CONFIRM = funds received;
+   * WAIVE = exceptionally released without payment. Either way the held order
+   * is moved to CONFIRMED and its fulfillment (sub-orders + supplier
+   * assignment) is released now — the work that was deferred at checkout.
+   */
+  async settleDeposit(
+    orderId: string,
+    adminId: string,
+    action: "CONFIRM" | "WAIVE"
+  ) {
+    const order = await this.prisma.order.findUnique({
+      where: { id: orderId },
+      select: {
+        id: true,
+        orderNumber: true,
+        userId: true,
+        status: true,
+        depositStatus: true,
+        depositAmount: true,
+      },
+    });
+    if (!order) {
+      throw new NotFoundException("Order not found");
+    }
+    if (order.depositStatus !== DepositStatus.PENDING) {
+      throw new BadRequestException(
+        `Order deposit is not pending (current: ${order.depositStatus}). Nothing to settle.`
+      );
+    }
+
+    await this.prisma.order.update({
+      where: { id: orderId },
+      data: {
+        depositStatus:
+          action === "WAIVE" ? DepositStatus.WAIVED : DepositStatus.CONFIRMED,
+        depositConfirmedAt: new Date(),
+        depositConfirmedBy: adminId,
+        status: "CONFIRMED",
+      },
+    });
+
+    // Release the held fulfillment. createSubOrdersForOrder is idempotent
+    // (no-ops if sub-orders already exist) and assigns/notifies suppliers.
+    try {
+      await this.subOrdersService.createSubOrdersForOrder(orderId);
+    } catch (err) {
+      this.logger.error(
+        `Failed to release fulfillment for order ${orderId} after deposit ${action}:`,
+        err
+      );
+    }
+
+    try {
+      await this.notificationsService.create({
+        userId: order.userId,
+        type: "SYSTEM_ALERT" as any,
+        title: "تم تأكيد طلبك",
+        message:
+          action === "WAIVE"
+            ? `تم إعفاء العربون وتأكيد طلبك رقم ${order.orderNumber}. جارٍ تجهيزه.`
+            : `تم استلام العربون وتأكيد طلبك رقم ${order.orderNumber}. جارٍ تجهيزه.`,
+        metadata: { orderId },
+      });
+      await this.activityLogsService.logOrderStatusChanged(
+        orderId,
+        adminId,
+        order.orderNumber,
+        order.status,
+        "CONFIRMED"
+      );
+    } catch (err) {
+      this.logger.error(`Post-settle notification failed for order ${orderId}:`, err);
+    }
+
+    return { message: "Deposit settled", action, depositAmount: order.depositAmount };
+  }
+
+  /** Orders held awaiting a large-order deposit (admin queue). */
+  async findPendingDeposit() {
+    return this.prisma.order.findMany({
+      where: { depositStatus: DepositStatus.PENDING },
+      orderBy: { createdAt: "desc" },
+      include: {
+        user: { select: { id: true, name: true, email: true, phone: true } },
+        orderItems: { select: { id: true, quantity: true } },
+      },
+    });
   }
 
   // Heuristic planner: prefer single supplier who can fulfill all items.

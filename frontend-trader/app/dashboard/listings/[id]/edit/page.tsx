@@ -19,6 +19,8 @@ import {
 import { ArrowLeft, Loader2 } from "lucide-react";
 import { toast } from "react-hot-toast";
 import { useI18n } from "@/lib/i18n";
+import { CommissionQuote } from "@/components/commission-quote";
+import { notifyPriceGuard } from "@/lib/price-guard";
 
 export default function EditListingPage() {
   const router = useRouter();
@@ -66,14 +68,14 @@ export default function EditListingPage() {
 
     setSaving(true);
     try {
-      await apiClient.updateListing(listingId, {
+      const updated = await apiClient.updateListing(listingId, {
         supplierPrice: parseFloat(formData.supplierPrice),
         stock: parseInt(formData.stock, 10),
         leadTimeDays: parseInt(formData.leadTimeDays, 10),
         status: formData.status,
       });
 
-      toast.success(t.listings.listingUpdated);
+      notifyPriceGuard(updated?.priceGuard, t, t.listings.listingUpdated);
       router.push("/dashboard/listings");
     } catch (error: any) {
       console.error("Error updating listing:", error);
@@ -179,6 +181,7 @@ export default function EditListingPage() {
               <p className="text-xs text-muted-foreground">
                 {t.listings.supplierPriceDescription}
               </p>
+              <CommissionQuote price={formData.supplierPrice} />
             </div>
 
             <div className="grid gap-4 md:grid-cols-2">

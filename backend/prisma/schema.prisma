@@ -16,6 +16,7 @@ enum UserRole {
   TRADER
   CUSTOMER
   CABIN_MANUFACTURER // Cabin manufacturer (reuses TraderProfile + commission engine)
+  FINANCE // Confirms wallet top-ups and posts manual ledger entries
 }
 
 enum OrderStatus {
@@ -70,9 +71,29 @@ enum CommissionStatus {
 // Cabin order deposit lifecycle
 enum DepositStatus {
   NOT_REQUIRED // Deposits disabled or zero percent
-  PENDING // Awaiting customer deposit payment confirmation
-  CONFIRMED // Manufacturer/admin confirmed deposit received
+  PENDING // Awaiting customer deposit payment (to the PLATFORM account)
+  RECEIPT_SUBMITTED // Customer uploaded transfer receipt; awaiting admin verification
+  CONFIRMED // Admin verified funds arrived in the platform account (held in escrow)
+  SETTLED // Post-delivery: payout (deposit - dues) transferred to manufacturer
+  REFUNDED // Order cancelled before manufacturing started: full refund to customer
+  FORFEITED // Order cancelled after manufacturing started: full deposit to manufacturer
   WAIVED // Admin waived the deposit (exceptional)
+}
+
+// Escrow money-movement kinds for cabin-order deposits
+enum DepositTransactionType {
+  RECEIVED // customer -> platform account (verified by admin)
+  SETTLED // platform -> manufacturer (deposit - dues) after delivery
+  REFUNDED // platform -> customer (cancel before manufacturing)
+  FORFEITED // platform -> manufacturer (cancel after manufacturing started)
+}
+
+// Customer trust lifecycle (anti fake-order): driven by delivery failures
+// attributed to the customer (no-show, refusal, payment/site not ready).
+enum CustomerTrustStatus {
+  NORMAL // Default
+  WARNING // Repeated customer-fault delivery failures — flagged for admin
+  BLOCKED // Auto-blocked from placing new orders; admin can reset
 }
 
 enum CommissionInvoiceStatus {
@@ -81,6 +102,34 @@ enum CommissionInvoiceStatus {
   PAID // Trader paid
   OVERDUE // Past due date
   CANCELLED // Cancelled/voided
+}
+
+enum WalletEntryType {
+  CREDIT // money into the wallet (+)
+  DEBIT  // money out of the wallet (-)
+}
+
+enum WalletEntryReason {
+  CASHBACK
+  COMPENSATION
+  REFUND
+  TOPUP
+  PENALTY_FAILED_DELIVERY
+  DEPOSIT_FORFEIT
+  ADJUSTMENT
+}
+
+enum WalletTopupMethod {
+  BANK_TRANSFER
+  INSTAPAY
+}
+
+enum WalletTopupStatus {
+  PENDING
+  RECEIPT_SUBMITTED
+  CONFIRMED
+  REJECTED
+  CANCELLED
 }
 
 // DeliveryNote System Enums
@@ -173,10 +222,12 @@ model User {
   role      UserRole @default(CUSTOMER)
   isActive  Boolean  @default(true)
 
-  // Fake-order protection: counts customer-caused delivery failures; ordering
-  // is blocked once the counter reaches the policy threshold (admin can reset).
-  failedDeliveries  Int       @default(0)
-  orderingBlockedAt DateTime?
+  // Customer trust (anti fake-order): delivery failures attributed to this
+  // customer. WARNING/BLOCKED are event-driven (set when a new failure crosses
+  // a threshold), so an admin reset isn't immediately re-derived away.
+  failedDeliveries  Int                 @default(0)
+  trustStatus       CustomerTrustStatus @default(NORMAL)
+  blockedAt         DateTime?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -202,6 +253,8 @@ model User {
   cabinOrders    CabinOrder[]    @relation("UserCabinOrders")
   // AI chatbot conversation history
   chatConversations ChatConversation[]
+  // Wallet relation
+  wallet            CustomerWallet?
 
   @@map("users")
 }
@@ -554,6 +607,7 @@ model Order {
   internalSupplierPrice Float? // Internal supplier price (min_price or calculated)
   adminMargin           Float? // admin_margin = total - internalSupplierPrice
   destinationSectionId  String? // Destination section for shipping calculation
+
   createdAt             DateTime       @default(now())
   updatedAt             DateTime       @updatedAt
 
@@ -778,6 +832,7 @@ enum NotificationType {
   RETURN_STATUS_UPDATED
   ITEM_REQUEST_SUBMITTED
   ITEM_REQUEST_REVIEWED
+  LISTING_PRICE_FLAGGED
 }
 
 model Notification {
@@ -889,6 +944,7 @@ model Banner {
 enum ListingStatus {
   ACTIVE
   INACTIVE
+  PENDING_REVIEW
 }
 
 // Item Model (Admin-only, global items shared across all suppliers)
@@ -947,14 +1003,40 @@ model SupplierListing {
   updatedAt        DateTime      @updatedAt
 
   // Relations
-  item     Item          @relation(fields: [itemId], references: [id], onDelete: Cascade)
-  supplier TraderProfile @relation("SupplierListings", fields: [supplierId], references: [id], onDelete: Cascade)
+  item         Item                  @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  supplier     TraderProfile         @relation("SupplierListings", fields: [supplierId], references: [id], onDelete: Cascade)
+  priceHistory ListingPriceHistory[]
 
   @@unique([itemId, supplierId]) // One listing per supplier per item
   @@index([itemId])
   @@index([supplierId])
   @@index([status])
   @@map("supplier_listings")
+}
+
+// Price audit trail for supplier listings (who changed what, when — for disputes)
+// listingId is SetNull so the trail survives listing deletion; itemId/supplierId
+// are denormalized plain strings for the same reason.
+model ListingPriceHistory {
+  id           String   @id @default(uuid())
+  listingId    String?
+  itemId       String
+  supplierId   String // TraderProfile id
+  changedById  String // User id of the actor
+  source       String   @default("MANUAL") // MANUAL | EXCEL | ADMIN_REVIEW
+  oldPrice     Float? // null on listing creation
+  newPrice     Float
+  deviationPct Float? // vs market median (or own last price) at change time
+  verdict      String   @default("OK") // OK | WARN | REVIEW
+  createdAt    DateTime @default(now())
+
+  listing SupplierListing? @relation(fields: [listingId], references: [id], onDelete: SetNull)
+
+  @@index([listingId])
+  @@index([itemId])
+  @@index([supplierId])
+  @@index([createdAt])
+  @@map("listing_price_history")
 }
 
 // Pricing Rule Model (Optional - for pricing engine configuration)
@@ -1772,26 +1854,56 @@ model CabinOrder {
   commissionAmount  Float?
   commissionAccrued Boolean @default(false)
 
-  // Mandatory deposit: custom manufacturing starts only after deposit confirmation
+  // Mandatory deposit: paid to the PLATFORM account and held in escrow through
+  // manufacturing; settled to the manufacturer (deposit - dues) after delivery.
   depositPercent     Float         @default(0)
   depositAmount      Float         @default(0)
   depositStatus      DepositStatus @default(NOT_REQUIRED)
   depositConfirmedAt DateTime?
-  depositConfirmedBy String? // userId of manufacturer/admin who confirmed
+  depositConfirmedBy String? // admin userId who verified funds in the platform account
+  depositReceiptUrl  String? // customer-uploaded transfer receipt image
+  depositReference   String? // customer-provided transfer reference number
+  depositReceiptAt   DateTime?
+  depositSettledAt   DateTime?
+
+  // Order status at the moment of cancellation — drives refund vs forfeit policy
+  cancelledFromStatus String?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  cabinDesign       CabinDesign        @relation(fields: [cabinDesignId], references: [id])
-  user              User               @relation("UserCabinOrders", fields: [userId], references: [id])
-  manufacturer      TraderProfile      @relation("ManufacturerCabinOrders", fields: [manufacturerId], references: [id])
-  commissionRecords CommissionRecord[]
+  cabinDesign         CabinDesign          @relation(fields: [cabinDesignId], references: [id])
+  user                User                 @relation("UserCabinOrders", fields: [userId], references: [id])
+  manufacturer        TraderProfile        @relation("ManufacturerCabinOrders", fields: [manufacturerId], references: [id])
+  commissionRecords   CommissionRecord[]
+  depositTransactions DepositTransaction[]
 
   @@index([userId])
   @@index([manufacturerId])
   @@index([status])
   @@index([orderNumber])
   @@map("cabin_orders")
+}
+
+// Audit trail for every escrow money movement on a cabin-order deposit.
+// The platform holds deposits; every EGP in or out is recorded here with a
+// bank/InstaPay reference so reconciliation is always possible.
+model DepositTransaction {
+  id            String                 @id @default(uuid())
+  cabinOrderId  String
+  cabinOrder    CabinOrder             @relation(fields: [cabinOrderId], references: [id], onDelete: Cascade)
+  type          DepositTransactionType
+  amount        Float // EGP moved in this transaction
+  duesCollected Float                  @default(0) // platform dues retained at SETTLED
+  reference     String? // bank/InstaPay transfer reference
+  receiptUrl    String? // customer receipt image (RECEIVED)
+  performedById String // admin user id who executed/verified the movement
+  notes         String? @db.Text
+  createdAt     DateTime               @default(now())
+
+  @@unique([cabinOrderId, type]) // at most one movement of each kind per order
+  @@index([type])
+  @@map("deposit_transactions")
 }
 
 // Item Request Model (suppliers propose new catalog items; admin reviews)
@@ -1862,4 +1974,63 @@ model ChatMessage {
   @@index([conversationId])
   @@index([createdAt])
   @@map("chat_messages")
+}
+
+// ============================================
+// CUSTOMER WALLET SYSTEM
+// ============================================
+
+model CustomerWallet {
+  id        String   @id @default(uuid())
+  userId    String   @unique
+  user      User     @relation(fields: [userId], references: [id])
+  balance   Float    @default(0)
+  currency  String   @default("EGP")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  transactions WalletTransaction[]
+  topups       WalletTopup[]
+
+  @@map("customer_wallets")
+}
+
+model WalletTransaction {
+  id            String            @id @default(uuid())
+  walletId      String
+  wallet        CustomerWallet    @relation(fields: [walletId], references: [id])
+  type          WalletEntryType
+  reason        WalletEntryReason
+  amount        Float
+  balanceBefore Float
+  balanceAfter  Float
+  reference     String?
+  topupId       String? @unique
+  description   String? @db.Text
+  createdById   String
+  createdAt     DateTime @default(now())
+
+  @@index([walletId, createdAt])
+  @@index([reason])
+  @@map("wallet_transactions")
+}
+
+model WalletTopup {
+  id              String            @id @default(uuid())
+  walletId        String
+  wallet          CustomerWallet    @relation(fields: [walletId], references: [id])
+  amount          Float
+  method          WalletTopupMethod @default(BANK_TRANSFER)
+  referenceCode   String            @unique
+  proofImageUrl   String?
+  status          WalletTopupStatus @default(PENDING)
+  reviewedById    String?
+  reviewedAt      DateTime?
+  rejectionReason String?           @db.Text
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+
+  @@index([status])
+  @@index([walletId])
+  @@map("wallet_topups")
 }

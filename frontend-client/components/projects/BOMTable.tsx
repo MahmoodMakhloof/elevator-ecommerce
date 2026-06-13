@@ -183,9 +183,19 @@ export function BOMTable({
     );
   }
 
+  const isMasked = items.some((i) => i.item?.masked);
+
   return (
     <Card className="overflow-hidden">
       <CardContent className="p-0">
+        {isMasked && (
+          <div className="flex items-start gap-3 border-b border-border bg-electric/5 p-4 text-sm text-muted-foreground">
+            <Package className="mt-0.5 size-4 shrink-0 text-electric" />
+            <span className="leading-relaxed">
+              {t.projectDetails.bomTable.maskedHint}
+            </span>
+          </div>
+        )}
         <div className="overflow-x-auto">
           <table className="min-w-full text-start text-sm">
             <thead className="border-b border-border bg-surface text-xs uppercase tracking-wide text-muted-foreground">

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { Boxes, ChevronRight, Loader2 } from "lucide-react";
+import { Boxes, ChevronRight, Loader2, Wallet } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -31,16 +31,24 @@ const badgeVariant: Record<string, "default" | "secondary" | "outline" | "destru
 
 const depositBadgeClass: Record<string, string> = {
   PENDING: "bg-amber-100 text-amber-800 border-amber-300",
+  RECEIPT_SUBMITTED: "bg-blue-100 text-blue-800 border-blue-300",
   CONFIRMED: "bg-green-100 text-green-800 border-green-300",
+  SETTLED: "bg-emerald-100 text-emerald-800 border-emerald-300",
+  REFUNDED: "bg-sky-100 text-sky-800 border-sky-300",
+  FORFEITED: "bg-rose-100 text-rose-800 border-rose-300",
   WAIVED: "bg-gray-100 text-gray-600 border-gray-300",
   NOT_REQUIRED: "text-muted-foreground",
 };
 
 const depositLabel: Record<string, string> = {
-  PENDING: "Deposit pending",
-  CONFIRMED: "Deposit confirmed",
-  WAIVED: "Deposit waived",
-  NOT_REQUIRED: "No deposit",
+  PENDING: "بانتظار التحويل",
+  RECEIPT_SUBMITTED: "إيصال بانتظار المراجعة",
+  CONFIRMED: "محفوظ (Escrow)",
+  SETTLED: "تمت التسوية",
+  REFUNDED: "تم الرد",
+  FORFEITED: "تحويل للمصنع",
+  WAIVED: "معفى",
+  NOT_REQUIRED: "لا يوجد عربون",
 };
 
 export default function AdminCabinOrdersPage() {
@@ -95,9 +103,17 @@ export default function AdminCabinOrdersPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center gap-2">
-        <Boxes className="h-6 w-6 text-primary" />
-        <h1 className="text-2xl font-bold">Cabin Orders</h1>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <Boxes className="h-6 w-6 text-primary" />
+          <h1 className="text-2xl font-bold">Cabin Orders</h1>
+        </div>
+        <Link
+          href="/dashboard/cabin-orders/deposits"
+          className="inline-flex items-center gap-2 rounded-md border px-3 py-1.5 text-sm font-medium hover:bg-muted"
+        >
+          <Wallet className="h-4 w-4" /> طابور العرابين (Deposits)
+        </Link>
       </div>
 
       <div className="flex flex-wrap gap-2">
@@ -147,7 +163,8 @@ export default function AdminCabinOrdersPage() {
                     </Badge>
                   </div>
                 )}
-                {o.depositStatus === "PENDING" && (
+                {(o.depositStatus === "PENDING" ||
+                  o.depositStatus === "RECEIPT_SUBMITTED") && (
                   <div className="flex items-center gap-2">
                     <Button
                       size="sm"

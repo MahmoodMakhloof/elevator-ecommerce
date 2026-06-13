@@ -12,6 +12,7 @@ import { useI18n } from "@/lib/i18n";
 import { useRequireAuth } from "@/hooks/use-require-auth";
 import { apiClient } from "@/lib/api/client";
 import { CabinDesignSummary, type CabinSummaryData } from "@/components/cabin/CabinDesignSummary";
+import { CabinDepositCard } from "@/components/cabin/CabinDepositCard";
 import { cabinStatusLabel, cabinStatusVariant } from "@/lib/cabin/status";
 import type { CabinOrder } from "@/lib/cabin/types";
 import type { DoorPlacement } from "@/lib/cabin/geometry";
@@ -100,6 +101,8 @@ export default function CabinOrderPage() {
               {st && <Badge variant={st.variant}>{st.label}</Badge>}
             </CardContent>
           </Card>
+
+          <CabinDepositCard order={order} onUpdated={setOrder} />
 
           <Card>
             <CardContent className="p-5">

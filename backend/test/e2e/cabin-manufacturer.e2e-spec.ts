@@ -21,9 +21,11 @@ const NIL = '00000000-0000-0000-0000-000000000000';
  * DELIVERED (terminal); any non-terminal -> CANCELLED. DELIVERED settles a
  * COD order (paymentStatus PENDING -> PAID) and accrues commission.
  *
- * NOTE: schema has NO CabinOrder deposit fields / DepositStatus enum, so there
- * is no deposit lifecycle to assert here — the payment lifecycle is the COD
- * PENDING->PAID-on-delivery flow, covered below.
+ * NOTE: cabin orders carry a mandatory deposit (default 40%) held in escrow by
+ * the platform; manufacturing (PENDING -> CONFIRMED) is gated on the deposit
+ * being CONFIRMED by an admin. The deposit escrow lifecycle itself is covered in
+ * deposit-escrow.e2e-spec.ts — here makeOrderFor just confirms the deposit so the
+ * status-machine assertions can proceed.
  */
 describe('Cabin manufacturer (e2e)', () => {
   let app: INestApplication;
@@ -60,6 +62,13 @@ describe('Cabin manufacturer (e2e)', () => {
       .set(auth(actor))
       .send({})
       .expect(201);
+    // Cabin orders require a deposit (default 40%) confirmed by an admin before
+    // manufacturing can start. Confirm it here so status-machine tests can proceed;
+    // order status stays PENDING (only depositStatus moves to CONFIRMED).
+    await request(app.getHttpServer())
+      .patch(`${P}/admin/cabin/orders/${res.body.id}/confirm-deposit`)
+      .set(auth(admin))
+      .expect(200);
     return res.body;
   };
 
@@ -252,14 +261,14 @@ describe('Cabin manufacturer (e2e)', () => {
         .expect(200);
 
       // Re-price as the public client: manufacturerPrice = 21350 + 5000 = 26350,
-      // markup = round2(26350 * 0.025) = 658.75, total = 27008.75.
+      // markup = round2(26350 * 0.04) = 1054, total = 27404.
       const after = await http()
         .post(`${P}/cabin/manufacturers/${pm.manufacturerId}/quote`)
         .send(quoteBodyFor(pm))
         .expect(201);
       expect(after.body.manufacturerPrice).toBe(26350);
-      expect(after.body.platformMarkup).toBe(658.75);
-      expect(after.body.total).toBe(27008.75);
+      expect(after.body.platformMarkup).toBe(1054);
+      expect(after.body.total).toBe(27404);
       expect(after.body.total).toBeGreaterThan(before.body.total);
     });
   });
@@ -345,25 +354,29 @@ describe('Cabin manufacturer (e2e)', () => {
       // COD settled on delivery
       expect(delivered.paymentStatus).toBe('PAID');
 
-      // Commission accrued: margin = total - manufacturerPrice = platformMarkup.
+      // Dual revenue: dues = platformMarkup (price spread) + banded supplier
+      // commission on manufacturerPrice (5% first band — pinned price < 25k).
+      const expectedDues = PINNED.platformMarkup + PINNED.manufacturerPrice * 0.05;
       const dbOrder = await prisma.cabinOrder.findUnique({ where: { id: order.id } });
       expect(dbOrder!.commissionAccrued).toBe(true);
-      expect(dbOrder!.commissionAmount).toBe(PINNED.platformMarkup);
+      expect(dbOrder!.commissionAmount).toBeCloseTo(expectedDues, 6);
 
       const record = await prisma.commissionRecord.findFirst({
         where: { cabinOrderId: order.id },
       });
       expect(record).toBeTruthy();
-      expect(record!.margin).toBe(PINNED.platformMarkup);
+      expect(record!.priceMargin).toBeCloseTo(PINNED.platformMarkup, 6);
+      expect(record!.supplierCommission).toBeCloseTo(PINNED.manufacturerPrice * 0.05, 6);
+      expect(record!.margin).toBeCloseTo(expectedDues, 6);
       expect(record!.supplierPrice).toBe(PINNED.manufacturerPrice);
       expect(record!.sellingPrice).toBe(PINNED.total);
 
-      // Trader (manufacturer) commission balance moved by the margin.
+      // Trader (manufacturer) commission balance moved by the total dues.
       const ledger = await prisma.commissionLedgerEntry.findFirst({
         where: { traderId: mfgA.manufacturerId, commissionRecordId: record!.id },
       });
       expect(ledger).toBeTruthy();
-      expect(ledger!.amount).toBe(PINNED.platformMarkup);
+      expect(ledger!.amount).toBeCloseTo(expectedDues, 6);
     });
 
     it('DELIVERED is terminal — no further transition', async () => {

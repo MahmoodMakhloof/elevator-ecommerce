@@ -195,10 +195,16 @@ describe('OffersService - Commission Markup', () => {
       // Execute
       const result = await service.generateOffers(projectId, 'installer-1');
 
-      // Verify commission was applied
+      // Verify commission was applied to the offer total. The customer
+      // response is anonymized pre-award: no supplier identity, no per-line
+      // prices (those are asserted on the DB writes below).
       expect(result.offers).toHaveLength(1);
       expect(result.offers[0].totalPrice).toBe(expectedMarkedUpPrice * quantity); // 20,500 EGP
-      expect(result.offers[0].items[0].unitPrice).toBe(expectedMarkedUpPrice); // 10,250 EGP
+      expect(result.offers[0].supplier).toBeNull();
+      expect(result.offers[0].supplierId).toBeNull();
+      expect(result.offers[0].supplierAlias).toBe('A');
+      expect(result.offers[0].items[0].unitPrice).toBeUndefined();
+      expect(result.offers[0].items[0].totalPrice).toBeUndefined();
 
       // Verify offer was created with marked-up price
       expect(mockPrismaService.supplierOffer.create).toHaveBeenCalledWith(

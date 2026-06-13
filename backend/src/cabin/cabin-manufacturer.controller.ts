@@ -175,10 +175,4 @@ export class CabinManufacturerController {
       dto.cancellationReason,
     );
   }
-
-  @Patch('orders/:id/confirm-deposit')
-  @ApiOperation({ summary: 'Confirm cabin order deposit received' })
-  async confirmDeposit(@CurrentUser() user: any, @Param('id', ParseUUIDPipe) id: string) {
-    return this.ordersService.confirmDeposit(id, user.id, await this.manufacturerId(user));
-  }
 }

@@ -17,9 +17,11 @@ import {
   SelectItem,
 } from "@/components/ui/select";
 import { ItemPicker } from "@/components/ui/item-picker";
+import { CommissionQuote } from "@/components/commission-quote";
 import { ArrowLeft, Loader2 } from "lucide-react";
 import { toast } from "react-hot-toast";
 import { useI18n } from "@/lib/i18n";
+import { notifyPriceGuard } from "@/lib/price-guard";
 
 export default function NewListingPage() {
   const router = useRouter();
@@ -65,7 +67,7 @@ export default function NewListingPage() {
 
     setLoading(true);
     try {
-      await apiClient.createListing({
+      const created = await apiClient.createListing({
         itemId: formData.itemId,
         supplierPrice: parseFloat(formData.supplierPrice),
         stock: parseInt(formData.stock, 10),
@@ -73,7 +75,7 @@ export default function NewListingPage() {
         status: formData.status,
       });
 
-      toast.success(t.listings.listingCreated);
+      notifyPriceGuard(created?.priceGuard, t, t.listings.listingCreated);
       router.push("/dashboard/listings");
     } catch (error: any) {
       console.error("Error creating listing:", error);
@@ -142,6 +144,7 @@ export default function NewListingPage() {
               <p className="text-xs text-muted-foreground">
                 {t.listings.supplierPriceDescription}
               </p>
+              <CommissionQuote price={formData.supplierPrice} />
             </div>
 
             <div className="grid gap-4 md:grid-cols-2">

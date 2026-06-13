@@ -25,6 +25,15 @@ import { CalculateShippingCostDto } from "../shipping/dto/calculate-shipping-cos
 export class OrdersController {
   constructor(private readonly ordersService: OrdersService) {}
 
+  // Stricter than the global limit: order creation is the fake-order attack
+  // surface, so cap bursts per client (overrides the app-wide limit). Tunable
+  // via env (ORDER_CREATE_RATE_LIMIT) so ops can adjust and tests can disable.
+  @Throttle({
+    default: {
+      limit: Number(process.env.ORDER_CREATE_RATE_LIMIT) || 5,
+      ttl: Number(process.env.ORDER_CREATE_RATE_TTL_MS) || 60000,
+    },
+  })
   @Post()
   // Fake-order protection: much tighter than the global limit — nobody
   // legitimately places more than a few orders per minute. Env-overridable
@@ -46,6 +55,31 @@ export class OrdersController {
     return this.ordersService.findAll(user.id, user.role);
   }
 
+  @Get("pending-deposit")
+  @ApiOperation({ summary: "Orders held awaiting a large-order deposit (admin only)" })
+  async findPendingDeposit(@CurrentUser() user: any) {
+    if (user.role !== "ADMIN") {
+      throw new ForbiddenException("Only admins can view pending-deposit orders");
+    }
+    return this.ordersService.findPendingDeposit();
+  }
+
+  @Patch(":id/deposit")
+  @ApiOperation({ summary: "Confirm or waive a held large-order deposit (admin only)" })
+  async settleDeposit(
+    @Param("id") id: string,
+    @Body() body: { action: "CONFIRM" | "WAIVE" },
+    @CurrentUser() user: any
+  ) {
+    if (user.role !== "ADMIN") {
+      throw new ForbiddenException("Only admins can settle order deposits");
+    }
+    return this.ordersService.settleDeposit(
+      id,
+      user.id,
+      body?.action === "WAIVE" ? "WAIVE" : "CONFIRM"
+    );
+  }
 
   @Get(":id")
   @ApiOperation({ summary: "Get order by ID" })
@@ -68,25 +102,6 @@ export class OrdersController {
     );
   }
 
-  @Patch(":id/confirm-deposit")
-  @ApiOperation({
-    summary: "Confirm deposit received for an over-cap order (admin only)",
-  })
-  confirmDeposit(@Param("id") id: string, @CurrentUser() user: any) {
-    if (user.role !== "ADMIN") {
-      throw new ForbiddenException("Only admins can confirm deposits");
-    }
-    return this.ordersService.confirmDeposit(id, user.id);
-  }
-
-  @Patch(":id/waive-deposit")
-  @ApiOperation({ summary: "Waive deposit for an over-cap order (admin only)" })
-  waiveDeposit(@Param("id") id: string, @CurrentUser() user: any) {
-    if (user.role !== "ADMIN") {
-      throw new ForbiddenException("Only admins can waive deposits");
-    }
-    return this.ordersService.waiveDeposit(id, user.id);
-  }
 
   @Get(":id/assignments")
   @ApiOperation({ summary: "Get order assignments (admin only)" })
