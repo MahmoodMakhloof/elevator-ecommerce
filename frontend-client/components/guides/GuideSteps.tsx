@@ -10,7 +10,7 @@ export function GuideSteps({ steps }: { steps: GuideStep[] }) {
             <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary/10 text-sm font-bold text-primary">
               {i + 1}
             </span>
-            {STEP_TITLES_AR[step.key]}
+            {step.titleAr ?? STEP_TITLES_AR[step.key]}
           </h3>
           {step.body?.map((p, j) => (
             <p key={j} className="mb-2 leading-8 text-muted-foreground">{p}</p>

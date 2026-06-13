@@ -25,7 +25,7 @@ export function GuideJsonLd({ guide }: { guide: MaintenanceGuide }) {
       step: guide.steps.map((s, i) => ({
         '@type': 'HowToStep',
         position: i + 1,
-        name: STEP_TITLES_AR[s.key],
+        name: s.titleAr ?? STEP_TITLES_AR[s.key],
         text: [...(s.body ?? []), ...(s.list?.items ?? [])].join(' '),
       })),
     },

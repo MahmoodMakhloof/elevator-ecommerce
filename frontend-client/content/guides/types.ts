@@ -23,6 +23,7 @@ export type GuideList = { intro?: string; ordered?: boolean; items: string[] }
 
 export type GuideStep = {
   key: StepKey
+  titleAr?: string          // overrides the default STEP_TITLES_AR heading (for foundational/reference content)
   body?: string[]           // paragraphs (optional when the step is list-only)
   list?: GuideList          // optional labeled/ordered list (أ/ب/ج)
 }
