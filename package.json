@@ -1,4 +1,7 @@
 {
+  "scripts": {
+    "gen:chatbot-kb": "npx tsx scripts/generate-chatbot-kb.ts"
+  },
   "dependencies": {
     "recharts": "^3.7.0"
   }
