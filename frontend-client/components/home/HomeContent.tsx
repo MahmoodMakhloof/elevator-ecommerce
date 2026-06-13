@@ -21,12 +21,10 @@ import { localizeCity, localizeAttributeValue } from "@/lib/i18n/labels";
 import {
   ArrowRight,
   Star,
-  TrendingUp,
   Users,
   Package,
   FileText,
   Zap,
-  Shield,
   Clock,
   CheckCircle2,
   ChevronRight,
@@ -36,6 +34,9 @@ import {
   Layers,
   BadgeCheck,
   Boxes,
+  Tag,
+  ShieldCheck,
+  RotateCcw,
 } from "lucide-react";
 import type { Item, TraderProfile, Category } from "@/lib/types";
 
@@ -120,26 +121,42 @@ export function HomeContent({
     },
   ];
 
+  // B2B value pillars — written for installation & maintenance companies.
+  // Source of truth: docs/MARKETING_PILLARS.md (instant pricing → one-stop →
+  // authenticity → guarantee). Inline ar/en copy per design contract (no
+  // edits to the shared translations.ts).
   const benefits = [
     {
-      icon: Zap,
-      title: t.home.benefits.saveTime.title,
-      description: t.home.benefits.saveTime.description,
+      icon: Tag,
+      title: locale === "ar" ? "اعرف السعر فورًا" : "Instant, fair pricing",
+      description:
+        locale === "ar"
+          ? "سعر كل قطعة قدّامك على طول — سعر واحد عادل للجميع. تسعّر لعميلك في ثواني وتقفل الصفقة قبل ما يطير."
+          : "Every part's price is right there — one fair price for everyone. Quote your client in seconds and close the deal before they walk.",
     },
     {
-      icon: Shield,
-      title: t.home.benefits.verified.title,
-      description: t.home.benefits.verified.description,
+      icon: Layers,
+      title: locale === "ar" ? "كل حاجة في مكان واحد" : "Everything in one place",
+      description:
+        locale === "ar"
+          ? "من القطعة الواحدة لحد المصعد الكامل. مش لاقي القطعة عند مورد؟ مونترا بتجمّعها لك من أكتر من مورد في عرض واحد."
+          : "From a single part to a whole elevator. Can't find it at one supplier? Montra combines it across suppliers into one offer.",
     },
     {
-      icon: TrendingUp,
-      title: t.home.benefits.bestPrices.title,
-      description: t.home.benefits.bestPrices.description,
+      icon: ShieldCheck,
+      title: locale === "ar" ? "قطع أصلية… سمعتك في أمان" : "Genuine parts, safe reputation",
+      description:
+        locale === "ar"
+          ? "موردون متحقَّق منهم، وقطع الأمان الحساسة بإثبات مصدر. اللي بتركّبه بيحمي عميلك — وبيحمي اسمك."
+          : "Verified suppliers, with proof-of-source on safety-critical parts. What you install protects your client — and your name.",
     },
     {
-      icon: FileText,
-      title: t.home.benefits.documentation.title,
-      description: t.home.benefits.documentation.description,
+      icon: RotateCcw,
+      title: locale === "ar" ? "اطلب وانت مطمّن" : "Order with confidence",
+      description:
+        locale === "ar"
+          ? "ضمان استبدال واسترجاع، دفع عند الاستلام، وفلوس الطلبات الكبيرة محفوظة لحد ما توصلك."
+          : "Replace-and-return guarantee, cash on delivery, and your money on large orders held safe until it arrives.",
     },
   ];
 
@@ -770,9 +787,17 @@ export function HomeContent({
         <div className="container mx-auto px-4 sm:px-6 lg:px-8">
           <SectionHeader
             align="center"
-            eyebrow={t.home.benefits.badge}
-            title={t.home.benefits.title}
-            description={t.home.benefits.description}
+            eyebrow={locale === "ar" ? "مصمّمة لمحترفي المصاعد" : "Built for elevator pros"}
+            title={
+              locale === "ar"
+                ? "ليه شركات التركيب والصيانة بتختار مونترا؟"
+                : "Why installation & maintenance companies choose Montra"
+            }
+            description={
+              locale === "ar"
+                ? "إحنا فاهمين شغلك: عميل بيستعجل، أسعار بتتغيّر كل يوم، وسمعتك على المحك. مونترا بتديك السعر فورًا، كل حاجة في مكان واحد، وضمان من الطلب للتسليم."
+                : "We understand your day: a client in a hurry, prices that shift daily, and your reputation on the line. Montra gives you instant pricing, everything in one place, and a guarantee from order to delivery."
+            }
             className="mx-auto mb-10 max-w-2xl"
           />
 
@@ -801,6 +826,134 @@ export function HomeContent({
                 </motion.div>
               );
             })}
+          </div>
+        </div>
+      </section>
+
+      {/* ============================ PRICE A WHOLE ELEVATOR (BOM) ============================ */}
+      {/* B2B star block — the founder's core wedge: an installation company can
+          spec a whole elevator and get a ready, fair quote in minutes instead of
+          chasing suppliers. Mirrors the cabin-teaser two-column pattern. */}
+      <section className="py-16 md:py-20">
+        <div className="container mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="grid items-center gap-10 lg:grid-cols-2">
+            {/* Copy column */}
+            <motion.div {...fadeUp} className="space-y-6">
+              <SectionHeader
+                align="start"
+                eyebrow={locale === "ar" ? "المشاريع و الـ BOM" : "Projects & BOM"}
+                eyebrowVariant="electric"
+                title={
+                  locale === "ar"
+                    ? "سعّر مصعد كامل في دقايق"
+                    : "Price a whole elevator in minutes"
+                }
+                description={
+                  locale === "ar"
+                    ? "ادخّل مواصفات المصعد، وخُد قائمة المكوّنات كاملة بأسعار جاهزة — وحتى لو القطع من أكتر من مورد، بتتجمّع لك في عرض واحد. تطلّع لعميلك عرض احترافي ومصداقي بثقة."
+                    : "Enter the elevator's specs and get a complete bill of materials with ready prices — even when parts span several suppliers, combined into one offer. Hand your client a professional, credible quote with confidence."
+                }
+              />
+
+              <div className="grid gap-2.5 sm:grid-cols-2">
+                {[
+                  locale === "ar" ? "ادخل المواصفات: الحمولة، السرعة، الأدوار" : "Enter load, speed, floors",
+                  locale === "ar" ? "قائمة مكوّنات (BOM) كاملة تلقائيًا" : "A full bill of materials, automatically",
+                  locale === "ar" ? "أسعار جاهزة — حتى من أكثر من مورد" : "Ready prices — even across suppliers",
+                  locale === "ar" ? "عرض احترافي لعميلك في دقائق" : "A pro quote for your client in minutes",
+                ].map((text, i) => (
+                  <div
+                    key={i}
+                    className="flex items-center gap-2.5 rounded-lg border border-border bg-card px-3.5 py-3"
+                  >
+                    <CheckCircle2 className="h-4 w-4 shrink-0 text-primary" />
+                    <span className="text-sm font-medium text-foreground">{text}</span>
+                  </div>
+                ))}
+              </div>
+
+              <Button size="lg" asChild>
+                <Link href="/projects/new">
+                  {locale === "ar" ? "ابدأ مشروع" : "Start a project"}
+                  <ArrowRight className="h-4 w-4 rtl:rotate-180" />
+                </Link>
+              </Button>
+            </motion.div>
+
+            {/* BOM preview mock — single accent, specs masked pre-order */}
+            <motion.div
+              {...fadeUp}
+              transition={{ ...fadeUp.transition, delay: 0.1 }}
+              className="w-full"
+            >
+              <div className="mx-auto w-full max-w-lg overflow-hidden rounded-xl border border-border bg-card shadow-md lg:ms-auto lg:me-0">
+                <div className="flex items-center justify-between border-b border-border bg-primary px-5 py-3">
+                  <div className="flex items-center gap-3">
+                    <span className="grid h-9 w-9 place-items-center rounded-lg bg-primary-foreground/15">
+                      <FileText className="h-5 w-5 text-primary-foreground" />
+                    </span>
+                    <span className="text-sm font-semibold text-primary-foreground">
+                      {locale === "ar" ? "قائمة مكوّنات المشروع" : "Project BOM"}
+                    </span>
+                  </div>
+                  <Badge variant="outline" className="border-primary-foreground/30 text-primary-foreground">
+                    {locale === "ar" ? "عرض جاهز" : "Quote ready"}
+                  </Badge>
+                </div>
+
+                <div className="space-y-2 p-5">
+                  {[
+                    {
+                      name: locale === "ar" ? "ماكينة جر" : "Traction machine",
+                      spec: "6.3 kW",
+                      qty: "×1",
+                    },
+                    {
+                      name: locale === "ar" ? "لوحة تحكم" : "Control panel",
+                      spec: "VVVF",
+                      qty: "×1",
+                    },
+                    {
+                      name: locale === "ar" ? "باب أوتوماتيك" : "Automatic door",
+                      spec: locale === "ar" ? "مركز الفتح" : "Center-open",
+                      qty: "×6",
+                    },
+                    {
+                      name: locale === "ar" ? "حبال جر" : "Hoist ropes",
+                      spec: "Ø8 mm",
+                      qty: "×5",
+                    },
+                  ].map((row, idx) => (
+                    <div
+                      key={idx}
+                      className="flex items-center justify-between gap-3 rounded-lg border border-border bg-surface px-3.5 py-2.5"
+                    >
+                      <div className="flex min-w-0 items-center gap-2.5">
+                        <span className="h-3 w-1 shrink-0 rounded-full bg-primary" />
+                        <span className="truncate text-sm font-medium text-foreground">{row.name}</span>
+                        <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground">
+                          {row.spec}
+                        </span>
+                      </div>
+                      <span className="shrink-0 text-xs font-semibold text-muted-foreground">{row.qty}</span>
+                    </div>
+                  ))}
+
+                  {/* instant total — electric reserved for price */}
+                  <div className="mt-1 flex items-center justify-between gap-3 rounded-lg border border-electric/30 bg-electric/5 px-3.5 py-3">
+                    <span className="text-sm font-semibold text-foreground">
+                      {locale === "ar" ? "الإجمالي الفوري" : "Instant total"}
+                    </span>
+                    <span className="text-base font-bold text-electric">
+                      {locale === "ar" ? "٤٨٬٧٥٠ ج.م" : "EGP 48,750"}
+                    </span>
+                  </div>
+                  <p className="pt-1 text-center text-[11px] text-muted-foreground">
+                    {locale === "ar" ? "مثال توضيحي" : "Illustrative example"}
+                  </p>
+                </div>
+              </div>
+            </motion.div>
           </div>
         </div>
       </section>
