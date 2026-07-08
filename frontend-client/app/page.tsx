@@ -12,12 +12,29 @@ interface BannerData {
   link?: string;
 }
 
+/**
+ * Fetch a homepage section, degrading to a fallback if the API fails.
+ * The homepage is composed of independent widgets — one failing endpoint
+ * (e.g. a 500 from /traders) must never blank the whole page.
+ */
+async function safeFetch<T>(path: string, fallback: T): Promise<T> {
+  try {
+    return await fetchFromApi<T>(path);
+  } catch (error) {
+    console.error(`[home] failed to load ${path}:`, error);
+    return fallback;
+  }
+}
+
 async function getData() {
   const [bannersResponse, featuredItemsResponse, tradersResponse] =
     await Promise.all([
-      fetchFromApi<{ data?: BannerData[] } | BannerData[]>("/banners"),
-      fetchFromApi<{ items: Item[]; total: number; page: number; limit: number }>("/client/items?limit=8&featured=true"),
-      fetchFromApi<TraderProfile[]>("/traders?sortBy=rating&limit=6"),
+      safeFetch<{ data?: BannerData[] } | BannerData[]>("/banners", []),
+      safeFetch<{ items: Item[]; total: number; page: number; limit: number }>(
+        "/client/items?limit=8&featured=true",
+        { items: [], total: 0, page: 1, limit: 8 },
+      ),
+      safeFetch<TraderProfile[]>("/traders?sortBy=rating&limit=6", []),
     ]);
 
   return {
