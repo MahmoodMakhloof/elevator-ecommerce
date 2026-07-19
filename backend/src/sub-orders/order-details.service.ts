@@ -7,6 +7,7 @@ import {
   formatEGP,
   formatInvoiceDate,
 } from "../common/invoice-template";
+import { toDecimal } from "../common/money.util";
 
 @Injectable()
 export class OrderDetailsService {
@@ -201,7 +202,7 @@ export class OrderDetailsService {
       <div class="totals">
         <div class="box">
           <div class="grand"><span>المبلغ الإجمالي</span><span class="v">${formatEGP(
-            subOrder.total
+            toDecimal(subOrder.total).toNumber()
           )}</span></div>
         </div>
       </div>

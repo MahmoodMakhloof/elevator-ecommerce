@@ -1,5 +1,6 @@
 import { Injectable, Logger } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
+import { Decimal, DecimalLike, max, min, round2, toDecimal } from "../common/money.util";
 
 /**
  * Customer loyalty program — "buy more, save more".
@@ -110,7 +111,7 @@ export class LoyaltyService {
       where: { userId, status: "DELIVERED", createdAt: { gte: since } },
       _sum: { total: true },
     });
-    return agg._sum.total || 0;
+    return toDecimal(agg._sum.total ?? 0).toNumber();
   }
 
   /** Loyalty discount already granted this calendar month (cancelled orders don't count). */
@@ -126,7 +127,7 @@ export class LoyaltyService {
       },
       _sum: { loyaltyDiscount: true },
     });
-    return agg._sum.loyaltyDiscount || 0;
+    return toDecimal(agg._sum.loyaltyDiscount ?? 0).toNumber();
   }
 
   private tierFor(deliveredValue: number, config: LoyaltyConfig): LoyaltyTier {
@@ -198,11 +199,13 @@ export class LoyaltyService {
    */
   async computeOrderDiscount(
     userId: string,
-    itemsTotal: number,
-    orderMargin: number
+    itemsTotal: DecimalLike,
+    orderMargin: DecimalLike
   ): Promise<{ tier: LoyaltyTier; discount: number }> {
+    const total = toDecimal(itemsTotal);
+    const margin = toDecimal(orderMargin);
     const config = await this.getConfig();
-    if (!config.enabled || itemsTotal <= 0 || orderMargin <= 0) {
+    if (!config.enabled || total.lte(0) || margin.lte(0)) {
       return { tier: "BRONZE", discount: 0 };
     }
 
@@ -211,21 +214,21 @@ export class LoyaltyService {
     const fraction = this.discountFractionFor(tier, config);
     if (fraction <= 0) return { tier, discount: 0 };
 
-    const byTier = itemsTotal * fraction;
-    const byMarginGuard = orderMargin * config.marginGuard;
-    let discount = Math.min(byTier, byMarginGuard);
+    const byTier = total.times(fraction);
+    const byMarginGuard = margin.times(config.marginGuard);
+    let discount = min(byTier, byMarginGuard);
 
     if (config.monthlyCap > 0) {
       const used = await this.monthlyDiscountUsed(userId);
-      discount = Math.min(discount, Math.max(0, config.monthlyCap - used));
+      discount = min(discount, max(0, config.monthlyCap - used));
     }
 
-    discount = Math.max(0, Math.floor(discount)); // whole EGP, round down in platform's favor
-    if (discount > 0) {
+    discount = max(0, discount.floor()); // whole EGP, round down in platform's favor
+    if (discount.gt(0)) {
       this.logger.log(
-        `Loyalty discount for user ${userId}: tier=${tier}, items=${itemsTotal}, margin=${orderMargin}, discount=${discount}`
+        `Loyalty discount for user ${userId}: tier=${tier}, items=${total}, margin=${margin}, discount=${discount}`
       );
     }
-    return { tier, discount };
+    return { tier, discount: round2(discount).toNumber() };
   }
 }

@@ -1,5 +1,6 @@
 import { DeliveryNotesService } from './delivery-notes.service';
 import { createMockPrisma } from '../../test/helpers/prisma.mock';
+import { ForbiddenException, BadRequestException } from '@nestjs/common';
 
 /**
  * Unit coverage for DeliveryNotesService — the parts with real logic that the
@@ -15,6 +16,7 @@ describe('DeliveryNotesService', () => {
     prisma = createMockPrisma([
       'deliveryNote',
       'subOrder',
+      'projectOrder',
       'commissionRecord',
       'commissionLedgerEntry',
       'traderProfile',
@@ -206,7 +208,7 @@ describe('DeliveryNotesService', () => {
       });
 
       await expect(
-        service.confirmDelivery('dn-1', 'VENDOR_CLICK' as any, 'user-1'),
+        service.confirmDelivery('dn-1', 'VENDOR_CLICK' as any, { id: 'user-1', role: 'ADMIN' }),
       ).rejects.toThrow(/already confirmed/i);
       expect(prisma.$transaction).not.toHaveBeenCalled();
     });
@@ -220,8 +222,86 @@ describe('DeliveryNotesService', () => {
       });
 
       await expect(
-        service.confirmDelivery('dn-1', 'VENDOR_CLICK' as any, 'user-1'),
+        service.confirmDelivery('dn-1', 'VENDOR_CLICK' as any, { id: 'user-1', role: 'ADMIN' }),
       ).rejects.toThrow(/rejected/i);
+      expect(prisma.$transaction).not.toHaveBeenCalled();
+    });
+
+    it('rejects a TRADER who did not deliver and is not assigned to the SubOrder', async () => {
+      prisma.deliveryNote.findUnique.mockResolvedValue({
+        id: 'dn-1',
+        status: 'PENDING',
+        subOrderId: 'so-1',
+        deliveredBy: 'trader-1',
+        subOrder: { trader: { id: 'trader-1' }, order: { userId: 'customer-1' } },
+      });
+      prisma.traderProfile.findUnique.mockResolvedValue({ id: 'trader-2' });
+
+      await expect(
+        service.confirmDelivery('dn-1', 'VENDOR_CLICK' as any, { id: 'user-trader-2', role: 'TRADER' }),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+      expect(prisma.$transaction).not.toHaveBeenCalled();
+    });
+
+    it('rejects a CUSTOMER who does not own the underlying order', async () => {
+      prisma.deliveryNote.findUnique.mockResolvedValue({
+        id: 'dn-1',
+        status: 'PENDING',
+        subOrderId: 'so-1',
+        deliveredBy: 'trader-1',
+        subOrder: { trader: { id: 'trader-1' }, order: { userId: 'customer-1' } },
+      });
+
+      await expect(
+        service.confirmDelivery('dn-1', 'CLIENT_ACK' as any, { id: 'customer-2', role: 'CUSTOMER' }),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+      expect(prisma.$transaction).not.toHaveBeenCalled();
+    });
+
+    it('throws when the SubOrder is CANCELLED inside the transaction', async () => {
+      prisma.deliveryNote.findUnique.mockResolvedValue({
+        id: 'dn-1',
+        status: 'PENDING',
+        subOrderId: 'so-1',
+        deliveredBy: 'trader-1',
+        subOrder: { id: 'so-1', trader: { id: 'trader-1' }, order: { userId: 'customer-1' } },
+      });
+      prisma.traderProfile.findUnique.mockResolvedValue({ id: 'trader-1' });
+      prisma.subOrder.findUnique.mockResolvedValueOnce({ status: 'CANCELLED' });
+
+      await expect(
+        service.confirmDelivery('dn-1', 'VENDOR_CLICK' as any, { id: 'user-trader-1', role: 'TRADER' }),
+      ).rejects.toThrow(/Cannot confirm delivery.*CANCELLED/i);
+    });
+
+    it('throws when the ProjectOrder is CANCELLED inside the transaction', async () => {
+      prisma.deliveryNote.findUnique.mockResolvedValue({
+        id: 'dn-1',
+        status: 'PENDING',
+        projectOrderId: 'po-1',
+        deliveredBy: 'trader-1',
+        projectOrder: { userId: 'customer-1', status: 'PENDING', traderId: 'trader-1' },
+      });
+      prisma.traderProfile.findUnique.mockResolvedValue({ id: 'trader-1' });
+      prisma.projectOrder.findUnique.mockResolvedValueOnce({ status: 'CANCELLED' });
+
+      await expect(
+        service.confirmDelivery('dn-1', 'VENDOR_CLICK' as any, { id: 'user-trader-1', role: 'TRADER' }),
+      ).rejects.toThrow(/Cannot confirm delivery.*CANCELLED/i);
+    });
+
+    it('remains idempotent for an authorized customer on an already CONFIRMED note', async () => {
+      prisma.deliveryNote.findUnique.mockResolvedValue({
+        id: 'dn-1',
+        status: 'CONFIRMED',
+        subOrderId: 'so-1',
+        deliveredBy: 'trader-1',
+        subOrder: { trader: { id: 'trader-1' }, order: { userId: 'customer-1' } },
+      });
+
+      await expect(
+        service.confirmDelivery('dn-1', 'CLIENT_ACK' as any, { id: 'customer-1', role: 'CUSTOMER' }),
+      ).rejects.toThrow(/already confirmed/i);
       expect(prisma.$transaction).not.toHaveBeenCalled();
     });
 
@@ -246,7 +326,7 @@ describe('DeliveryNotesService', () => {
       // ACCRUED ledger entry already present -> no backfill write.
       prisma.commissionLedgerEntry.findFirst.mockResolvedValue({ id: 'le-1' });
 
-      const result = await service.confirmDelivery('dn-1', 'VENDOR_CLICK' as any, 'user-1');
+      const result = await service.confirmDelivery('dn-1', 'VENDOR_CLICK' as any, { id: 'user-1', role: 'ADMIN' });
 
       expect(prisma.$transaction).toHaveBeenCalledTimes(1);
       expect(prisma.commissionRecord.create).not.toHaveBeenCalled();

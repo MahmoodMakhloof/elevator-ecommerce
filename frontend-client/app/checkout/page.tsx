@@ -37,19 +37,21 @@ import {
   Info,
   Loader2,
   Check,
+  CreditCard,
 } from "lucide-react";
 import { MontraGuarantee } from "@/components/shared/MontraGuarantee";
 
-type PaymentMethod = "CASH_ON_DELIVERY";
+type PaymentMethod = "CASH_ON_DELIVERY" | "CARD";
 
 export default function CheckoutPage() {
   const router = useRouter();
   const { t, locale } = useI18n();
   const { items, getTotal, clearCart } = useCartStore();
-  const { user, token, fetchUser } = useAuthStore();
+  const { user, fetchUser } = useAuthStore();
   const [mounted, setMounted] = useState(false);
   const [loading, setLoading] = useState(false);
   const [orderSubmitted, setOrderSubmitted] = useState(false); // Track if order was just submitted
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("CASH_ON_DELIVERY");
   const [formData, setFormData] = useState({
     fullName: "",
     phone: "",
@@ -63,6 +65,10 @@ export default function CheckoutPage() {
   const [sections, setSections] = useState<
     Array<{ id: string; name: string; nameAr?: string }>
   >([]);
+  const [shippingEstimate, setShippingEstimate] = useState<{
+    cost: number;
+    breakdown?: any;
+  } | null>(null);
   // Loyalty profile (fetched once; null for guests / disabled program)
   const { profile: loyalty } = useLoyalty();
   const tierName = useLoyaltyTierName();
@@ -118,18 +124,47 @@ export default function CheckoutPage() {
     loadSections();
   }, []);
 
+  // Estimate real shipping cost once the destination is known.
+  useEffect(() => {
+    if (!formData.destinationSectionId || items.length === 0) {
+      setShippingEstimate(null);
+      return;
+    }
+
+    let cancelled = false;
+    const estimate = async () => {
+      try {
+        const result = await apiClient.estimateOrderShippingCost({
+          items: items.map((ci) => ({
+            itemId: ci.item.id,
+            quantity: ci.quantity,
+          })),
+          destinationSectionId: formData.destinationSectionId,
+        });
+        if (!cancelled) {
+          setShippingEstimate({ cost: result.cost || 0, breakdown: result.breakdown });
+        }
+      } catch (error) {
+        console.error("Failed to estimate shipping:", error);
+        if (!cancelled) {
+          setShippingEstimate(null);
+        }
+      }
+    };
+
+    estimate();
+    return () => {
+      cancelled = true;
+    };
+  }, [formData.destinationSectionId, items]);
+
   // Wait for hydration before checking auth/items
   useEffect(() => {
     if (!mounted) return;
 
-    // Check if user is logged in (check token first)
-    if (!token) {
-      router.push("/login?redirect=/checkout");
-      return;
-    }
-
-    // If token exists but no user, try to fetch user
-    if (token && !user) {
+    // Check if user is logged in. The access token lives in an httpOnly cookie
+    // and cannot be read by the client; we use the loaded user as the auth signal.
+    if (!user) {
       fetchUser().catch(() => {
         router.push("/login?redirect=/checkout");
       });
@@ -142,7 +177,7 @@ export default function CheckoutPage() {
       router.replace("/cart");
       return;
     }
-  }, [mounted, items.length, user, token, router, fetchUser, orderSubmitted]);
+  }, [mounted, items.length, user, router, fetchUser, orderSubmitted]);
 
   const subtotal = getTotal();
 
@@ -160,7 +195,7 @@ export default function CheckoutPage() {
       : 0;
 
   // Loading skeleton while hydrating / checking auth / empty cart
-  if (!mounted || !token || (token && !user) || items.length === 0) {
+  if (!mounted || !user || items.length === 0) {
     return (
       <div className="container px-4 py-8 sm:px-6 lg:px-8 lg:py-10">
         <div className="space-y-2 border-b border-border pb-6">
@@ -198,17 +233,25 @@ export default function CheckoutPage() {
           itemId: ci.item.id,
           quantity: ci.quantity,
         })),
-        paymentMethod: "CASH_ON_DELIVERY",
+        paymentMethod,
         shippingAddress: formData,
         billingAddress: formData,
-        shippingCost: 0,
+        shippingCost: shippingEstimate?.cost || 0,
         destinationSectionId: formData.destinationSectionId || undefined,
       });
+
+      const order = response.order || response;
 
       toast.success(
         locale === "ar" ? "تم إنشاء الطلب بنجاح" : "Order created successfully",
         { id: toastId }
       );
+
+      if (paymentMethod === "CARD") {
+        router.push(`/payment?orderId=${order.id}`);
+        return;
+      }
+
       clearCart(); // Clear cart after successful order creation
       router.push("/orders");
     } catch (error: any) {
@@ -492,26 +535,61 @@ export default function CheckoutPage() {
                     ? "اختر كيف تفضّل الدفع."
                     : "Choose how you'd like to pay."
                 )}
-                {/* Single available method, styled like a selected radio option */}
-                <div className="flex items-start gap-3 rounded-xl border-2 border-primary bg-accent/40 p-4 shadow-xs">
-                  <div className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 border-primary">
-                    <span className="h-2.5 w-2.5 rounded-full bg-primary" />
-                  </div>
-                  <div className="flex-1">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-semibold">
-                        {locale === "ar"
-                          ? "الدفع عند الاستلام"
-                          : "Cash on delivery"}
-                      </span>
-                      <CheckCircle2 className="h-5 w-5 text-primary" />
-                    </div>
-                    <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
-                      {locale === "ar"
-                        ? "يتم تحصيل المبلغ نقدًا عند وصول طلبك إلى موقعك."
-                        : "Payment is collected in cash when your order arrives at your site."}
-                    </p>
-                  </div>
+                <div className="space-y-3">
+                  {[
+                    {
+                      key: "CASH_ON_DELIVERY" as PaymentMethod,
+                      icon: Wallet,
+                      label: locale === "ar" ? "الدفع عند الاستلام" : "Cash on delivery",
+                      description:
+                        locale === "ar"
+                          ? "يتم تحصيل المبلغ نقدًا عند وصول طلبك إلى موقعك."
+                          : "Payment is collected in cash when your order arrives at your site.",
+                    },
+                    {
+                      key: "CARD" as PaymentMethod,
+                      icon: CreditCard,
+                      label: locale === "ar" ? "بطاقة ائتمان / خصم" : "Credit / debit card",
+                      description:
+                        locale === "ar"
+                          ? "ادفع الآن بأمان عبر Paymob (Visa / Mastercard / Meeza)."
+                          : "Pay now securely via Paymob (Visa / Mastercard / Meeza).",
+                    },
+                  ].map((method) => {
+                    const Icon = method.icon;
+                    const selected = paymentMethod === method.key;
+                    return (
+                      <button
+                        key={method.key}
+                        type="button"
+                        onClick={() => setPaymentMethod(method.key)}
+                        className={`flex w-full items-start gap-3 rounded-xl border-2 p-4 text-start shadow-xs transition-colors ${
+                          selected
+                            ? "border-primary bg-accent/40"
+                            : "border-border bg-card hover:border-primary/50"
+                        }`}
+                      >
+                        <div
+                          className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 ${
+                            selected ? "border-primary" : "border-muted-foreground/40"
+                          }`}
+                        >
+                          {selected && (
+                            <span className="h-2.5 w-2.5 rounded-full bg-primary" />
+                          )}
+                        </div>
+                        <div className="flex-1">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-semibold">{method.label}</span>
+                            <Icon className={`h-5 w-5 ${selected ? "text-primary" : "text-muted-foreground"}`} />
+                          </div>
+                          <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
+                            {method.description}
+                          </p>
+                        </div>
+                      </button>
+                    );
+                  })}
                 </div>
               </CardContent>
             </Card>
@@ -601,8 +679,12 @@ export default function CheckoutPage() {
                   )}
                   <div className="flex items-center justify-between">
                     <dt className="text-muted-foreground">{t.cart.shipping}</dt>
-                    <dd className="text-muted-foreground">
-                      {locale === "ar" ? "يُحدّد لاحقًا" : "Set later"}
+                    <dd className="font-semibold tabular-nums">
+                      {shippingEstimate
+                        ? formatCurrency(shippingEstimate.cost)
+                        : locale === "ar"
+                        ? "يُحدّد لاحقًا"
+                        : "Set later"}
                     </dd>
                   </div>
                   <div className="flex items-center justify-between">
@@ -617,7 +699,12 @@ export default function CheckoutPage() {
                   <span className="text-sm font-semibold">{t.cart.total}</span>
                   <span className="text-2xl font-bold tabular-nums text-foreground">
                     {formatCurrency(
-                      Math.max(0, subtotal - estimatedLoyaltyDiscount)
+                      Math.max(
+                        0,
+                        subtotal -
+                          estimatedLoyaltyDiscount +
+                          (shippingEstimate?.cost || 0)
+                      )
                     )}
                   </span>
                 </div>
@@ -635,8 +722,8 @@ export default function CheckoutPage() {
                   <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                   <span className="leading-relaxed">
                     {locale === "ar"
-                      ? "السعر غير شامل مصاريف الشحن (تُحدّد لاحقًا) ولا الضريبة."
-                      : "Price excludes shipping (set later) and tax."}
+                      ? "السعر غير شامل الضريبة. الشحن تقديري ويُحسب نهائيًا بعد تخصيص المورد."
+                      : "Price excludes tax. Shipping is an estimate and is finalized after supplier assignment."}
                   </span>
                 </div>
 

@@ -19,6 +19,7 @@ import { UpdateBlogCategoryDto } from './dto/update-blog-category.dto';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../common/guards/roles.guard';
 import { Roles } from '../common/decorators/roles.decorator';
+import { Public } from '../common/decorators/public.decorator';
 
 @ApiTags('blog')
 @Controller()
@@ -26,6 +27,7 @@ export class BlogsController {
   constructor(private readonly blogs: BlogsService) {}
 
   // ----------------------------------------------------------- public
+  @Public()
   @Get('blog-posts')
   @ApiOperation({ summary: 'List published blog posts (public)' })
   @ApiQuery({ name: 'categorySlug', required: false })
@@ -46,12 +48,14 @@ export class BlogsController {
     });
   }
 
+  @Public()
   @Get('blog-posts/slug/:slug')
   @ApiOperation({ summary: 'Get a published post by slug (public)' })
   bySlug(@Param('slug') slug: string) {
     return this.blogs.findBySlugPublic(slug);
   }
 
+  @Public()
   @Get('blog-categories')
   @ApiOperation({ summary: 'List active blog categories (public)' })
   publicCategories() {

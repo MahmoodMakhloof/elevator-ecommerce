@@ -33,6 +33,14 @@ export class ChatController {
   @UseInterceptors(
     FileInterceptor('image', {
       limits: { fileSize: 6 * 1024 * 1024 }, // 6MB cap
+      fileFilter: (_req, file, cb) => {
+        const allowed = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
+        if (allowed.includes(file.mimetype)) {
+          cb(null, true);
+        } else {
+          cb(new BadRequestException(`Only ${allowed.join(', ')} images are allowed`), false);
+        }
+      },
     }),
   )
   @ApiConsumes('multipart/form-data')
@@ -47,11 +55,8 @@ export class ChatController {
     if (!file) {
       throw new BadRequestException('image file is required');
     }
-    if (!file.mimetype?.startsWith('image/')) {
-      throw new BadRequestException('uploaded file must be an image');
-    }
 
-    let priorTurns: { role: 'user' | 'model'; text: string }[] = [];
+    let priorTurns: { role: 'user'; text: string }[] = [];
     if (history) {
       try {
         const parsed = JSON.parse(history);
@@ -59,6 +64,17 @@ export class ChatController {
       } catch {
         throw new BadRequestException('history must be valid JSON');
       }
+      // Same contract as ChatMessageDto: only user turns with bounded text may
+      // be replayed, so a client cannot inject model-role turns into the prompt.
+      if (priorTurns.length > 50) {
+        throw new BadRequestException('history must contain at most 50 turns');
+      }
+      for (const turn of priorTurns) {
+        if (!turn || turn.role !== 'user' || typeof turn.text !== 'string' || turn.text.length > 2000) {
+          throw new BadRequestException('history turns must be { role: "user", text: string (max 2000 chars) }');
+        }
+      }
+      priorTurns = priorTurns.map((t) => ({ role: 'user', text: t.text }));
     }
 
     const messages = [

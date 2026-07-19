@@ -26,35 +26,46 @@ describe('FinancialService', () => {
   });
 
   describe('getTraderBalance', () => {
-    it('receivable = sum of commission-record dues (margin net of reversals) over DELIVERED COD suborders', async () => {
+    it('receivable = commission-record dues (margin net of reversals), falling back to adminMargin for un-accrued suborders', async () => {
       // Dual revenue: margin already includes priceMargin + supplierCommission.
-      prisma.commissionRecord.aggregate.mockResolvedValue({
-        _sum: { margin: 800, reversedAmount: 50 },
-      });
+      // so-1 has an accrued record (800 - 50); so-2 has none yet, so its
+      // SubOrder.adminMargin (200) is used instead.
+      prisma.subOrder.findMany.mockResolvedValue([
+        { id: 'so-1', adminMargin: 100 },
+        { id: 'so-2', adminMargin: 200 },
+      ]);
+      prisma.commissionRecord.findMany.mockResolvedValue([
+        { subOrderId: 'so-1', margin: 800, reversedAmount: 50 },
+      ]);
       const res = await service.getTraderBalance('trader-1');
-      expect(res.receivable).toBe(750);
+      expect(res.receivable).toBe(950);
       expect(res.payable).toBe(0);
-      expect(res.netBalance).toBe(-750);
-      // Must exclude waived/reversed records and filter to DELIVERED + COD suborders.
-      expect(prisma.commissionRecord.aggregate).toHaveBeenCalledWith(
+      expect(res.netBalance).toBe(-950);
+      // Only DELIVERED + COD suborders may contribute to the balance.
+      expect(prisma.subOrder.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            traderId: 'trader-1',
+            status: 'DELIVERED',
+            order: { paymentMethod: 'CASH_ON_DELIVERY' },
+          }),
+        }),
+      );
+      // Must exclude waived/reversed records and scope to the found suborders.
+      expect(prisma.commissionRecord.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
           where: expect.objectContaining({
             traderId: 'trader-1',
             status: { notIn: ['WAIVED', 'REVERSED'] },
-            subOrder: expect.objectContaining({
-              status: 'DELIVERED',
-              order: { paymentMethod: 'CASH_ON_DELIVERY' },
-            }),
+            subOrderId: { in: ['so-1', 'so-2'] },
           }),
-          _sum: { margin: true, reversedAmount: true },
         }),
       );
     });
 
-    it('treats a null aggregate (no delivered suborders) as 0', async () => {
-      prisma.commissionRecord.aggregate.mockResolvedValue({
-        _sum: { margin: null, reversedAmount: null },
-      });
+    it('treats no delivered suborders as a 0 balance', async () => {
+      prisma.subOrder.findMany.mockResolvedValue([]);
+      prisma.commissionRecord.findMany.mockResolvedValue([]);
       const res = await service.getTraderBalance('trader-2');
       expect(res.receivable).toBe(0);
       expect(res.netBalance).toBe(0);

@@ -98,7 +98,7 @@ export class DeliveryNotesController {
     return this.deliveryNotesService.confirmDelivery(
       id,
       confirmationType,
-      user.id,
+      { id: user.id, role: user.role },
       body.notes
     );
   }
@@ -131,7 +131,7 @@ export class DeliveryNotesController {
     return this.deliveryNotesService.rejectDelivery(
       id,
       body.reason,
-      user.id
+      { id: user.id, role: user.role }
     );
   }
 
@@ -232,7 +232,7 @@ export class DeliveryNotesController {
     return this.deliveryNotesService.confirmDelivery(
       id,
       DeliveryConfirmationType.CLIENT_ACK,
-      user.id,
+      { id: user.id, role: user.role },
       body?.feedback
     );
   }
@@ -280,11 +280,11 @@ export class DeliveryNotesController {
       return this.deliveryNotesService.confirmDelivery(
         id,
         body.confirmationType || DeliveryConfirmationType.ADMIN_OVERRIDE,
-        user.id,
+        { id: user.id, role: user.role },
         `Admin override: ${body.reason}`
       );
     } else if (body.status === DeliveryNoteStatus.REJECTED) {
-      return this.deliveryNotesService.rejectDelivery(id, body.reason, user.id);
+      return this.deliveryNotesService.rejectDelivery(id, body.reason, { id: user.id, role: user.role });
     } else {
       throw new BadRequestException("Invalid status for override");
     }

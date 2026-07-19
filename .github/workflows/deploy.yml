@@ -9,11 +9,16 @@ on:
 env:
   REGISTRY: ghcr.io
   IMAGE_PREFIX: mahmoodmakhloof/elevator
-  VPS_DIR: /var/www/elevator-ecommerce
+  VPS_DIR_PROD: /var/www/elevator-ecommerce-prod
+  VPS_DIR_TEST: /var/www/elevator-ecommerce-test
 
 jobs:
   build-and-deploy:
     runs-on: ubuntu-latest
+    # GitHub Environment per branch: lets prod use environment-scoped secrets
+    # and (optionally) required reviewers. Configure both environments in
+    # Settings → Environments (see USER_ACTIONS.md).
+    environment: ${{ github.ref == 'refs/heads/master' && 'production' || 'test' }}
     permissions:
       contents: read
       packages: write
@@ -63,14 +68,17 @@ jobs:
           if [[ "${{ github.ref }}" == "refs/heads/master" ]]; then
             echo "ENV=prod" >> $GITHUB_OUTPUT
             echo "TAG=prod" >> $GITHUB_OUTPUT
+            echo "VPS_DIR=${{ env.VPS_DIR_PROD }}" >> $GITHUB_OUTPUT
             echo "API_URL=https://api.montralift.com/api/v1" >> $GITHUB_OUTPUT
           else
             echo "ENV=test" >> $GITHUB_OUTPUT
             echo "TAG=test" >> $GITHUB_OUTPUT
+            echo "VPS_DIR=${{ env.VPS_DIR_TEST }}" >> $GITHUB_OUTPUT
             echo "API_URL=https://test-api.montralift.com/api/v1" >> $GITHUB_OUTPUT
           fi
 
           echo "SHORT_SHA=$(echo ${{ github.sha }} | cut -c1-7)" >> $GITHUB_OUTPUT
+          echo "BRANCH=${GITHUB_REF##*/}" >> $GITHUB_OUTPUT
 
       # -------------------------
       # Login Registry
@@ -96,6 +104,7 @@ jobs:
           push: true
           tags: |
             ghcr.io/mahmoodmakhloof/elevator-backend:${{ steps.vars.outputs.TAG }}
+            ghcr.io/mahmoodmakhloof/elevator-backend:${{ steps.vars.outputs.SHORT_SHA }}
 
       # -------------------------
       # Build Client
@@ -110,6 +119,7 @@ jobs:
             NEXT_PUBLIC_API_URL=${{ steps.vars.outputs.API_URL }}
           tags: |
             ghcr.io/mahmoodmakhloof/elevator-client:${{ steps.vars.outputs.TAG }}
+            ghcr.io/mahmoodmakhloof/elevator-client:${{ steps.vars.outputs.SHORT_SHA }}
 
       # -------------------------
       # Build Trader
@@ -124,6 +134,7 @@ jobs:
             NEXT_PUBLIC_API_URL=${{ steps.vars.outputs.API_URL }}
           tags: |
             ghcr.io/mahmoodmakhloof/elevator-trader:${{ steps.vars.outputs.TAG }}
+            ghcr.io/mahmoodmakhloof/elevator-trader:${{ steps.vars.outputs.SHORT_SHA }}
 
       # -------------------------
       # Build Admin
@@ -138,6 +149,7 @@ jobs:
             NEXT_PUBLIC_API_URL=${{ steps.vars.outputs.API_URL }}
           tags: |
             ghcr.io/mahmoodmakhloof/elevator-admin:${{ steps.vars.outputs.TAG }}
+            ghcr.io/mahmoodmakhloof/elevator-admin:${{ steps.vars.outputs.SHORT_SHA }}
 
       # -------------------------
       # Deploy to VPS
@@ -153,10 +165,10 @@ jobs:
           command_timeout: 40m
           script: |
             set -e
-            cd ${{ env.VPS_DIR }}
+            cd ${{ steps.vars.outputs.VPS_DIR }}
 
             git fetch origin
-            git reset --hard origin/master
+            git reset --hard origin/${{ steps.vars.outputs.BRANCH }}
 
             echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u ${{ github.actor }} --password-stdin
 
@@ -164,6 +176,16 @@ jobs:
             # Pull one image at a time so the thin VPS link isn't split across parallel
             # downloads (which made it stall).
             export COMPOSE_PARALLEL_LIMIT=1
+
+            # Snapshot the currently-running images as rollback-$TAG so
+            # scripts/rollback.sh can restore them locally without touching
+            # the registry.
+            for svc in backend client trader admin; do
+              img="ghcr.io/mahmoodmakhloof/elevator-$svc"
+              if docker image inspect "$img:$TAG" >/dev/null 2>&1; then
+                docker tag "$img:$TAG" "$img:rollback-$TAG"
+              fi
+            done
 
             # The GHCR pull over the VPS link is slow and intermittently stalls or
             # resets. Retry the pull up to 8 times; cap each attempt with `timeout` so a
@@ -188,14 +210,32 @@ jobs:
 
             docker compose up -d
 
-            # Sync the database schema. The migration history diverged from
-            # schema.prisma (changes were made via `db push`), so `migrate deploy`
-            # can fail; fall back to `db push` (additive — refuses destructive
-            # changes without --accept-data-loss) so additive schema changes still land.
-            echo "Syncing database schema..."
-            docker compose exec -T backend sh -c 'npx prisma migrate deploy || npx prisma db push --skip-generate' \
-              || echo "⚠️ Schema sync failed, but continuing..."
+            # Apply migrations. If this fails, the deploy must stop so the app does
+            # not run against an out-of-sync schema.
+            echo "Applying database migrations..."
+            docker compose exec -T backend sh -c 'npx prisma migrate deploy'
 
             docker compose exec -T nginx nginx -s reload
 
             docker compose ps
+
+            # Health gate: the deploy fails loudly when the new backend never
+            # becomes healthy. Rollback is deliberately manual (migrations may
+            # have run) — run scripts/rollback.sh on the VPS to restore the
+            # previous images.
+            echo "Waiting for backend health..."
+            healthy=false
+            for i in $(seq 1 18); do
+              if curl -fsS --max-time 5 http://127.0.0.1:4422/api/v1/health >/dev/null 2>&1; then
+                healthy=true
+                break
+              fi
+              sleep 10
+            done
+            if [ "$healthy" != true ]; then
+              echo "❌ Backend failed its health check after deploy." >&2
+              echo "   To restore the previous version: cd ${{ steps.vars.outputs.VPS_DIR }} && ./scripts/rollback.sh ${{ steps.vars.outputs.TAG }}" >&2
+              docker compose logs --tail 100 backend >&2 || true
+              exit 1
+            fi
+            echo "✅ Backend healthy."

@@ -108,7 +108,7 @@ describe('Cabin client (e2e)', () => {
       expect(design.userId).toBe(customerA.id);
       expect(design.status).toBe('DRAFT');
       // estimate == the authoritative quote total
-      expect(design.estimatedPrice).toBe(PINNED.total);
+      expect(Number(design.estimatedPrice)).toBe(PINNED.total);
 
       const row = await prisma.cabinDesign.findUnique({ where: { id: design.id } });
       expect(row!.userId).toBe(customerA.id);
@@ -214,18 +214,18 @@ describe('Cabin client (e2e)', () => {
       expect(res.body.userId).toBe(customerA.id);
       expect(res.body.manufacturerId).toBe(mfg.manufacturerId);
       expect(res.body.status).toBe('PENDING');
-      expect(res.body.orderNumber).toMatch(/^CAB-\d{4}-\d{6}$/);
+      expect(res.body.orderNumber).toMatch(/^CAB-\d{4}-\d+-[A-Z0-9]{9}$/);
 
       // Authoritative price snapshot — exactly the pinned quote.
-      expect(res.body.manufacturerPrice).toBe(PINNED.manufacturerPrice);
-      expect(res.body.platformMarkup).toBe(PINNED.platformMarkup);
-      expect(res.body.total).toBe(PINNED.total);
-      expect(res.body.commissionRate).toBe(PINNED.commissionRate);
+      expect(Number(res.body.manufacturerPrice)).toBe(PINNED.manufacturerPrice);
+      expect(Number(res.body.platformMarkup)).toBe(PINNED.platformMarkup);
+      expect(Number(res.body.total)).toBe(PINNED.total);
+      expect(Number(res.body.commissionRate)).toBe(PINNED.commissionRate);
 
       // DB-verified order + snapshot + design flipped to SUBMITTED.
       const order = await prisma.cabinOrder.findUnique({ where: { id: res.body.id } });
-      expect(order!.manufacturerPrice).toBe(PINNED.manufacturerPrice);
-      expect(order!.total).toBe(PINNED.total);
+      expect(Number(order!.manufacturerPrice)).toBe(PINNED.manufacturerPrice);
+      expect(Number(order!.total)).toBe(PINNED.total);
       expect((order!.configSnapshot as any).breakdown).toEqual(PINNED.breakdown);
 
       const updatedDesign = await prisma.cabinDesign.findUnique({ where: { id: design.id } });
@@ -298,14 +298,14 @@ describe('Cabin client (e2e)', () => {
       // Mirror of CabinPricingService.quote for the pinned config — the same
       // number the public quote endpoint and the order snapshot use.
       const design = await createDesignA(validDesignBody(mfg));
-      expect(design.estimatedPrice).toBe(PINNED.total);
+      expect(Number(design.estimatedPrice)).toBe(PINNED.total);
 
       // And the public quote endpoint agrees byte-for-byte.
       const quote = await http()
         .post(`${P}/cabin/manufacturers/${mfg.manufacturerId}/quote`)
         .send(validQuoteBody(mfg))
         .expect(201);
-      expect(quote.body.total).toBe(design.estimatedPrice);
+      expect(Number(quote.body.total)).toBe(Number(design.estimatedPrice));
     });
   });
 });

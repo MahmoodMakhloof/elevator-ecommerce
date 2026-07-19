@@ -9,7 +9,7 @@ import {
   forwardRef,
 } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
-import { SubOrderStatus, OrderStatus } from "@prisma/client";
+import { Prisma, SubOrderStatus, OrderStatus } from "@prisma/client";
 import { NotificationsService } from "../notifications/notifications.service";
 import { ActivityLogsService } from "../activity-logs/activity-logs.service";
 import { CommissionService } from "../commissions/commission.service";
@@ -23,6 +23,7 @@ import {
   effectiveCreditLimit,
 } from "../common/platform-settings.util";
 import { WalletService } from "../wallet/wallet.service";
+import { Decimal, DecimalLike, round2, toDecimal } from "../common/money.util";
 
 @Injectable()
 export class SubOrdersService {
@@ -75,8 +76,8 @@ export class SubOrdersService {
       id: item.id,
       itemId: item.itemId,
       quantity: item.quantity,
-      price: item.price,
-      subtotal: item.subtotal,
+      price: item.price as DecimalLike,
+      subtotal: item.subtotal as DecimalLike,
     }));
 
     if (allItems.length === 0) {
@@ -99,17 +100,17 @@ export class SubOrdersService {
     const createdSubOrders = [];
     for (const grouping of groupings) {
       // Calculate totals for this suborder
-      let total = 0;
-      let internalPrice = 0;
-      let adminMargin = 0;
+      let total = toDecimal(0);
+      let internalPrice = toDecimal(0);
+      let adminMargin = toDecimal(0);
 
-      const itemTraderMap = new Map<string, { internalPrice: number }>();
+      const itemTraderMap = new Map<string, { internalPrice: Decimal }>();
 
       for (const orderItem of order.orderItems) {
         if (!grouping.orderItemIds.includes(orderItem.id)) continue;
         if (!orderItem.itemId) continue;
 
-        total += orderItem.subtotal;
+        total = total.plus(toDecimal(orderItem.subtotal));
 
         // Get internal price from listing
         if (!itemTraderMap.has(orderItem.itemId)) {
@@ -123,15 +124,15 @@ export class SubOrdersService {
 
           if (listing) {
             itemTraderMap.set(orderItem.itemId, {
-              internalPrice: listing.supplierPrice,
+              internalPrice: toDecimal(listing.supplierPrice),
             });
           }
         }
 
         const traderInfo = itemTraderMap.get(orderItem.itemId);
         if (traderInfo) {
-          internalPrice += traderInfo.internalPrice * orderItem.quantity;
-          adminMargin += (orderItem.price - traderInfo.internalPrice) * orderItem.quantity;
+          internalPrice = internalPrice.plus(traderInfo.internalPrice.times(orderItem.quantity));
+          adminMargin = adminMargin.plus(toDecimal(orderItem.price).minus(traderInfo.internalPrice).times(orderItem.quantity));
         }
       }
 
@@ -140,9 +141,9 @@ export class SubOrdersService {
         orderId,
         traderId: null, // Will be assigned immediately
         status: initialStatus,
-        total: Math.round(total),
-        internalPrice: Math.round(internalPrice),
-        adminMargin: Math.round(adminMargin),
+        total: round2(total).toNumber(),
+        internalPrice: round2(internalPrice).toNumber(),
+        adminMargin: round2(adminMargin).toNumber(),
         subOrderItems: {
           create: grouping.orderItemIds.map((orderItemId) => ({
             orderItemId,
@@ -157,7 +158,7 @@ export class SubOrdersService {
       createdSubOrders.push({ subOrder, traderId: grouping.traderId });
 
       this.logger.log(
-        `Created SubOrder ${subOrder.id} for order ${orderId} | Items: ${grouping.itemCount} | Total: ${Math.round(total)} EGP | Trader: ${grouping.traderId}`
+        `Created SubOrder ${subOrder.id} for order ${orderId} | Items: ${grouping.itemCount} | Total: ${round2(total).toNumber()} EGP | Trader: ${grouping.traderId}`
       );
     }
 
@@ -194,8 +195,8 @@ export class SubOrdersService {
       id: item.id,
       itemId: item.itemId,
       quantity: item.quantity,
-      price: item.price,
-      subtotal: item.subtotal,
+      price: item.price as DecimalLike,
+      subtotal: item.subtotal as DecimalLike,
     }));
 
     if (allItems.length === 0) {
@@ -213,17 +214,17 @@ export class SubOrdersService {
     }
 
     // Calculate totals for the first SubOrder
-    let total = 0;
-    let internalPrice = 0;
-    let adminMargin = 0;
+    let total = toDecimal(0);
+    let internalPrice = toDecimal(0);
+    let adminMargin = toDecimal(0);
 
-    const itemTraderMap = new Map<string, { internalPrice: number }>();
+    const itemTraderMap = new Map<string, { internalPrice: Decimal }>();
 
     for (const orderItem of order.orderItems) {
       if (!bestTrader.orderItemIds.includes(orderItem.id)) continue;
       if (!orderItem.itemId) continue;
 
-      total += orderItem.subtotal;
+      total = total.plus(toDecimal(orderItem.subtotal));
 
       // Get internal price from listing
       if (!itemTraderMap.has(orderItem.itemId)) {
@@ -237,15 +238,15 @@ export class SubOrdersService {
 
         if (listing) {
           itemTraderMap.set(orderItem.itemId, {
-            internalPrice: listing.supplierPrice,
+            internalPrice: toDecimal(listing.supplierPrice),
           });
         }
       }
 
       const traderInfo = itemTraderMap.get(orderItem.itemId);
       if (traderInfo) {
-        internalPrice += traderInfo.internalPrice * orderItem.quantity;
-        adminMargin += (orderItem.price - traderInfo.internalPrice) * orderItem.quantity;
+        internalPrice = internalPrice.plus(traderInfo.internalPrice.times(orderItem.quantity));
+        adminMargin = adminMargin.plus(toDecimal(orderItem.price).minus(traderInfo.internalPrice).times(orderItem.quantity));
       }
     }
 
@@ -254,9 +255,9 @@ export class SubOrdersService {
       orderId,
       traderId: null, // Will be assigned immediately
       status: initialStatus,
-      total: Math.round(total),
-      internalPrice: Math.round(internalPrice),
-      adminMargin: Math.round(adminMargin),
+      total: round2(total).toNumber(),
+      internalPrice: round2(internalPrice).toNumber(),
+      adminMargin: round2(adminMargin).toNumber(),
       subOrderItems: {
         create: bestTrader.orderItemIds.map((orderItemId) => ({
           orderItemId,
@@ -269,7 +270,7 @@ export class SubOrdersService {
     });
 
     this.logger.log(
-      `[WORKFLOW] Created first SubOrder ${subOrder.id} for order ${orderId} | Status: ${initialStatus} | Items: ${bestTrader.orderItemIds.length} | Total: ${Math.round(total)} EGP | Internal Price: ${Math.round(internalPrice)} EGP | Admin Margin (Commission): ${Math.round(adminMargin)} EGP | Trader: ${bestTrader.traderId} | Score: ${bestTrader.combinedScore.toFixed(2)}`
+      `[WORKFLOW] Created first SubOrder ${subOrder.id} for order ${orderId} | Status: ${initialStatus} | Items: ${bestTrader.orderItemIds.length} | Total: ${round2(total).toNumber()} EGP | Internal Price: ${round2(internalPrice).toNumber()} EGP | Admin Margin (Commission): ${round2(adminMargin).toNumber()} EGP | Trader: ${bestTrader.traderId} | Score: ${bestTrader.combinedScore.toFixed(2)}`
     );
 
     // Assign immediately
@@ -312,7 +313,7 @@ export class SubOrdersService {
       {
         traderId: string;
         listingId: string;
-        internalPrice: number;
+        internalPrice: Decimal;
         supplierScore: number;
       }
     >();
@@ -385,7 +386,7 @@ export class SubOrdersService {
       itemTraderMap.set(orderItem.id, {
         traderId: bestListing.supplierId,
         listingId: bestListing.id,
-        internalPrice: bestListing.supplierPrice,
+        internalPrice: toDecimal(bestListing.supplierPrice),
         supplierScore: bestListing.supplierScore || 0,
       });
     }
@@ -395,9 +396,9 @@ export class SubOrdersService {
       string,
       {
         orderItemIds: string[];
-        total: number;
-        internalPrice: number;
-        adminMargin: number;
+        total: Decimal;
+        internalPrice: Decimal;
+        adminMargin: Decimal;
       }
     >();
 
@@ -408,17 +409,17 @@ export class SubOrdersService {
       if (!traderItemsMap.has(traderInfo.traderId)) {
         traderItemsMap.set(traderInfo.traderId, {
           orderItemIds: [],
-          total: 0,
-          internalPrice: 0,
-          adminMargin: 0,
+          total: toDecimal(0),
+          internalPrice: toDecimal(0),
+          adminMargin: toDecimal(0),
         });
       }
 
       const group = traderItemsMap.get(traderInfo.traderId)!;
       group.orderItemIds.push(orderItem.id);
-      group.total += orderItem.subtotal;
-      group.internalPrice += traderInfo.internalPrice * orderItem.quantity;
-      group.adminMargin += (orderItem.price - traderInfo.internalPrice) * orderItem.quantity;
+      group.total = group.total.plus(toDecimal(orderItem.subtotal));
+      group.internalPrice = group.internalPrice.plus(traderInfo.internalPrice.times(orderItem.quantity));
+      group.adminMargin = group.adminMargin.plus(toDecimal(orderItem.price).minus(traderInfo.internalPrice).times(orderItem.quantity));
     }
 
     // Validate that we have at least one trader group
@@ -460,7 +461,7 @@ export class SubOrdersService {
     }
 
     // Calculate shipping cost for this suborder
-    let shippingCost = 0;
+    let shippingCost = toDecimal(0);
     if (destinationSectionId && sourceSectionId) {
       try {
         const subOrderItems = order.orderItems.filter((item: any) =>
@@ -480,7 +481,7 @@ export class SubOrdersService {
             destinationSectionId,
             sourceSectionId,
           });
-          shippingCost = shippingResult.cost;
+          shippingCost = toDecimal(shippingResult.cost);
         }
       } catch (error) {
         this.logger.warn(`Could not calculate shipping cost for suborder: ${error.message}`);
@@ -491,10 +492,10 @@ export class SubOrdersService {
       orderId,
       traderId: null, // Will be assigned later (no assignment at creation)
       status: initialStatus,
-      total: Math.round(firstGroup.total),
-      internalPrice: Math.round(firstGroup.internalPrice),
-      adminMargin: Math.round(firstGroup.adminMargin),
-      shippingCost: Math.round(shippingCost * 100) / 100,
+      total: round2(firstGroup.total).toNumber(),
+      internalPrice: round2(firstGroup.internalPrice).toNumber(),
+      adminMargin: round2(firstGroup.adminMargin).toNumber(),
+      shippingCost: round2(shippingCost).toNumber(),
       sourceSectionId,
       destinationSectionId,
       subOrderItems: {
@@ -509,7 +510,7 @@ export class SubOrdersService {
     });
 
     this.logger.log(
-      `[WORKFLOW] Created FIRST SubOrder ${firstSubOrder.id} for order ${orderId} | Status: ${initialStatus} | Items: ${firstGroup.orderItemIds.length} | Total: ${Math.round(firstGroup.total)} EGP | Internal Price: ${Math.round(firstGroup.internalPrice)} EGP | Admin Margin (Commission): ${Math.round(firstGroup.adminMargin)} EGP | Target Trader Group: ${firstTraderId}`
+      `[WORKFLOW] Created FIRST SubOrder ${firstSubOrder.id} for order ${orderId} | Status: ${initialStatus} | Items: ${firstGroup.orderItemIds.length} | Total: ${round2(firstGroup.total).toNumber()} EGP | Internal Price: ${round2(firstGroup.internalPrice).toNumber()} EGP | Admin Margin (Commission): ${round2(firstGroup.adminMargin).toNumber()} EGP | Target Trader Group: ${firstTraderId}`
     );
 
     // Log remaining items for future SubOrders
@@ -673,17 +674,17 @@ export class SubOrdersService {
     );
 
     // Calculate totals for this SubOrder
-    let total = 0;
-    let internalPrice = 0;
-    let adminMargin = 0;
+    let total = toDecimal(0);
+    let internalPrice = toDecimal(0);
+    let adminMargin = toDecimal(0);
 
-    const itemTraderMap = new Map<string, { internalPrice: number }>();
+    const itemTraderMap = new Map<string, { internalPrice: Decimal }>();
 
     for (const orderItem of unassignedOrderItems) {
       if (!bestTrader.orderItemIds.includes(orderItem.id)) continue;
       if (!orderItem.itemId) continue;
 
-      total += orderItem.subtotal;
+      total = total.plus(toDecimal(orderItem.subtotal));
 
       // Get internal price from listing
       if (!itemTraderMap.has(orderItem.itemId)) {
@@ -697,15 +698,15 @@ export class SubOrdersService {
 
         if (listing) {
           itemTraderMap.set(orderItem.itemId, {
-            internalPrice: listing.supplierPrice,
+            internalPrice: toDecimal(listing.supplierPrice),
           });
         }
       }
 
       const traderInfo = itemTraderMap.get(orderItem.itemId);
       if (traderInfo) {
-        internalPrice += traderInfo.internalPrice * orderItem.quantity;
-        adminMargin += (orderItem.price - traderInfo.internalPrice) * orderItem.quantity;
+        internalPrice = internalPrice.plus(traderInfo.internalPrice.times(orderItem.quantity));
+        adminMargin = adminMargin.plus(toDecimal(orderItem.price).minus(traderInfo.internalPrice).times(orderItem.quantity));
       }
     }
 
@@ -730,7 +731,7 @@ export class SubOrdersService {
     }
 
     // Calculate shipping cost for this suborder
-    let shippingCost = 0;
+    let shippingCost = toDecimal(0);
     if (destinationSectionId && sourceSectionId) {
       try {
         const subOrderItems = unassignedOrderItems.filter((item: any) =>
@@ -750,7 +751,7 @@ export class SubOrdersService {
             destinationSectionId,
             sourceSectionId,
           });
-          shippingCost = shippingResult.cost;
+          shippingCost = toDecimal(shippingResult.cost);
         }
       } catch (error) {
         this.logger.warn(`Could not calculate shipping cost for suborder: ${error.message}`);
@@ -762,10 +763,10 @@ export class SubOrdersService {
       orderId,
       traderId: null, // Will be assigned
       status: SubOrderStatus.CONFIRMED,
-      total: Math.round(total),
-      internalPrice: Math.round(internalPrice),
-      adminMargin: Math.round(adminMargin),
-      shippingCost: Math.round(shippingCost * 100) / 100,
+      total: round2(total).toNumber(),
+      internalPrice: round2(internalPrice).toNumber(),
+      adminMargin: round2(adminMargin).toNumber(),
+      shippingCost: round2(shippingCost).toNumber(),
       sourceSectionId,
       destinationSectionId,
       subOrderItems: {
@@ -780,7 +781,7 @@ export class SubOrdersService {
     });
 
     this.logger.log(
-      `[WORKFLOW] ✅ Created NEXT SubOrder ${subOrder.id} for order ${orderId} | Status: CONFIRMED | Items: ${bestTrader.itemCount} | Total: ${Math.round(total)} EGP | Trader: ${bestTrader.traderId}`
+      `[WORKFLOW] ✅ Created NEXT SubOrder ${subOrder.id} for order ${orderId} | Status: CONFIRMED | Items: ${bestTrader.itemCount} | Total: ${round2(total).toNumber()} EGP | Trader: ${bestTrader.traderId}`
     );
 
     // Auto-assign the SubOrder immediately in automatic mode
@@ -846,11 +847,16 @@ export class SubOrdersService {
 
   /**
    * Assign CONFIRMED SubOrders automatically
-   * Public method to allow cron jobs and other services to trigger reassignment
+   * Public method to allow cron jobs and other services to trigger reassignment.
+   * When `tx` is supplied, reads and assignments run on that transaction client.
    */
-  async assignConfirmedSubOrders(orderId: string): Promise<void> {
+  async assignConfirmedSubOrders(
+    orderId: string,
+    tx?: Prisma.TransactionClient
+  ): Promise<void> {
+    const prisma = tx ?? this.prisma;
 
-    const confirmedSubOrders = await this.prisma.subOrder.findMany({
+    const confirmedSubOrders = await prisma.subOrder.findMany({
       where: {
         orderId,
         status: SubOrderStatus.CONFIRMED,
@@ -868,10 +874,10 @@ export class SubOrdersService {
 
     for (const subOrder of confirmedSubOrders) {
       // Find the best trader for this SubOrder's items
-      const bestTrader = await this.findBestTraderForSubOrder(subOrder.id);
+      const bestTrader = await this.findBestTraderForSubOrder(subOrder.id, tx);
 
       if (bestTrader) {
-        await this.assignSubOrderToTrader(subOrder.id, bestTrader.traderId, "automatic");
+        await this.assignSubOrderToTrader(subOrder.id, bestTrader.traderId, "automatic", undefined, tx);
       } else {
         this.logger.warn(
           `No suitable trader found for SubOrder ${subOrder.id}, admin must assign manually`
@@ -1084,27 +1090,27 @@ export class SubOrdersService {
    * Calculate price score for listings (0-100, normalized relative to allPrices)
    * Lower price = higher score
    */
-  private calculatePriceScore(listings: any[], allPrices?: number[]): number {
+  private calculatePriceScore(listings: any[], allPrices?: DecimalLike[]): number {
     if (listings.length === 0) return 0;
 
     // Calculate average price per unit for this trader
-    const totalPrice = listings.reduce((sum, l) => sum + (l.supplierPrice || 0), 0);
-    const avgPrice = totalPrice / listings.length;
+    const totalPrice = listings.reduce((sum, l) => sum.plus(toDecimal(l.supplierPrice || 0)), toDecimal(0));
+    const avgPrice = totalPrice.div(listings.length);
 
     // Normalize relative to all traders' prices if provided
     if (allPrices && allPrices.length > 0) {
-      const minPrice = Math.min(...allPrices);
-      const maxPrice = Math.max(...allPrices);
-      if (maxPrice === minPrice) return 100; // All same price
-      const normalizedScore = ((maxPrice - avgPrice) / (maxPrice - minPrice)) * 100;
-      return Math.round(normalizedScore * 100) / 100;
+      const minPrice = Decimal.min(...allPrices.map((p) => toDecimal(p)));
+      const maxPrice = Decimal.max(...allPrices.map((p) => toDecimal(p)));
+      if (maxPrice.equals(minPrice)) return 100; // All same price
+      const normalizedScore = maxPrice.minus(avgPrice).div(maxPrice.minus(minPrice)).times(100);
+      return round2(normalizedScore).toNumber();
     }
 
     // Fallback: use heuristic (lower is better)
     // Assume max reasonable price of 100000 EGP for normalization
-    const maxPrice = 100000;
-    const normalizedScore = Math.max(0, 100 - (avgPrice / maxPrice) * 100);
-    return Math.round(normalizedScore * 100) / 100;
+    const maxPrice = toDecimal(100000);
+    const normalizedScore = Decimal.max(0, toDecimal(100).minus(avgPrice.div(maxPrice).times(100)));
+    return round2(normalizedScore).toNumber();
   }
 
   /**
@@ -1112,9 +1118,12 @@ export class SubOrdersService {
    * Uses admin-configurable weights for each factor
    */
   private async findBestTraderForSubOrder(
-    subOrderId: string
+    subOrderId: string,
+    tx?: Prisma.TransactionClient
   ): Promise<{ traderId: string; score: number } | null> {
-    const subOrder = await this.prisma.subOrder.findUnique({
+    const prisma = tx ?? this.prisma;
+
+    const subOrder = await prisma.subOrder.findUnique({
       where: { id: subOrderId },
       include: {
         order: {
@@ -1148,7 +1157,7 @@ export class SubOrdersService {
 
     // Find traders who can fulfill ALL items in this SubOrder
     const itemIds = Array.from(itemQuantities.keys());
-    const allListings = await this.prisma.supplierListing.findMany({
+    const allListings = await prisma.supplierListing.findMany({
       where: {
         itemId: { in: itemIds },
         status: "ACTIVE",
@@ -1207,7 +1216,7 @@ export class SubOrdersService {
 
     // Find traders who have ALL required items
     // First pass: collect all traders and their average prices for normalization
-    const eligibleTraderPrices: number[] = [];
+    const eligibleTraderPrices: Decimal[] = [];
 
     for (const [traderId, listings] of traderListingsMap.entries()) {
       const traderItemIds = new Set(listings.map((l) => l.itemId));
@@ -1216,9 +1225,9 @@ export class SubOrdersService {
       if (hasAllItems) {
         // Calculate average price for this trader
         const listingsArray = listings.map((l) => l.listing);
-        const totalPrice = listingsArray.reduce((sum, l) => sum + (l.supplierPrice || 0), 0);
-        const avgPrice = listingsArray.length > 0 ? totalPrice / listingsArray.length : 0;
-        if (avgPrice > 0) {
+        const totalPrice = listingsArray.reduce((sum, l) => sum.plus(toDecimal(l.supplierPrice || 0)), toDecimal(0));
+        const avgPrice = listingsArray.length > 0 ? totalPrice.div(listingsArray.length) : toDecimal(0);
+        if (avgPrice.gt(0)) {
           eligibleTraderPrices.push(avgPrice);
         }
       }
@@ -1285,15 +1294,21 @@ export class SubOrdersService {
   }
 
   /**
-   * Assign a SubOrder to a trader (called by automatic or manual assignment)
+   * Assign a SubOrder to a trader (called by automatic or manual assignment).
+   * When `tx` is supplied, all reads and the state mutation run on that
+   * transaction client so callers (e.g. timeout cron) can serialize the
+   * unreserve/timeout/reassign sequence.
    */
   async assignSubOrderToTrader(
     subOrderId: string,
     traderId: string,
     mode: "automatic" | "manual",
-    adminId?: string
+    adminId?: string,
+    tx?: Prisma.TransactionClient
   ): Promise<void> {
-    const subOrder = await this.prisma.subOrder.findUnique({
+    const prisma = tx ?? this.prisma;
+
+    const subOrder = await prisma.subOrder.findUnique({
       where: { id: subOrderId },
       include: {
         order: true,
@@ -1323,7 +1338,7 @@ export class SubOrdersService {
 
     // Verify trader exists, is active and is verified — a deactivated or
     // unverified trader must never receive an assignment, even manually.
-    const trader = await this.prisma.traderProfile.findUnique({
+    const trader = await prisma.traderProfile.findUnique({
       where: { id: traderId, isActive: true, isVerified: true },
     });
 
@@ -1343,7 +1358,7 @@ export class SubOrdersService {
 
     // Check stock availability for all items
     for (const [itemId, quantity] of itemQuantities.entries()) {
-      const listing = await this.prisma.supplierListing.findFirst({
+      const listing = await prisma.supplierListing.findFirst({
         where: {
           itemId,
           supplierId: traderId,
@@ -1363,7 +1378,7 @@ export class SubOrdersService {
     const attemptOrder = 1;
 
     // Get trader's average score for items in this SubOrder
-    const listings = await this.prisma.supplierListing.findMany({
+    const listings = await prisma.supplierListing.findMany({
       where: {
         itemId: { in: Array.from(itemQuantities.keys()) },
         supplierId: traderId,
@@ -1377,7 +1392,7 @@ export class SubOrdersService {
         : 0;
 
     // Get trader's source section for shipping cost calculation
-    const traderWithSections = await this.prisma.traderProfile.findUnique({
+    const traderWithSections = await prisma.traderProfile.findUnique({
       where: { id: traderId },
       include: {
         sections: {
@@ -1391,28 +1406,28 @@ export class SubOrdersService {
       traderWithSections?.pickupSectionId || traderWithSections?.sections?.[0]?.sectionId || undefined;
 
     // Calculate shipping cost for this suborder
-    let shippingCost = 0;
+    let shippingCost = toDecimal(0);
     if (sourceSectionId && subOrder.order.destinationSectionId) {
       try {
-        shippingCost = await this.shippingCostService.calculateSubOrderShippingCost(
+        shippingCost = toDecimal(await this.shippingCostService.calculateSubOrderShippingCost(
           subOrderId,
           sourceSectionId,
           subOrder.order.destinationSectionId
-        );
+        ));
         this.logger.log(
           `Calculated shipping cost: ${shippingCost} EGP for SubOrder ${subOrderId} (source: ${sourceSectionId}, destination: ${subOrder.order.destinationSectionId})`
         );
       } catch (error) {
         this.logger.warn(`Could not calculate shipping cost for SubOrder ${subOrderId}: ${error.message}`);
-        shippingCost = 0;
+        shippingCost = toDecimal(0);
       }
     }
 
     // FORCED ASSIGNMENT: Since stock is available, automatically accept the suborder
     // Stock was already verified above, so we can safely accept immediately
-    await this.prisma.$transaction(async (tx) => {
+    const commitAssignment = async (client: any) => {
       // Create assignment history record (forced assignment - stock available means auto-acceptance)
-      await tx.subOrderAssignment.create({
+      await client.subOrderAssignment.create({
         data: {
           subOrderId,
           traderId,
@@ -1427,7 +1442,7 @@ export class SubOrdersService {
       // Update SubOrder to ASSIGNED status (forced assignment - stock available means auto-acceptance)
       // Trader can now directly move to SHIPPED without ACCEPTED step
       // Also update shipping cost and source section
-      await tx.subOrder.update({
+      await client.subOrder.update({
         where: { id: subOrderId },
         data: {
           traderId,
@@ -1435,37 +1450,25 @@ export class SubOrdersService {
           assignedAt: new Date(),
           rejectedAt: null,
           rejectionReason: null,
-          shippingCost: Math.round(shippingCost * 100) / 100,
+          shippingCost: round2(shippingCost).toNumber(),
           sourceSectionId: sourceSectionId || null,
+          stockDecremented: true,
         },
       });
 
-      // Decrement stock for all items immediately (forced acceptance).
-      // RACE-SAFETY: guard the decrement with `stock >= quantity` so two
-      // concurrent assignments cannot both pass the earlier availability check
-      // and drive stock negative (oversell). If no row matched, stock changed
-      // underneath us — abort the whole transaction.
-      for (const subOrderItem of subOrder.subOrderItems) {
-        const itemId = subOrderItem.orderItem.itemId;
-        if (itemId) {
-          const result = await tx.supplierListing.updateMany({
-            where: {
-              itemId,
-              supplierId: traderId,
-              stock: { gte: subOrderItem.orderItem.quantity },
-            },
-            data: {
-              stock: { decrement: subOrderItem.orderItem.quantity },
-            },
-          });
-          if (result.count === 0) {
-            throw new BadRequestException(
-              `Insufficient stock for item ${itemId} (concurrent update). Required: ${subOrderItem.orderItem.quantity}.`
-            );
-          }
-        }
-      }
-    });
+      // Decrement stock for all items immediately (forced acceptance) and
+      // convert any checkout reservation on this supplier's listing.
+      // RACE-SAFETY: guarded decrement so concurrent assignments cannot oversell.
+      await this.decrementSubOrderStock(client, subOrder, traderId, {
+        releaseReservation: true,
+      });
+    };
+
+    if (tx) {
+      await commitAssignment(tx);
+    } else {
+      await this.prisma.$transaction(commitAssignment);
+    }
 
     this.logger.log(
       `Assigned SubOrder ${subOrderId} to trader ${traderId} (mode: ${mode}${adminId ? `, admin: ${adminId}` : ""}) | Status: ASSIGNED (forced assignment - stock available) | Stock decremented`
@@ -1527,59 +1530,13 @@ export class SubOrdersService {
       throw new ForbiddenException("This SubOrder is not assigned to you");
     }
 
-    // Check if assignment has expired
-    const latestAssignment = await this.prisma.subOrderAssignment.findFirst({
-      where: {
-        subOrderId,
-        traderId,
-        status: "PENDING",
-      },
-      orderBy: { assignedAt: "desc" },
-    });
+    let expired = false;
 
-    if (!latestAssignment) {
-      throw new BadRequestException(
-        "No pending assignment found for this SubOrder. It may have already been processed or expired."
-      );
-    }
-
-    // Check if assignment has expired
-    if (latestAssignment.timeoutAt && new Date(latestAssignment.timeoutAt) < new Date()) {
-      // Mark assignment as TIMEOUT
-      await this.prisma.subOrderAssignment.update({
-        where: { id: latestAssignment.id },
-        data: {
-          status: "TIMEOUT",
-          respondedAt: new Date(),
-        },
-      });
-
-      // Update SubOrder status to CONFIRMED so it can be reassigned
-      await this.prisma.subOrder.update({
-        where: { id: subOrderId },
-        data: {
-          status: SubOrderStatus.CONFIRMED,
-          traderId: null,
-        },
-      });
-
-      throw new BadRequestException(
-        "This assignment has expired. The SubOrder will be reassigned to another trader."
-      );
-    }
-
-    // Update SubOrder status to ASSIGNED (forced assignment means auto-acceptance)
-    // Keep acceptedAt for backward compatibility
     await this.prisma.$transaction(async (tx) => {
-      await tx.subOrder.update({
-        where: { id: subOrderId },
-        data: {
-          status: SubOrderStatus.ASSIGNED, // Use ASSIGNED instead of ACCEPTED
-          acceptedAt: new Date(), // Keep for backward compatibility
-        },
-      });
+      // Lock the SubOrder row and the pending assignment so concurrent
+      // accept/reject/timeout calls serialize.
+      await tx.$queryRaw`SELECT id FROM sub_orders WHERE id = ${subOrderId} FOR UPDATE`;
 
-      // Update assignment history
       const latestAssignment = await tx.subOrderAssignment.findFirst({
         where: {
           subOrderId,
@@ -1589,40 +1546,97 @@ export class SubOrdersService {
         orderBy: { assignedAt: "desc" },
       });
 
-      if (latestAssignment) {
+      if (!latestAssignment) {
+        // Idempotency: a forced assignment already decremented stock and created
+        // an ACCEPTED assignment. Nothing more to do.
+        const acceptedAssignment = await tx.subOrderAssignment.findFirst({
+          where: {
+            subOrderId,
+            traderId,
+            status: "ACCEPTED",
+          },
+          orderBy: { assignedAt: "desc" },
+        });
+        if (acceptedAssignment && subOrder.stockDecremented) {
+          return;
+        }
+        throw new BadRequestException(
+          "No pending assignment found for this SubOrder. It may have already been processed or expired."
+        );
+      }
+
+      await tx.$queryRaw`SELECT id FROM sub_order_assignments WHERE id = ${latestAssignment.id} FOR UPDATE`;
+
+      // Check if assignment has expired
+      if (latestAssignment.timeoutAt && new Date(latestAssignment.timeoutAt) < new Date()) {
+        // Mark assignment as TIMEOUT and make the SubOrder available for reassignment.
         await tx.subOrderAssignment.update({
           where: { id: latestAssignment.id },
           data: {
-            status: "ACCEPTED",
+            status: "TIMEOUT",
             respondedAt: new Date(),
           },
         });
+
+        await tx.subOrder.update({
+          where: { id: subOrderId },
+          data: {
+            status: SubOrderStatus.CONFIRMED,
+            traderId: null,
+          },
+        });
+
+        if (subOrder.stockDecremented) {
+          await this.restoreSubOrderStock(tx, subOrder, traderId);
+          await tx.subOrder.update({
+            where: { id: subOrderId },
+            data: { stockDecremented: false },
+          });
+        } else {
+          await this.releaseSubOrderReservation(tx, subOrder, traderId);
+        }
+
+        expired = true;
+        return;
       }
 
-      // Decrement stock for all items (only on acceptance).
-      // RACE-SAFETY: guard with `stock >= quantity` so concurrent decrements
-      // cannot drive stock negative; abort the transaction if nothing matched.
-      for (const subOrderItem of subOrder.subOrderItems) {
-        const itemId = subOrderItem.orderItem.itemId;
-        if (itemId) {
-          const result = await tx.supplierListing.updateMany({
-            where: {
-              itemId,
-              supplierId: traderId,
-              stock: { gte: subOrderItem.orderItem.quantity },
-            },
-            data: {
-              stock: { decrement: subOrderItem.orderItem.quantity },
-            },
-          });
-          if (result.count === 0) {
-            throw new BadRequestException(
-              `Insufficient stock for item ${itemId} (concurrent update). Required: ${subOrderItem.orderItem.quantity}.`
-            );
-          }
-        }
+      // Update SubOrder status to ASSIGNED (forced assignment means auto-acceptance)
+      // Keep acceptedAt for backward compatibility
+      await tx.subOrder.update({
+        where: { id: subOrderId },
+        data: {
+          status: SubOrderStatus.ASSIGNED, // Use ASSIGNED instead of ACCEPTED
+          acceptedAt: new Date(), // Keep for backward compatibility
+        },
+      });
+
+      await tx.subOrderAssignment.update({
+        where: { id: latestAssignment.id },
+        data: {
+          status: "ACCEPTED",
+          respondedAt: new Date(),
+        },
+      });
+
+      // Decrement stock for all items (only on acceptance) and convert the
+      // checkout reservation. Skip if stock was already decremented by a forced
+      // assignment to avoid double-decrementing.
+      if (!subOrder.stockDecremented) {
+        await this.decrementSubOrderStock(tx, subOrder, traderId, {
+          releaseReservation: true,
+        });
+        await tx.subOrder.update({
+          where: { id: subOrderId },
+          data: { stockDecremented: true },
+        });
       }
     });
+
+    if (expired) {
+      throw new BadRequestException(
+        "This assignment has expired. The SubOrder will be reassigned to another trader."
+      );
+    }
 
     this.logger.log(
       `[WORKFLOW] Trader ${traderId} ACCEPTED SubOrder ${subOrderId} | Status: ASSIGNED → ACCEPTED | Stock decremented for ${subOrder.subOrderItems.length} item(s)`
@@ -1665,6 +1679,15 @@ export class SubOrdersService {
   async rejectSubOrder(subOrderId: string, traderId: string, reason: string): Promise<void> {
     const subOrder = await this.prisma.subOrder.findUnique({
       where: { id: subOrderId },
+      include: {
+        subOrderItems: {
+          include: {
+            orderItem: {
+              include: { item: true },
+            },
+          },
+        },
+      },
     });
 
     if (!subOrder) {
@@ -1690,49 +1713,64 @@ export class SubOrdersService {
       throw new BadRequestException("Rejection reason is required");
     }
 
-    // Check if assignment has expired
-    const latestAssignment = await this.prisma.subOrderAssignment.findFirst({
-      where: {
-        subOrderId,
-        traderId,
-        status: "PENDING",
-      },
-      orderBy: { assignedAt: "desc" },
-    });
+    let expired = false;
 
-    if (!latestAssignment) {
-      throw new BadRequestException(
-        "No pending assignment found for this SubOrder. It may have already been processed or expired."
-      );
-    }
-
-    // Check if assignment has expired
-    if (latestAssignment.timeoutAt && new Date(latestAssignment.timeoutAt) < new Date()) {
-      // Mark assignment as TIMEOUT
-      await this.prisma.subOrderAssignment.update({
-        where: { id: latestAssignment.id },
-        data: {
-          status: "TIMEOUT",
-          respondedAt: new Date(),
-        },
-      });
-
-      // Update SubOrder status to CONFIRMED so it can be reassigned
-      await this.prisma.subOrder.update({
-        where: { id: subOrderId },
-        data: {
-          status: SubOrderStatus.CONFIRMED,
-          traderId: null,
-        },
-      });
-
-      throw new BadRequestException(
-        "This assignment has expired. The SubOrder will be reassigned to another trader."
-      );
-    }
-
-    // Update SubOrder status - clear traderId so it can be reassigned
     await this.prisma.$transaction(async (tx) => {
+      // Lock the SubOrder row and the pending assignment so concurrent
+      // accept/reject/timeout calls serialize.
+      await tx.$queryRaw`SELECT id FROM sub_orders WHERE id = ${subOrderId} FOR UPDATE`;
+
+      const latestAssignment = await tx.subOrderAssignment.findFirst({
+        where: {
+          subOrderId,
+          traderId,
+          status: "PENDING",
+        },
+        orderBy: { assignedAt: "desc" },
+      });
+
+      if (!latestAssignment) {
+        throw new BadRequestException(
+          "No pending assignment found for this SubOrder. It may have already been processed or expired."
+        );
+      }
+
+      await tx.$queryRaw`SELECT id FROM sub_order_assignments WHERE id = ${latestAssignment.id} FOR UPDATE`;
+
+      // Check if assignment has expired
+      if (latestAssignment.timeoutAt && new Date(latestAssignment.timeoutAt) < new Date()) {
+        // Mark assignment as TIMEOUT and make the SubOrder available for reassignment.
+        await tx.subOrderAssignment.update({
+          where: { id: latestAssignment.id },
+          data: {
+            status: "TIMEOUT",
+            respondedAt: new Date(),
+          },
+        });
+
+        await tx.subOrder.update({
+          where: { id: subOrderId },
+          data: {
+            status: SubOrderStatus.CONFIRMED,
+            traderId: null,
+          },
+        });
+
+        if (subOrder.stockDecremented) {
+          await this.restoreSubOrderStock(tx, subOrder, traderId);
+          await tx.subOrder.update({
+            where: { id: subOrderId },
+            data: { stockDecremented: false },
+          });
+        } else {
+          await this.releaseSubOrderReservation(tx, subOrder, traderId);
+        }
+
+        expired = true;
+        return;
+      }
+
+      // Update SubOrder status - clear traderId so it can be reassigned
       await tx.subOrder.update({
         where: { id: subOrderId },
         data: {
@@ -1744,30 +1782,36 @@ export class SubOrdersService {
         },
       });
 
-      // Update assignment history
-      const latestAssignment = await tx.subOrderAssignment.findFirst({
-        where: {
-          subOrderId,
-          traderId,
-          status: "PENDING",
+      await tx.subOrderAssignment.update({
+        where: { id: latestAssignment.id },
+        data: {
+          status: "REJECTED",
+          respondedAt: new Date(),
+          rejectionReason: reason,
         },
-        orderBy: { assignedAt: "desc" },
       });
 
-      if (latestAssignment) {
-        await tx.subOrderAssignment.update({
-          where: { id: latestAssignment.id },
-          data: {
-            status: "REJECTED",
-            respondedAt: new Date(),
-            rejectionReason: reason,
-          },
+      // Release reserved stock and, if the stock was already decremented on
+      // acceptance, restore physical stock.
+      if (subOrder.stockDecremented) {
+        await this.restoreSubOrderStock(tx, subOrder, traderId);
+        await tx.subOrder.update({
+          where: { id: subOrderId },
+          data: { stockDecremented: false },
         });
+      } else {
+        await this.releaseSubOrderReservation(tx, subOrder, traderId);
       }
     });
 
+    if (expired) {
+      throw new BadRequestException(
+        "This assignment has expired. The SubOrder will be reassigned to another trader."
+      );
+    }
+
     this.logger.log(`[WORKFLOW] ✅ Trader ${traderId} rejected SubOrder ${subOrderId}: ${reason}`);
-    
+
     // Verify the SubOrder was updated correctly
     const updatedSubOrder = await this.prisma.subOrder.findUnique({
       where: { id: subOrderId },
@@ -1827,6 +1871,90 @@ export class SubOrdersService {
       await this.activityLogsService.logSubOrderRejected(subOrderId, traderId, reason);
     } catch (error) {
       this.logger.error(`Failed to log SubOrder rejection activity:`, error);
+    }
+  }
+
+  /**
+   * Atomically decrement physical stock for a SubOrder's items.
+   * Optionally converts an existing reservedStock reservation at the same time.
+   */
+  private async decrementSubOrderStock(
+    tx: any,
+    subOrder: any,
+    traderId: string,
+    opts: { releaseReservation?: boolean } = {}
+  ): Promise<void> {
+    for (const subOrderItem of subOrder.subOrderItems) {
+      const itemId = subOrderItem.orderItem.itemId;
+      const qty = subOrderItem.orderItem.quantity;
+      if (!itemId || !qty) continue;
+
+      const decrementResult = await tx.supplierListing.updateMany({
+        where: { itemId, supplierId: traderId, stock: { gte: qty } },
+        data: { stock: { decrement: qty } },
+      });
+      if (decrementResult.count === 0) {
+        throw new BadRequestException(
+          `Insufficient stock for item ${itemId} (concurrent update). Required: ${qty}.`
+        );
+      }
+
+      if (opts.releaseReservation) {
+        const releaseResult = await tx.supplierListing.updateMany({
+          where: { itemId, supplierId: traderId, reservedStock: { gte: qty } },
+          data: { reservedStock: { decrement: qty } },
+        });
+        if (releaseResult.count === 0) {
+          this.logger.warn(
+            `No checkout reservation to convert for item ${itemId} on trader ${traderId}`
+          );
+        }
+      }
+    }
+  }
+
+  /**
+   * Restore physical stock for a SubOrder that had stock decremented.
+   */
+  async restoreSubOrderStock(
+    tx: any,
+    subOrder: any,
+    traderId: string
+  ): Promise<void> {
+    for (const subOrderItem of subOrder.subOrderItems) {
+      const itemId = subOrderItem.orderItem.itemId;
+      const qty = subOrderItem.orderItem.quantity;
+      if (!itemId || !qty) continue;
+
+      await tx.supplierListing.updateMany({
+        where: { itemId, supplierId: traderId },
+        data: { stock: { increment: qty } },
+      });
+    }
+  }
+
+  /**
+   * Release a pending stock reservation without touching physical stock.
+   */
+  async releaseSubOrderReservation(
+    tx: any,
+    subOrder: any,
+    traderId: string
+  ): Promise<void> {
+    for (const subOrderItem of subOrder.subOrderItems) {
+      const itemId = subOrderItem.orderItem.itemId;
+      const qty = subOrderItem.orderItem.quantity;
+      if (!itemId || !qty) continue;
+
+      const result = await tx.supplierListing.updateMany({
+        where: { itemId, supplierId: traderId, reservedStock: { gte: qty } },
+        data: { reservedStock: { decrement: qty } },
+      });
+      if (result.count === 0) {
+        this.logger.warn(
+          `No reserved stock to release for item ${itemId} on trader ${traderId}`
+        );
+      }
     }
   }
 
@@ -2925,7 +3053,7 @@ export class SubOrdersService {
   /**
    * Get unassigned order items (not in any ACCEPTED SubOrder)
    */
-  private async getUnassignedOrderItems(orderId: string): Promise<Array<{ id: string; itemId: string | null; quantity: number; price: number; subtotal: number }>> {
+  private async getUnassignedOrderItems(orderId: string): Promise<Array<{ id: string; itemId: string | null; quantity: number; price: DecimalLike; subtotal: DecimalLike }>> {
     // Get all order items
     const order = await this.prisma.order.findUnique({
       where: { id: orderId },
@@ -3270,7 +3398,7 @@ export class SubOrdersService {
   }
 
   private async findTraderWithMostAvailability(
-    orderItems: Array<{ id: string; itemId: string | null; quantity: number; price: number; subtotal: number }>,
+    orderItems: Array<{ id: string; itemId: string | null; quantity: number; price: DecimalLike; subtotal: DecimalLike }>,
     excludeTraderIds: string[] = []
   ): Promise<{
     traderId: string;
@@ -3414,7 +3542,7 @@ export class SubOrdersService {
    * Returns array of { traderId, orderItemIds, itemCount, avgScore }
    */
   private async findTradersForItemsUsingBestPerItem(
-    orderItems: Array<{ id: string; itemId: string | null; quantity: number; price: number; subtotal: number }>,
+    orderItems: Array<{ id: string; itemId: string | null; quantity: number; price: DecimalLike; subtotal: DecimalLike }>,
     excludeTraderIds: string[] = []
   ): Promise<Array<{
     traderId: string;
@@ -3545,14 +3673,14 @@ export class SubOrdersService {
    * Uses greedy algorithm: Start with trader who can fulfill most items, then repeat for remaining items
    */
   private async createOptimalSubOrdersGrouping(
-    orderItems: Array<{ id: string; itemId: string | null; quantity: number; price: number; subtotal: number }>,
+    orderItems: Array<{ id: string; itemId: string | null; quantity: number; price: DecimalLike; subtotal: DecimalLike }>,
     excludeTraderIds: string[] = []
   ): Promise<Array<{
     traderId: string;
     orderItemIds: string[];
     itemIds: string[];
     itemCount: number;
-    totalPrice: number;
+    totalPrice: Decimal;
     avgScore: number;
   }>> {
     if (orderItems.length === 0) {
@@ -3562,7 +3690,7 @@ export class SubOrdersService {
     // Build item quantities map and item to orderItemIds map
     const itemQuantities = new Map<string, number>();
     const itemToOrderItemMap = new Map<string, string[]>(); // itemId -> orderItemIds
-    const orderItemMap = new Map<string, { itemId: string | null; quantity: number; price: number; subtotal: number }>();
+    const orderItemMap = new Map<string, { itemId: string | null; quantity: number; price: DecimalLike; subtotal: DecimalLike }>();
 
     for (const orderItem of orderItems) {
       if (!orderItem.itemId) continue;
@@ -3628,14 +3756,14 @@ export class SubOrdersService {
       orderItemIds: string[];
       itemIds: string[];
       itemCount: number;
-      totalPrice: number;
+      totalPrice: Decimal;
       avgScore: number;
     }> = [];
 
     while (remainingItems.size > 0) {
       let bestTraderId: string | null = null;
       let bestItemCount = 0;
-      let bestTotalPrice = Infinity;
+      let bestTotalPrice: Decimal | null = null;
       let bestItemIds: string[] = [];
 
       // Find trader who can fulfill the most remaining items
@@ -3647,19 +3775,19 @@ export class SubOrdersService {
 
         // Calculate total price for these items from this trader
         const listings = traderListingMap.get(traderId)!;
-        let totalPrice = 0;
+        let totalPrice = toDecimal(0);
         for (const itemId of fulfilledItems) {
           const listing = listings.get(itemId);
           if (listing) {
             const quantity = itemQuantities.get(itemId) || 0;
-            totalPrice += listing.supplierPrice * quantity;
+            totalPrice = totalPrice.plus(toDecimal(listing.supplierPrice).times(quantity));
           }
         }
 
         // Select trader with most items, or if tie, lower price
         if (
           fulfilledCount > bestItemCount ||
-          (fulfilledCount === bestItemCount && totalPrice < bestTotalPrice)
+          (fulfilledCount === bestItemCount && (bestTotalPrice === null || totalPrice.lt(bestTotalPrice)))
         ) {
           bestTraderId = traderId;
           bestItemCount = fulfilledCount;
@@ -3902,17 +4030,17 @@ export class SubOrdersService {
     });
 
     // Calculate totals for the new SubOrder
-    let total = 0;
-    let internalPrice = 0;
-    let adminMargin = 0;
+    let total = toDecimal(0);
+    let internalPrice = toDecimal(0);
+    let adminMargin = toDecimal(0);
 
-    const itemTraderMap = new Map<string, { internalPrice: number }>();
+    const itemTraderMap = new Map<string, { internalPrice: Decimal }>();
 
     for (const orderItem of order.orderItems) {
       if (!bestTrader.orderItemIds.includes(orderItem.id)) continue;
       if (!orderItem.itemId) continue;
 
-      total += orderItem.subtotal;
+      total = total.plus(toDecimal(orderItem.subtotal));
 
       // Get internal price from listing
       if (!itemTraderMap.has(orderItem.itemId)) {
@@ -3926,21 +4054,21 @@ export class SubOrdersService {
 
         if (listing) {
           itemTraderMap.set(orderItem.itemId, {
-            internalPrice: listing.supplierPrice,
+            internalPrice: toDecimal(listing.supplierPrice),
           });
         }
       }
 
       const traderInfo = itemTraderMap.get(orderItem.itemId);
       if (traderInfo) {
-        internalPrice += traderInfo.internalPrice * orderItem.quantity;
-        adminMargin += (orderItem.price - traderInfo.internalPrice) * orderItem.quantity;
+        internalPrice = internalPrice.plus(traderInfo.internalPrice.times(orderItem.quantity));
+        adminMargin = adminMargin.plus(toDecimal(orderItem.price).minus(traderInfo.internalPrice).times(orderItem.quantity));
       }
     }
 
     // Create new SubOrder with items the trader can fulfill
     this.logger.log(
-      `[DEBUG] About to create SubOrder for order ${orderId} with ${bestTrader.orderItemIds.length} items. Total: ${Math.round(total)}, Internal: ${Math.round(internalPrice)}, Margin: ${Math.round(adminMargin)}`
+      `[DEBUG] About to create SubOrder for order ${orderId} with ${bestTrader.orderItemIds.length} items. Total: ${round2(total).toNumber()}, Internal: ${round2(internalPrice).toNumber()}, Margin: ${round2(adminMargin).toNumber()}`
     );
     
     try {
@@ -3948,9 +4076,9 @@ export class SubOrdersService {
         orderId,
         traderId: null,
         status: SubOrderStatus.CONFIRMED,
-        total: Math.round(total),
-        internalPrice: Math.round(internalPrice),
-        adminMargin: Math.round(adminMargin),
+        total: round2(total).toNumber(),
+        internalPrice: round2(internalPrice).toNumber(),
+        adminMargin: round2(adminMargin).toNumber(),
         subOrderItems: {
           create: bestTrader.orderItemIds.map((orderItemId) => ({
             orderItemId,
@@ -4007,7 +4135,7 @@ export class SubOrdersService {
    */
   private async createSubOrderForUnassignedItemsWithoutTrader(
     orderId: string,
-    unassignedItems: Array<{ id: string; itemId: string | null; quantity: number; price: number; subtotal: number }>
+    unassignedItems: Array<{ id: string; itemId: string | null; quantity: number; price: DecimalLike; subtotal: DecimalLike }>
   ): Promise<void> {
     this.logger.log(
       `Creating SubOrder for ${unassignedItems.length} unassigned items without trader assignment (manual assignment required)`
@@ -4038,16 +4166,15 @@ export class SubOrdersService {
     });
 
     // Calculate totals for the new SubOrder
-    let total = 0;
-    let internalPrice = 0;
-    let adminMargin = 0;
+    let total = toDecimal(0);
+    let internalPrice = toDecimal(0);
+    let adminMargin = toDecimal(0);
 
     for (const orderItem of order.orderItems) {
-      total += orderItem.subtotal;
+      total = total.plus(toDecimal(orderItem.subtotal));
       // For unassigned items without trader, we can't calculate internal price
       // We'll set it to 0 and admin can update it later
-      internalPrice += 0;
-      adminMargin += orderItem.subtotal; // Full amount as margin for now
+      adminMargin = adminMargin.plus(toDecimal(orderItem.subtotal)); // Full amount as margin for now
     }
 
     // Create SubOrder without trader assignment
@@ -4056,9 +4183,9 @@ export class SubOrdersService {
         orderId,
         traderId: null, // No trader assigned
         status: SubOrderStatus.CONFIRMED, // CONFIRMED status for manual assignment
-        total: Math.round(total),
-        internalPrice: Math.round(internalPrice),
-        adminMargin: Math.round(adminMargin),
+        total: round2(total).toNumber(),
+        internalPrice: round2(internalPrice).toNumber(),
+        adminMargin: round2(adminMargin).toNumber(),
         subOrderItems: {
           create: unassignedItems.map((item) => ({
             orderItemId: item.id,
@@ -4091,7 +4218,7 @@ export class SubOrdersService {
    */
   private async processUnassignedItemsUsingBestPerItem(
     orderId: string,
-    unassignedItems: Array<{ id: string; itemId: string | null; quantity: number; price: number; subtotal: number }>,
+    unassignedItems: Array<{ id: string; itemId: string | null; quantity: number; price: DecimalLike; subtotal: DecimalLike }>,
     excludedTraderIds: string[],
     assignmentMode: string
   ): Promise<void> {
@@ -4143,17 +4270,17 @@ export class SubOrdersService {
     const { traderId, orderItemIds, itemCount, avgScore } = traderGroup;
 
     // Calculate totals for this SubOrder
-    let total = 0;
-    let internalPrice = 0;
-    let adminMargin = 0;
+    let total = toDecimal(0);
+    let internalPrice = toDecimal(0);
+    let adminMargin = toDecimal(0);
 
-    const itemTraderMap = new Map<string, { internalPrice: number }>();
+    const itemTraderMap = new Map<string, { internalPrice: Decimal }>();
 
     for (const orderItem of order.orderItems) {
       if (!orderItemIds.includes(orderItem.id)) continue;
       if (!orderItem.itemId) continue;
 
-      total += orderItem.subtotal;
+      total = total.plus(toDecimal(orderItem.subtotal));
 
       // Get internal price from listing
       if (!itemTraderMap.has(orderItem.itemId)) {
@@ -4167,15 +4294,15 @@ export class SubOrdersService {
 
         if (listing) {
           itemTraderMap.set(orderItem.itemId, {
-            internalPrice: listing.supplierPrice,
+            internalPrice: toDecimal(listing.supplierPrice),
           });
         }
       }
 
       const traderInfo = itemTraderMap.get(orderItem.itemId);
       if (traderInfo) {
-        internalPrice += traderInfo.internalPrice * orderItem.quantity;
-        adminMargin += (orderItem.price - traderInfo.internalPrice) * orderItem.quantity;
+        internalPrice = internalPrice.plus(traderInfo.internalPrice.times(orderItem.quantity));
+        adminMargin = adminMargin.plus(toDecimal(orderItem.price).minus(traderInfo.internalPrice).times(orderItem.quantity));
       }
     }
 
@@ -4185,9 +4312,9 @@ export class SubOrdersService {
         orderId,
         traderId: null,
         status: SubOrderStatus.CONFIRMED,
-        total: Math.round(total),
-        internalPrice: Math.round(internalPrice),
-        adminMargin: Math.round(adminMargin),
+        total: round2(total).toNumber(),
+        internalPrice: round2(internalPrice).toNumber(),
+        adminMargin: round2(adminMargin).toNumber(),
         subOrderItems: {
           create: orderItemIds.map((orderItemId) => ({
             orderItemId,
@@ -4300,17 +4427,17 @@ export class SubOrdersService {
     });
 
     // Calculate totals for the new SubOrder
-    let total = 0;
-    let internalPrice = 0;
-    let adminMargin = 0;
+    let total = toDecimal(0);
+    let internalPrice = toDecimal(0);
+    let adminMargin = toDecimal(0);
 
-    const itemTraderMap = new Map<string, { internalPrice: number }>();
+    const itemTraderMap = new Map<string, { internalPrice: Decimal }>();
 
     for (const orderItem of order.orderItems) {
       if (!bestTrader.orderItemIds.includes(orderItem.id)) continue;
       if (!orderItem.itemId) continue;
 
-      total += orderItem.subtotal;
+      total = total.plus(toDecimal(orderItem.subtotal));
 
       // Get internal price from listing
       if (!itemTraderMap.has(orderItem.itemId)) {
@@ -4324,15 +4451,15 @@ export class SubOrdersService {
 
         if (listing) {
           itemTraderMap.set(orderItem.itemId, {
-            internalPrice: listing.supplierPrice,
+            internalPrice: toDecimal(listing.supplierPrice),
           });
         }
       }
 
       const traderInfo = itemTraderMap.get(orderItem.itemId);
       if (traderInfo) {
-        internalPrice += traderInfo.internalPrice * orderItem.quantity;
-        adminMargin += (orderItem.price - traderInfo.internalPrice) * orderItem.quantity;
+        internalPrice = internalPrice.plus(traderInfo.internalPrice.times(orderItem.quantity));
+        adminMargin = adminMargin.plus(toDecimal(orderItem.price).minus(traderInfo.internalPrice).times(orderItem.quantity));
       }
     }
 
@@ -4341,9 +4468,9 @@ export class SubOrdersService {
       orderId,
       traderId: null, // Will be assigned immediately
       status: SubOrderStatus.CONFIRMED,
-      total: Math.round(total),
-      internalPrice: Math.round(internalPrice),
-      adminMargin: Math.round(adminMargin),
+      total: round2(total).toNumber(),
+      internalPrice: round2(internalPrice).toNumber(),
+      adminMargin: round2(adminMargin).toNumber(),
       subOrderItems: {
         create: bestTrader.orderItemIds.map((orderItemId) => ({
           orderItemId,
@@ -4388,7 +4515,7 @@ export class SubOrdersService {
    */
   private async assignRemainingItemsUsingBestPerItem(
     orderId: string,
-    unassignedItems: Array<{ id: string; itemId: string | null; quantity: number; price: number; subtotal: number }>
+    unassignedItems: Array<{ id: string; itemId: string | null; quantity: number; price: DecimalLike; subtotal: DecimalLike }>
   ): Promise<void> {
     this.logger.log(`Using best_per_item strategy for ${unassignedItems.length} remaining items in order ${orderId}`);
 
@@ -4436,17 +4563,17 @@ export class SubOrdersService {
       const { traderId, orderItemIds, itemCount, avgScore } = traderGroup;
 
       // Calculate totals for this SubOrder
-      let total = 0;
-      let internalPrice = 0;
-      let adminMargin = 0;
+      let total = toDecimal(0);
+      let internalPrice = toDecimal(0);
+      let adminMargin = toDecimal(0);
 
-      const itemTraderMap = new Map<string, { internalPrice: number }>();
+      const itemTraderMap = new Map<string, { internalPrice: Decimal }>();
 
       for (const orderItem of order.orderItems) {
         if (!orderItemIds.includes(orderItem.id)) continue;
         if (!orderItem.itemId) continue;
 
-        total += orderItem.subtotal;
+        total = total.plus(toDecimal(orderItem.subtotal));
 
         // Get internal price from listing
         if (!itemTraderMap.has(orderItem.itemId)) {
@@ -4460,15 +4587,15 @@ export class SubOrdersService {
 
           if (listing) {
             itemTraderMap.set(orderItem.itemId, {
-              internalPrice: listing.supplierPrice,
+              internalPrice: toDecimal(listing.supplierPrice),
             });
           }
         }
 
         const traderInfo = itemTraderMap.get(orderItem.itemId);
         if (traderInfo) {
-          internalPrice += traderInfo.internalPrice * orderItem.quantity;
-          adminMargin += (orderItem.price - traderInfo.internalPrice) * orderItem.quantity;
+          internalPrice = internalPrice.plus(traderInfo.internalPrice.times(orderItem.quantity));
+          adminMargin = adminMargin.plus(toDecimal(orderItem.price).minus(traderInfo.internalPrice).times(orderItem.quantity));
         }
       }
 
@@ -4478,9 +4605,9 @@ export class SubOrdersService {
         orderId,
         traderId: null,
         status: SubOrderStatus.CONFIRMED,
-        total: Math.round(total),
-        internalPrice: Math.round(internalPrice),
-        adminMargin: Math.round(adminMargin),
+        total: round2(total).toNumber(),
+        internalPrice: round2(internalPrice).toNumber(),
+        adminMargin: round2(adminMargin).toNumber(),
         subOrderItems: {
           create: orderItemIds.map((orderItemId) => ({
             orderItemId,

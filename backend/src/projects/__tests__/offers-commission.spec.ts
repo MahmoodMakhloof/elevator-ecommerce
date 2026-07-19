@@ -11,6 +11,7 @@ describe('OffersService - Commission Markup', () => {
   const mockPrismaService = {
     project: {
       findUnique: jest.fn(),
+      update: jest.fn(),
     },
     supplierListing: {
       findMany: jest.fn(),
@@ -358,12 +359,12 @@ describe('OffersService - Commission Markup', () => {
       // Verify cheaper supplier got rank 1
       expect(createdOffers[0].supplierId).toBe('supplier-1');
       expect(createdOffers[0].rank).toBe(1);
-      expect(createdOffers[0].totalPrice).toBe(10000 * 1.025); // 10,250
+      expect(createdOffers[0].totalPrice).toBe(10250);
 
       // Verify more expensive supplier got rank 2
       expect(createdOffers[1].supplierId).toBe('supplier-2');
       expect(createdOffers[1].rank).toBe(2);
-      expect(createdOffers[1].totalPrice).toBe(12000 * 1.025); // 12,300
+      expect(createdOffers[1].totalPrice).toBe(12300);
     });
   });
 

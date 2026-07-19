@@ -1,4 +1,4 @@
-import { splitVatInclusive, VAT_PERCENTAGE } from "../common/money.util";
+import { splitVatInclusive, toDecimal, VAT_PERCENTAGE } from "../common/money.util";
 
 /** A line item as captured immutably on the invoice. */
 export interface InvoiceLineItem {
@@ -71,8 +71,8 @@ export function buildClientInvoiceData(
   const items: InvoiceLineItem[] = order.orderItems.map((oi) => ({
     name: oi.item?.nameAr || oi.item?.name || "—",
     quantity: oi.quantity,
-    unitPrice: oi.price,
-    lineTotal: oi.subtotal,
+    unitPrice: toDecimal(oi.price).toNumber(),
+    lineTotal: toDecimal(oi.subtotal).toNumber(),
   }));
 
   const isPaid = order.paymentStatus === "PAID";
@@ -83,11 +83,11 @@ export function buildClientInvoiceData(
     invoiceType: "CLIENT",
     orderId: order.id,
     userId: order.userId,
-    subtotal,
+    subtotal: subtotal.toNumber(),
     platformFee: 0,
-    vatAmount,
+    vatAmount: vatAmount.toNumber(),
     vatPercentage: VAT_PERCENTAGE,
-    total,
+    total: total.toNumber(),
     items,
     clientName: order.user?.name ?? null,
     clientPhone: order.user?.phone ?? null,

@@ -93,7 +93,7 @@ export function WalletTopUpCard({ onDone }: Props) {
     setUploadError(null);
     setUploading(true);
     try {
-      const res = await apiClient.uploadImage(file);
+      const res = await apiClient.uploadReceipt(file);
       setReceiptUrl(res?.url ?? "");
     } catch {
       setUploadError(tw.uploadError);

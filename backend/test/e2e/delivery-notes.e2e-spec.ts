@@ -9,6 +9,7 @@ import {
   createSubOrder,
   createProjectOrder,
 } from '../helpers/fixtures';
+import { toNumber } from '../../src/common/money.util';
 
 const P = '/api/v1';
 const NIL = '00000000-0000-0000-0000-000000000000';
@@ -242,9 +243,9 @@ describe('DeliveryNotes (e2e)', () => {
       });
       expect(commission).not.toBeNull();
       // priceMargin 300 + banded supplier commission 700×5% = 35 → 335
-      expect(commission!.priceMargin).toBeCloseTo(300, 6);
-      expect(commission!.supplierCommission).toBeCloseTo(35, 6);
-      expect(commission!.margin).toBeCloseTo(335, 6);
+      expect(toNumber(commission!.priceMargin)).toBeCloseTo(300, 6);
+      expect(toNumber(commission!.supplierCommission)).toBeCloseTo(35, 6);
+      expect(toNumber(commission!.margin)).toBeCloseTo(335, 6);
       const row = await prisma.deliveryNote.findUnique({ where: { id: note.id } });
       expect(row!.status).toBe('CONFIRMED');
       expect(row!.commissionRecordId).toBe(commission!.id);
@@ -296,7 +297,7 @@ describe('DeliveryNotes (e2e)', () => {
       });
       expect(commission).not.toBeNull();
       // priceMargin = total - sum(items) = 500 - 200 = 300, + banded 200×5% = 10 → 310
-      expect(commission!.margin).toBeCloseTo(310, 6);
+      expect(toNumber(commission!.margin)).toBeCloseTo(310, 6);
     });
   });
 

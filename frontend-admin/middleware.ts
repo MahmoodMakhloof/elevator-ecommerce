@@ -12,6 +12,14 @@ const decodeBase64 = (value: string) => {
 
 export function middleware(request: NextRequest) {
   if (!USERNAME || !PASSWORD) {
+    // Fail closed in production: an unconfigured gate must not silently
+    // expose the admin panel. Locally the gate is simply disabled.
+    if (process.env.NODE_ENV === "production") {
+      return new NextResponse(
+        "Admin gate not configured (set ADMIN_BASIC_AUTH_USER / ADMIN_BASIC_AUTH_PASS)",
+        { status: 503 },
+      );
+    }
     return NextResponse.next();
   }
 

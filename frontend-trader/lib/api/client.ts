@@ -43,15 +43,13 @@ class ApiClient {
   private client: AxiosInstance;
 
   constructor() {
-    // Only create https agent in Node.js environment (server-side)
+    // SSR against a self-signed local backend needs relaxed TLS, but
+    // production must always verify certificates.
     let httpsAgent = undefined;
-    if (typeof window === "undefined") {
-      // Server-side only: import and use https module
+    if (typeof window === "undefined" && process.env.NODE_ENV !== "production") {
       try {
         const https = require("https");
-        httpsAgent = new https.Agent({
-      rejectUnauthorized: false,
-    });
+        httpsAgent = new https.Agent({ rejectUnauthorized: false });
       } catch (error) {
         // https module not available, continue without it
         console.warn("https module not available, continuing without httpsAgent");
@@ -64,29 +62,14 @@ class ApiClient {
         "Content-Type": "application/json",
       },
       ...(httpsAgent && { httpsAgent }),
+      withCredentials: true,
     });
-
-    this.client.interceptors.request.use(
-      (config) => {
-        if (typeof window !== "undefined") {
-          const token = localStorage.getItem("token");
-          if (token) {
-            config.headers.Authorization = `Bearer ${token}`;
-          }
-        }
-        return config;
-      },
-      (error) => {
-        return Promise.reject(error);
-      }
-    );
 
     this.client.interceptors.response.use(
       (response) => response,
       (error: AxiosError<ApiError>) => {
         if (error.response?.status === 401) {
           if (typeof window !== "undefined") {
-            localStorage.removeItem("token");
             window.location.href = "/login";
           }
         }
@@ -97,6 +80,11 @@ class ApiClient {
 
   async login(data: { email: string; password: string }) {
     const response = await this.client.post("/auth/login", data);
+    return response.data;
+  }
+
+  async logout() {
+    const response = await this.client.post("/auth/logout", {});
     return response.data;
   }
 
@@ -238,6 +226,19 @@ class ApiClient {
 
   async changePassword(data: { currentPassword: string; newPassword: string }) {
     const response = await this.client.patch("/auth/change-password", data);
+    return response.data;
+  }
+
+  async forgotPassword(email: string) {
+    const response = await this.client.post("/auth/forgot-password", { email });
+    return response.data;
+  }
+
+  async resetPassword(token: string, newPassword: string) {
+    const response = await this.client.post("/auth/reset-password", {
+      token,
+      newPassword,
+    });
     return response.data;
   }
 

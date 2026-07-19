@@ -1,5 +1,6 @@
 import { Test } from '@nestjs/testing';
 import { INestApplication } from '@nestjs/common';
+import { SchedulerRegistry } from '@nestjs/schedule';
 import { AppModule } from '../../src/app.module';
 import { configureApp } from '../../src/common/configure-app';
 import { PrismaService } from '../../src/prisma/prisma.service';
@@ -21,6 +22,17 @@ export async function createTestApp(): Promise<INestApplication> {
   const app = moduleRef.createNestApplication();
   configureApp(app);
   await app.init();
+
+  // Stop every registered cron job: a suite that crosses a wall-clock
+  // boundary (e.g. the EVERY_5_MINUTES supplier-timeout sweeps) would
+  // otherwise mutate test-created rows mid-test and flake the run.
+  const scheduler = app.get(SchedulerRegistry, { strict: false });
+  if (scheduler) {
+    for (const [, job] of scheduler.getCronJobs()) {
+      job.stop();
+    }
+  }
+
   return app;
 }
 

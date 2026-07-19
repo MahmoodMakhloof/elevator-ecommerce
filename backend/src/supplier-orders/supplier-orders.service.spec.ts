@@ -152,10 +152,10 @@ describe('SupplierOrdersService', () => {
           }),
         }),
       );
-      // Stock decremented by the order item quantity (2)
+      // Stock decremented by the order item quantity (2), guarded against races.
       expect(prisma.supplierListing.updateMany).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: { itemId: 'item-1', supplierId: TRADER.id },
+          where: { itemId: 'item-1', supplierId: TRADER.id, stock: { gte: 2 } },
           data: { reservedStock: { decrement: 2 }, stock: { decrement: 2 } },
         }),
       );
@@ -280,6 +280,7 @@ describe('SupplierOrdersService', () => {
       // Was ACCEPTED -> stock is restored (incremented back), not just unreserved.
       expect(prisma.supplierListing.updateMany).toHaveBeenCalledWith(
         expect.objectContaining({
+          where: { itemId: 'item-1', supplierId: TRADER.id, reservedStock: { gte: 2 } },
           data: { reservedStock: { decrement: 2 }, stock: { increment: 2 } },
         }),
       );

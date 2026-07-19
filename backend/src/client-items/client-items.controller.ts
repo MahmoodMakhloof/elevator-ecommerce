@@ -1,7 +1,7 @@
 import { Controller, Get, Param, Query, UseGuards } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { ClientItemsService } from './client-items.service';
-import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
+import { Public } from '../common/decorators/public.decorator';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 
 @ApiTags('Client Items (Public)')
@@ -9,6 +9,7 @@ import { CurrentUser } from '../common/decorators/current-user.decorator';
 export class ClientItemsController {
   constructor(private readonly clientItemsService: ClientItemsService) {}
 
+  @Public()
   @Get()
   @ApiOperation({ summary: 'Get all items with pricing (public)' })
   async findAll(
@@ -27,6 +28,7 @@ export class ClientItemsController {
     });
   }
 
+  @Public()
   @Get(':id')
   @ApiOperation({ summary: 'Get item by ID with pricing (public)' })
   async findOne(

@@ -17,6 +17,7 @@ import { JwtAuthGuard } from "../common/guards/jwt-auth.guard";
 import { RolesGuard } from "../common/guards/roles.guard";
 import { Roles } from "../common/decorators/roles.decorator";
 import { CurrentUser } from "../common/decorators/current-user.decorator";
+import { Public } from "../common/decorators/public.decorator";
 import { SectionsService } from "../sections/sections.service";
 
 @ApiTags("traders")
@@ -28,6 +29,7 @@ export class TradersController {
     private readonly sectionsService: SectionsService,
   ) {}
 
+  @Public()
   @Get()
   @ApiOperation({ summary: "Get all traders" })
   findAll(@Query('sortBy') sortBy?: string, @Query('limit') limit?: string) {
@@ -110,12 +112,14 @@ export class TradersController {
     };
   }
 
+  @Public()
   @Get(":id")
   @ApiOperation({ summary: "Get trader by ID" })
   findOne(@Param("id") id: string) {
     return this.tradersService.findOne(id);
   }
 
+  @Public()
   @Get("slug/:slug")
   @ApiOperation({ summary: "Get trader by slug" })
   findBySlug(@Param("slug") slug: string) {

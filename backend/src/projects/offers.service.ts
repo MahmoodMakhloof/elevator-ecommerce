@@ -2,6 +2,7 @@ import { Injectable, NotFoundException, BadRequestException } from "@nestjs/comm
 import { ProjectStatus } from "@prisma/client";
 import { PrismaService } from "../prisma/prisma.service";
 import { MatchingService } from "./matching.service";
+import { toDecimal, toNumber, round2 } from "../common/money.util";
 import {
   SUPPLIER_PUBLIC_SELECT,
   anonymizeOfferForClient,
@@ -27,6 +28,9 @@ export class OffersService {
         },
         projectOrders: {
           select: { id: true },
+          // A fully-cancelled award reverts the project to QUOTED; only live
+          // orders block offer regeneration.
+          where: { status: { not: "CANCELLED" } },
           take: 1,
         },
       },
@@ -66,17 +70,22 @@ export class OffersService {
       );
     }
 
-    // Tiered commission: projects use their own rate (uncapped percentage),
-    // falling back to the generic platform rate if not configured.
+    // Tiered commission: projects use their own rate, falling back to the
+    // generic platform rate if not configured. The rate is clamped to
+    // [0, 25%] so a bad/malicious setting value cannot silently inflate every
+    // quoted price.
     const [projectRateSetting, platformRateSetting] = await Promise.all([
       this.prisma.systemSetting.findUnique({ where: { key: "project_commission_rate" } }),
       this.prisma.systemSetting.findUnique({ where: { key: "platform_commission_rate" } }),
     ]);
-    const platformCommissionRate = projectRateSetting
+    const rawCommissionRate = projectRateSetting
       ? parseFloat(projectRateSetting.value)
       : platformRateSetting
         ? parseFloat(platformRateSetting.value)
         : 0.03; // Default 3% for project orders
+    const platformCommissionRate = Number.isFinite(rawCommissionRate)
+      ? Math.min(0.25, Math.max(0, rawCommissionRate))
+      : 0.03;
 
     // Group suppliers by their ability to fulfill ALL BOM items
     const supplierMap = new Map<
@@ -130,17 +139,17 @@ export class OffersService {
         );
 
         // Calculate marked-up price with platform commission (hidden from trader)
-        const supplierUnitPrice = listing.supplierPrice;
-        const markedUpUnitPrice = supplierUnitPrice * (1 + platformCommissionRate);
-        
+        const supplierUnitPrice = toDecimal(listing.supplierPrice);
+        const markedUpUnitPrice = round2(supplierUnitPrice.mul(1 + platformCommissionRate));
+
         const candidateItem = {
           bomItemId: bomItem.id,
           itemId: bomItem.itemId,
           quantity: bomItem.quantity,
-          unitPrice: markedUpUnitPrice, // Show marked-up price to client
-          supplierUnitPrice: supplierUnitPrice, // Store original supplier price
-          totalPrice: markedUpUnitPrice * bomItem.quantity,
-          supplierTotalPrice: supplierUnitPrice * bomItem.quantity,
+          unitPrice: toNumber(markedUpUnitPrice), // Show marked-up price to client
+          supplierUnitPrice: toNumber(supplierUnitPrice), // Store original supplier price
+          totalPrice: toNumber(round2(markedUpUnitPrice.mul(bomItem.quantity))),
+          supplierTotalPrice: toNumber(round2(supplierUnitPrice.mul(bomItem.quantity))),
           leadTimeDays: listing.leadTimeDays,
           stock: listing.stock,
         };
@@ -148,7 +157,7 @@ export class OffersService {
         if (existingIndex === -1) {
           // Add new item
           existing.items.push(candidateItem);
-        } else if (existing.items[existingIndex].supplierUnitPrice > listing.supplierPrice) {
+        } else if (toDecimal(existing.items[existingIndex].supplierUnitPrice).gt(listing.supplierPrice)) {
           // Replace with cheaper option (compare supplier prices, not marked-up prices)
           existing.items[existingIndex] = candidateItem;
         }
@@ -345,6 +354,11 @@ export class OffersService {
       await this.prisma.supplierOffer.deleteMany({
         where: { projectId },
       });
+      // No offers exist anymore — drop the project back to DRAFT.
+      await this.prisma.project.update({
+        where: { id: projectId },
+        data: { status: ProjectStatus.DRAFT },
+      });
       return { offers: [], unfulfillableItems };
     }
 
@@ -401,6 +415,13 @@ export class OffersService {
 
       createdOffers.push(created);
     }
+
+    // Offers are ready: advance the project state machine (DRAFT → QUOTED).
+    // The award guard above makes ORDERED unreachable here.
+    await this.prisma.project.update({
+      where: { id: projectId },
+      data: { status: ProjectStatus.QUOTED },
+    });
 
     // Return offers with details
     const offers = await this.prisma.supplierOffer.findMany({

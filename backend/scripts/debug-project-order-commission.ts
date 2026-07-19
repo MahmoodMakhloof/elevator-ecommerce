@@ -1,4 +1,5 @@
 import { PrismaClient } from '@prisma/client';
+import { toDecimal } from '../src/common/money.util';
 
 const prisma = new PrismaClient();
 
@@ -48,28 +49,28 @@ async function main() {
     console.log(`   Status: ${order.status}`);
     
     console.log('\n2. ORDER ITEMS:');
-    let calculatedSupplierTotal = 0;
+    let calculatedSupplierTotal = toDecimal(0);
     for (const item of order.items) {
-      const itemTotal = item.unitPrice * item.quantity;
-      calculatedSupplierTotal += itemTotal;
+      const itemTotal = toDecimal(item.unitPrice).times(item.quantity);
+      calculatedSupplierTotal = calculatedSupplierTotal.plus(itemTotal);
       console.log(`   - ${item.item?.name || item.item?.nameAr || 'Unknown'}`);
       console.log(`     Quantity: ${item.quantity}`);
       console.log(`     Unit Price: ${item.unitPrice} EGP`);
-      console.log(`     Total: ${itemTotal} EGP`);
+      console.log(`     Total: ${itemTotal.toFixed(2)} EGP`);
     }
-    console.log(`   Calculated Supplier Total: ${calculatedSupplierTotal} EGP`);
-    
+    console.log(`   Calculated Supplier Total: ${calculatedSupplierTotal.toFixed(2)} EGP`);
+
     console.log('\n3. COMMISSION CALCULATION:');
-    const calculatedCommission = order.total - calculatedSupplierTotal;
-    const calculatedRate = calculatedSupplierTotal > 0 
-      ? (calculatedCommission / calculatedSupplierTotal) * 100 
-      : 0;
+    const calculatedCommission = toDecimal(order.total).minus(calculatedSupplierTotal);
+    const calculatedRate = calculatedSupplierTotal.gt(0)
+      ? calculatedCommission.dividedBy(calculatedSupplierTotal).times(100)
+      : toDecimal(0);
     console.log(`   Order Total: ${order.total} EGP`);
     console.log(`   Supplier Total: ${calculatedSupplierTotal} EGP`);
     console.log(`   Commission: ${calculatedCommission} EGP`);
     console.log(`   Rate: ${calculatedRate.toFixed(2)}%`);
     
-    if (Math.abs(calculatedCommission) < 0.01) {
+    if (calculatedCommission.abs().lt(0.01)) {
       console.log(`   ⚠️  PROBLEM: Commission is zero! Order items have marked-up prices.`);
     }
     
@@ -108,7 +109,7 @@ async function main() {
     }
     
     console.log('\n6. DIAGNOSIS:');
-    if (Math.abs(calculatedCommission) < 0.01) {
+    if (calculatedCommission.abs().lt(0.01)) {
       console.log(`   ❌ Commission is ZERO because:`);
       console.log(`      - Order items store marked-up prices (${calculatedSupplierTotal} EGP)`);
       console.log(`      - Order total is same as item total (${order.total} EGP)`);

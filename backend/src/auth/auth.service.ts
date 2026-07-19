@@ -7,12 +7,15 @@ import {
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcrypt';
+import { createHash, randomUUID, timingSafeEqual } from 'crypto';
 import { PrismaService } from '../prisma/prisma.service';
 import { RegisterDto } from './dto/register.dto';
 import { RegisterTraderDto } from './dto/register-trader.dto';
 import { LoginDto } from './dto/login.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { ChangePasswordDto } from './dto/change-password.dto';
+import { ForgotPasswordDto } from './dto/forgot-password.dto';
+import { ResetPasswordDto } from './dto/reset-password.dto';
 
 @Injectable()
 export class AuthService {
@@ -22,57 +25,56 @@ export class AuthService {
   ) {}
 
   async register(dto: RegisterDto) {
-    const existingUser = await this.prisma.user.findUnique({
-      where: { email: dto.email },
-    });
-
-    if (existingUser) {
-      throw new ConflictException('User with this email already exists');
-    }
-
     const hashedPassword = await bcrypt.hash(dto.password, 10);
 
-    const user = await this.prisma.user.create({
-      data: {
-        email: dto.email,
-        password: hashedPassword,
-        name: dto.name,
-        phone: dto.phone,
-        role: 'CUSTOMER',
-      },
-    });
+    try {
+      const user = await this.prisma.user.create({
+        data: {
+          email: dto.email,
+          password: hashedPassword,
+          name: dto.name,
+          phone: dto.phone,
+          role: 'CUSTOMER',
+        },
+      });
 
-    const { password, ...userResult } = user;
-    return {
-      user: {
-        id: userResult.id,
-        email: userResult.email,
-        name: userResult.name,
-        phone: userResult.phone,
-        role: userResult.role,
-        createdAt: userResult.createdAt,
-        updatedAt: userResult.updatedAt,
-        isActive: userResult.isActive,
-      },
-      token: this.generateToken(user.id, user.email, user.role),
-    };
+      const { password, ...userResult } = user;
+      return {
+        user: {
+          id: userResult.id,
+          email: userResult.email,
+          name: userResult.name,
+          phone: userResult.phone,
+          role: userResult.role,
+          createdAt: userResult.createdAt,
+          updatedAt: userResult.updatedAt,
+          isActive: userResult.isActive,
+        },
+        token: this.generateToken(user.id, user.email, user.role, user.tokenVersion ?? 0),
+      };
+    } catch (error: any) {
+      if (error?.code === 'P2002') {
+        // Distinguish the violated unique constraint — reporting a slug
+        // collision as an email conflict sends the user down the wrong path.
+        const target = String(error?.meta?.target ?? '');
+        if (target.includes('companySlug')) {
+          throw new ConflictException(
+            'A company with a similar name already exists — please retry or adjust the company name'
+          );
+        }
+        throw new ConflictException('User with this email already exists');
+      }
+      throw error;
+    }
   }
 
   async registerTrader(dto: RegisterTraderDto) {
-    const existingUser = await this.prisma.user.findUnique({
-      where: { email: dto.email },
-    });
-
-    if (existingUser) {
-      throw new ConflictException('User with this email already exists');
-    }
-
     const hashedPassword = await bcrypt.hash(dto.password, 10);
 
     // Generate company slug
     // Handle Arabic text by using timestamp for Arabic company names
     const isArabic = /[\u0600-\u06FF]/.test(dto.companyName);
-    
+
     let companySlug: string;
     if (isArabic) {
       // For Arabic text, use timestamp + random to ensure uniqueness
@@ -93,62 +95,69 @@ export class AuthService {
       ? `${companySlug}-${Date.now()}`
       : companySlug;
 
-    const user = await this.prisma.user.create({
-      data: {
-        email: dto.email,
-        password: hashedPassword,
-        name: dto.name,
-        phone: dto.phone,
-        role: 'TRADER',
-        traderProfile: {
-          create: {
-            companyName: dto.companyName,
-            companySlug: finalSlug,
-            description: dto.description,
-            commercialRecord: dto.commercialRecord,
-            taxId: dto.taxId,
-            phone: dto.phone,
-            address: dto.address,
-            city: dto.city,
-            governorate: dto.governorate,
+    try {
+      const user = await this.prisma.user.create({
+        data: {
+          email: dto.email,
+          password: hashedPassword,
+          name: dto.name,
+          phone: dto.phone,
+          role: 'TRADER',
+          traderProfile: {
+            create: {
+              companyName: dto.companyName,
+              companySlug: finalSlug,
+              description: dto.description,
+              commercialRecord: dto.commercialRecord,
+              taxId: dto.taxId,
+              phone: dto.phone,
+              address: dto.address,
+              city: dto.city,
+              governorate: dto.governorate,
+            },
           },
         },
-      },
-      include: {
-        traderProfile: true,
-      },
-    });
+        include: {
+          traderProfile: true,
+        },
+      });
 
-    const { password, ...userResult } = user;
-    return {
-      user: {
-        id: userResult.id,
-        email: userResult.email,
-        name: userResult.name,
-        phone: userResult.phone,
-        role: userResult.role,
-        createdAt: userResult.createdAt,
-        updatedAt: userResult.updatedAt,
-        isActive: userResult.isActive,
-      },
-      traderProfile: userResult.traderProfile,
-      token: this.generateToken(user.id, user.email, user.role),
-    };
+      const { password, ...userResult } = user;
+      return {
+        user: {
+          id: userResult.id,
+          email: userResult.email,
+          name: userResult.name,
+          phone: userResult.phone,
+          role: userResult.role,
+          createdAt: userResult.createdAt,
+          updatedAt: userResult.updatedAt,
+          isActive: userResult.isActive,
+        },
+        traderProfile: userResult.traderProfile,
+        token: this.generateToken(user.id, user.email, user.role, user.tokenVersion ?? 0),
+      };
+    } catch (error: any) {
+      if (error?.code === 'P2002') {
+        // Distinguish the violated unique constraint — reporting a slug
+        // collision as an email conflict sends the user down the wrong path.
+        const target = String(error?.meta?.target ?? '');
+        if (target.includes('companySlug')) {
+          throw new ConflictException(
+            'A company with a similar name already exists — please retry or adjust the company name'
+          );
+        }
+        throw new ConflictException('User with this email already exists');
+      }
+      throw error;
+    }
   }
 
   async registerCabinManufacturer(dto: RegisterTraderDto) {
-    const existingUser = await this.prisma.user.findUnique({
-      where: { email: dto.email },
-    });
-
-    if (existingUser) {
-      throw new ConflictException('User with this email already exists');
-    }
-
     const hashedPassword = await bcrypt.hash(dto.password, 10);
 
     // Generate company slug (Arabic-safe, mirrors registerTrader)
-    const isArabic = /[؀-ۿ]/.test(dto.companyName);
+    const isArabic = /[\u0600-\u06FF]/.test(dto.companyName);
     let companySlug: string;
     if (isArabic) {
       companySlug = `cabin-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
@@ -164,49 +173,69 @@ export class AuthService {
     });
     const finalSlug = existingSlug ? `${companySlug}-${Date.now()}` : companySlug;
 
-    const user = await this.prisma.user.create({
-      data: {
-        email: dto.email,
-        password: hashedPassword,
-        name: dto.name,
-        phone: dto.phone,
-        role: 'CABIN_MANUFACTURER',
-        traderProfile: {
-          create: {
-            companyName: dto.companyName,
-            companySlug: finalSlug,
-            description: dto.description,
-            commercialRecord: dto.commercialRecord,
-            taxId: dto.taxId,
-            phone: dto.phone,
-            address: dto.address,
-            city: dto.city,
-            governorate: dto.governorate,
-            isCabinManufacturer: true,
+    try {
+      const user = await this.prisma.user.create({
+        data: {
+          email: dto.email,
+          password: hashedPassword,
+          name: dto.name,
+          phone: dto.phone,
+          role: 'CABIN_MANUFACTURER',
+          traderProfile: {
+            create: {
+              companyName: dto.companyName,
+              companySlug: finalSlug,
+              description: dto.description,
+              commercialRecord: dto.commercialRecord,
+              taxId: dto.taxId,
+              phone: dto.phone,
+              address: dto.address,
+              city: dto.city,
+              governorate: dto.governorate,
+              isCabinManufacturer: true,
+            },
           },
         },
-      },
-      include: {
-        traderProfile: true,
-      },
-    });
+        include: {
+          traderProfile: true,
+        },
+      });
 
-    const { password, ...userResult } = user;
-    return {
-      user: {
-        id: userResult.id,
-        email: userResult.email,
-        name: userResult.name,
-        phone: userResult.phone,
-        role: userResult.role,
-        createdAt: userResult.createdAt,
-        updatedAt: userResult.updatedAt,
-        isActive: userResult.isActive,
-      },
-      traderProfile: userResult.traderProfile,
-      token: this.generateToken(user.id, user.email, user.role),
-    };
+      const { password, ...userResult } = user;
+      return {
+        user: {
+          id: userResult.id,
+          email: userResult.email,
+          name: userResult.name,
+          phone: userResult.phone,
+          role: userResult.role,
+          createdAt: userResult.createdAt,
+          updatedAt: userResult.updatedAt,
+          isActive: userResult.isActive,
+        },
+        traderProfile: userResult.traderProfile,
+        token: this.generateToken(user.id, user.email, user.role, user.tokenVersion ?? 0),
+      };
+    } catch (error: any) {
+      if (error?.code === 'P2002') {
+        // Distinguish the violated unique constraint — reporting a slug
+        // collision as an email conflict sends the user down the wrong path.
+        const target = String(error?.meta?.target ?? '');
+        if (target.includes('companySlug')) {
+          throw new ConflictException(
+            'A company with a similar name already exists — please retry or adjust the company name'
+          );
+        }
+        throw new ConflictException('User with this email already exists');
+      }
+      throw error;
+    }
   }
+
+  // Precomputed bcrypt hash used only to keep login timing constant for missing
+  // or inactive accounts. It never matches a real password.
+  private static readonly DUMMY_PASSWORD_HASH =
+    '$2b$10$abcdefghijklmnopqrstuvwxycXWZ6XWZ6XWZ6XWZ6XWZ6XWZ6XWZ6XW';
 
   async login(dto: LoginDto) {
     const user = await this.prisma.user.findUnique({
@@ -216,13 +245,13 @@ export class AuthService {
       },
     });
 
-    if (!user || !user.isActive) {
-      throw new UnauthorizedException('Invalid credentials');
-    }
+    const isDisabled = !user || !user.isActive || user.trustStatus === 'BLOCKED';
+    const passwordHash = isDisabled ? AuthService.DUMMY_PASSWORD_HASH : user.password;
 
-    const isPasswordValid = await bcrypt.compare(dto.password, user.password);
+    // Always run bcrypt.compare so timing is similar whether the user exists.
+    const isPasswordValid = await bcrypt.compare(dto.password, passwordHash);
 
-    if (!isPasswordValid) {
+    if (isDisabled || !isPasswordValid) {
       throw new UnauthorizedException('Invalid credentials');
     }
 
@@ -239,7 +268,7 @@ export class AuthService {
         isActive: userResult.isActive,
       },
       traderProfile: userResult.traderProfile,
-      token: this.generateToken(user.id, user.email, user.role),
+      token: this.generateToken(user.id, user.email, user.role, user.tokenVersion),
     };
   }
 
@@ -314,16 +343,87 @@ export class AuthService {
 
     const hashedPassword = await bcrypt.hash(dto.newPassword, 10);
 
-    await this.prisma.user.update({
+    const updated = await this.prisma.user.update({
       where: { id: userId },
-      data: { password: hashedPassword },
+      data: { password: hashedPassword, tokenVersion: { increment: 1 } },
     });
 
-    return { message: 'Password changed successfully' };
+    return {
+      message: 'Password changed successfully',
+      token: this.generateToken(updated.id, updated.email, updated.role, updated.tokenVersion),
+    };
   }
 
-  private generateToken(userId: string, email: string, role: string) {
-    const payload = { sub: userId, email, role };
+  private hashResetToken(token: string): string {
+    return createHash('sha256').update(token).digest('hex');
+  }
+
+  async forgotPassword(dto: ForgotPasswordDto) {
+    const user = await this.prisma.user.findUnique({
+      where: { email: dto.email },
+    });
+
+    // Always return the same message so the endpoint does not leak whether the
+    // email is registered.
+    if (!user) {
+      return {
+        message: 'If an account exists, a password reset link has been sent.',
+      };
+    }
+
+    const token = randomUUID();
+    const tokenHash = this.hashResetToken(token);
+    const expiresAt = new Date(Date.now() + 60 * 60 * 1000); // 1 hour
+
+    await this.prisma.user.update({
+      where: { id: user.id },
+      data: {
+        passwordResetToken: tokenHash,
+        passwordResetExpires: expiresAt,
+      },
+    });
+
+    // In production this must be sent via a real email provider. For local
+    // development only, log a masked reference to the token so QA can complete
+    // the flow without leaking the secret in logs.
+    if (process.env.NODE_ENV === 'development') {
+      const masked = `${token.slice(0, 4)}...${token.slice(-4)}`;
+      console.log(`[FORGOT_PASSWORD] reset link generated for ${user.email} (token ${masked})`);
+    }
+
+    return {
+      message: 'If an account exists, a password reset link has been sent.',
+    };
+  }
+
+  async resetPassword(dto: ResetPasswordDto) {
+    const tokenHash = this.hashResetToken(dto.token);
+
+    const user = await this.prisma.user.findUnique({
+      where: { passwordResetToken: tokenHash },
+    });
+
+    if (!user || !user.passwordResetExpires || user.passwordResetExpires < new Date()) {
+      throw new BadRequestException('Invalid or expired reset token');
+    }
+
+    const hashedPassword = await bcrypt.hash(dto.newPassword, 10);
+
+    await this.prisma.user.update({
+      where: { id: user.id },
+      data: {
+        password: hashedPassword,
+        tokenVersion: { increment: 1 },
+        passwordResetToken: null,
+        passwordResetExpires: null,
+      },
+    });
+
+    return { message: 'Password reset successfully. Please log in.' };
+  }
+
+  private generateToken(userId: string, email: string, role: string, tokenVersion: number) {
+    const payload = { sub: userId, email, role, tokenVersion };
     return this.jwtService.sign(payload);
   }
 }

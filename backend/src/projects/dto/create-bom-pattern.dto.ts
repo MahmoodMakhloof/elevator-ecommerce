@@ -10,6 +10,7 @@ import {
   ValidateNested,
 } from "class-validator";
 import { Type } from "class-transformer";
+import { ToBoolean } from "../../common/decorators/to-boolean.decorator";
 
 // Define enum values for validation
 export const BOM_CATEGORIES = {
@@ -116,6 +117,7 @@ export class CreateBomPatternDto {
   // resetting persisted values instead of preserving them.
   @ApiPropertyOptional({ default: true })
   @IsOptional()
+  @ToBoolean()
   @IsBoolean()
   isActive?: boolean;
 

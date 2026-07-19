@@ -3,9 +3,9 @@ import { IsArray, IsIn, IsOptional, IsString, ValidateNested, ArrayMinSize, Arra
 import { Type } from 'class-transformer';
 
 export class ChatTurnDto {
-  @ApiProperty({ enum: ['user', 'model'], example: 'user' })
-  @IsIn(['user', 'model'])
-  role: 'user' | 'model';
+  @ApiProperty({ enum: ['user'], example: 'user' })
+  @IsIn(['user'])
+  role: 'user';
 
   @ApiProperty({ example: 'المصعد بيعمل صوت عالي وقت الوقوف' })
   @IsString()

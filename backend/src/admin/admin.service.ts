@@ -1,6 +1,7 @@
 import { Injectable, BadRequestException } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
 import { FinancialService } from "../payments/financial.service";
+import { UpdatePricingSettingsDto } from "./dto/update-pricing-settings.dto";
 import {
   CommissionBand,
   COMMISSION_BANDS_KEY,
@@ -9,6 +10,7 @@ import {
   parseCommissionBands,
   validateCommissionBands,
 } from "../pricing-engine/commission-bands";
+import { round2, sum, toDecimal, toNumber } from "../common/money.util";
 
 @Injectable()
 export class AdminService {
@@ -45,13 +47,19 @@ export class AdminService {
       }),
     ]);
 
-    const totalCommission = commissionRecords.reduce((sum, c) => sum + c.margin, 0);
-    const paidCommission = commissionRecords
-      .filter((c) => c.status === "PAID")
-      .reduce((sum, c) => sum + c.margin, 0);
-    const pendingCommission = commissionRecords
-      .filter((c) => c.status === "ACCRUED" || c.status === "INVOICED")
-      .reduce((sum, c) => sum + c.margin, 0);
+    const totalCommission = toNumber(round2(sum(commissionRecords.map((c) => c.margin))));
+    const paidCommission = toNumber(
+      round2(sum(commissionRecords.filter((c) => c.status === "PAID").map((c) => c.margin))),
+    );
+    const pendingCommission = toNumber(
+      round2(
+        sum(
+          commissionRecords
+            .filter((c) => c.status === "ACCRUED" || c.status === "INVOICED")
+            .map((c) => c.margin),
+        ),
+      ),
+    );
 
     // Get total revenue from delivered orders (revenue = delivered orders)
     const revenueData = await this.prisma.order.aggregate({
@@ -68,7 +76,7 @@ export class AdminService {
       paidOrders,
       deliveredOrders,
       projectOrders,
-      totalRevenue: revenueData._sum.total || 0,
+      totalRevenue: toNumber(revenueData._sum.total ?? 0),
       commission: {
         total: totalCommission,
         paid: paidCommission,
@@ -120,7 +128,7 @@ export class AdminService {
     const ordersByDay: Record<string, number> = {};
     deliveredOrders.forEach((o) => {
       const day = o.createdAt.toISOString().slice(0, 10);
-      salesByDay[day] = (salesByDay[day] || 0) + (o.total || 0);
+      salesByDay[day] = toNumber(round2(sum([salesByDay[day] || 0, o.total || 0])));
       ordersByDay[day] = (ordersByDay[day] || 0) + 1;
     });
 
@@ -166,15 +174,14 @@ export class AdminService {
     }, {} as Record<string, number>);
 
     // Revenue from delivered project orders
-    const projectOrdersRevenue = deliveredProjectOrders.reduce(
-      (sum, po) => sum + (po.total || 0),
-      0
+    const projectOrdersRevenue = toNumber(
+      round2(sum(deliveredProjectOrders.map((po) => po.total || 0))),
     );
 
     // Add project order revenue to daily trends
     deliveredProjectOrders.forEach((po) => {
       const day = po.createdAt.toISOString().slice(0, 10);
-      salesByDay[day] = (salesByDay[day] || 0) + (po.total || 0);
+      salesByDay[day] = toNumber(round2(sum([salesByDay[day] || 0, po.total || 0])));
       ordersByDay[day] = (ordersByDay[day] || 0) + 1;
     });
 
@@ -197,21 +204,27 @@ export class AdminService {
     const commissionByDay: Record<string, number> = {};
     commissionRecords.forEach((c) => {
       const day = c.accruedAt.toISOString().slice(0, 10);
-      commissionByDay[day] = (commissionByDay[day] || 0) + c.margin;
+      commissionByDay[day] = toNumber(round2(sum([commissionByDay[day] || 0, c.margin])));
     });
 
     const commissionByStatus = commissionRecords.reduce((acc, c) => {
-      acc[c.status] = (acc[c.status] || 0) + c.margin;
+      acc[c.status] = toNumber(round2(sum([acc[c.status] || 0, c.margin])));
       return acc;
     }, {} as Record<string, number>);
 
-    const totalCommissionAccrued = commissionRecords.reduce((sum, c) => sum + c.margin, 0);
-    const totalCommissionPaid = commissionRecords
-      .filter((c) => c.status === "PAID")
-      .reduce((sum, c) => sum + c.margin, 0);
-    const totalCommissionPending = commissionRecords
-      .filter((c) => c.status === "ACCRUED" || c.status === "INVOICED")
-      .reduce((sum, c) => sum + c.margin, 0);
+    const totalCommissionAccrued = toNumber(round2(sum(commissionRecords.map((c) => c.margin))));
+    const totalCommissionPaid = toNumber(
+      round2(sum(commissionRecords.filter((c) => c.status === "PAID").map((c) => c.margin))),
+    );
+    const totalCommissionPending = toNumber(
+      round2(
+        sum(
+          commissionRecords
+            .filter((c) => c.status === "ACCRUED" || c.status === "INVOICED")
+            .map((c) => c.margin),
+        ),
+      ),
+    );
 
     // ============================================
     // 4. TRADER ANALYTICS
@@ -227,9 +240,15 @@ export class AdminService {
           ordersCount: 0,
         };
       }
-      acc[c.traderId].totalCommission += c.margin;
-      acc[c.traderId].totalRevenue += c.sellingPrice;
-      acc[c.traderId].totalSupplierPrice += c.supplierPrice;
+      acc[c.traderId].totalCommission = toNumber(
+        round2(sum([acc[c.traderId].totalCommission, c.margin])),
+      );
+      acc[c.traderId].totalRevenue = toNumber(
+        round2(sum([acc[c.traderId].totalRevenue, c.sellingPrice])),
+      );
+      acc[c.traderId].totalSupplierPrice = toNumber(
+        round2(sum([acc[c.traderId].totalSupplierPrice, c.supplierPrice])),
+      );
       acc[c.traderId].ordersCount += 1;
       return acc;
     }, {} as Record<string, any>);
@@ -258,7 +277,7 @@ export class AdminService {
     const projectOrderItems = deliveredProjectOrders.flatMap((po) =>
       po.items.map((item) => ({
         itemId: item.itemId,
-        revenue: item.unitPrice * item.quantity,
+        revenue: toNumber(round2(toDecimal(item.unitPrice).mul(item.quantity))),
         quantity: item.quantity,
       }))
     );
@@ -270,7 +289,7 @@ export class AdminService {
     itemStats.forEach((stat) => {
       if (stat.itemId) {
         combinedItemStats.set(stat.itemId, {
-          revenue: stat._sum?.subtotal || 0,
+          revenue: toNumber(stat._sum?.subtotal ?? 0),
           quantity: stat._sum?.quantity || 0,
         });
       }
@@ -326,7 +345,9 @@ export class AdminService {
             name: item.category.name,
           };
         }
-        categoryRevenue[catId].revenue += stat._sum.subtotal || 0;
+        categoryRevenue[catId].revenue = toNumber(
+          round2(sum([categoryRevenue[catId].revenue, stat._sum.subtotal || 0])),
+        );
         categoryRevenue[catId].quantity += stat._sum.quantity || 0;
       }
     }
@@ -343,7 +364,14 @@ export class AdminService {
               name: poItem.item.category.name,
             };
           }
-          categoryRevenue[catId].revenue += poItem.unitPrice * poItem.quantity;
+          categoryRevenue[catId].revenue = toNumber(
+            round2(
+              sum([
+                categoryRevenue[catId].revenue,
+                toDecimal(poItem.unitPrice).mul(poItem.quantity),
+              ]),
+            ),
+          );
           categoryRevenue[catId].quantity += poItem.quantity;
         }
       }
@@ -372,18 +400,18 @@ export class AdminService {
       if (!acc[po.userId]) {
         acc[po.userId] = { total: 0, count: 0 };
       }
-      acc[po.userId].total += po.total;
+      acc[po.userId].total = toNumber(round2(sum([acc[po.userId].total, po.total])));
       acc[po.userId].count += 1;
       return acc;
     }, {} as Record<string, { total: number; count: number }>);
 
     // Combine regular and project order spending
     const combinedCustomerSpending = new Map<string, { ordersCount: number; totalSpent: number }>();
-    
+
     topCustomers.forEach((c) => {
       combinedCustomerSpending.set(c.userId, {
         ordersCount: c._count.id,
-        totalSpent: c._sum.total || 0,
+        totalSpent: toNumber(c._sum.total ?? 0),
       });
     });
 
@@ -392,7 +420,7 @@ export class AdminService {
       const existing = combinedCustomerSpending.get(userId) || { ordersCount: 0, totalSpent: 0 };
       combinedCustomerSpending.set(userId, {
         ordersCount: existing.ordersCount + data.count,
-        totalSpent: existing.totalSpent + data.total,
+        totalSpent: toNumber(round2(sum([existing.totalSpent, data.total]))),
       });
     });
 
@@ -502,19 +530,19 @@ export class AdminService {
     // 10. FINANCIAL SUMMARY
     // ============================================
     // Revenue = Total from DELIVERED orders (both regular and project orders)
-    const totalRevenue = deliveredOrders.reduce((sum, o) => sum + (o.total || 0), 0) +
-      projectOrdersRevenue;
+    const totalRevenue = toNumber(
+      round2(sum([sum(deliveredOrders.map((o) => o.total || 0)), projectOrdersRevenue])),
+    );
 
     const ordersGrowth =
       previousOrders > 0
         ? ((deliveredOrders.length - previousOrders) / previousOrders) * 100
         : 0;
 
+    const previousRevenueTotal = toNumber(previousRevenue._sum.total ?? 0);
     const revenueGrowth =
-      (previousRevenue._sum.total || 0) > 0
-        ? ((totalRevenue - (previousRevenue._sum.total || 0)) /
-            (previousRevenue._sum.total || 0)) *
-          100
+      previousRevenueTotal > 0
+        ? ((totalRevenue - previousRevenueTotal) / previousRevenueTotal) * 100
         : 0;
 
     // ============================================
@@ -859,28 +887,7 @@ export class AdminService {
    * Update commission pricing settings
    */
   async updatePricingSettings(
-    dto: {
-      commissionRate?: number;
-      commissionMaxCap?: number;
-      minimumMarginRate?: number;
-      platformCommissionRate?: number;
-      projectCommissionRate?: number;
-      cabinCommissionRate?: number;
-      creditLimitDefault?: number;
-      cabinDepositPercent?: number;
-      returnWindowDays?: number;
-      listingStaleDays?: number;
-      reliabilityMinScore?: number;
-      commissionBands?: CommissionBand[];
-      loyaltyEnabled?: boolean;
-      loyaltyWindowDays?: number;
-      loyaltySilverThreshold?: number;
-      loyaltyGoldThreshold?: number;
-      loyaltySilverDiscount?: number; // fraction 0..1
-      loyaltyGoldDiscount?: number; // fraction 0..1
-      loyaltyMarginGuard?: number; // fraction 0..1
-      loyaltyMonthlyCap?: number; // EGP, 0 = no cap
-    },
+    dto: UpdatePricingSettingsDto,
     adminUserId: string
   ) {
     // Validate inputs

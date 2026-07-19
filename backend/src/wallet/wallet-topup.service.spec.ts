@@ -72,8 +72,10 @@ describe("WalletTopupService.cancelTopup", () => {
   });
   it("cancels a PENDING top-up", async () => {
     const { prisma, service } = setup();
-    prisma.walletTopup.findUnique.mockResolvedValue({ id: "tp1", status: "PENDING", wallet: { userId: "u1" } });
-    prisma.walletTopup.update.mockImplementation(({ data }: any) => ({ id: "tp1", ...data }));
+    prisma.walletTopup.findUnique
+      .mockResolvedValueOnce({ id: "tp1", status: "PENDING", wallet: { userId: "u1" } })
+      .mockResolvedValueOnce({ id: "tp1", status: "CANCELLED", wallet: { userId: "u1" } });
+    prisma.walletTopup.updateMany.mockResolvedValue({ count: 1 });
     const res = await service.cancelTopup("u1", "tp1");
     expect(res.status).toBe("CANCELLED");
   });
@@ -107,7 +109,7 @@ describe("WalletTopupService.listQueue", () => {
 describe("WalletTopupService.confirmTopup", () => {
   it("credits the wallet and marks CONFIRMED", async () => {
     const { prisma, service } = setup();
-    prisma.walletTopup.findUnique.mockResolvedValue({ id: "tp1", walletId: "w1", amount: 5000, status: "RECEIPT_SUBMITTED" });
+    prisma.walletTopup.findUnique.mockResolvedValue({ id: "tp1", walletId: "w1", amount: 5000, status: "RECEIPT_SUBMITTED", proofImageUrl: "https://img/r.png" });
     prisma.$queryRaw.mockResolvedValue([{ balance: 0 }]);
     prisma.walletTransaction.create.mockImplementation(({ data }: any) => ({ id: "t1", ...data }));
     prisma.customerWallet.update.mockResolvedValue({});
@@ -115,6 +117,18 @@ describe("WalletTopupService.confirmTopup", () => {
     const res = await service.confirmTopup("tp1", "fin1");
     expect(res.status).toBe("CONFIRMED");
     expect(prisma.walletTransaction.create).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ reason: "TOPUP", type: "CREDIT", amount: 5000, topupId: "tp1", createdById: "fin1" }) }));
+  });
+  it("rejects confirmation without a submitted receipt", async () => {
+    const { prisma, service } = setup();
+    prisma.walletTopup.findUnique.mockResolvedValue({ id: "tp1", walletId: "w1", amount: 5000, status: "PENDING" });
+    await expect(service.confirmTopup("tp1", "fin1")).rejects.toBeInstanceOf(BadRequestException);
+    expect(prisma.walletTransaction.create).not.toHaveBeenCalled();
+  });
+  it("rejects confirmation without a proof image", async () => {
+    const { prisma, service } = setup();
+    prisma.walletTopup.findUnique.mockResolvedValue({ id: "tp1", walletId: "w1", amount: 5000, status: "RECEIPT_SUBMITTED" });
+    await expect(service.confirmTopup("tp1", "fin1")).rejects.toBeInstanceOf(BadRequestException);
+    expect(prisma.walletTransaction.create).not.toHaveBeenCalled();
   });
   it("is idempotent: confirming an already-CONFIRMED top-up throws and posts no credit", async () => {
     const { prisma, service } = setup();
@@ -127,8 +141,10 @@ describe("WalletTopupService.confirmTopup", () => {
 describe("WalletTopupService.rejectTopup", () => {
   it("marks REJECTED with a reason, no credit", async () => {
     const { prisma, service } = setup();
-    prisma.walletTopup.findUnique.mockResolvedValue({ id: "tp1", walletId: "w1", amount: 5000, status: "RECEIPT_SUBMITTED" });
-    prisma.walletTopup.update.mockImplementation(({ data }: any) => ({ id: "tp1", ...data }));
+    prisma.walletTopup.findUnique
+      .mockResolvedValueOnce({ id: "tp1", walletId: "w1", amount: 5000, status: "RECEIPT_SUBMITTED" })
+      .mockResolvedValueOnce({ id: "tp1", walletId: "w1", amount: 5000, status: "REJECTED", rejectionReason: "no funds received" });
+    prisma.walletTopup.updateMany.mockResolvedValue({ count: 1 });
     const res = await service.rejectTopup("tp1", "fin1", "no funds received");
     expect(res.status).toBe("REJECTED");
     expect(res.rejectionReason).toBe("no funds received");

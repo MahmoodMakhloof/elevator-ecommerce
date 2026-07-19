@@ -27,6 +27,8 @@ describe('CabinOrdersService', () => {
     }).compile();
     service = module.get(CabinOrdersService);
     jest.clearAllMocks();
+    // Default the FOR UPDATE lock query to succeed for the createFromDesign path.
+    prisma.$queryRaw.mockResolvedValue([{ id: 'd1', status: 'DRAFT' }]);
   });
 
   describe('createFromDesign', () => {
@@ -71,7 +73,6 @@ describe('CabinOrdersService', () => {
     it('re-quotes server-side and snapshots the authoritative price (ignores any client price)', async () => {
       prisma.cabinDesign.findUnique.mockResolvedValue(draft);
       pricing.quote.mockResolvedValue(quote);
-      prisma.cabinOrder.count.mockResolvedValue(0);
       prisma.cabinOrder.create.mockImplementation(({ data }: any) => ({ id: 'o1', ...data }));
       prisma.cabinDesign.update.mockResolvedValue({});
 
@@ -82,7 +83,14 @@ describe('CabinOrdersService', () => {
       expect(order.total).toBe(21883.75);
       expect(order.platformMarkup).toBe(533.75);
       expect(order.status).toBe('PENDING');
-      expect(order.orderNumber).toMatch(/^CAB-\d{4}-000001$/);
+      // Order number now uses a random suffix to avoid count-based collisions.
+      expect(order.orderNumber).toMatch(/^CAB-\d{4}-\d+-[A-Z0-9]{9}$/);
+
+      // Row locked before the create.
+      expect(prisma.$queryRaw).toHaveBeenCalledWith(
+        expect.arrayContaining(['SELECT id, status FROM cabin_designs WHERE id = ', ' FOR UPDATE']),
+        'd1',
+      );
 
       // Snapshot persisted + design flipped to SUBMITTED inside the txn.
       const createData = prisma.cabinOrder.create.mock.calls[0][0].data;
@@ -91,6 +99,20 @@ describe('CabinOrdersService', () => {
         where: { id: 'd1' },
         data: { status: 'SUBMITTED', estimatedPrice: 21883.75 },
       });
+    });
+
+    it('rejects a design that flips to SUBMITTED after the row is locked', async () => {
+      prisma.cabinDesign.findUnique.mockResolvedValue(draft);
+      pricing.quote.mockResolvedValue(quote);
+      // Simulate a concurrent submit winning the lock: the initial read sees DRAFT,
+      // but the locked re-read inside the transaction sees SUBMITTED.
+      prisma.cabinDesign.findUnique.mockResolvedValueOnce(draft).mockResolvedValueOnce({
+        ...draft,
+        status: 'SUBMITTED',
+      });
+
+      await expect(service.createFromDesign(userId, 'd1', {})).rejects.toThrow(BadRequestException);
+      expect(prisma.cabinOrder.create).not.toHaveBeenCalled();
     });
   });
 

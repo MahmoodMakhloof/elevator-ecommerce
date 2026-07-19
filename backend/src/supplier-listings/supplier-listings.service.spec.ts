@@ -21,8 +21,19 @@ describe('SupplierListingsService', () => {
   let service: SupplierListingsService;
 
   beforeEach(() => {
-    prisma = createMockPrisma(['user', 'item', 'supplierListing', 'listingPriceHistory']);
+    prisma = createMockPrisma([
+      'user',
+      'item',
+      'supplierListing',
+      'listingPriceHistory',
+      'subOrderItem',
+      'orderAssignment',
+      'projectOrderItem',
+    ]);
     prisma.supplierListing.findMany.mockResolvedValue([]); // default: no market for the item
+    prisma.subOrderItem.count.mockResolvedValue(0);
+    prisma.orderAssignment.count.mockResolvedValue(0);
+    prisma.projectOrderItem.count.mockResolvedValue(0);
     excel = {
       exportListingsToExcel: jest.fn().mockReturnValue(Buffer.from('xlsx')),
       parseListingsFromExcel: jest.fn(),
@@ -131,12 +142,21 @@ describe('SupplierListingsService', () => {
 
     it('deletes own listing by id', async () => {
       prisma.user.findUnique.mockResolvedValue(TRADER_USER);
-      prisma.supplierListing.findUnique.mockResolvedValue({ id: 'l1', supplierId: 'tp1' });
+      prisma.supplierListing.findUnique.mockResolvedValue({ id: 'l1', itemId: 'i1', supplierId: 'tp1' });
       prisma.supplierListing.delete.mockResolvedValue({});
 
       const res = await service.remove('u1', 'l1');
       expect(prisma.supplierListing.delete).toHaveBeenCalledWith({ where: { id: 'l1' } });
       expect(res.message).toMatch(/deleted/i);
+    });
+
+    it('rejects deletion when the listing is referenced by active orders', async () => {
+      prisma.user.findUnique.mockResolvedValue(TRADER_USER);
+      prisma.supplierListing.findUnique.mockResolvedValue({ id: 'l1', itemId: 'i1', supplierId: 'tp1' });
+      prisma.subOrderItem.count.mockResolvedValue(1);
+
+      await expect(service.remove('u1', 'l1')).rejects.toBeInstanceOf(BadRequestException);
+      expect(prisma.supplierListing.delete).not.toHaveBeenCalled();
     });
   });
 

@@ -4,6 +4,7 @@ import { Prisma, WalletTopupMethod, WalletTopupStatus } from "@prisma/client";
 import { PrismaService } from "../prisma/prisma.service";
 import { WalletService } from "./wallet.service";
 import { POLICY_KEYS, getJsonSetting } from "../common/platform-settings.util";
+import { toNumber } from "../common/money.util";
 
 @Injectable()
 export class WalletTopupService {
@@ -54,7 +55,16 @@ export class WalletTopupService {
     const topup = await this.loadOwnedTopup(userId, topupId);
     if (topup.status === "CONFIRMED") throw new BadRequestException("Confirmed top-ups cannot be cancelled");
     if (topup.status === "REJECTED" || topup.status === "CANCELLED") return topup;
-    return this.prisma.walletTopup.update({ where: { id: topupId }, data: { status: "CANCELLED" } });
+    // Use a conditional update so a concurrent confirm/reject cannot be
+    // overwritten back to CANCELLED.
+    const { count } = await this.prisma.walletTopup.updateMany({
+      where: { id: topupId, status: { in: ["PENDING", "RECEIPT_SUBMITTED"] } },
+      data: { status: "CANCELLED" },
+    });
+    if (count === 0) {
+      throw new BadRequestException("Top-up is no longer cancellable");
+    }
+    return this.prisma.walletTopup.findUnique({ where: { id: topupId } });
   }
 
   async listMyTopups(userId: string, status?: WalletTopupStatus) {
@@ -66,7 +76,7 @@ export class WalletTopupService {
   }
 
   async confirmTopup(topupId: string, financeUserId: string) {
-    return this.prisma.$transaction(async (tx: Prisma.TransactionClient) => {
+    const { confirmed, entry, walletUserId } = await this.prisma.$transaction(async (tx: Prisma.TransactionClient) => {
       // Lock the top-up row so two concurrent confirms serialize: the second
       // waits, then sees CONFIRMED and fails cleanly instead of racing into a
       // duplicate-credit DB error.
@@ -75,35 +85,60 @@ export class WalletTopupService {
       );
       const topup = await (tx as any).walletTopup.findUnique({ where: { id: topupId } });
       if (!topup) throw new NotFoundException("Top-up not found");
-      if (topup.status !== "PENDING" && topup.status !== "RECEIPT_SUBMITTED") {
-        throw new BadRequestException(`Top-up already ${topup.status}`);
+      if (topup.status !== "RECEIPT_SUBMITTED") {
+        throw new BadRequestException(`Top-up must have a submitted receipt (status: ${topup.status})`);
       }
-      await this.wallet.applyEntryTx(tx, topup.walletId, {
+      if (!topup.proofImageUrl || topup.proofImageUrl.trim().length === 0) {
+        throw new BadRequestException("Top-up must include proof of payment before confirmation");
+      }
+      const entry = await this.wallet.applyEntryTx(tx, topup.walletId, {
         type: "CREDIT",
         reason: "TOPUP",
-        amount: topup.amount,
+        amount: toNumber(topup.amount),
         topupId: topup.id,
         reference: topup.id,
         description: `Top-up ${topup.referenceCode}`,
         createdById: financeUserId,
       });
-      return (tx as any).walletTopup.update({
+      const confirmed = await (tx as any).walletTopup.update({
         where: { id: topupId },
         data: { status: "CONFIRMED", reviewedById: financeUserId, reviewedAt: new Date() },
       });
+      const walletRow = await (tx as any).customerWallet.findUnique({
+        where: { id: topup.walletId },
+        select: { userId: true },
+      });
+      return { confirmed, entry, walletUserId: walletRow?.userId as string | undefined };
     });
+
+    // Audit trail + customer notification, outside the balance transaction.
+    if (walletUserId) {
+      await this.wallet.recordWalletAudit({
+        userId: walletUserId,
+        actorId: financeUserId,
+        type: "CREDIT",
+        reason: "TOPUP",
+        amount: toNumber(confirmed.amount),
+        transactionId: entry.transactionId,
+        balanceAfter: entry.balanceAfter,
+        description: `Top-up ${confirmed.referenceCode}`,
+      });
+    }
+    return confirmed;
   }
 
   async rejectTopup(topupId: string, financeUserId: string, reason: string) {
     const topup = await this.prisma.walletTopup.findUnique({ where: { id: topupId } });
     if (!topup) throw new NotFoundException("Top-up not found");
-    if (topup.status !== "PENDING" && topup.status !== "RECEIPT_SUBMITTED") {
-      throw new BadRequestException(`Top-up already ${topup.status}`);
-    }
-    return this.prisma.walletTopup.update({
-      where: { id: topupId },
+    // Conditional update prevents a concurrent confirm from being overwritten.
+    const { count } = await this.prisma.walletTopup.updateMany({
+      where: { id: topupId, status: { in: ["PENDING", "RECEIPT_SUBMITTED"] } },
       data: { status: "REJECTED", reviewedById: financeUserId, reviewedAt: new Date(), rejectionReason: reason },
     });
+    if (count === 0) {
+      throw new BadRequestException("Top-up is no longer rejectable");
+    }
+    return this.prisma.walletTopup.findUnique({ where: { id: topupId } });
   }
 
   async listQueue(status?: WalletTopupStatus) {

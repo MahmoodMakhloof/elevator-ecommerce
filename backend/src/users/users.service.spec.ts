@@ -54,7 +54,7 @@ describe('UsersService', () => {
       expect(prisma.user.update).toHaveBeenCalledWith(
         expect.objectContaining({
           where: { id: 'u1' },
-          data: { isActive: false },
+          data: { isActive: false, tokenVersion: { increment: 1 } },
         }),
       );
       expect(activityLogs.logUserStatusChanged).toHaveBeenCalledWith(
@@ -87,7 +87,7 @@ describe('UsersService', () => {
       await service.update('u1', { role: 'ADMIN' }, 'admin1');
 
       expect(prisma.user.update).toHaveBeenCalledWith(
-        expect.objectContaining({ data: { role: 'ADMIN' } }),
+        expect.objectContaining({ data: { role: 'ADMIN', tokenVersion: { increment: 1 } } }),
       );
       expect(activityLogs.logUserUpdated).toHaveBeenCalledWith(
         'u1',

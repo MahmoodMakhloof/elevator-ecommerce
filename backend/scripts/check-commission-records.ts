@@ -1,4 +1,5 @@
 import { PrismaClient } from '@prisma/client';
+import { toDecimal } from '../src/common/money.util';
 
 const prisma = new PrismaClient();
 
@@ -39,11 +40,11 @@ async function checkCommissionRecords() {
     
     // Calculate supplier price
     const supplierPrice = order.items.reduce(
-      (sum, item) => sum + item.unitPrice * item.quantity,
-      0
+      (sum, item) => sum.plus(toDecimal(item.unitPrice).times(item.quantity)),
+      toDecimal(0)
     );
-    console.log(`  Supplier Price (calculated): ${supplierPrice}`);
-    console.log(`  Expected Margin: ${order.total - supplierPrice}`);
+    console.log(`  Supplier Price (calculated): ${supplierPrice.toFixed(2)}`);
+    console.log(`  Expected Margin: ${toDecimal(order.total).minus(supplierPrice).toFixed(2)}`);
 
     // Check if commission record exists
     const commissionRecord = await prisma.commissionRecord.findFirst({

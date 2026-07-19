@@ -4,6 +4,7 @@ import {
   BadRequestException,
   NotFoundException,
   ForbiddenException,
+  InternalServerErrorException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { OrderStatus, Prisma } from '@prisma/client';
@@ -11,6 +12,7 @@ import { CommissionService } from '../commissions/commission.service';
 import { CabinPricingService } from './cabin-pricing.service';
 import { CabinDesignInputDto, SubmitCabinOrderDto } from './dto/cabin-design.dto';
 import { POLICY_KEYS, getNumericSetting } from '../common/platform-settings.util';
+import { gt, round2, toDecimal, toNumber } from '../common/money.util';
 
 /**
  * Cabin order status state machine — mirrors ProjectOrders.
@@ -72,9 +74,9 @@ export class CabinOrdersService {
     // Mandatory deposit: custom manufacturing carries real cost risk for the
     // manufacturer, so production starts only after the deposit is confirmed.
     const depositPercent = await getNumericSetting(this.prisma, POLICY_KEYS.CABIN_DEPOSIT_PERCENT);
-    const depositAmount = depositPercent > 0 ? Math.round(quote.total * depositPercent) : 0;
-
-    const orderNumber = await this.generateOrderNumber();
+    const depositAmount = depositPercent > 0
+      ? toDecimal(Math.round(toDecimal(quote.total).mul(depositPercent).toNumber()))
+      : toDecimal(0);
 
     const configSnapshot = {
       dimensions: quote.dimensions,
@@ -85,41 +87,72 @@ export class CabinOrdersService {
       currency: quote.currency,
     };
 
-    const order = await this.prisma.$transaction(async (tx) => {
-      const created = await tx.cabinOrder.create({
-        data: {
-          orderNumber,
-          cabinDesignId: design.id,
-          userId,
-          manufacturerId: design.manufacturerId,
-          status: 'PENDING',
-          paymentStatus: 'PENDING',
-          paymentMethod: 'CASH_ON_DELIVERY',
-          manufacturerPrice: quote.manufacturerPrice,
-          platformMarkup: quote.platformMarkup,
-          total: quote.total,
-          currency: quote.currency,
-          commissionRate: quote.commissionRate,
-          configSnapshot: configSnapshot as any,
-          notes: dto.notes,
-          shippingAddress: dto.shippingAddress ?? undefined,
-          billingAddress: dto.billingAddress ?? undefined,
-          depositPercent,
-          depositAmount,
-          depositStatus: depositAmount > 0 ? 'PENDING' : 'NOT_REQUIRED',
-        },
-        include: ORDER_INCLUDE,
-      });
+    // Retry on order-number unique-constraint collisions. The random suffix makes
+    // collisions unlikely, but under high concurrency Date.now() can collide.
+    const maxRetries = 5;
+    let order: any;
+    for (let attempt = 0; attempt < maxRetries; attempt++) {
+      const orderNumber = this.generateOrderNumber();
+      try {
+        order = await this.prisma.$transaction(async (tx) => {
+          // Lock the design row and re-check status inside the transaction so
+          // concurrent submit calls cannot create multiple orders from the same
+          // DRAFT design.
+          await tx.$queryRaw`SELECT id, status FROM cabin_designs WHERE id = ${design.id} FOR UPDATE`;
+          const lockedDesign = await tx.cabinDesign.findUnique({ where: { id: design.id } });
+          if (!lockedDesign || lockedDesign.status !== 'DRAFT') {
+            throw new BadRequestException('This design has already been submitted');
+          }
 
-      await tx.cabinDesign.update({
-        where: { id: design.id },
-        data: { status: 'SUBMITTED', estimatedPrice: quote.total },
-      });
+          const created = await tx.cabinOrder.create({
+            data: {
+              orderNumber,
+              cabinDesignId: design.id,
+              userId,
+              manufacturerId: design.manufacturerId,
+              status: 'PENDING',
+              paymentStatus: 'PENDING',
+              paymentMethod: 'CASH_ON_DELIVERY',
+              manufacturerPrice: quote.manufacturerPrice,
+              platformMarkup: quote.platformMarkup,
+              total: quote.total,
+              currency: quote.currency,
+              commissionRate: quote.commissionRate,
+              configSnapshot: configSnapshot as any,
+              notes: dto.notes,
+              shippingAddress: dto.shippingAddress ?? undefined,
+              billingAddress: dto.billingAddress ?? undefined,
+              depositPercent,
+              depositAmount,
+              depositStatus: gt(depositAmount, 0) ? 'PENDING' : 'NOT_REQUIRED',
+            },
+            include: ORDER_INCLUDE,
+          });
 
-      return created;
-    });
+          await tx.cabinDesign.update({
+            where: { id: design.id },
+            data: { status: 'SUBMITTED', estimatedPrice: quote.total },
+          });
 
-    this.logger.log(`Cabin order ${order.orderNumber} created (total ${order.total} ${order.currency})`);
+          return created;
+        });
+        break; // success
+      } catch (err: any) {
+        // Only retry on order-number unique constraint collisions.
+        if (err.code === 'P2002' && err.meta?.target?.includes('orderNumber')) {
+          continue;
+        }
+        throw err;
+      }
+    }
+
+    if (!order) {
+      throw new InternalServerErrorException(
+        `Failed to create cabin order after ${maxRetries} attempts due to order-number collisions`,
+      );
+    }
+
+    this.logger.log(`Cabin order ${order.orderNumber} created (total ${toNumber(order.total)} ${order.currency})`);
     return order;
   }
 
@@ -168,7 +201,7 @@ export class CabinOrdersService {
       (order.depositStatus === 'PENDING' || order.depositStatus === 'RECEIPT_SUBMITTED')
     ) {
       throw new BadRequestException(
-        `Cannot confirm cabin order before the deposit (${order.depositAmount} ${order.currency}) is confirmed by the platform.`,
+        `Cannot confirm cabin order before the deposit (${toNumber(order.depositAmount)} ${order.currency}) is confirmed by the platform.`,
       );
     }
 
@@ -244,9 +277,9 @@ export class CabinOrdersService {
   // Deposit lifecycle now lives in DepositEscrowService (funds are held by the
   // platform, so only the platform/admin can verify and settle them).
 
-  private async generateOrderNumber(): Promise<string> {
+  private generateOrderNumber(): string {
     const year = new Date().getFullYear();
-    const count = await this.prisma.cabinOrder.count();
-    return `CAB-${year}-${String(count + 1).padStart(6, '0')}`;
+    const suffix = Math.random().toString(36).substr(2, 9).toUpperCase();
+    return `CAB-${year}-${Date.now()}-${suffix}`;
   }
 }

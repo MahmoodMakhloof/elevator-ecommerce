@@ -1,4 +1,5 @@
 import { PrismaClient } from '@prisma/client';
+import { toDecimal } from '../src/common/money.util';
 
 const prisma = new PrismaClient();
 
@@ -23,10 +24,10 @@ async function retryCommissionAccrual() {
     console.log(`Processing order: ${order.orderNumber} (${order.id})`);
     
     const supplierPrice = order.items.reduce(
-      (sum, item) => sum + item.unitPrice * item.quantity,
-      0
+      (sum, item) => sum.plus(toDecimal(item.unitPrice).times(item.quantity)),
+      toDecimal(0)
     );
-    const margin = order.total - supplierPrice;
+    const margin = toDecimal(order.total).minus(supplierPrice);
     
     console.log(`  Total: ${order.total} EGP`);
     console.log(`  Supplier Price: ${supplierPrice} EGP`);
@@ -40,7 +41,7 @@ async function retryCommissionAccrual() {
           where: { traderId: order.traderId },
           orderBy: { createdAt: 'desc' },
         });
-        const balanceBefore = previousEntry?.balanceAfter || 0;
+        const balanceBefore = toDecimal(previousEntry?.balanceAfter || 0);
 
         // Create CommissionRecord
         const commissionRecord = await tx.commissionRecord.create({
@@ -55,7 +56,7 @@ async function retryCommissionAccrual() {
           },
         });
 
-        const balanceAfter = balanceBefore + margin;
+        const balanceAfter = balanceBefore.plus(margin);
 
         // Update ProjectOrder
         await tx.projectOrder.update({

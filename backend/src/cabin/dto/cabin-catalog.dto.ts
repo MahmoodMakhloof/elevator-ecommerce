@@ -9,6 +9,7 @@ import {
 } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
 import { CabinMaterialKind, OrderStatus } from '@prisma/client';
+import { ToBoolean } from '../../common/decorators/to-boolean.decorator';
 
 export class CreateCabinMaterialDto {
   @ApiProperty({ enum: CabinMaterialKind })
@@ -43,6 +44,7 @@ export class CreateCabinMaterialDto {
 
   @ApiPropertyOptional({ default: true })
   @IsOptional()
+  @ToBoolean()
   @IsBoolean()
   isActive?: boolean;
 
@@ -57,6 +59,7 @@ export class UpdateCabinMaterialDto extends PartialType(CreateCabinMaterialDto) 
 export class CreateCabinFloorOptionDto {
   @ApiPropertyOptional({ default: false })
   @IsOptional()
+  @ToBoolean()
   @IsBoolean()
   isMarble?: boolean;
 
@@ -88,6 +91,7 @@ export class CreateCabinFloorOptionDto {
 
   @ApiPropertyOptional({ default: true })
   @IsOptional()
+  @ToBoolean()
   @IsBoolean()
   isActive?: boolean;
 
@@ -122,6 +126,7 @@ export class CreateCabinDoorStyleDto {
 
   @ApiPropertyOptional({ default: true })
   @IsOptional()
+  @ToBoolean()
   @IsBoolean()
   isActive?: boolean;
 
@@ -202,6 +207,7 @@ export class UpsertCabinPricingDto {
 
   @ApiPropertyOptional({ default: true })
   @IsOptional()
+  @ToBoolean()
   @IsBoolean()
   isActive?: boolean;
 }

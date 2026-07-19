@@ -98,8 +98,9 @@ export class UsersService {
 
     if (data.isActive !== undefined && data.isActive !== user.isActive) {
       updateData.isActive = data.isActive;
+      updateData.tokenVersion = { increment: 1 };
       changes.isActive = { old: user.isActive, new: data.isActive };
-      
+
       // Log status change
       if (adminId) {
         try {
@@ -118,6 +119,7 @@ export class UsersService {
 
     if (data.role && data.role !== user.role) {
       updateData.role = data.role as UserRole;
+      updateData.tokenVersion = { increment: 1 };
       changes.role = { old: user.role, new: data.role };
     }
 

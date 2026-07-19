@@ -5,12 +5,14 @@ import {
   BadRequestException,
 } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
+import { SubOrderStatus, OrderStatus } from "@prisma/client";
 import { CreateSupplierListingDto } from "./dto/create-supplier-listing.dto";
 import { UpdateSupplierListingDto } from "./dto/update-supplier-listing.dto";
 import { BulkUpdateListingDto } from "./dto/bulk-update-listing.dto";
 import { ExcelService, ListingRow } from "../excel/excel.service";
 import { PriceGuardService, PriceGuardResult } from "./price-guard.service";
 import { NotificationsService } from "../notifications/notifications.service";
+import { DecimalLike, toDecimal } from "../common/money.util";
 
 export interface ImportResults {
   created: number;
@@ -20,7 +22,7 @@ export interface ImportResults {
 }
 
 export type ImportPreviewRow = ListingRow & {
-  current_price?: number | null;
+  current_price?: DecimalLike | null;
   verdict?: string;
   deviationPct?: number | null;
   referencePrice?: number | null;
@@ -50,8 +52,8 @@ export class SupplierListingsService {
     supplierId: string;
     changedById: string;
     source: "MANUAL" | "EXCEL" | "ADMIN_REVIEW";
-    oldPrice: number | null;
-    newPrice: number;
+    oldPrice: DecimalLike | null;
+    newPrice: DecimalLike;
     guard: PriceGuardResult;
   }) {
     await this.prisma.listingPriceHistory.create({
@@ -73,7 +75,7 @@ export class SupplierListingsService {
     listingId: string;
     itemName: string;
     supplierId: string;
-    price: number;
+    price: DecimalLike;
     guard: PriceGuardResult;
   }) {
     const deviation =
@@ -284,7 +286,7 @@ export class SupplierListingsService {
 
     const priceChanged =
       dto.supplierPrice !== undefined &&
-      dto.supplierPrice !== listing.supplierPrice;
+      !toDecimal(dto.supplierPrice).equals(listing.supplierPrice);
 
     let guard: PriceGuardResult | null = null;
     if (priceChanged) {
@@ -338,7 +340,61 @@ export class SupplierListingsService {
   }
 
   async remove(userId: string, id: string) {
-    await this.findOne(userId, id); // Verify ownership
+    const listing = await this.findOne(userId, id); // Verify ownership
+
+    // Prevent deletion if the listing is referenced by active orders.
+    const activeSubOrderStatuses: SubOrderStatus[] = [
+      SubOrderStatus.PENDING,
+      SubOrderStatus.CONFIRMED,
+      SubOrderStatus.ASSIGNED,
+      SubOrderStatus.SHIPPED,
+    ];
+    const activeProjectOrderStatuses: OrderStatus[] = [
+      OrderStatus.PENDING,
+      OrderStatus.CONFIRMED,
+      OrderStatus.PROCESSING,
+      OrderStatus.SHIPPED,
+    ];
+
+    const [activeSubOrderItems, activeAssignments, activeProjectItems] = await Promise.all([
+      this.prisma.subOrderItem.count({
+        where: {
+          orderItem: { itemId: listing.itemId },
+          subOrder: {
+            traderId: listing.supplierId,
+            status: { in: activeSubOrderStatuses },
+          },
+        },
+      }),
+      this.prisma.orderAssignment.count({
+        where: {
+          itemId: listing.itemId,
+          supplierId: listing.supplierId,
+          status: { in: ['PENDING', 'ACCEPTED'] },
+        },
+      }),
+      this.prisma.projectOrderItem.count({
+        where: {
+          itemId: listing.itemId,
+          projectOrder: {
+            traderId: listing.supplierId,
+            status: { in: activeProjectOrderStatuses },
+          },
+        },
+      }),
+    ]);
+
+    if (activeSubOrderItems > 0 || activeAssignments > 0 || activeProjectItems > 0) {
+      throw new BadRequestException(
+        `Cannot delete listing because it is referenced by ${activeSubOrderItems + activeAssignments + activeProjectItems} active order(s). Complete or cancel those orders first.`
+      );
+    }
+
+    if ((listing.reservedStock || 0) > 0) {
+      throw new BadRequestException(
+        `Cannot delete listing because ${listing.reservedStock} unit(s) are reserved by pending orders. Release the reservations first.`
+      );
+    }
 
     await this.prisma.supplierListing.delete({
       where: { id },
@@ -362,7 +418,7 @@ export class SupplierListingsService {
     const rows: ListingRow[] = listings.map((listing) => ({
       item_id: listing.itemId,
       item_name: listing.item.name,
-      supplier_price: listing.supplierPrice,
+      supplier_price: toDecimal(listing.supplierPrice).toNumber(),
       stock: listing.stock,
     }));
 
@@ -412,6 +468,13 @@ export class SupplierListingsService {
     // Process each row
     for (const row of rows) {
       try {
+        if (toDecimal(row.supplier_price).lt(0) || row.stock < 0) {
+          results.errors.push(
+            `Invalid row: ${row.item_name} — supplier price and stock must be non-negative`
+          );
+          continue;
+        }
+
         // Verify item exists
         const item = await this.prisma.item.findUnique({
           where: { id: row.item_id },

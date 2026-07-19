@@ -1,26 +1,29 @@
-import { IsEmail, IsString, MinLength, IsOptional, IsObject } from 'class-validator';
+import { IsEmail, IsString, MinLength, IsOptional, IsObject, IsNotEmpty } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
 
 export class RegisterTraderDto {
   @ApiProperty({ example: 'Ahmed Mohamed' })
   @IsString()
+  @IsNotEmpty()
   name: string;
 
   @ApiProperty({ example: 'trader@example.com' })
   @IsEmail()
   email: string;
 
-  @ApiProperty({ example: 'password123', minLength: 6 })
+  @ApiProperty({ example: 'password123', minLength: 8 })
   @IsString()
-  @MinLength(6)
+  @MinLength(8)
   password: string;
 
   @ApiProperty({ example: '+201234567890' })
   @IsString()
+  @IsNotEmpty()
   phone: string;
 
   @ApiProperty({ example: 'Elevator Parts Co.' })
   @IsString()
+  @IsNotEmpty()
   companyName: string;
 
   @ApiProperty({ example: 'Best elevator parts in Egypt', required: false })

@@ -53,6 +53,7 @@ describe("Assignment Flow Integration Tests", () => {
       findMany: jest.fn().mockResolvedValue([]),
     },
     $transaction: jest.fn((callback) => callback(mockPrisma)),
+    $queryRaw: jest.fn(),
   };
 
   const mockNotificationsService = {
@@ -472,6 +473,9 @@ describe("Assignment Flow Integration Tests", () => {
 
       expect(mockPrisma.supplierListing.updateMany).toHaveBeenCalledWith(
         expect.objectContaining({
+          where: expect.objectContaining({
+            stock: { gte: 2 },
+          }),
           data: {
             stock: { decrement: 2 },
           },

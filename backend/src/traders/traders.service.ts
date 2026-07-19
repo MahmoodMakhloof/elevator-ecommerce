@@ -7,6 +7,7 @@ import {
 import { PrismaService } from "../prisma/prisma.service";
 import { OrderStatus } from "@prisma/client";
 import { UpdateTraderDto } from "./dto/update-trader.dto";
+import { round2, sum, toDecimal, toNumber } from "../common/money.util";
 
 @Injectable()
 export class TradersService {
@@ -367,17 +368,25 @@ export class TradersService {
     const deliveredSubOrders = subOrders.filter((so) => so.status === OrderStatus.DELIVERED);
     const deliveredProjectOrders = projectOrders.filter((po) => po.status === OrderStatus.DELIVERED);
 
-    const subOrdersRevenue = deliveredSubOrders.reduce((sum, so) => sum + (so.total || 0), 0);
-    const projectOrdersRevenue = deliveredProjectOrders.reduce((sum, po) => sum + (po.total || 0), 0);
-    const totalRevenue = subOrdersRevenue + projectOrdersRevenue;
+    const subOrdersRevenue = toNumber(round2(sum(deliveredSubOrders.map((so) => so.total || 0))));
+    const projectOrdersRevenue = toNumber(
+      round2(sum(deliveredProjectOrders.map((po) => po.total || 0))),
+    );
+    const totalRevenue = toNumber(round2(sum([subOrdersRevenue, projectOrdersRevenue])));
 
     // Previous period revenue
-    const previousSubOrdersRevenue = previousSubOrders.reduce((sum, so) => sum + (so.total || 0), 0);
-    const previousProjectOrdersRevenue = previousProjectOrders.reduce((sum, po) => sum + (po.total || 0), 0);
-    const previousRevenue = previousSubOrdersRevenue + previousProjectOrdersRevenue;
+    const previousSubOrdersRevenue = toNumber(
+      round2(sum(previousSubOrders.map((so) => so.total || 0))),
+    );
+    const previousProjectOrdersRevenue = toNumber(
+      round2(sum(previousProjectOrders.map((po) => po.total || 0))),
+    );
+    const previousRevenue = toNumber(
+      round2(sum([previousSubOrdersRevenue, previousProjectOrdersRevenue])),
+    );
 
-    const revenueGrowth = previousRevenue > 0 
-      ? ((totalRevenue - previousRevenue) / previousRevenue) * 100 
+    const revenueGrowth = previousRevenue > 0
+      ? ((totalRevenue - previousRevenue) / previousRevenue) * 100
       : 0;
 
     const totalOrders = deliveredSubOrders.length + deliveredProjectOrders.length;
@@ -385,10 +394,16 @@ export class TradersService {
 
     // Commission breakdown
     const commissionOwed = {
-      accrued: commissionRecords.filter((c) => c.status === 'ACCRUED').reduce((sum, c) => sum + c.margin, 0),
-      invoiced: commissionRecords.filter((c) => c.status === 'INVOICED').reduce((sum, c) => sum + c.margin, 0),
-      paid: commissionRecords.filter((c) => c.status === 'PAID').reduce((sum, c) => sum + c.margin, 0),
-      total: commissionRecords.reduce((sum, c) => sum + c.margin, 0),
+      accrued: toNumber(
+        round2(sum(commissionRecords.filter((c) => c.status === 'ACCRUED').map((c) => c.margin))),
+      ),
+      invoiced: toNumber(
+        round2(sum(commissionRecords.filter((c) => c.status === 'INVOICED').map((c) => c.margin))),
+      ),
+      paid: toNumber(
+        round2(sum(commissionRecords.filter((c) => c.status === 'PAID').map((c) => c.margin))),
+      ),
+      total: toNumber(round2(sum(commissionRecords.map((c) => c.margin)))),
     };
 
     // Get balance from TraderLedger (use closingBalance)
@@ -399,7 +414,7 @@ export class TradersService {
       },
     });
 
-    const netBalance = (balanceAggregate._sum?.closingBalance as number) || 0;
+    const netBalance = toNumber(balanceAggregate._sum?.closingBalance ?? 0);
 
     // ============================================
     // 7. CALCULATE SALES PERFORMANCE
@@ -429,7 +444,9 @@ export class TradersService {
       if (!dailyRevenue[date]) {
         dailyRevenue[date] = { revenue: 0, orders: 0 };
       }
-      dailyRevenue[date].revenue += order.total || 0;
+      dailyRevenue[date].revenue = toNumber(
+        round2(sum([dailyRevenue[date].revenue, order.total || 0])),
+      );
       dailyRevenue[date].orders += 1;
     });
 
@@ -482,7 +499,14 @@ export class TradersService {
                 orders: 0,
               };
             }
-            itemStats[itemId].revenue += orderItem.price * orderItem.quantity;
+            itemStats[itemId].revenue = toNumber(
+              round2(
+                sum([
+                  itemStats[itemId].revenue,
+                  toDecimal(orderItem.price).mul(orderItem.quantity),
+                ]),
+              ),
+            );
             itemStats[itemId].quantity += orderItem.quantity;
             itemStats[itemId].orders += 1;
 
@@ -495,7 +519,14 @@ export class TradersService {
                   quantity: 0,
                 };
               }
-              categoryStats[categoryId].revenue += orderItem.price * orderItem.quantity;
+              categoryStats[categoryId].revenue = toNumber(
+                round2(
+                  sum([
+                    categoryStats[categoryId].revenue,
+                    toDecimal(orderItem.price).mul(orderItem.quantity),
+                  ]),
+                ),
+              );
               categoryStats[categoryId].quantity += orderItem.quantity;
             }
           }
@@ -522,7 +553,14 @@ export class TradersService {
                 orders: 0,
               };
             }
-            itemStats[itemId].revenue += item.unitPrice * item.quantity;
+            itemStats[itemId].revenue = toNumber(
+              round2(
+                sum([
+                  itemStats[itemId].revenue,
+                  toDecimal(item.unitPrice).mul(item.quantity),
+                ]),
+              ),
+            );
             itemStats[itemId].quantity += item.quantity;
             itemStats[itemId].orders += 1;
 
@@ -535,7 +573,14 @@ export class TradersService {
                   quantity: 0,
                 };
               }
-              categoryStats[categoryId].revenue += item.unitPrice * item.quantity;
+              categoryStats[categoryId].revenue = toNumber(
+                round2(
+                  sum([
+                    categoryStats[categoryId].revenue,
+                    toDecimal(item.unitPrice).mul(item.quantity),
+                  ]),
+                ),
+              );
               categoryStats[categoryId].quantity += item.quantity;
             }
           }
@@ -581,8 +626,8 @@ export class TradersService {
       total: projectOrders.length,
       delivered: deliveredProjectOrders.length,
       revenue: projectOrdersRevenue,
-      averageValue: deliveredProjectOrders.length > 0 
-        ? projectOrdersRevenue / deliveredProjectOrders.length 
+      averageValue: deliveredProjectOrders.length > 0
+        ? projectOrdersRevenue / deliveredProjectOrders.length
         : 0,
       byStatus: projectOrdersByStatus,
     };
@@ -615,7 +660,9 @@ export class TradersService {
             };
           }
           customerOrders[userId].ordersCount += 1;
-          customerOrders[userId].totalSpent += subOrder.total || 0;
+          customerOrders[userId].totalSpent = toNumber(
+            round2(sum([customerOrders[userId].totalSpent, subOrder.total || 0])),
+          );
         }
       });
 
@@ -633,7 +680,9 @@ export class TradersService {
           };
         }
         customerOrders[userId].ordersCount += 1;
-        customerOrders[userId].totalSpent += projectOrder.total || 0;
+        customerOrders[userId].totalSpent = toNumber(
+          round2(sum([customerOrders[userId].totalSpent, projectOrder.total || 0])),
+        );
       }
     });
 

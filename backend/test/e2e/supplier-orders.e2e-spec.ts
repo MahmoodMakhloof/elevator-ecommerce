@@ -149,7 +149,7 @@ describe('SupplierOrders (e2e)', () => {
       const entry = res.body.find((p: any) => p.subOrderId === mine.subOrder.id);
       expect(entry.items).toHaveLength(1);
       expect(entry.items[0].quantity).toBe(2);
-      expect(entry.total).toBe(mine.subOrder.total);
+      expect(Number(entry.total)).toBe(Number(mine.subOrder.total));
       expect(entry.customer.id).toBe(customer.id);
     });
   });

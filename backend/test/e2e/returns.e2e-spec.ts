@@ -308,7 +308,7 @@ describe('Returns (e2e)', () => {
           .set(auth(traderA))
           .send({ status: 'APPROVED' })
           .expect(400);
-        expect(res.body.message).toMatch(/Cannot update return with status/);
+        expect(res.body.message).toMatch(/Invalid return transition from/);
       },
     );
 

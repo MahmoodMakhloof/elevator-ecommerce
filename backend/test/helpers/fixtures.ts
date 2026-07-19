@@ -204,7 +204,7 @@ export async function createProjectOrder(
     const project = await createProject(prisma, { installerId: overrides.userId });
     projectId = project.id;
   }
-  return prisma.projectOrder.create({
+  const projectOrder = await prisma.projectOrder.create({
     data: {
       orderNumber: `PRJ-TEST-${n}`,
       projectId,
@@ -226,6 +226,35 @@ export async function createProjectOrder(
     },
     include: { items: true },
   });
+
+  // Project orders are backed by the trader's supplier listings. Seed the
+  // listing and reserve the quantity so the PENDING -> CONFIRMED transition
+  // (which converts the reservation into a real stock decrement) can succeed.
+  for (const it of items) {
+    await prisma.supplierListing.upsert({
+      where: {
+        itemId_supplierId: {
+          supplierId: overrides.traderId,
+          itemId: it.itemId,
+        },
+      },
+      create: {
+        supplierId: overrides.traderId,
+        itemId: it.itemId,
+        supplierPrice: it.unitPrice,
+        stock: it.quantity + 10,
+        reservedStock: it.quantity,
+        leadTimeDays: 2,
+        status: 'ACTIVE',
+      },
+      update: {
+        stock: { increment: it.quantity },
+        reservedStock: { increment: it.quantity },
+      },
+    });
+  }
+
+  return projectOrder;
 }
 
 /**

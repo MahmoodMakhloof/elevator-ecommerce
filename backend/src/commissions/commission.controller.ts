@@ -20,23 +20,40 @@ import { CommissionInvoiceService } from './commission-invoice.service';
 import { TraderLedgerService } from './trader-ledger.service';
 import { CommissionStatus, CommissionInvoiceStatus } from '@prisma/client';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
+import { toNumber } from '../common/money.util';
+import {
+  IsString,
+  IsNumber,
+  IsOptional,
+  IsDateString,
+} from 'class-validator';
 
 // DTOs
 class WaiveCommissionDto {
+  @IsString()
   reason: string;
 }
 
 class GenerateInvoicesDto {
+  @IsNumber()
   year: number;
+
+  @IsNumber()
   month: number; // 0-11 (JavaScript month)
 }
 
 class MarkInvoicePaidDto {
+  @IsOptional()
+  @IsDateString()
   paymentDate?: Date;
+
+  @IsOptional()
+  @IsString()
   receiptUrl?: string;
 }
 
 class CancelInvoiceDto {
+  @IsString()
   reason: string;
 }
 
@@ -183,7 +200,9 @@ export class CommissionController {
    */
   @Post('invoices/generate-for-trader/:traderId')
   async generateInvoiceForTrader(@Param('traderId', ParseUUIDPipe) traderId: string) {
-    return this.commissionInvoiceService.generateInvoiceForTraderNow(traderId);
+    const { invoice, totalCommission, commissionCount } =
+      await this.commissionInvoiceService.generateInvoiceForTraderNow(traderId);
+    return { ...invoice, totalCommission, commissionCount };
   }
 
   /**
@@ -378,19 +397,19 @@ export class CommissionController {
     };
 
     records.forEach((record) => {
-      summary.totalCommissions += record.margin;
+      summary.totalCommissions += toNumber(record.margin);
       switch (record.status) {
         case CommissionStatus.ACCRUED:
-          summary.totalAccrued += record.margin;
+          summary.totalAccrued += toNumber(record.margin);
           break;
         case CommissionStatus.INVOICED:
-          summary.totalInvoiced += record.margin;
+          summary.totalInvoiced += toNumber(record.margin);
           break;
         case CommissionStatus.PAID:
-          summary.totalPaid += record.margin;
+          summary.totalPaid += toNumber(record.margin);
           break;
         case CommissionStatus.WAIVED:
-          summary.totalWaived += record.margin;
+          summary.totalWaived += toNumber(record.margin);
           break;
       }
     });

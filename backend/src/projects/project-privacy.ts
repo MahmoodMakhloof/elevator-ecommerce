@@ -13,6 +13,8 @@
  * the goal is friction, not perfection.
  */
 
+import { sealItemToken } from "./item-token.util";
+
 // Public-safe supplier fields for client display (never expose balances,
 // commission rates, or contact internals to customers).
 export const SUPPLIER_PUBLIC_SELECT = {
@@ -42,14 +44,20 @@ export function isProjectRevealed(project: {
 }
 
 /**
- * Reduce a catalog item to a generic, non-identifying shape. The id survives
- * so BOM editing / matching selection keep working; name falls back to the
- * BOM line's generic role, then the category name.
+ * Reduce a catalog item to a generic, non-identifying shape. When a projectId
+ * is supplied the raw catalog id is replaced with a project-scoped opaque
+ * token (see item-token.util.ts) so BOM editing / matching selection keep
+ * working without revealing which item it is; name falls back to the BOM
+ * line's generic role, then the category name.
  */
-export function maskItemForClient(item: any, genericName?: string | null) {
+export function maskItemForClient(
+  item: any,
+  genericName?: string | null,
+  projectId?: string | null,
+) {
   if (!item) return item;
   return {
-    id: item.id,
+    id: projectId ? sealItemToken(projectId, item.id) : item.id,
     categoryId: item.categoryId,
     category: item.category
       ? {
@@ -67,9 +75,17 @@ export function maskItemForClient(item: any, genericName?: string | null) {
 /** Mask the resolved catalog item on a BOM line (generic role stays visible). */
 export function maskBomItemForClient(bomItem: any) {
   if (!bomItem?.item) return bomItem;
+  // BOM rows carry their projectId, so ids become opaque tokens. Tokens are
+  // deterministic per (project, item), so the client can still match the
+  // line's current selection against matching-candidate tokens.
+  const tokenId =
+    bomItem.itemId && bomItem.projectId
+      ? sealItemToken(bomItem.projectId, bomItem.itemId)
+      : undefined;
   return {
     ...bomItem,
-    item: maskItemForClient(bomItem.item, bomItem.productRole),
+    itemId: tokenId,
+    item: maskItemForClient(bomItem.item, bomItem.productRole, bomItem.projectId),
   };
 }
 
@@ -134,7 +150,7 @@ export function anonymizeOfferForClient(offer: any) {
             }
           : null,
         item: item
-          ? maskItemForClient(item, line.bomItem?.productRole)
+          ? maskItemForClient(item, line.bomItem?.productRole, offer.projectId)
           : item,
         bomItem: line.bomItem ? maskBomItemForClient(line.bomItem) : line.bomItem,
       };

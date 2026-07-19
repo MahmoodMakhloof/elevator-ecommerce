@@ -2,6 +2,12 @@ import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { CommissionStatus } from '@prisma/client';
 import { startOfMonth, endOfMonth, format, subMonths } from 'date-fns';
+import {
+  Decimal,
+  toDecimal,
+  toNumber,
+  round2,
+} from '../common/money.util';
 
 @Injectable()
 export class TraderLedgerService {
@@ -18,18 +24,18 @@ export class TraderLedgerService {
       `Updating ledger for trader ${traderId} for period ${format(periodStart, 'yyyy-MM')} `
     );
 
-    // 1. Get previous period ledger for opening balance
-    const previousPeriodStart = subMonths(periodStart, 1);
-    const previousLedger = await this.prisma.traderLedger.findUnique({
+    // 1. Get the most recent prior ledger for the opening balance. An exact
+    // previous-month lookup breaks whenever a month was skipped (the opening
+    // balance silently resets to 0).
+    const previousLedger = await this.prisma.traderLedger.findFirst({
       where: {
-        traderId_periodStart: {
-          traderId,
-          periodStart: previousPeriodStart,
-        },
+        traderId,
+        periodStart: { lt: periodStart },
       },
+      orderBy: { periodStart: 'desc' },
     });
 
-    const openingBalance = previousLedger?.closingBalance || 0;
+    const openingBalance = toDecimal(previousLedger?.closingBalance ?? 0);
 
     // 2. Sum all commissions ACCRUED in this period
     const accruedResult = await this.prisma.commissionRecord.aggregate({
@@ -46,7 +52,7 @@ export class TraderLedgerService {
       _count: true,
     });
 
-    const commissionAccrued = accruedResult._sum.margin || 0;
+    const commissionAccrued = toDecimal(accruedResult._sum.margin ?? 0);
     const subOrderCount = accruedResult._count;
 
     // 3. Sum all payments PAID in this period (from commission invoices)
@@ -64,10 +70,10 @@ export class TraderLedgerService {
       },
     });
 
-    const commissionPaid = paidResult._sum.margin || 0;
+    const commissionPaid = toDecimal(paidResult._sum.margin ?? 0);
 
     // 4. Calculate closing balance
-    const closingBalance = openingBalance + commissionAccrued - commissionPaid;
+    const closingBalance = round2(openingBalance.plus(commissionAccrued).minus(commissionPaid));
 
     // 5. Get invoice IDs for this period
     const invoices = await this.prisma.commissionInvoice.findMany({
@@ -126,7 +132,7 @@ export class TraderLedgerService {
     });
 
     this.logger.log(
-      `Ledger updated for ${periodLabel}: Opening: ${openingBalance}, Accrued: ${commissionAccrued}, Paid: ${commissionPaid}, Closing: ${closingBalance}`
+      `Ledger updated for ${periodLabel}: Opening: ${toNumber(openingBalance)}, Accrued: ${toNumber(commissionAccrued)}, Paid: ${toNumber(commissionPaid)}, Closing: ${toNumber(closingBalance)}`
     );
 
     return ledger;
@@ -223,9 +229,11 @@ export class TraderLedgerService {
       trader,
       currentBalance: trader.commissionBalance,
       lastLedgerPeriod: latestLedger?.periodLabel,
-      lastLedgerClosingBalance: latestLedger?.closingBalance || 0,
+      lastLedgerClosingBalance: toNumber(latestLedger?.closingBalance ?? 0),
       unpaidInvoices,
-      totalUnpaid: unpaidInvoices.reduce((sum, inv) => sum + inv.totalCommission, 0),
+      totalUnpaid: toNumber(
+        unpaidInvoices.reduce((acc, inv) => acc.plus(inv.totalCommission), toDecimal(0))
+      ),
     };
   }
 
@@ -311,15 +319,17 @@ export class TraderLedgerService {
       }),
     ]);
 
+    const commissionAccrued = toDecimal(totalAccrued._sum.commissionAccrued ?? 0);
+    const commissionPaid = toDecimal(totalPaid._sum.commissionPaid ?? 0);
+
     return {
       period: format(periodStart, 'MMMM yyyy'),
       periodStart,
       periodEnd,
       traderCount: ledgers.length,
-      totalCommissionAccrued: totalAccrued._sum.commissionAccrued || 0,
-      totalCommissionPaid: totalPaid._sum.commissionPaid || 0,
-      outstandingBalance:
-        (totalAccrued._sum.commissionAccrued || 0) - (totalPaid._sum.commissionPaid || 0),
+      totalCommissionAccrued: toNumber(commissionAccrued),
+      totalCommissionPaid: toNumber(commissionPaid),
+      outstandingBalance: toNumber(commissionAccrued.minus(commissionPaid)),
       ledgers,
     };
   }
@@ -564,40 +574,40 @@ export class TraderLedgerService {
     });
 
     // Calculate balance from ledger entries
-    let calculatedBalance = 0;
+    let calculatedBalance = toDecimal(0);
     const discrepancies: any[] = [];
 
     for (let i = 0; i < entries.length; i++) {
       const entry = entries[i];
-      const expectedBalanceAfter = calculatedBalance + entry.amount;
+      const expectedBalanceAfter = calculatedBalance.plus(entry.amount);
 
       // Check if balanceAfter matches expected
-      if (Math.abs(entry.balanceAfter - expectedBalanceAfter) > 0.01) {
+      if (entry.balanceAfter.minus(expectedBalanceAfter).abs().gt(0.01)) {
         discrepancies.push({
           entryId: entry.id,
           entryType: entry.entryType,
           createdAt: entry.createdAt,
-          expectedBalanceAfter,
-          actualBalanceAfter: entry.balanceAfter,
-          difference: entry.balanceAfter - expectedBalanceAfter,
+          expectedBalanceAfter: toNumber(expectedBalanceAfter),
+          actualBalanceAfter: toNumber(entry.balanceAfter),
+          difference: toNumber(entry.balanceAfter.minus(expectedBalanceAfter)),
         });
       }
 
-      calculatedBalance = entry.balanceAfter;
+      calculatedBalance = toDecimal(entry.balanceAfter);
     }
 
-    const storedBalance = trader.commissionBalance;
-    const balanceMatch = Math.abs(calculatedBalance - storedBalance) < 0.01;
+    const storedBalance = toDecimal(trader.commissionBalance);
+    const balanceMatch = storedBalance.minus(calculatedBalance).abs().lt(0.01);
 
     return {
       trader: {
         id: trader.id,
         companyName: trader.companyName,
       },
-      storedBalance,
-      calculatedBalance,
+      storedBalance: toNumber(storedBalance),
+      calculatedBalance: toNumber(calculatedBalance),
       balanceMatch,
-      discrepancy: storedBalance - calculatedBalance,
+      discrepancy: toNumber(storedBalance.minus(calculatedBalance)),
       totalEntries: entries.length,
       discrepancies,
       integrity: discrepancies.length === 0 && balanceMatch,

@@ -7,6 +7,7 @@ import {
 } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { BlogStatus } from '@prisma/client';
+import { ToBoolean } from '../../common/decorators/to-boolean.decorator';
 
 export class CreateBlogPostDto {
   @ApiProperty({ description: 'Post title (base / English)' })
@@ -79,6 +80,7 @@ export class CreateBlogPostDto {
 
   @ApiPropertyOptional({ description: 'Show in the featured section', default: false })
   @IsOptional()
+  @ToBoolean()
   @IsBoolean()
   isFeatured?: boolean;
 

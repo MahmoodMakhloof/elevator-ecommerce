@@ -1,5 +1,6 @@
 import { Injectable } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
+import { DecimalLike, round2, toDecimal } from "../common/money.util";
 
 // Deviation thresholds (percent). Spec: strictly greater than the threshold triggers.
 export const PRICE_REVIEW_DEVIATION_PCT = 50;
@@ -21,15 +22,20 @@ export class PriceGuardService {
   constructor(private prisma: PrismaService) {}
 
   evaluate(
-    price: number,
-    marketPrices: number[],
-    ownLastPrice?: number | null
+    price: DecimalLike,
+    marketPrices: DecimalLike[],
+    ownLastPrice?: DecimalLike | null
   ): PriceGuardResult {
-    const validMarket = marketPrices.filter((p) => p > 0);
+    const priceDec = toDecimal(price);
+    const validMarket = marketPrices
+      .map((p) => toDecimal(p))
+      .filter((p) => p.gt(0));
 
     if (validMarket.length > 0) {
       const median = this.median(validMarket);
-      const deviationPct = this.round2(((price - median) / median) * 100);
+      const deviationPct = this.round2(
+        priceDec.minus(median).div(median).times(100).toNumber()
+      );
       return {
         verdict: this.verdictForDeviation(
           Math.abs(deviationPct),
@@ -38,13 +44,14 @@ export class PriceGuardService {
         ),
         deviationPct,
         basis: "MARKET_MEDIAN",
-        referencePrice: median,
+        referencePrice: median.toNumber(),
       };
     }
 
-    if (ownLastPrice && ownLastPrice > 0) {
+    const ownLastDec = ownLastPrice ? toDecimal(ownLastPrice) : null;
+    if (ownLastDec && ownLastDec.gt(0)) {
       const deviationPct = this.round2(
-        ((price - ownLastPrice) / ownLastPrice) * 100
+        priceDec.minus(ownLastDec).div(ownLastDec).times(100).toNumber()
       );
       return {
         verdict:
@@ -53,7 +60,7 @@ export class PriceGuardService {
             : "OK",
         deviationPct,
         basis: "OWN_LAST",
-        referencePrice: ownLastPrice,
+        referencePrice: ownLastDec.toNumber(),
       };
     }
 
@@ -63,8 +70,8 @@ export class PriceGuardService {
   async evaluateForItem(
     itemId: string,
     supplierId: string,
-    price: number,
-    ownLastPrice?: number | null
+    price: DecimalLike,
+    ownLastPrice?: DecimalLike | null
   ): Promise<PriceGuardResult> {
     const others = await this.prisma.supplierListing.findMany({
       where: {
@@ -92,11 +99,11 @@ export class PriceGuardService {
     return "OK";
   }
 
-  private median(values: number[]): number {
-    const sorted = [...values].sort((a, b) => a - b);
+  private median(values: ReturnType<typeof toDecimal>[]): ReturnType<typeof toDecimal> {
+    const sorted = [...values].sort((a, b) => a.minus(b).toNumber());
     const mid = Math.floor(sorted.length / 2);
     return sorted.length % 2 === 0
-      ? (sorted[mid - 1] + sorted[mid]) / 2
+      ? sorted[mid - 1].plus(sorted[mid]).div(2)
       : sorted[mid];
   }
 

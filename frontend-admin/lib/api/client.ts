@@ -19,37 +19,22 @@ class ApiClient {
       },
     };
 
-    // Only add https agent in Node.js environment (server-side)
-    if (typeof window === "undefined") {
+    // SSR against a self-signed local backend needs relaxed TLS, but
+    // production must always verify certificates.
+    if (typeof window === "undefined" && process.env.NODE_ENV !== "production") {
       const https = require("https");
       axiosConfig.httpsAgent = new https.Agent({
         rejectUnauthorized: false,
       });
     }
 
-    this.client = axios.create(axiosConfig);
-
-    this.client.interceptors.request.use(
-      (config) => {
-        if (typeof window !== "undefined") {
-          const token = localStorage.getItem("token");
-          if (token) {
-            config.headers.Authorization = `Bearer ${token}`;
-          }
-        }
-        return config;
-      },
-      (error) => {
-        return Promise.reject(error);
-      }
-    );
+    this.client = axios.create({ ...axiosConfig, withCredentials: true });
 
     this.client.interceptors.response.use(
       (response) => response,
       (error: AxiosError<ApiError>) => {
         if (error.response?.status === 401) {
           if (typeof window !== "undefined") {
-            localStorage.removeItem("token");
             window.location.href = "/login";
           }
         }
@@ -61,6 +46,11 @@ class ApiClient {
   // Auth methods
   async login(data: { email: string; password: string }) {
     const response = await this.client.post("/auth/login", data);
+    return response.data;
+  }
+
+  async logout() {
+    const response = await this.client.post("/auth/logout", {});
     return response.data;
   }
 

@@ -230,6 +230,10 @@ export default function PublicInvoicePage() {
               srcDoc={invoiceHTML}
               title={isAr ? "الفاتورة" : "Invoice"}
               className="h-[1180px] w-full border-0 bg-white"
+              // No allow-scripts: the invoice document is static HTML, so any
+              // script that slipped into it must not run. allow-same-origin +
+              // allow-modals keep the parent's contentWindow.print() working.
+              sandbox="allow-same-origin allow-modals"
             />
           </CardContent>
         </Card>

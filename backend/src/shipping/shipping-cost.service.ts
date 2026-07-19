@@ -2,6 +2,7 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { SectionsService } from '../sections/sections.service';
 import { CalculateShippingCostDto, ShippingItemDto } from './dto/calculate-shipping-cost.dto';
+import { Decimal, round2, toDecimal } from '../common/money.util';
 
 @Injectable()
 export class ShippingCostService {
@@ -14,11 +15,11 @@ export class ShippingCostService {
    * Get shipping cost configuration from system settings
    */
   private async getShippingConfig(): Promise<{
-    baseCost: number;
-    perKmRate: number;
-    perVolumeRate: number;
-    perWeightRate: number;
-    maxCost: number;
+    baseCost: Decimal;
+    perKmRate: Decimal;
+    perVolumeRate: Decimal;
+    perWeightRate: Decimal;
+    maxCost: Decimal;
   }> {
     const settings = await this.prisma.systemSetting.findMany({
       where: {
@@ -36,7 +37,7 @@ export class ShippingCostService {
 
     const getSetting = (key: string, defaultValue: number) => {
       const setting = settings.find((s) => s.key === key);
-      return setting ? parseFloat(setting.value) : defaultValue;
+      return toDecimal(setting ? parseFloat(setting.value) : defaultValue);
     };
 
     return {
@@ -221,37 +222,37 @@ export class ShippingCostService {
     // Get shipping configuration
     const config = await this.getShippingConfig();
 
-    // Calculate cost components (ensure they're numbers)
-    const baseCost = config.baseCost || 0;
+    // Calculate cost components
+    const baseCost = config.baseCost;
     const distanceKmValue = distanceKm || 0;
     const totalVolumeValue = totalVolume || 0;
     const totalWeightValue = totalWeight || 0;
-    
-    const distanceCost = distanceKmValue * (config.perKmRate || 0);
-    const volumeCost = (totalVolumeValue / 1000) * (config.perVolumeRate || 0); // Convert cm³ to liters for calculation
-    const weightCost = totalWeightValue * (config.perWeightRate || 0);
+
+    const distanceCost = toDecimal(distanceKmValue).times(config.perKmRate);
+    const volumeCost = toDecimal(totalVolumeValue / 1000).times(config.perVolumeRate); // Convert cm³ to liters for calculation
+    const weightCost = toDecimal(totalWeightValue).times(config.perWeightRate);
 
     // Total cost (ensure at least baseCost)
-    let totalCost = baseCost + distanceCost + volumeCost + weightCost;
-    
+    let totalCost = baseCost.plus(distanceCost).plus(volumeCost).plus(weightCost);
+
     // Ensure cost is never less than baseCost
-    if (totalCost < baseCost) {
+    if (totalCost.lt(baseCost)) {
       totalCost = baseCost;
     }
 
     // Apply max cost cap
-    totalCost = Math.min(totalCost, config.maxCost || 500);
+    totalCost = Decimal.min(totalCost, config.maxCost);
 
-    // Ensure we always return a valid number (never null or NaN)
-    const finalCost = isNaN(totalCost) || totalCost < 0 ? baseCost : totalCost;
+    // Ensure we always return a valid value (never null or NaN)
+    const finalCost = totalCost.isNaN() || totalCost.lt(0) ? baseCost : totalCost;
 
     return {
-      cost: Math.round(finalCost * 100) / 100, // Round to 2 decimal places
+      cost: round2(finalCost).toNumber(), // Round to 2 decimal places
       breakdown: {
-        baseCost: Math.round(baseCost * 100) / 100,
-        distanceCost: Math.round(distanceCost * 100) / 100,
-        volumeCost: Math.round(volumeCost * 100) / 100,
-        weightCost: Math.round(weightCost * 100) / 100,
+        baseCost: round2(baseCost).toNumber(),
+        distanceCost: round2(distanceCost).toNumber(),
+        volumeCost: round2(volumeCost).toNumber(),
+        weightCost: round2(weightCost).toNumber(),
         distanceKm: Math.round(distanceKm * 100) / 100,
         totalVolume: totalVolume > 0 ? Math.round(totalVolume * 100) / 100 : 0,
         totalWeight: totalWeight > 0 ? Math.round(totalWeight * 100) / 100 : 0,
@@ -362,10 +363,13 @@ export class ShippingCostService {
       });
     }
 
-    const totalCost = subOrderCosts.reduce((sum, item) => sum + item.cost, 0);
+    const totalCost = subOrderCosts.reduce(
+      (sum, item) => sum + item.cost,
+      0
+    );
 
     return {
-      totalCost: Math.round(totalCost * 100) / 100,
+      totalCost: round2(totalCost).toNumber(),
       subOrderCosts,
     };
   }

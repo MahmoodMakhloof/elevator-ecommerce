@@ -95,6 +95,13 @@ describe('Wallet (e2e)', () => {
       .send({ amount: 100 })
       .expect(201);
     const id = create.body.topup.id;
+
+    await http()
+      .post(`${P}/wallet/topups/${id}/receipt`)
+      .set(auth(customer))
+      .send({ proofImageUrl: 'https://img/double.png' })
+      .expect(201);
+
     await http().post(`${P}/admin/wallet/topups/${id}/confirm`).set(auth(finance)).expect(201);
     await http().post(`${P}/admin/wallet/topups/${id}/confirm`).set(auth(finance)).expect(400);
 

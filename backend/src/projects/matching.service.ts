@@ -2,6 +2,19 @@ import { Injectable } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
 import { BOMCategory, Item, BillOfMaterialItem } from "@prisma/client";
 
+/**
+ * Maps each BOM category to the catalog category slugs it may be fulfilled
+ * from (seeded slugs; children of these categories also match via parent).
+ */
+const BOM_CATEGORY_SLUGS: Record<BOMCategory, string[]> = {
+  DOOR: ["doors"],
+  MACHINE: ["motors"],
+  CONTROLLER: ["control-panels"],
+  RAIL: ["rails"],
+  CABLE: ["cables"],
+  ACCESSORY: ["accessories", "safety-equipment"],
+};
+
 @Injectable()
 export class MatchingService {
   constructor(private readonly prisma: PrismaService) {}
@@ -25,7 +38,7 @@ export class MatchingService {
         },
       },
       include: {
-        category: true,
+        category: { include: { parent: true } },
         supplierListings: {
           where: {
             status: "ACTIVE",
@@ -60,8 +73,15 @@ export class MatchingService {
     const specs: any = item.specifications || {};
     const req: any = bomItem.requiredAttributes || {};
 
-    // Category match
-    if (item.categoryId) {
+    // Category match — the item's category (or its parent, for
+    // sub-categories like geared-motors) must map to the BOM category.
+    const category: any = (item as any).category;
+    const matchingSlugs = BOM_CATEGORY_SLUGS[bomItem.category] ?? [];
+    if (
+      category &&
+      (matchingSlugs.includes(category.slug) ||
+        (category.parent && matchingSlugs.includes(category.parent.slug)))
+    ) {
       score += 40;
     }
 
@@ -70,12 +90,10 @@ export class MatchingService {
       score += 20;
     }
 
-    // Stock availability - check if any supplier has enough stock
-    const totalStock = item.supplierListings.reduce(
-      (sum, listing) => sum + listing.stock,
-      0
-    );
-    if (totalStock >= bomItem.quantity) {
+    // Stock availability — a single order line goes to one supplier, so a
+    // single listing must cover the quantity; stock summed across suppliers
+    // is not fulfillable.
+    if (item.supplierListings.some((l) => l.stock >= bomItem.quantity)) {
       score += 20;
     }
 

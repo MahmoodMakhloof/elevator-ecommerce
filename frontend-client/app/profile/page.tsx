@@ -29,7 +29,7 @@ export default function ProfilePage() {
   const router = useRouter();
   const { t, locale } = useI18n();
   const isAr = locale === "ar";
-  const { user, fetchUser, token } = useAuthStore();
+  const { user, fetchUser } = useAuthStore();
   const [formData, setFormData] = useState({
     name: "",
     phone: "",
@@ -43,19 +43,12 @@ export default function ProfilePage() {
   }, []);
 
   useEffect(() => {
-    // Wait for hydration from localStorage
+    // Wait for hydration
     if (!mounted) return;
 
-    // If no token, user is definitely not logged in
-    if (!token) {
-      router.push("/login?redirect=/profile");
-      return;
-    }
-
-    // If token exists but no user, try to fetch user
-    if (token && !user) {
+    // If no user is loaded, try to fetch the current user from the cookie session
+    if (!user) {
       fetchUser().catch(() => {
-        // If fetch fails, token is invalid, redirect to login
         router.push("/login?redirect=/profile");
       });
       return;
@@ -69,7 +62,7 @@ export default function ProfilePage() {
         email: user.email || "",
       });
     }
-  }, [mounted, user, token, router, fetchUser]);
+  }, [mounted, user, router, fetchUser]);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target;
@@ -80,23 +73,10 @@ export default function ProfilePage() {
     e.preventDefault();
     setLoading(true);
     try {
-      const API_BASE =
-        process.env.NEXT_PUBLIC_API_URL || "http://localhost:4422/api/v1";
-      const response = await fetch(`${API_BASE}/auth/me`, {
-        method: "PATCH",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({
-          name: formData.name,
-          phone: formData.phone,
-        }),
+      await apiClient.updateUserProfile({
+        name: formData.name,
+        phone: formData.phone,
       });
-
-      if (!response.ok) {
-        throw new Error("Failed to update profile");
-      }
 
       // Fetch updated user data
       await fetchUser();
@@ -117,7 +97,7 @@ export default function ProfilePage() {
     );
   }
 
-  if (!token) {
+  if (!user) {
     return null; // Will redirect to login
   }
 

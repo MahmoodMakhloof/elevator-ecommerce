@@ -4,6 +4,7 @@ import { join } from "path";
 import { existsSync } from "fs";
 import { SwaggerModule, DocumentBuilder } from "@nestjs/swagger";
 import helmet from "helmet";
+import * as cookieParser from "cookie-parser";
 import { AppModule } from "./app.module";
 import { configureApp } from "./common/configure-app";
 
@@ -16,15 +17,19 @@ async function bootstrap() {
   });
 
   // Security
+  const isProduction = process.env.NODE_ENV === "production";
   app.use(
     helmet({
-      // Allow serving static assets like uploads across localhost/127.0.0.1 origins
-      crossOriginResourcePolicy: { policy: "cross-origin" },
-      // Disable COEP to avoid blocking cross origin asset loading in dev
-      crossOriginEmbedderPolicy: false,
+      // In production use strict defaults. In development relax CORP/COEP so
+      // local assets and dev tools still work.
+      crossOriginResourcePolicy: {
+        policy: isProduction ? "same-origin" : "cross-origin",
+      },
+      crossOriginEmbedderPolicy: isProduction ? undefined : false,
     })
   );
   app.use(compression());
+  app.use(cookieParser());
 
   // CORS
   // Support multiple origins (comma-separated) and localhost/127.0.0.1 by default
@@ -81,8 +86,11 @@ async function bootstrap() {
       if (allowAllOrigins) {
         return callback(null, true);
       }
-      // Allow server-to-server or tools without Origin header
-      if (!origin) return callback(null, true);
+      // Reject missing Origin header when credentials are enabled. Server-to-server
+      // calls should authenticate via API keys, not browser credentialed requests.
+      if (!origin) {
+        return callback(new Error("Origin header required for credentialed requests"), false);
+      }
       if (allowedOrigins.includes(origin)) {
         return callback(null, true);
       }
@@ -113,8 +121,7 @@ async function bootstrap() {
   // SECURITY: Don't expose the full API surface in production by default. Enable
   // only outside production, or explicitly via ENABLE_SWAGGER=true (e.g. behind
   // an authenticated staging environment).
-  const isProduction = process.env.NODE_ENV === "production";
-  const enableSwagger = process.env.ENABLE_SWAGGER === "true" || !isProduction;
+  const enableSwagger = process.env.ENABLE_SWAGGER === "true";
 
   if (enableSwagger) {
     const config = new DocumentBuilder()

@@ -9,11 +9,21 @@ jest.mock('fs/promises', () => ({
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const fs = require('fs/promises') as { writeFile: jest.Mock; mkdir: jest.Mock };
 
+// Minimal magic-byte prefixes for the allowed image formats.
+const MAGIC = {
+  png: Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+  jpg: Buffer.from([0xff, 0xd8, 0xff, 0xe0]),
+  gif: Buffer.from([0x47, 0x49, 0x46, 0x38, 0x39, 0x61]),
+  webp: Buffer.from([
+    0x52, 0x49, 0x46, 0x46, 0x00, 0x00, 0x00, 0x00, 0x57, 0x45, 0x42, 0x50,
+  ]),
+};
+
 const file = (overrides: Partial<Express.Multer.File> = {}): Express.Multer.File =>
   ({
     originalname: 'photo.png',
     mimetype: 'image/png',
-    buffer: Buffer.from('png-bytes'),
+    buffer: MAGIC.png,
     ...overrides,
   }) as Express.Multer.File;
 
@@ -44,7 +54,7 @@ describe('UploadService', () => {
     expect(fs.writeFile).toHaveBeenCalledTimes(1);
     const [writtenPath, writtenBuffer] = fs.writeFile.mock.calls[0];
     expect(writtenPath).toMatch(/uploads[\\/]\d+-[0-9a-f]{12}\.png$/);
-    expect(writtenBuffer).toEqual(Buffer.from('png-bytes'));
+    expect(writtenBuffer).toEqual(MAGIC.png);
 
     expect(url).toMatch(
       /^https:\/\/api\.montralift\.com\/uploads\/\d+-[0-9a-f]{12}\.png$/,
@@ -64,7 +74,7 @@ describe('UploadService', () => {
     // Attacker tries to smuggle an .html extension; the stored file is .webp
     // because the extension comes from the validated mimetype, not the name.
     const url = await service.uploadImage(
-      file({ originalname: 'evil.html', mimetype: 'image/webp' }),
+      file({ originalname: 'evil.html', mimetype: 'image/webp', buffer: MAGIC.webp }),
     );
     expect(url).toMatch(/\.webp$/);
     expect(url).not.toMatch(/\.html$/);
@@ -78,6 +88,30 @@ describe('UploadService', () => {
       service.uploadImage(file({ originalname: 'x.svg', mimetype: 'image/svg+xml' })),
     ).rejects.toBeInstanceOf(BadRequestException);
     // Nothing is written to disk for a rejected type.
+    expect(fs.writeFile).not.toHaveBeenCalled();
+  });
+
+  it('rejects a MIME/content mismatch (e.g. HTML buffer claiming to be PNG)', async () => {
+    await expect(
+      service.uploadImage(
+        file({ mimetype: 'image/png', buffer: Buffer.from('<html></html>') }),
+      ),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    expect(fs.writeFile).not.toHaveBeenCalled();
+  });
+
+  it('rejects an empty or too-short buffer', async () => {
+    await expect(
+      service.uploadImage(file({ buffer: Buffer.from([0x00]) })),
+    ).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('rejects files larger than the 5 MB cap', async () => {
+    const huge = Buffer.alloc(5 * 1024 * 1024 + 1);
+    huge.set(MAGIC.png, 0);
+    await expect(
+      service.uploadImage(file({ buffer: huge })),
+    ).rejects.toBeInstanceOf(BadRequestException);
     expect(fs.writeFile).not.toHaveBeenCalled();
   });
 

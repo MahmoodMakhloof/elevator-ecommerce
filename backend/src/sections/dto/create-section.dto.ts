@@ -1,5 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { IsString, IsNumber, IsOptional, IsBoolean, Min, Max } from 'class-validator';
+import { ToBoolean } from '../../common/decorators/to-boolean.decorator';
 
 export class CreateSectionDto {
   @ApiProperty({ example: 'Cairo' })
@@ -29,6 +30,7 @@ export class CreateSectionDto {
 
   @ApiProperty({ example: true, required: false, default: true })
   @IsOptional()
+  @ToBoolean()
   @IsBoolean()
   isActive?: boolean;
 }

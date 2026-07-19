@@ -1,0 +1,111 @@
+# USER ACTIONS — things only you can execute
+
+Everything fixable in code from the production-readiness audit is done (see
+`audit-reports/REMEDIATION_STATUS.md`). The items below need **your** accounts,
+credentials, or dashboards. Work top-to-bottom; each item says why it matters,
+exactly what to run, and how to verify. Check items off as you go.
+
+---
+
+## 1. 🔴 Rotate leaked secrets + purge git history (CRITICAL — do first)
+
+**Why:** `.env.backup` was committed with the real JWT secret, Paymob API key +
+HMAC secret, and MySQL passwords. The file was removed from tracking, but the
+secrets are still recoverable from git history and must be treated as public.
+
+**Do:** follow `SECURITY_ROTATION.md` in this repo — it has the exact commands:
+- [ ] §1 Rotate `JWT_SECRET` on the VPS (logs every user out once).
+- [ ] §2 Rotate Paymob API key + HMAC secret in the [Paymob dashboard](https://accept.paymob.com), update VPS `.env`.
+- [ ] §3 Rotate MySQL passwords on the VPS.
+- [ ] §4 Purge `.env.backup` from git history (`git filter-repo` / BFG) and force-push. Backup bundle exists at `~/elevator-ecommerce-backup-20260612.bundle`.
+
+**Verify:** `git log --all --oneline -- .env.backup` returns nothing; old JWT
+tokens are rejected; a test Paymob payment succeeds with the new keys.
+
+---
+
+## 2. 🔴 Set the admin-panel gate credentials (before next prod deploy)
+
+**Why:** the admin frontend's basic-auth middleware now **fails closed**: in
+production it returns 503 until these are set. Without them the admin panel
+will be down after the next deploy.
+
+**Do:** on the VPS, in both compose directories
+(`/var/www/elevator-ecommerce-prod` and `-test`), add to `.env`:
+
+```bash
+ADMIN_BASIC_AUTH_USER=<pick-a-username>
+ADMIN_BASIC_AUTH_PASS=<long-random-password>   # e.g. openssl rand -base64 24
+```
+
+- [ ] Added to prod `.env`
+- [ ] Added to test `.env`
+
+**Verify:** after deploy, `https://admin.montralift.com` prompts for basic auth;
+wrong credentials → 401, none configured → 503.
+
+---
+
+## 3. 🟠 Create the GitHub Environments + scope the secrets
+
+**Why:** `deploy.yml` now declares `environment: production` (master) and
+`environment: test` (develop). Until you create them, deploys still work but
+use repo-level secrets — no approval gates, no scoping.
+
+**Do:** in GitHub → repo → **Settings → Environments**:
+- [ ] Create `production`; add environment secrets `VPS_HOST`, `VPS_USER`, `VPS_SSH_KEY`.
+- [ ] (Recommended) On `production`, enable **Required reviewers** (you) and restrict deployments to the `master` branch.
+- [ ] Create `test`; add the same secrets (same VPS today — if you later split VPSes, only these secrets change).
+- [ ] After both work, delete the old repo-level copies of `VPS_HOST`/`VPS_USER`/`VPS_SSH_KEY` so only scoped secrets remain.
+
+**Verify:** push to develop → the run shows "Environment: test"; a master push
+waits for your approval (if enabled) and shows "Environment: production".
+
+---
+
+## 4. 🟠 Verify the rollback path once (before you need it in anger)
+
+**Why:** deploys are now health-gated (a failed backend health check fails the
+workflow) and every deploy snapshots the previous images as `rollback-<tag>`
+on the VPS. `scripts/rollback.sh` + the "Rollback" workflow restore them — but
+an untested rollback path is not a rollback path.
+
+**Do:**
+- [ ] After the **second** deploy to test (the first has nothing to roll back to), run the **Rollback** workflow from the Actions tab with environment `test` — or on the VPS: `cd /var/www/elevator-ecommerce-test && ./scripts/rollback.sh test`.
+- [ ] Confirm the site serves the previous version and the workflow ends green.
+
+**Note:** DB migrations are never rolled back — after a migration-bearing
+deploy, confirm the previous app version tolerates the new schema before
+rolling back (our migrations are additive by convention).
+
+---
+
+## 5. 🟡 One-time data cleanup: old receipts are still public
+
+**Why:** wallet top-up / cabin deposit receipts uploaded **before** this change
+live in the public `uploads/` directory (random names = obscurity only). New
+receipts go to `private-uploads/` and are served only to the owner and
+finance/admin.
+
+**Do (dev/VPS, once there is real data — skip if all data is test data):**
+- [ ] List affected rows: `SELECT proofImageUrl FROM wallet_topups WHERE proofImageUrl LIKE '%/uploads/%'; SELECT depositReceiptUrl FROM cabin_orders WHERE depositReceiptUrl LIKE '%/uploads/%';`
+- [ ] Move those files from `uploads/` to `private-uploads/receipts/` and update the URLs to `/api/v1/files/receipts/<filename>` — or simply ask customers to re-upload (test data: just truncate).
+
+---
+
+## 6. 🟡 Optional product decisions (code is ready either way)
+
+- [ ] **Manual wallet entry ceiling** — default cap is **50,000 EGP** per manual credit/debit. To change it: insert/update system setting `wallet_manual_entry_max` (Admin settings or SQL: `INSERT INTO system_settings (id, \`key\`, value) VALUES (UUID(), 'wallet_manual_entry_max', '100000') ON DUPLICATE KEY UPDATE value = '100000';`).
+- [ ] **Dual approval for large credits** — not implemented (ceiling + full audit log + deterministic idempotency are). If you want a two-person rule, that's a small feature: say the word.
+- [ ] **Exchange returns** — the client flow is same-item exchange handled by the trader offline. If you ever want automatic replacement orders, that's a feature request.
+
+---
+
+## 7. ℹ️ Standing reminders
+
+- `GO_LIVE.md` is the full deployment runbook; this file only covers what
+  changed in the audit-remediation sessions.
+- The `feature/backend-test-coverage` worktree branch is still unmerged
+  (contains the standalone test-framework history).
+- After any big business/feature change, regenerate `BUSINESS_OVERVIEW.html`
+  (see repo memory note).

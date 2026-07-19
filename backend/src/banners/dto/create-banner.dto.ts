@@ -1,5 +1,6 @@
 import { IsString, IsOptional, IsUrl, IsInt, IsBoolean } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { ToBoolean } from '../../common/decorators/to-boolean.decorator';
 
 export class CreateBannerDto {
   @ApiProperty({ description: 'Banner title' })
@@ -37,6 +38,7 @@ export class CreateBannerDto {
 
   @ApiPropertyOptional({ description: 'Is banner active', default: true })
   @IsOptional()
+  @ToBoolean()
   @IsBoolean()
   isActive?: boolean;
 }

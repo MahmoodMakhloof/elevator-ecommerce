@@ -13,14 +13,8 @@ const logger = new Logger("PdfUtil");
 export async function htmlToPdf(html: string): Promise<Buffer> {
   // Lazy import so the (heavy) browser dependency is only loaded when a PDF is
   // actually requested, never at application boot. Puppeteer ships an ESM-only
-  // entry (`export * from 'puppeteer-core'`); load it via a native dynamic
-  // import built at runtime so transpilers (ts-jest) can't downlevel it to a
-  // `require()` that would choke on the ESM syntax.
-  const dynamicImport: (m: string) => Promise<any> = new Function(
-    "m",
-    "return import(m)"
-  ) as (m: string) => Promise<any>;
-  const mod: any = await dynamicImport("puppeteer");
+  // entry (`export * from 'puppeteer-core'`); use a native dynamic import.
+  const mod: any = await import("puppeteer");
   const puppeteer = mod.default ?? mod;
 
   const browser = await puppeteer.launch({

@@ -1,5 +1,6 @@
 import { IsString, IsOptional, IsInt, IsBoolean } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { ToBoolean } from '../../common/decorators/to-boolean.decorator';
 
 export class CreateBlogCategoryDto {
   @ApiProperty({ description: 'Category name (base / English)' })
@@ -23,6 +24,7 @@ export class CreateBlogCategoryDto {
 
   @ApiPropertyOptional({ description: 'Is category active', default: true })
   @IsOptional()
+  @ToBoolean()
   @IsBoolean()
   isActive?: boolean;
 }

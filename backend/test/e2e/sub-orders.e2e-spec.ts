@@ -9,6 +9,7 @@ import {
   createOrder,
   createTrader,
 } from '../helpers/fixtures';
+import { toNumber } from '../../src/common/money.util';
 
 const P = '/api/v1';
 const NIL = '00000000-0000-0000-0000-000000000000';
@@ -222,10 +223,10 @@ describe('SubOrders (e2e)', () => {
 
       // Money sums: sub-order totals/margins add up to the parent totals.
       const sum = (k: 'total' | 'internalPrice' | 'adminMargin') =>
-        subOrders.reduce((acc, s) => acc + ((s as any)[k] || 0), 0);
-      expect(sum('total')).toBe(dbOrder.total);
+        subOrders.reduce((acc, s) => acc + toNumber((s as any)[k] ?? 0), 0);
+      expect(sum('total')).toBe(toNumber(dbOrder.total));
       const itemsSubtotal = dbOrder.orderItems.reduce(
-        (acc, oi) => acc + oi.subtotal,
+        (acc, oi) => acc + toNumber(oi.subtotal),
         0,
       );
       expect(sum('total')).toBe(itemsSubtotal);
@@ -428,10 +429,10 @@ describe('SubOrders (e2e)', () => {
       const commission = await prisma.commissionRecord.findFirstOrThrow({
         where: { subOrderId: subOrder.id },
       });
-      const expectedDues = db.adminMargin! + db.internalPrice! * 0.05;
-      expect(commission.priceMargin).toBeCloseTo(db.adminMargin!, 6);
-      expect(commission.supplierCommission).toBeCloseTo(db.internalPrice! * 0.05, 6);
-      expect(commission.margin).toBeCloseTo(expectedDues, 6);
+      const expectedDues = toNumber(db.adminMargin!) + toNumber(db.internalPrice!) * 0.05;
+      expect(toNumber(commission.priceMargin)).toBeCloseTo(toNumber(db.adminMargin!), 6);
+      expect(toNumber(commission.supplierCommission)).toBeCloseTo(toNumber(db.internalPrice!) * 0.05, 6);
+      expect(toNumber(commission.margin)).toBeCloseTo(expectedDues, 6);
       expect(commission.status).toBe('ACCRUED');
       expect(commission.traderId).toBe(traderA.traderProfileId);
 
@@ -441,7 +442,7 @@ describe('SubOrders (e2e)', () => {
           where: { id: traderA.traderProfileId! },
         })
       ).commissionBalance;
-      expect(balanceAfter - balanceBefore).toBeCloseTo(expectedDues, 6);
+      expect(toNumber(balanceAfter) - toNumber(balanceBefore)).toBeCloseTo(expectedDues, 6);
 
       // COD order flips to PAID
       const dbOrder = await prisma.order.findUniqueOrThrow({ where: { id: order.id } });

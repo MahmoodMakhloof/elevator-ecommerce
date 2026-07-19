@@ -3,7 +3,7 @@ import { WalletService } from "./wallet.service";
 import { createMockPrisma } from "../../test/helpers/prisma.mock";
 
 function mockPrisma() {
-  const prisma = createMockPrisma(["customerWallet", "walletTransaction", "walletTopup"]);
+  const prisma = createMockPrisma(["customerWallet", "walletTransaction", "walletTopup", "systemSetting", "activityLog", "notification"]);
   (prisma as any).$transaction = jest.fn((cb: any) => cb(prisma));
   (prisma as any).$queryRaw = jest.fn().mockResolvedValue([{ balance: 0 }]);
   return prisma;
@@ -62,7 +62,7 @@ describe("WalletService manual entries", () => {
   let prisma: any;
   let service: WalletService;
   beforeEach(() => {
-    prisma = createMockPrisma(["customerWallet", "walletTransaction", "walletTopup"]);
+    prisma = createMockPrisma(["customerWallet", "walletTransaction", "walletTopup", "systemSetting", "activityLog", "notification"]);
     prisma.$transaction = jest.fn((cb: any) => cb(prisma));
     prisma.$queryRaw = jest.fn().mockResolvedValue([{ balance: 0 }]);
     prisma.customerWallet.upsert.mockResolvedValue({ id: "w1", userId: "u1", balance: 0 });
@@ -82,13 +82,30 @@ describe("WalletService manual entries", () => {
     expect(res.balanceAfter).toBe(25);
     expect(prisma.walletTransaction.create).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ type: "CREDIT", reason: "CASHBACK", description: "loyalty", createdById: "f1" }) }));
   });
+  it("caps manual entries at the default 50,000 EGP ceiling", async () => {
+    await expect(
+      service.manualCredit("u1", { amount: 50_001, reason: "CASHBACK", note: "big" }, "f1"),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    await expect(
+      service.manualDebit("u1", { amount: 50_001, reason: "ADJUSTMENT", note: "big" }, "f1"),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    expect(prisma.walletTransaction.create).not.toHaveBeenCalled();
+  });
+  it("honours the wallet_manual_entry_max system setting", async () => {
+    prisma.systemSetting.findUnique.mockResolvedValue({ key: "wallet_manual_entry_max", value: "100" });
+    await expect(
+      service.manualCredit("u1", { amount: 101, reason: "CASHBACK", note: "x" }, "f1"),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    const res = await service.manualCredit("u1", { amount: 99, reason: "CASHBACK", note: "x" }, "f1");
+    expect(res.balanceAfter).toBe(99);
+  });
 });
 
 describe("WalletService.getWalletSummary / getTransactions", () => {
   let prisma: any;
   let service: WalletService;
   beforeEach(() => {
-    prisma = createMockPrisma(["customerWallet", "walletTransaction", "walletTopup"]);
+    prisma = createMockPrisma(["customerWallet", "walletTransaction", "walletTopup", "systemSetting", "activityLog", "notification"]);
     prisma.customerWallet.upsert.mockResolvedValue({ id: "w1", userId: "u1", balance: -30, currency: "EGP" });
     service = new WalletService(prisma as any);
   });
@@ -112,7 +129,7 @@ describe("WalletService.reconcile", () => {
   let prisma: any;
   let service: WalletService;
   beforeEach(() => {
-    prisma = createMockPrisma(["customerWallet", "walletTransaction", "walletTopup"]);
+    prisma = createMockPrisma(["customerWallet", "walletTransaction", "walletTopup", "systemSetting", "activityLog", "notification"]);
     service = new WalletService(prisma as any);
   });
   it("reports consistent when cached balance equals sum(CREDIT) - sum(DEBIT)", async () => {

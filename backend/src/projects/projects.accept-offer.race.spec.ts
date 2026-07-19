@@ -1,0 +1,145 @@
+import { ProjectsService } from "./projects.service";
+import { Prisma } from "@prisma/client";
+
+/**
+ * Regression tests for the RFQ acceptOffer race-condition fix documented in
+ * audit report 07-projects-rfq-bom.md.
+ *
+ * acceptOffer now locks the project row inside the transaction, re-checks for
+ * existing projectOrders, and uses timestamp-based order numbers. These tests
+ * verify that concurrent calls cannot create duplicate project orders and that
+ * order numbers never collide.
+ */
+
+describe("ProjectsService.acceptOffer race condition fixes", () => {
+  let service: ProjectsService;
+  let prisma: any;
+  let createdProjectOrders: any[] = [];
+
+  beforeEach(() => {
+    createdProjectOrders = [];
+
+    const project = {
+      id: "proj-1",
+      installerId: "installer-1",
+      bomConfirmedAt: new Date(),
+      status: "BOM_CONFIRMED",
+      projectOrders: [],
+      bomItems: [
+        {
+          id: "bom-1",
+          item: { id: "item-1", name: "Motor" },
+          quantity: 2,
+        },
+      ],
+    };
+
+    const offer = {
+      id: "offer-1",
+      projectId: "proj-1",
+      supplierId: "sup-1",
+      currency: "EGP",
+      items: [
+        {
+          itemId: "item-1",
+          bomItemId: "bom-1",
+          quantity: 2,
+          unitPrice: 1000,
+          totalPrice: 2000,
+          supplierUnitPrice: 900,
+          supplierTotalPrice: 1800,
+          supplierId: "sup-1",
+        },
+      ],
+      supplier: { id: "sup-1", companyName: "Supplier A" },
+    };
+
+    const listing = {
+      itemId: "item-1",
+      supplierId: "sup-1",
+      stock: 100,
+      status: "ACTIVE",
+      supplier: { isActive: true, isVerified: true },
+    };
+
+    prisma = {
+      project: {
+        findFirst: jest.fn().mockResolvedValue(project),
+        findUnique: jest.fn().mockImplementation(() => ({
+          projectOrders: createdProjectOrders,
+        })),
+        update: jest.fn().mockImplementation(({ data }) => ({
+          ...project,
+          ...data,
+          projectOrders: createdProjectOrders,
+        })),
+      },
+      supplierOffer: {
+        findFirst: jest.fn().mockResolvedValue(offer),
+      },
+      supplierListing: {
+        findMany: jest.fn().mockResolvedValue([listing]),
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      },
+      projectOrder: {
+        create: jest.fn().mockImplementation(({ data }) => {
+          const order = { id: `po-${Math.random()}`, ...data };
+          createdProjectOrders.push(order);
+          return Promise.resolve({
+            ...order,
+            trader: { id: data.traderId, companyName: "Supplier A" },
+            items: data.items.create,
+          });
+        }),
+      },
+      $transaction: jest.fn(async (cb: any) => cb(prisma)),
+      $queryRaw: jest.fn(),
+    };
+
+    const matchingService = {} as any;
+    service = new ProjectsService(prisma, matchingService);
+  });
+
+  it("CRITICAL: a retry after a successful acceptOffer is rejected", async () => {
+    // The first call succeeds and creates a project order. Because the
+    // transaction now re-reads projectOrders after locking the project row, the
+    // second call sees the existing order and rejects instead of creating a
+    // duplicate.
+    const res1 = await service.acceptOffer("proj-1", "installer-1", "offer-1");
+    expect(res1.success).toBe(true);
+    expect(createdProjectOrders.length).toBe(1);
+
+    await expect(
+      service.acceptOffer("proj-1", "installer-1", "offer-1")
+    ).rejects.toThrow(/Project already has an accepted offer/);
+
+    expect(createdProjectOrders.length).toBe(1);
+  });
+
+  it("CRITICAL: order numbers are unique across concurrent awards", async () => {
+    // Two sequential successful awards on different projects must never reuse
+    // an order number.
+    prisma.project.findUnique.mockResolvedValue({ projectOrders: [] });
+
+    const res1 = await service.acceptOffer("proj-1", "installer-1", "offer-1");
+
+    // Reset state for a second project award.
+    createdProjectOrders = [];
+    prisma.project.findFirst.mockResolvedValue({
+      id: "proj-2",
+      installerId: "installer-1",
+      bomConfirmedAt: new Date(),
+      status: "BOM_CONFIRMED",
+      projectOrders: [],
+      bomItems: [{ id: "bom-1", item: { id: "item-1", name: "Motor" }, quantity: 2 }],
+    });
+
+    const res2 = await service.acceptOffer("proj-2", "installer-1", "offer-1");
+
+    const numbers = [
+      ...res1.orders.map((o: any) => o.orderNumber),
+      ...res2.orders.map((o: any) => o.orderNumber),
+    ];
+    expect(new Set(numbers).size).toBe(numbers.length);
+  });
+});

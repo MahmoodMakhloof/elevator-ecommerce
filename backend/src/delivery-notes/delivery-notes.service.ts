@@ -22,6 +22,12 @@ import {
   SubOrderStatus,
   OrderStatus,
 } from "@prisma/client";
+import {
+  Decimal,
+  toDecimal,
+  toNumber,
+  round2,
+} from "../common/money.util";
 
 @Injectable()
 export class DeliveryNotesService {
@@ -32,6 +38,67 @@ export class DeliveryNotesService {
     private commissionService: CommissionService,
     private settingsService: SettingsService
   ) {}
+
+  /**
+   * Enforce object-level access control for a delivery note.
+   * - ADMIN: full access.
+   * - TRADER: access if they delivered the note OR are the assigned trader
+   *   on the underlying SubOrder / ProjectOrder.
+   * - CUSTOMER: access only to notes for their own orders/projects.
+   * Service-layer enforcement is the safety net for every controller endpoint.
+   */
+  private async assertDeliveryNoteAccess(
+    deliveryNote: {
+      deliveredBy?: string | null;
+      subOrder?: {
+        order?: { userId: string } | null;
+        trader?: { id: string } | null;
+      } | null;
+      projectOrder?: { userId: string; traderId?: string | null } | null;
+    },
+    caller: { id: string; role: string }
+  ) {
+    if (caller.role === 'ADMIN') {
+      return;
+    }
+
+    if (caller.role === 'TRADER') {
+      const trader = await this.prisma.traderProfile.findUnique({
+        where: { userId: caller.id },
+        select: { id: true },
+      });
+      if (!trader) {
+        throw new ForbiddenException(
+          'You are not authorized to access this delivery note'
+        );
+      }
+      const isDeliverer = deliveryNote.deliveredBy === trader.id;
+      const isSubOrderTrader =
+        deliveryNote.subOrder?.trader?.id === trader.id;
+      const isProjectOrderTrader =
+        deliveryNote.projectOrder?.traderId === trader.id;
+      if (!isDeliverer && !isSubOrderTrader && !isProjectOrderTrader) {
+        throw new ForbiddenException(
+          'You are not authorized to access this delivery note'
+        );
+      }
+      return;
+    }
+
+    if (caller.role === 'CUSTOMER') {
+      const orderOwnerId =
+        deliveryNote.subOrder?.order?.userId ||
+        deliveryNote.projectOrder?.userId;
+      if (!orderOwnerId || orderOwnerId !== caller.id) {
+        throw new ForbiddenException(
+          'You are not authorized to access this delivery note'
+        );
+      }
+      return;
+    }
+
+    throw new ForbiddenException('Unsupported role for delivery note access');
+  }
 
   /**
    * Generate delivery note number (format: DN-2025-000001)
@@ -362,7 +429,7 @@ export class DeliveryNotesService {
   async confirmDelivery(
     deliveryNoteId: string,
     confirmationType: DeliveryConfirmationType,
-    confirmedBy: string,
+    caller: { id: string; role: string },
     notes?: string
   ) {
     const deliveryNote = await this.prisma.deliveryNote.findUnique({
@@ -371,7 +438,11 @@ export class DeliveryNotesService {
         subOrder: {
           include: {
             trader: true,
+            order: { select: { userId: true } },
           },
+        },
+        projectOrder: {
+          select: { userId: true, status: true, traderId: true },
         },
       },
     });
@@ -379,6 +450,8 @@ export class DeliveryNotesService {
     if (!deliveryNote) {
       throw new NotFoundException(`Delivery note ${deliveryNoteId} not found`);
     }
+
+    await this.assertDeliveryNoteAccess(deliveryNote, caller);
 
     // ✅ Validate status
     if (deliveryNote.status === DeliveryNoteStatus.CONFIRMED) {
@@ -404,24 +477,45 @@ export class DeliveryNotesService {
           status: DeliveryNoteStatus.CONFIRMED,
           confirmationType,
           confirmedAt: new Date(),
-          confirmedBy,
+          confirmedBy: caller.id,
           notes: notes || deliveryNote.notes,
         },
       });
 
-      // 2. Update SubOrder or ProjectOrder status
+      // 2. Update SubOrder or ProjectOrder status, but never resurrect a
+      // cancelled or already-delivered order.
       if (deliveryNote.subOrderId) {
-        await tx.subOrder.update({
+        const subOrder = await tx.subOrder.findUnique({
           where: { id: deliveryNote.subOrderId },
-          data: { status: SubOrderStatus.DELIVERED },
+          select: { status: true },
         });
+        if (subOrder?.status === SubOrderStatus.CANCELLED) {
+          throw new BadRequestException(
+            `Cannot confirm delivery: SubOrder is ${subOrder.status}`
+          );
+        }
+        if (subOrder?.status !== SubOrderStatus.DELIVERED) {
+          await tx.subOrder.update({
+            where: { id: deliveryNote.subOrderId },
+            data: { status: SubOrderStatus.DELIVERED },
+          });
+        }
       } else if (deliveryNote.projectOrderId) {
-        // ProjectOrder-backed note: mark the project order delivered so the
-        // project-order commission accrual (which requires DELIVERED) can run.
-        await tx.projectOrder.update({
+        const projectOrder = await tx.projectOrder.findUnique({
           where: { id: deliveryNote.projectOrderId },
-          data: { status: OrderStatus.DELIVERED },
+          select: { status: true },
         });
+        if (projectOrder?.status === OrderStatus.CANCELLED) {
+          throw new BadRequestException(
+            `Cannot confirm delivery: ProjectOrder is ${projectOrder.status}`
+          );
+        }
+        if (projectOrder?.status !== OrderStatus.DELIVERED) {
+          await tx.projectOrder.update({
+            where: { id: deliveryNote.projectOrderId },
+            data: { status: OrderStatus.DELIVERED },
+          });
+        }
       }
 
       // 3. Accrue commission (if not already done)
@@ -489,13 +583,18 @@ export class DeliveryNotesService {
             orderBy: { createdAt: 'desc' },
           });
 
-          const balanceBefore = lastEntry?.balanceAfter || traderProfile?.commissionBalance || 0;
-          const balanceAfter = balanceBefore + commissionRecord.margin;
+          const balanceBefore = toDecimal(
+            lastEntry?.balanceAfter ?? traderProfile?.commissionBalance ?? 0
+          );
+          const balanceAfter = round2(balanceBefore.plus(commissionRecord.margin));
 
           // Update trader balance if it's not already updated. Atomic
           // increment — an absolute write of balanceAfter would clobber any
           // concurrent ledger activity that landed since we read the balance.
-          if (traderProfile && Math.abs(traderProfile.commissionBalance - balanceAfter) > 0.01) {
+          if (
+            traderProfile &&
+            toDecimal(traderProfile.commissionBalance).minus(balanceAfter).abs().gt(0.01)
+          ) {
             await tx.traderProfile.update({
               where: { id: commissionRecord.traderId },
               data: {
@@ -542,13 +641,13 @@ export class DeliveryNotesService {
       if (commissionRecord) {
         result.commissionRecord = commissionRecord;
         this.logger.log(
-          `Commission accrued: ${commissionRecord.margin} EGP for ProjectOrder ${deliveryNote.projectOrderId}`
+          `Commission accrued: ${toNumber(commissionRecord.margin)} EGP for ProjectOrder ${deliveryNote.projectOrderId}`
         );
       }
     }
 
     this.logger.log(
-      `Delivery note ${deliveryNote.deliveryNoteNumber} confirmed by ${confirmedBy}`
+      `Delivery note ${deliveryNote.deliveryNoteNumber} confirmed by ${caller.id}`
     );
 
     return result;
@@ -559,9 +658,28 @@ export class DeliveryNotesService {
    * Internal method called during delivery confirmation
    */
   private async accrueCommission(tx: any, subOrder: any) {
+    // Same guard as CommissionService.accrueCommission: lock the SubOrder row
+    // and re-check the accrual flag, so the two accrual paths can never both
+    // run for the same SubOrder (the caller's record-existence check alone
+    // would miss a record created without the flag, or vice versa).
+    await tx.$queryRaw`SELECT id FROM sub_orders WHERE id = ${subOrder.id} FOR UPDATE`;
+    const freshSubOrder = await tx.subOrder.findUnique({
+      where: { id: subOrder.id },
+      select: { commissionAccrued: true },
+    });
+    if (freshSubOrder?.commissionAccrued) {
+      const existing = await tx.commissionRecord.findFirst({
+        where: { subOrderId: subOrder.id },
+      });
+      if (existing) return existing;
+      throw new BadRequestException(
+        `SubOrder ${subOrder.id} is flagged commissionAccrued but has no commission record — investigate before re-accruing`
+      );
+    }
+
     // Get prices from SubOrder
-    const supplierPrice = subOrder.internalPrice || 0;
-    const sellingPrice = subOrder.total;
+    const supplierPrice = toDecimal(subOrder.internalPrice ?? 0);
+    const sellingPrice = toDecimal(subOrder.total);
 
     // adminMargin may legitimately be 0 (sold at supplier price — dues are commission-only)
     if (!subOrder.internalPrice || subOrder.adminMargin == null) {
@@ -572,11 +690,12 @@ export class DeliveryNotesService {
 
     // Dual revenue (must mirror CommissionService.accrueCommission):
     // price spread kept from the client + banded commission charged to the supplier
-    const priceMargin = subOrder.adminMargin;
+    const priceMargin = toDecimal(subOrder.adminMargin);
     const bands = await getActiveCommissionBands(tx);
-    const supplierCommission =
-      Math.round(calculateBandedCommission(supplierPrice, bands) * 100) / 100;
-    const margin = priceMargin + supplierCommission;
+    const supplierCommission = round2(
+      calculateBandedCommission(toNumber(supplierPrice), bands)
+    );
+    const margin = round2(priceMargin.plus(supplierCommission));
 
     // Create commission record
     const commissionRecord = await tx.commissionRecord.create({
@@ -602,17 +721,18 @@ export class DeliveryNotesService {
       },
     });
 
-    // Get current trader balance before adding the commission
-    const traderProfile = await tx.traderProfile.findUnique({
-      where: { id: subOrder.traderId },
-      select: { commissionBalance: true },
+    // Ledger entries chain off the previous entry's balanceAfter (the ledger
+    // is the source of truth) — mirrors CommissionService.accrueCommission.
+    const previousEntry = await tx.commissionLedgerEntry.findFirst({
+      where: { traderId: subOrder.traderId },
+      orderBy: { createdAt: 'desc' },
     });
-    
-    const balanceBefore = traderProfile?.commissionBalance || 0;
-    
+
+    const balanceBefore = toDecimal(previousEntry?.balanceAfter ?? 0);
+
     // Use margin from CommissionRecord to ensure consistency
-    const commissionMargin = commissionRecord.margin;
-    const balanceAfter = balanceBefore + commissionMargin;
+    const commissionMargin = toDecimal(commissionRecord.margin);
+    const balanceAfter = round2(balanceBefore.plus(commissionMargin));
 
     // Update trader balance. Atomic increment — an absolute balanceAfter
     // write would erase any concurrent accrual/payment between our read of
@@ -649,15 +769,27 @@ export class DeliveryNotesService {
   async rejectDelivery(
     deliveryNoteId: string,
     reason: string,
-    rejectedBy: string
+    caller: { id: string; role: string }
   ) {
     const deliveryNote = await this.prisma.deliveryNote.findUnique({
       where: { id: deliveryNoteId },
+      include: {
+        subOrder: {
+          include: {
+            order: { select: { userId: true } },
+          },
+        },
+        projectOrder: {
+          select: { userId: true, status: true, traderId: true },
+        },
+      },
     });
 
     if (!deliveryNote) {
       throw new NotFoundException(`Delivery note ${deliveryNoteId} not found`);
     }
+
+    await this.assertDeliveryNoteAccess(deliveryNote, caller);
 
     // ✅ Validate status
     if (deliveryNote.status === DeliveryNoteStatus.CONFIRMED) {
@@ -672,20 +804,22 @@ export class DeliveryNotesService {
       data: {
         status: DeliveryNoteStatus.REJECTED,
         notes: `REJECTED: ${reason}\n${deliveryNote.notes || ""}`,
-        confirmedBy: rejectedBy,
+        confirmedBy: caller.id,
         confirmedAt: new Date(),
       },
     });
 
-    // Update SubOrder status
-    await this.prisma.subOrder.update({
-      where: { id: deliveryNote.subOrderId },
-      data: {
-        status: SubOrderStatus.REJECTED,
-        rejectionReason: reason,
-        rejectedAt: new Date(),
-      },
-    });
+    // Update SubOrder status if present
+    if (deliveryNote.subOrderId) {
+      await this.prisma.subOrder.update({
+        where: { id: deliveryNote.subOrderId },
+        data: {
+          status: SubOrderStatus.REJECTED,
+          rejectionReason: reason,
+          rejectedAt: new Date(),
+        },
+      });
+    }
 
     this.logger.log(
       `Delivery note ${deliveryNote.deliveryNoteNumber} rejected: ${reason}`
@@ -763,54 +897,12 @@ export class DeliveryNotesService {
     return deliveryNote;
   }
 
-  /**
-   * Object-level authorization for a delivery note.
-   * - ADMIN: full access
-   * - TRADER: must be the delivering / assigned trader
-   * - CUSTOMER: must own the underlying (sub)order or project order
-   * A delivery note carries customer + trader PII and the internal commission
-   * margin, so it must never be readable by an unrelated principal.
-   */
-  private async assertDeliveryNoteAccess(
-    note: any,
-    userId?: string,
-    userRole?: string
-  ): Promise<void> {
-    if (userRole === "ADMIN") return;
-
-    if (userRole === "TRADER") {
-      const trader = await this.prisma.traderProfile.findUnique({
-        where: { userId },
-      });
-      if (trader) {
-        if (note.deliveredBy && note.deliveredBy === trader.id) return;
-        if (note.subOrder?.traderId && note.subOrder.traderId === trader.id) return;
-        if (note.projectOrder?.traderId && note.projectOrder.traderId === trader.id) return;
-      }
-      throw new ForbiddenException("You do not have access to this delivery note");
-    }
-
-    if (userRole === "CUSTOMER" && userId) {
-      const customerId =
-        note.subOrder?.order?.userId ?? note.projectOrder?.userId ?? null;
-      if (customerId && customerId === userId) return;
-      if (note.orderId) {
-        const order = await this.prisma.order.findUnique({
-          where: { id: note.orderId },
-          select: { userId: true },
-        });
-        if (order && order.userId === userId) return;
-      }
-      throw new ForbiddenException("You do not have access to this delivery note");
-    }
-
-    throw new ForbiddenException("You do not have access to this delivery note");
-  }
-
   /** Authorized fetch used by request handlers. */
   async getDeliveryNoteForUser(id: string, userId?: string, userRole?: string) {
     const note = await this.getDeliveryNote(id);
-    await this.assertDeliveryNoteAccess(note, userId, userRole);
+    if (userId && userRole) {
+      await this.assertDeliveryNoteAccess(note, { id: userId, role: userRole });
+    }
     return note;
   }
 
@@ -821,7 +913,9 @@ export class DeliveryNotesService {
     userRole?: string
   ): Promise<string> {
     const note = await this.getDeliveryNote(id);
-    await this.assertDeliveryNoteAccess(note, userId, userRole);
+    if (userId && userRole) {
+      await this.assertDeliveryNoteAccess(note, { id: userId, role: userRole });
+    }
     return this.generateDeliveryNoteHTML(id);
   }
 
@@ -1019,7 +1113,7 @@ export class DeliveryNotesService {
         const result = await this.confirmDelivery(
           note.id,
           DeliveryConfirmationType.AUTO,
-          "system",
+          { id: 'system', role: 'ADMIN' },
           `Auto-confirmed after ${timeoutHours} hour timeout`
         );
         results.push(result);
@@ -1073,9 +1167,11 @@ export class DeliveryNotesService {
       },
     });
 
-    const totalCommission = confirmedNotes.reduce(
-      (sum, note) => sum + (note.commissionRecord?.margin || 0),
-      0
+    const totalCommission = toNumber(
+      confirmedNotes.reduce(
+        (acc, note) => acc.plus(note.commissionRecord?.margin ?? 0),
+        toDecimal(0)
+      )
     );
 
     return {

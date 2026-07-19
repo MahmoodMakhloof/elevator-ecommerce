@@ -1,4 +1,4 @@
-# Dedicated throwaway MySQL for backend integration tests (port 3307).
+# Dedicated throwaway MySQL + Redis for backend integration tests.
 # Data lives on tmpfs: fast and wiped on container stop.
 services:
   mysql-test:
@@ -17,3 +17,16 @@ services:
       interval: 2s
       timeout: 5s
       retries: 30
+
+  redis-test:
+    image: redis:7-alpine
+    container_name: montra-redis-test
+    ports:
+      - "127.0.0.1:6380:6379"
+    tmpfs:
+      - /data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 3s
+      retries: 10

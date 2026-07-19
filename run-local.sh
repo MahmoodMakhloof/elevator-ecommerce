@@ -86,7 +86,7 @@ start_app() {  # name dir port
   fi
 
   local script="dev"; [ "$name" = "backend" ] && script="start:dev"
-  say "Starting $name → port $port…"
+  say "Starting ${name} → port ${port}..."
   ( cd "$ROOT/$dir" && exec npm run "$script" ) > "$LOG_DIR/$name.log" 2>&1 &
   echo $! > "$LOG_DIR/$name.pid"
 

@@ -23,6 +23,22 @@ services:
       interval: 5s
       start_period: 30s
 
+  redis:
+    image: redis:7-alpine
+    container_name: elevator-redis
+    restart: unless-stopped
+    command: redis-server --appendonly yes
+    volumes:
+      - redis_data:/data
+    networks:
+      - elevator-network
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+
   backend:
     # Tag comes from CI (prod for master, test for develop); fail fast if missing
     image: ${DOCKER_REGISTRY:-ghcr.io}/${DOCKER_USERNAME:-mahmoodmakhloof}/elevator-backend:${TAG:?TAG is required}
@@ -30,24 +46,25 @@ services:
     restart: unless-stopped
     environment:
       DATABASE_URL: mysql://${MYSQL_USER}:${MYSQL_PASSWORD}@mysql:3306/${MYSQL_DATABASE}
+      REDIS_URL: redis://redis:6379/0
       JWT_SECRET: ${JWT_SECRET}
-      CLOUDINARY_CLOUD_NAME: ${CLOUDINARY_CLOUD_NAME}
-      CLOUDINARY_API_KEY: ${CLOUDINARY_API_KEY}
-      CLOUDINARY_API_SECRET: ${CLOUDINARY_API_SECRET}
       NODE_ENV: ${NODE_ENV}
       BACKEND_URL: ${BACKEND_URL:-https://api.montralift.com}
       CORS_ORIGINS: ${CORS_ORIGINS:-https://montralift.com,https://www.montralift.com,https://admin.montralift.com,https://trader.montralift.com,https://api.montralift.com}
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
     ports:
       # Bind to loopback only — nginx reaches the backend over the internal
       # network by service name; do NOT expose it publicly (Docker bypasses UFW).
       - "127.0.0.1:4422:4422"
-    depends_on:
-      mysql:
-        condition: service_healthy
     networks:
       - elevator-network
     volumes:
       - uploads_data:/app/uploads
+      - private_uploads_data:/app/private-uploads
     healthcheck:
       test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://127.0.0.1:4422/api/v1/health"]
       interval: 10s
@@ -104,6 +121,10 @@ services:
     environment:
       NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-https://api.montralift.com/api/v1}
       API_URL: http://backend:4422/api/v1
+      # Required in production — the admin middleware fails closed (503)
+      # when these are unset.
+      ADMIN_BASIC_AUTH_USER: ${ADMIN_BASIC_AUTH_USER:-}
+      ADMIN_BASIC_AUTH_PASS: ${ADMIN_BASIC_AUTH_PASS:-}
     ports:
       - "127.0.0.1:3003:3000"
     depends_on:
@@ -154,11 +175,15 @@ services:
 volumes:
   mysql_data:
     driver: local
+  redis_data:
+    driver: local
   certbot-data:
     driver: local
   certbot-certs:
     driver: local
   uploads_data:
+    driver: local
+  private_uploads_data:
     driver: local
 
 networks:

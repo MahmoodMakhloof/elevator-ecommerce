@@ -1,4 +1,5 @@
 import { PrismaClient } from '@prisma/client';
+import { toDecimal } from '../src/common/money.util';
 
 const prisma = new PrismaClient();
 
@@ -20,20 +21,22 @@ async function main() {
   for (const order of projectOrders) {
     // Calculate supplier total from items
     const supplierTotal = order.items.reduce(
-      (sum, item) => sum + item.unitPrice * item.quantity,
-      0
+      (sum, item) => sum.plus(toDecimal(item.unitPrice).times(item.quantity)),
+      toDecimal(0)
     );
 
     // Calculate commission
-    const commissionAmount = order.total - supplierTotal;
-    const commissionRate = supplierTotal > 0 
-      ? (commissionAmount / supplierTotal) * 100 
-      : 0;
+    const commissionAmount = toDecimal(order.total).minus(supplierTotal);
+    const commissionRate = supplierTotal.gt(0)
+      ? commissionAmount.dividedBy(supplierTotal).times(100)
+      : toDecimal(0);
 
     // Check if needs update
-    const needsUpdate = 
-      order.commissionAmount !== commissionAmount ||
-      order.commissionRate !== commissionRate;
+    const needsUpdate =
+      order.commissionAmount === null ||
+      order.commissionRate === null ||
+      toDecimal(order.commissionAmount).minus(commissionAmount).abs().gte(0.01) ||
+      toDecimal(order.commissionRate).minus(commissionRate).abs().gte(0.01);
 
     if (needsUpdate) {
       console.log(`Fixing ProjectOrder ${order.orderNumber}:`);
@@ -45,7 +48,7 @@ async function main() {
         where: { id: order.id },
         data: {
           commissionAmount,
-          commissionRate,
+          commissionRate: commissionRate.toNumber(),
         },
       });
 

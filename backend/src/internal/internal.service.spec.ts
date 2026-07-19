@@ -70,10 +70,10 @@ describe('InternalService', () => {
 
   describe('getMargins', () => {
     it('sums and averages adminMargin and maps the supplier grouping', async () => {
-      prisma.order.findMany.mockResolvedValue([
-        { adminMargin: 100, orderItems: [] },
-        { adminMargin: 50, orderItems: [] },
-      ]);
+      prisma.order.aggregate.mockResolvedValue({
+        _sum: { adminMargin: 150 },
+        _count: { id: 2 },
+      });
       prisma.order.groupBy.mockResolvedValue([
         { traderId: 't1', _sum: { adminMargin: 150 }, _count: { id: 2 } },
       ]);
@@ -87,7 +87,10 @@ describe('InternalService', () => {
     });
 
     it('returns zeroed summary when there are no margin orders', async () => {
-      prisma.order.findMany.mockResolvedValue([]);
+      prisma.order.aggregate.mockResolvedValue({
+        _sum: { adminMargin: null },
+        _count: { id: 0 },
+      });
       prisma.order.groupBy.mockResolvedValue([]);
 
       const res = await service.getMargins();

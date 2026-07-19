@@ -15,6 +15,7 @@ import { UpdateCategoryDto } from './dto/update-category.dto';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../common/guards/roles.guard';
 import { Roles } from '../common/decorators/roles.decorator';
+import { Public } from '../common/decorators/public.decorator';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 
 @ApiTags('categories')
@@ -31,24 +32,28 @@ export class CategoriesController {
     return this.categoriesService.create(dto, user.id);
   }
 
+  @Public()
   @Get()
   @ApiOperation({ summary: 'Get all categories with subcategories' })
   findAll() {
     return this.categoriesService.findAll(true);
   }
 
+  @Public()
   @Get('parents')
   @ApiOperation({ summary: 'Get only parent categories with their children' })
   findParents() {
     return this.categoriesService.findParents();
   }
 
+  @Public()
   @Get('flat')
   @ApiOperation({ summary: 'Get all categories in flat list (no hierarchy)' })
   findAllFlat() {
     return this.categoriesService.findAll(false);
   }
 
+  @Public()
   @Get(':id')
   @ApiOperation({ summary: 'Get category by ID' })
   findOne(@Param('id') id: string) {

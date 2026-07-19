@@ -15,6 +15,7 @@ import { OrdersService } from "../orders/orders.service";
 import { CommissionService } from "../commissions/commission.service";
 import { POLICY_KEYS, getNumericSetting } from "../common/platform-settings.util";
 import { retryOnUniqueCollision } from "../common/unique-retry.util";
+import { toNumber, toDecimal } from "../common/money.util";
 
 /**
  * Enforced return-request state machine. Any transition not listed here is
@@ -213,9 +214,22 @@ export class ReturnsService {
       );
     }
 
-    // Verify return window (configurable, default 14 days from delivery)
-    // We'll use updatedAt as proxy for delivery date if status is DELIVERED
-    const deliveredAt = order.updatedAt; // Assuming delivery updates the order
+    // Shipping-error returns are allowed unpaid because the platform caused the
+    // mistake; all other returns (exchanges) require a paid order.
+    if (!dto.isShippingError && order.paymentStatus !== "PAID") {
+      throw new BadRequestException(
+        "Returns can only be requested for paid orders"
+      );
+    }
+
+    // Verify return window (configurable, default 14 days from delivery).
+    // Use the latest SubOrder.deliveredAt as the canonical delivery timestamp;
+    // order.updatedAt is unreliable because any later update resets it.
+    const subOrders = (order as any).subOrders || [];
+    const deliveredAt = subOrders
+      .map((s: any) => s.deliveredAt)
+      .filter(Boolean)
+      .sort((a: Date, b: Date) => b.getTime() - a.getTime())[0] || order.updatedAt;
     if (!(await this.isWithinReturnWindow(deliveredAt))) {
       const windowDays = await getNumericSetting(this.prisma, POLICY_KEYS.RETURN_WINDOW_DAYS);
       throw new BadRequestException(
@@ -224,15 +238,31 @@ export class ReturnsService {
     }
 
     // Verify order has subOrders
-    if (!(order as any).subOrders || (order as any).subOrders.length === 0) {
+    if (subOrders.length === 0) {
       throw new BadRequestException("Order has no subOrders. Cannot process return.");
     }
+
+    // Aggregate already-requested return quantities per order item so a customer
+    // cannot return the same units more than once across multiple requests.
+    const existingReturnItems = await this.prisma.returnRequestItem.findMany({
+      where: {
+        orderItemId: { in: dto.items.map((i) => i.orderItemId) },
+        returnRequest: {
+          orderId: dto.orderId,
+          status: { not: ReturnStatus.CANCELLED },
+        },
+      },
+    });
+    const returnedQtyByOrderItem = existingReturnItems.reduce((acc, ri) => {
+      acc[ri.orderItemId] = (acc[ri.orderItemId] || 0) + ri.quantity;
+      return acc;
+    }, {} as Record<string, number>);
 
     // Validate return items and map to subOrders
     const orderItemToSubOrderMap = new Map<string, { subOrder: any; traderId: string }>();
 
     // Build map of orderItem -> subOrder
-    for (const subOrder of (order as any).subOrders) {
+    for (const subOrder of subOrders) {
       for (const subOrderItem of subOrder.subOrderItems) {
         orderItemToSubOrderMap.set(subOrderItem.orderItemId, {
           subOrder,
@@ -265,9 +295,11 @@ export class ReturnsService {
         );
       }
 
-      if (item.quantity > orderItem.quantity) {
+      const alreadyReturned = returnedQtyByOrderItem[item.orderItemId] || 0;
+      const remainingQty = orderItem.quantity - alreadyReturned;
+      if (item.quantity > remainingQty) {
         throw new BadRequestException(
-          `Return quantity (${item.quantity}) exceeds purchased quantity (${orderItem.quantity}) for item ${orderItem.items?.name || item.orderItemId}`
+          `Return quantity (${item.quantity}) exceeds remaining returnable quantity (${remainingQty}) for item ${orderItem.items?.name || item.orderItemId}`
         );
       }
 
@@ -308,10 +340,15 @@ export class ReturnsService {
       throw new BadRequestException("No valid return items found");
     }
 
-    // Determine return type
-    const returnType = dto.isShippingError
-      ? ReturnType.REFUND_ONLY
-      : ReturnType.EXCHANGE;
+    // Determine return type. The client flow requests same-item exchanges
+    // (every line carries exchangeItemId; the trader ships the replacement) —
+    // but a request without any exchange line is a money-back return and must
+    // be typed REFUND_ONLY, otherwise its commission would never be reversed.
+    const wantsExchange = dto.items.some((item) => item.exchangeItemId);
+    const returnType =
+      dto.isShippingError || !wantsExchange
+        ? ReturnType.REFUND_ONLY
+        : ReturnType.EXCHANGE;
 
     // Generate returnGroupId (UUID for grouping all split returns)
     const returnGroupId = require("crypto").randomUUID();
@@ -728,7 +765,7 @@ export class ReturnsService {
           (1000 * 60 * 60 * 24) // Convert to days
         : 0;
 
-    // Get total sales in period for return rate calculation
+    // Get paid orders in period for return rate calculation
     const totalSales = await this.prisma.order.aggregate({
       where: {
         createdAt: {
@@ -740,12 +777,16 @@ export class ReturnsService {
       _sum: {
         total: true,
       },
+      _count: {
+        id: true,
+      },
     });
 
+    // Return rate = returns per paid order in the period (a real ratio — the
+    // old sales-value formula mixed counts with EGP amounts).
+    const totalPaidOrders = totalSales._count.id;
     const returnRate =
-      totalSales._sum.total && totalSales._sum.total > 0
-        ? (totalReturns / (totalSales._sum.total / 1000)) * 100 // Rough estimate
-        : 0;
+      totalPaidOrders > 0 ? (totalReturns / totalPaidOrders) * 100 : 0;
 
     return {
       overview: {
@@ -826,117 +867,225 @@ export class ReturnsService {
       );
     }
 
-    const updateData: any = {
-      status: dto.status,
-      notes: dto.notes || returnRequest.notes,
-    };
-
-    // Restore stock exactly once: only when this call is the transition that
-    // first sets completedAt (guarded by the absent completedAt marker).
-    const isFirstCompletion =
-      dto.status === ReturnStatus.COMPLETED && !returnRequest.completedAt;
-
-    if (dto.status === ReturnStatus.APPROVED && !returnRequest.reviewedAt) {
-      updateData.reviewedAt = new Date();
-      updateData.approvedAt = new Date();
-    } else if (dto.status === ReturnStatus.REJECTED && !returnRequest.reviewedAt) {
-      updateData.reviewedAt = new Date();
-    } else if (isFirstCompletion) {
-      updateData.completedAt = new Date();
+    // Idempotent no-op: same status with a notes update only.
+    if (dto.status === returnRequest.status) {
+      return this.prisma.returnRequest.update({
+        where: { id: returnId },
+        data: { notes: dto.notes || returnRequest.notes },
+        include: {
+          order: {
+            include: {
+              orderItems: { include: { item: true } },
+              user: { select: SAFE_USER_SELECT },
+            },
+          },
+          returnItems: {
+            include: {
+              orderItem: { include: { item: true } },
+              exchangeItem: true,
+            },
+          },
+          trader: {
+            include: {
+              user: { select: { id: true, name: true, email: true } },
+            },
+          },
+          user: { select: SAFE_USER_SELECT },
+          exchangeOrder: {
+            include: {
+              orderItems: { include: { item: true } },
+            },
+          },
+        },
+      });
     }
 
-    // Note: We don't create an exchange order anymore
-    // Exchange is just replacing the same product with the same product
-    // We only track the return status to manage the exchange process
+    let updatedReturn: any;
 
-    // Money-back returns undo the sale, so the platform commission gets
-    // reversed proportionally in the trader's ledger. Exchanges keep the sale
-    // (same product replaced) so no reversal is needed.
-    if (
-      dto.status === ReturnStatus.COMPLETED &&
-      returnRequest.returnType === ReturnType.REFUND_ONLY &&
-      !returnRequest.commissionReversedAt
-    ) {
-      try {
-        const refundedValue = returnRequest.returnItems.reduce(
-          (sum, ri) => sum + (ri.orderItem?.price || 0) * ri.quantity,
-          0
-        );
-        await this.commissionService.reverseCommissionForReturn({
-          returnRequestId: returnRequest.id,
-          returnNumber: returnRequest.returnNumber,
-          orderId: returnRequest.orderId,
-          traderId: returnRequest.traderId,
-          refundedValue,
+    // COMPLETED is the only financially-impactful transition: it reverses
+    // commission and restores stock. Wrap it in a locked transaction so
+    // concurrent completions cannot duplicate either side effect.
+    if (dto.status === ReturnStatus.COMPLETED) {
+      const completionResult = await this.prisma.$transaction(async (tx) => {
+        // Lock the return row so concurrent status updates serialize.
+        await tx.$queryRaw`SELECT id FROM return_requests WHERE id = ${returnId} FOR UPDATE`;
+
+        const freshReturn = await tx.returnRequest.findUnique({
+          where: { id: returnId },
+          include: {
+            returnItems: {
+              include: {
+                orderItem: { include: { item: true } },
+                exchangeItem: true,
+              },
+            },
+          },
         });
-        updateData.commissionReversedAt = new Date();
-      } catch (error) {
-        // Reversal failure must not block the return completion; it can be replayed.
-        this.logger.error(
-          `Commission reversal failed for return ${returnRequest.returnNumber}: ${(error as Error).message}`
-        );
-      }
-    }
 
-    const updatedReturn = await this.prisma.returnRequest.update({
-      where: { id: returnId },
-      data: updateData,
-      include: {
-        order: {
-          include: {
-            orderItems: {
-              include: { item: true },
-            },
-            user: { select: SAFE_USER_SELECT },
-          },
-        },
-        returnItems: {
-          include: {
-            orderItem: {
-              include: { item: true },
-            },
-            exchangeItem: true,
-          },
-        },
-        trader: {
-          include: {
-            user: {
-              select: { id: true, name: true, email: true },
-            },
-          },
-        },
-        user: { select: SAFE_USER_SELECT },
-        exchangeOrder: {
-          include: {
-            orderItems: {
-              include: { item: true },
-            },
-          },
-        },
-      },
-    });
+        if (!freshReturn) {
+          throw new NotFoundException("Return request not found");
+        }
 
-    // On first completion, restore the returned quantity to the responsible
-    // supplier's listing. Mirrors the order-time decrement (keyed by itemId +
-    // supplierId) in reverse. Idempotent: only the single transition that first
-    // sets completedAt reaches here.
-    if (isFirstCompletion) {
-      for (const ri of returnRequest.returnItems) {
-        const itemId = ri.orderItem?.itemId;
-        const qty = ri.quantity || 0;
-        if (!itemId || qty <= 0) continue;
-        try {
-          await this.prisma.supplierListing.updateMany({
-            where: { itemId, supplierId: returnRequest.traderId },
-            data: { stock: { increment: qty } },
-          });
-        } catch (err) {
-          this.logger.error(
-            `Failed to restore stock for return ${returnRequest.returnNumber} (item ${itemId}):`,
-            err
+        // Another concurrent call already completed this return.
+        if (freshReturn.status === ReturnStatus.COMPLETED) {
+          return { updatedReturn: freshReturn, reversed: 0, alreadyCompleted: true };
+        }
+
+        // The row was modified by another process before we acquired the lock.
+        if (freshReturn.status !== returnRequest.status) {
+          throw new BadRequestException(
+            `Return status changed to ${freshReturn.status} by another process`
           );
         }
+
+        let reversed = 0;
+        let commissionReversedAt = freshReturn.commissionReversedAt;
+
+        // Money-back returns undo the sale, so the platform commission gets
+        // reversed proportionally in the trader's ledger. Exchanges keep the sale.
+        if (
+          freshReturn.returnType === ReturnType.REFUND_ONLY &&
+          !commissionReversedAt
+        ) {
+          const refundedValue = toNumber(
+            freshReturn.returnItems.reduce(
+              (acc, ri) => acc.plus(toDecimal(ri.orderItem?.price ?? 0).mul(ri.quantity)),
+              toDecimal(0)
+            )
+          );
+          try {
+            const reversalResult = await this.commissionService.reverseCommissionForReturn(
+              {
+                returnRequestId: freshReturn.id,
+                returnNumber: freshReturn.returnNumber,
+                orderId: freshReturn.orderId,
+                traderId: freshReturn.traderId,
+                refundedValue,
+              },
+              tx
+            );
+            reversed = reversalResult?.reversed || 0;
+            commissionReversedAt = new Date();
+          } catch (error) {
+            // Reversal failure must not block the return completion; it can be replayed.
+            this.logger.error(
+              `Commission reversal failed for return ${freshReturn.returnNumber}: ${(error as Error).message}`
+            );
+          }
+        }
+
+        // Restore stock exactly once inside the same transaction.
+        for (const ri of freshReturn.returnItems) {
+          const itemId = ri.orderItem?.itemId;
+          const qty = ri.quantity || 0;
+          if (!itemId || qty <= 0) continue;
+          try {
+            const restored = await tx.supplierListing.updateMany({
+              where: { itemId, supplierId: freshReturn.traderId },
+              data: { stock: { increment: qty } },
+            });
+            if (restored.count === 0) {
+              // The supplier no longer has a listing for this item — the
+              // return still completes, but the unrestorable stock must be
+              // visible, not silently dropped.
+              this.logger.warn(
+                `Return ${freshReturn.returnNumber}: no listing found for item ${itemId} / supplier ${freshReturn.traderId} — ${qty} unit(s) not restored to stock`
+              );
+            }
+          } catch (err) {
+            this.logger.error(
+              `Failed to restore stock for return ${freshReturn.returnNumber} (item ${itemId}):`,
+              err
+            );
+          }
+        }
+
+        const afterUpdate = await tx.returnRequest.update({
+          where: { id: returnId },
+          data: {
+            status: ReturnStatus.COMPLETED,
+            completedAt: new Date(),
+            notes: dto.notes || freshReturn.notes,
+            commissionReversedAt,
+          },
+          include: {
+            order: {
+              include: {
+                orderItems: { include: { item: true } },
+                user: { select: SAFE_USER_SELECT },
+              },
+            },
+            returnItems: {
+              include: {
+                orderItem: { include: { item: true } },
+                exchangeItem: true,
+              },
+            },
+            trader: {
+              include: {
+                user: { select: { id: true, name: true, email: true } },
+              },
+            },
+            user: { select: SAFE_USER_SELECT },
+            exchangeOrder: {
+              include: {
+                orderItems: { include: { item: true } },
+              },
+            },
+          },
+        });
+
+        return { updatedReturn: afterUpdate, reversed, alreadyCompleted: false };
+      });
+
+      if (completionResult.reversed > 0) {
+        await this.commissionService.checkCreditLimit(returnRequest.traderId);
       }
+
+      updatedReturn = completionResult.updatedReturn;
+    } else {
+      // Non-completion transitions only set audit timestamps; no financial side effects.
+      const updateData: any = {
+        status: dto.status,
+        notes: dto.notes || returnRequest.notes,
+      };
+
+      if (dto.status === ReturnStatus.APPROVED && !returnRequest.reviewedAt) {
+        updateData.reviewedAt = new Date();
+        updateData.approvedAt = new Date();
+      } else if (dto.status === ReturnStatus.REJECTED && !returnRequest.reviewedAt) {
+        updateData.reviewedAt = new Date();
+      }
+
+      updatedReturn = await this.prisma.returnRequest.update({
+        where: { id: returnId },
+        data: updateData,
+        include: {
+          order: {
+            include: {
+              orderItems: { include: { item: true } },
+              user: { select: SAFE_USER_SELECT },
+            },
+          },
+          returnItems: {
+            include: {
+              orderItem: { include: { item: true } },
+              exchangeItem: true,
+            },
+          },
+          trader: {
+            include: {
+              user: { select: { id: true, name: true, email: true } },
+            },
+          },
+          user: { select: SAFE_USER_SELECT },
+          exchangeOrder: {
+            include: {
+              orderItems: { include: { item: true } },
+            },
+          },
+        },
+      });
     }
 
     // If this return is part of a group, get all returns in the group and calculate aggregate status

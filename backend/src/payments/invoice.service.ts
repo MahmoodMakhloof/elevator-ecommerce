@@ -17,6 +17,7 @@ import {
 } from "../common/invoice-template";
 import { htmlToPdf } from "../common/pdf.util";
 import { buildClientInvoiceData, OrderForInvoice } from "./invoice-data.util";
+import { toDecimal } from "../common/money.util";
 
 @Injectable()
 export class InvoiceService {
@@ -354,13 +355,13 @@ export class InvoiceService {
       <div class="totals">
         <div class="box">
           <div class="line"><span>القيمة قبل الضريبة</span><span class="v">${formatEGP(
-            invoice.subtotal
+            toDecimal(invoice.subtotal).toNumber()
           )}</span></div>
           <div class="line"><span>ضريبة القيمة المضافة (${invoice.vatPercentage}%)</span><span class="v">${formatEGP(
-            invoice.vatAmount
+            toDecimal(invoice.vatAmount).toNumber()
           )}</span></div>
           <div class="grand"><span>الإجمالي المستحق</span><span class="v">${formatEGP(
-            invoice.total
+            toDecimal(invoice.total).toNumber()
           )}</span></div>
         </div>
       </div>

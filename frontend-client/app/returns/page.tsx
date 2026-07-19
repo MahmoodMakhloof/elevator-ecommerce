@@ -79,7 +79,7 @@ const statusLabel = (status: string, locale: string) => {
 export default function ReturnsPage() {
   const router = useRouter();
   const { locale } = useI18n();
-  const { user, token, fetchUser } = useAuthStore();
+  const { user, fetchUser } = useAuthStore();
   const [returns, setReturns] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
@@ -104,30 +104,21 @@ export default function ReturnsPage() {
   };
 
   useEffect(() => {
-    // Wait for hydration from localStorage
+    // Wait for hydration
     if (!mounted) return;
 
-    // If no token, user is definitely not logged in
-    if (!token) {
-      router.push("/login?redirect=/returns");
-      return;
-    }
-
-    // If token exists but no user, try to fetch user
-    if (token && !user) {
+    // If no user is loaded, try to fetch the current user from the cookie session
+    if (!user) {
       fetchUser().catch(() => {
-        // If fetch fails, token is invalid, redirect to login
         router.push("/login?redirect=/returns");
       });
       return;
     }
 
     // User is logged in, load returns
-    if (user) {
-      loadReturns();
-    }
+    loadReturns();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mounted, user, token, router, fetchUser]);
+  }, [mounted, user, router, fetchUser]);
 
   if (!mounted) {
     return (
@@ -137,7 +128,7 @@ export default function ReturnsPage() {
     );
   }
 
-  if (!token) {
+  if (!user) {
     return null; // Will redirect to login
   }
 

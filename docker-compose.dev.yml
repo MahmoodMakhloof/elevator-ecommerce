@@ -28,6 +28,24 @@ services:
       interval: 5s
       start_period: 30s
 
+  redis:
+    image: redis:7-alpine
+    container_name: elevator-redis-dev
+    restart: unless-stopped
+    command: redis-server --appendonly yes
+    volumes:
+      - redis_dev_data:/data
+    ports:
+      - "127.0.0.1:6379:6379"
+    networks:
+      - elevator-network
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+
   backend:
     build:
       context: ./backend
@@ -39,6 +57,7 @@ services:
       DATABASE_URL: mysql://${MYSQL_USER:-elevator}:${MYSQL_PASSWORD:-password}@mysql:3306/${MYSQL_DATABASE:-elevator_dev}
       # Root connection for migrations (shadow database)
       DATABASE_ROOT_URL: mysql://root:${MYSQL_ROOT_PASSWORD:-root}@mysql:3306/${MYSQL_DATABASE:-elevator_dev}
+      REDIS_URL: redis://redis:6379/0
       JWT_SECRET: ${JWT_SECRET:-dev-secret-key-change-in-production}
       CLOUDINARY_CLOUD_NAME: ${CLOUDINARY_CLOUD_NAME:-}
       CLOUDINARY_API_KEY: ${CLOUDINARY_API_KEY:-}
@@ -50,6 +69,8 @@ services:
       - "4422:4422"
     depends_on:
       mysql:
+        condition: service_healthy
+      redis:
         condition: service_healthy
     networks:
       - elevator-network
@@ -147,6 +168,7 @@ networks:
 
 volumes:
   mysql_dev_data:
+  redis_dev_data:
   backend_node_modules:
   client_node_modules:
   client_next_cache:

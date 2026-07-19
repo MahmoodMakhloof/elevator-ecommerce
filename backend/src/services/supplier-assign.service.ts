@@ -1,5 +1,7 @@
 import { Injectable, HttpException, HttpStatus } from "@nestjs/common";
+import { Prisma } from "@prisma/client";
 import { PrismaService } from "../prisma/prisma.service";
+import { Decimal, toDecimal } from "../common/money.util";
 
 @Injectable()
 export class SupplierAssignService {
@@ -21,19 +23,32 @@ export class SupplierAssignService {
       ...(weights || {}),
     };
 
-    const minSupplierPrice = Math.min(...listings.map((l) => l.supplierPrice));
-    const maxSupplierPrice = Math.max(...listings.map((l) => l.supplierPrice));
+    const prices = listings.map((l) => toDecimal(l.supplierPrice));
+    const minSupplierPrice = Decimal.min(...prices);
+    const maxSupplierPrice = Decimal.max(...prices);
     const maxStock = Math.max(...listings.map((l) => l.stock || 0));
     const maxLead = Math.max(...listings.map((l) => l.leadTimeDays || 1));
-    const minShipping = Math.min(...listings.map((l) => l.shippingCost || 0));
-    const maxShipping = Math.max(...listings.map((l) => l.shippingCost || 0));
+    const shippingCosts = listings.map((l) => toDecimal(l.shippingCost || 0));
+    const minShipping = Decimal.min(...shippingCosts);
+    const maxShipping = Decimal.max(...shippingCosts);
+
+    const priceRange = maxSupplierPrice.minus(minSupplierPrice);
+    const shippingRange = maxShipping.minus(minShipping);
 
     return listings.map((l) => {
+      const price = toDecimal(l.supplierPrice);
+      const shippingCost = toDecimal(l.shippingCost || 0);
+
       // normalized price: lower price -> higher score (0-100)
-      const normalizedPrice =
-        maxSupplierPrice === minSupplierPrice
-          ? 100
-          : (1 - (l.supplierPrice - minSupplierPrice) / (maxSupplierPrice - minSupplierPrice)) * 100;
+      const normalizedPrice = priceRange.isZero()
+        ? 100
+        : price
+            .minus(minSupplierPrice)
+            .div(priceRange)
+            .negated()
+            .plus(1)
+            .times(100)
+            .toNumber();
 
       const stockScore = maxStock === 0 ? 0 : (l.stock / maxStock) * 100;
 
@@ -42,13 +57,15 @@ export class SupplierAssignService {
         maxLead === 0 ? 100 : (1 - l.leadTimeDays / maxLead) * 100;
 
       // shipping cost: lower is better
-      const shippingScore =
-        maxShipping === minShipping
-          ? 100
-          : (1 -
-              ((l.shippingCost || 0) - minShipping) /
-                (maxShipping - minShipping)) *
-            100;
+      const shippingScore = shippingRange.isZero()
+        ? 100
+        : shippingCost
+            .minus(minShipping)
+            .div(shippingRange)
+            .negated()
+            .plus(1)
+            .times(100)
+            .toNumber();
 
       const reliabilityScore = l.reliabilityScore ?? 80;
       const returnScore = 100 - (l.returnRate ?? 0);
@@ -77,7 +94,8 @@ export class SupplierAssignService {
     itemId: string,
     quantity = 1,
     orderId?: string,
-    opts?: { excludeSupplierIds?: string[]; attemptOrder?: number }
+    opts?: { excludeSupplierIds?: string[]; attemptOrder?: number },
+    tx?: Prisma.TransactionClient
   ): Promise<{
     supplierId: string;
     internalSupplierPrice: number;
@@ -85,9 +103,11 @@ export class SupplierAssignService {
     supplierScore: number;
     assignmentId?: string;
   }> {
+    const prisma = tx ?? this.prisma;
+
     // Never assign listings owned by deactivated or unverified traders
     // (mirrors PricingEngineService.getItemPrice and the order planner).
-    const listings = await this.prisma.supplierListing.findMany({
+    const listings = await prisma.supplierListing.findMany({
       where: {
         itemId,
         status: "ACTIVE",
@@ -113,10 +133,13 @@ export class SupplierAssignService {
     scored.sort((a, b) => b.computedScore - a.computedScore);
 
     for (const s of scored) {
-      // Check stock and active status
-      if ((s.stock || 0) >= quantity && s.status === "ACTIVE") {
+      // Check effective availability (physical stock minus reservations) and
+      // active status. Using stock - reservedStock prevents over-reserving the
+      // same inventory across concurrent assignments.
+      const available = (s.stock || 0) - (s.reservedStock || 0);
+      if (available >= quantity && s.status === "ACTIVE") {
         // Get timeout setting (default 30 minutes)
-        const timeoutSetting = await this.prisma.systemSetting.findUnique({
+        const timeoutSetting = await prisma.systemSetting.findUnique({
           where: { key: "supplier_accept_timeout_minutes" },
         });
         const timeoutMinutes = timeoutSetting
@@ -129,7 +152,7 @@ export class SupplierAssignService {
         // Create OrderAssignment if orderId provided
         let assignmentId: string | undefined;
         if (orderId) {
-          const assignment = await this.prisma.orderAssignment.create({
+          const assignment = await prisma.orderAssignment.create({
             data: {
               orderId,
               itemId,
@@ -145,7 +168,7 @@ export class SupplierAssignService {
 
         return {
           supplierId: s.supplierId,
-          internalSupplierPrice: s.supplierPrice,
+          internalSupplierPrice: toDecimal(s.supplierPrice).toNumber(),
           listingId: s.id,
           supplierScore: s.computedScore,
           assignmentId,

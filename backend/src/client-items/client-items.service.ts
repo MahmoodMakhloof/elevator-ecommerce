@@ -1,6 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { PricingEngineService } from '../pricing-engine/pricing-engine.service';
+import { DecimalLike, toDecimal } from '../common/money.util';
 
 export interface ClientItemDto {
   id: string;
@@ -146,7 +147,7 @@ export class ClientItemsService {
   private mapToClientDto(
     item: any,
     pricing: {
-      finalPrice: number;
+      finalPrice: DecimalLike;
       stockAvailability: {
         totalStock: number;
         lowestLeadTime: number;
@@ -167,7 +168,7 @@ export class ClientItemsService {
       brand: item.brand,
       specifications: item.specifications as Record<string, any> | undefined,
       images: (item.images as string[]) || [],
-      finalPrice: pricing.finalPrice,
+      finalPrice: toDecimal(pricing.finalPrice).toNumber(),
       stockAvailability: {
         totalStock: pricing.stockAvailability.totalStock,
         lowestLeadTime: pricing.stockAvailability.lowestLeadTime,

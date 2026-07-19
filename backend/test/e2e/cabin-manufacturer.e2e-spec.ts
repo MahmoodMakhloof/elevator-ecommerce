@@ -4,6 +4,7 @@ import { createTestApp, getPrisma } from '../helpers/app.factory';
 import { createActor, auth, TestActor } from '../helpers/auth.helper';
 import { truncateAll } from '../helpers/db.helper';
 import { SeededCabinManufacturer, PINNED } from '../helpers/cabin.fixtures';
+import { toNumber } from '../../src/common/money.util';
 
 const P = '/api/v1';
 const NIL = '00000000-0000-0000-0000-000000000000';
@@ -163,7 +164,9 @@ describe('Cabin manufacturer (e2e)', () => {
         .send({ priceModifier: 800 })
         .expect(200);
       expect(
-        (await prisma.cabinMaterial.findUnique({ where: { id: created.id } }))!.priceModifier,
+        toNumber(
+          (await prisma.cabinMaterial.findUnique({ where: { id: created.id } }))!.priceModifier,
+        ),
       ).toBe(800);
 
       await http()
@@ -181,8 +184,10 @@ describe('Cabin manufacturer (e2e)', () => {
         .expect(404);
       // unchanged
       expect(
-        (await prisma.cabinMaterial.findUnique({ where: { id: mfgA.wallMaterialId } }))!
-          .priceModifier,
+        toNumber(
+          (await prisma.cabinMaterial.findUnique({ where: { id: mfgA.wallMaterialId } }))!
+            .priceModifier,
+        ),
       ).toBe(1000);
     });
 
@@ -359,24 +364,24 @@ describe('Cabin manufacturer (e2e)', () => {
       const expectedDues = PINNED.platformMarkup + PINNED.manufacturerPrice * 0.05;
       const dbOrder = await prisma.cabinOrder.findUnique({ where: { id: order.id } });
       expect(dbOrder!.commissionAccrued).toBe(true);
-      expect(dbOrder!.commissionAmount).toBeCloseTo(expectedDues, 6);
+      expect(toNumber(dbOrder!.commissionAmount!)).toBeCloseTo(expectedDues, 6);
 
       const record = await prisma.commissionRecord.findFirst({
         where: { cabinOrderId: order.id },
       });
       expect(record).toBeTruthy();
-      expect(record!.priceMargin).toBeCloseTo(PINNED.platformMarkup, 6);
-      expect(record!.supplierCommission).toBeCloseTo(PINNED.manufacturerPrice * 0.05, 6);
-      expect(record!.margin).toBeCloseTo(expectedDues, 6);
-      expect(record!.supplierPrice).toBe(PINNED.manufacturerPrice);
-      expect(record!.sellingPrice).toBe(PINNED.total);
+      expect(toNumber(record!.priceMargin!)).toBeCloseTo(PINNED.platformMarkup, 6);
+      expect(toNumber(record!.supplierCommission!)).toBeCloseTo(PINNED.manufacturerPrice * 0.05, 6);
+      expect(toNumber(record!.margin)).toBeCloseTo(expectedDues, 6);
+      expect(toNumber(record!.supplierPrice)).toBe(PINNED.manufacturerPrice);
+      expect(toNumber(record!.sellingPrice)).toBe(PINNED.total);
 
       // Trader (manufacturer) commission balance moved by the total dues.
       const ledger = await prisma.commissionLedgerEntry.findFirst({
         where: { traderId: mfgA.manufacturerId, commissionRecordId: record!.id },
       });
       expect(ledger).toBeTruthy();
-      expect(ledger!.amount).toBeCloseTo(expectedDues, 6);
+      expect(toNumber(ledger!.amount)).toBeCloseTo(expectedDues, 6);
     });
 
     it('DELIVERED is terminal — no further transition', async () => {

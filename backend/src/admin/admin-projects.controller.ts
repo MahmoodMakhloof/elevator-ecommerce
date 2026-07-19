@@ -34,8 +34,10 @@ export class AdminProjectsController {
       customerId,
       traderId,
       search,
-      page: parseInt(page || '1'),
-      limit: parseInt(limit || '20'),
+      page: Math.max(1, parseInt(page || '1') || 1),
+      // The include block per project is heavy — cap the page size so a
+      // crafted limit cannot load the whole table.
+      limit: Math.min(100, Math.max(1, parseInt(limit || '20') || 20)),
     });
   }
 

@@ -1,5 +1,6 @@
 import { IsString, IsOptional, IsNumber, IsBoolean } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
+import { ToBoolean } from '../../common/decorators/to-boolean.decorator';
 
 export class CreateCategoryDto {
   @ApiProperty({ example: 'Motors' })
@@ -40,5 +41,11 @@ export class CreateCategoryDto {
   @IsOptional()
   @IsNumber()
   order?: number;
+
+  @ApiProperty({ example: true, required: false })
+  @IsOptional()
+  @ToBoolean()
+  @IsBoolean()
+  isActive?: boolean;
 }
 

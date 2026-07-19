@@ -338,12 +338,12 @@ describe('Admin (e2e)', () => {
         platformCommissionRate: 0.025,
         currency: 'EGP',
       });
-      expect(res.body.examples).toHaveLength(4);
-      // Example math: 5000 * 0.04 = 200 commission (below cap).
+      expect(res.body.examples).toHaveLength(5);
+      // Example math under the active degressive band: 5000 -> 250 commission.
       expect(res.body.examples[0]).toMatchObject({
         supplierPrice: 5000,
-        commission: 200,
-        finalPrice: 5200,
+        commission: 250,
+        finalPrice: 5250,
       });
     });
   });

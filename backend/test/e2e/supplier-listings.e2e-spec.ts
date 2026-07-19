@@ -338,7 +338,7 @@ describe('Supplier Listings (e2e)', () => {
       expect(res.body.errors[0]).toContain(NIL);
 
       const updated = await prisma.supplierListing.findUnique({ where: { id: listingB2Id } });
-      expect(updated!.supplierPrice).toBe(720);
+      expect(Number(updated!.supplierPrice)).toBe(720);
       expect(updated!.stock).toBe(11);
 
       const created = await prisma.supplierListing.findUnique({
@@ -347,8 +347,12 @@ describe('Supplier Listings (e2e)', () => {
         },
       });
       expect(created).toEqual(
-        expect.objectContaining({ supplierPrice: 300, stock: 4, status: 'ACTIVE' }),
+        expect.objectContaining({
+          stock: 4,
+          status: 'ACTIVE',
+        }),
       );
+      expect(Number(created!.supplierPrice)).toBe(300);
     });
   });
 });

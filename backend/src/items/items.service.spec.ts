@@ -11,7 +11,22 @@ describe('ItemsService', () => {
   let service: ItemsService;
 
   beforeEach(() => {
-    prisma = createMockPrisma(['user', 'category', 'item', 'supplierListing']);
+    prisma = createMockPrisma([
+      'user',
+      'category',
+      'item',
+      'supplierListing',
+      'orderItem',
+      'subOrderItem',
+      'projectOrderItem',
+      'returnRequestItem',
+      'billOfMaterialItem',
+    ]);
+    prisma.orderItem.count.mockResolvedValue(0);
+    prisma.subOrderItem.count.mockResolvedValue(0);
+    prisma.projectOrderItem.count.mockResolvedValue(0);
+    prisma.returnRequestItem.count.mockResolvedValue(0);
+    prisma.billOfMaterialItem.count.mockResolvedValue(0);
     activityLogs = { create: jest.fn().mockResolvedValue(undefined) };
     service = new ItemsService(prisma as any, activityLogs as any);
   });
@@ -101,10 +116,35 @@ describe('ItemsService', () => {
       expect(prisma.item.delete).not.toHaveBeenCalled();
     });
 
-    it('deletes when no listings exist and logs ITEM_DELETED', async () => {
+    it('refuses to delete when referenced by historical order lines', async () => {
       prisma.user.findUnique.mockResolvedValue(ADMIN);
       prisma.item.findUnique.mockResolvedValue({ id: 'i1', name: 'X' });
       prisma.supplierListing.count.mockResolvedValue(0);
+      prisma.orderItem.count.mockResolvedValue(3);
+
+      await expect(service.remove('admin-1', 'i1')).rejects.toBeInstanceOf(ForbiddenException);
+      expect(prisma.item.delete).not.toHaveBeenCalled();
+    });
+
+    it('refuses to delete when referenced by BOM items', async () => {
+      prisma.user.findUnique.mockResolvedValue(ADMIN);
+      prisma.item.findUnique.mockResolvedValue({ id: 'i1', name: 'X' });
+      prisma.supplierListing.count.mockResolvedValue(0);
+      prisma.billOfMaterialItem.count.mockResolvedValue(1);
+
+      await expect(service.remove('admin-1', 'i1')).rejects.toBeInstanceOf(ForbiddenException);
+      expect(prisma.item.delete).not.toHaveBeenCalled();
+    });
+
+    it('deletes when no listings or historical references exist and logs ITEM_DELETED', async () => {
+      prisma.user.findUnique.mockResolvedValue(ADMIN);
+      prisma.item.findUnique.mockResolvedValue({ id: 'i1', name: 'X' });
+      prisma.supplierListing.count.mockResolvedValue(0);
+      prisma.orderItem.count.mockResolvedValue(0);
+      prisma.subOrderItem.count.mockResolvedValue(0);
+      prisma.projectOrderItem.count.mockResolvedValue(0);
+      prisma.returnRequestItem.count.mockResolvedValue(0);
+      prisma.billOfMaterialItem.count.mockResolvedValue(0);
       prisma.item.delete.mockResolvedValue({ id: 'i1' });
 
       const res = await service.remove('admin-1', 'i1');

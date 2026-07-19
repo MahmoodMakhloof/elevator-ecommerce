@@ -58,7 +58,7 @@ fi
 
 # Run migrations
 echo "🔄 Running database migrations..."
-docker compose -f $COMPOSE_FILE exec -T backend npx prisma migrate deploy || echo "Migration skipped or failed"
+docker compose -f $COMPOSE_FILE exec -T backend npx prisma migrate deploy
 
 # Clean up
 echo "🧹 Cleaning up old images..."

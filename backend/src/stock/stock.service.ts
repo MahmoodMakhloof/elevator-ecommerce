@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { toNumber } from '../common/money.util';
 
 export interface StockSummaryItem {
   itemId: string;
@@ -78,8 +79,8 @@ export class StockService {
 
       // Calculate average supplier price
       const prices = activeListings
-        .filter((l) => l.supplierPrice > 0)
-        .map((l) => l.supplierPrice);
+        .filter((l) => toNumber(l.supplierPrice) > 0)
+        .map((l) => toNumber(l.supplierPrice));
 
       let averageSupplierPrice = 0;
 

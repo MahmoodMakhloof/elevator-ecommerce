@@ -42,8 +42,16 @@ const FormulaInput = ({
     "floorsPerBuilding",
   ];
 
+  const escapeHtml = (unsafe: string) =>
+    unsafe
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#039;");
+
   const highlightFormula = (formula: string) => {
-    let highlighted = formula;
+    let highlighted = escapeHtml(formula);
     variables.forEach((variable) => {
       const regex = new RegExp(`\\b${variable}\\b`, "g");
       highlighted = highlighted.replace(

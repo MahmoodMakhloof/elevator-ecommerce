@@ -2,6 +2,7 @@ import { Injectable, BadRequestException, NotFoundException } from '@nestjs/comm
 import { PrismaService } from '../prisma/prisma.service';
 import { CommissionService } from '../commissions/commission.service';
 import { CabinDesignInputDto } from './dto/cabin-design.dto';
+import { round2, toDecimal, toNumber } from '../common/money.util';
 
 export interface CabinQuoteResult {
   manufacturerId: string;
@@ -26,10 +27,6 @@ export interface CabinQuoteResult {
   };
   dimensions: { widthMm: number; depthMm: number; heightMm: number };
   doorCount: number;
-}
-
-function round2(n: number): number {
-  return Math.round(n * 100) / 100;
 }
 
 @Injectable()
@@ -96,42 +93,50 @@ export class CabinPricingService {
     const floorArea = W * D;
     const wallArea = 2 * (W + D) * H;
 
-    // 7. Line items
-    const base = pricing.basePrice + pricing.pricePerCubicMeter * volume;
-    const wallCost = wall ? wall.priceModifier + wall.pricePerSqM * wallArea : 0;
-    const ceilingCost = ceiling ? ceiling.priceModifier + ceiling.pricePerSqM * floorArea : 0;
-    const floorCost = floor ? floor.priceModifier + floor.pricePerSqM * floorArea : 0;
-    const doorStyleCost = doorStyle ? doorStyle.priceModifier * doors.length : 0;
-    const extraDoorCost = pricing.pricePerExtraDoor * Math.max(0, doors.length - 1);
-    const doorsCost = doorStyleCost + extraDoorCost;
+    // 7. Line items (money fields are Decimal; dimensions/volume are plain floats)
+    const base = toDecimal(pricing.basePrice).plus(toDecimal(pricing.pricePerCubicMeter).mul(volume));
+    const wallCost = wall
+      ? toDecimal(wall.priceModifier).plus(toDecimal(wall.pricePerSqM).mul(wallArea))
+      : toDecimal(0);
+    const ceilingCost = ceiling
+      ? toDecimal(ceiling.priceModifier).plus(toDecimal(ceiling.pricePerSqM).mul(floorArea))
+      : toDecimal(0);
+    const floorCost = floor
+      ? toDecimal(floor.priceModifier).plus(toDecimal(floor.pricePerSqM).mul(floorArea))
+      : toDecimal(0);
+    const doorStyleCost = doorStyle
+      ? toDecimal(doorStyle.priceModifier).mul(doors.length)
+      : toDecimal(0);
+    const extraDoorCost = toDecimal(pricing.pricePerExtraDoor).mul(Math.max(0, doors.length - 1));
+    const doorsCost = doorStyleCost.plus(extraDoorCost);
 
-    const manufacturerPrice = round2(base + wallCost + ceilingCost + floorCost + doorsCost);
+    const manufacturerPrice = round2(base.plus(wallCost).plus(ceilingCost).plus(floorCost).plus(doorsCost));
 
     // 8. Platform markup — tiered: cabins use cabin_commission_rate (uncapped %)
     // unless the manufacturer has a custom VIP rate.
     const commissionRate = await this.commissionService.calculateCommissionRateForType(manufacturerId, 'CABIN');
-    const platformMarkup = round2(manufacturerPrice * (commissionRate / 100));
-    const total = round2(manufacturerPrice + platformMarkup);
+    const platformMarkup = round2(manufacturerPrice.mul(commissionRate / 100));
+    const total = round2(manufacturerPrice.plus(platformMarkup));
 
     return {
       manufacturerId,
-      manufacturerPrice,
-      platformMarkup,
-      total,
+      manufacturerPrice: toNumber(manufacturerPrice),
+      platformMarkup: toNumber(platformMarkup),
+      total: toNumber(total),
       commissionRate,
       currency: pricing.currency,
       breakdown: {
-        base: round2(base),
-        wall: round2(wallCost),
-        ceiling: round2(ceilingCost),
-        floor: round2(floorCost),
-        doors: round2(doorsCost),
+        base: toNumber(round2(base)),
+        wall: toNumber(round2(wallCost)),
+        ceiling: toNumber(round2(ceilingCost)),
+        floor: toNumber(round2(floorCost)),
+        doors: toNumber(round2(doorsCost)),
       },
       selections: {
-        wall: wall ? { id: wall.id, name: wall.name, nameAr: wall.nameAr, price: round2(wallCost) } : undefined,
-        ceiling: ceiling ? { id: ceiling.id, name: ceiling.name, nameAr: ceiling.nameAr, price: round2(ceilingCost) } : undefined,
-        floor: floor ? { id: floor.id, name: floor.name, nameAr: floor.nameAr, price: round2(floorCost), isMarble: floor.isMarble } : undefined,
-        doorStyle: doorStyle ? { id: doorStyle.id, name: doorStyle.name, nameAr: doorStyle.nameAr, price: round2(doorsCost) } : undefined,
+        wall: wall ? { id: wall.id, name: wall.name, nameAr: wall.nameAr, price: toNumber(round2(wallCost)) } : undefined,
+        ceiling: ceiling ? { id: ceiling.id, name: ceiling.name, nameAr: ceiling.nameAr, price: toNumber(round2(ceilingCost)) } : undefined,
+        floor: floor ? { id: floor.id, name: floor.name, nameAr: floor.nameAr, price: toNumber(round2(floorCost)), isMarble: floor.isMarble } : undefined,
+        doorStyle: doorStyle ? { id: doorStyle.id, name: doorStyle.name, nameAr: doorStyle.nameAr, price: toNumber(round2(doorsCost)) } : undefined,
       },
       dimensions: { widthMm, depthMm, heightMm },
       doorCount: doors.length,

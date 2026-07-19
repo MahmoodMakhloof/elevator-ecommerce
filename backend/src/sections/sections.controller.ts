@@ -18,6 +18,7 @@ import { CalculateDistanceDto } from './dto/calculate-distance.dto';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../common/guards/roles.guard';
 import { Roles } from '../common/decorators/roles.decorator';
+import { Public } from '../common/decorators/public.decorator';
 
 @ApiTags('sections')
 @Controller('sections')
@@ -35,6 +36,7 @@ export class SectionsController {
     return this.sectionsService.create(createSectionDto);
   }
 
+  @Public()
   @Get()
   @ApiOperation({ summary: 'Get all sections (filterable by countryId and isActive)' })
   findAll(@Query('countryId') countryId?: string, @Query('isActive') isActive?: string) {
@@ -44,6 +46,7 @@ export class SectionsController {
     );
   }
 
+  @Public()
   @Get(':id')
   @ApiOperation({ summary: 'Get a section by ID' })
   findOne(@Param('id') id: string) {
@@ -68,6 +71,7 @@ export class SectionsController {
     return this.sectionsService.remove(id);
   }
 
+  @Public()
   @Get('by-country/:countryId')
   @ApiOperation({ summary: 'Get all sections for a country' })
   findByCountry(@Param('countryId') countryId: string) {
@@ -83,6 +87,7 @@ export class SectionsController {
     return this.sectionsService.calculateDistance(dto);
   }
 
+  @Public()
   @Get(':id/distances')
   @ApiOperation({ summary: 'Get all distances from a section' })
   getDistances(@Param('id') id: string) {
@@ -100,12 +105,14 @@ export class SectionsController {
     return this.sectionsService.createCountry(createCountryDto);
   }
 
+  @Public()
   @Get('countries/all')
   @ApiOperation({ summary: 'Get all countries with their sections' })
   findAllCountries() {
     return this.sectionsService.findAllCountries();
   }
 
+  @Public()
   @Get('countries/:id')
   @ApiOperation({ summary: 'Get a country by ID' })
   findOneCountry(@Param('id') id: string) {

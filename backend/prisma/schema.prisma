@@ -36,6 +36,15 @@ enum PaymentStatus {
   REFUNDED
 }
 
+// Lifecycle of a gateway payment intent (PaymentTransaction). A dedicated
+// enum (not a free String) so typos like "CANCELED" cannot enter the table.
+enum PaymentTransactionStatus {
+  PENDING
+  PAID
+  FAILED
+  CANCELLED
+}
+
 enum PaymentMethod {
   CASH_ON_DELIVERY
   BANK_TRANSFER
@@ -222,6 +231,11 @@ model User {
   role      UserRole @default(CUSTOMER)
   isActive  Boolean  @default(true)
 
+  // JWT token revocation: incrementing this invalidates previously issued tokens
+  tokenVersion Int @default(0)
+  passwordResetToken String? @unique
+  passwordResetExpires DateTime?
+
   // Customer trust (anti fake-order): delivery failures attributed to this
   // customer. WARNING/BLOCKED are event-driven (set when a new failure crosses
   // a threshold), so an admin reset isn't immediately re-derived away.
@@ -289,13 +303,13 @@ model TraderProfile {
   isCabinManufacturer Boolean @default(false)
 
   // Commission Settings
-  defaultCommissionRate Float  @default(2.5) // Percentage (2.5%)
-  customCommissionRate  Float? // Override default if VIP/special deal
-  commissionBalance     Float  @default(0) // Current outstanding balance
+  defaultCommissionRate Float     @default(2.5) // Percentage (2.5%)
+  customCommissionRate  Float?    // Override default if VIP/special deal
+  commissionBalance     Decimal   @db.Decimal(19, 4) @default(0) // Current outstanding balance
 
   // Credit control: max outstanding commission balance before new assignments stop.
   // null = use global system setting credit_limit_default_egp; 0 = unlimited for this trader.
-  creditLimit   Float?
+  creditLimit   Decimal?  @db.Decimal(19, 4)
   creditBlocked Boolean @default(false) // Informational flag, set when balance >= effective limit
 
   // Reliability scoring (0-100): decremented on rejections/delivery failures, recovers on delivered orders.
@@ -525,8 +539,8 @@ model SupplierOffer {
   supplierId           String? // traderId; null for COMPOSITE offers (suppliers live on the items)
   type                 OfferType @default(SINGLE)
   supplierCount        Int       @default(1)
-  totalPrice           Float // Marked-up price shown to client
-  supplierTotalPrice   Float? // Original supplier price (for commission calculation)
+  totalPrice           Decimal   @db.Decimal(19, 4) // Marked-up price shown to client
+  supplierTotalPrice   Decimal?  @db.Decimal(19, 4) // Original supplier price (for commission calculation)
   currency             String    @default("EGP")
   availabilityScore    Float // 0-100
   coverageRatio        Float // 0-1
@@ -554,10 +568,10 @@ model SupplierOfferItem {
   leadTimeDays       Int? // Per-line lead time from the supplier listing
   matchedScore       Float // Matching score for this item
   quantity           Int
-  unitPrice          Float // Marked-up price shown to client
-  totalPrice         Float // Marked-up total
-  supplierUnitPrice  Float? // Original supplier price (for commission calculation)
-  supplierTotalPrice Float? // Original supplier total (for commission calculation)
+  unitPrice          Decimal  @db.Decimal(19, 4) // Marked-up price shown to client
+  totalPrice         Decimal  @db.Decimal(19, 4) // Marked-up total
+  supplierUnitPrice  Decimal? @db.Decimal(19, 4) // Original supplier price (for commission calculation)
+  supplierTotalPrice Decimal? @db.Decimal(19, 4) // Original supplier total (for commission calculation)
 
   // Relations
   offer    SupplierOffer      @relation(fields: [offerId], references: [id], onDelete: Cascade)
@@ -581,16 +595,16 @@ model Order {
   status                OrderStatus    @default(PENDING)
   paymentStatus         PaymentStatus  @default(PENDING)
   paymentMethod         PaymentMethod?
-  total                 Float // Final price shown to client
+  total                 Decimal        @db.Decimal(19, 4) // Final price shown to client
   currency              String         @default("EGP")
-  shippingCost          Float          @default(0)
-  tax                   Float          @default(0)
+  shippingCost          Decimal        @db.Decimal(19, 4) @default(0)
+  tax                   Decimal        @db.Decimal(19, 4) @default(0)
 
   // Fake-order protection: orders that push the customer's COD exposure over
   // their tiered cap require a deposit; suppliers are only assigned after the
   // deposit is confirmed (mirrors CabinOrder deposits).
-  depositPercent     Float         @default(0)
-  depositAmount      Float         @default(0)
+  depositPercent     Decimal       @db.Decimal(19, 4) @default(0)
+  depositAmount      Decimal       @db.Decimal(19, 4) @default(0)
   depositStatus      DepositStatus @default(NOT_REQUIRED)
   depositConfirmedAt DateTime?
   depositConfirmedBy String? // userId of the admin who confirmed/waived
@@ -598,15 +612,16 @@ model Order {
   // Loyalty program: tier snapshot at checkout + discount funded from platform margin.
   // The discount is already reflected in total/orderItem prices — never charged to suppliers.
   loyaltyTier     String? // BRONZE | SILVER | GOLD (null = pre-program or program disabled)
-  loyaltyDiscount Float   @default(0) // EGP discount applied to this order
+  loyaltyDiscount Decimal @db.Decimal(19, 4) @default(0) // EGP discount applied to this order
 
   notes                 String?
   shippingAddress       Json? // Store as JSON
   billingAddress        Json?
   // New fields for supplier pricing
-  internalSupplierPrice Float? // Internal supplier price (min_price or calculated)
-  adminMargin           Float? // admin_margin = total - internalSupplierPrice
+  internalSupplierPrice Decimal? @db.Decimal(19, 4) // Internal supplier price (min_price or calculated)
+  adminMargin           Decimal? @db.Decimal(19, 4) // admin_margin = total - internalSupplierPrice
   destinationSectionId  String? // Destination section for shipping calculation
+  stockReservedAtCheckout Boolean        @default(false) // true when reservedStock was incremented at checkout
 
   createdAt             DateTime       @default(now())
   updatedAt             DateTime       @updatedAt
@@ -625,12 +640,17 @@ model Order {
   // Returns relations
   returnRequests         ReturnRequest[]
   exchangeReturnRequests ReturnRequest[]   @relation("ExchangeOrders")
+  paymentTransactions    PaymentTransaction[]
 
   @@index([userId])
   @@index([status])
   @@index([orderNumber])
   @@index([traderId])
   @@index([destinationSectionId])
+  @@index([userId, status])
+  @@index([userId, createdAt])
+  @@index([depositStatus])
+  @@index([paymentStatus])
   @@map("orders")
 }
 
@@ -644,10 +664,10 @@ model ProjectOrder {
   status          OrderStatus    @default(PENDING)
   paymentStatus   PaymentStatus  @default(PENDING)
   paymentMethod   PaymentMethod?
-  total           Float
+  total           Decimal        @db.Decimal(19, 4)
   currency        String         @default("EGP")
-  shippingCost    Float          @default(0)
-  tax             Float          @default(0)
+  shippingCost    Decimal        @db.Decimal(19, 4) @default(0)
+  tax             Decimal        @db.Decimal(19, 4) @default(0)
   notes           String?
   shippingAddress Json?
   billingAddress  Json?
@@ -661,14 +681,16 @@ model ProjectOrder {
 
   // Commission fields
   commissionRate    Float?
-  commissionAmount  Float?
+  commissionAmount  Decimal? @db.Decimal(19, 4)
   commissionAccrued Boolean @default(false)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   // Relations
-  project           Project            @relation("ProjectToOrder", fields: [projectId], references: [id], onDelete: Cascade)
+  // Restrict (not Cascade): a project with orders is a financial record —
+  // deleting it must fail at the DB level even if an app guard is bypassed.
+  project           Project            @relation("ProjectToOrder", fields: [projectId], references: [id], onDelete: Restrict)
   user              User               @relation("ProjectOrders", fields: [userId], references: [id])
   trader            TraderProfile      @relation("TraderProjectOrders", fields: [traderId], references: [id])
   items             ProjectOrderItem[]
@@ -680,6 +702,8 @@ model ProjectOrder {
   @@index([traderId])
   @@index([status])
   @@index([orderNumber])
+  @@index([projectId, status])
+  @@index([projectId, traderId])
   @@map("project_orders")
 }
 
@@ -690,8 +714,8 @@ model ProjectOrderItem {
   itemId         String
   bomItemId      String? // Reference to original BOM item
   quantity       Int
-  unitPrice      Float
-  totalPrice     Float
+  unitPrice      Decimal  @db.Decimal(19, 4)
+  totalPrice     Decimal  @db.Decimal(19, 4)
   createdAt      DateTime @default(now())
 
   // Relations
@@ -710,11 +734,12 @@ model OrderItem {
   orderId               String
   itemId                String? // New: reference to Item (if using new system)
   quantity              Int
-  price                 Float // Final price shown to client
-  subtotal              Float // quantity * price
+  price                 Decimal @db.Decimal(19, 4) // Final price shown to client
+  subtotal              Decimal @db.Decimal(19, 4) // quantity * price
   // Internal pricing fields (hidden from client API)
-  internalSupplierPrice Float? // Internal supplier price
-  adminMargin           Float? // admin_margin = price - internalSupplierPrice
+  internalSupplierPrice Decimal? @db.Decimal(19, 4) // Internal supplier price
+  adminMargin           Decimal? @db.Decimal(19, 4) // admin_margin = price - internalSupplierPrice
+  reservedSupplierId    String?  // Supplier whose listing reserved stock at checkout
   createdAt             DateTime @default(now())
 
   // Relations
@@ -723,6 +748,7 @@ model OrderItem {
   returnRequestItems ReturnRequestItem[]
   subOrderItem       SubOrderItem? // Link to SubOrder (immutable after creation)
 
+  @@unique([orderId, itemId])
   @@index([orderId])
   @@index([itemId])
   @@map("order_items")
@@ -857,6 +883,7 @@ model Notification {
   @@index([read])
   @@index([type])
   @@index([createdAt])
+  @@index([userId, read, createdAt])
   @@map("notifications")
 }
 
@@ -990,10 +1017,10 @@ model SupplierListing {
   id               String        @id @default(uuid())
   itemId           String
   supplierId       String // traderId (FK to TraderProfile)
-  supplierPrice    Float // Price supplier sells to platform
+  supplierPrice    Decimal       @db.Decimal(19, 4) // Price supplier sells to platform
   stock            Int           @default(0)
   reservedStock    Int           @default(0) // Stock reserved for pending assignments
-  shippingCost     Float         @default(0) // Per-item shipping cost
+  shippingCost     Decimal       @db.Decimal(19, 4) @default(0) // Per-item shipping cost
   leadTimeDays     Int           @default(0)
   reliabilityScore Int           @default(80)
   returnRate       Float         @default(0)
@@ -1011,6 +1038,7 @@ model SupplierListing {
   @@index([itemId])
   @@index([supplierId])
   @@index([status])
+  @@index([itemId, supplierId, status])
   @@map("supplier_listings")
 }
 
@@ -1024,8 +1052,8 @@ model ListingPriceHistory {
   supplierId   String // TraderProfile id
   changedById  String // User id of the actor
   source       String   @default("MANUAL") // MANUAL | EXCEL | ADMIN_REVIEW
-  oldPrice     Float? // null on listing creation
-  newPrice     Float
+  oldPrice     Decimal? @db.Decimal(19, 4) // null on listing creation
+  newPrice     Decimal  @db.Decimal(19, 4)
   deviationPct Float? // vs market median (or own last price) at change time
   verdict      String   @default("OK") // OK | WARN | REVIEW
   createdAt    DateTime @default(now())
@@ -1123,10 +1151,10 @@ model SubOrder {
   orderId               String
   traderId              String? // Assigned trader (null until assigned)
   status                SubOrderStatus @default(PENDING)
-  total                 Float // Total price for this SubOrder
-  internalPrice         Float? // Internal supplier price
-  adminMargin           Float? // Admin margin
-  shippingCost          Float          @default(0) // Calculated shipping cost for this suborder
+  total                 Decimal        @db.Decimal(19, 4) // Total price for this SubOrder
+  internalPrice         Decimal?       @db.Decimal(19, 4) // Internal supplier price
+  adminMargin           Decimal?       @db.Decimal(19, 4) // Admin margin
+  shippingCost          Decimal        @db.Decimal(19, 4) @default(0) // Calculated shipping cost for this suborder
   sourceSectionId       String? // Trader's section (where shipment originates)
   destinationSectionId  String? // Customer's section (where shipment goes)
   assignedAt            DateTime? // When assigned to trader
@@ -1146,8 +1174,11 @@ model SubOrder {
 
   // Commission Fields
   commissionRate    Float? // % rate applied to this SubOrder
-  commissionAmount  Float? // Calculated commission amount
+  commissionAmount  Decimal? @db.Decimal(19, 4) // Calculated commission amount
   commissionAccrued Boolean @default(false) // Flag: commission recorded
+
+  // Stock lifecycle
+  stockDecremented  Boolean @default(false) // True when SupplierListing.stock has been decremented for this SubOrder
 
   // Relations
   order              Order                @relation(fields: [orderId], references: [id], onDelete: Cascade)
@@ -1348,11 +1379,11 @@ model Invoice {
   user       User?     @relation(fields: [userId], references: [id])
 
   // Invoice Amounts
-  subtotal      Float
-  platformFee   Float @default(0) // Platform commission
-  vatAmount     Float @default(0)
-  vatPercentage Float @default(14) // Egypt VAT
-  total         Float
+  subtotal      Decimal @db.Decimal(19, 4)
+  platformFee   Decimal @db.Decimal(19, 4) @default(0) // Platform commission
+  vatAmount     Decimal @db.Decimal(19, 4) @default(0)
+  vatPercentage Float   @default(14) // Egypt VAT
+  total         Decimal @db.Decimal(19, 4)
 
   // Invoice Items (JSON for immutability)
   items Json // Array of invoice line items
@@ -1378,6 +1409,7 @@ model Invoice {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
+  @@unique([orderId, invoiceType])
   @@index([orderId])
   @@index([subOrderId])
   @@index([userId])
@@ -1420,19 +1452,19 @@ model CommissionRecord {
   orderId String?
 
   // Commission Details
-  supplierPrice Float // Price supplier sells to platform (from SubOrder.internalPrice or ProjectOrder items)
-  sellingPrice  Float // Price sold to customer (from SubOrder.total or ProjectOrder.total)
-  margin        Float // TOTAL platform dues = priceMargin + supplierCommission
+  supplierPrice Decimal @db.Decimal(19, 4) // Price supplier sells to platform (from SubOrder.internalPrice or ProjectOrder items)
+  sellingPrice  Decimal @db.Decimal(19, 4) // Price sold to customer (from SubOrder.total or ProjectOrder.total)
+  margin        Decimal @db.Decimal(19, 4) // TOTAL platform dues = priceMargin + supplierCommission
   // Dual-revenue breakdown: the platform earns a price spread (sellingPrice - supplierPrice)
   // PLUS a degressive banded commission charged on the supplier's own price.
-  priceMargin        Float @default(0) // sellingPrice - supplierPrice (markup kept by platform)
-  supplierCommission Float @default(0) // banded commission on supplierPrice (deducted from supplier)
+  priceMargin        Decimal @db.Decimal(19, 4) @default(0) // sellingPrice - supplierPrice (markup kept by platform)
+  supplierCommission Decimal @db.Decimal(19, 4) @default(0) // banded commission on supplierPrice (deducted from supplier)
 
   // Status Tracking
   status CommissionStatus @default(ACCRUED)
 
   // Reversal tracking (refund returns) — amount reversed so far; full reversal flips status to REVERSED
-  reversedAmount Float     @default(0)
+  reversedAmount Decimal  @db.Decimal(19, 4) @default(0)
   reversedAt     DateTime?
 
   // Invoice Link
@@ -1456,6 +1488,9 @@ model CommissionRecord {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
+  @@unique([subOrderId])
+  @@unique([projectOrderId])
+  @@unique([cabinOrderId])
   @@index([subOrderId])
   @@index([projectOrderId])
   @@index([cabinOrderId])
@@ -1463,6 +1498,7 @@ model CommissionRecord {
   @@index([orderId])
   @@index([status])
   @@index([accruedAt])
+  @@index([traderId, status, accruedAt])
   @@map("commission_records")
 }
 
@@ -1480,7 +1516,7 @@ model CommissionInvoice {
   periodEnd   DateTime // End of commission period
 
   // Amounts
-  totalCommission Float // Sum of all commissions
+  totalCommission Decimal @db.Decimal(19, 4) // Sum of all commissions
 
   // Commission Records
   commissionRecords CommissionRecord[]
@@ -1529,10 +1565,10 @@ model TraderLedger {
   periodLabel String // "January 2026"
 
   // Balances
-  openingBalance    Float @default(0) // Carried from previous period
-  commissionAccrued Float @default(0) // Commissions earned in period
-  commissionPaid    Float @default(0) // Payments made in period
-  closingBalance    Float @default(0) // openingBalance + accrued - paid
+  openingBalance    Decimal @db.Decimal(19, 4) @default(0) // Carried from previous period
+  commissionAccrued Decimal @db.Decimal(19, 4) @default(0) // Commissions earned in period
+  commissionPaid    Decimal @db.Decimal(19, 4) @default(0) // Payments made in period
+  closingBalance    Decimal @db.Decimal(19, 4) @default(0) // openingBalance + accrued - paid
 
   // Metadata (JSON for detailed breakdown)
   details Json? // {subOrderCount, invoiceIds, paymentIds}
@@ -1558,9 +1594,9 @@ model CommissionLedgerEntry {
   entryType String // "ACCRUED" or "PAID"
 
   // Amount and balance tracking
-  amount        Float // Positive for ACCRUED, negative for PAID
-  balanceBefore Float // Balance before this entry
-  balanceAfter  Float // Balance after this entry
+  amount        Decimal @db.Decimal(19, 4) // Positive for ACCRUED, negative for PAID
+  balanceBefore Decimal @db.Decimal(19, 4) // Balance before this entry
+  balanceAfter  Decimal @db.Decimal(19, 4) // Balance after this entry
 
   // Related entities
   commissionRecordId String? // For ACCRUED entries
@@ -1576,6 +1612,7 @@ model CommissionLedgerEntry {
   createdAt DateTime @default(now())
 
   @@index([traderId])
+  @@index([traderId, createdAt])
   @@index([entryType])
   @@index([createdAt])
   @@index([commissionRecordId])
@@ -1697,8 +1734,8 @@ model CabinMaterial {
   name           String
   nameAr         String?
   swatchImage    String? // image URL (mirrors Item.images convention)
-  priceModifier  Float             @default(0) // flat add-on (EGP)
-  pricePerSqM    Float             @default(0) // scaled by computed wall/ceiling area
+  priceModifier  Decimal           @db.Decimal(19, 4) @default(0) // flat add-on (EGP)
+  pricePerSqM    Decimal           @db.Decimal(19, 4) @default(0) // scaled by computed wall/ceiling area
   isActive       Boolean           @default(true)
   sortOrder      Int               @default(0)
   createdAt      DateTime          @default(now())
@@ -1720,8 +1757,8 @@ model CabinFloorOption {
   name           String
   nameAr         String?
   swatchImage    String?
-  priceModifier  Float    @default(0) // flat add-on
-  pricePerSqM    Float    @default(0) // scaled by floor area (width*depth)
+  priceModifier  Decimal  @db.Decimal(19, 4) @default(0) // flat add-on
+  pricePerSqM    Decimal  @db.Decimal(19, 4) @default(0) // scaled by floor area (width*depth)
   isActive       Boolean  @default(true)
   sortOrder      Int      @default(0)
   createdAt      DateTime @default(now())
@@ -1741,7 +1778,7 @@ model CabinDoorStyle {
   name           String
   nameAr         String?
   swatchImage    String?
-  priceModifier  Float    @default(0) // flat add-on per door
+  priceModifier  Decimal  @db.Decimal(19, 4) @default(0) // flat add-on per door
   isActive       Boolean  @default(true)
   sortOrder      Int      @default(0)
   createdAt      DateTime @default(now())
@@ -1759,9 +1796,9 @@ model CabinPricingProfile {
   id                 String   @id @default(uuid())
   manufacturerId     String   @unique
   currency           String   @default("EGP")
-  basePrice          Float    @default(0) // fixed base for any cabin
-  pricePerCubicMeter Float    @default(0) // scaled by volume (w*d*h in m^3)
-  pricePerExtraDoor  Float    @default(0) // each door beyond the first
+  basePrice          Decimal  @db.Decimal(19, 4) @default(0) // fixed base for any cabin
+  pricePerCubicMeter Decimal  @db.Decimal(19, 4) @default(0) // scaled by volume (w*d*h in m^3)
+  pricePerExtraDoor  Decimal  @db.Decimal(19, 4) @default(0) // each door beyond the first
   minWidthMm         Int      @default(800)
   maxWidthMm         Int      @default(2500)
   minDepthMm         Int      @default(800)
@@ -1799,7 +1836,7 @@ model CabinDesign {
   // [{ wall: "FRONT|BACK|LEFT|RIGHT", offsetMm: number, widthMm: number, doorStyleId?: string }]
   doorPlacements Json
 
-  estimatedPrice Float             @default(0) // last server-computed quote (advisory)
+  estimatedPrice Decimal           @db.Decimal(19, 4) @default(0) // last server-computed quote (advisory)
   currency       String            @default("EGP")
   status         CabinDesignStatus @default(DRAFT)
   createdAt      DateTime          @default(now())
@@ -1831,12 +1868,12 @@ model CabinOrder {
   //   manufacturerPrice = supplierPrice (what manufacturer is owed)
   //   total             = sellingPrice  (what client pays)
   //   margin            = total - manufacturerPrice (platform commission)
-  manufacturerPrice Float
-  platformMarkup    Float // = total - manufacturerPrice (precomputed)
-  total             Float
-  currency          String @default("EGP")
-  shippingCost      Float  @default(0)
-  tax               Float  @default(0)
+  manufacturerPrice Decimal @db.Decimal(19, 4)
+  platformMarkup    Decimal @db.Decimal(19, 4) // = total - manufacturerPrice (precomputed)
+  total             Decimal @db.Decimal(19, 4)
+  currency          String  @default("EGP")
+  shippingCost      Decimal @db.Decimal(19, 4) @default(0)
+  tax               Decimal @db.Decimal(19, 4) @default(0)
 
   // Immutable snapshot of selections + price breakdown (so later catalog edits don't mutate the order)
   configSnapshot  Json
@@ -1851,13 +1888,13 @@ model CabinOrder {
 
   // Commission fields (mirror ProjectOrder)
   commissionRate    Float?
-  commissionAmount  Float?
-  commissionAccrued Boolean @default(false)
+  commissionAmount  Decimal?      @db.Decimal(19, 4)
+  commissionAccrued Boolean       @default(false)
 
   // Mandatory deposit: paid to the PLATFORM account and held in escrow through
   // manufacturing; settled to the manufacturer (deposit - dues) after delivery.
-  depositPercent     Float         @default(0)
-  depositAmount      Float         @default(0)
+  depositPercent     Decimal       @db.Decimal(19, 4) @default(0)
+  depositAmount      Decimal       @db.Decimal(19, 4) @default(0)
   depositStatus      DepositStatus @default(NOT_REQUIRED)
   depositConfirmedAt DateTime?
   depositConfirmedBy String? // admin userId who verified funds in the platform account
@@ -1893,8 +1930,8 @@ model DepositTransaction {
   cabinOrderId  String
   cabinOrder    CabinOrder             @relation(fields: [cabinOrderId], references: [id], onDelete: Cascade)
   type          DepositTransactionType
-  amount        Float // EGP moved in this transaction
-  duesCollected Float                  @default(0) // platform dues retained at SETTLED
+  amount        Decimal                @db.Decimal(19, 4) // EGP moved in this transaction
+  duesCollected Decimal                @db.Decimal(19, 4) @default(0) // platform dues retained at SETTLED
   reference     String? // bank/InstaPay transfer reference
   receiptUrl    String? // customer receipt image (RECEIVED)
   performedById String // admin user id who executed/verified the movement
@@ -1984,7 +2021,7 @@ model CustomerWallet {
   id        String   @id @default(uuid())
   userId    String   @unique
   user      User     @relation(fields: [userId], references: [id])
-  balance   Float    @default(0)
+  balance   Decimal  @db.Decimal(19, 4) @default(0)
   currency  String   @default("EGP")
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -2001,17 +2038,22 @@ model WalletTransaction {
   wallet        CustomerWallet    @relation(fields: [walletId], references: [id])
   type          WalletEntryType
   reason        WalletEntryReason
-  amount        Float
-  balanceBefore Float
-  balanceAfter  Float
-  reference     String?
-  topupId       String? @unique
-  description   String? @db.Text
+  amount        Decimal @db.Decimal(19, 4)
+  balanceBefore Decimal @db.Decimal(19, 4)
+  balanceAfter  Decimal @db.Decimal(19, 4)
+  reference       String?
+  idempotencyKey  String?           @unique
+  topupId         String?           @unique
+  description     String?           @db.Text
   createdById   String
   createdAt     DateTime @default(now())
 
   @@index([walletId, createdAt])
+  @@index([walletId, reason, createdAt])
   @@index([reason])
+  @@index([reference])
+  @@index([idempotencyKey])
+  @@index([reason, createdAt])
   @@map("wallet_transactions")
 }
 
@@ -2019,7 +2061,7 @@ model WalletTopup {
   id              String            @id @default(uuid())
   walletId        String
   wallet          CustomerWallet    @relation(fields: [walletId], references: [id])
-  amount          Float
+  amount          Decimal           @db.Decimal(19, 4)
   method          WalletTopupMethod @default(BANK_TRANSFER)
   referenceCode   String            @unique
   proofImageUrl   String?
@@ -2089,4 +2131,26 @@ model BlogPost {
   @@index([isFeatured])
   @@index([publishedAt])
   @@map("blog_posts")
+}
+
+model PaymentTransaction {
+  id                String   @id @default(uuid())
+  orderId           String
+  paymobOrderId     Int? // Paymob's order registration id
+  paymobTransactionId Int? @unique // Paymob's transaction id from webhook/callback
+  amountCents       Int
+  currency          String   @default("EGP")
+  status            PaymentTransactionStatus @default(PENDING)
+  paymentMethod     String? // e.g. CARD, WALLET
+  payload           Json? // raw Paymob callback / response snapshot
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([orderId])
+  @@index([paymobOrderId])
+  @@index([paymobTransactionId])
+  @@index([status])
+  @@map("payment_transactions")
 }

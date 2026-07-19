@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import * as sanitizeHtml from 'sanitize-html';
 import { LlmService, LlmMessage } from './llm/llm.service';
 import { ChatToolsService, ChatPart } from './tools/chat-tools.service';
 import { TOOL_DECLARATIONS, executeTool } from './tools/tool-declarations';
@@ -85,7 +86,11 @@ export class ChatService {
       turn = await this.llm.generate({ system: SYSTEM_PROMPT, history, tools: TOOL_DECLARATIONS });
     }
 
-    const reply = turn.text && turn.text.length > 0 ? turn.text : 'معلش، مقدرتش أكمّل دلوقتي. ممكن تجرب تاني أو تكلّم الدعم؟';
+    const rawReply = turn.text && turn.text.length > 0 ? turn.text : 'معلش، مقدرتش أكمّل دلوقتي. ممكن تجرب تاني أو تكلّم الدعم؟';
+    const reply = sanitizeHtml(rawReply, {
+      allowedTags: ['b', 'i', 'em', 'strong', 'p', 'br', 'ul', 'ol', 'li'],
+      allowedAttributes: {},
+    });
     const lastUser = params.messages[params.messages.length - 1];
     let conversationId = params.conversationId ?? '';
     try {

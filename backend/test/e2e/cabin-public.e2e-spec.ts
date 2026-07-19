@@ -147,11 +147,11 @@ describe('Cabin public (e2e)', () => {
         .send(validQuoteBody(mfg))
         .expect(201);
 
-      // See cabin.fixtures: 1500x1000x2000, 1 door, commission 2.5%.
+      // See cabin.fixtures: 1500x1000x2000, 1 door, commission 4%.
       expect(res.body.manufacturerPrice).toBe(21350);
-      expect(res.body.commissionRate).toBe(2.5);
-      expect(res.body.platformMarkup).toBe(533.75);
-      expect(res.body.total).toBe(21883.75);
+      expect(res.body.commissionRate).toBe(4);
+      expect(res.body.platformMarkup).toBe(854);
+      expect(res.body.total).toBe(22204);
       expect(res.body.currency).toBe('EGP');
       expect(res.body.breakdown).toEqual({
         base: 13000,

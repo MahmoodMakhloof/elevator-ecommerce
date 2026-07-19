@@ -4,6 +4,7 @@ import { createTestApp, getPrisma } from '../helpers/app.factory';
 import { createActor, auth, TestActor } from '../helpers/auth.helper';
 import { truncateAll } from '../helpers/db.helper';
 import { createItem, createProjectOrder } from '../helpers/fixtures';
+import { toNumber } from '../../src/common/money.util';
 
 // Real Chromium rendering is verified out-of-band; launching a browser inside
 // Jest's VM isn't supported. Mock only the renderer so the PDF route's HTTP
@@ -170,9 +171,9 @@ describe('Admin commissions + ledger (e2e)', () => {
         where: { projectOrderId: po.id },
       });
       expect(record).not.toBeNull();
-      expect(record!.priceMargin).toBeCloseTo(100, 6);
-      expect(record!.supplierCommission).toBeCloseTo(20, 6);
-      expect(record!.margin).toBeCloseTo(120, 6);
+      expect(toNumber(record!.priceMargin)).toBeCloseTo(100, 6);
+      expect(toNumber(record!.supplierCommission)).toBeCloseTo(20, 6);
+      expect(toNumber(record!.margin)).toBeCloseTo(120, 6);
       expect(record!.status).toBe('ACCRUED');
 
       // A matching ACCRUED ledger entry was written.
@@ -180,8 +181,8 @@ describe('Admin commissions + ledger (e2e)', () => {
         where: { commissionRecordId: record!.id, entryType: 'ACCRUED' },
       });
       expect(entry).not.toBeNull();
-      expect(entry!.amount).toBeCloseTo(120, 6);
-      expect(entry!.balanceAfter - entry!.balanceBefore).toBeCloseTo(120, 6);
+      expect(toNumber(entry!.amount)).toBeCloseTo(120, 6);
+      expect(toNumber(entry!.balanceAfter) - toNumber(entry!.balanceBefore)).toBeCloseTo(120, 6);
 
       // The verify endpoint reports a balanced, integral ledger.
       const res = await http()
@@ -208,11 +209,11 @@ describe('Admin commissions + ledger (e2e)', () => {
       const entries = await prisma.commissionLedgerEntry.findMany({
         where: { traderId: traderA.traderProfileId! },
       });
-      const sum = entries.reduce((s, e) => s + e.amount, 0);
+      const sum = entries.reduce((s, e) => s + Number(e.amount), 0);
       const trader = await prisma.traderProfile.findUnique({
         where: { id: traderA.traderProfileId! },
       });
-      expect(trader!.commissionBalance).toBeCloseTo(sum, 6);
+      expect(Number(trader!.commissionBalance)).toBeCloseTo(sum, 6);
     });
   });
 
@@ -254,7 +255,7 @@ describe('Admin commissions + ledger (e2e)', () => {
         where: { invoiceId: invoice!.id, entryType: 'PAID' },
       });
       expect(paidEntry).not.toBeNull();
-      expect(paidEntry!.amount).toBeCloseTo(-invoice!.totalCommission, 6);
+      expect(toNumber(paidEntry!.amount)).toBeCloseTo(-toNumber(invoice!.totalCommission), 6);
 
       // Ledger invariant holds after the payment: sum of ACCRUED (+) and PAID (-)
       // entries equals the stored balance, and verify reports integrity.
@@ -268,7 +269,7 @@ describe('Admin commissions + ledger (e2e)', () => {
       const entries = await prisma.commissionLedgerEntry.findMany({
         where: { traderId: traderA.traderProfileId! },
       });
-      const sum = entries.reduce((s, e) => s + e.amount, 0);
+      const sum = entries.reduce((s, e) => s + Number(e.amount), 0);
       expect(verify.body.calculatedBalance).toBeCloseTo(sum, 6);
     });
   });

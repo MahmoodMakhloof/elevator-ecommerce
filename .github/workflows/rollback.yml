@@ -1,0 +1,43 @@
+name: Rollback
+
+# Manual rollback to the previously-deployed images (snapshotted by the deploy
+# workflow as rollback-<tag> on the VPS). Trigger from the Actions tab.
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: "Environment to roll back"
+        required: true
+        type: choice
+        options:
+          - production
+          - test
+
+jobs:
+  rollback:
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}
+    steps:
+      - name: Set variables
+        id: vars
+        run: |
+          if [[ "${{ inputs.environment }}" == "production" ]]; then
+            echo "TAG=prod" >> $GITHUB_OUTPUT
+            echo "VPS_DIR=/var/www/elevator-ecommerce-prod" >> $GITHUB_OUTPUT
+          else
+            echo "TAG=test" >> $GITHUB_OUTPUT
+            echo "VPS_DIR=/var/www/elevator-ecommerce-test" >> $GITHUB_OUTPUT
+          fi
+
+      - name: Roll back on VPS
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          key: ${{ secrets.VPS_SSH_KEY }}
+          command_timeout: 15m
+          script: |
+            set -e
+            cd ${{ steps.vars.outputs.VPS_DIR }}
+            chmod +x scripts/rollback.sh
+            ./scripts/rollback.sh ${{ steps.vars.outputs.TAG }}

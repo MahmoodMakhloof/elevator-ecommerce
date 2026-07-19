@@ -148,7 +148,7 @@ export function CabinDepositCard({ order, onUpdated }: Props) {
     setSuccess(false);
     setUploading(true);
     try {
-      const res = await apiClient.uploadImage(file);
+      const res = await apiClient.uploadReceipt(file);
       setReceiptUrl(res?.url ?? "");
     } catch {
       setError(t.cabinDeposit.uploadError);

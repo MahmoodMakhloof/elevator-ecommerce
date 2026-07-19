@@ -1,4 +1,5 @@
 import { PrismaClient } from '@prisma/client';
+import { toDecimal } from '../src/common/money.util';
 
 const prisma = new PrismaClient();
 
@@ -38,24 +39,24 @@ async function main() {
     }
 
     // Check if commission record has zero margin
-    if (existingRecord.margin === 0) {
+    if (toDecimal(existingRecord.margin).eq(0)) {
       console.log(`\n${order.orderNumber} (${order.trader?.companyName || 'Unknown'})`);
       console.log(`  Current commission record margin: ${existingRecord.margin} EGP`);
       
       // Calculate correct values
       const supplierPrice = order.items.reduce(
-        (sum, item) => sum + item.unitPrice * item.quantity,
-        0
+        (sum, item) => sum.plus(toDecimal(item.unitPrice).times(item.quantity)),
+        toDecimal(0)
       );
-      const sellingPrice = order.total;
-      const margin = sellingPrice - supplierPrice;
+      const sellingPrice = toDecimal(order.total);
+      const margin = sellingPrice.minus(supplierPrice);
       
       console.log(`  Correct values:`);
       console.log(`    Supplier Price: ${supplierPrice.toFixed(2)} EGP`);
       console.log(`    Selling Price: ${sellingPrice.toFixed(2)} EGP`);
       console.log(`    Margin: ${margin.toFixed(2)} EGP`);
       
-      if (Math.abs(margin) < 0.01) {
+      if (margin.abs().lt(0.01)) {
         console.log(`  ⚠️  Margin is still zero! Order needs to be fixed first.`);
         console.log(`  Run: npx ts-node scripts/fix-zero-commission-orders.ts`);
         skipped++;
@@ -68,9 +69,9 @@ async function main() {
         orderBy: { createdAt: 'desc' },
       });
       
-      const currentBalance = previousEntry?.balanceAfter || 0;
-      const oldMargin = existingRecord.margin;
-      const marginDifference = margin - oldMargin;
+      const currentBalance = toDecimal(previousEntry?.balanceAfter || 0);
+      const oldMargin = toDecimal(existingRecord.margin);
+      const marginDifference = margin.minus(oldMargin);
       
       console.log(`  Trader balance adjustment: ${marginDifference.toFixed(2)} EGP`);
       
@@ -103,7 +104,7 @@ async function main() {
             entryType: 'ACCRUED',
             amount: marginDifference,
             balanceBefore: currentBalance,
-            balanceAfter: currentBalance + marginDifference,
+            balanceAfter: currentBalance.plus(marginDifference),
             commissionRecordId: existingRecord.id,
             description: `Commission adjustment for ProjectOrder ${order.orderNumber} (was ${oldMargin.toFixed(2)}, now ${margin.toFixed(2)})`,
           },

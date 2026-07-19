@@ -78,10 +78,10 @@ describe('Price Deviation Guard (e2e)', () => {
       expect(history).toHaveLength(1);
       expect(history[0]).toMatchObject({
         oldPrice: null,
-        newPrice: 100,
         verdict: 'REVIEW',
         source: 'MANUAL',
       });
+      expect(Number(history[0].newPrice)).toBe(100);
 
       // one admin notification (no user/trader) + one supplier notification
       const flagged = await prisma.notification.findMany({

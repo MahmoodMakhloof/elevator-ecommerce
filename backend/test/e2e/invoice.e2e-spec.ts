@@ -5,6 +5,7 @@ import { createActor, auth, TestActor } from '../helpers/auth.helper';
 import { truncateAll } from '../helpers/db.helper';
 import { createOrder } from '../helpers/fixtures';
 import { InvoiceService } from '../../src/payments/invoice.service';
+import { toNumber } from '../../src/common/money.util';
 
 // The real Chromium render is verified by an out-of-band render smoke; launching
 // a browser inside Jest's VM isn't supported (native dynamic import is gated
@@ -313,12 +314,15 @@ describe('Invoices (e2e)', () => {
 
       const inv: any = await svc.createInvoiceForOrder(order.id);
 
-      expect(inv.total).toBe(1140); // exactly what the customer pays
+      expect(toNumber(inv.total)).toBe(1140); // exactly what the customer pays
       expect(inv.vatPercentage).toBe(14);
-      expect(inv.vatAmount).toBeCloseTo(140, 2);
-      expect(inv.subtotal).toBeCloseTo(1000, 2);
+      expect(toNumber(inv.vatAmount)).toBeCloseTo(140, 2);
+      expect(toNumber(inv.subtotal)).toBeCloseTo(1000, 2);
       // Reconciles, and is unpaid until the COD order is paid.
-      expect(inv.subtotal + inv.vatAmount).toBeCloseTo(inv.total, 2);
+      expect(toNumber(inv.subtotal) + toNumber(inv.vatAmount)).toBeCloseTo(
+        toNumber(inv.total),
+        2,
+      );
       expect(inv.status).toBe('ISSUED');
       expect(inv.invoiceNumber).toMatch(/^INV-\d{4}-\d{6}$/);
     });

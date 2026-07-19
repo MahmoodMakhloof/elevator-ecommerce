@@ -1,4 +1,5 @@
 import { PrismaClient } from '@prisma/client';
+import { toDecimal } from '../src/common/money.util';
 
 const prisma = new PrismaClient();
 
@@ -61,18 +62,18 @@ async function main() {
   } else {
     for (const order of projectOrders) {
       const supplierTotal = order.items.reduce(
-        (sum, item) => sum + item.unitPrice * item.quantity,
-        0
+        (sum, item) => sum.plus(toDecimal(item.unitPrice).times(item.quantity)),
+        toDecimal(0)
       );
-      const expectedCommission = order.total - supplierTotal;
-      const expectedRate = supplierTotal > 0 
-        ? (expectedCommission / supplierTotal) * 100 
-        : 0;
+      const expectedCommission = toDecimal(order.total).minus(supplierTotal);
+      const expectedRate = supplierTotal.gt(0)
+        ? expectedCommission.dividedBy(supplierTotal).times(100)
+        : toDecimal(0);
 
       const hasCommission = order.commissionAmount !== null && order.commissionRate !== null;
-      const isCorrect = hasCommission && 
-        Math.abs(order.commissionAmount - expectedCommission) < 0.01 &&
-        Math.abs(order.commissionRate - expectedRate) < 0.01;
+      const isCorrect = hasCommission &&
+        toDecimal(order.commissionAmount).minus(expectedCommission).abs().lt(0.01) &&
+        toDecimal(order.commissionRate).minus(expectedRate).abs().lt(0.01);
 
       if (hasCommission) {
         withCommission++;

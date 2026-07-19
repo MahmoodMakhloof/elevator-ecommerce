@@ -9,6 +9,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { CommissionService } from '../commissions/commission.service';
 import { TraderLedgerService } from '../commissions/trader-ledger.service';
 import { POLICY_KEYS, getJsonSetting } from '../common/platform-settings.util';
+import { Decimal, gt, round2, toDecimal, toNumber } from '../common/money.util';
 
 /**
  * Deposit escrow for cabin (custom-manufacturing) orders.
@@ -80,14 +81,26 @@ export class DepositEscrowService {
     if (order.depositStatus === 'NOT_REQUIRED') {
       throw new BadRequestException('This order does not require a deposit');
     }
-    if (order.depositStatus === 'CONFIRMED' || order.depositStatus === 'WAIVED') {
-      return order; // idempotent — funds already in escrow, no duplicate RECEIVED tx
-    }
-    if (order.depositStatus !== 'PENDING' && order.depositStatus !== 'RECEIPT_SUBMITTED') {
-      throw new BadRequestException(`Cannot confirm a deposit that is ${order.depositStatus}`);
-    }
 
     const updated = await this.prisma.$transaction(async (tx) => {
+      // Lock the order row and re-read its deposit status so concurrent
+      // confirm/waive/reject calls serialize and cannot produce duplicate
+      // RECEIVED transactions.
+      await tx.$queryRaw`SELECT id FROM cabin_orders WHERE id = ${orderId} FOR UPDATE`;
+      const freshOrder = await tx.cabinOrder.findUnique({
+        where: { id: orderId },
+        select: { depositStatus: true, depositAmount: true, depositReference: true, depositReceiptUrl: true },
+      });
+      if (!freshOrder) {
+        throw new NotFoundException('Cabin order not found');
+      }
+      if (freshOrder.depositStatus === 'CONFIRMED' || freshOrder.depositStatus === 'WAIVED') {
+        return tx.cabinOrder.findUnique({ where: { id: orderId } });
+      }
+      if (freshOrder.depositStatus !== 'PENDING' && freshOrder.depositStatus !== 'RECEIPT_SUBMITTED') {
+        throw new BadRequestException(`Cannot confirm a deposit that is ${freshOrder.depositStatus}`);
+      }
+
       const o = await tx.cabinOrder.update({
         where: { id: orderId },
         data: {
@@ -100,9 +113,9 @@ export class DepositEscrowService {
         data: {
           cabinOrderId: orderId,
           type: 'RECEIVED',
-          amount: order.depositAmount,
-          reference: order.depositReference,
-          receiptUrl: order.depositReceiptUrl,
+          amount: freshOrder.depositAmount,
+          reference: freshOrder.depositReference,
+          receiptUrl: freshOrder.depositReceiptUrl,
           performedById: adminUserId,
         },
       });
@@ -181,6 +194,17 @@ export class DepositEscrowService {
         `Cannot settle the deposit before delivery (order status ${order.status})`,
       );
     }
+    if (order.depositStatus === 'SETTLED') {
+      // Idempotent retry with the SAME reference is allowed; a different
+      // reference means someone is trying to re-settle the same deposit.
+      const existingSettledTx = await this.prisma.depositTransaction.findFirst({
+        where: { cabinOrderId: orderId, type: 'SETTLED' },
+      });
+      if (existingSettledTx?.reference === reference) {
+        return order;
+      }
+      throw new BadRequestException('Deposit already settled for this order');
+    }
     if (order.depositStatus !== 'CONFIRMED') {
       throw new BadRequestException(
         `Cannot settle a deposit that is ${order.depositStatus} (must be CONFIRMED)`,
@@ -199,32 +223,66 @@ export class DepositEscrowService {
       );
     }
 
-    // Dues are only collected from the deposit when the commission is still ACCRUED.
-    // For PAID/WAIVED/REVERSED the dues were already handled elsewhere → pay out in full.
-    const collectFromDeposit = record.status === 'ACCRUED';
-    const dues = collectFromDeposit ? record.margin : 0;
-    if (collectFromDeposit && dues > order.depositAmount) {
-      throw new BadRequestException(
-        `Platform dues (${dues}) exceed the held deposit (${order.depositAmount}). ` +
-          'Settle this order through the commission invoice instead.',
-      );
-    }
-    const payout = order.depositAmount - dues;
     const traderId = order.manufacturerId;
 
-    const updated = await this.prisma.$transaction(async (tx) => {
-      if (collectFromDeposit) {
+    const { settledOrder: updated, finalPayout: payout, finalDues: dues, finalCollectFromDeposit: collectFromDeposit } = await this.prisma.$transaction(async (tx) => {
+      // Lock the order row so concurrent settlements serialize.
+      await tx.$queryRaw`SELECT id FROM cabin_orders WHERE id = ${orderId} FOR UPDATE`;
+      const freshOrder = await tx.cabinOrder.findUnique({
+        where: { id: orderId },
+        select: { depositStatus: true },
+      });
+      if (freshOrder?.depositStatus === 'SETTLED') {
+        // Idempotent: already settled by another concurrent call.
+        const settledOrder = await tx.cabinOrder.findUnique({ where: { id: orderId } }) as any;
+        return { settledOrder, finalPayout: toDecimal(0), finalDues: toDecimal(0), finalCollectFromDeposit: false };
+      }
+      if (freshOrder?.depositStatus !== 'CONFIRMED') {
+        throw new BadRequestException(
+          `Cannot settle a deposit that is ${freshOrder?.depositStatus} (must be CONFIRMED)`,
+        );
+      }
+
+      // Re-read and lock the commission record inside the transaction so an
+      // invoice created concurrently cannot be missed. The monthly invoice run
+      // keys off trader/period (it never takes the cabin-order lock), so the
+      // record row itself must be locked to close the write-write window.
+      await tx.$queryRaw`SELECT id FROM commission_records WHERE cabinOrderId = ${orderId} FOR UPDATE`;
+      const freshRecord = await tx.commissionRecord.findFirst({
+        where: { cabinOrderId: orderId },
+      });
+      if (!freshRecord) {
+        throw new BadRequestException(
+          'No commission record found for this order — re-trigger commission accrual before settling.',
+        );
+      }
+      if (freshRecord.status === 'INVOICED') {
+        throw new BadRequestException(
+          'Commission for this order is already on an invoice — mark that invoice paid, then settle the deposit.',
+        );
+      }
+      const freshCollectFromDeposit = freshRecord.status === 'ACCRUED';
+      const freshDues = freshCollectFromDeposit ? toDecimal(freshRecord.margin) : toDecimal(0);
+      if (freshCollectFromDeposit && gt(freshDues, order.depositAmount)) {
+        throw new BadRequestException(
+          `Platform dues (${toNumber(freshDues)}) exceed the held deposit (${order.depositAmount}). ` +
+            'Settle this order through the commission invoice instead.',
+        );
+      }
+      const freshPayout = round2(toDecimal(order.depositAmount).minus(freshDues));
+
+      if (freshCollectFromDeposit) {
         // Collect dues: flip the record to PAID and write the offsetting ledger entry,
         // mirroring CommissionInvoiceService.markInvoicePaid conventions exactly.
         const previousEntry = await tx.commissionLedgerEntry.findFirst({
           where: { traderId },
           orderBy: { createdAt: 'desc' },
         });
-        const balanceBefore = previousEntry?.balanceAfter || 0;
-        const balanceAfter = balanceBefore - dues;
+        const balanceBefore = toDecimal(previousEntry?.balanceAfter ?? 0);
+        const balanceAfter = round2(balanceBefore.minus(freshDues));
 
         await tx.commissionRecord.update({
-          where: { id: record.id },
+          where: { id: freshRecord.id },
           data: {
             status: 'PAID',
             paidAt: new Date(),
@@ -239,10 +297,10 @@ export class DepositEscrowService {
           data: {
             traderId,
             entryType: 'PAID',
-            amount: -dues,
+            amount: freshDues.neg(),
             balanceBefore,
             balanceAfter,
-            commissionRecordId: record.id,
+            commissionRecordId: freshRecord.id,
             description: `Dues collected from deposit escrow for CabinOrder ${order.orderNumber}`,
           },
         });
@@ -252,18 +310,19 @@ export class DepositEscrowService {
         data: {
           cabinOrderId: orderId,
           type: 'SETTLED',
-          amount: payout,
-          duesCollected: dues,
+          amount: freshPayout,
+          duesCollected: freshDues,
           reference,
           performedById: adminUserId,
           notes,
         },
       });
 
-      return tx.cabinOrder.update({
+      const settledOrder = await tx.cabinOrder.update({
         where: { id: orderId },
         data: { depositStatus: 'SETTLED', depositSettledAt: new Date() },
       });
+      return { settledOrder, finalPayout: freshPayout, finalDues: freshDues, finalCollectFromDeposit: freshCollectFromDeposit };
     });
 
     if (collectFromDeposit) {
@@ -280,12 +339,12 @@ export class DepositEscrowService {
     await this.notifyManufacturer(
       traderId,
       'تمت تسوية العربون',
-      `تمت تسوية عربون طلب الكابينة ${order.orderNumber}: تم تحويل ${payout} ج إليك` +
-        (dues > 0 ? ` بعد خصم مستحقات المنصة (${dues} ج).` : '.'),
+      `تمت تسوية عربون طلب الكابينة ${order.orderNumber}: تم تحويل ${toNumber(payout)} ج إليك` +
+        (gt(dues, 0) ? ` بعد خصم مستحقات المنصة (${toNumber(dues)} ج).` : '.'),
       `/dashboard/cabin-orders/${order.id}`,
     );
     this.logger.log(
-      `Deposit settled for cabin order ${order.orderNumber}: payout ${payout}, dues ${dues} (by ${adminUserId})`,
+      `Deposit settled for cabin order ${order.orderNumber}: payout ${toNumber(payout)}, dues ${toNumber(dues)} (by ${adminUserId})`,
     );
     return updated;
   }
@@ -294,7 +353,10 @@ export class DepositEscrowService {
 
   /** Cancel before manufacturing: full refund to customer. */
   async refundDeposit(orderId: string, adminUserId: string, reference: string) {
-    const order = await this.requireCancelledWithEscrow(orderId);
+    const order = await this.requireCancelledWithEscrow(orderId, 'REFUNDED');
+    if (order.depositStatus === 'REFUNDED') {
+      return order; // idempotent — already refunded, no duplicate transactions
+    }
     if (order.cancelledFromStatus !== 'PENDING') {
       throw new BadRequestException(
         'Manufacturing had already started — the deposit is forfeited, not refundable.',
@@ -313,7 +375,10 @@ export class DepositEscrowService {
 
   /** Cancel after manufacturing started: full deposit forfeited to the manufacturer. */
   async forfeitDeposit(orderId: string, adminUserId: string, reference: string) {
-    const order = await this.requireCancelledWithEscrow(orderId);
+    const order = await this.requireCancelledWithEscrow(orderId, 'FORFEITED');
+    if (order.depositStatus === 'FORFEITED') {
+      return order; // idempotent — already forfeited, no duplicate transactions
+    }
     if (!DepositEscrowService.MANUFACTURING_STARTED.includes(order.cancelledFromStatus ?? '')) {
       throw new BadRequestException(
         'Manufacturing had not started — refund the customer, do not forfeit.',
@@ -357,8 +422,14 @@ export class DepositEscrowService {
     return order;
   }
 
-  private async requireCancelledWithEscrow(orderId: string) {
+  private async requireCancelledWithEscrow(
+    orderId: string,
+    allowedTerminalStatus?: 'REFUNDED' | 'FORFEITED',
+  ) {
     const order = await this.requireOrder(orderId);
+    if (allowedTerminalStatus && order.depositStatus === allowedTerminalStatus) {
+      return order; // idempotent retry path
+    }
     if (order.depositStatus !== 'CONFIRMED') {
       throw new BadRequestException(
         `No confirmed funds in escrow to release (deposit is ${order.depositStatus}).`,
@@ -371,12 +442,28 @@ export class DepositEscrowService {
   }
 
   private async recordTerminalMovement(
-    order: { id: string; depositAmount: number; cabinOrderId?: string },
+    order: { id: string; depositAmount: Decimal; cabinOrderId?: string },
     type: 'REFUNDED' | 'FORFEITED',
     adminUserId: string,
     reference: string,
   ) {
     return this.prisma.$transaction(async (tx) => {
+      // Lock the order row so two concurrent refund/forfeit calls serialize.
+      await tx.$queryRaw`SELECT id FROM cabin_orders WHERE id = ${order.id} FOR UPDATE`;
+      const freshOrder = await tx.cabinOrder.findUnique({
+        where: { id: order.id },
+        select: { depositStatus: true },
+      });
+      if (freshOrder?.depositStatus === type) {
+        // Already processed by another concurrent call — idempotent no-op.
+        return tx.cabinOrder.findUnique({ where: { id: order.id } });
+      }
+      if (freshOrder?.depositStatus !== 'CONFIRMED') {
+        throw new BadRequestException(
+          `Cannot record ${type.toLowerCase()} movement: deposit is ${freshOrder?.depositStatus}`,
+        );
+      }
+
       await tx.depositTransaction.create({
         data: {
           cabinOrderId: order.id,

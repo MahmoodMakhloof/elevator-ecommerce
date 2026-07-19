@@ -10,6 +10,7 @@ import { NotificationsService } from "../notifications/notifications.service";
 import { SupplierAssignService } from "../services/supplier-assign.service";
 import { SubOrdersService } from "../sub-orders/sub-orders.service";
 import { OrderStatus } from "@prisma/client";
+import { round2, toDecimal } from "../common/money.util";
 
 @Injectable()
 export class SupplierOrdersService {
@@ -255,49 +256,54 @@ export class SupplierOrdersService {
       throw new BadRequestException("Assignment has timed out");
     }
 
-    // Update assignment to ACCEPTED
-    await this.prisma.orderAssignment.update({
-      where: { id: assignmentId },
-      data: {
-        status: "ACCEPTED",
-        respondedAt: new Date(),
-      },
-    });
+    // Atomically update assignment, order status, and stock so concurrent
+    // accept/reject calls cannot leave the system in a half-updated state.
+    await this.prisma.$transaction(async (tx) => {
+      // Lock the assignment row for the duration of the transaction.
+      await tx.$queryRaw`SELECT id FROM order_assignments WHERE id = ${assignmentId} FOR UPDATE`;
 
-    // Check if all assignments for this order are ACCEPTED
-    const allAssignments = await this.prisma.orderAssignment.findMany({
-      where: { orderId: assignment.orderId },
-    });
-
-    const allAccepted = allAssignments.every((a) => a.status === "ACCEPTED");
-    const hasAtLeastOneAccepted = allAssignments.some((a) => a.status === "ACCEPTED");
-
-    // Update order status:
-    // - If all assignments accepted → PROCESSING
-    // - If at least one accepted → PROCESSING (order can proceed)
-    // - Set traderId to the first accepted trader
-    if (hasAtLeastOneAccepted) {
-      const firstAccepted = allAssignments.find((a) => a.status === "ACCEPTED");
-      await this.prisma.order.update({
-        where: { id: assignment.orderId },
+      // Update assignment to ACCEPTED
+      await tx.orderAssignment.update({
+        where: { id: assignmentId },
         data: {
-          traderId: firstAccepted?.supplierId || trader.id,
-          status: OrderStatus.PROCESSING, // Move to PROCESSING when at least one assignment is accepted
+          status: "ACCEPTED",
+          respondedAt: new Date(),
         },
       });
-    }
 
-    // Unreserve stock and decrement actual stock for accepted supplier
-    try {
+      // Check if all assignments for this order are ACCEPTED
+      const allAssignments = await tx.orderAssignment.findMany({
+        where: { orderId: assignment.orderId },
+      });
+
+      const hasAtLeastOneAccepted = allAssignments.some((a) => a.status === "ACCEPTED");
+
+      // Update order status:
+      // - If all assignments accepted → PROCESSING
+      // - If at least one accepted → PROCESSING (order can proceed)
+      // - Set traderId to the first accepted trader
+      if (hasAtLeastOneAccepted) {
+        const firstAccepted = allAssignments.find((a) => a.status === "ACCEPTED");
+        await tx.order.update({
+          where: { id: assignment.orderId },
+          data: {
+            traderId: firstAccepted?.supplierId || trader.id,
+            status: OrderStatus.PROCESSING, // Move to PROCESSING when at least one assignment is accepted
+          },
+        });
+      }
+
+      // Unreserve stock and decrement actual stock for accepted supplier
       if (assignment.itemId) {
         const orderItem = assignment.order.orderItems.find(
           (oi) => oi.itemId === assignment.itemId
         );
         const qty = orderItem?.quantity || 1;
-        await this.prisma.supplierListing.updateMany({
+        await tx.supplierListing.updateMany({
           where: {
             itemId: assignment.itemId,
             supplierId: trader.id,
+            stock: { gte: qty },
           },
           data: {
             reservedStock: { decrement: qty },
@@ -305,9 +311,7 @@ export class SupplierOrdersService {
           },
         });
       }
-    } catch (err) {
-      console.error("Failed to update stock on accept:", err);
-    }
+    });
 
     // Notify customer
     try {
@@ -366,50 +370,56 @@ export class SupplierOrdersService {
 
     const wasAccepted = assignment.status === "ACCEPTED";
 
-    // Update assignment to REJECTED
-    await this.prisma.orderAssignment.update({
-      where: { id: assignmentId },
-      data: {
-        status: "REJECTED",
-        respondedAt: new Date(),
-      },
-    });
+    // Atomically update assignment status, order roll-up, and stock so a
+    // concurrent accept/reject cannot leave the listing in an inconsistent state.
+    await this.prisma.$transaction(async (tx) => {
+      // Lock the assignment row for the duration of the transaction.
+      await tx.$queryRaw`SELECT id FROM order_assignments WHERE id = ${assignmentId} FOR UPDATE`;
 
-    // If this was an ACCEPTED assignment, check order status
-    if (wasAccepted) {
-      const allAssignments = await this.prisma.orderAssignment.findMany({
-        where: { orderId: assignment.orderId },
+      // Update assignment to REJECTED
+      await tx.orderAssignment.update({
+        where: { id: assignmentId },
+        data: {
+          status: "REJECTED",
+          respondedAt: new Date(),
+        },
       });
 
-      const hasAnyAccepted = allAssignments.some((a) => a.status === "ACCEPTED");
-
-      // If no assignments are accepted anymore, revert order to CONFIRMED
-      if (!hasAnyAccepted) {
-        await this.prisma.order.update({
-          where: { id: assignment.orderId },
-          data: {
-            status: "CONFIRMED",
-            traderId: null, // Clear traderId since no one accepted
-          },
+      // If this was an ACCEPTED assignment, check order status
+      if (wasAccepted) {
+        const allAssignments = await tx.orderAssignment.findMany({
+          where: { orderId: assignment.orderId },
         });
-      }
-    }
 
-    // Unreserve stock for rejected supplier
-    // If was ACCEPTED, also restore stock
-    try {
+        const hasAnyAccepted = allAssignments.some((a) => a.status === "ACCEPTED");
+
+        // If no assignments are accepted anymore, revert order to CONFIRMED
+        if (!hasAnyAccepted) {
+          await tx.order.update({
+            where: { id: assignment.orderId },
+            data: {
+              status: "CONFIRMED",
+              traderId: null, // Clear traderId since no one accepted
+            },
+          });
+        }
+      }
+
+      // Unreserve stock for rejected supplier
+      // If was ACCEPTED, also restore stock
       if (assignment.itemId) {
-        const orderItem = await this.prisma.orderItem.findFirst({
+        const orderItem = await tx.orderItem.findFirst({
           where: { orderId: assignment.orderId, itemId: assignment.itemId },
         });
         const qty = orderItem?.quantity || 1;
-        
+
         if (wasAccepted) {
           // Restore stock if assignment was previously accepted
-          await this.prisma.supplierListing.updateMany({
+          await tx.supplierListing.updateMany({
             where: {
               itemId: assignment.itemId,
               supplierId: trader.id,
+              reservedStock: { gte: qty },
             },
             data: {
               reservedStock: { decrement: qty },
@@ -418,18 +428,17 @@ export class SupplierOrdersService {
           });
         } else {
           // Just unreserve if it was PENDING
-          await this.prisma.supplierListing.updateMany({
+          await tx.supplierListing.updateMany({
             where: {
               itemId: assignment.itemId,
               supplierId: trader.id,
+              reservedStock: { gte: qty },
             },
             data: { reservedStock: { decrement: qty } },
           });
         }
       }
-    } catch (err) {
-      console.error("Failed to unreserve stock on reject:", err);
-    }
+    });
 
     // Check assignment mode and handle reassignment
     const assignmentModeSetting = await this.prisma.systemSetting.findUnique({
@@ -484,13 +493,15 @@ export class SupplierOrdersService {
 
             // Optionally update internal pricing for the order item
             if (orderItem) {
-              const newInternal = result.internalSupplierPrice;
-              const newAdminMargin = (orderItem.price || 0) - (newInternal || 0);
+              const newInternal = toDecimal(result.internalSupplierPrice ?? 0);
+              const newAdminMargin = round2(
+                toDecimal(orderItem.price ?? 0).minus(newInternal)
+              );
               await this.prisma.orderItem.update({
                 where: { id: orderItem.id },
                 data: {
-                  internalSupplierPrice: newInternal,
-                  adminMargin: newAdminMargin,
+                  internalSupplierPrice: newInternal.toNumber(),
+                  adminMargin: newAdminMargin.toNumber(),
                 },
               });
             }

@@ -70,8 +70,10 @@ export class ExcelService {
           (row) =>
             row.item_id &&
             row.item_name &&
-            !isNaN(row.supplier_price) &&
-            !isNaN(row.stock),
+            Number.isFinite(row.supplier_price) &&
+            row.supplier_price >= 0 &&
+            Number.isFinite(row.stock) &&
+            row.stock >= 0,
         );
 
       return listings;

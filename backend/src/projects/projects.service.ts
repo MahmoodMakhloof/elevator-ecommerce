@@ -5,6 +5,8 @@ import {
   BadRequestException,
 } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
+import { Prisma } from "@prisma/client";
+import { toDecimal, toNumber, sum } from "../common/money.util";
 import {
   CreateProjectDto,
   CreateProjectSpecificationDto,
@@ -28,6 +30,7 @@ import {
   maskItemForClient,
   stripInternalOfferCosts,
 } from "./project-privacy";
+import { resolveItemRef } from "./item-token.util";
 
 @Injectable()
 export class ProjectsService {
@@ -36,12 +39,29 @@ export class ProjectsService {
     private readonly matchingService: MatchingService
   ) {}
 
+  /**
+   * Once a project has been awarded (status ORDERED or any projectOrder exists),
+   * its contract basis must remain immutable. Mutations that would change specs,
+   * BOM, or delete the project are rejected so historical supplier obligations
+   * and offers remain intact.
+   */
+  private requireProjectMutable(project: { id: string; status: string; _count?: { projectOrders?: number } }) {
+    const hasOrders = (project._count?.projectOrders ?? 0) > 0;
+    if (project.status === ProjectStatus.ORDERED || hasOrders) {
+      throw new BadRequestException(
+        "Project has already been awarded and cannot be modified"
+      );
+    }
+  }
+
   async create(installerId: string, dto: CreateProjectDto) {
-    // Ensure user exists and is active customer (installer)
+    // Ensure user exists and is an active customer (installer). Suppliers and
+    // other roles must not create projects — they would see the RFQ flow from
+    // both sides.
     const user = await this.prisma.user.findUnique({
       where: { id: installerId },
     });
-    if (!user || !user.isActive) {
+    if (!user || !user.isActive || (user.role !== "CUSTOMER" && user.role !== "ADMIN")) {
       throw new ForbiddenException("User is not allowed to create projects");
     }
 
@@ -135,10 +155,13 @@ export class ProjectsService {
     // Ensure project belongs to installer
     const existing = await this.prisma.project.findFirst({
       where: { id, installerId },
+      include: { _count: { select: { projectOrders: true } } },
     });
     if (!existing) {
       throw new NotFoundException("Project not found");
     }
+
+    this.requireProjectMutable(existing);
 
     const { spec, ...projectData } = dto as any;
 
@@ -188,10 +211,13 @@ export class ProjectsService {
   async remove(id: string, installerId: string) {
     const existing = await this.prisma.project.findFirst({
       where: { id, installerId },
+      include: { _count: { select: { projectOrders: true } } },
     });
     if (!existing) {
       throw new NotFoundException("Project not found");
     }
+
+    this.requireProjectMutable(existing);
 
     await this.prisma.project.delete({
       where: { id },
@@ -209,6 +235,7 @@ export class ProjectsService {
           orderBy: { elevatorIndex: "asc" },
           take: 1,
         },
+        _count: { select: { projectOrders: true } },
       },
     });
 
@@ -216,13 +243,18 @@ export class ProjectsService {
       throw new NotFoundException("Project not found");
     }
 
+    this.requireProjectMutable(project);
+
     if (!project.specifications || project.specifications.length === 0) {
       throw new BadRequestException("Project must have at least one specification");
     }
 
+    // Pre-award clients hold opaque item tokens, not raw catalog ids.
+    const itemId = resolveItemRef(projectId, dto.itemId);
+
     // Validate that the item exists
     const item = await this.prisma.item.findUnique({
-      where: { id: dto.itemId },
+      where: { id: itemId },
       include: { category: true },
     });
 
@@ -244,7 +276,7 @@ export class ProjectsService {
       data: {
         projectId,
         specId: project.specifications[0].id,
-        itemId: dto.itemId,
+        itemId,
         category,
         productRole,
         quantity: dto.quantity,
@@ -260,7 +292,8 @@ export class ProjectsService {
       },
     });
 
-    return bomItem;
+    // The caller is the (pre-award) installer — never echo the raw item back.
+    return maskBomItemForClient(bomItem);
   }
 
   // Helper to map item category to BOM category
@@ -285,11 +318,14 @@ export class ProjectsService {
     // Ensure project belongs to installer
     const project = await this.prisma.project.findFirst({
       where: { id: projectId, installerId },
+      include: { _count: { select: { projectOrders: true } } },
     });
 
     if (!project) {
       throw new NotFoundException("Project not found");
     }
+
+    this.requireProjectMutable(project);
 
     // Ensure BOM item belongs to project
     const bomItem = await this.prisma.billOfMaterialItem.findFirst({
@@ -300,10 +336,11 @@ export class ProjectsService {
       throw new NotFoundException("BOM item not found");
     }
 
-    // If itemId is being updated, validate it exists
-    if (dto.itemId) {
+    // If itemId is being updated, resolve the opaque token and validate it exists
+    const newItemId = dto.itemId ? resolveItemRef(projectId, dto.itemId) : undefined;
+    if (newItemId) {
       const item = await this.prisma.item.findUnique({
-        where: { id: dto.itemId },
+        where: { id: newItemId },
         include: { category: true },
       });
 
@@ -321,7 +358,7 @@ export class ProjectsService {
     const updated = await this.prisma.billOfMaterialItem.update({
       where: { id: bomItemId },
       data: {
-        ...(dto.itemId && { itemId: dto.itemId }),
+        ...(newItemId && { itemId: newItemId }),
         ...(dto.category && { category: dto.category }),
         ...(dto.productRole && { productRole: dto.productRole }),
         ...(dto.quantity && { quantity: dto.quantity }),
@@ -339,18 +376,22 @@ export class ProjectsService {
       },
     });
 
-    return updated;
+    // The caller is the (pre-award) installer — never echo the raw item back.
+    return maskBomItemForClient(updated);
   }
 
   async removeBomItem(projectId: string, installerId: string, bomItemId: string) {
     // Ensure project belongs to installer
     const project = await this.prisma.project.findFirst({
       where: { id: projectId, installerId },
+      include: { _count: { select: { projectOrders: true } } },
     });
 
     if (!project) {
       throw new NotFoundException("Project not found");
     }
+
+    this.requireProjectMutable(project);
 
     // Ensure BOM item belongs to project
     const bomItem = await this.prisma.billOfMaterialItem.findFirst({
@@ -400,14 +441,17 @@ export class ProjectsService {
   }
 
   async unconfirmBom(projectId: string, installerId: string) {
-    // Ensure project belongs to installer
+    // Ensure project belongs to installer and has not been awarded yet
     const project = await this.prisma.project.findFirst({
       where: { id: projectId, installerId },
+      include: { _count: { select: { projectOrders: true } } },
     });
 
     if (!project) {
       throw new NotFoundException("Project not found");
     }
+
+    this.requireProjectMutable(project);
 
     const updated = await this.prisma.project.update({
       where: { id: projectId },
@@ -747,17 +791,22 @@ export class ProjectsService {
       this.prisma.systemSetting.findUnique({ where: { key: "project_commission_rate" } }),
       this.prisma.systemSetting.findUnique({ where: { key: "platform_commission_rate" } }),
     ]);
-    const commissionRate = projectRateSetting
+    // Clamp to [0, 25%] — same guard as offer generation, so a bad setting
+    // value cannot silently inflate quoted prices.
+    const rawCommissionRate = projectRateSetting
       ? parseFloat(projectRateSetting.value)
       : platformRateSetting
         ? parseFloat(platformRateSetting.value)
         : 0.03;
+    const commissionRate = Number.isFinite(rawCommissionRate)
+      ? Math.min(0.25, Math.max(0, rawCommissionRate))
+      : 0.03;
 
     // Convert to array and sort by score
     const result = Array.from(itemScoreMap.values())
       .sort((a, b) => b.maxScore - a.maxScore)
       .map(({ item, maxScore, bomCategories }) => ({
-        ...(revealed ? item : maskItemForClient(item)),
+        ...(revealed ? item : maskItemForClient(item, null, projectId)),
         matchScore: maxScore,
         matchingBomCategories: bomCategories,
         // Transform to client-safe format (hide supplier details)
@@ -784,7 +833,7 @@ export class ProjectsService {
   }
 
   async acceptOffer(projectId: string, installerId: string, offerId: string) {
-    // Ensure project belongs to installer
+    // Pre-flight reads (not authoritative — re-validated inside the transaction).
     const project = await this.prisma.project.findFirst({
       where: { id: projectId, installerId },
       include: {
@@ -792,10 +841,6 @@ export class ProjectsService {
           include: {
             item: true,
           },
-        },
-        projectOrders: {
-          select: { id: true },
-          take: 1,
         },
       },
     });
@@ -808,13 +853,6 @@ export class ProjectsService {
     if (!project.bomConfirmedAt) {
       throw new BadRequestException(
         "BOM must be confirmed before accepting an offer"
-      );
-    }
-
-    // Check if project already has an order
-    if (project.projectOrders.length > 0) {
-      throw new BadRequestException(
-        "Project already has an accepted offer"
       );
     }
 
@@ -855,48 +893,71 @@ export class ProjectsService {
       itemsBySupplier.set(supplierId, group);
     }
 
-    // Offers are computed against a stock snapshot that may be stale by
-    // acceptance time. Re-validate every line before committing orders.
-    for (const [supplierId, items] of itemsBySupplier.entries()) {
-      const listings = await this.prisma.supplierListing.findMany({
-        where: {
-          supplierId,
-          itemId: { in: items.map((i) => i.itemId!) },
-          status: "ACTIVE",
-          supplier: { isActive: true, isVerified: true },
-        },
-      });
-      const listingByItem = new Map(listings.map((l) => [l.itemId, l]));
-      for (const item of items) {
-        const listing = listingByItem.get(item.itemId!);
-        if (!listing || (listing.stock || 0) < item.quantity) {
-          throw new BadRequestException(
-            "This offer is no longer available (supplier stock changed). Please regenerate offers."
-          );
-        }
-      }
-    }
-
-    // One ProjectOrder per supplier (composite offers create several), all in
-    // one transaction together with the project award so a failure leaves no
-    // partial award behind.
-    const orderCount = await this.prisma.projectOrder.count();
-    const year = new Date().getFullYear();
     const supplierGroups = Array.from(itemsBySupplier.entries());
     const singleSupplierId =
       supplierGroups.length === 1 ? supplierGroups[0][0] : null;
 
+    // One ProjectOrder per supplier (composite offers create several), all in
+    // one transaction together with the project award so a failure leaves no
+    // partial award behind. The project row is locked so concurrent calls
+    // serialize; the second call will see the first call's projectOrders and
+    // fail cleanly instead of creating duplicates.
     const { createdOrders, updatedProject } = await this.prisma.$transaction(
       async (tx) => {
+        // Lock the project row and re-read its order status inside the tx.
+        await tx.$queryRaw`SELECT id FROM projects WHERE id = ${projectId} FOR UPDATE`;
+        const freshProject = await tx.project.findUnique({
+          where: { id: projectId },
+          select: {
+            // Cancelled orders void the award (the parent reverts to QUOTED),
+            // so only live orders block a re-award.
+            projectOrders: {
+              select: { id: true },
+              where: { status: { not: "CANCELLED" } },
+            },
+          },
+        });
+
+        if ((freshProject?.projectOrders.length || 0) > 0) {
+          throw new BadRequestException("Project already has an accepted offer");
+        }
+
+        // Re-validate stock after locking supplier listings.
+        for (const [supplierId, items] of supplierGroups) {
+          const itemIds = items.map((i) => i.itemId!).filter(Boolean);
+          await tx.$queryRaw(
+            Prisma.sql`SELECT id FROM supplier_listings WHERE supplierId = ${supplierId} AND itemId IN (${Prisma.join(itemIds)}) FOR UPDATE`
+          );
+          const listings = await tx.supplierListing.findMany({
+            where: {
+              supplierId,
+              itemId: { in: itemIds },
+              status: "ACTIVE",
+              supplier: { isActive: true, isVerified: true },
+            },
+          });
+          const listingByItem = new Map(listings.map((l) => [l.itemId, l]));
+          for (const item of items) {
+            const listing = listingByItem.get(item.itemId!);
+            const available =
+              (listing?.stock || 0) - (listing?.reservedStock || 0);
+            if (!listing || available < item.quantity) {
+              throw new BadRequestException(
+                "This offer is no longer available (supplier stock changed). Please regenerate offers."
+              );
+            }
+          }
+        }
+
+        const year = new Date().getFullYear();
         const createdOrders = [];
         for (let i = 0; i < supplierGroups.length; i++) {
           const [supplierId, items] = supplierGroups[i];
 
           // Commission per order: marked-up (client) total minus supplier total
-          const groupTotal = items.reduce((sum, item) => sum + item.totalPrice, 0);
-          const groupSupplierTotal = items.reduce(
-            (sum, item) => sum + (item.supplierTotalPrice || item.totalPrice),
-            0
+          const groupTotal = toNumber(sum(items.map((item) => item.totalPrice)));
+          const groupSupplierTotal = toNumber(
+            sum(items.map((item) => item.supplierTotalPrice ?? item.totalPrice))
           );
           const commissionAmount = groupTotal - groupSupplierTotal;
           const commissionRate =
@@ -904,7 +965,9 @@ export class ProjectsService {
               ? (commissionAmount / groupSupplierTotal) * 100
               : 0;
 
-          const orderNumber = `PRJ-${year}-${String(orderCount + 1 + i).padStart(6, "0")}`;
+          // Timestamp-based order numbers eliminate the race on the global
+          // projectOrder.count() and guarantee uniqueness across concurrent awards.
+          const orderNumber = `PRJ-${year}-${Date.now()}-${String(i).padStart(3, "0")}-${Math.random().toString(36).slice(2, 7).toUpperCase()}`;
 
           const projectOrder = await tx.projectOrder.create({
             data: {
@@ -938,6 +1001,24 @@ export class ProjectsService {
             },
           });
           createdOrders.push(projectOrder);
+        }
+
+        // Reserve stock for every project-order line so the supplier cannot
+        // sell it to another customer while this project order is pending.
+        // Listings were locked with FOR UPDATE above, so this increment is
+        // serialized with concurrent awards and cannot oversell.
+        for (const [supplierId, items] of supplierGroups) {
+          for (const item of items) {
+            await tx.supplierListing.updateMany({
+              where: {
+                supplierId,
+                itemId: item.itemId!,
+              },
+              data: {
+                reservedStock: { increment: item.quantity },
+              },
+            });
+          }
         }
 
         // assignedTraderId is display-only: meaningful for single-supplier

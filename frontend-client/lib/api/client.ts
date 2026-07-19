@@ -17,7 +17,6 @@ import type {
   CabinPaymentDetails,
 } from "@/lib/cabin/types";
 import type { ChatTurn, ChatResponse } from "@/lib/chat/types";
-import https from "https";
 
 // Use server-side API_URL for SSR, fallback to client-side NEXT_PUBLIC_API_URL
 const API_URL =
@@ -29,44 +28,34 @@ class ApiClient {
   private client: AxiosInstance;
 
   constructor() {
-    // Create https agent that accepts self-signed certificates
-    const httpsAgent = new https.Agent({
-      rejectUnauthorized: false,
-    });
+    // SSR against a self-signed local backend needs relaxed TLS, but browser
+    // bundles must not pull in node's https module and production must always
+    // verify certificates.
+    let httpsAgent: unknown;
+    if (typeof window === "undefined" && process.env.NODE_ENV !== "production") {
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
+      const https = require("https");
+      httpsAgent = new https.Agent({ rejectUnauthorized: false });
+    }
 
     this.client = axios.create({
       baseURL: API_URL,
       headers: {
         "Content-Type": "application/json",
       },
-      httpsAgent,
+      ...(httpsAgent ? { httpsAgent } : {}),
+      withCredentials: true,
     });
-
-    // Request interceptor to add auth token
-    this.client.interceptors.request.use(
-      (config) => {
-        if (typeof window !== "undefined") {
-          const token = localStorage.getItem("token");
-          if (token) {
-            config.headers.Authorization = `Bearer ${token}`;
-          }
-        }
-        return config;
-      },
-      (error) => {
-        return Promise.reject(error);
-      }
-    );
 
     // Response interceptor for error handling
     this.client.interceptors.response.use(
       (response) => response,
       (error: AxiosError<ApiError>) => {
         if (error.response?.status === 401) {
-          // Unauthorized - clear token and redirect to login, preserving
-          // the current location so the user returns here after login.
+          // Unauthorized - redirect to login, preserving the current location
+          // so the user returns here after login. The access token lives in an
+          // httpOnly cookie and is cleared by the backend logout endpoint.
           if (typeof window !== "undefined") {
-            localStorage.removeItem("token");
             if (!window.location.pathname.startsWith("/login")) {
               const current =
                 window.location.pathname + window.location.search;
@@ -82,6 +71,11 @@ class ApiClient {
   // Auth methods
   async login(data: { email: string; password: string }) {
     const response = await this.client.post("/auth/login", data);
+    return response.data;
+  }
+
+  async logout() {
+    const response = await this.client.post("/auth/logout", {});
     return response.data;
   }
 
@@ -123,6 +117,19 @@ class ApiClient {
     phone?: string;
   }) {
     const response = await this.client.patch("/auth/me", data);
+    return response.data;
+  }
+
+  async forgotPassword(email: string) {
+    const response = await this.client.post("/auth/forgot-password", { email });
+    return response.data;
+  }
+
+  async resetPassword(token: string, newPassword: string) {
+    const response = await this.client.post("/auth/reset-password", {
+      token,
+      newPassword,
+    });
     return response.data;
   }
 
@@ -374,6 +381,19 @@ class ApiClient {
     return response.data;
   }
 
+  // Payment receipts are stored privately server-side and served only to the
+  // owner and finance/admin — never use uploadImage (public) for receipts.
+  async uploadReceipt(file: File) {
+    const formData = new FormData();
+    formData.append("file", file);
+    const response = await this.client.post("/upload/receipt", formData, {
+      headers: {
+        "Content-Type": undefined,
+      },
+    });
+    return response.data;
+  }
+
   // Support ticket methods
   async createTicket(data: {
     title: string;
@@ -410,6 +430,24 @@ class ApiClient {
 
   async getPayment(id: string) {
     const response = await this.client.get(`/payments/${id}`);
+    return response.data;
+  }
+
+  async createPaymobPayment(data: {
+    orderId: string;
+    firstName: string;
+    lastName: string;
+    email: string;
+    phone: string;
+    address: string;
+    city: string;
+    governorate?: string;
+    apartment?: string;
+    floor?: string;
+    building?: string;
+    postalCode?: string;
+  }) {
+    const response = await this.client.post("/payments/paymob", data);
     return response.data;
   }
 

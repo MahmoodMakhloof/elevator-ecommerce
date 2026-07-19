@@ -1,6 +1,7 @@
 import { Controller, Get, Patch, Param, Body, UseGuards } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { UsersService } from './users.service';
+import { UpdateUserAdminDto } from './dto/update-user-admin.dto';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../common/guards/roles.guard';
 import { Roles } from '../common/decorators/roles.decorator';
@@ -41,7 +42,7 @@ export class UsersController {
   @ApiOperation({ summary: 'Update user (Admin only)' })
   update(
     @Param('id') id: string,
-    @Body() data: { isActive?: boolean; role?: string },
+    @Body() data: UpdateUserAdminDto,
     @CurrentUser() user: any,
   ) {
     return this.usersService.update(id, data, user.id);

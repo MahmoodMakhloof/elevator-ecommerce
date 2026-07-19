@@ -1,4 +1,5 @@
 import { PrismaClient } from '@prisma/client';
+import { toDecimal } from '../src/common/money.util';
 
 const prisma = new PrismaClient();
 
@@ -118,9 +119,9 @@ async function fixDeliveredCODPaymentStatus() {
     console.log(`- Project orders: ${deliveredCODProjectOrders.length}`);
     
     if (totalFixed > 0) {
-      const totalRevenue = 
-        Array.from(uniqueOrders.values()).reduce((sum, o) => sum + o.total, 0) +
-        deliveredCODProjectOrders.reduce((sum, o) => sum + o.total, 0);
+      const totalRevenue =
+        Array.from(uniqueOrders.values()).reduce((sum, o) => sum.plus(toDecimal(o.total)), toDecimal(0))
+          .plus(deliveredCODProjectOrders.reduce((sum, o) => sum.plus(toDecimal(o.total)), toDecimal(0)));
       console.log(`\n💰 Total revenue now properly tracked: ${totalRevenue.toFixed(2)} EGP`);
     }
 

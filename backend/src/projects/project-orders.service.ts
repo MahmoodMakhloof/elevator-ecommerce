@@ -11,6 +11,13 @@ import {
   formatEGP,
   formatInvoiceDate,
 } from '../common/invoice-template';
+import {
+  Decimal,
+  toDecimal,
+  toNumber,
+  round2,
+  gt,
+} from '../common/money.util';
 
 /**
  * Valid status transitions for ProjectOrders
@@ -139,14 +146,21 @@ export class ProjectOrdersService {
    */
   private normalizeProjectOrderResponse(projectOrder: any) {
     // Calculate commission info for display
-    const supplierTotal = projectOrder.items?.reduce(
-      (sum, item) => sum + item.unitPrice * item.quantity,
-      0
-    ) || 0;
-    
-    const commissionAmount = projectOrder.commissionAmount ?? (projectOrder.total - supplierTotal);
-    const commissionRate = projectOrder.commissionRate ?? 
-      (supplierTotal > 0 ? ((projectOrder.total - supplierTotal) / supplierTotal) * 100 : 0);
+    const supplierTotal = round2(
+      (projectOrder.items ?? []).reduce(
+        (acc, item) => acc.plus(toDecimal(item.unitPrice ?? 0).mul(item.quantity)),
+        toDecimal(0)
+      )
+    );
+
+    const commissionAmount = projectOrder.commissionAmount
+      ? toDecimal(projectOrder.commissionAmount)
+      : round2(toDecimal(projectOrder.total).minus(supplierTotal));
+    const commissionRate =
+      projectOrder.commissionRate ??
+      (gt(supplierTotal, 0)
+        ? toNumber(round2(toDecimal(projectOrder.total).minus(supplierTotal)).div(supplierTotal).mul(100))
+        : 0);
 
     return {
       ...projectOrder,
@@ -159,7 +173,7 @@ export class ProjectOrdersService {
       
       // Commission fields - provide defaults and calculated values
       commissionRate: commissionRate,
-      commissionAmount: commissionAmount,
+      commissionAmount: toNumber(commissionAmount),
       commissionAccrued: projectOrder.commissionAccrued ?? false,
       
       // Ensure related records are null if not present
@@ -302,21 +316,107 @@ export class ProjectOrdersService {
       updateData.cancellationReason = cancellationReason || 'Cancelled by trader';
     }
 
-    // 5. Update project order in database
-    const updatedOrder = await this.prisma.projectOrder.update({
-      where: { id: projectOrderId },
-      data: updateData,
-      include: {
-        items: {
-          include: {
-            item: true,
+    // 5. Update project order and reconcile stock atomically.
+    //    - CONFIRMED: convert the checkout-style reservation into a real
+    //      stock decrement (stock -= qty, reservedStock -= qty).
+    //    - CANCELLED from PENDING: release the reservation (reservedStock -= qty).
+    //    - CANCELLED from CONFIRMED/SHIPPED: restore already-decremented stock
+    //      (stock += qty).
+    const [updatedOrder] = await this.prisma.$transaction(async (tx) => {
+      const updatedOrder = await tx.projectOrder.update({
+        where: { id: projectOrderId },
+        data: updateData,
+        include: {
+          items: {
+            include: {
+              item: true,
+            },
           },
+          user: { select: SAFE_USER_SELECT },
+          trader: true,
+          deliveryNote: true,
+          commissionRecords: true,
         },
-        user: { select: SAFE_USER_SELECT },
-        trader: true,
-        deliveryNote: true,
-        commissionRecords: true,
-      },
+      });
+
+      if (
+        newStatus === OrderStatus.CONFIRMED &&
+        projectOrder.status === OrderStatus.PENDING
+      ) {
+        for (const item of projectOrder.items) {
+          if (!item.itemId) continue;
+          const result = await tx.supplierListing.updateMany({
+            where: {
+              supplierId: projectOrder.traderId,
+              itemId: item.itemId,
+              stock: { gte: item.quantity },
+              reservedStock: { gte: item.quantity },
+            },
+            data: {
+              stock: { decrement: item.quantity },
+              reservedStock: { decrement: item.quantity },
+            },
+          });
+          if (result.count === 0) {
+            throw new BadRequestException(
+              `Insufficient reserved stock for item ${item.itemId} (concurrent update).`
+            );
+          }
+        }
+      }
+
+      if (newStatus === OrderStatus.CANCELLED) {
+        if (projectOrder.status === OrderStatus.PENDING) {
+          for (const item of projectOrder.items) {
+            if (!item.itemId) continue;
+            await tx.supplierListing.updateMany({
+              where: {
+                supplierId: projectOrder.traderId,
+                itemId: item.itemId,
+                reservedStock: { gte: item.quantity },
+              },
+              data: {
+                reservedStock: { decrement: item.quantity },
+              },
+            });
+          }
+        } else if (
+          projectOrder.status === OrderStatus.CONFIRMED ||
+          projectOrder.status === OrderStatus.SHIPPED
+        ) {
+          for (const item of projectOrder.items) {
+            if (!item.itemId) continue;
+            await tx.supplierListing.updateMany({
+              where: {
+                supplierId: projectOrder.traderId,
+                itemId: item.itemId,
+              },
+              data: {
+                stock: { increment: item.quantity },
+              },
+            });
+          }
+        }
+
+        // When the last active project order is cancelled the award is void:
+        // revert the parent project so it can be re-quoted instead of staying
+        // ORDERED forever with nothing in flight.
+        const remainingActive = await tx.projectOrder.count({
+          where: {
+            projectId: projectOrder.projectId,
+            id: { not: projectOrderId },
+            status: { not: OrderStatus.CANCELLED },
+          },
+        });
+        if (remainingActive === 0) {
+          await tx.project.updateMany({
+            where: { id: projectOrder.projectId, status: "ORDERED" },
+            data: { status: "QUOTED", assignedTraderId: null },
+          });
+        }
+      }
+
+      return [updatedOrder];
     });
 
     // 6. Handle side effects based on status
@@ -552,14 +652,18 @@ export class ProjectOrdersService {
     const trader = projectOrder.trader;
 
     // Calculate totals
-    const supplierTotal = projectOrder.items.reduce(
-      (sum, item) => sum + item.unitPrice * item.quantity,
-      0
+    const supplierTotal = round2(
+      projectOrder.items.reduce(
+        (acc, item) => acc.plus(toDecimal(item.unitPrice).mul(item.quantity)),
+        toDecimal(0)
+      )
     );
-    const sellingTotal = projectOrder.total;
-    const commission = projectOrder.commissionAmount ?? (sellingTotal - supplierTotal);
-    const shippingCost = projectOrder.shippingCost ?? 0;
-    const tax = projectOrder.tax ?? 0;
+    const sellingTotal = toDecimal(projectOrder.total);
+    const commission = projectOrder.commissionAmount
+      ? toDecimal(projectOrder.commissionAmount)
+      : round2(sellingTotal.minus(supplierTotal));
+    const shippingCost = toDecimal(projectOrder.shippingCost ?? 0);
+    const tax = toDecimal(projectOrder.tax ?? 0);
 
     // Prepare items with pricing
     const items = projectOrder.items.map((item) => ({
@@ -590,7 +694,9 @@ export class ProjectOrdersService {
         ? 'دفع إلكتروني'
         : 'غير محدد';
 
-    const itemsSubtotal = items.reduce((s, i) => s + (i.totalPrice || 0), 0);
+    const itemsSubtotal = round2(
+      items.reduce((acc, i) => acc.plus(i.totalPrice || 0), toDecimal(0))
+    );
 
     const itemsRows = items
       .map(
@@ -603,8 +709,8 @@ export class ProjectOrdersService {
         }</td>
           <td style="font-family:'Courier New',monospace;color:var(--muted);">${escapeHtml(item.sku)}</td>
           <td class="num">${item.quantity}</td>
-          <td class="num">${formatEGP(item.unitPrice)}</td>
-          <td class="num">${formatEGP(item.totalPrice)}</td>
+          <td class="num">${formatEGP(toNumber(item.unitPrice))}</td>
+          <td class="num">${formatEGP(toNumber(item.totalPrice))}</td>
         </tr>`
       )
       .join('');
@@ -656,11 +762,11 @@ export class ProjectOrdersService {
       <p style="font-size:12px;color:var(--muted);margin:14px 0 0;">الأسعار شاملة ضريبة القيمة المضافة إن وجدت</p>
       <div class="totals">
         <div class="box">
-          <div class="line"><span>مجموع الأصناف</span><span class="v">${formatEGP(itemsSubtotal)}</span></div>
-          ${shippingCost > 0 ? `<div class="line"><span>تكلفة الشحن</span><span class="v">${formatEGP(shippingCost)}</span></div>` : ''}
-          ${tax > 0 ? `<div class="line"><span>الضريبة</span><span class="v">${formatEGP(tax)}</span></div>` : ''}
-          ${projectOrder.status === 'DELIVERED' && commission > 0 ? `<div class="line"><span>عمولة المنصة</span><span class="v">${formatEGP(commission)}</span></div>` : ''}
-          <div class="grand"><span>المبلغ الإجمالي</span><span class="v">${formatEGP(sellingTotal)}</span></div>
+          <div class="line"><span>مجموع الأصناف</span><span class="v">${formatEGP(toNumber(itemsSubtotal))}</span></div>
+          ${gt(shippingCost, 0) ? `<div class="line"><span>تكلفة الشحن</span><span class="v">${formatEGP(toNumber(shippingCost))}</span></div>` : ''}
+          ${gt(tax, 0) ? `<div class="line"><span>الضريبة</span><span class="v">${formatEGP(toNumber(tax))}</span></div>` : ''}
+          ${projectOrder.status === 'DELIVERED' && gt(commission, 0) ? `<div class="line"><span>عمولة المنصة</span><span class="v">${formatEGP(toNumber(commission))}</span></div>` : ''}
+          <div class="grand"><span>المبلغ الإجمالي</span><span class="v">${formatEGP(toNumber(sellingTotal))}</span></div>
         </div>
       </div>
 

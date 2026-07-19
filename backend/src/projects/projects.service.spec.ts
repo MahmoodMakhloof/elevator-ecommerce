@@ -113,8 +113,15 @@ describe('ProjectsService', () => {
       );
     });
 
+    it('forbids creation for supplier roles (traders must not see both sides of the RFQ)', async () => {
+      prisma.user.findUnique.mockResolvedValue({ id: 'user-1', isActive: true, role: 'TRADER' });
+      await expect(service.create('user-1', createDto())).rejects.toThrow(
+        ForbiddenException,
+      );
+    });
+
     const arrangeCreate = (project: any, spec: any, pattern: any) => {
-      prisma.user.findUnique.mockResolvedValue({ id: 'user-1', isActive: true });
+      prisma.user.findUnique.mockResolvedValue({ id: 'user-1', isActive: true, role: 'CUSTOMER' });
       prisma.project.create.mockResolvedValue(project);
       prisma.projectSpecification.create.mockResolvedValue(spec);
       prisma.bomPattern.findUnique.mockResolvedValue(pattern);
@@ -418,6 +425,7 @@ describe('ProjectsService', () => {
 
     const arrangeAccept = (project: any, offer: any, orderCount = 0) => {
       prisma.project.findFirst.mockResolvedValue(project);
+      prisma.project.findUnique.mockResolvedValue(project);
       prisma.supplierOffer.findFirst.mockResolvedValue(offer);
       prisma.projectOrder.count.mockResolvedValue(orderCount);
       // Acceptance-time availability check: by default every requested line
@@ -431,6 +439,7 @@ describe('ProjectsService', () => {
           stock: 9999,
         })),
       );
+      prisma.supplierListing.updateMany.mockResolvedValue({ count: 1 });
       let orderSeq = 0;
       prisma.projectOrder.create.mockImplementation(async (args: any) => ({
         id: `po-${++orderSeq}`,
@@ -467,9 +476,10 @@ describe('ProjectsService', () => {
     });
 
     it('400 when the project already has an accepted offer', async () => {
-      prisma.project.findFirst.mockResolvedValue(
-        confirmedProject({ projectOrders: [{ id: 'po-existing' }] }),
-      );
+      const alreadyAwarded = confirmedProject({ projectOrders: [{ id: 'po-existing' }] });
+      prisma.project.findFirst.mockResolvedValue(alreadyAwarded);
+      prisma.project.findUnique.mockResolvedValue(alreadyAwarded);
+      prisma.supplierOffer.findFirst.mockResolvedValue(offerRow({ id: 'offer-2' }));
       await expect(
         service.acceptOffer('proj-1', 'user-1', 'offer-2'),
       ).rejects.toThrow(BadRequestException);
@@ -499,8 +509,8 @@ describe('ProjectsService', () => {
       expect(createArg.traderId).toBe('trader-1');
       expect(createArg.commissionAmount).toBeCloseTo(100, 6); // 500 - 400
       expect(createArg.commissionRate).toBeCloseTo(25, 6); // 100/400*100
-      expect(createArg.orderNumber).toBe(
-        `PRJ-${new Date().getFullYear()}-000042`, // count 41 -> seq 42
+      expect(createArg.orderNumber).toMatch(
+        new RegExp(`^PRJ-${new Date().getFullYear()}-\\d{13}-000-[A-Z0-9]{5}$`),
       );
       // Items persisted at supplier prices, not marked-up client prices
       expect(createArg.items.create).toEqual([
@@ -521,20 +531,64 @@ describe('ProjectsService', () => {
 
     it('400 when supplier stock changed since the offer was generated', async () => {
       arrangeAccept(confirmedProject(), offerRow());
-      // door line asks for qty 2 but only 1 left in stock
+      // door line asks for qty 2 but only 1 left available (stock - reservedStock)
       prisma.supplierListing.findMany.mockImplementation(async (args: any) =>
         (args.where.itemId.in as string[]).map((itemId) => ({
           id: `listing-${itemId}`,
           itemId,
           supplierId: args.where.supplierId,
           status: 'ACTIVE',
-          stock: itemId === 'item-door' ? 1 : 9999,
+          stock: itemId === 'item-door' ? 5 : 9999,
+          reservedStock: itemId === 'item-door' ? 4 : 0,
         })),
       );
       await expect(
         service.acceptOffer('proj-1', 'user-1', 'offer-1'),
       ).rejects.toThrow(/no longer available/);
       expect(prisma.projectOrder.create).not.toHaveBeenCalled();
+      expect(prisma.supplierListing.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('400 when stock is tied up by existing reservations', async () => {
+      arrangeAccept(confirmedProject(), offerRow());
+      // Plenty of physical stock, but all of it is already reserved.
+      prisma.supplierListing.findMany.mockImplementation(async (args: any) =>
+        (args.where.itemId.in as string[]).map((itemId) => ({
+          id: `listing-${itemId}`,
+          itemId,
+          supplierId: args.where.supplierId,
+          status: 'ACTIVE',
+          stock: 2,
+          reservedStock: 2,
+        })),
+      );
+      await expect(
+        service.acceptOffer('proj-1', 'user-1', 'offer-1'),
+      ).rejects.toThrow(/no longer available/);
+      expect(prisma.projectOrder.create).not.toHaveBeenCalled();
+    });
+
+    it('increments reservedStock for every project-order line after award', async () => {
+      arrangeAccept(confirmedProject(), offerRow());
+
+      await service.acceptOffer('proj-1', 'user-1', 'offer-1');
+
+      const increments = prisma.supplierListing.updateMany.mock.calls
+        .filter((c: any[]) => c[0].data?.reservedStock?.increment)
+        .map((c: any[]) => c[0]);
+      expect(increments).toHaveLength(2);
+      expect(increments).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            where: { supplierId: 'trader-1', itemId: 'item-door' },
+            data: { reservedStock: { increment: 2 } },
+          }),
+          expect.objectContaining({
+            where: { supplierId: 'trader-1', itemId: 'item-machine' },
+            data: { reservedStock: { increment: 1 } },
+          }),
+        ]),
+      );
     });
 
     it('composite offer: creates one order per supplier with per-group commissions', async () => {
@@ -582,12 +636,13 @@ describe('ProjectsService', () => {
       expect(order1.commissionAmount).toBeCloseTo(50, 6); // 250 - 200
       expect(order2.total).toBe(250);
       expect(order2.commissionAmount).toBeCloseTo(50, 6);
-      // Sequential order numbers from the same count snapshot
+      // Timestamp-based order numbers from the same millisecond, distinct and
+      // correctly formatted.
       const year = new Date().getFullYear();
-      expect(createArgs.map((a: any) => a.orderNumber).sort()).toEqual([
-        `PRJ-${year}-000042`,
-        `PRJ-${year}-000043`,
-      ]);
+      const pattern = new RegExp(`^PRJ-${year}-\\d{13}-\\d{3}-[A-Z0-9]{5}$`);
+      const orderNumbers = createArgs.map((a: any) => a.orderNumber);
+      expect(orderNumbers.every((n: string) => pattern.test(n))).toBe(true);
+      expect(new Set(orderNumbers).size).toBe(2);
 
       // Composite award: no single assigned trader on the project
       expect(prisma.project.update).toHaveBeenCalledWith(

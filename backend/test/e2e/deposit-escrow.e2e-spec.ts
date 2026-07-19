@@ -4,6 +4,7 @@ import { createTestApp, getPrisma } from '../helpers/app.factory';
 import { createActor, auth, TestActor } from '../helpers/auth.helper';
 import { truncateAll } from '../helpers/db.helper';
 import { SeededCabinManufacturer } from '../helpers/cabin.fixtures';
+import { sum, toNumber } from '../../src/common/money.util';
 
 const P = '/api/v1';
 const NIL = '00000000-0000-0000-0000-000000000000';
@@ -117,7 +118,7 @@ describe('Deposit escrow (e2e)', () => {
     const txns = await prisma.depositTransaction.findMany({ where: { cabinOrderId: order.id } });
     expect(txns).toHaveLength(1);
     expect(txns[0].type).toBe('RECEIVED');
-    expect(txns[0].amount).toBe(order.depositAmount);
+    expect(toNumber(txns[0].amount)).toBe(order.depositAmount);
     expect(txns[0].reference).toBe('TRX-IN-1');
   });
 
@@ -156,8 +157,8 @@ describe('Deposit escrow (e2e)', () => {
     const record = await prisma.commissionRecord.findFirst({ where: { cabinOrderId: order.id } });
     expect(record!.status).toBe('ACCRUED');
     const dues = record!.margin;
-    expect(dues).toBeGreaterThan(0);
-    expect(dues).toBeLessThan(order.depositAmount); // dues fit inside the held deposit
+    expect(toNumber(dues)).toBeGreaterThan(0);
+    expect(toNumber(dues)).toBeLessThan(order.depositAmount); // dues fit inside the held deposit
 
     const settled = (
       await http()
@@ -173,8 +174,8 @@ describe('Deposit escrow (e2e)', () => {
     const settleTx = await prisma.depositTransaction.findFirst({
       where: { cabinOrderId: order.id, type: 'SETTLED' },
     });
-    expect(settleTx!.amount).toBeCloseTo(order.depositAmount - dues, 6);
-    expect(settleTx!.duesCollected).toBeCloseTo(dues, 6);
+    expect(toNumber(settleTx!.amount)).toBeCloseTo(toNumber(order.depositAmount) - toNumber(dues), 6);
+    expect(toNumber(settleTx!.duesCollected)).toBeCloseTo(toNumber(dues), 6);
     expect(settleTx!.reference).toBe('OUT-77');
 
     // Dues collected: record flipped to PAID
@@ -188,13 +189,13 @@ describe('Deposit escrow (e2e)', () => {
     });
     const paidEntry = ledgerEntries.find((e) => e.entryType === 'PAID');
     expect(paidEntry).toBeTruthy();
-    expect(paidEntry!.amount).toBeCloseTo(-dues, 6);
+    expect(toNumber(paidEntry!.amount)).toBeCloseTo(toNumber(dues.neg()), 6);
 
     // Ledger invariant: sum of all this trader's entries == trader.commissionBalance
     const all = await prisma.commissionLedgerEntry.findMany({ where: { traderId: mfg.manufacturerId } });
-    const sum = all.reduce((s, e) => s + e.amount, 0);
+    const ledgerSum = toNumber(sum(all.map((e) => e.amount)));
     const trader = await prisma.traderProfile.findUnique({ where: { id: mfg.manufacturerId } });
-    expect(trader!.commissionBalance).toBeCloseTo(sum, 6);
+    expect(toNumber(trader!.commissionBalance)).toBeCloseTo(ledgerSum, 6);
 
     // Double-billing regression: no ACCRUED record remains for this trader to invoice.
     const accruedLeft = await prisma.commissionRecord.count({
@@ -261,7 +262,7 @@ describe('Deposit escrow (e2e)', () => {
     const tx = await prisma.depositTransaction.findFirst({
       where: { cabinOrderId: order.id, type: 'REFUNDED' },
     });
-    expect(tx!.amount).toBe(order.depositAmount);
+    expect(toNumber(tx!.amount)).toBe(order.depositAmount);
     // never delivered → no commission ledger movement
     const ledger = await prisma.commissionLedgerEntry.count({ where: { traderId: mfg.manufacturerId } });
     const recordsForOrder = await prisma.commissionRecord.count({ where: { cabinOrderId: order.id } });
@@ -300,8 +301,8 @@ describe('Deposit escrow (e2e)', () => {
     const tx = await prisma.depositTransaction.findFirst({
       where: { cabinOrderId: order.id, type: 'FORFEITED' },
     });
-    expect(tx!.amount).toBe(order.depositAmount);
-    expect(tx!.duesCollected).toBe(0);
+    expect(toNumber(tx!.amount)).toBe(order.depositAmount);
+    expect(toNumber(tx!.duesCollected)).toBe(0);
   });
 
   it('refund cannot be used when manufacturing had started', async () => {

@@ -72,4 +72,51 @@ describe("SupplierAssignService.assignSupplier", () => {
       HttpException
     );
   });
+
+  it("uses effective availability (stock - reservedStock) when selecting a supplier", async () => {
+    mockPrisma.supplierListing.findMany.mockResolvedValue([
+      {
+        id: "listing-over-reserved",
+        itemId: "item-1",
+        supplierId: "trader-over-reserved",
+        supplierPrice: 90,
+        stock: 5,
+        reservedStock: 5,
+        leadTimeDays: 1,
+        shippingCost: 0,
+        status: "ACTIVE",
+      },
+      {
+        id: "listing-available",
+        itemId: "item-1",
+        supplierId: "trader-available",
+        supplierPrice: 110,
+        stock: 5,
+        reservedStock: 1,
+        leadTimeDays: 1,
+        shippingCost: 0,
+        status: "ACTIVE",
+      },
+    ]);
+
+    const result = await service.assignSupplier("item-1", 4);
+
+    // First supplier has 0 effective availability (5 - 5), second has 4 (5 - 1).
+    expect(result.supplierId).toBe("trader-available");
+  });
+
+  it("uses the supplied transaction client for reads and writes", async () => {
+    const txClient = {
+      supplierListing: { findMany: jest.fn().mockResolvedValue([]) },
+      systemSetting: { findUnique: jest.fn().mockResolvedValue(null) },
+      orderAssignment: { create: jest.fn() },
+    };
+
+    await expect(
+      service.assignSupplier("item-1", 1, "order-1", {}, txClient as any)
+    ).rejects.toBeInstanceOf(HttpException);
+
+    expect(txClient.supplierListing.findMany).toHaveBeenCalled();
+    expect(mockPrisma.supplierListing.findMany).not.toHaveBeenCalled();
+  });
 });

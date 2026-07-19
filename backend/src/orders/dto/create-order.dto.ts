@@ -13,6 +13,7 @@ import { Type } from "class-transformer";
 // Define enum locally to avoid Prisma Client issues in Docker
 export enum PaymentMethodEnum {
   CASH_ON_DELIVERY = "CASH_ON_DELIVERY",
+  CARD = "CARD",
 }
 
 class OrderItemDto {
@@ -34,7 +35,7 @@ export class CreateOrderDto {
 
   @ApiProperty({ example: "CASH_ON_DELIVERY", required: false, enum: PaymentMethodEnum })
   @IsOptional()
-  @IsEnum(PaymentMethodEnum, { message: "paymentMethod must be CASH_ON_DELIVERY" })
+  @IsEnum(PaymentMethodEnum, { message: "paymentMethod must be CASH_ON_DELIVERY or CARD" })
   paymentMethod?: string;
 
   @ApiProperty({ example: 50, required: false })

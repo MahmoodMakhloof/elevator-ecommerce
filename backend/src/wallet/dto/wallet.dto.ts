@@ -38,4 +38,8 @@ export class ManualEntryDto {
   @IsOptional()
   @IsString()
   reference?: string;
+
+  @IsOptional()
+  @IsString()
+  idempotencyKey?: string;
 }

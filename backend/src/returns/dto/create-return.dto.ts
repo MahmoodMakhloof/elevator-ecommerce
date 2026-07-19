@@ -1,6 +1,7 @@
 import { ApiProperty } from "@nestjs/swagger";
 import { IsString, IsArray, IsBoolean, IsOptional, ValidateNested, IsInt, Min, IsNotEmpty } from "class-validator";
 import { Type } from "class-transformer";
+import { ToBoolean } from "../../common/decorators/to-boolean.decorator";
 
 export class ReturnItemDto {
   @ApiProperty({ description: "Order item ID to return" })
@@ -42,6 +43,7 @@ export class CreateReturnDto {
   reason: string;
 
   @ApiProperty({ description: "Is this a shipping error?", default: false })
+  @ToBoolean()
   @IsBoolean()
   @IsOptional()
   isShippingError?: boolean;

@@ -7,14 +7,16 @@ import {
   calculateBandedCommission,
   parseCommissionBands,
 } from "./commission-bands";
+import { Decimal, DecimalLike, round2, toDecimal } from "../common/money.util";
 
 export interface PricingContext {
   itemId: string;
   clientId?: string;
   supplierListings: Array<{
     supplierId: string;
-    supplierPrice: number;
+    supplierPrice: DecimalLike;
     stock: number;
+    reservedStock?: number;
     leadTimeDays: number;
   }>;
   demandScore?: number; // 0-100
@@ -131,12 +133,13 @@ export class PricingEngineService {
 
     if (availableListings.length === 0) {
       // No stock available - use average of supplier prices as fallback
-      const avgSupplierPrice =
-        context.supplierListings.reduce((sum, l) => sum + l.supplierPrice, 0) /
-        context.supplierListings.length;
+      const prices = context.supplierListings.map((l) => toDecimal(l.supplierPrice));
+      const avgSupplierPrice = prices
+        .reduce((sum, p) => sum.plus(p), new Decimal(0))
+        .div(prices.length);
 
       return {
-        finalPrice: avgSupplierPrice,
+        finalPrice: round2(avgSupplierPrice).toNumber(),
         stockAvailability: {
           totalStock: 0,
           lowestLeadTime: 999,
@@ -146,10 +149,11 @@ export class PricingEngineService {
 
     // Select best supplier based on multiple factors
     const bestSupplier = this.selectBestSupplier(availableListings, context);
+    const bestPrice = toDecimal(bestSupplier.supplierPrice);
 
     // Find the maximum supplier price from all available listings
-    const maxSupplierPrice = Math.max(
-      ...availableListings.map((l) => l.supplierPrice)
+    const maxSupplierPrice = Decimal.max(
+      ...availableListings.map((l) => toDecimal(l.supplierPrice))
     );
 
     // Get commission configuration
@@ -158,75 +162,89 @@ export class PricingEngineService {
     // Commission: degressive marginal bands when configured (primary scheme),
     // otherwise legacy min(supplier_price * rate, max_cap)
     const commission = commissionConfig.bands
-      ? calculateBandedCommission(bestSupplier.supplierPrice, commissionConfig.bands)
-      : Math.min(
-          bestSupplier.supplierPrice * commissionConfig.rate,
-          commissionConfig.maxCap
+      ? toDecimal(
+          calculateBandedCommission(bestPrice.toNumber(), commissionConfig.bands)
+        )
+      : Decimal.min(
+          bestPrice.times(commissionConfig.rate),
+          new Decimal(commissionConfig.maxCap)
         );
 
     // Initial price = supplier base price + commission
-    const initialPrice = bestSupplier.supplierPrice + commission;
+    const initialPrice = bestPrice.plus(commission);
 
     // Calculate minimum required price to ensure profit (based on selected supplier)
-    const minimumRequiredPrice = bestSupplier.supplierPrice * (1 + commissionConfig.minimumMarginRate);
+    const minimumRequiredPrice = bestPrice.times(
+      new Decimal(1).plus(commissionConfig.minimumMarginRate)
+    );
 
     // Calculate minimum price based on maximum supplier price (using minimumMarginRate from settings)
     // This ensures the final price is always at least (minimumMarginRate)% above the most expensive supplier
-    const minimumPriceAboveMax = maxSupplierPrice * (1 + commissionConfig.minimumMarginRate);
+    const minimumPriceAboveMax = maxSupplierPrice.times(
+      new Decimal(1).plus(commissionConfig.minimumMarginRate)
+    );
 
     // Final price = max(initialPrice, minimumRequiredPrice, minimumPriceAboveMax) to guarantee profit
     // This ensures: 1) profit margin on selected supplier, 2) price is always above the most expensive supplier
-    const finalPrice = Math.max(initialPrice, minimumRequiredPrice, minimumPriceAboveMax);
+    const finalPrice = Decimal.max(
+      initialPrice,
+      minimumRequiredPrice,
+      minimumPriceAboveMax
+    );
 
     // Admin margin is the difference between final price and supplier price
-    const adminMargin = finalPrice - bestSupplier.supplierPrice;
+    const adminMargin = finalPrice.minus(bestPrice);
 
     // Log pricing calculation for debugging
-    if (finalPrice > initialPrice) {
-      const appliedRule = finalPrice === minimumPriceAboveMax 
+    if (finalPrice.gt(initialPrice)) {
+      const appliedRule = finalPrice.equals(minimumPriceAboveMax)
         ? "max supplier price rule (0.1% above)"
-        : finalPrice === minimumRequiredPrice
+        : finalPrice.equals(minimumRequiredPrice)
         ? "minimum margin rate"
         : "both rules";
-      
+
       console.log(
         `[PRICING] Price adjustment applied for item ${context.itemId}: ` +
-        `Selected Supplier: ${bestSupplier.supplierPrice}, Max Supplier: ${maxSupplierPrice}, ` +
+        `Selected Supplier: ${bestPrice}, Max Supplier: ${maxSupplierPrice}, ` +
         `Initial: ${initialPrice}, Final: ${finalPrice}, Rule: ${appliedRule}`
       );
     }
 
     // Safety check: warn if final price is still less than max supplier price (should never happen)
-    if (finalPrice < maxSupplierPrice) {
+    if (finalPrice.lt(maxSupplierPrice)) {
       console.error(
         `[PRICING] ERROR: Final price (${finalPrice}) is less than max supplier price (${maxSupplierPrice}) for item ${context.itemId}. ` +
         `Initial: ${initialPrice}, Minimum Required: ${minimumRequiredPrice}, Minimum Above Max: ${minimumPriceAboveMax}`
       );
     }
-    
+
     // Additional check: warn if final price is less than selected supplier price
-    if (finalPrice < bestSupplier.supplierPrice) {
+    if (finalPrice.lt(bestPrice)) {
       console.error(
-        `[PRICING] ERROR: Final price (${finalPrice}) is less than selected supplier price (${bestSupplier.supplierPrice}) for item ${context.itemId}.`
+        `[PRICING] ERROR: Final price (${finalPrice}) is less than selected supplier price (${bestPrice}) for item ${context.itemId}.`
       );
     }
 
-    // Calculate stock availability
-    const totalStock = availableListings.reduce((sum, l) => sum + l.stock, 0);
+    // Calculate stock availability. Available = physical stock minus reservations
+    // already held by pending orders.
+    const totalStock = availableListings.reduce(
+      (sum, l) => sum + Math.max(0, l.stock - (l.reservedStock || 0)),
+      0
+    );
     const lowestLeadTime = Math.min(
       ...availableListings.map((l) => l.leadTimeDays)
     );
 
     return {
-      finalPrice: Math.round(finalPrice), // Round to integer (whole number)
+      finalPrice: round2(finalPrice).toNumber(),
       selectedSupplierId: bestSupplier.supplierId,
-      internalSupplierPrice: bestSupplier.supplierPrice,
-      adminMargin: Math.round(adminMargin), // Round to integer
-      commission: Math.round(commission), // Round to integer
+      internalSupplierPrice: bestPrice.toNumber(),
+      adminMargin: round2(adminMargin).toNumber(),
+      commission: round2(commission).toNumber(),
       // Effective rate actually applied (with bands this varies by price)
       commissionRate:
-        bestSupplier.supplierPrice > 0
-          ? commission / bestSupplier.supplierPrice
+        bestPrice.gt(0)
+          ? commission.div(bestPrice).toNumber()
           : commissionConfig.rate,
       stockAvailability: {
         totalStock,
@@ -245,25 +263,32 @@ export class PricingEngineService {
   private selectBestSupplier(
     listings: Array<{
       supplierId: string;
-      supplierPrice: number;
+      supplierPrice: DecimalLike;
       stock: number;
       leadTimeDays: number;
     }>,
     context: PricingContext
   ) {
     // Score each supplier
+    const maxPrice = Decimal.max(
+      ...listings.map((l) => toDecimal(l.supplierPrice))
+    );
+    const maxStock = Math.max(...listings.map((l) => l.stock));
+    const maxLead = Math.max(...listings.map((l) => l.leadTimeDays));
+
     const scored = listings.map((listing) => {
+      const price = toDecimal(listing.supplierPrice);
+
       // Normalize scores (higher is better)
-      const priceScore =
-        100 -
-        (listing.supplierPrice / Math.max(...listings.map((l) => l.supplierPrice))) * 100;
+      const priceScore = maxPrice.isZero()
+        ? 100
+        : new Decimal(100)
+            .minus(price.div(maxPrice).times(100))
+            .toNumber();
       const stockScore =
-        (listing.stock / Math.max(...listings.map((l) => l.stock))) * 100;
+        maxStock === 0 ? 0 : (listing.stock / maxStock) * 100;
       const leadTimeScore =
-        100 -
-        (listing.leadTimeDays /
-          Math.max(...listings.map((l) => l.leadTimeDays))) *
-          100;
+        maxLead === 0 ? 100 : (1 - listing.leadTimeDays / maxLead) * 100;
 
       // Weighted combination
       const totalScore =
@@ -345,8 +370,9 @@ export class PricingEngineService {
       clientId,
       supplierListings: listings.map((l) => ({
         supplierId: l.supplierId,
-        supplierPrice: (l as any).supplierPrice,
+        supplierPrice: l.supplierPrice,
         stock: l.stock,
+        reservedStock: l.reservedStock,
         leadTimeDays: l.leadTimeDays,
       })),
       demandScore,

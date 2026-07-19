@@ -1,5 +1,6 @@
 import { IsString, IsOptional, IsBoolean, IsNumber, Min, Max } from "class-validator";
 import { ApiProperty } from "@nestjs/swagger";
+import { ToBoolean } from "../../common/decorators/to-boolean.decorator";
 
 export class UpdateTraderDto {
   @ApiProperty({ required: false })
@@ -59,11 +60,13 @@ export class UpdateTraderDto {
 
   @ApiProperty({ required: false })
   @IsOptional()
+  @ToBoolean()
   @IsBoolean()
   isActive?: boolean;
 
   @ApiProperty({ required: false, description: "Supplier data verified by admin" })
   @IsOptional()
+  @ToBoolean()
   @IsBoolean()
   isVerified?: boolean;
 

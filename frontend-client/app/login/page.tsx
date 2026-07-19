@@ -211,6 +211,12 @@ export default function LoginPage() {
             <div className="space-y-2">
               <div className="flex items-center justify-between">
                 <Label htmlFor="password">{t.auth.login.password}</Label>
+                <Link
+                  href="/forgot-password"
+                  className="text-xs font-medium text-electric underline-offset-4 hover:underline"
+                >
+                  {L("نسيت كلمة المرور؟", "Forgot password?")}
+                </Link>
               </div>
               <div className="relative">
                 <Input

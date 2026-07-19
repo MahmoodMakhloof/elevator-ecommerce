@@ -159,7 +159,7 @@ describe('PricingEngineService', () => {
       expect(res.finalPrice).toBe(5050);
     });
 
-    it('rounds finalPrice, adminMargin and commission to integers', async () => {
+    it('rounds finalPrice, adminMargin and commission to 2 decimals', async () => {
       stubConfig(0.033, 1000, 0.017);
       const ctx: PricingContext = {
         itemId: 'i7',
@@ -168,9 +168,11 @@ describe('PricingEngineService', () => {
         ],
       };
       const res = await service.calculatePrice(ctx);
-      expect(Number.isInteger(res.finalPrice)).toBe(true);
-      expect(Number.isInteger(res.adminMargin)).toBe(true);
-      expect(Number.isInteger(res.commission)).toBe(true);
+      const hasAtMost2Decimals = (n: number) =>
+        Number.isFinite(n) && Number.isInteger(Math.round(n * 100));
+      expect(hasAtMost2Decimals(res.finalPrice)).toBe(true);
+      expect(hasAtMost2Decimals(res.adminMargin)).toBe(true);
+      expect(hasAtMost2Decimals(res.commission)).toBe(true);
     });
 
     it('selects the best supplier (price-weighted) and reports total stock + lowest lead time', async () => {

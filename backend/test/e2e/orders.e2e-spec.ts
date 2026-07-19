@@ -10,6 +10,7 @@ import {
   createSection,
   createTrader,
 } from '../helpers/fixtures';
+import { toNumber } from '../../src/common/money.util';
 
 const P = '/api/v1';
 const NIL = '00000000-0000-0000-0000-000000000000';
@@ -154,8 +155,8 @@ describe('Orders (e2e)', () => {
 
       const orderId = res.body.order.id;
       expect(res.body.paymentMethod).toBe('CASH_ON_DELIVERY');
-      // Single listing @100, default commission 3% -> finalPrice 103, qty 2.
-      expect(res.body.order.total).toBe(206);
+      // Single listing @100, first degressive band 5% -> finalPrice 105, qty 2.
+      expect(res.body.order.total).toBe(210);
 
       // Order row + items
       const dbOrder = await prisma.order.findUniqueOrThrow({
@@ -166,9 +167,9 @@ describe('Orders (e2e)', () => {
       expect(dbOrder.paymentStatus).toBe('PENDING');
       expect(dbOrder.orderItems).toHaveLength(1);
       expect(dbOrder.orderItems[0].quantity).toBe(2);
-      expect(dbOrder.orderItems[0].price).toBe(103);
-      expect(dbOrder.orderItems[0].subtotal).toBe(206);
-      expect(dbOrder.orderItems[0].internalSupplierPrice).toBe(100);
+      expect(toNumber(dbOrder.orderItems[0].price)).toBe(105);
+      expect(toNumber(dbOrder.orderItems[0].subtotal)).toBe(210);
+      expect(toNumber(dbOrder.orderItems[0].internalSupplierPrice)).toBe(100);
 
       // STOCK: decremented by exactly the ordered quantity (forced assignment)
       const dbListing = await prisma.supplierListing.findUniqueOrThrow({
@@ -183,9 +184,9 @@ describe('Orders (e2e)', () => {
       expect(subOrders).toHaveLength(1);
       expect(subOrders[0].status).toBe('ASSIGNED');
       expect(subOrders[0].traderId).toBe(traderA.traderProfileId);
-      expect(subOrders[0].total).toBe(206);
-      expect(subOrders[0].internalPrice).toBe(200);
-      expect(subOrders[0].adminMargin).toBe(6);
+      expect(toNumber(subOrders[0].total)).toBe(210);
+      expect(toNumber(subOrders[0].internalPrice)).toBe(200);
+      expect(toNumber(subOrders[0].adminMargin)).toBe(10);
 
       // Assignment history recorded as ACCEPTED (forced acceptance)
       const assignments = await prisma.subOrderAssignment.findMany({
@@ -291,6 +292,12 @@ describe('Orders (e2e)', () => {
     });
 
     it('admin sees orders of multiple customers', async () => {
+      // Create customerB's order deterministically here: the concurrent-race
+      // test above is not a reliable source (since checkout-time stock
+      // reservation, the race loser correctly gets a 400 and creates nothing).
+      const { item } = await listedItem(traderA.traderProfileId!);
+      await postOrder(customerB, [{ itemId: item.id, quantity: 1 }]).expect(201);
+
       const res = await http().get(`${P}/orders`).set(auth(admin)).expect(200);
       const userIds = new Set(res.body.map((o: any) => o.userId));
       expect(userIds.has(customerA.id)).toBe(true);

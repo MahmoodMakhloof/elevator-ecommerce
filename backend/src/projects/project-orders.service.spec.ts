@@ -35,6 +35,13 @@ describe('ProjectOrdersService - Status Transition Validation', () => {
     projectOrder: {
       findUnique: jest.fn(),
       update: jest.fn(),
+      count: jest.fn().mockResolvedValue(1),
+    },
+    project: {
+      updateMany: jest.fn().mockResolvedValue({ count: 0 }),
+    },
+    supplierListing: {
+      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
     },
     $transaction: jest.fn((callback) => callback(mockPrismaService)),
   };
@@ -797,6 +804,124 @@ describe('ProjectOrdersService - Status Transition Validation', () => {
 
       // Should NOT contain commission section
       expect(htmlShipped).not.toContain('عمولة المنصة');
+    });
+  });
+
+  describe('updateStatus stock lifecycle', () => {
+    const baseProjectOrder = (status: OrderStatus) => ({
+      id: 'po-1',
+      traderId: 'trader-1',
+      status,
+      total: 1000,
+      items: [
+        { id: 'poi-1', itemId: 'item-1', quantity: 3, item: { name: 'Motor' } },
+        { id: 'poi-2', itemId: 'item-2', quantity: 2, item: { name: 'Rail' } },
+      ],
+      user: { id: 'u1', name: 'User', email: 'e@e.com', phone: '123' },
+      trader: { id: 'trader-1', companyName: 'Trader', user: { id: 'u2', name: 'T', email: 'e' } },
+      deliveryNote: null,
+      commissionRecords: [],
+    });
+
+    beforeEach(() => {
+      mockPrismaService.supplierListing.updateMany.mockClear();
+    });
+
+    it('CONFIRMED from PENDING converts reserved stock into a real decrement', async () => {
+      const projectOrder = baseProjectOrder(OrderStatus.PENDING);
+      mockPrismaService.projectOrder.findUnique.mockResolvedValue(projectOrder);
+      mockPrismaService.projectOrder.update.mockResolvedValue({
+        ...projectOrder,
+        status: OrderStatus.CONFIRMED,
+      });
+
+      await service.updateStatus('po-1', OrderStatus.CONFIRMED, 'trader-1');
+
+      expect(mockPrismaService.projectOrder.update).toHaveBeenCalledWith(
+        expect.objectContaining({ data: expect.objectContaining({ status: OrderStatus.CONFIRMED }) }),
+      );
+      const stockDecrements = mockPrismaService.supplierListing.updateMany.mock.calls
+        .filter((c: any[]) => c[0].data?.stock?.decrement)
+        .map((c: any[]) => c[0]);
+      expect(stockDecrements).toHaveLength(2);
+      expect(stockDecrements).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            where: { supplierId: 'trader-1', itemId: 'item-1', stock: { gte: 3 }, reservedStock: { gte: 3 } },
+            data: { stock: { decrement: 3 }, reservedStock: { decrement: 3 } },
+          }),
+          expect.objectContaining({
+            where: { supplierId: 'trader-1', itemId: 'item-2', stock: { gte: 2 }, reservedStock: { gte: 2 } },
+            data: { stock: { decrement: 2 }, reservedStock: { decrement: 2 } },
+          }),
+        ]),
+      );
+    });
+
+    it('CANCELLED from PENDING releases the reserved stock only', async () => {
+      const projectOrder = baseProjectOrder(OrderStatus.PENDING);
+      mockPrismaService.projectOrder.findUnique.mockResolvedValue(projectOrder);
+      mockPrismaService.projectOrder.update.mockResolvedValue({
+        ...projectOrder,
+        status: OrderStatus.CANCELLED,
+      });
+
+      await service.updateStatus('po-1', OrderStatus.CANCELLED, 'trader-1', 'changed mind');
+
+      const reservedReleases = mockPrismaService.supplierListing.updateMany.mock.calls
+        .filter((c: any[]) => c[0].data?.reservedStock?.decrement && !c[0].data?.stock)
+        .map((c: any[]) => c[0]);
+      expect(reservedReleases).toHaveLength(2);
+      expect(reservedReleases).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            where: { supplierId: 'trader-1', itemId: 'item-1', reservedStock: { gte: 3 } },
+            data: { reservedStock: { decrement: 3 } },
+          }),
+          expect.objectContaining({
+            where: { supplierId: 'trader-1', itemId: 'item-2', reservedStock: { gte: 2 } },
+            data: { reservedStock: { decrement: 2 } },
+          }),
+        ]),
+      );
+      expect(
+        mockPrismaService.supplierListing.updateMany.mock.calls.some(
+          (c: any[]) => c[0].data?.stock,
+        ),
+      ).toBe(false);
+    });
+
+    it('CANCELLED from CONFIRMED restores already-decremented stock', async () => {
+      const projectOrder = baseProjectOrder(OrderStatus.CONFIRMED);
+      mockPrismaService.projectOrder.findUnique.mockResolvedValue(projectOrder);
+      mockPrismaService.projectOrder.update.mockResolvedValue({
+        ...projectOrder,
+        status: OrderStatus.CANCELLED,
+      });
+
+      await service.updateStatus('po-1', OrderStatus.CANCELLED, 'trader-1', 'supplier issue');
+
+      const stockRestores = mockPrismaService.supplierListing.updateMany.mock.calls
+        .filter((c: any[]) => c[0].data?.stock?.increment)
+        .map((c: any[]) => c[0]);
+      expect(stockRestores).toHaveLength(2);
+      expect(stockRestores).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            where: { supplierId: 'trader-1', itemId: 'item-1' },
+            data: { stock: { increment: 3 } },
+          }),
+          expect.objectContaining({
+            where: { supplierId: 'trader-1', itemId: 'item-2' },
+            data: { stock: { increment: 2 } },
+          }),
+        ]),
+      );
+      expect(
+        mockPrismaService.supplierListing.updateMany.mock.calls.some(
+          (c: any[]) => c[0].data?.reservedStock,
+        ),
+      ).toBe(false);
     });
   });
 });

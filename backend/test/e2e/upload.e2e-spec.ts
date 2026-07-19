@@ -73,21 +73,12 @@ describe('Upload (e2e)', () => {
       expect(existsSync(filePath)).toBe(true);
     });
 
-    it('201: a dot-less original name becomes the stored extension (split(".").pop() quirk)', async () => {
-      const res = await http()
+    it('400: extensionless original name is rejected', async () => {
+      await http()
         .post(`${P}/upload/image`)
         .set(auth(customer))
         .attach('file', PNG_1X1, 'no-extension')
-        .expect(201);
-
-      // Register the file for cleanup BEFORE any assertion that could throw.
-      const filename = res.body.url.split('/uploads/')[1];
-      writtenFiles.push(join(process.cwd(), 'uploads', filename));
-
-      // upload.service.ts: ext = originalname.split('.').pop() || 'bin' —
-      // for a name without a dot, pop() returns the whole name, so the
-      // ".bin" fallback only triggers for an empty originalname.
-      expect(res.body.url).toMatch(/\.no-extension$/);
+        .expect(400);
     });
   });
 });

@@ -3,6 +3,7 @@ import {
   NotFoundException,
   BadRequestException,
   ForbiddenException,
+  InternalServerErrorException,
   Logger,
 } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
@@ -21,6 +22,7 @@ import { ShippingCostService } from "../shipping/shipping-cost.service";
 import { SectionsService } from "../sections/sections.service";
 import { InvoiceService } from "../payments/invoice.service";
 import { LoyaltyService } from "../loyalty/loyalty.service";
+import { Decimal, DecimalLike, round2, sum, toDecimal } from "../common/money.util";
 
 @Injectable()
 export class OrdersService {
@@ -67,9 +69,9 @@ export class OrdersService {
       throw new BadRequestException("Each item must have itemId");
     }
 
-    let total = 0;
+    let total = toDecimal(0);
     let selectedSupplierId: string | null = null;
-    let totalInternalSupplierPrice = 0;
+    let totalInternalSupplierPrice = toDecimal(0);
     const orderItemsData: any[] = [];
     const supplierIds = new Set<string>();
 
@@ -105,26 +107,32 @@ export class OrdersService {
         );
       }
 
-      const subtotal = Math.round(pricing.finalPrice * item.quantity); // Round to integer
-      total += subtotal;
+      const finalPrice = toDecimal(pricing.finalPrice);
+      const internalPrice = toDecimal(chosen.internalSupplierPrice ?? 0);
+      const subtotal = round2(finalPrice.times(item.quantity));
+      total = total.plus(subtotal);
       supplierIds.add(chosen.supplierId);
       if (!selectedSupplierId) {
         selectedSupplierId = chosen.supplierId;
       }
-      totalInternalSupplierPrice +=
-        (chosen.internalSupplierPrice || 0) * item.quantity;
+      totalInternalSupplierPrice = totalInternalSupplierPrice.plus(
+        internalPrice.times(item.quantity)
+      );
 
       // Calculate adminMargin correctly: finalPrice - internalSupplierPrice
       // This ensures consistency even if pricing.adminMargin doesn't match
-      const calculatedAdminMargin = pricing.finalPrice - chosen.internalSupplierPrice;
-      
+      const calculatedAdminMargin = finalPrice.minus(internalPrice);
+
       orderItemsData.push({
         itemId: item.itemId,
         quantity: item.quantity,
-        price: pricing.finalPrice,
+        price: finalPrice,
         subtotal,
-        internalSupplierPrice: chosen.internalSupplierPrice,
-        adminMargin: calculatedAdminMargin > 0 ? calculatedAdminMargin : pricing.adminMargin,
+        internalSupplierPrice: internalPrice,
+        adminMargin: calculatedAdminMargin.gt(0)
+          ? calculatedAdminMargin
+          : pricing.adminMargin,
+        reservedSupplierId: chosen.supplierId,
       });
     }
 
@@ -135,33 +143,44 @@ export class OrdersService {
     // item's margin contribution, so sub-order totals/margins — and therefore
     // supplier commissions — absorb it automatically downstream.
     const orderMarginForLoyalty = orderItemsData.reduce(
-      (sum, oi) => sum + (oi.adminMargin || 0) * oi.quantity,
-      0
+      (acc, oi) => acc.plus(toDecimal(oi.adminMargin ?? 0).times(oi.quantity)),
+      toDecimal(0)
     );
-    const { tier: loyaltyTier, discount: loyaltyDiscount } =
-      await this.loyaltyService.computeOrderDiscount(userId, total, orderMarginForLoyalty);
+    const { tier: loyaltyTier, discount: loyaltyDiscountNumber } =
+      await this.loyaltyService.computeOrderDiscount(
+        userId,
+        total,
+        orderMarginForLoyalty
+      );
+    const loyaltyDiscount = toDecimal(loyaltyDiscountNumber);
 
-    if (loyaltyDiscount > 0 && orderMarginForLoyalty > 0) {
-      let allocated = 0;
+    if (loyaltyDiscount.gt(0) && orderMarginForLoyalty.gt(0)) {
+      let allocated = toDecimal(0);
       for (let i = 0; i < orderItemsData.length; i++) {
         const oi = orderItemsData[i];
-        const itemMarginTotal = (oi.adminMargin || 0) * oi.quantity;
+        const itemMarginTotal = toDecimal(oi.adminMargin ?? 0).times(
+          oi.quantity
+        );
         const isLast = i === orderItemsData.length - 1;
         // Last item absorbs the rounding remainder so Σ shares === discount exactly
         const share = isLast
-          ? loyaltyDiscount - allocated
-          : Math.min(
-              Math.round((loyaltyDiscount * itemMarginTotal) / orderMarginForLoyalty),
-              loyaltyDiscount - allocated
+          ? loyaltyDiscount.minus(allocated)
+          : Decimal.min(
+              round2(
+                loyaltyDiscount.times(itemMarginTotal).div(orderMarginForLoyalty)
+              ),
+              loyaltyDiscount.minus(allocated)
             );
-        allocated += share;
-        if (share <= 0) continue;
+        allocated = allocated.plus(share);
+        if (share.lte(0)) continue;
 
-        oi.subtotal = Math.round((oi.subtotal - share) * 100) / 100;
-        oi.price = Math.round((oi.subtotal / oi.quantity) * 100) / 100;
-        oi.adminMargin = Math.round((oi.price - oi.internalSupplierPrice) * 100) / 100;
+        oi.subtotal = round2(toDecimal(oi.subtotal).minus(share));
+        oi.price = round2(toDecimal(oi.subtotal).div(oi.quantity));
+        oi.adminMargin = round2(
+          toDecimal(oi.price).minus(toDecimal(oi.internalSupplierPrice))
+        );
       }
-      total -= loyaltyDiscount;
+      total = total.minus(loyaltyDiscount);
       this.logger.log(
         `Applied loyalty discount ${loyaltyDiscount} EGP (tier ${loyaltyTier}) for user ${userId}`
       );
@@ -189,7 +208,7 @@ export class OrdersService {
     // 0 (or a negative value) to zero out / reduce their order total. Real
     // shipping is computed server-side per sub-order after trader assignment, so
     // the order-level shipping starts at 0 regardless of what the client sends.
-    let calculatedShippingCost = 0;
+    let calculatedShippingCost = toDecimal(0);
     // Skip shipping cost calculation at checkout - will be calculated per suborder after trader assignment
     if (false && destinationSectionId && itemBasedOrders.length > 0) {
       try {
@@ -204,7 +223,7 @@ export class OrdersService {
           sourceSectionId: undefined, // Will be calculated per suborder later
         });
 
-        calculatedShippingCost = shippingResult.cost;
+        calculatedShippingCost = toDecimal(shippingResult.cost);
         this.logger.log(`Calculated shipping cost: ${calculatedShippingCost} EGP for order items`);
       } catch (error) {
         this.logger.warn(`Could not calculate shipping cost: ${error.message}`);
@@ -213,86 +232,188 @@ export class OrdersService {
     }
 
     // Add shipping cost and round total to integer
-    total = Math.round(total + calculatedShippingCost);
+    total = round2(total.plus(calculatedShippingCost));
 
-    // Always use CASH_ON_DELIVERY for the order payment method
-    const paymentMethod: PaymentMethod = PaymentMethod.CASH_ON_DELIVERY;
+    // Honour the requested payment method. Online card payments are held until
+    // Paymob confirms payment; COD orders use the tiered deposit guard.
+    const requestedMethod = (dto.paymentMethod as PaymentMethod) || PaymentMethod.CASH_ON_DELIVERY;
+    const isCardPayment = requestedMethod === PaymentMethod.CARD;
+    const paymentMethod: PaymentMethod = requestedMethod;
 
     // Calculate admin margin (round to integer)
-    const adminMargin = Math.round(total - totalInternalSupplierPrice);
+    const adminMargin = round2(total.minus(totalInternalSupplierPrice));
 
     // Fake-order protection: COD orders above the customer's tiered cap aren't
     // rejected — they're held pending a deposit so a supplier is never committed
-    // to a large unpaid order from an unproven buyer.
-    const deposit = await this.resolveDepositRequirement(userId, total);
+    // to a large unpaid order from an unproven buyer. Card payments are always
+    // held until the gateway confirms the charge.
+    const deposit = isCardPayment
+      ? { depositStatus: DepositStatus.NOT_REQUIRED, depositPercent: 0, depositAmount: 0 }
+      : await this.resolveDepositRequirement(userId, total);
     const depositRequired = deposit.depositStatus === DepositStatus.PENDING;
 
-    // Generate order number
-    const orderNumber = `ORD-${Date.now()}-${Math.random().toString(36).substr(2, 9).toUpperCase()}`;
-
     // A deposit-held order waits in PENDING until the deposit is confirmed;
+    // card payments also wait in PENDING until the gateway webhook arrives;
     // otherwise it is CONFIRMED and fulfillment starts immediately.
-    const initialOrderStatus = depositRequired ? "PENDING" : "CONFIRMED";
+    const initialOrderStatus = depositRequired || isCardPayment ? "PENDING" : "CONFIRMED";
     const initialPaymentStatus = "PENDING"; // Payment status stays PENDING until full payment
 
-    // Create order with items in a transaction
-    const order = await this.prisma.order.create({
-      data: {
-        orderNumber,
-        userId,
-        traderId: selectedSupplierId,
-        paymentMethod: paymentMethod,
-        shippingAddress: dto.shippingAddress,
-        billingAddress: dto.billingAddress,
-        notes: dto.notes,
-        shippingCost: calculatedShippingCost,
-        destinationSectionId,
-        status: initialOrderStatus,
-        paymentStatus: initialPaymentStatus,
-        total,
-        internalSupplierPrice:
-          totalInternalSupplierPrice > 0 ? totalInternalSupplierPrice : null,
-        adminMargin: adminMargin > 0 ? adminMargin : null,
-        depositStatus: deposit.depositStatus,
-        depositPercent: deposit.depositPercent,
-        depositAmount: deposit.depositAmount,
-        loyaltyTier,
-        loyaltyDiscount,
-        orderItems: {
-          create: orderItemsData,
-        },
-      },
-      include: {
-        user: {
-          select: {
-            id: true,
-            name: true,
-            email: true,
-            phone: true,
+    // Create order with items in a transaction. Lock the chosen supplier listings
+    // and re-check stock atomically to prevent overselling under concurrency.
+    const chosenSupplierByItem = new Map<string, string>();
+    for (const item of itemBasedOrders) {
+      if (!item.itemId) continue;
+      const chosen = groupedPlan.get(item.itemId);
+      if (chosen) {
+        chosenSupplierByItem.set(item.itemId, chosen.supplierId);
+      }
+    }
+
+    // Retry on order-number unique constraint collisions. The random suffix makes
+    // collisions unlikely, but under high concurrency Date.now() can collide.
+    const maxRetries = 5;
+    let order: any;
+    let lastError: any;
+    for (let attempt = 0; attempt < maxRetries; attempt++) {
+      const orderNumber = `ORD-${Date.now()}-${Math.random().toString(36).substr(2, 9).toUpperCase()}`;
+      try {
+        order = await this.prisma.$transaction(async (tx) => {
+          // Lock chosen supplier listings.
+          for (const [itemId, supplierId] of chosenSupplierByItem.entries()) {
+            await tx.$queryRaw`SELECT id FROM supplier_listings WHERE itemId = ${itemId} AND supplierId = ${supplierId} FOR UPDATE`;
+          }
+
+          // Re-check available stock after locking. Available = physical stock minus
+          // reservations already held by pending orders.
+          for (const item of itemBasedOrders) {
+            if (!item.itemId) continue;
+            const supplierId = chosenSupplierByItem.get(item.itemId);
+            if (!supplierId) continue;
+            const listing = await tx.supplierListing.findUnique({
+              where: {
+                itemId_supplierId: {
+                  itemId: item.itemId,
+                  supplierId,
+                },
+              },
+              select: { stock: true, reservedStock: true },
+            });
+            const available = (listing?.stock || 0) - (listing?.reservedStock || 0);
+            if (available < item.quantity) {
+              throw new BadRequestException(
+                `Insufficient stock for item ${item.itemId}. Available: ${available}, Requested: ${item.quantity}`
+              );
+            }
+          }
+
+          // Create the order first so we have an order id, then reserve stock.
+          const createdOrder = await tx.order.create({
+            data: {
+              orderNumber,
+          userId,
+          traderId: selectedSupplierId,
+          paymentMethod: paymentMethod,
+          shippingAddress: dto.shippingAddress,
+          billingAddress: dto.billingAddress,
+          notes: dto.notes,
+          shippingCost: calculatedShippingCost.toNumber(),
+          destinationSectionId,
+          status: initialOrderStatus,
+          paymentStatus: initialPaymentStatus,
+          stockReservedAtCheckout: true,
+          total: total.toNumber(),
+          internalSupplierPrice:
+            totalInternalSupplierPrice.gt(0)
+              ? totalInternalSupplierPrice.toNumber()
+              : null,
+          adminMargin: adminMargin.gt(0) ? adminMargin.toNumber() : null,
+          depositStatus: deposit.depositStatus,
+          depositPercent: deposit.depositPercent,
+          depositAmount: deposit.depositAmount,
+          loyaltyTier,
+          loyaltyDiscount: loyaltyDiscount.toNumber(),
+          orderItems: {
+            create: orderItemsData.map((oi) => ({
+              ...oi,
+              price: oi.price.toNumber(),
+              subtotal: oi.subtotal.toNumber(),
+              internalSupplierPrice: oi.internalSupplierPrice.toNumber(),
+              adminMargin: oi.adminMargin?.toNumber() ?? null,
+            })),
           },
         },
-        orderItems: {
-          include: {
-            item: {
-              include: {
-                category: {
-                  select: {
-                    id: true,
-                    name: true,
-                    nameAr: true,
+        include: {
+          user: {
+            select: {
+              id: true,
+              name: true,
+              email: true,
+              phone: true,
+            },
+          },
+          orderItems: {
+            include: {
+              item: {
+                include: {
+                  category: {
+                    select: {
+                      id: true,
+                      name: true,
+                      nameAr: true,
+                    },
                   },
                 },
               },
             },
           },
         },
-      },
-    });
+      });
 
-    // Deposit-held orders DON'T create sub-orders or notify suppliers yet — no
-    // supplier is committed to a large unpaid order until the deposit settles.
-    // OrdersService.settleDeposit releases this same fulfillment once confirmed.
-    if (!depositRequired) {
+      // Reserve stock for every item so concurrent checkouts cannot oversell the
+      // same physical inventory. The reservation is released on cancellation and
+      // converted to a real decrement when the supplier accepts the sub-order.
+      for (const item of itemBasedOrders) {
+        if (!item.itemId) continue;
+        const supplierId = chosenSupplierByItem.get(item.itemId);
+        if (!supplierId) continue;
+        await tx.supplierListing.update({
+          where: {
+            itemId_supplierId: {
+              itemId: item.itemId,
+              supplierId,
+            },
+          },
+          data: {
+            reservedStock: { increment: item.quantity },
+          },
+        });
+      }
+
+      return createdOrder;
+        });
+        break; // success
+      } catch (err: any) {
+        lastError = err;
+        // Only retry on order-number unique constraint collisions.
+        if (err.code === "P2002" && err.meta?.target?.includes("orderNumber")) {
+          continue;
+        }
+        throw err;
+      }
+    }
+
+    if (!order) {
+      throw new InternalServerErrorException(
+        `Failed to create order after ${maxRetries} attempts due to order-number collisions`,
+      );
+    }
+
+    // Deposit-held and unpaid card orders DON'T create sub-orders or notify
+    // suppliers yet — no supplier is committed until the payment settles.
+    // OrdersService.settleDeposit (deposits) and PaymobService.handleWebhook
+    // (card payments) release this same fulfillment once confirmed.
+    const releaseFulfillment = !depositRequired && !isCardPayment;
+    if (releaseFulfillment) {
       // Create SubOrders for this order
       try {
         await this.subOrdersService.createSubOrdersForOrder(order.id);
@@ -315,7 +436,16 @@ export class OrdersService {
 
     // Create notifications
     try {
-      if (depositRequired) {
+      if (isCardPayment) {
+        // Card orders are pending payment; suppliers are not notified yet.
+        await this.notificationsService.create({
+          userId,
+          title: "Order awaiting payment",
+          message: `Order ${order.orderNumber} is waiting for online payment.`,
+          type: "ORDER" as any,
+          metadata: { orderId: order.id },
+        });
+      } else if (depositRequired) {
         await this.notifyDepositRequired(order.id, order.orderNumber, userId, deposit);
       } else {
         const userName = (order as any).user?.name || "Customer";
@@ -365,7 +495,7 @@ export class OrdersService {
   /** Blocks new orders while the customer's wallet carries debt (negative balance). */
   async assertWalletNotInDebt(userId: string): Promise<void> {
     const wallet = await this.prisma.customerWallet.findUnique({ where: { userId } });
-    if (wallet && wallet.balance < -0.005) {
+    if (wallet && toDecimal(wallet.balance).lt(-0.005)) {
       throw new BadRequestException(
         "Your wallet has an outstanding balance. Please settle it before placing new orders.",
       );
@@ -380,8 +510,9 @@ export class OrdersService {
    */
   private async resolveDepositRequirement(
     userId: string,
-    total: number
+    total: DecimalLike
   ): Promise<{ depositStatus: DepositStatus; depositPercent: number; depositAmount: number }> {
+    const totalDec = toDecimal(total);
     const none = {
       depositStatus: DepositStatus.NOT_REQUIRED,
       depositPercent: 0,
@@ -404,17 +535,18 @@ export class OrdersService {
 
     const increment = settings[POLICY_KEYS.COD_CAP_INCREMENT] || 0;
     const max = settings[POLICY_KEYS.COD_CAP_MAX] || 0;
-    let cap = base + deliveredOrders * increment;
-    if (max > 0) cap = Math.min(cap, max);
+    let cap = toDecimal(base).plus(toDecimal(deliveredOrders).times(increment));
+    if (max > 0) cap = Decimal.min(cap, max);
 
-    if (total <= cap) return none;
+    if (totalDec.lte(cap)) return none;
 
     const percent = settings[POLICY_KEYS.ORDER_DEPOSIT_PERCENT] || 0;
     if (percent <= 0) return none; // deposit disabled but cap set → let it through
     return {
       depositStatus: DepositStatus.PENDING,
       depositPercent: percent,
-      depositAmount: Math.round(total * percent),
+      // Deposits are quoted to customers in whole pounds ("عربون X ج").
+      depositAmount: totalDec.times(percent).toDecimalPlaces(0).toNumber(),
     };
   }
 
@@ -530,6 +662,67 @@ export class OrdersService {
     return { message: "Deposit settled", action, depositAmount: order.depositAmount };
   }
 
+  /**
+   * Release fulfillment for a card order once Paymob confirms payment.
+   * Idempotent: safe to call multiple times for the same order.
+   */
+  async releasePaidOrder(orderId: string) {
+    const order = await this.prisma.order.findUnique({
+      where: { id: orderId },
+      select: {
+        id: true,
+        orderNumber: true,
+        userId: true,
+        status: true,
+        paymentStatus: true,
+      },
+    });
+
+    if (!order) {
+      throw new NotFoundException("Order not found");
+    }
+
+    if (order.paymentStatus !== "PAID") {
+      throw new BadRequestException("Order is not paid");
+    }
+
+    // createSubOrdersForOrder is idempotent (no-ops if sub-orders already exist).
+    try {
+      await this.subOrdersService.createSubOrdersForOrder(orderId);
+      this.logger.log(`SubOrders created for paid order ${orderId}`);
+    } catch (err) {
+      this.logger.error(`Failed to release fulfillment for paid order ${orderId}:`, err);
+    }
+
+    // Ensure a customer invoice exists.
+    try {
+      await this.invoiceService.createInvoiceForOrder(orderId);
+    } catch (err) {
+      this.logger.error(`Failed to create invoice for paid order ${orderId}:`, err);
+    }
+
+    try {
+      await this.notificationsService.create({
+        userId: order.userId,
+        type: "ORDER" as any,
+        title: "تم تأكيد الدفع",
+        message: `تم استلام الدفع وتأكيد طلبك رقم ${order.orderNumber}. جارٍ تجهيزه.`,
+        metadata: { orderId },
+      });
+      await this.activityLogsService.logOrderStatusChanged(
+        orderId,
+        order.userId,
+        order.orderNumber,
+        order.status,
+        "CONFIRMED"
+      );
+    } catch (err) {
+      this.logger.error(`Post-payment notification failed for order ${orderId}:`, err);
+    }
+
+    return { message: "Payment confirmed and fulfillment released" };
+  }
+
   /** Orders held awaiting a large-order deposit (admin queue). */
   async findPendingDeposit() {
     return this.prisma.order.findMany({
@@ -570,12 +763,11 @@ export class OrdersService {
     // mirrors PricingEngineService.getItemPrice, which excludes them from the
     // public price/stock; otherwise an order could be committed to a trader
     // the platform has disabled.
-    const viable = listings.filter(
-      (l) =>
-        l.supplier?.isActive &&
-        l.supplier?.isVerified &&
-        (l.stock || 0) >= (qtyMap.get(l.itemId) || 1)
-    );
+    const viable = listings.filter((l) => {
+      if (!l.supplier?.isActive || !l.supplier?.isVerified) return false;
+      const available = (l.stock || 0) - (l.reservedStock || 0);
+      return available >= (qtyMap.get(l.itemId) || 1);
+    });
 
     // Build supplier -> items mapping and item -> supplier candidates
     const supplierToItems = new Map<string, Set<string>>();
@@ -585,8 +777,8 @@ export class OrdersService {
         string,
         {
           listingId: string;
-          price: number;
-          shippingCost: number;
+          price: Decimal;
+          shippingCost: Decimal;
           score: number;
         }
       >
@@ -603,16 +795,16 @@ export class OrdersService {
       const existing = m.get(l.supplierId);
       const candidate = {
         listingId: l.id,
-        price: l.supplierPrice,
-        shippingCost: l.shippingCost || 0,
+        price: toDecimal(l.supplierPrice),
+        shippingCost: toDecimal(l.shippingCost ?? 0),
         score: l.supplierScore || 0,
       };
       // Prefer lower total cost (price + shipping)
-      const candidateTotalCost = candidate.price + candidate.shippingCost;
+      const candidateTotalCost = candidate.price.plus(candidate.shippingCost);
       const existingTotalCost = existing
-        ? existing.price + existing.shippingCost
-        : Infinity;
-      if (!existing || candidateTotalCost < existingTotalCost) {
+        ? existing.price.plus(existing.shippingCost)
+        : null;
+      if (!existingTotalCost || candidateTotalCost.lt(existingTotalCost)) {
         m.set(l.supplierId, candidate);
       }
     }
@@ -623,24 +815,26 @@ export class OrdersService {
     const singleSupplierOptions: {
       supplierId: string;
       items: Set<string>;
-      totalCost: number;
+      totalCost: Decimal;
       avgScore: number;
     }[] = [];
     for (const [supplierId, set] of supplierToItems.entries()) {
       if (set.size === allItems.size) {
-        let totalCost = 0;
+        let totalCost = toDecimal(0);
         let scoreSum = 0;
+        let feasible = true;
         for (const itemId of allItems) {
           const best = itemToBestBySupplier.get(itemId)?.get(supplierId);
           if (!best) {
-            totalCost = Infinity;
+            feasible = false;
             break;
           }
-          totalCost +=
-            (best.price + best.shippingCost) * (qtyMap.get(itemId) || 1);
+          totalCost = totalCost.plus(
+            best.price.plus(best.shippingCost).times(qtyMap.get(itemId) || 1)
+          );
           scoreSum += best.score || 0;
         }
-        if (isFinite(totalCost)) {
+        if (feasible) {
           singleSupplierOptions.push({
             supplierId,
             items: set,
@@ -652,7 +846,9 @@ export class OrdersService {
     }
     if (singleSupplierOptions.length) {
       singleSupplierOptions.sort(
-        (a, b) => a.totalCost - b.totalCost || b.avgScore - a.avgScore
+        (a, b) =>
+          a.totalCost.minus(b.totalCost).toNumber() ||
+          b.avgScore - a.avgScore
       );
       const chosen = singleSupplierOptions[0];
       const plan = new Map<
@@ -669,7 +865,7 @@ export class OrdersService {
         plan.set(itemId, {
           supplierId: chosen.supplierId,
           listingId: best.listingId,
-          internalSupplierPrice: best.price,
+          internalSupplierPrice: best.price.toNumber(),
           supplierScore: best.score,
         });
       }
@@ -691,24 +887,28 @@ export class OrdersService {
     while (remaining.size) {
       let bestSupplier: string | null = null;
       let bestCover = 0;
-      let bestCost = Infinity;
+      let bestCost: Decimal | null = null;
 
       for (const [supplierId, itemsSet] of supplierToItems.entries()) {
         const coverItems = Array.from(itemsSet).filter((i) => remaining.has(i));
         const coverCount = coverItems.length;
         if (coverCount === 0) continue;
-        let cost = 0;
+        let cost = toDecimal(0);
+        let feasible = true;
         for (const itemId of coverItems) {
           const best = itemToBestBySupplier.get(itemId)?.get(supplierId);
           if (!best) {
-            cost = Infinity;
+            feasible = false;
             break;
           }
-          cost += (best.price + best.shippingCost) * (qtyMap.get(itemId) || 1);
+          cost = cost.plus(
+            best.price.plus(best.shippingCost).times(qtyMap.get(itemId) || 1)
+          );
         }
+        if (!feasible) continue;
         if (
           coverCount > bestCover ||
-          (coverCount === bestCover && cost < bestCost)
+          (coverCount === bestCover && (!bestCost || cost.lt(bestCost)))
         ) {
           bestSupplier = supplierId;
           bestCover = coverCount;
@@ -721,17 +921,17 @@ export class OrdersService {
         for (const itemId of Array.from(remaining)) {
           const candidates = itemToBestBySupplier.get(itemId);
           if (candidates && candidates.size) {
-            const entries = Array.from(candidates.entries()).sort(
-              (a, b) =>
-                a[1].price +
-                a[1].shippingCost -
-                (b[1].price + b[1].shippingCost)
+            const entries = Array.from(candidates.entries()).sort((a, b) =>
+              a[1].price
+                .plus(a[1].shippingCost)
+                .minus(b[1].price.plus(b[1].shippingCost))
+                .toNumber()
             );
             const [supplierId, cand] = entries[0];
             plan.set(itemId, {
               supplierId,
               listingId: cand.listingId,
-              internalSupplierPrice: cand.price,
+              internalSupplierPrice: cand.price.toNumber(),
               supplierScore: cand.score,
             });
           }
@@ -749,7 +949,7 @@ export class OrdersService {
         plan.set(itemId, {
           supplierId: bestSupplier,
           listingId: best.listingId,
-          internalSupplierPrice: best.price,
+          internalSupplierPrice: best.price.toNumber(),
           supplierScore: best.score,
         });
         remaining.delete(itemId);
@@ -1006,9 +1206,20 @@ export class OrdersService {
       }
     }
 
-    await this.prisma.order.update({
-      where: { id },
-      data: { status },
+    const releasingReservation =
+      status === "CANCELLED" && oldStatus !== "CANCELLED";
+
+    // Atomically update the status and release any checkout reservations so a
+    // cancellation can never leave phantom reservations behind.
+    await this.prisma.$transaction(async (tx) => {
+      await tx.order.update({
+        where: { id },
+        data: { status },
+      });
+
+      if (releasingReservation) {
+        await this.releaseCheckoutReservationsInTx(id, tx);
+      }
     });
 
     // Create notification for status change
@@ -1082,7 +1293,10 @@ export class OrdersService {
   }
 
   /**
-   * Manually assign a trader to an order item (admin only)
+   * Manually assign a trader to an order item (admin only).
+   * The unreserve-old / create-assignment / reserve-new sequence runs inside a
+   * single transaction with row locking so concurrent assignments cannot double-
+   * reserve or oversell the same inventory.
    */
   async manuallyAssignTrader(
     orderId: string,
@@ -1133,121 +1347,222 @@ export class OrdersService {
 
     const listing = trader.supplierListings[0];
 
-    // Check if assignment already exists for this order item
-    const existingAssignment = await this.prisma.orderAssignment.findFirst({
-      where: {
-        orderId,
-        itemId,
-        status: { in: ["PENDING", "ACCEPTED"] },
-      },
-      include: {
-        supplier: {
-          include: {
-            user: {
-              select: { id: true, name: true, email: true },
-            },
-          },
-        },
-      },
-    });
+    // Run the mutation atomically with row locking.
+    const result = await this.prisma.$transaction(async (tx) => {
+      // Lock the order row to prevent concurrent cancellation/status changes.
+      await tx.$queryRaw`SELECT id FROM orders WHERE id = ${orderId} FOR UPDATE`;
 
-    // If assignment exists and is ACCEPTED, cannot change
-    if (existingAssignment?.status === "ACCEPTED") {
-      throw new BadRequestException(
-        "Cannot change assignment after trader has accepted it"
-      );
-    }
+      // Re-fetch the order item inside the transaction.
+      const orderItemTx = await tx.orderItem.findFirst({
+        where: { orderId, itemId },
+      });
+      if (!orderItemTx) {
+        throw new NotFoundException(
+          `Order item with itemId ${itemId} not found in order ${orderId}`
+        );
+      }
 
-    // If assignment exists and is PENDING, reject old assignment and create new one
-    let wasChanged = false;
-    if (existingAssignment && existingAssignment.status === "PENDING") {
-      wasChanged = true;
-
-      // Unreserve stock from old trader
-      await this.prisma.supplierListing.updateMany({
+      // Check if assignment already exists for this order item
+      const existingAssignment = await tx.orderAssignment.findFirst({
         where: {
-          itemId: itemId,
-          supplierId: existingAssignment.supplierId,
+          orderId,
+          itemId,
+          status: { in: ["PENDING", "ACCEPTED"] },
         },
-        data: {
-          reservedStock: { decrement: orderItem.quantity },
-        },
-      });
-
-      // Mark old assignment as REJECTED
-      await this.prisma.orderAssignment.update({
-        where: { id: existingAssignment.id },
-        data: {
-          status: "REJECTED",
-          respondedAt: new Date(),
-        },
-      });
-
-      this.logger.log(
-        `Admin ${adminId} changed assignment for order ${orderId}, item ${itemId} from trader ${existingAssignment.supplierId} to ${traderId}`
-      );
-    }
-
-    // Check stock availability
-    if ((listing.stock || 0) < orderItem.quantity) {
-      throw new BadRequestException(
-        `Insufficient stock. Available: ${listing.stock}, Required: ${orderItem.quantity}`
-      );
-    }
-
-    // Get timeout setting
-    const timeoutSetting = await this.prisma.systemSetting.findUnique({
-      where: { key: "supplier_accept_timeout_minutes" },
-    });
-    const timeoutMinutes = timeoutSetting
-      ? parseInt(timeoutSetting.value, 10)
-      : 60; // default 60 minutes
-
-    const timeoutAt = new Date();
-    timeoutAt.setMinutes(timeoutAt.getMinutes() + timeoutMinutes);
-
-    // Create assignment
-    const assignment = await this.prisma.orderAssignment.create({
-      data: {
-        orderId,
-        itemId,
-        supplierId: traderId,
-        supplierScore: listing.supplierScore || 0,
-        attemptOrder: 1,
-        status: "PENDING",
-        timeoutAt,
-      },
-      include: {
-        supplier: {
-          include: {
-            user: {
-              select: { id: true, name: true, email: true },
+        include: {
+          supplier: {
+            include: {
+              user: {
+                select: { id: true, name: true, email: true },
+              },
             },
           },
         },
-        item: true,
-      },
+      });
+
+      // If assignment exists and is ACCEPTED, cannot change
+      if (existingAssignment?.status === "ACCEPTED") {
+        throw new BadRequestException(
+          "Cannot change assignment after trader has accepted it"
+        );
+      }
+
+      // Lock the target and (if different) the old supplier listing rows in a
+      // consistent order to avoid deadlocks between concurrent assignments.
+      const supplierIdsToLock = [traderId];
+      if (
+        existingAssignment?.supplierId &&
+        existingAssignment.supplierId !== traderId
+      ) {
+        supplierIdsToLock.push(existingAssignment.supplierId);
+      }
+      supplierIdsToLock.sort();
+      for (const supplierId of supplierIdsToLock) {
+        await tx.$queryRaw`SELECT id FROM supplier_listings WHERE itemId = ${itemId} AND supplierId = ${supplierId} FOR UPDATE`;
+      }
+
+      // If assignment exists and is PENDING, reject old assignment and unreserve stock
+      let wasChanged = false;
+      if (existingAssignment && existingAssignment.status === "PENDING") {
+        wasChanged = true;
+
+        // Guarded decrement: never drive reservedStock below zero.
+        await tx.supplierListing.updateMany({
+          where: {
+            itemId: itemId,
+            supplierId: existingAssignment.supplierId,
+            reservedStock: { gte: orderItemTx.quantity },
+          },
+          data: {
+            reservedStock: { decrement: orderItemTx.quantity },
+          },
+        });
+
+        // Mark old assignment as REJECTED
+        await tx.orderAssignment.update({
+          where: { id: existingAssignment.id },
+          data: {
+            status: "REJECTED",
+            respondedAt: new Date(),
+          },
+        });
+      }
+
+      // Check effective stock availability (gross stock minus existing reservations).
+      const listingTx = await tx.supplierListing.findUnique({
+        where: { id: listing.id },
+        select: { stock: true, reservedStock: true },
+      });
+      const availableStock =
+        (listingTx?.stock || 0) - (listingTx?.reservedStock || 0);
+      if (availableStock < orderItemTx.quantity) {
+        throw new BadRequestException(
+          `Insufficient stock. Available: ${availableStock}, Required: ${orderItemTx.quantity}`
+        );
+      }
+
+      // Get timeout setting
+      const timeoutSetting = await tx.systemSetting.findUnique({
+        where: { key: "supplier_accept_timeout_minutes" },
+      });
+      const timeoutMinutes = timeoutSetting
+        ? parseInt(timeoutSetting.value, 10)
+        : 60; // default 60 minutes
+
+      const timeoutAt = new Date();
+      timeoutAt.setMinutes(timeoutAt.getMinutes() + timeoutMinutes);
+
+      // Create assignment
+      const assignment = await tx.orderAssignment.create({
+        data: {
+          orderId,
+          itemId,
+          supplierId: traderId,
+          supplierScore: listing.supplierScore || 0,
+          attemptOrder: 1,
+          status: "PENDING",
+          timeoutAt,
+        },
+        include: {
+          supplier: {
+            include: {
+              user: {
+                select: { id: true, name: true, email: true },
+              },
+            },
+          },
+          item: true,
+        },
+      });
+
+      // Reserve stock for the new assignment.
+      await tx.supplierListing.update({
+        where: { id: listing.id },
+        data: {
+          reservedStock: { increment: orderItemTx.quantity },
+        },
+      });
+
+      return { assignment, wasChanged };
     });
 
-    // Reserve stock
-    await this.prisma.supplierListing.update({
-      where: { id: listing.id },
-      data: {
-        reservedStock: { increment: orderItem.quantity },
-      },
-    });
+    if (result.wasChanged) {
+      this.logger.log(
+        `Admin ${adminId} changed assignment for order ${orderId}, item ${itemId} to trader ${traderId}`
+      );
+    }
 
     this.logger.log(
       `Manually assigned trader ${traderId} to order ${orderId}, item ${itemId} by admin ${adminId}`
     );
 
     return {
-      assignment,
-      wasChanged,
-      warning: wasChanged
+      assignment: result.assignment,
+      wasChanged: result.wasChanged,
+      warning: result.wasChanged
         ? "Previous assignment was replaced. The previous trader has been notified."
         : undefined,
     };
+  }
+
+  /**
+   * Release stock reservations held by a cancelled order.
+   * Called from updateStatus when an order moves to CANCELLED.
+   */
+  async releaseCheckoutReservations(orderId: string): Promise<void> {
+    await this.prisma.$transaction(async (tx) => {
+      await this.releaseCheckoutReservationsInTx(orderId, tx);
+    });
+  }
+
+  /**
+   * Internal helper: release checkout reservations inside an existing transaction.
+   * Locks each supplier listing row and guards the decrement with
+   * `reservedStock >= quantity` so the field never goes negative.
+   */
+  private async releaseCheckoutReservationsInTx(
+    orderId: string,
+    tx: any
+  ): Promise<void> {
+    const order = await tx.order.findUnique({
+      where: { id: orderId },
+      select: { stockReservedAtCheckout: true },
+    });
+    if (!order?.stockReservedAtCheckout) return;
+
+    const items = await tx.orderItem.findMany({
+      where: { orderId },
+      select: { itemId: true, quantity: true, reservedSupplierId: true },
+    });
+
+    for (const item of items) {
+      if (!item.itemId || !item.reservedSupplierId) continue;
+
+      // Lock the listing row so concurrent reservation changes serialize.
+      await tx.$queryRaw`SELECT id FROM supplier_listings WHERE itemId = ${item.itemId} AND supplierId = ${item.reservedSupplierId} FOR UPDATE`;
+
+      const result = await tx.supplierListing.updateMany({
+        where: {
+          itemId: item.itemId,
+          supplierId: item.reservedSupplierId,
+          reservedStock: { gte: item.quantity },
+        },
+        data: {
+          reservedStock: { decrement: item.quantity },
+        },
+      });
+
+      if (result.count === 0) {
+        this.logger.warn(
+          `Could not release checkout reservation for order ${orderId}, item ${item.itemId}: reservedStock < ${item.quantity}`
+        );
+      }
+    }
+
+    await tx.order.update({
+      where: { id: orderId },
+      data: { stockReservedAtCheckout: false },
+    });
   }
 
   /**

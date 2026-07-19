@@ -5,6 +5,7 @@ import { CommissionService } from '../commissions/commission.service';
 import { TraderLedgerService } from '../commissions/trader-ledger.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { createMockPrisma, MockPrisma } from '../../test/helpers/prisma.mock';
+import { toNumber } from '../common/money.util';
 
 describe('DepositEscrowService', () => {
   let service: DepositEscrowService;
@@ -66,6 +67,7 @@ describe('DepositEscrowService', () => {
     // default passthroughs
     prisma.cabinOrder.update.mockImplementation(({ data }: any) => ({ ...baseOrder, ...data }));
     prisma.depositTransaction.create.mockImplementation(({ data }: any) => ({ id: 'dt', ...data }));
+    prisma.depositTransaction.findFirst.mockResolvedValue({ reference: 'OUT-1' });
     prisma.notification.create.mockResolvedValue({});
     prisma.commissionLedgerEntry.findFirst.mockResolvedValue(null);
     prisma.commissionLedgerEntry.create.mockResolvedValue({});
@@ -117,7 +119,7 @@ describe('DepositEscrowService', () => {
       expect(data.depositConfirmedBy).toBe(adminId);
       const tx = prisma.depositTransaction.create.mock.calls[0][0].data;
       expect(tx.type).toBe('RECEIVED');
-      expect(tx.amount).toBe(40000);
+      expect(toNumber(tx.amount)).toBe(40000);
       expect(tx.reference).toBe('TRX-IN-1');
       expect(tx.performedById).toBe(adminId);
     });
@@ -181,9 +183,12 @@ describe('DepositEscrowService', () => {
       await expect(service.settleDeposit(orderId, adminId, 'OUT-1')).rejects.toThrow(BadRequestException);
     });
 
-    it('rejects double-settle (already SETTLED)', async () => {
+    it('idempotently returns an already SETTLED order without duplicate transactions', async () => {
       prisma.cabinOrder.findUnique.mockResolvedValue({ ...baseOrder, depositStatus: 'SETTLED' });
-      await expect(service.settleDeposit(orderId, adminId, 'OUT-1')).rejects.toThrow(BadRequestException);
+      const result = await service.settleDeposit(orderId, adminId, 'OUT-1');
+      expect(result.depositStatus).toBe('SETTLED');
+      expect(prisma.depositTransaction.create).not.toHaveBeenCalled();
+      expect(prisma.$transaction).not.toHaveBeenCalled();
     });
 
     it('ACCRUED record: pays out deposit−dues, marks record PAID, writes −margin ledger entry', async () => {
@@ -196,8 +201,8 @@ describe('DepositEscrowService', () => {
       // SETTLED transaction: payout = 40000 - 17550 = 22450, dues retained = 17550
       const tx = prisma.depositTransaction.create.mock.calls[0][0].data;
       expect(tx.type).toBe('SETTLED');
-      expect(tx.amount).toBe(22450);
-      expect(tx.duesCollected).toBe(17550);
+      expect(toNumber(tx.amount)).toBe(22450);
+      expect(toNumber(tx.duesCollected)).toBe(17550);
       expect(tx.reference).toBe('OUT-77');
 
       // Commission record flipped to PAID
@@ -208,14 +213,13 @@ describe('DepositEscrowService', () => {
       // Ledger entry: PAID, -17550, balanceAfter 0
       const le = prisma.commissionLedgerEntry.create.mock.calls[0][0].data;
       expect(le.entryType).toBe('PAID');
-      expect(le.amount).toBe(-17550);
-      expect(le.balanceBefore).toBe(17550);
-      expect(le.balanceAfter).toBe(0);
+      expect(toNumber(le.amount)).toBe(-17550);
+      expect(toNumber(le.balanceBefore)).toBe(17550);
+      expect(toNumber(le.balanceAfter)).toBe(0);
 
       // Trader balance set to balanceAfter
-      expect(prisma.traderProfile.update).toHaveBeenCalledWith(
-        expect.objectContaining({ data: { commissionBalance: 0 } }),
-      );
+      const traderUpdate = prisma.traderProfile.update.mock.calls[0][0];
+      expect(toNumber(traderUpdate.data.commissionBalance)).toBe(0);
 
       // Order moved to SETTLED
       expect(prisma.cabinOrder.update.mock.calls[0][0].data.depositStatus).toBe('SETTLED');
@@ -244,8 +248,8 @@ describe('DepositEscrowService', () => {
       await service.settleDeposit(orderId, adminId, 'OUT-2');
 
       const tx = prisma.depositTransaction.create.mock.calls[0][0].data;
-      expect(tx.amount).toBe(40000);
-      expect(tx.duesCollected).toBe(0);
+      expect(toNumber(tx.amount)).toBe(40000);
+      expect(toNumber(tx.duesCollected)).toBe(0);
       expect(prisma.commissionLedgerEntry.create).not.toHaveBeenCalled();
       expect(prisma.commissionRecord.update).not.toHaveBeenCalled();
     });
@@ -266,7 +270,7 @@ describe('DepositEscrowService', () => {
       await service.refundDeposit(orderId, adminId, 'OUT-REF');
       const tx = prisma.depositTransaction.create.mock.calls[0][0].data;
       expect(tx.type).toBe('REFUNDED');
-      expect(tx.amount).toBe(40000);
+      expect(toNumber(tx.amount)).toBe(40000);
       expect(prisma.cabinOrder.update.mock.calls[0][0].data.depositStatus).toBe('REFUNDED');
       // no commission interaction on a never-delivered order
       expect(prisma.commissionLedgerEntry.create).not.toHaveBeenCalled();
@@ -295,8 +299,8 @@ describe('DepositEscrowService', () => {
       await service.forfeitDeposit(orderId, adminId, 'OUT-FF');
       const tx = prisma.depositTransaction.create.mock.calls[0][0].data;
       expect(tx.type).toBe('FORFEITED');
-      expect(tx.amount).toBe(40000);
-      expect(tx.duesCollected).toBe(0);
+      expect(toNumber(tx.amount)).toBe(40000);
+      expect(toNumber(tx.duesCollected)).toBe(0);
       expect(prisma.cabinOrder.update.mock.calls[0][0].data.depositStatus).toBe('FORFEITED');
       expect(prisma.commissionLedgerEntry.create).not.toHaveBeenCalled();
     });

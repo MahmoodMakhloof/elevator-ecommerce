@@ -56,6 +56,9 @@ docker exec "$MYSQL_CONTAINER" mysqldump \
   --no-tablespaces \
   "$DB_NAME" | gzip > "$FILE"
 
+# Restrict backup file to owner only — it contains the full database.
+chmod 600 "$FILE"
+
 SIZE="$(du -h "$FILE" | cut -f1)"
 
 # Sanity check: a healthy dump is never tiny

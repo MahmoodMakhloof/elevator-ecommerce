@@ -9,6 +9,8 @@ import {
   createListing,
   createTrader,
 } from '../helpers/fixtures';
+import { toNumber } from '../../src/common/money.util';
+import { sealItemToken } from '../../src/projects/item-token.util';
 
 const P = '/api/v1';
 const NIL = '00000000-0000-0000-0000-000000000000';
@@ -304,9 +306,13 @@ describe('Projects (e2e)', () => {
         productRole: 'Landing Doors', // label wins over productRole
         quantity: 12, // stops(6) * elevatorsCount(2)
         unit: 'PCS',
-        itemId: itemAutoDoorId, // doorType AUTOMATIC rule matched
+        // Customer payloads carry the project-scoped opaque token, never the
+        // raw catalog id (disintermediation guard). The token is deterministic
+        // per (project, item), so equality still proves the AUTOMATIC rule won.
+        itemId: sealItemToken(body.id, itemAutoDoorId),
         requiredAttributes: { grade: 'A', control: 'MICROPROCESSOR', floors: 6 },
       });
+      expect(JSON.stringify(body.bomItems)).not.toContain(itemAutoDoorId);
 
       const machine = body.bomItems.find((b: any) => b.category === 'MACHINE');
       expect(machine).toMatchObject({ quantity: 2, itemId: null });
@@ -319,7 +325,12 @@ describe('Projects (e2e)', () => {
         { doorType: 'SEMI_AUTOMATIC' },
       );
       const door = body.bomItems.find((b: any) => b.category === 'DOOR');
-      expect(door.itemId).toBe(itemManualDoorId);
+      expect(door.itemId).toBe(sealItemToken(body.id, itemManualDoorId));
+      // The DB row keeps the raw id — only the payload is tokenized.
+      const dbRow = await getPrisma(app).billOfMaterialItem.findFirst({
+        where: { projectId: body.id, category: 'DOOR' },
+      });
+      expect(dbRow!.itemId).toBe(itemManualDoorId);
     });
   });
 
@@ -630,7 +641,12 @@ describe('Projects (e2e)', () => {
 
       expect(res.body.projectId).toBe(p.id);
       expect(res.body.totalBomItems).toBe(1);
-      const door = res.body.matchingItems.find((m: any) => m.id === itemDoorId);
+      // Candidates expose a project-scoped opaque token as their id — the raw
+      // catalog id must never appear pre-award.
+      expect(JSON.stringify(res.body.matchingItems)).not.toContain(itemDoorId);
+      const door = res.body.matchingItems.find(
+        (m: any) => m.id === sealItemToken(p.id, itemDoorId),
+      );
       expect(door).toBeDefined();
       expect(door.matchScore).toBeGreaterThan(0);
       expect(door.supplierListings).toBeUndefined(); // supplier details hidden
@@ -810,15 +826,15 @@ describe('Projects (e2e)', () => {
         include: { items: true },
       });
       expect(stored[0].supplierId).toBe(trader1.traderProfileId);
-      expect(stored[0].supplierTotalPrice).toBeCloseTo(400, 6);
+      expect(toNumber(stored[0].supplierTotalPrice)).toBeCloseTo(400, 6);
       const storedDoorLine = stored[0].items.find(
         (i) => i.bomItemId === bomDoorId,
       )!;
-      expect(storedDoorLine.supplierUnitPrice).toBeCloseTo(100, 6);
-      expect(storedDoorLine.unitPrice).toBeCloseTo(125, 6); // marked-up client price
-      expect(storedDoorLine.totalPrice).toBeCloseTo(250, 6);
+      expect(toNumber(storedDoorLine.supplierUnitPrice)).toBeCloseTo(100, 6);
+      expect(toNumber(storedDoorLine.unitPrice)).toBeCloseTo(125, 6); // marked-up client price
+      expect(toNumber(storedDoorLine.totalPrice)).toBeCloseTo(250, 6);
       expect(stored[1].supplierId).toBe(trader2.traderProfileId);
-      expect(stored[1].supplierTotalPrice).toBeCloseTo(490, 6);
+      expect(toNumber(stored[1].supplierTotalPrice)).toBeCloseTo(490, 6);
 
       winningOfferId = first.id;
       losingOfferId = second.id;
@@ -877,9 +893,9 @@ describe('Projects (e2e)', () => {
         .expect(201);
 
       expect(res.body.success).toBe(true);
-      expect(res.body.order.total).toBeCloseTo(500, 6);
+      expect(toNumber(res.body.order.total)).toBeCloseTo(500, 6);
       expect(res.body.order.status).toBe('PENDING');
-      expect(res.body.order.orderNumber).toMatch(/^PRJ-\d{4}-\d{6}$/);
+      expect(res.body.order.orderNumber).toMatch(/^PRJ-\d{4}-\d{13}-\d{3}-[A-Z0-9]{5}$/);
       expect(res.body.project.status).toBe('ORDERED');
       expect(res.body.project.assignedTraderId).toBe(trader1.traderProfileId);
 
@@ -891,18 +907,18 @@ describe('Projects (e2e)', () => {
         include: { items: true },
       });
       expect(order!.traderId).toBe(trader1.traderProfileId);
-      expect(order!.total).toBeCloseTo(500, 6);
-      expect(order!.commissionAmount).toBeCloseTo(100, 6);
-      expect(order!.commissionRate).toBeCloseTo(25, 6);
+      expect(toNumber(order!.total)).toBeCloseTo(500, 6);
+      expect(toNumber(order!.commissionAmount)).toBeCloseTo(100, 6);
+      expect(toNumber(order!.commissionRate)).toBeCloseTo(25, 6);
       expect(order!.commissionAccrued).toBe(false); // accrues only on delivery
 
       // Order items are stored at SUPPLIER prices (trader-facing payout basis)
       const doorItem = order!.items.find((i: any) => i.itemId === itemDoorId);
       expect(doorItem).toMatchObject({ quantity: 2 });
-      expect(doorItem!.unitPrice).toBeCloseTo(100, 6);
-      expect(doorItem!.totalPrice).toBeCloseTo(200, 6);
+      expect(toNumber(doorItem!.unitPrice)).toBeCloseTo(100, 6);
+      expect(toNumber(doorItem!.totalPrice)).toBeCloseTo(200, 6);
       const machineItem = order!.items.find((i: any) => i.itemId === itemMachineId);
-      expect(machineItem!.unitPrice).toBeCloseTo(200, 6);
+      expect(toNumber(machineItem!.unitPrice)).toBeCloseTo(200, 6);
 
       const project = await prisma.project.findUnique({ where: { id: projectId } });
       expect(project!.status).toBe('ORDERED');
@@ -917,7 +933,7 @@ describe('Projects (e2e)', () => {
         .set(auth(customerA))
         .expect(200);
       expect(res.body).toHaveLength(1);
-      expect(res.body[0].orderNumber).toMatch(/^PRJ-\d{4}-\d{6}$/);
+      expect(res.body[0].orderNumber).toMatch(/^PRJ-\d{4}-\d{13}-\d{3}-[A-Z0-9]{5}$/);
       expect(res.body[0].items).toHaveLength(2);
       expect(res.body[0].trader.id).toBe(trader1.traderProfileId);
     });
@@ -1054,15 +1070,15 @@ describe('Projects (e2e)', () => {
 
       // Per-order totals are client-facing; items stored at supplier prices.
       // machine: client 250, supplier 200 -> commission 50 (25%)
-      expect(machineOrder.total).toBeCloseTo(250, 6);
-      expect(machineOrder.commissionAmount).toBeCloseTo(50, 6);
-      expect(machineOrder.commissionRate).toBeCloseTo(25, 6);
+      expect(toNumber(machineOrder.total)).toBeCloseTo(250, 6);
+      expect(toNumber(machineOrder.commissionAmount)).toBeCloseTo(50, 6);
+      expect(toNumber(machineOrder.commissionRate)).toBeCloseTo(25, 6);
       expect(machineOrder.items).toHaveLength(1);
-      expect(machineOrder.items[0].unitPrice).toBeCloseTo(200, 6);
+      expect(toNumber(machineOrder.items[0].unitPrice)).toBeCloseTo(200, 6);
 
       // rail x2: client 150, supplier 120 -> commission 30 (25%)
-      expect(railOrder.total).toBeCloseTo(150, 6);
-      expect(railOrder.commissionAmount).toBeCloseTo(30, 6);
+      expect(toNumber(railOrder.total)).toBeCloseTo(150, 6);
+      expect(toNumber(railOrder.commissionAmount)).toBeCloseTo(30, 6);
       expect(railOrder.items[0].quantity).toBe(2);
     });
 

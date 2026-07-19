@@ -1,6 +1,7 @@
 import { Injectable, NotFoundException } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
 import { PricingEngineService } from "../pricing-engine/pricing-engine.service";
+import { round2, toDecimal } from "../common/money.util";
 
 @Injectable()
 export class InternalService {
@@ -20,16 +21,10 @@ export class InternalService {
         category: true,
         supplierListings: {
           include: {
+            // Company name is enough for the selection view — do not expose
+            // supplier account emails.
             supplier: {
-              include: {
-                user: {
-                  select: {
-                    id: true,
-                    name: true,
-                    email: true,
-                  },
-                },
-              },
+              select: { id: true, companyName: true },
             },
           },
         },
@@ -75,22 +70,23 @@ export class InternalService {
    * Get margin analytics (internal/admin only)
    */
   async getMargins() {
-    const orders = await this.prisma.order.findMany({
+    // Aggregate in the database — loading every historical order (plus items)
+    // into memory does not scale.
+    const marginAggregate = await this.prisma.order.aggregate({
       where: {
         adminMargin: { not: null },
         traderId: { not: null },
       },
-      include: {
-        orderItems: true,
-      },
+      _sum: { adminMargin: true },
+      _count: { id: true },
     });
 
-    const totalMargin = orders.reduce(
-      (sum, order) => sum + (order.adminMargin || 0),
-      0
-    );
+    const orderCount = marginAggregate._count.id;
+    const totalMargin = round2(toDecimal(marginAggregate._sum.adminMargin ?? 0));
 
-    const averageMargin = orders.length > 0 ? totalMargin / orders.length : 0;
+    const averageMargin = orderCount > 0
+      ? round2(totalMargin.div(orderCount))
+      : toDecimal(0);
 
     const marginBySupplier = await this.prisma.order.groupBy({
       by: ["traderId"],
@@ -108,13 +104,13 @@ export class InternalService {
 
     return {
       summary: {
-        totalOrders: orders.length,
-        totalMargin,
-        averageMargin,
+        totalOrders: orderCount,
+        totalMargin: totalMargin.toNumber(),
+        averageMargin: averageMargin.toNumber(),
       },
       bySupplier: marginBySupplier.map((group) => ({
         supplierId: group.traderId,
-        totalMargin: group._sum.adminMargin,
+        totalMargin: toDecimal(group._sum.adminMargin ?? 0).toNumber(),
         orderCount: group._count.id,
       })),
     };
@@ -128,15 +124,7 @@ export class InternalService {
       where: { id: orderId },
       include: {
         trader: {
-          include: {
-            user: {
-              select: {
-                id: true,
-                name: true,
-                email: true,
-              },
-            },
-          },
+          select: { id: true, companyName: true },
         },
         orderItems: {
           include: {
@@ -171,7 +159,6 @@ export class InternalService {
           ? {
               id: order.trader.id,
               companyName: order.trader.companyName,
-              email: order.trader.user.email,
             }
           : null,
         internalSupplierPrice: order.internalSupplierPrice,

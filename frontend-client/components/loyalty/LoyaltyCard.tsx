@@ -49,12 +49,7 @@ export function useLoyalty() {
 
   useEffect(() => {
     let cancelled = false;
-    const token =
-      typeof window !== "undefined" ? localStorage.getItem("token") : null;
-    if (!token) {
-      setLoaded(true);
-      return;
-    }
+    // The httpOnly cookie is sent automatically; backend returns 401 for guests.
     apiClient
       .getMyLoyalty()
       .then((data) => {

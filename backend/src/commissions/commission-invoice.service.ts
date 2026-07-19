@@ -9,10 +9,17 @@ import {
 } from '../common/invoice-template';
 import { htmlToPdf } from '../common/pdf.util';
 import { SettingsService } from '../settings/settings.service';
-import { CommissionStatus, CommissionInvoiceStatus } from '@prisma/client';
+import { CommissionStatus, CommissionInvoiceStatus, CommissionInvoice } from '@prisma/client';
 import { startOfMonth, endOfMonth, addDays, format } from 'date-fns';
 import { TraderLedgerService } from './trader-ledger.service';
 import { CommissionService } from './commission.service';
+import { retryOnUniqueCollision } from '../common/unique-retry.util';
+import {
+  Decimal,
+  toDecimal,
+  toNumber,
+  round2,
+} from '../common/money.util';
 
 @Injectable()
 export class CommissionInvoiceService {
@@ -47,7 +54,7 @@ export class CommissionInvoiceService {
 
     for (const { traderId } of tradersWithCommissions) {
       try {
-        const invoice = await this.generateInvoiceForTraderNow(traderId);
+        const { invoice } = await this.generateInvoiceForTraderNow(traderId);
         results.push({ traderId, success: true, invoiceId: invoice.id, invoiceNumber: invoice.invoiceNumber });
       } catch (error) {
         this.logger.error(`Failed to generate invoice for trader ${traderId}:`, error);
@@ -89,7 +96,7 @@ export class CommissionInvoiceService {
 
     for (const { traderId } of tradersWithCommissions) {
       try {
-        const invoice = await this.generateInvoiceForTrader(traderId, periodStart, periodEnd);
+        const { invoice } = await this.generateInvoiceForTrader(traderId, periodStart, periodEnd);
         results.push({ traderId, success: true, invoiceId: invoice.id });
       } catch (error) {
         this.logger.error(`Failed to generate invoice for trader ${traderId}:`, error);
@@ -106,69 +113,80 @@ export class CommissionInvoiceService {
    * Generate invoice for a specific trader with all current ACCRUED commissions
    * Used for manual invoice generation (not waiting for end of month)
    */
-  async generateInvoiceForTraderNow(traderId: string) {
+  async generateInvoiceForTraderNow(traderId: string): Promise<{ invoice: CommissionInvoice; totalCommission: number; commissionCount: number }> {
     this.logger.log(`Generating invoice for trader ${traderId} with all current ACCRUED commissions`);
-
-    // Find all ACCRUED commissions (no date filter)
-    const commissions = await this.prisma.commissionRecord.findMany({
-      where: {
-        traderId,
-        status: CommissionStatus.ACCRUED,
-      },
-      include: {
-        subOrder: {
-          select: {
-            id: true,
-            orderId: true,
-            total: true,
-            deliveredAt: true,
-          },
-        },
-        projectOrder: {
-          select: {
-            id: true,
-            orderNumber: true,
-            total: true,
-            createdAt: true,
-          },
-        },
-      },
-      orderBy: { accruedAt: 'asc' },
-    });
-
-    if (commissions.length === 0) {
-      throw new BadRequestException(`No accrued commissions found for trader ${traderId}`);
-    }
-
-    // Calculate total commission, net of any partial reversals from refund returns
-    const totalCommission = commissions.reduce((sum, c) => sum + (c.margin - (c.reversedAmount || 0)), 0);
-
-    // Generate invoice number
-    const invoiceNumber = await this.generateInvoiceNumber();
-
-    // Build orders summary (SubOrders + ProjectOrders)
-    const subOrdersSummary = commissions.map((c) => ({
-      subOrderId: c.subOrderId,
-      projectOrderId: c.projectOrderId,
-      orderId: c.subOrder?.orderId || c.projectOrder?.id || c.orderId,
-      orderNumber: c.projectOrder?.orderNumber || null,
-      supplierPrice: c.supplierPrice,
-      sellingPrice: c.sellingPrice,
-      margin: c.margin,
-      priceMargin: c.priceMargin,
-      supplierCommission: c.supplierCommission,
-      deliveredAt: c.subOrder?.deliveredAt || c.projectOrder?.createdAt || c.accruedAt,
-    }));
-
-    // Set period to cover all commissions (from first to last)
-    const periodStart = commissions[0].accruedAt;
-    const periodEnd = commissions[commissions.length - 1].accruedAt;
 
     // Set due date (30 days from now)
     const dueDate = addDays(new Date(), 30);
 
-    // Create invoice and update records in transaction
-    const invoice = await this.prisma.$transaction(async (tx) => {
+    // Create invoice and update records in one transaction. The ACCRUED records are
+    // locked with FOR UPDATE so a concurrent accrual cannot create a phantom record
+    // that is skipped from invoicing. Number allocation is read-max-then-insert,
+    // so a concurrent generation can collide on invoiceNumber — the @unique
+    // constraint turns that into a P2002 and the whole transaction retries with
+    // a fresh number.
+    const { invoice, totalCommission, commissionCount } = await retryOnUniqueCollision(async () => {
+      const invoiceNumber = await this.generateInvoiceNumber();
+      return this.prisma.$transaction(async (tx) => {
+      const locked = await tx.$queryRaw<{ id: string }[]>`
+        SELECT id FROM commission_records
+        WHERE traderId = ${traderId} AND status = ${CommissionStatus.ACCRUED}
+        FOR UPDATE
+      `;
+      const lockedIds = locked.map((r) => r.id);
+      if (lockedIds.length === 0) {
+        throw new BadRequestException(`No accrued commissions found for trader ${traderId}`);
+      }
+
+      const commissions = await tx.commissionRecord.findMany({
+        where: { id: { in: lockedIds } },
+        include: {
+          subOrder: {
+            select: {
+              id: true,
+              orderId: true,
+              total: true,
+              deliveredAt: true,
+            },
+          },
+          projectOrder: {
+            select: {
+              id: true,
+              orderNumber: true,
+              total: true,
+              createdAt: true,
+            },
+          },
+        },
+        orderBy: { accruedAt: 'asc' },
+      });
+
+      // Calculate total commission, net of any partial reversals from refund returns
+      const totalCommission = round2(
+        commissions.reduce(
+          (acc, c) => acc.plus(toDecimal(c.margin).minus(c.reversedAmount ?? 0)),
+          toDecimal(0),
+        )
+      );
+
+      // Build orders summary (SubOrders + ProjectOrders)
+      const subOrdersSummary = commissions.map((c) => ({
+        subOrderId: c.subOrderId,
+        projectOrderId: c.projectOrderId,
+        orderId: c.subOrder?.orderId || c.projectOrder?.id || c.orderId,
+        orderNumber: c.projectOrder?.orderNumber || null,
+        supplierPrice: c.supplierPrice,
+        sellingPrice: c.sellingPrice,
+        margin: c.margin,
+        priceMargin: c.priceMargin,
+        supplierCommission: c.supplierCommission,
+        deliveredAt: c.subOrder?.deliveredAt || c.projectOrder?.createdAt || c.accruedAt,
+      }));
+
+      // Set period to cover all commissions (from first to last)
+      const periodStart = commissions[0].accruedAt;
+      const periodEnd = commissions[commissions.length - 1].accruedAt;
+
       // Create invoice (DRAFT)
       const newInvoice = await tx.commissionInvoice.create({
         data: {
@@ -176,7 +194,7 @@ export class CommissionInvoiceService {
           traderId,
           periodStart,
           periodEnd,
-          totalCommission,
+          totalCommission: toNumber(totalCommission),
           subOrdersSummary: subOrdersSummary as any,
           status: CommissionInvoiceStatus.DRAFT,
           dueDate,
@@ -206,84 +224,99 @@ export class CommissionInvoiceService {
         },
       });
 
-      return issuedInvoice;
+      return {
+        invoice: issuedInvoice,
+        totalCommission,
+        commissionCount: commissions.length,
+      };
+      });
     });
 
     this.logger.log(
-      `Invoice ${invoice.invoiceNumber} created for trader ${traderId}: ${totalCommission} EGP (${commissions.length} SubOrders)`
+      `Invoice ${invoice.invoiceNumber} created for trader ${traderId}: ${toNumber(totalCommission)} EGP (${commissionCount} SubOrders)`
     );
 
-    return invoice;
+    return { invoice, totalCommission: toNumber(totalCommission), commissionCount };
   }
 
   /**
    * Generate invoice for a specific trader
    */
-  async generateInvoiceForTrader(traderId: string, periodStart: Date, periodEnd: Date) {
+  async generateInvoiceForTrader(traderId: string, periodStart: Date, periodEnd: Date): Promise<{ invoice: CommissionInvoice; totalCommission: number; commissionCount: number }> {
     this.logger.log(
       `Generating invoice for trader ${traderId} for period ${format(periodStart, 'yyyy-MM-dd')} to ${format(periodEnd, 'yyyy-MM-dd')}`
     );
 
-    // 1. Find all ACCRUED commissions in period
-    const commissions = await this.prisma.commissionRecord.findMany({
-      where: {
-        traderId,
-        status: CommissionStatus.ACCRUED,
-        accruedAt: {
-          gte: periodStart,
-          lte: periodEnd,
-        },
-      },
-      include: {
-        subOrder: {
-          select: {
-            id: true,
-            orderId: true,
-            total: true,
-            deliveredAt: true,
-          },
-        },
-        projectOrder: {
-          select: {
-            id: true,
-            orderNumber: true,
-            total: true,
-            createdAt: true,
-          },
-        },
-      },
-      orderBy: { accruedAt: 'asc' },
-    });
-
-    if (commissions.length === 0) {
-      throw new BadRequestException(`No accrued commissions found for trader ${traderId} in this period`);
-    }
-
-    // 2. Calculate total commission, net of any partial reversals from refund returns
-    const totalCommission = commissions.reduce((sum, c) => sum + (c.margin - (c.reversedAmount || 0)), 0);
-
-    // 3. Generate invoice number (COMM-YYYY-NNN)
-    const invoiceNumber = await this.generateInvoiceNumber();
-
-    // 4. Build orders summary (SubOrders + ProjectOrders)
-    const subOrdersSummary = commissions.map((c) => ({
-      subOrderId: c.subOrderId,
-      projectOrderId: c.projectOrderId,
-      orderId: c.subOrder?.orderId || c.projectOrder?.id || c.orderId,
-      orderNumber: c.projectOrder?.orderNumber || null,
-      supplierPrice: c.supplierPrice,
-      sellingPrice: c.sellingPrice,
-      margin: c.margin,
-      priceMargin: c.priceMargin,
-      supplierCommission: c.supplierCommission,
-      deliveredAt: c.subOrder?.deliveredAt || c.projectOrder?.createdAt || c.accruedAt,
-    }));
-
     // 5. Set due date (30 days from now)
     const dueDate = addDays(new Date(), 30);
 
-    // 3-8. Create invoice and update records in transaction
-    const invoice = await this.prisma.$transaction(async (tx) => {
+    // 1-8. Lock ACCRUED commissions in period, build the invoice, and update records
+    // in one transaction so no phantom accrual can be skipped from invoicing.
+    // Invoice-number allocation is read-max-then-insert; a concurrent collision
+    // raises P2002 on the @unique column and the transaction retries with a
+    // fresh number.
+    const { invoice, totalCommission, commissionCount } = await retryOnUniqueCollision(async () => {
+      const invoiceNumber = await this.generateInvoiceNumber();
+      return this.prisma.$transaction(async (tx) => {
+      const locked = await tx.$queryRaw<{ id: string }[]>`
+        SELECT id FROM commission_records
+        WHERE traderId = ${traderId}
+          AND status = ${CommissionStatus.ACCRUED}
+          AND accruedAt >= ${periodStart}
+          AND accruedAt <= ${periodEnd}
+        FOR UPDATE
+      `;
+      const lockedIds = locked.map((r) => r.id);
+      if (lockedIds.length === 0) {
+        throw new BadRequestException(`No accrued commissions found for trader ${traderId} in this period`);
+      }
+
+      // 1. Find all ACCRUED commissions in period
+      const commissions = await tx.commissionRecord.findMany({
+        where: { id: { in: lockedIds } },
+        include: {
+          subOrder: {
+            select: {
+              id: true,
+              orderId: true,
+              total: true,
+              deliveredAt: true,
+            },
+          },
+          projectOrder: {
+            select: {
+              id: true,
+              orderNumber: true,
+              total: true,
+              createdAt: true,
+            },
+          },
+        },
+        orderBy: { accruedAt: 'asc' },
+      });
+
+      // 2. Calculate total commission, net of any partial reversals from refund returns
+      const totalCommission = round2(
+        commissions.reduce(
+          (acc, c) => acc.plus(toDecimal(c.margin).minus(c.reversedAmount ?? 0)),
+          toDecimal(0),
+        )
+      );
+
+      // 4. Build orders summary (SubOrders + ProjectOrders)
+      const subOrdersSummary = commissions.map((c) => ({
+        subOrderId: c.subOrderId,
+        projectOrderId: c.projectOrderId,
+        orderId: c.subOrder?.orderId || c.projectOrder?.id || c.orderId,
+        orderNumber: c.projectOrder?.orderNumber || null,
+        supplierPrice: c.supplierPrice,
+        sellingPrice: c.sellingPrice,
+        margin: c.margin,
+        priceMargin: c.priceMargin,
+        supplierCommission: c.supplierCommission,
+        deliveredAt: c.subOrder?.deliveredAt || c.projectOrder?.createdAt || c.accruedAt,
+      }));
+
       // Create invoice (DRAFT)
       const newInvoice = await tx.commissionInvoice.create({
         data: {
@@ -291,7 +324,7 @@ export class CommissionInvoiceService {
           traderId,
           periodStart,
           periodEnd,
-          totalCommission,
+          totalCommission: toNumber(totalCommission),
           subOrdersSummary: subOrdersSummary as any,
           status: CommissionInvoiceStatus.DRAFT,
           dueDate,
@@ -321,17 +354,22 @@ export class CommissionInvoiceService {
         },
       });
 
-      return issuedInvoice;
+      return {
+        invoice: issuedInvoice,
+        totalCommission,
+        commissionCount: commissions.length,
+      };
+      });
     });
 
     this.logger.log(
-      `Invoice ${invoice.invoiceNumber} created for trader ${traderId}: ${totalCommission} EGP (${commissions.length} SubOrders)`
+      `Invoice ${invoice.invoiceNumber} created for trader ${traderId}: ${toNumber(totalCommission)} EGP (${commissionCount} SubOrders)`
     );
 
     // 9. Send email to trader (TODO: implement email service)
     // await this.emailService.sendCommissionInvoice(traderId, invoice);
 
-    return invoice;
+    return { invoice, totalCommission: toNumber(totalCommission), commissionCount };
   }
 
   /**
@@ -381,7 +419,7 @@ export class CommissionInvoiceService {
     }
 
     if (invoice.status === CommissionInvoiceStatus.PAID) {
-      throw new BadRequestException('Invoice is already paid');
+      return invoice; // idempotent — already paid
     }
 
     if (invoice.status === CommissionInvoiceStatus.CANCELLED) {
@@ -392,14 +430,17 @@ export class CommissionInvoiceService {
 
     // Update invoice, commission records, and trader balance in transaction
     const result = await this.prisma.$transaction(async (tx) => {
+      // Lock the trader row so concurrent payments/deposits cannot race on balance.
+      await tx.$queryRaw`SELECT id FROM trader_profiles WHERE id = ${invoice.traderId} FOR UPDATE`;
+
       // Get current balance from previous ledger entries (if any)
       const previousEntry = await tx.commissionLedgerEntry.findFirst({
         where: { traderId: invoice.traderId },
         orderBy: { createdAt: 'desc' },
       });
 
-      const balanceBefore = previousEntry?.balanceAfter || 0;
-      const balanceAfter = balanceBefore - invoice.totalCommission;
+      const balanceBefore = toDecimal(previousEntry?.balanceAfter ?? 0);
+      const balanceAfter = round2(balanceBefore.minus(invoice.totalCommission));
 
       // Update invoice
       const updatedInvoice = await tx.commissionInvoice.update({
@@ -419,11 +460,12 @@ export class CommissionInvoiceService {
         },
       });
 
-      // Decrease trader's commission balance
+      // Decrease trader's commission balance atomically so concurrent accruals
+      // are never overwritten by a stale absolute value.
       await tx.traderProfile.update({
         where: { id: invoice.traderId },
         data: {
-          commissionBalance: balanceAfter,
+          commissionBalance: { decrement: invoice.totalCommission },
         },
       });
 
@@ -432,9 +474,9 @@ export class CommissionInvoiceService {
         data: {
           traderId: invoice.traderId,
           entryType: "PAID",
-          amount: -invoice.totalCommission, // Negative for payment
-          balanceBefore,
-          balanceAfter,
+          amount: -toNumber(invoice.totalCommission), // Negative for payment
+          balanceBefore: toNumber(balanceBefore),
+          balanceAfter: toNumber(balanceAfter),
           invoiceId: invoiceId,
           description: `Payment for invoice ${invoice.invoiceNumber}`,
         },
@@ -444,7 +486,7 @@ export class CommissionInvoiceService {
     });
 
     this.logger.log(
-      `Invoice ${invoice.invoiceNumber} marked as paid: ${invoice.totalCommission} EGP (Trader: ${invoice.trader.companyName})`
+      `Invoice ${invoice.invoiceNumber} marked as paid: ${toNumber(invoice.totalCommission)} EGP (Trader: ${invoice.trader.companyName})`
     );
 
     // Balance dropped — lift the credit block if the trader is now under their limit
@@ -651,11 +693,12 @@ export class CommissionInvoiceService {
 
     // Legacy records (pre dual-revenue) carry the whole margin as price spread
     const breakdownOf = (record: any) => {
-      const hasBreakdown =
-        (record.priceMargin || 0) + (record.supplierCommission || 0) > 0;
+      const priceMargin = toNumber(record.priceMargin ?? 0);
+      const supplierCommission = toNumber(record.supplierCommission ?? 0);
+      const hasBreakdown = priceMargin + supplierCommission > 0;
       return {
-        priceMargin: hasBreakdown ? record.priceMargin || 0 : record.margin,
-        supplierCommission: hasBreakdown ? record.supplierCommission || 0 : 0,
+        priceMargin: hasBreakdown ? priceMargin : toNumber(record.margin),
+        supplierCommission: hasBreakdown ? supplierCommission : 0,
       };
     };
 
@@ -669,11 +712,11 @@ export class CommissionInvoiceService {
                 record.subOrder?.orderId?.slice(0, 8) ||
                 "—"
             )}</td>
-            <td class="num">${formatEGP(record.supplierPrice)}</td>
-            <td class="num">${formatEGP(record.sellingPrice)}</td>
+            <td class="num">${formatEGP(toNumber(record.supplierPrice))}</td>
+            <td class="num">${formatEGP(toNumber(record.sellingPrice))}</td>
             <td class="num">${formatEGP(b.priceMargin)}</td>
             <td class="num">${formatEGP(b.supplierCommission)}</td>
-            <td class="num">${formatEGP(record.margin)}</td>
+            <td class="num">${formatEGP(toNumber(record.margin))}</td>
             <td>${
               record.subOrder?.deliveredAt
                 ? formatInvoiceDate(record.subOrder.deliveredAt)
@@ -764,7 +807,7 @@ export class CommissionInvoiceService {
             totalSupplierCommission
           )}</span></div>
           <div class="grand"><span>إجمالي المستحق للمنصة</span><span class="v">${formatEGP(
-            invoice.totalCommission
+            toNumber(invoice.totalCommission)
           )}</span></div>
         </div>
       </div>

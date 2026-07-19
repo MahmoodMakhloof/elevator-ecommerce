@@ -4,6 +4,7 @@ import { createTestApp, getPrisma } from '../helpers/app.factory';
 import { createActor, auth, TestActor } from '../helpers/auth.helper';
 import { truncateAll } from '../helpers/db.helper';
 import { createItem, createProjectOrder } from '../helpers/fixtures';
+import { toNumber } from '../../src/common/money.util';
 
 const P = '/api/v1';
 const NIL = '00000000-0000-0000-0000-000000000000';
@@ -240,12 +241,12 @@ describe('Trader ProjectOrders (e2e)', () => {
       });
       expect(commission).not.toBeNull();
       expect(commission!.traderId).toBe(traderA.traderProfileId);
-      expect(commission!.supplierPrice).toBeCloseTo(400, 6);
-      expect(commission!.sellingPrice).toBeCloseTo(500, 6);
+      expect(toNumber(commission!.supplierPrice)).toBeCloseTo(400, 6);
+      expect(toNumber(commission!.sellingPrice)).toBeCloseTo(500, 6);
       // Dual revenue: priceMargin 100 + banded supplier commission 400×5% = 20 → 120
-      expect(commission!.priceMargin).toBeCloseTo(100, 6);
-      expect(commission!.supplierCommission).toBeCloseTo(20, 6);
-      expect(commission!.margin).toBeCloseTo(120, 6);
+      expect(toNumber(commission!.priceMargin)).toBeCloseTo(100, 6);
+      expect(toNumber(commission!.supplierCommission)).toBeCloseTo(20, 6);
+      expect(toNumber(commission!.margin)).toBeCloseTo(120, 6);
       expect(commission!.status).toBe('ACCRUED');
 
       // The GET endpoint now surfaces the commission record
@@ -501,7 +502,7 @@ describe('Trader ProjectOrders (e2e)', () => {
         where: { commissionRecordId: commission!.id, entryType: 'ACCRUED' },
       });
       expect(ledger).not.toBeNull();
-      expect(ledger!.amount).toBeCloseTo(commission!.margin, 6);
+      expect(toNumber(ledger!.amount)).toBeCloseTo(toNumber(commission!.margin), 6);
       expect(ledger!.description).toContain(`ProjectOrder ${po.id.slice(0, 8)}`);
     });
   });

@@ -162,6 +162,8 @@ export class CategoriesService {
 
     // Handle slug uniqueness if slug is being updated
     let updateData: any = { ...dto };
+    // isActive is managed by the service / admin workflows, not by this API.
+    delete updateData.isActive;
     if (dto.slug && dto.slug !== category.slug) {
       // Ensure new slug is unique (excluding current category)
       let newSlug = dto.slug;

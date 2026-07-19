@@ -25,10 +25,18 @@ describe("OrdersService.updateStatus", () => {
       findUnique: jest.fn(),
       update: jest.fn(),
     },
+    orderItem: {
+      findMany: jest.fn().mockResolvedValue([]),
+    },
+    supplierListing: {
+      updateMany: jest.fn().mockResolvedValue({ count: 0 }),
+    },
     subOrder: {
       count: jest.fn().mockResolvedValue(0),
       findMany: jest.fn().mockResolvedValue([]),
     },
+    $transaction: jest.fn((fn: any) => fn(mockPrisma)),
+    $queryRaw: jest.fn().mockResolvedValue([]),
   };
 
   const mockNotifications = { notifyOrderStatusChanged: jest.fn() };
@@ -125,6 +133,46 @@ describe("OrdersService.updateStatus", () => {
     expect(mockPrisma.order.update).toHaveBeenCalledWith({
       where: { id: "order-1" },
       data: { status: "SHIPPED" },
+    });
+  });
+
+  it("releases checkout reservations atomically when cancelling an order", async () => {
+    mockPrisma.order.findUnique.mockResolvedValue({
+      ...baseOrder,
+      status: "CONFIRMED",
+      stockReservedAtCheckout: true,
+    });
+    mockPrisma.order.update.mockResolvedValue({});
+    mockPrisma.orderItem.findMany.mockResolvedValue([
+      {
+        itemId: "item-1",
+        quantity: 3,
+        reservedSupplierId: "trader-1",
+      },
+    ]);
+    mockPrisma.supplierListing.updateMany.mockResolvedValue({ count: 1 });
+
+    await expect(
+      service.updateStatus("order-1", "CANCELLED" as any, "admin-1", "ADMIN")
+    ).resolves.toEqual({ message: "Order status updated successfully" });
+
+    // Both status update and reservation release must happen inside the same transaction.
+    expect(mockPrisma.$transaction).toHaveBeenCalled();
+    expect(mockPrisma.order.update).toHaveBeenCalledWith({
+      where: { id: "order-1" },
+      data: { status: "CANCELLED" },
+    });
+    expect(mockPrisma.supplierListing.updateMany).toHaveBeenCalledWith({
+      where: {
+        itemId: "item-1",
+        supplierId: "trader-1",
+        reservedStock: { gte: 3 },
+      },
+      data: { reservedStock: { decrement: 3 } },
+    });
+    expect(mockPrisma.order.update).toHaveBeenLastCalledWith({
+      where: { id: "order-1" },
+      data: { stockReservedAtCheckout: false },
     });
   });
 });
@@ -271,11 +319,28 @@ describe("OrdersService.create — fake-order protection", () => {
   let service: OrdersService;
 
   const mockPrisma: any = {
-    user: { findUnique: jest.fn() },
+    user: { findUnique: jest.fn(), findMany: jest.fn().mockResolvedValue([]) },
     order: { count: jest.fn(), create: jest.fn() },
-    supplierListing: { findMany: jest.fn() },
+    supplierListing: {
+      findMany: jest.fn(),
+      findUnique: jest.fn().mockResolvedValue({
+        id: "listing-1",
+        itemId: "item-1",
+        supplierId: "trader-1",
+        supplierPrice: 100,
+        shippingCost: 0,
+        stock: 100,
+        reservedStock: 0,
+        supplierScore: 50,
+        status: "ACTIVE",
+        supplier: { isActive: true, isVerified: true },
+      }),
+      update: jest.fn().mockResolvedValue({}),
+    },
     systemSetting: { findMany: jest.fn(), findUnique: jest.fn() },
     customerWallet: { findUnique: jest.fn().mockResolvedValue(null) },
+    $transaction: jest.fn((fn: any) => fn(mockPrisma)),
+    $queryRaw: jest.fn().mockResolvedValue([]),
   };
 
   const mockPricingEngine = { getItemPrice: jest.fn() };
@@ -553,5 +618,349 @@ describe("OrdersService.assertWalletNotInDebt", () => {
 
   it("allows when the customer has no wallet yet", async () => {
     await expect(make(null).assertWalletNotInDebt("u1")).resolves.toBeUndefined();
+  });
+});
+
+
+/**
+ * Regression tests for the manual trader assignment stock reservation lifecycle.
+ * manuallyAssignTrader must use effective availability (stock - reservedStock),
+ * run the unreserve-old / create-assignment / reserve-new sequence inside a
+ * transaction, and never drive reservedStock negative.
+ */
+describe("OrdersService.manuallyAssignTrader", () => {
+  let service: OrdersService;
+
+  const mockPrisma: any = {
+    order: {
+      findUnique: jest.fn(),
+    },
+    orderItem: {
+      findFirst: jest.fn(),
+    },
+    traderProfile: {
+      findUnique: jest.fn(),
+    },
+    orderAssignment: {
+      findFirst: jest.fn(),
+      update: jest.fn(),
+      create: jest.fn(),
+    },
+    supplierListing: {
+      findUnique: jest.fn(),
+      update: jest.fn(),
+      updateMany: jest.fn(),
+    },
+    systemSetting: {
+      findUnique: jest.fn(),
+    },
+    $transaction: jest.fn((fn: any) => fn(mockPrisma)),
+    $queryRaw: jest.fn().mockResolvedValue([]),
+  };
+
+  const mockNotifications = {};
+  const mockActivityLogs = {};
+
+  beforeEach(async () => {
+    const module: TestingModule = await Test.createTestingModule({
+      providers: [
+        OrdersService,
+        { provide: PrismaService, useValue: mockPrisma },
+        { provide: NotificationsService, useValue: mockNotifications },
+        { provide: ActivityLogsService, useValue: mockActivityLogs },
+        { provide: PricingEngineService, useValue: {} },
+        { provide: SupplierAssignService, useValue: {} },
+        { provide: SubOrdersService, useValue: {} },
+        { provide: ShippingCostService, useValue: {} },
+        { provide: SectionsService, useValue: {} },
+        { provide: InvoiceService, useValue: {} },
+        { provide: LoyaltyService, useValue: {} },
+      ],
+    }).compile();
+
+    service = module.get<OrdersService>(OrdersService);
+    jest.clearAllMocks();
+
+    mockPrisma.systemSetting.findUnique.mockResolvedValue({ value: "60" });
+    mockPrisma.orderAssignment.create.mockResolvedValue({
+      id: "assignment-1",
+      orderId: "order-1",
+      itemId: "item-1",
+      supplierId: "trader-2",
+      status: "PENDING",
+    });
+  });
+
+  it("creates an assignment and reserves stock using effective availability", async () => {
+    mockPrisma.order.findUnique.mockResolvedValue({
+      id: "order-1",
+      stockReservedAtCheckout: false,
+      orderItems: [{ id: "oi-1", itemId: "item-1", quantity: 4 }],
+    });
+    mockPrisma.traderProfile.findUnique.mockResolvedValue({
+      id: "trader-2",
+      user: { id: "u2", name: "Trader Two" },
+      supplierListings: [
+        {
+          id: "listing-2",
+          itemId: "item-1",
+          supplierId: "trader-2",
+          supplierScore: 80,
+          stock: 10,
+          reservedStock: 5,
+        },
+      ],
+    });
+    mockPrisma.orderAssignment.findFirst.mockResolvedValue(null);
+    mockPrisma.orderItem.findFirst.mockResolvedValue({
+      id: "oi-1",
+      itemId: "item-1",
+      quantity: 4,
+    });
+    mockPrisma.supplierListing.findUnique.mockResolvedValue({
+      stock: 10,
+      reservedStock: 5,
+    });
+
+    const result = await service.manuallyAssignTrader(
+      "order-1",
+      "item-1",
+      "trader-2",
+      "admin-1"
+    );
+
+    expect(result.assignment.supplierId).toBe("trader-2");
+    expect(result.wasChanged).toBe(false);
+    // Available = 10 - 5 = 5, required = 4 -> should succeed and reserve.
+    expect(mockPrisma.supplierListing.update).toHaveBeenCalledWith({
+      where: { id: "listing-2" },
+      data: { reservedStock: { increment: 4 } },
+    });
+  });
+
+  it("rejects assignment when effective availability is insufficient", async () => {
+    mockPrisma.order.findUnique.mockResolvedValue({
+      id: "order-1",
+      stockReservedAtCheckout: false,
+      orderItems: [{ id: "oi-1", itemId: "item-1", quantity: 7 }],
+    });
+    mockPrisma.traderProfile.findUnique.mockResolvedValue({
+      id: "trader-2",
+      user: { id: "u2", name: "Trader Two" },
+      supplierListings: [
+        {
+          id: "listing-2",
+          itemId: "item-1",
+          supplierId: "trader-2",
+          supplierScore: 80,
+          stock: 10,
+          reservedStock: 5,
+        },
+      ],
+    });
+    mockPrisma.orderAssignment.findFirst.mockResolvedValue(null);
+    mockPrisma.orderItem.findFirst.mockResolvedValue({
+      id: "oi-1",
+      itemId: "item-1",
+      quantity: 7,
+    });
+    mockPrisma.supplierListing.findUnique.mockResolvedValue({
+      stock: 10,
+      reservedStock: 5,
+    });
+
+    await expect(
+      service.manuallyAssignTrader("order-1", "item-1", "trader-2", "admin-1")
+    ).rejects.toBeInstanceOf(BadRequestException);
+
+    expect(mockPrisma.orderAssignment.create).not.toHaveBeenCalled();
+    expect(mockPrisma.supplierListing.update).not.toHaveBeenCalled();
+  });
+
+  it("replaces a PENDING assignment atomically (unreserve old, reserve new)", async () => {
+    mockPrisma.order.findUnique.mockResolvedValue({
+      id: "order-1",
+      stockReservedAtCheckout: false,
+      orderItems: [{ id: "oi-1", itemId: "item-1", quantity: 3 }],
+    });
+    mockPrisma.traderProfile.findUnique.mockResolvedValue({
+      id: "trader-2",
+      user: { id: "u2", name: "Trader Two" },
+      supplierListings: [
+        {
+          id: "listing-2",
+          itemId: "item-1",
+          supplierId: "trader-2",
+          supplierScore: 80,
+          stock: 10,
+          reservedStock: 2,
+        },
+      ],
+    });
+    mockPrisma.orderAssignment.findFirst.mockResolvedValue({
+      id: "assignment-old",
+      supplierId: "trader-1",
+      status: "PENDING",
+      supplier: { user: { id: "u1", name: "Trader One" } },
+    });
+    mockPrisma.orderItem.findFirst.mockResolvedValue({
+      id: "oi-1",
+      itemId: "item-1",
+      quantity: 3,
+    });
+    mockPrisma.supplierListing.findUnique.mockResolvedValue({
+      stock: 10,
+      reservedStock: 2,
+    });
+    mockPrisma.supplierListing.updateMany.mockResolvedValue({ count: 1 });
+
+    const result = await service.manuallyAssignTrader(
+      "order-1",
+      "item-1",
+      "trader-2",
+      "admin-1"
+    );
+
+    expect(result.wasChanged).toBe(true);
+    expect(mockPrisma.$transaction).toHaveBeenCalled();
+    expect(mockPrisma.supplierListing.updateMany).toHaveBeenCalledWith({
+      where: {
+        itemId: "item-1",
+        supplierId: "trader-1",
+        reservedStock: { gte: 3 },
+      },
+      data: { reservedStock: { decrement: 3 } },
+    });
+    expect(mockPrisma.orderAssignment.update).toHaveBeenCalledWith({
+      where: { id: "assignment-old" },
+      data: { status: "REJECTED", respondedAt: expect.any(Date) },
+    });
+    expect(mockPrisma.supplierListing.update).toHaveBeenCalledWith({
+      where: { id: "listing-2" },
+      data: { reservedStock: { increment: 3 } },
+    });
+  });
+
+  it("refuses to replace an ACCEPTED assignment", async () => {
+    mockPrisma.order.findUnique.mockResolvedValue({
+      id: "order-1",
+      stockReservedAtCheckout: false,
+      orderItems: [{ id: "oi-1", itemId: "item-1", quantity: 2 }],
+    });
+    mockPrisma.traderProfile.findUnique.mockResolvedValue({
+      id: "trader-2",
+      user: { id: "u2", name: "Trader Two" },
+      supplierListings: [
+        {
+          id: "listing-2",
+          itemId: "item-1",
+          supplierId: "trader-2",
+          supplierScore: 80,
+          stock: 10,
+          reservedStock: 0,
+        },
+      ],
+    });
+    mockPrisma.orderAssignment.findFirst.mockResolvedValue({
+      id: "assignment-old",
+      supplierId: "trader-1",
+      status: "ACCEPTED",
+      supplier: { user: { id: "u1", name: "Trader One" } },
+    });
+    mockPrisma.orderItem.findFirst.mockResolvedValue({
+      id: "oi-1",
+      itemId: "item-1",
+      quantity: 2,
+    });
+
+    await expect(
+      service.manuallyAssignTrader("order-1", "item-1", "trader-2", "admin-1")
+    ).rejects.toBeInstanceOf(BadRequestException);
+
+    expect(mockPrisma.orderAssignment.create).not.toHaveBeenCalled();
+  });
+});
+
+/**
+ * Regression tests for releaseCheckoutReservations.
+ */
+describe("OrdersService.releaseCheckoutReservations", () => {
+  let service: OrdersService;
+
+  const mockPrisma: any = {
+    order: {
+      findUnique: jest.fn(),
+      update: jest.fn(),
+    },
+    orderItem: {
+      findMany: jest.fn(),
+    },
+    supplierListing: {
+      updateMany: jest.fn(),
+    },
+    $transaction: jest.fn((fn: any) => fn(mockPrisma)),
+    $queryRaw: jest.fn().mockResolvedValue([]),
+  };
+
+  beforeEach(async () => {
+    const module: TestingModule = await Test.createTestingModule({
+      providers: [
+        OrdersService,
+        { provide: PrismaService, useValue: mockPrisma },
+        { provide: NotificationsService, useValue: {} },
+        { provide: ActivityLogsService, useValue: {} },
+        { provide: PricingEngineService, useValue: {} },
+        { provide: SupplierAssignService, useValue: {} },
+        { provide: SubOrdersService, useValue: {} },
+        { provide: ShippingCostService, useValue: {} },
+        { provide: SectionsService, useValue: {} },
+        { provide: InvoiceService, useValue: {} },
+        { provide: LoyaltyService, useValue: {} },
+      ],
+    }).compile();
+
+    service = module.get<OrdersService>(OrdersService);
+    jest.clearAllMocks();
+  });
+
+  it("guards reservedStock decrement so it never goes negative", async () => {
+    mockPrisma.order.findUnique.mockResolvedValue({
+      stockReservedAtCheckout: true,
+    });
+    mockPrisma.orderItem.findMany.mockResolvedValue([
+      {
+        itemId: "item-1",
+        quantity: 5,
+        reservedSupplierId: "trader-1",
+      },
+    ]);
+    mockPrisma.supplierListing.updateMany.mockResolvedValue({ count: 0 });
+
+    await service.releaseCheckoutReservations("order-1");
+
+    // Even when no row matched (reservedStock < quantity), the guard prevents a negative value.
+    expect(mockPrisma.supplierListing.updateMany).toHaveBeenCalledWith({
+      where: {
+        itemId: "item-1",
+        supplierId: "trader-1",
+        reservedStock: { gte: 5 },
+      },
+      data: { reservedStock: { decrement: 5 } },
+    });
+    expect(mockPrisma.order.update).toHaveBeenCalledWith({
+      where: { id: "order-1" },
+      data: { stockReservedAtCheckout: false },
+    });
+  });
+
+  it("is a no-op when the order has no checkout reservation", async () => {
+    mockPrisma.order.findUnique.mockResolvedValue({
+      stockReservedAtCheckout: false,
+    });
+
+    await service.releaseCheckoutReservations("order-1");
+
+    expect(mockPrisma.orderItem.findMany).not.toHaveBeenCalled();
+    expect(mockPrisma.supplierListing.updateMany).not.toHaveBeenCalled();
   });
 });

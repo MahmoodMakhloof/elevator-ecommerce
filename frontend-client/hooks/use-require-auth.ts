@@ -7,29 +7,29 @@ import { useAuthStore } from "@/lib/store/auth.store";
 /**
  * Client-side auth gate. Returns { ready, user }: render nothing (or a
  * skeleton) until ready; redirects to /login?redirect=<path> when the
- * visitor has no session. Mounted guard avoids hydration mismatch with the
- * persisted store.
+ * visitor has no session. Mounted guard avoids hydration mismatch.
+ *
+ * The access token lives in an httpOnly cookie and is not visible to JS;
+ * we use the loaded user object as the auth signal.
  */
 export function useRequireAuth() {
   const router = useRouter();
   const pathname = usePathname();
-  const { user, token, fetchUser } = useAuthStore();
+  const { user, fetchUser } = useAuthStore();
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => setMounted(true), []);
 
   useEffect(() => {
     if (!mounted) return;
-    if (!token) {
-      router.replace(`/login?redirect=${encodeURIComponent(pathname)}`);
-      return;
-    }
     if (!user) {
-      // fetchUser never rejects; on a real 401/403 it logs out (token becomes
-      // null) and the apiClient interceptor redirects to /login.
-      void fetchUser();
+      // fetchUser never rejects; on a real 401/403 it logs out and the
+      // apiClient interceptor redirects to /login.
+      void fetchUser().catch(() => {
+        router.replace(`/login?redirect=${encodeURIComponent(pathname)}`);
+      });
     }
-  }, [mounted, token, user, fetchUser, router, pathname]);
+  }, [mounted, user, fetchUser, router, pathname]);
 
   return { ready: mounted && !!user, user };
 }

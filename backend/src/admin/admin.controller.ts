@@ -8,6 +8,7 @@ import {
 } from "@nestjs/swagger";
 import { AdminService } from "./admin.service";
 import { FinancialService } from "../payments/financial.service";
+import { UpdatePricingSettingsDto } from "./dto/update-pricing-settings.dto";
 import { JwtAuthGuard } from "../common/guards/jwt-auth.guard";
 import { RolesGuard } from "../common/guards/roles.guard";
 import { Roles } from "../common/decorators/roles.decorator";
@@ -101,28 +102,7 @@ export class AdminController {
   @Patch("settings/pricing")
   @ApiOperation({ summary: "Update commission pricing settings (Admin only)" })
   updatePricingSettings(
-    @Body() dto: {
-      commissionRate?: number;
-      commissionMaxCap?: number;
-      minimumMarginRate?: number;
-      platformCommissionRate?: number;
-      projectCommissionRate?: number;
-      cabinCommissionRate?: number;
-      creditLimitDefault?: number;
-      cabinDepositPercent?: number;
-      returnWindowDays?: number;
-      listingStaleDays?: number;
-      reliabilityMinScore?: number;
-      commissionBands?: { upTo: number | null; rate: number }[];
-      loyaltyEnabled?: boolean;
-      loyaltyWindowDays?: number;
-      loyaltySilverThreshold?: number;
-      loyaltyGoldThreshold?: number;
-      loyaltySilverDiscount?: number;
-      loyaltyGoldDiscount?: number;
-      loyaltyMarginGuard?: number;
-      loyaltyMonthlyCap?: number;
-    },
+    @Body() dto: UpdatePricingSettingsDto,
     @CurrentUser() user: any
   ) {
     return this.adminService.updatePricingSettings(dto, user.id);

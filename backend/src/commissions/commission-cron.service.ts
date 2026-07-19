@@ -3,6 +3,7 @@ import { Cron, CronExpression } from '@nestjs/schedule';
 import { CommissionInvoiceService } from './commission-invoice.service';
 import { TraderLedgerService } from './trader-ledger.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { CronLockService } from '../common/cron-lock.service';
 import { subMonths } from 'date-fns';
 
 @Injectable()
@@ -12,7 +13,8 @@ export class CommissionCronService {
   constructor(
     private commissionInvoiceService: CommissionInvoiceService,
     private traderLedgerService: TraderLedgerService,
-    private prisma: PrismaService
+    private prisma: PrismaService,
+    private cronLock: CronLockService
   ) {}
 
   /**
@@ -24,6 +26,10 @@ export class CommissionCronService {
     timeZone: 'Africa/Cairo', // Egypt timezone
   })
   async generateMonthlyInvoices() {
+    return this.cronLock.withLock('generateMonthlyInvoices', 30 * 60_000, () => this.generateMonthlyInvoicesLocked());
+  }
+
+  private async generateMonthlyInvoicesLocked() {
     this.logger.log('=== Starting monthly invoice generation ===');
 
     try {
@@ -63,6 +69,10 @@ export class CommissionCronService {
     timeZone: 'Africa/Cairo',
   })
   async generateMonthlyLedgers() {
+    return this.cronLock.withLock('generateMonthlyLedgers', 30 * 60_000, () => this.generateMonthlyLedgersLocked());
+  }
+
+  private async generateMonthlyLedgersLocked() {
     this.logger.log('=== Starting monthly ledger generation ===');
 
     try {
@@ -102,6 +112,10 @@ export class CommissionCronService {
     timeZone: 'Africa/Cairo',
   })
   async checkOverdueInvoices() {
+    return this.cronLock.withLock('checkOverdueInvoices', 10 * 60_000, () => this.checkOverdueInvoicesLocked());
+  }
+
+  private async checkOverdueInvoicesLocked() {
     this.logger.log('=== Checking for overdue invoices ===');
 
     try {
@@ -132,6 +146,10 @@ export class CommissionCronService {
     timeZone: 'Africa/Cairo',
   })
   async verifyLedgerIntegrity() {
+    return this.cronLock.withLock('verifyLedgerIntegrity', 30 * 60_000, () => this.verifyLedgerIntegrityLocked());
+  }
+
+  private async verifyLedgerIntegrityLocked() {
     this.logger.log('=== Starting daily ledger integrity verification ===');
 
     try {
@@ -196,6 +214,10 @@ export class CommissionCronService {
     timeZone: 'Africa/Cairo',
   })
   async dailyCommissionSummary() {
+    return this.cronLock.withLock('dailyCommissionSummary', 10 * 60_000, () => this.dailyCommissionSummaryLocked());
+  }
+
+  private async dailyCommissionSummaryLocked() {
     this.logger.log('=== Generating daily commission summary ===');
 
     try {

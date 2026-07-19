@@ -1,5 +1,6 @@
 import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { AllExceptionsFilter } from './filters/all-exceptions.filter';
+import { DecimalSerializationInterceptor } from './interceptors/decimal-serialization.interceptor';
 
 /**
  * Global app configuration shared by main.ts and the e2e test factory.
@@ -11,10 +12,11 @@ export function configureApp(app: INestApplication): void {
   app.useGlobalPipes(
     new ValidationPipe({
       whitelist: true,
-      forbidNonWhitelisted: false,
+      forbidNonWhitelisted: true,
       transform: true,
       transformOptions: { enableImplicitConversion: true },
     }),
   );
+  app.useGlobalInterceptors(new DecimalSerializationInterceptor());
   app.useGlobalFilters(new AllExceptionsFilter());
 }

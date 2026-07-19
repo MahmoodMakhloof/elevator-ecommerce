@@ -1,5 +1,6 @@
 import { Injectable, Logger, NotFoundException } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
+import { sum, toDecimal, toNumber } from "../common/money.util";
 
 @Injectable()
 export class FinancialService {
@@ -18,31 +19,49 @@ export class FinancialService {
     receivable: number;
     netBalance: number;
   }> {
-    const receivableResult = await this.prisma.commissionRecord.aggregate({
+    const subOrders = await this.prisma.subOrder.findMany({
+      where: {
+        traderId,
+        status: "DELIVERED",
+        order: {
+          paymentMethod: "CASH_ON_DELIVERY", // Only COD orders
+        },
+      },
+      select: { id: true, adminMargin: true },
+    });
+
+    const records = await this.prisma.commissionRecord.findMany({
       where: {
         traderId,
         status: { notIn: ["WAIVED", "REVERSED"] },
-        subOrder: {
-          status: "DELIVERED",
-          order: {
-            paymentMethod: "CASH_ON_DELIVERY", // Only COD orders
-          },
-        },
+        subOrderId: { in: subOrders.map((so) => so.id) },
       },
-      _sum: {
-        margin: true,
-        reversedAmount: true,
-      },
+      select: { subOrderId: true, margin: true, reversedAmount: true },
     });
 
-    const receivable =
-      (receivableResult._sum.margin || 0) -
-      (receivableResult._sum.reversedAmount || 0);
+    const recordBySubOrder = new Map(records.map((r) => [r.subOrderId, r]));
+
+    let receivable = 0;
+    for (const so of subOrders) {
+      const record = recordBySubOrder.get(so.id);
+      if (record) {
+        receivable = toNumber(
+          toDecimal(receivable).plus(
+            toDecimal(record.margin).minus(record.reversedAmount ?? 0),
+          ),
+        );
+      } else {
+        // Fall back to the SubOrder margin for rows that have not been
+        // accrued into a CommissionRecord yet.
+        receivable = toNumber(toDecimal(receivable).plus(so.adminMargin ?? 0));
+      }
+    }
 
     // Payable is always 0
     const payable = 0;
 
-    const netBalance = payable - receivable; // Negative means trader owes platform
+    // Negative means trader owes platform
+    const netBalance = toNumber(toDecimal(payable).minus(receivable));
 
     return {
       payable,
@@ -103,7 +122,10 @@ export class FinancialService {
     const duesBySubOrder = new Map<string, number>();
     records.forEach((r) => {
       if (r.subOrderId) {
-        duesBySubOrder.set(r.subOrderId, r.margin - (r.reversedAmount || 0));
+        duesBySubOrder.set(
+          r.subOrderId,
+          toNumber(toDecimal(r.margin).minus(r.reversedAmount ?? 0)),
+        );
       }
     });
 
@@ -112,8 +134,8 @@ export class FinancialService {
         subOrderId: so.id,
         orderId: so.orderId,
         orderNumber: so.order.orderNumber,
-        subOrderTotal: so.total,
-        adminMargin: duesBySubOrder.get(so.id) ?? (so.adminMargin || 0),
+        subOrderTotal: toNumber(so.total),
+        adminMargin: duesBySubOrder.get(so.id) ?? toNumber(so.adminMargin ?? 0),
         status: so.status,
         deliveredAt: so.deliveredAt,
       };
@@ -196,10 +218,10 @@ export class FinancialService {
     const commissionMap = new Map<string, number>();
     commissionRecords.forEach((cr) => {
       if (cr.subOrderId) {
-        commissionMap.set(cr.subOrderId, cr.margin);
+        commissionMap.set(cr.subOrderId, toNumber(cr.margin));
       }
       if (cr.projectOrderId) {
-        commissionMap.set(cr.projectOrderId, cr.margin);
+        commissionMap.set(cr.projectOrderId, toNumber(cr.margin));
       }
     });
 
@@ -209,8 +231,8 @@ export class FinancialService {
       type: "SUBORDER" as const,
       orderId: so.orderId,
       orderNumber: so.order.orderNumber,
-      total: so.total,
-      commission: commissionMap.get(so.id) || so.adminMargin || 0,
+      total: toNumber(so.total),
+      commission: commissionMap.get(so.id) || toNumber(so.adminMargin ?? 0),
       status: so.status,
       deliveredAt: so.deliveredAt,
     }));
@@ -220,15 +242,15 @@ export class FinancialService {
       id: po.id,
       type: "PROJECT_ORDER" as const,
       orderNumber: po.orderNumber,
-      total: po.total,
-      commission: commissionMap.get(po.id) || po.commissionAmount || 0,
+      total: toNumber(po.total),
+      commission: commissionMap.get(po.id) || toNumber(po.commissionAmount ?? 0),
       status: po.status,
       deliveredAt: po.deliveredAt,
     }));
 
     // Calculate summary
-    const subOrdersCommission = subOrdersData.reduce((sum, so) => sum + so.commission, 0);
-    const projectOrdersCommission = projectOrdersData.reduce((sum, po) => sum + po.commission, 0);
+    const subOrdersCommission = subOrdersData.reduce((acc, so) => acc + so.commission, 0);
+    const projectOrdersCommission = projectOrdersData.reduce((acc, po) => acc + po.commission, 0);
 
     return {
       subOrders: subOrdersData,
@@ -305,8 +327,8 @@ export class FinancialService {
       },
     });
 
-    const platformCommission = commissionResult._sum.adminMargin || 0;
-    const customerPayment = order.total;
+    const platformCommission = toNumber(toDecimal(commissionResult._sum.adminMargin ?? 0));
+    const customerPayment = toNumber(order.total);
 
     // Group SubOrders by trader
     const traderMap = new Map<
@@ -342,8 +364,8 @@ export class FinancialService {
       const traderData = traderMap.get(traderId)!;
       traderData.subOrders.push({
         subOrderId: subOrder.id,
-        subOrderTotal: subOrder.total,
-        adminMargin: subOrder.adminMargin || 0,
+        subOrderTotal: toNumber(subOrder.total),
+        adminMargin: toNumber(subOrder.adminMargin ?? 0),
         status: subOrder.status,
         deliveredAt: subOrder.deliveredAt,
       });
@@ -354,9 +376,13 @@ export class FinancialService {
     const traders = Array.from(traderMap.values()).map((trader) => {
       // Get order payment method - all subOrders for a trader belong to the same order in this context
       const orderPaymentMethod = order.paymentMethod;
-      const receivable = trader.subOrders
-        .filter((so) => so.status === "DELIVERED" && orderPaymentMethod === "CASH_ON_DELIVERY")
-        .reduce((sum, so) => sum + so.adminMargin, 0);
+      const receivable = toNumber(
+        sum(
+          trader.subOrders
+            .filter((so) => so.status === "DELIVERED" && orderPaymentMethod === "CASH_ON_DELIVERY")
+            .map((so) => so.adminMargin),
+        ),
+      );
 
       // Payable is always 0
       const payable = 0;
@@ -459,7 +485,7 @@ export class FinancialService {
           },
         });
 
-        const totalCommission = commissionResult._sum.margin || 0;
+        const totalCommission = toNumber(toDecimal(commissionResult._sum.margin ?? 0));
 
         // For backward compatibility, keep the old balance calculation
         const balance = await this.getTraderBalance(trader.id);
@@ -473,7 +499,7 @@ export class FinancialService {
           },
           payable: balance.payable,
           receivable: totalCommission, // Use commission records total
-          netBalance: balance.payable - totalCommission,
+          netBalance: toNumber(toDecimal(balance.payable).minus(totalCommission)),
           subOrdersCount,
           projectOrdersCount,
           totalCommission,
@@ -483,6 +509,7 @@ export class FinancialService {
 
     // Sort by total commission (descending) - highest debt first
     return traderBalances.sort((a, b) => b.totalCommission - a.totalCommission);
+
   }
 
   /**
@@ -570,11 +597,11 @@ export class FinancialService {
       subOrderId: so.id,
       orderId: so.orderId,
       orderNumber: so.order.orderNumber,
-      commissionAmount: so.adminMargin || 0,
+      commissionAmount: toNumber(so.adminMargin ?? 0),
       deliveredAt: so.deliveredAt,
     }));
 
-    const totalOwed = breakdown.reduce((sum, item) => sum + item.commissionAmount, 0);
+    const totalOwed = toNumber(sum(breakdown.map((item) => item.commissionAmount)));
 
     return {
       totalOwed,
@@ -682,9 +709,8 @@ export class FinancialService {
     });
 
     // Calculate total commission owed
-    const totalCommission = subOrders.reduce(
-      (sum, so) => sum + (so.adminMargin || 0),
-      0
+    const totalCommission = toNumber(
+      sum(subOrders.map((so) => toDecimal(so.adminMargin ?? 0))),
     );
 
     // Get commission payments
@@ -738,7 +764,7 @@ export class FinancialService {
       }
 
       const trader = traderMap.get(id)!;
-      trader.totalOwed += so.adminMargin || 0;
+      trader.totalOwed = toNumber(toDecimal(trader.totalOwed).plus(so.adminMargin ?? 0));
     }
 
     // Add paid amounts
@@ -748,7 +774,9 @@ export class FinancialService {
 
       const trader = traderMap.get(paymentAny.traderId);
       if (trader) {
-        trader.totalPaid += paymentAny.commissionAmount || payment.amount;
+        trader.totalPaid = toNumber(
+          toDecimal(trader.totalPaid).plus(paymentAny.commissionAmount ?? payment.amount ?? 0),
+        );
       }
     }
 
@@ -769,7 +797,9 @@ export class FinancialService {
       }
 
       const periodData = periodMap.get(period)!;
-      periodData.commissionOwed += so.adminMargin || 0;
+      periodData.commissionOwed = toNumber(
+        toDecimal(periodData.commissionOwed).plus(so.adminMargin ?? 0),
+      );
     }
 
     for (const payment of commissionPayments) {
@@ -782,7 +812,9 @@ export class FinancialService {
       }
 
       const periodData = periodMap.get(period)!;
-      periodData.commissionPaid += paymentAny.commissionAmount || payment.amount;
+      periodData.commissionPaid = toNumber(
+        toDecimal(periodData.commissionPaid).plus(paymentAny.commissionAmount ?? payment.amount ?? 0),
+      );
     }
 
     const byPeriod = Array.from(periodMap.entries())
@@ -829,14 +861,14 @@ export class FinancialService {
     });
 
     const byType = new Map(grouped.map((g: any) => [g.type, g._sum]));
-    const sumFor = (type: string) => byType.get(type)?.amount || 0;
+    const sumFor = (type: string) => toNumber(toDecimal(byType.get(type)?.amount ?? 0));
 
     return {
       heldCount: held._count?._all || 0,
-      heldTotal: held._sum?.depositAmount || 0,
+      heldTotal: toNumber(toDecimal(held._sum?.depositAmount ?? 0)),
       receivedTotal: sumFor("RECEIVED"),
       settledTotal: sumFor("SETTLED"),
-      duesCollectedTotal: byType.get("SETTLED")?.duesCollected || 0,
+      duesCollectedTotal: toNumber(toDecimal(byType.get("SETTLED")?.duesCollected ?? 0)),
       refundedTotal: sumFor("REFUNDED"),
       forfeitedTotal: sumFor("FORFEITED"),
     };

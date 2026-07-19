@@ -16,12 +16,14 @@ import { UpdateBannerDto } from './dto/update-banner.dto';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../common/guards/roles.guard';
 import { Roles } from '../common/decorators/roles.decorator';
+import { Public } from '../common/decorators/public.decorator';
 
 @ApiTags('banners')
 @Controller('banners')
 export class BannersController {
   constructor(private readonly bannersService: BannersService) {}
 
+  @Public()
   @Get()
   @ApiOperation({ summary: 'Get all banners (public)' })
   @ApiQuery({ name: 'activeOnly', required: false, type: Boolean })
@@ -29,6 +31,7 @@ export class BannersController {
     return this.bannersService.findAll(activeOnly === 'true');
   }
 
+  @Public()
   @Get(':id')
   @ApiOperation({ summary: 'Get banner by ID (public)' })
   findOne(@Param('id') id: string) {
