@@ -1,7 +1,11 @@
 import { runDiscover } from './stage0-discover'
+import { runFetch } from './stage1-fetch'
+import { runParse } from './stage2-parse'
 
 const COMMANDS: Record<string, () => Promise<void>> = {
   discover: runDiscover,
+  fetch: runFetch,
+  parse: runParse,
 }
 
 const main = async (): Promise<void> => {
