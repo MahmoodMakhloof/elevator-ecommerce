@@ -9,7 +9,10 @@ on:
 env:
   REGISTRY: ghcr.io
   IMAGE_PREFIX: mahmoodmakhloof/elevator
-  VPS_DIR_PROD: /var/www/elevator-ecommerce-prod
+  # Must match the live checkout on the VPS. The compose project name (and
+  # therefore the mysql_data volume) derives from this directory name, so
+  # renaming it would orphan the production database.
+  VPS_DIR_PROD: /var/www/elevator-ecommerce
   VPS_DIR_TEST: /var/www/elevator-ecommerce-test
 
 jobs:
