@@ -1464,7 +1464,7 @@ Test first, `scripts/catalog-import/__tests__/glossary.test.ts`:
 ```ts
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { translateName, translateTerm } from '../glossary'
+import { stripTrailingUnits, toEnglishName, translateName, translateTerm } from '../glossary'
 
 test('translateTerm maps known elevator part terms', () => {
   assert.equal(translateTerm('سلك'), 'Wire')
@@ -1488,6 +1488,25 @@ test('translateName keeps untranslatable arabic tokens rather than dropping them
   const out = translateName('سلك كلمةغيرمعروفة')
   assert.ok(out.startsWith('Wire'))
   assert.ok(out.includes('كلمةغيرمعروفة'))
+})
+
+test('translateName romanises unknown arabic when asked, leaving no arabic script', () => {
+  const out = translateName('ماكينة سيكور', { romanise: true })
+  assert.ok(out.startsWith('Traction Machine'))
+  assert.ok(!/[؀-ۿ]/.test(out), `expected no arabic script, got: ${out}`)
+})
+
+test('stripTrailingUnits drops dangling unit words but keeps the head noun', () => {
+  assert.equal(stripTrailingUnits('Roll Wire mm'), 'Roll Wire')
+  assert.equal(stripTrailingUnits('Traction Machine HP kg'), 'Traction Machine')
+  assert.equal(stripTrailingUnits('mm'), 'mm')
+})
+
+test('toEnglishName produces a clean english name with no arabic and no trailing units', () => {
+  const out = toEnglishName('ماكينة مصعد سيكور حصان كجم')
+  assert.ok(!/[؀-ۿ]/.test(out), `expected no arabic script, got: ${out}`)
+  assert.ok(!/\b(hp|kg|mm)$/i.test(out), `expected no trailing unit, got: ${out}`)
+  assert.ok(out.includes('Traction Machine'))
 })
 ```
 
@@ -1538,15 +1557,66 @@ const isLatinOrNumeric = (token: string): boolean => /^[A-Za-z0-9./-]+$/.test(to
 export const translateTerm = (arabic: string): string | null =>
   GLOSSARY[arabic.trim()] ?? null
 
-/** Translates token-by-token, preserving latin/numeric tokens and unknown Arabic. */
-export const translateName = (nameAr: string): string =>
+const AR_TO_LATIN: Record<string, string> = {
+  'ا': 'a', 'أ': 'a', 'إ': 'i', 'آ': 'a', 'ب': 'b', 'ت': 't', 'ث': 'th', 'ج': 'g',
+  'ح': 'h', 'خ': 'kh', 'د': 'd', 'ذ': 'z', 'ر': 'r', 'ز': 'z', 'س': 's', 'ش': 'sh',
+  'ص': 's', 'ض': 'd', 'ط': 't', 'ظ': 'z', 'ع': 'a', 'غ': 'gh', 'ف': 'f', 'ق': 'q',
+  'ك': 'k', 'ل': 'l', 'م': 'm', 'ن': 'n', 'ه': 'h', 'و': 'w', 'ي': 'y', 'ى': 'a',
+  'ة': 'a', 'ؤ': 'w', 'ئ': 'y', 'ء': '',
+}
+
+/**
+ * Last-resort romanisation for Arabic tokens with no glossary entry, used ONLY in
+ * English output. Without it, brand and category words leak untranslated into the
+ * English name — `Item.name` would read "Traction Machine سيكور".
+ */
+export const transliterate = (arabic: string): string => {
+  const out = [...arabic.trim()]
+    .map((ch) => AR_TO_LATIN[ch] ?? (/[؀-ۿ]/.test(ch) ? '' : ch))
+    .join('')
+    .replace(/\s+/g, ' ')
+    .trim()
+  return out.length > 0 ? out.charAt(0).toUpperCase() + out.slice(1) : ''
+}
+
+/** Unit words that are meaningful mid-name but noise when left dangling at the end. */
+const TRAILING_UNITS = new Set(['mm', 'cm', 'm', 'kg', 'hp', 'a', 'v', 'w', 'size'])
+
+/** Drops dangling unit words left behind when Stage 3 stripped the measurement. */
+export const stripTrailingUnits = (name: string): string => {
+  const tokens = name.split(/\s+/).filter((t) => t.length > 0)
+  while (tokens.length > 1 && TRAILING_UNITS.has(tokens[tokens.length - 1].toLowerCase())) {
+    tokens.pop()
+  }
+  return tokens.join(' ')
+}
+
+/**
+ * Translates token-by-token, preserving latin/numeric tokens. Unknown Arabic is kept
+ * verbatim by default; pass `{ romanise: true }` for English output, where leftover
+ * Arabic script would be worse than an approximate romanisation.
+ */
+export const translateName = (
+  nameAr: string,
+  opts: { romanise?: boolean } = {},
+): string =>
   nameAr
     .split(/\s+/)
     .filter((t) => t.length > 0)
-    .map((token) => (isLatinOrNumeric(token) ? token : translateTerm(token) ?? token))
+    .map((token) => {
+      if (isLatinOrNumeric(token)) return token
+      const hit = translateTerm(token)
+      if (hit) return hit
+      return opts.romanise ? transliterate(token) : token
+    })
+    .filter((t) => t.length > 0)
     .join(' ')
     .replace(/\s+/g, ' ')
     .trim()
+
+/** English display name: romanised, with dangling unit words removed. */
+export const toEnglishName = (nameAr: string): string =>
+  stripTrailingUnits(translateName(nameAr, { romanise: true }))
 ```
 
 - [ ] **Step 3: Write `enrich-provider.ts`**
@@ -1557,7 +1627,7 @@ default; `GeminiProvider` activates only when `GEMINI_API_KEY` is present.
 ```ts
 import { GoogleGenAI } from '@google/genai'
 import { GEMINI_MODEL } from './config'
-import { translateName } from './glossary'
+import { toEnglishName, transliterate } from './glossary'
 import type { FamilyCopy } from './types'
 
 export interface FamilyEnrichInput {
@@ -1648,10 +1718,12 @@ export class GeminiProvider implements EnrichmentProvider {
  */
 export class TemplateProvider implements EnrichmentProvider {
   async enrichFamily(i: FamilyEnrichInput): Promise<FamilyCopy> {
-    const nameEn = translateName(i.baseNameAr) || i.baseNameAr
+    // English output is romanised: leftover Arabic script inside an English name or
+    // sentence is worse than an approximate transliteration.
+    const nameEn = toEnglishName(i.baseNameAr) || transliterate(i.baseNameAr)
     const brandAr = i.brandAr?.trim() || null
-    const brandEn = brandAr ? translateName(brandAr) : null
-    const categoryEn = translateName(i.categoryNameAr)
+    const brandEn = brandAr ? toEnglishName(brandAr) : null
+    const categoryEn = toEnglishName(i.categoryNameAr)
 
     const brandClauseAr = brandAr ? ` من إنتاج ${brandAr}` : ''
     const brandClauseEn = brandEn ? ` supplied by ${brandEn}` : ''
