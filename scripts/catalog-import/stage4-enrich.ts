@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { PATHS } from './config'
 import { selectProvider, type EnrichmentProvider } from './enrich-provider'
+import { toEnglishName } from './glossary'
 import { appendJsonl, readJsonl, writeJsonl } from './jsonl'
 import { extractVariantTokens } from './stage3-group'
 import type { CategoryNode, EnrichedProduct, Family, FamilyCopy, RawProduct } from './types'
@@ -18,10 +19,31 @@ export const buildMetaTitle = (nameAr: string, brandAr: string | null): string =
   return truncateMeta(base, 60)
 }
 
+/**
+ * The source taxonomy has categories named purely by size ("9 مم", "16 مم"). A family
+ * spans all of them, so a single majority vote would file every rail under whichever
+ * size won — a 9mm rail landing in the 16mm category. When a product has no category
+ * of its own, prefer the sibling category whose name carries this product's own
+ * measurement.
+ */
+export const findSizeSiblingCategory = (
+  variantValue: string | null,
+  familyCategoryPath: string,
+  tree: CategoryNode[],
+): string | null => {
+  if (!variantValue) return null
+  const family = tree.find((c) => c.path === familyCategoryPath)
+  if (!family?.parentPath) return null
+  const siblings = tree.filter((c) => c.parentPath === family.parentPath)
+  const match = siblings.find((c) => (c.nameAr.match(/\d+(?:[.,]\d+)?/g) ?? []).includes(variantValue))
+  return match ? match.path : null
+}
+
 export const specializeVariant = (
   product: RawProduct,
   family: Family,
   copy: FamilyCopy,
+  tree: CategoryNode[] = [],
 ): EnrichedProduct => {
   const { tokens } = extractVariantTokens(product.nameAr)
   const variantValue = tokens[0] ?? null
@@ -30,6 +52,7 @@ export const specializeVariant = (
   // The Arabic name already carries its measurement (that is where variantValue came
   // from), so only the English name needs a variant suffix.
   const suffixEn = variantValue ? ` ${variantValue}` : ''
+  const sizeCategory = findSizeSiblingCategory(variantValue, family.categoryPath, tree)
 
   const descriptionAr = variantValue
     ? `${copy.descriptionAr} هذا الإصدار بمقاس ${variantValue}.`
@@ -43,16 +66,23 @@ export const specializeVariant = (
   if (product.modelAr) specifications.model = product.modelAr
   if (product.brandAr) specifications.brand = product.brandAr
 
+  // Translate the product's OWN Arabic name rather than the family base plus a
+  // suffix: the base has had its measurement stripped, which strands the unit word
+  // mid-name ("Guide Rail mm Imported 16" instead of "Guide Rail 16 mm Imported").
+  const nameEn = toEnglishName(product.nameAr) || `${copy.nameEn}${suffixEn}`.trim()
+  const brandEn = product.brandAr ? toEnglishName(product.brandAr) : null
+
   return {
     ...product,
-    // The family's category wins: most products arrive with no category of their own
-    // and inherit it from their categorised siblings (Stage 3).
-    categoryPath: family.categoryPath,
+    // A product's own category always wins. The family's voted category is only a
+    // fallback for the products that arrived without one — overriding unconditionally
+    // would file a 9mm rail under the 16mm category just because siblings outvoted it.
+    categoryPath: product.categoryPath || sizeCategory || family.categoryPath,
     familySlug: family.familySlug,
-    nameEn: `${copy.nameEn}${suffixEn}`.trim(),
+    nameEn,
     descriptionAr,
     descriptionEn,
-    metaTitle: buildMetaTitle(`${copy.nameEn}${suffixEn}`, product.brandAr),
+    metaTitle: buildMetaTitle(nameEn, brandEn),
     metaTitleAr: buildMetaTitle(product.nameAr, product.brandAr),
     metaDescription: truncateMeta(descriptionEn, 160),
     metaDescriptionAr: truncateMeta(descriptionAr, 160),
@@ -110,7 +140,7 @@ export const runEnrich = async (provider?: EnrichmentProvider): Promise<void> =>
       continue
     }
 
-    for (const member of members) out.push(specializeVariant(member, family, copy))
+    for (const member of members) out.push(specializeVariant(member, family, copy, tree))
     if (n % 25 === 0) {
       writeJsonl(PATHS.enriched, out)
       console.log(`  ${n}/${families.length} families, ${out.length} products enriched`)

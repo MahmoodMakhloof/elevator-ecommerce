@@ -53,10 +53,22 @@ test('specializeVariant injects the variant value into the Arabic description', 
   assert.equal(e.familySlug, 'elec-wire-set')
 })
 
+// nameEn is translated from the product's OWN Arabic name, not the family base plus a
+// suffix — the base has had its measurement stripped, which strands the unit word
+// mid-name ("Roll Wire mm 0.5" rather than "Roll Wire 0.5 mm").
 test('specializeVariant builds a unique English name per variant', () => {
   const e = specializeVariant(product, family, copy)
-  assert.ok(e.nameEn.startsWith('Elevator Wire Roll'))
-  assert.ok(e.nameEn.includes('0.5'))
+  assert.ok(e.nameEn.includes('0.5'), `expected the variant value, got: ${e.nameEn}`)
+  assert.ok(e.nameEn.includes('Wire'), `expected the translated head noun, got: ${e.nameEn}`)
+  assert.ok(!/[؀-ۿ]/.test(e.nameEn), `expected no arabic script, got: ${e.nameEn}`)
+
+  const sibling = specializeVariant(
+    { ...product, slug: 'wire-075', nameAr: 'لفة سلك 0.75 مم' },
+    family,
+    copy,
+  )
+  assert.notEqual(e.nameEn, sibling.nameEn)
+  assert.ok(sibling.nameEn.includes('0.75'))
 })
 
 test('specializeVariant records the variant axis in specifications', () => {

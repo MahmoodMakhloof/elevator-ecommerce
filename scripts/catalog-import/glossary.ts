@@ -52,6 +52,20 @@ export const GLOSSARY: Record<string, string> = {
   'شكل': 'Type', 'بدون': 'Without', 'المنشأ': 'Origin',
   'أتوماتيك': 'Automatic', 'اتوماتيك': 'Automatic',
   'ياباني': 'Japanese', 'ايطالى': 'Italian',
+
+  // --- Second harvest pass over the full 4087-product corpus. ---
+  'للمصاعد': 'for Elevators', 'مع': 'with', 'و': 'and',
+  'فولدنج': 'Folding', 'الضلف': 'Door Panels', 'ضلفة': 'Door Panel',
+  'زهر': 'Cast Iron', 'صاج': 'Sheet Metal', 'لون': 'Colour',
+  'مستورد': 'Imported', 'استانلس': 'Stainless', 'كابينه': 'Cabin',
+  'ريلاي': 'Relay', 'فاز': 'Phase', 'ثلاثي': 'Three Phase',
+  'مغناطيس': 'Magnet', 'شداد': 'Tensioner', 'حشو': 'Filler',
+  'منظم': 'Regulator', 'تقل': 'Ballast', 'كيلووات': 'kW',
+  'خدمة': 'Service', 'طلب': 'Order', 'الهندسية': 'Engineering',
+  // origin adjectives (spelling variants the site uses interchangeably)
+  'أسباني': 'Spanish', 'اسباني': 'Spanish', 'كوري': 'Korean',
+  'فييتنامي': 'Vietnamese', 'صينى': 'Chinese', 'مصرى': 'Egyptian',
+  'تركى': 'Turkish', 'خارجى': 'External',
 }
 
 /**
@@ -77,6 +91,7 @@ export const BRAND_TOKENS: Record<string, string> = {
   'شنايدر': 'Schneider', 'سيكور': 'Sicor', 'ميتسوبيشي': 'Mitsubishi',
   'مونتناري': 'Montanari', 'ألبرتو': 'Alberto', 'البرتو': 'Alberto', 'ساسي': 'Sassi',
   'سيلكم': 'Selcom', 'أوتاك': 'OTAK', 'اوتاك': 'OTAK', 'كاس': 'KAS',
+  'فيرميتور': 'Fermator', 'هاس': 'HAS', 'تيمكو': 'Temeco', 'لايف': 'Life',
   'الدار': 'Al Dar', 'المتحدة': 'Almotaheda', 'حسين': 'Hussein',
   'سانش': 'Sanch', 'فوجي': 'Fuji', 'شينت': 'Chint',
 }
