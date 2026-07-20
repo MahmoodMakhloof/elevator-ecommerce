@@ -2171,7 +2171,7 @@ Create `scripts/catalog-import/__tests__/emit.test.ts`:
 ```ts
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { buildCategoryRows, buildProductRows } from '../stage6-emit'
+import { buildCategorySlugs, buildCategoryRows, buildProductRows } from '../stage6-emit'
 import type { CategoryNode, EnrichedProduct } from '../types'
 
 const tree: CategoryNode[] = [
@@ -2205,11 +2205,32 @@ const product = {
 test('buildCategoryRows resolves parentPath to a parent slug', () => {
   const rows = buildCategoryRows(tree)
   assert.equal(rows[0].parentSlug, '')
-  assert.equal(rows[1].parentSlug, 'makinat')
+  assert.equal(rows[1].parentSlug, rows[0].slug)
 })
 
-test('buildProductRows maps categoryPath to the category slug', () => {
-  assert.equal(buildProductRows([product], tree)[0].categorySlug, 'motaghayera')
+test('category slugs are readable english, not the raw category-<path> fallback', () => {
+  const rows = buildCategoryRows([
+    { path: '231', id: '231', parentPath: null, level: 1, nameAr: 'ماكينات', slug: 'category-231', order: 0 },
+  ])
+  assert.equal(rows[0].slug, 'traction-machines')
+  assert.ok(!rows[0].slug.startsWith('category-'))
+})
+
+test('bare-number size categories are qualified by their parent, and never collide', () => {
+  const slugs = buildCategorySlugs([
+    { path: '223', id: '223', parentPath: null, level: 1, nameAr: 'دليل', slug: '', order: 0 },
+    { path: '223_225', id: '225', parentPath: '223', level: 2, nameAr: '16 مم', slug: '16', order: 1 },
+    { path: '231', id: '231', parentPath: null, level: 1, nameAr: 'حبل', slug: '', order: 2 },
+    { path: '231_226', id: '226', parentPath: '231', level: 2, nameAr: '16 مم', slug: '16', order: 3 },
+  ])
+  assert.equal(slugs.get('223_225'), 'guide-rail-16')
+  assert.equal(slugs.get('231_226'), 'rope-16')
+  assert.equal(new Set([...slugs.values()]).size, 4)
+})
+
+test('buildProductRows maps categoryPath to the regenerated category slug', () => {
+  const rows = buildProductRows([product], tree)
+  assert.equal(rows[0].categorySlug, buildCategorySlugs(tree).get('231_232'))
 })
 
 test('buildProductRows serialises specifications and images as JSON', () => {
@@ -2238,14 +2259,43 @@ Expected: FAIL — `Cannot find module '../stage6-emit'`
 import { mkdirSync, readFileSync } from 'node:fs'
 import * as XLSX from 'xlsx'
 import { PATHS } from './config'
+import { toEnglishName } from './glossary'
 import { readJsonl } from './jsonl'
+import { slugify } from './slug'
 import type { CategoryNode, EnrichedProduct, Failure, Family, ImageRecord } from './types'
 
+/**
+ * Category slugs become URLs, so they must be readable English — Stage 0's raw slug is
+ * usually the `category-223_224` fallback (Arabic slugifies to nothing) or a bare
+ * number like `16` for "16 مم". Regenerate from the glossary here, disambiguating
+ * children with their parent's name so sibling size categories don't collide.
+ */
+export const buildCategorySlugs = (tree: CategoryNode[]): Map<string, string> => {
+  const englishByPath = new Map(tree.map((c) => [c.path, toEnglishName(c.nameAr)]))
+  const taken = new Set<string>()
+  const slugByPath = new Map<string, string>()
+
+  // Parents first, so a child can borrow its parent's already-resolved English name.
+  for (const c of [...tree].sort((a, b) => a.level - b.level || a.path.localeCompare(b.path))) {
+    const own = slugify(englishByPath.get(c.path) ?? '')
+    const parentEn = c.parentPath ? englishByPath.get(c.parentPath) ?? '' : ''
+    // A bare-number or empty slug is meaningless alone; qualify it with the parent.
+    const needsParent = own.length === 0 || /^\d+$/.test(own)
+    const base = needsParent && parentEn ? slugify(`${parentEn} ${own}`) : own
+    let candidate = base.length > 0 ? base : `category-${c.path}`
+    let n = 2
+    while (taken.has(candidate)) candidate = `${base || `category-${c.path}`}-${n++}`
+    taken.add(candidate)
+    slugByPath.set(c.path, candidate)
+  }
+  return slugByPath
+}
+
 export const buildCategoryRows = (tree: CategoryNode[]) => {
-  const slugByPath = new Map(tree.map((c) => [c.path, c.slug]))
+  const slugByPath = buildCategorySlugs(tree)
   const rows = tree.map((c) => ({
-    slug: c.slug,
-    name: c.slug.replace(/-/g, ' '),
+    slug: slugByPath.get(c.path) as string,
+    name: toEnglishName(c.nameAr) || (slugByPath.get(c.path) as string).replace(/-/g, ' '),
     nameAr: c.nameAr,
     description: '',
     descriptionAr: '',
@@ -2273,7 +2323,7 @@ export const buildCategoryRows = (tree: CategoryNode[]) => {
 }
 
 export const buildProductRows = (products: EnrichedProduct[], tree: CategoryNode[]) => {
-  const slugByPath = new Map(tree.map((c) => [c.path, c.slug]))
+  const slugByPath = buildCategorySlugs(tree)
   return products.map((p) => ({
     slug: p.slug,
     sku: p.modelAr ?? '',
