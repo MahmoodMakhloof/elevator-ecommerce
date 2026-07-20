@@ -37,7 +37,9 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
         with:
-          fetch-depth: 2
+          # Full history: change detection diffs against github.event.before,
+          # which can be many commits back (and unreachable at depth 2).
+          fetch-depth: 0
 
       # -------------------------
       # Detect changed services
@@ -48,9 +50,19 @@ jobs:
           FORCE_REBUILD=false
           [ -f ".trigger-rebuild" ] && FORCE_REBUILD=true
 
-          if git rev-parse HEAD~1 >/dev/null 2>&1; then
-            CHANGED=$(git diff --name-only HEAD~1 HEAD)
+          # Diff against what the branch pointed at BEFORE this push, not HEAD~1.
+          # HEAD~1 is only the merge's first parent, so everything arriving on the
+          # second parent looks unchanged: merging a branch that rewrote
+          # backend/prisma/migrations produced "build_backend=false", the old image
+          # was reused, and it still carried the pre-squash migrations - which then
+          # failed the deploy against an already-baselined database.
+          BEFORE="${{ github.event.before }}"
+          if [ -n "$BEFORE" ] \
+             && [ "$BEFORE" != "0000000000000000000000000000000000000000" ] \
+             && git cat-file -e "${BEFORE}^{commit}" 2>/dev/null; then
+            CHANGED=$(git diff --name-only "$BEFORE" "${{ github.sha }}")
           else
+            # New branch, force-push, or unreachable ref: rebuild everything.
             CHANGED=$(git ls-files)
           fi
 
