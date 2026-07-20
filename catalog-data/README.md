@@ -1,0 +1,125 @@
+# Catalog Data
+
+Elevator spare-parts catalog scraped from egylifts.com on 2026-07-21, cleaned,
+enriched with bilingual copy and SEO metadata, and packaged for seeding.
+
+## Contents
+
+| Path | What it is |
+| --- | --- |
+| `excel/montra-catalog.xlsx` | Five sheets: Categories, Products, Images, Families, Report |
+| `media/products/<family-slug>/NN.webp` | Images sourced from egylifts |
+| `media/external/<family-slug>/NN.webp` | Externally sourced images (currently empty — see gaps) |
+| `raw/` | Intermediate pipeline output. Gitignored, safe to delete. |
+
+Image cells in the workbook hold paths **relative to this directory**, so the
+folder can be copied to the production host unchanged.
+
+## Counts
+
+| Metric | Value |
+| --- | --- |
+| Categories | 50 (46 crawled + 3 synthesized ancestors + `uncategorized`) |
+| Root categories | 8 |
+| **Products** | **1,401** |
+| Source rows before duplicate collapse | 1,472 |
+| Part families | 822 |
+| Unique images | 823 |
+| Products with a price | 1,401 (100%) |
+| Products without an image | 23 |
+| Products without a brand | 215 |
+| Products left uncategorized | 165 |
+| Crawl failures | 7 fetch, 1 media |
+
+The store's own search reports ~1,485 products, which corroborates this count.
+
+## Sheets
+
+**Categories** — `slug, name, nameAr, description, descriptionAr, parentSlug,
+level, order, image, sourcePath`. `parentSlug` resolves to `parentId` at seed
+time, so the sheet stays human-editable.
+
+**Products** — identity (`slug, sku, sourceUrl, sourceProductId`), content
+(`name, nameAr, description, descriptionAr`), classification (`brand,
+categorySlug, familySlug`), structured (`specifications`, `images` — both JSON),
+SEO (`metaTitle, metaTitleAr, metaDescription, metaDescriptionAr, keywords`),
+and pricing reference (`scrapedPriceEGP, sourceStock, scrapedAt`).
+
+**Images** — `path, sha256, sourceUrl, originType, reuseRisk, width, height,
+usedByFamilies`.
+
+**Families** — the variant-grouping audit trail, so clustering can be inspected
+and corrected by hand.
+
+**Report** — counts and gaps, including every metric in the table above.
+
+## Seeding
+
+```bash
+cd backend
+npm run prisma:seed:catalog              # upsert
+npm run prisma:seed:catalog -- --wipe    # delete-then-seed, guarded + confirmed
+```
+
+`--wipe` refuses to run when any `OrderItem` or `SupplierListing` references
+existing items, and additionally requires typing `WIPE CATALOG`. Validation runs
+in full before any database mutation, so a bad workbook aborts having written
+nothing.
+
+Verified end-to-end against MySQL 8 on port 3307: **1,401 of 1,401 items
+created**, 50 categories, 8 roots, 0 supplier listings touched.
+
+## Regenerating
+
+```bash
+npm run catalog:discover   # sitemap + category tree + listings
+npm run catalog:fetch      # ~4,000 product pages at 1 req/sec (~80 min, resumable)
+npm run catalog:parse
+npm run catalog:group
+npm run catalog:enrich     # template provider; set GEMINI_API_KEY for AI-authored copy
+npm run catalog:media      # ~17 min, content-hash deduped
+npm run catalog:emit
+npm run catalog:test       # 72 unit tests
+node --import tsx --test scripts/catalog-import/__tests__/workbook-integrity.test.ts
+```
+
+Every stage reads the previous stage's file and writes its own, so any stage can
+be re-run in isolation. The HTTP cache in `raw/pages/` means re-running never
+re-requests a page.
+
+## Known gaps
+
+- **Prices are reference data.** `scrapedPriceEGP` is a competitor's *retail*
+  price, not your supplier cost. Nothing is written to `SupplierListing`;
+  wiring these in as supplier prices would distort the commission model.
+
+- **Image rights.** All 823 images are tagged `reuseRisk: high` in the Images
+  sheet — they are the source site's own photography. Filter or replace them
+  before go-live. The sheet records `sourceUrl` and `originType` per image so
+  this can be audited without re-running the scrape.
+
+- **No external images.** Web-search sourcing needs a search API key this
+  project does not have. Stage 5 reads an optional
+  `raw/external-candidates.json` (`{ familySlug: [url, ...] }`) if you supply
+  one; absent that, `media/external/` stays empty.
+
+- **Copy is template-generated.** The source ships no usable descriptions — the
+  description tabs are empty and every product shares one boilerplate meta
+  description — so Stage 4 *authors* copy from each product's own facts via an
+  Arabic→English domain glossary. The text is real and unique per product but
+  reads as formulaic. Set `GEMINI_API_KEY` and re-run `npm run catalog:enrich`
+  to regenerate it as AI-authored prose; no re-scrape needed.
+
+- **English names lean on transliteration.** The glossary covers ~150 domain
+  terms and all 22 brands, but an unrecognised Arabic word is romanised
+  letter-by-letter (readable, not polished). Extend `GLOSSARY` in
+  `scripts/catalog-import/glossary.ts` and re-run `catalog:enrich` to improve it.
+
+- **165 products are uncategorized.** They appear in no browsable category and
+  had no variant sibling to inherit one from. They seed under the
+  `uncategorized` category rather than being dropped.
+
+- **SEO columns are not consumed yet.** `slug`, `metaTitle` and
+  `metaDescription` are in the workbook but `Item` has no such columns and
+  `frontend-client/app/items/` has no `generateMetadata`. Adding those is the
+  intended follow-up project; the data is ready for it.
