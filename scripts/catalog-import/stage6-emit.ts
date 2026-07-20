@@ -12,6 +12,33 @@ import type { CategoryNode, EnrichedProduct, Failure, Family, ImageRecord } from
  * number like `16` for "16 مم". Regenerate from the glossary here, disambiguating
  * children with their parent's name so sibling size categories don't collide.
  */
+/**
+ * The crawl only records categories that appear as links, so an intermediate ancestor
+ * ("223") can be missing while its child ("223_224") is present. Without the ancestor
+ * the child's parent lookup fails and it silently becomes a root — 20 roots instead of
+ * the source's 7. Synthesize any referenced-but-absent ancestor.
+ */
+export const withSynthesizedAncestors = (tree: CategoryNode[]): CategoryNode[] => {
+  const byPath = new Map(tree.map((c) => [c.path, c]))
+  for (const c of tree) {
+    const segments = c.path.split('_')
+    for (let i = 1; i < segments.length; i++) {
+      const path = segments.slice(0, i).join('_')
+      if (byPath.has(path)) continue
+      byPath.set(path, {
+        path,
+        id: segments[i - 1],
+        parentPath: i > 1 ? segments.slice(0, i - 1).join('_') : null,
+        level: i,
+        nameAr: '',
+        slug: '',
+        order: 900 + byPath.size,
+      })
+    }
+  }
+  return [...byPath.values()].sort((a, b) => a.level - b.level || a.path.localeCompare(b.path))
+}
+
 export const buildCategorySlugs = (tree: CategoryNode[]): Map<string, string> => {
   const englishByPath = new Map(tree.map((c) => [c.path, toEnglishName(c.nameAr)]))
   const taken = new Set<string>()
@@ -64,9 +91,51 @@ export const buildCategoryRows = (tree: CategoryNode[]) => {
   return rows
 }
 
+/**
+ * The source lists some products at several SEO slugs ("rail-guide-16-mm-italian-marazzi",
+ * "rail-guide16-mm-italian-marazzi", "Elite/rail-guide16-mm-italian-marazzi") with
+ * identical name, model and price. Those are one product. Collapse them HERE so the
+ * workbook count is honest, rather than letting the seeder silently overwrite rows.
+ */
+const dropDuplicateProducts = (products: EnrichedProduct[]): EnrichedProduct[] => {
+  const seen = new Map<string, EnrichedProduct>()
+  for (const p of products) {
+    const key = `${p.nameAr}||${p.modelAr ?? ''}||${p.priceEGP ?? ''}`
+    const prior = seen.get(key)
+    // Prefer the richer record: a real category and an image beat neither.
+    if (!prior) seen.set(key, p)
+    else if (prior.categoryPath === 'uncategorized' && p.categoryPath !== 'uncategorized') seen.set(key, p)
+    else if (prior.images.length === 0 && p.images.length > 0) seen.set(key, p)
+  }
+  return [...seen.values()]
+}
+
+/**
+ * `Item` has no slug column, so the seeder's natural key is (name, categoryId).
+ * Distinct Arabic products can translate to the same English name, which would make
+ * the seeder overwrite one with the other. Suffix the later ones so every product
+ * survives the seed.
+ */
+const disambiguateNames = <T extends { name: string; categorySlug: string; sku: string }>(
+  rows: T[],
+): T[] => {
+  // Keyed case-insensitively: MySQL's utf8mb4_unicode_ci collation treats names
+  // differing only in case as equal, so a case-sensitive check here would still let
+  // the seeder merge two rows.
+  const used = new Set<string>()
+  const key = (name: string, category: string) => `${name.toLowerCase()}||${category}`
+  return rows.map((r) => {
+    let name = r.name
+    let n = 2
+    while (used.has(key(name, r.categorySlug))) name = `${r.name} (${n++})`
+    used.add(key(name, r.categorySlug))
+    return name === r.name ? r : { ...r, name }
+  })
+}
+
 export const buildProductRows = (products: EnrichedProduct[], tree: CategoryNode[]) => {
   const slugByPath = buildCategorySlugs(tree)
-  return products.map((p) => ({
+  return disambiguateNames(dropDuplicateProducts(products).map((p) => ({
     slug: p.slug,
     sku: p.modelAr ?? '',
     sourceUrl: p.sourceUrl,
@@ -88,12 +157,13 @@ export const buildProductRows = (products: EnrichedProduct[], tree: CategoryNode
     scrapedPriceEGP: p.priceEGP ?? '',
     sourceStock: p.stock ?? '',
     scrapedAt: new Date().toISOString().slice(0, 10),
-  }))
+  })))
 }
 
 export const buildReportRows = (
   tree: CategoryNode[], products: EnrichedProduct[],
   images: ImageRecord[], families: Family[], failures: Failure[],
+  emittedProducts = products.length,
 ) => {
   const byStage = failures.reduce<Record<string, number>>((acc, f) => {
     acc[f.stage] = (acc[f.stage] ?? 0) + 1
@@ -101,7 +171,8 @@ export const buildReportRows = (
   }, {})
   return [
     { metric: 'categories', value: tree.length },
-    { metric: 'products', value: products.length },
+    { metric: 'products', value: emittedProducts },
+    { metric: 'source rows before duplicate collapse', value: products.length },
     { metric: 'families', value: families.length },
     { metric: 'unique images', value: images.length },
     { metric: 'products without image', value: products.filter((p) => p.images.length === 0).length },
@@ -118,7 +189,9 @@ export const buildReportRows = (
 }
 
 export const runEmit = async (): Promise<void> => {
-  const tree = JSON.parse(readFileSync(PATHS.categoryTree, 'utf8')) as CategoryNode[]
+  const tree = withSynthesizedAncestors(
+    JSON.parse(readFileSync(PATHS.categoryTree, 'utf8')) as CategoryNode[],
+  )
   const products = readJsonl<EnrichedProduct>(PATHS.enriched)
   const images = readJsonl<ImageRecord>(PATHS.images)
   const families = readJsonl<Family>(PATHS.families)
@@ -126,7 +199,8 @@ export const runEmit = async (): Promise<void> => {
 
   const book = XLSX.utils.book_new()
   XLSX.utils.book_append_sheet(book, XLSX.utils.json_to_sheet(buildCategoryRows(tree)), 'Categories')
-  XLSX.utils.book_append_sheet(book, XLSX.utils.json_to_sheet(buildProductRows(products, tree)), 'Products')
+  const productRows = buildProductRows(products, tree)
+  XLSX.utils.book_append_sheet(book, XLSX.utils.json_to_sheet(productRows), 'Products')
   XLSX.utils.book_append_sheet(
     book,
     XLSX.utils.json_to_sheet(images.map((i) => ({ ...i, usedByFamilies: i.usedByFamilies.join(', ') }))),
@@ -139,14 +213,14 @@ export const runEmit = async (): Promise<void> => {
   )
   XLSX.utils.book_append_sheet(
     book,
-    XLSX.utils.json_to_sheet(buildReportRows(tree, products, images, families, failures)),
+    XLSX.utils.json_to_sheet(buildReportRows(tree, products, images, families, failures, productRows.length)),
     'Report',
   )
 
   mkdirSync(PATHS.excel, { recursive: true })
   XLSX.writeFile(book, PATHS.workbook)
   console.log(`emit complete: ${PATHS.workbook}`)
-  for (const row of buildReportRows(tree, products, images, families, failures)) {
+  for (const row of buildReportRows(tree, products, images, families, failures, productRows.length)) {
     console.log(`  ${row.metric}: ${row.value}`)
   }
 }
