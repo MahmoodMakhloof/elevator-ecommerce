@@ -1,0 +1,76 @@
+import { mkdirSync, writeFileSync } from 'node:fs'
+import { CRAWL, PATHS } from './config'
+import { assertCrawlAllowed, fetchText } from './http'
+import { appendJsonl, writeJsonl } from './jsonl'
+import { categorySlugFor, parseCategoryPage, parseCategoryTree, parseSitemapImages } from './parse-listing'
+import type { CategoryNode, ListingRecord } from './types'
+
+const categoryUrl = (path: string, page: number): string =>
+  `${CRAWL.origin}/index.php?route=product/category&path=${path}&limit=100&page=${page}`
+
+export const runDiscover = async (): Promise<void> => {
+  await assertCrawlAllowed()
+  mkdirSync(PATHS.raw, { recursive: true })
+
+  // 1. Sitemap -> product image map
+  const sitemap = await fetchText(`${CRAWL.origin}/sitemap.xml`)
+  const imageMap = parseSitemapImages(sitemap)
+  writeFileSync(PATHS.sitemapImages, JSON.stringify(imageMap, null, 2), 'utf8')
+  console.log(`sitemap: ${Object.keys(imageMap).length} product images`)
+
+  // 2. Category tree, seeded from sitemap.xml then enriched with names.
+  //    (The brief's "شراء المنتجات" shop page 404s on the live site — it's now
+  //    only used as alt-text for a homepage image, not a real route. The
+  //    homepage nav menu is not a substitute either: several of its submenu
+  //    links use a bare leaf id as `path` instead of the full ancestry chain
+  //    (e.g. path=225 instead of path=223_224_225), which would corrupt the
+  //    tree with duplicate/mis-leveled nodes. sitemap.xml alone gives the
+  //    correct, fully-qualified paths and matches the expected ~46 categories.)
+  const tree: CategoryNode[] = parseCategoryTree(sitemap)
+  console.log(`discovered ${tree.length} categories`)
+
+  // 3. Crawl every category, paginating until a page yields no products.
+  //    Deepest categories first, so a product listed in both a parent and its child
+  //    is assigned to the most specific category rather than the generic parent.
+  const seen = new Set<string>()
+  const listings: ListingRecord[] = []
+  const crawlOrder = [...tree].sort((a, b) => b.level - a.level || a.path.localeCompare(b.path))
+
+  for (const node of crawlOrder) {
+    let page = 1
+    for (;;) {
+      let html: string
+      try {
+        html = await fetchText(categoryUrl(node.path, page))
+      } catch (err) {
+        appendJsonl(PATHS.failures, {
+          stage: 'discover', url: categoryUrl(node.path, page),
+          reason: String(err), at: new Date().toISOString(),
+        })
+        break
+      }
+      const { nameAr, products } = parseCategoryPage(html, node.path)
+      if (page === 1) {
+        node.nameAr = nameAr
+        node.slug = categorySlugFor(nameAr, node.path)
+      }
+      if (products.length === 0) break
+
+      let added = 0
+      for (const p of products) {
+        // First writer wins, and crawlOrder visits the deepest category first.
+        if (seen.has(p.sourceUrl)) continue
+        seen.add(p.sourceUrl)
+        listings.push(p)
+        added++
+      }
+      console.log(`  ${node.path} p${page}: ${products.length} tiles, ${added} new`)
+      if (products.length < 100) break
+      page++
+    }
+  }
+
+  writeFileSync(PATHS.categoryTree, JSON.stringify(tree, null, 2), 'utf8')
+  writeJsonl(PATHS.listings, listings)
+  console.log(`discover complete: ${tree.length} categories, ${listings.length} unique products`)
+}
