@@ -61,3 +61,20 @@ test('parseSitemapProductUrls excludes route=product/category urls', () => {
   assert.ok(urls.includes('https://egylifts.com/index.php?route=product/product&product_id=42'))
   assert.ok(urls.includes('https://egylifts.com/some-seo-slug-product-ar'))
 })
+
+test('parseSitemapProductUrls skips malformed <loc> entries instead of aborting', () => {
+  // A malformed <loc> must not abort the entire discovery run. This synthetic
+  // sitemap contains empty tags, non-URLs, relative paths, and valid URLs
+  // mixed together to verify graceful degradation.
+  const xml = `<?xml version="1.0" encoding="UTF-8"?><urlset>
+    <url><loc></loc></url>
+    <url><loc>garbage not a url</loc></url>
+    <url><loc>/foo/bar</loc></url>
+    <url><loc>https://egylifts.com/valid-product-ar</loc></url>
+    <url><loc>not even a url at all!@#$</loc></url>
+  </urlset>`
+  // Must not throw; must include the valid entry.
+  const urls = parseSitemapProductUrls(xml)
+  assert.ok(urls.includes('https://egylifts.com/valid-product-ar'))
+  assert.equal(urls.length, 1)
+})
