@@ -7,6 +7,8 @@ services:
     image: mysql:8.0
     container_name: elevator-mysql
     restart: unless-stopped
+    # Cap memory so one runaway container cannot exhaust the host (observed ~440MB).
+    mem_limit: 1g
     environment:
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
       MYSQL_DATABASE: ${MYSQL_DATABASE}
@@ -27,6 +29,8 @@ services:
     image: redis:7-alpine
     container_name: elevator-redis
     restart: unless-stopped
+    # Cap memory so one runaway container cannot exhaust the host (observed ~6MB).
+    mem_limit: 256m
     command: redis-server --appendonly yes
     volumes:
       - redis_data:/data
@@ -44,6 +48,8 @@ services:
     image: ${DOCKER_REGISTRY:-ghcr.io}/${DOCKER_USERNAME:-mahmoodmakhloof}/elevator-backend:${TAG:?TAG is required}
     container_name: elevator-backend
     restart: unless-stopped
+    # Cap memory so one runaway container cannot exhaust the host (observed ~90MB; Puppeteer/Chromium PDF rendering spikes).
+    mem_limit: 2g
     environment:
       DATABASE_URL: mysql://${MYSQL_USER}:${MYSQL_PASSWORD}@mysql:3306/${MYSQL_DATABASE}
       REDIS_URL: redis://redis:6379/0
@@ -83,6 +89,8 @@ services:
     image: ${DOCKER_REGISTRY:-ghcr.io}/${DOCKER_USERNAME:-mahmoodmakhloof}/elevator-client:${TAG:?TAG is required}
     container_name: elevator-client
     restart: unless-stopped
+    # Cap memory so one runaway container cannot exhaust the host (observed ~62MB).
+    mem_limit: 640m
     environment:
       NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-https://api.montralift.com/api/v1}
       API_URL: http://backend:4422/api/v1
@@ -104,6 +112,8 @@ services:
     image: ${DOCKER_REGISTRY:-ghcr.io}/${DOCKER_USERNAME:-mahmoodmakhloof}/elevator-trader:${TAG:?TAG is required}
     container_name: elevator-trader
     restart: unless-stopped
+    # Cap memory so one runaway container cannot exhaust the host (observed ~42MB).
+    mem_limit: 640m
     environment:
       NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-https://api.montralift.com/api/v1}
       API_URL: http://backend:4422/api/v1
@@ -125,6 +135,8 @@ services:
     image: ${DOCKER_REGISTRY:-ghcr.io}/${DOCKER_USERNAME:-mahmoodmakhloof}/elevator-admin:${TAG:?TAG is required}
     container_name: elevator-admin
     restart: unless-stopped
+    # Cap memory so one runaway container cannot exhaust the host (observed ~45MB).
+    mem_limit: 640m
     environment:
       NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-https://api.montralift.com/api/v1}
       API_URL: http://backend:4422/api/v1
@@ -150,6 +162,8 @@ services:
     image: nginx:alpine
     container_name: elevator-nginx
     restart: unless-stopped
+    # Cap memory so one runaway container cannot exhaust the host (observed ~8MB).
+    mem_limit: 128m
     ports:
       - "80:80"
       - "443:443"
@@ -174,6 +188,8 @@ services:
     image: certbot/certbot
     container_name: elevator-certbot
     restart: unless-stopped
+    # Cap memory so one runaway container cannot exhaust the host (observed ~3MB).
+    mem_limit: 128m
     volumes:
       - certbot-data:/var/www/certbot
       - certbot-certs:/etc/letsencrypt
