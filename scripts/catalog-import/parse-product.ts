@@ -15,7 +15,12 @@ export const parseProductPage = (
 ): RawProduct => {
   const $ = cheerio.load(html)
 
-  const nameAr = text($('#content h1').first().text()) || listing.nameAr
+  // Many product pages render the <h1> OUTSIDE #content, so a #content-scoped
+  // selector silently yields "". That matters most for sitemap-union products, whose
+  // listing carries no name at all — they would end up nameless, then collapse into
+  // one giant family. Fall back to any h1, then to the listing.
+  const nameAr =
+    text($('#content h1').first().text()) || text($('h1').first().text()) || listing.nameAr
   const brandAr = text($('li.product-manufacturer a').first().text()) || null
   const modelAr = text($('li.product-model span').first().text()) || listing.modelAr
   const stockRaw = text($('li.product-stock span').first().text())

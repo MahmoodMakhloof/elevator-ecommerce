@@ -40,3 +40,12 @@ test('parseProductPage prefers the sitemap image and dedupes image urls', () => 
 test('parseProductPage keeps description null when the source has none', () => {
   assert.equal(parseProductPage(html, listing, null).descAr, null)
 })
+
+// Sitemap-union products carry NO listing name, so the page must supply it. Asserting
+// with a populated listing.nameAr would pass even when page parsing is broken.
+test('parseProductPage reads the name from the page when the listing has none', () => {
+  const bare: ListingRecord = { ...listing, nameAr: '', modelAr: null, categoryPath: '' }
+  const p = parseProductPage(html, bare, null)
+  assert.equal(p.nameAr, 'لفة سلك 0.5 مم')
+  assert.notEqual(p.nameAr, '')
+})
