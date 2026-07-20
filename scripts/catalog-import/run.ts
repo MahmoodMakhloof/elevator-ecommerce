@@ -3,6 +3,7 @@ import { runFetch } from './stage1-fetch'
 import { runParse } from './stage2-parse'
 import { runGroup } from './stage3-group'
 import { runEnrich } from './stage4-enrich'
+import { runMedia } from './stage5-media'
 
 const COMMANDS: Record<string, () => Promise<void>> = {
   discover: runDiscover,
@@ -10,6 +11,7 @@ const COMMANDS: Record<string, () => Promise<void>> = {
   parse: runParse,
   group: runGroup,
   enrich: () => runEnrich(),
+  media: runMedia,
 }
 
 const main = async (): Promise<void> => {
