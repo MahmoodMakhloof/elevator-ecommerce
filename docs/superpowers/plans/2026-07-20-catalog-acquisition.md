@@ -600,6 +600,26 @@ export const parseCategoryPage = (
   return { nameAr, products }
 }
 
+/**
+ * Every product URL in sitemap.xml, normalised. Both SEO-slug and
+ * `route=product/product&product_id=N` forms are real, distinct products.
+ */
+export const parseSitemapProductUrls = (xml: string): string[] => {
+  const urls = new Set<string>()
+  for (const m of xml.matchAll(/<loc>([\s\S]*?)<\/loc>/g)) {
+    const raw = m[1].replace(/&amp;/g, '&').trim()
+    if (raw.includes('route=product/category')) continue
+    if (raw.includes('route=') && !raw.includes('route=product/product')) continue
+    if (new URL(raw).pathname === '/' && !raw.includes('route=')) continue
+    try {
+      urls.add(normalizeProductUrl(raw))
+    } catch {
+      /* skip malformed loc */
+    }
+  }
+  return [...urls]
+}
+
 /** Maps normalised product URL -> primary image URL, from sitemap.xml. */
 export const parseSitemapImages = (xml: string): Record<string, string> => {
   const map: Record<string, string> = {}
@@ -656,7 +676,10 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { CRAWL, PATHS } from './config'
 import { assertCrawlAllowed, fetchText } from './http'
 import { appendJsonl, writeJsonl } from './jsonl'
-import { categorySlugFor, parseCategoryPage, parseCategoryTree, parseSitemapImages } from './parse-listing'
+import {
+  categorySlugFor, parseCategoryPage, parseCategoryTree,
+  parseSitemapImages, parseSitemapProductUrls,
+} from './parse-listing'
 import type { CategoryNode, ListingRecord } from './types'
 
 const categoryUrl = (path: string, page: number): string =>
@@ -718,9 +741,36 @@ export const runDiscover = async (): Promise<void> => {
     }
   }
 
+  // 4. Union in every product URL the sitemap knows about.
+  //    Roughly two thirds of the catalogue is reachable ONLY this way: those products
+  //    sit in no browsable category, but they are live pages with real prices
+  //    (verified by sampling). Their category is resolved later by family inheritance
+  //    in Stage 3. Skipping them would silently drop most of the catalogue.
+  let orphans = 0
+  for (const url of parseSitemapProductUrls(sitemap)) {
+    if (seen.has(url)) continue
+    seen.add(url)
+    listings.push({
+      sourceUrl: url,
+      sourceProductId: new URL(url).searchParams.get('product_id'),
+      nameAr: '',
+      modelAr: null,
+      shortDescAr: null,
+      priceEGP: null,
+      listImageUrl: imageMap[url] ?? null,
+      categoryPath: '',
+    })
+    orphans++
+  }
+  console.log(`sitemap union: +${orphans} products with no browsable category`)
+
   writeFileSync(PATHS.categoryTree, JSON.stringify(tree, null, 2), 'utf8')
   writeJsonl(PATHS.listings, listings)
-  console.log(`discover complete: ${tree.length} categories, ${listings.length} unique products`)
+  const categorised = listings.filter((l) => l.categoryPath).length
+  console.log(
+    `discover complete: ${tree.length} categories, ${listings.length} unique products ` +
+    `(${categorised} categorised, ${listings.length - categorised} pending inheritance)`,
+  )
 }
 ```
 
@@ -1040,7 +1090,10 @@ Create `scripts/catalog-import/__tests__/group.test.ts`:
 ```ts
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { detectVariantAxis, extractVariantTokens, groupIntoFamilies } from '../stage3-group'
+import {
+  detectVariantAxis, extractVariantTokens, groupIntoFamilies,
+  resolveFamilyCategory, UNCATEGORIZED,
+} from '../stage3-group'
 import type { RawProduct } from '../types'
 
 const product = (nameAr: string, slug: string, extra: Partial<RawProduct> = {}): RawProduct => ({
@@ -1097,6 +1150,30 @@ test('groupIntoFamilies gives a singleton product its own family', () => {
   assert.deepEqual(families[0].memberSlugs, ['governor-switch'])
   assert.equal(families[0].variantAxis, null)
 })
+
+test('an uncategorised product inherits the category of its categorised sibling', () => {
+  const families = groupIntoFamilies([
+    product('لفة سلك 0.5 مم', 'wire-05', { categoryPath: '237_240' }),
+    product('لفة سلك 0.75 مم', 'wire-075', { categoryPath: '' }),
+  ])
+  assert.equal(families.length, 1)
+  assert.equal(families[0].categoryPath, '237_240')
+})
+
+test('resolveFamilyCategory takes the majority vote among categorised members', () => {
+  const members = [
+    product('a', 'a', { categoryPath: '231' }),
+    product('a', 'b', { categoryPath: '237' }),
+    product('a', 'c', { categoryPath: '237' }),
+    product('a', 'd', { categoryPath: '' }),
+  ]
+  assert.equal(resolveFamilyCategory(members), '237')
+})
+
+test('a family with no categorised member falls back to UNCATEGORIZED', () => {
+  const families = groupIntoFamilies([product('بند مجهول', 'unknown-part', { categoryPath: '' })])
+  assert.equal(families[0].categoryPath, UNCATEGORIZED)
+})
 ```
 
 - [ ] **Step 2: Run the test to verify it fails**
@@ -1137,15 +1214,35 @@ export const detectVariantAxis = (names: string[]): string | null => {
   return names.some((n) => NUMBER.test(n)) ? 'variant' : null
 }
 
+export const UNCATEGORIZED = 'uncategorized'
+
 /**
- * Families key on (category, brand, numeric-stripped name). Products whose names differ
- * only by measurements collapse together; everything else stays a singleton family.
+ * Most of the catalogue reaches us with no category (products in no browsable
+ * category). A family's categorised members vote to supply the category for its
+ * uncategorised siblings; families with no categorised member at all fall back to
+ * UNCATEGORIZED rather than being dropped.
+ */
+export const resolveFamilyCategory = (members: RawProduct[]): string => {
+  const votes = new Map<string, number>()
+  for (const m of members) {
+    if (!m.categoryPath) continue
+    votes.set(m.categoryPath, (votes.get(m.categoryPath) ?? 0) + 1)
+  }
+  if (votes.size === 0) return UNCATEGORIZED
+  return [...votes.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0][0]
+}
+
+/**
+ * Families key on (brand, numeric-stripped name) — deliberately NOT on category, so an
+ * uncategorised product still groups with its categorised siblings and can inherit
+ * their category. Products whose names differ only by measurements collapse together;
+ * everything else stays a singleton family.
  */
 export const groupIntoFamilies = (products: RawProduct[]): Family[] => {
   const buckets = new Map<string, RawProduct[]>()
   for (const p of products) {
     const { base } = extractVariantTokens(p.nameAr)
-    const key = `${p.categoryPath}||${p.brandAr ?? '-'}||${base}`
+    const key = `${p.brandAr ?? '-'}||${base}`
     const bucket = buckets.get(key)
     if (bucket) bucket.push(p)
     else buckets.set(key, [p])
@@ -1166,7 +1263,7 @@ export const groupIntoFamilies = (products: RawProduct[]): Family[] => {
       familySlug: unique,
       baseNameAr: base || members[0].nameAr,
       brandAr: members[0].brandAr,
-      categoryPath: members[0].categoryPath,
+      categoryPath: resolveFamilyCategory(members),
       variantAxis: detectVariantAxis(members.map((m) => m.nameAr)),
       memberSlugs: members.map((m) => m.slug),
     })
@@ -1650,6 +1747,9 @@ export const specializeVariant = (
 
   return {
     ...product,
+    // The family's category wins: most products arrive with no category of their own
+    // and inherit it from their categorised siblings (Stage 3).
+    categoryPath: family.categoryPath,
     familySlug: family.familySlug,
     nameEn: `${copy.nameEn}${suffixEn}`.trim(),
     descriptionAr,
@@ -2066,7 +2166,7 @@ import type { CategoryNode, EnrichedProduct, Failure, Family, ImageRecord } from
 
 export const buildCategoryRows = (tree: CategoryNode[]) => {
   const slugByPath = new Map(tree.map((c) => [c.path, c.slug]))
-  return tree.map((c) => ({
+  const rows = tree.map((c) => ({
     slug: c.slug,
     name: c.slug.replace(/-/g, ' '),
     nameAr: c.nameAr,
@@ -2078,6 +2178,21 @@ export const buildCategoryRows = (tree: CategoryNode[]) => {
     image: '',
     sourcePath: c.path,
   }))
+  // Products whose family had no categorised member land here rather than being
+  // dropped. Stage 3 assigns them the UNCATEGORIZED path.
+  rows.push({
+    slug: 'uncategorized',
+    name: 'Uncategorized',
+    nameAr: 'غير مصنف',
+    description: '',
+    descriptionAr: '',
+    parentSlug: '',
+    level: 1,
+    order: 999,
+    image: '',
+    sourcePath: 'uncategorized',
+  })
+  return rows
 }
 
 export const buildProductRows = (products: EnrichedProduct[], tree: CategoryNode[]) => {
@@ -2092,7 +2207,7 @@ export const buildProductRows = (products: EnrichedProduct[], tree: CategoryNode
     description: p.descriptionEn,
     descriptionAr: p.descriptionAr,
     brand: p.brandAr ?? '',
-    categorySlug: slugByPath.get(p.categoryPath) ?? '',
+    categorySlug: slugByPath.get(p.categoryPath) ?? 'uncategorized',
     familySlug: p.familySlug,
     specifications: JSON.stringify(p.specifications),
     images: JSON.stringify(p.images),
@@ -2122,6 +2237,10 @@ export const buildReportRows = (
     { metric: 'unique images', value: images.length },
     { metric: 'products without image', value: products.filter((p) => p.images.length === 0).length },
     { metric: 'products without brand', value: products.filter((p) => !p.brandAr).length },
+    {
+      metric: 'products left uncategorized',
+      value: products.filter((p) => p.categoryPath === 'uncategorized').length,
+    },
     { metric: 'products without price', value: products.filter((p) => p.priceEGP === null).length },
     { metric: 'images high reuse risk', value: images.filter((i) => i.reuseRisk === 'high').length },
     { metric: 'images low reuse risk', value: images.filter((i) => i.reuseRisk === 'low').length },
