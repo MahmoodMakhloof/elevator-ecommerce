@@ -24,7 +24,7 @@ folder can be copied to the production host unchanged.
 | **Products** | **1,401** |
 | Source rows before duplicate collapse | 1,472 |
 | Part families | 822 |
-| Unique images | 823 |
+| Unique images | 1,282 |
 | Products with a price | 1,401 (100%) |
 | Products without an image | 23 |
 | Products without a brand | 215 |
@@ -67,7 +67,12 @@ in full before any database mutation, so a bad workbook aborts having written
 nothing.
 
 Verified end-to-end against MySQL 8 on port 3307: **1,401 of 1,401 items
-created**, 50 categories, 8 roots, 0 supplier listings touched.
+created**, 50 categories, 8 roots, 0 supplier listings touched. Re-running the
+seed creates 0 additional rows, so it is idempotent.
+
+Images are content-addressed (`media/<scope>/<family>/<sha256[0:12]>.webp`), so
+identical bytes are stored once and shared, and no two distinct images can ever
+occupy the same path.
 
 ## Regenerating
 
@@ -79,7 +84,7 @@ npm run catalog:group
 npm run catalog:enrich     # template provider; set GEMINI_API_KEY for AI-authored copy
 npm run catalog:media      # ~17 min, content-hash deduped
 npm run catalog:emit
-npm run catalog:test       # 72 unit tests
+npm run catalog:test       # 78 unit tests
 node --import tsx --test scripts/catalog-import/__tests__/workbook-integrity.test.ts
 ```
 
@@ -93,7 +98,7 @@ re-requests a page.
   price, not your supplier cost. Nothing is written to `SupplierListing`;
   wiring these in as supplier prices would distort the commission model.
 
-- **Image rights.** All 823 images are tagged `reuseRisk: high` in the Images
+- **Image rights.** All 1,282 images are tagged `reuseRisk: high` in the Images
   sheet — they are the source site's own photography. Filter or replace them
   before go-live. The sheet records `sourceUrl` and `originType` per image so
   this can be audited without re-running the scrape.
