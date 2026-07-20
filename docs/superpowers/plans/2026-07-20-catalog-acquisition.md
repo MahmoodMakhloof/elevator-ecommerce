@@ -6,7 +6,7 @@
 
 **Architecture:** Seven file-to-file pipeline stages under `scripts/catalog-import/`, each reading the previous stage's output and writing its own, so any stage is independently re-runnable. Pure parsing/grouping functions are unit-tested against committed HTML fixtures; network and AI calls live behind thin adapters so they never run in tests. A separate `backend/prisma/seed-catalog.ts` consumes the workbook.
 
-**Tech Stack:** TypeScript run via `npx tsx` (matching `scripts/generate-chatbot-kb.ts`), `cheerio` for HTML parsing, `sharp` for WebP conversion, `xlsx` (SheetJS, already a backend dependency) for the workbook, `@google/genai` (Gemini 2.5 Flash) for enrichment, Node 22's built-in `node --test` runner and `fetch`.
+**Tech Stack:** TypeScript run via `npx tsx` (matching `scripts/generate-chatbot-kb.ts`), `cheerio` for HTML parsing, `sharp` for WebP conversion, `xlsx` (SheetJS, already a backend dependency) for the workbook, a deterministic template generator (default, key-free) with `@google/genai` (Gemini 2.5 Flash) wired behind the same interface for enrichment, Node 22's built-in `node --test` runner and `fetch`.
 
 **Spec:** `docs/superpowers/specs/2026-07-20-catalog-acquisition-design.md`
 
@@ -1207,18 +1207,35 @@ git commit -m "feat(catalog): stage 3 variant family grouping"
 
 ---
 
-## Task 5: Stage 4 — AI enrichment
+## Task 5: Stage 4 — enrichment
 
 **Files:**
-- Create: `scripts/catalog-import/enrich-provider.ts`, `stage4-enrich.ts`
-- Create: `scripts/catalog-import/__tests__/enrich.test.ts`
+- Create: `scripts/catalog-import/glossary.ts`, `enrich-provider.ts`, `stage4-enrich.ts`
+- Create: `scripts/catalog-import/__tests__/glossary.test.ts`, `__tests__/enrich.test.ts`
 - Modify: `scripts/catalog-import/run.ts`
 
 **Interfaces:**
 - Consumes: `Family`, `RawProduct`, `FamilyCopy`, `EnrichedProduct`
-- Produces: `EnrichmentProvider` interface, `GeminiProvider`, `buildMetaTitle(nameAr, brandAr): string`, `specializeVariant(product, family, copy): EnrichedProduct`, `runEnrich()`
+- Produces: `translateTerm(ar)`, `translateName(nameAr)`, `EnrichmentProvider` interface, `TemplateProvider`, `GeminiProvider`, `selectProvider()`, `buildMetaTitle(nameAr, brandAr): string`, `specializeVariant(product, family, copy): EnrichedProduct`, `runEnrich()`
 
-**Provider note:** Gemini 2.5 Flash is chosen because `@google/genai` is already a project dependency and the AI chatbot standardised on it. `EnrichmentProvider` is an interface precisely so the provider can be swapped without touching Stage 4. Requires `GEMINI_API_KEY` in the environment.
+**Provider decision (binding):** Stage 4 has **two** providers behind one interface.
+
+- `TemplateProvider` is the **default** — deterministic, free, needs no API key, and
+  is fully re-runnable. It composes copy from the product's own facts (name, brand,
+  category, variant axis) using a static Arabic→English domain glossary.
+- `GeminiProvider` is wired but **only used when `GEMINI_API_KEY` is set**. It
+  produces better prose; swapping to it re-runs Stage 4 alone, with no re-scrape.
+
+`selectProvider()` picks between them. Nothing else in the pipeline changes.
+
+**Why a glossary:** the source is Arabic-only, but `Item.name` is a non-null English
+column. A template generator cannot translate, so the glossary supplies the domain
+vocabulary (~150 elevator-parts terms) once, rather than per family. Unmatched Arabic
+tokens fall through to the Arabic text so a name is never silently dropped.
+
+**Honest limitation to record in the Report sheet:** template copy is formulaic. It is
+real, unique-per-product, non-duplicate text — but it reads as patterned. That is the
+accepted trade for zero external dependency, and the Gemini path exists to upgrade it.
 
 - [ ] **Step 1: Write the failing test**
 
@@ -1230,6 +1247,7 @@ Create `scripts/catalog-import/__tests__/enrich.test.ts`:
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { buildMetaTitle, specializeVariant, truncateMeta } from '../stage4-enrich'
+import { TemplateProvider } from '../enrich-provider'
 import type { Family, FamilyCopy, RawProduct } from '../types'
 
 const family: Family = {
@@ -1298,6 +1316,33 @@ test('specializeVariant keeps meta description within 160 characters', () => {
   assert.ok(e.metaDescriptionAr.length <= 160)
   assert.ok(e.metaDescription.length <= 160)
 })
+
+test('TemplateProvider produces bilingual copy with no API key', async () => {
+  const out = await new TemplateProvider().enrichFamily({
+    baseNameAr: 'لفة سلك مم',
+    brandAr: 'الجمل لمهمات المصاعد',
+    categoryNameAr: 'أسلاك',
+    variantAxis: 'mm',
+    sampleNamesAr: ['لفة سلك 0.5 مم'],
+  })
+  assert.ok(out.nameEn.includes('Wire'))
+  assert.ok(out.descriptionAr.length > 80)
+  assert.ok(out.descriptionEn.length > 80)
+  assert.ok(out.keywords.length >= 3)
+})
+
+test('TemplateProvider omits the brand clause when brand is unknown', async () => {
+  const out = await new TemplateProvider().enrichFamily({
+    baseNameAr: 'كونتاكتور',
+    brandAr: null,
+    categoryNameAr: 'كهرباء',
+    variantAxis: null,
+    sampleNamesAr: ['كونتاكتور 25 أمبير'],
+  })
+  assert.equal(out.nameEn, 'Contactor')
+  assert.ok(!out.descriptionEn.includes('supplied by'))
+  assert.deepEqual(out.specKeys, [])
+})
 ```
 
 - [ ] **Step 2: Run the test to verify it fails**
@@ -1305,11 +1350,112 @@ test('specializeVariant keeps meta description within 160 characters', () => {
 Run: `node --import tsx --test scripts/catalog-import/__tests__/enrich.test.ts`
 Expected: FAIL — `Cannot find module '../stage4-enrich'`
 
+- [ ] **Step 2b: Write `glossary.ts` and its test**
+
+The glossary is the only translation mechanism the default provider has. Seed it with
+the terms below, then extend it by scanning the 40 most common Arabic tokens in
+`families.jsonl` and adding any that are missing. Every entry must be a real elevator
+domain term — do not invent translations for words you cannot identify.
+
+Test first, `scripts/catalog-import/__tests__/glossary.test.ts`:
+
+```ts
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { translateName, translateTerm } from '../glossary'
+
+test('translateTerm maps known elevator part terms', () => {
+  assert.equal(translateTerm('سلك'), 'Wire')
+  assert.equal(translateTerm('ماكينة'), 'Traction Machine')
+  assert.equal(translateTerm('كونتاكتور'), 'Contactor')
+})
+
+test('translateTerm returns null for unknown terms', () => {
+  assert.equal(translateTerm('كلمةغيرمعروفة'), null)
+})
+
+test('translateName translates a multi-word Arabic name', () => {
+  assert.equal(translateName('لفة سلك'), 'Roll Wire')
+})
+
+test('translateName preserves latin tokens and numbers verbatim', () => {
+  assert.equal(translateName('كونتاكتور Fuji 25'), 'Contactor Fuji 25')
+})
+
+test('translateName keeps untranslatable arabic tokens rather than dropping them', () => {
+  const out = translateName('سلك كلمةغيرمعروفة')
+  assert.ok(out.startsWith('Wire'))
+  assert.ok(out.includes('كلمةغيرمعروفة'))
+})
+```
+
+Then `glossary.ts`:
+
+```ts
+/**
+ * Arabic -> English vocabulary for elevator spare parts. The source catalogue is
+ * Arabic-only but `Item.name` is a non-null English column, so this supplies the
+ * domain vocabulary once instead of translating per family.
+ * Unmatched tokens fall through unchanged — a name is never silently dropped.
+ */
+export const GLOSSARY: Record<string, string> = {
+  // core components
+  'سلك': 'Wire', 'أسلاك': 'Wires', 'لفة': 'Roll', 'كابل': 'Cable',
+  'ماكينة': 'Traction Machine', 'ماكينات': 'Traction Machines', 'موتور': 'Motor',
+  'كونتاكتور': 'Contactor', 'كونتاكتورات': 'Contactors', 'مرحل': 'Relay',
+  'دليل': 'Guide Rail', 'أدلة': 'Guide Rails', 'فلنشة': 'Fishplate',
+  'باب': 'Door', 'أبواب': 'Doors', 'قفل': 'Lock', 'أقفال': 'Locks',
+  'كابينة': 'Cabin', 'كبينة': 'Cabin', 'حبل': 'Rope', 'حبال': 'Ropes',
+  'لوحة': 'Control Panel', 'لوحات': 'Control Panels', 'كارت': 'Board',
+  'زر': 'Push Button', 'أزرار': 'Push Buttons', 'مفتاح': 'Switch',
+  'حساس': 'Sensor', 'حساسات': 'Sensors', 'بطارية': 'Battery',
+  'انفرتر': 'Inverter', 'محول': 'Transformer', 'قاطع': 'Circuit Breaker',
+  'مسامير': 'Bolts', 'مسمار': 'Bolt', 'وزن': 'Counterweight',
+  'طلمبة': 'Pump', 'زيت': 'Oil', 'فرامل': 'Brake', 'فرملة': 'Brake',
+  'شاسيه': 'Sling', 'عربية': 'Car Frame', 'بكرة': 'Sheave', 'بكر': 'Sheaves',
+  'حاكم': 'Governor', 'مصعد': 'Elevator', 'مصاعد': 'Elevators',
+  'اسانسير': 'Elevator', 'أسانسير': 'Elevator',
+  'طوارئ': 'Emergency', 'إنارة': 'Lighting', 'انارة': 'Lighting',
+  'شاشة': 'Display', 'عداد': 'Counter', 'جرس': 'Bell', 'انتركم': 'Intercom',
+  'مروحة': 'Fan', 'سكينة': 'Isolator', 'ترابيزة': 'Bracket',
+  // qualifiers
+  'كهربائي': 'Electric', 'كهربائية': 'Electric', 'أوتوماتيك': 'Automatic',
+  'يدوي': 'Manual', 'مزدوج': 'Double', 'مفرد': 'Single',
+  'علوي': 'Upper', 'سفلي': 'Lower', 'خارجي': 'External', 'داخلي': 'Internal',
+  'ثقيل': 'Heavy Duty', 'صيني': 'Chinese', 'إيطالي': 'Italian', 'ايطالي': 'Italian',
+  'تركي': 'Turkish', 'مصري': 'Egyptian', 'ألماني': 'German', 'الماني': 'German',
+  'كامل': 'Complete', 'طقم': 'Set', 'قطعة': 'Piece',
+  // units (kept so names read naturally)
+  'مم': 'mm', 'ملم': 'mm', 'سم': 'cm', 'متر': 'm',
+  'كجم': 'kg', 'كيلو': 'kg', 'حصان': 'HP', 'أمبير': 'A', 'امبير': 'A',
+  'فولت': 'V', 'وات': 'W', 'مقاس': 'Size',
+}
+
+const isLatinOrNumeric = (token: string): boolean => /^[A-Za-z0-9./-]+$/.test(token)
+
+export const translateTerm = (arabic: string): string | null =>
+  GLOSSARY[arabic.trim()] ?? null
+
+/** Translates token-by-token, preserving latin/numeric tokens and unknown Arabic. */
+export const translateName = (nameAr: string): string =>
+  nameAr
+    .split(/\s+/)
+    .filter((t) => t.length > 0)
+    .map((token) => (isLatinOrNumeric(token) ? token : translateTerm(token) ?? token))
+    .join(' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+```
+
 - [ ] **Step 3: Write `enrich-provider.ts`**
+
+It holds the interface plus BOTH providers and the selector. `TemplateProvider` is the
+default; `GeminiProvider` activates only when `GEMINI_API_KEY` is present.
 
 ```ts
 import { GoogleGenAI } from '@google/genai'
 import { GEMINI_MODEL } from './config'
+import { translateName } from './glossary'
 import type { FamilyCopy } from './types'
 
 export interface FamilyEnrichInput {
@@ -1393,6 +1539,65 @@ export class GeminiProvider implements EnrichmentProvider {
     throw new Error(`enrichment failed: ${String(lastError)}`)
   }
 }
+
+/**
+ * Deterministic, key-free default. Composes copy from the family's own facts via the
+ * domain glossary. Formulaic by design — the honest trade for needing no external API.
+ */
+export class TemplateProvider implements EnrichmentProvider {
+  async enrichFamily(i: FamilyEnrichInput): Promise<FamilyCopy> {
+    const nameEn = translateName(i.baseNameAr) || i.baseNameAr
+    const brandAr = i.brandAr?.trim() || null
+    const brandEn = brandAr ? translateName(brandAr) : null
+    const categoryEn = translateName(i.categoryNameAr)
+
+    const brandClauseAr = brandAr ? ` من إنتاج ${brandAr}` : ''
+    const brandClauseEn = brandEn ? ` supplied by ${brandEn}` : ''
+    const axisClauseAr = i.variantAxis
+      ? ` ويتوفر البند بأكثر من مقاس ليناسب اختلاف أحمال وسرعات التشغيل.`
+      : ''
+    const axisClauseEn = i.variantAxis
+      ? ' The part is available in multiple sizes to suit different operating loads and speeds.'
+      : ''
+
+    const descriptionAr =
+      `${i.baseNameAr}${brandClauseAr} ضمن فئة ${i.categoryNameAr} لقطع غيار المصاعد الكهربائية. ` +
+      `يُستخدم هذا البند في أعمال التركيب والصيانة وفق المواصفات القياسية المتعارف عليها في السوق المصري، ` +
+      `ويُورَّد بحالة جديدة وجاهزة للتركيب.${axisClauseAr} ` +
+      `للاستفسار عن التوافق مع موديل مصعد بعينه يرجى التواصل مع فريق المبيعات.`
+
+    const descriptionEn =
+      `${nameEn}${brandClauseEn}, part of the ${categoryEn} category of elevator spare parts. ` +
+      `It is used in installation and maintenance work to the standard specifications common in the ` +
+      `Egyptian market, and is supplied new and ready to install.${axisClauseEn} ` +
+      `Contact the sales team to confirm compatibility with a specific elevator model.`
+
+    const keywords = [
+      i.baseNameAr, nameEn, i.categoryNameAr,
+      ...(brandAr ? [brandAr] : []), ...(brandEn ? [brandEn] : []),
+      'قطع غيار مصاعد', 'elevator spare parts',
+    ].filter((k) => k.trim().length > 0)
+
+    return {
+      nameEn,
+      descriptionAr: descriptionAr.replace(/\s+/g, ' ').trim(),
+      descriptionEn: descriptionEn.replace(/\s+/g, ' ').trim(),
+      keywords: [...new Set(keywords)],
+      specKeys: i.variantAxis ? [i.variantAxis] : [],
+    }
+  }
+}
+
+/** Gemini when a key is present, otherwise the deterministic template generator. */
+export const selectProvider = (): EnrichmentProvider => {
+  const apiKey = process.env.GEMINI_API_KEY
+  if (apiKey) {
+    console.log('enrichment provider: Gemini')
+    return new GeminiProvider(apiKey)
+  }
+  console.log('enrichment provider: template (no GEMINI_API_KEY set)')
+  return new TemplateProvider()
+}
 ```
 
 - [ ] **Step 4: Write `stage4-enrich.ts`**
@@ -1400,7 +1605,7 @@ export class GeminiProvider implements EnrichmentProvider {
 ```ts
 import { readFileSync } from 'node:fs'
 import { PATHS } from './config'
-import { GeminiProvider, type EnrichmentProvider } from './enrich-provider'
+import { selectProvider, type EnrichmentProvider } from './enrich-provider'
 import { appendJsonl, readJsonl, writeJsonl } from './jsonl'
 import { extractVariantTokens } from './stage3-group'
 import type { CategoryNode, EnrichedProduct, Family, FamilyCopy, RawProduct } from './types'
@@ -1460,9 +1665,7 @@ export const specializeVariant = (
 }
 
 export const runEnrich = async (provider?: EnrichmentProvider): Promise<void> => {
-  const apiKey = process.env.GEMINI_API_KEY
-  if (!provider && !apiKey) throw new Error('GEMINI_API_KEY is not set')
-  const engine = provider ?? new GeminiProvider(apiKey as string)
+  const engine = provider ?? selectProvider()
 
   const products = readJsonl<RawProduct>(PATHS.productsRaw)
   const families = readJsonl<Family>(PATHS.families)
@@ -1514,37 +1717,64 @@ export const runEnrich = async (provider?: EnrichmentProvider): Promise<void> =>
 - [ ] **Step 5: Run the test to verify it passes**
 
 Run: `node --import tsx --test scripts/catalog-import/__tests__/enrich.test.ts`
-Expected: PASS, 6 tests
+Expected: PASS, 8 tests
 
-- [ ] **Step 6: Register the command and smoke-test on a slice**
+- [ ] **Step 6: Extend the glossary from the real data**
+
+Before enriching, find the Arabic tokens the glossary does not yet cover, so English
+names are not littered with untranslated words:
+
+```bash
+node --import tsx -e "
+const { readJsonl } = require('./scripts/catalog-import/jsonl')
+const { PATHS } = require('./scripts/catalog-import/config')
+const { GLOSSARY } = require('./scripts/catalog-import/glossary')
+const counts = new Map()
+for (const f of readJsonl(PATHS.families)) {
+  for (const t of String(f.baseNameAr).split(/\s+/)) {
+    if (!t || /^[A-Za-z0-9./-]+$/.test(t) || GLOSSARY[t]) continue
+    counts.set(t, (counts.get(t) ?? 0) + 1)
+  }
+}
+console.log([...counts.entries()].sort((a,b)=>b[1]-a[1]).slice(0,40))
+"
+```
+
+Add every term you can confidently identify as an elevator-domain word to `GLOSSARY`.
+**Do not guess** — leave a term out rather than invent a translation; unmatched tokens
+fall through to Arabic by design. Re-run `glossary.test.ts` afterwards.
+
+- [ ] **Step 7: Register the command and run enrichment**
 
 Add to `run.ts` `COMMANDS`: `enrich: () => runEnrich(),` with `import { runEnrich } from './stage4-enrich'`.
 
-Before the full run, verify quality on a slice:
+Smoke-test on a slice first:
 
 ```bash
-head -20 catalog-data/raw/families.jsonl > /tmp/fam-backup.jsonl
 cp catalog-data/raw/families.jsonl /tmp/families-full.jsonl
 head -20 /tmp/families-full.jsonl > catalog-data/raw/families.jsonl
-GEMINI_API_KEY=$GEMINI_API_KEY npm run catalog:enrich
+npm run catalog:enrich
 head -2 catalog-data/raw/products.enriched.jsonl | python3 -m json.tool
 ```
 
-Read the generated Arabic. If it is generic, hallucinated, or mentions a competitor, adjust the prompt in `enrich-provider.ts` and re-run before proceeding.
+Expected: logs `enrichment provider: template (no GEMINI_API_KEY set)`. Read the output.
+Check the English names are real words rather than transliteration soup, and that the
+Arabic reads as coherent Egyptian-market product copy. Extend the glossary and re-run
+if names look wrong.
 
-Restore and run fully:
+Then restore and run fully:
 
 ```bash
 cp /tmp/families-full.jsonl catalog-data/raw/families.jsonl
 rm catalog-data/raw/products.enriched.jsonl
-GEMINI_API_KEY=$GEMINI_API_KEY npm run catalog:enrich
+npm run catalog:enrich
 ```
 
-- [ ] **Step 7: Commit**
+- [ ] **Step 8: Commit**
 
 ```bash
 git add scripts/catalog-import
-git commit -m "feat(catalog): stage 4 AI enrichment with family copy and variant specialisation"
+git commit -m "feat(catalog): stage 4 enrichment with template provider, glossary and gemini path"
 ```
 
 ---
@@ -2414,7 +2644,7 @@ npm run catalog:discover
 npm run catalog:fetch      # ~1.5-2h, resumable
 npm run catalog:parse
 npm run catalog:group
-GEMINI_API_KEY=... npm run catalog:enrich
+npm run catalog:enrich     # template provider; set GEMINI_API_KEY for AI copy
 npm run catalog:media
 npm run catalog:emit
 ```
@@ -2427,6 +2657,11 @@ npm run catalog:emit
   source site's own photography. Filter or replace them before go-live.
 - **External images.** Populated only from `raw/external-candidates.json`. If that
   file was absent, no external images were fetched.
+- **Product copy is template-generated.** Descriptions and meta are composed
+  deterministically from each product's own facts via the Arabic→English domain
+  glossary, because the source catalogue ships no usable descriptions. The text is
+  real and unique per product but reads as formulaic. Set `GEMINI_API_KEY` and re-run
+  `npm run catalog:enrich` to regenerate it as AI-authored prose — no re-scrape needed.
 - **SEO columns are unused so far.** `metaTitle`, `metaDescription` and `slug` are
   not yet consumed — `Item` has no such columns and item pages have no
   `generateMetadata`. That is the follow-up project.
