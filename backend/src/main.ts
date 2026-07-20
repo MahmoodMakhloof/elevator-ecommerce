@@ -86,10 +86,17 @@ async function bootstrap() {
       if (allowAllOrigins) {
         return callback(null, true);
       }
-      // Reject missing Origin header when credentials are enabled. Server-to-server
-      // calls should authenticate via API keys, not browser credentialed requests.
+      // No Origin header: not a browser cross-origin request. This covers the
+      // Next.js SSR layer fetching server-to-server, container healthchecks,
+      // and uptime monitors. Let it through *without* CORS headers rather than
+      // throwing — `callback(null, false)` omits Access-Control-Allow-Origin,
+      // so a browser still cannot read the response cross-origin.
+      //
+      // Throwing here 500s every SSR fetch, which silently emptied the
+      // homepage in production (2026-07-20). CSRF is covered by the auth
+      // cookie being httpOnly + sameSite=strict, not by this check.
       if (!origin) {
-        return callback(new Error("Origin header required for credentialed requests"), false);
+        return callback(null, false);
       }
       if (allowedOrigins.includes(origin)) {
         return callback(null, true);
