@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { parseCategoryPage, parseSitemapImages } from '../parse-listing'
+import { parseCategoryPage, parseSitemapImages, parseSitemapProductUrls } from '../parse-listing'
 
 const html = readFileSync(resolve(__dirname, '../__fixtures__/category.html'), 'utf8')
 
@@ -33,4 +33,31 @@ test('parseSitemapImages maps product urls to their primary image', () => {
     map['https://egylifts.com/1-elec-wire-set-05-mm-ar'],
     'https://egylifts.com/image/cache/catalog/Products/ELEC/wires/unnamed-1000x1000.jpg',
   )
+})
+
+test('parseSitemapProductUrls includes SEO-slug product urls', () => {
+  const xml = readFileSync(resolve(__dirname, '../__fixtures__/sitemap-sample.xml'), 'utf8')
+  const urls = parseSitemapProductUrls(xml)
+  assert.ok(urls.includes('https://egylifts.com/1-elec-wire-set-05-mm-ar'))
+})
+
+test('parseSitemapProductUrls includes route=product/product&product_id=N urls', () => {
+  const xml = readFileSync(resolve(__dirname, '../__fixtures__/sitemap-sample.xml'), 'utf8')
+  const urls = parseSitemapProductUrls(xml)
+  assert.ok(urls.includes('https://egylifts.com/index.php?route=product/product&product_id=5689'))
+})
+
+test('parseSitemapProductUrls excludes route=product/category urls', () => {
+  // The 200KB truncated fixture happens to end before the sitemap's category
+  // entries (they start ~670KB into the real sitemap.xml), so this uses a
+  // small synthetic sitemap snippet to exercise the exclusion directly.
+  const xml = `<?xml version="1.0" encoding="UTF-8"?><urlset>
+    <url><loc>https://egylifts.com/index.php?route=product/category&amp;path=231</loc></url>
+    <url><loc>https://egylifts.com/index.php?route=product/product&amp;product_id=42</loc></url>
+    <url><loc>https://egylifts.com/some-seo-slug-product-ar</loc></url>
+  </urlset>`
+  const urls = parseSitemapProductUrls(xml)
+  assert.ok(!urls.some((u) => u.includes('route=product/category')))
+  assert.ok(urls.includes('https://egylifts.com/index.php?route=product/product&product_id=42'))
+  assert.ok(urls.includes('https://egylifts.com/some-seo-slug-product-ar'))
 })

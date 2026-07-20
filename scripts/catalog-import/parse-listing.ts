@@ -43,6 +43,26 @@ export const parseCategoryPage = (
   return { nameAr, products }
 }
 
+/**
+ * Every product URL in sitemap.xml, normalised. Both SEO-slug and
+ * `route=product/product&product_id=N` forms are real, distinct products.
+ */
+export const parseSitemapProductUrls = (xml: string): string[] => {
+  const urls = new Set<string>()
+  for (const m of xml.matchAll(/<loc>([\s\S]*?)<\/loc>/g)) {
+    const raw = m[1].replace(/&amp;/g, '&').trim()
+    if (raw.includes('route=product/category')) continue
+    if (raw.includes('route=') && !raw.includes('route=product/product')) continue
+    if (new URL(raw).pathname === '/' && !raw.includes('route=')) continue
+    try {
+      urls.add(normalizeProductUrl(raw))
+    } catch {
+      /* skip malformed loc */
+    }
+  }
+  return [...urls]
+}
+
 /** Maps normalised product URL -> primary image URL, from sitemap.xml. */
 export const parseSitemapImages = (xml: string): Record<string, string> => {
   const map: Record<string, string> = {}

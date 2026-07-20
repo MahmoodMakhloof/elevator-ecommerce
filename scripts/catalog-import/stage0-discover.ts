@@ -2,7 +2,10 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { CRAWL, PATHS } from './config'
 import { assertCrawlAllowed, fetchText } from './http'
 import { appendJsonl, writeJsonl } from './jsonl'
-import { categorySlugFor, parseCategoryPage, parseCategoryTree, parseSitemapImages } from './parse-listing'
+import {
+  categorySlugFor, parseCategoryPage, parseCategoryTree,
+  parseSitemapImages, parseSitemapProductUrls,
+} from './parse-listing'
 import type { CategoryNode, ListingRecord } from './types'
 
 const categoryUrl = (path: string, page: number): string =>
@@ -70,7 +73,34 @@ export const runDiscover = async (): Promise<void> => {
     }
   }
 
+  // 4. Union in every product URL the sitemap knows about.
+  //    Roughly two thirds of the catalogue is reachable ONLY this way: those products
+  //    sit in no browsable category, but they are live pages with real prices
+  //    (verified by sampling). Their category is resolved later by family inheritance
+  //    in Stage 3. Skipping them would silently drop most of the catalogue.
+  let orphans = 0
+  for (const url of parseSitemapProductUrls(sitemap)) {
+    if (seen.has(url)) continue
+    seen.add(url)
+    listings.push({
+      sourceUrl: url,
+      sourceProductId: new URL(url).searchParams.get('product_id'),
+      nameAr: '',
+      modelAr: null,
+      shortDescAr: null,
+      priceEGP: null,
+      listImageUrl: imageMap[url] ?? null,
+      categoryPath: '',
+    })
+    orphans++
+  }
+  console.log(`sitemap union: +${orphans} products with no browsable category`)
+
   writeFileSync(PATHS.categoryTree, JSON.stringify(tree, null, 2), 'utf8')
   writeJsonl(PATHS.listings, listings)
-  console.log(`discover complete: ${tree.length} categories, ${listings.length} unique products`)
+  const categorised = listings.filter((l) => l.categoryPath).length
+  console.log(
+    `discover complete: ${tree.length} categories, ${listings.length} unique products ` +
+    `(${categorised} categorised, ${listings.length - categorised} pending inheritance)`,
+  )
 }
