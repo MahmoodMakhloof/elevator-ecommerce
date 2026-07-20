@@ -23,11 +23,11 @@ export const classifyOrigin = (url: string): { originType: OriginType; reuseRisk
   return { originType: 'unknown', reuseRisk: 'medium' }
 }
 
-export const mediaPathFor = (familySlug: string, index: number, external = false): string =>
-  `media/${external ? 'external' : 'products'}/${familySlug}/${String(index + 1).padStart(2, '0')}.webp`
+export const mediaPathFor = (familySlug: string, sha256: string, external = false): string =>
+  `media/${external ? 'external' : 'products'}/${familySlug}/${sha256.slice(0, 12)}.webp`
 
 const download = async (
-  url: string, familySlug: string, index: number, external: boolean,
+  url: string, familySlug: string, external: boolean,
   byHash: Map<string, ImageRecord>,
 ): Promise<ImageRecord> => {
   const buf = await fetchBinary(url)
@@ -39,7 +39,7 @@ const download = async (
     return seen
   }
 
-  const relPath = mediaPathFor(familySlug, index, external)
+  const relPath = mediaPathFor(familySlug, sha256, external)
   const absPath = resolve(PATHS.data, relPath)
   mkdirSync(dirname(absPath), { recursive: true })
   // sharp throws (rejects) on bytes it cannot decode as an image — the caller
@@ -84,10 +84,8 @@ export const runMedia = async (): Promise<void> => {
     }
 
     const paths: string[] = []
-    let i = 0
     for (const url of urls) {
       const isExternal = !url.includes('egylifts.com')
-      const relPath = mediaPathFor(product.familySlug, i, isExternal)
 
       // Reuse by exact source URL (already downloaded this run or a prior run)
       // via a Map lookup rather than scanning byHash.values() per image — with
@@ -98,12 +96,10 @@ export const runMedia = async (): Promise<void> => {
           existing.usedByFamilies.push(product.familySlug)
         }
         paths.push(existing.path)
-        i++
         continue
       }
-      if (existsSync(resolve(PATHS.data, relPath))) { paths.push(relPath); i++; continue }
       try {
-        const record = await download(url, product.familySlug, i, isExternal, byHash)
+        const record = await download(url, product.familySlug, isExternal, byHash)
         byUrl.set(url, record)
         paths.push(record.path)
         downloaded++
@@ -113,7 +109,6 @@ export const runMedia = async (): Promise<void> => {
           stage: 'media', url, reason: String(err), at: new Date().toISOString(),
         })
       }
-      i++
     }
     product.images = paths
   }

@@ -42,4 +42,38 @@ describe('seed-catalog', () => {
   it('accepts a valid pair of sheets', () => {
     expect(validateRows([cat('parent', '')], [prod('p1', 'parent')])).toEqual([])
   })
+
+  it('rejects two rows that collide on (name, category) case-insensitively', () => {
+    const rowA = { ...prod('a1', 'parent'), name: 'Guide Rail 16mm' }
+    const rowB = { ...prod('a2', 'parent'), name: '  guide rail 16MM  ' }
+    const errors = validateRows([cat('parent', '')], [rowA, rowB])
+    expect(errors).toContainEqual(expect.stringMatching(/duplicate product name\+category/i))
+  })
+
+  it('does not flag rows with the same name in different categories', () => {
+    const rowA = { ...prod('b1', 'parent'), name: 'Guide Rail 16mm' }
+    const rowB = { ...prod('b2', 'other'), name: 'Guide Rail 16mm' }
+    const errors = validateRows([cat('parent', ''), cat('other', '')], [rowA, rowB])
+    expect(errors).not.toContainEqual(expect.stringMatching(/duplicate product name\+category/i))
+  })
+})
+
+describe('assertSafeToWipe', () => {
+  const makePrisma = (counts: { orderItem: number; supplierListing: number; favorite: number }) => ({
+    orderItem: { count: jest.fn().mockResolvedValue(counts.orderItem) },
+    supplierListing: { count: jest.fn().mockResolvedValue(counts.supplierListing) },
+    favorite: { count: jest.fn().mockResolvedValue(counts.favorite) },
+  })
+
+  it('refuses a wipe when favorites reference existing items, even with no orders or listings', async () => {
+    const { assertSafeToWipe } = await import('../prisma/seed-catalog')
+    const prisma = makePrisma({ orderItem: 0, supplierListing: 0, favorite: 3 })
+    await expect(assertSafeToWipe(prisma as never)).rejects.toThrow(/favorites/i)
+  })
+
+  it('allows a wipe when order items, supplier listings, and favorites are all empty', async () => {
+    const { assertSafeToWipe } = await import('../prisma/seed-catalog')
+    const prisma = makePrisma({ orderItem: 0, supplierListing: 0, favorite: 0 })
+    await expect(assertSafeToWipe(prisma as never)).resolves.toBeUndefined()
+  })
 })

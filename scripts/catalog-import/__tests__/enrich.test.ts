@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { buildMetaTitle, specializeVariant, truncateMeta } from '../stage4-enrich'
+import { buildMetaTitle, specializeVariant, truncateMeta, valueForAxis } from '../stage4-enrich'
 import { TemplateProvider } from '../enrich-provider'
 import type { Family, FamilyCopy, RawProduct } from '../types'
 
@@ -95,6 +95,29 @@ test('TemplateProvider produces bilingual copy with no API key', async () => {
   assert.ok(out.descriptionAr.length > 80)
   assert.ok(out.descriptionEn.length > 80)
   assert.ok(out.keywords.length >= 3)
+})
+
+// Regression guard: the old `tokens[0] ?? null` grabbed the FIRST number in the
+// name regardless of which unit it belonged to, so a battery named "12 فولت - 18
+// أمبير" was filed under amp=12 (the volts) instead of amp=18.
+test('valueForAxis picks the number adjacent to the axis unit, not the first number in the name', () => {
+  assert.equal(valueForAxis('بطارية 12 فولت - 18 أمبير فييتنامي', 'amp'), '18')
+  assert.equal(valueForAxis('بطارية 12 فولت - 18 أمبير فييتنامي', 'volt'), '12')
+})
+
+test('valueForAxis picks the kg value over an unrelated leading hp number', () => {
+  assert.equal(valueForAxis('ماكينة مصعد سيكور 12حصان 800 كجم سرعة واحدة إيطالي', 'kg'), '800')
+  assert.equal(valueForAxis('ماكينة مصعد سيكور 12حصان 800 كجم سرعة واحدة إيطالي', 'hp'), '12')
+})
+
+test('valueForAxis returns null when no number sits next to the axis unit', () => {
+  assert.equal(valueForAxis('كونتاكتور بدون مقاس', 'amp'), null)
+  assert.equal(valueForAxis('لفة سلك 0.5 مم', 'volt'), null)
+})
+
+test('valueForAxis returns null for an unknown axis', () => {
+  assert.equal(valueForAxis('لفة سلك 0.5 مم', 'unknown-axis'), null)
+  assert.equal(valueForAxis('لفة سلك 0.5 مم', null), null)
 })
 
 test('TemplateProvider omits the brand clause when brand is unknown', async () => {

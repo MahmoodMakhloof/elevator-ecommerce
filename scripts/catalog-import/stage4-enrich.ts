@@ -39,6 +39,34 @@ export const findSizeSiblingCategory = (
   return match ? match.path : null
 }
 
+/** Arabic/Latin unit spellings per axis, mirroring AXES in stage3-group.ts. */
+const AXIS_UNITS: Record<string, string[]> = {
+  mm: ['مم', 'ملم', 'mm'],
+  cm: ['سم', 'cm'],
+  kg: ['كجم', 'كيلو', 'kg'],
+  hp: ['حصان', 'hp'],
+  amp: ['أمبير', 'امبير', 'a'],
+  volt: ['فولت', 'v'],
+  meter: ['متر', 'm'],
+}
+
+/**
+ * Returns the measurement belonging to `axis`, not merely the first number in the
+ * name: "بطارية 12 فولت - 18 أمبير" is an 18-amp battery, not a 12-amp one.
+ * Returns null when no number sits next to the axis unit, so callers record a gap
+ * rather than guessing.
+ */
+export const valueForAxis = (nameAr: string, axis: string | null): string | null => {
+  if (!axis) return null
+  const units = AXIS_UNITS[axis]
+  if (!units) return null
+  for (const unit of units) {
+    const m = nameAr.match(new RegExp(`(\\d+(?:[.,]\\d+)?)\\s*${unit}(?![\\p{L}])`, 'u'))
+    if (m) return m[1].replace(',', '.')
+  }
+  return null
+}
+
 export const specializeVariant = (
   product: RawProduct,
   family: Family,
@@ -46,7 +74,7 @@ export const specializeVariant = (
   tree: CategoryNode[] = [],
 ): EnrichedProduct => {
   const { tokens } = extractVariantTokens(product.nameAr)
-  const variantValue = tokens[0] ?? null
+  const variantValue = valueForAxis(product.nameAr, family.variantAxis) ?? (family.variantAxis ? null : tokens[0] ?? null)
   const axis = family.variantAxis ?? 'variant'
 
   // The Arabic name already carries its measurement (that is where variantValue came

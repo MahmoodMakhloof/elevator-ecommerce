@@ -57,6 +57,10 @@ export const validateRows = (categories: CategoryRow[], products: ProductRow[]):
   }
 
   const seenProd = new Set<string>()
+  // Case-insensitive per MySQL's utf8mb4_unicode_ci collation (also PAD SPACE, hence
+  // the trim) — two rows that collide once normalised would make the seeder silently
+  // `update` the first row's product instead of creating the second.
+  const seenNameCat = new Set<string>()
   for (const p of products) {
     if (!p.slug) errors.push('product with a blank slug')
     if (seenProd.has(p.slug)) errors.push(`duplicate product slug: ${p.slug}`)
@@ -65,6 +69,12 @@ export const validateRows = (categories: CategoryRow[], products: ProductRow[]):
     if (!catSlugs.has(p.categorySlug)) {
       errors.push(`product ${p.slug} references unknown category: ${p.categorySlug}`)
     }
+    const effectiveName = p.name || p.nameAr
+    const nameCatKey = `${effectiveName.trim().toLowerCase()} ${p.categorySlug.trim().toLowerCase()}`
+    if (seenNameCat.has(nameCatKey)) {
+      errors.push(`duplicate product name+category: ${effectiveName} / ${p.categorySlug}`)
+    }
+    seenNameCat.add(nameCatKey)
     for (const [field, raw] of [['specifications', p.specifications], ['images', p.images]] as const) {
       try { JSON.parse(raw || (field === 'images' ? '[]' : '{}')) } catch {
         errors.push(`product ${p.slug} has invalid JSON in ${field}`)
@@ -76,14 +86,15 @@ export const validateRows = (categories: CategoryRow[], products: ProductRow[]):
 
 /** Refuses a wipe that would orphan real transaction history. */
 export const assertSafeToWipe = async (prisma: PrismaClient): Promise<void> => {
-  const [orderItems, listings] = await Promise.all([
+  const [orderItems, listings, favorites] = await Promise.all([
     prisma.orderItem.count(),
     prisma.supplierListing.count(),
+    prisma.favorite.count(),
   ])
-  if (orderItems > 0 || listings > 0) {
+  if (orderItems > 0 || listings > 0 || favorites > 0) {
     throw new Error(
-      `refusing --wipe: ${orderItems} order items and ${listings} supplier listings reference existing items. ` +
-      'Delete or migrate them explicitly first.',
+      `refusing --wipe: ${orderItems} order items, ${listings} supplier listings, and ${favorites} favorites ` +
+      'reference existing items (Favorite.item cascades on delete). Delete or migrate them explicitly first.',
     )
   }
 }
@@ -140,9 +151,13 @@ export const seedCatalog = async (opts: { workbook: string; wipe: boolean }): Pr
     for (const p of products) {
       const categoryId = idBySlug.get(p.categorySlug)
       if (!categoryId) continue
-      const existing = await prisma.item.findFirst({ where: { name: p.name, categoryId } })
+      // Lookup and write must agree on the name, or a blank English name (name: '')
+      // looks up as '' (misses), then writes as nameAr — re-running the seeder would
+      // create a duplicate every time instead of updating the existing row.
+      const effectiveName = p.name || p.nameAr
+      const existing = await prisma.item.findFirst({ where: { name: effectiveName, categoryId } })
       const data = {
-        name: p.name || p.nameAr,
+        name: effectiveName,
         nameAr: p.nameAr || null,
         description: p.description || null,
         descriptionAr: p.descriptionAr || null,
