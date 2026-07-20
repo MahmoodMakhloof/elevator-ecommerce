@@ -666,11 +666,14 @@ export const runDiscover = async (): Promise<void> => {
   const tree: CategoryNode[] = parseCategoryTree(shopHtml + sitemap)
   console.log(`discovered ${tree.length} categories`)
 
-  // 3. Crawl every category, paginating until a page yields no products
+  // 3. Crawl every category, paginating until a page yields no products.
+  //    Deepest categories first, so a product listed in both a parent and its child
+  //    is assigned to the most specific category rather than the generic parent.
   const seen = new Set<string>()
   const listings: ListingRecord[] = []
+  const crawlOrder = [...tree].sort((a, b) => b.level - a.level || a.path.localeCompare(b.path))
 
-  for (const node of tree) {
+  for (const node of crawlOrder) {
     let page = 1
     for (;;) {
       let html: string
@@ -692,7 +695,7 @@ export const runDiscover = async (): Promise<void> => {
 
       let added = 0
       for (const p of products) {
-        // First category wins: deepest-path assignment is handled by sort order.
+        // First writer wins, and crawlOrder visits the deepest category first.
         if (seen.has(p.sourceUrl)) continue
         seen.add(p.sourceUrl)
         listings.push(p)
