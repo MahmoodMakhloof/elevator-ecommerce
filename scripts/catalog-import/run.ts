@@ -4,6 +4,7 @@ import { runParse } from './stage2-parse'
 import { runGroup } from './stage3-group'
 import { runEnrich } from './stage4-enrich'
 import { runMedia } from './stage5-media'
+import { runEmit } from './stage6-emit'
 
 const COMMANDS: Record<string, () => Promise<void>> = {
   discover: runDiscover,
@@ -12,6 +13,7 @@ const COMMANDS: Record<string, () => Promise<void>> = {
   group: runGroup,
   enrich: () => runEnrich(),
   media: runMedia,
+  emit: runEmit,
 }
 
 const main = async (): Promise<void> => {
