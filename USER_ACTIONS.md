@@ -7,6 +7,34 @@ exactly what to run, and how to verify. Check items off as you go.
 
 ---
 
+## 0. 🚨 2026-07-20 security incident — outstanding items
+
+The production VPS was compromised (cryptominer + reverse shell, ~5 weeks) via
+**CVE-2025-55182 "React2Shell"**. Patched and contained — full write-up, IOCs,
+and remediation in **`SECURITY_INCIDENT_20260720.md`**.
+
+Already done for you: malware removed, Next.js/React patched, C2 IPs firewalled,
+SSH set to key-only, MySQL + JWT secrets rotated, reinfection tripwire and daily
+DB backups installed, `ADMIN_BASIC_AUTH_*` set (user `montra-admin`, password in
+the VPS `.env`).
+
+Still needs you:
+- [ ] `docker rm -f elevator-landing` — unused orphan container, still infected.
+- [ ] Set a real `OPENAI_API_KEY` in the VPS `.env` — currently a placeholder, so
+      the chatbot is non-functional. (The backend hard-fails without it, which is
+      why the placeholder exists.)
+- [ ] Rotate Paymob keys — see §1 below; the attacker had shell access for weeks.
+- [ ] Off-site backup copy — backups are local-only (`~/backups`), so losing the
+      VPS still loses the commission ledger. Needs `rclone config` (interactive).
+- [ ] Confirm containers stay clean: `cat ~/logs/infection-check.log`.
+
+Note: the production DB had **no Prisma migration history** (built with
+`db push`). It was baselined on 2026-07-20 — all 72 migrations marked applied —
+so `prisma migrate deploy` works from here on. The 7 landing-CMS tables it
+dropped are preserved at `~/backups/landing-cms-tables-20260720.sql.gz`.
+
+---
+
 ## 1. 🔴 Rotate leaked secrets + purge git history (CRITICAL — do first)
 
 **Why:** `.env.backup` was committed with the real JWT secret, Paymob API key +
