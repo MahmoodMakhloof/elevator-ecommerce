@@ -889,6 +889,15 @@ test('parseProductPage prefers the sitemap image and dedupes image urls', () => 
 test('parseProductPage keeps description null when the source has none', () => {
   assert.equal(parseProductPage(html, listing, null).descAr, null)
 })
+
+// Sitemap-union products carry NO listing name, so the page must supply it. Asserting
+// with a populated listing.nameAr would pass even when page parsing is broken.
+test('parseProductPage reads the name from the page when the listing has none', () => {
+  const bare: ListingRecord = { ...listing, nameAr: '', modelAr: null, categoryPath: '' }
+  const p = parseProductPage(html, bare, null)
+  assert.equal(p.nameAr, 'لفة سلك 0.5 مم')
+  assert.notEqual(p.nameAr, '')
+})
 ```
 
 - [ ] **Step 3: Run the test to verify it fails**
@@ -916,7 +925,12 @@ export const parseProductPage = (
 ): RawProduct => {
   const $ = cheerio.load(html)
 
-  const nameAr = text($('#content h1').first().text()) || listing.nameAr
+  // Many product pages render the <h1> OUTSIDE #content, so a #content-scoped
+  // selector silently yields "". That matters most for sitemap-union products, whose
+  // listing carries no name at all — they would end up nameless, then collapse into
+  // one giant family. Fall back to any h1, then to the listing.
+  const nameAr =
+    text($('#content h1').first().text()) || text($('h1').first().text()) || listing.nameAr
   const brandAr = text($('li.product-manufacturer a').first().text()) || null
   const modelAr = text($('li.product-model span').first().text()) || listing.modelAr
   const stockRaw = text($('li.product-stock span').first().text())
