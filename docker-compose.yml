@@ -232,6 +232,11 @@ services:
         condition: service_healthy
     networks:
       - elevator-network
+      # Shared with the staging stack so this nginx can terminate TLS for
+      # test.* and proxy into elevator-test-* containers. Staging runs no nginx
+      # of its own because :80/:443 are already bound here.
+      # The network is created out of band: docker network create montra-edge
+      - edge
 
   certbot:
     image: certbot/certbot
@@ -268,3 +273,7 @@ volumes:
 networks:
   elevator-network:
     driver: bridge
+  # Only nginx joins this; the production database is never exposed on it.
+  edge:
+    external: true
+    name: montra-edge

@@ -2,8 +2,12 @@ name: Build and Deploy
 
 on:
   push:
+    # master  -> production (montralift.com)
+    # test    -> staging    (test.montralift.com)
+    # develop -> staging, kept so existing branches keep working
     branches:
       - master
+      - test
       - develop
 
 env:
@@ -73,11 +77,19 @@ jobs:
             echo "TAG=prod" >> $GITHUB_OUTPUT
             echo "VPS_DIR=${{ env.VPS_DIR_PROD }}" >> $GITHUB_OUTPUT
             echo "API_URL=https://api.montralift.com/api/v1" >> $GITHUB_OUTPUT
+            # Production owns :80/:443 and the elevator-* container names.
+            echo "COMPOSE_FILE=docker-compose.yml" >> $GITHUB_OUTPUT
+            echo "HEALTH_ORIGIN=https://montralift.com" >> $GITHUB_OUTPUT
+            echo "HEALTH_CONTAINER=elevator-backend" >> $GITHUB_OUTPUT
           else
             echo "ENV=test" >> $GITHUB_OUTPUT
             echo "TAG=test" >> $GITHUB_OUTPUT
             echo "VPS_DIR=${{ env.VPS_DIR_TEST }}" >> $GITHUB_OUTPUT
             echo "API_URL=https://test-api.montralift.com/api/v1" >> $GITHUB_OUTPUT
+            # Staging: distinct names/ports, no nginx of its own.
+            echo "COMPOSE_FILE=docker-compose.staging.yml" >> $GITHUB_OUTPUT
+            echo "HEALTH_ORIGIN=https://test.montralift.com" >> $GITHUB_OUTPUT
+            echo "HEALTH_CONTAINER=elevator-test-backend" >> $GITHUB_OUTPUT
           fi
 
           echo "SHORT_SHA=$(echo ${{ github.sha }} | cut -c1-7)" >> $GITHUB_OUTPUT
@@ -176,6 +188,8 @@ jobs:
             echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u ${{ github.actor }} --password-stdin
 
             export TAG=${{ steps.vars.outputs.TAG }}
+            # Every `docker compose` call below picks the right stack from this.
+            export COMPOSE_FILE=${{ steps.vars.outputs.COMPOSE_FILE }}
             # Pull one image at a time so the thin VPS link isn't split across parallel
             # downloads (which made it stall).
             export COMPOSE_PARALLEL_LIMIT=1
@@ -218,7 +232,13 @@ jobs:
             echo "Applying database migrations..."
             docker compose exec -T backend sh -c 'npx prisma migrate deploy'
 
-            docker compose exec -T nginx nginx -s reload
+            # Staging has no nginx of its own — production's terminates TLS for
+            # test.* — so only reload when this stack actually owns one.
+            if docker compose ps --services 2>/dev/null | grep -qx nginx; then
+              docker compose exec -T nginx nginx -s reload
+            else
+              echo "no nginx in this stack; skipping reload"
+            fi
 
             docker compose ps
 
@@ -231,7 +251,11 @@ jobs:
             for i in $(seq 1 18); do
               # Origin header is required: CORS rejects credentialed requests
               # without one, so a bare curl gets a 500 and the gate never passes.
-              if curl -fsS --max-time 5 -H "Origin: https://montralift.com" http://127.0.0.1:4422/api/v1/health >/dev/null 2>&1; then
+              # Probe from inside the container: staging publishes no host port,
+              # so a host-side curl would only ever work for production.
+              if docker exec ${{ steps.vars.outputs.HEALTH_CONTAINER }} \
+                   wget -q -O /dev/null --header="Origin: ${{ steps.vars.outputs.HEALTH_ORIGIN }}" \
+                   http://127.0.0.1:4422/api/v1/health >/dev/null 2>&1; then
                 healthy=true
                 break
               fi

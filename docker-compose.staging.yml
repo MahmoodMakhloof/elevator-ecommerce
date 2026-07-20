@@ -1,0 +1,210 @@
+# Staging stack (test.montralift.com) — deployed from the `test` branch.
+#
+# Deliberately a separate file from docker-compose.yml rather than an override:
+# production must not change shape because staging exists.
+#
+# Two constraints drive the differences from production:
+#   1. The production stack's nginx already owns :80/:443, and container names
+#      there are hardcoded (elevator-backend, ...). Staging therefore uses
+#      elevator-test-* names and different loopback ports.
+#   2. Staging runs NO nginx and NO certbot. TLS for test.* is terminated by the
+#      production nginx, which proxies into this stack by container name over
+#      the shared external network below.
+#
+# Deploy dir: /var/www/elevator-ecommerce-test  (the directory name sets the
+# compose project name, which is what keeps these volumes separate from prod —
+# never rename it, or staging will adopt a fresh empty database).
+
+name: elevator-test
+
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: elevator-test-mysql
+    restart: unless-stopped
+    mem_limit: 768m
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: ${MYSQL_DATABASE}
+      MYSQL_USER: ${MYSQL_USER}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+    volumes:
+      - mysql_data:/var/lib/mysql
+    networks:
+      - elevator-test-network
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      timeout: 20s
+      retries: 10
+      interval: 5s
+      start_period: 30s
+
+  redis:
+    image: redis:7-alpine
+    container_name: elevator-test-redis
+    restart: unless-stopped
+    mem_limit: 128m
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    command: redis-server --appendonly yes
+    volumes:
+      - redis_data:/data
+    networks:
+      - elevator-test-network
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+
+  backend:
+    image: ${DOCKER_REGISTRY:-ghcr.io}/${DOCKER_USERNAME:-mahmoodmakhloof}/elevator-backend:${TAG:?TAG is required}
+    container_name: elevator-test-backend
+    restart: unless-stopped
+    mem_limit: 1g
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    environment:
+      DATABASE_URL: mysql://${MYSQL_USER}:${MYSQL_PASSWORD}@mysql:3306/${MYSQL_DATABASE}
+      REDIS_URL: redis://redis:6379/0
+      JWT_SECRET: ${JWT_SECRET}
+      # Required: OpenAiLlmService throws at construction if unset.
+      OPENAI_API_KEY: ${OPENAI_API_KEY}
+      OPENAI_API_URL: ${OPENAI_API_URL:-}
+      OPENAI_MODEL: ${OPENAI_MODEL:-}
+      NODE_ENV: ${NODE_ENV:-production}
+      BACKEND_URL: ${BACKEND_URL:-https://test-api.montralift.com}
+      CORS_ORIGINS: ${CORS_ORIGINS:-https://test.montralift.com,https://test-admin.montralift.com,https://test-trader.montralift.com,https://test-api.montralift.com}
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - elevator-test-network
+      - edge
+    volumes:
+      - uploads_data:/app/uploads
+      - private_uploads_data:/app/private-uploads
+    healthcheck:
+      # Origin header required: CORS rejects credentialed requests without one.
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "--header=Origin: https://test.montralift.com", "http://127.0.0.1:4422/api/v1/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 40s
+
+  frontend-client:
+    image: ${DOCKER_REGISTRY:-ghcr.io}/${DOCKER_USERNAME:-mahmoodmakhloof}/elevator-client:${TAG:?TAG is required}
+    container_name: elevator-test-client
+    restart: unless-stopped
+    mem_limit: 512m
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    environment:
+      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-https://test-api.montralift.com/api/v1}
+      API_URL: http://backend:4422/api/v1
+    depends_on:
+      backend:
+        condition: service_healthy
+    networks:
+      - elevator-test-network
+      - edge
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://127.0.0.1:3000"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 30s
+
+  frontend-trader:
+    image: ${DOCKER_REGISTRY:-ghcr.io}/${DOCKER_USERNAME:-mahmoodmakhloof}/elevator-trader:${TAG:?TAG is required}
+    container_name: elevator-test-trader
+    restart: unless-stopped
+    mem_limit: 512m
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    environment:
+      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-https://test-api.montralift.com/api/v1}
+      API_URL: http://backend:4422/api/v1
+    depends_on:
+      backend:
+        condition: service_healthy
+    networks:
+      - elevator-test-network
+      - edge
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://127.0.0.1:3000"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 30s
+
+  frontend-admin:
+    image: ${DOCKER_REGISTRY:-ghcr.io}/${DOCKER_USERNAME:-mahmoodmakhloof}/elevator-admin:${TAG:?TAG is required}
+    container_name: elevator-test-admin
+    restart: unless-stopped
+    mem_limit: 512m
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    environment:
+      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-https://test-api.montralift.com/api/v1}
+      API_URL: http://backend:4422/api/v1
+      # The admin middleware fails closed (503) when these are unset.
+      ADMIN_BASIC_AUTH_USER: ${ADMIN_BASIC_AUTH_USER:-}
+      ADMIN_BASIC_AUTH_PASS: ${ADMIN_BASIC_AUTH_PASS:-}
+    depends_on:
+      backend:
+        condition: service_healthy
+    networks:
+      - elevator-test-network
+      - edge
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://127.0.0.1:3000/healthz"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 30s
+
+volumes:
+  mysql_data:
+    driver: local
+  redis_data:
+    driver: local
+  uploads_data:
+    driver: local
+  private_uploads_data:
+    driver: local
+
+networks:
+  # Internal to staging: mysql/redis are reachable only from staging services.
+  elevator-test-network:
+    driver: bridge
+  # Shared with production solely so the production nginx can proxy test.* into
+  # this stack. Created once, out of band:
+  #   docker network create montra-edge
+  # Staging's database is deliberately NOT on this network.
+  edge:
+    external: true
+    name: montra-edge
