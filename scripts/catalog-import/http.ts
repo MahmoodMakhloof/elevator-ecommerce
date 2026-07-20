@@ -4,13 +4,24 @@ import { resolve } from 'node:path'
 import { CRAWL, PATHS } from './config'
 
 let lastRequestAt = 0
+let throttleQueue: Promise<void> = Promise.resolve()
 
 const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms))
 
-const throttle = async (): Promise<void> => {
-  const wait = CRAWL.minIntervalMs - (Date.now() - lastRequestAt)
-  if (wait > 0) await sleep(wait)
-  lastRequestAt = Date.now()
+/**
+ * Serialised via a promise chain: concurrent callers queue instead of all
+ * reading the same stale `lastRequestAt` and then firing at once. This is what
+ * enforces "1 req/sec, single connection" structurally rather than by caller
+ * discipline.
+ */
+export const throttle = (): Promise<void> => {
+  const next = throttleQueue.then(async () => {
+    const wait = CRAWL.minIntervalMs - (Date.now() - lastRequestAt)
+    if (wait > 0) await sleep(wait)
+    lastRequestAt = Date.now()
+  })
+  throttleQueue = next.catch(() => undefined)
+  return next
 }
 
 const request = async (url: string): Promise<Response> => {
