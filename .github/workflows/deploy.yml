@@ -229,7 +229,9 @@ jobs:
             echo "Waiting for backend health..."
             healthy=false
             for i in $(seq 1 18); do
-              if curl -fsS --max-time 5 http://127.0.0.1:4422/api/v1/health >/dev/null 2>&1; then
+              # Origin header is required: CORS rejects credentialed requests
+              # without one, so a bare curl gets a 500 and the gate never passes.
+              if curl -fsS --max-time 5 -H "Origin: https://montralift.com" http://127.0.0.1:4422/api/v1/health >/dev/null 2>&1; then
                 healthy=true
                 break
               fi

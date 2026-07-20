@@ -48,6 +48,11 @@ services:
       DATABASE_URL: mysql://${MYSQL_USER}:${MYSQL_PASSWORD}@mysql:3306/${MYSQL_DATABASE}
       REDIS_URL: redis://redis:6379/0
       JWT_SECRET: ${JWT_SECRET}
+      # Required: OpenAiLlmService throws at construction if unset, which takes
+      # the whole backend down (not just the chat module).
+      OPENAI_API_KEY: ${OPENAI_API_KEY}
+      OPENAI_API_URL: ${OPENAI_API_URL:-}
+      OPENAI_MODEL: ${OPENAI_MODEL:-}
       NODE_ENV: ${NODE_ENV}
       BACKEND_URL: ${BACKEND_URL:-https://api.montralift.com}
       CORS_ORIGINS: ${CORS_ORIGINS:-https://montralift.com,https://www.montralift.com,https://admin.montralift.com,https://trader.montralift.com,https://api.montralift.com}
@@ -66,7 +71,9 @@ services:
       - uploads_data:/app/uploads
       - private_uploads_data:/app/private-uploads
     healthcheck:
-      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://127.0.0.1:4422/api/v1/health"]
+      # CORS requires an Origin header on credentialed requests; without one the
+      # health probe gets a 500 and the container never becomes healthy.
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "--header=Origin: https://montralift.com", "http://127.0.0.1:4422/api/v1/health"]
       interval: 10s
       timeout: 3s
       retries: 5
