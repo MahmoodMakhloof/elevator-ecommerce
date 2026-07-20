@@ -1,0 +1,34 @@
+import { resolve } from 'node:path'
+
+const ROOT = resolve(__dirname, '../..')
+const DATA = resolve(ROOT, 'catalog-data')
+
+export const PATHS = {
+  root: ROOT,
+  data: DATA,
+  raw: resolve(DATA, 'raw'),
+  pages: resolve(DATA, 'raw/pages'),
+  media: resolve(DATA, 'media'),
+  mediaProducts: resolve(DATA, 'media/products'),
+  mediaExternal: resolve(DATA, 'media/external'),
+  excel: resolve(DATA, 'excel'),
+  categoryTree: resolve(DATA, 'raw/category-tree.json'),
+  listings: resolve(DATA, 'raw/listings.jsonl'),
+  sitemapImages: resolve(DATA, 'raw/sitemap-images.json'),
+  productsRaw: resolve(DATA, 'raw/products.raw.jsonl'),
+  families: resolve(DATA, 'raw/families.jsonl'),
+  enriched: resolve(DATA, 'raw/products.enriched.jsonl'),
+  images: resolve(DATA, 'raw/images.jsonl'),
+  failures: resolve(DATA, 'raw/failures.jsonl'),
+  workbook: resolve(DATA, 'excel/montra-catalog.xlsx'),
+} as const
+
+export const CRAWL = {
+  origin: 'https://egylifts.com',
+  userAgent: 'MontraCatalogBot/1.0 (+https://montralift.com)',
+  minIntervalMs: 1000,
+  maxRetries: 3,
+  timeoutMs: 30_000,
+} as const
+
+export const GEMINI_MODEL = 'gemini-2.5-flash'

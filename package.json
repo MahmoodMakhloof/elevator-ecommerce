@@ -1,8 +1,25 @@
 {
   "scripts": {
-    "gen:chatbot-kb": "npx tsx scripts/generate-chatbot-kb.ts"
+    "gen:chatbot-kb": "npx tsx scripts/generate-chatbot-kb.ts",
+    "catalog:discover": "npx tsx scripts/catalog-import/run.ts discover",
+    "catalog:fetch": "npx tsx scripts/catalog-import/run.ts fetch",
+    "catalog:parse": "npx tsx scripts/catalog-import/run.ts parse",
+    "catalog:group": "npx tsx scripts/catalog-import/run.ts group",
+    "catalog:enrich": "npx tsx scripts/catalog-import/run.ts enrich",
+    "catalog:media": "npx tsx scripts/catalog-import/run.ts media",
+    "catalog:emit": "npx tsx scripts/catalog-import/run.ts emit",
+    "catalog:test": "node --import tsx --test scripts/catalog-import/__tests__/*.test.ts"
   },
   "dependencies": {
-    "recharts": "^3.7.0"
+    "@google/genai": "^2.12.0",
+    "cheerio": "^1.2.0",
+    "dotenv": "^16.6.1",
+    "recharts": "^3.7.0",
+    "sharp": "^0.33.5",
+    "xlsx": "^0.18.5"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.1",
+    "tsx": "^4.23.1"
   }
 }
