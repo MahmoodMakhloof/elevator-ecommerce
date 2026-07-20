@@ -87,7 +87,7 @@ Counts: ~5,995 products, 46 category nodes (7 roots, 3 levels), 863 distinct ima
 - [ ] **Step 1: Install dependencies**
 
 ```bash
-npm i cheerio@^1.0.0 sharp@^0.33.5 xlsx@^0.18.5 @google/genai@^0.21.0 dotenv@^16.4.5
+npm i cheerio@^1.0.0 sharp@^0.33.5 xlsx@^0.18.5 @google/genai@^2.12.0 dotenv@^16.4.5
 npm i -D tsx@^4.19.2 @types/node@^22.10.0
 ```
 
@@ -395,13 +395,24 @@ import { resolve } from 'node:path'
 import { CRAWL, PATHS } from './config'
 
 let lastRequestAt = 0
+let throttleQueue: Promise<void> = Promise.resolve()
 
 const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms))
 
-const throttle = async (): Promise<void> => {
-  const wait = CRAWL.minIntervalMs - (Date.now() - lastRequestAt)
-  if (wait > 0) await sleep(wait)
-  lastRequestAt = Date.now()
+/**
+ * Serialised via a promise chain: concurrent callers queue instead of all
+ * reading the same stale `lastRequestAt` and then firing at once. This is what
+ * enforces "1 req/sec, single connection" structurally rather than by caller
+ * discipline.
+ */
+const throttle = (): Promise<void> => {
+  const next = throttleQueue.then(async () => {
+    const wait = CRAWL.minIntervalMs - (Date.now() - lastRequestAt)
+    if (wait > 0) await sleep(wait)
+    lastRequestAt = Date.now()
+  })
+  throttleQueue = next.catch(() => undefined)
+  return next
 }
 
 const request = async (url: string): Promise<Response> => {
