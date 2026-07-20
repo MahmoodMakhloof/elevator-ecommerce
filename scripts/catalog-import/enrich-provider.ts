@@ -1,6 +1,6 @@
 import { GoogleGenAI } from '@google/genai'
 import { GEMINI_MODEL } from './config'
-import { translateName } from './glossary'
+import { toEnglishName, transliterate } from './glossary'
 import type { FamilyCopy } from './types'
 
 export interface FamilyEnrichInput {
@@ -91,10 +91,13 @@ export class GeminiProvider implements EnrichmentProvider {
  */
 export class TemplateProvider implements EnrichmentProvider {
   async enrichFamily(i: FamilyEnrichInput): Promise<FamilyCopy> {
-    const nameEn = translateName(i.baseNameAr) || i.baseNameAr
+    // toEnglishName strips dangling unit words and romanises anything the glossary
+    // doesn't cover, so nameEn/brandEn/categoryEn are always pure Latin script — never
+    // untranslated Arabic leaking into the non-null Item.name column.
+    const nameEn = toEnglishName(i.baseNameAr) || transliterate(i.baseNameAr)
     const brandAr = i.brandAr?.trim() || null
-    const brandEn = brandAr ? translateName(brandAr) : null
-    const categoryEn = translateName(i.categoryNameAr)
+    const brandEn = brandAr ? toEnglishName(brandAr) || transliterate(brandAr) : null
+    const categoryEn = toEnglishName(i.categoryNameAr) || transliterate(i.categoryNameAr)
 
     const brandClauseAr = brandAr ? ` من إنتاج ${brandAr}` : ''
     const brandClauseEn = brandEn ? ` supplied by ${brandEn}` : ''
