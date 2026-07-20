@@ -65,7 +65,10 @@ export const groupIntoFamilies = (products: RawProduct[]): Family[] => {
   const buckets = new Map<string, RawProduct[]>()
   for (const p of products) {
     const { base } = extractVariantTokens(p.nameAr)
-    const key = `${p.brandAr ?? '-'}||${base}`
+    // An all-numeric name strips to an empty base; keying on that would merge unrelated
+    // products (part numbers "123" and "456") into one family under one description.
+    // Fall back to the raw name so they stay distinct.
+    const key = `${p.brandAr ?? '-'}||${base || p.nameAr}`
     const bucket = buckets.get(key)
     if (bucket) bucket.push(p)
     else buckets.set(key, [p])

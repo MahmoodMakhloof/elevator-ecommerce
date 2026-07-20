@@ -84,3 +84,11 @@ test('a family with no categorised member falls back to UNCATEGORIZED', () => {
   const families = groupIntoFamilies([product('بند مجهول', 'unknown-part', { categoryPath: '' })])
   assert.equal(families[0].categoryPath, UNCATEGORIZED)
 })
+
+test('two all-numeric names under the same brand stay in separate families', () => {
+  const families = groupIntoFamilies([
+    product('123', 'part-123'),
+    product('456', 'part-456'),
+  ])
+  assert.equal(families.length, 2)
+})
