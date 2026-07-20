@@ -7,6 +7,13 @@ services:
     image: mysql:8.0
     container_name: elevator-mysql
     restart: unless-stopped
+    # Bound container logs; without this json-file logs grow unbounded
+    # and silently consume disk.
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     # Cap memory so one runaway container cannot exhaust the host (observed ~440MB).
     mem_limit: 1g
     environment:
@@ -29,6 +36,13 @@ services:
     image: redis:7-alpine
     container_name: elevator-redis
     restart: unless-stopped
+    # Bound container logs; without this json-file logs grow unbounded
+    # and silently consume disk.
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     # Cap memory so one runaway container cannot exhaust the host (observed ~6MB).
     mem_limit: 256m
     command: redis-server --appendonly yes
@@ -48,6 +62,13 @@ services:
     image: ${DOCKER_REGISTRY:-ghcr.io}/${DOCKER_USERNAME:-mahmoodmakhloof}/elevator-backend:${TAG:?TAG is required}
     container_name: elevator-backend
     restart: unless-stopped
+    # Bound container logs; without this json-file logs grow unbounded
+    # and silently consume disk.
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     # Cap memory so one runaway container cannot exhaust the host (observed ~90MB; Puppeteer/Chromium PDF rendering spikes).
     mem_limit: 2g
     environment:
@@ -89,6 +110,13 @@ services:
     image: ${DOCKER_REGISTRY:-ghcr.io}/${DOCKER_USERNAME:-mahmoodmakhloof}/elevator-client:${TAG:?TAG is required}
     container_name: elevator-client
     restart: unless-stopped
+    # Bound container logs; without this json-file logs grow unbounded
+    # and silently consume disk.
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     # Cap memory so one runaway container cannot exhaust the host (observed ~62MB).
     mem_limit: 640m
     environment:
@@ -112,6 +140,13 @@ services:
     image: ${DOCKER_REGISTRY:-ghcr.io}/${DOCKER_USERNAME:-mahmoodmakhloof}/elevator-trader:${TAG:?TAG is required}
     container_name: elevator-trader
     restart: unless-stopped
+    # Bound container logs; without this json-file logs grow unbounded
+    # and silently consume disk.
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     # Cap memory so one runaway container cannot exhaust the host (observed ~42MB).
     mem_limit: 640m
     environment:
@@ -135,6 +170,13 @@ services:
     image: ${DOCKER_REGISTRY:-ghcr.io}/${DOCKER_USERNAME:-mahmoodmakhloof}/elevator-admin:${TAG:?TAG is required}
     container_name: elevator-admin
     restart: unless-stopped
+    # Bound container logs; without this json-file logs grow unbounded
+    # and silently consume disk.
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     # Cap memory so one runaway container cannot exhaust the host (observed ~45MB).
     mem_limit: 640m
     environment:
@@ -162,6 +204,13 @@ services:
     image: nginx:alpine
     container_name: elevator-nginx
     restart: unless-stopped
+    # Bound container logs; without this json-file logs grow unbounded
+    # and silently consume disk.
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     # Cap memory so one runaway container cannot exhaust the host (observed ~8MB).
     mem_limit: 128m
     ports:
@@ -188,6 +237,13 @@ services:
     image: certbot/certbot
     container_name: elevator-certbot
     restart: unless-stopped
+    # Bound container logs; without this json-file logs grow unbounded
+    # and silently consume disk.
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     # Cap memory so one runaway container cannot exhaust the host (observed ~3MB).
     mem_limit: 128m
     volumes:
