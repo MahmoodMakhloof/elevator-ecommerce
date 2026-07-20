@@ -8,8 +8,8 @@ enriched with bilingual copy and SEO metadata, and packaged for seeding.
 | Path | What it is |
 | --- | --- |
 | `excel/montra-catalog.xlsx` | Five sheets: Categories, Products, Images, Families, Report |
-| `media/products/<family-slug>/NN.webp` | Images sourced from egylifts |
-| `media/external/<family-slug>/NN.webp` | Externally sourced images (currently empty — see gaps) |
+| `media/products/<family-slug>/<sha12>.webp` | Images sourced from egylifts (content-addressed) |
+| `media/external/<family-slug>/<sha12>.webp` | Externally sourced images (currently empty — see gaps) |
 | `raw/` | Intermediate pipeline output. Gitignored, safe to delete. |
 
 Image cells in the workbook hold paths **relative to this directory**, so the
@@ -82,7 +82,7 @@ npm run catalog:fetch      # ~4,000 product pages at 1 req/sec (~80 min, resumab
 npm run catalog:parse
 npm run catalog:group
 npm run catalog:enrich     # template provider; set GEMINI_API_KEY for AI-authored copy
-npm run catalog:media      # ~17 min, content-hash deduped
+npm run catalog:media      # ~25 min, content-hash deduped
 npm run catalog:emit
 npm run catalog:test       # 78 unit tests
 node --import tsx --test scripts/catalog-import/__tests__/workbook-integrity.test.ts
