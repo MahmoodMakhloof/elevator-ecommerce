@@ -1,9 +1,15 @@
+import { createHash } from 'node:crypto'
+
 export const normalizeProductUrl = (url: string): string => {
   const u = new URL(url)
   u.searchParams.delete('limit')
   u.searchParams.delete('sort')
   u.searchParams.delete('order')
   u.searchParams.delete('page')
+  // The same product is linked with and without a `path` breadcrumb param; keeping it
+  // would treat one product as up to five distinct ones.
+  u.searchParams.delete('path')
+  u.searchParams.delete('manufacturer_id')
   u.hash = ''
   const qs = u.searchParams.toString()
   return `${u.origin}${u.pathname}${qs ? `?${decodeURIComponent(qs)}` : ''}`
@@ -24,5 +30,9 @@ export const slugFromProductUrl = (url: string): string => {
   if (productId) return `product-${productId}`
   const segment = decodeURIComponent(u.pathname).replace(/^\/+|\/+$/g, '')
   const cleaned = slugify(segment).replace(/-ar$/, '')
-  return cleaned.length > 0 ? cleaned : `product-${Buffer.from(segment).toString('hex').slice(0, 12)}`
+  if (cleaned.length > 0) return cleaned
+  // Arabic-only paths slugify to nothing. Hash the WHOLE normalised URL rather than a
+  // prefix of the path bytes — a 6-byte prefix collided across 149 distinct URLs that
+  // merely shared an Arabic first word.
+  return `product-${createHash('sha1').update(normalized).digest('hex').slice(0, 12)}`
 }

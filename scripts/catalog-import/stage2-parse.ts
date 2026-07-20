@@ -11,6 +11,7 @@ export const runParse = async (): Promise<void> => {
 
   const products: RawProduct[] = []
   let missing = 0
+  let skipped = 0
   for (const listing of listings) {
     const cached = cachePathFor(listing.sourceUrl)
     if (!existsSync(cached)) {
@@ -18,9 +19,19 @@ export const runParse = async (): Promise<void> => {
       continue
     }
     try {
-      products.push(
-        parseProductPage(readFileSync(cached, 'utf8'), listing, imageMap[listing.sourceUrl] ?? null),
+      const parsed = parseProductPage(
+        readFileSync(cached, 'utf8'),
+        listing,
+        imageMap[listing.sourceUrl] ?? null,
       )
+      // The sitemap also lists category and manufacturer landing pages. They render
+      // with the same chrome but carry no price, model or stock — the only reliable
+      // signal that a page is an actual product.
+      if (parsed.priceEGP === null && !parsed.modelAr && parsed.stock === null) {
+        skipped++
+        continue
+      }
+      products.push(parsed)
     } catch (err) {
       appendJsonl(PATHS.failures, {
         stage: 'parse', url: listing.sourceUrl,
@@ -33,7 +44,7 @@ export const runParse = async (): Promise<void> => {
   const withBrand = products.filter((p) => p.brandAr).length
   const withImage = products.filter((p) => p.imageUrls.length > 0).length
   console.log(
-    `parse complete: ${products.length} products (${missing} uncached), ` +
+    `parse complete: ${products.length} products (${missing} uncached, ${skipped} non-product pages), ` +
     `${withBrand} with brand, ${withImage} with image`,
   )
 }

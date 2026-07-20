@@ -2,6 +2,7 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { CRAWL, PATHS } from './config'
 import { assertCrawlAllowed, fetchText } from './http'
 import { appendJsonl, writeJsonl } from './jsonl'
+import { slugFromProductUrl } from './slug'
 import {
   categorySlugFor, parseCategoryPage, parseCategoryTree,
   parseSitemapImages, parseSitemapProductUrls,
@@ -10,6 +11,21 @@ import type { CategoryNode, ListingRecord } from './types'
 
 const categoryUrl = (path: string, page: number): string =>
   `${CRAWL.origin}/index.php?route=product/category&path=${path}&limit=100&page=${page}`
+
+/**
+ * Folds a duplicate sighting of the same product into the record we already hold,
+ * filling gaps only. A product first seen via the sitemap has no category, name or
+ * price; a later category-page sighting supplies them.
+ */
+const mergeListing = (into: ListingRecord, from: ListingRecord): void => {
+  if (!into.categoryPath && from.categoryPath) into.categoryPath = from.categoryPath
+  if (!into.nameAr && from.nameAr) into.nameAr = from.nameAr
+  if (!into.modelAr && from.modelAr) into.modelAr = from.modelAr
+  if (!into.shortDescAr && from.shortDescAr) into.shortDescAr = from.shortDescAr
+  if (into.priceEGP === null && from.priceEGP !== null) into.priceEGP = from.priceEGP
+  if (!into.listImageUrl && from.listImageUrl) into.listImageUrl = from.listImageUrl
+  if (!into.sourceProductId && from.sourceProductId) into.sourceProductId = from.sourceProductId
+}
 
 export const runDiscover = async (): Promise<void> => {
   await assertCrawlAllowed()
@@ -35,8 +51,10 @@ export const runDiscover = async (): Promise<void> => {
   // 3. Crawl every category, paginating until a page yields no products.
   //    Deepest categories first, so a product listed in both a parent and its child
   //    is assigned to the most specific category rather than the generic parent.
-  const seen = new Set<string>()
-  const listings: ListingRecord[] = []
+  // Keyed by SLUG, not URL: the same product is listed under several URL forms
+  // (bare, category-prefixed, manufacturer-filtered). Slug is the canonical identity,
+  // so later sightings merge into the first rather than creating duplicate products.
+  const bySlug = new Map<string, ListingRecord>()
   const crawlOrder = [...tree].sort((a, b) => b.level - a.level || a.path.localeCompare(b.path))
 
   for (const node of crawlOrder) {
@@ -62,9 +80,13 @@ export const runDiscover = async (): Promise<void> => {
       let added = 0
       for (const p of products) {
         // First writer wins, and crawlOrder visits the deepest category first.
-        if (seen.has(p.sourceUrl)) continue
-        seen.add(p.sourceUrl)
-        listings.push(p)
+        const slug = slugFromProductUrl(p.sourceUrl)
+        const prior = bySlug.get(slug)
+        if (prior) {
+          mergeListing(prior, p)
+          continue
+        }
+        bySlug.set(slug, p)
         added++
       }
       console.log(`  ${node.path} p${page}: ${products.length} tiles, ${added} new`)
@@ -80,9 +102,9 @@ export const runDiscover = async (): Promise<void> => {
   //    in Stage 3. Skipping them would silently drop most of the catalogue.
   let orphans = 0
   for (const url of parseSitemapProductUrls(sitemap)) {
-    if (seen.has(url)) continue
-    seen.add(url)
-    listings.push({
+    const slug = slugFromProductUrl(url)
+    if (bySlug.has(slug)) continue
+    bySlug.set(slug, {
       sourceUrl: url,
       sourceProductId: new URL(url).searchParams.get('product_id'),
       nameAr: '',
@@ -97,6 +119,7 @@ export const runDiscover = async (): Promise<void> => {
   console.log(`sitemap union: +${orphans} products with no browsable category`)
 
   writeFileSync(PATHS.categoryTree, JSON.stringify(tree, null, 2), 'utf8')
+  const listings = [...bySlug.values()]
   writeJsonl(PATHS.listings, listings)
   const categorised = listings.filter((l) => l.categoryPath).length
   console.log(
