@@ -35,12 +35,66 @@ export const GLOSSARY: Record<string, string> = {
   'مم': 'mm', 'ملم': 'mm', 'سم': 'cm', 'متر': 'm',
   'كجم': 'kg', 'كيلو': 'kg', 'حصان': 'HP', 'أمبير': 'A', 'امبير': 'A',
   'فولت': 'V', 'وات': 'W', 'مقاس': 'Size',
+
+  // --- Terms harvested from the real crawled corpus (frequency-ranked). ---
+  // Components and assemblies
+  'كالون': 'Door Lock', 'طارة': 'Sheave', 'كامة': 'Cam', 'بوتونيرة': 'Push Button Panel',
+  'كرسي': 'Bracket', 'جير': 'Gearbox', 'جيرلس': 'Gearless',
+  'كنترول': 'Control', 'جهاز': 'Unit', 'مناول': 'Selector', 'سنتر': 'Centre',
+  'ليفت': 'Lift', 'دور': 'Floor', 'ركاب': 'Passenger', 'حمولة': 'Capacity',
+  'سرعة': 'Speed', 'سرعتان': 'Two Speed', 'سرعتين': 'Two Speed', 'تيار': 'Current',
+  // Materials and finishes
+  'ستانليس': 'Stainless', 'ستيل': 'Steel', 'صلب': 'Steel', 'ايبوكسي': 'Epoxy',
+  'فورجيه': 'Wrought Iron', 'ديكوري': 'Decorative', 'بيج': 'Beige',
+  'أرضية': 'Floor', 'ارضية': 'Floor', 'مرن': 'Flexible', 'نمطي': 'Standard',
+  // Orientation and qualifiers
+  'يمين': 'Right', 'شمال': 'Left', 'واحدة': 'Single', 'نصف': 'Half',
+  'شكل': 'Type', 'بدون': 'Without', 'المنشأ': 'Origin',
+  'أتوماتيك': 'Automatic', 'اتوماتيك': 'Automatic',
+  'ياباني': 'Japanese', 'ايطالى': 'Italian',
+}
+
+/**
+ * Manufacturer names, matched against the WHOLE brand string before tokenisation.
+ * Brands are proper nouns: letter-by-letter transliteration mangles them
+ * ("سيكور" -> "Sykwr" rather than "Sicor"), and the crawled corpus contains only
+ * 22 distinct brands, so they are enumerated rather than guessed.
+ */
+export const BRANDS: Record<string, string> = {
+  'الجمل لمهمات المصاعد': 'El Gamal Elevator Supplies',
+  'المصرية الأوروبية': 'Egyptian European',
+  'الغانم للمصاعد': 'El Ghanem Elevators',
+  'سيجما لأنظمة المصاعد': 'Sigma Elevator Systems',
+  'الهندسية لتصنيع قطع غيار المصاعد': 'El Handasia Elevator Spare Parts',
+  'الصفا الهندسية لماكينات اللحام': 'El Safa Engineering Welding Machines',
+  'مصاعد مصر - Egylifts': 'Egylifts',
+  'توب للمصاعد': 'Top Elevators',
+  'هورس باور': 'Horse Power',
+}
+
+/** Brand words that also appear inside product names, so they need token entries too. */
+export const BRAND_TOKENS: Record<string, string> = {
+  'شنايدر': 'Schneider', 'سيكور': 'Sicor', 'ميتسوبيشي': 'Mitsubishi',
+  'مونتناري': 'Montanari', 'ألبرتو': 'Alberto', 'البرتو': 'Alberto', 'ساسي': 'Sassi',
+  'سيلكم': 'Selcom', 'أوتاك': 'OTAK', 'اوتاك': 'OTAK', 'كاس': 'KAS',
+  'الدار': 'Al Dar', 'المتحدة': 'Almotaheda', 'حسين': 'Hussein',
+  'سانش': 'Sanch', 'فوجي': 'Fuji', 'شينت': 'Chint',
 }
 
 const isLatinOrNumeric = (token: string): boolean => /^[A-Za-z0-9./-]+$/.test(token)
 
-export const translateTerm = (arabic: string): string | null =>
-  GLOSSARY[arabic.trim()] ?? null
+export const translateTerm = (arabic: string): string | null => {
+  const key = arabic.trim()
+  return GLOSSARY[key] ?? BRAND_TOKENS[key] ?? null
+}
+
+/**
+ * Whole-string brand lookup, tried before tokenised translation. Brand names are
+ * multi-word proper nouns ("الجمل لمهمات المصاعد"), so translating them token by
+ * token produces nonsense.
+ */
+export const translateBrand = (arabic: string): string | null =>
+  BRANDS[arabic.trim()] ?? null
 
 /**
  * Approximate letter-by-letter Arabic -> Latin transliteration, used only as a last
@@ -126,6 +180,10 @@ export const translateName = (nameAr: string, opts: { romanise?: boolean } = {})
  */
 export const toEnglishName = (nameAr: string): string => {
   const trimmed = nameAr.trim()
+  // A known brand is a proper noun: take its curated name whole rather than
+  // translating it word by word.
+  const brand = translateBrand(trimmed)
+  if (brand) return brand
   const stripped = stripTrailingUnits(trimmed)
   return translateName(stripped || trimmed, { romanise: true })
 }
