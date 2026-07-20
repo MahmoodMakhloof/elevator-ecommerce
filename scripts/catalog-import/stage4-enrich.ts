@@ -68,7 +68,17 @@ export const runEnrich = async (provider?: EnrichmentProvider): Promise<void> =>
   const products = readJsonl<RawProduct>(PATHS.productsRaw)
   const families = readJsonl<Family>(PATHS.families)
   const tree = JSON.parse(readFileSync(PATHS.categoryTree, 'utf8')) as CategoryNode[]
-  const categoryName = new Map(tree.map((c) => [c.path, c.nameAr]))
+  // Size categories are named by measurement alone ("16 مم"), which reads as
+  // "part of the 16 category" in the generated copy. Qualify them with the parent.
+  const nameByPath = new Map(tree.map((c) => [c.path, c.nameAr]))
+  const categoryName = new Map(
+    tree.map((c) => {
+      const own = c.nameAr.trim()
+      const parent = c.parentPath ? (nameByPath.get(c.parentPath) ?? '').trim() : ''
+      const isMeasurementOnly = /^[\d.,\s]*(مم|ملم|سم|متر|كجم|حصان)?$/.test(own)
+      return [c.path, isMeasurementOnly && parent ? `${parent} ${own}`.trim() : own]
+    }),
+  )
   const bySlug = new Map(products.map((p) => [p.slug, p]))
 
   // Resume support: skip families already present in the output file.
