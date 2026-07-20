@@ -610,8 +610,10 @@ export const parseSitemapProductUrls = (xml: string): string[] => {
     const raw = m[1].replace(/&amp;/g, '&').trim()
     if (raw.includes('route=product/category')) continue
     if (raw.includes('route=') && !raw.includes('route=product/product')) continue
-    if (new URL(raw).pathname === '/' && !raw.includes('route=')) continue
+    // Both the homepage check and normalisation must sit inside the guard: a single
+    // malformed <loc> must skip that entry, never abort the whole discovery run.
     try {
+      if (new URL(raw).pathname === '/' && !raw.includes('route=')) continue
       urls.add(normalizeProductUrl(raw))
     } catch {
       /* skip malformed loc */
