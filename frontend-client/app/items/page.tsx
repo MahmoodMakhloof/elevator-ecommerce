@@ -21,7 +21,7 @@ import { ProductGrid } from "@/components/product/ProductGrid";
 import { ValuePillars } from "@/components/shared/ValuePillars";
 import { ErrorState } from "@/components/ui/error-state";
 import { Skeleton } from "@/components/ui/skeleton";
-import { formatCurrency, cn } from "@/lib/utils";
+import { formatCurrency, cn, isUnpriced } from "@/lib/utils";
 import {
   Search,
   X,
@@ -650,9 +650,15 @@ function ProductList({ items, locale }: { items: Item[]; locale: string }) {
               <span className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
                 {locale === "ar" ? "السعر" : "Price"}
               </span>
-              <p className="text-lg font-bold tracking-tight text-electric">
-                {formatCurrency(item.finalPrice || 0)}
-              </p>
+              {isUnpriced(item) ? (
+                <p className="text-sm font-bold tracking-tight text-foreground">
+                  {locale === "ar" ? "السعر عند الطلب" : "Price on request"}
+                </p>
+              ) : (
+                <p className="text-lg font-bold tracking-tight text-electric">
+                  {formatCurrency(item.finalPrice || 0)}
+                </p>
+              )}
             </div>
           </a>
         );

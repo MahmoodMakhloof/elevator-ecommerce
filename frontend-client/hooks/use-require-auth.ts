@@ -26,7 +26,15 @@ export function useRequireAuth() {
       // fetchUser never rejects; on a real 401/403 it logs out and the
       // apiClient interceptor redirects to /login.
       void fetchUser().catch(() => {
-        router.replace(`/login?redirect=${encodeURIComponent(pathname)}`);
+        // Preserve the query string (e.g. prefill params for a quote
+        // request) so intent survives a mid-flow session expiry. Read from
+        // window rather than useSearchParams to avoid a Suspense boundary
+        // requirement, matching the pattern in app/login/page.tsx.
+        const target =
+          typeof window !== "undefined"
+            ? `${window.location.pathname}${window.location.search}`
+            : pathname;
+        router.replace(`/login?redirect=${encodeURIComponent(target)}`);
       });
     }
   }, [mounted, user, fetchUser, router, pathname]);

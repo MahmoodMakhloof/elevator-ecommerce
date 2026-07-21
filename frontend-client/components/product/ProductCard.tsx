@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Image from "next/image";
-import { Heart, ShoppingCart, Check } from "lucide-react";
+import { Heart, ShoppingCart, Check, MessageSquareText } from "lucide-react";
 import { Item } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -10,7 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { useCartStore } from "@/lib/store/cart.store";
 import { useFavoritesStore } from "@/lib/store/favorites.store";
 import { useI18n } from "@/lib/i18n";
-import { formatCurrency, truncate, cn } from "@/lib/utils";
+import { formatCurrency, truncate, cn, isUnpriced } from "@/lib/utils";
 import { toast } from "react-hot-toast";
 import Link from "next/link";
 
@@ -32,6 +32,7 @@ export function ProductCard({ item, priority = false }: ProductCardProps) {
   }, []);
 
   const handleAddToCart = () => {
+    if (isUnpriced(item)) return; // quote-only items are never addable to cart
     const price = item.finalPrice || 0;
     addItem(item, 1, undefined, price);
     toast.success(t.items.addedToCart);
@@ -51,6 +52,7 @@ export function ProductCard({ item, priority = false }: ProductCardProps) {
       ? item.images[0]
       : null) || "/placeholder-product.svg";
   const price = item.finalPrice || 0;
+  const unpriced = isUnpriced(item);
   const stockAvailable = item.stockAvailability?.isAvailable || false;
   const totalStock = item.stockAvailability?.totalStock || 0;
   const favorited = mounted && isFavorite(item.id);
@@ -151,22 +153,43 @@ export function ProductCard({ item, priority = false }: ProductCardProps) {
             <span className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
               {locale === 'ar' ? 'السعر' : 'Price'}
             </span>
-            <span className="text-xl font-bold tracking-tight text-electric">
-              {formatCurrency(price)}
-            </span>
+            {unpriced ? (
+              <span className="text-sm font-bold tracking-tight text-foreground">
+                {locale === 'ar' ? 'السعر عند الطلب' : 'Price on request'}
+              </span>
+            ) : (
+              <span className="text-xl font-bold tracking-tight text-electric">
+                {formatCurrency(price)}
+              </span>
+            )}
           </div>
 
-          <Button
-            variant="electric"
-            size="default"
-            onClick={handleAddToCart}
-            disabled={!stockAvailable}
-            className="gap-1.5"
-            aria-label={t.items.addToCart}
-          >
-            <ShoppingCart className="h-4 w-4" />
-            <span className="hidden sm:inline">{locale === 'ar' ? 'أضف' : 'Add'}</span>
-          </Button>
+          {unpriced ? (
+            <Button
+              variant="outline"
+              size="default"
+              className="gap-1.5"
+              aria-label={locale === 'ar' ? 'اطلب عرض سعر' : 'Request a quote'}
+              asChild
+            >
+              <Link href={`/items/${item.id}`}>
+                <MessageSquareText className="h-4 w-4" />
+                <span className="hidden sm:inline">{locale === 'ar' ? 'اطلب عرض سعر' : 'Request a quote'}</span>
+              </Link>
+            </Button>
+          ) : (
+            <Button
+              variant="electric"
+              size="default"
+              onClick={handleAddToCart}
+              disabled={!stockAvailable}
+              className="gap-1.5"
+              aria-label={t.items.addToCart}
+            >
+              <ShoppingCart className="h-4 w-4" />
+              <span className="hidden sm:inline">{locale === 'ar' ? 'أضف' : 'Add'}</span>
+            </Button>
+          )}
         </div>
       </div>
     </Card>

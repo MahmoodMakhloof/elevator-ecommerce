@@ -5,6 +5,19 @@ export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
 
+/**
+ * True when a catalog item has no supplier listing yet. The backend degrades
+ * `finalPrice`/`stockAvailability.totalStock` to 0 by design when pricing
+ * fails (see backend/src/client-items/client-items.service.ts) rather than
+ * omitting the fields, so 0/falsy is the signal we key off of. Items in this
+ * state must render as "price on request" with a quote CTA — never as
+ * "EGP 0.00" with Add to Cart. Use this everywhere that decision is made
+ * instead of repeating the `finalPrice || 0` check inline.
+ */
+export function isUnpriced(item: { finalPrice?: number | null }): boolean {
+  return !item.finalPrice;
+}
+
 export function formatCurrency(amount: number, currency = "EGP") {
   return new Intl.NumberFormat("en-EG", {
     style: "currency",
