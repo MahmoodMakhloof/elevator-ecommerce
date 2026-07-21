@@ -150,3 +150,40 @@ re-requests a page.
   `metaDescription` are in the workbook but `Item` has no such columns and
   `frontend-client/app/items/` has no `generateMetadata`. Adding those is the
   intended follow-up project; the data is ready for it.
+
+## Production bootstrap
+
+`backend/prisma/bootstrap-production.ts` resets a production database to real
+data only. It deletes all transactional data, every supplier and supplier
+listing, all non-admin users, and the old catalog — then seeds this workbook.
+
+It **preserves** existing ADMIN users with their credentials, plus system and
+company settings and shipping geography (Country / Section / SectionDistance).
+It aborts if the wipe would leave zero admins, and creates **zero** suppliers:
+real suppliers sign up and list items themselves, so every product seeds
+unpriced.
+
+```bash
+# On the VPS, inside the backend container/directory:
+mkdir -p uploads/catalog && cp -R /path/to/catalog-data/media uploads/catalog/
+
+npm run prisma:bootstrap:production -- \
+  --yes-wipe-production \
+  --image-base-url=/uploads/catalog
+# then type: RESET PRODUCTION
+```
+
+Add `--non-interactive` to skip the typed prompt in CI (the
+`--yes-wipe-production` flag is still required).
+
+Rehearsed end-to-end against a database seeded with the full dummy dataset
+(13 users / 6 traders / 113 listings / 43 items):
+
+| | before | after |
+| --- | --- | --- |
+| admin users | 2 | **2** (password hashes intact) |
+| other users | 11 | 0 |
+| traders / listings | 6 / 113 | **0 / 0** |
+| items / categories | 43 / 13 | **1401 / 50** |
+| system + company settings | 17 / 10 | **17 / 10** (preserved) |
+| sections / countries | 27 / 1 | **27 / 1** (preserved) |
