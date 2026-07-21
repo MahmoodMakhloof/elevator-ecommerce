@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { apiClient } from "@/lib/api/client";
 import { useRequireAuth } from "@/hooks/use-require-auth";
@@ -29,6 +29,7 @@ import Link from "next/link";
 import { toast } from "react-hot-toast";
 
 const categories: { value: string; ar: string; en: string }[] = [
+  { value: "Quote Request", ar: "طلب عرض سعر", en: "Quote Request" },
   { value: "Order Issue", ar: "مشكلة في الطلب", en: "Order Issue" },
   { value: "Payment Problem", ar: "مشكلة في الدفع", en: "Payment Problem" },
   { value: "Product Quality", ar: "جودة المنتج", en: "Product Quality" },
@@ -51,6 +52,33 @@ export default function NewTicketPage() {
     category: "",
     message: "",
   });
+  const [prefilled, setPrefilled] = useState(false);
+
+  // Prefill from a "Request a quote" link on an item's page, e.g.
+  // /support/new?itemId=...&itemName=.... Read from window (not
+  // useSearchParams) to avoid a Suspense boundary requirement, matching the
+  // pattern in app/login/page.tsx. Runs once so it never clobbers edits.
+  useEffect(() => {
+    if (prefilled || typeof window === "undefined") return;
+    const sp = new URLSearchParams(window.location.search);
+    const itemName = sp.get("itemName");
+    if (!itemName) return;
+    const itemId = sp.get("itemId");
+    setFormData({
+      title:
+        locale === "ar" ? `طلب عرض سعر: ${itemName}` : `Quote request: ${itemName}`,
+      category: "Quote Request",
+      message:
+        locale === "ar"
+          ? `أرغب في الحصول على عرض سعر للمنتج التالي:\n\nالمنتج: ${itemName}${
+              itemId ? `\nمعرّف المنتج: ${itemId}` : ""
+            }\n\n`
+          : `I'd like a price quote for the following item:\n\nItem: ${itemName}${
+              itemId ? `\nItem ID: ${itemId}` : ""
+            }\n\n`,
+    });
+    setPrefilled(true);
+  }, [prefilled, locale]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();

@@ -14,8 +14,9 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { EmptyState } from "@/components/ui/empty-state";
 import { useCartStore } from "@/lib/store/cart.store";
 import { useFavoritesStore } from "@/lib/store/favorites.store";
+import { useAuthStore } from "@/lib/store/auth.store";
 import { useI18n } from "@/lib/i18n";
-import { formatCurrency, cn } from "@/lib/utils";
+import { formatCurrency, cn, isUnpriced } from "@/lib/utils";
 import { toast } from "react-hot-toast";
 import {
   Heart,
@@ -31,6 +32,7 @@ import {
   RotateCcw,
   BadgeCheck,
   MessageSquare,
+  MessageSquareText,
   Tag,
 } from "lucide-react";
 import { ProductCard } from "@/components/product/ProductCard";
@@ -49,6 +51,7 @@ export default function ItemDetailsPage() {
   const [mounted, setMounted] = useState(false);
   const { addItem } = useCartStore();
   const { isFavorite, toggleFavorite } = useFavoritesStore();
+  const { user } = useAuthStore();
 
   useEffect(() => {
     setMounted(true);
@@ -85,10 +88,26 @@ export default function ItemDetailsPage() {
   }, [params.id, router, locale]);
 
   const handleAddToCart = () => {
-    if (!item) return;
+    if (!item || isUnpriced(item)) return; // quote-only items are never addable to cart
     const price = item.finalPrice || 0;
     addItem(item, quantity, undefined, price);
     toast.success(t.items.addedToCart);
+  };
+
+  const handleRequestQuote = () => {
+    if (!item) return;
+    const name = locale === "ar" ? item.nameAr || item.name : item.name;
+    const target = `/support/new?${new URLSearchParams({
+      itemId: item.id,
+      itemName: name,
+    }).toString()}`;
+    // Support tickets require auth; anonymous SEO visitors get sent to log in
+    // first and land back here with the item context preserved.
+    if (user) {
+      router.push(target);
+    } else {
+      router.push(`/login?redirect=${encodeURIComponent(target)}`);
+    }
   };
 
   const handleFavorite = async () => {
@@ -136,6 +155,7 @@ export default function ItemDetailsPage() {
   const inStock = item.stockAvailability?.isAvailable || false;
   const totalStock = item.stockAvailability?.totalStock || 0;
   const leadTime = item.stockAvailability?.lowestLeadTime;
+  const unpriced = isUnpriced(item);
   const favorited = mounted && isFavorite(item.id);
   const specEntries =
     item.specifications && typeof item.specifications === "object"
@@ -292,68 +312,96 @@ export default function ItemDetailsPage() {
           </div>
 
           {/* Price */}
-          <div className="rounded-xl border border-border bg-surface p-5">
-            <div className="flex items-end gap-3">
-              <span className="text-3xl font-bold tracking-tight text-electric md:text-4xl">
-                {formatCurrency(item.finalPrice || 0)}
-              </span>
-              {inStock && totalStock > 0 && (
-                <span className="pb-1 text-sm text-muted-foreground">
-                  {totalStock} {locale === "ar" ? "متوفر" : "available"}
+          {unpriced ? (
+            <div className="rounded-xl border border-border bg-surface p-5">
+              <div className="flex items-center gap-2">
+                <Tag className="h-6 w-6 shrink-0 text-electric" />
+                <span className="text-2xl font-bold tracking-tight text-electric md:text-3xl">
+                  {locale === "ar" ? "السعر عند الطلب" : "Price on request"}
                 </span>
-              )}
-            </div>
-            {locale === "ar" ? (
-              <p className="mt-1 text-xs text-muted-foreground">شامل ضريبة القيمة المضافة</p>
-            ) : (
-              <p className="mt-1 text-xs text-muted-foreground">VAT included</p>
-            )}
-
-            {/* Fair-pricing cue — pillar 1: one fair price for everyone */}
-            <p className="mt-2 flex items-center gap-1.5 text-xs font-medium text-success">
-              <Tag className="h-3.5 w-3.5 shrink-0" />
-              {locale === "ar"
-                ? "سعر واحد عادل للجميع — من غير مفاجآت"
-                : "One fair price for everyone — no surprises"}
-            </p>
-
-            {/* Quantity + Add to cart (desktop) */}
-            <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-center">
-              <div className="inline-flex h-12 items-center rounded-lg border border-border bg-card">
-                <button
-                  type="button"
-                  onClick={() => setQuantity((q) => Math.max(1, q - 1))}
-                  disabled={quantity <= 1}
-                  className="grid h-full w-11 place-items-center text-muted-foreground transition-colors hover:text-foreground disabled:opacity-40"
-                  aria-label={locale === "ar" ? "إنقاص" : "Decrease"}
-                >
-                  <Minus className="h-4 w-4" />
-                </button>
-                <span className="w-10 text-center text-sm font-semibold tabular-nums">
-                  {quantity}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setQuantity((q) => q + 1)}
-                  className="grid h-full w-11 place-items-center text-muted-foreground transition-colors hover:text-foreground"
-                  aria-label={locale === "ar" ? "زيادة" : "Increase"}
-                >
-                  <Plus className="h-4 w-4" />
-                </button>
               </div>
+              <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+                {locale === "ar"
+                  ? "لم يقم أي مورد بإدراج سعر لهذا المنتج بعد. اطلب عرض سعر وسيتواصل معك فريقنا في أقرب وقت."
+                  : "No supplier has listed a price for this item yet. Request a quote and our team will get back to you shortly."}
+              </p>
 
-              <Button
-                variant="electric"
-                size="xl"
-                className="flex-1 gap-2"
-                onClick={handleAddToCart}
-                disabled={!inStock}
-              >
-                <ShoppingCart className="h-5 w-5" />
-                {t.items.addToCart}
-              </Button>
+              <div className="mt-5">
+                <Button
+                  variant="electric"
+                  size="xl"
+                  className="w-full gap-2"
+                  onClick={handleRequestQuote}
+                >
+                  <MessageSquareText className="h-5 w-5" />
+                  {locale === "ar" ? "اطلب عرض سعر" : "Request a quote"}
+                </Button>
+              </div>
             </div>
-          </div>
+          ) : (
+            <div className="rounded-xl border border-border bg-surface p-5">
+              <div className="flex items-end gap-3">
+                <span className="text-3xl font-bold tracking-tight text-electric md:text-4xl">
+                  {formatCurrency(item.finalPrice || 0)}
+                </span>
+                {inStock && totalStock > 0 && (
+                  <span className="pb-1 text-sm text-muted-foreground">
+                    {totalStock} {locale === "ar" ? "متوفر" : "available"}
+                  </span>
+                )}
+              </div>
+              {locale === "ar" ? (
+                <p className="mt-1 text-xs text-muted-foreground">شامل ضريبة القيمة المضافة</p>
+              ) : (
+                <p className="mt-1 text-xs text-muted-foreground">VAT included</p>
+              )}
+
+              {/* Fair-pricing cue — pillar 1: one fair price for everyone */}
+              <p className="mt-2 flex items-center gap-1.5 text-xs font-medium text-success">
+                <Tag className="h-3.5 w-3.5 shrink-0" />
+                {locale === "ar"
+                  ? "سعر واحد عادل للجميع — من غير مفاجآت"
+                  : "One fair price for everyone — no surprises"}
+              </p>
+
+              {/* Quantity + Add to cart (desktop) */}
+              <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-center">
+                <div className="inline-flex h-12 items-center rounded-lg border border-border bg-card">
+                  <button
+                    type="button"
+                    onClick={() => setQuantity((q) => Math.max(1, q - 1))}
+                    disabled={quantity <= 1}
+                    className="grid h-full w-11 place-items-center text-muted-foreground transition-colors hover:text-foreground disabled:opacity-40"
+                    aria-label={locale === "ar" ? "إنقاص" : "Decrease"}
+                  >
+                    <Minus className="h-4 w-4" />
+                  </button>
+                  <span className="w-10 text-center text-sm font-semibold tabular-nums">
+                    {quantity}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setQuantity((q) => q + 1)}
+                    className="grid h-full w-11 place-items-center text-muted-foreground transition-colors hover:text-foreground"
+                    aria-label={locale === "ar" ? "زيادة" : "Increase"}
+                  >
+                    <Plus className="h-4 w-4" />
+                  </button>
+                </div>
+
+                <Button
+                  variant="electric"
+                  size="xl"
+                  className="flex-1 gap-2"
+                  onClick={handleAddToCart}
+                  disabled={!inStock}
+                >
+                  <ShoppingCart className="h-5 w-5" />
+                  {t.items.addToCart}
+                </Button>
+              </div>
+            </div>
+          )}
 
           {/* Montra Guarantee — buyer protection strip */}
           <MontraGuarantee variant="compact" />
@@ -541,46 +589,72 @@ export default function ItemDetailsPage() {
       {/* Sticky mobile add-to-cart bar */}
       <div className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-card/95 p-3 shadow-lg backdrop-blur-md lg:hidden">
         <div className="container mx-auto flex items-center gap-3 px-1">
-          <div className="min-w-0">
-            <p className="text-[11px] text-muted-foreground">
-              {locale === "ar" ? "السعر" : "Price"}
-            </p>
-            <p className="text-lg font-bold tracking-tight text-electric">
-              {formatCurrency((item.finalPrice || 0) * quantity)}
-            </p>
-          </div>
-          <div className="inline-flex h-11 shrink-0 items-center rounded-lg border border-border bg-surface">
-            <button
-              type="button"
-              onClick={() => setQuantity((q) => Math.max(1, q - 1))}
-              disabled={quantity <= 1}
-              className="grid h-full w-9 place-items-center text-muted-foreground transition-colors hover:text-foreground disabled:opacity-40"
-              aria-label={locale === "ar" ? "إنقاص" : "Decrease"}
-            >
-              <Minus className="h-4 w-4" />
-            </button>
-            <span className="w-7 text-center text-sm font-semibold tabular-nums">
-              {quantity}
-            </span>
-            <button
-              type="button"
-              onClick={() => setQuantity((q) => q + 1)}
-              className="grid h-full w-9 place-items-center text-muted-foreground transition-colors hover:text-foreground"
-              aria-label={locale === "ar" ? "زيادة" : "Increase"}
-            >
-              <Plus className="h-4 w-4" />
-            </button>
-          </div>
-          <Button
-            variant="electric"
-            size="lg"
-            className="flex-1 gap-2"
-            onClick={handleAddToCart}
-            disabled={!inStock}
-          >
-            <ShoppingCart className="h-5 w-5" />
-            <span className="truncate">{t.items.addToCart}</span>
-          </Button>
+          {unpriced ? (
+            <>
+              <div className="min-w-0 flex-1">
+                <p className="text-[11px] text-muted-foreground">
+                  {locale === "ar" ? "السعر" : "Price"}
+                </p>
+                <p className="truncate text-sm font-bold tracking-tight text-electric">
+                  {locale === "ar" ? "السعر عند الطلب" : "Price on request"}
+                </p>
+              </div>
+              <Button
+                variant="electric"
+                size="lg"
+                className="flex-1 gap-2"
+                onClick={handleRequestQuote}
+              >
+                <MessageSquareText className="h-5 w-5" />
+                <span className="truncate">
+                  {locale === "ar" ? "اطلب عرض سعر" : "Request a quote"}
+                </span>
+              </Button>
+            </>
+          ) : (
+            <>
+              <div className="min-w-0">
+                <p className="text-[11px] text-muted-foreground">
+                  {locale === "ar" ? "السعر" : "Price"}
+                </p>
+                <p className="text-lg font-bold tracking-tight text-electric">
+                  {formatCurrency((item.finalPrice || 0) * quantity)}
+                </p>
+              </div>
+              <div className="inline-flex h-11 shrink-0 items-center rounded-lg border border-border bg-surface">
+                <button
+                  type="button"
+                  onClick={() => setQuantity((q) => Math.max(1, q - 1))}
+                  disabled={quantity <= 1}
+                  className="grid h-full w-9 place-items-center text-muted-foreground transition-colors hover:text-foreground disabled:opacity-40"
+                  aria-label={locale === "ar" ? "إنقاص" : "Decrease"}
+                >
+                  <Minus className="h-4 w-4" />
+                </button>
+                <span className="w-7 text-center text-sm font-semibold tabular-nums">
+                  {quantity}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setQuantity((q) => q + 1)}
+                  className="grid h-full w-9 place-items-center text-muted-foreground transition-colors hover:text-foreground"
+                  aria-label={locale === "ar" ? "زيادة" : "Increase"}
+                >
+                  <Plus className="h-4 w-4" />
+                </button>
+              </div>
+              <Button
+                variant="electric"
+                size="lg"
+                className="flex-1 gap-2"
+                onClick={handleAddToCart}
+                disabled={!inStock}
+              >
+                <ShoppingCart className="h-5 w-5" />
+                <span className="truncate">{t.items.addToCart}</span>
+              </Button>
+            </>
+          )}
         </div>
       </div>
     </div>
