@@ -18,6 +18,24 @@ export interface ProductRow {
   keywords: string; scrapedPriceEGP: number | string; sourceStock: number | string; scrapedAt: string
 }
 
+/**
+ * The workbook stores image paths relative to `catalog-data/`
+ * (`media/products/<family>/<sha>.webp`), but the storefront uses `item.images[0]`
+ * directly as an <Image src>, so a bare relative path never loads. Joining them onto
+ * the base URL the media directory is served from is what makes them resolvable.
+ * Absolute URLs and already-prefixed paths pass through untouched so re-seeding is
+ * idempotent.
+ */
+export const resolveImageUrl = (path: string, baseUrl?: string): string => {
+  const clean = path.trim()
+  if (!clean) return clean
+  if (/^https?:\/\//i.test(clean)) return clean
+  const base = (baseUrl ?? '').trim().replace(/\/+$/, '')
+  if (!base) return clean
+  if (clean.startsWith(`${base}/`)) return clean
+  return `${base}/${clean.replace(/^\/+/, '')}`
+}
+
 export const readWorkbook = (path: string): { categories: CategoryRow[]; products: ProductRow[] } => {
   const book = XLSX.readFile(path)
   return {
@@ -106,7 +124,9 @@ const confirm = async (expected: string): Promise<boolean> => {
   return answer.trim() === expected
 }
 
-export const seedCatalog = async (opts: { workbook: string; wipe: boolean }): Promise<void> => {
+export const seedCatalog = async (
+  opts: { workbook: string; wipe: boolean; imageBaseUrl?: string },
+): Promise<void> => {
   if (!existsSync(opts.workbook)) throw new Error(`workbook not found: ${opts.workbook}`)
   const prisma = new PrismaClient()
   try {
@@ -164,7 +184,9 @@ export const seedCatalog = async (opts: { workbook: string; wipe: boolean }): Pr
         categoryId,
         brand: p.brand || null,
         specifications: JSON.parse(p.specifications || '{}'),
-        images: JSON.parse(p.images || '[]'),
+        images: (JSON.parse(p.images || '[]') as string[]).map((path) =>
+          resolveImageUrl(path, opts.imageBaseUrl),
+        ),
       }
       if (existing) await prisma.item.update({ where: { id: existing.id }, data })
       else { await prisma.item.create({ data }); created++ }
@@ -178,7 +200,13 @@ export const seedCatalog = async (opts: { workbook: string; wipe: boolean }): Pr
 if (require.main === module) {
   const workbook = process.env.CATALOG_WORKBOOK
     ?? resolve(__dirname, '../../catalog-data/excel/montra-catalog.xlsx')
-  void seedCatalog({ workbook, wipe: process.argv.includes('--wipe') }).catch((err) => {
+  const baseFlag = process.argv.find((a) => a.startsWith('--image-base-url='))
+  const imageBaseUrl = baseFlag ? baseFlag.split('=').slice(1).join('=') : process.env.CATALOG_IMAGE_BASE_URL
+  void seedCatalog({
+    workbook,
+    wipe: process.argv.includes('--wipe'),
+    imageBaseUrl,
+  }).catch((err) => {
     console.error(err instanceof Error ? err.message : err)
     process.exit(1)
   })

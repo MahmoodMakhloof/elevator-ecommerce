@@ -1,4 +1,4 @@
-import { sortCategoriesParentFirst, validateRows } from '../prisma/seed-catalog'
+import { resolveImageUrl, sortCategoriesParentFirst, validateRows } from '../prisma/seed-catalog'
 import type { CategoryRow, ProductRow } from '../prisma/seed-catalog'
 
 const cat = (slug: string, parentSlug: string): CategoryRow => ({
@@ -75,5 +75,31 @@ describe('assertSafeToWipe', () => {
     const { assertSafeToWipe } = await import('../prisma/seed-catalog')
     const prisma = makePrisma({ orderItem: 0, supplierListing: 0, favorite: 0 })
     await expect(assertSafeToWipe(prisma as never)).resolves.toBeUndefined()
+  })
+
+  describe('resolveImageUrl', () => {
+    it('joins a relative workbook path onto the base url', () => {
+      expect(resolveImageUrl('media/products/x/ab12.webp', '/uploads/catalog'))
+        .toBe('/uploads/catalog/media/products/x/ab12.webp')
+    })
+
+    it('does not produce a double slash when base ends or path starts with one', () => {
+      expect(resolveImageUrl('/media/x.webp', '/uploads/catalog/')).toBe('/uploads/catalog/media/x.webp')
+    })
+
+    it('leaves absolute urls untouched', () => {
+      expect(resolveImageUrl('https://cdn.example/x.webp', '/uploads/catalog'))
+        .toBe('https://cdn.example/x.webp')
+    })
+
+    it('is idempotent — an already-prefixed path is not prefixed twice', () => {
+      const once = resolveImageUrl('media/x.webp', '/uploads/catalog')
+      expect(resolveImageUrl(once, '/uploads/catalog')).toBe(once)
+    })
+
+    it('passes the path through unchanged when no base url is configured', () => {
+      expect(resolveImageUrl('media/x.webp', undefined)).toBe('media/x.webp')
+      expect(resolveImageUrl('media/x.webp', '')).toBe('media/x.webp')
+    })
   })
 })

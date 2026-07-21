@@ -55,11 +55,33 @@ and corrected by hand.
 
 ## Seeding
 
+**1. Stage the images where the API serves them.** The backend serves
+`backend/uploads` at `/uploads` (`backend/src/main.ts`), and `uploads/` is
+gitignored, so the media has to be copied on each host:
+
+```bash
+mkdir -p backend/uploads/catalog
+cp -R catalog-data/media backend/uploads/catalog/
+```
+
+**2. Seed, telling the seeder where those files are served from:**
+
 ```bash
 cd backend
-npm run prisma:seed:catalog              # upsert
-npm run prisma:seed:catalog -- --wipe    # delete-then-seed, guarded + confirmed
+npm run prisma:seed:catalog -- --image-base-url=/uploads/catalog
+npm run prisma:seed:catalog -- --image-base-url=/uploads/catalog --wipe   # guarded + confirmed
 ```
+
+`--image-base-url` (or `CATALOG_IMAGE_BASE_URL`) rewrites the workbook's
+relative paths into URLs the storefront can load — the frontend uses
+`item.images[0]` directly as an image `src`, so seeding without it leaves every
+product on the placeholder image. Point it at a CDN origin instead if you serve
+media from one. The rewrite is idempotent and leaves absolute URLs alone.
+
+**Products seed unpriced on purpose.** Nothing is written to `SupplierListing`;
+suppliers list these items themselves. Unpriced items render as
+"السعر عند الطلب / Price on request" with a quote CTA rather than EGP 0.00 —
+see `isUnpriced()` in `frontend-client/lib/utils.ts`.
 
 `--wipe` refuses to run when any `OrderItem` or `SupplierListing` references
 existing items, and additionally requires typing `WIPE CATALOG`. Validation runs
