@@ -46,9 +46,6 @@ export default function LoginPage() {
     try {
       await login(data.email, data.password);
 
-      // Small delay to ensure Zustand persist middleware completes
-      await new Promise((resolve) => setTimeout(resolve, 100));
-
       const { user: loggedInUser } = useAuthStore.getState();
 
       if (loggedInUser?.role !== "ADMIN") {
@@ -59,8 +56,10 @@ export default function LoginPage() {
 
       toast.success(`Welcome back, ${loggedInUser?.name || "Admin"}!`);
 
-      // Force a hard navigation to ensure fresh state
-      window.location.href = "/dashboard";
+      // login() already set the authenticated state in the store; a soft
+      // navigation keeps it instead of discarding it and re-deriving it from
+      // a fresh /auth/me round-trip immediately after we just proved it.
+      router.push("/dashboard");
     } catch (err: unknown) {
       const errorMessage =
         err instanceof Error ? err.message : "Login failed. Please try again.";

@@ -238,12 +238,6 @@ export default function DashboardLayout({
   const [expandedMenu, setExpandedMenu] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!isAuthenticated || !isAdmin()) {
-      router.push("/login");
-    }
-  }, [isAuthenticated, isAdmin, router]);
-
-  useEffect(() => {
     if (isAuthenticated && isAdmin()) {
       loadUnreadCount();
       const interval = setInterval(loadUnreadCount, 44220); // Refresh every 30 seconds

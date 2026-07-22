@@ -34,7 +34,12 @@ class ApiClient {
       (response) => response,
       (error: AxiosError<ApiError>) => {
         if (error.response?.status === 401) {
-          if (typeof window !== "undefined") {
+          // Never force-navigate while already on /login: checkAuth() issues
+          // an unauthenticated /auth/me on every load of this page, and a 401
+          // there is expected, not a session loss. Redirecting to the same
+          // URL still triggers a full reload, which re-runs checkAuth() and
+          // re-401s forever (an infinite reload loop, once per page load).
+          if (typeof window !== "undefined" && window.location.pathname !== "/login") {
             window.location.href = "/login";
           }
         }
