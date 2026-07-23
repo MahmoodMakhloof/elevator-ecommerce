@@ -86,7 +86,14 @@ function ItemsContent() {
     setError(false);
     try {
       const [itemsRes, categoriesRes] = await Promise.all([
-        apiClient.getItems({ limit: 60 }),
+        // Category and search go to the server. Filtering them client-side would
+        // only ever search the page already loaded, so a category whose items
+        // fall outside that page would look empty.
+        apiClient.getItems({
+          limit: 60,
+          ...(filters.categoryId ? { categoryId: filters.categoryId } : {}),
+          ...(filters.search ? { search: filters.search } : {}),
+        }),
         apiClient.getCategories(),
       ]);
 
@@ -100,9 +107,13 @@ function ItemsContent() {
     }
   };
 
+  // Refetch when the server-side filters change. Search is debounced so typing
+  // does not fire a request per keystroke.
   useEffect(() => {
-    loadData();
-  }, []);
+    const handle = setTimeout(loadData, filters.search ? 300 : 0);
+    return () => clearTimeout(handle);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [filters.categoryId, filters.search]);
 
   // Derive the available price bounds + brand list from the loaded catalogue.
   const priceBounds = useMemo<[number, number]>(() => {
@@ -120,26 +131,9 @@ function ItemsContent() {
   const filteredItems = useMemo(() => {
     return items
       .filter((item) => {
-        if (filters.categoryId && item.category.id !== filters.categoryId) {
-          return false;
-        }
-
-        if (filters.search) {
-          const searchLower = filters.search.toLowerCase();
-          const itemName = locale === "ar" ? item.nameAr || item.name : item.name;
-          const itemNameOther = locale === "ar" ? item.name : item.nameAr || "";
-          const itemDescription =
-            locale === "ar" ? item.descriptionAr || item.description : item.description;
-          const brand = item.brand || "";
-
-          const haystack = [itemName, itemNameOther, itemDescription || "", brand]
-            .join(" ")
-            .toLowerCase();
-
-          if (!haystack.includes(searchLower)) {
-            return false;
-          }
-        }
+        // Category and search are applied by the API (see loadData). Repeating
+        // the category test here would drop the subcategory items the server
+        // correctly returned for a parent category.
 
         // Presentation refinements
         if (inStockOnly && !item.stockAvailability?.isAvailable) {
@@ -166,7 +160,7 @@ function ItemsContent() {
         }
         return 0;
       });
-  }, [items, filters, locale, inStockOnly, selectedBrand, priceRange]);
+  }, [items, filters.sort, inStockOnly, selectedBrand, priceRange]);
 
   const activePrice = priceRange ?? priceBounds;
   const priceDirty =
@@ -179,7 +173,16 @@ function ItemsContent() {
       selectedBrand ||
       priceDirty
   );
-  const activeCategory = categories.find((c) => c.id === filters.categoryId);
+  // Searches subcategories too, so selecting one still names it in the active
+  // filter chip rather than leaving the chip blank.
+  const activeCategory = useMemo(() => {
+    for (const category of categories) {
+      if (category.id === filters.categoryId) return category;
+      const child = category.children?.find((c) => c.id === filters.categoryId);
+      if (child) return child;
+    }
+    return undefined;
+  }, [categories, filters.categoryId]);
 
   const resetAll = () => {
     setFilters(DEFAULT_FILTERS);
@@ -211,30 +214,71 @@ function ItemsContent() {
             {t.items.allCategories}
           </button>
           {categories.map((category) => {
+            const children = category.children ?? [];
             const active = filters.categoryId === category.id;
+            const childActive = children.some((c) => c.id === filters.categoryId);
+            // Items hang off leaf categories, so a parent's own count is 0.
+            // Roll the children up, or the whole tree reads as empty.
+            const count =
+              children.length > 0
+                ? children.reduce((sum, c) => sum + (c._count?.items ?? 0), 0)
+                : category._count?.items ?? 0;
             return (
-              <button
-                key={category.id}
-                type="button"
-                onClick={() =>
-                  setFilters((prev) => ({ ...prev, categoryId: category.id }))
-                }
-                className={cn(
-                  "flex w-full items-center justify-between gap-2 rounded-md px-3 py-2 text-start text-sm transition-colors",
-                  active
-                    ? "bg-accent font-semibold text-accent-foreground"
-                    : "text-muted-foreground hover:bg-muted hover:text-foreground"
-                )}
-              >
-                <span className="truncate">
-                  {locale === "ar" ? category.nameAr || category.name : category.name}
-                </span>
-                {typeof category._count?.items === "number" && (
-                  <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
-                    {category._count.items}
+              <div key={category.id} className="space-y-0.5">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setFilters((prev) => ({ ...prev, categoryId: category.id }))
+                  }
+                  className={cn(
+                    "flex w-full items-center justify-between gap-2 rounded-md px-3 py-2 text-start text-sm transition-colors",
+                    active
+                      ? "bg-accent font-semibold text-accent-foreground"
+                      : childActive
+                        ? "font-semibold text-foreground"
+                        : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                  )}
+                >
+                  <span className="truncate">
+                    {locale === "ar" ? category.nameAr || category.name : category.name}
                   </span>
+                  {count > 0 && (
+                    <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
+                      {count}
+                    </span>
+                  )}
+                </button>
+
+                {/* Subcategories, revealed once this branch is the active one. */}
+                {(active || childActive) && children.length > 0 && (
+                  <div className="ms-3 space-y-0.5 border-s border-border ps-2">
+                    {children.map((child) => (
+                      <button
+                        key={child.id}
+                        type="button"
+                        onClick={() =>
+                          setFilters((prev) => ({ ...prev, categoryId: child.id }))
+                        }
+                        className={cn(
+                          "flex w-full items-center justify-between gap-2 rounded-md px-3 py-1.5 text-start text-sm transition-colors",
+                          filters.categoryId === child.id
+                            ? "bg-accent font-semibold text-accent-foreground"
+                            : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                        )}
+                      >
+                        <span className="truncate">
+                          {locale === "ar" ? child.nameAr || child.name : child.name}
+                        </span>
+                        {typeof child._count?.items === "number" && (
+                          <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
+                            {child._count.items}
+                          </span>
+                        )}
+                      </button>
+                    ))}
+                  </div>
                 )}
-              </button>
+              </div>
             );
           })}
         </div>

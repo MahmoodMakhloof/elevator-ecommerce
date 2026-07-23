@@ -34,6 +34,27 @@ export class ClientItemsService {
     private pricingEngine: PricingEngineService,
   ) {}
 
+  /**
+   * The given category plus every category beneath it, so a filter on a parent
+   * includes its children's items. Walks level by level rather than recursing
+   * per node: the tree is two deep today but this stays correct if it grows,
+   * at one query per level instead of one per category.
+   */
+  private async categoryWithDescendants(categoryId: string): Promise<string[]> {
+    const collected = [categoryId];
+    let frontier = [categoryId];
+    // Bounded so a cycle in the data cannot spin forever.
+    for (let depth = 0; depth < 10 && frontier.length > 0; depth++) {
+      const children = await this.prisma.category.findMany({
+        where: { parentId: { in: frontier } },
+        select: { id: true },
+      });
+      frontier = children.map((c) => c.id).filter((id) => !collected.includes(id));
+      collected.push(...frontier);
+    }
+    return collected;
+  }
+
   async findAll(filters: {
     categoryId?: string;
     search?: string;
@@ -44,7 +65,11 @@ export class ClientItemsService {
     const where: any = {};
 
     if (filters.categoryId) {
-      where.categoryId = filters.categoryId;
+      // Items hang off leaf categories, so an exact match on a parent returns
+      // nothing — browsing "Doors" would show zero results even though its
+      // subcategories hold hundreds. Match the category or any descendant.
+      const categoryIds = await this.categoryWithDescendants(filters.categoryId);
+      where.categoryId = { in: categoryIds };
     }
 
     if (filters.search) {

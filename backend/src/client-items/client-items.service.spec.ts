@@ -20,7 +20,9 @@ describe('ClientItemsService', () => {
   let service: ClientItemsService;
 
   beforeEach(() => {
-    prisma = createMockPrisma(['item']);
+    prisma = createMockPrisma(['item', 'category']);
+    // No children unless a test says otherwise, so the descendant walk terminates.
+    prisma.category.findMany.mockResolvedValue([]);
     pricingEngine = { getItemPrice: jest.fn() };
     service = new ClientItemsService(prisma as any, pricingEngine as any);
   });
@@ -34,13 +36,47 @@ describe('ClientItemsService', () => {
 
       expect(prisma.item.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: { categoryId: 'c1' },
+          where: { categoryId: { in: ['c1'] } },
           skip: 10, // (3 - 1) * 5
           take: 5,
         }),
       );
-      expect(prisma.item.count).toHaveBeenCalledWith({ where: { categoryId: 'c1' } });
+      expect(prisma.item.count).toHaveBeenCalledWith({
+        where: { categoryId: { in: ['c1'] } },
+      });
       expect(res).toEqual({ items: [], total: 0, page: 3, limit: 5 });
+    });
+
+    it('filtering by a parent category includes its descendants', async () => {
+      // Items hang off leaf categories, so an exact match on a parent finds
+      // nothing — browsing "Doors" must reach the doors in its subcategories.
+      prisma.category.findMany
+        .mockResolvedValueOnce([{ id: 'child-a' }, { id: 'child-b' }])
+        .mockResolvedValueOnce([{ id: 'grandchild' }])
+        .mockResolvedValue([]);
+      prisma.item.findMany.mockResolvedValue([]);
+      prisma.item.count.mockResolvedValue(0);
+
+      await service.findAll({ categoryId: 'root', page: 1, limit: 20 });
+
+      expect(prisma.item.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { categoryId: { in: ['root', 'child-a', 'child-b', 'grandchild'] } },
+        }),
+      );
+    });
+
+    it('a cycle in the category tree cannot loop forever', async () => {
+      // Defensive: bad data must not hang the request.
+      prisma.category.findMany.mockResolvedValue([{ id: 'a' }]);
+      prisma.item.findMany.mockResolvedValue([]);
+      prisma.item.count.mockResolvedValue(0);
+
+      await service.findAll({ categoryId: 'a', page: 1, limit: 20 });
+
+      expect(prisma.item.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { categoryId: { in: ['a'] } } }),
+      );
     });
 
     it('featured=true orders by supplier-listing count descending', async () => {
