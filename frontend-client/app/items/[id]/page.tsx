@@ -14,7 +14,6 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { EmptyState } from "@/components/ui/empty-state";
 import { useCartStore } from "@/lib/store/cart.store";
 import { useFavoritesStore } from "@/lib/store/favorites.store";
-import { useAuthStore } from "@/lib/store/auth.store";
 import { useI18n } from "@/lib/i18n";
 import { formatCurrency, cn, isUnpriced } from "@/lib/utils";
 import { toast } from "react-hot-toast";
@@ -32,7 +31,7 @@ import {
   RotateCcw,
   BadgeCheck,
   MessageSquare,
-  MessageSquareText,
+  PackageX,
   Tag,
 } from "lucide-react";
 import { ProductCard } from "@/components/product/ProductCard";
@@ -51,7 +50,6 @@ export default function ItemDetailsPage() {
   const [mounted, setMounted] = useState(false);
   const { addItem } = useCartStore();
   const { isFavorite, toggleFavorite } = useFavoritesStore();
-  const { user } = useAuthStore();
 
   useEffect(() => {
     setMounted(true);
@@ -99,26 +97,10 @@ export default function ItemDetailsPage() {
   }, [params.id, router, locale]);
 
   const handleAddToCart = () => {
-    if (!item || isUnpriced(item)) return; // quote-only items are never addable to cart
+    if (!item || isUnpriced(item)) return; // no supplier listing => nothing to sell
     const price = item.finalPrice || 0;
     addItem(item, quantity, undefined, price);
     toast.success(t.items.addedToCart);
-  };
-
-  const handleRequestQuote = () => {
-    if (!item) return;
-    const name = locale === "ar" ? item.nameAr || item.name : item.name;
-    const target = `/support/new?${new URLSearchParams({
-      itemId: item.id,
-      itemName: name,
-    }).toString()}`;
-    // Support tickets require auth; anonymous SEO visitors get sent to log in
-    // first and land back here with the item context preserved.
-    if (user) {
-      router.push(target);
-    } else {
-      router.push(`/login?redirect=${encodeURIComponent(target)}`);
-    }
   };
 
   const handleFavorite = async () => {
@@ -322,32 +304,20 @@ export default function ItemDetailsPage() {
             <h1 className="text-2xl font-bold tracking-tight md:text-3xl">{itemName}</h1>
           </div>
 
-          {/* Price */}
+          {/* Price — hidden entirely while no supplier lists this item */}
           {unpriced ? (
             <div className="rounded-xl border border-border bg-surface p-5">
               <div className="flex items-center gap-2">
-                <Tag className="h-6 w-6 shrink-0 text-electric" />
-                <span className="text-2xl font-bold tracking-tight text-electric md:text-3xl">
-                  {locale === "ar" ? "السعر عند الطلب" : "Price on request"}
+                <PackageX className="h-6 w-6 shrink-0 text-muted-foreground" />
+                <span className="text-2xl font-bold tracking-tight text-foreground md:text-3xl">
+                  {locale === "ar" ? "غير متاح حاليًا" : "Currently unavailable"}
                 </span>
               </div>
               <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
                 {locale === "ar"
-                  ? "لم يقم أي مورد بإدراج سعر لهذا المنتج بعد. اطلب عرض سعر وسيتواصل معك فريقنا في أقرب وقت."
-                  : "No supplier has listed a price for this item yet. Request a quote and our team will get back to you shortly."}
+                  ? "لا يوجد مورد يعرض هذا المنتج في الوقت الحالي، لذلك لا يمكن عرض سعر أو إتمام الطلب."
+                  : "No supplier is offering this item right now, so no price is available and it cannot be ordered."}
               </p>
-
-              <div className="mt-5">
-                <Button
-                  variant="electric"
-                  size="xl"
-                  className="w-full gap-2"
-                  onClick={handleRequestQuote}
-                >
-                  <MessageSquareText className="h-5 w-5" />
-                  {locale === "ar" ? "اطلب عرض سعر" : "Request a quote"}
-                </Button>
-              </div>
             </div>
           ) : (
             <div className="rounded-xl border border-border bg-surface p-5">
@@ -601,27 +571,12 @@ export default function ItemDetailsPage() {
       <div className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-card/95 p-3 shadow-lg backdrop-blur-md lg:hidden">
         <div className="container mx-auto flex items-center gap-3 px-1">
           {unpriced ? (
-            <>
-              <div className="min-w-0 flex-1">
-                <p className="text-[11px] text-muted-foreground">
-                  {locale === "ar" ? "السعر" : "Price"}
-                </p>
-                <p className="truncate text-sm font-bold tracking-tight text-electric">
-                  {locale === "ar" ? "السعر عند الطلب" : "Price on request"}
-                </p>
-              </div>
-              <Button
-                variant="electric"
-                size="lg"
-                className="flex-1 gap-2"
-                onClick={handleRequestQuote}
-              >
-                <MessageSquareText className="h-5 w-5" />
-                <span className="truncate">
-                  {locale === "ar" ? "اطلب عرض سعر" : "Request a quote"}
-                </span>
-              </Button>
-            </>
+            <div className="flex min-w-0 flex-1 items-center gap-2">
+              <PackageX className="h-5 w-5 shrink-0 text-muted-foreground" />
+              <p className="truncate text-sm font-semibold tracking-tight text-foreground">
+                {locale === "ar" ? "غير متاح حاليًا" : "Currently unavailable"}
+              </p>
+            </div>
           ) : (
             <>
               <div className="min-w-0">

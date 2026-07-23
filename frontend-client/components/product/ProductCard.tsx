@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Image from "next/image";
-import { Heart, ShoppingCart, Check, MessageSquareText } from "lucide-react";
+import { Heart, ShoppingCart, Check } from "lucide-react";
 import { Item } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -32,7 +32,7 @@ export function ProductCard({ item, priority = false }: ProductCardProps) {
   }, []);
 
   const handleAddToCart = () => {
-    if (isUnpriced(item)) return; // quote-only items are never addable to cart
+    if (isUnpriced(item)) return; // no supplier listing => nothing to sell
     const price = item.finalPrice || 0;
     addItem(item, 1, undefined, price);
     toast.success(t.items.addedToCart);
@@ -150,34 +150,24 @@ export function ProductCard({ item, priority = false }: ProductCardProps) {
         {/* Price + Add */}
         <div className="flex items-end justify-between border-t border-border pt-4">
           <div className="flex flex-col">
-            <span className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
-              {locale === 'ar' ? 'السعر' : 'Price'}
-            </span>
+            {/* No supplier listing => no price to show at all */}
             {unpriced ? (
-              <span className="text-sm font-bold tracking-tight text-foreground">
-                {locale === 'ar' ? 'السعر عند الطلب' : 'Price on request'}
+              <span className="text-sm font-semibold tracking-tight text-muted-foreground">
+                {locale === 'ar' ? 'غير متاح حاليًا' : 'Currently unavailable'}
               </span>
             ) : (
-              <span className="text-xl font-bold tracking-tight text-electric">
-                {formatCurrency(price)}
-              </span>
+              <>
+                <span className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+                  {locale === 'ar' ? 'السعر' : 'Price'}
+                </span>
+                <span className="text-xl font-bold tracking-tight text-electric">
+                  {formatCurrency(price)}
+                </span>
+              </>
             )}
           </div>
 
-          {unpriced ? (
-            <Button
-              variant="outline"
-              size="default"
-              className="gap-1.5"
-              aria-label={locale === 'ar' ? 'اطلب عرض سعر' : 'Request a quote'}
-              asChild
-            >
-              <Link href={`/items/${item.id}`}>
-                <MessageSquareText className="h-4 w-4" />
-                <span className="hidden sm:inline">{locale === 'ar' ? 'اطلب عرض سعر' : 'Request a quote'}</span>
-              </Link>
-            </Button>
-          ) : (
+          {!unpriced && (
             <Button
               variant="electric"
               size="default"

@@ -691,17 +691,20 @@ function ProductList({ items, locale }: { items: Item[]; locale: string }) {
               </Badge>
             </div>
             <div className="shrink-0 text-end">
-              <span className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
-                {locale === "ar" ? "السعر" : "Price"}
-              </span>
+              {/* No supplier listing => no price to show at all */}
               {isUnpriced(item) ? (
-                <p className="text-sm font-bold tracking-tight text-foreground">
-                  {locale === "ar" ? "السعر عند الطلب" : "Price on request"}
+                <p className="text-sm font-semibold tracking-tight text-muted-foreground">
+                  {locale === "ar" ? "غير متاح حاليًا" : "Currently unavailable"}
                 </p>
               ) : (
-                <p className="text-lg font-bold tracking-tight text-electric">
-                  {formatCurrency(item.finalPrice || 0)}
-                </p>
+                <>
+                  <span className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+                    {locale === "ar" ? "السعر" : "Price"}
+                  </span>
+                  <p className="text-lg font-bold tracking-tight text-electric">
+                    {formatCurrency(item.finalPrice || 0)}
+                  </p>
+                </>
               )}
             </div>
           </a>
