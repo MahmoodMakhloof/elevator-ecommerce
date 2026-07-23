@@ -34,7 +34,13 @@ COPY package.json ./
 # and Prisma engine access keep working. NOTE: a pre-existing uploads volume
 # created by an older root-running image may need a one-time
 # `chown -R 1000:1000` on the host/volume.
-RUN mkdir -p /app/uploads && chown -R node:node /app
+#
+# BOTH upload roots must exist and be node-owned here. Docker seeds a *new*
+# named volume from the image's directory at that path, so a mountpoint missing
+# from the image yields a root-owned volume that this non-root process cannot
+# write to — uploads then fail with EPERM, surfaced as a 500. private-uploads
+# was previously absent, which is exactly how that happened in production.
+RUN mkdir -p /app/uploads /app/private-uploads && chown -R node:node /app
 USER node
 EXPOSE 4422
 CMD ["node", "dist/src/main.js"]
