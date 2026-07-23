@@ -68,18 +68,29 @@ export default function ItemDetailsPage() {
         if (data.categoryId) {
           setLoadingRelated(true);
           try {
-            const items = await apiClient.getItems({ categoryId: data.categoryId, limit: 8 });
-            // Filter out current item
-            setRelatedItems(items.filter((i: Item) => i.id !== data.id).slice(0, 6));
+            // getItems resolves to { items, total, page, limit } — calling
+            // .filter on the envelope threw, and the silent catch below meant
+            // related products were always empty with no visible symptom.
+            const res = await apiClient.getItems({ categoryId: data.categoryId, limit: 8 });
+            const related: Item[] = res.items ?? [];
+            setRelatedItems(related.filter((i) => i.id !== data.id).slice(0, 6));
           } catch {
             // Silently fail for related items
           } finally {
             setLoadingRelated(false);
           }
         }
-      } catch {
-        toast.error(locale === 'ar' ? 'المنتج غير موجود' : 'Item not found');
-        router.push("/items");
+      } catch (err) {
+        // Only a real 404 means the product is gone. Reporting every failure as
+        // "not found" hid a 400 from the pricing engine behind a wrong message.
+        const status = (err as { response?: { status?: number } })?.response?.status;
+        const missing = status === 404;
+        toast.error(
+          missing
+            ? locale === 'ar' ? 'المنتج غير موجود' : 'Item not found'
+            : locale === 'ar' ? 'تعذر تحميل المنتج، حاول مرة أخرى' : 'Could not load this product, please try again',
+        );
+        if (missing) router.push("/items");
       } finally {
         setLoading(false);
       }

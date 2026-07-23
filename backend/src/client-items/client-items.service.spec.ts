@@ -144,10 +144,22 @@ describe('ClientItemsService', () => {
       expect(pricingEngine.getItemPrice).not.toHaveBeenCalled();
     });
 
-    it('propagates the engine failure (no soft fallback, unlike findAll)', async () => {
+    it('renders an item with no supplier listing as unpriced instead of failing', async () => {
+      // A quote-only catalogue has no listings at all, so this is the normal
+      // case, not an error. Throwing here made every product page unopenable
+      // while the grid happily showed the same items as unpriced.
       prisma.item.findUnique.mockResolvedValue(dbItem('i1'));
       pricingEngine.getItemPrice.mockRejectedValue(new Error('No active supplier listings'));
-      await expect(service.findOne('i1')).rejects.toThrow('No active supplier listings');
+
+      const res = await service.findOne('i1');
+
+      expect(res.id).toBe('i1');
+      expect(res.finalPrice).toBe(0);
+      expect(res.stockAvailability).toEqual({
+        totalStock: 0,
+        lowestLeadTime: 999,
+        isAvailable: false,
+      });
     });
 
     it('returns the DTO with isAvailable derived from totalStock', async () => {

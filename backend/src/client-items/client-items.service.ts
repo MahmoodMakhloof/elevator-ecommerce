@@ -159,10 +159,12 @@ export class ClientItemsService {
       throw new NotFoundException('Item not found');
     }
 
-    // Get pricing (with client context if available)
-    const pricing = await this.pricingEngine.getItemPrice(itemId, clientId);
-
-    return this.mapToClientDto(item, pricing);
+    // Via enrichItem, not the pricing engine directly: an item with no active
+    // supplier listing makes getItemPrice throw, which surfaced as a 400 on
+    // every product page. That is the normal state for a quote-only catalogue
+    // — the grid already renders those items as unpriced, and the detail page
+    // must agree rather than refusing to open.
+    return this.enrichItem(item, clientId);
   }
 
   /**
