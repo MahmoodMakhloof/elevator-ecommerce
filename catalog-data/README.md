@@ -1,7 +1,8 @@
 # Catalog Data
 
-Elevator spare-parts catalog scraped from egylifts.com on 2026-07-21, cleaned,
-enriched with bilingual copy and SEO metadata, and packaged for seeding.
+Elevator spare-parts catalog scraped from egylifts.com on 2026-07-21, then
+**curated** on 2026-07-23: non-parts removed, every name retranslated, and the
+whole catalogue re-filed against a hand-authored bilingual taxonomy.
 
 ## Contents
 
@@ -19,19 +20,59 @@ folder can be copied to the production host unchanged.
 
 | Metric | Value |
 | --- | --- |
-| Categories | 50 (46 crawled + 3 synthesized ancestors + `uncategorized`) |
-| Root categories | 8 |
-| **Products** | **1,401** |
-| Source rows before duplicate collapse | 1,472 |
+| Categories | 52 (9 roots + 43 leaves, hand-authored) |
+| **Products** | **1,291** |
+| Source rows | 1,472 |
+| — dropped as non-parts | 50 |
+| — collapsed as duplicates | 131 |
 | Part families | 822 |
 | Unique images | 1,282 |
-| Products with a price | 1,401 (100%) |
-| Products without an image | 23 |
-| Products without a brand | 215 |
-| Products left uncategorized | 165 |
+| Products without an image | 0 |
+| Products without a brand | 180 |
+| Products left uncategorized | 0 |
 | Crawl failures | 7 fetch, 1 media |
 
-The store's own search reports ~1,485 products, which corroborates this count.
+## Curation (Stage 7)
+
+Three modules decide what ships, and all three **fail the build rather than
+degrade silently** — an unknown Arabic word or an unclassifiable product aborts
+`catalog:curate` instead of reaching the storefront.
+
+**`lexicon.ts` — naming.** `glossary.ts` romanised anything it did not know, so
+unknown words shipped as `Hjr Sarwkh 9 Bwsa - Kydas German` and category names
+as `Qta Ghyar`. The lexicon covers all 672 Arabic tokens in the corpus, matches
+multi-word compounds first (`باب خارجي` is a *landing door*, not an "external
+door"; `كنترول طعام` is a *dumbwaiter controller*), and reports anything left
+over. Names render head-noun-first with qualifiers after an em dash:
+
+> `باب HAS تركي 70 سم - فورجيه - شمال - أبيض`
+> → `Door HAS Turkish 70 cm — Wrought Iron, Left Opening, White`
+
+**`exclude.ts` — what is not a part.** 50 rows dropped: labour services
+(installation, repair, surveys, engineering drawings, maintenance
+subscriptions), equipment rentals, diesel generators, welding machines, and site
+tools (grinder discs, drill bits, scaffolds). Hilti *anchor bolts* are kept —
+they are a real rail fixing — while Hilti *drill bits* are not.
+
+**`taxonomy.ts` — where it goes.** The crawled OpenCart tree was discarded: it
+mixed contactors with circuit breakers in one node and left 165 products
+uncategorised. Products are classified from their Arabic name, so the result is
+consistent regardless of where the source filed them.
+
+Re-run curation after any lexicon or taxonomy change:
+
+```bash
+npm run catalog:curate && npm run catalog:emit && npm run catalog:test
+```
+
+### Brand spellings inferred rather than confirmed
+
+Latinised from Arabic without a manufacturer source to check against; correct in
+`BRAND_NAMES` in `lexicon.ts` if any is wrong. `Fair` (فاير), `Bendolini`
+(بردليوني / بندليوني), `Boka` (بوكا), `Papa Giulio` (بابا جوليو), `Sheeta`
+(شيتا), `Akis` (أكيش), `Chikerton` (شيكرتون), `Ultimatro` (ألتيماترو), `M. Taha`
+(مطه). Two vocabulary guesses are also worth a second opinion: `صاروخ` is
+rendered *Machined* and `زور` *Spring-Loaded*.
 
 ## Sheets
 
@@ -105,8 +146,9 @@ npm run catalog:parse
 npm run catalog:group
 npm run catalog:enrich     # template provider; set GEMINI_API_KEY for AI-authored copy
 npm run catalog:media      # ~25 min, content-hash deduped
+npm run catalog:curate     # filter, retranslate, re-file; aborts on an unknown word
 npm run catalog:emit
-npm run catalog:test       # 78 unit tests
+npm run catalog:test       # 103 unit tests
 node --import tsx --test scripts/catalog-import/__tests__/workbook-integrity.test.ts
 ```
 
@@ -132,19 +174,18 @@ re-requests a page.
 
 - **Copy is template-generated.** The source ships no usable descriptions — the
   description tabs are empty and every product shares one boilerplate meta
-  description — so Stage 4 *authors* copy from each product's own facts via an
-  Arabic→English domain glossary. The text is real and unique per product but
-  reads as formulaic. Set `GEMINI_API_KEY` and re-run `npm run catalog:enrich`
-  to regenerate it as AI-authored prose; no re-scrape needed.
+  description — so Stage 7 *authors* copy from each product's own cleaned name,
+  brand and category. The text is real, bilingual and unique per product, but
+  reads as formulaic. An LLM pass over `stage7-curate.ts`'s `describeEn` /
+  `describeAr` would improve it; no re-scrape needed.
 
-- **English names lean on transliteration.** The glossary covers ~150 domain
-  terms and all 22 brands, but an unrecognised Arabic word is romanised
-  letter-by-letter (readable, not polished). Extend `GLOSSARY` in
-  `scripts/catalog-import/glossary.ts` and re-run `catalog:enrich` to improve it.
+- ~~English names lean on transliteration~~ — **fixed by Stage 7.** Every Arabic
+  token in the corpus now has a lexicon entry, and an unknown one aborts the
+  build rather than being romanised. See *Curation* above.
 
-- **165 products are uncategorized.** They appear in no browsable category and
-  had no variant sibling to inherit one from. They seed under the
-  `uncategorized` category rather than being dropped.
+- ~~165 products are uncategorized~~ — **fixed by Stage 7.** Every product is
+  classified, and an unclassifiable one aborts the build. There is no
+  `uncategorized` bucket any more.
 
 - **SEO columns are not consumed yet.** `slug`, `metaTitle` and
   `metaDescription` are in the workbook but `Item` has no such columns and

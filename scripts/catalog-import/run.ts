@@ -5,6 +5,7 @@ import { runGroup } from './stage3-group'
 import { runEnrich } from './stage4-enrich'
 import { runMedia } from './stage5-media'
 import { runEmit } from './stage6-emit'
+import { runCurate } from './stage7-curate'
 
 const COMMANDS: Record<string, () => Promise<void>> = {
   discover: runDiscover,
@@ -13,6 +14,7 @@ const COMMANDS: Record<string, () => Promise<void>> = {
   group: runGroup,
   enrich: () => runEnrich(),
   media: runMedia,
+  curate: runCurate,
   emit: runEmit,
 }
 

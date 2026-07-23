@@ -1,10 +1,11 @@
-import { mkdirSync, readFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync } from 'node:fs'
 import * as XLSX from 'xlsx'
 import { PATHS } from './config'
 import { toEnglishName } from './glossary'
 import { readJsonl } from './jsonl'
 import { slugify } from './slug'
-import type { CategoryNode, EnrichedProduct, Failure, Family, ImageRecord } from './types'
+import type { TaxonomyNode } from './taxonomy'
+import type { CategoryNode, CuratedProduct, EnrichedProduct, Failure, Family, ImageRecord } from './types'
 
 /**
  * Category slugs become URLs, so they must be readable English — Stage 0's raw slug is
@@ -90,6 +91,52 @@ export const buildCategoryRows = (tree: CategoryNode[]) => {
   })
   return rows
 }
+
+/**
+ * Category sheet for the curated taxonomy. Unlike `buildCategoryRows` there is no slug
+ * derivation to do — the taxonomy is hand-authored with final English slugs and
+ * bilingual names, and every product already references one of them, so there is no
+ * "uncategorized" row to add.
+ */
+export const buildCuratedCategoryRows = (tree: TaxonomyNode[]) =>
+  tree.map((c) => ({
+    slug: c.slug,
+    name: c.name,
+    nameAr: c.nameAr,
+    description: '',
+    descriptionAr: '',
+    parentSlug: c.parentSlug,
+    level: c.parentSlug ? 2 : 1,
+    order: c.order,
+    image: '',
+    sourcePath: c.slug,
+  }))
+
+/** Product sheet for curated rows. Duplicates were already collapsed by Stage 7. */
+export const buildCuratedProductRows = (products: CuratedProduct[]) =>
+  disambiguateNames(products.map((p) => ({
+    slug: p.slug,
+    sku: p.sourceProductId ?? '',
+    sourceUrl: p.sourceUrl,
+    sourceProductId: p.sourceProductId ?? '',
+    name: p.name,
+    nameAr: p.nameAr,
+    description: p.description,
+    descriptionAr: p.descriptionAr,
+    brand: p.brand,
+    categorySlug: p.categorySlug,
+    familySlug: p.familySlug,
+    specifications: JSON.stringify(p.specifications),
+    images: JSON.stringify(p.images),
+    metaTitle: p.metaTitle,
+    metaTitleAr: p.metaTitleAr,
+    metaDescription: p.metaDescription,
+    metaDescriptionAr: p.metaDescriptionAr,
+    keywords: p.keywords.join(', '),
+    scrapedPriceEGP: p.priceEGP ?? '',
+    sourceStock: p.stock ?? '',
+    scrapedAt: new Date().toISOString().slice(0, 10),
+  })))
 
 /**
  * The source lists some products at several SEO slugs ("rail-guide-16-mm-italian-marazzi",
@@ -188,18 +235,53 @@ export const buildReportRows = (
   ]
 }
 
+/**
+ * Report rows for a curated run. The Stage-4 metrics (uncategorised count, missing
+ * price) no longer apply — curation guarantees both — so the useful numbers are what
+ * was dropped and how the catalogue is distributed.
+ */
+export const buildCuratedReportRows = (
+  tree: TaxonomyNode[], products: CuratedProduct[],
+  images: ImageRecord[], families: Family[], failures: Failure[],
+) => {
+  const byStage = failures.reduce<Record<string, number>>((acc, f) => {
+    acc[f.stage] = (acc[f.stage] ?? 0) + 1
+    return acc
+  }, {})
+  const perCategory = products.reduce<Record<string, number>>((acc, p) => {
+    acc[p.categorySlug] = (acc[p.categorySlug] ?? 0) + 1
+    return acc
+  }, {})
+  return [
+    { metric: 'categories', value: tree.length },
+    { metric: 'root categories', value: tree.filter((c) => !c.parentSlug).length },
+    { metric: 'products', value: products.length },
+    { metric: 'families', value: families.length },
+    { metric: 'unique images', value: images.length },
+    { metric: 'products without image', value: products.filter((p) => p.images.length === 0).length },
+    { metric: 'products without brand', value: products.filter((p) => !p.brand).length },
+    { metric: 'products uncategorized', value: products.filter((p) => !p.categorySlug).length },
+    { metric: 'images high reuse risk', value: images.filter((i) => i.reuseRisk === 'high').length },
+    ...Object.entries(byStage).map(([stage, value]) => ({ metric: `failures: ${stage}`, value })),
+    ...tree
+      .filter((c) => c.parentSlug || perCategory[c.slug])
+      .map((c) => ({ metric: `category: ${c.slug}`, value: perCategory[c.slug] ?? 0 })),
+  ]
+}
+
 export const runEmit = async (): Promise<void> => {
-  const tree = withSynthesizedAncestors(
-    JSON.parse(readFileSync(PATHS.categoryTree, 'utf8')) as CategoryNode[],
-  )
-  const products = readJsonl<EnrichedProduct>(PATHS.enriched)
+  if (!existsSync(PATHS.curated)) {
+    throw new Error(`curated products not found at ${PATHS.curated} — run "npm run catalog:curate" first`)
+  }
+  const tree = JSON.parse(readFileSync(PATHS.curatedCategories, 'utf8')) as TaxonomyNode[]
+  const products = readJsonl<CuratedProduct>(PATHS.curated)
   const images = readJsonl<ImageRecord>(PATHS.images)
   const families = readJsonl<Family>(PATHS.families)
   const failures = readJsonl<Failure>(PATHS.failures)
 
   const book = XLSX.utils.book_new()
-  XLSX.utils.book_append_sheet(book, XLSX.utils.json_to_sheet(buildCategoryRows(tree)), 'Categories')
-  const productRows = buildProductRows(products, tree)
+  XLSX.utils.book_append_sheet(book, XLSX.utils.json_to_sheet(buildCuratedCategoryRows(tree)), 'Categories')
+  const productRows = buildCuratedProductRows(products)
   XLSX.utils.book_append_sheet(book, XLSX.utils.json_to_sheet(productRows), 'Products')
   XLSX.utils.book_append_sheet(
     book,
@@ -211,16 +293,11 @@ export const runEmit = async (): Promise<void> => {
     XLSX.utils.json_to_sheet(families.map((f) => ({ ...f, memberSlugs: f.memberSlugs.join(', ') }))),
     'Families',
   )
-  XLSX.utils.book_append_sheet(
-    book,
-    XLSX.utils.json_to_sheet(buildReportRows(tree, products, images, families, failures, productRows.length)),
-    'Report',
-  )
+  const reportRows = buildCuratedReportRows(tree, products, images, families, failures)
+  XLSX.utils.book_append_sheet(book, XLSX.utils.json_to_sheet(reportRows), 'Report')
 
   mkdirSync(PATHS.excel, { recursive: true })
   XLSX.writeFile(book, PATHS.workbook)
   console.log(`emit complete: ${PATHS.workbook}`)
-  for (const row of buildReportRows(tree, products, images, families, failures, productRows.length)) {
-    console.log(`  ${row.metric}: ${row.value}`)
-  }
+  for (const row of reportRows) console.log(`  ${row.metric}: ${row.value}`)
 }

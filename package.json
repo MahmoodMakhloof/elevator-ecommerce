@@ -7,6 +7,7 @@
     "catalog:group": "npx tsx scripts/catalog-import/run.ts group",
     "catalog:enrich": "npx tsx scripts/catalog-import/run.ts enrich",
     "catalog:media": "npx tsx scripts/catalog-import/run.ts media",
+    "catalog:curate": "npx tsx scripts/catalog-import/run.ts curate",
     "catalog:emit": "npx tsx scripts/catalog-import/run.ts emit",
     "catalog:test": "node --import tsx --test scripts/catalog-import/__tests__/*.test.ts"
   },

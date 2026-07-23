@@ -64,6 +64,34 @@ export interface EnrichedProduct extends RawProduct {
   images: string[]      // paths relative to catalog-data/
 }
 
+/**
+ * A product after Stage 7: filtered, re-translated and re-filed against the curated
+ * taxonomy. Unlike `EnrichedProduct` it carries a resolved `categorySlug` rather than
+ * a crawled OpenCart path, and every text field is final.
+ */
+export interface CuratedProduct {
+  slug: string
+  sourceUrl: string
+  sourceProductId: string | null
+  name: string
+  nameAr: string
+  description: string
+  descriptionAr: string
+  brand: string
+  brandAr: string
+  categorySlug: string
+  familySlug: string
+  specifications: Record<string, string>
+  images: string[]
+  metaTitle: string
+  metaTitleAr: string
+  metaDescription: string
+  metaDescriptionAr: string
+  keywords: string[]
+  priceEGP: number | null
+  stock: number | null
+}
+
 export type OriginType = 'competitor' | 'manufacturer' | 'marketplace' | 'unknown'
 export type ReuseRisk = 'low' | 'medium' | 'high'
 
