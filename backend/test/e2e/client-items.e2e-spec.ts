@@ -154,10 +154,19 @@ describe('Client Items (e2e, public)', () => {
       expect(res.body.stockAvailability.totalStock).toBe(4);
     });
 
-    it('400: item with no listings at all has no computable price', async () => {
-      // Actual contract: pricing engine throws BadRequest and findOne does not
-      // soften it (unlike the list endpoint, which falls back to price 0).
-      await http().get(`${P}/client/items/${itemCId}`).expect(400);
+    it('200: item with no listings at all is visible but unpriced', async () => {
+      // Contract (post pricing fix): an item nobody lists still opens its
+      // detail page. It reads as unpurchasable — finalPrice 0, no stock —
+      // rather than throwing, so the quote CTA can take over.
+      const res = await http().get(`${P}/client/items/${itemCId}`).expect(200);
+
+      expect(res.body.id).toBe(itemCId);
+      expect(res.body.finalPrice).toBe(0);
+      expect(res.body.stockAvailability).toEqual({
+        totalStock: 0,
+        lowestLeadTime: 999,
+        isAvailable: false,
+      });
     });
 
     it('404: nonexistent item id', async () => {
