@@ -8,7 +8,6 @@ import { ProductJsonLd } from "@/components/product/ProductJsonLd";
 import {
   SITE_NAME_AR,
   clampDescription,
-  productPath,
   productCanonical,
 } from "@/lib/seo/site";
 
@@ -104,9 +103,10 @@ export default async function ItemDetailsPage({
 
   // 301 the id URL (and any stale slug) to the canonical slug URL, preserving
   // link equity as the catalog moves off /items/{uuid}. Items still awaiting a
-  // slug backfill (slug undefined) keep serving on their id.
+  // slug backfill (slug undefined) keep serving on their id. The slug segment is
+  // percent-encoded — a raw Arabic Location header is invalid and gets dropped.
   if (item.slug && item.slug !== param) {
-    permanentRedirect(productPath(item));
+    permanentRedirect(`/items/${encodeURIComponent(item.slug)}`);
   }
 
   return (
