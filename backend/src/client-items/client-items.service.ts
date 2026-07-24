@@ -5,6 +5,7 @@ import { DecimalLike, toDecimal } from '../common/money.util';
 
 export interface ClientItemDto {
   id: string;
+  slug?: string;
   name: string;
   nameAr?: string;
   description?: string;
@@ -168,6 +169,25 @@ export class ClientItemsService {
   }
 
   /**
+   * Public product lookup by SEO slug (Arabic-preserving). Mirrors findOne so
+   * the detail page can resolve /items/{slug} without exposing the raw id.
+   */
+  async findBySlug(slug: string, clientId?: string): Promise<ClientItemDto> {
+    const item = await this.prisma.item.findUnique({
+      where: { slug },
+      include: {
+        category: true,
+      },
+    });
+
+    if (!item) {
+      throw new NotFoundException('Item not found');
+    }
+
+    return this.enrichItem(item, clientId);
+  }
+
+  /**
    * Map database item to client DTO
    * This ensures supplier data is NEVER exposed to clients
    */
@@ -183,6 +203,7 @@ export class ClientItemsService {
   ): ClientItemDto {
     return {
       id: item.id,
+      slug: item.slug ?? undefined,
       name: item.name,
       nameAr: item.nameAr,
       description: item.description,

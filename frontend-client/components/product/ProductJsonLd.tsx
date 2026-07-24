@@ -1,5 +1,5 @@
 import { JsonLd } from "@/components/seo/JsonLd";
-import { SITE_URL, ORG_NAME_AR, clampDescription } from "@/lib/seo/site";
+import { SITE_URL, ORG_NAME_AR, clampDescription, productCanonical } from "@/lib/seo/site";
 import { isUnpriced } from "@/lib/utils";
 import type { Item } from "@/lib/types";
 
@@ -17,7 +17,7 @@ export function ProductJsonLd({ item }: { item: Item }) {
     item.descriptionAr || item.description || `${name} — قطع غيار مصاعد أصلية من مونترا.`,
     300,
   );
-  const url = `${SITE_URL}/items/${item.id}`;
+  const url = productCanonical(item);
   const images = Array.isArray(item.images) ? item.images.filter(Boolean) : [];
   const categoryName = item.category?.nameAr || item.category?.name;
   const priced = !isUnpriced(item);

@@ -979,6 +979,7 @@ model Item {
   id             String   @id @default(uuid())
   name           String
   nameAr         String?
+  slug           String?  @unique // Arabic-preserving URL slug for SEO product pages
   description    String?  @db.Text
   descriptionAr  String?  @db.Text
   categoryId     String

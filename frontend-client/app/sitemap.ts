@@ -27,7 +27,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   // an empty list if the API is unreachable so the sitemap never 500s.
   const items = await fetchAllItemsForSitemap()
   const itemEntries = items.map((it) => ({
-    url: `${SITE}/items/${encodeURIComponent(it.id)}`,
+    // Prefer the SEO slug; fall back to id for any item not yet backfilled.
+    url: `${SITE}/items/${encodeURIComponent(it.slug || it.id)}`,
     ...(it.updatedAt ? { lastModified: it.updatedAt } : {}),
     changeFrequency: 'weekly' as const,
     priority: 0.6,

@@ -10,6 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { useCartStore } from "@/lib/store/cart.store";
 import { useFavoritesStore } from "@/lib/store/favorites.store";
 import { useI18n } from "@/lib/i18n";
+import { productPath } from "@/lib/seo/site";
 import { formatCurrency, truncate, cn, isUnpriced } from "@/lib/utils";
 import { ProductImagePlaceholder } from "@/components/product/ProductImagePlaceholder";
 import { toast } from "react-hot-toast";
@@ -70,7 +71,7 @@ export function ProductCard({ item, priority = false }: ProductCardProps) {
   return (
     <Card className="group relative flex h-full flex-col overflow-hidden rounded-lg border-border p-0 transition-all duration-300 hover:-translate-y-1 hover:border-border-strong hover:shadow-lg">
       {/* Image */}
-      <Link href={`/items/${item.id}`} className="relative block">
+      <Link href={productPath(item)} className="relative block">
         <div className="relative aspect-[4/3] w-full overflow-hidden bg-surface">
           {showImage ? (
             <Image
@@ -145,7 +146,7 @@ export function ProductCard({ item, priority = false }: ProductCardProps) {
         )}
 
         <div className="flex-1 space-y-1.5">
-          <Link href={`/items/${item.id}`}>
+          <Link href={productPath(item)}>
             <h3 className="line-clamp-2 text-[15px] font-semibold leading-snug tracking-tight text-foreground transition-colors group-hover:text-primary">
               {itemName}
             </h3>

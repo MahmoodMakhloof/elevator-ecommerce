@@ -29,7 +29,8 @@
     "prisma:seed:clean": "npx ts-node prisma/seed-clean.ts",
     "prisma:seed:cabin": "npx ts-node prisma/seed-cabin.ts",
     "prisma:seed:catalog": "npx ts-node prisma/seed-catalog.ts",
-    "prisma:bootstrap:production": "npx ts-node prisma/bootstrap-production.ts"
+    "prisma:bootstrap:production": "npx ts-node prisma/bootstrap-production.ts",
+    "prisma:backfill:item-slugs": "npx ts-node src/scripts/backfill-item-slugs.ts"
   },
   "dependencies": {
     "@google/genai": "^2.8.0",

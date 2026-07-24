@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import { fetchFromApi } from '@/lib/api/server'
+import { productPath } from '@/lib/seo/site'
 
 type ClientItem = {
   id: string
@@ -35,7 +36,7 @@ export async function RelatedParts({ keywords }: { keywords: string[] }) {
       <h2 className="mb-4 text-xl font-bold">قطع الغيار اللازمة لهذا الإصلاح</h2>
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         {items.map((it) => (
-          <Link key={it.id} href={`/items/${it.id}`} className="group rounded-lg border border-border bg-card p-3 transition hover:border-primary">
+          <Link key={it.id} href={productPath(it)} className="group rounded-lg border border-border bg-card p-3 transition hover:border-primary">
             {it.images?.[0] && (
               // eslint-disable-next-line @next/next/no-img-element
               <img src={it.images[0]} alt={it.nameAr ?? it.name} className="mb-2 h-24 w-full rounded object-cover" />

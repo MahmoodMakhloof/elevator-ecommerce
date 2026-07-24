@@ -1,13 +1,35 @@
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
-import { notFound } from "next/navigation";
-import { fetchItem } from "@/lib/catalog/server";
+import { notFound, permanentRedirect } from "next/navigation";
+import type { Item } from "@/lib/types";
+import { fetchItem, fetchItemBySlug } from "@/lib/catalog/server";
 import { ItemDetailClient } from "@/components/product/ItemDetailClient";
 import { ProductJsonLd } from "@/components/product/ProductJsonLd";
-import { SITE_URL, SITE_NAME_AR, clampDescription } from "@/lib/seo/site";
+import {
+  SITE_NAME_AR,
+  clampDescription,
+  productPath,
+  productCanonical,
+} from "@/lib/seo/site";
 
 // Product data changes rarely between crawls; ISR keeps pages fast + fresh.
 export const revalidate = 300;
+
+const UUID_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * Resolve the product from the URL segment. Tries the SEO slug first; if that
+ * misses and the segment is a raw id (an old /items/{uuid} link), falls back to
+ * an id lookup so those URLs still resolve (and get 301'd to the slug in the
+ * page). Fetches are deduped by Next within a request.
+ */
+async function resolveItem(param: string): Promise<Item | null> {
+  const bySlug = await fetchItemBySlug(param);
+  if (bySlug) return bySlug;
+  if (UUID_RE.test(param)) return fetchItem(param);
+  return null;
+}
 
 async function getLocale(): Promise<"ar" | "en"> {
   const store = await cookies();
@@ -17,10 +39,10 @@ async function getLocale(): Promise<"ar" | "en"> {
 export async function generateMetadata({
   params,
 }: {
-  params: Promise<{ id: string }>;
+  params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
-  const { id } = await params;
-  const item = await fetchItem(id);
+  const { slug } = await params;
+  const item = await resolveItem(decodeURIComponent(slug));
 
   if (!item) {
     return {
@@ -46,7 +68,8 @@ export async function generateMetadata({
         ? `${name} — genuine elevator spare part from ${SITE_NAME_AR}. Fair pricing, verified suppliers, nationwide delivery in Egypt.`
         : `${name} — قطع غيار مصاعد أصلية من مونترا بأسعار عادلة وموردين معتمدين وشحن لكل أنحاء مصر.`),
   );
-  const canonical = `${SITE_URL}/items/${item.id}`;
+  // Canonical always points at the slug URL, so the id URL never competes.
+  const canonical = productCanonical(item);
   const images = Array.isArray(item.images) ? item.images.filter(Boolean) : [];
 
   return {
@@ -71,12 +94,20 @@ export async function generateMetadata({
 export default async function ItemDetailsPage({
   params,
 }: {
-  params: Promise<{ id: string }>;
+  params: Promise<{ slug: string }>;
 }) {
-  const { id } = await params;
-  const item = await fetchItem(id);
+  const { slug } = await params;
+  const param = decodeURIComponent(slug);
+  const item = await resolveItem(param);
 
   if (!item) notFound();
+
+  // 301 the id URL (and any stale slug) to the canonical slug URL, preserving
+  // link equity as the catalog moves off /items/{uuid}. Items still awaiting a
+  // slug backfill (slug undefined) keep serving on their id.
+  if (item.slug && item.slug !== param) {
+    permanentRedirect(productPath(item));
+  }
 
   return (
     <>

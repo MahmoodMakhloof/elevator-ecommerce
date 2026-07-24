@@ -24,6 +24,7 @@ import { ValuePillars } from "@/components/shared/ValuePillars";
 import { ErrorState } from "@/components/ui/error-state";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatCurrency, cn, isUnpriced } from "@/lib/utils";
+import { productPath } from "@/lib/seo/site";
 import {
   Search,
   X,
@@ -739,7 +740,7 @@ function ProductList({ items, locale }: { items: Item[]; locale: string }) {
         return (
           <Link
             key={item.id}
-            href={`/items/${item.id}`}
+            href={productPath(item)}
             className="group flex items-center gap-4 rounded-lg border border-border bg-card p-3 shadow-sm transition-all hover:border-border-strong hover:shadow-md"
           >
             <div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-md border border-border bg-surface sm:h-24 sm:w-24">

@@ -16,6 +16,17 @@ export async function fetchItem(id: string): Promise<Item | null> {
   }
 }
 
+/** Resolve a product by its SEO slug (Arabic-preserving). */
+export async function fetchItemBySlug(slug: string): Promise<Item | null> {
+  try {
+    return await fetchFromApi<Item>(
+      `/client/items/slug/${encodeURIComponent(slug)}`,
+    );
+  } catch {
+    return null;
+  }
+}
+
 export async function fetchCategories(): Promise<Category[]> {
   try {
     const data = await fetchFromApi<Category[]>(`/categories`);
@@ -25,13 +36,13 @@ export async function fetchCategories(): Promise<Category[]> {
   }
 }
 
-/** Lightweight item list for the sitemap — id + updatedAt only. */
+/** Lightweight item list for the sitemap — slug/id + updatedAt only. */
 export async function fetchAllItemsForSitemap(): Promise<
-  { id: string; updatedAt?: string }[]
+  { id: string; slug?: string; updatedAt?: string }[]
 > {
   try {
     const res = await fetchFromApi<{
-      items: { id: string; updatedAt?: string }[];
+      items: { id: string; slug?: string; updatedAt?: string }[];
     }>(`/client/items?limit=2000`, undefined, { revalidate: 3600 });
     return Array.isArray(res.items) ? res.items : [];
   } catch {

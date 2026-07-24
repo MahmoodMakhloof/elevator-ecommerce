@@ -88,7 +88,8 @@ describe('ItemsService', () => {
 
     it('only includes provided fields in the update payload', async () => {
       prisma.user.findUnique.mockResolvedValue(ADMIN);
-      prisma.item.findUnique.mockResolvedValue({ id: 'i1' });
+      // Item already has a slug -> no backfill, so only provided fields change.
+      prisma.item.findUnique.mockResolvedValue({ id: 'i1', slug: 'old' });
       prisma.item.update.mockResolvedValue({ id: 'i1', name: 'New' });
 
       await service.update('admin-1', 'i1', { name: 'New', minStock: 5 } as any);
@@ -96,6 +97,21 @@ describe('ItemsService', () => {
       const arg = prisma.item.update.mock.calls[0][0];
       expect(arg.where).toEqual({ id: 'i1' });
       expect(arg.data).toEqual({ name: 'New', minStock: 5 });
+    });
+
+    it('backfills a slug when a legacy item has none', async () => {
+      prisma.user.findUnique.mockResolvedValue(ADMIN);
+      // findUnique serves both the item load and the slug-uniqueness probe; the
+      // item lacks a slug, and returning it for the probe (id === excludeId)
+      // means the base slug is considered free.
+      prisma.item.findUnique.mockResolvedValue({ id: 'i1', nameAr: 'باب' });
+      prisma.item.update.mockResolvedValue({ id: 'i1' });
+
+      await service.update('admin-1', 'i1', { minStock: 5 } as any);
+
+      const arg = prisma.item.update.mock.calls[0][0];
+      expect(arg.data.slug).toBe('باب');
+      expect(arg.data.minStock).toBe(5);
     });
   });
 

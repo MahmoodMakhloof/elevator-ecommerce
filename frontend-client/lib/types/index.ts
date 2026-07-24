@@ -54,6 +54,7 @@ export interface Category {
 // Item types (new system with pricing engine)
 export interface Item {
   id: string;
+  slug?: string;
   name: string;
   nameAr?: string;
   description?: string;

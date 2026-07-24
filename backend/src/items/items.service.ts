@@ -7,6 +7,7 @@ import { PrismaService } from "../prisma/prisma.service";
 import { CreateItemDto } from "./dto/create-item.dto";
 import { UpdateItemDto } from "./dto/update-item.dto";
 import { ActivityLogsService } from "../activity-logs/activity-logs.service";
+import { slugifyArabic } from "../common/slug.util";
 
 @Injectable()
 export class ItemsService {
@@ -14,6 +15,29 @@ export class ItemsService {
     private prisma: PrismaService,
     private activityLogsService: ActivityLogsService
   ) {}
+
+  /**
+   * Build a unique, Arabic-preserving slug for a product. Falls back to an
+   * id-derived slug when the name has no slug-able characters, and suffixes
+   * `-2`, `-3`, … on collision so the column's UNIQUE constraint never trips.
+   */
+  private async generateUniqueItemSlug(
+    source: string,
+    excludeId?: string
+  ): Promise<string> {
+    const base = slugifyArabic(source) || "منتج";
+    let slug = base;
+    let counter = 2;
+    // Bounded by the number of same-named items; realistically 1–2 iterations.
+    while (true) {
+      const existing = await this.prisma.item.findUnique({
+        where: { slug },
+        select: { id: true },
+      });
+      if (!existing || existing.id === excludeId) return slug;
+      slug = `${base}-${counter++}`;
+    }
+  }
 
   async create(userId: string, dto: CreateItemDto) {
     // Ensure userId is a string (handle case where it might be an object)
@@ -38,10 +62,13 @@ export class ItemsService {
       throw new NotFoundException("Category not found");
     }
 
+    const slug = await this.generateUniqueItemSlug(dto.nameAr || dto.name);
+
     const item = await this.prisma.item.create({
       data: {
         name: dto.name,
         nameAr: dto.nameAr,
+        slug,
         description: dto.description,
         descriptionAr: dto.descriptionAr,
         categoryId: dto.categoryId,
@@ -126,9 +153,20 @@ export class ItemsService {
       }
     }
 
+    // Backfill a slug for legacy items that never had one. Existing slugs stay
+    // put — changing them would break already-indexed URLs.
+    let backfillSlug: string | undefined;
+    if (!item.slug) {
+      backfillSlug = await this.generateUniqueItemSlug(
+        dto.nameAr ?? item.nameAr ?? dto.name ?? item.name,
+        id
+      );
+    }
+
     const updated = await this.prisma.item.update({
       where: { id },
       data: {
+        ...(backfillSlug && { slug: backfillSlug }),
         ...(dto.name && { name: dto.name }),
         ...(dto.nameAr !== undefined && { nameAr: dto.nameAr }),
         ...(dto.description !== undefined && { description: dto.description }),

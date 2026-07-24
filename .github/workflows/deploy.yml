@@ -244,6 +244,12 @@ jobs:
             echo "Applying database migrations..."
             docker compose exec -T backend sh -c 'npx prisma migrate deploy'
 
+            # Backfill SEO slugs for any items still missing one. Idempotent —
+            # only NULL slugs are touched, so this is a no-op once the catalogue
+            # is fully slugged. Runs against dist (the prod image has no ts-node).
+            echo "Backfilling item slugs..."
+            docker compose exec -T backend sh -c 'node dist/src/scripts/backfill-item-slugs.js' || echo "⚠ slug backfill skipped/failed (non-fatal)"
+
             # Staging has no nginx of its own — production's terminates TLS for
             # test.* — so only reload when this stack actually owns one.
             if docker compose ps --services 2>/dev/null | grep -qx nginx; then

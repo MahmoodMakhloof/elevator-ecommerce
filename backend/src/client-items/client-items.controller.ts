@@ -29,6 +29,15 @@ export class ClientItemsController {
   }
 
   @Public()
+  @Get('slug/:slug')
+  @ApiOperation({ summary: 'Get item by SEO slug with pricing (public)' })
+  async findBySlug(
+    @Param('slug') slug: string,
+  ) {
+    return this.clientItemsService.findBySlug(decodeURIComponent(slug), undefined);
+  }
+
+  @Public()
   @Get(':id')
   @ApiOperation({ summary: 'Get item by ID with pricing (public)' })
   async findOne(

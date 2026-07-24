@@ -21,6 +21,20 @@ export function absoluteUrl(path = ""): string {
   return `${SITE_URL}${path.startsWith("/") ? path : `/${path}`}`;
 }
 
+/**
+ * Canonical relative path to a product page. Prefers the SEO slug (Arabic
+ * keyword in the URL) and falls back to the id for items not yet backfilled.
+ * Raw (unencoded) — for use in Next <Link href>, which handles encoding.
+ */
+export function productPath(item: { slug?: string | null; id: string }): string {
+  return `/items/${item.slug || item.id}`;
+}
+
+/** Absolute, URL-encoded product URL — for canonical tags, JSON-LD, sitemap. */
+export function productCanonical(item: { slug?: string | null; id: string }): string {
+  return `${SITE_URL}/items/${encodeURIComponent(item.slug || item.id)}`;
+}
+
 /** Clamp a description to a search-friendly length without cutting mid-word. */
 export function clampDescription(input: string | undefined | null, max = 155): string {
   const text = (input ?? "").replace(/\s+/g, " ").trim();

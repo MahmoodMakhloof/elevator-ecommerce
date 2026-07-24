@@ -16,6 +16,7 @@ import { LoyaltyCard } from "@/components/loyalty/LoyaltyCard";
 import { ProductImagePlaceholder } from "@/components/product/ProductImagePlaceholder";
 import { useI18n } from "@/lib/i18n";
 import { formatCurrency } from "@/lib/utils";
+import { productPath } from "@/lib/seo/site";
 import {
   Trash2,
   ShoppingBag,
@@ -179,7 +180,7 @@ export default function CartPage() {
                 >
                   {/* Thumbnail */}
                   <Link
-                    href={`/items/${cartItem.item.id}`}
+                    href={productPath(cartItem.item)}
                     className="relative h-24 w-24 shrink-0 overflow-hidden rounded-lg border border-border bg-surface sm:h-28 sm:w-28"
                   >
                     {cartItem.item.images?.[0] ? (
@@ -200,7 +201,7 @@ export default function CartPage() {
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0">
                         <Link
-                          href={`/items/${cartItem.item.id}`}
+                          href={productPath(cartItem.item)}
                           className="block truncate text-base font-semibold leading-snug transition-colors hover:text-primary"
                         >
                           {itemName(cartItem)}
