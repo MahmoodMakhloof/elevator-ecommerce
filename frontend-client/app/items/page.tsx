@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useMemo, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
+import Link from "next/link";
 import { apiClient } from "@/lib/api/client";
 import { useI18n } from "@/lib/i18n";
 import { PageContainer } from "@/components/layout/PageContainer";
@@ -18,6 +19,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Slider } from "@/components/ui/slider";
 import { ProductGrid } from "@/components/product/ProductGrid";
+import { ProductImagePlaceholder } from "@/components/product/ProductImagePlaceholder";
 import { ValuePillars } from "@/components/shared/ValuePillars";
 import { ErrorState } from "@/components/ui/error-state";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -48,11 +50,19 @@ const DEFAULT_FILTERS: Filters = {
 
 type ViewMode = "grid" | "list";
 
+// Products fetched per request. "Load more" appends the next page so the full
+// catalogue (all ~1,291 items, or a whole category) is reachable by browsing —
+// not just the first page.
+const PAGE_SIZE = 60;
+
 function ItemsContent() {
   const { t, locale } = useI18n();
   const searchParams = useSearchParams();
   const [items, setItems] = useState<Item[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
+  const [total, setTotal] = useState(0);
+  const [page, setPage] = useState(1);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const [filters, setFilters] = useState<Filters>(DEFAULT_FILTERS);
@@ -90,7 +100,8 @@ function ItemsContent() {
         // only ever search the page already loaded, so a category whose items
         // fall outside that page would look empty.
         apiClient.getItems({
-          limit: 60,
+          page: 1,
+          limit: PAGE_SIZE,
           ...(filters.categoryId ? { categoryId: filters.categoryId } : {}),
           ...(filters.search ? { search: filters.search } : {}),
         }),
@@ -98,12 +109,36 @@ function ItemsContent() {
       ]);
 
       setItems(itemsRes.items || []);
+      setTotal(itemsRes.total ?? (itemsRes.items?.length || 0));
+      setPage(1);
       setCategories(categoriesRes);
     } catch (err) {
       console.error("Error loading data:", err);
       setError(true);
     } finally {
       setLoading(false);
+    }
+  };
+
+  // Append the next page of the current category/search to what's already shown.
+  const loadMore = async () => {
+    if (loadingMore) return;
+    const nextPage = page + 1;
+    setLoadingMore(true);
+    try {
+      const res = await apiClient.getItems({
+        page: nextPage,
+        limit: PAGE_SIZE,
+        ...(filters.categoryId ? { categoryId: filters.categoryId } : {}),
+        ...(filters.search ? { search: filters.search } : {}),
+      });
+      setItems((prev) => [...prev, ...(res.items || [])]);
+      setTotal(res.total ?? total);
+      setPage(nextPage);
+    } catch (err) {
+      console.error("Error loading more products:", err);
+    } finally {
+      setLoadingMore(false);
     }
   };
 
@@ -326,7 +361,7 @@ function ItemsContent() {
           <span
             className={cn(
               "relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors",
-              inStockOnly ? "bg-electric" : "bg-muted"
+              inStockOnly ? "bg-primary" : "bg-muted"
             )}
           >
             <span
@@ -357,7 +392,7 @@ function ItemsContent() {
                   className={cn(
                     "rounded-full border px-3 py-1 text-xs font-medium transition-colors",
                     active
-                      ? "border-electric bg-electric/10 text-electric"
+                      ? "border-primary bg-primary/10 text-primary"
                       : "border-border bg-surface text-muted-foreground hover:border-border-strong hover:text-foreground"
                   )}
                 >
@@ -398,8 +433,8 @@ function ItemsContent() {
               ? "جارٍ تحميل المنتجات..."
               : "Loading products..."
             : locale === "ar"
-            ? `${filteredItems.length} منتج متاح`
-            : `${filteredItems.length} ${filteredItems.length === 1 ? "product" : "products"} available`}
+            ? `${total.toLocaleString("ar-EG")} منتج متاح`
+            : `${total.toLocaleString()} ${total === 1 ? "product" : "products"} available`}
         </p>
       </div>
 
@@ -440,7 +475,7 @@ function ItemsContent() {
           <Filter className="h-4 w-4" />
           {t.items.filters}
           {hasActiveFilters && (
-            <span className="grid h-5 min-w-5 place-items-center rounded-full bg-electric px-1 text-[11px] font-semibold text-electric-foreground">
+            <span className="grid h-5 min-w-5 place-items-center rounded-full bg-primary px-1 text-[11px] font-semibold text-primary-foreground">
               {[filters.categoryId, inStockOnly, selectedBrand, priceDirty].filter(Boolean).length}
             </span>
           )}
@@ -592,7 +627,7 @@ function ItemsContent() {
       <div className="flex flex-col gap-8 lg:flex-row">
         {/* Desktop filter rail */}
         <aside className="hidden w-64 shrink-0 lg:block">
-          <div className="sticky top-24 rounded-lg border border-border bg-card p-5 shadow-sm">
+          <div className="sticky top-24 max-h-[calc(100vh-7rem)] overflow-y-auto rounded-lg border border-border bg-card p-5 shadow-sm">
             {FilterRail}
           </div>
         </aside>
@@ -600,7 +635,7 @@ function ItemsContent() {
         {/* Results */}
         <div className="min-w-0 flex-1">
           {loading ? (
-            <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-2 2xl:grid-cols-3">
+            <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
               {Array.from({ length: 9 }).map((_, idx) => (
                 <div
                   key={idx}
@@ -634,6 +669,33 @@ function ItemsContent() {
           ) : (
             <ProductGrid items={filteredItems} priorityCount={4} />
           )}
+
+          {/* Load more — reveals the rest of the catalogue/category beyond the
+              first page. Hidden once every item for the current view is loaded. */}
+          {!loading && !error && items.length < total && (
+            <div className="mt-10 flex flex-col items-center gap-3">
+              <p className="text-xs text-muted-foreground tabular-nums">
+                {locale === "ar"
+                  ? `عرض ${items.length.toLocaleString("ar-EG")} من ${total.toLocaleString("ar-EG")}`
+                  : `Showing ${items.length.toLocaleString()} of ${total.toLocaleString()}`}
+              </p>
+              <Button
+                variant="outline"
+                size="lg"
+                onClick={loadMore}
+                disabled={loadingMore}
+                className="min-w-52 gap-2"
+              >
+                {loadingMore
+                  ? locale === "ar"
+                    ? "جارٍ التحميل..."
+                    : "Loading..."
+                  : locale === "ar"
+                  ? "عرض المزيد من المنتجات"
+                  : "Show more products"}
+              </Button>
+            </div>
+          )}
         </div>
       </div>
     </div>
@@ -641,6 +703,21 @@ function ItemsContent() {
 }
 
 /* ---------- Compact list view (presentation alternative to the grid) ---------- */
+function ListItemThumb({ src, alt }: { src: string | null; alt: string }) {
+  const [error, setError] = useState(false);
+  if (!src || error) {
+    return <ProductImagePlaceholder iconClassName="h-7 w-7" />;
+  }
+  return (
+    <img
+      src={src}
+      alt={alt}
+      onError={() => setError(true)}
+      className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+    />
+  );
+}
+
 function ProductList({ items, locale }: { items: Item[]; locale: string }) {
   if (items.length === 0) {
     // Reuse the grid's EmptyState by delegating.
@@ -651,27 +728,22 @@ function ProductList({ items, locale }: { items: Item[]; locale: string }) {
       {items.map((item) => {
         const name = locale === "ar" ? item.nameAr || item.name : item.name;
         const image =
-          (Array.isArray(item.images) && item.images.length > 0
+          Array.isArray(item.images) && item.images.length > 0
             ? item.images[0]
-            : null) || "/placeholder-product.svg";
+            : null;
         const inStock = item.stockAvailability?.isAvailable || false;
         const categoryName =
           locale === "ar"
             ? item.category.nameAr || item.category.name
             : item.category.name;
         return (
-          <a
+          <Link
             key={item.id}
             href={`/items/${item.id}`}
             className="group flex items-center gap-4 rounded-lg border border-border bg-card p-3 shadow-sm transition-all hover:border-border-strong hover:shadow-md"
           >
-            <div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-md bg-surface sm:h-24 sm:w-24">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={image}
-                alt={name}
-                className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
-              />
+            <div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-md border border-border bg-surface sm:h-24 sm:w-24">
+              <ListItemThumb src={image} alt={name} />
             </div>
             <div className="min-w-0 flex-1 space-y-1">
               <Badge variant="outline" className="text-[11px] text-muted-foreground">
@@ -707,7 +779,7 @@ function ProductList({ items, locale }: { items: Item[]; locale: string }) {
                 </>
               )}
             </div>
-          </a>
+          </Link>
         );
       })}
     </div>
@@ -724,7 +796,7 @@ export default function ItemsPage() {
             <Skeleton className="h-16 w-full rounded-lg" />
             <div className="flex flex-col gap-8 lg:flex-row">
               <Skeleton className="hidden h-96 w-64 shrink-0 rounded-lg lg:block" />
-              <div className="grid flex-1 gap-5 sm:grid-cols-2 2xl:grid-cols-3">
+              <div className="grid flex-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
                 {Array.from({ length: 6 }).map((_, i) => (
                   <Skeleton key={i} className="h-80 rounded-lg" />
                 ))}

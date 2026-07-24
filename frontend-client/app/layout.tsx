@@ -7,6 +7,8 @@ import { Header } from "@/components/layout/Header";
 import { Footer } from "@/components/layout/Footer";
 import { Toaster } from "sonner";
 import { ChatWidget } from "@/components/chat/ChatWidget";
+import { SiteJsonLd } from "@/components/seo/SiteJsonLd";
+import { SITE_URL, SITE_NAME_AR, SITE_NAME_EN } from "@/lib/seo/site";
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
 const tajawal = Tajawal({
@@ -22,17 +24,42 @@ async function getServerLocale(): Promise<"ar" | "en"> {
 
 export async function generateMetadata(): Promise<Metadata> {
   const locale = await getServerLocale();
-  if (locale === "en") {
-    return {
-      title: "Montra Marketplace — Elevator parts, cabins & projects",
-      description:
-        "Upload your bill of materials and receive competitive quotes from verified suppliers. The smart way to source elevator parts, cabins and projects in Egypt.",
-    };
-  }
+  const isEn = locale === "en";
+
+  const title = isEn
+    ? "Montra Marketplace — Elevator parts, cabins & projects"
+    : "مونترا ماركت بليس — قطع غيار المصاعد والكبائن والمشاريع";
+  const description = isEn
+    ? "Upload your bill of materials and receive competitive quotes from verified suppliers. The smart way to source elevator parts, cabins and projects in Egypt."
+    : "ارفع قائمة المواد الخاصة بك واحصل على عروض أسعار تنافسية من موردين معتمدين. الطريقة الذكية لتوريد قطع غيار المصاعد والكبائن والمشاريع في مصر.";
+
   return {
-    title: "مونترا ماركت بليس — قطع غيار المصاعد والكبائن والمشاريع",
-    description:
-      "ارفع قائمة المواد الخاصة بك واحصل على عروض أسعار تنافسية من موردين معتمدين. الطريقة الذكية لتوريد قطع غيار المصاعد والكبائن والمشاريع في مصر.",
+    metadataBase: new URL(SITE_URL),
+    title: {
+      default: title,
+      // Per-page titles render as "<page> | <brand>".
+      template: `%s | ${isEn ? SITE_NAME_EN : SITE_NAME_AR}`,
+    },
+    description,
+    applicationName: isEn ? SITE_NAME_EN : SITE_NAME_AR,
+    openGraph: {
+      type: "website",
+      siteName: isEn ? SITE_NAME_EN : SITE_NAME_AR,
+      locale: isEn ? "en_US" : "ar_EG",
+      title,
+      description,
+      url: SITE_URL,
+    },
+    twitter: {
+      card: "summary_large_image",
+      title,
+      description,
+    },
+    robots: {
+      index: true,
+      follow: true,
+      googleBot: { index: true, follow: true, "max-image-preview": "large" },
+    },
   };
 }
 
@@ -59,6 +86,7 @@ export default async function RootLayout({
         />
       </head>
       <body className={`${tajawal.variable} ${inter.variable} ${tajawal.className}`}>
+        <SiteJsonLd />
         <AppProvider>
           <div className="flex min-h-screen flex-col">
             <Header />

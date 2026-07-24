@@ -1,0 +1,79 @@
+import { JsonLd } from "@/components/seo/JsonLd";
+import { SITE_URL, ORG_NAME_AR, clampDescription } from "@/lib/seo/site";
+import { isUnpriced } from "@/lib/utils";
+import type { Item } from "@/lib/types";
+
+/**
+ * Product + BreadcrumbList structured data (Arabic-first). Server-rendered so
+ * Google can build a rich product result (price, availability) directly from
+ * the crawled HTML.
+ *
+ * `offers` is emitted only for priced items — an item no supplier lists has no
+ * price and cannot be ordered, so advertising an offer would be misleading.
+ */
+export function ProductJsonLd({ item }: { item: Item }) {
+  const name = item.nameAr || item.name;
+  const description = clampDescription(
+    item.descriptionAr || item.description || `${name} — قطع غيار مصاعد أصلية من مونترا.`,
+    300,
+  );
+  const url = `${SITE_URL}/items/${item.id}`;
+  const images = Array.isArray(item.images) ? item.images.filter(Boolean) : [];
+  const categoryName = item.category?.nameAr || item.category?.name;
+  const priced = !isUnpriced(item);
+  const inStock = item.stockAvailability?.isAvailable;
+
+  const product: Record<string, unknown> = {
+    "@context": "https://schema.org",
+    "@type": "Product",
+    "@id": `${url}#product`,
+    name,
+    description,
+    sku: item.id,
+    url,
+    inLanguage: "ar",
+    ...(images.length ? { image: images } : {}),
+    ...(item.brand ? { brand: { "@type": "Brand", name: item.brand } } : {}),
+    ...(categoryName ? { category: categoryName } : {}),
+  };
+
+  if (priced) {
+    product.offers = {
+      "@type": "Offer",
+      priceCurrency: "EGP",
+      price: Number(item.finalPrice || 0).toFixed(2),
+      availability: inStock
+        ? "https://schema.org/InStock"
+        : "https://schema.org/OutOfStock",
+      url,
+      seller: { "@type": "Organization", name: ORG_NAME_AR },
+    };
+  }
+
+  const breadcrumb = {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: [
+      { "@type": "ListItem", position: 1, name: "الرئيسية", item: SITE_URL },
+      { "@type": "ListItem", position: 2, name: "المنتجات", item: `${SITE_URL}/items` },
+      ...(categoryName && item.category?.id
+        ? [
+            {
+              "@type": "ListItem",
+              position: 3,
+              name: categoryName,
+              item: `${SITE_URL}/items?category=${item.category.id}`,
+            },
+          ]
+        : []),
+      {
+        "@type": "ListItem",
+        position: categoryName && item.category?.id ? 4 : 3,
+        name,
+        item: url,
+      },
+    ],
+  };
+
+  return <JsonLd data={[product, breadcrumb]} />;
+}
