@@ -77,6 +77,28 @@ export class CategoriesService {
     }
   }
 
+  /**
+   * Roll the subtree's item counts up into the parent's `_count.items` so browse
+   * views show the total across all subcategories, not just the (usually zero)
+   * items sitting directly on the parent. Items live on the leaf categories, so a
+   * parent on its own reports 0. The taxonomy is two levels deep, so the parent's
+   * own count plus its immediate children's counts covers the whole tree.
+   * Children keep their own direct counts untouched.
+   */
+  private rollUpItemCounts<T extends Record<string, any>>(category: T): T {
+    const own: number = category._count?.items ?? 0;
+    const childrenTotal: number = Array.isArray(category.children)
+      ? category.children.reduce(
+          (sum: number, child: any) => sum + (child?._count?.items ?? 0),
+          0
+        )
+      : 0;
+    return {
+      ...category,
+      _count: { ...(category._count ?? {}), items: own + childrenTotal },
+    };
+  }
+
   async findAll(includeChildren: boolean = true) {
     const categories = await this.prisma.category.findMany({
       where: { isActive: true },
@@ -100,16 +122,19 @@ export class CategoriesService {
       orderBy: { order: "asc" },
     });
 
-    // Return only parent categories (no parentId) if includeChildren is true
+    // Return only parent categories (no parentId) if includeChildren is true,
+    // with each parent's item count rolled up across its subcategories.
     if (includeChildren) {
-      return categories.filter((cat) => !cat.parentId);
+      return categories
+        .filter((cat) => !cat.parentId)
+        .map((cat) => this.rollUpItemCounts(cat));
     }
 
     return categories;
   }
 
   async findParents() {
-    return this.prisma.category.findMany({
+    const parents = await this.prisma.category.findMany({
       where: {
         isActive: true,
         parentId: null,
@@ -130,6 +155,8 @@ export class CategoriesService {
       },
       orderBy: { order: "asc" },
     });
+
+    return parents.map((cat) => this.rollUpItemCounts(cat));
   }
 
   async findOne(id: string) {

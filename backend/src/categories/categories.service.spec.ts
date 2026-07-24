@@ -67,6 +67,72 @@ describe('CategoriesService', () => {
     });
   });
 
+  describe('findAll', () => {
+    it('rolls child item counts up into the parent total when including children', async () => {
+      prisma.category.findMany.mockResolvedValue([
+        {
+          id: 'root',
+          parentId: null,
+          _count: { items: 2 }, // 2 items directly on the parent
+          children: [
+            { id: 'a', parentId: 'root', _count: { items: 10 } },
+            { id: 'b', parentId: 'root', _count: { items: 5 } },
+          ],
+        },
+      ]);
+
+      const res = (await service.findAll()) as any[];
+
+      expect(res).toHaveLength(1);
+      expect(res[0]._count.items).toBe(17); // 2 + 10 + 5 across the subtree
+      // children keep their own direct counts untouched
+      expect(res[0].children[0]._count.items).toBe(10);
+      expect(res[0].children[1]._count.items).toBe(5);
+    });
+
+    it('treats a missing child count as zero', async () => {
+      prisma.category.findMany.mockResolvedValue([
+        {
+          id: 'root',
+          parentId: null,
+          _count: { items: 0 },
+          children: [{ id: 'a', parentId: 'root' }], // no _count
+        },
+      ]);
+
+      const res = (await service.findAll()) as any[];
+      expect(res[0]._count.items).toBe(0);
+    });
+
+    it('leaves counts untouched when children are not included', async () => {
+      prisma.category.findMany.mockResolvedValue([
+        { id: 'x', parentId: null, _count: { items: 3 } },
+      ]);
+
+      const res = (await service.findAll(false)) as any[];
+      expect(res[0]._count.items).toBe(3);
+    });
+  });
+
+  describe('findParents', () => {
+    it('returns each parent with the whole subtree item total', async () => {
+      prisma.category.findMany.mockResolvedValue([
+        {
+          id: 'p',
+          parentId: null,
+          _count: { items: 0 },
+          children: [
+            { id: 'c1', _count: { items: 4 } },
+            { id: 'c2', _count: { items: 6 } },
+          ],
+        },
+      ]);
+
+      const res = (await service.findParents()) as any[];
+      expect(res[0]._count.items).toBe(10);
+    });
+  });
+
   describe('findOne', () => {
     it('404s when the category does not exist', async () => {
       prisma.category.findUnique.mockResolvedValue(null);
