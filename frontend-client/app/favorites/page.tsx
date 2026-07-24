@@ -1,17 +1,18 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useFavoritesStore } from "@/lib/store/favorites.store";
 import { useAuthStore } from "@/lib/store/auth.store";
 import { apiClient } from "@/lib/api/client";
-import type { Item } from "@/lib/types";
+import type { Favorite, Item } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ProductGrid } from "@/components/product/ProductGrid";
 import { PageContainer } from "@/components/layout/PageContainer";
 import { PageHeader } from "@/components/ui/page-header";
 import { EmptyState } from "@/components/ui/empty-state";
+import { ErrorState } from "@/components/ui/error-state";
 import { Badge } from "@/components/ui/badge";
 import { useI18n } from "@/lib/i18n";
 import { Heart, Lock } from "lucide-react";
@@ -23,23 +24,32 @@ export default function FavoritesPage() {
   const { favoriteIds, setFavorites } = useFavoritesStore();
   const [items, setItems] = useState<Item[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(false);
+
+  const loadFavorites = useCallback(async () => {
+    setLoading(true);
+    setError(false);
+    try {
+      const data = (await apiClient.getFavorites()) as Favorite[];
+      const ids = data
+        .map((fav) => fav.itemId || fav.item?.id)
+        .filter((id): id is string => Boolean(id));
+      setFavorites(ids);
+      const resolvedItems = data
+        .map((fav) => fav.item)
+        .filter((item): item is Item => Boolean(item));
+      setItems(resolvedItems);
+    } catch {
+      setError(true);
+    } finally {
+      setLoading(false);
+    }
+  }, [setFavorites]);
 
   useEffect(() => {
     if (!user) return;
-    const loadFavorites = async () => {
-      setLoading(true);
-      try {
-        const data = await apiClient.getFavorites();
-        const ids = data.map((fav: any) => fav.itemId || fav.item?.id);
-        setFavorites(ids);
-        const resolvedItems = data.map((fav: any) => fav.item).filter(Boolean);
-        setItems(resolvedItems);
-      } finally {
-        setLoading(false);
-      }
-    };
     loadFavorites();
-  }, [user, setFavorites]);
+  }, [user, loadFavorites]);
 
   // Locked / unauthenticated state
   if (!user) {
@@ -92,6 +102,16 @@ export default function FavoritesPage() {
             <Skeleton key={idx} className="h-[420px] rounded-md" />
           ))}
         </div>
+      ) : error ? (
+        <ErrorState
+          title={isAr ? "تعذر تحميل المفضلة" : "We couldn't load your favorites"}
+          description={
+            isAr
+              ? "حدث خطأ غير متوقع. حاول مرة أخرى."
+              : "Something went wrong. Please try again."
+          }
+          onRetry={loadFavorites}
+        />
       ) : items.length === 0 ? (
         <EmptyState
           icon={<Heart />}

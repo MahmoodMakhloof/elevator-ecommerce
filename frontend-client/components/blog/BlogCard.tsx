@@ -26,7 +26,7 @@ export function BlogCard({
   return (
     <Link
       href={`/blog/${encodeURIComponent(post.slug)}`}
-      className="group flex flex-col overflow-hidden rounded-2xl border border-border bg-card transition-shadow hover:shadow-lg"
+      className="group flex flex-col overflow-hidden rounded-xl border border-border bg-card shadow-sm transition-shadow hover:shadow-md"
     >
       <div className={`relative w-full overflow-hidden bg-muted ${featured ? "aspect-[16/7]" : "aspect-[16/9]"}`}>
         {cover ? (
@@ -34,7 +34,7 @@ export function BlogCard({
           <img
             src={cover}
             alt={title}
-            className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+            className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
           />
         ) : (
           <div className="flex h-full w-full items-center justify-center text-muted-foreground">
@@ -42,7 +42,7 @@ export function BlogCard({
           </div>
         )}
         {cat && (
-          <span className="absolute top-3 inline-block rounded-full bg-primary/90 px-3 py-1 text-xs font-semibold text-primary-foreground ltr:left-3 rtl:right-3">
+          <span className="absolute start-3 top-3 inline-block rounded-full bg-primary/90 px-3 py-1 text-xs font-semibold text-primary-foreground">
             {cat}
           </span>
         )}

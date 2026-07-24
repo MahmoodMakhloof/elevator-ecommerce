@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 
-const COOKIE_NAME = "token";
+const COOKIE_NAME = "montra_access_token";
 
 // Routes that require authentication.
 const PROTECTED_PATHS = [

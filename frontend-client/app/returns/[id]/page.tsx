@@ -203,7 +203,7 @@ export default function ReturnDetailsPage() {
             href="/returns"
             className="inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
           >
-            <ChevronRight className="size-4 rtl:rotate-180" />
+            <ChevronRight className="size-4 ltr:rotate-180" />
             {locale === "ar" ? "العودة للمرتجعات" : "Back to returns"}
           </Link>
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">

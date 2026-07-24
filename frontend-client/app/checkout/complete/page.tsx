@@ -99,7 +99,7 @@ function CheckoutCompleteContent() {
         {result.success ? (
           <>
             {/* Premium ink confirmation panel */}
-            <div className="overflow-hidden rounded-lg bg-ink text-ink-foreground shadow-lg">
+            <div className="overflow-hidden rounded-lg bg-ink text-ink-foreground shadow-md">
               <div className="relative flex flex-col items-center px-6 py-10 text-center">
                 {/* soft radial accent */}
                 <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_0%,hsl(var(--electric)/0.18),transparent_60%)]" />

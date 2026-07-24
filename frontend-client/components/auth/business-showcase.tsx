@@ -203,7 +203,7 @@ export function BusinessShowcase() {
       />
 
       <div className="relative mx-auto w-full max-w-[36rem] space-y-3">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-electric/80">
+        <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-electric">
           {L("توريد قطع غيار المصاعد", "Elevator parts supply")}
         </p>
         <h2 className="text-[1.75rem] font-bold leading-[1.2] tracking-tight xl:text-[2.1rem]">
@@ -292,7 +292,7 @@ export function BusinessSummaryMobile() {
   return (
     <section className="mt-10 lg:hidden">
       <div className="rounded-lg border border-border bg-ink p-6 text-ink-foreground">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-electric/80">
+        <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-electric">
           {L("توريد قطع غيار المصاعد", "Elevator parts supply")}
         </p>
         <h2 className="mt-2 text-xl font-bold leading-snug tracking-tight">

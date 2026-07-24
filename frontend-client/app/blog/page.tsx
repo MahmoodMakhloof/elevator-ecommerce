@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { cookies } from "next/headers";
+import { Newspaper } from "lucide-react";
 import { translations, type Locale } from "@/lib/i18n";
 import { fetchBlogPosts, fetchBlogCategories } from "@/lib/blog/api";
 import { categoryName } from "@/lib/blog/localize";
 import { BlogCard } from "@/components/blog/BlogCard";
+import { EmptyState } from "@/components/ui/empty-state";
 
 const SITE = "https://montralift.com";
 const PAGE_SIZE = 9;
@@ -65,7 +67,7 @@ export default async function BlogHubPage({
   return (
     <main dir={dir} className="mx-auto max-w-6xl px-4 py-10">
       <header className="mb-8">
-        <h1 className="text-3xl font-extrabold text-foreground md:text-4xl">{t.hubTitle}</h1>
+        <h1 className="text-3xl font-bold tracking-tight text-foreground md:text-4xl">{t.hubTitle}</h1>
         <p className="mt-2 max-w-2xl text-muted-foreground">{t.hubSubtitle}</p>
       </header>
 
@@ -99,7 +101,15 @@ export default async function BlogHubPage({
       )}
 
       {list.items.length === 0 ? (
-        <p className="py-16 text-center text-muted-foreground">{t.empty}</p>
+        <EmptyState
+          icon={<Newspaper />}
+          title={t.empty}
+          description={
+            locale === "ar"
+              ? "تابعنا قريباً — بنجهّز مقالات وأدلة عملية عن قطع غيار المصاعد وصيانتها."
+              : "Check back soon — we're preparing practical articles and guides on elevator parts and maintenance."
+          }
+        />
       ) : (
         <>
           {featured && (

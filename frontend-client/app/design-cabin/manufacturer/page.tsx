@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { StepHint } from "@/components/ui/step-hint";
+import { EmptyState } from "@/components/ui/empty-state";
 import { useI18n } from "@/lib/i18n";
 import { apiClient } from "@/lib/api/client";
 import { useCabinDesignStore } from "@/lib/store/cabinDesign.store";
@@ -37,7 +38,10 @@ export default function PickManufacturerPage() {
   return (
     <div className="container mx-auto max-w-5xl px-4 sm:px-6 lg:px-8 py-12 lg:py-16">
       <div className="mb-8">
-        <h1 className="text-2xl font-bold text-foreground md:text-3xl">
+        <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+          {L("الخطوة 1 من 3", "Step 1 of 3")}
+        </p>
+        <h1 className="text-2xl font-bold tracking-tight text-foreground md:text-3xl">
           {L("اختر مُصنّع الكابينة", "Choose a cabin manufacturer")}
         </h1>
         <p className="mt-2 text-muted-foreground">
@@ -69,16 +73,10 @@ export default function PickManufacturerPage() {
       )}
 
       {manufacturers && manufacturers.length === 0 && (
-        <Card>
-          <CardContent className="flex flex-col items-center gap-3 p-10 text-center">
-            <div className="flex size-12 items-center justify-center rounded-full bg-accent">
-              <Boxes className="size-6 text-muted-foreground" />
-            </div>
-            <p className="text-sm text-muted-foreground">
-              {L("لا يوجد مُصنّعو كبائن متاحون حاليًا.", "No cabin manufacturers available yet.")}
-            </p>
-          </CardContent>
-        </Card>
+        <EmptyState
+          icon={<Boxes />}
+          title={L("لا يوجد مُصنّعو كبائن متاحون حاليًا.", "No cabin manufacturers available yet.")}
+        />
       )}
 
       {manufacturers && manufacturers.length > 0 && (

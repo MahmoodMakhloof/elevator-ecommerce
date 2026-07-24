@@ -7,9 +7,9 @@ import { apiClient } from "@/lib/api/client";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Alert, AlertDescription } from "@/components/ui/alert";
 import { PageHeader } from "@/components/ui/page-header";
 import { EmptyState } from "@/components/ui/empty-state";
+import { ErrorState } from "@/components/ui/error-state";
 import { PageContainer } from "@/components/layout/PageContainer";
 import { WalletTopUpCard } from "@/components/wallet/WalletTopUpCard";
 import { useRequireAuth } from "@/hooks/use-require-auth";
@@ -104,13 +104,19 @@ export default function WalletPage() {
       {loading ? (
         <WalletSkeleton />
       ) : error ? (
-        <Alert variant="destructive">
-          <AlertDescription>
-            {locale === "ar"
-              ? "تعذّر تحميل بيانات المحفظة. حاول مرة أخرى."
-              : "Could not load wallet data. Please try again."}
-          </AlertDescription>
-        </Alert>
+        <ErrorState
+          title={
+            locale === "ar"
+              ? "تعذّر تحميل بيانات المحفظة"
+              : "We couldn't load your wallet"
+          }
+          description={
+            locale === "ar"
+              ? "حدث خطأ غير متوقع. حاول مرة أخرى."
+              : "Something went wrong. Please try again."
+          }
+          onRetry={load}
+        />
       ) : (
         <div className="space-y-8">
           {/* Balance card */}

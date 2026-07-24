@@ -190,7 +190,7 @@ export default function LoginPage() {
                   <Label htmlFor="password">{t.auth.login.password}</Label>
                   <Link
                     href="/forgot-password"
-                    className="rounded text-xs font-medium text-electric underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    className="rounded text-xs font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
                     {t.auth.login.forgotPassword}
                   </Link>
@@ -288,7 +288,7 @@ export default function LoginPage() {
               {t.auth.login.noAccount}{" "}
               <Link
                 href="/register"
-                className="rounded font-semibold text-electric underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="rounded font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 {t.auth.login.signUp}
               </Link>

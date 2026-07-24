@@ -19,6 +19,7 @@ import {
 } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { GuidancePanel } from "@/components/ui/guidance-panel";
+import { ProductImagePlaceholder } from "@/components/product/ProductImagePlaceholder";
 import { useI18n } from "@/lib/i18n";
 import { formatCurrency, tFmt } from "@/lib/utils";
 import {
@@ -33,7 +34,6 @@ import {
   Wallet,
   ShieldCheck,
   Lock,
-  CheckCircle2,
   Info,
   Loader2,
   Check,
@@ -208,6 +208,7 @@ export default function CheckoutPage() {
             <Skeleton className="h-64 w-full rounded-md" />
             <Skeleton className="h-64 w-full rounded-md" />
             <Skeleton className="h-32 w-full rounded-md" />
+            <Skeleton className="h-24 w-full rounded-md" />
           </div>
           <Skeleton className="h-96 w-full rounded-md" />
         </div>
@@ -563,7 +564,7 @@ export default function CheckoutPage() {
                         key={method.key}
                         type="button"
                         onClick={() => setPaymentMethod(method.key)}
-                        className={`flex w-full items-start gap-3 rounded-xl border-2 p-4 text-start shadow-xs transition-colors ${
+                        className={`flex w-full items-start gap-3 rounded-xl border-2 p-4 text-start shadow-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background ${
                           selected
                             ? "border-primary bg-accent/40"
                             : "border-border bg-card hover:border-primary/50"
@@ -622,15 +623,17 @@ export default function CheckoutPage() {
                   {items.map((ci) => (
                     <li key={ci.item.id} className="flex items-center gap-3">
                       <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-lg border border-border bg-surface">
-                        <Image
-                          src={
-                            ci.item.images?.[0] || "/placeholder-product.svg"
-                          }
-                          alt={itemName(ci) || ""}
-                          fill
-                          sizes="48px"
-                          className="object-cover"
-                        />
+                        {ci.item.images?.[0] ? (
+                          <Image
+                            src={ci.item.images[0]}
+                            alt={itemName(ci) || ""}
+                            fill
+                            sizes="48px"
+                            className="object-cover"
+                          />
+                        ) : (
+                          <ProductImagePlaceholder iconClassName="h-5 w-5" />
+                        )}
                         <span className="absolute -end-1.5 -top-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1 text-[11px] font-semibold text-primary-foreground tabular-nums">
                           {ci.quantity}
                         </span>

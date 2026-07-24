@@ -40,7 +40,7 @@ export default function DesignCabinLandingPage() {
           <Boxes className="size-3.5" />
           {L("صمّم كابينتك", "Design your cabin")}
         </span>
-        <h1 className="mt-4 text-3xl font-bold text-foreground md:text-4xl">
+        <h1 className="mt-4 text-3xl font-bold tracking-tight text-foreground md:text-4xl">
           {L("صمّم كابينة مصعدك بنفسك", "Design your elevator cabin")}
         </h1>
         <p className="mt-3 max-w-2xl text-muted-foreground">
@@ -50,7 +50,7 @@ export default function DesignCabinLandingPage() {
           )}
         </p>
         <div className="mt-6">
-          <Button asChild size="lg">
+          <Button asChild size="lg" variant="electric">
             <Link href="/design-cabin/manufacturer">
               {L("ابدأ التصميم", "Start designing")}
               <ArrowRight className="size-4 rtl:rotate-180" />
@@ -63,8 +63,13 @@ export default function DesignCabinLandingPage() {
         {steps.map((s, i) => (
           <Card key={i}>
             <CardContent className="p-5">
-              <div className="flex size-10 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                <s.icon className="size-5" />
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex size-10 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                  <s.icon className="size-5" />
+                </div>
+                <span className="text-xs font-semibold tabular-nums text-muted-foreground">
+                  {L("خطوة", "Step")} {i + 1}
+                </span>
               </div>
               <h3 className="mt-3 text-sm font-semibold text-foreground">{s.title}</h3>
               <p className="mt-1 text-xs text-muted-foreground">{s.desc}</p>

@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
+import { ErrorState } from "@/components/ui/error-state";
 import { useI18n } from "@/lib/i18n";
 import { useRequireAuth } from "@/hooks/use-require-auth";
 import { apiClient } from "@/lib/api/client";
@@ -27,12 +28,18 @@ export default function CabinOrderPage() {
   const [order, setOrder] = useState<CabinOrder | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (!ready || !id) return;
+  const loadOrder = () => {
+    if (!id) return;
+    setError(null);
     apiClient
       .getCabinOrder(id)
       .then(setOrder)
       .catch((e) => setError(e?.response?.data?.message || L("تعذّر تحميل الطلب", "Failed to load order")));
+  };
+
+  useEffect(() => {
+    if (!ready) return;
+    loadOrder();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, id]);
 
@@ -58,7 +65,7 @@ export default function CabinOrderPage() {
   return (
     <div className="container mx-auto max-w-4xl px-4 sm:px-6 lg:px-8 py-10 lg:py-14">
       <div className="mb-6 flex items-center justify-between">
-        <h1 className="flex items-center gap-2 text-2xl font-bold text-foreground">
+        <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight text-foreground">
           <Boxes className="size-6 text-primary" />
           {L("طلب كابينة", "Cabin order")}
         </h1>
@@ -71,9 +78,7 @@ export default function CabinOrderPage() {
       </div>
 
       {error && (
-        <Card className="border-destructive/30 bg-destructive-soft">
-          <CardContent className="p-5 text-sm text-destructive">{error}</CardContent>
-        </Card>
+        <ErrorState description={error} onRetry={loadOrder} />
       )}
 
       {!order && !error && <Skeleton className="h-80 w-full rounded-xl" />}

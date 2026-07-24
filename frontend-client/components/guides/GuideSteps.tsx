@@ -24,11 +24,11 @@ export function GuideSteps({ steps }: { steps: GuideStep[] }) {
             <>
               {step.list.intro && <p className="mb-2 leading-8 text-muted-foreground">{step.list.intro}</p>}
               {step.list.ordered ? (
-                <ol className="list-decimal space-y-1 pr-6 leading-8 text-muted-foreground">
+                <ol className="list-decimal space-y-1 ps-6 leading-8 text-muted-foreground">
                   {step.list.items.map((it, k) => <li key={k}>{it}</li>)}
                 </ol>
               ) : (
-                <ul className="list-disc space-y-1 pr-6 leading-8 text-muted-foreground">
+                <ul className="list-disc space-y-1 ps-6 leading-8 text-muted-foreground">
                   {step.list.items.map((it, k) => <li key={k}>{it}</li>)}
                 </ul>
               )}

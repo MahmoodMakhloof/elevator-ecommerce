@@ -10,17 +10,33 @@ import { useI18n } from "@/lib/i18n";
 import { cn, formatCurrency, tFmt } from "@/lib/utils";
 
 /**
- * Tier visual identity — muted, premium-industrial metallics.
- * These are intentionally fixed brand colors (not theme tokens) so the
- * Bronze/Silver/Gold identity reads the same in light & dark mode.
+ * Tier visual identity — Bronze/Silver/Gold mapped onto design tokens so the
+ * tiers follow the theme (light & dark) instead of fixed hex colors:
+ * Bronze = neutral base tier, Silver = info blue-gray, Gold = warning amber.
+ * `color`/`soft`/`contrast` are CSS values built from token variables.
  */
 export const LOYALTY_TIER_STYLE: Record<
   LoyaltyTier,
-  { icon: typeof Crown; color: string; soft: string }
+  { icon: typeof Crown; color: string; soft: string; contrast: string }
 > = {
-  BRONZE: { icon: Award, color: "#b08d57", soft: "rgba(176, 141, 87, 0.14)" },
-  SILVER: { icon: Medal, color: "#8a94a6", soft: "rgba(138, 148, 166, 0.16)" },
-  GOLD: { icon: Crown, color: "#bf9430", soft: "rgba(191, 148, 48, 0.14)" },
+  BRONZE: {
+    icon: Award,
+    color: "hsl(var(--muted-foreground))",
+    soft: "hsl(var(--muted))",
+    contrast: "hsl(var(--background))",
+  },
+  SILVER: {
+    icon: Medal,
+    color: "hsl(var(--info))",
+    soft: "hsl(var(--info-soft))",
+    contrast: "hsl(var(--info-foreground))",
+  },
+  GOLD: {
+    icon: Crown,
+    color: "hsl(var(--warning))",
+    soft: "hsl(var(--warning-soft))",
+    contrast: "hsl(var(--warning-foreground))",
+  },
 };
 
 export function useLoyaltyTierName() {

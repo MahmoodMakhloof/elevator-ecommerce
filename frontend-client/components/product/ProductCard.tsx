@@ -11,6 +11,7 @@ import { useCartStore } from "@/lib/store/cart.store";
 import { useFavoritesStore } from "@/lib/store/favorites.store";
 import { useI18n } from "@/lib/i18n";
 import { formatCurrency, truncate, cn, isUnpriced } from "@/lib/utils";
+import { ProductImagePlaceholder } from "@/components/product/ProductImagePlaceholder";
 import { toast } from "react-hot-toast";
 import Link from "next/link";
 
@@ -31,6 +32,9 @@ export function ProductCard({ item, priority = false }: ProductCardProps) {
     setMounted(true);
   }, []);
 
+  // Swap to the token placeholder when there is no image or the URL fails
+  const [imageError, setImageError] = useState(false);
+
   const handleAddToCart = () => {
     if (isUnpriced(item)) return; // no supplier listing => nothing to sell
     const price = item.finalPrice || 0;
@@ -48,9 +52,10 @@ export function ProductCard({ item, priority = false }: ProductCardProps) {
   };
 
   const image =
-    (Array.isArray(item.images) && item.images.length > 0
+    Array.isArray(item.images) && item.images.length > 0
       ? item.images[0]
-      : null) || "/placeholder-product.svg";
+      : null;
+  const showImage = image != null && !imageError;
   const price = item.finalPrice || 0;
   const unpriced = isUnpriced(item);
   const stockAvailable = item.stockAvailability?.isAvailable || false;
@@ -67,14 +72,19 @@ export function ProductCard({ item, priority = false }: ProductCardProps) {
       {/* Image */}
       <Link href={`/items/${item.id}`} className="relative block">
         <div className="relative aspect-[4/3] w-full overflow-hidden bg-surface">
-          <Image
-            src={image}
-            alt={itemName}
-            fill
-            priority={priority}
-            sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
-            className="object-cover transition-transform duration-500 ease-out group-hover:scale-[1.05]"
-          />
+          {showImage ? (
+            <Image
+              src={image}
+              alt={itemName}
+              fill
+              priority={priority}
+              sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
+              className="object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03]"
+              onError={() => setImageError(true)}
+            />
+          ) : (
+            <ProductImagePlaceholder />
+          )}
 
           {/* Subtle scrim for legibility of overlaid chips */}
           <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-foreground/15 via-transparent to-foreground/5 opacity-0 transition-opacity duration-300 group-hover:opacity-100" />

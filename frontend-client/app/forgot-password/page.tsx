@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { apiClient } from "@/lib/api/client";
 import { useI18n } from "@/lib/i18n";
 import { toast } from "react-hot-toast";
-import { AlertCircle, ArrowLeft, CheckCircle2 } from "lucide-react";
+import { AlertCircle, ArrowLeft, CheckCircle2, Loader2 } from "lucide-react";
 
 const schema = z.object({
   email: z.string().email(),
@@ -20,7 +20,7 @@ const schema = z.object({
 type ForgotForm = z.infer<typeof schema>;
 
 export default function ForgotPasswordPage() {
-  const { locale } = useI18n();
+  const { t, locale } = useI18n();
   const L = (ar: string, en: string) => (locale === "ar" ? ar : en);
   const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -46,7 +46,7 @@ export default function ForgotPasswordPage() {
   };
 
   return (
-    <div className="container flex min-h-screen items-center justify-center px-4 py-10">
+    <div className="container flex min-h-[calc(100vh-7rem)] items-center justify-center px-4 py-10">
       <div className="w-full max-w-md rounded-lg border border-border bg-card p-7 shadow-sm sm:p-9">
         <div className="mb-6">
           <Button variant="ghost" size="sm" asChild className="-ms-2">
@@ -98,7 +98,8 @@ export default function ForgotPasswordPage() {
                 id="email"
                 type="email"
                 autoComplete="email"
-                placeholder="name@company.com"
+                autoFocus
+                placeholder={t.auth.login.emailPlaceholder}
                 aria-invalid={!!errors.email}
                 {...register("email")}
               />
@@ -114,10 +115,16 @@ export default function ForgotPasswordPage() {
               size="lg"
               className="w-full"
               disabled={isSubmitting}
+              aria-busy={isSubmitting}
             >
-              {isSubmitting
-                ? L("جارٍ الإرسال…", "Sending…")
-                : L("إرسال الرابط", "Send link")}
+              {isSubmitting ? (
+                <>
+                  <Loader2 className="size-4 animate-spin" />
+                  {L("جارٍ الإرسال…", "Sending…")}
+                </>
+              ) : (
+                L("إرسال الرابط", "Send link")
+              )}
             </Button>
           </form>
         )}

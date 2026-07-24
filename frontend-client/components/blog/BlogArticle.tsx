@@ -22,7 +22,7 @@ export function BlogArticle({ post, locale }: { post: BlogPost; locale: Locale }
           {cat}
         </span>
       )}
-      <h1 className="mt-4 text-3xl font-extrabold leading-tight text-foreground md:text-4xl">
+      <h1 className="mt-4 text-3xl font-bold leading-tight tracking-tight text-foreground md:text-4xl">
         {title}
       </h1>
       <div className="mt-3 flex items-center gap-2 text-sm text-muted-foreground">
@@ -32,7 +32,7 @@ export function BlogArticle({ post, locale }: { post: BlogPost; locale: Locale }
       </div>
 
       {cover && (
-        <div className="mt-6 overflow-hidden rounded-2xl">
+        <div className="mt-6 overflow-hidden rounded-xl">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={cover} alt={title} className="w-full object-cover" />
         </div>

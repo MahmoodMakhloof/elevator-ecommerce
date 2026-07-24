@@ -98,10 +98,7 @@ export default function ProfilePage() {
   }
 
   if (!user) {
-    return null; // Will redirect to login
-  }
-
-  if (!user) {
+    // Redirect to login is in flight — show the skeleton instead of a blank page.
     return (
       <PageContainer>
         <ProfileSkeleton />

@@ -6,8 +6,9 @@ import { useParams, useRouter } from "next/navigation";
 import { apiClient } from "@/lib/api/client";
 import { Button } from "@/components/ui/button";
 import { ErrorState } from "@/components/ui/error-state";
+import { Skeleton } from "@/components/ui/skeleton";
 import { useI18n } from "@/lib/i18n";
-import { ArrowLeft, Loader2 } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 
 interface InvoiceRow {
   id: string;
@@ -76,9 +77,17 @@ export default function OrderInvoiceRedirectPage() {
   }
 
   return (
-    <div className="container flex flex-col items-center gap-3 px-4 py-24 text-muted-foreground sm:px-6 lg:px-8">
-      <Loader2 className="size-6 animate-spin" />
-      <p className="text-sm">{t.orders.invoiceLookup}</p>
+    <div className="container px-4 py-16 sm:px-6 lg:px-8">
+      <div className="mx-auto max-w-2xl space-y-6">
+        <div className="space-y-3">
+          <Skeleton className="h-8 w-48" />
+          <Skeleton className="h-4 w-64 max-w-full" />
+        </div>
+        <Skeleton className="h-64 rounded-md" />
+        <p className="text-center text-sm text-muted-foreground">
+          {t.orders.invoiceLookup}
+        </p>
+      </div>
     </div>
   );
 }

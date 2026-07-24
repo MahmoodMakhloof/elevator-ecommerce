@@ -1,15 +1,23 @@
-import nextConfig from "eslint-config-next";
+import { defineConfig, globalIgnores } from "eslint/config";
+import nextVitals from "eslint-config-next/core-web-vitals";
+import nextTs from "eslint-config-next/typescript";
 
-export default [
+const eslintConfig = defineConfig([
+  ...nextVitals,
+  ...nextTs,
   {
-    ignores: ["node_modules", ".next"]
-  },
-  {
-    ...nextConfig(),
     rules: {
-      ...(nextConfig().rules ?? {}),
-      "@next/next/no-img-element": "off"
-    }
-  }
-];
+      "@next/next/no-img-element": "off",
+    },
+  },
+  // Override default ignores of eslint-config-next.
+  globalIgnores([
+    // Default ignores of eslint-config-next:
+    ".next/**",
+    "out/**",
+    "build/**",
+    "next-env.d.ts",
+  ]),
+]);
 
+export default eslintConfig;

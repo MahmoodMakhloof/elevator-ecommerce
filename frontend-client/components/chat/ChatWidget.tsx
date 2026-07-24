@@ -77,19 +77,19 @@ export function ChatWidget() {
         type="button"
         onClick={() => setOpen(true)}
         aria-label="افتح المساعد"
-        className="group fixed bottom-6 left-6 z-50 flex h-14 w-14 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg shadow-primary/25 ring-1 ring-primary/20 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-xl hover:shadow-primary/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+        className="group fixed bottom-6 end-6 z-50 flex h-14 w-14 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg shadow-primary/25 ring-1 ring-primary/20 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg hover:shadow-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background"
       >
-        <span className="absolute -right-0.5 -top-0.5 flex h-3 w-3">
+        <span className="absolute -end-0.5 -top-0.5 flex h-3 w-3">
           <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-electric/70" />
           <span className="relative inline-flex h-3 w-3 rounded-full bg-electric ring-2 ring-background" />
         </span>
-        <MessageCircle className="h-6 w-6 transition-transform duration-200 group-hover:scale-110" />
+        <MessageCircle className="h-6 w-6" />
       </button>
     );
   }
 
   return (
-    <div dir="rtl" className="fixed bottom-6 left-6 z-50 flex h-[32rem] w-80 flex-col rounded-xl border border-border bg-background shadow-2xl">
+    <div dir="rtl" className="fixed bottom-6 end-6 z-50 flex h-[32rem] w-80 flex-col rounded-xl border border-border bg-popover text-popover-foreground shadow-lg">
       <div className="flex items-center justify-between border-b border-border p-3">
         <span className="font-semibold">مساعد قطع الغيار</span>
         <button
@@ -155,7 +155,7 @@ export function ChatWidget() {
           onChange={(e) => setInput(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && send()}
           placeholder="اكتب رسالتك..."
-          className="flex-1 rounded-md border border-border bg-background px-3 py-2 text-sm"
+          className="flex-1 rounded-md border border-input bg-background px-3 py-2 text-sm"
         />
         <button type="button" onClick={send} disabled={loading} className="rounded-md bg-primary px-3 text-sm text-primary-foreground disabled:opacity-50">
           إرسال

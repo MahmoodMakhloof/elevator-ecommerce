@@ -120,7 +120,7 @@ export default function AboutPage() {
 
       {/* CTA */}
       <section className="container mx-auto px-4 py-16 md:px-6 md:py-20">
-        <motion.div {...fadeUp} className="rounded-lg bg-ink px-6 py-12 text-center text-ink-foreground md:py-16">
+        <motion.div {...fadeUp} className="rounded-xl bg-ink px-6 py-12 text-center text-ink-foreground md:py-16">
           <h2 className="text-2xl font-bold tracking-tight md:text-3xl">{t.about.cta.title}</h2>
           <p className="mx-auto mt-3 max-w-xl text-ink-foreground/75">{t.about.cta.description}</p>
           <div className="mt-7 flex flex-col items-center justify-center gap-3 sm:flex-row">

@@ -46,7 +46,10 @@ export default function ConfigureCabinPage() {
     <div className="container mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 py-8 lg:py-12">
       <div className="mb-6 flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-foreground">{L("صمّم كابينتك", "Design your cabin")}</h1>
+          <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+            {L("الخطوة 2 من 3", "Step 2 of 3")}
+          </p>
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">{L("صمّم كابينتك", "Design your cabin")}</h1>
           {catalog?.manufacturer && (
             <p className="mt-1 inline-flex items-center gap-1.5 text-sm text-muted-foreground">
               <Boxes className="size-3.5" />

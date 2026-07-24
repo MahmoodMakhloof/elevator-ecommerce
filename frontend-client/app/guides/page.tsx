@@ -74,7 +74,7 @@ export default function GuidesHubPage() {
 
       <div className="container relative z-10 mx-auto -mt-12 space-y-16 px-4 sm:px-6 lg:px-8">
         {/* ── 5-STEP METHOD ───────────────────────────────── */}
-        <section className="mx-auto max-w-6xl rounded-2xl border border-border bg-card p-6 shadow-sm md:p-8">
+        <section className="mx-auto max-w-6xl rounded-xl border border-border bg-card p-6 shadow-sm md:p-8">
           <div className="mb-6 text-center">
             <h2 className="text-xl font-bold md:text-2xl">طريقة التعامل مع أي عطل — في ٥ خطوات</h2>
             <p className="mt-1 text-sm text-muted-foreground">كل دليل في الموقع مبني على نفس الإطار المنظّم</p>
@@ -105,7 +105,7 @@ export default function GuidesHubPage() {
 
         {/* ── STORE CTA ───────────────────────────────────── */}
         <section className="mx-auto max-w-6xl">
-          <div className="relative overflow-hidden rounded-2xl border border-border bg-ink p-8 text-ink-foreground md:p-10">
+          <div className="relative overflow-hidden rounded-xl border border-border bg-ink p-8 text-ink-foreground md:p-10">
             <div className="blueprint-grid pointer-events-none absolute inset-0" aria-hidden />
             <div
               className="pointer-events-none absolute -bottom-24 left-0 size-[20rem] rounded-full bg-electric/15 blur-3xl"

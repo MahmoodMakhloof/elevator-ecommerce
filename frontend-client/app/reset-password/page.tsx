@@ -12,7 +12,14 @@ import { Button } from "@/components/ui/button";
 import { apiClient } from "@/lib/api/client";
 import { useI18n } from "@/lib/i18n";
 import { toast } from "react-hot-toast";
-import { AlertCircle, ArrowLeft, CheckCircle2, Eye, EyeOff } from "lucide-react";
+import {
+  AlertCircle,
+  ArrowLeft,
+  CheckCircle2,
+  Eye,
+  EyeOff,
+  Loader2,
+} from "lucide-react";
 
 const schema = z
   .object({
@@ -67,7 +74,7 @@ function ResetPasswordForm() {
   };
 
   return (
-    <div className="container flex min-h-screen items-center justify-center px-4 py-10">
+    <div className="container flex min-h-[calc(100vh-7rem)] items-center justify-center px-4 py-10">
       <div className="w-full max-w-md rounded-lg border border-border bg-card p-7 shadow-sm sm:p-9">
         <div className="mb-6">
           <Button variant="ghost" size="sm" asChild className="-ms-2">
@@ -117,6 +124,7 @@ function ResetPasswordForm() {
                   id="password"
                   type={showPassword ? "text" : "password"}
                   autoComplete="new-password"
+                  autoFocus
                   className="pe-10"
                   aria-invalid={!!errors.password}
                   {...register("password")}
@@ -124,6 +132,11 @@ function ResetPasswordForm() {
                 <button
                   type="button"
                   onClick={() => setShowPassword((v) => !v)}
+                  aria-label={
+                    showPassword
+                      ? L("إخفاء كلمة المرور", "Hide password")
+                      : L("إظهار كلمة المرور", "Show password")
+                  }
                   className="absolute top-1/2 -translate-y-1/2 rounded p-1 text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring end-2"
                 >
                   {showPassword ? (
@@ -152,8 +165,9 @@ function ResetPasswordForm() {
               />
               {errors.confirmPassword && (
                 <p className="text-xs font-medium text-destructive">
-                  {errors.confirmPassword.message ||
-                    L("كلمة المرور غير متطابقة", "Passwords do not match")}
+                  {errors.confirmPassword.type === "custom"
+                    ? L("كلمة المرور غير متطابقة", "Passwords do not match")
+                    : L("كلمة المرور قصيرة جدًا", "Password is too short")}
                 </p>
               )}
             </div>
@@ -163,10 +177,16 @@ function ResetPasswordForm() {
               size="lg"
               className="w-full"
               disabled={isSubmitting || !token}
+              aria-busy={isSubmitting}
             >
-              {isSubmitting
-                ? L("جارٍ الحفظ…", "Saving…")
-                : L("إعادة التعيين", "Reset password")}
+              {isSubmitting ? (
+                <>
+                  <Loader2 className="size-4 animate-spin" />
+                  {L("جارٍ الحفظ…", "Saving…")}
+                </>
+              ) : (
+                L("إعادة التعيين", "Reset password")
+              )}
             </Button>
           </form>
         )}

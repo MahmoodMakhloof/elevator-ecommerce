@@ -390,11 +390,13 @@ export function HomeContent({
                             <Package className="h-10 w-10 text-accent-foreground/60" />
                           </div>
                         )}
-                        <div className="absolute top-3 end-3">
-                          <Badge variant="secondary" className="bg-card/90 backdrop-blur-sm shadow-xs">
-                            {category._count?.items || 0} {t.common.items}
-                          </Badge>
-                        </div>
+                        {(category._count?.items ?? 0) > 0 && (
+                          <div className="absolute top-3 end-3">
+                            <Badge variant="secondary" className="bg-card/90 backdrop-blur-sm shadow-xs">
+                              {category._count?.items} {t.common.items}
+                            </Badge>
+                          </div>
+                        )}
                       </div>
 
                       <CardContent className="p-5">
@@ -424,7 +426,7 @@ export function HomeContent({
           )}
 
           {!loadingCategories && !categoriesError && categories.length > 0 && (
-            <div className="pt-8 text-center">
+            <div className="pt-10 text-center">
               <Button size="lg" variant="outline" asChild>
                 <Link href="/categories">
                   {t.common.viewAll}
@@ -610,10 +612,10 @@ export function HomeContent({
               eyebrowVariant="electric"
               title={t.home.featured.title}
               description={t.home.featured.description}
-              className="mx-auto mb-2 max-w-2xl"
+              className="mx-auto mb-4 max-w-2xl"
             />
             <ProductGrid items={featuredItems.slice(0, 8)} />
-            <div className="pt-8 text-center">
+            <div className="pt-10 text-center">
               <Button size="lg" variant="outline" asChild>
                 <Link href="/items">
                   {t.common.viewAll}

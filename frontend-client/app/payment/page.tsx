@@ -6,6 +6,7 @@ import { apiClient } from "@/lib/api/client";
 import { useAuthStore } from "@/lib/store/auth.store";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Loader2, AlertCircle, CheckCircle2 } from "lucide-react";
 import { toast } from "react-hot-toast";
 import { useI18n } from "@/lib/i18n";
@@ -113,8 +114,10 @@ export default function PaymentPage() {
 
   if (!orderId) {
     return (
-      <div className="container px-4 py-12 text-center">
-        <AlertCircle className="mx-auto h-10 w-10 text-destructive" />
+      <div className="container px-4 py-16 text-center sm:px-6 lg:px-8">
+        <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-destructive-soft">
+          <AlertCircle className="h-8 w-8 text-destructive" />
+        </div>
         <h1 className="mt-4 text-xl font-semibold">
           {locale === "ar" ? "رقم الطلب مفقود" : "Order ID missing"}
         </h1>
@@ -127,29 +130,36 @@ export default function PaymentPage() {
 
   return (
     <div className="container px-4 py-8 sm:px-6 lg:px-8 lg:py-10">
-      <h1 className="text-2xl font-bold tracking-tight md:text-3xl">
-        {locale === "ar" ? "إتمام الدفع" : "Complete payment"}
-      </h1>
-      <p className="mt-2 text-muted-foreground">
-        {locale === "ar"
-          ? "أكمل الدفع بأمان عبر بوابة Paymob."
-          : "Complete your payment securely via Paymob."}
-      </p>
+      <div className="border-b border-border pb-6">
+        <h1 className="text-3xl font-bold tracking-tight text-foreground md:text-4xl">
+          {locale === "ar" ? "إتمام الدفع" : "Complete payment"}
+        </h1>
+        <p className="mt-2 max-w-2xl text-base leading-relaxed text-muted-foreground">
+          {locale === "ar"
+            ? "أكمل الدفع بأمان عبر بوابة Paymob."
+            : "Complete your payment securely via Paymob."}
+        </p>
+      </div>
 
       <Card className="mt-6 overflow-hidden">
         <CardContent className="p-0">
           {loading && (
-            <div className="flex flex-col items-center justify-center py-16">
-              <Loader2 className="h-10 w-10 animate-spin text-primary" />
-              <p className="mt-4 text-muted-foreground">
-                {locale === "ar" ? "جارٍ تهيئة الدفع…" : "Preparing payment…"}
-              </p>
+            <div className="relative aspect-[4/3] w-full md:aspect-[16/9]">
+              <Skeleton className="absolute inset-0 h-full w-full rounded-none" />
+              <div className="absolute inset-0 flex flex-col items-center justify-center gap-3">
+                <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+                <p className="text-sm text-muted-foreground">
+                  {locale === "ar" ? "جارٍ تهيئة الدفع…" : "Preparing payment…"}
+                </p>
+              </div>
             </div>
           )}
 
           {error && !loading && (
             <div className="flex flex-col items-center justify-center py-16 px-6 text-center">
-              <AlertCircle className="h-10 w-10 text-destructive" />
+              <div className="flex h-16 w-16 items-center justify-center rounded-full bg-destructive-soft">
+                <AlertCircle className="h-8 w-8 text-destructive" />
+              </div>
               <p className="mt-4 font-medium text-destructive">{error}</p>
               <Button className="mt-6" onClick={() => router.push("/orders")}>
                 {locale === "ar" ? "العودة إلى الطلبات" : "Back to orders"}
@@ -159,7 +169,9 @@ export default function PaymentPage() {
 
           {paid && (
             <div className="flex flex-col items-center justify-center py-16 px-6 text-center">
-              <CheckCircle2 className="h-10 w-10 text-success" />
+              <div className="flex h-16 w-16 items-center justify-center rounded-full bg-success-soft">
+                <CheckCircle2 className="h-8 w-8 text-success" />
+              </div>
               <p className="mt-4 text-lg font-semibold">
                 {locale === "ar" ? "تم الدفع بنجاح" : "Payment successful"}
               </p>

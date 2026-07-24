@@ -279,7 +279,7 @@ export default function OrderDetailsPage() {
                               completed &&
                                 "border-success bg-success-soft text-success",
                               current &&
-                                "border-electric bg-electric text-electric-foreground shadow-electric",
+                                "border-primary bg-primary text-primary-foreground shadow-sm",
                               !reached &&
                                 "border-border bg-surface text-muted-foreground"
                             )}

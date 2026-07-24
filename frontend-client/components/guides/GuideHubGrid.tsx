@@ -40,7 +40,7 @@ export function GuideHubGrid({ guides }: { guides: MaintenanceGuide[] }) {
                 <Link
                   key={guide.slug}
                   href={`/guides/${encodeURIComponent(guide.slug)}`}
-                  className="group relative flex flex-col rounded-xl border border-border bg-card p-5 transition-all duration-200 hover:-translate-y-0.5 hover:border-electric/50 hover:shadow-electric"
+                  className="group relative flex flex-col rounded-xl border border-border bg-card p-5 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-electric/50 hover:shadow-electric"
                 >
                   <h3 className="font-bold leading-7 transition-colors group-hover:text-electric">
                     {guide.titleAr}

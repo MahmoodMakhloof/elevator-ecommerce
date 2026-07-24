@@ -13,6 +13,7 @@ import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/ui/empty-state";
 import { LoyaltyCard } from "@/components/loyalty/LoyaltyCard";
+import { ProductImagePlaceholder } from "@/components/product/ProductImagePlaceholder";
 import { useI18n } from "@/lib/i18n";
 import { formatCurrency } from "@/lib/utils";
 import {
@@ -181,15 +182,17 @@ export default function CartPage() {
                     href={`/items/${cartItem.item.id}`}
                     className="relative h-24 w-24 shrink-0 overflow-hidden rounded-lg border border-border bg-surface sm:h-28 sm:w-28"
                   >
-                    <Image
-                      src={
-                        cartItem.item.images?.[0] || "/placeholder-product.svg"
-                      }
-                      alt={itemName(cartItem) || ""}
-                      fill
-                      sizes="112px"
-                      className="object-cover transition-transform duration-300 group-hover/item:scale-105"
-                    />
+                    {cartItem.item.images?.[0] ? (
+                      <Image
+                        src={cartItem.item.images[0]}
+                        alt={itemName(cartItem) || ""}
+                        fill
+                        sizes="112px"
+                        className="object-cover transition-transform duration-300 group-hover/item:scale-105"
+                      />
+                    ) : (
+                      <ProductImagePlaceholder />
+                    )}
                   </Link>
 
                   {/* Details */}
@@ -244,7 +247,7 @@ export default function CartPage() {
                             }
                             disabled={cartItem.quantity <= 1}
                             aria-label={locale === "ar" ? "إنقاص" : "Decrease"}
-                            className="flex h-9 w-9 items-center justify-center rounded-s-lg text-foreground transition-colors hover:bg-muted disabled:opacity-40"
+                            className="flex h-9 w-9 items-center justify-center rounded-s-lg text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring disabled:opacity-40"
                           >
                             <Minus className="h-3.5 w-3.5" />
                           </button>
@@ -264,7 +267,7 @@ export default function CartPage() {
                                 updateQuantity(cartItem.item.id, 1);
                               }
                             }}
-                            className="h-9 w-12 border-x border-border bg-transparent text-center text-sm font-semibold text-foreground focus:outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                            className="h-9 w-12 border-x border-border bg-transparent text-center text-sm font-semibold text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
                             aria-label={t.cart.quantity}
                           />
                           <button
@@ -276,7 +279,7 @@ export default function CartPage() {
                               )
                             }
                             aria-label={locale === "ar" ? "زيادة" : "Increase"}
-                            className="flex h-9 w-9 items-center justify-center rounded-e-lg text-foreground transition-colors hover:bg-muted"
+                            className="flex h-9 w-9 items-center justify-center rounded-e-lg text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                           >
                             <Plus className="h-3.5 w-3.5" />
                           </button>

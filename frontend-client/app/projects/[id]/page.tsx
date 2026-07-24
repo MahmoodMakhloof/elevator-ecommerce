@@ -12,7 +12,7 @@ import type {
   UnfulfillableBomItem,
 } from "@/lib/types";
 import { Card, CardContent } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
+import { Badge, type BadgeProps } from "@/components/ui/badge";
 import { BOMTable } from "@/components/projects/BOMTable";
 import { OfferList } from "@/components/projects/OfferList";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -301,6 +301,23 @@ export default function ProjectDetailsPage() {
 
   const spec = project.specifications?.[0];
 
+  // Status → badge variant + translated label per design contract
+  // (same mapping as ProjectCard).
+  const projectStatusVariant: Record<Project["status"], BadgeProps["variant"]> = {
+    DRAFT: "secondary",
+    PENDING_QUOTES: "warning",
+    QUOTED: "info",
+    ORDERED: "success",
+    CANCELLED: "destructive",
+  };
+  const projectStatusLabel: Record<Project["status"], string> = {
+    DRAFT: t.projects.status.draft,
+    PENDING_QUOTES: t.projects.status.pending,
+    QUOTED: t.projects.status.quoted,
+    ORDERED: t.projects.status.ordered,
+    CANCELLED: t.projects.status.cancelled,
+  };
+
   const headerStats = [
     {
       icon: Building2,
@@ -352,7 +369,7 @@ export default function ProjectDetailsPage() {
 
       <div className="space-y-10">
         {/* Project summary header — premium ink overview */}
-        <section className="relative overflow-hidden rounded-lg bg-ink p-6 text-ink-foreground shadow-lg sm:p-8">
+        <section className="relative overflow-hidden rounded-lg bg-ink p-6 text-ink-foreground shadow-md sm:p-8">
           <div className="blueprint-grid pointer-events-none absolute inset-0 opacity-60" />
           <div className="relative flex flex-col gap-8 lg:flex-row lg:items-start lg:justify-between">
             <div className="flex-1 space-y-5">
@@ -360,11 +377,8 @@ export default function ProjectDetailsPage() {
                 <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
                   {project.name}
                 </h1>
-                <Badge
-                  variant="outline"
-                  className="border-ink-foreground/25 bg-ink-foreground/10 text-ink-foreground"
-                >
-                  {project.status.toLowerCase()}
+                <Badge variant={projectStatusVariant[project.status]}>
+                  {projectStatusLabel[project.status]}
                 </Badge>
               </div>
               <p className="max-w-3xl leading-relaxed text-ink-foreground/70">

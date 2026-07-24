@@ -170,7 +170,7 @@ export default function CreateReturnPage() {
           href={`/orders/${order.id}`}
           className="mb-6 inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
         >
-          <ChevronRight className="size-4 rtl:rotate-180" />
+          <ChevronRight className="size-4 ltr:rotate-180" />
           {locale === "ar" ? "العودة للطلب" : "Back to order"}
         </Link>
         <Card className="border-destructive/40 bg-destructive-soft">
@@ -210,7 +210,7 @@ export default function CreateReturnPage() {
             href={`/orders/${order.id}`}
             className="inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
           >
-            <ChevronRight className="size-4 rtl:rotate-180" />
+            <ChevronRight className="size-4 ltr:rotate-180" />
             {locale === "ar" ? "العودة للطلب" : "Back to order"}
           </Link>
           <div className="flex items-start gap-3">

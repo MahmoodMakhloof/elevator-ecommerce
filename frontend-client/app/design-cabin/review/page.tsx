@@ -8,6 +8,7 @@ import { ArrowLeft, Loader2, CheckCircle2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Textarea } from "@/components/ui/textarea";
 import { useI18n } from "@/lib/i18n";
 import { apiClient } from "@/lib/api/client";
 import { useAuthStore } from "@/lib/store/auth.store";
@@ -97,7 +98,12 @@ export default function ReviewCabinPage() {
   return (
     <div className="container mx-auto max-w-4xl px-4 sm:px-6 lg:px-8 py-10 lg:py-14">
       <div className="mb-6 flex items-center justify-between">
-        <h1 className="text-2xl font-bold text-foreground">{L("مراجعة وإرسال", "Review & submit")}</h1>
+        <div>
+          <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+            {L("الخطوة 3 من 3", "Step 3 of 3")}
+          </p>
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">{L("مراجعة وإرسال", "Review & submit")}</h1>
+        </div>
         <Button asChild variant="ghost" size="sm">
           <Link href="/design-cabin/configure">
             <ArrowLeft className="size-4 rtl:rotate-180" />
@@ -133,11 +139,10 @@ export default function ReviewCabinPage() {
                 <span className="mb-1 block text-sm font-medium text-foreground">
                   {L("ملاحظات (اختياري)", "Notes (optional)")}
                 </span>
-                <textarea
+                <Textarea
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
                   rows={3}
-                  className="w-full rounded-md border border-border bg-card px-3 py-2 text-sm text-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30"
                   placeholder={L("أي تفاصيل إضافية للمُصنّع…", "Any extra details for the manufacturer…")}
                 />
               </label>
@@ -155,7 +160,7 @@ export default function ReviewCabinPage() {
               <p className="mt-1 text-xs text-muted-foreground" dir="ltr">
                 {L("سعر التصنيع", "Manufacturing")}: {quote.manufacturerPrice.toLocaleString()} {quote.currency}
               </p>
-              <Button className="mt-4 w-full" size="lg" disabled={submitting} onClick={handleSubmit}>
+              <Button className="mt-4 w-full" size="lg" variant="electric" disabled={submitting} onClick={handleSubmit}>
                 {submitting ? (
                   <>
                     <Loader2 className="size-4 animate-spin" />

@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { Plus, Trash2, DoorOpen, Ruler, Layers } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
 import { InfoTip } from "@/components/ui/info-tip";
 import { StepHint } from "@/components/ui/step-hint";
 import { useI18n } from "@/lib/i18n";
@@ -76,7 +77,7 @@ export function CabinConfigurator({ onContinue }: { onContinue: () => void }) {
   }) => (
     <label className="flex-1">
       <span className="mb-1 block text-xs font-medium text-muted-foreground">{label}</span>
-      <input
+      <Input
         type="number"
         dir="ltr"
         value={value}
@@ -84,7 +85,7 @@ export function CabinConfigurator({ onContinue }: { onContinue: () => void }) {
         max={max}
         step={10}
         onChange={(e) => onChange(Number(e.target.value))}
-        className="h-10 w-full rounded-md border border-border bg-card px-3 text-sm text-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30"
+        className="h-10 px-3"
       />
     </label>
   );
@@ -241,13 +242,13 @@ export function CabinConfigurator({ onContinue }: { onContinue: () => void }) {
                   </span>
                   <label className="ms-auto flex items-center gap-1 text-xs text-muted-foreground" dir="ltr">
                     <span>{L("عرض", "W")}</span>
-                    <input
+                    <Input
                       type="number"
                       value={d.widthMm}
                       step={10}
                       min={400}
                       onChange={(e) => setDoorWidth(d.id, Number(e.target.value))}
-                      className="h-8 w-20 rounded-md border border-border bg-card px-2 text-xs"
+                      className="h-8 w-20 px-2 text-xs"
                     />
                   </label>
                   <button
@@ -312,6 +313,7 @@ export function CabinConfigurator({ onContinue }: { onContinue: () => void }) {
               type="button"
               className="mt-4 w-full"
               size="lg"
+              variant="electric"
               disabled={!validation.ok}
               onClick={onContinue}
             >

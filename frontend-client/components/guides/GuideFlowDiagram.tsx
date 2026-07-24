@@ -32,7 +32,7 @@ export function GuideFlowDiagram({
   return (
     <figure
       dir="rtl"
-      className="relative overflow-hidden rounded-2xl border border-border bg-ink p-5 text-ink-foreground shadow-sm md:p-7"
+      className="relative overflow-hidden rounded-xl border border-border bg-ink p-5 text-ink-foreground shadow-sm md:p-7"
     >
       <div className="blueprint-grid pointer-events-none absolute inset-0" aria-hidden />
       <div

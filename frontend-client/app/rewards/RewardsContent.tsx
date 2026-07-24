@@ -121,8 +121,11 @@ export function RewardsContent() {
                   <CardContent className="flex h-full flex-col p-6">
                     {isCurrent && (
                       <span
-                        className="absolute -top-3 start-5 rounded-full px-3 py-0.5 text-xs font-bold text-white shadow-sm"
-                        style={{ backgroundColor: style.color }}
+                        className="absolute -top-3 start-5 rounded-full px-3 py-0.5 text-xs font-bold shadow-sm"
+                        style={{
+                          backgroundColor: style.color,
+                          color: style.contrast,
+                        }}
                       >
                         {t.loyalty.yourTierBadge}
                       </span>
