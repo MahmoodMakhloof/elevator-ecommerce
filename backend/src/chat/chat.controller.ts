@@ -3,8 +3,10 @@ import { ApiTags, ApiOperation, ApiBearerAuth, ApiConsumes } from '@nestjs/swagg
 import { Throttle } from '@nestjs/throttler';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
+import { OptionalJwtAuthGuard } from '../common/guards/optional-jwt-auth.guard';
 import { RolesGuard } from '../common/guards/roles.guard';
 import { Roles } from '../common/decorators/roles.decorator';
+import { Public } from '../common/decorators/public.decorator';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { ChatService } from './chat.service';
 import { ChatMessageDto } from './dto/chat-message.dto';
@@ -12,8 +14,6 @@ import { ChatAnalyticsService } from './analytics/chat-analytics.service';
 
 @ApiTags('Chat')
 @Controller('chat')
-@UseGuards(JwtAuthGuard, RolesGuard)
-@ApiBearerAuth()
 export class ChatController {
   constructor(
     private readonly chatService: ChatService,
@@ -21,15 +21,18 @@ export class ChatController {
   ) {}
 
   @Post('message')
-  @Roles('CUSTOMER')
+  @Public()
+  @UseGuards(OptionalJwtAuthGuard)
   @Throttle({ default: { limit: 10, ttl: 60000 } })
   @ApiOperation({ summary: 'Send a chat message; get a reply with recommended parts and proposed actions' })
-  sendMessage(@CurrentUser('id') userId: string, @Body() dto: ChatMessageDto) {
+  sendMessage(@CurrentUser('id') userId: string | undefined, @Body() dto: ChatMessageDto) {
     return this.chatService.sendMessage({ userId, conversationId: dto.conversationId, messages: dto.messages });
   }
 
   @Post('image')
-  @Roles('CUSTOMER')
+  @Public()
+  @UseGuards(OptionalJwtAuthGuard)
+  @Throttle({ default: { limit: 10, ttl: 60000 } })
   @UseInterceptors(
     FileInterceptor('image', {
       limits: { fileSize: 6 * 1024 * 1024 }, // 6MB cap
@@ -46,7 +49,7 @@ export class ChatController {
   @ApiConsumes('multipart/form-data')
   @ApiOperation({ summary: 'Send an image of a part; get a reply with matching parts' })
   async sendImage(
-    @CurrentUser('id') userId: string,
+    @CurrentUser('id') userId: string | undefined,
     @UploadedFile() file: Express.Multer.File,
     @Body('text') text?: string,
     @Body('history') history?: string,
@@ -90,7 +93,9 @@ export class ChatController {
   }
 
   @Get('analytics')
+  @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles('ADMIN')
+  @ApiBearerAuth()
   @ApiOperation({ summary: 'Chat analytics: overview + top search queries (admin only)' })
   async analytics() {
     const [overview, topQueries] = await Promise.all([

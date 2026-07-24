@@ -127,4 +127,13 @@ describe('ChatService', () => {
     expect(res.reply).toBe('أهلاً');
     expect(res.conversationId).toBe('c1');
   });
+
+  it('serves an anonymous user (no userId): returns the reply but skips persistence', async () => {
+    llm.generate.mockResolvedValue({ text: 'أهلاً بيك' });
+    const res = await service.sendMessage({ messages: [{ role: 'user', text: 'سلام' }] });
+    expect(res.reply).toBe('أهلاً بيك');
+    // No userId means no owning conversation to persist against (FK is non-null).
+    expect(persistence.recordTurn).not.toHaveBeenCalled();
+    expect(res.conversationId).toBe('');
+  });
 });

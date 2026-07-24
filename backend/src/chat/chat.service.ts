@@ -48,7 +48,7 @@ export class ChatService {
     private readonly persistence: ChatPersistenceService,
   ) {}
 
-  async sendMessage(params: { userId: string; conversationId?: string; messages: ChatRequestMessage[] }): Promise<ChatResult> {
+  async sendMessage(params: { userId?: string; conversationId?: string; messages: ChatRequestMessage[] }): Promise<ChatResult> {
     const history: LlmMessage[] = params.messages.map((m) => ({
       role: m.role,
       text: m.text,
@@ -93,18 +93,24 @@ export class ChatService {
     });
     const lastUser = params.messages[params.messages.length - 1];
     let conversationId = params.conversationId ?? '';
-    try {
-      const recorded = await this.persistence.recordTurn({
-        userId: params.userId,
-        conversationId: params.conversationId,
-        userText: lastUser?.text ?? '',
-        hadImage: !!lastUser?.image,
-        assistantText: reply,
-        toolCalls: toolCallsLog.length ? toolCallsLog : undefined,
-      });
-      conversationId = recorded.conversationId;
-    } catch {
-      // Persistence is a best-effort audit trail; never fail the chat response on a DB error.
+    // Anonymous visitors have no userId, and a ChatConversation requires a
+    // non-null owning user — so we only persist for signed-in customers. The
+    // reply itself is unaffected; guests still get full multi-turn context
+    // because the client replays the whole history each turn.
+    if (params.userId) {
+      try {
+        const recorded = await this.persistence.recordTurn({
+          userId: params.userId,
+          conversationId: params.conversationId,
+          userText: lastUser?.text ?? '',
+          hadImage: !!lastUser?.image,
+          assistantText: reply,
+          toolCalls: toolCallsLog.length ? toolCallsLog : undefined,
+        });
+        conversationId = recorded.conversationId;
+      } catch {
+        // Persistence is a best-effort audit trail; never fail the chat response on a DB error.
+      }
     }
     return { conversationId, reply, parts: dedupeParts(parts), actions };
   }
