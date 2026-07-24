@@ -3,9 +3,11 @@ import { IsArray, IsIn, IsOptional, IsString, ValidateNested, ArrayMinSize, Arra
 import { Type } from 'class-transformer';
 
 export class ChatTurnDto {
-  @ApiProperty({ enum: ['user'], example: 'user' })
-  @IsIn(['user'])
-  role: 'user';
+  // 'user' is the technician; 'model' is a replayed assistant reply, sent back
+  // by the client so the bot keeps full conversation memory across turns.
+  @ApiProperty({ enum: ['user', 'model'], example: 'user' })
+  @IsIn(['user', 'model'])
+  role: 'user' | 'model';
 
   @ApiProperty({ example: 'المصعد بيعمل صوت عالي وقت الوقوف' })
   @IsString()
