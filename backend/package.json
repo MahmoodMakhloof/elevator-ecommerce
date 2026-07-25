@@ -30,7 +30,8 @@
     "prisma:seed:cabin": "npx ts-node prisma/seed-cabin.ts",
     "prisma:seed:catalog": "npx ts-node prisma/seed-catalog.ts",
     "prisma:bootstrap:production": "npx ts-node prisma/bootstrap-production.ts",
-    "prisma:backfill:item-slugs": "npx ts-node src/scripts/backfill-item-slugs.ts"
+    "prisma:backfill:item-slugs": "npx ts-node src/scripts/backfill-item-slugs.ts",
+    "prisma:seed:seo-blog": "npx ts-node src/scripts/seed-seo-blog.ts"
   },
   "dependencies": {
     "@google/genai": "^2.8.0",

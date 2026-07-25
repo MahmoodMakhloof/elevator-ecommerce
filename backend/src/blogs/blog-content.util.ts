@@ -45,10 +45,21 @@ export function sanitizeBlogHtml(html: string): string {
       'hr',
       'figure',
       'figcaption',
+      // Tables — used by price-guide / comparison articles (a real ranking
+      // factor for "أسعار قطع غيار المصاعد" style queries).
+      'table',
+      'thead',
+      'tbody',
+      'tr',
+      'th',
+      'td',
+      'caption',
     ],
     allowedAttributes: {
       a: ['href', 'title', 'target', 'rel'],
       img: ['src', 'alt', 'title'],
+      th: ['scope'],
+      td: ['colspan', 'rowspan'],
     },
     allowedSchemes: ['http', 'https', 'mailto'],
     allowedSchemesByTag: { img: ['http', 'https'] },
