@@ -987,6 +987,7 @@ model Item {
   specifications Json? // JSON field for flexible specs
   images         Json? // Array of image URLs
   minStock       Int      @default(10) // Minimum stock threshold for low stock warnings
+  isActive       Boolean  @default(true) // Hidden from the storefront when false
   // Shipping dimensions and weight
   length         Float? // Length in cm
   width          Float? // Width in cm
@@ -1010,6 +1011,7 @@ model Item {
 
   @@index([categoryId])
   @@index([name])
+  @@index([categoryId, isActive])
   @@map("items")
 }
 

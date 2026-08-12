@@ -1,9 +1,12 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Transform } from 'class-transformer';
+import { booleanish } from '../../common/boolean.util';
 import {
   IsString,
   IsOptional,
   IsObject,
   IsArray,
+  IsBoolean,
   IsInt,
   IsNumber,
   Min,
@@ -69,6 +72,19 @@ export class CreateItemDto {
   @IsInt()
   @Min(0)
   minStock?: number;
+
+  @ApiPropertyOptional({
+    example: true,
+    default: true,
+    description:
+      'Hidden from the storefront when false. Existing orders and supplier listings are unaffected.',
+  })
+  @IsOptional()
+  // Without this the global pipe's implicit conversion turns the STRING "false"
+  // into `true`, so a spreadsheet import would enable what it meant to disable.
+  @Transform(booleanish)
+  @IsBoolean()
+  isActive?: boolean;
 
   @ApiPropertyOptional({ example: 30.5, description: 'Length in cm (for shipping cost calculation)' })
   @IsOptional()

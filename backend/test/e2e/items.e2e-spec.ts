@@ -215,4 +215,53 @@ describe('Items admin CRUD (e2e)', () => {
       expect(gone).toBeNull();
     });
   });
+
+  // ---------------- isActive ----------------
+
+  describe('isActive', () => {
+    it('defaults to true on create', async () => {
+      const res = await http()
+        .post(`${P}/items`)
+        .set(auth(admin))
+        .send({ name: 'Active By Default', categoryId })
+        .expect(201);
+      expect(res.body.isActive).toBe(true);
+    });
+
+    it('can be set false on create and toggled back on update', async () => {
+      const created = await http()
+        .post(`${P}/items`)
+        .set(auth(admin))
+        .send({ name: 'Starts Hidden', categoryId, isActive: false })
+        .expect(201);
+      expect(created.body.isActive).toBe(false);
+
+      const updated = await http()
+        .patch(`${P}/items/${created.body.id}`)
+        .set(auth(admin))
+        .send({ isActive: true })
+        .expect(200);
+      expect(updated.body.isActive).toBe(true);
+    });
+
+    // The global pipe's implicit conversion is a truthiness cast, so without an
+    // explicit parser the STRING "false" would enable the item. Spreadsheet
+    // imports and query params both send booleans as text, so this matters.
+    it('reads the string "false" as false, not as truthy', async () => {
+      const res = await http()
+        .post(`${P}/items`)
+        .set(auth(admin))
+        .send({ name: 'String False Flag', categoryId, isActive: 'false' })
+        .expect(201);
+      expect(res.body.isActive).toBe(false);
+    });
+
+    it('400 when isActive is not boolean-ish', async () => {
+      await http()
+        .post(`${P}/items`)
+        .set(auth(admin))
+        .send({ name: 'Bad Flag', categoryId, isActive: 'maybe' })
+        .expect(400);
+    });
+  });
 });
