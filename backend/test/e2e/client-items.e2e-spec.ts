@@ -271,4 +271,63 @@ describe('Client Items (e2e, public)', () => {
       expect(mixedIds).not.toContain(itemBId);
     });
   });
+
+  // ---------------- isActive ----------------
+
+  describe('disabled products are hidden from the storefront', () => {
+    let hiddenId: string;
+
+    beforeAll(async () => {
+      const prisma = getPrisma(app);
+      const hidden = await createItem(prisma, {
+        name: 'Hidden Widget XYZ',
+        slug: 'hidden-widget-xyz',
+        categoryId: catXId,
+        isActive: false,
+      });
+      hiddenId = hidden.id;
+    });
+
+    it('is absent from the catalog list', async () => {
+      const res = await http().get(`${P}/client/items`).query({ limit: 100 }).expect(200);
+      expect(res.body.items.map((i: any) => i.id)).not.toContain(hiddenId);
+    });
+
+    it('is absent from search results', async () => {
+      const res = await http()
+        .get(`${P}/client/items`)
+        .query({ search: 'Hidden Widget XYZ' })
+        .expect(200);
+      expect(res.body.items).toHaveLength(0);
+    });
+
+    it('is absent when browsing its category', async () => {
+      const res = await http()
+        .get(`${P}/client/items`)
+        .query({ categoryId: catXId, limit: 100 })
+        .expect(200);
+      expect(res.body.items.map((i: any) => i.id)).not.toContain(hiddenId);
+    });
+
+    it('404s on direct id lookup', async () => {
+      await http().get(`${P}/client/items/${hiddenId}`).expect(404);
+    });
+
+    it('404s on slug lookup', async () => {
+      await http().get(`${P}/client/items/slug/hidden-widget-xyz`).expect(404);
+    });
+
+    it('reappears once re-enabled', async () => {
+      const prisma = getPrisma(app);
+      await prisma.item.update({ where: { id: hiddenId }, data: { isActive: true } });
+
+      const res = await http()
+        .get(`${P}/client/items`)
+        .query({ search: 'Hidden Widget XYZ' })
+        .expect(200);
+      expect(res.body.items.map((i: any) => i.id)).toContain(hiddenId);
+
+      await prisma.item.update({ where: { id: hiddenId }, data: { isActive: false } });
+    });
+  });
 });

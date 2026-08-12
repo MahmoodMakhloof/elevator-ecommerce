@@ -78,6 +78,11 @@ export class CategoriesService {
   }
 
   /**
+   * Counts here are storefront counts: every `_count.items` in this service is
+   * filtered to `isActive: true`, so a disabled product stops being advertised
+   * in the category badges as well as in the grid. The admin tree
+   * (`findTree`) reports unfiltered direct counts instead.
+   *
    * Roll the subtree's item counts up into the parent's `_count.items` so browse
    * views show the total across all subcategories, not just the (usually zero)
    * items sitting directly on the parent. Items live on the leaf categories, so a
@@ -108,7 +113,7 @@ export class CategoriesService {
               where: { isActive: true },
               include: {
                 _count: {
-                  select: { items: true },
+                  select: { items: { where: { isActive: true } } },
                 },
               },
               orderBy: { order: "asc" },
@@ -116,7 +121,7 @@ export class CategoriesService {
           : false,
         parent: true,
         _count: {
-          select: { items: true },
+          select: { items: { where: { isActive: true } } },
         },
       },
       orderBy: { order: "asc" },
@@ -144,13 +149,13 @@ export class CategoriesService {
           where: { isActive: true },
           include: {
             _count: {
-              select: { items: true },
+              select: { items: { where: { isActive: true } } },
             },
           },
           orderBy: { order: "asc" },
         },
         _count: {
-          select: { items: true },
+          select: { items: { where: { isActive: true } } },
         },
       },
       orderBy: { order: "asc" },
@@ -166,7 +171,7 @@ export class CategoriesService {
         parent: true,
         children: true,
         _count: {
-          select: { items: true },
+          select: { items: { where: { isActive: true } } },
         },
       },
     });

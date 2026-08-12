@@ -63,7 +63,11 @@ export class ClientItemsService {
     limit: number;
     featured?: boolean;
   }): Promise<{ items: ClientItemDto[]; total: number; page: number; limit: number }> {
-    const where: any = {};
+    // Disabled products are invisible to customers everywhere: list, search,
+    // category browse, detail, and the sitemap. Internal reads (orders, supplier
+    // listings, stock, assignment) deliberately do NOT filter on this, so
+    // disabling a product never breaks an in-flight order.
+    const where: any = { isActive: true };
 
     if (filters.categoryId) {
       // Items hang off leaf categories, so an exact match on a parent returns
@@ -149,8 +153,10 @@ export class ClientItemsService {
   }
 
   async findOne(itemId: string, clientId?: string): Promise<ClientItemDto> {
-    const item = await this.prisma.item.findUnique({
-      where: { id: itemId },
+    // findFirst, not findUnique: a disabled product must 404 rather than leak
+    // its existence, so isActive belongs in the lookup itself.
+    const item = await this.prisma.item.findFirst({
+      where: { id: itemId, isActive: true },
       include: {
         category: true,
       },
@@ -173,8 +179,8 @@ export class ClientItemsService {
    * the detail page can resolve /items/{slug} without exposing the raw id.
    */
   async findBySlug(slug: string, clientId?: string): Promise<ClientItemDto> {
-    const item = await this.prisma.item.findUnique({
-      where: { slug },
+    const item = await this.prisma.item.findFirst({
+      where: { slug, isActive: true },
       include: {
         category: true,
       },

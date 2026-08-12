@@ -37,6 +37,9 @@ export class ChatToolsService {
     // NOTE: no `mode: 'insensitive'` — Prisma rejects it on MySQL; the
     // default utf8mb4 collation is already case-insensitive.
     const where: any = {
+      // The chatbot is a customer-facing surface: it must not recommend a
+      // product the storefront hides.
+      isActive: true,
       OR: [
         { name: { contains: args.query } },
         { nameAr: { contains: args.query } },
