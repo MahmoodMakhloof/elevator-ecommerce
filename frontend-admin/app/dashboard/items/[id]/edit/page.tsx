@@ -5,6 +5,7 @@ import { useRouter, useParams } from "next/navigation";
 import Link from "next/link";
 import { Item, Category } from "@/lib/types";
 import { apiClient } from "@/lib/api/client";
+import { buildItemUpdatePayload } from "@/lib/items/item-payload";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -130,20 +131,10 @@ export default function EditItemPage() {
         }
       }
 
-      await apiClient.updateItem(itemId, {
-        name: formData.name,
-        nameAr: formData.nameAr || undefined,
-        description: formData.description || undefined,
-        descriptionAr: formData.descriptionAr || undefined,
-        categoryId: formData.categoryId,
-        brand: formData.brand || undefined,
-        specifications,
-        images: formData.images.length > 0 ? formData.images : undefined,
-        length: formData.length ? parseFloat(formData.length) : undefined,
-        width: formData.width ? parseFloat(formData.width) : undefined,
-        height: formData.height ? parseFloat(formData.height) : undefined,
-        weight: formData.weight ? parseFloat(formData.weight) : undefined,
-      });
+      await apiClient.updateItem(
+        itemId,
+        buildItemUpdatePayload(formData, specifications)
+      );
 
       toast.success("Item updated successfully");
       router.push("/dashboard/items");
