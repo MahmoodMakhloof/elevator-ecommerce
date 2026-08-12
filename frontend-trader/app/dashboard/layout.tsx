@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import Link from "next/link";
 import { useAuthStore } from "@/lib/store/auth.store";
@@ -55,12 +55,9 @@ export default function DashboardLayout({
     (item) => !("roles" in item) || (item.roles as string[]).includes(role ?? ""),
   );
 
-  useEffect(() => {
-    if (!isAuthenticated || !canAccessDashboard()) {
-      router.push("/login");
-    }
-  }, [isAuthenticated, canAccessDashboard, router]);
-
+  // AuthProvider owns the redirect once checkAuth() has resolved; duplicating
+  // it here fired before that, pushing authenticated traders back to /login
+  // during the first render.
   if (!isAuthenticated || !canAccessDashboard()) {
     return null;
   }

@@ -1,28 +1,25 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 
-const COOKIE_NAME = "token";
-
-const PUBLIC_PATHS = ["/login", "/register", "/forgot-password", "/reset-password"];
-
-export function middleware(request: NextRequest) {
-  const { pathname } = request.nextUrl;
-  const token = request.cookies.get(COOKIE_NAME)?.value;
-
-  const isPublic = PUBLIC_PATHS.some((p) => pathname.startsWith(p));
-
-  if (isPublic) {
-    if (token) {
-      return NextResponse.redirect(new URL("/dashboard", request.url));
-    }
-    return NextResponse.next();
-  }
-
-  if (!token) {
-    const redirect = encodeURIComponent(pathname + request.nextUrl.search);
-    return NextResponse.redirect(new URL(`/login?redirect=${redirect}`, request.url));
-  }
-
+/**
+ * No route gating happens here, on purpose.
+ *
+ * This middleware used to redirect every request without a `token` cookie to
+ * /login. That cookie never exists on this host: the backend sets
+ * `montra_access_token` with no Domain attribute, so it is host-only to
+ * api.montralift.com and is never sent to trader.montralift.com. The gate
+ * therefore rejected *every* request, including those from a freshly
+ * authenticated trader — login appeared to succeed and immediately bounced
+ * back to /login.
+ *
+ * Authentication is enforced where it can actually be checked: the API guards
+ * every trader endpoint, and `AuthProvider` redirects unauthenticated visitors
+ * after `checkAuth()` resolves. Restoring a server-side gate would require the
+ * backend to issue a domain-scoped cookie (`Domain=.montralift.com`), which
+ * also needs environment-specific cookie names so staging and production stop
+ * sharing one session.
+ */
+export function middleware(_request: NextRequest) {
   return NextResponse.next();
 }
 

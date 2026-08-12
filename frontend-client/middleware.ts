@@ -1,42 +1,23 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 
-const COOKIE_NAME = "montra_access_token";
-
-// Routes that require authentication.
-const PROTECTED_PATHS = [
-  "/checkout",
-  "/payment",
-  "/orders",
-  "/profile",
-  "/wallet",
-  "/returns",
-  "/support",
-];
-
-// Routes that anonymous users may access.
-const PUBLIC_PATHS = ["/login", "/register", "/forgot-password", "/reset-password"];
-
-export function middleware(request: NextRequest) {
-  const { pathname } = request.nextUrl;
-  const token = request.cookies.get(COOKIE_NAME)?.value;
-
-  const isProtected = PROTECTED_PATHS.some((p) => pathname.startsWith(p));
-  const isPublic = PUBLIC_PATHS.some((p) => pathname.startsWith(p));
-
-  if (isPublic) {
-    // Already authenticated users don't need the login/register pages.
-    if (token) {
-      return NextResponse.redirect(new URL("/", request.url));
-    }
-    return NextResponse.next();
-  }
-
-  if (isProtected && !token) {
-    const redirect = encodeURIComponent(pathname + request.nextUrl.search);
-    return NextResponse.redirect(new URL(`/login?redirect=${redirect}`, request.url));
-  }
-
+/**
+ * No route gating happens here, on purpose.
+ *
+ * This middleware used to bounce requests to /checkout, /orders, /profile and
+ * friends whenever the `montra_access_token` cookie was missing. The backend
+ * sets that cookie without a Domain attribute, so it is host-only to
+ * api.montralift.com and the browser never sends it to montralift.com — the
+ * check failed for signed-in customers too, locking them out of their own
+ * orders and checkout.
+ *
+ * These pages guard themselves on the client (`useRequireAuth`, and the
+ * checkout page's own redirect), and the API rejects unauthenticated calls.
+ * A real server-side gate needs a domain-scoped cookie
+ * (`Domain=.montralift.com`) plus environment-specific cookie names so staging
+ * and production stop sharing one session.
+ */
+export function middleware(_request: NextRequest) {
   return NextResponse.next();
 }
 

@@ -1,5 +1,6 @@
 import axios, { AxiosError, AxiosInstance } from "axios";
 import { ApiError, CabinOrder } from "../types/index";
+import { LOGIN_PATH, shouldRedirectToLogin } from "../auth-redirect";
 
 export type PriceGuardVerdict = "OK" | "WARN" | "REVIEW";
 
@@ -68,10 +69,11 @@ class ApiClient {
     this.client.interceptors.response.use(
       (response) => response,
       (error: AxiosError<ApiError>) => {
-        if (error.response?.status === 401) {
-          if (typeof window !== "undefined") {
-            window.location.href = "/login";
-          }
+        if (
+          typeof window !== "undefined" &&
+          shouldRedirectToLogin(error.response?.status, window.location.pathname)
+        ) {
+          window.location.href = LOGIN_PATH;
         }
         return Promise.reject(error);
       }
