@@ -138,6 +138,33 @@ export class CategoriesService {
     return categories;
   }
 
+  /**
+   * Admin view of the taxonomy: every main category with its children.
+   *
+   * Differs from findAll/findParents in three ways that the admin needs and the
+   * storefront must not have:
+   *  - inactive categories are included, so they can be found and re-enabled;
+   *  - item counts are DIRECT, not rolled up, so it is visible which node
+   *    actually holds the products (a parent holding items directly is the bug
+   *    the sub-category rule exists to stop);
+   *  - counts include disabled products, so the admin can see what it is hiding.
+   */
+  async findTree() {
+    return this.prisma.category.findMany({
+      where: { parentId: null },
+      include: {
+        children: {
+          include: {
+            _count: { select: { items: true } },
+          },
+          orderBy: { order: "asc" },
+        },
+        _count: { select: { items: true } },
+      },
+      orderBy: { order: "asc" },
+    });
+  }
+
   async findParents() {
     const parents = await this.prisma.category.findMany({
       where: {

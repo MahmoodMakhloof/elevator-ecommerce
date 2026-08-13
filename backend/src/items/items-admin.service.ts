@@ -6,6 +6,7 @@ import {
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { ActivityLogsService } from '../activity-logs/activity-logs.service';
+import { assertIsSubCategory } from '../common/category.util';
 import { SearchItemsDto } from './dto/search-items.dto';
 import { BulkItemsDto } from './dto/bulk-items.dto';
 
@@ -162,9 +163,7 @@ export class ItemsAdminService {
     if (!target) {
       throw new NotFoundException('Category not found');
     }
-    if (!target.parentId) {
-      throw new BadRequestException('Items must be assigned to a sub-category');
-    }
+    assertIsSubCategory(target);
   }
 
   /**

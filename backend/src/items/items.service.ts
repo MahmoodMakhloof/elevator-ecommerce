@@ -8,6 +8,7 @@ import { CreateItemDto } from "./dto/create-item.dto";
 import { UpdateItemDto } from "./dto/update-item.dto";
 import { ActivityLogsService } from "../activity-logs/activity-logs.service";
 import { slugifyArabic } from "../common/slug.util";
+import { assertIsSubCategory } from "../common/category.util";
 
 @Injectable()
 export class ItemsService {
@@ -53,7 +54,7 @@ export class ItemsService {
       throw new ForbiddenException("Only admins can create items");
     }
 
-    // Verify category exists
+    // Verify category exists and is a sub-category
     const category = await this.prisma.category.findUnique({
       where: { id: dto.categoryId },
     });
@@ -61,6 +62,8 @@ export class ItemsService {
     if (!category) {
       throw new NotFoundException("Category not found");
     }
+
+    assertIsSubCategory(category);
 
     const slug = await this.generateUniqueItemSlug(dto.nameAr || dto.name);
 
@@ -143,7 +146,10 @@ export class ItemsService {
 
     const item = await this.findOne(id);
 
-    // If category is being updated, verify it exists
+    // If category is being updated, verify it exists and is a sub-category.
+    // Checked only when categoryId is SET, never against the row's current
+    // state — legacy products already sitting on a main category must stay
+    // editable, or every other edit to them would be blocked.
     if (dto.categoryId) {
       const category = await this.prisma.category.findUnique({
         where: { id: dto.categoryId },
@@ -152,6 +158,8 @@ export class ItemsService {
       if (!category) {
         throw new NotFoundException("Category not found");
       }
+
+      assertIsSubCategory(category);
     }
 
     // Backfill a slug for legacy items that never had one. Existing slugs stay

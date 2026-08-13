@@ -191,7 +191,7 @@ describe('ItemRequestsService', () => {
 
     it('creates the Item and marks the request APPROVED in one transaction, then notifies the supplier', async () => {
       prisma.itemRequest.findUnique.mockResolvedValue({ ...PENDING_REQ });
-      prisma.category.findUnique.mockResolvedValue({ id: 'c1' });
+      prisma.category.findUnique.mockResolvedValue({ id: 'c1', parentId: 'main' });
       prisma.item.create.mockResolvedValue({ id: 'item9', name: 'Gearless Machine' });
       prisma.itemRequest.update.mockResolvedValue({
         ...PENDING_REQ,
@@ -225,7 +225,7 @@ describe('ItemRequestsService', () => {
 
     it('applies admin overrides (and validates an overridden category)', async () => {
       prisma.itemRequest.findUnique.mockResolvedValue({ ...PENDING_REQ });
-      prisma.category.findUnique.mockResolvedValue({ id: 'c2' });
+      prisma.category.findUnique.mockResolvedValue({ id: 'c2', parentId: 'main' });
       prisma.item.create.mockResolvedValue({ id: 'item9' });
       prisma.itemRequest.update.mockResolvedValue({ ...PENDING_REQ, status: 'APPROVED' });
 
@@ -237,6 +237,19 @@ describe('ItemRequestsService', () => {
           data: expect.objectContaining({ name: 'Fixed Name', categoryId: 'c2' }),
         }),
       );
+    });
+
+    it('rejects approval onto a main category and leaves the request untouched', async () => {
+      prisma.itemRequest.findUnique.mockResolvedValue({ ...PENDING_REQ });
+      prisma.category.findUnique.mockResolvedValue({ id: 'main', parentId: null });
+
+      await expect(
+        service.approve('admin1', 'r1', { categoryId: 'main' }),
+      ).rejects.toThrow(/sub-category/i);
+
+      // Must fail before the transaction so the request stays PENDING.
+      expect(prisma.item.create).not.toHaveBeenCalled();
+      expect(prisma.itemRequest.update).not.toHaveBeenCalled();
     });
 
     it('404s when an overridden category does not exist', async () => {

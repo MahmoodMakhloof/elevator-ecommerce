@@ -3,7 +3,7 @@ import * as request from 'supertest';
 import { createTestApp, getPrisma } from '../helpers/app.factory';
 import { createActor, auth, TestActor } from '../helpers/auth.helper';
 import { truncateAll } from '../helpers/db.helper';
-import { createCategory, createItem } from '../helpers/fixtures';
+import { createCategory, createSubCategory, createItem } from '../helpers/fixtures';
 
 const P = '/api/v1';
 const NIL = '00000000-0000-0000-0000-000000000000';
@@ -15,6 +15,7 @@ describe('Item Requests (e2e)', () => {
   let traderB: TestActor;
   let customer: TestActor;
   let categoryId: string;
+  let mainCategoryId: string;
   let existingItemId: string;
 
   beforeAll(async () => {
@@ -25,7 +26,11 @@ describe('Item Requests (e2e)', () => {
     traderA = await createActor(app, 'TRADER');
     traderB = await createActor(app, 'TRADER');
     customer = await createActor(app, 'CUSTOMER');
-    const category = await createCategory(prisma);
+    // A sub-category: approving a request creates a real catalog item, which
+    // is bound by the same sub-category-only rule as admin item creation.
+    const main = await createCategory(prisma);
+    mainCategoryId = main.id;
+    const category = await createSubCategory(prisma, main.id);
     categoryId = category.id;
     const item = await createItem(prisma, {
       name: 'Gearless Traction Machine',
@@ -185,6 +190,24 @@ describe('Item Requests (e2e)', () => {
         .expect(201);
       return res.body.id as string;
     };
+
+    it('approve: 400 when the resulting item would sit on a main category', async () => {
+      // Approving creates a real catalog item, so it is bound by the same
+      // sub-category rule as admin item creation — otherwise a trader picking a
+      // main category would produce an orphan the storefront cannot browse.
+      const id = await submit('Wrongly Categorized Part');
+      const res = await http()
+        .patch(`${P}/item-requests/${id}/approve`)
+        .set(auth(admin))
+        .send({ categoryId: mainCategoryId })
+        .expect(400);
+      expect(res.body.message).toMatch(/sub-category/i);
+
+      // The request must stay PENDING so the admin can retry with a real sub.
+      const prisma = getPrisma(app);
+      const still = await prisma.itemRequest.findUnique({ where: { id } });
+      expect(still!.status).toBe('PENDING');
+    });
 
     it('approve: creates the Item, links it, notifies the supplier; admin override applied', async () => {
       const id = await submit('Approvable Encoder');

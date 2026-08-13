@@ -36,13 +36,13 @@ describe('ClientItemsService', () => {
 
       expect(prisma.item.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: { categoryId: { in: ['c1'] } },
+          where: { categoryId: { in: ['c1'] }, isActive: true },
           skip: 10, // (3 - 1) * 5
           take: 5,
         }),
       );
       expect(prisma.item.count).toHaveBeenCalledWith({
-        where: { categoryId: { in: ['c1'] } },
+        where: { categoryId: { in: ['c1'] }, isActive: true },
       });
       expect(res).toEqual({ items: [], total: 0, page: 3, limit: 5 });
     });
@@ -61,7 +61,7 @@ describe('ClientItemsService', () => {
 
       expect(prisma.item.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: { categoryId: { in: ['root', 'child-a', 'child-b', 'grandchild'] } },
+          where: { categoryId: { in: ['root', 'child-a', 'child-b', 'grandchild'] }, isActive: true },
         }),
       );
     });
@@ -75,7 +75,7 @@ describe('ClientItemsService', () => {
       await service.findAll({ categoryId: 'a', page: 1, limit: 20 });
 
       expect(prisma.item.findMany).toHaveBeenCalledWith(
-        expect.objectContaining({ where: { categoryId: { in: ['a'] } } }),
+        expect.objectContaining({ where: { categoryId: { in: ['a'] }, isActive: true } }),
       );
     });
 
@@ -139,7 +139,7 @@ describe('ClientItemsService', () => {
 
   describe('findOne', () => {
     it('404s when the item does not exist and never prices it', async () => {
-      prisma.item.findUnique.mockResolvedValue(null);
+      prisma.item.findFirst.mockResolvedValue(null);
       await expect(service.findOne('missing')).rejects.toBeInstanceOf(NotFoundException);
       expect(pricingEngine.getItemPrice).not.toHaveBeenCalled();
     });
@@ -148,7 +148,7 @@ describe('ClientItemsService', () => {
       // A quote-only catalogue has no listings at all, so this is the normal
       // case, not an error. Throwing here made every product page unopenable
       // while the grid happily showed the same items as unpriced.
-      prisma.item.findUnique.mockResolvedValue(dbItem('i1'));
+      prisma.item.findFirst.mockResolvedValue(dbItem('i1'));
       pricingEngine.getItemPrice.mockRejectedValue(new Error('No active supplier listings'));
 
       const res = await service.findOne('i1');
@@ -163,7 +163,7 @@ describe('ClientItemsService', () => {
     });
 
     it('returns the DTO with isAvailable derived from totalStock', async () => {
-      prisma.item.findUnique.mockResolvedValue(dbItem('i1'));
+      prisma.item.findFirst.mockResolvedValue(dbItem('i1'));
       pricingEngine.getItemPrice.mockResolvedValue({
         finalPrice: 500,
         stockAvailability: { totalStock: 0, lowestLeadTime: 999 },

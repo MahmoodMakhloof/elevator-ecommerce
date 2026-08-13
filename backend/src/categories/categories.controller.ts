@@ -53,6 +53,19 @@ export class CategoriesController {
     return this.categoriesService.findAll(false);
   }
 
+  // Must stay above @Get(':id') — Nest matches in declaration order.
+  @Get('tree')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('ADMIN')
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary:
+      'Full category tree, including inactive categories, with direct item counts (Admin only)',
+  })
+  findTree() {
+    return this.categoriesService.findTree();
+  }
+
   @Public()
   @Get(':id')
   @ApiOperation({ summary: 'Get category by ID' })

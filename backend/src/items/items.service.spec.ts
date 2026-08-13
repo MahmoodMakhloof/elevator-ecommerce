@@ -49,9 +49,19 @@ describe('ItemsService', () => {
       expect(prisma.item.create).not.toHaveBeenCalled();
     });
 
+    it('rejects a category that is not a sub-category', async () => {
+      prisma.user.findUnique.mockResolvedValue(ADMIN);
+      // parentId null => a main category
+      prisma.category.findUnique.mockResolvedValue({ id: 'main', parentId: null });
+      await expect(
+        service.create('admin-1', { name: 'X', categoryId: 'main' } as any),
+      ).rejects.toThrow(/sub-category/i);
+      expect(prisma.item.create).not.toHaveBeenCalled();
+    });
+
     it('creates with minStock default 10 and logs ITEM_CREATED', async () => {
       prisma.user.findUnique.mockResolvedValue(ADMIN);
-      prisma.category.findUnique.mockResolvedValue({ id: 'c1' });
+      prisma.category.findUnique.mockResolvedValue({ id: 'c1', parentId: 'main' });
       prisma.item.create.mockResolvedValue({ id: 'i1', name: 'X' });
 
       await service.create('admin-1', { name: 'X', categoryId: 'c1' } as any);

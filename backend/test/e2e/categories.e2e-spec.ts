@@ -280,4 +280,68 @@ describe('Categories (e2e)', () => {
       expect(gone).toBeNull();
     });
   });
+
+  // ---------------- GET /categories/tree (admin) ----------------
+
+  describe('GET /categories/tree', () => {
+    it('401 without a token', async () => {
+      await http().get(`${P}/categories/tree`).expect(401);
+    });
+
+    it('403 as CUSTOMER', async () => {
+      await http().get(`${P}/categories/tree`).set(auth(customer)).expect(403);
+    });
+
+    it('returns main categories with their children', async () => {
+      const res = await http().get(`${P}/categories/tree`).set(auth(admin)).expect(200);
+
+      // Only mains at the top level.
+      expect(res.body.every((c: any) => c.parentId === null)).toBe(true);
+
+      const parentA = res.body.find((c: any) => c.id === parentAId);
+      expect(parentA.children.map((c: any) => c.id)).toContain(childA1Id);
+    });
+
+    it('reports DIRECT item counts, not counts rolled up from children', async () => {
+      const prisma = getPrisma(app);
+      const main = await createCategory(prisma, { name: 'Tree Main', slug: 'tree-main' });
+      const sub = await createCategory(prisma, {
+        name: 'Tree Sub',
+        slug: 'tree-sub',
+        parentId: main.id,
+      });
+      await createItem(prisma, { categoryId: sub.id });
+
+      const res = await http().get(`${P}/categories/tree`).set(auth(admin)).expect(200);
+      const node = res.body.find((c: any) => c.id === main.id);
+
+      // The storefront rolls these up; the admin needs to see which node
+      // actually holds the products so it can be fixed.
+      expect(node._count.items).toBe(0);
+      expect(node.children.find((c: any) => c.id === sub.id)._count.items).toBe(1);
+    });
+
+    it('counts disabled products too — the admin must see what it is hiding', async () => {
+      const prisma = getPrisma(app);
+      const main = await createCategory(prisma, { name: 'Hidden Count', slug: 'hidden-count' });
+      const sub = await createCategory(prisma, {
+        name: 'Hidden Count Sub',
+        slug: 'hidden-count-sub',
+        parentId: main.id,
+      });
+      await createItem(prisma, { categoryId: sub.id, isActive: false });
+
+      const res = await http().get(`${P}/categories/tree`).set(auth(admin)).expect(200);
+      const node = res.body.find((c: any) => c.id === main.id);
+      expect(node.children.find((c: any) => c.id === sub.id)._count.items).toBe(1);
+    });
+
+    it('includes inactive categories, which the public endpoints hide', async () => {
+      const res = await http().get(`${P}/categories/tree`).set(auth(admin)).expect(200);
+      expect(res.body.map((c: any) => c.id)).toContain(inactiveParentId);
+
+      const parentA = res.body.find((c: any) => c.id === parentAId);
+      expect(parentA.children.map((c: any) => c.id)).toContain(childA2Id);
+    });
+  });
 });

@@ -11,6 +11,7 @@ import { CreateItemRequestDto } from "./dto/create-item-request.dto";
 import { ApproveItemRequestDto } from "./dto/approve-item-request.dto";
 import { MergeItemRequestDto } from "./dto/merge-item-request.dto";
 import { RejectItemRequestDto } from "./dto/reject-item-request.dto";
+import { assertIsSubCategory } from "../common/category.util";
 
 @Injectable()
 export class ItemRequestsService {
@@ -163,6 +164,10 @@ export class ItemRequestsService {
     if (!category) {
       throw new NotFoundException("Category not found");
     }
+    // Approving creates a real catalog item, so it is bound by the same rule as
+    // admin item creation. Checked before the transaction so a rejected request
+    // stays PENDING and the admin can retry with a real sub-category.
+    assertIsSubCategory(category);
 
     const updated = await this.prisma.$transaction(async (tx) => {
       const item = await tx.item.create({

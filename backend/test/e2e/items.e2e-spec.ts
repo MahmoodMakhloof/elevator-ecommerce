@@ -3,7 +3,13 @@ import * as request from 'supertest';
 import { createTestApp, getPrisma } from '../helpers/app.factory';
 import { createActor, auth, TestActor } from '../helpers/auth.helper';
 import { truncateAll } from '../helpers/db.helper';
-import { createCategory, createItem, createListing, createTrader } from '../helpers/fixtures';
+import {
+  createCategory,
+  createSubCategory,
+  createItem,
+  createListing,
+  createTrader,
+} from '../helpers/fixtures';
 
 const P = '/api/v1';
 const NIL = '00000000-0000-0000-0000-000000000000';
@@ -13,7 +19,10 @@ describe('Items admin CRUD (e2e)', () => {
   let admin: TestActor;
   let trader: TestActor;
   let customer: TestActor;
+  /** A SUB-category — items may only be attached to these. */
   let categoryId: string;
+  /** Its parent, used to prove the sub-category rule rejects a main category. */
+  let mainCategoryId: string;
 
   beforeAll(async () => {
     app = await createTestApp();
@@ -22,8 +31,10 @@ describe('Items admin CRUD (e2e)', () => {
     admin = await createActor(app, 'ADMIN');
     trader = await createActor(app, 'TRADER');
     customer = await createActor(app, 'CUSTOMER');
-    const cat = await createCategory(prisma);
-    categoryId = cat.id;
+    const main = await createCategory(prisma);
+    mainCategoryId = main.id;
+    const sub = await createSubCategory(prisma, main.id);
+    categoryId = sub.id;
   });
 
   afterAll(async () => {
@@ -262,6 +273,59 @@ describe('Items admin CRUD (e2e)', () => {
         .set(auth(admin))
         .send({ name: 'Bad Flag', categoryId, isActive: 'maybe' })
         .expect(400);
+    });
+  });
+
+  // ---------------- sub-category rule ----------------
+
+  describe('sub-category rule', () => {
+    it('400 when creating an item on a main category', async () => {
+      const res = await http()
+        .post(`${P}/items`)
+        .set(auth(admin))
+        .send({ name: 'On A Main', categoryId: mainCategoryId })
+        .expect(400);
+      expect(res.body.message).toMatch(/sub-category/i);
+    });
+
+    it('201 when creating an item on a sub category', async () => {
+      await http()
+        .post(`${P}/items`)
+        .set(auth(admin))
+        .send({ name: 'On A Sub', categoryId })
+        .expect(201);
+    });
+
+    it('400 when moving an existing item onto a main category', async () => {
+      const created = await http()
+        .post(`${P}/items`)
+        .set(auth(admin))
+        .send({ name: 'Movable Item', categoryId })
+        .expect(201);
+
+      const res = await http()
+        .patch(`${P}/items/${created.body.id}`)
+        .set(auth(admin))
+        .send({ categoryId: mainCategoryId })
+        .expect(400);
+      expect(res.body.message).toMatch(/sub-category/i);
+    });
+
+    it('allows editing a legacy item that already sits on a main category', async () => {
+      // The scraped catalog still holds these. Enforcement applies to the
+      // category being SET, not to the row's existing state — otherwise every
+      // edit to a legacy product would be blocked.
+      const prisma = getPrisma(app);
+      const legacy = await createItem(prisma, {
+        name: 'Legacy Orphan',
+        categoryId: mainCategoryId,
+      });
+
+      await http()
+        .patch(`${P}/items/${legacy.id}`)
+        .set(auth(admin))
+        .send({ brand: 'Renamed Brand' })
+        .expect(200);
     });
   });
 });
