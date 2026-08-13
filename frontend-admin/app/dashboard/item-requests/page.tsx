@@ -13,6 +13,12 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { apiClient } from "@/lib/api/client";
 
 interface Category {
@@ -38,6 +44,7 @@ interface ItemRequest {
   categoryNote?: string | null;
   status: "PENDING" | "APPROVED" | "MERGED" | "REJECTED" | "CANCELLED";
   rejectionReason?: string | null;
+  images?: string[] | null;
   resultingItemId?: string | null;
   createdAt: string;
   category?: { id: string; name: string };
@@ -81,6 +88,7 @@ export default function AdminItemRequestsPage() {
   const [itemFilter, setItemFilter] = useState("");
   // reject-mode reason
   const [reason, setReason] = useState("");
+  const [previewImage, setPreviewImage] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -237,6 +245,29 @@ export default function AdminItemRequestsPage() {
                         Rejected: {req.rejectionReason}
                       </p>
                     )}
+
+                    {/* The supplier's photos. approve() falls through to
+                        request.images, so whatever is shown here is what the
+                        created product will carry. */}
+                    {Array.isArray(req.images) && req.images.length > 0 && (
+                      <div className="mt-2 flex flex-wrap gap-2">
+                        {req.images.map((url) => (
+                          <button
+                            key={url}
+                            type="button"
+                            onClick={() => setPreviewImage(url)}
+                            className="h-16 w-16 overflow-hidden rounded border hover:ring-2 hover:ring-primary"
+                          >
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img
+                              src={url}
+                              alt={`${req.name} photo`}
+                              className="h-full w-full object-cover"
+                            />
+                          </button>
+                        ))}
+                      </div>
+                    )}
                   </div>
                   <div className="flex items-center gap-2">
                     <Badge className={statusColors[req.status]}>
@@ -268,6 +299,27 @@ export default function AdminItemRequestsPage() {
 
                 {mode?.request.id === req.id && (
                   <div className="rounded-md border p-4 space-y-3 bg-muted/30">
+                    {mode.type === "approve" &&
+                      Array.isArray(req.images) &&
+                      req.images.length > 0 && (
+                        <div>
+                          <p className="text-sm font-medium mb-2">
+                            Photos carried over to the new product
+                          </p>
+                          <div className="flex flex-wrap gap-2">
+                            {req.images.map((url) => (
+                              // eslint-disable-next-line @next/next/no-img-element
+                              <img
+                                key={url}
+                                src={url}
+                                alt=""
+                                className="h-16 w-16 rounded border object-cover"
+                              />
+                            ))}
+                          </div>
+                        </div>
+                      )}
+
                     {mode.type === "approve" && (
                       <div className="grid gap-3 md:grid-cols-2">
                         <div>
@@ -378,6 +430,27 @@ export default function AdminItemRequestsPage() {
           ))}
         </div>
       )}
+
+      {/* Full-size view — supplier photos are often the only way to tell two
+          similar parts apart, and a 64px thumbnail is not enough. */}
+      <Dialog
+        open={!!previewImage}
+        onOpenChange={(open) => !open && setPreviewImage(null)}
+      >
+        <DialogContent className="max-w-3xl">
+          <DialogHeader>
+            <DialogTitle>Submitted photo</DialogTitle>
+          </DialogHeader>
+          {previewImage && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={previewImage}
+              alt="Submitted product photo"
+              className="max-h-[70vh] w-full object-contain"
+            />
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

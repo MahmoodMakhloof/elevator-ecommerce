@@ -106,6 +106,13 @@ export const translations: Record<Locale, TranslationStructure> = {
       submitted: 'تم إرسال الطلب بنجاح',
       cancelled: 'تم سحب الطلب',
       requiredFields: 'اسم الصنف والفئة مطلوبان',
+      photos: 'صور المنتج',
+      photosHint: 'أضف حتى 5 صور — تساعد الإدارة على مراجعة طلبك بسرعة',
+      addPhotos: 'إضافة صور',
+      uploading: 'جاري الرفع...',
+      removePhoto: 'حذف الصورة',
+      maxPhotos: 'الحد الأقصى 5 صور',
+      uploadFailed: 'تعذر رفع الصورة',
     },
 
     // Dashboard
@@ -1058,6 +1065,13 @@ export const translations: Record<Locale, TranslationStructure> = {
       submitted: 'Request submitted successfully',
       cancelled: 'Request withdrawn',
       requiredFields: 'Item name and category are required',
+      photos: 'Product photos',
+      photosHint: 'Add up to 5 photos — they help the admin review your request faster',
+      addPhotos: 'Add photos',
+      uploading: 'Uploading...',
+      removePhoto: 'Remove photo',
+      maxPhotos: 'Maximum of 5 photos',
+      uploadFailed: 'Could not upload that image',
     },
 
     // Dashboard

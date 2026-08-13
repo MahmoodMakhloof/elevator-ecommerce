@@ -3,13 +3,24 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { toast } from "react-hot-toast";
-import { Loader2, PackagePlus, Plus, Search, XCircle } from "lucide-react";
+import {
+  ImagePlus,
+  Loader2,
+  PackagePlus,
+  Plus,
+  Search,
+  X,
+  XCircle,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { apiClient } from "@/lib/api/client";
 import { useI18n } from "@/lib/i18n";
+
+/** Enough to show a part from a few angles without turning review into a gallery crawl. */
+const MAX_REQUEST_IMAGES = 5;
 
 interface Category {
   id: string;
@@ -32,6 +43,7 @@ interface ItemRequest {
   nameAr?: string | null;
   brand?: string | null;
   status: "PENDING" | "APPROVED" | "MERGED" | "REJECTED" | "CANCELLED";
+  images?: string[] | null;
   rejectionReason?: string | null;
   resultingItemId?: string | null;
   category?: { name: string; nameAr?: string | null };
@@ -64,7 +76,10 @@ export default function ItemRequestsPage() {
     categoryId: "",
     categoryNote: "",
     brand: "",
+    images: [] as string[],
   });
+  const [uploadingImages, setUploadingImages] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const statusLabel = (s: ItemRequest["status"]) =>
     ({
@@ -113,6 +128,41 @@ export default function ItemRequestsPage() {
     }, 400);
   };
 
+  /**
+   * Uploads each chosen file to /upload/image and keeps the returned URLs.
+   * The endpoint is JWT-only with no role restriction, so suppliers can use the
+   * same one the rest of the app does.
+   */
+  const handleImagesChosen = async (files: FileList | null) => {
+    if (!files || files.length === 0) return;
+
+    const room = MAX_REQUEST_IMAGES - form.images.length;
+    if (room <= 0) {
+      toast.error(t.itemRequests.maxPhotos);
+      return;
+    }
+    const chosen = Array.from(files).slice(0, room);
+
+    setUploadingImages(true);
+    try {
+      for (const file of chosen) {
+        try {
+          const { url } = await apiClient.uploadImage(file);
+          setForm((f) => ({ ...f, images: [...f.images, url] }));
+        } catch {
+          // Report per file: one rejected image should not discard the others.
+          toast.error(`${t.itemRequests.uploadFailed}: ${file.name}`);
+        }
+      }
+    } finally {
+      setUploadingImages(false);
+      if (fileInputRef.current) fileInputRef.current.value = "";
+    }
+  };
+
+  const removeImage = (url: string) =>
+    setForm((f) => ({ ...f, images: f.images.filter((i) => i !== url) }));
+
   const handleSubmit = async () => {
     if (!form.name.trim() || !form.categoryId) {
       toast.error(t.itemRequests.requiredFields);
@@ -127,6 +177,7 @@ export default function ItemRequestsPage() {
         categoryId: form.categoryId,
         categoryNote: form.categoryNote.trim() || undefined,
         brand: form.brand.trim() || undefined,
+        images: form.images.length > 0 ? form.images : undefined,
       });
       toast.success(t.itemRequests.submitted);
       setShowForm(false);
@@ -137,6 +188,7 @@ export default function ItemRequestsPage() {
         categoryId: "",
         categoryNote: "",
         brand: "",
+        images: [],
       });
       setSimilar([]);
       await loadData();
@@ -271,6 +323,68 @@ export default function ItemRequestsPage() {
                   }
                 />
               </div>
+
+              <div className="md:col-span-2 space-y-2">
+                <label className="text-sm font-medium">
+                  {t.itemRequests.photos}
+                </label>
+                <p className="text-xs text-muted-foreground">
+                  {t.itemRequests.photosHint}
+                </p>
+
+                <div className="flex flex-wrap gap-2">
+                  {form.images.map((url) => (
+                    <div
+                      key={url}
+                      className="relative h-20 w-20 overflow-hidden rounded-md border"
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={url}
+                        alt=""
+                        className="h-full w-full object-cover"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => removeImage(url)}
+                        aria-label={t.itemRequests.removePhoto}
+                        className="absolute end-0 top-0 rounded-bs-md bg-black/60 p-1 text-white hover:bg-black/80"
+                      >
+                        <X className="h-3 w-3" />
+                      </button>
+                    </div>
+                  ))}
+
+                  {form.images.length < MAX_REQUEST_IMAGES && (
+                    <button
+                      type="button"
+                      onClick={() => fileInputRef.current?.click()}
+                      disabled={uploadingImages}
+                      className="flex h-20 w-20 flex-col items-center justify-center gap-1 rounded-md border-2 border-dashed text-muted-foreground hover:border-primary hover:text-foreground disabled:opacity-60"
+                    >
+                      {uploadingImages ? (
+                        <Loader2 className="h-5 w-5 animate-spin" />
+                      ) : (
+                        <ImagePlus className="h-5 w-5" />
+                      )}
+                      <span className="text-[10px]">
+                        {uploadingImages
+                          ? t.itemRequests.uploading
+                          : t.itemRequests.addPhotos}
+                      </span>
+                    </button>
+                  )}
+                </div>
+
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp,image/gif"
+                  multiple
+                  className="hidden"
+                  onChange={(e) => handleImagesChosen(e.target.files)}
+                />
+              </div>
             </div>
 
             {similar.length > 0 && (
@@ -336,9 +450,26 @@ export default function ItemRequestsPage() {
                     )}
                   </p>
                   {req.status === "REJECTED" && req.rejectionReason && (
-                    <p className="text-sm text-red-600 mt-1">
-                      {t.itemRequests.rejectionReason}: {req.rejectionReason}
-                    </p>
+                    <div className="mt-2 rounded-md border border-red-300 bg-red-50 p-2 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300">
+                      <span className="font-medium">
+                        {t.itemRequests.rejectionReason}:
+                      </span>{" "}
+                      {req.rejectionReason}
+                    </div>
+                  )}
+
+                  {Array.isArray(req.images) && req.images.length > 0 && (
+                    <div className="mt-2 flex flex-wrap gap-1.5">
+                      {req.images.map((url) => (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          key={url}
+                          src={url}
+                          alt=""
+                          className="h-12 w-12 rounded border object-cover"
+                        />
+                      ))}
+                    </div>
                   )}
                 </div>
                 <div className="flex items-center gap-2">
