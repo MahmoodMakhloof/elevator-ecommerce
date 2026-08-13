@@ -452,25 +452,6 @@ class ApiClient {
     return response.data;
   }
 
-  async createPaymobPayment(data: {
-    orderId: string;
-    firstName: string;
-    lastName: string;
-    email: string;
-    phone: string;
-    address: string;
-    city: string;
-    governorate?: string;
-    apartment?: string;
-    floor?: string;
-    building?: string;
-    postalCode?: string;
-  }) {
-    const response = await this.client.post("/payments/paymob", data);
-    return response.data;
-  }
-
-
   // Invoice methods
   async getInvoices() {
     const response = await this.client.get("/invoices");
