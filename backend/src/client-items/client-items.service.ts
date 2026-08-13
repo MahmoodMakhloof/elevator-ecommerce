@@ -2,6 +2,7 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { PricingEngineService } from '../pricing-engine/pricing-engine.service';
 import { DecimalLike, toDecimal } from '../common/money.util';
+import { CartLineAvailability } from './dto/check-availability.dto';
 
 export interface ClientItemDto {
   id: string;
@@ -191,6 +192,58 @@ export class ClientItemsService {
     }
 
     return this.enrichItem(item, clientId);
+  }
+
+  /**
+   * Live availability for a set of cart lines.
+   *
+   * The cart is persisted in the browser, so by the time a customer checks out
+   * its stock figures can be hours old and the order would be rejected at the
+   * very last step. The storefront calls this before checkout to flag the bad
+   * lines while they can still be fixed. Deleted or de-listed products come
+   * back as `exists: false` rather than throwing, so one stale line cannot
+   * blank the whole cart.
+   */
+  async checkAvailability(
+    lines: Array<{ itemId: string; quantity: number }>,
+    clientId?: string,
+  ): Promise<CartLineAvailability[]> {
+    const ids = Array.from(new Set(lines.map((l) => l.itemId).filter(Boolean)));
+    if (ids.length === 0) return [];
+
+    const items = await this.prisma.item.findMany({
+      where: { id: { in: ids }, isActive: true },
+      select: { id: true, name: true, nameAr: true },
+    });
+    const itemById = new Map(items.map((i) => [i.id, i]));
+
+    // One pricing call per distinct item, reused across duplicate cart lines.
+    const stockById = new Map<string, number>();
+    for (const id of ids) {
+      if (!itemById.has(id)) continue;
+      try {
+        const pricing = await this.pricingEngine.getItemPrice(id, clientId);
+        stockById.set(id, Math.max(0, pricing.stockAvailability.totalStock));
+      } catch {
+        // No active listing — same fallback the catalogue grid uses.
+        stockById.set(id, 0);
+      }
+    }
+
+    return lines.map((line) => {
+      const item = itemById.get(line.itemId);
+      const available = stockById.get(line.itemId) ?? 0;
+      return {
+        itemId: line.itemId,
+        name: item?.name ?? line.itemId,
+        nameAr: item?.nameAr ?? undefined,
+        requested: line.quantity,
+        available,
+        exists: !!item,
+        isAvailable: !!item && available > 0,
+        isEnough: !!item && available >= line.quantity,
+      };
+    });
   }
 
   /**

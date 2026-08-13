@@ -482,6 +482,18 @@ export const translations = {
       freeShipping: 'شحن مجاني',
       freeShippingOn: 'شحن مجاني للطلبات فوق {amount} ج.م',
       addMore: 'أضف {amount} ج.م للحصول على شحن مجاني',
+      // Stock revalidation (cart persists in the browser, stock does not)
+      checkingStock: 'جارٍ التحقق من توفر المنتجات…',
+      noLongerAvailable: 'لم يعد متوفراً',
+      onlyLeft: 'المتاح {count} فقط',
+      stockIssueTitle: 'بعض المنتجات لم تعد متاحة بالكمية المطلوبة',
+      stockIssueDescription:
+        'تغيّر المخزون منذ أن أضفت هذه المنتجات إلى سلتك. عدّل الكميات أو أزل المنتجات غير المتوفرة لإتمام الطلب.',
+      fixCart: 'تعديل السلة تلقائياً',
+      fixCartHint: 'نزيل غير المتوفر ونضبط الكميات على المتاح',
+      cartFixed: 'تم تحديث السلة حسب الكميات المتاحة',
+      reduceToAvailable: 'اضبط الكمية على {count}',
+      checkoutBlocked: 'عدّل السلة أولاً لإتمام الطلب',
     },
 
     // Orders
@@ -1404,6 +1416,18 @@ export const translations = {
       freeShipping: 'Free shipping',
       freeShippingOn: 'Free shipping on orders over {amount} EGP',
       addMore: 'Add {amount} EGP more for free shipping',
+      // Stock revalidation (cart persists in the browser, stock does not)
+      checkingStock: 'Checking availability…',
+      noLongerAvailable: 'No longer available',
+      onlyLeft: 'Only {count} left',
+      stockIssueTitle: 'Some items are no longer available in the requested quantity',
+      stockIssueDescription:
+        'Stock changed since you added these items. Adjust the quantities or remove the unavailable items to continue.',
+      fixCart: 'Fix cart automatically',
+      fixCartHint: 'Removes unavailable items and caps quantities to what is in stock',
+      cartFixed: 'Cart updated to the available quantities',
+      reduceToAvailable: 'Set quantity to {count}',
+      checkoutBlocked: 'Fix your cart to continue',
     },
 
     // Orders

@@ -321,6 +321,8 @@ describe("OrdersService.create — fake-order protection", () => {
   const mockPrisma: any = {
     user: { findUnique: jest.fn(), findMany: jest.fn().mockResolvedValue([]) },
     order: { count: jest.fn(), create: jest.fn() },
+    // Display names for out-of-stock rejections.
+    item: { findMany: jest.fn() },
     supplierListing: {
       findMany: jest.fn(),
       findUnique: jest.fn().mockResolvedValue({
@@ -400,6 +402,9 @@ describe("OrdersService.create — fake-order protection", () => {
       trustStatus: "NORMAL",
     });
     mockPrisma.order.count.mockResolvedValue(0);
+    mockPrisma.item.findMany.mockResolvedValue([
+      { id: "item-1", name: "Guide Shoe", nameAr: "حذاء دليل" },
+    ]);
     mockPrisma.systemSetting.findMany.mockResolvedValue([]); // -> POLICY_DEFAULTS
     mockPrisma.systemSetting.findUnique.mockResolvedValue(null);
     mockPrisma.customerWallet.findUnique.mockResolvedValue(null); // no debt by default

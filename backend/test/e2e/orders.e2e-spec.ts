@@ -205,7 +205,16 @@ describe('Orders (e2e)', () => {
       const res = await postOrder(customerA, [
         { itemId: item.id, quantity: 4 },
       ]).expect(400);
-      expect(res.body.message).toMatch(/Insufficient stock/i);
+      // Arabic, product-named copy plus the structured shortfall the cart reads.
+      expect(res.body.code).toBe('INSUFFICIENT_STOCK');
+      expect(res.body.message).toContain('الكمية المتاحة');
+      expect(res.body.unavailableItems).toEqual([
+        expect.objectContaining({
+          itemId: item.id,
+          available: 3,
+          requested: 4,
+        }),
+      ]);
 
       const dbListing = await prisma.supplierListing.findUniqueOrThrow({
         where: { id: listing.id },

@@ -5,6 +5,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
+import { toast } from "react-hot-toast";
 import { useCartStore } from "@/lib/store/cart.store";
 import { useAuthStore } from "@/lib/store/auth.store";
 import { Button } from "@/components/ui/button";
@@ -28,19 +29,67 @@ import {
   Lock,
   Truck,
   PackageCheck,
+  AlertTriangle,
+  Loader2,
+  Wand2,
 } from "lucide-react";
 
 export default function CartPage() {
   const router = useRouter();
   const { t, locale } = useI18n();
   const [mounted, setMounted] = useState(false);
-  const { items, removeItem, updateQuantity, clearCart, error } =
-    useCartStore();
+  const {
+    items,
+    removeItem,
+    updateQuantity,
+    clearCart,
+    error,
+    stock,
+    checkingStock,
+    checkAvailability,
+    resolveStockIssues,
+  } = useCartStore();
   const { user } = useAuthStore();
 
   useEffect(() => {
     setMounted(true);
   }, []);
+
+  // The cart survives in localStorage, its stock figures do not: revalidate on
+  // arrival so a sold-out line is caught here rather than by a rejected order.
+  useEffect(() => {
+    if (!mounted) return;
+    checkAvailability();
+    // Intentionally mount-only — quantity edits are re-checked against the
+    // fetched numbers below without another round trip.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mounted]);
+
+  // itemId → shortfall, derived so quantity edits update it instantly.
+  const stockIssues = useMemo(() => {
+    const map = new Map<
+      string,
+      { available: number; exists: boolean; requested: number }
+    >();
+    for (const ci of items) {
+      const known = stock[ci.item.id];
+      if (!known) continue;
+      if (known.exists && known.available >= ci.quantity) continue;
+      map.set(ci.item.id, {
+        available: known.exists ? known.available : 0,
+        exists: known.exists,
+        requested: ci.quantity,
+      });
+    }
+    return map;
+  }, [items, stock]);
+
+  const hasStockIssues = stockIssues.size > 0;
+
+  const handleFixCart = () => {
+    resolveStockIssues();
+    toast.success(t.cart.cartFixed);
+  };
 
   // Calculate total from items to ensure reactivity
   const total = useMemo(() => {
@@ -56,6 +105,10 @@ export default function CartPage() {
   );
 
   const handleCheckout = () => {
+    if (hasStockIssues) {
+      toast.error(t.cart.stockIssueTitle);
+      return;
+    }
     if (!user) {
       router.push("/login?redirect=/checkout");
       return;
@@ -161,12 +214,45 @@ export default function CartPage() {
         </Button>
       </div>
 
+      {/* Stock revalidation banner — the cart is stale, say so and offer the fix */}
+      {hasStockIssues && (
+        <motion.div
+          initial={{ opacity: 0, y: -8 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.3, ease: "easeOut" }}
+          className="mb-6 rounded-lg border border-destructive/30 bg-destructive-soft p-4 sm:p-5"
+        >
+          <div className="flex flex-wrap items-start gap-4">
+            <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-destructive" />
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-semibold text-destructive">
+                {t.cart.stockIssueTitle}
+              </p>
+              <p className="mt-1 text-sm leading-relaxed text-destructive/90">
+                {t.cart.stockIssueDescription}
+              </p>
+            </div>
+            <div className="flex flex-col items-start gap-1">
+              <Button size="sm" variant="destructive" onClick={handleFixCart}>
+                <Wand2 className="h-4 w-4" />
+                {t.cart.fixCart}
+              </Button>
+              <span className="text-[11px] text-destructive/80">
+                {t.cart.fixCartHint}
+              </span>
+            </div>
+          </div>
+        </motion.div>
+      )}
+
       <div className="grid items-start gap-6 lg:gap-8 xl:grid-cols-[1fr,380px]">
         {/* Line items */}
         <div className="min-w-0">
           <Card className="overflow-hidden">
             <ul className="divide-y divide-border">
-              {items.map((cartItem, i) => (
+              {items.map((cartItem, i) => {
+                const issue = stockIssues.get(cartItem.item.id);
+                return (
                 <motion.li
                   key={cartItem.item.id}
                   initial={{ opacity: 0, y: 8 }}
@@ -217,6 +303,22 @@ export default function CartPage() {
                             <span className="truncate">
                               {locale === "ar" ? "مورد" : "Supplier"}{" "}
                               {cartItem.selectedSupplierId}
+                            </span>
+                          </Badge>
+                        )}
+                        {issue && (
+                          <Badge
+                            variant="destructive"
+                            className="mt-2 max-w-full"
+                          >
+                            <AlertTriangle className="h-3 w-3" />
+                            <span className="truncate">
+                              {issue.available <= 0
+                                ? t.cart.noLongerAvailable
+                                : t.cart.onlyLeft.replace(
+                                    "{count}",
+                                    String(issue.available)
+                                  )}
                             </span>
                           </Badge>
                         )}
@@ -285,6 +387,27 @@ export default function CartPage() {
                             <Plus className="h-3.5 w-3.5" />
                           </button>
                         </div>
+                        {issue && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              issue.available > 0
+                                ? updateQuantity(
+                                    cartItem.item.id,
+                                    issue.available
+                                  )
+                                : removeItem(cartItem.item.id)
+                            }
+                            className="mt-1.5 block text-xs font-medium text-destructive underline-offset-2 hover:underline"
+                          >
+                            {issue.available > 0
+                              ? t.cart.reduceToAvailable.replace(
+                                  "{count}",
+                                  String(issue.available)
+                                )
+                              : t.cart.removeItem}
+                          </button>
+                        )}
                       </div>
 
                       <div className="text-end">
@@ -301,7 +424,8 @@ export default function CartPage() {
                     </div>
                   </div>
                 </motion.li>
-              ))}
+                );
+              })}
             </ul>
           </Card>
 
@@ -361,15 +485,28 @@ export default function CartPage() {
                 </div>
               )}
 
+              {hasStockIssues && (
+                <div className="mt-4 flex items-start gap-2 rounded-lg bg-destructive-soft px-3 py-2.5 text-sm text-destructive">
+                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+                  <span>{t.cart.checkoutBlocked}</span>
+                </div>
+              )}
+
               <Button
                 size="xl"
                 variant="electric"
                 className="mt-6 w-full"
                 onClick={handleCheckout}
-                disabled={items.length === 0}
+                disabled={items.length === 0 || hasStockIssues || checkingStock}
               >
-                <Lock className="h-4 w-4" />
-                {t.cart.proceedToCheckout}
+                {checkingStock ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Lock className="h-4 w-4" />
+                )}
+                {checkingStock
+                  ? t.cart.checkingStock
+                  : t.cart.proceedToCheckout}
               </Button>
 
               {/* Trust microcopy */}

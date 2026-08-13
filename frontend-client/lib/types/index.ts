@@ -82,6 +82,21 @@ export interface Item {
   };
 }
 
+/**
+ * Live stock verdict for one cart line, from POST /client/items/availability.
+ * `isEnough` is the checkout gate; `isAvailable` drives the per-line badge.
+ */
+export interface CartLineAvailability {
+  itemId: string;
+  name: string;
+  nameAr?: string;
+  requested: number;
+  available: number;
+  exists: boolean;
+  isAvailable: boolean;
+  isEnough: boolean;
+}
+
 // Order types
 export type OrderStatus =
   | "PENDING"

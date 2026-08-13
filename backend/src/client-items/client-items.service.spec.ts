@@ -176,4 +176,91 @@ describe('ClientItemsService', () => {
       expect(res.category).toEqual({ id: 'c1', name: 'Cat', nameAr: null });
     });
   });
+
+  describe('checkAvailability', () => {
+    it('flags the lines a stale cart can no longer fulfil', async () => {
+      prisma.item.findMany.mockResolvedValue([
+        { id: 'i1', name: 'Guide Shoe', nameAr: 'حذاء دليل' },
+        { id: 'i2', name: 'Rope', nameAr: null },
+      ]);
+      pricingEngine.getItemPrice.mockImplementation(async (id: string) => ({
+        finalPrice: 100,
+        stockAvailability: {
+          totalStock: id === 'i1' ? 0 : 2,
+          lowestLeadTime: 1,
+        },
+      }));
+
+      const res = await service.checkAvailability([
+        { itemId: 'i1', quantity: 1 },
+        { itemId: 'i2', quantity: 5 },
+      ]);
+
+      expect(res[0]).toMatchObject({
+        itemId: 'i1',
+        nameAr: 'حذاء دليل',
+        available: 0,
+        exists: true,
+        isAvailable: false,
+        isEnough: false,
+      });
+      expect(res[1]).toMatchObject({
+        itemId: 'i2',
+        available: 2,
+        requested: 5,
+        isAvailable: true,
+        isEnough: false,
+      });
+    });
+
+    it('reports a de-listed product as gone instead of throwing', async () => {
+      // A cart persisted in the browser can outlive the product it holds; one
+      // dead line must not blank out the whole cart check.
+      prisma.item.findMany.mockResolvedValue([]);
+
+      const res = await service.checkAvailability([
+        { itemId: 'ghost', quantity: 1 },
+      ]);
+
+      expect(pricingEngine.getItemPrice).not.toHaveBeenCalled();
+      expect(res[0]).toMatchObject({
+        itemId: 'ghost',
+        exists: false,
+        available: 0,
+        isAvailable: false,
+        isEnough: false,
+      });
+    });
+
+    it('treats an unpriceable item (no active listing) as out of stock', async () => {
+      prisma.item.findMany.mockResolvedValue([
+        { id: 'i1', name: 'Guide Shoe', nameAr: null },
+      ]);
+      pricingEngine.getItemPrice.mockRejectedValue(new Error('no listings'));
+
+      const res = await service.checkAvailability([
+        { itemId: 'i1', quantity: 1 },
+      ]);
+
+      expect(res[0]).toMatchObject({ exists: true, available: 0, isEnough: false });
+    });
+
+    it('prices each distinct item once across duplicate cart lines', async () => {
+      prisma.item.findMany.mockResolvedValue([
+        { id: 'i1', name: 'Guide Shoe', nameAr: null },
+      ]);
+      pricingEngine.getItemPrice.mockResolvedValue({
+        finalPrice: 100,
+        stockAvailability: { totalStock: 4, lowestLeadTime: 1 },
+      });
+
+      const res = await service.checkAvailability([
+        { itemId: 'i1', quantity: 1 },
+        { itemId: 'i1', quantity: 9 },
+      ]);
+
+      expect(pricingEngine.getItemPrice).toHaveBeenCalledTimes(1);
+      expect(res.map((r) => r.isEnough)).toEqual([true, false]);
+    });
+  });
 });

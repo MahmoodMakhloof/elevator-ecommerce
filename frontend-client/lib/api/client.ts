@@ -1,6 +1,7 @@
 import axios, { AxiosError, AxiosInstance } from "axios";
 import type {
   ApiError,
+  CartLineAvailability,
   Project,
   SupplierOffer,
   GenerateOffersResult,
@@ -150,6 +151,20 @@ class ApiClient {
 
   async getItem(id: string) {
     const response = await this.client.get(`/client/items/${id}`);
+    return response.data;
+  }
+
+  /**
+   * Live stock for the cart lines. The cart lives in localStorage, so its stock
+   * figures can be days old by the time the customer checks out — this is what
+   * lets the cart flag a sold-out line before the order is rejected.
+   */
+  async checkCartAvailability(
+    items: Array<{ itemId: string; quantity: number }>
+  ): Promise<{ items: CartLineAvailability[] }> {
+    const response = await this.client.post("/client/items/availability", {
+      items,
+    });
     return response.data;
   }
 

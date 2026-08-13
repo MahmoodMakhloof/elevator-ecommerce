@@ -1,6 +1,17 @@
-import { Controller, Get, Param, Query, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Param,
+  Post,
+  Query,
+  UseGuards,
+} from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { ClientItemsService } from './client-items.service';
+import { CheckAvailabilityDto } from './dto/check-availability.dto';
 import { Public } from '../common/decorators/public.decorator';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 
@@ -26,6 +37,18 @@ export class ClientItemsController {
       limit: limit ? parseInt(limit, 10) : 20,
       featured: featured === 'true',
     });
+  }
+
+  @Public()
+  @Post('availability')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Check live stock availability for a set of cart lines (public)',
+  })
+  async checkAvailability(@Body() dto: CheckAvailabilityDto) {
+    return {
+      items: await this.clientItemsService.checkAvailability(dto.items),
+    };
   }
 
   @Public()

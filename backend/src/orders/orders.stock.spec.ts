@@ -15,10 +15,18 @@ import { PaymentMethod, DepositStatus } from "@prisma/client";
 describe("OrdersService.create stock reservation fixes", () => {
   let service: OrdersService;
   let prisma: any;
+  let pricingEngine: any;
 
   beforeEach(() => {
     prisma = {
       user: { findUnique: jest.fn() },
+      item: {
+        findMany: jest
+          .fn()
+          .mockResolvedValue([
+            { id: "item-1", name: "Guide Shoe", nameAr: "حذاء دليل" },
+          ]),
+      },
       order: {
         create: jest.fn().mockResolvedValue({
           id: "order-1",
@@ -41,7 +49,7 @@ describe("OrdersService.create stock reservation fixes", () => {
 
     const notificationsService = { create: jest.fn(), notifyOrderCreated: jest.fn() } as any;
     const activityLogsService = { logOrderCreated: jest.fn() } as any;
-    const pricingEngine = {
+    pricingEngine = {
       getItemPrice: jest.fn().mockResolvedValue({
         finalPrice: 200,
         adminMargin: 50,
@@ -88,13 +96,50 @@ describe("OrdersService.create stock reservation fixes", () => {
   it("CRITICAL: order creation checks available stock (stock - reservedStock)", async () => {
     prisma.supplierListing.findUnique.mockResolvedValue({ stock: 8, reservedStock: 3 });
 
-    await expect(
-      service.create("user-1", {
+    const error = await service
+      .create("user-1", {
         paymentMethod: PaymentMethod.CASH_ON_DELIVERY,
         items: [{ itemId: "item-1", quantity: 6 }],
       } as any)
-    ).rejects.toThrow(/Insufficient stock/);
+      .catch((e) => e);
 
+    // Arabic, names the product, and carries the machine-readable shortfall the
+    // cart uses to highlight the offending line.
+    expect(error.getResponse()).toMatchObject({
+      code: "INSUFFICIENT_STOCK",
+      unavailableItems: [
+        { itemId: "item-1", name: "حذاء دليل", available: 5, requested: 6 },
+      ],
+    });
+    expect(error.getResponse().message).toContain("حذاء دليل");
+    expect(error.getResponse().message).not.toMatch(/[a-zA-Z]{3,}/);
+
+    expect(prisma.order.create).not.toHaveBeenCalled();
+  });
+
+  it("rejects in Arabic before pricing the cart when the item is fully out of stock", async () => {
+    pricingEngine.getItemPrice.mockResolvedValue({
+      finalPrice: 200,
+      adminMargin: 50,
+      stockAvailability: { totalStock: 0 },
+    });
+
+    const error = await service
+      .create("user-1", {
+        paymentMethod: PaymentMethod.CASH_ON_DELIVERY,
+        items: [{ itemId: "item-1", quantity: 1 }],
+      } as any)
+      .catch((e) => e);
+
+    expect(error.getResponse()).toMatchObject({
+      code: "INSUFFICIENT_STOCK",
+      unavailableItems: [
+        { itemId: "item-1", name: "حذاء دليل", available: 0, requested: 1 },
+      ],
+    });
+    expect(error.getResponse().message).toContain("غير متوفر في المخزون");
+    // Failed at the pre-check: no transaction, no reservation attempt.
+    expect(prisma.$transaction).not.toHaveBeenCalled();
     expect(prisma.order.create).not.toHaveBeenCalled();
   });
 
@@ -152,7 +197,15 @@ describe("OrdersService.create stock reservation fixes", () => {
     await service.create("user-1", dto);
 
     // Second order for 6 units should see only 4 available (10 - 6) and fail.
-    await expect(service.create("user-2", dto)).rejects.toThrow(/Insufficient stock/);
+    const error = await service.create("user-2", dto).catch((e) => e);
+    expect(error.getResponse()).toMatchObject({
+      code: "INSUFFICIENT_STOCK",
+      unavailableItems: [
+        { itemId: "item-1", name: "حذاء دليل", available: 4, requested: 6 },
+      ],
+    });
+    // Lost the race rather than shopped a stale cart — the copy says so.
+    expect(error.getResponse().message).toContain("لطلب آخر");
 
     expect(prisma.order.create).toHaveBeenCalledTimes(1);
   });
