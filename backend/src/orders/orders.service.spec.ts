@@ -500,6 +500,49 @@ describe("OrdersService.create — fake-order protection", () => {
     expect(created.depositStatus).toBe("NOT_REQUIRED");
     expect(mockSubOrders.createSubOrdersForOrder).toHaveBeenCalledWith("order-1");
   });
+
+  // A 100% bank-transfer hold is a voluntary full prepayment, not a COD-cap
+  // deposit: nothing was exceeded and it isn't a عربون, so it must not reuse
+  // the tiered-deposit wording.
+  it("uses full-prepayment wording (not عربون) for a 100% bank transfer", async () => {
+    setItemPrice(10000);
+
+    const result = await service.create("user-1", {
+      ...itemDto,
+      paymentMethod: "BANK_TRANSFER",
+      bankTransferAmount: "FULL",
+    });
+
+    expect(result.deposit.percent).toBe(1);
+    expect(result.deposit.message).not.toContain("عربون");
+    expect(result.deposit.message).toContain("التحويل البنكي");
+
+    expect(mockNotifications.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        title: "بانتظار تأكيد التحويل البنكي",
+        message: expect.not.stringContaining("عربون"),
+      })
+    );
+  });
+
+  // Regression: the tiered COD-cap deposit keeps its original عربون wording
+  // and must not be affected by the new full-prepayment branch.
+  it("keeps the عربون wording for a tiered COD-cap deposit", async () => {
+    setItemPrice(50000); // > 15000 cap
+
+    const result = await service.create("user-1", itemDto);
+
+    expect(result.deposit.percent).toBe(0.25);
+    expect(result.deposit.message).toContain("عربون");
+    expect(result.deposit.message).toContain("يتجاوز حد الدفع عند الاستلام");
+
+    expect(mockNotifications.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        title: "مطلوب عربون لتأكيد الطلب",
+        message: expect.stringContaining("عربون"),
+      })
+    );
+  });
 });
 
 /**

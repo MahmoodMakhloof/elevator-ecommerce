@@ -521,8 +521,13 @@ export class OrdersService {
         ? {
             percent: deposit.depositPercent,
             amount: deposit.depositAmount,
+            // A 100% hold is a voluntary full bank transfer, not a COD-cap
+            // deposit — nothing was "exceeded" and it isn't a عربون, so it gets
+            // its own wording rather than reusing the tiered-deposit message.
             message:
-              "هذا الطلب يتجاوز حد الدفع عند الاستلام لحسابك. مطلوب دفع عربون لتأكيد الطلب قبل بدء التنفيذ.",
+              deposit.depositPercent >= 1
+                ? "بانتظار تأكيد استلام التحويل البنكي بكامل قيمة الطلب. سيتم تأكيد الطلب وبدء التنفيذ فور مراجعة الإدارة للإيصال."
+                : "هذا الطلب يتجاوز حد الدفع عند الاستلام لحسابك. مطلوب دفع عربون لتأكيد الطلب قبل بدء التنفيذ.",
           }
         : null,
       companyAccount: depositRequired
@@ -623,13 +628,20 @@ export class OrdersService {
     userId: string,
     deposit: { depositPercent: number; depositAmount: number }
   ): Promise<void> {
+    // A 100% hold is a voluntary full bank transfer, not a COD-cap deposit:
+    // nothing was exceeded and it isn't a عربون, so it needs its own copy
+    // rather than reusing the tiered-deposit wording below.
+    const isFullPrepayment = deposit.depositPercent >= 1;
+
     await this.notificationsService.create({
       userId,
       type: "SYSTEM_ALERT" as any,
-      title: "مطلوب عربون لتأكيد الطلب",
-      message: `طلبك رقم ${orderNumber} يتجاوز حد الدفع عند الاستلام لحسابك. مطلوب عربون ${Math.round(
-        deposit.depositPercent * 100
-      )}% (${deposit.depositAmount} ج) لتأكيد الطلب وبدء التنفيذ.`,
+      title: isFullPrepayment ? "بانتظار تأكيد التحويل البنكي" : "مطلوب عربون لتأكيد الطلب",
+      message: isFullPrepayment
+        ? `طلبك رقم ${orderNumber} بانتظار تأكيد استلام تحويلك البنكي بقيمة ${deposit.depositAmount} ج. سيتم تأكيد الطلب وبدء التنفيذ فور مراجعة الإيصال.`
+        : `طلبك رقم ${orderNumber} يتجاوز حد الدفع عند الاستلام لحسابك. مطلوب عربون ${Math.round(
+            deposit.depositPercent * 100
+          )}% (${deposit.depositAmount} ج) لتأكيد الطلب وبدء التنفيذ.`,
       metadata: { orderId, depositAmount: deposit.depositAmount },
     });
 
@@ -642,8 +654,10 @@ export class OrdersService {
         data: admins.map((a) => ({
           userId: a.id,
           type: "SYSTEM_ALERT" as any,
-          title: "طلب كبير بانتظار عربون",
-          message: `الطلب ${orderNumber} محجوز بانتظار عربون ${deposit.depositAmount} ج. لن يُسند لمورد قبل تأكيد العربون.`,
+          title: isFullPrepayment ? "طلب بانتظار تأكيد تحويل بنكي" : "طلب كبير بانتظار عربون",
+          message: isFullPrepayment
+            ? `الطلب ${orderNumber} محجوز بانتظار تأكيد تحويل بنكي بقيمة ${deposit.depositAmount} ج. لن يُسند لمورد قبل مراجعة الإيصال.`
+            : `الطلب ${orderNumber} محجوز بانتظار عربون ${deposit.depositAmount} ج. لن يُسند لمورد قبل تأكيد العربون.`,
           metadata: { orderId, depositAmount: deposit.depositAmount },
         })),
       });
