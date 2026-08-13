@@ -48,8 +48,6 @@ enum PaymentTransactionStatus {
 enum PaymentMethod {
   CASH_ON_DELIVERY
   BANK_TRANSFER
-  MOBILE_WALLET
-  CARD
   MANUAL // Manual payment (for payouts)
 }
 
@@ -633,6 +631,14 @@ model Order {
   depositStatus      DepositStatus @default(NOT_REQUIRED)
   depositConfirmedAt DateTime?
   depositConfirmedBy String? // userId of the admin who confirmed/waived
+
+  // Bank-transfer proof: the customer attaches a photo of the transfer and an
+  // admin verifies it before fulfillment is released. Mirrors CabinOrder's
+  // deposit receipt fields.
+  paymentReceiptUrl            String?
+  paymentReceiptRef            String? // bank / InstaPay transfer reference
+  paymentReceiptAt             DateTime?
+  paymentReceiptRejectedReason String? @db.Text
 
   // Loyalty program: tier snapshot at checkout + discount funded from platform margin.
   // The discount is already reflected in total/orderItem prices — never charged to suppliers.
