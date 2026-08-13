@@ -221,20 +221,7 @@ class ApiClient {
     billingAddress?: Record<string, unknown>;
     destinationSectionId?: string;
     notes?: string;
-    startPayment?: boolean;
-    billingData?: {
-      firstName: string;
-      lastName: string;
-      email: string;
-      phone: string;
-      address?: string;
-      city?: string;
-      apartment?: string;
-      floor?: string;
-      building?: string;
-      postalCode?: string;
-      state?: string;
-    };
+    bankTransferAmount?: "FULL" | "DEPOSIT";
   }) {
     const response = await this.client.post("/orders", data);
     return response.data;
@@ -247,6 +234,18 @@ class ApiClient {
 
   async getOrder(id: string) {
     const response = await this.client.get(`/orders/${id}`);
+    return response.data;
+  }
+
+  async submitOrderPaymentReceipt(
+    orderId: string,
+    receiptUrl: string,
+    reference?: string
+  ) {
+    const response = await this.client.post(`/orders/${orderId}/payment-receipt`, {
+      receiptUrl,
+      reference,
+    });
     return response.data;
   }
 

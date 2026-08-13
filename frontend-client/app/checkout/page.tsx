@@ -37,11 +37,11 @@ import {
   Info,
   Loader2,
   Check,
-  CreditCard,
+  Building2,
 } from "lucide-react";
 import { MontraGuarantee } from "@/components/shared/MontraGuarantee";
 
-type PaymentMethod = "CASH_ON_DELIVERY" | "CARD";
+type PaymentMethod = "CASH_ON_DELIVERY" | "BANK_TRANSFER";
 
 export default function CheckoutPage() {
   const router = useRouter();
@@ -53,6 +53,8 @@ export default function CheckoutPage() {
   const [loading, setLoading] = useState(false);
   const [orderSubmitted, setOrderSubmitted] = useState(false); // Track if order was just submitted
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("CASH_ON_DELIVERY");
+  const [bankTransferAmount, setBankTransferAmount] =
+    useState<"FULL" | "DEPOSIT">("FULL");
   const [formData, setFormData] = useState({
     fullName: "",
     phone: "",
@@ -249,6 +251,7 @@ export default function CheckoutPage() {
           quantity: ci.quantity,
         })),
         paymentMethod,
+        ...(paymentMethod === "BANK_TRANSFER" ? { bankTransferAmount } : {}),
         shippingAddress: formData,
         billingAddress: formData,
         shippingCost: shippingEstimate?.cost || 0,
@@ -262,12 +265,13 @@ export default function CheckoutPage() {
         { id: toastId }
       );
 
-      if (paymentMethod === "CARD") {
-        router.push(`/payment?orderId=${order.id}`);
+      clearCart(); // Clear cart after successful order creation
+
+      if (paymentMethod === "BANK_TRANSFER") {
+        router.push(`/orders/${order.id}`);
         return;
       }
 
-      clearCart(); // Clear cart after successful order creation
       router.push("/orders");
     } catch (error: any) {
       setOrderSubmitted(false); // Reset flag on error
@@ -580,13 +584,13 @@ export default function CheckoutPage() {
                           : "Payment is collected in cash when your order arrives at your site.",
                     },
                     {
-                      key: "CARD" as PaymentMethod,
-                      icon: CreditCard,
-                      label: locale === "ar" ? "بطاقة ائتمان / خصم" : "Credit / debit card",
+                      key: "BANK_TRANSFER" as PaymentMethod,
+                      icon: Building2,
+                      label: locale === "ar" ? "تحويل بنكي / إنستاباي" : "Bank transfer / InstaPay",
                       description:
                         locale === "ar"
-                          ? "ادفع الآن بأمان عبر Paymob (Visa / Mastercard / Meeza)."
-                          : "Pay now securely via Paymob (Visa / Mastercard / Meeza).",
+                          ? "حوّل المبلغ إلى حساب المنصة وأرفق صورة الإيصال — يؤكدها فريقنا قبل بدء التجهيز."
+                          : "Transfer to the platform account and attach a photo of the receipt — our team confirms it before your order is prepared.",
                     },
                   ].map((method) => {
                     const Icon = method.icon;
@@ -623,6 +627,57 @@ export default function CheckoutPage() {
                       </button>
                     );
                   })}
+
+                  {paymentMethod === "BANK_TRANSFER" && (
+                    <div className="rounded-xl border border-border bg-muted/30 p-4">
+                      <p className="mb-3 text-sm font-semibold">
+                        {locale === "ar" ? "المبلغ المحوَّل" : "Amount to transfer"}
+                      </p>
+                      <div className="grid gap-2 sm:grid-cols-2">
+                        {(
+                          [
+                            {
+                              key: "FULL" as const,
+                              label: locale === "ar" ? "المبلغ بالكامل" : "The full amount",
+                              hint:
+                                locale === "ar"
+                                  ? "ادفع قيمة الطلب كاملة الآن."
+                                  : "Pay the whole order up front.",
+                            },
+                            {
+                              key: "DEPOSIT" as const,
+                              label: locale === "ar" ? "عربون فقط" : "Deposit only",
+                              hint:
+                                locale === "ar"
+                                  ? "حوّل العربون الآن وادفع الباقي عند الاستلام."
+                                  : "Transfer the deposit now, pay the rest on delivery.",
+                            },
+                          ]
+                        ).map((opt) => (
+                          <button
+                            key={opt.key}
+                            type="button"
+                            onClick={() => setBankTransferAmount(opt.key)}
+                            className={`rounded-lg border-2 p-3 text-start transition-colors ${
+                              bankTransferAmount === opt.key
+                                ? "border-primary bg-accent/40"
+                                : "border-border bg-card hover:border-primary/50"
+                            }`}
+                          >
+                            <span className="block text-sm font-semibold">{opt.label}</span>
+                            <span className="mt-1 block text-xs text-muted-foreground">
+                              {opt.hint}
+                            </span>
+                          </button>
+                        ))}
+                      </div>
+                      <p className="mt-3 text-xs text-muted-foreground">
+                        {locale === "ar"
+                          ? "ستظهر بيانات حساب المنصة وزر رفع الإيصال في صفحة الطلب بعد التأكيد."
+                          : "The platform account details and the receipt upload appear on your order page after you place the order."}
+                      </p>
+                    </div>
+                  )}
                 </div>
               </CardContent>
             </Card>
