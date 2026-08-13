@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Controller,
   Get,
   Post,
@@ -7,19 +8,34 @@ import {
   Param,
   Delete,
   Query,
+  Res,
+  UploadedFile,
   UseGuards,
+  UseInterceptors,
 } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { Response } from 'express';
+import {
+  ApiTags,
+  ApiOperation,
+  ApiBearerAuth,
+  ApiConsumes,
+} from '@nestjs/swagger';
 import { ItemsService } from './items.service';
 import { ItemsAdminService } from './items-admin.service';
 import { CreateItemDto } from './dto/create-item.dto';
 import { UpdateItemDto } from './dto/update-item.dto';
 import { SearchItemsDto } from './dto/search-items.dto';
 import { BulkItemsDto } from './dto/bulk-items.dto';
+import { ExportItemsDto } from './dto/export-items.dto';
+import { CatalogIoService } from './catalog-io.service';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../common/guards/roles.guard';
 import { Roles } from '../common/decorators/roles.decorator';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
+
+/** Matches the 5 MB cap documented for catalog imports. */
+const MAX_IMPORT_FILE_BYTES = 5 * 1024 * 1024;
 
 @ApiTags('Items (Admin Only)')
 @Controller('items')
@@ -29,6 +45,7 @@ export class ItemsController {
   constructor(
     private readonly itemsService: ItemsService,
     private readonly itemsAdminService: ItemsAdminService,
+    private readonly catalogIo: CatalogIoService,
   ) {}
 
   @Post()
@@ -65,6 +82,51 @@ export class ItemsController {
   })
   bulk(@CurrentUser('id') adminUserId: string, @Body() dto: BulkItemsDto) {
     return this.itemsAdminService.bulk(adminUserId, dto);
+  }
+
+  // Also above @Get(':id') — same declaration-order rule as /items/search.
+  @Get('export')
+  @Roles('ADMIN')
+  @ApiOperation({
+    summary:
+      'Export products to Excel: the current filter, or `ids` for an explicit selection (Admin only)',
+  })
+  async export(@Query() dto: ExportItemsDto, @Res() res: Response) {
+    const { ids, ...filter } = dto;
+    const buffer = await this.catalogIo.export(
+      filter,
+      ids ? ids.split(',').filter(Boolean) : undefined,
+    );
+    res.set({
+      'Content-Type':
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      'Content-Disposition': 'attachment; filename="items.xlsx"',
+      'Content-Length': String(buffer.length),
+    });
+    res.end(buffer);
+  }
+
+  @Post('import')
+  @Roles('ADMIN')
+  @UseInterceptors(
+    FileInterceptor('file', {
+      limits: { fileSize: MAX_IMPORT_FILE_BYTES, files: 1 },
+    }),
+  )
+  @ApiConsumes('multipart/form-data')
+  @ApiOperation({
+    summary:
+      'Import products from Excel. Send dryRun=true to preview without writing (Admin only)',
+  })
+  import(
+    @CurrentUser('id') adminUserId: string,
+    @UploadedFile() file: Express.Multer.File,
+    @Body('dryRun') dryRun: string,
+  ) {
+    if (!file) {
+      throw new BadRequestException('No file uploaded');
+    }
+    return this.catalogIo.import(adminUserId, file.buffer, dryRun === 'true');
   }
 
   @Get(':id')
