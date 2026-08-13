@@ -295,6 +295,78 @@ describe('Catalog import/export (e2e)', () => {
 
   // ------------------------------------------------------------ round trip
 
+  describe('legacy products on a main category', () => {
+    let legacyId: string;
+
+    beforeAll(async () => {
+      const prisma = getPrisma(app);
+      // The shape the scraped catalog still carries: a product attached
+      // directly to a main category, which the sub-category rule forbids for
+      // new writes.
+      const legacy = await createItem(prisma, {
+        name: 'Legacy Orphan Product',
+        slug: 'legacy-orphan-product',
+        categoryId: (await prisma.category.findFirst({
+          where: { slug: mainSlug },
+        }))!.id,
+      });
+      legacyId = legacy.id;
+    });
+
+    it('can be edited without re-categorizing it first', async () => {
+      // Round-tripping such a product echoes its current (main) category back.
+      // That is not a change, so it must not be rejected — otherwise every
+      // export/re-import would fail on data the admin has not touched.
+      const res = await http()
+        .post(`${P}/items/import`)
+        .set(auth(admin))
+        .attach(
+          'file',
+          buildSheet([
+            {
+              id: legacyId,
+              name: 'Legacy Orphan Product',
+              categorySlug: mainSlug,
+              brand: 'Edited Anyway',
+            },
+          ]),
+          'legacy.xlsx',
+        )
+        .field('dryRun', 'false')
+        .expect(201);
+
+      expect(res.body.errors).toBe(0);
+      expect(res.body.updated).toBe(1);
+
+      const prisma = getPrisma(app);
+      const after = await prisma.item.findUnique({ where: { id: legacyId } });
+      expect(after!.brand).toBe('Edited Anyway');
+    });
+
+    it('still refuses to MOVE a product onto a main category', async () => {
+      const prisma = getPrisma(app);
+      const onASub = await prisma.item.findFirst({
+        where: { name: 'Alpha Machine' },
+      });
+
+      const res = await http()
+        .post(`${P}/items/import`)
+        .set(auth(admin))
+        .attach(
+          'file',
+          buildSheet([
+            { id: onASub!.id, name: 'Alpha Machine', categorySlug: mainSlug },
+          ]),
+          'move.xlsx',
+        )
+        .field('dryRun', 'true')
+        .expect(201);
+
+      expect(res.body.errors).toBe(1);
+      expect(res.body.rows[0].error).toMatch(/sub-category/i);
+    });
+  });
+
   describe('round trip', () => {
     it('export then re-import unchanged modifies nothing', async () => {
       const prisma = getPrisma(app);

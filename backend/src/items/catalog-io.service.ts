@@ -196,10 +196,13 @@ export class CatalogIoService {
     const existing = ids.length
       ? await this.prisma.item.findMany({
           where: { id: { in: ids } },
-          select: { id: true },
+          select: { id: true, categoryId: true },
         })
       : [];
     const existingIds = new Set(existing.map((i) => i.id));
+    const currentCategoryById = new Map(
+      existing.map((i) => [i.id, i.categoryId]),
+    );
 
     return raw.map((cells, index) => {
       // +2: one for the header row, one because spreadsheets are 1-based.
@@ -223,6 +226,12 @@ export class CatalogIoService {
         const category = categoryBySlug.get(categorySlug);
         if (!category) {
           errors.push(`No category with slug "${categorySlug}"`);
+        } else if (category.id === currentCategoryById.get(id)) {
+          // Unchanged: the row is echoing back the category the product
+          // already has. Leave it out of the payload entirely and do not judge
+          // it — otherwise exporting the catalog and re-importing it would fail
+          // on every legacy product still sitting on a main category, for a
+          // reason that has nothing to do with the edit being made.
         } else if (!category.parentId) {
           errors.push(
             `"${categorySlug}" is a main category — products must be assigned to a sub-category`,
