@@ -41,8 +41,9 @@ Removes the card gateway from the API surface. Nothing else in this plan can tou
 
 - [ ] **Step 1: Delete the five Paymob files**
 
+Run from the repository root of the workspace you are working in — never an absolute path to another checkout:
+
 ```bash
-cd /Users/mahmoodmakhloof/Projects/elevator-ecommerce
 rm backend/src/payments/paymob.controller.ts \
    backend/src/payments/paymob.service.ts \
    backend/src/payments/dto/create-paymob-payment.dto.ts \
