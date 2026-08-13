@@ -72,7 +72,11 @@ export function BulkActionBar({
 
   return (
     <>
-      <div className="sticky bottom-4 z-20 flex flex-wrap items-center gap-2 rounded-lg border bg-card p-3 shadow-lg">
+      {/* Fixed, not sticky. As the last child of the scrolling content the bar
+          has no sticky range, so `sticky bottom-4` left it parked at the end of
+          a 3,600px page — invisible exactly when you select rows at the top.
+          Fixed keeps it in reach at any scroll position. */}
+      <div className="fixed bottom-6 left-1/2 z-30 flex w-auto max-w-[calc(100vw-2rem)] -translate-x-1/2 flex-wrap items-center gap-2 rounded-lg border bg-card p-3 shadow-lg">
         <span className="mr-1 text-sm font-medium">
           {targetingFilter
             ? `All ${selectedCount} matching selected`
