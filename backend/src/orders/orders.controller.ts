@@ -8,6 +8,7 @@ import {
   Query,
   UseGuards,
   ForbiddenException,
+  BadRequestException,
 } from "@nestjs/common";
 import { ApiTags, ApiOperation, ApiBearerAuth } from "@nestjs/swagger";
 import { Throttle } from "@nestjs/throttler";
@@ -78,11 +79,18 @@ export class OrdersController {
     if (user.role !== "ADMIN") {
       throw new ForbiddenException("Only admins can settle order deposits");
     }
-    const action =
-      body?.action === "WAIVE" || body?.action === "REJECT"
-        ? body.action
-        : "CONFIRM";
-    return this.ordersService.settleDeposit(id, user.id, action, body?.reason);
+    // No default: a typo'd or malformed action must never silently confirm
+    // and release an order's fulfillment. Only these three exact values act.
+    if (
+      body?.action !== "CONFIRM" &&
+      body?.action !== "WAIVE" &&
+      body?.action !== "REJECT"
+    ) {
+      throw new BadRequestException(
+        'action must be exactly "CONFIRM", "WAIVE", or "REJECT"'
+      );
+    }
+    return this.ordersService.settleDeposit(id, user.id, body.action, body?.reason);
   }
 
   @Post(":id/payment-receipt")

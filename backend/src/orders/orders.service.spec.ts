@@ -1,5 +1,5 @@
 import { Test, TestingModule } from "@nestjs/testing";
-import { ForbiddenException, BadRequestException, NotFoundException } from "@nestjs/common";
+import { ForbiddenException, BadRequestException, NotFoundException, Logger } from "@nestjs/common";
 import { OrdersService } from "./orders.service";
 import { PrismaService } from "../prisma/prisma.service";
 import { NotificationsService } from "../notifications/notifications.service";
@@ -640,6 +640,39 @@ describe("bank transfer at checkout", () => {
     );
 
     expect(result.depositPercent).toBeLessThan(1);
+  });
+
+  it("logs a warning with the configured and clamped values when the clamp actually traps a value", async () => {
+    const warnSpy = jest.spyOn(Logger.prototype, "warn").mockImplementation(() => undefined);
+    mockPrisma.systemSetting.findMany.mockResolvedValue([
+      { key: "cod_cap_base_egp", value: "5000" },
+      { key: "order_deposit_percent", value: "1.5" },
+    ]);
+
+    await service.resolvePaymentHold(
+      "user-1",
+      toDecimal(10000),
+      "CASH_ON_DELIVERY" as any,
+      undefined
+    );
+
+    expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining("1.5"));
+    expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining("0.99"));
+    warnSpy.mockRestore();
+  });
+
+  it("does not warn when order_deposit_percent is within bounds", async () => {
+    const warnSpy = jest.spyOn(Logger.prototype, "warn").mockImplementation(() => undefined);
+
+    await service.resolvePaymentHold(
+      "user-1",
+      toDecimal(10000),
+      "CASH_ON_DELIVERY" as any,
+      undefined
+    );
+
+    expect(warnSpy).not.toHaveBeenCalled();
+    warnSpy.mockRestore();
   });
 });
 

@@ -621,6 +621,11 @@ export class OrdersService {
     // 1 or more must never let a genuinely partial tiered deposit read as a
     // full prepayment.
     const clampedPercent = Math.min(percent, 0.99);
+    if (clampedPercent !== percent) {
+      this.logger.warn(
+        `order_deposit_percent is misconfigured to ${percent} (>= 1); clamped to ${clampedPercent} for this deposit`
+      );
+    }
     return {
       depositStatus: DepositStatus.PENDING,
       depositPercent: clampedPercent,
