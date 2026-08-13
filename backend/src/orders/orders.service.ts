@@ -936,11 +936,15 @@ export class OrdersService {
     return { message: "Payment confirmed and fulfillment released" };
   }
 
-  /** Orders held awaiting a large-order deposit (admin queue). */
+  /** Orders held awaiting money — either not yet paid, or a receipt to review. */
   async findPendingDeposit() {
     return this.prisma.order.findMany({
-      where: { depositStatus: DepositStatus.PENDING },
-      orderBy: { createdAt: "desc" },
+      where: {
+        depositStatus: {
+          in: [DepositStatus.PENDING, DepositStatus.RECEIPT_SUBMITTED],
+        },
+      },
+      orderBy: [{ paymentReceiptAt: "desc" }, { createdAt: "desc" }],
       include: {
         user: { select: { id: true, name: true, email: true, phone: true } },
         orderItems: { select: { id: true, quantity: true } },
@@ -1391,7 +1395,16 @@ export class OrdersService {
       this.logger.error(`Error processing suborders for order ${id}:`, error);
     }
 
-    return order;
+    // Money still owed (no receipt yet, or one awaiting review) → the order
+    // page needs the transfer instructions again, same as at checkout.
+    // Anything settled has nothing left to pay, so skip the lookup.
+    const companyAccount =
+      order.depositStatus === DepositStatus.PENDING ||
+      order.depositStatus === DepositStatus.RECEIPT_SUBMITTED
+        ? await getJsonSetting(this.prisma, POLICY_KEYS.PLATFORM_BANK_DETAILS)
+        : null;
+
+    return { ...order, companyAccount };
   }
 
   // Explicit order-status state machine. Forward progress + cancellation from

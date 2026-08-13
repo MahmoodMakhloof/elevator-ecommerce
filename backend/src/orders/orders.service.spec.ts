@@ -1360,3 +1360,165 @@ describe("OrdersService.releaseCheckoutReservations", () => {
     expect(mockPrisma.supplierListing.updateMany).not.toHaveBeenCalled();
   });
 });
+
+/**
+ * The admin payment queue must surface both orders still awaiting a bank
+ * transfer AND orders where the customer has already submitted a receipt to
+ * review — not just PENDING. Newest submission first so the admin works the
+ * freshest receipts, falling back to order creation time for orders with no
+ * receipt yet.
+ */
+describe("OrdersService.findPendingDeposit", () => {
+  let service: OrdersService;
+
+  const mockPrisma: any = {
+    order: { findMany: jest.fn() },
+  };
+
+  beforeEach(async () => {
+    const module: TestingModule = await Test.createTestingModule({
+      providers: [
+        OrdersService,
+        { provide: PrismaService, useValue: mockPrisma },
+        { provide: NotificationsService, useValue: {} },
+        { provide: ActivityLogsService, useValue: {} },
+        { provide: PricingEngineService, useValue: {} },
+        { provide: SupplierAssignService, useValue: {} },
+        { provide: SubOrdersService, useValue: {} },
+        { provide: ShippingCostService, useValue: {} },
+        { provide: SectionsService, useValue: {} },
+        { provide: InvoiceService, useValue: {} },
+        { provide: LoyaltyService, useValue: {} },
+      ],
+    }).compile();
+
+    service = module.get<OrdersService>(OrdersService);
+    jest.clearAllMocks();
+    mockPrisma.order.findMany.mockResolvedValue([]);
+  });
+
+  it("includes both PENDING and RECEIPT_SUBMITTED orders, newest submission first", async () => {
+    await service.findPendingDeposit();
+
+    expect(mockPrisma.order.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          depositStatus: { in: ["PENDING", "RECEIPT_SUBMITTED"] },
+        },
+        orderBy: [{ paymentReceiptAt: "desc" }, { createdAt: "desc" }],
+      })
+    );
+  });
+
+  it("returns the bare order array — the admin controller responds with it directly", async () => {
+    const orders = [{ id: "order-1" }];
+    mockPrisma.order.findMany.mockResolvedValue(orders);
+
+    const result = await service.findPendingDeposit();
+
+    expect(result).toBe(orders);
+  });
+});
+
+/**
+ * findOne must surface where to send a bank transfer whenever money is still
+ * owed on the order (PENDING or a receipt awaiting review), so the customer's
+ * own order page can render the same transfer instructions they got at
+ * checkout. Once the deposit is settled one way or another, no bank details
+ * are fetched — nothing is owed, so the setting lookup would be wasted work.
+ */
+describe("OrdersService.findOne — companyAccount", () => {
+  let service: OrdersService;
+
+  const mockPrisma: any = {
+    order: { findUnique: jest.fn() },
+    subOrder: { count: jest.fn().mockResolvedValue(0), findMany: jest.fn() },
+    systemSetting: { findUnique: jest.fn() },
+  };
+
+  const baseOrder = {
+    id: "order-1",
+    userId: "user-1",
+    status: "PENDING",
+    orderItems: [],
+    subOrders: [],
+  };
+
+  const bankDetails = { bankName: "بنك مصر", accountNumber: "12345" };
+
+  beforeEach(async () => {
+    const module: TestingModule = await Test.createTestingModule({
+      providers: [
+        OrdersService,
+        { provide: PrismaService, useValue: mockPrisma },
+        { provide: NotificationsService, useValue: {} },
+        { provide: ActivityLogsService, useValue: {} },
+        { provide: PricingEngineService, useValue: {} },
+        { provide: SupplierAssignService, useValue: {} },
+        { provide: SubOrdersService, useValue: {} },
+        { provide: ShippingCostService, useValue: {} },
+        { provide: SectionsService, useValue: {} },
+        { provide: InvoiceService, useValue: {} },
+        { provide: LoyaltyService, useValue: {} },
+      ],
+    }).compile();
+
+    service = module.get<OrdersService>(OrdersService);
+    jest.clearAllMocks();
+    mockPrisma.subOrder.count.mockResolvedValue(0);
+    mockPrisma.systemSetting.findUnique.mockResolvedValue({
+      key: "platform_bank_details",
+      value: JSON.stringify(bankDetails),
+    });
+  });
+
+  it("attaches companyAccount when the deposit is still PENDING", async () => {
+    mockPrisma.order.findUnique.mockResolvedValue({
+      ...baseOrder,
+      depositStatus: "PENDING",
+    });
+
+    const result = await service.findOne("order-1", "user-1", "CUSTOMER");
+
+    expect(result.companyAccount).toEqual(bankDetails);
+    expect(mockPrisma.systemSetting.findUnique).toHaveBeenCalledWith({
+      where: { key: "platform_bank_details" },
+    });
+  });
+
+  it("attaches companyAccount when a receipt is submitted and awaiting review", async () => {
+    mockPrisma.order.findUnique.mockResolvedValue({
+      ...baseOrder,
+      depositStatus: "RECEIPT_SUBMITTED",
+    });
+
+    const result = await service.findOne("order-1", "user-1", "CUSTOMER");
+
+    expect(result.companyAccount).toEqual(bankDetails);
+  });
+
+  it("does not fetch companyAccount once the deposit is settled", async () => {
+    mockPrisma.order.findUnique.mockResolvedValue({
+      ...baseOrder,
+      depositStatus: "CONFIRMED",
+    });
+
+    const result = await service.findOne("order-1", "user-1", "CUSTOMER");
+
+    expect(result.companyAccount).toBeNull();
+    expect(mockPrisma.systemSetting.findUnique).not.toHaveBeenCalled();
+  });
+
+  it("still preserves every existing field on the order", async () => {
+    mockPrisma.order.findUnique.mockResolvedValue({
+      ...baseOrder,
+      depositStatus: "NOT_REQUIRED",
+      orderNumber: "ORD-1",
+    });
+
+    const result = await service.findOne("order-1", "user-1", "CUSTOMER");
+
+    expect(result.orderNumber).toBe("ORD-1");
+    expect(result.status).toBe("PENDING");
+  });
+});
