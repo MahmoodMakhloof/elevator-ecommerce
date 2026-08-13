@@ -1,8 +1,10 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuthService } from '../auth/auth.service';
 import { TradersService } from '../traders/traders.service';
+import { RegisterTraderDto } from '../auth/dto/register-trader.dto';
+import { UpdateCabinManufacturerDto } from './dto/admin-cabin-manufacturer.dto';
 import { isPubliclyVisible, visibilityBlockers } from './cabin-visibility';
 
 const USER_SELECT = { id: true, name: true, email: true, phone: true } as const;
@@ -78,6 +80,53 @@ export class CabinManufacturersAdminService {
       },
       recentOrders: row.cabinOrders,
     };
+  }
+
+  /**
+   * Creating a factory is the same operation a public signup performs, so it
+   * goes through AuthService rather than duplicating the user + profile write.
+   * The JWT that flow mints belongs to the factory, not to the admin calling
+   * this, so it is dropped here.
+   */
+  async create(dto: RegisterTraderDto) {
+    const { token, ...rest } = await this.authService.registerCabinManufacturer(dto);
+    return rest;
+  }
+
+  async update(id: string, dto: UpdateCabinManufacturerDto) {
+    await this.requireManufacturer(id);
+    return this.tradersService.updateByAdmin(id, dto);
+  }
+
+  /**
+   * Orders and designs carry money and history, so a factory that has any is
+   * never deleted — deactivate it instead. With none, deleting the User
+   * cascades to the profile and every catalog row.
+   */
+  async remove(id: string) {
+    const profile = await this.requireManufacturer(id);
+
+    const [orders, designs] = await Promise.all([
+      this.prisma.cabinOrder.count({ where: { manufacturerId: id } }),
+      this.prisma.cabinDesign.count({ where: { manufacturerId: id } }),
+    ]);
+    if (orders > 0 || designs > 0) {
+      throw new ConflictException(
+        `Cannot delete this factory: ${orders} order(s) and ${designs} design(s) reference it. Deactivate it instead.`,
+      );
+    }
+
+    await this.prisma.user.delete({ where: { id: profile.userId } });
+    return { deleted: true };
+  }
+
+  private async requireManufacturer(id: string) {
+    const profile = await this.prisma.traderProfile.findFirst({
+      where: { id, isCabinManufacturer: true },
+      select: { id: true, userId: true },
+    });
+    if (!profile) throw new NotFoundException('Cabin manufacturer not found');
+    return profile;
   }
 
   private toRow(row: any) {

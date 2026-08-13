@@ -109,4 +109,73 @@ describe('CabinManufacturersAdminService', () => {
       expect(result.visibilityBlockers).toEqual(['not verified']);
     });
   });
+
+  describe('create', () => {
+    it('delegates to the register flow and never returns the token', async () => {
+      authService.registerCabinManufacturer.mockResolvedValue({
+        user: { id: 'u-1', email: 'owner@example.com' },
+        traderProfile: { id: 'mfg-1' },
+        token: 'a.jwt.value',
+      });
+
+      const dto = {
+        name: 'Owner',
+        email: 'owner@example.com',
+        password: 'password123',
+        phone: '0100',
+        companyName: 'Cabin Co',
+      } as any;
+
+      const result = await service.create(dto);
+
+      expect(authService.registerCabinManufacturer).toHaveBeenCalledWith(dto);
+      expect(result).toEqual({
+        user: { id: 'u-1', email: 'owner@example.com' },
+        traderProfile: { id: 'mfg-1' },
+      });
+      expect((result as any).token).toBeUndefined();
+    });
+  });
+
+  describe('update', () => {
+    it('404s when the id is not a cabin manufacturer', async () => {
+      prisma.traderProfile.findFirst.mockResolvedValue(null);
+      await expect(service.update('trader-1', { isActive: false })).rejects.toThrow(
+        NotFoundException,
+      );
+      expect(tradersService.updateByAdmin).not.toHaveBeenCalled();
+    });
+
+    it('delegates to the trader admin update', async () => {
+      prisma.traderProfile.findFirst.mockResolvedValue({ id: 'mfg-1', userId: 'u-1' });
+      tradersService.updateByAdmin.mockResolvedValue({ id: 'mfg-1', isVerified: true });
+
+      await service.update('mfg-1', { isVerified: true });
+
+      expect(tradersService.updateByAdmin).toHaveBeenCalledWith('mfg-1', { isVerified: true });
+    });
+  });
+
+  describe('remove', () => {
+    it('refuses to delete a factory that has orders or designs', async () => {
+      prisma.traderProfile.findFirst.mockResolvedValue({ id: 'mfg-1', userId: 'u-1' });
+      prisma.cabinOrder.count.mockResolvedValue(2);
+      prisma.cabinDesign.count.mockResolvedValue(1);
+
+      await expect(service.remove('mfg-1')).rejects.toThrow(ConflictException);
+      expect(prisma.user.delete).not.toHaveBeenCalled();
+    });
+
+    it('deletes the account when nothing references it', async () => {
+      prisma.traderProfile.findFirst.mockResolvedValue({ id: 'mfg-1', userId: 'u-1' });
+      prisma.cabinOrder.count.mockResolvedValue(0);
+      prisma.cabinDesign.count.mockResolvedValue(0);
+      prisma.user.delete.mockResolvedValue({ id: 'u-1' });
+
+      const result = await service.remove('mfg-1');
+
+      expect(prisma.user.delete).toHaveBeenCalledWith({ where: { id: 'u-1' } });
+      expect(result).toEqual({ deleted: true });
+    });
+  });
 });
