@@ -665,6 +665,67 @@ export class OrdersService {
   }
 
   /**
+   * The customer attaches proof that they transferred the money to the platform
+   * account. This does not release anything — an admin verifies the funds
+   * arrived and settles the order. Re-uploading over a submitted-but-unverified
+   * receipt is allowed so a customer can correct a bad photo without waiting
+   * for a rejection.
+   */
+  async submitPaymentReceipt(
+    userId: string,
+    orderId: string,
+    receiptUrl: string,
+    reference?: string
+  ) {
+    const order = await this.prisma.order.findUnique({
+      where: { id: orderId },
+      select: {
+        id: true,
+        userId: true,
+        orderNumber: true,
+        depositStatus: true,
+      },
+    });
+    if (!order || order.userId !== userId) {
+      throw new NotFoundException("Order not found");
+    }
+    if (
+      order.depositStatus !== DepositStatus.PENDING &&
+      order.depositStatus !== DepositStatus.RECEIPT_SUBMITTED
+    ) {
+      throw new BadRequestException(
+        `Cannot submit a payment receipt while the order payment is ${order.depositStatus}`
+      );
+    }
+
+    const updated = await this.prisma.order.update({
+      where: { id: orderId },
+      data: {
+        depositStatus: DepositStatus.RECEIPT_SUBMITTED,
+        paymentReceiptUrl: receiptUrl,
+        paymentReceiptRef: reference ?? null,
+        paymentReceiptAt: new Date(),
+        paymentReceiptRejectedReason: null,
+      },
+    });
+
+    try {
+      await this.notificationsService.create({
+        userId: order.userId,
+        type: "ORDER" as any,
+        title: "تم استلام إيصال التحويل",
+        message: `استلمنا إيصال تحويل طلبك رقم ${order.orderNumber}. جاري التحقق من وصول المبلغ لحساب المنصة.`,
+        metadata: { orderId },
+      });
+    } catch (err) {
+      this.logger.error(`Receipt-submitted notification failed for order ${orderId}:`, err);
+    }
+
+    this.logger.log(`Payment receipt submitted for order ${order.orderNumber}`);
+    return updated;
+  }
+
+  /**
    * Admin settles a held large-order deposit. CONFIRM = funds received;
    * WAIVE = exceptionally released without payment. Either way the held order
    * is moved to CONFIRMED and its fulfillment (sub-orders + supplier

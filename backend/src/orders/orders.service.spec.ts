@@ -716,6 +716,93 @@ describe("OrdersService.settleDeposit", () => {
   });
 });
 
+describe("OrdersService.submitPaymentReceipt", () => {
+  let service: OrdersService;
+
+  const prisma: any = {
+    order: { findUnique: jest.fn(), update: jest.fn() },
+    user: { findMany: jest.fn().mockResolvedValue([]) },
+    notification: { createMany: jest.fn() },
+  };
+  const mockSubOrders = { createSubOrdersForOrder: jest.fn() };
+  const mockNotifications = { create: jest.fn() };
+  const mockActivityLogs = { logOrderStatusChanged: jest.fn() };
+
+  beforeEach(async () => {
+    const module: TestingModule = await Test.createTestingModule({
+      providers: [
+        OrdersService,
+        { provide: PrismaService, useValue: prisma },
+        { provide: NotificationsService, useValue: mockNotifications },
+        { provide: ActivityLogsService, useValue: mockActivityLogs },
+        { provide: PricingEngineService, useValue: {} },
+        { provide: SupplierAssignService, useValue: {} },
+        { provide: SubOrdersService, useValue: mockSubOrders },
+        { provide: ShippingCostService, useValue: {} },
+        { provide: SectionsService, useValue: {} },
+        { provide: InvoiceService, useValue: {} },
+        { provide: LoyaltyService, useValue: {} },
+      ],
+    }).compile();
+
+    service = module.get<OrdersService>(OrdersService);
+    jest.clearAllMocks();
+    prisma.user.findMany.mockResolvedValue([]);
+  });
+
+  const orderId = "order-1";
+  const userId = "user-1";
+  const base = { id: orderId, userId, orderNumber: "ORD-1", depositStatus: "PENDING" };
+
+  it("404s when the order belongs to another customer", async () => {
+    prisma.order.findUnique.mockResolvedValue({ ...base, userId: "someone-else" });
+    await expect(
+      service.submitPaymentReceipt(userId, orderId, "http://x/r.png", "TRX-9")
+    ).rejects.toThrow(NotFoundException);
+  });
+
+  it("rejects a receipt once the deposit is already CONFIRMED", async () => {
+    prisma.order.findUnique.mockResolvedValue({ ...base, depositStatus: "CONFIRMED" });
+    await expect(
+      service.submitPaymentReceipt(userId, orderId, "http://x/r.png", "TRX-9")
+    ).rejects.toThrow(BadRequestException);
+  });
+
+  it("rejects a receipt when no money was ever required", async () => {
+    prisma.order.findUnique.mockResolvedValue({ ...base, depositStatus: "NOT_REQUIRED" });
+    await expect(
+      service.submitPaymentReceipt(userId, orderId, "http://x/r.png", "TRX-9")
+    ).rejects.toThrow(BadRequestException);
+  });
+
+  it("moves PENDING to RECEIPT_SUBMITTED and records the receipt", async () => {
+    prisma.order.findUnique.mockResolvedValue({ ...base });
+    prisma.order.update.mockResolvedValue({ ...base, depositStatus: "RECEIPT_SUBMITTED" });
+
+    await service.submitPaymentReceipt(userId, orderId, "http://x/r.png", "TRX-9");
+
+    expect(prisma.order.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: orderId },
+        data: expect.objectContaining({
+          depositStatus: "RECEIPT_SUBMITTED",
+          paymentReceiptUrl: "http://x/r.png",
+          paymentReceiptRef: "TRX-9",
+          paymentReceiptRejectedReason: null,
+        }),
+      })
+    );
+  });
+
+  it("allows re-uploading over an already-submitted receipt", async () => {
+    prisma.order.findUnique.mockResolvedValue({ ...base, depositStatus: "RECEIPT_SUBMITTED" });
+    prisma.order.update.mockResolvedValue({ ...base, depositStatus: "RECEIPT_SUBMITTED" });
+    await expect(
+      service.submitPaymentReceipt(userId, orderId, "http://x/r2.png", "TRX-10")
+    ).resolves.toBeDefined();
+  });
+});
+
 /**
  * Guard: order creation is blocked when the customer's wallet balance is
  * negative (unpaid penalty/forfeit debt). Independent of the trustStatus check.

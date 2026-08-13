@@ -14,6 +14,7 @@ import { Throttle } from "@nestjs/throttler";
 import { OrdersService } from "./orders.service";
 import { CreateOrderDto } from "./dto/create-order.dto";
 import { UpdateOrderStatusDto } from "./dto/update-order-status.dto";
+import { SubmitPaymentReceiptDto } from "./dto/submit-payment-receipt.dto";
 import { JwtAuthGuard } from "../common/guards/jwt-auth.guard";
 import { CurrentUser } from "../common/decorators/current-user.decorator";
 import { Public } from "../common/decorators/public.decorator";
@@ -79,6 +80,21 @@ export class OrdersController {
       id,
       user.id,
       body?.action === "WAIVE" ? "WAIVE" : "CONFIRM"
+    );
+  }
+
+  @Post(":id/payment-receipt")
+  @ApiOperation({ summary: "Attach proof of a bank transfer for an order" })
+  submitPaymentReceipt(
+    @Param("id") id: string,
+    @Body() dto: SubmitPaymentReceiptDto,
+    @CurrentUser() user: any
+  ) {
+    return this.ordersService.submitPaymentReceipt(
+      user.id,
+      id,
+      dto.receiptUrl,
+      dto.reference
     );
   }
 
