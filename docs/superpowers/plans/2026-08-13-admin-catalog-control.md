@@ -101,11 +101,32 @@ and add to the index block at the bottom of the model:
 
 - [ ] **Step 2: Generate the migration**
 
+**`prisma migrate dev` does not work in this repo** — it fails with `P3014`, because the dev user has no CREATE DATABASE grant and so Prisma cannot build a shadow database. Use the diff-and-resolve recipe instead, run from `backend/` with an **absolute** `cd` (a relative one can land in a different project if the shell cwd is stale):
+
 ```bash
-cd backend && npx prisma migrate dev --name add_item_is_active
+cd /Users/mahmoodmakhloof/Projects/elevator-ecommerce/backend
+mkdir -p prisma/migrations/20260813000000_add_item_is_active
+npx prisma migrate diff \
+  --from-url "$(grep '^DATABASE_URL' .env | cut -d'"' -f2)" \
+  --to-schema-datamodel prisma/schema.prisma --script \
+  > prisma/migrations/20260813000000_add_item_is_active/migration.sql
 ```
 
-Expected: a new folder `backend/prisma/migrations/<timestamp>_add_item_is_active/` whose `migration.sql` contains `ADD COLUMN \`isActive\` BOOLEAN NOT NULL DEFAULT true`. Every existing row backfills to `true`.
+Read the generated SQL before applying it — `migrate diff --from-url` picks up *any* drift in the dev DB, not just your schema edit. It should contain exactly `ADD COLUMN \`isActive\` BOOLEAN NOT NULL DEFAULT true` and the new index. Then apply and record it:
+
+```bash
+URL=$(grep '^DATABASE_URL' .env | cut -d'"' -f2)
+U=$(echo "$URL" | sed -E 's#mysql://([^:]+):.*#\1#')
+PW=$(echo "$URL" | sed -E 's#mysql://[^:]+:([^@]+)@.*#\1#')
+docker exec -i -e MYSQL_PWD="$PW" elevator-mysql-dev mysql -u"$U" elevator_dev \
+  < prisma/migrations/20260813000000_add_item_is_active/migration.sql
+npx prisma migrate resolve --applied 20260813000000_add_item_is_active
+npx prisma generate
+```
+
+Every existing row backfills to `true`. The e2e suite does not need this — `test/global-setup.ts` runs `prisma db push` against the throwaway test DB.
+
+If the dev DB is empty (a fresh `mysql_dev_data` volume), run `npx prisma migrate deploy` first to lay down the `0_init` baseline. The container runtime here is **colima**, not Docker Desktop: `colima start`, then `docker compose -f docker-compose.dev.yml up -d mysql`.
 
 - [ ] **Step 3: Write the failing e2e test**
 
