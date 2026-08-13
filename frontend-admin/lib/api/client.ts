@@ -1267,6 +1267,67 @@ class ApiClient {
     return response.data;
   }
 
+  // ── Cabin factories ──
+
+  async getCabinManufacturers(search?: string) {
+    const response = await this.client.get("/admin/cabin/manufacturers", {
+      params: search ? { search } : undefined,
+    });
+    return response.data;
+  }
+
+  async getCabinManufacturer(id: string) {
+    const response = await this.client.get(`/admin/cabin/manufacturers/${id}`);
+    return response.data;
+  }
+
+  async createCabinManufacturer(data: {
+    name: string;
+    email: string;
+    password: string;
+    phone: string;
+    companyName: string;
+    description?: string;
+    commercialRecord?: string;
+    taxId?: string;
+    address?: string;
+    city?: string;
+    governorate?: string;
+  }) {
+    const response = await this.client.post("/admin/cabin/manufacturers", data);
+    return response.data;
+  }
+
+  async updateCabinManufacturer(
+    id: string,
+    data: {
+      companyName?: string;
+      description?: string;
+      descriptionAr?: string;
+      commercialRecord?: string;
+      taxId?: string;
+      phone?: string;
+      address?: string;
+      city?: string;
+      governorate?: string;
+      isActive?: boolean;
+      isVerified?: boolean;
+    }
+  ) {
+    const response = await this.client.patch(
+      `/admin/cabin/manufacturers/${id}`,
+      data
+    );
+    return response.data;
+  }
+
+  async deleteCabinManufacturer(id: string) {
+    const response = await this.client.delete(
+      `/admin/cabin/manufacturers/${id}`
+    );
+    return response.data;
+  }
+
   // Customer wallet methods
   async getWalletTopups(status?: string) {
     const q = status && status !== "all" ? `?status=${status}` : "";

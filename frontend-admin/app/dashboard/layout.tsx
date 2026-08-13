@@ -11,6 +11,7 @@ import {
   Package,
   ShoppingBag,
   Boxes,
+  Factory,
   FolderTree,
   LogOut,
   Menu,
@@ -101,6 +102,12 @@ const navigation = [
         key: "cabin-orders-deposits",
       },
     ],
+  },
+  {
+    name: "Cabin Factories",
+    href: "/dashboard/cabin-manufacturers",
+    icon: Factory,
+    key: "cabin-manufacturers",
   },
   {
     name: "Projects",
