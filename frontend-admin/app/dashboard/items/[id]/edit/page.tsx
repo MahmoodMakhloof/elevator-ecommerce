@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react";
 import { useRouter, useParams } from "next/navigation";
 import Link from "next/link";
-import { Item, Category } from "@/lib/types";
+import { Item, CategoryTreeNode } from "@/lib/types";
 import { apiClient } from "@/lib/api/client";
 import { buildItemUpdatePayload } from "@/lib/items/item-payload";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -18,6 +18,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { MainSubCategorySelect } from "@/components/ui/main-sub-category-select";
+import { Switch } from "@/components/ui/switch";
 import { ArrowLeft, Loader2, Upload, X } from "lucide-react";
 import { toast } from "react-hot-toast";
 
@@ -29,7 +31,7 @@ export default function EditItemPage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
-  const [categories, setCategories] = useState<Category[]>([]);
+  const [tree, setTree] = useState<CategoryTreeNode[]>([]);
   const [item, setItem] = useState<Item | null>(null);
 
   const [formData, setFormData] = useState({
@@ -41,6 +43,7 @@ export default function EditItemPage() {
     brand: "",
     specifications: "",
     images: [] as string[],
+    isActive: true,
     length: "",
     width: "",
     height: "",
@@ -56,10 +59,12 @@ export default function EditItemPage() {
     try {
       const [itemData, categoriesData] = await Promise.all([
         apiClient.getItem(itemId),
-        apiClient.getCategories(),
+        // The tree, not the flat list: products may only be attached to a
+        // sub-category, so the form needs the parent/child structure.
+        apiClient.getCategoryTree(),
       ]);
       setItem(itemData);
-      setCategories(categoriesData || []);
+      setTree(categoriesData || []);
 
       // Populate form
       setFormData({
@@ -73,6 +78,7 @@ export default function EditItemPage() {
           ? JSON.stringify(itemData.specifications, null, 2)
           : "",
         images: Array.isArray(itemData.images) ? itemData.images : [],
+        isActive: itemData.isActive ?? true,
         length: itemData.length ? String(itemData.length) : "",
         width: itemData.width ? String(itemData.width) : "",
         height: itemData.height ? String(itemData.height) : "",
@@ -204,28 +210,29 @@ export default function EditItemPage() {
               </div>
             </div>
 
-            <div className="grid gap-4 md:grid-cols-2">
-              <div className="space-y-2">
-                <Label htmlFor="category">Category *</Label>
-                <Select
-                  value={formData.categoryId}
-                  onValueChange={(value) =>
-                    setFormData({ ...formData, categoryId: value })
-                  }
-                  required
-                >
-                  <SelectTrigger>
-                    <SelectValue placeholder="Select category" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {categories.map((category) => (
-                      <SelectItem key={category.id} value={category.id}>
-                        {category.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+            <MainSubCategorySelect
+              tree={tree}
+              value={formData.categoryId}
+              onChange={(categoryId) => setFormData({ ...formData, categoryId })}
+            />
+
+            <div className="flex items-center gap-3 rounded-md border p-3">
+              <Switch
+                checked={formData.isActive}
+                onCheckedChange={(isActive) =>
+                  setFormData({ ...formData, isActive })
+                }
+              />
+              <div>
+                <Label>Visible on the storefront</Label>
+                <p className="text-xs text-muted-foreground">
+                  Hiding a product removes it from the catalog, search, and
+                  sitemap. Existing orders and supplier listings are unaffected.
+                </p>
               </div>
+            </div>
+
+            <div className="grid gap-4 md:grid-cols-2">
               <div className="space-y-2">
                 <Label htmlFor="brand">Brand</Label>
                 <Input

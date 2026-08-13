@@ -10,6 +10,7 @@ const form = (overrides: Partial<ItemFormValues> = {}): ItemFormValues => ({
   categoryId: 'cat-1',
   brand: '',
   images: ['https://cdn/a.webp', 'https://cdn/b.webp'],
+  isActive: true,
   length: '',
   width: '',
   height: '',
@@ -36,6 +37,15 @@ test('untouched images are sent unchanged', () => {
   const payload = buildItemUpdatePayload(form())
 
   assert.deepEqual(payload.images, ['https://cdn/a.webp', 'https://cdn/b.webp'])
+})
+
+test('hiding a product sends isActive:false, not undefined', () => {
+  const payload = buildItemUpdatePayload(form({ isActive: false }))
+
+  assert.equal(payload.isActive, false)
+  // Same trap as images: `form.isActive || undefined` would drop the key and
+  // the product would silently stay visible.
+  assert.ok('isActive' in JSON.parse(JSON.stringify(payload)))
 })
 
 test('numeric dimensions are parsed and blanks stay undefined', () => {

@@ -16,6 +16,7 @@ export interface ItemFormValues {
   categoryId: string;
   brand: string;
   images: string[];
+  isActive: boolean;
   length: string;
   width: string;
   height: string;
@@ -31,6 +32,7 @@ export interface ItemUpdatePayload {
   brand?: string;
   specifications?: Record<string, any>;
   images: string[];
+  isActive: boolean;
   length?: number;
   width?: number;
   height?: number;
@@ -52,6 +54,9 @@ export function buildItemUpdatePayload(
     // Always sent, including as `[]`: removing the last image is a real edit,
     // not "no change".
     images: form.images,
+    // Same trap: `form.isActive || undefined` would turn "hide this product"
+    // into a no-op, since axios drops undefined keys.
+    isActive: form.isActive,
     length: form.length ? parseFloat(form.length) : undefined,
     width: form.width ? parseFloat(form.width) : undefined,
     height: form.height ? parseFloat(form.height) : undefined,

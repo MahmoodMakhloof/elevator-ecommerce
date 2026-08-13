@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { Category } from "@/lib/types";
+import { CategoryTreeNode } from "@/lib/types";
 import { apiClient } from "@/lib/api/client";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -17,13 +17,15 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { MainSubCategorySelect } from "@/components/ui/main-sub-category-select";
+import { Switch } from "@/components/ui/switch";
 import { ArrowLeft, Loader2, Upload, X } from "lucide-react";
 import { toast } from "react-hot-toast";
 
 export default function NewItemPage() {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
-  const [categories, setCategories] = useState<Category[]>([]);
+  const [tree, setTree] = useState<CategoryTreeNode[]>([]);
   const [uploading, setUploading] = useState(false);
 
   const [formData, setFormData] = useState({
@@ -35,6 +37,7 @@ export default function NewItemPage() {
     brand: "",
     specifications: "",
     images: [] as string[],
+    isActive: true,
     length: "",
     width: "",
     height: "",
@@ -47,8 +50,10 @@ export default function NewItemPage() {
 
   const loadCategories = async () => {
     try {
-      const data = await apiClient.getCategories();
-      setCategories(data || []);
+      // The tree, not the flat list: products may only be attached to a
+      // sub-category, so the form needs the parent/child structure.
+      const data = await apiClient.getCategoryTree();
+      setTree(data || []);
     } catch (error) {
       console.error("Error loading categories:", error);
       toast.error("Failed to load categories");
@@ -108,6 +113,7 @@ export default function NewItemPage() {
         brand: formData.brand || undefined,
         specifications,
         images: formData.images.length > 0 ? formData.images : undefined,
+        isActive: formData.isActive,
         length: formData.length ? parseFloat(formData.length) : undefined,
         width: formData.width ? parseFloat(formData.width) : undefined,
         height: formData.height ? parseFloat(formData.height) : undefined,
@@ -172,28 +178,29 @@ export default function NewItemPage() {
               </div>
             </div>
 
-            <div className="grid gap-4 md:grid-cols-2">
-              <div className="space-y-2">
-                <Label htmlFor="category">Category *</Label>
-                <Select
-                  value={formData.categoryId}
-                  onValueChange={(value) =>
-                    setFormData({ ...formData, categoryId: value })
-                  }
-                  required
-                >
-                  <SelectTrigger>
-                    <SelectValue placeholder="Select category" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {categories.map((category) => (
-                      <SelectItem key={category.id} value={category.id}>
-                        {category.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+            <MainSubCategorySelect
+              tree={tree}
+              value={formData.categoryId}
+              onChange={(categoryId) => setFormData({ ...formData, categoryId })}
+            />
+
+            <div className="flex items-center gap-3 rounded-md border p-3">
+              <Switch
+                checked={formData.isActive}
+                onCheckedChange={(isActive) =>
+                  setFormData({ ...formData, isActive })
+                }
+              />
+              <div>
+                <Label>Visible on the storefront</Label>
+                <p className="text-xs text-muted-foreground">
+                  Turn this off to keep the product out of the catalog, search,
+                  and sitemap while you finish setting it up.
+                </p>
               </div>
+            </div>
+
+            <div className="grid gap-4 md:grid-cols-2">
               <div className="space-y-2">
                 <Label htmlFor="brand">Brand</Label>
                 <Input

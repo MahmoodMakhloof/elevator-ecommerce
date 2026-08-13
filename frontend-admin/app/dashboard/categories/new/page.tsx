@@ -55,6 +55,15 @@ export default function NewCategoryPage() {
     loadCategories();
   }, []);
 
+  // Pre-select the parent when arriving from the category tree's "Sub" button,
+  // so adding a sub-category is one click rather than one click plus a search.
+  useEffect(() => {
+    const parentId = new URLSearchParams(window.location.search).get("parentId");
+    if (parentId) {
+      setValue("parentId", parentId);
+    }
+  }, [setValue]);
+
   const loadCategories = async () => {
     try {
       const data = await apiClient.getParentCategories();

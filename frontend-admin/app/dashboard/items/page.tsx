@@ -1,11 +1,16 @@
 "use client";
 
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useCallback, useMemo } from "react";
 import Link from "next/link";
-import { Item, Category } from "@/lib/types";
+import {
+  BulkItemAction,
+  CategoryTreeNode,
+  Item,
+  ItemSearchParams,
+  ItemSortField,
+} from "@/lib/types";
 import { apiClient } from "@/lib/api/client";
 import { Card, CardContent } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -15,237 +20,465 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Loader2, Search, Package, Edit, Trash2, Plus } from "lucide-react";
-import Image from "next/image";
+import {
+  Loader2,
+  Search,
+  Package,
+  Plus,
+  TriangleAlert,
+  X,
+} from "lucide-react";
 import { toast } from "react-hot-toast";
+import { ItemsTable } from "./ItemsTable";
+import { BulkActionBar } from "./BulkActionBar";
+
+const PAGE_SIZES = [25, 50, 100, 200];
+const ALL = "all";
 
 export default function ItemsPage() {
   const [items, setItems] = useState<Item[]>([]);
-  const [categories, setCategories] = useState<Category[]>([]);
+  const [total, setTotal] = useState(0);
+  const [tree, setTree] = useState<CategoryTreeNode[]>([]);
   const [loading, setLoading] = useState(true);
+  const [pendingId, setPendingId] = useState<string | null>(null);
+  const [bulkRunning, setBulkRunning] = useState(false);
+
+  // Filters
+  const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
-  const [categoryFilter, setCategoryFilter] = useState<string>("all");
-  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [mainCategoryId, setMainCategoryId] = useState<string>(ALL);
+  const [subCategoryId, setSubCategoryId] = useState<string>(ALL);
+  const [status, setStatus] = useState<string>(ALL);
+  // Honours ?orphan=1, which the category tree links to when a main category is
+  // found holding products directly.
+  const [orphanOnly, setOrphanOnly] = useState(
+    () =>
+      typeof window !== "undefined" &&
+      new URLSearchParams(window.location.search).get("orphan") === "1"
+  );
 
+  // Sorting and paging
+  const [sortBy, setSortBy] = useState<ItemSortField>("createdAt");
+  const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
+  const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(50);
+
+  // Selection. `selectAllMatching` escalates a page-sized selection to every
+  // product the filter matches, which is sent as a filter rather than as ids.
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [selectAllMatching, setSelectAllMatching] = useState(false);
+
+  // Debounce typing so each keystroke does not hit the API.
   useEffect(() => {
-    loadData();
-  }, []);
+    const timer = setTimeout(() => {
+      setSearch(searchInput);
+      setPage(1);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [searchInput]);
 
-  const loadData = async () => {
+  /** The current filter, shared by the query and by bulk-by-filter. */
+  const filterParams = useMemo((): ItemSearchParams => {
+    const categoryId =
+      subCategoryId !== ALL
+        ? subCategoryId
+        : mainCategoryId !== ALL
+          ? mainCategoryId
+          : undefined;
+
+    return {
+      search: search || undefined,
+      categoryId,
+      isActive: status === ALL ? undefined : status === "active",
+      orphanCategory: orphanOnly || undefined,
+      sortBy,
+      sortDir,
+    };
+  }, [search, mainCategoryId, subCategoryId, status, orphanOnly, sortBy, sortDir]);
+
+  const loadItems = useCallback(async () => {
     setLoading(true);
     try {
-      const [itemsData, categoriesData] = await Promise.all([
-        apiClient.getItems(),
-        apiClient.getCategories(),
-      ]);
-      setItems(itemsData || []);
-      setCategories(categoriesData || []);
+      const result = await apiClient.searchItems({
+        ...filterParams,
+        page,
+        limit,
+      });
+      setItems(result.data || []);
+      setTotal(result.total || 0);
     } catch (error: any) {
-      console.error("Error loading data:", error);
-      toast.error(error?.response?.data?.message || "Failed to load items");
+      console.error("Error loading items:", error);
+      toast.error(error?.response?.data?.message || "Failed to load products");
     } finally {
       setLoading(false);
     }
+  }, [filterParams, page, limit]);
+
+  useEffect(() => {
+    loadItems();
+  }, [loadItems]);
+
+  useEffect(() => {
+    apiClient
+      .getCategoryTree()
+      .then(setTree)
+      .catch(() => toast.error("Failed to load categories"));
+  }, []);
+
+  const subCategories = useMemo(() => {
+    if (mainCategoryId === ALL) {
+      return tree.flatMap((main) => main.children ?? []);
+    }
+    return tree.find((main) => main.id === mainCategoryId)?.children ?? [];
+  }, [tree, mainCategoryId]);
+
+  const orphanCount = useMemo(
+    () => tree.reduce((sum, main) => sum + (main._count?.items ?? 0), 0),
+    [tree]
+  );
+
+  const clearSelection = () => {
+    setSelected(new Set());
+    setSelectAllMatching(false);
   };
 
-  const filteredItems = useMemo(() => {
-    let filtered = [...items];
+  const toggleRow = (id: string) => {
+    setSelectAllMatching(false);
+    setSelected((prev) => {
+      const next = new Set(prev);
+      next.has(id) ? next.delete(id) : next.add(id);
+      return next;
+    });
+  };
 
-    // Search filter
-    if (search) {
-      const searchLower = search.toLowerCase();
-      filtered = filtered.filter(
-        (item) =>
-          item.name.toLowerCase().includes(searchLower) ||
-          item.description?.toLowerCase().includes(searchLower) ||
-          item.brand?.toLowerCase().includes(searchLower)
+  const toggleAllOnPage = (checked: boolean) => {
+    setSelectAllMatching(false);
+    setSelected(checked ? new Set(items.map((i) => i.id)) : new Set());
+  };
+
+  const toggleActive = async (item: Item) => {
+    setPendingId(item.id);
+    // Optimistic: the switch should feel instant, and a failure reverts below.
+    setItems((prev) =>
+      prev.map((i) => (i.id === item.id ? { ...i, isActive: !i.isActive } : i))
+    );
+    try {
+      await apiClient.updateItem(item.id, { isActive: !item.isActive } as any);
+    } catch (error: any) {
+      setItems((prev) =>
+        prev.map((i) => (i.id === item.id ? { ...i, isActive: item.isActive } : i))
       );
+      toast.error(error?.response?.data?.message || "Failed to update product");
+    } finally {
+      setPendingId(null);
     }
+  };
 
-    // Category filter
-    if (categoryFilter !== "all") {
-      filtered = filtered.filter((item) => item.categoryId === categoryFilter);
-    }
-
-    return filtered;
-  }, [items, search, categoryFilter]);
-
-  const handleDelete = async (id: string) => {
-    if (!confirm("Are you sure you want to delete this item? This action cannot be undone.")) {
+  const deleteItem = async (item: Item) => {
+    if (
+      !confirm(
+        `Delete "${item.name}"? This cannot be undone. If it appears in an order or a supplier listing, disable it instead.`
+      )
+    ) {
       return;
     }
-
-    setDeletingId(id);
+    setPendingId(item.id);
     try {
-      await apiClient.deleteItem(id);
-      toast.success("Item deleted successfully");
-      loadData();
+      await apiClient.deleteItem(item.id);
+      toast.success("Product deleted");
+      loadItems();
     } catch (error: any) {
-      console.error("Error deleting item:", error);
-      toast.error(error?.response?.data?.message || "Failed to delete item");
+      toast.error(error?.response?.data?.message || "Failed to delete product");
     } finally {
-      setDeletingId(null);
+      setPendingId(null);
     }
   };
 
-  const getCategoryName = (categoryId: string) => {
-    const category = categories.find((c) => c.id === categoryId);
-    return category?.name || "Unknown";
+  const runBulk = async (action: BulkItemAction, categoryId?: string) => {
+    setBulkRunning(true);
+    try {
+      const result = await apiClient.bulkItems({
+        action,
+        // Sending the filter instead of thousands of ids is what makes
+        // "select all matching" a single small request.
+        ...(selectAllMatching
+          ? { filter: filterParams }
+          : { ids: Array.from(selected) }),
+        ...(categoryId && { categoryId }),
+      });
+
+      const skipped = result.skipped?.length
+        ? `, ${result.skipped.length} skipped`
+        : "";
+      toast.success(`${result.affected} product(s) updated${skipped}`);
+
+      clearSelection();
+      await loadItems();
+      return result;
+    } catch (error: any) {
+      toast.error(error?.response?.data?.message || "Bulk action failed");
+      return null;
+    } finally {
+      setBulkRunning(false);
+    }
   };
 
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center min-h-[400px]">
-        <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
-      </div>
-    );
-  }
+  const totalPages = Math.max(1, Math.ceil(total / limit));
+  const firstRow = total === 0 ? 0 : (page - 1) * limit + 1;
+  const lastRow = Math.min(page * limit, total);
+  const selectedCount = selectAllMatching ? total : selected.size;
+  const pageFullySelected =
+    items.length > 0 && items.every((i) => selected.has(i.id));
+
+  const resetFilters = () => {
+    setSearchInput("");
+    setMainCategoryId(ALL);
+    setSubCategoryId(ALL);
+    setStatus(ALL);
+    setOrphanOnly(false);
+    setPage(1);
+    clearSelection();
+  };
+
+  const hasFilters =
+    !!search || mainCategoryId !== ALL || subCategoryId !== ALL || status !== ALL || orphanOnly;
 
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-3xl font-bold">Items Management</h1>
-          <p className="text-muted-foreground mt-1">
-            Manage global items shared across all suppliers
+          <h1 className="text-3xl font-bold">Products</h1>
+          <p className="mt-1 text-muted-foreground">
+            {total.toLocaleString()} products in the catalog
           </p>
         </div>
         <Button asChild>
           <Link href="/dashboard/items/new">
-            <Plus className="h-4 w-4 mr-2" />
-            New Item
+            <Plus className="mr-2 h-4 w-4" />
+            New Product
           </Link>
         </Button>
       </div>
 
       {/* Filters */}
       <Card>
-        <CardContent className="pt-6">
-          <div className="flex gap-4">
-            <div className="flex-1">
-              <div className="relative">
-                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                <Input
-                  placeholder="Search items..."
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  className="pl-10"
-                />
-              </div>
+        <CardContent className="space-y-3 pt-6">
+          <div className="flex flex-wrap gap-3">
+            <div className="relative min-w-[220px] flex-1">
+              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                placeholder="Search name, Arabic name, or brand..."
+                value={searchInput}
+                onChange={(e) => setSearchInput(e.target.value)}
+                className="pl-10"
+              />
             </div>
-            <Select value={categoryFilter} onValueChange={setCategoryFilter}>
-              <SelectTrigger className="w-[200px]">
-                <SelectValue placeholder="All Categories" />
+
+            <Select
+              value={mainCategoryId}
+              onValueChange={(value) => {
+                setMainCategoryId(value);
+                setSubCategoryId(ALL);
+                setPage(1);
+                clearSelection();
+              }}
+            >
+              <SelectTrigger className="w-[190px]">
+                <SelectValue placeholder="All main categories" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">All Categories</SelectItem>
-                {categories.map((category) => (
-                  <SelectItem key={category.id} value={category.id}>
-                    {category.name}
+                <SelectItem value={ALL}>All main categories</SelectItem>
+                {tree.map((main) => (
+                  <SelectItem key={main.id} value={main.id}>
+                    {main.name}
                   </SelectItem>
                 ))}
               </SelectContent>
             </Select>
+
+            <Select
+              value={subCategoryId}
+              onValueChange={(value) => {
+                setSubCategoryId(value);
+                setPage(1);
+                clearSelection();
+              }}
+            >
+              <SelectTrigger className="w-[190px]">
+                <SelectValue placeholder="All sub-categories" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={ALL}>All sub-categories</SelectItem>
+                {subCategories.map((sub) => (
+                  <SelectItem key={sub.id} value={sub.id}>
+                    {sub.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+
+            <Select
+              value={status}
+              onValueChange={(value) => {
+                setStatus(value);
+                setPage(1);
+                clearSelection();
+              }}
+            >
+              <SelectTrigger className="w-[150px]">
+                <SelectValue placeholder="Any status" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={ALL}>Any status</SelectItem>
+                <SelectItem value="active">Active only</SelectItem>
+                <SelectItem value="hidden">Hidden only</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              variant={orphanOnly ? "destructive" : "outline"}
+              size="sm"
+              onClick={() => {
+                setOrphanOnly((v) => !v);
+                setPage(1);
+                clearSelection();
+              }}
+              title="Products attached directly to a main category cannot be browsed by customers"
+            >
+              <TriangleAlert className="mr-2 h-4 w-4" />
+              On a main category
+              {orphanCount > 0 && ` (${orphanCount})`}
+            </Button>
+
+            {hasFilters && (
+              <Button variant="ghost" size="sm" onClick={resetFilters}>
+                <X className="mr-2 h-4 w-4" />
+                Clear filters
+              </Button>
+            )}
           </div>
         </CardContent>
       </Card>
 
-      {/* Items List */}
-      {filteredItems.length === 0 ? (
+      {/* "Select all matching" escalation */}
+      {pageFullySelected && !selectAllMatching && total > items.length && (
+        <div className="rounded-md border bg-muted/50 p-3 text-sm">
+          All {items.length} products on this page are selected.{" "}
+          <button
+            type="button"
+            className="font-medium underline underline-offset-4"
+            onClick={() => setSelectAllMatching(true)}
+          >
+            Select all {total.toLocaleString()} matching this filter
+          </button>
+        </div>
+      )}
+
+      {/* Results */}
+      {loading ? (
+        <div className="flex min-h-[300px] items-center justify-center">
+          <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+        </div>
+      ) : items.length === 0 ? (
         <Card>
           <CardContent className="py-12 text-center">
-            <Package className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
-            <h3 className="text-lg font-semibold mb-2">No items found</h3>
-            <p className="text-muted-foreground mb-4">
-              {search || categoryFilter !== "all"
+            <Package className="mx-auto mb-4 h-12 w-12 text-muted-foreground" />
+            <h3 className="mb-2 text-lg font-semibold">No products found</h3>
+            <p className="mb-4 text-muted-foreground">
+              {hasFilters
                 ? "Try adjusting your filters"
-                : "Get started by creating your first item"}
+                : "Get started by creating your first product"}
             </p>
-            {!search && categoryFilter === "all" && (
+            {!hasFilters && (
               <Button asChild>
                 <Link href="/dashboard/items/new">
-                  <Plus className="h-4 w-4 mr-2" />
-                  Create Item
+                  <Plus className="mr-2 h-4 w-4" />
+                  Create Product
                 </Link>
               </Button>
             )}
           </CardContent>
         </Card>
       ) : (
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-          {filteredItems.map((item) => (
-            <Card key={item.id} className="overflow-hidden">
-              <div className="relative h-48 bg-muted">
-                {item.images && Array.isArray(item.images) && item.images.length > 0 ? (
-                  <Image
-                    src={String(item.images[0])}
-                    alt={item.name}
-                    fill
-                    sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
-                    className="object-cover"
-                  />
-                ) : (
-                  <div className="flex items-center justify-center h-full">
-                    <Package className="h-12 w-12 text-muted-foreground" />
-                  </div>
-                )}
-              </div>
-              <CardContent className="p-4">
-                <div className="flex items-start justify-between mb-2">
-                  <div className="flex-1">
-                    <h3 className="font-semibold text-lg mb-1">{item.name}</h3>
-                    {item.nameAr && (
-                      <p className="text-sm text-muted-foreground">{item.nameAr}</p>
-                    )}
-                  </div>
-                </div>
+        <>
+          <ItemsTable
+            items={items}
+            selected={selected}
+            onToggleRow={toggleRow}
+            onToggleAllOnPage={toggleAllOnPage}
+            sortBy={sortBy}
+            sortDir={sortDir}
+            onSortChange={(field) => {
+              setSortDir(sortBy === field && sortDir === "asc" ? "desc" : "asc");
+              setSortBy(field);
+              setPage(1);
+            }}
+            onToggleActive={toggleActive}
+            onDelete={deleteItem}
+            pendingId={pendingId}
+          />
 
-                <div className="space-y-2 mb-4">
-                  <Badge variant="outline">
-                    {getCategoryName(item.categoryId)}
-                  </Badge>
-                  {item.brand && (
-                    <Badge variant="secondary">{item.brand}</Badge>
-                  )}
-                </div>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="text-sm text-muted-foreground">
+              Showing {firstRow.toLocaleString()}–{lastRow.toLocaleString()} of{" "}
+              {total.toLocaleString()}
+            </p>
 
-                {item.description && (
-                  <p className="text-sm text-muted-foreground line-clamp-2 mb-4">
-                    {item.description}
-                  </p>
-                )}
+            <div className="flex items-center gap-2">
+              <Select
+                value={String(limit)}
+                onValueChange={(value) => {
+                  setLimit(Number(value));
+                  setPage(1);
+                  clearSelection();
+                }}
+              >
+                <SelectTrigger className="w-[110px]">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {PAGE_SIZES.map((size) => (
+                    <SelectItem key={size} value={String(size)}>
+                      {size} / page
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
 
-                <div className="flex gap-2">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="flex-1"
-                    asChild
-                  >
-                    <Link href={`/dashboard/items/${item.id}/edit`}>
-                      <Edit className="h-4 w-4 mr-2" />
-                      Edit
-                    </Link>
-                  </Button>
-                  <Button
-                    variant="destructive"
-                    size="sm"
-                    onClick={() => handleDelete(item.id)}
-                    disabled={deletingId === item.id}
-                  >
-                    {deletingId === item.id ? (
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                    ) : (
-                      <Trash2 className="h-4 w-4" />
-                    )}
-                  </Button>
-                </div>
-              </CardContent>
-            </Card>
-          ))}
-        </div>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={page <= 1}
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
+              >
+                Previous
+              </Button>
+              <span className="text-sm text-muted-foreground">
+                Page {page} of {totalPages}
+              </span>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={page >= totalPages}
+                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+              >
+                Next
+              </Button>
+            </div>
+          </div>
+        </>
       )}
+
+      <BulkActionBar
+        selectedCount={selectedCount}
+        targetingFilter={selectAllMatching}
+        tree={tree}
+        running={bulkRunning}
+        onRun={runBulk}
+        onClear={clearSelection}
+      />
     </div>
   );
 }
-

@@ -1,0 +1,222 @@
+"use client";
+
+import Link from "next/link";
+import Image from "next/image";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Switch } from "@/components/ui/switch";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import {
+  ArrowDown,
+  ArrowUp,
+  ArrowUpDown,
+  Edit,
+  Package,
+  Trash2,
+  TriangleAlert,
+} from "lucide-react";
+import { Item, ItemSortField } from "@/lib/types";
+
+interface ItemsTableProps {
+  items: Item[];
+  selected: Set<string>;
+  onToggleRow: (id: string) => void;
+  onToggleAllOnPage: (checked: boolean) => void;
+  sortBy: ItemSortField;
+  sortDir: "asc" | "desc";
+  onSortChange: (field: ItemSortField) => void;
+  onToggleActive: (item: Item) => void;
+  onDelete: (item: Item) => void;
+  pendingId: string | null;
+}
+
+const COLUMNS: Array<{ field: ItemSortField; label: string }> = [
+  { field: "name", label: "Product" },
+  { field: "category", label: "Category" },
+];
+
+export function ItemsTable({
+  items,
+  selected,
+  onToggleRow,
+  onToggleAllOnPage,
+  sortBy,
+  sortDir,
+  onSortChange,
+  onToggleActive,
+  onDelete,
+  pendingId,
+}: ItemsTableProps) {
+  const allOnPageSelected =
+    items.length > 0 && items.every((item) => selected.has(item.id));
+
+  const SortIcon = ({ field }: { field: ItemSortField }) => {
+    if (sortBy !== field) {
+      return <ArrowUpDown className="h-3.5 w-3.5 opacity-40" />;
+    }
+    return sortDir === "asc" ? (
+      <ArrowUp className="h-3.5 w-3.5" />
+    ) : (
+      <ArrowDown className="h-3.5 w-3.5" />
+    );
+  };
+
+  return (
+    // Wide tables scroll inside their own container so the page body never
+    // scrolls sideways on a laptop screen.
+    <div className="overflow-x-auto rounded-md border">
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead className="w-[44px]">
+              <Checkbox
+                checked={allOnPageSelected}
+                onCheckedChange={(checked) => onToggleAllOnPage(!!checked)}
+                aria-label="Select all products on this page"
+              />
+            </TableHead>
+            <TableHead className="w-[64px]" />
+            {COLUMNS.map((column) => (
+              <TableHead key={column.field}>
+                <button
+                  type="button"
+                  onClick={() => onSortChange(column.field)}
+                  className="inline-flex items-center gap-1.5 font-medium hover:text-foreground"
+                >
+                  {column.label}
+                  <SortIcon field={column.field} />
+                </button>
+              </TableHead>
+            ))}
+            <TableHead>Brand</TableHead>
+            <TableHead className="w-[110px]">Status</TableHead>
+            <TableHead className="w-[110px] text-right">Actions</TableHead>
+          </TableRow>
+        </TableHeader>
+
+        <TableBody>
+          {items.map((item) => {
+            const image = Array.isArray(item.images) ? item.images[0] : null;
+            // No parent means the product sits directly on a main category —
+            // unbrowsable on the storefront, and what the ⚠ filter finds.
+            const isOrphan = !item.category?.parentId;
+
+            return (
+              <TableRow
+                key={item.id}
+                data-state={selected.has(item.id) ? "selected" : undefined}
+                className={item.isActive ? undefined : "opacity-60"}
+              >
+                <TableCell>
+                  <Checkbox
+                    checked={selected.has(item.id)}
+                    onCheckedChange={() => onToggleRow(item.id)}
+                    aria-label={`Select ${item.name}`}
+                  />
+                </TableCell>
+
+                <TableCell>
+                  <div className="relative h-10 w-10 overflow-hidden rounded bg-muted">
+                    {image ? (
+                      <Image
+                        src={String(image)}
+                        alt={item.name}
+                        fill
+                        sizes="40px"
+                        className="object-cover"
+                      />
+                    ) : (
+                      <div className="flex h-full items-center justify-center">
+                        <Package className="h-4 w-4 text-muted-foreground" />
+                      </div>
+                    )}
+                  </div>
+                </TableCell>
+
+                <TableCell>
+                  <div className="font-medium">{item.name}</div>
+                  {item.nameAr && (
+                    <div className="text-sm text-muted-foreground" dir="rtl">
+                      {item.nameAr}
+                    </div>
+                  )}
+                </TableCell>
+
+                <TableCell>
+                  {isOrphan ? (
+                    <Badge
+                      variant="destructive"
+                      className="gap-1 whitespace-nowrap"
+                      title="Sitting on a main category — customers cannot browse to it"
+                    >
+                      <TriangleAlert className="h-3 w-3" />
+                      {item.category?.name ?? "Uncategorized"}
+                    </Badge>
+                  ) : (
+                    <span className="whitespace-nowrap text-sm">
+                      <span className="text-muted-foreground">
+                        {item.category?.parent?.name}
+                      </span>
+                      <span className="mx-1 text-muted-foreground">›</span>
+                      {item.category?.name}
+                    </span>
+                  )}
+                </TableCell>
+
+                <TableCell className="text-sm text-muted-foreground">
+                  {item.brand || "—"}
+                </TableCell>
+
+                <TableCell>
+                  <div className="flex items-center gap-2">
+                    <Switch
+                      checked={item.isActive}
+                      disabled={pendingId === item.id}
+                      onCheckedChange={() => onToggleActive(item)}
+                      aria-label={
+                        item.isActive
+                          ? `Hide ${item.name} from the storefront`
+                          : `Show ${item.name} on the storefront`
+                      }
+                    />
+                    <span className="text-xs text-muted-foreground">
+                      {item.isActive ? "Active" : "Hidden"}
+                    </span>
+                  </div>
+                </TableCell>
+
+                <TableCell className="text-right">
+                  <div className="flex justify-end gap-1">
+                    <Button variant="ghost" size="sm" asChild>
+                      <Link href={`/dashboard/items/${item.id}/edit`}>
+                        <Edit className="h-4 w-4" />
+                        <span className="sr-only">Edit {item.name}</span>
+                      </Link>
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => onDelete(item)}
+                      disabled={pendingId === item.id}
+                    >
+                      <Trash2 className="h-4 w-4 text-destructive" />
+                      <span className="sr-only">Delete {item.name}</span>
+                    </Button>
+                  </div>
+                </TableCell>
+              </TableRow>
+            );
+          })}
+        </TableBody>
+      </Table>
+    </div>
+  );
+}

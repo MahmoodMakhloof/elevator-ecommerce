@@ -299,6 +299,8 @@ export interface Item {
   specifications?: Record<string, any>;
   images?: string[];
   minStock?: number;
+  /** Hidden from the storefront when false. Existing orders are unaffected. */
+  isActive: boolean;
   // Shipping dimensions and weight
   length?: number; // cm
   width?: number; // cm
@@ -306,6 +308,53 @@ export interface Item {
   weight?: number; // kg
   createdAt: string;
   updatedAt: string;
+}
+
+/** Envelope returned by the paged admin endpoints. */
+export interface Paged<T> {
+  data: T[];
+  total: number;
+  page: number;
+  limit: number;
+}
+
+export type ItemSortField =
+  | "name"
+  | "nameAr"
+  | "createdAt"
+  | "updatedAt"
+  | "category";
+
+/**
+ * Filter for the admin product table. Doubles as the `filter` payload of a bulk
+ * operation, which is what lets "select all N matching" act on the whole result
+ * set without sending N ids.
+ */
+export interface ItemSearchParams {
+  page?: number;
+  limit?: number;
+  search?: string;
+  categoryId?: string;
+  isActive?: boolean;
+  /** Only products still attached directly to a main category. */
+  orphanCategory?: boolean;
+  sortBy?: ItemSortField;
+  sortDir?: "asc" | "desc";
+}
+
+export type BulkItemAction = "enable" | "disable" | "delete" | "recategorize";
+
+export interface BulkItemsResult {
+  affected: number;
+  skipped: Array<{ id: string; name: string; reason: string }>;
+}
+
+/** A node of GET /categories/tree — direct item counts, inactive included. */
+export interface CategoryTreeNode extends Category {
+  isActive: boolean;
+  order: number;
+  children: CategoryTreeNode[];
+  _count: { items: number };
 }
 
 // Stock management types

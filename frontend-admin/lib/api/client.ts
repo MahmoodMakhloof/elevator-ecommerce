@@ -1,5 +1,13 @@
 import axios, { AxiosError, AxiosInstance } from "axios";
-import { ApiError } from "../types/index";
+import {
+  ApiError,
+  BulkItemAction,
+  BulkItemsResult,
+  CategoryTreeNode,
+  Item,
+  ItemSearchParams,
+  Paged,
+} from "../types/index";
 
 // Use server-side API_URL for SSR, fallback to client-side NEXT_PUBLIC_API_URL
 const API_URL =
@@ -421,6 +429,16 @@ class ApiClient {
     return response.data;
   }
 
+  /**
+   * The admin taxonomy view: inactive categories included, and item counts that
+   * are DIRECT (not rolled up) so it is visible which node actually holds
+   * products. getCategories() is the storefront-shaped one.
+   */
+  async getCategoryTree(): Promise<CategoryTreeNode[]> {
+    const response = await this.client.get("/categories/tree");
+    return response.data;
+  }
+
   async getParentCategories() {
     const response = await this.client.get("/categories/parents");
     return response.data;
@@ -753,8 +771,40 @@ class ApiClient {
   }
 
   // Items methods (Admin only)
+
+  /**
+   * The whole catalog, unpaged. Used by the pickers that need every item in one
+   * list (BOM patterns, the item-request merge picker). The product table uses
+   * searchItems instead — do not paginate this one without fixing those.
+   */
   async getItems() {
     const response = await this.client.get("/items");
+    return response.data;
+  }
+
+  /** Paged/sorted/filtered products for the admin table. */
+  async searchItems(params: ItemSearchParams = {}): Promise<Paged<Item>> {
+    const qs = new URLSearchParams();
+    Object.entries(params).forEach(([key, value]) => {
+      if (value !== undefined && value !== null && value !== "") {
+        qs.set(key, String(value));
+      }
+    });
+    const response = await this.client.get(`/items/search?${qs.toString()}`);
+    return response.data;
+  }
+
+  /**
+   * Applies one action to many products. Pass `ids` for an explicit selection,
+   * or `filter` to act on every product matching the current table filter.
+   */
+  async bulkItems(body: {
+    action: BulkItemAction;
+    ids?: string[];
+    filter?: ItemSearchParams;
+    categoryId?: string;
+  }): Promise<BulkItemsResult> {
+    const response = await this.client.post("/items/bulk", body);
     return response.data;
   }
 
@@ -772,6 +822,7 @@ class ApiClient {
     brand?: string;
     specifications?: Record<string, any>;
     images?: string[];
+    isActive?: boolean;
     length?: number;
     width?: number;
     height?: number;
@@ -792,6 +843,7 @@ class ApiClient {
       brand?: string;
       specifications?: Record<string, any>;
       images?: string[];
+      isActive?: boolean;
       length?: number;
       width?: number;
       height?: number;
