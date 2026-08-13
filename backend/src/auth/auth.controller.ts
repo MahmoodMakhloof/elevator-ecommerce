@@ -7,9 +7,10 @@ import {
   UseGuards,
   HttpCode,
   HttpStatus,
+  Req,
   Res,
 } from '@nestjs/common';
-import { Response } from 'express';
+import { Request, Response } from 'express';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
 import { AuthService } from './auth.service';
 import { RegisterDto } from './dto/register.dto';
@@ -22,19 +23,10 @@ import { ResetPasswordDto } from './dto/reset-password.dto';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { Public } from '../common/decorators/public.decorator';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
-
-const ACCESS_TOKEN_COOKIE = 'montra_access_token';
-
-function setAccessTokenCookie(res: Response, token: string): void {
-  const isProduction = process.env.NODE_ENV === 'production';
-  res.cookie(ACCESS_TOKEN_COOKIE, token, {
-    httpOnly: true,
-    secure: isProduction,
-    sameSite: isProduction ? 'strict' : 'lax',
-    maxAge: 1000 * 60 * 60 * 24 * 7, // 7 days
-    path: '/',
-  });
-}
+import {
+  clearSessionCookie,
+  setSessionCookie,
+} from '../common/auth/session-cookie';
 
 @ApiTags('auth')
 @Controller('auth')
@@ -46,9 +38,13 @@ export class AuthController {
   @ApiOperation({ summary: 'Register a new customer' })
   @ApiResponse({ status: 201, description: 'User registered successfully' })
   @ApiResponse({ status: 409, description: 'User already exists' })
-  async register(@Body() dto: RegisterDto, @Res({ passthrough: true }) res: Response) {
+  async register(
+    @Body() dto: RegisterDto,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ) {
     const result = await this.authService.register(dto);
-    setAccessTokenCookie(res, result.token);
+    setSessionCookie(req, res, result.token);
     return result;
   }
 
@@ -57,9 +53,13 @@ export class AuthController {
   @ApiOperation({ summary: 'Register a new trader/vendor' })
   @ApiResponse({ status: 201, description: 'Trader registered successfully' })
   @ApiResponse({ status: 409, description: 'User already exists' })
-  async registerTrader(@Body() dto: RegisterTraderDto, @Res({ passthrough: true }) res: Response) {
+  async registerTrader(
+    @Body() dto: RegisterTraderDto,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ) {
     const result = await this.authService.registerTrader(dto);
-    setAccessTokenCookie(res, result.token);
+    setSessionCookie(req, res, result.token);
     return result;
   }
 
@@ -68,9 +68,13 @@ export class AuthController {
   @ApiOperation({ summary: 'Register a new cabin manufacturer' })
   @ApiResponse({ status: 201, description: 'Cabin manufacturer registered successfully' })
   @ApiResponse({ status: 409, description: 'User already exists' })
-  async registerCabinManufacturer(@Body() dto: RegisterTraderDto, @Res({ passthrough: true }) res: Response) {
+  async registerCabinManufacturer(
+    @Body() dto: RegisterTraderDto,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ) {
     const result = await this.authService.registerCabinManufacturer(dto);
-    setAccessTokenCookie(res, result.token);
+    setSessionCookie(req, res, result.token);
     return result;
   }
 
@@ -80,9 +84,13 @@ export class AuthController {
   @ApiOperation({ summary: 'Login user' })
   @ApiResponse({ status: 200, description: 'Login successful' })
   @ApiResponse({ status: 401, description: 'Invalid credentials' })
-  async login(@Body() dto: LoginDto, @Res({ passthrough: true }) res: Response) {
+  async login(
+    @Body() dto: LoginDto,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ) {
     const result = await this.authService.login(dto);
-    setAccessTokenCookie(res, result.token);
+    setSessionCookie(req, res, result.token);
     return result;
   }
 
@@ -91,8 +99,11 @@ export class AuthController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Logout user' })
   @ApiResponse({ status: 200, description: 'Logged out successfully' })
-  async logout(@Res({ passthrough: true }) res: Response) {
-    res.clearCookie(ACCESS_TOKEN_COOKIE, { path: '/' });
+  async logout(
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    clearSessionCookie(req, res);
     return { message: 'Logged out successfully' };
   }
 
@@ -123,8 +134,18 @@ export class AuthController {
   @ApiOperation({ summary: 'Change password' })
   @ApiResponse({ status: 200, description: 'Password changed successfully' })
   @ApiResponse({ status: 401, description: 'Invalid current password' })
-  async changePassword(@CurrentUser() user: any, @Body() dto: ChangePasswordDto) {
-    return this.authService.changePassword(user.id, dto);
+  async changePassword(
+    @CurrentUser() user: any,
+    @Body() dto: ChangePasswordDto,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const result = await this.authService.changePassword(user.id, dto);
+    // Changing the password bumps tokenVersion, which revokes the cookie the
+    // caller is holding. Hand them the replacement in the same response or
+    // their very next request 401s and they get bounced to /login.
+    setSessionCookie(req, res, result.token);
+    return result;
   }
 
   @Public()

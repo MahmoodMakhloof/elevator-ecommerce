@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { APP_INTERCEPTOR } from '@nestjs/core';
 import { JwtModule } from '@nestjs/jwt';
 import { PassportModule } from '@nestjs/passport';
 import { ConfigModule, ConfigService } from '@nestjs/config';
@@ -7,6 +8,8 @@ import { AuthController } from './auth.controller';
 import { JwtStrategy } from './strategies/jwt.strategy';
 import { PrismaModule } from '../prisma/prisma.module';
 import { getJwtSecret } from '../common/config/jwt.config';
+import { DEFAULT_JWT_EXPIRE } from '../common/auth/session-cookie';
+import { SessionRefreshInterceptor } from '../common/interceptors/session-refresh.interceptor';
 
 @Module({
   imports: [
@@ -17,14 +20,24 @@ import { getJwtSecret } from '../common/config/jwt.config';
       useFactory: async (configService: ConfigService) => ({
         secret: getJwtSecret(),
         signOptions: {
-          expiresIn: configService.get<string>('JWT_EXPIRE') || '7d',
+          // Must stay in step with sessionTtlMs(), which sizes the cookie from
+          // the same value — a cookie that outlives or predeceases the token
+          // shows up as a mystery logout.
+          expiresIn: configService.get<string>('JWT_EXPIRE') || DEFAULT_JWT_EXPIRE,
         },
       }),
       inject: [ConfigService],
     }),
   ],
   controllers: [AuthController],
-  providers: [AuthService, JwtStrategy],
+  providers: [
+    AuthService,
+    JwtStrategy,
+    {
+      provide: APP_INTERCEPTOR,
+      useClass: SessionRefreshInterceptor,
+    },
+  ],
   exports: [AuthService],
 })
 export class AuthModule {}

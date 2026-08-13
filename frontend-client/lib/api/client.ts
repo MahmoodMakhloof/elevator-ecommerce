@@ -42,6 +42,10 @@ class ApiClient {
       baseURL: API_URL,
       headers: {
         "Content-Type": "application/json",
+        // All three Montra apps share one API host, so they share one cookie
+        // jar. This tells the API to read (and write) the storefront's own
+        // session cookie, leaving the dashboards' sessions untouched.
+        "X-Montra-App": "client",
       },
       ...(httpsAgent ? { httpsAgent } : {}),
       withCredentials: true,

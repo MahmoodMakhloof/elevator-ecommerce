@@ -1,4 +1,6 @@
-const COOKIE_NAME = "montra_access_token";
+// This app has its own session cookie: all three Montra apps share the
+// API host, so one shared name meant each login evicted the others.
+const COOKIE_NAME = "montra_trader_token";
 
 /**
  * Clear the httpOnly access-token cookie.

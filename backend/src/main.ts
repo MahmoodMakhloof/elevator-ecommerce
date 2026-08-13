@@ -4,7 +4,6 @@ import { join } from "path";
 import { existsSync } from "fs";
 import { SwaggerModule, DocumentBuilder } from "@nestjs/swagger";
 import helmet from "helmet";
-import * as cookieParser from "cookie-parser";
 import { AppModule } from "./app.module";
 import { configureApp } from "./common/configure-app";
 
@@ -29,7 +28,6 @@ async function bootstrap() {
     })
   );
   app.use(compression());
-  app.use(cookieParser());
 
   // CORS
   // Support multiple origins (comma-separated) and localhost/127.0.0.1 by default
@@ -117,6 +115,9 @@ async function bootstrap() {
       "Accept",
       "X-Requested-With",
       "x-fawry-signature",
+      // Names which dashboard the request came from, so the API reads that
+      // app's session cookie instead of whichever one was written last.
+      "X-Montra-App",
     ],
     optionsSuccessStatus: 204,
   });

@@ -1,16 +1,13 @@
 import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { PassportStrategy } from '@nestjs/passport';
-import { ExtractJwt, Strategy } from 'passport-jwt';
+import { Strategy } from 'passport-jwt';
 import { Request } from 'express';
 import { PrismaService } from '../../prisma/prisma.service';
 import { getJwtSecret } from '../../common/config/jwt.config';
-
-const ACCESS_TOKEN_COOKIE = 'montra_access_token';
+import { extractSession } from '../../common/auth/session-cookie';
 
 function extractJwtFromCookieOrHeader(req: Request): string | null {
-  const cookieToken = req?.cookies?.[ACCESS_TOKEN_COOKIE];
-  if (cookieToken) return cookieToken;
-  return ExtractJwt.fromAuthHeaderAsBearerToken()(req);
+  return extractSession(req)?.token ?? null;
 }
 
 @Injectable()

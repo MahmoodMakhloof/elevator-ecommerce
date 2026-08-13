@@ -6,7 +6,7 @@ import type { NextRequest } from "next/server";
  *
  * This middleware used to redirect every request without a `token` cookie to
  * /login. That cookie never exists on this host: the backend sets
- * `montra_access_token` with no Domain attribute, so it is host-only to
+ * `montra_trader_token` with no Domain attribute, so it is host-only to
  * api.montralift.com and is never sent to trader.montralift.com. The gate
  * therefore rejected *every* request, including those from a freshly
  * authenticated trader — login appeared to succeed and immediately bounced
@@ -16,8 +16,8 @@ import type { NextRequest } from "next/server";
  * every trader endpoint, and `AuthProvider` redirects unauthenticated visitors
  * after `checkAuth()` resolves. Restoring a server-side gate would require the
  * backend to issue a domain-scoped cookie (`Domain=.montralift.com`), which
- * also needs environment-specific cookie names so staging and production stop
- * sharing one session.
+ * would also need environment-specific cookie names so staging and production
+ * stop sharing one session.
  */
 export function middleware(_request: NextRequest) {
   return NextResponse.next();

@@ -61,6 +61,11 @@ class ApiClient {
       baseURL: API_URL,
       headers: {
         "Content-Type": "application/json",
+        // All three Montra apps share one API host, so they share one cookie
+        // jar. This tells the API to read (and write) the trader dashboard's
+        // own session cookie — without it, signing into the admin panel
+        // replaced this session and every request came back 403.
+        "X-Montra-App": "trader",
       },
       ...(httpsAgent && { httpsAgent }),
       withCredentials: true,

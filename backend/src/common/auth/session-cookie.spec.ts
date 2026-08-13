@@ -1,0 +1,144 @@
+import { Request } from 'express';
+import {
+  extractSession,
+  resolveAudience,
+  sessionCookieName,
+  sessionTtlMs,
+} from './session-cookie';
+
+const req = (init: {
+  headers?: Record<string, string>;
+  cookies?: Record<string, string>;
+}) =>
+  ({
+    headers: init.headers ?? {},
+    cookies: init.cookies ?? {},
+  }) as unknown as Request;
+
+describe('resolveAudience', () => {
+  it('trusts an explicit X-Montra-App header', () => {
+    expect(resolveAudience(req({ headers: { 'x-montra-app': 'admin' } }))).toBe(
+      'admin',
+    );
+    expect(resolveAudience(req({ headers: { 'x-montra-app': 'TRADER' } }))).toBe(
+      'trader',
+    );
+  });
+
+  it('ignores an unknown header value', () => {
+    expect(
+      resolveAudience(req({ headers: { 'x-montra-app': 'wat' } })),
+    ).toBe('client');
+  });
+
+  it('falls back to the Origin sub-domain', () => {
+    expect(
+      resolveAudience(req({ headers: { origin: 'https://admin.montralift.com' } })),
+    ).toBe('admin');
+    expect(
+      resolveAudience(req({ headers: { origin: 'https://trader.montralift.com' } })),
+    ).toBe('trader');
+    expect(
+      resolveAudience(req({ headers: { origin: 'https://montralift.com' } })),
+    ).toBe('client');
+  });
+
+  it('recognises the staging sub-domains', () => {
+    expect(
+      resolveAudience(
+        req({ headers: { origin: 'https://test-admin.montralift.com' } }),
+      ),
+    ).toBe('admin');
+    expect(
+      resolveAudience(
+        req({ headers: { origin: 'https://test-trader.montralift.com' } }),
+      ),
+    ).toBe('trader');
+  });
+
+  it('uses the Referer when there is no Origin', () => {
+    expect(
+      resolveAudience(
+        req({ headers: { referer: 'https://admin.montralift.com/products' } }),
+      ),
+    ).toBe('admin');
+  });
+
+  it('does not mistake the storefront for a dashboard', () => {
+    // "administration" is not "admin".
+    expect(
+      resolveAudience(
+        req({ headers: { origin: 'https://administration.example.com' } }),
+      ),
+    ).toBe('client');
+  });
+
+  it('defaults to the storefront for non-browser callers', () => {
+    expect(resolveAudience(req({}))).toBe('client');
+  });
+});
+
+describe('extractSession', () => {
+  const headers = { origin: 'https://admin.montralift.com' };
+
+  it("prefers this app's own cookie", () => {
+    const session = extractSession(
+      req({
+        headers,
+        cookies: {
+          montra_admin_token: 'mine',
+          montra_access_token: 'someone-elses',
+        },
+      }),
+    );
+    expect(session).toEqual({ token: 'mine', cookieName: 'montra_admin_token' });
+  });
+
+  it('accepts a session issued before per-app cookies existed', () => {
+    const session = extractSession(
+      req({ headers, cookies: { montra_access_token: 'legacy' } }),
+    );
+    expect(session).toEqual({
+      token: 'legacy',
+      cookieName: 'montra_access_token',
+    });
+  });
+
+  it('falls back to the Authorization header', () => {
+    const session = extractSession(
+      req({ headers: { ...headers, authorization: 'Bearer abc' } }),
+    );
+    expect(session).toEqual({ token: 'abc', cookieName: null });
+  });
+
+  it('returns null when there is nothing to read', () => {
+    expect(extractSession(req({ headers }))).toBeNull();
+  });
+});
+
+describe('sessionCookieName', () => {
+  it('gives each dashboard its own cookie', () => {
+    const names = (['admin', 'trader', 'client'] as const).map((app) =>
+      sessionCookieName(req({ headers: { 'x-montra-app': app } })),
+    );
+    expect(new Set(names).size).toBe(3);
+  });
+});
+
+describe('sessionTtlMs', () => {
+  it('parses the units JWT_EXPIRE uses', () => {
+    expect(sessionTtlMs('30d')).toBe(30 * 24 * 60 * 60 * 1000);
+    expect(sessionTtlMs('12h')).toBe(12 * 60 * 60 * 1000);
+    expect(sessionTtlMs('90m')).toBe(90 * 60 * 1000);
+    expect(sessionTtlMs('45s')).toBe(45 * 1000);
+  });
+
+  it('treats a bare number as seconds, like jsonwebtoken does', () => {
+    expect(sessionTtlMs('3600')).toBe(3600 * 1000);
+  });
+
+  it('falls back to the default rather than issuing a nonsense lifetime', () => {
+    expect(sessionTtlMs('not-a-duration')).toBe(30 * 24 * 60 * 60 * 1000);
+    expect(sessionTtlMs('')).toBe(30 * 24 * 60 * 60 * 1000);
+  });
+});
