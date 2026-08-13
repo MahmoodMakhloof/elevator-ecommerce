@@ -17,6 +17,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { useAuthStore } from "@/lib/store/auth.store";
+import { canUsePortal } from "@/lib/portal-access";
 import { useI18n } from "@/lib/i18n";
 import { ButtonLoading } from "@/components/ui/loading";
 import { toast } from "react-hot-toast";
@@ -49,7 +50,10 @@ export default function LoginPage() {
 
       const { user: loggedInUser } = useAuthStore.getState();
 
-      if (loggedInUser?.role !== "TRADER") {
+      // Cabin manufacturers belong here too. A bare `!== "TRADER"` signed them
+      // straight back out after a successful login, which read as "wrong
+      // password" from the outside.
+      if (!canUsePortal(loggedInUser?.role)) {
         toast.error(t.auth.login.onlyTraders);
         useAuthStore.getState().logout();
         return;

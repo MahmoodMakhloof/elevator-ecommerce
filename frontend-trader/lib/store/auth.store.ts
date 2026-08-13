@@ -2,6 +2,7 @@
 
 import { create } from "zustand";
 import { User, AuthResponse } from "../types";
+import { canUsePortal } from "../portal-access";
 import { apiClient } from "@/lib/api/client";
 import { removeTokenCookie } from "@/lib/auth-cookie";
 
@@ -68,18 +69,26 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
     }
   },
 
+  /**
+   * Narrow: is this account specifically a supplier?
+   *
+   * NOT the "may they use this portal?" test — cabin manufacturers are a
+   * separate role that belongs here too, and using this to gate the portal
+   * locked them out of the login page, the root redirect and the dashboard.
+   * For access, use canAccessDashboard(); this is only for telling the two
+   * audiences apart once they are already in.
+   */
   isTrader: () => {
     const { user } = get();
     return user?.role === "TRADER";
   },
 
+  /** Counterpart of isTrader(); same caveat — distinguishes, does not admit. */
   isCabinManufacturer: () => {
     const { user } = get();
     return user?.role === "CABIN_MANUFACTURER";
   },
 
-  canAccessDashboard: () => {
-    const role = get().user?.role;
-    return role === "TRADER" || role === "CABIN_MANUFACTURER";
-  },
+  /** The portal-access rule. Single source of truth: lib/portal-access.ts. */
+  canAccessDashboard: () => canUsePortal(get().user?.role),
 }));

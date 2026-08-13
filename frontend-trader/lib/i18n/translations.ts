@@ -212,7 +212,7 @@ export const translations: Record<Locale, TranslationStructure> = {
         noAccount: 'الحسابات بيتم إنشاؤها عن طريق إدارة Montra. لو عايز تنضم كمورد أو مصنع كابينة، كلم الدعم.',
         loginSuccess: 'مرحباً بعودتك، {name}!',
         loginError: 'فشل تسجيل الدخول',
-        onlyTraders: 'الموردون فقط يمكنهم الوصول لهذه اللوحة',
+        onlyTraders: 'هذه اللوحة للموردين ومصانع الكابينة فقط',
       },
     },
 
@@ -1144,7 +1144,7 @@ export const translations: Record<Locale, TranslationStructure> = {
         noAccount: 'Accounts are created by the Montra team. To join as a supplier or cabin manufacturer, contact support.',
         loginSuccess: 'Welcome back, {name}!',
         loginError: 'Login failed',
-        onlyTraders: 'Only traders can access this dashboard',
+        onlyTraders: 'This dashboard is for suppliers and cabin manufacturers only',
       },
     },
 

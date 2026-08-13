@@ -99,3 +99,12 @@ jobs:
         run: npm run build
         env:
           NEXT_TELEMETRY_DISABLED: "1"
+
+      # These apps carry unit tests for the pure decision helpers (who may use
+      # the portal, when a 401 should redirect). Nothing ran them before, so a
+      # green pipeline said nothing about them — the portal-access rule broke
+      # three times under exactly that blind spot. Apps without a `test` script
+      # skip rather than fail.
+      - name: Unit tests
+        working-directory: ${{ matrix.app }}
+        run: npm run test --if-present
