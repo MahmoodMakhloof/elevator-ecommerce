@@ -23,6 +23,7 @@ export default function TradersPage() {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("all");
+  const [verificationFilter, setVerificationFilter] = useState<string>("all");
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage, setItemsPerPage] = useState(10);
   const [accruedCommissions, setAccruedCommissions] = useState<Record<string, { hasAccrued: boolean; count: number }>>({});
@@ -87,8 +88,22 @@ export default function TradersPage() {
       filtered = filtered.filter((t) => t.isActive === false);
     }
 
+    // Verification filter. Unverified suppliers are invisible to customers —
+    // the pricing engine drops their listings — but the list only badges the
+    // verified ones, so without this there is no way to find who is waiting.
+    if (verificationFilter === "verified") {
+      filtered = filtered.filter((t) => t.isVerified === true);
+    } else if (verificationFilter === "unverified") {
+      filtered = filtered.filter((t) => t.isVerified !== true);
+    }
+
     return filtered;
-  }, [traders, search, statusFilter]);
+  }, [traders, search, statusFilter, verificationFilter]);
+
+  const unverifiedCount = useMemo(
+    () => traders.filter((t) => t.isVerified !== true).length,
+    [traders]
+  );
 
   // Pagination
   const totalPages = Math.ceil(filteredTraders.length / itemsPerPage);
@@ -98,7 +113,7 @@ export default function TradersPage() {
 
   useEffect(() => {
     setCurrentPage(1);
-  }, [search, statusFilter]);
+  }, [search, statusFilter, verificationFilter]);
 
   const handleToggleStatus = async (traderId: string, currentStatus: boolean) => {
     try {
@@ -177,6 +192,26 @@ export default function TradersPage() {
                   className="pl-9"
                 />
               </div>
+            </div>
+            <div className="flex items-center gap-2">
+              <label
+                className="text-sm text-muted-foreground"
+                htmlFor="verification-filter"
+              >
+                Verification:
+              </label>
+              <select
+                id="verification-filter"
+                value={verificationFilter}
+                onChange={(e) => setVerificationFilter(e.target.value)}
+                className="rounded-md border border-input bg-background px-3 py-1 text-sm"
+              >
+                <option value="all">All</option>
+                <option value="verified">Verified</option>
+                <option value="unverified">
+                  Unverified{unverifiedCount > 0 ? ` (${unverifiedCount})` : ""}
+                </option>
+              </select>
             </div>
             <div className="flex items-center gap-2">
               <label className="text-sm text-muted-foreground">Items per page:</label>
@@ -261,9 +296,19 @@ export default function TradersPage() {
                                   Cabin Manufacturer
                                 </Badge>
                               )}
-                              {trader.isVerified && (
+                              {trader.isVerified ? (
                                 <Badge variant="outline" className="bg-green-50">
                                   Verified
+                                </Badge>
+                              ) : (
+                                // Stated explicitly, not just omitted: an
+                                // unverified supplier's listings never reach a
+                                // customer, which is easy to miss as an absence.
+                                <Badge
+                                  variant="outline"
+                                  className="bg-amber-50 text-amber-700 border-amber-300"
+                                >
+                                  Unverified
                                 </Badge>
                               )}
                               {typeof trader.reliabilityScore === "number" && (

@@ -179,6 +179,14 @@ export const translations: Record<Locale, TranslationStructure> = {
       creditNearLimit: 'اقتربت من الحد الائتماني',
       creditPayInvoice: 'سداد الفاتورة',
 
+      // Verification Status
+      verificationPendingTitle: '⏳ حسابك تحت المراجعة',
+      verificationPendingBody:
+        'منتجاتك مش ظاهرة للعملاء لحد ما الإدارة تعتمد حسابك. الأسعار والكميات اللي بتضيفها بتتحفظ عندك، لكن المنتج بيظهر في الموقع "غير متاح حاليًا" ومش هيتسند لك أوردرات.',
+      verificationPendingHint: 'للاستعجال أو الاستفسار عن المستندات المطلوبة، تواصل مع الدعم.',
+      verificationContactSupport: 'تواصل مع الدعم',
+      verificationListingHidden: 'مخفي عن العملاء',
+
       // Reliability
       reliabilityTitle: 'مؤشر الاعتمادية',
       reliabilityHint: 'بيتأثر بالرفض وفشل التسليم وبيتعافى مع التسليم الناجح',
@@ -1130,6 +1138,15 @@ export const translations: Record<Locale, TranslationStructure> = {
       creditBlockedBody: 'Your outstanding commission balance ({balance} EGP) has reached your credit limit ({limit} EGP). Pay your invoice to resume assignment immediately.',
       creditNearLimit: 'You are approaching your credit limit',
       creditPayInvoice: 'Pay Invoice',
+
+      // Verification Status
+      verificationPendingTitle: '⏳ Your account is under review',
+      verificationPendingBody:
+        'Your products are not visible to customers until an admin approves your account. The prices and stock you add are saved, but the product shows as "Currently unavailable" on the storefront and no orders will be assigned to you.',
+      verificationPendingHint:
+        'Contact support to follow up or ask which documents are still needed.',
+      verificationContactSupport: 'Contact Support',
+      verificationListingHidden: 'Hidden from customers',
 
       // Reliability
       reliabilityTitle: 'Reliability Score',

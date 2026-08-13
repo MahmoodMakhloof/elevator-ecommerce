@@ -2,8 +2,9 @@
 
 import { useState, useEffect } from "react";
 import Link from "next/link";
-import { SupplierListing } from "@/lib/types";
+import { SupplierListing, TraderProfile } from "@/lib/types";
 import { apiClient, ImportPreview } from "@/lib/api/client";
+import { VerificationStatusBanner } from "@/components/dashboard/VerificationStatusBanner";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -19,6 +20,7 @@ import {
   Upload,
   PackagePlus,
   AlertTriangle,
+  EyeOff,
   X,
 } from "lucide-react";
 import Image from "next/image";
@@ -28,6 +30,7 @@ import { useI18n } from "@/lib/i18n";
 export default function ListingsPage() {
   const { t, locale } = useI18n();
   const [listings, setListings] = useState<SupplierListing[]>([]);
+  const [traderProfile, setTraderProfile] = useState<TraderProfile | null>(null);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [deletingId, setDeletingId] = useState<string | null>(null);
@@ -39,6 +42,14 @@ export default function ListingsPage() {
 
   useEffect(() => {
     loadListings();
+    // Fetched here rather than inside the banner so the per-listing "hidden
+    // from customers" badges can share the one request.
+    apiClient
+      .getMyTraderProfile()
+      .then((data: TraderProfile) => setTraderProfile(data))
+      .catch(() => {
+        /* non-critical: the page still renders without the verification hint */
+      });
   }, []);
 
   const loadListings = async () => {
@@ -88,6 +99,11 @@ export default function ListingsPage() {
       itemDescription.includes(searchLower)
     );
   });
+
+  // Until an admin verifies the supplier, the pricing engine drops their
+  // listings, so even an ACTIVE one never reaches a customer.
+  const hiddenFromCustomers =
+    traderProfile !== null && !traderProfile.isVerified;
 
   const handleDelete = async (id: string) => {
     if (!confirm(t.listings.confirmDelete)) {
@@ -196,6 +212,10 @@ export default function ListingsPage() {
 
   return (
     <div className="space-y-6">
+      {/* An unverified supplier's listings are ACTIVE here but invisible on the
+          storefront — the badges below would otherwise imply they are live. */}
+      <VerificationStatusBanner trader={traderProfile} />
+
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-3xl font-bold">{t.listings.myListings}</h1>
@@ -327,26 +347,38 @@ export default function ListingsPage() {
                           </p>
                         )}
                       </div>
-                      {listing.status === "PENDING_REVIEW" ? (
-                        <Badge
-                          variant="outline"
-                          className="ml-2 border-amber-500 text-amber-600 dark:text-amber-400"
-                        >
-                          <AlertTriangle className="h-3 w-3 mr-1" />
-                          {t.listings.pendingReview}
-                        </Badge>
-                      ) : (
-                        <Badge
-                          variant={
-                            listing.status === "ACTIVE" ? "default" : "secondary"
-                          }
-                          className="ml-2"
-                        >
-                          {listing.status === "ACTIVE"
-                            ? t.listings.active
-                            : t.listings.inactive}
-                        </Badge>
-                      )}
+                      <div className="ml-2 flex flex-wrap items-start justify-end gap-1">
+                        {listing.status === "PENDING_REVIEW" ? (
+                          <Badge
+                            variant="outline"
+                            className="border-amber-500 text-amber-600 dark:text-amber-400"
+                          >
+                            <AlertTriangle className="h-3 w-3 mr-1" />
+                            {t.listings.pendingReview}
+                          </Badge>
+                        ) : (
+                          <Badge
+                            variant={
+                              listing.status === "ACTIVE"
+                                ? "default"
+                                : "secondary"
+                            }
+                          >
+                            {listing.status === "ACTIVE"
+                              ? t.listings.active
+                              : t.listings.inactive}
+                          </Badge>
+                        )}
+                        {hiddenFromCustomers && listing.status === "ACTIVE" && (
+                          <Badge
+                            variant="outline"
+                            className="border-amber-500 text-amber-600 dark:text-amber-400"
+                          >
+                            <EyeOff className="h-3 w-3 mr-1" />
+                            {t.dashboard.verificationListingHidden}
+                          </Badge>
+                        )}
+                      </div>
                     </div>
 
                     <div className="flex flex-wrap gap-2 mb-3">

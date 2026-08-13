@@ -28,6 +28,7 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { CreditStatusBanner } from "@/components/dashboard/CreditStatusBanner";
+import { VerificationStatusBanner } from "@/components/dashboard/VerificationStatusBanner";
 import type { TraderProfile } from "@/lib/types";
 import { toast } from "react-hot-toast";
 import { Badge } from "@/components/ui/badge";
@@ -288,6 +289,10 @@ export default function EnhancedDashboardPage() {
 
   return (
     <div className="space-y-6 p-4 md:p-6 lg:p-8">
+      {/* Pending verification hides every listing from the storefront — say so
+          before anything else on the page. */}
+      <VerificationStatusBanner trader={traderProfile} />
+
       {/* Credit usage / block status */}
       <CreditStatusBanner trader={traderProfile} />
 
