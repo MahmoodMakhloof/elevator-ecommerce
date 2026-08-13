@@ -25,12 +25,30 @@ describe('CabinCatalogService', () => {
   });
 
   describe('public reads', () => {
-    it('listManufacturers filters to active cabin manufacturers, ordered by rating', async () => {
+    it('listManufacturers only lists verified, priced, active factories', async () => {
       prisma.traderProfile.findMany.mockResolvedValue([{ id: manufacturerId }]);
       await service.listManufacturers();
       const arg = prisma.traderProfile.findMany.mock.calls[0][0];
-      expect(arg.where).toEqual({ isCabinManufacturer: true, isActive: true });
+      expect(arg.where).toEqual({
+        isCabinManufacturer: true,
+        isActive: true,
+        isVerified: true,
+        cabinPricingProfile: { is: { isActive: true } },
+      });
       expect(arg.orderBy).toEqual({ rating: 'desc' });
+    });
+
+    it('getManufacturer applies the same public filter', async () => {
+      prisma.traderProfile.findFirst.mockResolvedValue({ id: manufacturerId });
+      await service.getManufacturer(manufacturerId);
+      const arg = prisma.traderProfile.findFirst.mock.calls[0][0];
+      expect(arg.where).toEqual({
+        id: manufacturerId,
+        isCabinManufacturer: true,
+        isActive: true,
+        isVerified: true,
+        cabinPricingProfile: { is: { isActive: true } },
+      });
     });
 
     it('getManufacturer 404s when not an active cabin manufacturer', async () => {

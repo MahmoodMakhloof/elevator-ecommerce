@@ -183,4 +183,101 @@ describe('Cabin admin (e2e)', () => {
       expect(b.body.id).toBe(orderBId);
     });
   });
+
+  // ---------------- Manufacturer management ----------------
+
+  describe('manufacturer management', () => {
+    const send = (method: 'post' | 'patch' | 'delete', url: string) =>
+      request(app.getHttpServer())[method](url).set('Connection', 'close');
+
+    it('lists factories that the public API hides', async () => {
+      const hidden = await seedCabinManufacturer(prisma, {
+        companyName: 'Hidden Cabins',
+        isVerified: false,
+      });
+
+      const adminList = await http()
+        .get(`${P}/admin/cabin/manufacturers`)
+        .set(auth(admin))
+        .expect(200);
+      const publicList = await http().get(`${P}/cabin/manufacturers`).expect(200);
+
+      expect(adminList.body.map((m: any) => m.id)).toContain(hidden.manufacturerId);
+      expect(publicList.body.map((m: any) => m.id)).not.toContain(hidden.manufacturerId);
+
+      const row = adminList.body.find((m: any) => m.id === hidden.manufacturerId);
+      expect(row.publiclyVisible).toBe(false);
+      expect(row.visibilityBlockers).toContain('not verified');
+    });
+
+    it('creates a factory that stays hidden until verified and priced', async () => {
+      const stamp = Date.now();
+      const created = await send('post', `${P}/admin/cabin/manufacturers`)
+        .set(auth(admin))
+        .send({
+          name: 'Factory Owner',
+          email: `factory-${stamp}@test.local`,
+          password: 'password123',
+          phone: '01000000000',
+          companyName: `Factory ${stamp}`,
+        })
+        .expect(201);
+
+      expect(created.body.token).toBeUndefined();
+      const id = created.body.traderProfile.id;
+
+      await send('patch', `${P}/admin/cabin/manufacturers/${id}`)
+        .set(auth(admin))
+        .send({ isVerified: true })
+        .expect(200);
+
+      // Verified but unpriced: still cannot quote, so still hidden.
+      const beforePricing = await http()
+        .get(`${P}/admin/cabin/manufacturers/${id}`)
+        .set(auth(admin))
+        .expect(200);
+      expect(beforePricing.body.publiclyVisible).toBe(false);
+      expect(beforePricing.body.visibilityBlockers).toContain('no active pricing profile');
+
+      await prisma.cabinPricingProfile.create({ data: { manufacturerId: id } });
+
+      const afterPricing = await http()
+        .get(`${P}/admin/cabin/manufacturers/${id}`)
+        .set(auth(admin))
+        .expect(200);
+      expect(afterPricing.body.publiclyVisible).toBe(true);
+
+      const publicList = await http().get(`${P}/cabin/manufacturers`).expect(200);
+      expect(publicList.body.map((m: any) => m.id)).toContain(id);
+    });
+
+    it('deletes a factory with no orders, and refuses one with orders', async () => {
+      const spare = await seedCabinManufacturer(prisma, { companyName: 'Spare Cabins' });
+
+      await send('delete', `${P}/admin/cabin/manufacturers/${spare.manufacturerId}`)
+        .set(auth(admin))
+        .expect(200);
+      await http()
+        .get(`${P}/admin/cabin/manufacturers/${spare.manufacturerId}`)
+        .set(auth(admin))
+        .expect(404);
+
+      const blocked = await send('delete', `${P}/admin/cabin/manufacturers/${mfgA.manufacturerId}`)
+        .set(auth(admin))
+        .expect(409);
+      expect(String(blocked.body.message)).toMatch(/order/i);
+    });
+
+    it('404s for an id that is not a cabin manufacturer', async () => {
+      await http().get(`${P}/admin/cabin/manufacturers/${NIL}`).set(auth(admin)).expect(404);
+    });
+
+    it('rejects non-admin callers on the write routes', async () => {
+      await send('post', `${P}/admin/cabin/manufacturers`)
+        .set(auth(customer))
+        .send({})
+        .expect(403);
+      await send('post', `${P}/admin/cabin/manufacturers`).send({}).expect(401);
+    });
+  });
 });
