@@ -137,16 +137,10 @@ export default function LoginPage() {
             </Button>
           </form>
 
-          <div className="mt-6 text-center text-sm">
-            <span className="text-muted-foreground">
-              {t.auth.login.noAccount}{" "}
-            </span>
-            <Link
-              href="/register"
-              className="text-primary hover:underline font-medium"
-            >
-              {t.auth.login.registerLink}
-            </Link>
+          {/* No self-signup: supplier and manufacturer accounts are created by
+              an admin, so point people at that instead of a dead register link. */}
+          <div className="mt-6 text-center text-sm text-muted-foreground">
+            {t.auth.login.noAccount}
           </div>
         </CardContent>
       </Card>

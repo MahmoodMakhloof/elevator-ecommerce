@@ -23,6 +23,8 @@ import {
   Activity,
   Clock,
   ShieldCheck,
+  Boxes,
+  ClipboardList,
 } from "lucide-react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
@@ -170,7 +172,11 @@ const STATUS_COLORS: Record<string, string> = {
 
 export default function EnhancedDashboardPage() {
   const router = useRouter();
-  const { isTrader } = useAuthStore();
+  // canAccessDashboard, not isTrader: this portal serves suppliers AND cabin
+  // manufacturers, and isTrader() is TRADER-only — it bounced every signed-in
+  // manufacturer straight back to /login.
+  const { canAccessDashboard, isCabinManufacturer } = useAuthStore();
+  const isManufacturer = isCabinManufacturer();
   const { t, locale } = useI18n();
   const [analytics, setAnalytics] = useState<EnhancedAnalytics | null>(null);
   const [loading, setLoading] = useState(true);
@@ -205,12 +211,12 @@ export default function EnhancedDashboardPage() {
   }, [period, t]);
 
   useEffect(() => {
-    if (!isTrader()) {
+    if (!canAccessDashboard()) {
       router.push("/login");
       return;
     }
     loadAnalytics();
-  }, [isTrader, loadAnalytics, router]);
+  }, [canAccessDashboard, loadAnalytics, router]);
 
   const formatCurrency = (amount: number) => {
     return new Intl.NumberFormat(locale === 'ar' ? "ar-EG" : "en-EG", {
@@ -293,8 +299,10 @@ export default function EnhancedDashboardPage() {
           before anything else on the page. */}
       <VerificationStatusBanner trader={traderProfile} />
 
-      {/* Credit usage / block status */}
-      <CreditStatusBanner trader={traderProfile} />
+      {/* Credit usage / block status. Credit limits govern suppliers taking
+          orders on account; a cabin manufacturer quotes per project and has no
+          such line, so the banner would only ever read as a meaningless zero. */}
+      {!isManufacturer && <CreditStatusBanner trader={traderProfile} />}
 
       {/* Enhanced Header with Gradient Background */}
       <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-primary/10 via-primary/5 to-background border-2 border-primary/20 p-6 md:p-8 shadow-lg">
@@ -467,7 +475,9 @@ export default function EnhancedDashboardPage() {
           </CardContent>
         </Card>
 
-        {reliabilityScore !== null && (
+        {/* Reliability is driven by supplier fulfilment (rejections, failed
+            deliveries) — nothing a manufacturer's cabin quotes feed into. */}
+        {!isManufacturer && reliabilityScore !== null && (
           <Card className="border-2 shadow-lg hover:shadow-xl transition-all duration-300 bg-gradient-to-br from-teal-50 via-emerald-50 to-teal-50 dark:from-teal-950/30 dark:via-emerald-950/20 hover:scale-[1.02] group">
             <CardHeader className="pb-3">
               <CardTitle className="text-sm font-medium flex items-center gap-2">
@@ -772,46 +782,82 @@ export default function EnhancedDashboardPage() {
               {t.dashboard.quickActions}
             </CardTitle>
           </CardHeader>
+          {/* Quick actions have to match the role: listings, assignments and
+              projects are supplier work, and none of those pages are even in a
+              manufacturer's nav — linking them would dead-end on a RoleGate. */}
           <CardContent className="space-y-3">
-            <Button className="w-full justify-start h-auto py-4" size="lg" asChild>
-              <Link href="/dashboard/listings/new">
-                <div className="flex items-center gap-3">
-                  <div className="p-2 rounded-lg bg-white/20">
-                    <Package className="h-5 w-5" />
-                  </div>
-                  <div className="text-start">
-                    <div className="font-semibold">{t.dashboard.addNewListing}</div>
-                    <div className="text-xs opacity-90">{t.listings.createListingDescription}</div>
-                  </div>
-                </div>
-              </Link>
-            </Button>
-            <Button variant="outline" className="w-full justify-start h-auto py-4 hover:bg-primary/5" size="lg" asChild>
-              <Link href="/dashboard/pending-assignments">
-                <div className="flex items-center gap-3">
-                  <div className="p-2 rounded-lg bg-primary/10">
-                    <ShoppingBag className="h-5 w-5 text-primary" />
-                  </div>
-                  <div className="text-start">
-                    <div className="font-semibold">{t.dashboard.viewPendingAssignments}</div>
-                    <div className="text-xs text-muted-foreground">{t.orders.pendingOrders}</div>
-                  </div>
-                </div>
-              </Link>
-            </Button>
-            <Button variant="outline" className="w-full justify-start h-auto py-4 hover:bg-primary/5" size="lg" asChild>
-              <Link href="/dashboard/projects">
-                <div className="flex items-center gap-3">
-                  <div className="p-2 rounded-lg bg-primary/10">
-                    <FileText className="h-5 w-5 text-primary" />
-                  </div>
-                  <div className="text-start">
-                    <div className="font-semibold">{t.dashboard.viewProjects}</div>
-                    <div className="text-xs text-muted-foreground">{t.projects.availableProjects}</div>
-                  </div>
-                </div>
-              </Link>
-            </Button>
+            {isManufacturer ? (
+              <>
+                <Button className="w-full justify-start h-auto py-4" size="lg" asChild>
+                  <Link href="/dashboard/cabin-orders">
+                    <div className="flex items-center gap-3">
+                      <div className="p-2 rounded-lg bg-white/20">
+                        <ClipboardList className="h-5 w-5" />
+                      </div>
+                      <div className="text-start">
+                        <div className="font-semibold">{t.dashboard.viewCabinOrders}</div>
+                        <div className="text-xs opacity-90">{t.dashboard.viewCabinOrdersHint}</div>
+                      </div>
+                    </div>
+                  </Link>
+                </Button>
+                <Button variant="outline" className="w-full justify-start h-auto py-4 hover:bg-primary/5" size="lg" asChild>
+                  <Link href="/dashboard/cabin-catalog">
+                    <div className="flex items-center gap-3">
+                      <div className="p-2 rounded-lg bg-primary/10">
+                        <Boxes className="h-5 w-5 text-primary" />
+                      </div>
+                      <div className="text-start">
+                        <div className="font-semibold">{t.dashboard.manageCabinCatalog}</div>
+                        <div className="text-xs text-muted-foreground">{t.dashboard.manageCabinCatalogHint}</div>
+                      </div>
+                    </div>
+                  </Link>
+                </Button>
+              </>
+            ) : (
+              <>
+                <Button className="w-full justify-start h-auto py-4" size="lg" asChild>
+                  <Link href="/dashboard/listings/new">
+                    <div className="flex items-center gap-3">
+                      <div className="p-2 rounded-lg bg-white/20">
+                        <Package className="h-5 w-5" />
+                      </div>
+                      <div className="text-start">
+                        <div className="font-semibold">{t.dashboard.addNewListing}</div>
+                        <div className="text-xs opacity-90">{t.listings.createListingDescription}</div>
+                      </div>
+                    </div>
+                  </Link>
+                </Button>
+                <Button variant="outline" className="w-full justify-start h-auto py-4 hover:bg-primary/5" size="lg" asChild>
+                  <Link href="/dashboard/pending-assignments">
+                    <div className="flex items-center gap-3">
+                      <div className="p-2 rounded-lg bg-primary/10">
+                        <ShoppingBag className="h-5 w-5 text-primary" />
+                      </div>
+                      <div className="text-start">
+                        <div className="font-semibold">{t.dashboard.viewPendingAssignments}</div>
+                        <div className="text-xs text-muted-foreground">{t.orders.pendingOrders}</div>
+                      </div>
+                    </div>
+                  </Link>
+                </Button>
+                <Button variant="outline" className="w-full justify-start h-auto py-4 hover:bg-primary/5" size="lg" asChild>
+                  <Link href="/dashboard/projects">
+                    <div className="flex items-center gap-3">
+                      <div className="p-2 rounded-lg bg-primary/10">
+                        <FileText className="h-5 w-5 text-primary" />
+                      </div>
+                      <div className="text-start">
+                        <div className="font-semibold">{t.dashboard.viewProjects}</div>
+                        <div className="text-xs text-muted-foreground">{t.projects.availableProjects}</div>
+                      </div>
+                    </div>
+                  </Link>
+                </Button>
+              </>
+            )}
           </CardContent>
         </Card>
       </div>

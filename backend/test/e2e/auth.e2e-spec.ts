@@ -74,17 +74,38 @@ describe('Auth (e2e)', () => {
   // ---------------------------------------------------------------
   // POST /auth/register-trader
   // ---------------------------------------------------------------
+  // Supplier and manufacturer accounts are created BY an admin, not by
+  // self-signup — the trader portal has no register page. These endpoints are
+  // therefore admin-only; leaving them public would let anyone self-onboard
+  // with a single curl even though the UI is gone.
   describe('POST /auth/register-trader', () => {
-    it('201: creates user with TRADER role + trader profile row', async () => {
+    const payload = {
+      name: 'Trader One',
+      email: 'trader-one@test.local',
+      password: 'Password123!',
+      phone: '+201111111111',
+      companyName: 'Trader One Parts Co',
+    };
+
+    it('401: anonymous callers cannot self-register as a supplier', async () => {
+      await http().post(`${P}/auth/register-trader`).send(payload).expect(401);
+    });
+
+    it('403: a non-admin caller cannot create a supplier', async () => {
+      const customer = await createActor(app, 'CUSTOMER');
+      await http()
+        .post(`${P}/auth/register-trader`)
+        .set(auth(customer))
+        .send(payload)
+        .expect(403);
+    });
+
+    it('201: an admin creates a user with TRADER role + trader profile row', async () => {
+      const admin = await createActor(app, 'ADMIN');
       const res = await http()
         .post(`${P}/auth/register-trader`)
-        .send({
-          name: 'Trader One',
-          email: 'trader-one@test.local',
-          password: 'Password123!',
-          phone: '+201111111111',
-          companyName: 'Trader One Parts Co',
-        })
+        .set(auth(admin))
+        .send(payload)
         .expect(201);
 
       expect(res.body.token).toEqual(expect.any(String));
@@ -103,9 +124,28 @@ describe('Auth (e2e)', () => {
       expect(profile!.isCabinManufacturer).toBe(false);
     });
 
+    // The handler used to set a session cookie from the freshly minted token.
+    // Now that only an admin can call it, that cookie lands in the ADMIN's own
+    // slot — silently signing the admin in as the supplier they just created.
+    it('does not replace the calling admin session with the new account', async () => {
+      const admin = await createActor(app, 'ADMIN');
+      const res = await http()
+        .post(`${P}/auth/register-trader`)
+        .set(auth(admin))
+        .set('X-Montra-App', 'admin')
+        .send({ ...payload, email: 'trader-no-clobber@test.local' })
+        .expect(201);
+
+      const setCookie = res.headers['set-cookie'] ?? [];
+      const cookies = Array.isArray(setCookie) ? setCookie : [setCookie];
+      expect(cookies.filter((c: string) => /montra_\w*token=/.test(c))).toEqual([]);
+    });
+
     it('400: missing companyName', async () => {
+      const admin = await createActor(app, 'ADMIN');
       await http()
         .post(`${P}/auth/register-trader`)
+        .set(auth(admin))
         .send({
           name: 'Trader Two',
           email: 'trader-two@test.local',
@@ -120,16 +160,36 @@ describe('Auth (e2e)', () => {
   // POST /auth/register-cabin-manufacturer
   // ---------------------------------------------------------------
   describe('POST /auth/register-cabin-manufacturer', () => {
-    it('201: creates user with CABIN_MANUFACTURER role + flagged profile', async () => {
+    const payload = {
+      name: 'Cabin Maker',
+      email: 'cabin-maker@test.local',
+      password: 'Password123!',
+      phone: '+201222222222',
+      companyName: 'Cabin Maker Co',
+    };
+
+    it('401: anonymous callers cannot self-register as a manufacturer', async () => {
+      await http()
+        .post(`${P}/auth/register-cabin-manufacturer`)
+        .send(payload)
+        .expect(401);
+    });
+
+    it('403: a non-admin caller cannot create a manufacturer', async () => {
+      const trader = await createActor(app, 'TRADER');
+      await http()
+        .post(`${P}/auth/register-cabin-manufacturer`)
+        .set(auth(trader))
+        .send(payload)
+        .expect(403);
+    });
+
+    it('201: an admin creates a user with CABIN_MANUFACTURER role + flagged profile', async () => {
+      const admin = await createActor(app, 'ADMIN');
       const res = await http()
         .post(`${P}/auth/register-cabin-manufacturer`)
-        .send({
-          name: 'Cabin Maker',
-          email: 'cabin-maker@test.local',
-          password: 'Password123!',
-          phone: '+201222222222',
-          companyName: 'Cabin Maker Co',
-        })
+        .set(auth(admin))
+        .send(payload)
         .expect(201);
 
       expect(res.body.user.role).toBe('CABIN_MANUFACTURER');
@@ -138,6 +198,20 @@ describe('Auth (e2e)', () => {
       });
       expect(profile).not.toBeNull();
       expect(profile!.isCabinManufacturer).toBe(true);
+    });
+
+    it('does not replace the calling admin session with the new account', async () => {
+      const admin = await createActor(app, 'ADMIN');
+      const res = await http()
+        .post(`${P}/auth/register-cabin-manufacturer`)
+        .set(auth(admin))
+        .set('X-Montra-App', 'admin')
+        .send({ ...payload, email: 'cabin-no-clobber@test.local' })
+        .expect(201);
+
+      const setCookie = res.headers['set-cookie'] ?? [];
+      const cookies = Array.isArray(setCookie) ? setCookie : [setCookie];
+      expect(cookies.filter((c: string) => /montra_\w*token=/.test(c))).toEqual([]);
     });
   });
 

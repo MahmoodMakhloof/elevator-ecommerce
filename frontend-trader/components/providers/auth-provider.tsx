@@ -23,7 +23,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (!isInitialized || isLoading) return;
 
-    const isAuthPage = pathname?.startsWith("/login") || pathname?.startsWith("/register");
+    // Every page in the (auth) group. /register is gone — accounts are created
+    // by an admin — and forgot/reset were missing, so a signed-out user asking
+    // to reset their password was redirected straight back to /login.
+    const isAuthPage = ["/login", "/forgot-password", "/reset-password"].some(
+      (route) => pathname?.startsWith(route),
+    );
     
     if (!isAuthPage) {
       if (!isAuthenticated) {

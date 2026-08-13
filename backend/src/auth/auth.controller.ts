@@ -21,6 +21,8 @@ import { ChangePasswordDto } from './dto/change-password.dto';
 import { ForgotPasswordDto } from './dto/forgot-password.dto';
 import { ResetPasswordDto } from './dto/reset-password.dto';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
+import { RolesGuard } from '../common/guards/roles.guard';
+import { Roles } from '../common/decorators/roles.decorator';
 import { Public } from '../common/decorators/public.decorator';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import {
@@ -48,34 +50,35 @@ export class AuthController {
     return result;
   }
 
-  @Public()
+  // Suppliers and manufacturers are onboarded BY an admin — the trader portal
+  // has no self-signup. These stay admin-only: dropping just the UI would still
+  // leave anyone free to self-onboard with a single curl.
+  //
+  // Neither handler sets a session cookie. The caller here is the admin, so
+  // issuing one from the new account's token would overwrite the admin's own
+  // session and silently sign them in as the supplier they just created.
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('ADMIN')
+  @ApiBearerAuth()
   @Post('register-trader')
-  @ApiOperation({ summary: 'Register a new trader/vendor' })
-  @ApiResponse({ status: 201, description: 'Trader registered successfully' })
+  @ApiOperation({ summary: 'Create a trader/vendor account (Admin only)' })
+  @ApiResponse({ status: 201, description: 'Trader created successfully' })
+  @ApiResponse({ status: 403, description: 'Caller is not an admin' })
   @ApiResponse({ status: 409, description: 'User already exists' })
-  async registerTrader(
-    @Body() dto: RegisterTraderDto,
-    @Req() req: Request,
-    @Res({ passthrough: true }) res: Response,
-  ) {
-    const result = await this.authService.registerTrader(dto);
-    setSessionCookie(req, res, result.token);
-    return result;
+  async registerTrader(@Body() dto: RegisterTraderDto) {
+    return this.authService.registerTrader(dto);
   }
 
-  @Public()
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('ADMIN')
+  @ApiBearerAuth()
   @Post('register-cabin-manufacturer')
-  @ApiOperation({ summary: 'Register a new cabin manufacturer' })
-  @ApiResponse({ status: 201, description: 'Cabin manufacturer registered successfully' })
+  @ApiOperation({ summary: 'Create a cabin manufacturer account (Admin only)' })
+  @ApiResponse({ status: 201, description: 'Cabin manufacturer created successfully' })
+  @ApiResponse({ status: 403, description: 'Caller is not an admin' })
   @ApiResponse({ status: 409, description: 'User already exists' })
-  async registerCabinManufacturer(
-    @Body() dto: RegisterTraderDto,
-    @Req() req: Request,
-    @Res({ passthrough: true }) res: Response,
-  ) {
-    const result = await this.authService.registerCabinManufacturer(dto);
-    setSessionCookie(req, res, result.token);
-    return result;
+  async registerCabinManufacturer(@Body() dto: RegisterTraderDto) {
+    return this.authService.registerCabinManufacturer(dto);
   }
 
   @Public()

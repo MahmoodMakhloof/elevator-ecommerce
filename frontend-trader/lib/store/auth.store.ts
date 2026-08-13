@@ -10,19 +10,6 @@ interface AuthState {
   isAuthenticated: boolean;
   isLoading: boolean;
   login: (email: string, password: string) => Promise<void>;
-  registerTrader: (data: {
-    name: string;
-    email: string;
-    password: string;
-    phone: string;
-    companyName: string;
-    description?: string;
-    commercialRecord?: string;
-    taxId?: string;
-    address?: string;
-    city?: string;
-    governorate?: string;
-  }) => Promise<void>;
   logout: () => void;
   checkAuth: () => Promise<void>;
   isTrader: () => boolean;
@@ -42,26 +29,6 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
         email,
         password,
       })) as AuthResponse;
-
-      const userData: User = response.user;
-
-      set({
-        user: userData,
-        isAuthenticated: true,
-        isLoading: false,
-      });
-    } catch (error) {
-      set({ isLoading: false });
-      throw error;
-    }
-  },
-
-  registerTrader: async (data) => {
-    set({ isLoading: true });
-    try {
-      const response = (await apiClient.registerTrader(
-        data
-      )) as AuthResponse;
 
       const userData: User = response.user;
 

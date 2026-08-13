@@ -95,22 +95,9 @@ class ApiClient {
     return response.data;
   }
 
-  async registerTrader(data: {
-    name: string;
-    email: string;
-    password: string;
-    phone: string;
-    companyName: string;
-    description?: string;
-    commercialRecord?: string;
-    taxId?: string;
-    address?: string;
-    city?: string;
-    governorate?: string;
-  }) {
-    const response = await this.client.post("/auth/register-trader", data);
-    return response.data;
-  }
+  // No registerTrader here: supplier and manufacturer accounts are created by
+  // an admin, and /auth/register-trader is admin-only. Kept out deliberately so
+  // a future page cannot reintroduce self-signup by reaching for the client.
 
   async getCurrentUser() {
     const response = await this.client.get("/auth/me");
