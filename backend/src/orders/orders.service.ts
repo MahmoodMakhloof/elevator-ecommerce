@@ -8,7 +8,12 @@ import {
 } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
 import { CreateOrderDto } from "./dto/create-order.dto";
-import { OrderStatus, PaymentMethod, DepositStatus } from "@prisma/client";
+import {
+  OrderStatus,
+  PaymentMethod,
+  DepositStatus,
+  NotificationType,
+} from "@prisma/client";
 import {
   POLICY_KEYS,
   getNumericSettings,
@@ -725,7 +730,7 @@ export class OrdersService {
     try {
       await this.notificationsService.create({
         userId: order.userId,
-        type: "ORDER" as any,
+        type: NotificationType.SYSTEM_ALERT,
         title: "تم استلام إيصال التحويل",
         message: `استلمنا إيصال تحويل طلبك رقم ${order.orderNumber}. جاري التحقق من وصول المبلغ لحساب المنصة.`,
         metadata: { orderId },
@@ -802,7 +807,7 @@ export class OrdersService {
       try {
         await this.notificationsService.create({
           userId: order.userId,
-          type: "ORDER" as any,
+          type: NotificationType.SYSTEM_ALERT,
           title: "لم يتم تأكيد إيصال التحويل",
           message: `لم نتمكن من تأكيد إيصال تحويل طلبك رقم ${order.orderNumber}. السبب: ${reason.trim()}. برجاء إعادة رفع الإيصال.`,
           metadata: { orderId },
@@ -917,7 +922,7 @@ export class OrdersService {
     try {
       await this.notificationsService.create({
         userId: order.userId,
-        type: "ORDER" as any,
+        type: NotificationType.PAYMENT_RECEIVED,
         title: "تم تأكيد الدفع",
         message: `تم استلام الدفع وتأكيد طلبك رقم ${order.orderNumber}. جارٍ تجهيزه.`,
         metadata: { orderId },

@@ -77,6 +77,18 @@ describe('Order payment receipts (e2e)', () => {
       .set(auth(customer))
       .send(reference ? { receiptUrl, reference } : { receiptUrl });
 
+  /**
+   * The customer-facing "voice" of this feature is a Notification row. The
+   * create() calls behind submitPaymentReceipt / settleDeposit(REJECT) /
+   * releasePaidOrder are wrapped in try/catch and only logged on failure, so
+   * an invalid `type` (e.g. the old `"ORDER"`, not a NotificationType member)
+   * silently drops the notification while every HTTP assertion above still
+   * passes. Look the row up by its exact title so a bad `type` value (which
+   * makes the Prisma write throw before any row exists) is caught here.
+   */
+  const findNotification = (userId: string, title: string) =>
+    prisma.notification.findFirst({ where: { userId, title }, orderBy: { createdAt: 'desc' } });
+
   it('full bank transfer: place -> upload -> admin confirm -> order confirmed and paid', async () => {
     const customer = await createActor(app, 'CUSTOMER');
     const item = await seedSellableItem();
@@ -93,6 +105,13 @@ describe('Order payment receipts (e2e)', () => {
     expect(afterSubmit?.depositStatus).toBe('RECEIPT_SUBMITTED');
     expect(afterSubmit?.paymentReceiptUrl).toBe('https://example.test/receipt.png');
     expect(afterSubmit?.paymentReceiptRef).toBe('TRX-1');
+
+    // The customer was actually told we received the receipt — not just that
+    // the HTTP call succeeded. This is the assertion that fails silently if
+    // NotificationsService.create() is given an invalid `type`.
+    const submittedNotif = await findNotification(customer.id, 'تم استلام إيصال التحويل');
+    expect(submittedNotif).not.toBeNull();
+    expect(submittedNotif?.type).toBe('SYSTEM_ALERT');
 
     // Order shows up in the admin's pending-deposit queue while awaiting review.
     const queue = await http()
@@ -122,6 +141,13 @@ describe('Order payment receipts (e2e)', () => {
 
     // Fulfillment released now that the transfer is confirmed.
     expect(await prisma.subOrder.count({ where: { orderId } })).toBeGreaterThan(0);
+
+    // The money actually arrived — the customer must be told, via
+    // releasePaidOrder's own notification (not the generic "deposit
+    // settled" one settleDeposit sends for every action).
+    const confirmedNotif = await findNotification(customer.id, 'تم تأكيد الدفع');
+    expect(confirmedNotif).not.toBeNull();
+    expect(confirmedNotif?.type).toBe('PAYMENT_RECEIVED');
   });
 
   it('rejected receipt returns the order to PENDING and can be resubmitted', async () => {
@@ -145,6 +171,12 @@ describe('Order payment receipts (e2e)', () => {
     expect(rejected.body.depositStatus).toBe('PENDING');
     expect(rejected.body.paymentReceiptRejectedReason).toBe('الإيصال غير واضح');
     expect(rejected.body.paymentReceiptUrl).toBeNull();
+
+    // The customer was actually told the receipt was rejected and why.
+    const rejectedNotif = await findNotification(customer.id, 'لم يتم تأكيد إيصال التحويل');
+    expect(rejectedNotif).not.toBeNull();
+    expect(rejectedNotif?.type).toBe('SYSTEM_ALERT');
+    expect(rejectedNotif?.message).toContain('الإيصال غير واضح');
 
     // No supplier was ever committed across the reject.
     expect(await prisma.subOrder.count({ where: { orderId } })).toBe(0);
