@@ -49,13 +49,8 @@ export class FulfillmentReconciliationCronService {
         status: { in: ["PENDING", "CONFIRMED"] },
         subOrders: { none: {} },
         createdAt: { lt: cutoff },
-        // Fulfillment released at checkout only when no deposit is pending
-        // and the order is not an unpaid card payment.
+        // Fulfillment released at checkout only when no deposit is pending.
         depositStatus: { in: ["NOT_REQUIRED", "CONFIRMED", "WAIVED"] },
-        OR: [
-          { paymentMethod: { not: "CARD" } },
-          { paymentStatus: "PAID" },
-        ],
       },
       select: { id: true, orderNumber: true },
       take: FulfillmentReconciliationCronService.BATCH_SIZE,
