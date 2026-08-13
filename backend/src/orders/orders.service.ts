@@ -613,11 +613,19 @@ export class OrdersService {
 
     const percent = settings[POLICY_KEYS.ORDER_DEPOSIT_PERCENT] || 0;
     if (percent <= 0) return none; // deposit disabled but cap set → let it through
+    // Clamp below 1: settleDeposit reads a CONFIRMed depositPercent >= 1 as
+    // "the whole order was paid by bank transfer at checkout" (the only other
+    // producer of depositPercent, in resolvePaymentHold above) and marks the
+    // order PAID outright. order_deposit_percent is an admin-editable raw
+    // SystemSetting with no upper-bound validation, so a misconfiguration to
+    // 1 or more must never let a genuinely partial tiered deposit read as a
+    // full prepayment.
+    const clampedPercent = Math.min(percent, 0.99);
     return {
       depositStatus: DepositStatus.PENDING,
-      depositPercent: percent,
+      depositPercent: clampedPercent,
       // Deposits are quoted to customers in whole pounds ("عربون X ج").
-      depositAmount: totalDec.times(percent).toDecimalPlaces(0).toNumber(),
+      depositAmount: totalDec.times(clampedPercent).toDecimalPlaces(0).toNumber(),
     };
   }
 
@@ -726,15 +734,20 @@ export class OrdersService {
   }
 
   /**
-   * Admin settles a held large-order deposit. CONFIRM = funds received;
-   * WAIVE = exceptionally released without payment. Either way the held order
-   * is moved to CONFIRMED and its fulfillment (sub-orders + supplier
-   * assignment) is released now — the work that was deferred at checkout.
+   * Admin settles a held order. CONFIRM = the money arrived in the platform
+   * account; WAIVE = exceptionally released without payment; REJECT = the
+   * receipt didn't check out, so the order drops back to awaiting payment and
+   * the customer is told why.
+   *
+   * CONFIRM and WAIVE both release the fulfillment that was deferred at
+   * checkout. A confirmed transfer that covered the whole total also settles
+   * the order's payment status.
    */
   async settleDeposit(
     orderId: string,
     adminId: string,
-    action: "CONFIRM" | "WAIVE"
+    action: "CONFIRM" | "WAIVE" | "REJECT",
+    reason?: string
   ) {
     const order = await this.prisma.order.findUnique({
       where: { id: orderId },
@@ -745,16 +758,64 @@ export class OrdersService {
         status: true,
         depositStatus: true,
         depositAmount: true,
+        depositPercent: true,
       },
     });
     if (!order) {
       throw new NotFoundException("Order not found");
     }
-    if (order.depositStatus !== DepositStatus.PENDING) {
+    if (
+      order.depositStatus !== DepositStatus.PENDING &&
+      order.depositStatus !== DepositStatus.RECEIPT_SUBMITTED
+    ) {
       throw new BadRequestException(
-        `Order deposit is not pending (current: ${order.depositStatus}). Nothing to settle.`
+        `Order payment is not awaiting settlement (current: ${order.depositStatus}). Nothing to settle.`
       );
     }
+
+    if (action === "REJECT") {
+      if (!reason?.trim()) {
+        throw new BadRequestException("A reason is required when rejecting a receipt");
+      }
+      if (order.depositStatus !== DepositStatus.RECEIPT_SUBMITTED) {
+        throw new BadRequestException(
+          `No receipt awaiting verification (status ${order.depositStatus})`
+        );
+      }
+
+      const rejected = await this.prisma.order.update({
+        where: { id: orderId },
+        data: {
+          depositStatus: DepositStatus.PENDING,
+          paymentReceiptUrl: null,
+          paymentReceiptRef: null,
+          paymentReceiptAt: null,
+          paymentReceiptRejectedReason: reason.trim(),
+        },
+      });
+
+      try {
+        await this.notificationsService.create({
+          userId: order.userId,
+          type: "ORDER" as any,
+          title: "لم يتم تأكيد إيصال التحويل",
+          message: `لم نتمكن من تأكيد إيصال تحويل طلبك رقم ${order.orderNumber}. السبب: ${reason.trim()}. برجاء إعادة رفع الإيصال.`,
+          metadata: { orderId },
+        });
+      } catch (err) {
+        this.logger.error(`Receipt-rejected notification failed for order ${orderId}:`, err);
+      }
+
+      this.logger.log(
+        `Payment receipt rejected for order ${order.orderNumber} by ${adminId}: ${reason.trim()}`
+      );
+      return { message: "Receipt rejected", action, reason: reason.trim() };
+    }
+
+    // A transfer that covered the whole total settles the payment outright;
+    // a partial deposit leaves the balance to collect on delivery.
+    const paidInFull =
+      action === "CONFIRM" && Number(order.depositPercent) >= 1;
 
     await this.prisma.order.update({
       where: { id: orderId },
@@ -764,13 +825,19 @@ export class OrdersService {
         depositConfirmedAt: new Date(),
         depositConfirmedBy: adminId,
         status: "CONFIRMED",
+        ...(paidInFull ? { paymentStatus: "PAID" as const } : {}),
       },
     });
 
-    // Release the held fulfillment. createSubOrdersForOrder is idempotent
-    // (no-ops if sub-orders already exist) and assigns/notifies suppliers.
+    // Release the held fulfillment. For a fully-paid order releasePaidOrder
+    // does this and raises the customer invoice; otherwise create the sub-orders
+    // directly. Both are idempotent.
     try {
-      await this.subOrdersService.createSubOrdersForOrder(orderId);
+      if (paidInFull) {
+        await this.releasePaidOrder(orderId);
+      } else {
+        await this.subOrdersService.createSubOrdersForOrder(orderId);
+      }
     } catch (err) {
       this.logger.error(
         `Failed to release fulfillment for order ${orderId} after deposit ${action}:`,
@@ -786,7 +853,7 @@ export class OrdersService {
         message:
           action === "WAIVE"
             ? `تم إعفاء العربون وتأكيد طلبك رقم ${order.orderNumber}. جارٍ تجهيزه.`
-            : `تم استلام العربون وتأكيد طلبك رقم ${order.orderNumber}. جارٍ تجهيزه.`,
+            : `تم استلام المبلغ وتأكيد طلبك رقم ${order.orderNumber}. جارٍ تجهيزه.`,
         metadata: { orderId },
       });
       await this.activityLogsService.logOrderStatusChanged(

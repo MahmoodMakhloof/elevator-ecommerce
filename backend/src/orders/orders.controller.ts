@@ -67,20 +67,22 @@ export class OrdersController {
   }
 
   @Patch(":id/deposit")
-  @ApiOperation({ summary: "Confirm or waive a held large-order deposit (admin only)" })
+  @ApiOperation({
+    summary: "Confirm, reject, or waive a held order payment (admin only)",
+  })
   async settleDeposit(
     @Param("id") id: string,
-    @Body() body: { action: "CONFIRM" | "WAIVE" },
+    @Body() body: { action: "CONFIRM" | "WAIVE" | "REJECT"; reason?: string },
     @CurrentUser() user: any
   ) {
     if (user.role !== "ADMIN") {
       throw new ForbiddenException("Only admins can settle order deposits");
     }
-    return this.ordersService.settleDeposit(
-      id,
-      user.id,
-      body?.action === "WAIVE" ? "WAIVE" : "CONFIRM"
-    );
+    const action =
+      body?.action === "WAIVE" || body?.action === "REJECT"
+        ? body.action
+        : "CONFIRM";
+    return this.ordersService.settleDeposit(id, user.id, action, body?.reason);
   }
 
   @Post(":id/payment-receipt")

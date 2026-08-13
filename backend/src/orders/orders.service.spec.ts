@@ -620,6 +620,27 @@ describe("bank transfer at checkout", () => {
     );
     expect(result.depositStatus).toBe(DepositStatus.NOT_REQUIRED);
   });
+
+  it("clamps a misconfigured order_deposit_percent below 1 so a tiered COD deposit can never read as paid-in-full", async () => {
+    // settleDeposit treats depositPercent >= 1 as "the whole order was paid
+    // by bank transfer at checkout" and marks paymentStatus PAID outright.
+    // If an admin ever sets order_deposit_percent to 1 (or more) via the raw
+    // system-settings endpoint, a genuinely partial COD-cap deposit must
+    // still never trip that signal.
+    mockPrisma.systemSetting.findMany.mockResolvedValue([
+      { key: "cod_cap_base_egp", value: "5000" },
+      { key: "order_deposit_percent", value: "1" },
+    ]);
+
+    const result = await service.resolvePaymentHold(
+      "user-1",
+      toDecimal(10000),
+      "CASH_ON_DELIVERY" as any,
+      undefined
+    );
+
+    expect(result.depositPercent).toBeLessThan(1);
+  });
 });
 
 /**
@@ -714,6 +735,134 @@ describe("OrdersService.settleDeposit", () => {
       service.settleDeposit("missing", "admin-1", "CONFIRM")
     ).rejects.toBeInstanceOf(NotFoundException);
   });
+});
+
+/**
+ * settleDeposit also handles the offline-receipt flow: an admin can CONFIRM,
+ * WAIVE, or REJECT a submitted bank-transfer receipt. CONFIRM/WAIVE release
+ * fulfillment; REJECT sends the order back to awaiting payment. A CONFIRM on
+ * a depositPercent >= 1 order (the whole total was paid by transfer) also
+ * settles paymentStatus to PAID.
+ */
+describe("settleDeposit with receipts", () => {
+  let service: OrdersService;
+
+  const prisma: any = {
+    order: { findUnique: jest.fn(), update: jest.fn() },
+    user: { findMany: jest.fn().mockResolvedValue([]) },
+    notification: { createMany: jest.fn() },
+  };
+  const subOrdersService = { createSubOrdersForOrder: jest.fn() };
+  const mockNotifications = { create: jest.fn() };
+  const mockActivityLogs = { logOrderStatusChanged: jest.fn() };
+  const mockInvoiceService = { createInvoiceForOrder: jest.fn() };
+
+  beforeEach(async () => {
+    const module: TestingModule = await Test.createTestingModule({
+      providers: [
+        OrdersService,
+        { provide: PrismaService, useValue: prisma },
+        { provide: NotificationsService, useValue: mockNotifications },
+        { provide: ActivityLogsService, useValue: mockActivityLogs },
+        { provide: PricingEngineService, useValue: {} },
+        { provide: SupplierAssignService, useValue: {} },
+        { provide: SubOrdersService, useValue: subOrdersService },
+        { provide: ShippingCostService, useValue: {} },
+        { provide: SectionsService, useValue: {} },
+        { provide: InvoiceService, useValue: mockInvoiceService },
+        { provide: LoyaltyService, useValue: {} },
+      ],
+    }).compile();
+
+    service = module.get<OrdersService>(OrdersService);
+    jest.clearAllMocks();
+    prisma.user.findMany.mockResolvedValue([]);
+    prisma.order.update.mockResolvedValue({});
+    mockInvoiceService.createInvoiceForOrder.mockResolvedValue({});
+  });
+
+  const orderId = "order-1";
+  const adminId = "admin-1";
+  const base = {
+    id: orderId,
+    orderNumber: "ORD-1",
+    userId: "user-1",
+    status: "PENDING",
+    depositStatus: "RECEIPT_SUBMITTED",
+    depositAmount: 2500,
+    depositPercent: 0.25,
+  };
+
+  it("CONFIRM from RECEIPT_SUBMITTED releases fulfillment", async () => {
+    prisma.order.findUnique.mockResolvedValue({ ...base });
+    prisma.order.update.mockResolvedValue({ ...base, depositStatus: "CONFIRMED" });
+
+    await service.settleDeposit(orderId, adminId, "CONFIRM");
+
+    expect(prisma.order.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ depositStatus: "CONFIRMED", status: "CONFIRMED" }),
+      })
+    );
+    expect(subOrdersService.createSubOrdersForOrder).toHaveBeenCalledWith(orderId);
+  });
+
+  it("leaves paymentStatus PENDING when only a partial deposit was taken", async () => {
+    prisma.order.findUnique.mockResolvedValue({ ...base, depositPercent: 0.25 });
+    prisma.order.update.mockResolvedValue({ ...base, depositStatus: "CONFIRMED" });
+
+    await service.settleDeposit(orderId, adminId, "CONFIRM");
+
+    expect(prisma.order.update).not.toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ paymentStatus: "PAID" }) })
+    );
+  });
+
+  it("marks the order PAID when the transfer covered the whole total", async () => {
+    prisma.order.findUnique.mockResolvedValue({ ...base, depositPercent: 1 });
+    prisma.order.update.mockResolvedValue({ ...base, depositStatus: "CONFIRMED" });
+
+    await service.settleDeposit(orderId, adminId, "CONFIRM");
+
+    expect(prisma.order.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ paymentStatus: "PAID" }),
+      })
+    );
+  });
+
+  it("REJECT returns the order to PENDING with a reason and releases nothing", async () => {
+    prisma.order.findUnique.mockResolvedValue({ ...base });
+    prisma.order.update.mockResolvedValue({ ...base, depositStatus: "PENDING" });
+
+    await service.settleDeposit(orderId, adminId, "REJECT", "الإيصال غير واضح");
+
+    expect(prisma.order.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          depositStatus: "PENDING",
+          paymentReceiptUrl: null,
+          paymentReceiptRejectedReason: "الإيصال غير واضح",
+        }),
+      })
+    );
+    expect(subOrdersService.createSubOrdersForOrder).not.toHaveBeenCalled();
+  });
+
+  it("REJECT requires a reason", async () => {
+    prisma.order.findUnique.mockResolvedValue({ ...base });
+    await expect(service.settleDeposit(orderId, adminId, "REJECT")).rejects.toThrow(
+      BadRequestException
+    );
+  });
+
+  it("REJECT is refused when no receipt is awaiting review", async () => {
+    prisma.order.findUnique.mockResolvedValue({ ...base, depositStatus: "PENDING" });
+    await expect(
+      service.settleDeposit(orderId, adminId, "REJECT", "سبب")
+    ).rejects.toThrow(BadRequestException);
+  });
+
 });
 
 describe("OrdersService.submitPaymentReceipt", () => {
