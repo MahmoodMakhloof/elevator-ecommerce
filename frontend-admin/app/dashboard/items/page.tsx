@@ -26,11 +26,14 @@ import {
   Package,
   Plus,
   TriangleAlert,
+  Upload,
+  Download,
   X,
 } from "lucide-react";
 import { toast } from "react-hot-toast";
 import { ItemsTable } from "./ItemsTable";
 import { BulkActionBar } from "./BulkActionBar";
+import { ImportDialog } from "./ImportDialog";
 
 const PAGE_SIZES = [25, 50, 100, 200];
 const ALL = "all";
@@ -42,6 +45,8 @@ export default function ItemsPage() {
   const [loading, setLoading] = useState(true);
   const [pendingId, setPendingId] = useState<string | null>(null);
   const [bulkRunning, setBulkRunning] = useState(false);
+  const [importing, setImporting] = useState(false);
+  const [exporting, setExporting] = useState(false);
 
   // Filters
   const [searchInput, setSearchInput] = useState("");
@@ -163,7 +168,7 @@ export default function ItemsPage() {
       prev.map((i) => (i.id === item.id ? { ...i, isActive: !i.isActive } : i))
     );
     try {
-      await apiClient.updateItem(item.id, { isActive: !item.isActive } as any);
+      await apiClient.updateItem(item.id, { isActive: !item.isActive });
     } catch (error: any) {
       setItems((prev) =>
         prev.map((i) => (i.id === item.id ? { ...i, isActive: item.isActive } : i))
@@ -223,6 +228,31 @@ export default function ItemsPage() {
     }
   };
 
+  /**
+   * Downloads the current filter, or just the checked rows when a selection is
+   * active. "Select all matching" falls back to the filter, which is the same
+   * set by definition.
+   */
+  const exportItems = async (onlySelected: boolean) => {
+    setExporting(true);
+    try {
+      const ids =
+        onlySelected && !selectAllMatching ? Array.from(selected) : undefined;
+      const blob = await apiClient.exportItems(filterParams, ids);
+
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "montra-products.xlsx";
+      link.click();
+      URL.revokeObjectURL(url);
+    } catch (error: any) {
+      toast.error(error?.response?.data?.message || "Export failed");
+    } finally {
+      setExporting(false);
+    }
+  };
+
   const totalPages = Math.max(1, Math.ceil(total / limit));
   const firstRow = total === 0 ? 0 : (page - 1) * limit + 1;
   const lastRow = Math.min(page * limit, total);
@@ -252,12 +282,30 @@ export default function ItemsPage() {
             {total.toLocaleString()} products in the catalog
           </p>
         </div>
-        <Button asChild>
-          <Link href="/dashboard/items/new">
-            <Plus className="mr-2 h-4 w-4" />
-            New Product
-          </Link>
-        </Button>
+        <div className="flex gap-2">
+          <Button
+            variant="outline"
+            onClick={() => exportItems(false)}
+            disabled={exporting || total === 0}
+          >
+            {exporting ? (
+              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+            ) : (
+              <Download className="mr-2 h-4 w-4" />
+            )}
+            Export
+          </Button>
+          <Button variant="outline" onClick={() => setImporting(true)}>
+            <Upload className="mr-2 h-4 w-4" />
+            Import
+          </Button>
+          <Button asChild>
+            <Link href="/dashboard/items/new">
+              <Plus className="mr-2 h-4 w-4" />
+              New Product
+            </Link>
+          </Button>
+        </div>
       </div>
 
       {/* Filters */}
@@ -477,7 +525,14 @@ export default function ItemsPage() {
         tree={tree}
         running={bulkRunning}
         onRun={runBulk}
+        onExport={() => exportItems(true)}
         onClear={clearSelection}
+      />
+
+      <ImportDialog
+        open={importing}
+        onOpenChange={setImporting}
+        onImported={loadItems}
       />
     </div>
   );

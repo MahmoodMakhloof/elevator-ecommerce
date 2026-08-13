@@ -349,6 +349,24 @@ export interface BulkItemsResult {
   skipped: Array<{ id: string; name: string; reason: string }>;
 }
 
+export interface ImportRowResult {
+  /** 1-based spreadsheet row, matching what the admin sees in Excel. */
+  row: number;
+  action: "create" | "update" | "error";
+  itemId?: string;
+  name?: string;
+  error?: string;
+}
+
+export interface ImportReport {
+  dryRun: boolean;
+  total: number;
+  created: number;
+  updated: number;
+  errors: number;
+  rows: ImportRowResult[];
+}
+
 /** A node of GET /categories/tree — direct item counts, inactive included. */
 export interface CategoryTreeNode extends Category {
   isActive: boolean;

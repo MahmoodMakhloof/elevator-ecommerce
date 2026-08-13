@@ -4,6 +4,7 @@ import {
   BulkItemAction,
   BulkItemsResult,
   CategoryTreeNode,
+  ImportReport,
   Item,
   ItemSearchParams,
   Paged,
@@ -805,6 +806,40 @@ class ApiClient {
     categoryId?: string;
   }): Promise<BulkItemsResult> {
     const response = await this.client.post("/items/bulk", body);
+    return response.data;
+  }
+
+  /**
+   * Downloads the catalog as .xlsx. Passing `ids` exports exactly that
+   * selection; otherwise the current filter is exported.
+   */
+  async exportItems(
+    params: ItemSearchParams = {},
+    ids?: string[]
+  ): Promise<Blob> {
+    const qs = new URLSearchParams();
+    Object.entries(params).forEach(([key, value]) => {
+      if (value !== undefined && value !== null && value !== "") {
+        qs.set(key, String(value));
+      }
+    });
+    if (ids?.length) qs.set("ids", ids.join(","));
+
+    const response = await this.client.get(`/items/export?${qs.toString()}`, {
+      responseType: "blob",
+    });
+    return response.data as Blob;
+  }
+
+  /** Uploads a catalog spreadsheet. `dryRun` previews without writing. */
+  async importItems(file: File, dryRun: boolean): Promise<ImportReport> {
+    const form = new FormData();
+    form.append("file", file);
+    form.append("dryRun", String(dryRun));
+
+    const response = await this.client.post("/items/import", form, {
+      headers: { "Content-Type": "multipart/form-data" },
+    });
     return response.data;
   }
 

@@ -27,7 +27,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Eye, EyeOff, FolderTree, Loader2, Trash2, X } from "lucide-react";
+import { Download, Eye, EyeOff, FolderTree, Loader2, Trash2, X } from "lucide-react";
 import { BulkItemAction, BulkItemsResult, CategoryTreeNode } from "@/lib/types";
 
 interface BulkActionBarProps {
@@ -37,6 +37,7 @@ interface BulkActionBarProps {
   tree: CategoryTreeNode[];
   running: boolean;
   onRun: (action: BulkItemAction, categoryId?: string) => Promise<BulkItemsResult | null>;
+  onExport: () => void;
   onClear: () => void;
 }
 
@@ -46,6 +47,7 @@ export function BulkActionBar({
   tree,
   running,
   onRun,
+  onExport,
   onClear,
 }: BulkActionBarProps) {
   const [confirmingDelete, setConfirmingDelete] = useState(false);
@@ -105,6 +107,11 @@ export function BulkActionBar({
         >
           <FolderTree className="mr-2 h-4 w-4" />
           Change category
+        </Button>
+
+        <Button variant="outline" size="sm" disabled={running} onClick={onExport}>
+          <Download className="mr-2 h-4 w-4" />
+          Export selected
         </Button>
 
         <Button
