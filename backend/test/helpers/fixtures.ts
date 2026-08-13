@@ -24,6 +24,18 @@ export async function createCategory(
 }
 
 /**
+ * Creates a child category under `parentId`. Items may only be attached to
+ * these — the sub-category rule rejects a main category (one with no parent).
+ */
+export async function createSubCategory(
+  prisma: PrismaClient,
+  parentId: string,
+  overrides: Record<string, any> = {},
+) {
+  return createCategory(prisma, { parentId, ...overrides });
+}
+
+/**
  * Creates a User (role TRADER) + TraderProfile pair directly in the DB.
  * `overrides` apply to the TraderProfile (e.g. isActive, isVerified).
  * Returns the profile with its user included.
