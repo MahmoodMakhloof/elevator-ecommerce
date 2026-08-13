@@ -1,5 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { PUBLIC_MANUFACTURER_WHERE } from './cabin-visibility';
 import {
   CreateCabinMaterialDto,
   UpdateCabinMaterialDto,
@@ -33,7 +34,7 @@ export class CabinCatalogService {
   /** List active cabin manufacturers (the "pick a manufacturer first" step). */
   async listManufacturers() {
     const manufacturers = await this.prisma.traderProfile.findMany({
-      where: { isCabinManufacturer: true, isActive: true },
+      where: PUBLIC_MANUFACTURER_WHERE,
       select: {
         ...MANUFACTURER_PUBLIC_SELECT,
         cabinPricingProfile: { select: { currency: true, leadTimeDays: true, basePrice: true } },
@@ -45,7 +46,7 @@ export class CabinCatalogService {
 
   async getManufacturer(id: string) {
     const m = await this.prisma.traderProfile.findFirst({
-      where: { id, isCabinManufacturer: true, isActive: true },
+      where: { id, ...PUBLIC_MANUFACTURER_WHERE },
       select: {
         ...MANUFACTURER_PUBLIC_SELECT,
         cabinPricingProfile: true,
@@ -58,7 +59,7 @@ export class CabinCatalogService {
   /** Full public catalog for one manufacturer (active rows only). */
   async getCatalog(manufacturerId: string) {
     const manufacturer = await this.prisma.traderProfile.findFirst({
-      where: { id: manufacturerId, isCabinManufacturer: true, isActive: true },
+      where: { id: manufacturerId, ...PUBLIC_MANUFACTURER_WHERE },
       select: MANUFACTURER_PUBLIC_SELECT,
     });
     if (!manufacturer) throw new NotFoundException('Cabin manufacturer not found');
