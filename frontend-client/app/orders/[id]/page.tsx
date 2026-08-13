@@ -12,6 +12,7 @@ import { formatCurrency, formatDate, humanizeEnum, cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PageHeader } from "@/components/ui/page-header";
+import { OrderPaymentReceiptCard } from "@/components/orders/OrderPaymentReceiptCard";
 import { useI18n } from "@/lib/i18n";
 import {
   PackageX,
@@ -68,20 +69,22 @@ export default function OrderDetailsPage() {
   const [returns, setReturns] = useState<any[]>([]);
   const [loadingReturns, setLoadingReturns] = useState(false);
 
+  const loadOrder = async () => {
+    setLoading(true);
+    try {
+      const data = await apiClient.getOrder(params.id);
+      setOrder(data);
+    } catch (error) {
+      console.error("Error loading order:", error);
+      router.push("/orders");
+    } finally {
+      setLoading(false);
+    }
+  };
+
   useEffect(() => {
-    const loadOrder = async () => {
-      setLoading(true);
-      try {
-        const data = await apiClient.getOrder(params.id);
-        setOrder(data);
-      } catch (error) {
-        console.error("Error loading order:", error);
-        router.push("/orders");
-      } finally {
-        setLoading(false);
-      }
-    };
     loadOrder();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [params.id, router]);
 
   useEffect(() => {
@@ -319,6 +322,9 @@ export default function OrderDetailsPage() {
               </CardContent>
             </Card>
           )}
+
+          {/* Bank-transfer receipt: where to send the money and how to upload proof */}
+          <OrderPaymentReceiptCard order={order} onDone={loadOrder} />
 
           {/* Main grid: content + sticky summary */}
           <div className="grid gap-6 lg:grid-cols-[1fr_360px] lg:items-start">
