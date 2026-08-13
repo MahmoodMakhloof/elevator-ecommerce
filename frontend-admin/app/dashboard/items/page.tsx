@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
 import Link from "next/link";
 import {
+  Brand,
   BulkItemAction,
   CategoryTreeNode,
   Item,
@@ -42,6 +43,7 @@ export default function ItemsPage() {
   const [items, setItems] = useState<Item[]>([]);
   const [total, setTotal] = useState(0);
   const [tree, setTree] = useState<CategoryTreeNode[]>([]);
+  const [brands, setBrands] = useState<Brand[]>([]);
   const [loading, setLoading] = useState(true);
   const [pendingId, setPendingId] = useState<string | null>(null);
   const [bulkRunning, setBulkRunning] = useState(false);
@@ -60,6 +62,14 @@ export default function ItemsPage() {
     () =>
       typeof window !== "undefined" &&
       new URLSearchParams(window.location.search).get("orphan") === "1"
+  );
+  // Honours ?brandId=…, which the brands table links to from its product count.
+  // "none" is the API's sentinel for products with no brand linked.
+  const [brandId, setBrandId] = useState<string>(
+    () =>
+      (typeof window !== "undefined" &&
+        new URLSearchParams(window.location.search).get("brandId")) ||
+      ALL
   );
 
   // Sorting and paging
@@ -96,10 +106,20 @@ export default function ItemsPage() {
       categoryId,
       isActive: status === ALL ? undefined : status === "active",
       orphanCategory: orphanOnly || undefined,
+      brandId: brandId === ALL ? undefined : brandId,
       sortBy,
       sortDir,
     };
-  }, [search, mainCategoryId, subCategoryId, status, orphanOnly, sortBy, sortDir]);
+  }, [
+    search,
+    mainCategoryId,
+    subCategoryId,
+    status,
+    orphanOnly,
+    brandId,
+    sortBy,
+    sortDir,
+  ]);
 
   const loadItems = useCallback(async () => {
     setLoading(true);
@@ -128,6 +148,15 @@ export default function ItemsPage() {
       .getCategoryTree()
       .then(setTree)
       .catch(() => toast.error("Failed to load categories"));
+  }, []);
+
+  useEffect(() => {
+    // Inactive brands included: a product may still be linked to one, and the
+    // filter has to be able to reach it.
+    apiClient
+      .getBrands(true)
+      .then(setBrands)
+      .catch(() => toast.error("Failed to load brands"));
   }, []);
 
   const subCategories = useMemo(() => {
@@ -266,12 +295,18 @@ export default function ItemsPage() {
     setSubCategoryId(ALL);
     setStatus(ALL);
     setOrphanOnly(false);
+    setBrandId(ALL);
     setPage(1);
     clearSelection();
   };
 
   const hasFilters =
-    !!search || mainCategoryId !== ALL || subCategoryId !== ALL || status !== ALL || orphanOnly;
+    !!search ||
+    mainCategoryId !== ALL ||
+    subCategoryId !== ALL ||
+    status !== ALL ||
+    orphanOnly ||
+    brandId !== ALL;
 
   return (
     <div className="space-y-6">
@@ -380,6 +415,28 @@ export default function ItemsPage() {
                 <SelectItem value={ALL}>Any status</SelectItem>
                 <SelectItem value="active">Active only</SelectItem>
                 <SelectItem value="hidden">Hidden only</SelectItem>
+              </SelectContent>
+            </Select>
+
+            <Select
+              value={brandId}
+              onValueChange={(value) => {
+                setBrandId(value);
+                setPage(1);
+                clearSelection();
+              }}
+            >
+              <SelectTrigger className="w-[190px]">
+                <SelectValue placeholder="Any brand" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={ALL}>Any brand</SelectItem>
+                <SelectItem value="none">No brand</SelectItem>
+                {brands.map((b) => (
+                  <SelectItem key={b.id} value={b.id}>
+                    {b.name}
+                  </SelectItem>
+                ))}
               </SelectContent>
             </Select>
           </div>

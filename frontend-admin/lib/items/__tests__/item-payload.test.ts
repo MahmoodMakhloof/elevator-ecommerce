@@ -9,6 +9,7 @@ const form = (overrides: Partial<ItemFormValues> = {}): ItemFormValues => ({
   descriptionAr: '',
   categoryId: 'cat-1',
   brand: '',
+  brandId: '',
   images: ['https://cdn/a.webp', 'https://cdn/b.webp'],
   isActive: true,
   length: '',
@@ -46,6 +47,22 @@ test('hiding a product sends isActive:false, not undefined', () => {
   // Same trap as images: `form.isActive || undefined` would drop the key and
   // the product would silently stay visible.
   assert.ok('isActive' in JSON.parse(JSON.stringify(payload)))
+})
+
+test('clearing the brand sends an explicit null, not undefined', () => {
+  const payload = buildItemUpdatePayload(form({ brandId: '', brand: '' }))
+
+  // Same trap as images and isActive: `form.brandId || undefined` would drop the
+  // key, so "no brand" would silently leave the old brand attached.
+  assert.equal(payload.brandId, null)
+  assert.ok('brandId' in JSON.parse(JSON.stringify(payload)))
+})
+
+test('selecting a brand sends its id and keeps the denormalised name in step', () => {
+  const payload = buildItemUpdatePayload(form({ brandId: 'b-egec', brand: 'EGEC' }))
+
+  assert.equal(payload.brandId, 'b-egec')
+  assert.equal(payload.brand, 'EGEC')
 })
 
 test('numeric dimensions are parsed and blanks stay undefined', () => {

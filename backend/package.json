@@ -29,6 +29,8 @@
     "prisma:seed:clean": "npx ts-node prisma/seed-clean.ts",
     "prisma:seed:cabin": "npx ts-node prisma/seed-cabin.ts",
     "prisma:seed:catalog": "npx ts-node prisma/seed-catalog.ts",
+    "prisma:seed:brands": "npx ts-node prisma/seed-brands.ts",
+    "prisma:backfill:item-brands": "npx ts-node prisma/backfill-item-brands.ts",
     "prisma:bootstrap:production": "npx ts-node prisma/bootstrap-production.ts",
     "prisma:backfill:item-slugs": "npx ts-node src/scripts/backfill-item-slugs.ts",
     "prisma:seed:seo-blog": "npx ts-node src/scripts/seed-seo-blog.ts"

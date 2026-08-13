@@ -52,6 +52,14 @@ export class SearchItemsDto {
   @IsString()
   categoryId?: string;
 
+  @ApiPropertyOptional({
+    description:
+      'Filter by linked brand. The literal "none" returns products with no brand — the set the backfill could not link.',
+  })
+  @IsOptional()
+  @IsString()
+  brandId?: string;
+
   @ApiPropertyOptional({ description: 'Omit to return both enabled and disabled' })
   @IsOptional()
   @Transform(booleanish)

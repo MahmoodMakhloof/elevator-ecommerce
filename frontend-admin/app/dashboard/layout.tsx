@@ -37,6 +37,7 @@ import {
   FolderKanban,
   PackagePlus,
   ShieldAlert,
+  Tag,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -171,6 +172,12 @@ const navigation = [
     href: "/dashboard/categories",
     icon: FolderTree,
     key: "categories",
+  },
+  {
+    name: "Brands",
+    href: "/dashboard/brands",
+    icon: Tag,
+    key: "brands",
   },
   {
     name: "Sections",

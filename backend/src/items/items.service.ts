@@ -40,6 +40,20 @@ export class ItemsService {
     }
   }
 
+  /**
+   * Guards the brand FK. `null` is a legitimate value meaning "unlink", so only a
+   * non-empty id is looked up — checking `!= null` instead would turn clearing the
+   * brand into a 404.
+   */
+  private async assertBrandExists(brandId: string | null | undefined): Promise<void> {
+    if (!brandId) return;
+    const brand = await this.prisma.brand.findUnique({
+      where: { id: brandId },
+      select: { id: true },
+    });
+    if (!brand) throw new NotFoundException("Brand not found");
+  }
+
   async create(userId: string, dto: CreateItemDto) {
     // Ensure userId is a string (handle case where it might be an object)
     const userIdString =
@@ -65,6 +79,8 @@ export class ItemsService {
 
     assertIsSubCategory(category);
 
+    await this.assertBrandExists(dto.brandId);
+
     const slug = await this.generateUniqueItemSlug(dto.nameAr || dto.name);
 
     const item = await this.prisma.item.create({
@@ -76,6 +92,7 @@ export class ItemsService {
         descriptionAr: dto.descriptionAr,
         categoryId: dto.categoryId,
         brand: dto.brand,
+        brandId: dto.brandId ?? null,
         specifications: dto.specifications || null,
         images: dto.images ? (dto.images as any) : null,
         minStock: dto.minStock ?? 10,
@@ -87,6 +104,7 @@ export class ItemsService {
       },
       include: {
         category: true,
+        brandRef: true,
       },
     });
 
@@ -108,6 +126,7 @@ export class ItemsService {
     return this.prisma.item.findMany({
       include: {
         category: true,
+        brandRef: true,
       },
       orderBy: {
         createdAt: "desc",
@@ -120,6 +139,7 @@ export class ItemsService {
       where: { id },
       include: {
         category: true,
+        brandRef: true,
       },
     });
 
@@ -162,6 +182,8 @@ export class ItemsService {
       assertIsSubCategory(category);
     }
 
+    await this.assertBrandExists(dto.brandId);
+
     // Backfill a slug for legacy items that never had one. Existing slugs stay
     // put — changing them would break already-indexed URLs.
     let backfillSlug: string | undefined;
@@ -184,6 +206,7 @@ export class ItemsService {
         }),
         ...(dto.categoryId && { categoryId: dto.categoryId }),
         ...(dto.brand !== undefined && { brand: dto.brand }),
+        ...(dto.brandId !== undefined && { brandId: dto.brandId }),
         ...(dto.specifications !== undefined && {
           specifications: dto.specifications,
         }),
@@ -197,6 +220,7 @@ export class ItemsService {
       },
       include: {
         category: true,
+        brandRef: true,
       },
     });
 

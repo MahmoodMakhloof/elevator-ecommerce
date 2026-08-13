@@ -172,7 +172,9 @@ export function ItemsTable({
                 </TableCell>
 
                 <TableCell className="text-sm text-muted-foreground">
-                  {item.brand || "—"}
+                  {/* Prefer the linked brand; fall back to the denormalised text
+                      for the products the backfill could not match. */}
+                  {item.brandRef?.name ?? item.brand ?? "—"}
                 </TableCell>
 
                 <TableCell>

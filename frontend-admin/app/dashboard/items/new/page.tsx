@@ -18,6 +18,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { MainSubCategorySelect } from "@/components/ui/main-sub-category-select";
+import { BrandSelect } from "@/components/ui/brand-select";
 import { Switch } from "@/components/ui/switch";
 import { ArrowLeft, Loader2, Upload, X } from "lucide-react";
 import { toast } from "react-hot-toast";
@@ -35,6 +36,7 @@ export default function NewItemPage() {
     descriptionAr: "",
     categoryId: "",
     brand: "",
+    brandId: "",
     specifications: "",
     images: [] as string[],
     isActive: true,
@@ -111,6 +113,7 @@ export default function NewItemPage() {
         descriptionAr: formData.descriptionAr || undefined,
         categoryId: formData.categoryId,
         brand: formData.brand || undefined,
+        brandId: formData.brandId || undefined,
         specifications,
         images: formData.images.length > 0 ? formData.images : undefined,
         isActive: formData.isActive,
@@ -203,14 +206,25 @@ export default function NewItemPage() {
             <div className="grid gap-4 md:grid-cols-2">
               <div className="space-y-2">
                 <Label htmlFor="brand">Brand</Label>
-                <Input
-                  id="brand"
-                  value={formData.brand}
-                  onChange={(e) =>
-                    setFormData({ ...formData, brand: e.target.value })
+                <BrandSelect
+                  value={formData.brandId}
+                  // The denormalised `brand` text is kept in step with the link
+                  // so the two never disagree.
+                  onValueChange={(brandId, brand) =>
+                    setFormData({
+                      ...formData,
+                      brandId: brandId ?? "",
+                      brand: brand?.name ?? "",
+                    })
                   }
-                  placeholder="Otis, Schindler, etc."
                 />
+                <p className="text-xs text-muted-foreground">
+                  Missing a manufacturer?{" "}
+                  <Link href="/dashboard/brands/new" className="underline">
+                    Add it under Brands
+                  </Link>
+                  .
+                </p>
               </div>
             </div>
 

@@ -15,6 +15,7 @@ export interface ItemFormValues {
   descriptionAr: string;
   categoryId: string;
   brand: string;
+  brandId: string;
   images: string[];
   isActive: boolean;
   length: string;
@@ -30,6 +31,7 @@ export interface ItemUpdatePayload {
   descriptionAr?: string;
   categoryId: string;
   brand?: string;
+  brandId: string | null;
   specifications?: Record<string, any>;
   images: string[];
   isActive: boolean;
@@ -50,6 +52,9 @@ export function buildItemUpdatePayload(
     descriptionAr: form.descriptionAr || undefined,
     categoryId: form.categoryId,
     brand: form.brand || undefined,
+    // Same trap again: clearing the brand must reach the server as an explicit
+    // null, or the old link survives an edit that said "No brand".
+    brandId: form.brandId || null,
     specifications,
     // Always sent, including as `[]`: removing the last image is a real edit,
     // not "no change".

@@ -11,6 +11,7 @@ export const PATHS = {
   media: resolve(DATA, 'media'),
   mediaProducts: resolve(DATA, 'media/products'),
   mediaExternal: resolve(DATA, 'media/external'),
+  mediaBrands: resolve(DATA, 'media/brands'),
   excel: resolve(DATA, 'excel'),
   categoryTree: resolve(DATA, 'raw/category-tree.json'),
   listings: resolve(DATA, 'raw/listings.jsonl'),
@@ -22,6 +23,9 @@ export const PATHS = {
   curatedCategories: resolve(DATA, 'raw/categories.curated.json'),
   curationReport: resolve(DATA, 'raw/curation-report.json'),
   images: resolve(DATA, 'raw/images.jsonl'),
+  // Outside raw/ (which is gitignored scratch): this is the seeder's input, the
+  // brand equivalent of the committed workbook, so a deploy never has to re-scrape.
+  curatedBrands: resolve(DATA, 'brands.json'),
   failures: resolve(DATA, 'raw/failures.jsonl'),
   workbook: resolve(DATA, 'excel/montra-catalog.xlsx'),
 } as const

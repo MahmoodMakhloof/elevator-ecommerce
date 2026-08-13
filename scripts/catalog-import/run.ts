@@ -1,3 +1,4 @@
+import { importBrands } from './brands'
 import { runDiscover } from './stage0-discover'
 import { runFetch } from './stage1-fetch'
 import { runParse } from './stage2-parse'
@@ -16,6 +17,7 @@ const COMMANDS: Record<string, () => Promise<void>> = {
   media: runMedia,
   curate: runCurate,
   emit: runEmit,
+  brands: async () => { await importBrands() },
 }
 
 const main = async (): Promise<void> => {

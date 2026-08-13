@@ -19,6 +19,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { MainSubCategorySelect } from "@/components/ui/main-sub-category-select";
+import { BrandSelect } from "@/components/ui/brand-select";
 import { Switch } from "@/components/ui/switch";
 import { ArrowLeft, Loader2, Upload, X } from "lucide-react";
 import { toast } from "react-hot-toast";
@@ -41,6 +42,7 @@ export default function EditItemPage() {
     descriptionAr: "",
     categoryId: "",
     brand: "",
+    brandId: "",
     specifications: "",
     images: [] as string[],
     isActive: true,
@@ -74,6 +76,7 @@ export default function EditItemPage() {
         descriptionAr: itemData.descriptionAr || "",
         categoryId: itemData.categoryId || "",
         brand: itemData.brand || "",
+        brandId: itemData.brandId || "",
         specifications: itemData.specifications
           ? JSON.stringify(itemData.specifications, null, 2)
           : "",
@@ -235,13 +238,25 @@ export default function EditItemPage() {
             <div className="grid gap-4 md:grid-cols-2">
               <div className="space-y-2">
                 <Label htmlFor="brand">Brand</Label>
-                <Input
-                  id="brand"
-                  value={formData.brand}
-                  onChange={(e) =>
-                    setFormData({ ...formData, brand: e.target.value })
+                <BrandSelect
+                  value={formData.brandId}
+                  // The denormalised `brand` text is kept in step with the link
+                  // so the two never disagree.
+                  onValueChange={(brandId, brand) =>
+                    setFormData({
+                      ...formData,
+                      brandId: brandId ?? "",
+                      brand: brand?.name ?? "",
+                    })
                   }
                 />
+                <p className="text-xs text-muted-foreground">
+                  Missing a manufacturer?{" "}
+                  <Link href="/dashboard/brands/new" className="underline">
+                    Add it under Brands
+                  </Link>
+                  .
+                </p>
               </div>
             </div>
 

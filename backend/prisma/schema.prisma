@@ -386,6 +386,31 @@ model Category {
   @@map("categories")
 }
 
+/// A product manufacturer, used as catalog metadata on Item.
+///
+/// NOT to be confused with a cabin manufacturer, which is a User with role
+/// CABIN_MANUFACTURER plus a TraderProfile — an account that logs in and quotes.
+/// A Brand never logs in; it only labels who made a part.
+model Brand {
+  id            String   @id @default(uuid())
+  name          String   @unique
+  nameAr        String?
+  slug          String   @unique
+  logo          String?
+  description   String?  @db.Text
+  descriptionAr String?  @db.Text
+  isActive      Boolean  @default(true)
+  order         Int      @default(0)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  // Relations
+  items Item[]
+
+  @@index([slug])
+  @@map("brands")
+}
+
 // Project / RFQ Models
 
 model Project {
@@ -983,7 +1008,12 @@ model Item {
   description    String?  @db.Text
   descriptionAr  String?  @db.Text
   categoryId     String
+  // Denormalised brand name, kept as the source of truth for existing consumers
+  // (chatbot tools, invoice templates, storefront) while `brandId` rolls out.
+  // Dropped once every reader uses the relation, at which point `brandRef`
+  // is renamed to `brand`.
   brand          String?
+  brandId        String?
   specifications Json? // JSON field for flexible specs
   images         Json? // Array of image URLs
   minStock       Int      @default(10) // Minimum stock threshold for low stock warnings
@@ -998,6 +1028,9 @@ model Item {
 
   // Relations
   category            Category             @relation(fields: [categoryId], references: [id])
+  // Named `brandRef` because the scalar `brand` above still holds the name.
+  // Deleting a brand must never cascade into deleting products.
+  brandRef            Brand?               @relation(fields: [brandId], references: [id], onDelete: SetNull)
   supplierListings    SupplierListing[]
   orderItems          OrderItem[]
   bomItems            BillOfMaterialItem[]
@@ -1012,6 +1045,7 @@ model Item {
   @@index([categoryId])
   @@index([name])
   @@index([categoryId, isActive])
+  @@index([brandId])
   @@map("items")
 }
 

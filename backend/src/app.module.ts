@@ -11,6 +11,7 @@ import { AuthModule } from "./auth/auth.module";
 import { UsersModule } from "./users/users.module";
 import { TradersModule } from "./traders/traders.module";
 import { CategoriesModule } from "./categories/categories.module";
+import { BrandsModule } from "./brands/brands.module";
 import { OrdersModule } from "./orders/orders.module";
 import { LoyaltyModule } from "./loyalty/loyalty.module";
 import { ReviewsModule } from "./reviews/reviews.module";
@@ -66,6 +67,7 @@ import { WalletModule } from "./wallet/wallet.module";
     UsersModule,
     TradersModule,
     CategoriesModule,
+    BrandsModule,
     OrdersModule,
     LoyaltyModule,
     ReviewsModule,

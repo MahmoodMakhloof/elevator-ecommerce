@@ -119,6 +119,37 @@ relative paths into URLs the storefront can load — the frontend uses
 product on the placeholder image. Point it at a CDN origin instead if you serve
 media from one. The rewrite is idempotent and leaves absolute URLs alone.
 
+### Brands
+
+Product manufacturers are a separate, independently runnable stage. They come
+from the source's manufacturer index rather than from product pages:
+
+```bash
+npm run catalog:brands                              # scrape → catalog-data/brands.json + media/brands/
+cd backend
+npm run prisma:seed:brands -- --image-base-url=/uploads/catalog
+npm run prisma:backfill:item-brands                 # dry run: prints the per-brand table, writes nothing
+npm run prisma:backfill:item-brands -- --write
+```
+
+`brands.json` is committed (unlike `raw/`), so a deploy seeds without
+re-scraping. Re-running the scrape is safe: logo filenames are content-addressed
+and the seeder upserts on `slug`.
+
+**The backfill matches on the name, not on a similarity score.** `items.brand`
+holds a string `toEnglish()` produced from the source's manufacturer field, and
+the brand import runs that same function over that same index — so linking is an
+equality join, case- and whitespace-folded. It **refuses to write** if any
+non-null brand text matches no brand: that means the two sides have drifted and
+a human should look. Add the brand, or add the text to `KNOWN_UNLINKABLE` in
+`backfill-item-brands.ts` if it should stay unlinked.
+
+Both the scrape and the seed are fail-loud in the same spirit: an Arabic brand
+name the lexicon cannot render aborts the run rather than being transliterated
+into a name that would match nothing. Fix it in `BRAND_NAMES`
+(`scripts/catalog-import/lexicon.ts`) or `NAME_OVERRIDES`
+(`scripts/catalog-import/brands.ts`).
+
 **Products seed unpriced on purpose.** Nothing is written to `SupplierListing`;
 suppliers list these items themselves. Unpriced items render as
 "السعر عند الطلب / Price on request" with a quote CTA rather than EGP 0.00 —

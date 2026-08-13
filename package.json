@@ -9,6 +9,7 @@
     "catalog:media": "npx tsx scripts/catalog-import/run.ts media",
     "catalog:curate": "npx tsx scripts/catalog-import/run.ts curate",
     "catalog:emit": "npx tsx scripts/catalog-import/run.ts emit",
+    "catalog:brands": "npx tsx scripts/catalog-import/run.ts brands",
     "catalog:test": "node --import tsx --test scripts/catalog-import/__tests__/*.test.ts"
   },
   "dependencies": {

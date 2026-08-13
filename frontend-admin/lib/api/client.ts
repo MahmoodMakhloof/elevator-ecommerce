@@ -1,6 +1,7 @@
 import axios, { AxiosError, AxiosInstance } from "axios";
 import {
   ApiError,
+  Brand,
   BulkItemAction,
   BulkItemsResult,
   CategoryTreeNode,
@@ -479,6 +480,45 @@ class ApiClient {
     return response.data;
   }
 
+  // Brands methods
+
+  /** Admin listing: pass includeInactive so deactivated brands stay editable. */
+  async getBrands(includeInactive = false): Promise<Brand[]> {
+    const response = await this.client.get("/brands", {
+      params: includeInactive ? { includeInactive: true } : {},
+    });
+    return response.data;
+  }
+
+  async getBrand(id: string): Promise<Brand> {
+    const response = await this.client.get(`/brands/${id}`);
+    return response.data;
+  }
+
+  async createBrand(data: {
+    name: string;
+    nameAr?: string;
+    slug?: string;
+    logo?: string;
+    description?: string;
+    descriptionAr?: string;
+    order?: number;
+    isActive?: boolean;
+  }) {
+    const response = await this.client.post("/brands", data);
+    return response.data;
+  }
+
+  async updateBrand(id: string, data: Partial<Record<string, unknown>>) {
+    const response = await this.client.patch(`/brands/${id}`, data);
+    return response.data;
+  }
+
+  async deleteBrand(id: string) {
+    const response = await this.client.delete(`/brands/${id}`);
+    return response.data;
+  }
+
   // Users methods
   async getUsers() {
     // Note: This endpoint might need to be added to backend
@@ -860,6 +900,7 @@ class ApiClient {
     descriptionAr?: string;
     categoryId: string;
     brand?: string;
+    brandId?: string | null;
     specifications?: Record<string, any>;
     images?: string[];
     isActive?: boolean;

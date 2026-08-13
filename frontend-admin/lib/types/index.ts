@@ -66,6 +66,24 @@ export interface Category {
   updatedAt: string;
 }
 
+/**
+ * A product manufacturer. Not a cabin manufacturer — that is a trader account.
+ */
+export interface Brand {
+  id: string;
+  name: string;
+  nameAr?: string | null;
+  slug: string;
+  logo?: string | null;
+  description?: string | null;
+  descriptionAr?: string | null;
+  isActive: boolean;
+  order: number;
+  createdAt: string;
+  updatedAt: string;
+  _count?: { items: number };
+}
+
 export interface ProductImage {
   id: string;
   url: string;
@@ -295,7 +313,10 @@ export interface Item {
   descriptionAr?: string;
   categoryId: string;
   category: Category;
+  /** Denormalised brand name kept from the catalog import. Superseded by brandRef. */
   brand?: string;
+  brandId?: string | null;
+  brandRef?: Brand | null;
   specifications?: Record<string, any>;
   images?: string[];
   minStock?: number;
@@ -338,6 +359,8 @@ export interface ItemSearchParams {
   isActive?: boolean;
   /** Only products still attached directly to a main category. */
   orphanCategory?: boolean;
+  /** A brand id, or the literal "none" for products with no brand linked. */
+  brandId?: string;
   sortBy?: ItemSortField;
   sortDir?: "asc" | "desc";
 }

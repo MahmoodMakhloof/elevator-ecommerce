@@ -88,6 +88,12 @@ export class ItemsAdminService {
       };
     }
 
+    if (dto.brandId) {
+      // "none" is the only way to ask for the unlinked products; an empty string
+      // in a query param cannot be told apart from the filter being absent.
+      where.brandId = dto.brandId === 'none' ? null : dto.brandId;
+    }
+
     if (dto.isActive !== undefined) {
       where.isActive = dto.isActive;
     }
@@ -121,8 +127,9 @@ export class ItemsAdminService {
       this.prisma.item.findMany({
         where,
         // The parent comes along so the table can render "Main › Sub" without
-        // a second round trip per row.
-        include: { category: { include: { parent: true } } },
+        // a second round trip per row; brandRef so the Brand column shows the
+        // linked brand rather than the stale denormalised text.
+        include: { category: { include: { parent: true } }, brandRef: true },
         orderBy: this.orderBy(dto),
         skip: (page - 1) * limit,
         take: limit,

@@ -13,6 +13,7 @@ import {
   MinLength,
   ArrayMinSize,
   ValidateNested,
+  ValidateIf,
 } from 'class-validator';
 
 export class CreateItemDto {
@@ -40,10 +41,20 @@ export class CreateItemDto {
   @IsString()
   categoryId: string;
 
-  @ApiPropertyOptional({ example: 'Otis' })
+  @ApiPropertyOptional({ example: 'Otis', description: 'Denormalised brand name (legacy)' })
   @IsOptional()
   @IsString()
   brand?: string;
+
+  @ApiPropertyOptional({
+    example: 'brand-uuid-here',
+    description: 'Linked Brand. Send null to unlink.',
+    nullable: true,
+  })
+  @IsOptional()
+  @ValidateIf((_, value) => value !== null)
+  @IsString()
+  brandId?: string | null;
 
   @ApiPropertyOptional({
     example: {

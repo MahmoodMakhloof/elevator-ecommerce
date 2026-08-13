@@ -14,6 +14,7 @@ describe('ItemsService', () => {
     prisma = createMockPrisma([
       'user',
       'category',
+      'brand',
       'item',
       'supplierListing',
       'orderItem',
@@ -75,6 +76,42 @@ describe('ItemsService', () => {
         expect.objectContaining({ type: 'ITEM_CREATED', entityId: 'i1', userId: 'admin-1' }),
       );
     });
+
+    it('links a brand when brandId is given', async () => {
+      prisma.user.findUnique.mockResolvedValue(ADMIN);
+      prisma.category.findUnique.mockResolvedValue({ id: 'c1', parentId: 'main' });
+      prisma.brand.findUnique.mockResolvedValue({ id: 'b1', name: 'EGEC' });
+      prisma.item.create.mockResolvedValue({ id: 'i1', name: 'X' });
+
+      await service.create('admin-1', { name: 'X', categoryId: 'c1', brandId: 'b1' } as any);
+
+      expect(prisma.item.create).toHaveBeenCalledWith(
+        expect.objectContaining({ data: expect.objectContaining({ brandId: 'b1' }) }),
+      );
+    });
+
+    it('404s when brandId does not exist', async () => {
+      prisma.user.findUnique.mockResolvedValue(ADMIN);
+      prisma.category.findUnique.mockResolvedValue({ id: 'c1', parentId: 'main' });
+      prisma.brand.findUnique.mockResolvedValue(null);
+
+      await expect(
+        service.create('admin-1', { name: 'X', categoryId: 'c1', brandId: 'ghost' } as any),
+      ).rejects.toBeInstanceOf(NotFoundException);
+      expect(prisma.item.create).not.toHaveBeenCalled();
+    });
+
+    it('returns the linked brand alongside the category', async () => {
+      prisma.user.findUnique.mockResolvedValue(ADMIN);
+      prisma.category.findUnique.mockResolvedValue({ id: 'c1', parentId: 'main' });
+      prisma.item.create.mockResolvedValue({ id: 'i1', name: 'X' });
+
+      await service.create('admin-1', { name: 'X', categoryId: 'c1' } as any);
+
+      expect(prisma.item.create).toHaveBeenCalledWith(
+        expect.objectContaining({ include: { category: true, brandRef: true } }),
+      );
+    });
   });
 
   describe('update', () => {
@@ -107,6 +144,29 @@ describe('ItemsService', () => {
       const arg = prisma.item.update.mock.calls[0][0];
       expect(arg.where).toEqual({ id: 'i1' });
       expect(arg.data).toEqual({ name: 'New', minStock: 5 });
+    });
+
+    it('404s when a new brandId does not exist', async () => {
+      prisma.user.findUnique.mockResolvedValue(ADMIN);
+      prisma.item.findUnique.mockResolvedValue({ id: 'i1', slug: 'old' });
+      prisma.brand.findUnique.mockResolvedValue(null);
+
+      await expect(
+        service.update('admin-1', 'i1', { brandId: 'ghost' } as any),
+      ).rejects.toBeInstanceOf(NotFoundException);
+      expect(prisma.item.update).not.toHaveBeenCalled();
+    });
+
+    // Clearing the brand is a legitimate edit, and null must not be read as "unset".
+    it('accepts null to unlink the brand without looking it up', async () => {
+      prisma.user.findUnique.mockResolvedValue(ADMIN);
+      prisma.item.findUnique.mockResolvedValue({ id: 'i1', slug: 'old' });
+      prisma.item.update.mockResolvedValue({ id: 'i1' });
+
+      await service.update('admin-1', 'i1', { brandId: null } as any);
+
+      expect(prisma.brand.findUnique).not.toHaveBeenCalled();
+      expect(prisma.item.update.mock.calls[0][0].data).toEqual({ brandId: null });
     });
 
     it('backfills a slug when a legacy item has none', async () => {
