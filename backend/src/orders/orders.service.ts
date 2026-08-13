@@ -12,6 +12,7 @@ import { OrderStatus, PaymentMethod, DepositStatus } from "@prisma/client";
 import {
   POLICY_KEYS,
   getNumericSettings,
+  getJsonSetting,
 } from "../common/platform-settings.util";
 import { NotificationsService } from "../notifications/notifications.service";
 import { ActivityLogsService } from "../activity-logs/activity-logs.service";
@@ -264,29 +265,32 @@ export class OrdersService {
     // Add shipping cost and round total to integer
     total = round2(total.plus(calculatedShippingCost));
 
-    // Honour the requested payment method. Online card payments are held until
-    // Paymob confirms payment; COD orders use the tiered deposit guard.
-    const requestedMethod = (dto.paymentMethod as PaymentMethod) || PaymentMethod.CASH_ON_DELIVERY;
-    const isCardPayment = requestedMethod === PaymentMethod.CARD;
+    // Honour the requested payment method. There is no online payment: an order
+    // is either collected in cash on delivery or paid by bank transfer, and a
+    // transfer is verified by an admin from the receipt the customer uploads.
+    const requestedMethod =
+      (dto.paymentMethod as PaymentMethod) || PaymentMethod.CASH_ON_DELIVERY;
     const paymentMethod: PaymentMethod = requestedMethod;
 
     // Calculate admin margin (round to integer)
     const adminMargin = round2(total.minus(totalInternalSupplierPrice));
 
-    // Fake-order protection: COD orders above the customer's tiered cap aren't
-    // rejected — they're held pending a deposit so a supplier is never committed
-    // to a large unpaid order from an unproven buyer. Card payments are always
-    // held until the gateway confirms the charge.
-    const deposit = isCardPayment
-      ? { depositStatus: DepositStatus.NOT_REQUIRED, depositPercent: 0, depositAmount: 0 }
-      : await this.resolveDepositRequirement(userId, total);
+    // Fake-order protection: orders above the customer's tiered cap aren't
+    // rejected — they're held pending money in hand so a supplier is never
+    // committed to a large unpaid order from an unproven buyer. A customer who
+    // opted to prepay the whole order by transfer is held the same way.
+    const deposit = await this.resolvePaymentHold(
+      userId,
+      total,
+      paymentMethod,
+      dto.bankTransferAmount
+    );
     const depositRequired = deposit.depositStatus === DepositStatus.PENDING;
 
-    // A deposit-held order waits in PENDING until the deposit is confirmed;
-    // card payments also wait in PENDING until the gateway webhook arrives;
+    // A held order waits in PENDING until an admin confirms the money arrived;
     // otherwise it is CONFIRMED and fulfillment starts immediately.
-    const initialOrderStatus = depositRequired || isCardPayment ? "PENDING" : "CONFIRMED";
-    const initialPaymentStatus = "PENDING"; // Payment status stays PENDING until full payment
+    const initialOrderStatus = depositRequired ? "PENDING" : "CONFIRMED";
+    const initialPaymentStatus = "PENDING"; // stays PENDING until paid in full
 
     // Create order with items in a transaction. Lock the chosen supplier listings
     // and re-check stock atomically to prevent overselling under concurrency.
@@ -450,11 +454,10 @@ export class OrdersService {
       );
     }
 
-    // Deposit-held and unpaid card orders DON'T create sub-orders or notify
-    // suppliers yet — no supplier is committed until the payment settles.
-    // OrdersService.settleDeposit (deposits) and PaymobService.handleWebhook
-    // (card payments) release this same fulfillment once confirmed.
-    const releaseFulfillment = !depositRequired && !isCardPayment;
+    // Deposit-held orders DON'T create sub-orders or notify suppliers yet — no
+    // supplier is committed until the money is confirmed. OrdersService.settleDeposit
+    // releases this same fulfillment once an admin confirms the receipt.
+    const releaseFulfillment = !depositRequired;
     if (releaseFulfillment) {
       // Create SubOrders for this order
       try {
@@ -478,16 +481,7 @@ export class OrdersService {
 
     // Create notifications
     try {
-      if (isCardPayment) {
-        // Card orders are pending payment; suppliers are not notified yet.
-        await this.notificationsService.create({
-          userId,
-          title: "Order awaiting payment",
-          message: `Order ${order.orderNumber} is waiting for online payment.`,
-          type: "ORDER" as any,
-          metadata: { orderId: order.id },
-        });
-      } else if (depositRequired) {
+      if (depositRequired) {
         await this.notifyDepositRequired(order.id, order.orderNumber, userId, deposit);
       } else {
         const userName = (order as any).user?.name || "Customer";
@@ -531,6 +525,9 @@ export class OrdersService {
               "هذا الطلب يتجاوز حد الدفع عند الاستلام لحسابك. مطلوب دفع عربون لتأكيد الطلب قبل بدء التنفيذ.",
           }
         : null,
+      companyAccount: depositRequired
+        ? await getJsonSetting(this.prisma, POLICY_KEYS.PLATFORM_BANK_DETAILS)
+        : null,
     };
   }
 
@@ -542,6 +539,33 @@ export class OrdersService {
         "Your wallet has an outstanding balance. Please settle it before placing new orders.",
       );
     }
+  }
+
+  /**
+   * How much money the platform must hold before releasing fulfillment.
+   *
+   * A bank-transfer customer who chose to prepay the whole order is held as a
+   * 100% deposit, so admin confirmation of their receipt both releases the
+   * order and marks it paid. Everything else falls through to the tiered COD
+   * cap, which may or may not require a partial deposit.
+   */
+  async resolvePaymentHold(
+    userId: string,
+    total: DecimalLike,
+    paymentMethod: PaymentMethod,
+    bankTransferAmount: "FULL" | "DEPOSIT" | undefined
+  ): Promise<{ depositStatus: DepositStatus; depositPercent: number; depositAmount: number }> {
+    if (
+      paymentMethod === PaymentMethod.BANK_TRANSFER &&
+      bankTransferAmount === "FULL"
+    ) {
+      return {
+        depositStatus: DepositStatus.PENDING,
+        depositPercent: 1,
+        depositAmount: toDecimal(total).toDecimalPlaces(0).toNumber(),
+      };
+    }
+    return this.resolveDepositRequirement(userId, total);
   }
 
   /**

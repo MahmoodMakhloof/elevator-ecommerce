@@ -11,6 +11,8 @@ import { ShippingCostService } from "../shipping/shipping-cost.service";
 import { SectionsService } from "../sections/sections.service";
 import { InvoiceService } from "../payments/invoice.service";
 import { LoyaltyService } from "../loyalty/loyalty.service";
+import { DepositStatus } from "@prisma/client";
+import { toDecimal } from "../common/money.util";
 
 /**
  * Regression tests for the order-status state machine and authorization
@@ -497,6 +499,83 @@ describe("OrdersService.create — fake-order protection", () => {
     const created = mockPrisma.order.create.mock.calls[0][0].data;
     expect(created.depositStatus).toBe("NOT_REQUIRED");
     expect(mockSubOrders.createSubOrdersForOrder).toHaveBeenCalledWith("order-1");
+  });
+});
+
+/**
+ * resolvePaymentHold decides how much money the platform must hold before
+ * releasing fulfillment. A bank transfer for the full total is modeled as a
+ * 100% deposit; everything else falls through to the tiered COD-cap logic.
+ */
+describe("bank transfer at checkout", () => {
+  let service: OrdersService;
+
+  const mockPrisma: any = {
+    order: { count: jest.fn().mockResolvedValue(0) },
+    systemSetting: { findMany: jest.fn(), findUnique: jest.fn() },
+  };
+
+  beforeEach(async () => {
+    const module: TestingModule = await Test.createTestingModule({
+      providers: [
+        OrdersService,
+        { provide: PrismaService, useValue: mockPrisma },
+        { provide: NotificationsService, useValue: {} },
+        { provide: ActivityLogsService, useValue: {} },
+        { provide: PricingEngineService, useValue: {} },
+        { provide: SupplierAssignService, useValue: {} },
+        { provide: SubOrdersService, useValue: {} },
+        { provide: ShippingCostService, useValue: {} },
+        { provide: SectionsService, useValue: {} },
+        { provide: InvoiceService, useValue: {} },
+        { provide: LoyaltyService, useValue: {} },
+      ],
+    }).compile();
+
+    service = module.get<OrdersService>(OrdersService);
+    jest.clearAllMocks();
+    mockPrisma.order.count.mockResolvedValue(0);
+    mockPrisma.systemSetting.findMany.mockResolvedValue([
+      { key: "cod_cap_base_egp", value: "5000" },
+      { key: "order_deposit_percent", value: "0.25" },
+    ]);
+    mockPrisma.systemSetting.findUnique.mockResolvedValue(null);
+  });
+
+  it("holds a FULL bank transfer as a 100% deposit", async () => {
+    const result = await service.resolvePaymentHold(
+      "user-1",
+      toDecimal(10000),
+      "BANK_TRANSFER" as any,
+      "FULL"
+    );
+    expect(result).toEqual({
+      depositStatus: DepositStatus.PENDING,
+      depositPercent: 1,
+      depositAmount: 10000,
+    });
+  });
+
+  it("falls back to the tiered deposit for a DEPOSIT bank transfer", async () => {
+    // cod_cap_base 5000, order_deposit_percent 0.25 → 10000 is over the cap
+    const result = await service.resolvePaymentHold(
+      "user-1",
+      toDecimal(10000),
+      "BANK_TRANSFER" as any,
+      "DEPOSIT"
+    );
+    expect(result.depositPercent).toBe(0.25);
+    expect(result.depositAmount).toBe(2500);
+  });
+
+  it("leaves a small COD order with no hold", async () => {
+    const result = await service.resolvePaymentHold(
+      "user-1",
+      toDecimal(1000),
+      "CASH_ON_DELIVERY" as any,
+      undefined
+    );
+    expect(result.depositStatus).toBe(DepositStatus.NOT_REQUIRED);
   });
 });
 
