@@ -15,6 +15,7 @@ import { ItemsAdminService } from './items-admin.service';
 import { CreateItemDto } from './dto/create-item.dto';
 import { UpdateItemDto } from './dto/update-item.dto';
 import { SearchItemsDto } from './dto/search-items.dto';
+import { BulkItemsDto } from './dto/bulk-items.dto';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../common/guards/roles.guard';
 import { Roles } from '../common/decorators/roles.decorator';
@@ -54,6 +55,16 @@ export class ItemsController {
   @ApiOperation({ summary: 'Paged, sorted, filtered item list (Admin only)' })
   search(@Query() dto: SearchItemsDto) {
     return this.itemsAdminService.search(dto);
+  }
+
+  @Post('bulk')
+  @Roles('ADMIN')
+  @ApiOperation({
+    summary:
+      'Bulk enable/disable/delete/recategorize by ids or by filter (Admin only)',
+  })
+  bulk(@CurrentUser('id') adminUserId: string, @Body() dto: BulkItemsDto) {
+    return this.itemsAdminService.bulk(adminUserId, dto);
   }
 
   @Get(':id')

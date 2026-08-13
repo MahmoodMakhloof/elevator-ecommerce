@@ -217,3 +217,210 @@ describe('Items admin search (e2e)', () => {
     });
   });
 });
+
+describe('Items admin bulk operations (e2e)', () => {
+  let app: INestApplication;
+  let admin: TestActor;
+  let trader: TestActor;
+  let mainId: string;
+  let subAId: string;
+  let subBId: string;
+  let a: any;
+  let b: any;
+  let c: any;
+  let sold: any;
+
+  beforeAll(async () => {
+    app = await createTestApp();
+    const prisma = getPrisma(app);
+    await truncateAll(prisma);
+    admin = await createActor(app, 'ADMIN');
+    trader = await createActor(app, 'TRADER');
+    const customer = await createActor(app, 'CUSTOMER');
+
+    const main = await createCategory(prisma, { name: 'BulkMain' });
+    mainId = main.id;
+    subAId = (await createSubCategory(prisma, mainId, { name: 'BulkSubA' })).id;
+    subBId = (await createSubCategory(prisma, mainId, { name: 'BulkSubB' })).id;
+
+    a = await createItem(prisma, { name: 'Bulk A', categoryId: subAId });
+    b = await createItem(prisma, { name: 'Bulk B', categoryId: subAId });
+    c = await createItem(prisma, { name: 'Bulk C', categoryId: subAId });
+    sold = await createItem(prisma, { name: 'Bulk Sold', categoryId: subAId });
+
+    // An order line referencing `sold` must make it undeletable — deleting it
+    // would orphan the order.
+    const order = await createOrder(prisma, { userId: customer.id });
+    await prisma.orderItem.create({
+      data: {
+        orderId: order.id,
+        itemId: sold.id,
+        quantity: 1,
+        price: 100,
+        subtotal: 100,
+      },
+    });
+  });
+
+  afterAll(async () => {
+    await app.close();
+  });
+
+  const http = () => request(app.getHttpServer());
+
+  describe('auth and validation', () => {
+    it('401 without a token', async () => {
+      await http().post(`${P}/items/bulk`).send({ action: 'disable', ids: [a.id] }).expect(401);
+    });
+
+    it('403 as TRADER', async () => {
+      await http()
+        .post(`${P}/items/bulk`)
+        .set(auth(trader))
+        .send({ action: 'disable', ids: [a.id] })
+        .expect(403);
+    });
+
+    it('400 when neither ids nor filter is given', async () => {
+      await http()
+        .post(`${P}/items/bulk`)
+        .set(auth(admin))
+        .send({ action: 'disable' })
+        .expect(400);
+    });
+
+    it('400 on an unknown action', async () => {
+      await http()
+        .post(`${P}/items/bulk`)
+        .set(auth(admin))
+        .send({ action: 'incinerate', ids: [a.id] })
+        .expect(400);
+    });
+  });
+
+  describe('enable / disable', () => {
+    it('disables by ids', async () => {
+      const res = await http()
+        .post(`${P}/items/bulk`)
+        .set(auth(admin))
+        .send({ action: 'disable', ids: [a.id, b.id] })
+        .expect(201);
+      expect(res.body.affected).toBe(2);
+      expect(res.body.skipped).toEqual([]);
+
+      const prisma = getPrisma(app);
+      expect((await prisma.item.findUnique({ where: { id: a.id } }))!.isActive).toBe(false);
+      expect((await prisma.item.findUnique({ where: { id: b.id } }))!.isActive).toBe(false);
+      // Untouched by an id-targeted operation.
+      expect((await prisma.item.findUnique({ where: { id: c.id } }))!.isActive).toBe(true);
+    });
+
+    it('enables by filter, selecting the same set the table would show', async () => {
+      const res = await http()
+        .post(`${P}/items/bulk`)
+        .set(auth(admin))
+        .send({ action: 'enable', filter: { search: 'Bulk', isActive: false } })
+        .expect(201);
+      expect(res.body.affected).toBe(2);
+
+      const prisma = getPrisma(app);
+      expect((await prisma.item.findUnique({ where: { id: a.id } }))!.isActive).toBe(true);
+    });
+
+    it('is a no-op when the filter matches nothing', async () => {
+      const res = await http()
+        .post(`${P}/items/bulk`)
+        .set(auth(admin))
+        .send({ action: 'disable', filter: { search: 'NoSuchProductAnywhere' } })
+        .expect(201);
+      expect(res.body).toEqual({ affected: 0, skipped: [] });
+    });
+  });
+
+  describe('recategorize', () => {
+    it('400 without a categoryId', async () => {
+      await http()
+        .post(`${P}/items/bulk`)
+        .set(auth(admin))
+        .send({ action: 'recategorize', ids: [c.id] })
+        .expect(400);
+    });
+
+    it('400 when the target is a main category', async () => {
+      const res = await http()
+        .post(`${P}/items/bulk`)
+        .set(auth(admin))
+        .send({ action: 'recategorize', ids: [c.id], categoryId: mainId })
+        .expect(400);
+      expect(res.body.message).toMatch(/sub-category/i);
+    });
+
+    it('404 when the target category does not exist', async () => {
+      await http()
+        .post(`${P}/items/bulk`)
+        .set(auth(admin))
+        .send({
+          action: 'recategorize',
+          ids: [c.id],
+          categoryId: '00000000-0000-0000-0000-000000000000',
+        })
+        .expect(404);
+    });
+
+    it('moves products into a sub-category', async () => {
+      const res = await http()
+        .post(`${P}/items/bulk`)
+        .set(auth(admin))
+        .send({ action: 'recategorize', ids: [c.id], categoryId: subBId })
+        .expect(201);
+      expect(res.body.affected).toBe(1);
+
+      const prisma = getPrisma(app);
+      expect((await prisma.item.findUnique({ where: { id: c.id } }))!.categoryId).toBe(subBId);
+    });
+  });
+
+  describe('delete', () => {
+    it('skips referenced products, reports why, and still deletes the rest', async () => {
+      const res = await http()
+        .post(`${P}/items/bulk`)
+        .set(auth(admin))
+        .send({ action: 'delete', ids: [c.id, sold.id] })
+        .expect(201);
+
+      expect(res.body.affected).toBe(1);
+      expect(res.body.skipped).toHaveLength(1);
+      expect(res.body.skipped[0].id).toBe(sold.id);
+      expect(res.body.skipped[0].name).toBe('Bulk Sold');
+      expect(res.body.skipped[0].reason).toMatch(/order/i);
+
+      const prisma = getPrisma(app);
+      expect(await prisma.item.findUnique({ where: { id: sold.id } })).not.toBeNull();
+      expect(await prisma.item.findUnique({ where: { id: c.id } })).toBeNull();
+    });
+  });
+
+  describe('audit trail', () => {
+    it('writes one activity log per bulk run, not one per product', async () => {
+      const prisma = getPrisma(app);
+      const before = await prisma.activityLog.count({
+        where: { entityType: 'item', action: { startsWith: 'bulk_' } },
+      });
+
+      await http()
+        .post(`${P}/items/bulk`)
+        .set(auth(admin))
+        .send({ action: 'disable', ids: [a.id, b.id] })
+        .expect(201);
+
+      const after = await prisma.activityLog.findMany({
+        where: { entityType: 'item', action: { startsWith: 'bulk_' } },
+        orderBy: { createdAt: 'desc' },
+      });
+      expect(after.length).toBe(before + 1);
+      expect(after[0].action).toBe('bulk_disable');
+      expect(after[0].userId).toBe(admin.id);
+      expect((after[0].metadata as any).affected).toBe(2);
+    });
+  });
+});
