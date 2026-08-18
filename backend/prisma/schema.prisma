@@ -115,7 +115,7 @@ enum CommissionInvoiceStatus {
 
 enum WalletEntryType {
   CREDIT // money into the wallet (+)
-  DEBIT  // money out of the wallet (-)
+  DEBIT // money out of the wallet (-)
 }
 
 enum WalletEntryReason {
@@ -205,6 +205,40 @@ enum CabinDesignStatus {
   SUBMITTED // Converted into a CabinOrder
 }
 
+// How a standard option group contributes to the price. Lives on the GROUP (not the
+// option) so every manufacturer prices that group the same way and only the rate varies
+// — that is what makes cross-manufacturer comparison meaningful.
+enum CabinPricingBasis {
+  FLAT // price counted once
+  PER_SQM_WALL // x wall area = 2*(W+D)*H
+  PER_SQM_CEILING // x ceiling area = W*D
+  PER_SQM_FLOOR // x floor area = W*D
+  PER_DOOR // x number of doors
+  PER_CBM // x volume = W*D*H
+}
+
+enum CabinSelectionMode {
+  SINGLE
+  MULTI
+}
+
+// Where a cabin order sits in the manufacturer assignment chain.
+// Outcome of a single offer to one manufacturer in the chain.
+enum CabinOfferStatus {
+  PENDING // live offer, awaiting a response before timeoutAt
+  ACCEPTED
+  REJECTED // manufacturer declined
+  TIMEOUT // no response before the deadline — treated as a refusal
+  SKIPPED // no longer eligible when their turn came (inactive, blocked, at capacity)
+}
+
+enum CabinAssignmentState {
+  NOT_STARTED // deposit not confirmed yet — nobody has been offered the job
+  OFFERING // an offer is live with one manufacturer
+  ASSIGNED // a manufacturer accepted
+  ESCALATED // every chain member refused/timed out — needs an admin
+}
+
 enum BOMCategory {
   DOOR
   MACHINE
@@ -223,48 +257,48 @@ enum BOMUnit {
 
 // User Model
 model User {
-  id        String   @id @default(uuid())
-  email     String   @unique
-  password  String
-  name      String
-  phone     String?
-  role      UserRole @default(CUSTOMER)
-  isActive  Boolean  @default(true)
+  id       String   @id @default(uuid())
+  email    String   @unique
+  password String
+  name     String
+  phone    String?
+  role     UserRole @default(CUSTOMER)
+  isActive Boolean  @default(true)
 
   // JWT token revocation: incrementing this invalidates previously issued tokens
-  tokenVersion Int @default(0)
-  passwordResetToken String? @unique
+  tokenVersion         Int       @default(0)
+  passwordResetToken   String?   @unique
   passwordResetExpires DateTime?
 
   // Customer trust (anti fake-order): delivery failures attributed to this
   // customer. WARNING/BLOCKED are event-driven (set when a new failure crosses
   // a threshold), so an admin reset isn't immediately re-derived away.
-  failedDeliveries  Int                 @default(0)
-  trustStatus       CustomerTrustStatus @default(NORMAL)
-  blockedAt         DateTime?
+  failedDeliveries Int                 @default(0)
+  trustStatus      CustomerTrustStatus @default(NORMAL)
+  blockedAt        DateTime?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   // Relations
-  traderProfile  TraderProfile?
-  orders         Order[]
-  reviews        Review[]
-  favorites      Favorite[]
-  addresses      Address[]
-  supportTickets SupportTicket[]
-  notifications  Notification[]
-  activityLogs   ActivityLog[]
+  traderProfile     TraderProfile?
+  orders            Order[]
+  reviews           Review[]
+  favorites         Favorite[]
+  addresses         Address[]
+  supportTickets    SupportTicket[]
+  notifications     Notification[]
+  activityLogs      ActivityLog[]
   // RFQ projects owned by this installer/customer
-  projects       Project[]
-  projectOrders  ProjectOrder[]  @relation("ProjectOrders")
+  projects          Project[]
+  projectOrders     ProjectOrder[]     @relation("ProjectOrders")
   // Financial relations
-  invoices       Invoice[]
+  invoices          Invoice[]
   // Returns relations
-  returnRequests ReturnRequest[]
+  returnRequests    ReturnRequest[]
   // Design-Your-Cabin relations
-  cabinDesigns   CabinDesign[]   @relation("UserCabinDesigns")
-  cabinOrders    CabinOrder[]    @relation("UserCabinOrders")
+  cabinDesigns      CabinDesign[]      @relation("UserCabinDesigns")
+  cabinOrders       CabinOrder[]       @relation("UserCabinOrders")
   // AI chatbot conversation history
   chatConversations ChatConversation[]
   // Wallet relation
@@ -303,14 +337,14 @@ model TraderProfile {
   isCabinManufacturer Boolean @default(false)
 
   // Commission Settings
-  defaultCommissionRate Float     @default(2.5) // Percentage (2.5%)
-  customCommissionRate  Float?    // Override default if VIP/special deal
-  commissionBalance     Decimal   @db.Decimal(19, 4) @default(0) // Current outstanding balance
+  defaultCommissionRate Float   @default(2.5) // Percentage (2.5%)
+  customCommissionRate  Float? // Override default if VIP/special deal
+  commissionBalance     Decimal @default(0) @db.Decimal(19, 4) // Current outstanding balance
 
   // Credit control: max outstanding commission balance before new assignments stop.
   // null = use global system setting credit_limit_default_egp; 0 = unlimited for this trader.
-  creditLimit   Decimal?  @db.Decimal(19, 4)
-  creditBlocked Boolean @default(false) // Informational flag, set when balance >= effective limit
+  creditLimit   Decimal? @db.Decimal(19, 4)
+  creditBlocked Boolean  @default(false) // Informational flag, set when balance >= effective limit
 
   // Reliability scoring (0-100): decremented on rejections/delivery failures, recovers on delivered orders.
   reliabilityScore      Float @default(100)
@@ -322,36 +356,38 @@ model TraderProfile {
   brandAuthorizations Json? // [{brand, docUrl?, verifiedAt?}] for sensitive parts (traction, brakes, safety gear)
 
   // Relations
-  user                User                    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user                User                           @relation(fields: [userId], references: [id], onDelete: Cascade)
   reviews             Review[]
   orders              Order[]
   notifications       Notification[]
   activityLogs        ActivityLog[]
   supplierOffers      SupplierOffer[]
-  supplierOfferItems  SupplierOfferItem[]     @relation("SupplierOfferItemSupplier")
+  supplierOfferItems  SupplierOfferItem[]            @relation("SupplierOfferItemSupplier")
   returnRequests      ReturnRequest[]
-  supplierListings    SupplierListing[]       @relation("SupplierListings")
-  assignments         OrderAssignment[]       @relation("SupplierAssignments")
-  subOrders           SubOrder[]              @relation("SubOrderAssignments")
-  subOrderAssignments SubOrderAssignment[]    @relation("SubOrderAssignmentHistory")
+  supplierListings    SupplierListing[]              @relation("SupplierListings")
+  assignments         OrderAssignment[]              @relation("SupplierAssignments")
+  subOrders           SubOrder[]                     @relation("SubOrderAssignments")
+  subOrderAssignments SubOrderAssignment[]           @relation("SubOrderAssignmentHistory")
   deliveryNotes       DeliveryNote[]
   sections            TraderSection[] // New: Sections the trader serves
-  pickupSection       Section?                @relation("TraderPickupSection", fields: [pickupSectionId], references: [id])
-  projectAssignments  Project[]               @relation("ProjectAssignments") // Projects assigned to this trader
-  projectOrders       ProjectOrder[]          @relation("TraderProjectOrders") // Project orders for this trader
+  pickupSection       Section?                       @relation("TraderPickupSection", fields: [pickupSectionId], references: [id])
+  projectAssignments  Project[]                      @relation("ProjectAssignments") // Projects assigned to this trader
+  projectOrders       ProjectOrder[]                 @relation("TraderProjectOrders") // Project orders for this trader
   // Commission relations
   commissionRecords   CommissionRecord[]
   commissionInvoices  CommissionInvoice[]
   traderLedgers       TraderLedger[]
   ledgerEntries       CommissionLedgerEntry[]
   // Design-Your-Cabin relations (manufacturer-owned catalog + orders)
-  cabinMaterials      CabinMaterial[]
-  cabinFloorOptions   CabinFloorOption[]
-  cabinDoorStyles     CabinDoorStyle[]
+  cabinMaterials      CabinMaterial[] // DEPRECATED, see CabinMaterial
+  cabinFloorOptions   CabinFloorOption[] // DEPRECATED
+  cabinDoorStyles     CabinDoorStyle[] // DEPRECATED
+  cabinOptionPrices   CabinManufacturerOptionPrice[]
+  cabinAssignments    CabinOrderAssignment[]         @relation("CabinOrderAssignments")
   cabinPricingProfile CabinPricingProfile?
-  cabinDesigns        CabinDesign[]           @relation("ManufacturerCabinDesigns")
-  cabinOrders         CabinOrder[]            @relation("ManufacturerCabinOrders")
-  itemRequests        ItemRequest[]           @relation("ItemRequests")
+  cabinDesigns        CabinDesign[]                  @relation("ManufacturerCabinDesigns")
+  cabinOrders         CabinOrder[]                   @relation("ManufacturerCabinOrders")
+  itemRequests        ItemRequest[]                  @relation("ItemRequests")
 
   @@index([companySlug])
   @@index([isActive])
@@ -585,7 +621,7 @@ model SupplierOffer {
 }
 
 model SupplierOfferItem {
-  id                 String  @id @default(uuid())
+  id                 String   @id @default(uuid())
   offerId            String
   bomItemId          String
   itemId             String? // Reference to Item instead of Product
@@ -613,23 +649,23 @@ model SupplierOfferItem {
 
 // Order Model
 model Order {
-  id                    String         @id @default(uuid())
-  orderNumber           String         @unique
-  userId                String
-  traderId              String? // Selected supplier (hidden from client API)
-  status                OrderStatus    @default(PENDING)
-  paymentStatus         PaymentStatus  @default(PENDING)
-  paymentMethod         PaymentMethod?
-  total                 Decimal        @db.Decimal(19, 4) // Final price shown to client
-  currency              String         @default("EGP")
-  shippingCost          Decimal        @db.Decimal(19, 4) @default(0)
-  tax                   Decimal        @db.Decimal(19, 4) @default(0)
+  id            String         @id @default(uuid())
+  orderNumber   String         @unique
+  userId        String
+  traderId      String? // Selected supplier (hidden from client API)
+  status        OrderStatus    @default(PENDING)
+  paymentStatus PaymentStatus  @default(PENDING)
+  paymentMethod PaymentMethod?
+  total         Decimal        @db.Decimal(19, 4) // Final price shown to client
+  currency      String         @default("EGP")
+  shippingCost  Decimal        @default(0) @db.Decimal(19, 4)
+  tax           Decimal        @default(0) @db.Decimal(19, 4)
 
   // Fake-order protection: orders that push the customer's COD exposure over
   // their tiered cap require a deposit; suppliers are only assigned after the
   // deposit is confirmed (mirrors CabinOrder deposits).
-  depositPercent     Decimal       @db.Decimal(19, 4) @default(0)
-  depositAmount      Decimal       @db.Decimal(19, 4) @default(0)
+  depositPercent     Decimal       @default(0) @db.Decimal(19, 4)
+  depositAmount      Decimal       @default(0) @db.Decimal(19, 4)
   depositStatus      DepositStatus @default(NOT_REQUIRED)
   depositConfirmedAt DateTime?
   depositConfirmedBy String? // userId of the admin who confirmed/waived
@@ -637,24 +673,24 @@ model Order {
   // Loyalty program: tier snapshot at checkout + discount funded from platform margin.
   // The discount is already reflected in total/orderItem prices — never charged to suppliers.
   loyaltyTier     String? // BRONZE | SILVER | GOLD (null = pre-program or program disabled)
-  loyaltyDiscount Decimal @db.Decimal(19, 4) @default(0) // EGP discount applied to this order
+  loyaltyDiscount Decimal @default(0) @db.Decimal(19, 4) // EGP discount applied to this order
 
-  notes                 String?
-  shippingAddress       Json? // Store as JSON
-  billingAddress        Json?
+  notes                   String?
+  shippingAddress         Json? // Store as JSON
+  billingAddress          Json?
   // New fields for supplier pricing
-  internalSupplierPrice Decimal? @db.Decimal(19, 4) // Internal supplier price (min_price or calculated)
-  adminMargin           Decimal? @db.Decimal(19, 4) // admin_margin = total - internalSupplierPrice
-  destinationSectionId  String? // Destination section for shipping calculation
-  stockReservedAtCheckout Boolean        @default(false) // true when reservedStock was incremented at checkout
+  internalSupplierPrice   Decimal? @db.Decimal(19, 4) // Internal supplier price (min_price or calculated)
+  adminMargin             Decimal? @db.Decimal(19, 4) // admin_margin = total - internalSupplierPrice
+  destinationSectionId    String? // Destination section for shipping calculation
+  stockReservedAtCheckout Boolean  @default(false) // true when reservedStock was incremented at checkout
 
-  createdAt             DateTime       @default(now())
-  updatedAt             DateTime       @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   // Relations
-  trader                 TraderProfile?    @relation(fields: [traderId], references: [id])
-  user                   User              @relation(fields: [userId], references: [id])
-  destinationSection     Section?          @relation("OrderDestinationSections", fields: [destinationSectionId], references: [id])
+  trader                 TraderProfile?       @relation(fields: [traderId], references: [id])
+  user                   User                 @relation(fields: [userId], references: [id])
+  destinationSection     Section?             @relation("OrderDestinationSections", fields: [destinationSectionId], references: [id])
   orderItems             OrderItem[]
   assignments            OrderAssignment[]
   subOrders              SubOrder[] // SubOrder-level groupings
@@ -664,7 +700,7 @@ model Order {
   invoices               Invoice[]
   // Returns relations
   returnRequests         ReturnRequest[]
-  exchangeReturnRequests ReturnRequest[]   @relation("ExchangeOrders")
+  exchangeReturnRequests ReturnRequest[]      @relation("ExchangeOrders")
   paymentTransactions    PaymentTransaction[]
 
   @@index([userId])
@@ -691,8 +727,8 @@ model ProjectOrder {
   paymentMethod   PaymentMethod?
   total           Decimal        @db.Decimal(19, 4)
   currency        String         @default("EGP")
-  shippingCost    Decimal        @db.Decimal(19, 4) @default(0)
-  tax             Decimal        @db.Decimal(19, 4) @default(0)
+  shippingCost    Decimal        @default(0) @db.Decimal(19, 4)
+  tax             Decimal        @default(0) @db.Decimal(19, 4)
   notes           String?
   shippingAddress Json?
   billingAddress  Json?
@@ -707,7 +743,7 @@ model ProjectOrder {
   // Commission fields
   commissionRate    Float?
   commissionAmount  Decimal? @db.Decimal(19, 4)
-  commissionAccrued Boolean @default(false)
+  commissionAccrued Boolean  @default(false)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -759,12 +795,12 @@ model OrderItem {
   orderId               String
   itemId                String? // New: reference to Item (if using new system)
   quantity              Int
-  price                 Decimal @db.Decimal(19, 4) // Final price shown to client
-  subtotal              Decimal @db.Decimal(19, 4) // quantity * price
+  price                 Decimal  @db.Decimal(19, 4) // Final price shown to client
+  subtotal              Decimal  @db.Decimal(19, 4) // quantity * price
   // Internal pricing fields (hidden from client API)
   internalSupplierPrice Decimal? @db.Decimal(19, 4) // Internal supplier price
   adminMargin           Decimal? @db.Decimal(19, 4) // admin_margin = price - internalSupplierPrice
-  reservedSupplierId    String?  // Supplier whose listing reserved stock at checkout
+  reservedSupplierId    String? // Supplier whose listing reserved stock at checkout
   createdAt             DateTime @default(now())
 
   // Relations
@@ -1057,7 +1093,7 @@ model SupplierListing {
   supplierPrice    Decimal       @db.Decimal(19, 4) // Price supplier sells to platform
   stock            Int           @default(0)
   reservedStock    Int           @default(0) // Stock reserved for pending assignments
-  shippingCost     Decimal       @db.Decimal(19, 4) @default(0) // Per-item shipping cost
+  shippingCost     Decimal       @default(0) @db.Decimal(19, 4) // Per-item shipping cost
   leadTimeDays     Int           @default(0)
   reliabilityScore Int           @default(80)
   returnRate       Float         @default(0)
@@ -1191,7 +1227,7 @@ model SubOrder {
   total                 Decimal        @db.Decimal(19, 4) // Total price for this SubOrder
   internalPrice         Decimal?       @db.Decimal(19, 4) // Internal supplier price
   adminMargin           Decimal?       @db.Decimal(19, 4) // Admin margin
-  shippingCost          Decimal        @db.Decimal(19, 4) @default(0) // Calculated shipping cost for this suborder
+  shippingCost          Decimal        @default(0) @db.Decimal(19, 4) // Calculated shipping cost for this suborder
   sourceSectionId       String? // Trader's section (where shipment originates)
   destinationSectionId  String? // Customer's section (where shipment goes)
   assignedAt            DateTime? // When assigned to trader
@@ -1212,10 +1248,10 @@ model SubOrder {
   // Commission Fields
   commissionRate    Float? // % rate applied to this SubOrder
   commissionAmount  Decimal? @db.Decimal(19, 4) // Calculated commission amount
-  commissionAccrued Boolean @default(false) // Flag: commission recorded
+  commissionAccrued Boolean  @default(false) // Flag: commission recorded
 
   // Stock lifecycle
-  stockDecremented  Boolean @default(false) // True when SupplierListing.stock has been decremented for this SubOrder
+  stockDecremented Boolean @default(false) // True when SupplierListing.stock has been decremented for this SubOrder
 
   // Relations
   order              Order                @relation(fields: [orderId], references: [id], onDelete: Cascade)
@@ -1342,22 +1378,22 @@ model DeliveryNote {
 // ═══════════════════════════════════════════════════════════════════════
 
 model ReturnRequest {
-  id              String       @id @default(uuid())
-  returnNumber    String       @unique // RET-2025-000001
-  orderId         String
-  traderId        String // المورد المسؤول
-  userId          String // العميل
-  returnType      ReturnType   @default(EXCHANGE)
-  status          ReturnStatus @default(REQUESTED)
-  reason          String       @db.Text // سبب المرتجع
-  isShippingError Boolean      @default(false) // شحن خاطئ
-  notes           String?      @db.Text // ملاحظات المورد
-  requestedAt     DateTime     @default(now())
-  reviewedAt      DateTime? // تاريخ مراجعة المورد
-  approvedAt      DateTime? // تاريخ الموافقة
-  completedAt     DateTime? // تاريخ الإكمال
-  exchangeOrderId String? // طلب الاستبدال (إن وُجد)
-  returnGroupId   String? // معرف المجموعة للمرتجعات المجمعة
+  id                   String       @id @default(uuid())
+  returnNumber         String       @unique // RET-2025-000001
+  orderId              String
+  traderId             String // المورد المسؤول
+  userId               String // العميل
+  returnType           ReturnType   @default(EXCHANGE)
+  status               ReturnStatus @default(REQUESTED)
+  reason               String       @db.Text // سبب المرتجع
+  isShippingError      Boolean      @default(false) // شحن خاطئ
+  notes                String?      @db.Text // ملاحظات المورد
+  requestedAt          DateTime     @default(now())
+  reviewedAt           DateTime? // تاريخ مراجعة المورد
+  approvedAt           DateTime? // تاريخ الموافقة
+  completedAt          DateTime? // تاريخ الإكمال
+  exchangeOrderId      String? // طلب الاستبدال (إن وُجد)
+  returnGroupId        String? // معرف المجموعة للمرتجعات المجمعة
   commissionReversedAt DateTime? // تاريخ عكس العمولة (للإرجاع المالي) — يضمن عدم التكرار
 
   // Relations
@@ -1417,8 +1453,8 @@ model Invoice {
 
   // Invoice Amounts
   subtotal      Decimal @db.Decimal(19, 4)
-  platformFee   Decimal @db.Decimal(19, 4) @default(0) // Platform commission
-  vatAmount     Decimal @db.Decimal(19, 4) @default(0)
+  platformFee   Decimal @default(0) @db.Decimal(19, 4) // Platform commission
+  vatAmount     Decimal @default(0) @db.Decimal(19, 4)
   vatPercentage Float   @default(14) // Egypt VAT
   total         Decimal @db.Decimal(19, 4)
 
@@ -1489,19 +1525,19 @@ model CommissionRecord {
   orderId String?
 
   // Commission Details
-  supplierPrice Decimal @db.Decimal(19, 4) // Price supplier sells to platform (from SubOrder.internalPrice or ProjectOrder items)
-  sellingPrice  Decimal @db.Decimal(19, 4) // Price sold to customer (from SubOrder.total or ProjectOrder.total)
-  margin        Decimal @db.Decimal(19, 4) // TOTAL platform dues = priceMargin + supplierCommission
+  supplierPrice      Decimal @db.Decimal(19, 4) // Price supplier sells to platform (from SubOrder.internalPrice or ProjectOrder items)
+  sellingPrice       Decimal @db.Decimal(19, 4) // Price sold to customer (from SubOrder.total or ProjectOrder.total)
+  margin             Decimal @db.Decimal(19, 4) // TOTAL platform dues = priceMargin + supplierCommission
   // Dual-revenue breakdown: the platform earns a price spread (sellingPrice - supplierPrice)
   // PLUS a degressive banded commission charged on the supplier's own price.
-  priceMargin        Decimal @db.Decimal(19, 4) @default(0) // sellingPrice - supplierPrice (markup kept by platform)
-  supplierCommission Decimal @db.Decimal(19, 4) @default(0) // banded commission on supplierPrice (deducted from supplier)
+  priceMargin        Decimal @default(0) @db.Decimal(19, 4) // sellingPrice - supplierPrice (markup kept by platform)
+  supplierCommission Decimal @default(0) @db.Decimal(19, 4) // banded commission on supplierPrice (deducted from supplier)
 
   // Status Tracking
   status CommissionStatus @default(ACCRUED)
 
   // Reversal tracking (refund returns) — amount reversed so far; full reversal flips status to REVERSED
-  reversedAmount Decimal  @db.Decimal(19, 4) @default(0)
+  reversedAmount Decimal   @default(0) @db.Decimal(19, 4)
   reversedAt     DateTime?
 
   // Invoice Link
@@ -1602,10 +1638,10 @@ model TraderLedger {
   periodLabel String // "January 2026"
 
   // Balances
-  openingBalance    Decimal @db.Decimal(19, 4) @default(0) // Carried from previous period
-  commissionAccrued Decimal @db.Decimal(19, 4) @default(0) // Commissions earned in period
-  commissionPaid    Decimal @db.Decimal(19, 4) @default(0) // Payments made in period
-  closingBalance    Decimal @db.Decimal(19, 4) @default(0) // openingBalance + accrued - paid
+  openingBalance    Decimal @default(0) @db.Decimal(19, 4) // Carried from previous period
+  commissionAccrued Decimal @default(0) @db.Decimal(19, 4) // Commissions earned in period
+  commissionPaid    Decimal @default(0) @db.Decimal(19, 4) // Payments made in period
+  closingBalance    Decimal @default(0) @db.Decimal(19, 4) // openingBalance + accrued - paid
 
   // Metadata (JSON for detailed breakdown)
   details Json? // {subOrderCount, invoiceIds, paymentIds}
@@ -1763,7 +1799,9 @@ model SectionDistance {
 // Design-Your-Cabin: per-manufacturer catalog + custom orders
 // ============================================================
 
-// A manufacturer's own wall/ceiling material option
+// DEPRECATED — superseded by the admin-owned CabinOption + CabinManufacturerOptionPrice.
+// Kept only so the promotion script can migrate existing rows; dropped in a follow-up
+// migration once the backfill is verified.
 model CabinMaterial {
   id             String            @id @default(uuid())
   manufacturerId String // -> TraderProfile.id
@@ -1771,8 +1809,8 @@ model CabinMaterial {
   name           String
   nameAr         String?
   swatchImage    String? // image URL (mirrors Item.images convention)
-  priceModifier  Decimal           @db.Decimal(19, 4) @default(0) // flat add-on (EGP)
-  pricePerSqM    Decimal           @db.Decimal(19, 4) @default(0) // scaled by computed wall/ceiling area
+  priceModifier  Decimal           @default(0) @db.Decimal(19, 4) // flat add-on (EGP)
+  pricePerSqM    Decimal           @default(0) @db.Decimal(19, 4) // scaled by computed wall/ceiling area
   isActive       Boolean           @default(true)
   sortOrder      Int               @default(0)
   createdAt      DateTime          @default(now())
@@ -1786,7 +1824,7 @@ model CabinMaterial {
   @@map("cabin_materials")
 }
 
-// A manufacturer's own floor / marble (الرخامة) option
+// DEPRECATED — see CabinMaterial above.
 model CabinFloorOption {
   id             String   @id @default(uuid())
   manufacturerId String
@@ -1794,8 +1832,8 @@ model CabinFloorOption {
   name           String
   nameAr         String?
   swatchImage    String?
-  priceModifier  Decimal  @db.Decimal(19, 4) @default(0) // flat add-on
-  pricePerSqM    Decimal  @db.Decimal(19, 4) @default(0) // scaled by floor area (width*depth)
+  priceModifier  Decimal  @default(0) @db.Decimal(19, 4) // flat add-on
+  pricePerSqM    Decimal  @default(0) @db.Decimal(19, 4) // scaled by floor area (width*depth)
   isActive       Boolean  @default(true)
   sortOrder      Int      @default(0)
   createdAt      DateTime @default(now())
@@ -1808,14 +1846,14 @@ model CabinFloorOption {
   @@map("cabin_floor_options")
 }
 
-// A manufacturer's own door style option
+// DEPRECATED — see CabinMaterial above.
 model CabinDoorStyle {
   id             String   @id @default(uuid())
   manufacturerId String
   name           String
   nameAr         String?
   swatchImage    String?
-  priceModifier  Decimal  @db.Decimal(19, 4) @default(0) // flat add-on per door
+  priceModifier  Decimal  @default(0) @db.Decimal(19, 4) // flat add-on per door
   isActive       Boolean  @default(true)
   sortOrder      Int      @default(0)
   createdAt      DateTime @default(now())
@@ -1833,9 +1871,9 @@ model CabinPricingProfile {
   id                 String   @id @default(uuid())
   manufacturerId     String   @unique
   currency           String   @default("EGP")
-  basePrice          Decimal  @db.Decimal(19, 4) @default(0) // fixed base for any cabin
-  pricePerCubicMeter Decimal  @db.Decimal(19, 4) @default(0) // scaled by volume (w*d*h in m^3)
-  pricePerExtraDoor  Decimal  @db.Decimal(19, 4) @default(0) // each door beyond the first
+  basePrice          Decimal  @default(0) @db.Decimal(19, 4) // fixed base for any cabin
+  pricePerCubicMeter Decimal  @default(0) @db.Decimal(19, 4) // scaled by volume (w*d*h in m^3)
+  pricePerExtraDoor  Decimal  @default(0) @db.Decimal(19, 4) // each door beyond the first
   minWidthMm         Int      @default(800)
   maxWidthMm         Int      @default(2500)
   minDepthMm         Int      @default(800)
@@ -1843,6 +1881,9 @@ model CabinPricingProfile {
   minHeightMm        Int      @default(2000)
   maxHeightMm        Int      @default(3000)
   leadTimeDays       Int      @default(14)
+  // Capacity ceiling: once this many cabin orders are open (assigned and not yet
+  // delivered/cancelled) the manufacturer stops being offered new work.
+  maxOpenOrders      Int      @default(10)
   isActive           Boolean  @default(true)
   createdAt          DateTime @default(now())
   updatedAt          DateTime @updatedAt
@@ -1852,18 +1893,169 @@ model CabinPricingProfile {
   @@map("cabin_pricing_profiles")
 }
 
+// ============================================================
+// Standard cabin catalog — admin-owned, shared by every manufacturer.
+// Manufacturers attach prices to these options; they never invent their own.
+// ============================================================
+
+// A category of choice (wall material, ceiling design, handrail, lighting...).
+// Adding a whole new category is admin data entry, not a schema migration.
+model CabinOptionGroup {
+  id            String             @id @default(uuid())
+  code          String             @unique // WALL_MATERIAL, CEILING_DESIGN, ...
+  name          String
+  nameAr        String?
+  description   String?            @db.Text
+  descriptionAr String?            @db.Text
+  pricingBasis  CabinPricingBasis  @default(FLAT)
+  selectionMode CabinSelectionMode @default(SINGLE)
+  isRequired    Boolean            @default(false)
+  sortOrder     Int                @default(0)
+  isActive      Boolean            @default(true)
+  createdAt     DateTime           @default(now())
+  updatedAt     DateTime           @updatedAt
+
+  options          CabinOption[]
+  designSelections CabinDesignSelection[]
+
+  @@index([isActive])
+  @@index([sortOrder])
+  @@map("cabin_option_groups")
+}
+
+// One standard option inside a group. The canonical definition every
+// manufacturer prices against.
+model CabinOption {
+  id            String   @id @default(uuid())
+  groupId       String
+  code          String // unique within its group
+  name          String
+  nameAr        String?
+  description   String?  @db.Text
+  descriptionAr String?  @db.Text
+  image         String? // swatch / photo
+  specs         Json? // { finish, thicknessMm, colorHex, ... } — display only
+  sortOrder     Int      @default(0)
+  isActive      Boolean  @default(true)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  group              CabinOptionGroup               @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  manufacturerPrices CabinManufacturerOptionPrice[]
+  modelOptions       CabinModelOption[]
+  designSelections   CabinDesignSelection[]
+
+  @@unique([groupId, code])
+  @@index([groupId])
+  @@index([isActive])
+  @@map("cabin_options")
+}
+
+// A standard cabin preset the customer can start from instead of a blank
+// configurator. Its price is derived from its options — it is never priced directly.
+model CabinModel {
+  id                    String   @id @default(uuid())
+  code                  String   @unique
+  name                  String
+  nameAr                String?
+  description           String?  @db.Text
+  descriptionAr         String?  @db.Text
+  heroImage             String?
+  images                Json? // string[]
+  widthMm               Int
+  depthMm               Int
+  heightMm              Int
+  // [{ wall: "FRONT|BACK|LEFT|RIGHT", offsetMm, widthMm }] — same shape as CabinDesign
+  defaultDoorPlacements Json
+  capacityKg            Int?
+  personCount           Int?
+  sortOrder             Int      @default(0)
+  isActive              Boolean  @default(true)
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+
+  modelOptions CabinModelOption[]
+  designs      CabinDesign[]
+
+  @@index([isActive])
+  @@map("cabin_models")
+}
+
+// The preset's default pick for a group.
+model CabinModelOption {
+  id       String @id @default(uuid())
+  modelId  String
+  optionId String
+
+  model  CabinModel  @relation(fields: [modelId], references: [id], onDelete: Cascade)
+  option CabinOption @relation(fields: [optionId], references: [id], onDelete: Cascade)
+
+  @@unique([modelId, optionId])
+  @@index([modelId])
+  @@index([optionId])
+  @@map("cabin_model_options")
+}
+
+// A manufacturer's price for one standard option — the price book.
+// The unit is implied by the option's group pricingBasis (flat, per m2, per door...).
+// No row, or isOffered = false, makes the manufacturer ineligible for any design
+// using that option. That is the entire eligibility rule.
+model CabinManufacturerOptionPrice {
+  id                String   @id @default(uuid())
+  manufacturerId    String // -> TraderProfile.id
+  optionId          String
+  price             Decimal  @default(0) @db.Decimal(19, 4)
+  isOffered         Boolean  @default(true)
+  leadTimeDaysDelta Int      @default(0) // extra days this option adds
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  manufacturer TraderProfile @relation(fields: [manufacturerId], references: [id], onDelete: Cascade)
+  option       CabinOption   @relation(fields: [optionId], references: [id], onDelete: Cascade)
+
+  @@unique([manufacturerId, optionId])
+  @@index([manufacturerId])
+  @@index([optionId])
+  @@index([isOffered])
+  @@map("cabin_manufacturer_option_prices")
+}
+
+// One option a design has selected, per group. A table rather than columns so
+// MULTI-select groups work and new groups need no migration.
+model CabinDesignSelection {
+  id       String @id @default(uuid())
+  designId String
+  groupId  String
+  optionId String
+
+  design CabinDesign      @relation(fields: [designId], references: [id], onDelete: Cascade)
+  group  CabinOptionGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  option CabinOption      @relation(fields: [optionId], references: [id], onDelete: Cascade)
+
+  @@unique([designId, optionId])
+  @@index([designId])
+  @@index([groupId])
+  @@index([optionId])
+  @@map("cabin_design_selections")
+}
+
 // A client's cabin design (saveable as DRAFT, frozen into a CabinOrder on submit)
 model CabinDesign {
-  id             String @id @default(uuid())
+  id             String  @id @default(uuid())
   userId         String // client (User)
-  manufacturerId String // chosen first (TraderProfile.id)
+  // Designs are manufacturer-blind: the manufacturer is decided by the assignment
+  // chain after the order is placed, never by the customer.
+  // DEPRECATED, always null for new designs — dropped once legacy rows are migrated.
+  manufacturerId String?
+  // Standard preset this design started from, if any.
+  modelId        String?
 
   // Dimensions (mm)
   widthMm  Int
   depthMm  Int
   heightMm Int
 
-  // Selections (nullable until chosen; validated at submit)
+  // DEPRECATED — superseded by CabinDesignSelection. Kept until legacy rows migrate.
   wallMaterialId    String?
   ceilingMaterialId String?
   floorOptionId     String?
@@ -1873,44 +2065,52 @@ model CabinDesign {
   // [{ wall: "FRONT|BACK|LEFT|RIGHT", offsetMm: number, widthMm: number, doorStyleId?: string }]
   doorPlacements Json
 
-  estimatedPrice Decimal           @db.Decimal(19, 4) @default(0) // last server-computed quote (advisory)
+  estimatedPrice Decimal           @default(0) @db.Decimal(19, 4) // last server-computed quote (advisory)
   currency       String            @default("EGP")
   status         CabinDesignStatus @default(DRAFT)
   createdAt      DateTime          @default(now())
   updatedAt      DateTime          @updatedAt
 
-  user         User          @relation("UserCabinDesigns", fields: [userId], references: [id], onDelete: Cascade)
-  manufacturer TraderProfile @relation("ManufacturerCabinDesigns", fields: [manufacturerId], references: [id])
+  user         User                   @relation("UserCabinDesigns", fields: [userId], references: [id], onDelete: Cascade)
+  manufacturer TraderProfile?         @relation("ManufacturerCabinDesigns", fields: [manufacturerId], references: [id])
+  model        CabinModel?            @relation(fields: [modelId], references: [id])
+  selections   CabinDesignSelection[]
   cabinOrder   CabinOrder?
 
   @@index([userId])
   @@index([manufacturerId])
+  @@index([modelId])
   @@index([status])
   @@map("cabin_designs")
 }
 
 // A custom cabin order (parallel to ProjectOrder; commission-compatible)
 model CabinOrder {
-  id             String @id @default(uuid())
-  orderNumber    String @unique // CAB-2026-000001
-  cabinDesignId  String @unique
+  id             String  @id @default(uuid())
+  orderNumber    String  @unique // CAB-2026-000001
+  cabinDesignId  String  @unique
   userId         String
-  manufacturerId String // assigned vendor (TraderProfile.id)
+  // Null until a manufacturer accepts the job. The assignment chain decides.
+  manufacturerId String?
 
   status        OrderStatus    @default(PENDING)
   paymentStatus PaymentStatus  @default(PENDING)
   paymentMethod PaymentMethod?
 
   // Pricing — drives commission accrual:
-  //   manufacturerPrice = supplierPrice (what manufacturer is owed)
-  //   total             = sellingPrice  (what client pays)
+  //   manufacturerPrice = supplierPrice (what the accepting manufacturer is owed)
+  //   total             = sellingPrice  (what the client pays — LOCKED at placement)
   //   margin            = total - manufacturerPrice (platform commission)
-  manufacturerPrice Decimal @db.Decimal(19, 4)
-  platformMarkup    Decimal @db.Decimal(19, 4) // = total - manufacturerPrice (precomputed)
+  //
+  // total is built from the WORST cost in the assignment chain, so a refusal can
+  // never push the margin negative. manufacturerPrice/platformMarkup stay 0 until
+  // a manufacturer accepts, at which point they are set from that member's frozen cost.
+  manufacturerPrice Decimal @default(0) @db.Decimal(19, 4)
+  platformMarkup    Decimal @default(0) @db.Decimal(19, 4)
   total             Decimal @db.Decimal(19, 4)
   currency          String  @default("EGP")
-  shippingCost      Decimal @db.Decimal(19, 4) @default(0)
-  tax               Decimal @db.Decimal(19, 4) @default(0)
+  shippingCost      Decimal @default(0) @db.Decimal(19, 4)
+  tax               Decimal @default(0) @db.Decimal(19, 4)
 
   // Immutable snapshot of selections + price breakdown (so later catalog edits don't mutate the order)
   configSnapshot  Json
@@ -1925,13 +2125,13 @@ model CabinOrder {
 
   // Commission fields (mirror ProjectOrder)
   commissionRate    Float?
-  commissionAmount  Decimal?      @db.Decimal(19, 4)
-  commissionAccrued Boolean       @default(false)
+  commissionAmount  Decimal? @db.Decimal(19, 4)
+  commissionAccrued Boolean  @default(false)
 
   // Mandatory deposit: paid to the PLATFORM account and held in escrow through
   // manufacturing; settled to the manufacturer (deposit - dues) after delivery.
-  depositPercent     Decimal       @db.Decimal(19, 4) @default(0)
-  depositAmount      Decimal       @db.Decimal(19, 4) @default(0)
+  depositPercent     Decimal       @default(0) @db.Decimal(19, 4)
+  depositAmount      Decimal       @default(0) @db.Decimal(19, 4)
   depositStatus      DepositStatus @default(NOT_REQUIRED)
   depositConfirmedAt DateTime?
   depositConfirmedBy String? // admin userId who verified funds in the platform account
@@ -1943,20 +2143,61 @@ model CabinOrder {
   // Order status at the moment of cancellation — drives refund vs forfeit policy
   cancelledFromStatus String?
 
+  // ---- Manufacturer assignment chain -------------------------------------
+  assignmentState CabinAssignmentState @default(NOT_STARTED)
+  // Frozen at placement: [{ manufacturerId, cost, score, attemptOrder }] ordered best
+  // first. Costs here are what each member quoted at placement and are what they are
+  // paid if they accept — later price-book edits never touch a placed order.
+  chainSnapshot   Json?
+  escalatedAt     DateTime?
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  cabinDesign         CabinDesign          @relation(fields: [cabinDesignId], references: [id])
-  user                User                 @relation("UserCabinOrders", fields: [userId], references: [id])
-  manufacturer        TraderProfile        @relation("ManufacturerCabinOrders", fields: [manufacturerId], references: [id])
+  cabinDesign         CabinDesign            @relation(fields: [cabinDesignId], references: [id])
+  user                User                   @relation("UserCabinOrders", fields: [userId], references: [id])
+  manufacturer        TraderProfile?         @relation("ManufacturerCabinOrders", fields: [manufacturerId], references: [id])
   commissionRecords   CommissionRecord[]
   depositTransactions DepositTransaction[]
+  assignments         CabinOrderAssignment[]
 
   @@index([userId])
   @@index([manufacturerId])
   @@index([status])
   @@index([orderNumber])
+  @@index([assignmentState])
   @@map("cabin_orders")
+}
+
+// One offer of a cabin order to one manufacturer. The full audit trail of who was
+// asked, in what order, what they would have been paid, and how they responded.
+// Mirrors OrderAssignment, which already implements this pattern for part orders.
+model CabinOrderAssignment {
+  id              String           @id @default(uuid())
+  cabinOrderId    String
+  manufacturerId  String
+  // Score and cost frozen from chainSnapshot at the moment of the offer, so the
+  // record stays truthful even after price books change.
+  score           Float            @default(0)
+  quotedCost      Decimal          @db.Decimal(19, 4)
+  attemptOrder    Int              @default(1) // 1st, 2nd, 3rd... member of the chain
+  status          CabinOfferStatus @default(PENDING)
+  assignedAt      DateTime         @default(now())
+  respondedAt     DateTime?
+  timeoutAt       DateTime?
+  rejectionReason String?          @db.Text
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+
+  cabinOrder   CabinOrder    @relation(fields: [cabinOrderId], references: [id], onDelete: Cascade)
+  manufacturer TraderProfile @relation("CabinOrderAssignments", fields: [manufacturerId], references: [id])
+
+  @@unique([cabinOrderId, manufacturerId])
+  @@index([cabinOrderId])
+  @@index([manufacturerId])
+  @@index([status])
+  @@index([timeoutAt])
+  @@map("cabin_order_assignments")
 }
 
 // Audit trail for every escrow money movement on a cabin-order deposit.
@@ -1968,11 +2209,11 @@ model DepositTransaction {
   cabinOrder    CabinOrder             @relation(fields: [cabinOrderId], references: [id], onDelete: Cascade)
   type          DepositTransactionType
   amount        Decimal                @db.Decimal(19, 4) // EGP moved in this transaction
-  duesCollected Decimal                @db.Decimal(19, 4) @default(0) // platform dues retained at SETTLED
+  duesCollected Decimal                @default(0) @db.Decimal(19, 4) // platform dues retained at SETTLED
   reference     String? // bank/InstaPay transfer reference
   receiptUrl    String? // customer receipt image (RECEIVED)
   performedById String // admin user id who executed/verified the movement
-  notes         String? @db.Text
+  notes         String?                @db.Text
   createdAt     DateTime               @default(now())
 
   @@unique([cabinOrderId, type]) // at most one movement of each kind per order
@@ -2058,7 +2299,7 @@ model CustomerWallet {
   id        String   @id @default(uuid())
   userId    String   @unique
   user      User     @relation(fields: [userId], references: [id])
-  balance   Decimal  @db.Decimal(19, 4) @default(0)
+  balance   Decimal  @default(0) @db.Decimal(19, 4)
   currency  String   @default("EGP")
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -2070,20 +2311,20 @@ model CustomerWallet {
 }
 
 model WalletTransaction {
-  id            String            @id @default(uuid())
-  walletId      String
-  wallet        CustomerWallet    @relation(fields: [walletId], references: [id])
-  type          WalletEntryType
-  reason        WalletEntryReason
-  amount        Decimal @db.Decimal(19, 4)
-  balanceBefore Decimal @db.Decimal(19, 4)
-  balanceAfter  Decimal @db.Decimal(19, 4)
-  reference       String?
-  idempotencyKey  String?           @unique
-  topupId         String?           @unique
-  description     String?           @db.Text
-  createdById   String
-  createdAt     DateTime @default(now())
+  id             String            @id @default(uuid())
+  walletId       String
+  wallet         CustomerWallet    @relation(fields: [walletId], references: [id])
+  type           WalletEntryType
+  reason         WalletEntryReason
+  amount         Decimal           @db.Decimal(19, 4)
+  balanceBefore  Decimal           @db.Decimal(19, 4)
+  balanceAfter   Decimal           @db.Decimal(19, 4)
+  reference      String?
+  idempotencyKey String?           @unique
+  topupId        String?           @unique
+  description    String?           @db.Text
+  createdById    String
+  createdAt      DateTime          @default(now())
 
   @@index([walletId, createdAt])
   @@index([walletId, reason, createdAt])
@@ -2171,17 +2412,17 @@ model BlogPost {
 }
 
 model PaymentTransaction {
-  id                String   @id @default(uuid())
-  orderId           String
-  paymobOrderId     Int? // Paymob's order registration id
-  paymobTransactionId Int? @unique // Paymob's transaction id from webhook/callback
-  amountCents       Int
-  currency          String   @default("EGP")
-  status            PaymentTransactionStatus @default(PENDING)
-  paymentMethod     String? // e.g. CARD, WALLET
-  payload           Json? // raw Paymob callback / response snapshot
-  createdAt         DateTime @default(now())
-  updatedAt         DateTime @updatedAt
+  id                  String                   @id @default(uuid())
+  orderId             String
+  paymobOrderId       Int? // Paymob's order registration id
+  paymobTransactionId Int?                     @unique // Paymob's transaction id from webhook/callback
+  amountCents         Int
+  currency            String                   @default("EGP")
+  status              PaymentTransactionStatus @default(PENDING)
+  paymentMethod       String? // e.g. CARD, WALLET
+  payload             Json? // raw Paymob callback / response snapshot
+  createdAt           DateTime                 @default(now())
+  updatedAt           DateTime                 @updatedAt
 
   order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
 
