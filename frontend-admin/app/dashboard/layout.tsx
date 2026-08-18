@@ -105,6 +105,12 @@ const navigation = [
     ],
   },
   {
+    name: "Cabin Catalog",
+    href: "/dashboard/cabin-catalog",
+    icon: Boxes,
+    key: "cabin-catalog",
+  },
+  {
     name: "Cabin Factories",
     href: "/dashboard/cabin-manufacturers",
     icon: Factory,

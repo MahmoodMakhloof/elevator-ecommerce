@@ -311,7 +311,18 @@ export class CabinOrdersService {
   }
 
   async getAnyOrder(id: string) {
-    const order = await this.prisma.cabinOrder.findUnique({ where: { id }, include: ORDER_INCLUDE });
+    const order = await this.prisma.cabinOrder.findUnique({
+      where: { id },
+      include: {
+        ...ORDER_INCLUDE,
+        // Admins need the whole offer trail — who was asked, in what order, and
+        // why they said no — to resolve an escalated order sensibly.
+        assignments: {
+          orderBy: { attemptOrder: 'asc' },
+          include: { manufacturer: { select: { id: true, companyName: true } } },
+        },
+      },
+    });
     if (!order) throw new NotFoundException('Cabin order not found');
     return order;
   }
