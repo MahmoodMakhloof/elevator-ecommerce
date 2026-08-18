@@ -3,6 +3,7 @@ import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { DepositEscrowService } from './deposit-escrow.service';
 import { CommissionService } from '../commissions/commission.service';
 import { TraderLedgerService } from '../commissions/trader-ledger.service';
+import { CabinAssignmentService } from './cabin-assignment.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { createMockPrisma, MockPrisma } from '../../test/helpers/prisma.mock';
 import { toNumber } from '../common/money.util';
@@ -12,6 +13,9 @@ describe('DepositEscrowService', () => {
   let prisma: MockPrisma;
   const commission = { checkCreditLimit: jest.fn() };
   const ledger = { updateLedgerForPeriod: jest.fn() };
+  // Chain start is fire-and-forget once the deposit is confirmed; stubbed here so
+  // these tests stay about the escrow money movements.
+  const assignment = { startChain: jest.fn() };
 
   const userId = 'user-1';
   const adminId = 'admin-1';
@@ -60,6 +64,7 @@ describe('DepositEscrowService', () => {
         { provide: PrismaService, useValue: prisma },
         { provide: CommissionService, useValue: commission },
         { provide: TraderLedgerService, useValue: ledger },
+        { provide: CabinAssignmentService, useValue: assignment },
       ],
     }).compile();
     service = module.get(DepositEscrowService);

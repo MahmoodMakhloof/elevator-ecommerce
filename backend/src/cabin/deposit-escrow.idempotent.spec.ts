@@ -68,7 +68,16 @@ describe("DepositEscrowService idempotency fixes", () => {
     const commissionService = { checkCreditLimit: jest.fn() } as any;
     const traderLedgerService = { updateLedgerForPeriod: jest.fn() } as any;
 
-    service = new DepositEscrowService(prisma, commissionService, traderLedgerService);
+    // Chain start is fire-and-forget after the money is confirmed; these tests are
+    // about the escrow transactions, so a no-op stands in for it.
+    const assignmentService = { startChain: jest.fn() } as any;
+
+    service = new DepositEscrowService(
+      prisma,
+      commissionService,
+      traderLedgerService,
+      assignmentService,
+    );
   });
 
   it("HIGH: settleDeposit is idempotent — retry returns without duplicate transactions", async () => {
