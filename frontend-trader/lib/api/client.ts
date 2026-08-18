@@ -867,6 +867,25 @@ class ApiClient {
     return (await this.client.delete(`/cabin/manufacturer/door-styles/${id}`)).data;
   }
 
+  // ── Price book: my prices against the admin-owned standard catalog ──
+  async getCabinPriceBook() {
+    return (await this.client.get("/cabin/manufacturer/price-book")).data;
+  }
+  async saveCabinPrices(prices: any[]) {
+    return (await this.client.put("/cabin/manufacturer/price-book", { prices })).data;
+  }
+
+  // ── Orders offered to me, awaiting accept or decline ──
+  async getOfferedCabinOrders() {
+    return (await this.client.get("/cabin/manufacturer/orders/offered")).data;
+  }
+  async acceptCabinOrder(id: string) {
+    return (await this.client.patch(`/cabin/manufacturer/orders/${id}/accept`)).data;
+  }
+  async rejectCabinOrder(id: string, reason: string) {
+    return (await this.client.patch(`/cabin/manufacturer/orders/${id}/reject`, { reason })).data;
+  }
+
   async getCabinPricing() {
     return (await this.client.get("/cabin/manufacturer/pricing")).data;
   }

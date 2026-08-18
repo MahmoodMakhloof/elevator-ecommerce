@@ -2,9 +2,12 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ClipboardList, ChevronRight } from "lucide-react";
+import { toast } from "react-hot-toast";
+import { ClipboardList, ChevronRight, Clock, Loader2 } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Modal } from "@/components/ui/modal";
 import { useI18n } from "@/lib/i18n";
 import { apiClient } from "@/lib/api/client";
 import { RoleGate } from "@/components/RoleGate";
@@ -32,10 +35,11 @@ function Inner() {
   const L = (ar: string, en: string) => (locale === "ar" ? ar : en);
   const [orders, setOrders] = useState<any[] | null>(null);
   const [filter, setFilter] = useState("");
+  const [refresh, setRefresh] = useState(0);
 
   useEffect(() => {
     apiClient.getCabinOrders(filter || undefined).then(setOrders).catch(() => setOrders([]));
-  }, [filter]);
+  }, [filter, refresh]);
 
   const label = (s: string) =>
     ({
@@ -82,6 +86,8 @@ function Inner() {
         <ClipboardList className="h-6 w-6 text-primary" />
         <h1 className="text-2xl font-bold">{L("طلبات الكابينة", "Cabin Orders")}</h1>
       </div>
+
+      <OfferInbox onAnswered={() => setRefresh((n) => n + 1)} />
 
       <div className="flex flex-wrap gap-2">
         {STATUSES.map((s) => (
@@ -131,5 +137,216 @@ function Inner() {
         ))}
       </div>
     </div>
+  );
+}
+
+/** How long is left to answer, in the words a person would actually use. */
+function timeLeft(deadline: string | null, locale: string): { text: string; urgent: boolean } {
+  const ar = locale === "ar";
+  if (!deadline) return { text: ar ? "من غير موعد نهائي" : "No deadline", urgent: false };
+
+  const ms = new Date(deadline).getTime() - Date.now();
+  if (ms <= 0) return { text: ar ? "الموعد فات" : "Deadline passed", urgent: true };
+
+  const hours = Math.floor(ms / 3_600_000);
+  if (hours >= 24) {
+    const days = Math.floor(hours / 24);
+    return { text: ar ? `فاضل ${days} يوم` : `${days}d left`, urgent: false };
+  }
+  if (hours >= 1) return { text: ar ? `فاضل ${hours} ساعة` : `${hours}h left`, urgent: hours < 4 };
+
+  const minutes = Math.max(1, Math.floor(ms / 60_000));
+  return { text: ar ? `فاضل ${minutes} دقيقة` : `${minutes}m left`, urgent: true };
+}
+
+/**
+ * Work being offered to this factory, waiting on an answer.
+ *
+ * These orders have no manufacturer yet, so they never appear in the list below.
+ * If nobody answers before the deadline the order moves to the next factory, so
+ * the deadline is the most important thing on the card after the money.
+ */
+function OfferInbox({ onAnswered }: { onAnswered: () => void }) {
+  const { locale } = useI18n();
+  const L = (ar: string, en: string) => (locale === "ar" ? ar : en);
+
+  const [offers, setOffers] = useState<any[] | null>(null);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [declining, setDeclining] = useState<any | null>(null);
+
+  const load = () => {
+    apiClient.getOfferedCabinOrders().then(setOffers).catch(() => setOffers([]));
+  };
+
+  useEffect(load, []);
+
+  const accept = async (offer: any) => {
+    setBusyId(offer.order.id);
+    try {
+      await apiClient.acceptCabinOrder(offer.order.id);
+      toast.success(L("خدت الطلب — ابدأ التصنيع", "Order taken — you can start production"));
+      load();
+      onAnswered();
+    } catch (e: any) {
+      toast.error(
+        e?.response?.data?.message ??
+          L("مانفعش ناخد الطلب", "Could not take this order"),
+      );
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  if (!offers || offers.length === 0) return null;
+
+  return (
+    <section className="space-y-3">
+      <h2 className="text-lg font-semibold">
+        {L("شغل معروض عليك", "Offered to you")}{" "}
+        <span className="text-muted-foreground">({offers.length})</span>
+      </h2>
+
+      {offers.map((offer) => {
+        const left = timeLeft(offer.respondBy, locale);
+        const dims = offer.order?.cabinDesign;
+        return (
+          <Card key={offer.offerId} className="space-y-3 border-primary/30 p-4">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <p className="font-mono text-sm font-semibold" dir="ltr">
+                  {offer.order?.orderNumber}
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  {offer.order?.user?.name}
+                  {dims && (
+                    <>
+                      {" · "}
+                      <span dir="ltr">
+                        {dims.widthMm}×{dims.depthMm}×{dims.heightMm} mm
+                      </span>
+                    </>
+                  )}
+                </p>
+              </div>
+
+              <div className="text-end">
+                <p className="text-lg font-bold tabular-nums" dir="ltr">
+                  {offer.yourPrice?.toLocaleString()} {offer.order?.currency ?? "EGP"}
+                </p>
+                <p className="text-xs text-muted-foreground">{L("اللي هتاخده", "You get paid")}</p>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <span
+                className={`inline-flex items-center gap-1.5 text-xs ${
+                  left.urgent ? "font-semibold text-destructive" : "text-muted-foreground"
+                }`}
+              >
+                <Clock className="h-3.5 w-3.5" />
+                {left.text}
+                <span className="text-muted-foreground">
+                  {L("· بعدها بيروح لمصنع تاني", "· then it goes to another factory")}
+                </span>
+              </span>
+
+              <div className="flex gap-2">
+                <Button variant="outline" size="sm" onClick={() => setDeclining(offer)}>
+                  {L("اعتذر", "Decline")}
+                </Button>
+                <Button
+                  size="sm"
+                  onClick={() => accept(offer)}
+                  disabled={busyId === offer.order.id}
+                >
+                  {busyId === offer.order.id && <Loader2 className="h-4 w-4 animate-spin" />}
+                  {L("خد الطلب", "Take it")}
+                </Button>
+              </div>
+            </div>
+          </Card>
+        );
+      })}
+
+      {declining && (
+        <DeclineDialog
+          offer={declining}
+          onClose={() => setDeclining(null)}
+          onDeclined={() => {
+            setDeclining(null);
+            load();
+            onAnswered();
+          }}
+        />
+      )}
+    </section>
+  );
+}
+
+/**
+ * Declining asks for a reason. Admins read these to spot a factory that is
+ * chronically unable to take the work it is priced for.
+ */
+function DeclineDialog({
+  offer,
+  onClose,
+  onDeclined,
+}: {
+  offer: any;
+  onClose: () => void;
+  onDeclined: () => void;
+}) {
+  const { locale } = useI18n();
+  const L = (ar: string, en: string) => (locale === "ar" ? ar : en);
+  const [reason, setReason] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  const submit = async () => {
+    if (!reason.trim()) {
+      toast.error(L("اكتب السبب", "Give a reason"));
+      return;
+    }
+    setSaving(true);
+    try {
+      await apiClient.rejectCabinOrder(offer.order.id, reason.trim());
+      toast.success(L("اعتذرت عن الطلب", "You declined the order"));
+      onDeclined();
+    } catch {
+      toast.error(L("مانفعش نسجّل الاعتذار", "Could not record your decline"));
+      setSaving(false);
+    }
+  };
+
+  return (
+    <Modal open onClose={onClose} title={L("اعتذار عن الطلب", "Decline this order")}>
+      <div className="space-y-3">
+        <p className="text-sm text-muted-foreground">
+          {L(
+            "الطلب هيتحوّل لمصنع تاني على طول، والعميل مش هيشوف السبب. الاعتذار المتكرر بيقلّل ترتيبك في إسناد الطلبات.",
+            "The order moves to another factory straight away and the customer never sees your reason. Declining often lowers your ranking for future work.",
+          )}
+        </p>
+        <label className="block text-sm">
+          <span className="mb-1 block text-xs text-muted-foreground">
+            {L("ليه مش قادر تنفّذه؟", "Why can you not take it?")}
+          </span>
+          <textarea
+            className="min-h-24 w-full rounded-md border bg-background p-3 text-sm"
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+            placeholder={L("مثلاً: الاستانلس خلص الشهر ده", "For example: out of stainless this month")}
+          />
+        </label>
+        <div className="flex justify-end gap-2 pt-1">
+          <Button variant="outline" onClick={onClose}>
+            {L("رجوع", "Back")}
+          </Button>
+          <Button variant="destructive" onClick={submit} disabled={saving}>
+            {saving && <Loader2 className="h-4 w-4 animate-spin" />}
+            {L("أكّد الاعتذار", "Confirm decline")}
+          </Button>
+        </div>
+      </div>
+    </Modal>
   );
 }
