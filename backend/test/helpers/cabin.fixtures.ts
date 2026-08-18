@@ -190,3 +190,196 @@ export function validQuoteBody(mfg: SeededCabinManufacturer) {
 export function validDesignBody(mfg: SeededCabinManufacturer) {
   return { manufacturerId: mfg.manufacturerId, ...validQuoteBody(mfg) };
 }
+
+
+// ════════════════════════════════════════════════════════════════════
+// Standard catalog fixtures
+//
+// The platform owns the catalog and every manufacturer prices the same options,
+// which is what lets the engine compare them and pick one. These fixtures build
+// that world: one catalog, and manufacturers with their own price books.
+//
+// ── Pinned quote (validStandardDesignBody against DEFAULT_PRICE_BOOK) ──
+//   Dimensions 1500x1000x2000 mm -> W=1.5 D=1.0 H=2.0
+//     volume=3.0  floorArea=1.5  wallArea=2*(1.5+1.0)*2.0=10.0
+//   base    = 10000 + 1000*3.0        = 13000
+//   wall    = 500 * 10.0              =  5000
+//   ceiling = 300 *  1.5              =   450
+//   floor   = 800 *  1.5              =  1200
+//   door    = 200 *  1                =   200
+//   cost                              = 19850
+//   total   = 19850 * 1.04 (cabin 4%) = 20644
+// ════════════════════════════════════════════════════════════════════
+
+export interface SeededStandardCatalog {
+  groups: { wall: string; ceiling: string; floor: string; door: string };
+  options: { wall: string; ceiling: string; floor: string; door: string };
+  /** An inactive option — must never be quotable. */
+  inactiveOptionId: string;
+}
+
+export const DEFAULT_PRICE_BOOK = { wall: 500, ceiling: 300, floor: 800, door: 200 };
+
+export const PINNED_STANDARD = {
+  cost: 19850,
+  commissionRate: 4,
+  total: 20644,
+  baseAmount: 13000,
+  lines: { wall: 5000, ceiling: 450, floor: 1200, door: 200 },
+};
+
+/** The admin-owned catalog: four canonical groups with one option each. */
+export async function seedStandardCatalog(
+  prisma: PrismaClient,
+): Promise<SeededStandardCatalog> {
+  const mk = async (
+    code: string,
+    name: string,
+    pricingBasis: any,
+    sortOrder: number,
+    optionName: string,
+  ) => {
+    const group = await prisma.cabinOptionGroup.create({
+      data: {
+        code,
+        name,
+        pricingBasis,
+        selectionMode: 'SINGLE',
+        isRequired: true,
+        sortOrder,
+        isActive: true,
+      },
+    });
+    const option = await prisma.cabinOption.create({
+      data: { groupId: group.id, code: `${code}_1`, name: optionName, isActive: true },
+    });
+    return { groupId: group.id, optionId: option.id };
+  };
+
+  const wall = await mk('WALL_MATERIAL', 'Wall material', 'PER_SQM_WALL', 1, 'Oak Panel');
+  const ceiling = await mk('CEILING_DESIGN', 'Ceiling', 'PER_SQM_CEILING', 2, 'LED Ceiling');
+  const floor = await mk('FLOOR_MARBLE', 'Floor', 'PER_SQM_FLOOR', 3, 'Carrara Marble');
+  const door = await mk('DOOR_STYLE', 'Door style', 'PER_DOOR', 4, 'Center Opening');
+
+  const inactive = await prisma.cabinOption.create({
+    data: {
+      groupId: wall.groupId,
+      code: 'WALL_MATERIAL_DISCONTINUED',
+      name: 'Discontinued Panel',
+      isActive: false,
+    },
+  });
+
+  return {
+    groups: {
+      wall: wall.groupId,
+      ceiling: ceiling.groupId,
+      floor: floor.groupId,
+      door: door.groupId,
+    },
+    options: {
+      wall: wall.optionId,
+      ceiling: ceiling.optionId,
+      floor: floor.optionId,
+      door: door.optionId,
+    },
+    inactiveOptionId: inactive.id,
+  };
+}
+
+export interface SeededPricedManufacturer {
+  manufacturerId: string;
+  userId: string;
+}
+
+/**
+ * A manufacturer with a pricing profile and a price book against the standard
+ * catalog. `prices` overrides individual rates; passing null for one leaves it
+ * unpriced, which is what makes them ineligible.
+ */
+export async function seedPricedManufacturer(
+  prisma: PrismaClient,
+  catalog: SeededStandardCatalog,
+  opts: {
+    prices?: Partial<Record<keyof typeof DEFAULT_PRICE_BOOK, number | null>>;
+    profile?: Record<string, any>;
+    trader?: Record<string, any>;
+  } = {},
+): Promise<SeededPricedManufacturer> {
+  const n = uniq();
+  const { companyName, ...traderRest } = opts.trader ?? {};
+
+  const user = await prisma.user.create({
+    data: {
+      email: `cabin-priced-${n}@test.local`,
+      password: 'not-a-real-hash',
+      name: `Cabin Priced ${n}`,
+      role: 'CABIN_MANUFACTURER',
+      isActive: true,
+    },
+  });
+
+  const profile = await prisma.traderProfile.create({
+    data: {
+      userId: user.id,
+      companyName: companyName ?? `Priced Cabin Co ${n}`,
+      companySlug: `priced-cabin-co-${n}`,
+      isVerified: true,
+      isActive: true,
+      isCabinManufacturer: true,
+      ...traderRest,
+    },
+  });
+
+  await prisma.cabinPricingProfile.create({
+    data: {
+      manufacturerId: profile.id,
+      currency: 'EGP',
+      basePrice: 10000,
+      pricePerCubicMeter: 1000,
+      pricePerExtraDoor: 500,
+      minWidthMm: 800,
+      maxWidthMm: 2500,
+      minDepthMm: 800,
+      maxDepthMm: 3000,
+      minHeightMm: 1800,
+      maxHeightMm: 3000,
+      leadTimeDays: 14,
+      maxOpenOrders: 10,
+      isActive: true,
+      ...(opts.profile ?? {}),
+    },
+  });
+
+  const rates = { ...DEFAULT_PRICE_BOOK, ...(opts.prices ?? {}) };
+  for (const key of ['wall', 'ceiling', 'floor', 'door'] as const) {
+    const price = rates[key];
+    if (price === null || price === undefined) continue; // deliberately unpriced
+    await prisma.cabinManufacturerOptionPrice.create({
+      data: {
+        manufacturerId: profile.id,
+        optionId: catalog.options[key],
+        price,
+        isOffered: true,
+      },
+    });
+  }
+
+  return { manufacturerId: profile.id, userId: user.id };
+}
+
+/** A design body that resolves to the PINNED_STANDARD numbers above. */
+export function validStandardDesignBody(catalog: SeededStandardCatalog) {
+  return {
+    widthMm: 1500,
+    depthMm: 1000,
+    heightMm: 2000,
+    doorPlacements: [{ wall: 'FRONT', offsetMm: 300, widthMm: 900 }],
+    optionIds: [
+      catalog.options.wall,
+      catalog.options.ceiling,
+      catalog.options.floor,
+      catalog.options.door,
+    ],
+  };
+}

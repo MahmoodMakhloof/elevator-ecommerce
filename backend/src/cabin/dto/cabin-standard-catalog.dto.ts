@@ -320,6 +320,12 @@ export class RejectCabinOrderDto {
   reason: string;
 }
 
+export class CancelCabinOrderDto {
+  @ApiProperty({ description: 'Why the order is being cancelled — shown to the customer' })
+  @IsString()
+  reason: string;
+}
+
 export class AdminAssignCabinOrderDto {
   @ApiProperty()
   @IsUUID()

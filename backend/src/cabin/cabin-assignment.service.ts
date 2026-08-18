@@ -167,14 +167,23 @@ export class CabinAssignmentService {
         where: { cabinOrderId, status: 'PENDING' },
         data: { status: 'SKIPPED', respondedAt: new Date() },
       });
+      // The rescue target has usually already been offered the job and refused,
+      // and a manufacturer may hold only one assignment row per order — so this
+      // updates their existing row rather than adding a second one.
       const attemptOrder = await tx.cabinOrderAssignment.count({ where: { cabinOrderId } });
-      await tx.cabinOrderAssignment.create({
-        data: {
+      await tx.cabinOrderAssignment.upsert({
+        where: { cabinOrderId_manufacturerId: { cabinOrderId, manufacturerId } },
+        create: {
           cabinOrderId,
           manufacturerId,
           quotedCost: round2(toDecimal(quotedCost)),
           score: 0,
           attemptOrder: attemptOrder + 1,
+          status: 'ACCEPTED',
+          respondedAt: new Date(),
+        },
+        update: {
+          quotedCost: round2(toDecimal(quotedCost)),
           status: 'ACCEPTED',
           respondedAt: new Date(),
           rejectionReason: null,
@@ -189,6 +198,47 @@ export class CabinAssignmentService {
           status: 'CONFIRMED',
           manufacturerPrice: round2(toDecimal(quotedCost)),
           platformMarkup: round2(toDecimal(order.total).minus(toDecimal(quotedCost))),
+        },
+      });
+    });
+  }
+
+  /**
+   * Cancel a funded order that no factory has taken yet.
+   *
+   * Deferring assignment left these orders with nobody able to cancel them: the
+   * customer's money is held, but a cancellation normally comes from the assigned
+   * manufacturer and there is none. Without this the deposit could never be
+   * refunded. Once a factory HAS taken the job, cancelling is theirs to do.
+   */
+  async cancelUnassigned(cabinOrderId: string, reason: string) {
+    const order = await this.requireOrder(cabinOrderId);
+
+    if (order.manufacturerId || order.assignmentState === 'ASSIGNED') {
+      throw new BadRequestException(
+        'A factory has already taken this order — it must be cancelled through them',
+      );
+    }
+    if (order.status === 'CANCELLED' || order.status === 'DELIVERED') {
+      throw new BadRequestException(`Cannot cancel an order that is ${order.status}`);
+    }
+
+    return this.prisma.$transaction(async (tx) => {
+      // Withdraw any live offer first, so a manufacturer cannot accept a job that
+      // no longer exists.
+      await tx.cabinOrderAssignment.updateMany({
+        where: { cabinOrderId, status: 'PENDING' },
+        data: { status: 'SKIPPED', respondedAt: new Date(), rejectionReason: 'Order cancelled' },
+      });
+
+      return tx.cabinOrder.update({
+        where: { id: cabinOrderId },
+        data: {
+          status: 'CANCELLED',
+          // Nothing was ever built, so the deposit is refundable — the refund path
+          // reads exactly this field to decide refund vs forfeit.
+          cancelledFromStatus: 'PENDING',
+          cancellationReason: reason,
         },
       });
     });

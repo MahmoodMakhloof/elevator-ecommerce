@@ -4,11 +4,11 @@ import { createTestApp, getPrisma } from '../helpers/app.factory';
 import { createActor, auth, TestActor } from '../helpers/auth.helper';
 import { truncateAll } from '../helpers/db.helper';
 import {
-  seedCabinManufacturer,
-  SeededCabinManufacturer,
-  validDesignBody,
-  validQuoteBody,
-  PINNED,
+  seedStandardCatalog,
+  seedPricedManufacturer,
+  validStandardDesignBody,
+  SeededStandardCatalog,
+  PINNED_STANDARD,
 } from '../helpers/cabin.fixtures';
 
 const P = '/api/v1';
@@ -27,8 +27,9 @@ const NIL = '00000000-0000-0000-0000-000000000000';
  *   GET    /cabin/orders             (mine)
  *   GET    /cabin/orders/:id         (mine — IDOR-scoped)
  *
- * The submit flow re-quotes server-side (never trusts a client price) and
- * snapshots the breakdown onto the order.
+ * Designs carry no manufacturer: the customer designs against the one standard
+ * catalog, the submit flow re-quotes against the whole market, and the assignment
+ * chain picks a factory only after the deposit is settled.
  */
 describe('Cabin client (e2e)', () => {
   let app: INestApplication;
@@ -36,7 +37,7 @@ describe('Cabin client (e2e)', () => {
   let customerA: TestActor;
   let customerB: TestActor; // IDOR actor
   let admin: TestActor;
-  let mfg: SeededCabinManufacturer;
+  let catalog: SeededStandardCatalog;
 
   beforeAll(async () => {
     app = await createTestApp();
@@ -45,7 +46,10 @@ describe('Cabin client (e2e)', () => {
     customerA = await createActor(app, 'CUSTOMER');
     customerB = await createActor(app, 'CUSTOMER');
     admin = await createActor(app, 'ADMIN');
-    mfg = await seedCabinManufacturer(prisma);
+    catalog = await seedStandardCatalog(prisma);
+    // Two factories can build it, so every design here has a real chain.
+    await seedPricedManufacturer(prisma, catalog);
+    await seedPricedManufacturer(prisma, catalog);
   });
 
   afterAll(async () => {
@@ -55,7 +59,7 @@ describe('Cabin client (e2e)', () => {
   const http = () => request(app.getHttpServer());
 
   /** Create a DRAFT design owned by customerA via the API. */
-  const createDesignA = async (body = validDesignBody(mfg)) => {
+  const createDesignA = async (body: any = validStandardDesignBody(catalog)) => {
     const res = await http()
       .post(`${P}/cabin/designs`)
       .set(auth(customerA))
@@ -90,16 +94,16 @@ describe('Cabin client (e2e)', () => {
   // ---------------- POST /cabin/designs ----------------
 
   describe('POST /cabin/designs', () => {
-    it('400: missing manufacturerId', async () => {
-      const { manufacturerId, ...rest } = validDesignBody(mfg);
+    it('400: dimensions missing and no model to supply them', async () => {
+      const { widthMm, depthMm, heightMm, ...rest } = validStandardDesignBody(catalog);
       await http().post(`${P}/cabin/designs`).set(auth(customerA)).send(rest).expect(400);
     });
 
-    it('400: invalid manufacturer (non-cabin / unknown)', async () => {
+    it('400: an option id that is not in the standard catalog', async () => {
       await http()
         .post(`${P}/cabin/designs`)
         .set(auth(customerA))
-        .send({ ...validDesignBody(mfg), manufacturerId: NIL })
+        .send({ ...validStandardDesignBody(catalog), optionIds: [NIL] })
         .expect(400);
     });
 
@@ -107,12 +111,28 @@ describe('Cabin client (e2e)', () => {
       const design = await createDesignA();
       expect(design.userId).toBe(customerA.id);
       expect(design.status).toBe('DRAFT');
-      // estimate == the authoritative quote total
-      expect(Number(design.estimatedPrice)).toBe(PINNED.total);
+      expect(Number(design.estimatedPrice)).toBe(PINNED_STANDARD.total);
 
       const row = await prisma.cabinDesign.findUnique({ where: { id: design.id } });
       expect(row!.userId).toBe(customerA.id);
       expect(row!.status).toBe('DRAFT');
+    });
+
+    it('records no manufacturer — the chain decides that after payment', async () => {
+      const design = await createDesignA();
+      const row = await prisma.cabinDesign.findUnique({ where: { id: design.id } });
+      expect(row!.manufacturerId).toBeNull();
+    });
+
+    it('stores each selection against its group', async () => {
+      const design = await createDesignA();
+      const selections = await prisma.cabinDesignSelection.findMany({
+        where: { designId: design.id },
+      });
+      expect(selections).toHaveLength(4);
+      expect(selections.map((s) => s.optionId).sort()).toEqual(
+        [...validStandardDesignBody(catalog).optionIds].sort(),
+      );
     });
   });
 
@@ -164,7 +184,7 @@ describe('Cabin client (e2e)', () => {
         .send({ widthMm: 2000 })
         .expect(200);
       expect(res.body.widthMm).toBe(2000);
-      expect(res.body.estimatedPrice).toBeGreaterThan(PINNED.total);
+      expect(res.body.estimatedPrice).toBeGreaterThan(PINNED_STANDARD.total);
     });
   });
 
@@ -212,21 +232,24 @@ describe('Cabin client (e2e)', () => {
         .expect(201);
 
       expect(res.body.userId).toBe(customerA.id);
-      expect(res.body.manufacturerId).toBe(mfg.manufacturerId);
       expect(res.body.status).toBe('PENDING');
       expect(res.body.orderNumber).toMatch(/^CAB-\d{4}-\d+-[A-Z0-9]{9}$/);
 
-      // Authoritative price snapshot — exactly the pinned quote.
-      expect(Number(res.body.manufacturerPrice)).toBe(PINNED.manufacturerPrice);
-      expect(Number(res.body.platformMarkup)).toBe(PINNED.platformMarkup);
-      expect(Number(res.body.total)).toBe(PINNED.total);
-      expect(Number(res.body.commissionRate)).toBe(PINNED.commissionRate);
+      // Locked customer price, computed server-side from the market.
+      expect(Number(res.body.total)).toBe(PINNED_STANDARD.total);
 
-      // DB-verified order + snapshot + design flipped to SUBMITTED.
+      // Nobody is assigned yet, so nothing is owed to anyone.
+      expect(res.body.manufacturerId).toBeNull();
+      expect(res.body.assignmentState).toBe('NOT_STARTED');
+      expect(Number(res.body.manufacturerPrice)).toBe(0);
+      expect(Number(res.body.platformMarkup)).toBe(0);
+
+      // DB-verified order + frozen chain + design flipped to SUBMITTED.
       const order = await prisma.cabinOrder.findUnique({ where: { id: res.body.id } });
-      expect(Number(order!.manufacturerPrice)).toBe(PINNED.manufacturerPrice);
-      expect(Number(order!.total)).toBe(PINNED.total);
-      expect((order!.configSnapshot as any).breakdown).toEqual(PINNED.breakdown);
+      expect(Number(order!.total)).toBe(PINNED_STANDARD.total);
+      expect((order!.configSnapshot as any).baseAmount).toBe(PINNED_STANDARD.baseAmount);
+      expect(Array.isArray(order!.chainSnapshot)).toBe(true);
+      expect((order!.chainSnapshot as any[]).length).toBeGreaterThan(0);
 
       const updatedDesign = await prisma.cabinDesign.findUnique({ where: { id: design.id } });
       expect(updatedDesign!.status).toBe('SUBMITTED');
@@ -294,18 +317,48 @@ describe('Cabin client (e2e)', () => {
   // ---------------- Pricing consistency (client estimate == service quote) ----------------
 
   describe('pricing consistency', () => {
-    it('the design estimate equals the unit-tested pricing service number', async () => {
-      // Mirror of CabinPricingService.quote for the pinned config — the same
-      // number the public quote endpoint and the order snapshot use.
-      const design = await createDesignA(validDesignBody(mfg));
-      expect(Number(design.estimatedPrice)).toBe(PINNED.total);
+    it('the draft estimate matches the public quote for the same design', async () => {
+      const design = await createDesignA();
+      expect(Number(design.estimatedPrice)).toBe(PINNED_STANDARD.total);
 
-      // And the public quote endpoint agrees byte-for-byte.
       const quote = await http()
-        .post(`${P}/cabin/manufacturers/${mfg.manufacturerId}/quote`)
-        .send(validQuoteBody(mfg))
+        .post(`${P}/cabin/quote`)
+        .send(validStandardDesignBody(catalog))
         .expect(201);
       expect(Number(quote.body.total)).toBe(Number(design.estimatedPrice));
+    });
+
+    it('the public quote never names a manufacturer', async () => {
+      const quote = await http()
+        .post(`${P}/cabin/quote`)
+        .send(validStandardDesignBody(catalog))
+        .expect(201);
+
+      expect(quote.body).not.toHaveProperty('chain');
+      expect(quote.body).not.toHaveProperty('platformMarkup');
+      expect(JSON.stringify(quote.body)).not.toContain('Priced Cabin Co');
+    });
+
+    it('422 names the option no factory offers, so the customer knows what to change', async () => {
+      const orphanGroup = await prisma.cabinOptionGroup.create({
+        data: { code: 'LIGHTING', name: 'Lighting', pricingBasis: 'FLAT', isActive: true },
+      });
+      const orphanOption = await prisma.cabinOption.create({
+        data: { groupId: orphanGroup.id, code: 'NEON', name: 'Neon Strip', isActive: true },
+      });
+
+      const res = await http()
+        .post(`${P}/cabin/quote`)
+        .send({
+          ...validStandardDesignBody(catalog),
+          optionIds: [...validStandardDesignBody(catalog).optionIds, orphanOption.id],
+        })
+        .expect(422);
+
+      expect(res.body.message).toContain('Neon Strip');
+
+      await prisma.cabinOption.delete({ where: { id: orphanOption.id } });
+      await prisma.cabinOptionGroup.delete({ where: { id: orphanGroup.id } });
     });
   });
 });

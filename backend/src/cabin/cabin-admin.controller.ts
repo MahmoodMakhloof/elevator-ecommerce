@@ -33,6 +33,7 @@ import {
   CreateCabinModelDto,
   UpdateCabinModelDto,
   AdminAssignCabinOrderDto,
+  CancelCabinOrderDto,
 } from './dto/cabin-standard-catalog.dto';
 
 /** Admin oversight of cabin manufacturers + all cabin orders. */
@@ -143,6 +144,20 @@ export class CabinAdminController {
     @Body() dto: AdminAssignCabinOrderDto,
   ) {
     return this.assignment.adminAssign(id, dto.manufacturerId, dto.quotedCost);
+  }
+
+  @Post('orders/:id/cancel')
+  @ApiOperation({
+    summary: 'Cancel a cabin order no factory has taken yet',
+    description:
+      'The only way to cancel an order between payment and assignment — until a ' +
+      'factory accepts, there is nobody else who can. The deposit stays refundable.',
+  })
+  cancelUnassignedOrder(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: CancelCabinOrderDto,
+  ) {
+    return this.assignment.cancelUnassigned(id, dto.reason);
   }
 
   // ── Cabin factories ──

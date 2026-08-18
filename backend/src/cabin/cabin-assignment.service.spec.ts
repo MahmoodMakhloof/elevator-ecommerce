@@ -337,6 +337,100 @@ describe('CabinAssignmentService', () => {
     });
   });
 
+  // ───────────────────────── admin rescue ─────────────────────────
+
+  describe('adminAssign', () => {
+    beforeEach(() => {
+      prisma.cabinOrder.findUnique.mockResolvedValue(order({ assignmentState: 'ESCALATED' }));
+      prisma.cabinOrderAssignment.count.mockResolvedValue(3);
+      prisma.cabinOrderAssignment.upsert.mockImplementation(({ create }: any) => ({
+        id: 'asg-manual',
+        ...create,
+      }));
+    });
+
+    it('assigns the chosen manufacturer at the cost the admin approved', async () => {
+      await service.adminAssign(orderId, 'B', 23400);
+
+      const { data } = lastOrderUpdate(prisma);
+      expect(data.manufacturerId).toBe('B');
+      expect(Number(data.manufacturerPrice)).toBeCloseTo(23400, 2);
+      expect(Number(data.platformMarkup)).toBeCloseTo(26000 - 23400, 2);
+      expect(data.assignmentState).toBe('ASSIGNED');
+    });
+
+    it('reuses the existing offer row when the manufacturer was already in the chain', async () => {
+      // The rescue target is normally someone who already refused or timed out,
+      // and one manufacturer may hold only one assignment row per order.
+      await service.adminAssign(orderId, 'A', 22603);
+
+      expect(prisma.cabinOrderAssignment.create).not.toHaveBeenCalled();
+      expect(prisma.cabinOrderAssignment.upsert).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { cabinOrderId_manufacturerId: { cabinOrderId: orderId, manufacturerId: 'A' } },
+        }),
+      );
+    });
+
+    it('records the manual assignment as accepted', async () => {
+      await service.adminAssign(orderId, 'A', 22603);
+      const { update } = prisma.cabinOrderAssignment.upsert.mock.calls[0][0];
+      expect(update.status).toBe('ACCEPTED');
+    });
+
+    it('refuses to override an order that already has a manufacturer', async () => {
+      prisma.cabinOrder.findUnique.mockResolvedValue(
+        order({ assignmentState: 'ASSIGNED', manufacturerId: 'A' }),
+      );
+      await expect(service.adminAssign(orderId, 'B', 23400)).rejects.toThrow(BadRequestException);
+    });
+  });
+
+  // ───────────────────────── cancelling an unassigned order ─────────────────────────
+
+  describe('cancelUnassigned', () => {
+    beforeEach(() => {
+      prisma.cabinOrder.findUnique.mockResolvedValue(order({ assignmentState: 'OFFERING' }));
+    });
+
+    it('cancels a funded order that no factory has taken yet', async () => {
+      await service.cancelUnassigned(orderId, 'Customer changed their mind');
+
+      const { data } = lastOrderUpdate(prisma);
+      expect(data.status).toBe('CANCELLED');
+      expect(data.cancellationReason).toBe('Customer changed their mind');
+    });
+
+    it('records that manufacturing had not started, so the deposit is refundable', async () => {
+      await service.cancelUnassigned(orderId, 'no longer needed');
+      const { data } = lastOrderUpdate(prisma);
+      // The refund path keys off this: only PENDING earns the customer their money back.
+      expect(data.cancelledFromStatus).toBe('PENDING');
+    });
+
+    it('withdraws any live offer so nobody accepts a cancelled job', async () => {
+      await service.cancelUnassigned(orderId, 'no longer needed');
+      expect(prisma.cabinOrderAssignment.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { cabinOrderId: orderId, status: 'PENDING' },
+          data: expect.objectContaining({ status: 'SKIPPED' }),
+        }),
+      );
+    });
+
+    it('refuses once a factory has taken the job — that is theirs to cancel', async () => {
+      prisma.cabinOrder.findUnique.mockResolvedValue(
+        order({ assignmentState: 'ASSIGNED', manufacturerId: 'A', status: 'CONFIRMED' }),
+      );
+      await expect(service.cancelUnassigned(orderId, 'nope')).rejects.toThrow(BadRequestException);
+    });
+
+    it('refuses to cancel an already-cancelled order', async () => {
+      prisma.cabinOrder.findUnique.mockResolvedValue(order({ status: 'CANCELLED' }));
+      await expect(service.cancelUnassigned(orderId, 'again')).rejects.toThrow(BadRequestException);
+    });
+  });
+
   // ───────────────────────── timeouts ─────────────────────────
 
   describe('handleTimeouts', () => {
