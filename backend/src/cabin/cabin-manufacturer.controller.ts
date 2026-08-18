@@ -83,6 +83,15 @@ export class CabinManufacturerController {
 
   // ── Assignment offers ──
 
+  @Get('orders/offered')
+  @ApiOperation({
+    summary: 'Cabin orders offered to me and awaiting my answer',
+    description: 'yourPrice is what I get paid, not what the customer pays.',
+  })
+  async listOfferedOrders(@CurrentUser() user: any) {
+    return this.ordersService.listOfferedOrders(await this.manufacturerId(user));
+  }
+
   @Patch('orders/:id/accept')
   @ApiOperation({
     summary: 'Take a cabin order I have been offered',

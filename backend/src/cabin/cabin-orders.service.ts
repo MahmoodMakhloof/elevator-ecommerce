@@ -173,6 +173,41 @@ export class CabinOrdersService {
     });
   }
 
+  /**
+   * Orders currently offered to this manufacturer and awaiting an answer.
+   *
+   * These have no manufacturerId yet — that is only set on acceptance — so they
+   * are invisible to listManufacturerOrders. Without this the manufacturer would
+   * simply never see the work being offered to them.
+   */
+  async listOfferedOrders(manufacturerId: string) {
+    const offers = await this.prisma.cabinOrderAssignment.findMany({
+      where: { manufacturerId, status: 'PENDING' },
+      orderBy: { assignedAt: 'desc' },
+      include: {
+        cabinOrder: {
+          include: {
+            user: { select: { id: true, name: true, phone: true } },
+            cabinDesign: {
+              include: { selections: { include: { option: { include: { group: true } } } } },
+            },
+          },
+        },
+      },
+    });
+
+    // The offered price is what THEY are paid, not the customer total — showing
+    // the customer total here would misrepresent the job's value to them.
+    return offers.map((offer) => ({
+      offerId: offer.id,
+      offeredAt: offer.assignedAt,
+      respondBy: offer.timeoutAt,
+      attemptOrder: offer.attemptOrder,
+      yourPrice: toNumber(offer.quotedCost),
+      order: offer.cabinOrder,
+    }));
+  }
+
   async getManufacturerOrder(manufacturerId: string, id: string) {
     const order = await this.prisma.cabinOrder.findUnique({ where: { id }, include: ORDER_INCLUDE });
     if (!order || order.manufacturerId !== manufacturerId) {
