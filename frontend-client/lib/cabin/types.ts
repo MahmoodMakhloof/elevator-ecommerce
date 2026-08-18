@@ -2,120 +2,118 @@ import type { Dimensions, DoorPlacement, WallId } from './geometry';
 
 export type { Dimensions, DoorPlacement, WallId };
 
-export interface CabinManufacturer {
+/**
+ * The standard catalog every customer designs against.
+ *
+ * It carries no prices at all. The price of a design depends on what the whole
+ * market of factories charges, which the customer must never see, so only the
+ * server can work it out — see `apiClient.quoteCabin`.
+ */
+export type CabinPricingBasis =
+  | 'FLAT'
+  | 'PER_SQM_WALL'
+  | 'PER_SQM_CEILING'
+  | 'PER_SQM_FLOOR'
+  | 'PER_DOOR'
+  | 'PER_CBM';
+
+export interface CabinOption {
   id: string;
-  companyName: string;
-  companySlug: string;
+  groupId: string;
+  code: string;
+  name: string;
+  nameAr?: string | null;
   description?: string | null;
   descriptionAr?: string | null;
-  logo?: string | null;
-  coverImage?: string | null;
-  city?: string | null;
-  governorate?: string | null;
-  rating?: number;
-  isVerified?: boolean;
-  cabinPricingProfile?: {
-    currency: string;
-    leadTimeDays: number;
-    basePrice: number;
-  } | null;
+  image?: string | null;
+  specs?: Record<string, unknown> | null;
+  sortOrder: number;
 }
 
-export interface CabinMaterial {
+export interface CabinOptionGroup {
   id: string;
-  kind: 'WALL' | 'CEILING';
+  code: string;
   name: string;
   nameAr?: string | null;
-  swatchImage?: string | null;
-  priceModifier: number;
-  pricePerSqM: number;
-  sortOrder?: number;
-}
-
-export interface CabinFloorOption {
-  id: string;
-  isMarble: boolean;
-  name: string;
-  nameAr?: string | null;
-  swatchImage?: string | null;
-  priceModifier: number;
-  pricePerSqM: number;
-  sortOrder?: number;
-}
-
-export interface CabinDoorStyle {
-  id: string;
-  name: string;
-  nameAr?: string | null;
-  swatchImage?: string | null;
-  priceModifier: number;
-  sortOrder?: number;
-}
-
-export interface CabinPricingProfile {
-  manufacturerId: string;
-  currency: string;
-  basePrice: number;
-  pricePerCubicMeter: number;
-  pricePerExtraDoor: number;
-  minWidthMm: number;
-  maxWidthMm: number;
-  minDepthMm: number;
-  maxDepthMm: number;
-  minHeightMm: number;
-  maxHeightMm: number;
-  leadTimeDays: number;
+  description?: string | null;
+  descriptionAr?: string | null;
+  pricingBasis: CabinPricingBasis;
+  selectionMode: 'SINGLE' | 'MULTI';
+  isRequired: boolean;
+  sortOrder: number;
+  options: CabinOption[];
 }
 
 export interface CabinCatalog {
-  manufacturer: CabinManufacturer;
-  wallMaterials: CabinMaterial[];
-  ceilingMaterials: CabinMaterial[];
-  floorOptions: CabinFloorOption[];
-  doorStyles: CabinDoorStyle[];
-  pricing: CabinPricingProfile | null;
+  groups: CabinOptionGroup[];
 }
 
-/** Body sent to quote / create-design (selections optional while drafting). */
+/** A preset the customer can start from instead of an empty configurator. */
+export interface CabinModel {
+  id: string;
+  code: string;
+  name: string;
+  nameAr?: string | null;
+  description?: string | null;
+  descriptionAr?: string | null;
+  heroImage?: string | null;
+  images?: string[] | null;
+  widthMm: number;
+  depthMm: number;
+  heightMm: number;
+  defaultDoorPlacements: Array<Omit<DoorPlacement, 'id'>>;
+  capacityKg?: number | null;
+  personCount?: number | null;
+  modelOptions?: Array<{ optionId: string; option?: CabinOption }>;
+}
+
+/** Body sent to quote / create-design. */
 export interface CabinDesignInput {
   widthMm: number;
   depthMm: number;
   heightMm: number;
-  wallMaterialId?: string;
-  ceilingMaterialId?: string;
-  floorOptionId?: string;
-  doorStyleId?: string;
   doorPlacements: Array<Omit<DoorPlacement, 'id'> & { id?: string }>;
+  optionIds: string[];
+  modelId?: string;
 }
 
+/** One charge on the customer's bill. Amounts include the platform's margin. */
+export interface CabinQuoteLine {
+  optionId: string;
+  groupCode: string;
+  groupName: string;
+  groupNameAr?: string | null;
+  optionName: string;
+  optionNameAr?: string | null;
+  amount: number;
+}
+
+/**
+ * What the customer pays. Manufacturer-blind by construction: the server strips
+ * every trace of which factories were considered before this leaves the API.
+ */
 export interface CabinQuote {
-  manufacturerId: string;
-  manufacturerPrice: number;
-  platformMarkup: number;
-  total: number;
-  commissionRate: number;
   currency: string;
-  breakdown: { base: number; wall: number; ceiling: number; floor: number; doors: number };
-  selections: Record<string, { id: string; name: string; nameAr?: string | null; price: number; isMarble?: boolean }>;
+  total: number;
+  baseAmount: number;
+  lines: CabinQuoteLine[];
+  estimatedLeadTimeDays: number;
   dimensions: Dimensions;
   doorCount: number;
 }
 
 export interface CabinDesign {
   id: string;
-  manufacturerId: string;
+  modelId?: string | null;
   widthMm: number;
   depthMm: number;
   heightMm: number;
-  wallMaterialId?: string | null;
-  ceilingMaterialId?: string | null;
-  floorOptionId?: string | null;
-  doorStyleId?: string | null;
   doorPlacements: DoorPlacement[];
+  selections?: Array<{ groupId: string; optionId: string; option?: CabinOption }>;
   estimatedPrice: number;
   currency: string;
   status: 'DRAFT' | 'SUBMITTED';
-  manufacturer?: { id: string; companyName: string; logo?: string | null };
+  model?: CabinModel | null;
 }
 
 /**
@@ -156,7 +154,9 @@ export interface CabinOrder {
   createdAt: string;
   shippedAt?: string | null;
   deliveredAt?: string | null;
-  manufacturer?: { id: string; companyName: string; city?: string | null; governorate?: string | null; logo?: string | null };
+  /** Null until a factory accepts the job — the customer's price never depends on it. */
+  manufacturer?: { id: string; companyName: string; city?: string | null; governorate?: string | null; logo?: string | null } | null;
+  assignmentState?: 'NOT_STARTED' | 'OFFERING' | 'ASSIGNED' | 'ESCALATED';
   // Deposit escrow
   depositStatus: CabinDepositStatus;
   depositPercent: number;

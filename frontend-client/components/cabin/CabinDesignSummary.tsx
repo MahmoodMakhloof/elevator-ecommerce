@@ -12,39 +12,46 @@ export interface CabinSummarySelection {
   price?: number;
 }
 
+/** One line of the design, as the customer chose it. */
+export interface CabinSummaryRow {
+  groupCode: string;
+  groupName: string;
+  groupNameAr?: string | null;
+  optionName: string;
+  optionNameAr?: string | null;
+  amount?: number;
+}
+
 export interface CabinSummaryData {
   dimensions: Dimensions;
   doors: DoorPlacement[];
-  selections?: {
-    wall?: CabinSummarySelection;
-    ceiling?: CabinSummarySelection;
-    floor?: CabinSummarySelection;
-    doorStyle?: CabinSummarySelection;
-  };
+  /** Whatever the customer chose, in catalog order. Not a fixed set of slots. */
+  rows: CabinSummaryRow[];
   currency?: string;
 }
 
-/** Read-only rendering of a cabin design — used on review + order pages. */
+/**
+ * Read-only rendering of a cabin design — used on the review and order pages.
+ *
+ * The rows are whatever the catalog contained when the design was made, so an
+ * order placed before a new option group existed still reads correctly.
+ */
 export function CabinDesignSummary({ data }: { data: CabinSummaryData }) {
   const { locale } = useI18n();
   const L = (ar: string, en: string) => (locale === "ar" ? ar : en);
-  const sel = data.selections ?? {};
-  const label = (s?: CabinSummarySelection) =>
-    !s ? "—" : locale === "ar" && s.nameAr ? s.nameAr : s.name ?? "—";
 
+  const named = (row?: CabinSummaryRow) =>
+    !row ? undefined : { name: row.optionName, nameAr: row.optionNameAr };
+
+  // The drawing knows how to paint four surfaces; it finds them by their stable
+  // group codes and ignores any other group the design may carry.
+  const byCode = (code: string) => named(data.rows.find((r) => r.groupCode === code));
   const colors = {
-    wall: swatchColor(sel.wall),
-    ceiling: swatchColor(sel.ceiling),
-    floor: swatchColor(sel.floor),
-    door: swatchColor(sel.doorStyle),
+    wall: swatchColor(byCode("WALL_MATERIAL")),
+    ceiling: swatchColor(byCode("CEILING_DESIGN")),
+    floor: swatchColor(byCode("FLOOR_MARBLE")),
+    door: swatchColor(byCode("DOOR_STYLE")),
   };
-
-  const rows: Array<[string, CabinSummarySelection | undefined]> = [
-    [L("خامة الجدران", "Wall material"), sel.wall],
-    [L("السقف", "Ceiling"), sel.ceiling],
-    [L("الأرضية / الرخامة", "Floor / Marble"), sel.floor],
-    [L("نمط الباب", "Door style"), sel.doorStyle],
-  ];
 
   return (
     <div className="grid gap-5 md:grid-cols-2">
@@ -90,20 +97,30 @@ export function CabinDesignSummary({ data }: { data: CabinSummaryData }) {
           </p>
         </div>
         <dl className="divide-y divide-border rounded-lg border border-border">
-          {rows.map(([k, s]) => (
-            <div key={k} className="flex items-center justify-between gap-3 px-3 py-2">
-              <dt className="text-xs text-muted-foreground">{k}</dt>
+          {data.rows.map((row) => (
+            <div
+              key={`${row.groupCode}-${row.optionName}`}
+              className="flex items-center justify-between gap-3 px-3 py-2"
+            >
+              <dt className="text-xs text-muted-foreground">
+                {locale === "ar" && row.groupNameAr ? row.groupNameAr : row.groupName}
+              </dt>
               <dd className="flex items-center gap-2 text-sm font-medium text-foreground">
-                {s && (
-                  <span
-                    className="h-4 w-4 rounded border border-border-strong/40"
-                    style={{ backgroundColor: swatchColor(s) }}
-                  />
-                )}
-                <span>{label(s)}</span>
+                <span
+                  className="h-4 w-4 rounded border border-border-strong/40"
+                  style={{ backgroundColor: swatchColor(named(row)) }}
+                />
+                <span>
+                  {locale === "ar" && row.optionNameAr ? row.optionNameAr : row.optionName}
+                </span>
               </dd>
             </div>
           ))}
+          {data.rows.length === 0 && (
+            <p className="px-3 py-2 text-xs text-muted-foreground">
+              {L("مفيش اختيارات متسجلة.", "No selections recorded.")}
+            </p>
+          )}
         </dl>
       </div>
     </div>

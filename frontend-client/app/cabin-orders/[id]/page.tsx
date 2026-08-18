@@ -12,7 +12,11 @@ import { ErrorState } from "@/components/ui/error-state";
 import { useI18n } from "@/lib/i18n";
 import { useRequireAuth } from "@/hooks/use-require-auth";
 import { apiClient } from "@/lib/api/client";
-import { CabinDesignSummary, type CabinSummaryData } from "@/components/cabin/CabinDesignSummary";
+import {
+  CabinDesignSummary,
+  type CabinSummaryData,
+  type CabinSummaryRow,
+} from "@/components/cabin/CabinDesignSummary";
 import { CabinDepositCard } from "@/components/cabin/CabinDepositCard";
 import { cabinStatusLabel, cabinStatusVariant } from "@/lib/cabin/status";
 import type { CabinOrder } from "@/lib/cabin/types";
@@ -50,7 +54,7 @@ export default function CabinOrderPage() {
     ? {
         dimensions: snap.dimensions ?? { widthMm: 0, depthMm: 0, heightMm: 0 },
         doors: ((snap.doorPlacements ?? []) as any[]).map((d, i) => ({ id: `d-${i}`, ...d })) as DoorPlacement[],
-        selections: snap.selections,
+        rows: summaryRows(snap),
         currency: order.currency,
       }
     : null;
@@ -131,4 +135,41 @@ export default function CabinOrderPage() {
       )}
     </div>
   );
+}
+
+/**
+ * The snapshot is frozen at order time, so both shapes exist in the wild:
+ * orders placed against the old per-manufacturer catalog carry four fixed
+ * `selections` slots, and ones placed since carry a `lines` array covering
+ * whatever groups the standard catalog had. Old orders must keep rendering.
+ */
+function summaryRows(snap: any): CabinSummaryRow[] {
+  if (Array.isArray(snap?.lines)) {
+    return snap.lines.map((line: any) => ({
+      groupCode: line.groupCode,
+      groupName: line.groupName,
+      groupNameAr: line.groupNameAr,
+      optionName: line.optionName,
+      optionNameAr: line.optionNameAr,
+      amount: line.amount,
+    }));
+  }
+
+  const legacy: Array<[string, string, string, any]> = [
+    ["WALL_MATERIAL", "Wall material", "خامة الجدران", snap?.selections?.wall],
+    ["CEILING_DESIGN", "Ceiling", "السقف", snap?.selections?.ceiling],
+    ["FLOOR_MARBLE", "Floor / Marble", "الأرضية / الرخامة", snap?.selections?.floor],
+    ["DOOR_STYLE", "Door style", "نمط الباب", snap?.selections?.doorStyle],
+  ];
+
+  return legacy
+    .filter(([, , , selection]) => !!selection)
+    .map(([groupCode, groupName, groupNameAr, selection]) => ({
+      groupCode,
+      groupName,
+      groupNameAr,
+      optionName: selection.name,
+      optionNameAr: selection.nameAr,
+      amount: selection.price,
+    }));
 }

@@ -9,7 +9,7 @@ import { InfoTip } from "@/components/ui/info-tip";
 import { StepHint } from "@/components/ui/step-hint";
 import { useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
-import { useCabinDesignStore } from "@/lib/store/cabinDesign.store";
+import { useCabinDesignStore, DIMENSION_LIMITS } from "@/lib/store/cabinDesign.store";
 import { swatchColor } from "@/lib/cabin/swatch";
 import { CabinPlanView } from "./CabinPlanView";
 import { CabinElevationView } from "./CabinElevationView";
@@ -29,10 +29,7 @@ export function CabinConfigurator({ onContinue }: { onContinue: () => void }) {
   const catalog = useCabinDesignStore((s) => s.catalog);
   const dimensions = useCabinDesignStore((s) => s.dimensions);
   const doors = useCabinDesignStore((s) => s.doors);
-  const wallMaterialId = useCabinDesignStore((s) => s.wallMaterialId);
-  const ceilingMaterialId = useCabinDesignStore((s) => s.ceilingMaterialId);
-  const floorOptionId = useCabinDesignStore((s) => s.floorOptionId);
-  const doorStyleId = useCabinDesignStore((s) => s.doorStyleId);
+  const selections = useCabinDesignStore((s) => s.selections);
   const selectedDoorId = useCabinDesignStore((s) => s.selectedDoorId);
   const setDimensions = useCabinDesignStore((s) => s.setDimensions);
   const addDoorAt = useCabinDesignStore((s) => s.addDoorAt);
@@ -44,23 +41,32 @@ export function CabinConfigurator({ onContinue }: { onContinue: () => void }) {
   const [addMode, setAddMode] = useState(false);
   const [view, setView] = useState<"plan" | "front">("plan");
 
-  const price = useCabinDesignStore((s) => s.getClientPrice)();
+  const quote = useCabinDesignStore((s) => s.quote);
+  const quoteLoading = useCabinDesignStore((s) => s.quoteLoading);
+  const quoteError = useCabinDesignStore((s) => s.quoteError);
   const validation = useCabinDesignStore((s) => s.validate)();
 
+  /**
+   * The preview paints the four surfaces it knows how to draw. It finds them by
+   * the canonical group codes, so a catalog with extra groups still renders —
+   * those groups simply do not change the drawing.
+   */
   const colors = useMemo(() => {
-    const wall = catalog?.wallMaterials.find((m) => m.id === wallMaterialId);
-    const ceiling = catalog?.ceilingMaterials.find((m) => m.id === ceilingMaterialId);
-    const floor = catalog?.floorOptions.find((f) => f.id === floorOptionId);
-    const door = catalog?.doorStyles.find((d) => d.id === doorStyleId);
-    return {
-      wall: swatchColor(wall),
-      ceiling: swatchColor(ceiling),
-      floor: swatchColor(floor),
-      door: swatchColor(door),
+    const optionIn = (groupCode: string) => {
+      const group = catalog?.groups.find((g) => g.code === groupCode);
+      if (!group) return undefined;
+      const id = selections[group.id]?.[0];
+      return group.options.find((o) => o.id === id);
     };
-  }, [catalog, wallMaterialId, ceilingMaterialId, floorOptionId, doorStyleId]);
+    return {
+      wall: swatchColor(optionIn("WALL_MATERIAL")),
+      ceiling: swatchColor(optionIn("CEILING_DESIGN")),
+      floor: swatchColor(optionIn("FLOOR_MARBLE")),
+      door: swatchColor(optionIn("DOOR_STYLE")),
+    };
+  }, [catalog, selections]);
 
-  const limits = catalog?.pricing;
+  const limits = DIMENSION_LIMITS;
 
   const DimField = ({
     label,
@@ -281,47 +287,75 @@ export function CabinConfigurator({ onContinue }: { onContinue: () => void }) {
           </CardContent>
         </Card>
 
-        {/* live price */}
+        {/* Price. Comes from the server: it depends on what every eligible
+            factory charges, which is not knowable in the browser. */}
         <Card className="border-primary/20">
           <CardContent className="p-4">
             <div className="flex items-center justify-between">
               <span className="text-xs font-medium text-muted-foreground">
-                {L("السعر التقديري", "Estimated price")}
+                {L("السعر", "Your price")}
               </span>
-              <span className="rounded-full bg-info-soft px-2 py-0.5 text-[11px] text-info">
-                {L("يُؤكَّد عند المراجعة", "Confirmed at review")}
-              </span>
+              {quoteLoading && (
+                <span className="text-[11px] text-muted-foreground">
+                  {L("بنحسب…", "Pricing…")}
+                </span>
+              )}
             </div>
-            <div className="mt-1 text-2xl font-bold text-foreground" dir="ltr">
-              {price.manufacturerPrice.toLocaleString()} {price.currency}
-            </div>
-            <dl className="mt-3 space-y-1 text-xs text-muted-foreground">
-              {[
-                [L("الأساس", "Base"), price.breakdown.base],
-                [L("الجدران", "Walls"), price.breakdown.wall],
-                [L("السقف", "Ceiling"), price.breakdown.ceiling],
-                [L("الأرضية", "Floor"), price.breakdown.floor],
-                [L("الأبواب", "Doors"), price.breakdown.doors],
-              ].map(([label, val]) => (
-                <div key={label as string} className="flex justify-between">
-                  <dt>{label}</dt>
-                  <dd dir="ltr">{(val as number).toLocaleString()} {price.currency}</dd>
+
+            {quoteError ? (
+              <p className="mt-2 text-sm text-destructive">{quoteError}</p>
+            ) : quote ? (
+              <>
+                <div className="mt-1 text-2xl font-bold text-foreground" dir="ltr">
+                  {quote.total.toLocaleString()} {quote.currency}
                 </div>
-              ))}
-            </dl>
+                <p className="mt-0.5 text-xs text-muted-foreground">
+                  {L(
+                    `التسليم خلال ${quote.estimatedLeadTimeDays} يوم تقريبًا`,
+                    `Ready in about ${quote.estimatedLeadTimeDays} days`,
+                  )}
+                </p>
+                <dl className="mt-3 space-y-1 text-xs text-muted-foreground">
+                  <div className="flex justify-between">
+                    <dt>{L("الكابينة", "The cabin")}</dt>
+                    <dd dir="ltr">
+                      {quote.baseAmount.toLocaleString()} {quote.currency}
+                    </dd>
+                  </div>
+                  {quote.lines.map((line) => (
+                    <div key={line.optionId} className="flex justify-between gap-2">
+                      <dt className="truncate">
+                        {locale === "ar" && line.optionNameAr ? line.optionNameAr : line.optionName}
+                      </dt>
+                      <dd dir="ltr" className="shrink-0">
+                        {line.amount.toLocaleString()} {quote.currency}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+              </>
+            ) : (
+              <p className="mt-2 text-sm text-muted-foreground">
+                {L(
+                  "اختار خاماتك وهتشوف السعر على طول.",
+                  "Choose your finishes and the price appears here.",
+                )}
+              </p>
+            )}
+
             <Button
               type="button"
               className="mt-4 w-full"
               size="lg"
               variant="electric"
-              disabled={!validation.ok}
+              disabled={!validation.ok || !quote}
               onClick={onContinue}
             >
               {L("متابعة للمراجعة", "Continue to review")}
             </Button>
             {!validation.ok && (
               <p className="mt-2 text-center text-xs text-muted-foreground">
-                {L("أكمل الأبعاد والخامات وأضف بابًا.", "Complete dimensions, materials and add a door.")}
+                {L("كمّل اختياراتك وضيف باب.", "Finish your choices and add a door.")}
               </p>
             )}
           </CardContent>

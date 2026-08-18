@@ -6,14 +6,45 @@ import { apiClient } from "@/lib/api/client";
 import type {
   CabinCatalog,
   CabinDesignInput,
+  CabinModel,
+  CabinQuote,
   Dimensions,
   DoorPlacement,
   WallId,
 } from "@/lib/cabin/types";
 import { clampDoorOffset, wallLengthMm } from "@/lib/cabin/geometry";
-import { computeClientPrice, type ClientPrice } from "@/lib/cabin/pricing";
+
+/**
+ * The cabin the customer is designing.
+ *
+ * Two things changed when the platform took ownership of the catalog:
+ *
+ *  - There is one catalog, not one per factory. The customer designs first and
+ *    never picks a manufacturer; the system assigns one after the order is paid.
+ *  - The price cannot be computed here. It depends on what every eligible factory
+ *    charges, which the customer must never see, so the price always comes from
+ *    the server — debounced while designing, authoritative on submit.
+ */
 
 const DEFAULT_DIMENSIONS: Dimensions = { widthMm: 1400, depthMm: 1100, heightMm: 2300 };
+const DEFAULT_DOOR_WIDTH = 900;
+
+/**
+ * Slider bounds for the configurator. Each factory has its own buildable range;
+ * the server excludes any that cannot fit the design and says so, so these are
+ * generous UI limits rather than a promise.
+ */
+export const DIMENSION_LIMITS = {
+  minWidthMm: 800,
+  maxWidthMm: 2500,
+  minDepthMm: 800,
+  maxDepthMm: 3000,
+  minHeightMm: 2000,
+  maxHeightMm: 3000,
+};
+
+/** How long to wait after the last edit before asking the server for a price. */
+const QUOTE_DEBOUNCE_MS = 600;
 
 let doorSeq = 0;
 function nextDoorId() {
@@ -21,28 +52,35 @@ function nextDoorId() {
   return `door-${doorSeq}-${doorSeq * 7}`;
 }
 
+let quoteTimer: ReturnType<typeof setTimeout> | null = null;
+/** Guards against a slow earlier request overwriting a newer answer. */
+let quoteRun = 0;
+
 interface CabinDesignState {
-  // selection
-  selectedManufacturerId: string | null;
   catalog: CabinCatalog | null;
   catalogLoading: boolean;
   catalogError: string | null;
 
-  // design
+  models: CabinModel[] | null;
+  modelId: string | null;
+
   dimensions: Dimensions;
   doors: DoorPlacement[];
-  wallMaterialId: string | null;
-  ceilingMaterialId: string | null;
-  floorOptionId: string | null;
-  doorStyleId: string | null;
+  /** groupId -> selected optionIds. MULTI groups may hold more than one. */
+  selections: Record<string, string[]>;
 
-  // ui-only (not persisted)
+  quote: CabinQuote | null;
+  quoteLoading: boolean;
+  /** Why the design cannot be built — names the choice to change. */
+  quoteError: string | null;
+
   armedWall: WallId | null;
   selectedDoorId: string | null;
 
-  // actions
-  setManufacturer: (id: string) => void;
-  loadCatalog: (id: string) => Promise<void>;
+  loadCatalog: () => Promise<void>;
+  loadModels: () => Promise<void>;
+  applyModel: (model: CabinModel) => void;
+  startFromScratch: () => void;
   setDimensions: (patch: Partial<Dimensions>) => void;
   armWall: (wall: WallId | null) => void;
   addDoorAt: (wall: WallId, offsetMm: number, widthMm?: number) => void;
@@ -50,96 +88,133 @@ interface CabinDesignState {
   setDoorWidth: (id: string, widthMm: number) => void;
   selectDoor: (id: string | null) => void;
   removeDoor: (id: string) => void;
-  setMaterial: (slot: "wall" | "ceiling" | "floor", id: string) => void;
-  setDoorStyle: (id: string) => void;
+  toggleOption: (groupId: string, optionId: string) => void;
   reset: () => void;
 
-  // derived
-  getClientPrice: () => ClientPrice;
+  refreshQuote: () => Promise<void>;
+  scheduleQuote: () => void;
+  selectedOptionIds: () => string[];
+  optionIdFor: (groupCode: string) => string | null;
   buildInput: () => CabinDesignInput;
-  validate: () => { ok: boolean; errors: string[] };
+  validate: () => { ok: boolean; missingGroups: string[] };
 }
-
-const DEFAULT_DOOR_WIDTH = 900;
 
 export const useCabinDesignStore = create<CabinDesignState>()(
   persist(
     (set, get) => ({
-      selectedManufacturerId: null,
       catalog: null,
       catalogLoading: false,
       catalogError: null,
 
+      models: null,
+      modelId: null,
+
       dimensions: { ...DEFAULT_DIMENSIONS },
       doors: [],
-      wallMaterialId: null,
-      ceilingMaterialId: null,
-      floorOptionId: null,
-      doorStyleId: null,
+      selections: {},
+
+      quote: null,
+      quoteLoading: false,
+      quoteError: null,
 
       armedWall: null,
       selectedDoorId: null,
 
-      setManufacturer: (id) => {
-        const prev = get().selectedManufacturerId;
-        if (prev && prev !== id) {
-          // switching shops invalidates catalog-specific selections
-          set({
-            selectedManufacturerId: id,
-            catalog: null,
-            wallMaterialId: null,
-            ceilingMaterialId: null,
-            floorOptionId: null,
-            doorStyleId: null,
-          });
-        } else {
-          set({ selectedManufacturerId: id });
-        }
-      },
-
-      loadCatalog: async (id) => {
+      loadCatalog: async () => {
         set({ catalogLoading: true, catalogError: null });
         try {
-          const catalog = await apiClient.getCabinCatalog(id);
-          // Pick sensible defaults so the preview paints immediately, and
-          // validate any persisted selections against the fresh catalog.
-          const s = get();
-          const pickDefault = (arr: { id: string }[], current: string | null) =>
-            current && arr.some((x) => x.id === current) ? current : arr[0]?.id ?? null;
-          set({
-            catalog,
-            catalogLoading: false,
-            selectedManufacturerId: id,
-            wallMaterialId: pickDefault(catalog.wallMaterials, s.wallMaterialId),
-            ceilingMaterialId: pickDefault(catalog.ceilingMaterials, s.ceilingMaterialId),
-            floorOptionId: pickDefault(catalog.floorOptions, s.floorOptionId),
-            doorStyleId: pickDefault(catalog.doorStyles, s.doorStyleId),
-            dimensions: clampDimensions(s.dimensions, catalog),
-          });
-          // ensure there is at least one door
+          const catalog = await apiClient.getCabinCatalog();
+
+          // Drop any persisted selection that is no longer in the catalog, and
+          // preselect the first option of each required group so the preview has
+          // something to paint immediately.
+          const valid: Record<string, string[]> = {};
+          const previous = get().selections;
+          for (const group of catalog.groups) {
+            const available = new Set(group.options.map((o) => o.id));
+            const kept = (previous[group.id] ?? []).filter((id) => available.has(id));
+            if (kept.length) valid[group.id] = kept;
+            else if (group.isRequired && group.options[0]) valid[group.id] = [group.options[0].id];
+          }
+
+          set({ catalog, catalogLoading: false, selections: valid });
+
           if (get().doors.length === 0) {
             get().addDoorAt("FRONT", get().dimensions.widthMm / 2 - DEFAULT_DOOR_WIDTH / 2);
           }
+          get().scheduleQuote();
         } catch (e: any) {
-          set({ catalogLoading: false, catalogError: e?.response?.data?.message || "Failed to load catalog" });
+          set({
+            catalogLoading: false,
+            catalogError: e?.response?.data?.message || "Failed to load the catalog",
+          });
         }
       },
 
+      loadModels: async () => {
+        try {
+          set({ models: await apiClient.getCabinModels() });
+        } catch {
+          // Models are a convenience, not a requirement — a customer can always
+          // design from scratch, so a failure here must not block the flow.
+          set({ models: [] });
+        }
+      },
+
+      applyModel: (model) => {
+        const selections: Record<string, string[]> = {};
+        const groupOf = new Map(
+          (get().catalog?.groups ?? []).flatMap((g) => g.options.map((o) => [o.id, g.id] as const)),
+        );
+        for (const { optionId } of model.modelOptions ?? []) {
+          const groupId = groupOf.get(optionId);
+          if (!groupId) continue;
+          selections[groupId] = [...(selections[groupId] ?? []), optionId];
+        }
+
+        const dimensions: Dimensions = {
+          widthMm: model.widthMm,
+          depthMm: model.depthMm,
+          heightMm: model.heightMm,
+        };
+
+        set({
+          modelId: model.id,
+          dimensions,
+          selections,
+          doors: (model.defaultDoorPlacements ?? []).map((d) => ({ ...d, id: nextDoorId() })),
+          selectedDoorId: null,
+          armedWall: null,
+        });
+
+        if (get().doors.length === 0) {
+          get().addDoorAt("FRONT", dimensions.widthMm / 2 - DEFAULT_DOOR_WIDTH / 2);
+        }
+        get().scheduleQuote();
+      },
+
+      startFromScratch: () => {
+        get().reset();
+        set({ modelId: null });
+        get().addDoorAt("FRONT", DEFAULT_DIMENSIONS.widthMm / 2 - DEFAULT_DOOR_WIDTH / 2);
+      },
+
       setDimensions: (patch) => {
-        const { catalog, dimensions, doors } = get();
-        const next = clampDimensions({ ...dimensions, ...patch }, catalog);
-        // keep doors on their (possibly shorter) walls
+        const { dimensions, doors } = get();
+        const next = clampDimensions({ ...dimensions, ...patch });
+        // Keep doors on their (possibly shorter) walls.
         const fixed = doors.map((d) => ({
           ...d,
           offsetMm: clampDoorOffset(d.offsetMm, wallLengthMm(d.wall, next), d.widthMm),
         }));
         set({ dimensions: next, doors: fixed });
+        get().scheduleQuote();
       },
 
       armWall: (wall) => set({ armedWall: wall }),
 
       addDoorAt: (wall, offsetMm, widthMm = DEFAULT_DOOR_WIDTH) => {
-        const { dimensions, doors, doorStyleId } = get();
+        const { dimensions, doors } = get();
         const wl = wallLengthMm(wall, dimensions);
         const w = Math.min(widthMm, wl);
         const door: DoorPlacement = {
@@ -148,9 +223,9 @@ export const useCabinDesignStore = create<CabinDesignState>()(
           widthMm: w,
           offsetMm: clampDoorOffset(offsetMm, wl, w),
           heightMm: Math.round(dimensions.heightMm * 0.9),
-          doorStyleId: doorStyleId ?? undefined,
         };
         set({ doors: [...doors, door], armedWall: null, selectedDoorId: door.id });
+        get().scheduleQuote();
       },
 
       moveDoor: (id, offsetMm) => {
@@ -158,10 +233,14 @@ export const useCabinDesignStore = create<CabinDesignState>()(
         set({
           doors: doors.map((d) =>
             d.id === id
-              ? { ...d, offsetMm: clampDoorOffset(offsetMm, wallLengthMm(d.wall, dimensions), d.widthMm) }
+              ? {
+                  ...d,
+                  offsetMm: clampDoorOffset(offsetMm, wallLengthMm(d.wall, dimensions), d.widthMm),
+                }
               : d,
           ),
         });
+        // Moving a door along a wall changes nothing about the price.
       },
 
       setDoorWidth: (id, widthMm) => {
@@ -178,41 +257,88 @@ export const useCabinDesignStore = create<CabinDesignState>()(
 
       selectDoor: (id) => set({ selectedDoorId: id }),
 
-      removeDoor: (id) =>
+      removeDoor: (id) => {
         set((s) => ({
           doors: s.doors.filter((d) => d.id !== id),
           selectedDoorId: s.selectedDoorId === id ? null : s.selectedDoorId,
-        })),
-
-      setMaterial: (slot, id) => {
-        if (slot === "wall") set({ wallMaterialId: id });
-        else if (slot === "ceiling") set({ ceilingMaterialId: id });
-        else set({ floorOptionId: id });
+        }));
+        get().scheduleQuote();
       },
 
-      setDoorStyle: (id) =>
-        set((s) => ({
-          doorStyleId: id,
-          // apply to doors that have no explicit override
-          doors: s.doors.map((d) => ({ ...d, doorStyleId: id })),
-        })),
+      toggleOption: (groupId, optionId) => {
+        const group = get().catalog?.groups.find((g) => g.id === groupId);
+        const multi = group?.selectionMode === "MULTI";
 
-      reset: () =>
+        set((s) => {
+          const current = s.selections[groupId] ?? [];
+          let next: string[];
+          if (multi) {
+            next = current.includes(optionId)
+              ? current.filter((id) => id !== optionId)
+              : [...current, optionId];
+          } else {
+            // A required single-choice group must keep its selection: tapping the
+            // chosen option again would otherwise silently invalidate the design.
+            next = current.includes(optionId) && !group?.isRequired ? [] : [optionId];
+          }
+          return { selections: { ...s.selections, [groupId]: next } };
+        });
+        get().scheduleQuote();
+      },
+
+      reset: () => {
+        if (quoteTimer) clearTimeout(quoteTimer);
         set({
+          modelId: null,
           dimensions: { ...DEFAULT_DIMENSIONS },
           doors: [],
-          wallMaterialId: null,
-          ceilingMaterialId: null,
-          floorOptionId: null,
-          doorStyleId: null,
+          selections: {},
+          quote: null,
+          quoteError: null,
+          quoteLoading: false,
           armedWall: null,
           selectedDoorId: null,
-        }),
+        });
+      },
 
-      getClientPrice: () => {
-        const { catalog } = get();
-        const rate = catalog?.manufacturer ? commissionRateFor(catalog) : 0;
-        return computeClientPrice(catalog, get().buildInput(), rate);
+      /** Coalesce rapid edits into one request. */
+      scheduleQuote: () => {
+        if (quoteTimer) clearTimeout(quoteTimer);
+        quoteTimer = setTimeout(() => void get().refreshQuote(), QUOTE_DEBOUNCE_MS);
+      },
+
+      refreshQuote: async () => {
+        const { ok } = get().validate();
+        if (!ok) {
+          set({ quote: null, quoteError: null, quoteLoading: false });
+          return;
+        }
+
+        const run = ++quoteRun;
+        set({ quoteLoading: true, quoteError: null });
+        try {
+          const quote = await apiClient.quoteCabin(get().buildInput());
+          if (run !== quoteRun) return; // a newer edit already asked
+          set({ quote, quoteLoading: false, quoteError: null });
+        } catch (e: any) {
+          if (run !== quoteRun) return;
+          // A 422 names the choice that no factory can build — show it verbatim,
+          // it is the only thing that tells the customer what to change.
+          set({
+            quote: null,
+            quoteLoading: false,
+            quoteError: e?.response?.data?.message || "We could not price this design",
+          });
+        }
+      },
+
+      selectedOptionIds: () => Object.values(get().selections).flat(),
+
+      /** The option chosen in a group, by the group's stable code. */
+      optionIdFor: (groupCode) => {
+        const group = get().catalog?.groups.find((g) => g.code === groupCode);
+        if (!group) return null;
+        return get().selections[group.id]?.[0] ?? null;
       },
 
       buildInput: () => {
@@ -221,31 +347,18 @@ export const useCabinDesignStore = create<CabinDesignState>()(
           widthMm: s.dimensions.widthMm,
           depthMm: s.dimensions.depthMm,
           heightMm: s.dimensions.heightMm,
-          wallMaterialId: s.wallMaterialId ?? undefined,
-          ceilingMaterialId: s.ceilingMaterialId ?? undefined,
-          floorOptionId: s.floorOptionId ?? undefined,
-          doorStyleId: s.doorStyleId ?? undefined,
           doorPlacements: s.doors.map(({ id, ...rest }) => rest),
+          optionIds: s.selectedOptionIds(),
+          ...(s.modelId ? { modelId: s.modelId } : {}),
         };
       },
 
       validate: () => {
         const s = get();
-        const errors: string[] = [];
-        if (!s.selectedManufacturerId) errors.push("manufacturer");
-        if (s.doors.length < 1) errors.push("door");
-        if (!s.wallMaterialId) errors.push("wall");
-        if (!s.ceilingMaterialId) errors.push("ceiling");
-        if (!s.floorOptionId) errors.push("floor");
-        if (!s.doorStyleId) errors.push("doorStyle");
-        const p = s.catalog?.pricing;
-        if (p) {
-          const { widthMm, depthMm, heightMm } = s.dimensions;
-          if (widthMm < p.minWidthMm || widthMm > p.maxWidthMm) errors.push("width");
-          if (depthMm < p.minDepthMm || depthMm > p.maxDepthMm) errors.push("depth");
-          if (heightMm < p.minHeightMm || heightMm > p.maxHeightMm) errors.push("height");
-        }
-        return { ok: errors.length === 0, errors };
+        const missingGroups = (s.catalog?.groups ?? [])
+          .filter((g) => g.isRequired && !(s.selections[g.id]?.length))
+          .map((g) => g.id);
+        return { ok: s.doors.length >= 1 && missingGroups.length === 0, missingGroups };
       },
     }),
     {
@@ -253,36 +366,23 @@ export const useCabinDesignStore = create<CabinDesignState>()(
       storage: createJSONStorage(() =>
         (typeof window !== "undefined" ? localStorage : undefined) as Storage,
       ),
+      // The catalog and the quote are server truth — persisting either would show
+      // a stale price after a catalog or price-book change.
       partialize: (s) => ({
-        selectedManufacturerId: s.selectedManufacturerId,
+        modelId: s.modelId,
         dimensions: s.dimensions,
         doors: s.doors,
-        wallMaterialId: s.wallMaterialId,
-        ceilingMaterialId: s.ceilingMaterialId,
-        floorOptionId: s.floorOptionId,
-        doorStyleId: s.doorStyleId,
+        selections: s.selections,
       }),
     },
   ),
 );
 
-function clampDimensions(d: Dimensions, catalog: CabinCatalog | null): Dimensions {
-  const p = catalog?.pricing;
-  if (!p) return d;
+function clampDimensions(d: Dimensions): Dimensions {
   const clamp = (v: number, lo: number, hi: number) => Math.min(Math.max(v, lo), hi);
   return {
-    widthMm: clamp(d.widthMm, p.minWidthMm, p.maxWidthMm),
-    depthMm: clamp(d.depthMm, p.minDepthMm, p.maxDepthMm),
-    heightMm: clamp(d.heightMm, p.minHeightMm, p.maxHeightMm),
+    widthMm: clamp(d.widthMm, DIMENSION_LIMITS.minWidthMm, DIMENSION_LIMITS.maxWidthMm),
+    depthMm: clamp(d.depthMm, DIMENSION_LIMITS.minDepthMm, DIMENSION_LIMITS.maxDepthMm),
+    heightMm: clamp(d.heightMm, DIMENSION_LIMITS.minHeightMm, DIMENSION_LIMITS.maxHeightMm),
   };
-}
-
-/**
- * The client doesn't know the manufacturer's exact commission rate; the live
- * price is an estimate and the server is authoritative. We surface the
- * manufacturer price prominently and treat markup as 0 here unless the catalog
- * later exposes a rate. (Server adds the real markup on submit.)
- */
-function commissionRateFor(_catalog: CabinCatalog): number {
-  return 0;
 }

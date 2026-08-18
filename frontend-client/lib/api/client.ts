@@ -9,8 +9,8 @@ import type {
   LoyaltyProfile,
 } from "@/lib/types";
 import type {
-  CabinManufacturer,
   CabinCatalog,
+  CabinModel,
   CabinDesignInput,
   CabinQuote,
   CabinDesign,
@@ -583,27 +583,32 @@ class ApiClient {
   }
 
   // ─────────────────────── Design Your Cabin ───────────────────────
-  async getCabinManufacturers(): Promise<CabinManufacturer[]> {
-    const res = await this.client.get("/cabin/manufacturers");
+  /** The standard catalog — the same options for every customer, with no prices. */
+  async getCabinCatalog(): Promise<CabinCatalog> {
+    const res = await this.client.get("/cabin/catalog");
     return res.data;
   }
 
-  async getCabinManufacturer(id: string): Promise<CabinManufacturer> {
-    const res = await this.client.get(`/cabin/manufacturers/${id}`);
+  async getCabinModels(): Promise<CabinModel[]> {
+    const res = await this.client.get("/cabin/models");
     return res.data;
   }
 
-  async getCabinCatalog(manufacturerId: string): Promise<CabinCatalog> {
-    const res = await this.client.get(`/cabin/manufacturers/${manufacturerId}/catalog`);
+  async getCabinModel(id: string): Promise<CabinModel> {
+    const res = await this.client.get(`/cabin/models/${id}`);
     return res.data;
   }
 
-  async quoteCabin(manufacturerId: string, design: CabinDesignInput): Promise<CabinQuote> {
-    const res = await this.client.post(`/cabin/manufacturers/${manufacturerId}/quote`, design);
+  /**
+   * The only source of a cabin price. The design is priced against every factory
+   * that can build it, so this cannot be computed in the browser.
+   */
+  async quoteCabin(design: CabinDesignInput): Promise<CabinQuote> {
+    const res = await this.client.post("/cabin/quote", design);
     return res.data;
   }
 
-  async createCabinDesign(payload: CabinDesignInput & { manufacturerId: string }): Promise<CabinDesign> {
+  async createCabinDesign(payload: CabinDesignInput): Promise<CabinDesign> {
     const res = await this.client.post("/cabin/designs", payload);
     return res.data;
   }
