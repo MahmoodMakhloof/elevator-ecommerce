@@ -1,146 +1,247 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { CabinDesignsService } from './cabin-designs.service';
-import { CabinPricingService } from './cabin-pricing.service';
+import { CabinMarketPricingService } from './cabin-market-pricing.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { createMockPrisma, MockPrisma } from '../../test/helpers/prisma.mock';
 
-describe('CabinDesignsService', () => {
+describe('CabinDesignsService (standard catalog)', () => {
   let service: CabinDesignsService;
   let prisma: MockPrisma;
-  const pricing = { quote: jest.fn() };
 
   const userId = 'user-1';
-  const manufacturerId = 'mfg-1';
+  const designId = 'design-1';
 
-  const baseDto = {
-    manufacturerId,
-    widthMm: 1500,
-    depthMm: 1000,
-    heightMm: 2000,
-    wallMaterialId: 'wall-1',
-    doorPlacements: [{ wall: 'FRONT', offsetMm: 300, widthMm: 900 }],
+  const doorPlacements = [{ wall: 'FRONT', offsetMm: 250, widthMm: 900 }];
+
+  const design = (over: Partial<any> = {}) => ({
+    id: designId,
+    userId,
+    manufacturerId: null,
+    modelId: null,
+    widthMm: 1400,
+    depthMm: 1100,
+    heightMm: 2300,
+    doorPlacements,
+    estimatedPrice: 0,
+    status: 'DRAFT',
+    selections: [
+      { groupId: 'g-wall', optionId: 'o-wall' },
+      { groupId: 'g-floor', optionId: 'o-floor' },
+    ],
+    ...over,
+  });
+
+  const quote = {
+    currency: 'EGP',
+    total: 23507.12,
+    platformMarkup: 904.12,
+    commissionRate: 4,
+    baseAmount: 13313,
+    lines: [],
+    estimatedLeadTimeDays: 14,
+    chain: [
+      { manufacturerId: 'A', cost: 22603, score: 0.91, attemptOrder: 1 },
+      { manufacturerId: 'B', cost: 22603, score: 0.84, attemptOrder: 2 },
+    ],
+    hasFallback: true,
+    dimensions: { widthMm: 1400, depthMm: 1100, heightMm: 2300 },
+    doorCount: 1,
+  };
+
+  const marketPricing = {
+    quote: jest.fn().mockResolvedValue(quote),
+    toPublicQuote: jest.fn().mockReturnValue({ total: quote.total }),
   };
 
   beforeEach(async () => {
-    prisma = createMockPrisma(['traderProfile', 'cabinDesign']);
+    prisma = createMockPrisma(['cabinDesign', 'cabinDesignSelection', 'cabinModel', 'cabinOption']);
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         CabinDesignsService,
         { provide: PrismaService, useValue: prisma },
-        { provide: CabinPricingService, useValue: pricing },
+        { provide: CabinMarketPricingService, useValue: marketPricing },
       ],
     }).compile();
     service = module.get(CabinDesignsService);
     jest.clearAllMocks();
+    marketPricing.quote.mockResolvedValue(quote);
+
+    prisma.cabinDesign.create.mockImplementation(({ data }: any) => ({ id: designId, ...data }));
+    prisma.cabinDesign.findUnique.mockResolvedValue(design());
+    prisma.cabinDesign.update.mockImplementation(({ data }: any) => ({ ...design(), ...data }));
+    prisma.cabinDesignSelection.deleteMany.mockResolvedValue({ count: 0 });
+    prisma.cabinDesignSelection.createMany.mockResolvedValue({ count: 2 });
+    prisma.cabinOption.findMany.mockResolvedValue([
+      { id: 'o-wall', groupId: 'g-wall' },
+      { id: 'o-floor', groupId: 'g-floor' },
+    ]);
+    prisma.cabinModel.findFirst.mockResolvedValue(null);
   });
 
   describe('createDesign', () => {
-    it('rejects an unknown / non-cabin manufacturer', async () => {
-      prisma.traderProfile.findFirst.mockResolvedValue(null);
-      await expect(service.createDesign(userId, baseDto as any)).rejects.toThrow(
+    const dto = {
+      widthMm: 1400,
+      depthMm: 1100,
+      heightMm: 2300,
+      doorPlacements,
+      optionIds: ['o-wall', 'o-floor'],
+    } as any;
+
+    it('never records a manufacturer — the chain decides that later', async () => {
+      await service.createDesign(userId, dto);
+      const { data } = prisma.cabinDesign.create.mock.calls[0][0];
+      expect(data.manufacturerId).toBeUndefined();
+    });
+
+    it('stores each selection with the group it belongs to', async () => {
+      await service.createDesign(userId, dto);
+      const { data } = prisma.cabinDesign.create.mock.calls[0][0];
+      expect(data.selections.create).toEqual([
+        { groupId: 'g-wall', optionId: 'o-wall' },
+        { groupId: 'g-floor', optionId: 'o-floor' },
+      ]);
+    });
+
+    it('rejects an option id that is not in the standard catalog', async () => {
+      prisma.cabinOption.findMany.mockResolvedValue([{ id: 'o-wall', groupId: 'g-wall' }]);
+      await expect(service.createDesign(userId, dto)).rejects.toThrow(BadRequestException);
+    });
+
+    it('records the market estimate so the customer sees a live price', async () => {
+      await service.createDesign(userId, dto);
+      const { data } = prisma.cabinDesign.create.mock.calls[0][0];
+      expect(data.estimatedPrice).toBe(23507.12);
+    });
+
+    it('keeps an incomplete draft saveable by falling back to a zero estimate', async () => {
+      marketPricing.quote.mockRejectedValue(new BadRequestException('Wall material is required'));
+      await service.createDesign(userId, dto);
+      const { data } = prisma.cabinDesign.create.mock.calls[0][0];
+      expect(data.estimatedPrice).toBe(0);
+    });
+
+    it('starts from a standard model default when one is given', async () => {
+      prisma.cabinModel.findFirst.mockResolvedValue({
+        id: 'model-1',
+        widthMm: 1000,
+        depthMm: 1300,
+        heightMm: 2200,
+        defaultDoorPlacements: [{ wall: 'FRONT', offsetMm: 50, widthMm: 800 }],
+        modelOptions: [{ optionId: 'o-wall' }, { optionId: 'o-floor' }],
+      });
+
+      await service.createDesign(userId, { modelId: 'model-1' } as any);
+
+      const { data } = prisma.cabinDesign.create.mock.calls[0][0];
+      expect(data).toMatchObject({ modelId: 'model-1', widthMm: 1000, depthMm: 1300, heightMm: 2200 });
+    });
+
+    it('lets an explicit dimension override the model default', async () => {
+      prisma.cabinModel.findFirst.mockResolvedValue({
+        id: 'model-1',
+        widthMm: 1000,
+        depthMm: 1300,
+        heightMm: 2200,
+        defaultDoorPlacements: [{ wall: 'FRONT', offsetMm: 50, widthMm: 800 }],
+        modelOptions: [{ optionId: 'o-wall' }, { optionId: 'o-floor' }],
+      });
+
+      await service.createDesign(userId, { modelId: 'model-1', widthMm: 1600 } as any);
+
+      const { data } = prisma.cabinDesign.create.mock.calls[0][0];
+      expect(data.widthMm).toBe(1600);
+    });
+
+    it('rejects an unknown or inactive model', async () => {
+      await expect(service.createDesign(userId, { modelId: 'ghost' } as any)).rejects.toThrow(
         BadRequestException,
       );
-      expect(prisma.cabinDesign.create).not.toHaveBeenCalled();
-    });
-
-    it('stores a DRAFT owned by the caller with the server-side estimate', async () => {
-      prisma.traderProfile.findFirst.mockResolvedValue({ id: manufacturerId });
-      pricing.quote.mockResolvedValue({ total: 21883.75 });
-      prisma.cabinDesign.create.mockImplementation(({ data }: any) => ({ id: 'd1', ...data }));
-
-      const out = await service.createDesign(userId, baseDto as any);
-      expect(out.userId).toBe(userId);
-      expect(out.status).toBe('DRAFT');
-      expect(out.estimatedPrice).toBe(21883.75);
-      // userId comes from the auth context, never the body
-      expect(prisma.cabinDesign.create.mock.calls[0][0].data.userId).toBe(userId);
-    });
-
-    it('falls back to estimate 0 when the design is not yet quotable', async () => {
-      prisma.traderProfile.findFirst.mockResolvedValue({ id: manufacturerId });
-      pricing.quote.mockRejectedValue(new BadRequestException('incomplete'));
-      prisma.cabinDesign.create.mockImplementation(({ data }: any) => ({ id: 'd1', ...data }));
-
-      const out = await service.createDesign(userId, baseDto as any);
-      expect(out.estimatedPrice).toBe(0);
-    });
-  });
-
-  describe('getMyDesign (IDOR)', () => {
-    it('404s when the design belongs to another user', async () => {
-      prisma.cabinDesign.findUnique.mockResolvedValue({ id: 'd1', userId: 'someone-else' });
-      await expect(service.getMyDesign(userId, 'd1')).rejects.toThrow(NotFoundException);
-    });
-
-    it('returns the design for its owner', async () => {
-      prisma.cabinDesign.findUnique.mockResolvedValue({ id: 'd1', userId });
-      expect(await service.getMyDesign(userId, 'd1')).toMatchObject({ id: 'd1' });
     });
   });
 
   describe('updateDesign', () => {
-    it('404s on cross-user update (IDOR)', async () => {
-      prisma.cabinDesign.findUnique.mockResolvedValue({ id: 'd1', userId: 'other' });
-      await expect(
-        service.updateDesign(userId, 'd1', { widthMm: 1600 }),
-      ).rejects.toThrow(NotFoundException);
-      expect(prisma.cabinDesign.update).not.toHaveBeenCalled();
+    it('replaces the selection set wholesale when new options are sent', async () => {
+      await service.updateDesign(userId, designId, { optionIds: ['o-wall', 'o-floor'] } as any);
+
+      expect(prisma.cabinDesignSelection.deleteMany).toHaveBeenCalledWith({
+        where: { designId },
+      });
+      expect(prisma.cabinDesignSelection.createMany).toHaveBeenCalledWith({
+        data: [
+          { designId, groupId: 'g-wall', optionId: 'o-wall' },
+          { designId, groupId: 'g-floor', optionId: 'o-floor' },
+        ],
+      });
     });
 
-    it('rejects editing a non-DRAFT design', async () => {
-      prisma.cabinDesign.findUnique.mockResolvedValue({
-        id: 'd1',
-        userId,
-        status: 'SUBMITTED',
-        manufacturerId,
-      });
-      await expect(
-        service.updateDesign(userId, 'd1', { widthMm: 1600 }),
-      ).rejects.toThrow(BadRequestException);
+    it('leaves selections alone when the update does not mention them', async () => {
+      await service.updateDesign(userId, designId, { widthMm: 1500 } as any);
+      expect(prisma.cabinDesignSelection.deleteMany).not.toHaveBeenCalled();
     });
 
-    it('re-estimates from the merged design and persists the new price', async () => {
-      prisma.cabinDesign.findUnique.mockResolvedValue({
-        id: 'd1',
-        userId,
-        status: 'DRAFT',
-        manufacturerId,
-        widthMm: 1500,
-        depthMm: 1000,
-        heightMm: 2000,
-        wallMaterialId: 'wall-1',
-        ceilingMaterialId: null,
-        floorOptionId: null,
-        doorStyleId: null,
-        doorPlacements: [{ wall: 'FRONT', offsetMm: 300, widthMm: 900 }],
-      });
-      pricing.quote.mockResolvedValue({ total: 30000 });
-      prisma.cabinDesign.update.mockImplementation(({ data }: any) => ({ id: 'd1', ...data }));
+    it('refuses to edit a design already submitted', async () => {
+      prisma.cabinDesign.findUnique.mockResolvedValue(design({ status: 'SUBMITTED' }));
+      await expect(service.updateDesign(userId, designId, { widthMm: 1500 } as any)).rejects.toThrow(
+        BadRequestException,
+      );
+    });
 
-      const out = await service.updateDesign(userId, 'd1', { widthMm: 2000 });
-      // estimate recomputed against the merged (new width) design
-      expect(pricing.quote.mock.calls[0][1].widthMm).toBe(2000);
-      expect(out.estimatedPrice).toBe(30000);
+    it('refuses to edit someone else design', async () => {
+      prisma.cabinDesign.findUnique.mockResolvedValue(design({ userId: 'someone-else' }));
+      await expect(service.updateDesign(userId, designId, { widthMm: 1500 } as any)).rejects.toThrow(
+        NotFoundException,
+      );
+    });
+
+    it('re-prices against the market after an edit', async () => {
+      await service.updateDesign(userId, designId, { widthMm: 1500 } as any);
+      expect(marketPricing.quote).toHaveBeenCalledWith(
+        expect.objectContaining({ widthMm: 1500, optionIds: ['o-wall', 'o-floor'] }),
+      );
+    });
+  });
+
+  // Ownership scoping — a design is private to the customer who drew it.
+  describe('getMyDesign', () => {
+    it('returns the design to its owner', async () => {
+      await expect(service.getMyDesign(userId, designId)).resolves.toMatchObject({ id: designId });
+    });
+
+    it('404s when the design belongs to another user', async () => {
+      prisma.cabinDesign.findUnique.mockResolvedValue(design({ userId: 'someone-else' }));
+      await expect(service.getMyDesign(userId, designId)).rejects.toThrow(NotFoundException);
+    });
+
+    it('404s when the design does not exist', async () => {
+      prisma.cabinDesign.findUnique.mockResolvedValue(null);
+      await expect(service.getMyDesign(userId, designId)).rejects.toThrow(NotFoundException);
     });
   });
 
   describe('deleteDesign', () => {
-    it('404s on cross-user delete (IDOR)', async () => {
-      prisma.cabinDesign.findUnique.mockResolvedValue({ id: 'd1', userId: 'other' });
-      await expect(service.deleteDesign(userId, 'd1')).rejects.toThrow(NotFoundException);
-      expect(prisma.cabinDesign.delete).not.toHaveBeenCalled();
+    it('404s on a cross-user delete', async () => {
+      prisma.cabinDesign.findUnique.mockResolvedValue(design({ userId: 'someone-else' }));
+      await expect(service.deleteDesign(userId, designId)).rejects.toThrow(NotFoundException);
     });
 
-    it('rejects deleting a non-DRAFT design', async () => {
-      prisma.cabinDesign.findUnique.mockResolvedValue({ id: 'd1', userId, status: 'SUBMITTED' });
-      await expect(service.deleteDesign(userId, 'd1')).rejects.toThrow(BadRequestException);
+    it('refuses to delete a design already submitted', async () => {
+      prisma.cabinDesign.findUnique.mockResolvedValue(design({ status: 'SUBMITTED' }));
+      await expect(service.deleteDesign(userId, designId)).rejects.toThrow(BadRequestException);
     });
 
-    it('deletes a DRAFT owned by the caller', async () => {
-      prisma.cabinDesign.findUnique.mockResolvedValue({ id: 'd1', userId, status: 'DRAFT' });
-      prisma.cabinDesign.delete.mockResolvedValue({ id: 'd1' });
-      expect(await service.deleteDesign(userId, 'd1')).toEqual({ message: 'Design deleted' });
+    it('deletes the caller own draft', async () => {
+      await service.deleteDesign(userId, designId);
+      expect(prisma.cabinDesign.delete).toHaveBeenCalledWith({ where: { id: designId } });
+    });
+  });
+
+  describe('toQuoteInput', () => {
+    it('flattens stored selections back into option ids for the pricing engine', () => {
+      expect(service.toQuoteInput(design() as any)).toMatchObject({
+        widthMm: 1400,
+        optionIds: ['o-wall', 'o-floor'],
+      });
     });
   });
 });

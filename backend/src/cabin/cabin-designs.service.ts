@@ -1,52 +1,64 @@
 import { Injectable, BadRequestException, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
-import { CabinPricingService } from './cabin-pricing.service';
 import {
-  CreateCabinDesignDto,
-  UpdateCabinDesignDto,
-  CabinDesignInputDto,
-} from './dto/cabin-design.dto';
+  CabinMarketPricingService,
+  CabinMarketDesignInput,
+} from './cabin-market-pricing.service';
+import {
+  CreateStandardCabinDesignDto,
+  UpdateStandardCabinDesignDto,
+} from './dto/cabin-standard-catalog.dto';
 
+const DESIGN_INCLUDE = {
+  selections: { include: { option: { include: { group: true } } } },
+  model: true,
+} as const;
+
+/**
+ * A customer's cabin design against the standard catalog.
+ *
+ * Designs carry no manufacturer. The customer picks what they want; which factory
+ * builds it is decided after the order is funded, by the assignment chain.
+ */
 @Injectable()
 export class CabinDesignsService {
   constructor(
     private readonly prisma: PrismaService,
-    private readonly pricingService: CabinPricingService,
+    private readonly marketPricing: CabinMarketPricingService,
   ) {}
 
-  async createDesign(userId: string, dto: CreateCabinDesignDto) {
-    const manufacturer = await this.prisma.traderProfile.findFirst({
-      where: { id: dto.manufacturerId, isCabinManufacturer: true, isActive: true },
-      select: { id: true },
-    });
-    if (!manufacturer) {
-      throw new BadRequestException('Invalid cabin manufacturer');
-    }
+  async createDesign(userId: string, dto: CreateStandardCabinDesignDto) {
+    const base = await this.applyModelDefaults(dto);
+    const selections = await this.resolveSelections(base.optionIds);
 
-    const estimatedPrice = await this.estimate(dto.manufacturerId, dto);
+    const estimatedPrice = await this.estimate({
+      widthMm: base.widthMm,
+      depthMm: base.depthMm,
+      heightMm: base.heightMm,
+      doorPlacements: base.doorPlacements,
+      optionIds: base.optionIds,
+    });
 
     return this.prisma.cabinDesign.create({
       data: {
         userId,
-        manufacturerId: dto.manufacturerId,
-        widthMm: dto.widthMm,
-        depthMm: dto.depthMm,
-        heightMm: dto.heightMm,
-        wallMaterialId: dto.wallMaterialId,
-        ceilingMaterialId: dto.ceilingMaterialId,
-        floorOptionId: dto.floorOptionId,
-        doorStyleId: dto.doorStyleId,
-        doorPlacements: (dto.doorPlacements as any) ?? [],
+        modelId: dto.modelId,
+        widthMm: base.widthMm,
+        depthMm: base.depthMm,
+        heightMm: base.heightMm,
+        doorPlacements: base.doorPlacements as any,
         estimatedPrice,
         status: 'DRAFT',
+        selections: { create: selections },
       },
+      include: DESIGN_INCLUDE,
     });
   }
 
   listMyDesigns(userId: string) {
     return this.prisma.cabinDesign.findMany({
       where: { userId },
-      include: { manufacturer: { select: { id: true, companyName: true, logo: true } } },
+      include: DESIGN_INCLUDE,
       orderBy: { updatedAt: 'desc' },
     });
   }
@@ -54,7 +66,7 @@ export class CabinDesignsService {
   async getMyDesign(userId: string, id: string) {
     const design = await this.prisma.cabinDesign.findUnique({
       where: { id },
-      include: { manufacturer: { select: { id: true, companyName: true, logo: true } } },
+      include: DESIGN_INCLUDE,
     });
     if (!design || design.userId !== userId) {
       throw new NotFoundException('Cabin design not found');
@@ -62,8 +74,11 @@ export class CabinDesignsService {
     return design;
   }
 
-  async updateDesign(userId: string, id: string, dto: UpdateCabinDesignDto) {
-    const existing = await this.prisma.cabinDesign.findUnique({ where: { id } });
+  async updateDesign(userId: string, id: string, dto: UpdateStandardCabinDesignDto) {
+    const existing = await this.prisma.cabinDesign.findUnique({
+      where: { id },
+      include: { selections: true },
+    });
     if (!existing || existing.userId !== userId) {
       throw new NotFoundException('Cabin design not found');
     }
@@ -71,18 +86,26 @@ export class CabinDesignsService {
       throw new BadRequestException('Only draft designs can be edited');
     }
 
-    // Merge for re-estimation
-    const merged: CabinDesignInputDto = {
+    const optionIds =
+      dto.optionIds ?? (existing.selections ?? []).map((s: { optionId: string }) => s.optionId);
+
+    // Options are replaced wholesale rather than merged: the configurator always
+    // sends the complete selection, and a merge would make deselecting impossible.
+    if (dto.optionIds) {
+      const selections = await this.resolveSelections(dto.optionIds);
+      await this.prisma.cabinDesignSelection.deleteMany({ where: { designId: id } });
+      await this.prisma.cabinDesignSelection.createMany({
+        data: selections.map((s) => ({ designId: id, ...s })),
+      });
+    }
+
+    const merged = {
       widthMm: dto.widthMm ?? existing.widthMm,
       depthMm: dto.depthMm ?? existing.depthMm,
       heightMm: dto.heightMm ?? existing.heightMm,
-      wallMaterialId: dto.wallMaterialId ?? existing.wallMaterialId ?? undefined,
-      ceilingMaterialId: dto.ceilingMaterialId ?? existing.ceilingMaterialId ?? undefined,
-      floorOptionId: dto.floorOptionId ?? existing.floorOptionId ?? undefined,
-      doorStyleId: dto.doorStyleId ?? existing.doorStyleId ?? undefined,
       doorPlacements: (dto.doorPlacements as any) ?? (existing.doorPlacements as any) ?? [],
+      optionIds,
     };
-    const estimatedPrice = await this.estimate(existing.manufacturerId, merged);
 
     return this.prisma.cabinDesign.update({
       where: { id },
@@ -90,13 +113,10 @@ export class CabinDesignsService {
         widthMm: dto.widthMm,
         depthMm: dto.depthMm,
         heightMm: dto.heightMm,
-        wallMaterialId: dto.wallMaterialId,
-        ceilingMaterialId: dto.ceilingMaterialId,
-        floorOptionId: dto.floorOptionId,
-        doorStyleId: dto.doorStyleId,
         doorPlacements: dto.doorPlacements ? (dto.doorPlacements as any) : undefined,
-        estimatedPrice,
+        estimatedPrice: await this.estimate(merged),
       },
+      include: DESIGN_INCLUDE,
     });
   }
 
@@ -112,10 +132,89 @@ export class CabinDesignsService {
     return { message: 'Design deleted' };
   }
 
-  /** Best-effort estimate for a DRAFT (selections may be incomplete → returns 0). */
-  private async estimate(manufacturerId: string, design: CabinDesignInputDto): Promise<number> {
+  /** Turn a stored design into the input the pricing engine takes. */
+  toQuoteInput(design: {
+    widthMm: number;
+    depthMm: number;
+    heightMm: number;
+    doorPlacements: unknown;
+    selections?: { optionId: string }[];
+  }): CabinMarketDesignInput {
+    return {
+      widthMm: design.widthMm,
+      depthMm: design.depthMm,
+      heightMm: design.heightMm,
+      doorPlacements: (design.doorPlacements as any) ?? [],
+      optionIds: (design.selections ?? []).map((s) => s.optionId),
+    };
+  }
+
+  // ───────────────────────── helpers ─────────────────────────
+
+  /**
+   * Fill the blanks from a standard model. Anything the customer stated explicitly
+   * wins — the model is a starting point, not a cage.
+   */
+  private async applyModelDefaults(dto: CreateStandardCabinDesignDto) {
+    if (!dto.modelId) {
+      if (!dto.widthMm || !dto.depthMm || !dto.heightMm) {
+        throw new BadRequestException(
+          'Give the cabin dimensions, or start from a standard model',
+        );
+      }
+      return {
+        widthMm: dto.widthMm,
+        depthMm: dto.depthMm,
+        heightMm: dto.heightMm,
+        doorPlacements: dto.doorPlacements ?? [],
+        optionIds: dto.optionIds ?? [],
+      };
+    }
+
+    const model = await this.prisma.cabinModel.findFirst({
+      where: { id: dto.modelId, isActive: true },
+      include: { modelOptions: true },
+    });
+    if (!model) {
+      throw new BadRequestException('Unknown or unavailable cabin model');
+    }
+
+    return {
+      widthMm: dto.widthMm ?? model.widthMm,
+      depthMm: dto.depthMm ?? model.depthMm,
+      heightMm: dto.heightMm ?? model.heightMm,
+      doorPlacements: dto.doorPlacements ?? ((model.defaultDoorPlacements as any) ?? []),
+      optionIds: dto.optionIds ?? model.modelOptions.map((o: { optionId: string }) => o.optionId),
+    };
+  }
+
+  /** Pair every selected option with its group, rejecting anything not in the catalog. */
+  private async resolveSelections(optionIds: string[]) {
+    const ids = [...new Set(optionIds ?? [])];
+    if (!ids.length) return [];
+
+    const options = await this.prisma.cabinOption.findMany({
+      where: { id: { in: ids }, isActive: true },
+      select: { id: true, groupId: true },
+    });
+
+    const known = new Set(options.map((o) => o.id));
+    const unknown = ids.filter((id) => !known.has(id));
+    if (unknown.length) {
+      throw new BadRequestException(`Unknown or unavailable option(s): ${unknown.join(', ')}`);
+    }
+
+    return options.map((o) => ({ groupId: o.groupId, optionId: o.id }));
+  }
+
+  /**
+   * Advisory price for a draft. A half-finished design has no market price yet,
+   * so a pricing failure is expected here and must not stop the customer saving
+   * their work — the authoritative price is recomputed at submit.
+   */
+  private async estimate(input: CabinMarketDesignInput): Promise<number> {
     try {
-      const quote = await this.pricingService.quote(manufacturerId, design);
+      const quote = await this.marketPricing.quote(input);
       return quote.total;
     } catch {
       return 0;

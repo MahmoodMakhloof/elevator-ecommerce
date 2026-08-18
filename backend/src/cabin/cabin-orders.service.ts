@@ -9,8 +9,8 @@ import {
 import { PrismaService } from '../prisma/prisma.service';
 import { OrderStatus, Prisma } from '@prisma/client';
 import { CommissionService } from '../commissions/commission.service';
-import { CabinPricingService } from './cabin-pricing.service';
-import { CabinDesignInputDto, SubmitCabinOrderDto } from './dto/cabin-design.dto';
+import { CabinMarketPricingService } from './cabin-market-pricing.service';
+import { SubmitCabinOrderDto } from './dto/cabin-design.dto';
 import { POLICY_KEYS, getNumericSetting } from '../common/platform-settings.util';
 import { gt, round2, toDecimal, toNumber } from '../common/money.util';
 
@@ -41,7 +41,7 @@ export class CabinOrdersService {
 
   constructor(
     private readonly prisma: PrismaService,
-    private readonly pricingService: CabinPricingService,
+    private readonly marketPricing: CabinMarketPricingService,
     private readonly commissionService: CommissionService,
   ) {}
 
@@ -50,7 +50,10 @@ export class CabinOrdersService {
    * Re-quotes server-side (authoritative) — the client-side estimate is never trusted.
    */
   async createFromDesign(userId: string, designId: string, dto: SubmitCabinOrderDto) {
-    const design = await this.prisma.cabinDesign.findUnique({ where: { id: designId } });
+    const design = await this.prisma.cabinDesign.findUnique({
+      where: { id: designId },
+      include: { selections: true },
+    });
     if (!design || design.userId !== userId) {
       throw new NotFoundException('Cabin design not found');
     }
@@ -58,18 +61,15 @@ export class CabinOrdersService {
       throw new BadRequestException('This design has already been submitted');
     }
 
-    const input: CabinDesignInputDto = {
+    // Authoritative re-quote against the whole market. The draft estimate is never
+    // trusted, and this is the moment the chain and the price are frozen together.
+    const quote = await this.marketPricing.quote({
       widthMm: design.widthMm,
       depthMm: design.depthMm,
       heightMm: design.heightMm,
-      wallMaterialId: design.wallMaterialId ?? undefined,
-      ceilingMaterialId: design.ceilingMaterialId ?? undefined,
-      floorOptionId: design.floorOptionId ?? undefined,
-      doorStyleId: design.doorStyleId ?? undefined,
       doorPlacements: (design.doorPlacements as any) ?? [],
-    };
-
-    const quote = await this.pricingService.quote(design.manufacturerId, input);
+      optionIds: (design.selections ?? []).map((s) => s.optionId),
+    });
 
     // Mandatory deposit: custom manufacturing carries real cost risk for the
     // manufacturer, so production starts only after the deposit is confirmed.
@@ -78,13 +78,18 @@ export class CabinOrdersService {
       ? toDecimal(Math.round(toDecimal(quote.total).mul(depositPercent).toNumber()))
       : toDecimal(0);
 
+    // Immutable copy of what was ordered and how the price was built. Read by the
+    // invoice, the manufacturer's job sheet, and any later dispute — none of which
+    // may be affected by a subsequent catalog or price-book edit.
     const configSnapshot = {
       dimensions: quote.dimensions,
       doorPlacements: design.doorPlacements,
-      selections: quote.selections,
-      breakdown: quote.breakdown,
+      lines: quote.lines,
+      baseAmount: quote.baseAmount,
       commissionRate: quote.commissionRate,
       currency: quote.currency,
+      estimatedLeadTimeDays: quote.estimatedLeadTimeDays,
+      hasFallback: quote.hasFallback,
     };
 
     // Retry on order-number unique-constraint collisions. The random suffix makes
@@ -109,12 +114,14 @@ export class CabinOrdersService {
               orderNumber,
               cabinDesignId: design.id,
               userId,
-              manufacturerId: design.manufacturerId,
+              // No manufacturer yet — the assignment chain picks one once the
+              // deposit is confirmed. manufacturerPrice/platformMarkup stay 0
+              // until whoever accepts fixes what they are actually paid.
               status: 'PENDING',
               paymentStatus: 'PENDING',
               paymentMethod: 'CASH_ON_DELIVERY',
-              manufacturerPrice: quote.manufacturerPrice,
-              platformMarkup: quote.platformMarkup,
+              assignmentState: 'NOT_STARTED',
+              chainSnapshot: quote.chain as any,
               total: quote.total,
               currency: quote.currency,
               commissionRate: quote.commissionRate,

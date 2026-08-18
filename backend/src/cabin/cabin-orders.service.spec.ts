@@ -1,7 +1,7 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { CabinOrdersService } from './cabin-orders.service';
-import { CabinPricingService } from './cabin-pricing.service';
+import { CabinMarketPricingService } from './cabin-market-pricing.service';
 import { CommissionService } from '../commissions/commission.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { createMockPrisma, MockPrisma } from '../../test/helpers/prisma.mock';
@@ -9,7 +9,7 @@ import { createMockPrisma, MockPrisma } from '../../test/helpers/prisma.mock';
 describe('CabinOrdersService', () => {
   let service: CabinOrdersService;
   let prisma: MockPrisma;
-  const pricing = { quote: jest.fn() };
+  const marketPricing = { quote: jest.fn() };
   const commission = { accrueCabinOrderCommission: jest.fn() };
 
   const userId = 'user-1';
@@ -21,7 +21,7 @@ describe('CabinOrdersService', () => {
       providers: [
         CabinOrdersService,
         { provide: PrismaService, useValue: prisma },
-        { provide: CabinPricingService, useValue: pricing },
+        { provide: CabinMarketPricingService, useValue: marketPricing },
         { provide: CommissionService, useValue: commission },
       ],
     }).compile();
@@ -40,22 +40,25 @@ describe('CabinOrdersService', () => {
       widthMm: 1500,
       depthMm: 1000,
       heightMm: 2000,
-      wallMaterialId: 'wall-1',
-      ceilingMaterialId: null,
-      floorOptionId: null,
-      doorStyleId: null,
       doorPlacements: [{ wall: 'FRONT', offsetMm: 300, widthMm: 900 }],
+      selections: [{ groupId: 'g-wall', optionId: 'wall-1' }],
     };
 
     const quote = {
-      manufacturerPrice: 21350,
-      platformMarkup: 533.75,
       total: 21883.75,
+      platformMarkup: 533.75,
       commissionRate: 2.5,
       currency: 'EGP',
+      baseAmount: 13000,
+      lines: [{ optionId: 'wall-1', amount: 6000 }],
+      estimatedLeadTimeDays: 14,
       dimensions: { widthMm: 1500, depthMm: 1000, heightMm: 2000 },
-      selections: {},
-      breakdown: { base: 13000, wall: 6000, ceiling: 950, floor: 1200, doors: 200 },
+      doorCount: 1,
+      hasFallback: true,
+      chain: [
+        { manufacturerId, cost: 21350, score: 0.9, attemptOrder: 1 },
+        { manufacturerId: 'mfg-2', cost: 21350, score: 0.8, attemptOrder: 2 },
+      ],
     };
 
     it('404s on cross-user submit (IDOR)', async () => {
@@ -72,17 +75,20 @@ describe('CabinOrdersService', () => {
 
     it('re-quotes server-side and snapshots the authoritative price (ignores any client price)', async () => {
       prisma.cabinDesign.findUnique.mockResolvedValue(draft);
-      pricing.quote.mockResolvedValue(quote);
+      marketPricing.quote.mockResolvedValue(quote);
       prisma.cabinOrder.create.mockImplementation(({ data }: any) => ({ id: 'o1', ...data }));
       prisma.cabinDesign.update.mockResolvedValue({});
 
       const order = await service.createFromDesign(userId, 'd1', { notes: 'hi' });
 
       // Price comes from the SERVER quote, not the client.
-      expect(order.manufacturerPrice).toBe(21350);
       expect(order.total).toBe(21883.75);
-      expect(order.platformMarkup).toBe(533.75);
       expect(order.status).toBe('PENDING');
+      // Nobody is assigned yet, so nothing is owed to anyone.
+      expect(order.manufacturerId).toBeUndefined();
+      expect(order.assignmentState).toBe('NOT_STARTED');
+      // The chain is frozen here and never recomputed.
+      expect(order.chainSnapshot).toEqual(quote.chain);
       // Order number now uses a random suffix to avoid count-based collisions.
       expect(order.orderNumber).toMatch(/^CAB-\d{4}-\d+-[A-Z0-9]{9}$/);
 
@@ -94,7 +100,8 @@ describe('CabinOrdersService', () => {
 
       // Snapshot persisted + design flipped to SUBMITTED inside the txn.
       const createData = prisma.cabinOrder.create.mock.calls[0][0].data;
-      expect(createData.configSnapshot.breakdown).toEqual(quote.breakdown);
+      expect(createData.configSnapshot.lines).toEqual(quote.lines);
+      expect(createData.configSnapshot.baseAmount).toEqual(quote.baseAmount);
       expect(prisma.cabinDesign.update).toHaveBeenCalledWith({
         where: { id: 'd1' },
         data: { status: 'SUBMITTED', estimatedPrice: 21883.75 },
@@ -103,7 +110,7 @@ describe('CabinOrdersService', () => {
 
     it('rejects a design that flips to SUBMITTED after the row is locked', async () => {
       prisma.cabinDesign.findUnique.mockResolvedValue(draft);
-      pricing.quote.mockResolvedValue(quote);
+      marketPricing.quote.mockResolvedValue(quote);
       // Simulate a concurrent submit winning the lock: the initial read sees DRAFT,
       // but the locked re-read inside the transaction sees SUBMITTED.
       prisma.cabinDesign.findUnique.mockResolvedValueOnce(draft).mockResolvedValueOnce({

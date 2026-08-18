@@ -330,3 +330,49 @@ export class AdminAssignCabinOrderDto {
   @Min(0)
   quotedCost: number;
 }
+
+// ───────────────────────── designs (client) ─────────────────────────
+
+/**
+ * A manufacturer-blind cabin design. Either start from a standard model (whose
+ * dimensions and default picks fill in the blanks) or supply everything yourself.
+ */
+export class CreateStandardCabinDesignDto {
+  @ApiPropertyOptional({ description: 'Standard model to start from' })
+  @IsOptional()
+  @IsUUID()
+  modelId?: string;
+
+  @ApiPropertyOptional({ description: 'Required unless a modelId supplies it' })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  widthMm?: number;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  depthMm?: number;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  heightMm?: number;
+
+  @ApiPropertyOptional({ type: [CabinDoorPlacementDto] })
+  @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => CabinDoorPlacementDto)
+  doorPlacements?: CabinDoorPlacementDto[];
+
+  @ApiPropertyOptional({ type: [String], description: 'Standard option ids, any number of groups' })
+  @IsOptional()
+  @IsArray()
+  @IsUUID('4', { each: true })
+  optionIds?: string[];
+}
+
+export class UpdateStandardCabinDesignDto extends PartialType(CreateStandardCabinDesignDto) {}
