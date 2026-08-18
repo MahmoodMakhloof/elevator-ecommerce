@@ -195,9 +195,10 @@ and unexpired, mark `ACCEPTED`, set `order.manufacturerId`,
 `manufacturerPrice = quotedCost`, `platformMarkup = total − quotedCost`,
 `assignmentState = ASSIGNED`, and move the order `PENDING → CONFIRMED`.
 
-**Commission accrual moves here.** It currently fires at order creation from a
-`manufacturerPrice` that no longer exists at that point. It now fires on acceptance,
-where the real cost and the accepting manufacturer's own rate are both known.
+**Commission accrual is unaffected.** It already fires on `DELIVERED`
+(`CabinOrdersService.updateStatus` → `accrueCabinOrderCommission`), which is
+necessarily after acceptance, so `manufacturerPrice` and the margin are known by
+the time it runs. No change is needed there.
 
 **Refuse** — `PATCH /cabin/manufacturer/orders/:id/reject` with a reason. Marks
 `REJECTED`, increments `totalRejections`, applies the same `reliabilityScore` penalty

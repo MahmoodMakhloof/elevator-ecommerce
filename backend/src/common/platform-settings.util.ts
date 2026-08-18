@@ -13,6 +13,22 @@ export const POLICY_KEYS = {
   CABIN_COMMISSION_RATE: "cabin_commission_rate",
   /** Mandatory deposit fraction for cabin orders, e.g. 0.4 = 40%. 0 = deposits disabled. */
   CABIN_DEPOSIT_PERCENT: "cabin_deposit_percent",
+  /** How many manufacturers a cabin order may be offered to, in order, before it escalates. */
+  CABIN_CHAIN_SIZE: "cabin_chain_size",
+  /**
+   * A chain member may cost at most this many percent more than the winner.
+   * The customer price is built from the worst cost in the chain, so without this
+   * cap one expensive fallback would inflate every quote.
+   */
+  CABIN_CHAIN_MAX_SPREAD_PERCENT: "cabin_chain_max_spread_percent",
+  /** Hours a manufacturer has to accept or refuse a cabin order before it moves on. */
+  CABIN_ASSIGN_TIMEOUT_HOURS: "cabin_assign_timeout_hours",
+  /** Assignment score weights. Relative, not required to sum to 1. */
+  CABIN_WEIGHT_PRICE: "cabin_weight_price",
+  CABIN_WEIGHT_RELIABILITY: "cabin_weight_reliability",
+  CABIN_WEIGHT_LEADTIME: "cabin_weight_leadtime",
+  CABIN_WEIGHT_CAPACITY: "cabin_weight_capacity",
+  CABIN_WEIGHT_RATING: "cabin_weight_rating",
   /** Return window in days from delivery confirmation. */
   RETURN_WINDOW_DAYS: "return_window_days",
   /** Listings not updated for this many days get a staleness penalty in assignment ranking. 0 = disabled. */
@@ -46,6 +62,14 @@ export const POLICY_DEFAULTS: Record<string, number> = {
   [POLICY_KEYS.PROJECT_COMMISSION_RATE]: 0.03,
   [POLICY_KEYS.CABIN_COMMISSION_RATE]: 4, // percent points (cabin pricing uses rate/100)
   [POLICY_KEYS.CABIN_DEPOSIT_PERCENT]: 0.4,
+  [POLICY_KEYS.CABIN_CHAIN_SIZE]: 4,
+  [POLICY_KEYS.CABIN_CHAIN_MAX_SPREAD_PERCENT]: 15,
+  [POLICY_KEYS.CABIN_ASSIGN_TIMEOUT_HOURS]: 24,
+  [POLICY_KEYS.CABIN_WEIGHT_PRICE]: 0.45,
+  [POLICY_KEYS.CABIN_WEIGHT_RELIABILITY]: 0.2,
+  [POLICY_KEYS.CABIN_WEIGHT_LEADTIME]: 0.15,
+  [POLICY_KEYS.CABIN_WEIGHT_CAPACITY]: 0.1,
+  [POLICY_KEYS.CABIN_WEIGHT_RATING]: 0.1,
   [POLICY_KEYS.RETURN_WINDOW_DAYS]: 14,
   [POLICY_KEYS.LISTING_STALE_DAYS]: 30,
   [POLICY_KEYS.RELIABILITY_MIN_SCORE]: 30,
