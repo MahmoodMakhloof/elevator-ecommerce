@@ -215,7 +215,23 @@ members get a `SKIPPED` row so the audit trail shows why. When the chain is exha
 
 **Admin override.** An escalated order can be assigned manually to any manufacturer
 from the admin dashboard, which shows the resulting margin — including a negative one —
-so the override is a deliberate, informed act.
+so the override is a deliberate, informed act. The rescue target has usually already
+refused, so this updates their existing assignment row rather than adding a second
+one (a manufacturer may hold only one row per order).
+
+**Cancelling an untaken order.** Deferring assignment creates a state the old flow
+did not have: a funded order that no manufacturer has accepted. Cancellation
+normally comes from the assigned manufacturer, and there is none, so without a
+dedicated path the deposit could never be refunded. `POST /admin/cabin/orders/:id/cancel`
+covers exactly that window — it withdraws the live offer and records
+`cancelledFromStatus = PENDING`, which is what the refund path keys off. Once a
+manufacturer has accepted, cancelling is theirs to do through the status route.
+
+**Acceptance is the confirmation.** Accepting an offer moves the order straight to
+`CONFIRMED`; there is no separate manufacturer-confirms step any more, because
+taking the job *is* that step. One consequence worth stating: `CONFIRMED` counts as
+"manufacturing started" for the deposit policy, so the refundable window is now
+precisely "before any factory accepted", which is the admin-cancel path above.
 
 ## Section 4 — UI surfaces
 
