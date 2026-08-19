@@ -12,10 +12,14 @@ import {
   ValidateNested,
   ArrayMinSize,
 } from 'class-validator';
-import { Type } from 'class-transformer';
+import { Type, Transform, TransformFnParams } from 'class-transformer';
 import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
 import { CabinPricingBasis, CabinSelectionMode } from '@prisma/client';
 import { ToBoolean } from '../../common/decorators/to-boolean.decorator';
+
+/** Millimetres arrive fractional from a drag; nothing sub-millimetre is useful. */
+const roundMm = ({ value }: TransformFnParams) =>
+  typeof value === 'number' && Number.isFinite(value) ? Math.round(value) : value;
 
 // ───────────────────────── option groups (admin) ─────────────────────────
 
@@ -133,20 +137,45 @@ export class UpdateCabinOptionDto extends PartialType(CreateCabinOptionDto) {}
 
 // ───────────────────────── standard models (admin) ─────────────────────────
 
+/**
+ * A door on the cabin plan.
+ *
+ * This comes straight from a drag-and-drop canvas, so it is not tidy input:
+ * dragging a door yields fractional millimetres, and the door carries the height
+ * the elevation view draws it at. Validation is global with
+ * `forbidNonWhitelisted: true`, so every field the configurator really sends has
+ * to be declared here — an undeclared one is a 400 the customer cannot act on.
+ *
+ * Millimetres are rounded on the way in so nothing sub-millimetre is ever stored.
+ */
 export class CabinDoorPlacementDto {
   @ApiProperty({ example: 'FRONT' })
   @IsString()
   wall: string;
 
-  @ApiProperty()
-  @IsInt()
+  @ApiProperty({ description: 'Distance from the wall start corner to the door leading edge' })
+  @Transform(roundMm)
+  @IsNumber()
   @Min(0)
   offsetMm: number;
 
-  @ApiProperty()
-  @IsInt()
+  @ApiProperty({ description: 'Door clear opening width' })
+  @Transform(roundMm)
+  @IsNumber()
   @Min(1)
   widthMm: number;
+
+  @ApiPropertyOptional({ description: 'Door leaf height, as drawn in the elevation view' })
+  @IsOptional()
+  @Transform(roundMm)
+  @IsNumber()
+  @Min(1)
+  heightMm?: number;
+
+  @ApiPropertyOptional({ description: 'Per-door style override' })
+  @IsOptional()
+  @IsUUID()
+  doorStyleId?: string;
 }
 
 export class CreateCabinModelDto {
