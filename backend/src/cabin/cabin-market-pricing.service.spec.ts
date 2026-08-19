@@ -181,16 +181,45 @@ describe('CabinMarketPricingService', () => {
     ...over,
   });
 
-  /** Point the option/group lookups at the fixture tables. */
+  /**
+   * Point the option/group lookups at the fixture tables.
+   *
+   * The group lookup honours the same filters Prisma would apply — including
+   * `options: { some: { isActive: true } }` — because the service relies on an
+   * empty group being filtered out, and a mock that ignored `where` would let
+   * that break silently.
+   */
+  const extraGroups: any[] = [];
+
   const wireCatalog = () => {
     mockPrisma.cabinOption.findMany.mockImplementation(({ where }: any) =>
       Promise.resolve(
         (where.id.in as string[]).map((id) => options[id]).filter((o) => o && o.isActive),
       ),
     );
-    mockPrisma.cabinOptionGroup.findMany.mockResolvedValue(
-      Object.values(groups).filter((g) => g.isRequired),
-    );
+
+    mockPrisma.cabinOptionGroup.findMany.mockImplementation(({ where }: any) => {
+      const table = [
+        ...Object.values(groups).map((g: any) => ({
+          ...g,
+          options: Object.values(options).filter((o: any) => o.groupId === g.id),
+        })),
+        ...extraGroups,
+      ];
+      return Promise.resolve(
+        table.filter((g: any) => {
+          if (where?.isActive !== undefined && g.isActive !== where.isActive) return false;
+          if (where?.isRequired !== undefined && g.isRequired !== where.isRequired) return false;
+          if (where?.options?.some?.isActive !== undefined) {
+            const hasUsable = (g.options ?? []).some(
+              (o: any) => o.isActive === where.options.some.isActive,
+            );
+            if (!hasUsable) return false;
+          }
+          return true;
+        }),
+      );
+    });
   };
 
   beforeEach(async () => {
@@ -199,6 +228,7 @@ describe('CabinMarketPricingService', () => {
     }).compile();
     service = module.get(CabinMarketPricingService);
     jest.clearAllMocks();
+    extraGroups.length = 0;
 
     wireCatalog();
     mockPrisma.cabinOrder.groupBy.mockResolvedValue([]);
@@ -286,6 +316,32 @@ describe('CabinMarketPricingService', () => {
       await expect(
         service.quote(design({ optionIds: [...REQUIRED_SELECTION, 'o-ghost'] })),
       ).rejects.toThrow(BadRequestException);
+    });
+
+    it('ignores a required group that has no options to choose from', async () => {
+      // An admin creating a group before adding its options is normal, and the
+      // public catalog hides empty groups — so demanding a pick from one strands
+      // the customer on an error they cannot possibly satisfy.
+      extraGroups.push({
+        id: 'g-empty',
+        code: 'VENTILATION',
+        name: 'Ventilation',
+        nameAr: null,
+        pricingBasis: 'FLAT',
+        selectionMode: 'SINGLE',
+        isRequired: true,
+        isActive: true,
+        sortOrder: 9,
+        options: [],
+      });
+
+      await expect(service.quote(design())).resolves.toBeDefined();
+    });
+
+    it('still demands a pick from a required group that does have options', async () => {
+      await expect(service.quote(design({ optionIds: ['o-wall', 'o-floor'] }))).rejects.toThrow(
+        /Door style is required/,
+      );
     });
 
     it('rejects a design with no doors', async () => {
