@@ -1,6 +1,9 @@
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
-import { CabinMarketQuoteDto } from './cabin-standard-catalog.dto';
+import {
+  CabinMarketQuoteDto,
+  CreateStandardCabinDesignDto,
+} from './cabin-standard-catalog.dto';
 
 /**
  * The configurator is a drag-and-drop canvas, so what it sends is not tidy:
@@ -74,5 +77,28 @@ describe('CabinMarketQuoteDto — door placements', () => {
   it('still rejects a door with no width', async () => {
     const errors = await validateBody(quoteBody({ wall: 'FRONT', offsetMm: 250, widthMm: 0 }));
     expect(messagesOf(errors)).toMatch(/widthMm/);
+  });
+});
+
+/**
+ * "Continue to review" posts the same doors to a different endpoint, so the same
+ * shape has to pass there too — a fix to one DTO that missed the other would
+ * simply move the customer's dead end one screen later.
+ */
+describe('CreateStandardCabinDesignDto — door placements', () => {
+  it('accepts the same door the configurator sends to the quote endpoint', async () => {
+    const dto = plainToInstance(CreateStandardCabinDesignDto, {
+      widthMm: 1400,
+      depthMm: 1100,
+      heightMm: 2300,
+      optionIds: ['3f1e4e2a-6a1e-4a4e-9b3a-2c9f9e0d1a2b'],
+      doorPlacements: [
+        { wall: 'FRONT', offsetMm: 249.6203, widthMm: 900, heightMm: 2070 },
+      ],
+    });
+    const errors = await validate(dto, { whitelist: true, forbidNonWhitelisted: true });
+
+    expect(messagesOf(errors)).not.toMatch(/heightMm|offsetMm/);
+    expect(dto.doorPlacements![0]).toMatchObject({ offsetMm: 250, heightMm: 2070 });
   });
 });
