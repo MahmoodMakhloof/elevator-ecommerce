@@ -216,8 +216,12 @@ export class CabinMarketPricingService {
       }
     }
 
+    // Only groups the customer can actually choose from count as required. The
+    // public catalog hides a group with no active options, so demanding a pick
+    // from one would strand the customer on an error nothing in the UI can fix —
+    // and an admin creating a group before adding its options is normal.
     const required = await this.prisma.cabinOptionGroup.findMany({
-      where: { isActive: true, isRequired: true },
+      where: { isActive: true, isRequired: true, options: { some: { isActive: true } } },
     });
     const missingGroup = required.find((g) => !byGroup.has(g.id));
     if (missingGroup) {
