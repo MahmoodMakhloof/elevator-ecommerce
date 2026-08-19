@@ -21,6 +21,8 @@ import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { PrismaService } from '../prisma/prisma.service';
 import { CabinCatalogService } from './cabin-catalog.service';
 import { CabinOrdersService } from './cabin-orders.service';
+import { CabinStandardCatalogService } from './cabin-standard-catalog.service';
+import { CabinAssignmentService } from './cabin-assignment.service';
 import {
   CreateCabinMaterialDto,
   UpdateCabinMaterialDto,
@@ -31,6 +33,7 @@ import {
   UpsertCabinPricingDto,
   UpdateCabinOrderStatusDto,
 } from './dto/cabin-catalog.dto';
+import { SaveOptionPricesDto, RejectCabinOrderDto } from './dto/cabin-standard-catalog.dto';
 
 /** Cabin manufacturer dashboard endpoints — own catalog + incoming orders. */
 @ApiTags('Cabin (manufacturer)')
@@ -42,6 +45,8 @@ export class CabinManufacturerController {
   constructor(
     private readonly catalogService: CabinCatalogService,
     private readonly ordersService: CabinOrdersService,
+    private readonly standardCatalog: CabinStandardCatalogService,
+    private readonly assignment: CabinAssignmentService,
     private readonly prisma: PrismaService,
   ) {}
 
@@ -57,7 +62,60 @@ export class CabinManufacturerController {
     return profile.id;
   }
 
-  // ── Materials ──
+  // ── Price book: my prices against the admin standard catalog ──
+
+  @Get('price-book')
+  @ApiOperation({
+    summary: 'My price for every standard option',
+    description:
+      'Options I have not priced come back as price: null, isOffered: false — those ' +
+      'are the ones quietly costing me orders.',
+  })
+  async getPriceBook(@CurrentUser() user: any) {
+    return this.standardCatalog.getPriceBook(await this.manufacturerId(user));
+  }
+
+  @Put('price-book')
+  @ApiOperation({ summary: 'Save my prices for a batch of standard options' })
+  async savePriceBook(@CurrentUser() user: any, @Body() dto: SaveOptionPricesDto) {
+    return this.standardCatalog.savePrices(await this.manufacturerId(user), dto);
+  }
+
+  // ── Assignment offers ──
+
+  @Get('orders/offered')
+  @ApiOperation({
+    summary: 'Cabin orders offered to me and awaiting my answer',
+    description: 'yourPrice is what I get paid, not what the customer pays.',
+  })
+  async listOfferedOrders(@CurrentUser() user: any) {
+    return this.ordersService.listOfferedOrders(await this.manufacturerId(user));
+  }
+
+  @Patch('orders/:id/accept')
+  @ApiOperation({
+    summary: 'Take a cabin order I have been offered',
+    description: 'Pays me the cost frozen when the order was placed, not a fresh quote.',
+  })
+  async acceptOrder(@CurrentUser() user: any, @Param('id', ParseUUIDPipe) id: string) {
+    return this.assignment.accept(await this.manufacturerId(user), id);
+  }
+
+  @Patch('orders/:id/reject')
+  @ApiOperation({
+    summary: 'Decline a cabin order I have been offered',
+    description: 'The order moves to the next manufacturer automatically. Costs reliability score.',
+  })
+  async rejectOrder(
+    @CurrentUser() user: any,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: RejectCabinOrderDto,
+  ) {
+    await this.assignment.reject(await this.manufacturerId(user), id, dto.reason);
+    return { ok: true };
+  }
+
+  // ── Materials (legacy, retired with the promotion script) ──
   @Get('materials')
   @ApiOperation({ summary: 'List my wall/ceiling materials' })
   async listMaterials(@CurrentUser() user: any) {

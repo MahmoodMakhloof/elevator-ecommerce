@@ -1,10 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { toast } from "react-hot-toast";
-import { ArrowLeft, Loader2, CheckCircle2 } from "lucide-react";
+import { ArrowLeft, Loader2, CheckCircle2, Clock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -14,7 +14,6 @@ import { apiClient } from "@/lib/api/client";
 import { useAuthStore } from "@/lib/store/auth.store";
 import { useCabinDesignStore } from "@/lib/store/cabinDesign.store";
 import { CabinDesignSummary, type CabinSummaryData } from "@/components/cabin/CabinDesignSummary";
-import type { CabinQuote } from "@/lib/cabin/types";
 
 export default function ReviewCabinPage() {
   const router = useRouter();
@@ -22,87 +21,83 @@ export default function ReviewCabinPage() {
   const L = (ar: string, en: string) => (locale === "ar" ? ar : en);
 
   const user = useAuthStore((s) => s.user);
-  const selectedManufacturerId = useCabinDesignStore((s) => s.selectedManufacturerId);
+  const catalog = useCabinDesignStore((s) => s.catalog);
   const dimensions = useCabinDesignStore((s) => s.dimensions);
   const doors = useCabinDesignStore((s) => s.doors);
+  const quote = useCabinDesignStore((s) => s.quote);
+  const quoteError = useCabinDesignStore((s) => s.quoteError);
+  const refreshQuote = useCabinDesignStore((s) => s.refreshQuote);
+  const loadCatalog = useCabinDesignStore((s) => s.loadCatalog);
   const buildInput = useCabinDesignStore((s) => s.buildInput);
   const validate = useCabinDesignStore((s) => s.validate);
   const reset = useCabinDesignStore((s) => s.reset);
 
-  const [quote, setQuote] = useState<CabinQuote | null>(null);
-  const [quoteError, setQuoteError] = useState<string | null>(null);
   const [notes, setNotes] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
-  const fetchQuote = () => {
-    if (!selectedManufacturerId) return;
-    setQuote(null);
-    setQuoteError(null);
-    apiClient
-      .quoteCabin(selectedManufacturerId, buildInput())
-      .then(setQuote)
-      .catch((e) =>
-        setQuoteError(e?.response?.data?.message || L("تعذّر حساب السعر", "Could not price the design")),
-      );
-  };
-
   useEffect(() => {
-    if (!selectedManufacturerId) {
-      router.replace("/design-cabin/manufacturer");
+    if (!catalog) {
+      void loadCatalog();
       return;
     }
     if (!validate().ok) {
       router.replace("/design-cabin/configure");
       return;
     }
-    fetchQuote();
+    // Re-price on arrival: a price-book change between designing and reviewing
+    // must show here, not surprise the customer after they commit.
+    void refreshQuote();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [catalog]);
 
-  const summary: CabinSummaryData | null = quote
-    ? {
-        dimensions,
-        doors,
-        currency: quote.currency,
-        selections: {
-          wall: quote.selections.wall,
-          ceiling: quote.selections.ceiling,
-          floor: quote.selections.floor,
-          doorStyle: quote.selections.doorStyle,
-        },
-      }
-    : null;
+  /** The design as chosen, in catalog order, with each line's charge attached. */
+  const summary: CabinSummaryData | null = useMemo(() => {
+    if (!quote) return null;
+    return {
+      dimensions,
+      doors,
+      currency: quote.currency,
+      rows: quote.lines.map((line) => ({
+        groupCode: line.groupCode,
+        groupName: line.groupName,
+        groupNameAr: line.groupNameAr,
+        optionName: line.optionName,
+        optionNameAr: line.optionNameAr,
+        amount: line.amount,
+      })),
+    };
+  }, [quote, dimensions, doors]);
 
   const handleSubmit = async () => {
     if (!user) {
       router.push("/login?redirect=/design-cabin/review");
       return;
     }
-    if (!selectedManufacturerId) return;
     setSubmitting(true);
     try {
-      const design = await apiClient.createCabinDesign({
-        ...buildInput(),
-        manufacturerId: selectedManufacturerId,
-      });
+      const design = await apiClient.createCabinDesign(buildInput());
       const order = await apiClient.submitCabinDesign(design.id, { notes: notes || undefined });
       reset();
-      toast.success(L("تم إرسال طلب الكابينة بنجاح", "Cabin order submitted successfully"));
+      toast.success(L("طلبك اتسجّل", "Your order is placed"));
       router.push(`/cabin-orders/${order.id}`);
     } catch (e: any) {
-      toast.error(e?.response?.data?.message || L("فشل إرسال الطلب", "Failed to submit order"));
+      toast.error(
+        e?.response?.data?.message || L("مانفعش نسجّل الطلب", "We could not place your order"),
+      );
       setSubmitting(false);
     }
   };
 
   return (
-    <div className="container mx-auto max-w-4xl px-4 sm:px-6 lg:px-8 py-10 lg:py-14">
+    <div className="container mx-auto max-w-4xl px-4 py-10 sm:px-6 lg:px-8 lg:py-14">
       <div className="mb-6 flex items-center justify-between">
         <div>
           <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
             {L("الخطوة 3 من 3", "Step 3 of 3")}
           </p>
-          <h1 className="text-2xl font-bold tracking-tight text-foreground">{L("مراجعة وإرسال", "Review & submit")}</h1>
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">
+            {L("مراجعة وتأكيد", "Review & confirm")}
+          </h1>
         </div>
         <Button asChild variant="ghost" size="sm">
           <Link href="/design-cabin/configure">
@@ -114,10 +109,10 @@ export default function ReviewCabinPage() {
 
       {quoteError && (
         <Card className="border-destructive/30 bg-destructive-soft">
-          <CardContent className="flex items-center justify-between p-5">
+          <CardContent className="flex items-center justify-between gap-4 p-5">
             <span className="text-sm text-destructive">{quoteError}</span>
-            <Button variant="outline" size="sm" onClick={fetchQuote}>
-              {L("إعادة المحاولة", "Retry")}
+            <Button asChild variant="outline" size="sm">
+              <Link href="/design-cabin/configure">{L("عدّل اختياراتك", "Change your choices")}</Link>
             </Button>
           </CardContent>
         </Card>
@@ -143,7 +138,10 @@ export default function ReviewCabinPage() {
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
                   rows={3}
-                  placeholder={L("أي تفاصيل إضافية للمُصنّع…", "Any extra details for the manufacturer…")}
+                  placeholder={L(
+                    "أي تفاصيل إضافية تخص التصنيع…",
+                    "Anything else we should know about the build…",
+                  )}
                 />
               </label>
             </CardContent>
@@ -152,24 +150,47 @@ export default function ReviewCabinPage() {
           <Card className="border-primary/20">
             <CardContent className="p-5">
               <div className="flex items-center justify-between">
-                <span className="text-sm font-medium text-muted-foreground">{L("السعر النهائي", "Final price")}</span>
+                <span className="text-sm font-medium text-muted-foreground">
+                  {L("سعرك", "Your price")}
+                </span>
                 <span className="text-2xl font-bold text-foreground" dir="ltr">
                   {quote.total.toLocaleString()} {quote.currency}
                 </span>
               </div>
-              <p className="mt-1 text-xs text-muted-foreground" dir="ltr">
-                {L("سعر التصنيع", "Manufacturing")}: {quote.manufacturerPrice.toLocaleString()} {quote.currency}
+
+              <p className="mt-1 inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+                <Clock className="size-3.5" />
+                {L(
+                  `التسليم خلال ${quote.estimatedLeadTimeDays} يوم تقريبًا`,
+                  `Ready in about ${quote.estimatedLeadTimeDays} days`,
+                )}
               </p>
-              <Button className="mt-4 w-full" size="lg" variant="electric" disabled={submitting} onClick={handleSubmit}>
+
+              <p className="mt-3 rounded-md bg-surface p-3 text-xs text-muted-foreground">
+                {L(
+                  "السعر ده مثبّت. إحنا اللي بنختار المصنع اللي هينفّذ، ولو اعتذر بنحوّلها لغيره — من غير ما يتغير سعرك أو معادك.",
+                  "This price is locked. We choose the factory that builds it, and if one cannot take it we move it to another — your price and your date do not change.",
+                )}
+              </p>
+
+              <Button
+                className="mt-4 w-full"
+                size="lg"
+                variant="electric"
+                disabled={submitting}
+                onClick={handleSubmit}
+              >
                 {submitting ? (
                   <>
                     <Loader2 className="size-4 animate-spin" />
-                    {L("جارٍ الإرسال…", "Submitting…")}
+                    {L("بنسجّل…", "Placing…")}
                   </>
                 ) : (
                   <>
                     <CheckCircle2 className="size-4" />
-                    {user ? L("تأكيد وإرسال الطلب", "Confirm & submit order") : L("سجّل الدخول للإرسال", "Log in to submit")}
+                    {user
+                      ? L("أكّد الطلب", "Place the order")
+                      : L("سجّل الدخول عشان تأكّد", "Log in to place the order")}
                   </>
                 )}
               </Button>

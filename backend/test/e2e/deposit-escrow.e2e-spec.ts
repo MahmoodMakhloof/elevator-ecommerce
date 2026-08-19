@@ -3,7 +3,12 @@ import * as request from 'supertest';
 import { createTestApp, getPrisma } from '../helpers/app.factory';
 import { createActor, auth, TestActor } from '../helpers/auth.helper';
 import { truncateAll } from '../helpers/db.helper';
-import { SeededCabinManufacturer } from '../helpers/cabin.fixtures';
+import {
+  SeededCabinManufacturer,
+  SeededStandardCatalog,
+  seedStandardCatalog,
+  DEFAULT_PRICE_BOOK,
+} from '../helpers/cabin.fixtures';
 import { sum, toNumber } from '../../src/common/money.util';
 
 const P = '/api/v1';
@@ -35,6 +40,7 @@ describe('Deposit escrow (e2e)', () => {
   let customer: TestActor;
   let otherCustomer: TestActor;
   let admin: TestActor;
+  let catalog: SeededStandardCatalog;
 
   beforeAll(async () => {
     app = await createTestApp();
@@ -43,8 +49,9 @@ describe('Deposit escrow (e2e)', () => {
     customer = await createActor(app, 'CUSTOMER');
     otherCustomer = await createActor(app, 'CUSTOMER');
     admin = await createActor(app, 'ADMIN');
+    catalog = await seedStandardCatalog(prisma);
     mfgActor = await createActor(app, 'CABIN_MANUFACTURER');
-    mfg = await attachCatalog(prisma, mfgActor.traderProfileId!);
+    mfg = await attachCatalog(prisma, mfgActor.traderProfileId!, catalog);
   });
 
   afterAll(async () => {
@@ -58,16 +65,19 @@ describe('Deposit escrow (e2e)', () => {
     const design = await prisma.cabinDesign.create({
       data: {
         userId: actor.id,
-        manufacturerId: mfg.manufacturerId,
         widthMm: 1500,
         depthMm: 1000,
         heightMm: 2000,
-        wallMaterialId: mfg.wallMaterialId,
-        ceilingMaterialId: mfg.ceilingMaterialId,
-        floorOptionId: mfg.floorOptionId,
-        doorStyleId: mfg.doorStyleId,
         doorPlacements: [{ wall: 'FRONT', offsetMm: 300, widthMm: 900 }],
         status: 'DRAFT',
+        selections: {
+          create: [
+            { groupId: catalog.groups.wall, optionId: catalog.options.wall },
+            { groupId: catalog.groups.ceiling, optionId: catalog.options.ceiling },
+            { groupId: catalog.groups.floor, optionId: catalog.options.floor },
+            { groupId: catalog.groups.door, optionId: catalog.options.door },
+          ],
+        },
       },
     });
     const res = await http()
@@ -76,6 +86,18 @@ describe('Deposit escrow (e2e)', () => {
       .send({})
       .expect(201);
     return res.body;
+  };
+
+  /**
+   * Escrow settlement pays a specific manufacturer, so these tests need one
+   * assigned. The sole seeded factory is the only chain member, so confirming
+   * the deposit offers it to them; accepting is what fixes what they are paid.
+   */
+  const assignSoleManufacturer = async (orderId: string) => {
+    await http()
+      .patch(`${P}/cabin/manufacturer/orders/${orderId}/accept`)
+      .set(auth(mfgActor))
+      .expect(200);
   };
 
   const submitReceipt = (orderId: string, actor: TestActor = customer) =>
@@ -122,11 +144,24 @@ describe('Deposit escrow (e2e)', () => {
     expect(txns[0].reference).toBe('TRX-IN-1');
   });
 
-  it('manufacturing is gated on a confirmed deposit (PENDING deposit → CONFIRMED order is 400)', async () => {
+  it('manufacturing is gated on a confirmed deposit — nobody is even offered the job', async () => {
     const order = await makeOrder();
-    await mfgStatus(order.id, 'CONFIRMED').expect(400);
+
+    // Unfunded: the chain has not started, so the factory has no offer to accept
+    // and no standing to move the order at all.
+    await http()
+      .patch(`${P}/cabin/manufacturer/orders/${order.id}/accept`)
+      .set(auth(mfgActor))
+      .expect(403);
+    await mfgStatus(order.id, 'CONFIRMED').expect(404);
+
+    // Funded: the offer exists, and accepting it confirms the order.
     await adminConfirm(order.id).expect(200);
-    await mfgStatus(order.id, 'CONFIRMED').expect(200);
+    await assignSoleManufacturer(order.id);
+
+    const row = await prisma.cabinOrder.findUnique({ where: { id: order.id } });
+    expect(row!.status).toBe('CONFIRMED');
+    expect(row!.manufacturerId).toBe(mfgActor.traderProfileId);
   });
 
   it('admin can reject a submitted receipt → back to PENDING (customer re-uploads)', async () => {
@@ -149,7 +184,8 @@ describe('Deposit escrow (e2e)', () => {
     const order = await makeOrder();
     await submitReceipt(order.id).expect(201);
     await adminConfirm(order.id).expect(200);
-    await mfgStatus(order.id, 'CONFIRMED').expect(200);
+    // Accepting the offer both assigns the factory and confirms the order.
+    await assignSoleManufacturer(order.id);
     await mfgStatus(order.id, 'SHIPPED').expect(200);
     await mfgStatus(order.id, 'DELIVERED').expect(200);
 
@@ -208,7 +244,7 @@ describe('Deposit escrow (e2e)', () => {
     const order = await makeOrder();
     await submitReceipt(order.id).expect(201);
     await adminConfirm(order.id).expect(200);
-    await mfgStatus(order.id, 'CONFIRMED').expect(200);
+    await assignSoleManufacturer(order.id);
     await http()
       .patch(`${P}/admin/cabin/orders/${order.id}/settle-deposit`)
       .set(auth(admin))
@@ -247,8 +283,13 @@ describe('Deposit escrow (e2e)', () => {
     const order = await makeOrder();
     await submitReceipt(order.id).expect(201);
     await adminConfirm(order.id).expect(200);
-    // cancel while still PENDING (manufacturing not started)
-    await mfgStatus(order.id, 'CANCELLED').expect(200);
+    // Cancel before any factory has taken it. No manufacturer is assigned yet, so
+    // this is the admin's to do — and it keeps the deposit refundable.
+    await http()
+      .post(`${P}/admin/cabin/orders/${order.id}/cancel`)
+      .set(auth(admin))
+      .send({ reason: 'customer changed their mind' })
+      .expect(201);
 
     const refunded = (
       await http()
@@ -274,7 +315,12 @@ describe('Deposit escrow (e2e)', () => {
     const order = await makeOrder();
     await submitReceipt(order.id).expect(201);
     await adminConfirm(order.id).expect(200);
-    await mfgStatus(order.id, 'CANCELLED').expect(200); // from PENDING
+    // Cancelled before any factory took it — nothing was built to compensate for.
+    await http()
+      .post(`${P}/admin/cabin/orders/${order.id}/cancel`)
+      .set(auth(admin))
+      .send({ reason: 'cancelled early' })
+      .expect(201);
     await http()
       .patch(`${P}/admin/cabin/orders/${order.id}/forfeit-deposit`)
       .set(auth(admin))
@@ -286,7 +332,7 @@ describe('Deposit escrow (e2e)', () => {
     const order = await makeOrder();
     await submitReceipt(order.id).expect(201);
     await adminConfirm(order.id).expect(200);
-    await mfgStatus(order.id, 'CONFIRMED').expect(200); // manufacturing started
+    await assignSoleManufacturer(order.id); // manufacturing started
     await mfgStatus(order.id, 'CANCELLED').expect(200);
 
     const forfeited = (
@@ -309,7 +355,7 @@ describe('Deposit escrow (e2e)', () => {
     const order = await makeOrder();
     await submitReceipt(order.id).expect(201);
     await adminConfirm(order.id).expect(200);
-    await mfgStatus(order.id, 'CONFIRMED').expect(200);
+    await assignSoleManufacturer(order.id);
     await mfgStatus(order.id, 'CANCELLED').expect(200);
     await http()
       .patch(`${P}/admin/cabin/orders/${order.id}/refund-deposit`)
@@ -372,7 +418,7 @@ describe('Deposit escrow (e2e)', () => {
     const order = await makeOrder();
     await submitReceipt(order.id).expect(201);
     await adminConfirm(order.id).expect(200);
-    await mfgStatus(order.id, 'CONFIRMED').expect(200);
+    await assignSoleManufacturer(order.id);
     await mfgStatus(order.id, 'SHIPPED').expect(200);
     await mfgStatus(order.id, 'DELIVERED').expect(200);
     return order;
@@ -385,6 +431,7 @@ describe('Deposit escrow (e2e)', () => {
 async function attachCatalog(
   prisma: ReturnType<typeof getPrisma>,
   manufacturerId: string,
+  catalog?: SeededStandardCatalog,
 ): Promise<SeededCabinManufacturer> {
   await prisma.cabinPricingProfile.create({
     data: {
@@ -418,6 +465,22 @@ async function attachCatalog(
   const door = await prisma.cabinDoorStyle.create({
     data: { manufacturerId, name: 'Center Opening', priceModifier: 200, isActive: true },
   });
+
+  // Price book against the standard catalog — without it the market engine finds
+  // nobody who can build the design and the order can never be placed.
+  if (catalog) {
+    for (const key of ['wall', 'ceiling', 'floor', 'door'] as const) {
+      await prisma.cabinManufacturerOptionPrice.create({
+        data: {
+          manufacturerId,
+          optionId: catalog.options[key],
+          price: DEFAULT_PRICE_BOOK[key],
+          isOffered: true,
+        },
+      });
+    }
+  }
+
   return {
     manufacturerId,
     userId: '',

@@ -1400,6 +1400,51 @@ class ApiClient {
     return response.data;
   }
 
+  // ── Standard cabin catalog: the options every manufacturer prices against ──
+
+  async getCabinOptionGroups() {
+    return (await this.client.get("/admin/cabin/option-groups")).data;
+  }
+  async createCabinOptionGroup(data: any) {
+    return (await this.client.post("/admin/cabin/option-groups", data)).data;
+  }
+  async updateCabinOptionGroup(id: string, data: any) {
+    return (await this.client.patch(`/admin/cabin/option-groups/${id}`, data)).data;
+  }
+  async deleteCabinOptionGroup(id: string) {
+    return (await this.client.delete(`/admin/cabin/option-groups/${id}`)).data;
+  }
+
+  async createCabinOption(data: any) {
+    return (await this.client.post("/admin/cabin/options", data)).data;
+  }
+  async updateCabinOption(id: string, data: any) {
+    return (await this.client.patch(`/admin/cabin/options/${id}`, data)).data;
+  }
+  async deleteCabinOption(id: string) {
+    return (await this.client.delete(`/admin/cabin/options/${id}`)).data;
+  }
+
+  async getCabinModels() {
+    return (await this.client.get("/admin/cabin/models")).data;
+  }
+  async createCabinModel(data: any) {
+    return (await this.client.post("/admin/cabin/models", data)).data;
+  }
+  async updateCabinModel(id: string, data: any) {
+    return (await this.client.patch(`/admin/cabin/models/${id}`, data)).data;
+  }
+  async deleteCabinModel(id: string) {
+    return (await this.client.delete(`/admin/cabin/models/${id}`)).data;
+  }
+
+  /** Rescue an escalated order: quotedCost is what the factory gets paid. */
+  async assignCabinOrder(id: string, manufacturerId: string, quotedCost: number) {
+    return (
+      await this.client.post(`/admin/cabin/orders/${id}/assign`, { manufacturerId, quotedCost })
+    ).data;
+  }
+
   // ── Cabin factories ──
 
   async getCabinManufacturers(search?: string) {

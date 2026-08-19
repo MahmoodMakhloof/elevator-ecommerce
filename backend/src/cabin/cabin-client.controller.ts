@@ -17,12 +17,12 @@ import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { CabinDesignsService } from './cabin-designs.service';
 import { CabinOrdersService } from './cabin-orders.service';
 import { DepositEscrowService } from './deposit-escrow.service';
-import {
-  CreateCabinDesignDto,
-  UpdateCabinDesignDto,
-  SubmitCabinOrderDto,
-} from './dto/cabin-design.dto';
+import { SubmitCabinOrderDto } from './dto/cabin-design.dto';
 import { SubmitDepositReceiptDto } from './dto/deposit.dto';
+import {
+  CreateStandardCabinDesignDto,
+  UpdateStandardCabinDesignDto,
+} from './dto/cabin-standard-catalog.dto';
 
 /** Customer-facing Design-Your-Cabin endpoints: draft designs + submitted orders. */
 @ApiTags('Cabin (client)')
@@ -40,7 +40,7 @@ export class CabinClientController {
   // ── Designs (DRAFT) ──
   @Post('designs')
   @ApiOperation({ summary: 'Save a cabin design (draft)' })
-  createDesign(@CurrentUser() user: any, @Body() dto: CreateCabinDesignDto) {
+  createDesign(@CurrentUser() user: any, @Body() dto: CreateStandardCabinDesignDto) {
     return this.designsService.createDesign(user.id, dto);
   }
 
@@ -61,7 +61,7 @@ export class CabinClientController {
   updateDesign(
     @CurrentUser() user: any,
     @Param('id', ParseUUIDPipe) id: string,
-    @Body() dto: UpdateCabinDesignDto,
+    @Body() dto: UpdateStandardCabinDesignDto,
   ) {
     return this.designsService.updateDesign(user.id, id, dto);
   }

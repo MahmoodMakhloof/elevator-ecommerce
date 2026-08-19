@@ -1,0 +1,51 @@
+import {
+  ArrayMaxSize,
+  ArrayNotEmpty,
+  IsArray,
+  IsInt,
+  IsString,
+  Min,
+  ValidateNested,
+} from 'class-validator';
+import { ApiProperty } from '@nestjs/swagger';
+import { Type } from 'class-transformer';
+
+class CartLineDto {
+  @ApiProperty({ example: 'uuid-here', description: 'Item ID' })
+  @IsString()
+  itemId: string;
+
+  @ApiProperty({ example: 2 })
+  @IsInt()
+  @Min(1)
+  quantity: number;
+}
+
+export class CheckAvailabilityDto {
+  @ApiProperty({
+    example: [{ itemId: 'uuid', quantity: 2 }],
+    description: 'Cart lines to check against live stock',
+  })
+  @IsArray()
+  @ArrayNotEmpty()
+  // A cart is a handful of lines; the cap keeps this cheap public endpoint from
+  // being used to price-check the whole catalogue in one request.
+  @ArrayMaxSize(50)
+  @ValidateNested({ each: true })
+  @Type(() => CartLineDto)
+  items: CartLineDto[];
+}
+
+export interface CartLineAvailability {
+  itemId: string;
+  name: string;
+  nameAr?: string;
+  requested: number;
+  available: number;
+  /** The product still exists and is listed for sale. */
+  exists: boolean;
+  /** Any stock at all — drives the "out of stock" badge. */
+  isAvailable: boolean;
+  /** Enough stock for the requested quantity — drives the checkout gate. */
+  isEnough: boolean;
+}

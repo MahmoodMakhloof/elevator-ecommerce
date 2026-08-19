@@ -3,7 +3,14 @@ import * as request from 'supertest';
 import { createTestApp, getPrisma } from '../helpers/app.factory';
 import { createActor, auth, TestActor } from '../helpers/auth.helper';
 import { truncateAll } from '../helpers/db.helper';
-import { SeededCabinManufacturer, PINNED } from '../helpers/cabin.fixtures';
+import {
+  SeededCabinManufacturer,
+  SeededStandardCatalog,
+  seedStandardCatalog,
+  PINNED,
+  PINNED_STANDARD,
+  DEFAULT_PRICE_BOOK,
+} from '../helpers/cabin.fixtures';
 import { toNumber } from '../../src/common/money.util';
 
 const P = '/api/v1';
@@ -37,6 +44,7 @@ describe('Cabin manufacturer (e2e)', () => {
   let mfgBActor: TestActor;
   let customer: TestActor;
   let admin: TestActor;
+  let catalog: SeededStandardCatalog;
 
   /**
    * Create a real CabinOrder for `mfg` by submitting a design as `customer`.
@@ -46,16 +54,19 @@ describe('Cabin manufacturer (e2e)', () => {
     const design = await prisma.cabinDesign.create({
       data: {
         userId: actor.id,
-        manufacturerId: mfg.manufacturerId,
         widthMm: 1500,
         depthMm: 1000,
         heightMm: 2000,
-        wallMaterialId: mfg.wallMaterialId,
-        ceilingMaterialId: mfg.ceilingMaterialId,
-        floorOptionId: mfg.floorOptionId,
-        doorStyleId: mfg.doorStyleId,
         doorPlacements: [{ wall: 'FRONT', offsetMm: 300, widthMm: 900 }],
         status: 'DRAFT',
+        selections: {
+          create: [
+            { groupId: catalog.groups.wall, optionId: catalog.options.wall },
+            { groupId: catalog.groups.ceiling, optionId: catalog.options.ceiling },
+            { groupId: catalog.groups.floor, optionId: catalog.options.floor },
+            { groupId: catalog.groups.door, optionId: catalog.options.door },
+          ],
+        },
       },
     });
     const res = await request(app.getHttpServer())
@@ -63,14 +74,24 @@ describe('Cabin manufacturer (e2e)', () => {
       .set(auth(actor))
       .send({})
       .expect(201);
-    // Cabin orders require a deposit (default 40%) confirmed by an admin before
-    // manufacturing can start. Confirm it here so status-machine tests can proceed;
-    // order status stays PENDING (only depositStatus moves to CONFIRMED).
+
+    // A deposit must be confirmed before anyone is offered the work; confirming
+    // it is what starts the assignment chain.
     await request(app.getHttpServer())
       .patch(`${P}/admin/cabin/orders/${res.body.id}/confirm-deposit`)
       .set(auth(admin))
       .expect(200);
-    return res.body;
+
+    // Both fixtures price the catalog identically, so which of them the chain
+    // offers first is a tie-break, not something a test should depend on. Assign
+    // deliberately instead, through the admin rescue path.
+    const assigned = await request(app.getHttpServer())
+      .post(`${P}/admin/cabin/orders/${res.body.id}/assign`)
+      .set(auth(admin))
+      .send({ manufacturerId: mfg.manufacturerId, quotedCost: PINNED_STANDARD.cost })
+      .expect(201);
+
+    return assigned.body;
   };
 
   beforeAll(async () => {
@@ -82,10 +103,11 @@ describe('Cabin manufacturer (e2e)', () => {
 
     // Two CABIN_MANUFACTURER actors; we attach a deterministic catalog to each
     // actor's own TraderProfile so the JWT->manufacturerId resolution lines up.
+    catalog = await seedStandardCatalog(prisma);
     mfgAActor = await createActor(app, 'CABIN_MANUFACTURER');
     mfgBActor = await createActor(app, 'CABIN_MANUFACTURER');
-    mfgA = await attachCatalog(prisma, mfgAActor.traderProfileId!);
-    mfgB = await attachCatalog(prisma, mfgBActor.traderProfileId!);
+    mfgA = await attachCatalog(prisma, mfgAActor.traderProfileId!, catalog);
+    mfgB = await attachCatalog(prisma, mfgBActor.traderProfileId!, catalog);
   });
 
   afterAll(async () => {
@@ -311,19 +333,19 @@ describe('Cabin manufacturer (e2e)', () => {
       await http()
         .patch(`${P}/cabin/manufacturer/orders/${orderA.id}/status`)
         .set(auth(mfgBActor))
-        .send({ status: 'CONFIRMED' })
+        .send({ status: 'SHIPPED' })
         .expect(404);
-      // unchanged
+      // unchanged — assignment already moved it to CONFIRMED
       expect(
         (await prisma.cabinOrder.findUnique({ where: { id: orderA.id } }))!.status,
-      ).toBe('PENDING');
+      ).toBe('CONFIRMED');
     });
   });
 
   // ---------------- Status transitions + COD payment lifecycle + commission ----------------
 
   describe('status transitions', () => {
-    it('400: an invalid transition is rejected (PENDING -> DELIVERED)', async () => {
+    it('400: an invalid transition is rejected (CONFIRMED -> DELIVERED)', async () => {
       const order = await makeOrderFor(mfgA, customer);
       await http()
         .patch(`${P}/cabin/manufacturer/orders/${order.id}/status`)
@@ -341,8 +363,11 @@ describe('Cabin manufacturer (e2e)', () => {
         .expect(400);
     });
 
-    it('full happy path PENDING->CONFIRMED->SHIPPED->DELIVERED settles COD & accrues commission', async () => {
+    it('full happy path CONFIRMED->SHIPPED->DELIVERED settles COD & accrues commission', async () => {
+      // Taking the job is the confirmation, so an assigned order starts CONFIRMED.
       const order = await makeOrderFor(mfgA, customer);
+      expect(order.status).toBe('CONFIRMED');
+
       const step = (status: string, reason?: string) =>
         http()
           .patch(`${P}/cabin/manufacturer/orders/${order.id}/status`)
@@ -350,7 +375,6 @@ describe('Cabin manufacturer (e2e)', () => {
           .send({ status, ...(reason ? { cancellationReason: reason } : {}) })
           .expect(200);
 
-      await step('CONFIRMED');
       const shipped = (await step('SHIPPED')).body;
       expect(shipped.shippedAt).toBeTruthy();
 
@@ -361,7 +385,10 @@ describe('Cabin manufacturer (e2e)', () => {
 
       // Dual revenue: dues = platformMarkup (price spread) + banded supplier
       // commission on manufacturerPrice (5% first band — pinned price < 25k).
-      const expectedDues = PINNED.platformMarkup + PINNED.manufacturerPrice * 0.05;
+      // manufacturerPrice is what the assigned factory was frozen at; the platform
+      // margin is the locked customer total minus that.
+      const expectedMarkup = PINNED_STANDARD.total - PINNED_STANDARD.cost;
+      const expectedDues = expectedMarkup + PINNED_STANDARD.cost * 0.05;
       const dbOrder = await prisma.cabinOrder.findUnique({ where: { id: order.id } });
       expect(dbOrder!.commissionAccrued).toBe(true);
       expect(toNumber(dbOrder!.commissionAmount!)).toBeCloseTo(expectedDues, 6);
@@ -370,11 +397,11 @@ describe('Cabin manufacturer (e2e)', () => {
         where: { cabinOrderId: order.id },
       });
       expect(record).toBeTruthy();
-      expect(toNumber(record!.priceMargin!)).toBeCloseTo(PINNED.platformMarkup, 6);
-      expect(toNumber(record!.supplierCommission!)).toBeCloseTo(PINNED.manufacturerPrice * 0.05, 6);
+      expect(toNumber(record!.priceMargin!)).toBeCloseTo(expectedMarkup, 6);
+      expect(toNumber(record!.supplierCommission!)).toBeCloseTo(PINNED_STANDARD.cost * 0.05, 6);
       expect(toNumber(record!.margin)).toBeCloseTo(expectedDues, 6);
-      expect(toNumber(record!.supplierPrice)).toBe(PINNED.manufacturerPrice);
-      expect(toNumber(record!.sellingPrice)).toBe(PINNED.total);
+      expect(toNumber(record!.supplierPrice)).toBe(PINNED_STANDARD.cost);
+      expect(toNumber(record!.sellingPrice)).toBe(PINNED_STANDARD.total);
 
       // Trader (manufacturer) commission balance moved by the total dues.
       const ledger = await prisma.commissionLedgerEntry.findFirst({
@@ -391,7 +418,7 @@ describe('Cabin manufacturer (e2e)', () => {
           .patch(`${P}/cabin/manufacturer/orders/${order.id}/status`)
           .set(auth(mfgAActor))
           .send({ status });
-      await step('CONFIRMED').then((r) => expect(r.status).toBe(200));
+      // Already CONFIRMED by the assignment.
       await step('SHIPPED').then((r) => expect(r.status).toBe(200));
       await step('DELIVERED').then((r) => expect(r.status).toBe(200));
       await step('CANCELLED').then((r) => expect(r.status).toBe(400));
@@ -434,6 +461,7 @@ describe('Cabin manufacturer (e2e)', () => {
 async function attachCatalog(
   prisma: ReturnType<typeof getPrisma>,
   manufacturerId: string,
+  catalog?: SeededStandardCatalog,
 ): Promise<SeededCabinManufacturer> {
   await prisma.cabinPricingProfile.create({
     data: {
@@ -467,6 +495,21 @@ async function attachCatalog(
   const door = await prisma.cabinDoorStyle.create({
     data: { manufacturerId, name: 'Center Opening', priceModifier: 200, isActive: true },
   });
+
+  // Price book against the standard catalog — what the market pricing engine reads.
+  if (catalog) {
+    for (const key of ['wall', 'ceiling', 'floor', 'door'] as const) {
+      await prisma.cabinManufacturerOptionPrice.create({
+        data: {
+          manufacturerId,
+          optionId: catalog.options[key],
+          price: DEFAULT_PRICE_BOOK[key],
+          isOffered: true,
+        },
+      });
+    }
+  }
+
   return {
     manufacturerId,
     userId: '',

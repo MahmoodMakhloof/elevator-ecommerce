@@ -255,6 +255,18 @@ jobs:
             echo "Seeding SEO blog articles..."
             docker compose exec -T backend sh -c 'node dist/src/scripts/seed-seo-blog.js' || echo "⚠ blog seed skipped/failed (non-fatal)"
 
+            # Seed the standard cabin catalog and promote any per-manufacturer
+            # options into it. Unlike the product catalogue, this needs no media
+            # files, and without it there are zero option groups — so no cabin can
+            # be quoted or ordered at all. Idempotent (upserts on natural keys), so
+            # re-running each deploy is a no-op once seeded.
+            #
+            # Non-fatal on purpose: migrations have already run by this point, so
+            # failing the deploy here would leave the stack half-applied. A failure
+            # takes down cabins only, and the log line below is the signal to fix it.
+            echo "Seeding standard cabin catalog..."
+            docker compose exec -T backend sh -c 'node dist/prisma/seed-cabin-standard-catalog.js' || echo "⚠ CABIN CATALOG SEED FAILED — cabin ordering is DOWN until this is re-run"
+
             # Staging has no nginx of its own — production's terminates TLS for
             # test.* — so only reload when this stack actually owns one.
             if docker compose ps --services 2>/dev/null | grep -qx nginx; then

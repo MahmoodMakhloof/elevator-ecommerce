@@ -330,4 +330,70 @@ describe('Client Items (e2e, public)', () => {
       await prisma.item.update({ where: { id: hiddenId }, data: { isActive: false } });
     });
   });
+
+  // ---------------- POST /client/items/availability ----------------
+
+  // The cart lives in the browser; this is how it learns its stock figures went
+  // stale before the customer is told "out of stock" by a rejected order.
+  describe('POST /client/items/availability', () => {
+    it('200 public: reports per-line stock against the requested quantity', async () => {
+      const res = await http()
+        .post(`${P}/client/items/availability`)
+        .send({
+          items: [
+            { itemId: itemAId, quantity: 15 },
+            { itemId: itemAId, quantity: 16 },
+            { itemId: itemBId, quantity: 1 },
+          ],
+        })
+        .expect(200);
+
+      expect(res.body.items).toEqual([
+        expect.objectContaining({ available: 15, isEnough: true, isAvailable: true }),
+        expect.objectContaining({ available: 15, isEnough: false }),
+        // Every listing out of stock -> nothing to reserve.
+        expect.objectContaining({ available: 0, isAvailable: false, isEnough: false }),
+      ]);
+    });
+
+    it('an item with no listings at all is simply unavailable, not an error', async () => {
+      const res = await http()
+        .post(`${P}/client/items/availability`)
+        .send({ items: [{ itemId: itemCId, quantity: 1 }] })
+        .expect(200);
+
+      expect(res.body.items[0]).toMatchObject({
+        exists: true,
+        available: 0,
+        isEnough: false,
+      });
+    });
+
+    it('a product that no longer exists comes back as gone, not a 404', async () => {
+      const res = await http()
+        .post(`${P}/client/items/availability`)
+        .send({ items: [{ itemId: NIL, quantity: 1 }] })
+        .expect(200);
+
+      expect(res.body.items[0]).toMatchObject({ exists: false, isEnough: false });
+    });
+
+    it('never leaks supplier internals', async () => {
+      const res = await http()
+        .post(`${P}/client/items/availability`)
+        .send({ items: [{ itemId: itemAId, quantity: 1 }] })
+        .expect(200);
+
+      expect(JSON.stringify(res.body)).not.toContain('supplierPrice');
+      expect(res.body.items[0]).not.toHaveProperty('finalPrice');
+    });
+
+    it('400 on an empty or malformed cart', async () => {
+      await http().post(`${P}/client/items/availability`).send({ items: [] }).expect(400);
+      await http()
+        .post(`${P}/client/items/availability`)
+        .send({ items: [{ itemId: itemAId, quantity: 0 }] })
+        .expect(400);
+    });
+  });
 });

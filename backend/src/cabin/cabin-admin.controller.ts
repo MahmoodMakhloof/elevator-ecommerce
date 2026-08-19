@@ -23,6 +23,18 @@ import { RejectDepositReceiptDto, DepositTransferDto } from './dto/deposit.dto';
 import { RegisterTraderDto } from '../auth/dto/register-trader.dto';
 import { CabinManufacturersAdminService } from './cabin-manufacturers-admin.service';
 import { UpdateCabinManufacturerDto } from './dto/admin-cabin-manufacturer.dto';
+import { CabinStandardCatalogService } from './cabin-standard-catalog.service';
+import { CabinAssignmentService } from './cabin-assignment.service';
+import {
+  CreateCabinOptionGroupDto,
+  UpdateCabinOptionGroupDto,
+  CreateCabinOptionDto,
+  UpdateCabinOptionDto,
+  CreateCabinModelDto,
+  UpdateCabinModelDto,
+  AdminAssignCabinOrderDto,
+  CancelCabinOrderDto,
+} from './dto/cabin-standard-catalog.dto';
 
 /** Admin oversight of cabin manufacturers + all cabin orders. */
 @ApiTags('Cabin (admin)')
@@ -36,7 +48,117 @@ export class CabinAdminController {
     private readonly ordersService: CabinOrdersService,
     private readonly escrowService: DepositEscrowService,
     private readonly manufacturersService: CabinManufacturersAdminService,
+    private readonly standardCatalog: CabinStandardCatalogService,
+    private readonly assignment: CabinAssignmentService,
   ) {}
+
+  // ── Standard catalog: option groups ──
+
+  @Get('option-groups')
+  @ApiOperation({ summary: 'List option groups with their options' })
+  listOptionGroups() {
+    return this.standardCatalog.listGroups();
+  }
+
+  @Post('option-groups')
+  @ApiOperation({ summary: 'Create an option group (a new category of choice)' })
+  createOptionGroup(@Body() dto: CreateCabinOptionGroupDto) {
+    return this.standardCatalog.createGroup(dto);
+  }
+
+  @Patch('option-groups/:id')
+  @ApiOperation({
+    summary: 'Update an option group',
+    description:
+      'Changing pricingBasis is refused once manufacturers have priced the group — ' +
+      'their rates are expressed in the current unit.',
+  })
+  updateOptionGroup(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: UpdateCabinOptionGroupDto,
+  ) {
+    return this.standardCatalog.updateGroup(id, dto);
+  }
+
+  @Delete('option-groups/:id')
+  deleteOptionGroup(@Param('id', ParseUUIDPipe) id: string) {
+    return this.standardCatalog.deleteGroup(id);
+  }
+
+  // ── Standard catalog: options ──
+
+  @Post('options')
+  @ApiOperation({ summary: 'Add a standard option to a group' })
+  createOption(@Body() dto: CreateCabinOptionDto) {
+    return this.standardCatalog.createOption(dto);
+  }
+
+  @Patch('options/:id')
+  updateOption(@Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdateCabinOptionDto) {
+    return this.standardCatalog.updateOption(id, dto);
+  }
+
+  @Delete('options/:id')
+  @ApiOperation({
+    summary: 'Delete a standard option',
+    description: 'Refused while any model or saved design still uses it — deactivate instead.',
+  })
+  deleteOption(@Param('id', ParseUUIDPipe) id: string) {
+    return this.standardCatalog.deleteOption(id);
+  }
+
+  // ── Standard catalog: models ──
+
+  @Get('models')
+  listModels() {
+    return this.standardCatalog.listModels();
+  }
+
+  @Post('models')
+  @ApiOperation({ summary: 'Create a standard cabin model (a preset customers start from)' })
+  createModel(@Body() dto: CreateCabinModelDto) {
+    return this.standardCatalog.createModel(dto);
+  }
+
+  @Patch('models/:id')
+  updateModel(@Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdateCabinModelDto) {
+    return this.standardCatalog.updateModel(id, dto);
+  }
+
+  @Delete('models/:id')
+  deleteModel(@Param('id', ParseUUIDPipe) id: string) {
+    return this.standardCatalog.deleteModel(id);
+  }
+
+  // ── Assignment oversight ──
+
+  @Post('orders/:id/assign')
+  @ApiOperation({
+    summary: 'Manually assign an escalated cabin order',
+    description:
+      'Rescue path when every chain member refused. quotedCost is what the manufacturer ' +
+      'will be paid; the margin is the order total minus it, and may be negative.',
+  })
+  assignOrder(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: AdminAssignCabinOrderDto,
+  ) {
+    return this.assignment.adminAssign(id, dto.manufacturerId, dto.quotedCost);
+  }
+
+  @Post('orders/:id/cancel')
+  @ApiOperation({
+    summary: 'Cancel a cabin order no factory has taken yet',
+    description:
+      'The only way to cancel an order between payment and assignment — until a ' +
+      'factory accepts, there is nobody else who can. The deposit stays refundable.',
+  })
+  cancelUnassignedOrder(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: CancelCabinOrderDto,
+  ) {
+    return this.assignment.cancelUnassigned(id, dto.reason);
+  }
 
   // ── Cabin factories ──
 

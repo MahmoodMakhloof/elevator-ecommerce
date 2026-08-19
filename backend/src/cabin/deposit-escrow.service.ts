@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { startOfMonth, endOfMonth } from 'date-fns';
 import { PrismaService } from '../prisma/prisma.service';
+import { CabinAssignmentService } from './cabin-assignment.service';
 import { CommissionService } from '../commissions/commission.service';
 import { TraderLedgerService } from '../commissions/trader-ledger.service';
 import { POLICY_KEYS, getJsonSetting } from '../common/platform-settings.util';
@@ -37,6 +38,7 @@ export class DepositEscrowService {
     private readonly prisma: PrismaService,
     private readonly commissionService: CommissionService,
     private readonly traderLedgerService: TraderLedgerService,
+    private readonly assignmentService: CabinAssignmentService,
   ) {}
 
   // ─────────────────────────── Client: submit receipt ───────────────────────────
@@ -128,13 +130,19 @@ export class DepositEscrowService {
       `تم تأكيد استلام عربون طلب الكابينة ${order.orderNumber} (${order.depositAmount} ج) لدى المنصة. جاري بدء التصنيع.`,
       `/cabin-orders/${order.id}`,
     );
-    await this.notifyManufacturer(
-      order.manufacturerId,
-      'العربون محجوز لدى المنصة',
-      `عربون طلب الكابينة ${order.orderNumber} محجوز لدى المنصة — يمكنك بدء التصنيع بأمان.`,
-      `/dashboard/cabin-orders/${order.id}`,
-    );
+    // Only orders assigned under the old manufacturer-first flow have someone to tell.
+    // New orders have no manufacturer yet — the chain below is what finds one.
+    if (order.manufacturerId) {
+      await this.notifyManufacturer(
+        order.manufacturerId,
+        'العربون محجوز لدى المنصة',
+        `عربون طلب الكابينة ${order.orderNumber} محجوز لدى المنصة — يمكنك بدء التصنيع بأمان.`,
+        `/dashboard/cabin-orders/${order.id}`,
+      );
+    }
     this.logger.log(`Deposit confirmed (escrow) for cabin order ${order.orderNumber} by ${adminUserId}`);
+
+    await this.startAssignmentChain(orderId);
     return updated;
   }
 
@@ -178,6 +186,8 @@ export class DepositEscrowService {
       },
     });
     this.logger.log(`Deposit waived for cabin order ${order.orderNumber} by admin ${adminUserId}`);
+
+    await this.startAssignmentChain(orderId);
     return updated;
   }
 
@@ -488,6 +498,23 @@ export class DepositEscrowService {
   }
 
   /** Notify a manufacturer's owning user (TraderProfile → userId). */
+  /**
+   * The order is funded, so it can now be offered to manufacturers.
+   *
+   * Deliberately not inside the deposit transaction and never allowed to throw:
+   * the money is already confirmed, and a failure to find a manufacturer must not
+   * roll that back. A stuck order is picked up by the timeout cron or an admin.
+   */
+  private async startAssignmentChain(orderId: string): Promise<void> {
+    try {
+      await this.assignmentService.startChain(orderId);
+    } catch (error) {
+      this.logger.error(
+        `Deposit settled for cabin order ${orderId} but the assignment chain did not start: ${(error as Error).message}`,
+      );
+    }
+  }
+
   private async notifyManufacturer(manufacturerId: string, title: string, message: string, link: string) {
     const trader = await this.prisma.traderProfile.findUnique({
       where: { id: manufacturerId },

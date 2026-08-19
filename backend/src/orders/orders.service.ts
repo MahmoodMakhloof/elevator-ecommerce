@@ -23,6 +23,10 @@ import { SectionsService } from "../sections/sections.service";
 import { InvoiceService } from "../payments/invoice.service";
 import { LoyaltyService } from "../loyalty/loyalty.service";
 import { Decimal, DecimalLike, round2, sum, toDecimal } from "../common/money.util";
+import {
+  StockShortfall,
+  insufficientStockException,
+} from "./stock-error.util";
 
 @Injectable()
 export class OrdersService {
@@ -83,7 +87,18 @@ export class OrdersService {
 
     const groupedPlan = await this.planSuppliersForOrder(itemsForPlan);
 
-    // Process new item-based orders
+    // Display names for every ordered item, loaded once. Both the pre-check
+    // below and the in-transaction re-check name the offending product in the
+    // rejection instead of echoing a raw id at the customer.
+    const itemNames = await this.loadItemDisplayNames(
+      itemsForPlan.map((i) => i.itemId)
+    );
+
+    // Availability pre-check across ALL lines before any of them is priced in,
+    // so a cart holding several out-of-stock products reports every one of them
+    // at once instead of one failed checkout attempt per product.
+    const pricingByItem = new Map<string, any>();
+    const shortfalls: StockShortfall[] = [];
     for (const item of itemBasedOrders) {
       if (!item.itemId) continue;
 
@@ -92,12 +107,27 @@ export class OrdersService {
         item.itemId,
         userId
       );
+      pricingByItem.set(item.itemId, pricing);
 
       if (pricing.stockAvailability.totalStock < item.quantity) {
-        throw new BadRequestException(
-          `Insufficient stock for item. Available: ${pricing.stockAvailability.totalStock}, Requested: ${item.quantity}`
-        );
+        shortfalls.push({
+          itemId: item.itemId,
+          name: itemNames.get(item.itemId) ?? item.itemId,
+          available: Math.max(0, pricing.stockAvailability.totalStock),
+          requested: item.quantity,
+        });
       }
+    }
+
+    if (shortfalls.length > 0) {
+      throw insufficientStockException(shortfalls);
+    }
+
+    // Process new item-based orders
+    for (const item of itemBasedOrders) {
+      if (!item.itemId) continue;
+
+      const pricing = pricingByItem.get(item.itemId);
 
       // Use grouped plan selection per item
       const chosen = groupedPlan.get(item.itemId!);
@@ -284,7 +314,10 @@ export class OrdersService {
           }
 
           // Re-check available stock after locking. Available = physical stock minus
-          // reservations already held by pending orders.
+          // reservations already held by pending orders. A shortfall here means
+          // another customer reserved the units between pricing and commit, so
+          // the rejection says exactly that rather than blaming the cart.
+          const racedShortfalls: StockShortfall[] = [];
           for (const item of itemBasedOrders) {
             if (!item.itemId) continue;
             const supplierId = chosenSupplierByItem.get(item.itemId);
@@ -300,10 +333,19 @@ export class OrdersService {
             });
             const available = (listing?.stock || 0) - (listing?.reservedStock || 0);
             if (available < item.quantity) {
-              throw new BadRequestException(
-                `Insufficient stock for item ${item.itemId}. Available: ${available}, Requested: ${item.quantity}`
-              );
+              racedShortfalls.push({
+                itemId: item.itemId,
+                name: itemNames.get(item.itemId) ?? item.itemId,
+                available: Math.max(0, available),
+                requested: item.quantity,
+              });
             }
+          }
+
+          if (racedShortfalls.length > 0) {
+            throw insufficientStockException(racedShortfalls, {
+              concurrent: true,
+            });
           }
 
           // Create the order first so we have an order id, then reserve stock.
@@ -733,6 +775,26 @@ export class OrdersService {
         orderItems: { select: { id: true, quantity: true } },
       },
     });
+  }
+
+  /**
+   * itemId → Arabic-preferred display name, for customer-facing rejections.
+   * Missing ids are simply absent from the map; callers fall back to the id.
+   */
+  private async loadItemDisplayNames(
+    itemIds: string[]
+  ): Promise<Map<string, string>> {
+    const ids = Array.from(new Set(itemIds.filter(Boolean)));
+    if (ids.length === 0) return new Map();
+
+    const items = await this.prisma.item.findMany({
+      where: { id: { in: ids } },
+      select: { id: true, name: true, nameAr: true },
+    });
+
+    return new Map(
+      items.map((i) => [i.id, (i.nameAr || i.name || i.id) as string])
+    );
   }
 
   // Heuristic planner: prefer single supplier who can fulfill all items.

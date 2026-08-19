@@ -1,0 +1,444 @@
+import {
+  Injectable,
+  Logger,
+  BadRequestException,
+  ForbiddenException,
+  NotFoundException,
+} from '@nestjs/common';
+import { PrismaService } from '../prisma/prisma.service';
+import { POLICY_KEYS, getNumericSetting } from '../common/platform-settings.util';
+import { round2, toDecimal, toNumber } from '../common/money.util';
+import type { CabinChainMember } from './cabin-market-pricing.service';
+
+/**
+ * Offers a funded cabin order to manufacturers in the order frozen at placement,
+ * and moves on when one refuses or goes quiet.
+ *
+ * The customer price is never touched here. It was built from the worst cost in
+ * the chain precisely so that walking down the chain stays invisible to the
+ * customer and safe for the platform's margin.
+ *
+ * Mirrors SupplierAssignService + its timeout cron, which already implement this
+ * pattern for part orders.
+ */
+
+/** Reliability points lost for refusing or ignoring an offer. Matches the supplier path. */
+const REJECTION_PENALTY = 5;
+
+/** Deposit states that mean the money is in hand and production may be committed. */
+const FUNDED_DEPOSIT_STATES = ['CONFIRMED', 'WAIVED', 'NOT_REQUIRED'];
+
+@Injectable()
+export class CabinAssignmentService {
+  private readonly logger = new Logger(CabinAssignmentService.name);
+
+  constructor(private readonly prisma: PrismaService) {}
+
+  /**
+   * Begin offering a funded order to its chain. Idempotent: calling it again
+   * while an offer is live, or after someone accepted, does nothing.
+   */
+  async startChain(cabinOrderId: string): Promise<void> {
+    const order = await this.requireOrder(cabinOrderId);
+
+    if (order.assignmentState === 'OFFERING' || order.assignmentState === 'ASSIGNED') {
+      return;
+    }
+    if (!FUNDED_DEPOSIT_STATES.includes(order.depositStatus)) {
+      throw new BadRequestException(
+        'A cabin order is only offered to manufacturers once its deposit is settled',
+      );
+    }
+
+    await this.offerNext(order, []);
+  }
+
+  /** A manufacturer takes the job. */
+  async accept(manufacturerId: string, cabinOrderId: string) {
+    const order = await this.requireOrder(cabinOrderId);
+    const assignment = await this.liveOfferFor(manufacturerId, cabinOrderId);
+
+    return this.prisma.$transaction(async (tx) => {
+      await this.lockOffer(tx, assignment.id);
+
+      await tx.cabinOrderAssignment.update({
+        where: { id: assignment.id },
+        data: { status: 'ACCEPTED', respondedAt: new Date() },
+      });
+
+      // The manufacturer is paid the cost frozen at placement. Re-quoting here
+      // would let a price-book edit made after placement move the money.
+      const cost = toDecimal(assignment.quotedCost);
+      const updated = await tx.cabinOrder.update({
+        where: { id: cabinOrderId },
+        data: {
+          manufacturerId,
+          assignmentState: 'ASSIGNED',
+          status: 'CONFIRMED',
+          manufacturerPrice: round2(cost),
+          platformMarkup: round2(toDecimal(order.total).minus(cost)),
+        },
+      });
+
+      await tx.notification.create({
+        data: {
+          userId: order.userId,
+          type: 'ORDER_STATUS_CHANGED',
+          title: 'تم إسناد تصنيع الكابينة',
+          message: `طلبك ${order.orderNumber} اتأكد ودخل مرحلة التصنيع.`,
+          metadata: { cabinOrderId },
+        },
+      });
+
+      return updated;
+    });
+  }
+
+  /** A manufacturer declines. The next chain member is offered the job. */
+  async reject(manufacturerId: string, cabinOrderId: string, reason: string) {
+    const order = await this.requireOrder(cabinOrderId);
+    const assignment = await this.liveOfferFor(manufacturerId, cabinOrderId);
+
+    await this.prisma.$transaction(async (tx) => {
+      await this.lockOffer(tx, assignment.id);
+      await tx.cabinOrderAssignment.update({
+        where: { id: assignment.id },
+        data: { status: 'REJECTED', respondedAt: new Date(), rejectionReason: reason },
+      });
+    });
+
+    await this.penaliseReliability(manufacturerId);
+    await this.advance(cabinOrderId);
+  }
+
+  /**
+   * Cron entry point. Any offer past its deadline is a refusal — a manufacturer
+   * who never answers must not be able to stall a funded order indefinitely.
+   */
+  async handleTimeouts(): Promise<number> {
+    const now = new Date();
+    const expired = await this.prisma.cabinOrderAssignment.findMany({
+      where: { status: 'PENDING', timeoutAt: { lt: now } },
+      orderBy: { assignedAt: 'asc' },
+      take: 50, // safety limit per run, as the supplier cron does
+    });
+
+    let handled = 0;
+    for (const assignment of expired) {
+      try {
+        const stillExpired = await this.prisma.$transaction(async (tx) => {
+          const locked = await this.lockOffer(tx, assignment.id, { throwOnResolved: false });
+          if (!locked) return false;
+
+          await tx.cabinOrderAssignment.update({
+            where: { id: assignment.id },
+            data: { status: 'TIMEOUT', respondedAt: new Date() },
+          });
+          return true;
+        });
+
+        if (!stillExpired) continue;
+
+        await this.penaliseReliability(assignment.manufacturerId);
+        await this.advance(assignment.cabinOrderId);
+        handled++;
+      } catch (error) {
+        // One stuck order must not stop the rest of the run.
+        this.logger.error(
+          `Failed to time out cabin assignment ${assignment.id}: ${(error as Error).message}`,
+        );
+      }
+    }
+    return handled;
+  }
+
+  /**
+   * Admin rescue for an escalated order. The caller is shown the resulting margin
+   * beforehand, so assigning at a loss is a deliberate act rather than an accident.
+   */
+  async adminAssign(cabinOrderId: string, manufacturerId: string, quotedCost: number) {
+    const order = await this.requireOrder(cabinOrderId);
+    if (order.assignmentState === 'ASSIGNED') {
+      throw new BadRequestException('This order already has a manufacturer');
+    }
+
+    return this.prisma.$transaction(async (tx) => {
+      await tx.cabinOrderAssignment.updateMany({
+        where: { cabinOrderId, status: 'PENDING' },
+        data: { status: 'SKIPPED', respondedAt: new Date() },
+      });
+      // The rescue target has usually already been offered the job and refused,
+      // and a manufacturer may hold only one assignment row per order — so this
+      // updates their existing row rather than adding a second one.
+      const attemptOrder = await tx.cabinOrderAssignment.count({ where: { cabinOrderId } });
+      await tx.cabinOrderAssignment.upsert({
+        where: { cabinOrderId_manufacturerId: { cabinOrderId, manufacturerId } },
+        create: {
+          cabinOrderId,
+          manufacturerId,
+          quotedCost: round2(toDecimal(quotedCost)),
+          score: 0,
+          attemptOrder: attemptOrder + 1,
+          status: 'ACCEPTED',
+          respondedAt: new Date(),
+        },
+        update: {
+          quotedCost: round2(toDecimal(quotedCost)),
+          status: 'ACCEPTED',
+          respondedAt: new Date(),
+          rejectionReason: null,
+        },
+      });
+
+      return tx.cabinOrder.update({
+        where: { id: cabinOrderId },
+        data: {
+          manufacturerId,
+          assignmentState: 'ASSIGNED',
+          status: 'CONFIRMED',
+          manufacturerPrice: round2(toDecimal(quotedCost)),
+          platformMarkup: round2(toDecimal(order.total).minus(toDecimal(quotedCost))),
+        },
+      });
+    });
+  }
+
+  /**
+   * Cancel a funded order that no factory has taken yet.
+   *
+   * Deferring assignment left these orders with nobody able to cancel them: the
+   * customer's money is held, but a cancellation normally comes from the assigned
+   * manufacturer and there is none. Without this the deposit could never be
+   * refunded. Once a factory HAS taken the job, cancelling is theirs to do.
+   */
+  async cancelUnassigned(cabinOrderId: string, reason: string) {
+    const order = await this.requireOrder(cabinOrderId);
+
+    if (order.manufacturerId || order.assignmentState === 'ASSIGNED') {
+      throw new BadRequestException(
+        'A factory has already taken this order — it must be cancelled through them',
+      );
+    }
+    if (order.status === 'CANCELLED' || order.status === 'DELIVERED') {
+      throw new BadRequestException(`Cannot cancel an order that is ${order.status}`);
+    }
+
+    return this.prisma.$transaction(async (tx) => {
+      // Withdraw any live offer first, so a manufacturer cannot accept a job that
+      // no longer exists.
+      await tx.cabinOrderAssignment.updateMany({
+        where: { cabinOrderId, status: 'PENDING' },
+        data: { status: 'SKIPPED', respondedAt: new Date(), rejectionReason: 'Order cancelled' },
+      });
+
+      return tx.cabinOrder.update({
+        where: { id: cabinOrderId },
+        data: {
+          status: 'CANCELLED',
+          // Nothing was ever built, so the deposit is refundable — the refund path
+          // reads exactly this field to decide refund vs forfeit.
+          cancelledFromStatus: 'PENDING',
+          cancellationReason: reason,
+        },
+      });
+    });
+  }
+
+  // ───────────────────────── chain walking ─────────────────────────
+
+  /** Move to the next untried chain member, or escalate when there is none left. */
+  private async advance(cabinOrderId: string): Promise<void> {
+    const order = await this.requireOrder(cabinOrderId);
+    if (order.assignmentState === 'ASSIGNED') return;
+
+    const history = await this.prisma.cabinOrderAssignment.findMany({
+      where: { cabinOrderId },
+      orderBy: { attemptOrder: 'asc' },
+    });
+    await this.offerNext(order, history);
+  }
+
+  /**
+   * Offer the order to the first chain member who has not been tried yet and is
+   * still eligible. Members who have dropped out get a SKIPPED row so the audit
+   * trail explains the gap instead of silently omitting them.
+   */
+  private async offerNext(order: any, history: { manufacturerId: string }[]): Promise<void> {
+    const chain = this.chainOf(order);
+    const tried = new Set(history.map((h) => h.manufacturerId));
+    const remaining = chain.filter((c) => !tried.has(c.manufacturerId));
+
+    if (!remaining.length) {
+      await this.escalate(order);
+      return;
+    }
+
+    const eligibility = await this.eligibilityOf(remaining.map((c) => c.manufacturerId));
+    let attemptOrder = history.length;
+
+    for (const member of remaining) {
+      attemptOrder++;
+      if (!eligibility.get(member.manufacturerId)) {
+        await this.prisma.cabinOrderAssignment.create({
+          data: {
+            cabinOrderId: order.id,
+            manufacturerId: member.manufacturerId,
+            quotedCost: round2(toDecimal(member.cost)),
+            score: member.score,
+            attemptOrder,
+            status: 'SKIPPED',
+            respondedAt: new Date(),
+            rejectionReason: 'No longer eligible when their turn came',
+          },
+        });
+        continue;
+      }
+
+      const timeoutHours = await getNumericSetting(
+        this.prisma,
+        POLICY_KEYS.CABIN_ASSIGN_TIMEOUT_HOURS,
+      );
+      const timeoutAt = new Date(Date.now() + timeoutHours * 3_600_000);
+
+      await this.prisma.cabinOrderAssignment.create({
+        data: {
+          cabinOrderId: order.id,
+          manufacturerId: member.manufacturerId,
+          quotedCost: round2(toDecimal(member.cost)),
+          score: member.score,
+          attemptOrder,
+          status: 'PENDING',
+          timeoutAt,
+        },
+      });
+      await this.prisma.cabinOrder.update({
+        where: { id: order.id },
+        data: { assignmentState: 'OFFERING' },
+      });
+      await this.prisma.notification.create({
+        data: {
+          traderId: member.manufacturerId,
+          type: 'ORDER_STATUS_CHANGED',
+          title: 'طلب تصنيع كابينة جديد',
+          message: `عندك طلب ${order.orderNumber} في انتظار الموافقة. لو مردتش خلال ${timeoutHours} ساعة هيتحوّل لمصنع تاني.`,
+          metadata: { cabinOrderId: order.id, timeoutAt },
+        },
+      });
+      return;
+    }
+
+    // Everyone left in the chain turned out to be ineligible.
+    await this.escalate(order);
+  }
+
+  private async escalate(order: any): Promise<void> {
+    await this.prisma.cabinOrder.update({
+      where: { id: order.id },
+      data: { assignmentState: 'ESCALATED', escalatedAt: new Date() },
+    });
+    await this.prisma.notification.create({
+      data: {
+        type: 'SYSTEM_ALERT',
+        title: 'طلب كابينة محتاج إسناد يدوي',
+        message: `الطلب ${order.orderNumber} اترفض من كل المصانع المرشحة. محتاج إسناد يدوي.`,
+        metadata: { cabinOrderId: order.id },
+      },
+    });
+    this.logger.warn(`Cabin order ${order.orderNumber} escalated: chain exhausted`);
+  }
+
+  // ───────────────────────── helpers ─────────────────────────
+
+  private chainOf(order: any): CabinChainMember[] {
+    const chain = order.chainSnapshot;
+    return Array.isArray(chain) ? (chain as CabinChainMember[]) : [];
+  }
+
+  private async requireOrder(cabinOrderId: string) {
+    const order = await this.prisma.cabinOrder.findUnique({ where: { id: cabinOrderId } });
+    if (!order) throw new NotFoundException('Cabin order not found');
+    return order;
+  }
+
+  /** The manufacturer's live, unexpired offer for this order. */
+  private async liveOfferFor(manufacturerId: string, cabinOrderId: string) {
+    const assignment = await this.prisma.cabinOrderAssignment.findFirst({
+      where: { cabinOrderId, manufacturerId, status: 'PENDING' },
+    });
+    if (!assignment) {
+      throw new ForbiddenException('You have no open offer for this cabin order');
+    }
+    if (assignment.timeoutAt && new Date(assignment.timeoutAt).getTime() < Date.now()) {
+      throw new BadRequestException('This offer has expired and moved on to another manufacturer');
+    }
+    return assignment;
+  }
+
+  /**
+   * Lock the offer row and re-check it is still pending, so a concurrent accept,
+   * reject and timeout cannot all resolve the same offer.
+   */
+  private async lockOffer(tx: any, assignmentId: string, opts?: { throwOnResolved?: boolean }) {
+    const rows: { id: string; status: string }[] = await tx.$queryRaw`
+      SELECT id, status FROM cabin_order_assignments WHERE id = ${assignmentId} FOR UPDATE`;
+    const locked = rows?.[0];
+    const stillPending = !!locked && locked.status === 'PENDING';
+
+    if (!stillPending && opts?.throwOnResolved !== false) {
+      throw new BadRequestException('This offer has already been answered');
+    }
+    return stillPending ? locked : null;
+  }
+
+  /** Which of these manufacturers can still take work right now. */
+  private async eligibilityOf(manufacturerIds: string[]): Promise<Map<string, boolean>> {
+    const rows = await this.prisma.traderProfile.findMany({
+      where: { id: { in: manufacturerIds } },
+      select: {
+        id: true,
+        isActive: true,
+        isCabinManufacturer: true,
+        creditBlocked: true,
+        cabinPricingProfile: { select: { isActive: true, maxOpenOrders: true } },
+      },
+    });
+
+    const result = new Map<string, boolean>(manufacturerIds.map((id) => [id, false]));
+    for (const row of rows) {
+      const ok =
+        row.isActive &&
+        row.isCabinManufacturer &&
+        !row.creditBlocked &&
+        !!row.cabinPricingProfile?.isActive;
+      result.set(row.id, ok);
+    }
+    return result;
+  }
+
+  /** Refusing or ignoring an offer costs reliability, exactly as it does for suppliers. */
+  private async penaliseReliability(manufacturerId: string): Promise<void> {
+    try {
+      const trader = await this.prisma.traderProfile.findUnique({
+        where: { id: manufacturerId },
+        select: { reliabilityScore: true },
+      });
+      if (!trader) return;
+
+      const before = trader.reliabilityScore ?? 100;
+      const after = Math.max(0, Math.min(100, before - REJECTION_PENALTY));
+      if (after === before) return;
+
+      await this.prisma.traderProfile.update({
+        where: { id: manufacturerId },
+        data: { reliabilityScore: after, totalRejections: { increment: 1 } },
+      });
+    } catch (error) {
+      // A scoring failure must never block the reassignment itself.
+      this.logger.error(
+        `Failed to apply reliability penalty to ${manufacturerId}: ${(error as Error).message}`,
+      );
+    }
+  }
+}
+
+export { toNumber };

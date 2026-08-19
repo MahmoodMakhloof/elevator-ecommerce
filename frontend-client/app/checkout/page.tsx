@@ -46,7 +46,8 @@ type PaymentMethod = "CASH_ON_DELIVERY" | "CARD";
 export default function CheckoutPage() {
   const router = useRouter();
   const { t, locale } = useI18n();
-  const { items, getTotal, clearCart } = useCartStore();
+  const { items, getTotal, clearCart, checkAvailability, applyServerShortfalls } =
+    useCartStore();
   const { user, fetchUser } = useAuthStore();
   const [mounted, setMounted] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -228,6 +229,19 @@ export default function CheckoutPage() {
     const toastId = toast.loading(
       locale === "ar" ? "جارٍ إنشاء الطلب…" : "Creating order…"
     );
+
+    // Last look at live stock before charging anything: the cart may have been
+    // sitting on this page while another customer took the last unit. Sending
+    // the shopper back to the cart is the only place the lines can be fixed.
+    const stockIssues = await checkAvailability();
+    if (stockIssues.length > 0) {
+      setOrderSubmitted(false);
+      setLoading(false);
+      toast.error(t.cart.stockIssueTitle, { id: toastId });
+      router.push("/cart");
+      return;
+    }
+
     try {
       const response = await apiClient.createOrder({
         items: items.map((ci) => ({
@@ -257,8 +271,26 @@ export default function CheckoutPage() {
       router.push("/orders");
     } catch (error: any) {
       setOrderSubmitted(false); // Reset flag on error
+      const data = error?.response?.data;
+
+      // Stock ran out between the check above and the commit (another order won
+      // the race). Record what the server says is left, tell the customer in
+      // their own language, and send them back to the cart to adjust.
+      if (data?.code === "INSUFFICIENT_STOCK") {
+        applyServerShortfalls(data.unavailableItems || []);
+        toast.error(
+          locale === "ar"
+            ? data.message || t.cart.stockIssueTitle
+            : t.cart.stockIssueTitle,
+          { id: toastId }
+        );
+        setLoading(false);
+        router.push("/cart");
+        return;
+      }
+
       toast.error(
-        error?.response?.data?.message ||
+        data?.message ||
           (locale === "ar" ? "فشل إنشاء الطلب" : "Failed to create order"),
         {
           id: toastId,

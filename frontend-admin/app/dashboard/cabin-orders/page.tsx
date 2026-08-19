@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { Boxes, ChevronRight, Loader2, Wallet } from "lucide-react";
+import { Boxes, ChevronRight, Loader2, Wallet, AlertTriangle, Clock } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -50,6 +50,57 @@ const depositLabel: Record<string, string> = {
   WAIVED: "معفى",
   NOT_REQUIRED: "لا يوجد عربون",
 };
+
+const assignmentLabel: Record<string, string> = {
+  NOT_STARTED: "لسه ماتعرضش على مصانع",
+  OFFERING: "معروض على مصنع",
+  ASSIGNED: "مسند لمصنع",
+  ESCALATED: "كل المصانع رفضت",
+};
+
+const assignmentClass: Record<string, string> = {
+  NOT_STARTED: "text-muted-foreground",
+  OFFERING: "bg-blue-100 text-blue-800 border-blue-300",
+  ASSIGNED: "bg-green-100 text-green-800 border-green-300",
+  ESCALATED: "bg-rose-100 text-rose-800 border-rose-300",
+};
+
+/**
+ * Orders nobody took. The chain has run out, so these sit still until a human
+ * assigns one by hand — the one state in this flow that cannot resolve itself.
+ */
+function EscalationQueue({ orders }: { orders: any[] | null }) {
+  const escalated = (orders ?? []).filter((o) => o.assignmentState === "ESCALATED");
+  if (escalated.length === 0) return null;
+
+  return (
+    <Card className="border-rose-300 bg-rose-50/60 p-4 dark:bg-rose-950/20">
+      <div className="flex items-start gap-3">
+        <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-rose-600" />
+        <div className="min-w-0 flex-1">
+          <p className="font-semibold text-rose-900 dark:text-rose-200">
+            {escalated.length} طلب محتاج إسناد يدوي
+          </p>
+          <p className="mt-0.5 text-sm text-rose-800/80 dark:text-rose-300/80">
+            كل المصانع المرشحة رفضت أو مردّتش. العميل دفع وبيستنى — الطلب مش هيتحرك من غير تدخل.
+          </p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            {escalated.map((o) => (
+              <Link
+                key={o.id}
+                href={`/dashboard/cabin-orders/${o.id}`}
+                className="rounded-md border border-rose-300 bg-background px-3 py-1.5 font-mono text-xs font-semibold hover:bg-muted"
+                dir="ltr"
+              >
+                {o.orderNumber}
+              </Link>
+            ))}
+          </div>
+        </div>
+      </div>
+    </Card>
+  );
+}
 
 export default function AdminCabinOrdersPage() {
   const [orders, setOrders] = useState<any[] | null>(null);
@@ -115,6 +166,8 @@ export default function AdminCabinOrdersPage() {
           <Wallet className="h-4 w-4" /> طابور العرابين (Deposits)
         </Link>
       </div>
+
+      <EscalationQueue orders={orders} />
 
       <div className="flex flex-wrap gap-2">
         {STATUSES.map((s) => (
@@ -198,6 +251,12 @@ export default function AdminCabinOrdersPage() {
                 <span className="text-sm font-semibold">
                   {o.total?.toLocaleString()} {o.currency}
                 </span>
+                {o.assignmentState && o.assignmentState !== "ASSIGNED" && (
+                  <Badge variant="outline" className={assignmentClass[o.assignmentState] ?? ""}>
+                    {o.assignmentState === "OFFERING" && <Clock className="h-3 w-3" />}
+                    {assignmentLabel[o.assignmentState] ?? o.assignmentState}
+                  </Badge>
+                )}
                 <Badge variant={badgeVariant[o.status] ?? "secondary"}>{o.status}</Badge>
                 <ChevronRight className="h-4 w-4 text-muted-foreground" />
               </div>

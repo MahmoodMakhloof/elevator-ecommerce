@@ -27,7 +27,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
     const response = ctx.getResponse<Response>();
     const request = ctx.getRequest<Request>();
 
-    const { status, message, error } = this.resolve(exception);
+    const { status, message, error, extra } = this.resolve(exception);
 
     // Log server-side: full detail for 5xx, terse for expected 4xx.
     if (status >= HttpStatus.INTERNAL_SERVER_ERROR) {
@@ -44,6 +44,8 @@ export class AllExceptionsFilter implements ExceptionFilter {
     }
 
     response.status(status).json({
+      // Extras first: the canonical envelope below always wins on collision.
+      ...extra,
       statusCode: status,
       error,
       message,
@@ -56,6 +58,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
     status: number;
     message: string | string[];
     error: string;
+    extra?: Record<string, unknown>;
   } {
     // NestJS HttpExceptions (most expected errors) — pass through.
     if (exception instanceof HttpException) {
@@ -65,10 +68,16 @@ export class AllExceptionsFilter implements ExceptionFilter {
         return { status, message: res, error: exception.name };
       }
       const body = res as Record<string, unknown>;
+      // Anything a hand-written exception body carries beyond the envelope is
+      // machine-readable detail the client needs (e.g. the INSUFFICIENT_STOCK
+      // code + per-item shortfall a cart uses to highlight the bad lines).
+      // Dropping it here silently reduced every such error to a bare string.
+      const { statusCode: _s, error: _e, message: _m, ...extra } = body;
       return {
         status,
         message: (body.message as string | string[]) ?? exception.message,
         error: (body.error as string) ?? exception.name,
+        extra: Object.keys(extra).length > 0 ? extra : undefined,
       };
     }
 

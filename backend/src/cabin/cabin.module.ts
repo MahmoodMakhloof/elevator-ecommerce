@@ -4,6 +4,10 @@ import { CommissionsModule } from '../commissions/commissions.module';
 import { AuthModule } from '../auth/auth.module';
 import { TradersModule } from '../traders/traders.module';
 import { CabinPricingService } from './cabin-pricing.service';
+import { CabinMarketPricingService } from './cabin-market-pricing.service';
+import { CabinStandardCatalogService } from './cabin-standard-catalog.service';
+import { CabinAssignmentService } from './cabin-assignment.service';
+import { CabinAssignmentCronService } from './cabin-assignment-cron.service';
 import { CabinManufacturersAdminService } from './cabin-manufacturers-admin.service';
 import { CabinCatalogService } from './cabin-catalog.service';
 import { CabinDesignsService } from './cabin-designs.service';
@@ -24,12 +28,23 @@ import { CabinAdminController } from './cabin-admin.controller';
   ],
   providers: [
     CabinPricingService,
+    CabinMarketPricingService,
+    CabinStandardCatalogService,
+    CabinAssignmentService,
+    CabinAssignmentCronService,
     CabinCatalogService,
     CabinManufacturersAdminService,
     CabinDesignsService,
     CabinOrdersService,
     DepositEscrowService,
   ],
-  exports: [CabinPricingService, CabinOrdersService, DepositEscrowService],
+  exports: [
+    CabinPricingService,
+    CabinMarketPricingService,
+    CabinStandardCatalogService,
+    CabinAssignmentService,
+    CabinOrdersService,
+    DepositEscrowService,
+  ],
 })
 export class CabinModule {}

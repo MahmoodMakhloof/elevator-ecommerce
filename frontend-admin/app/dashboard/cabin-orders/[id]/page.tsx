@@ -268,7 +268,11 @@ export default function AdminCabinOrderDetail() {
         </div>
         <div>
           <p className="text-xs text-muted-foreground">Manufacturer</p>
-          <p className="text-sm font-medium">{order.manufacturer?.companyName}</p>
+          <p className="text-sm font-medium">
+            {order.manufacturer?.companyName ?? (
+              <span className="text-muted-foreground">Not assigned yet</span>
+            )}
+          </p>
         </div>
         <div>
           <p className="text-xs text-muted-foreground">Customer</p>
@@ -287,6 +291,8 @@ export default function AdminCabinOrderDetail() {
           </p>
         </div>
       </Card>
+
+      <AssignmentPanel order={order} onChanged={loadOrder} />
 
       {/* Deposit escrow panel */}
       {order.depositStatus && (
@@ -623,5 +629,138 @@ export default function AdminCabinOrderDetail() {
         </DialogContent>
       </Dialog>
     </div>
+  );
+}
+
+
+const OFFER_STATUS_LABEL: Record<string, string> = {
+  PENDING: "بيستنى رد",
+  ACCEPTED: "وافق",
+  REJECTED: "رفض",
+  TIMEOUT: "مردّش",
+  SKIPPED: "اتخطى — مابقاش مؤهل",
+};
+
+const OFFER_STATUS_CLASS: Record<string, string> = {
+  PENDING: "bg-blue-100 text-blue-800 border-blue-300",
+  ACCEPTED: "bg-green-100 text-green-800 border-green-300",
+  REJECTED: "bg-rose-100 text-rose-800 border-rose-300",
+  TIMEOUT: "bg-amber-100 text-amber-800 border-amber-300",
+  SKIPPED: "bg-gray-100 text-gray-600 border-gray-300",
+};
+
+/**
+ * Who was asked, in what order, and what they said.
+ *
+ * The customer's price was fixed at placement from the most expensive factory in
+ * this chain, so every row here was affordable when the order was taken. That is
+ * why walking down the chain never costs the customer anything.
+ */
+function AssignmentPanel({ order, onChanged }: { order: any; onChanged: () => void }) {
+  const [assigning, setAssigning] = useState(false);
+  const chain: any[] = Array.isArray(order.chainSnapshot) ? order.chainSnapshot : [];
+  const attempts: any[] = order.assignments ?? [];
+
+  const byManufacturer = new Map(attempts.map((a: any) => [a.manufacturerId, a]));
+  const escalated = order.assignmentState === "ESCALATED";
+
+  const assign = async (manufacturerId: string, quotedCost: number) => {
+    if (
+      !confirm(
+        `Assign this order at ${quotedCost.toLocaleString()} ${order.currency}? ` +
+          `Margin becomes ${(order.total - quotedCost).toLocaleString()}.`,
+      )
+    )
+      return;
+    setAssigning(true);
+    try {
+      await apiClient.assignCabinOrder(order.id, manufacturerId, quotedCost);
+      toast.success("تم إسناد الطلب");
+      onChanged();
+    } catch (e: any) {
+      toast.error(e?.response?.data?.message ?? "فشل الإسناد");
+    } finally {
+      setAssigning(false);
+    }
+  };
+
+  if (!chain.length && !attempts.length) return null;
+
+  return (
+    <Card className="space-y-4 p-5">
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-sm font-semibold">إسناد المصنع (Assignment chain)</p>
+        {escalated && (
+          <Badge variant="outline" className="bg-rose-100 text-rose-800 border-rose-300">
+            محتاج إسناد يدوي
+          </Badge>
+        )}
+      </div>
+
+      {escalated && (
+        <p className="rounded-md border border-rose-300 bg-rose-50 p-3 text-sm text-rose-900 dark:bg-rose-950/20 dark:text-rose-200">
+          كل المصانع المرشحة رفضت أو مردّتش. اختار مصنع من القائمة — السعر المعروض قدام كل واحد هو
+          اللي هياخده، والربح هيبقى الفرق بينه وبين إجمالي الطلب.
+        </p>
+      )}
+
+      <div className="space-y-2">
+        {chain.map((member: any, index: number) => {
+          const attempt = byManufacturer.get(member.manufacturerId);
+          const margin = order.total - member.cost;
+          return (
+            <div
+              key={member.manufacturerId}
+              className="flex flex-wrap items-center gap-3 rounded-md border p-3"
+            >
+              <span className="w-6 text-center text-sm font-semibold text-muted-foreground tabular-nums">
+                {index + 1}
+              </span>
+
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-sm font-medium">
+                  {attempt?.manufacturer?.companyName ?? member.manufacturerId}
+                </p>
+                {attempt?.rejectionReason && (
+                  <p className="truncate text-xs text-muted-foreground">
+                    &ldquo;{attempt.rejectionReason}&rdquo;
+                  </p>
+                )}
+              </div>
+
+              <div className="text-end">
+                <p className="text-sm font-semibold tabular-nums" dir="ltr">
+                  {member.cost?.toLocaleString()} {order.currency}
+                </p>
+                <p className="text-xs text-muted-foreground tabular-nums" dir="ltr">
+                  margin {margin.toLocaleString()}
+                </p>
+              </div>
+
+              {attempt ? (
+                <Badge variant="outline" className={OFFER_STATUS_CLASS[attempt.status] ?? ""}>
+                  {OFFER_STATUS_LABEL[attempt.status] ?? attempt.status}
+                </Badge>
+              ) : (
+                <Badge variant="outline" className="text-muted-foreground">
+                  ماتعرضش عليه
+                </Badge>
+              )}
+
+              {escalated && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={assigning}
+                  onClick={() => assign(member.manufacturerId, member.cost)}
+                >
+                  إسناد
+                </Button>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </Card>
   );
 }
