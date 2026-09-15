@@ -242,6 +242,22 @@ export class NotificationsService {
         title: "Payment Received",
         message: `Cash payment has been received for your SubOrder. Order: ${orderNumber || subOrderId}`,
       },
+      // A failed delivery or cancellation is exactly when the customer must
+      // hear from us — these used to fall through `if (!statusInfo) return`.
+      DELIVERY_FAILED: {
+        title: "Delivery Failed",
+        message: `We could not deliver part of your order. We will contact you to arrange a new delivery. Order: ${orderNumber || subOrderId}`,
+      },
+      CANCELLED: {
+        title: "Order Part Cancelled",
+        message: `Part of your order has been cancelled. Order: ${orderNumber || subOrderId}`,
+      },
+      // Keyed on RE_SCHEDULED, not ASSIGNED: the generic status updater also
+      // forwards ASSIGNED, and a first assignment is not a reschedule.
+      RE_SCHEDULED: {
+        title: "Delivery Rescheduled",
+        message: `Your delivery has been rescheduled and is being prepared again. Order: ${orderNumber || subOrderId}`,
+      },
     };
 
     const statusInfo = statusMessages[status];

@@ -256,11 +256,7 @@ export const translations: Record<Locale, TranslationStructure> = {
       
       supplierPrice: 'سعر المورد (ج.م)',
       supplierPriceRequired: 'سعر المورد (ج.م) *',
-      supplierPriceDescription: 'سعرك المُدرج — تُخصم منه عمولة المنصة حسب الشرائح',
-      commissionQuoteTitle: 'حساب مستحقاتك',
-      commissionQuoteCommission: 'عمولة المنصة',
-      commissionQuoteNet: 'صافي مستحقاتك',
-      commissionQuoteRate: 'النسبة الفعلية',
+      supplierPriceDescription: 'السعر اللي بتكتبه هو اللي هتاخده كامل — المنصة بتضيف نسبتها على سعر العميل',
       price: 'السعر',
       pricePlaceholder: 'أدخل السعر',
       
@@ -1188,11 +1184,7 @@ export const translations: Record<Locale, TranslationStructure> = {
       
       supplierPrice: 'Supplier Price (EGP)',
       supplierPriceRequired: 'Supplier Price (EGP) *',
-      supplierPriceDescription: 'Your listed price — the platform commission is deducted from it (banded)',
-      commissionQuoteTitle: 'Your payout breakdown',
-      commissionQuoteCommission: 'Platform commission',
-      commissionQuoteNet: 'Your net payout',
-      commissionQuoteRate: 'Effective rate',
+      supplierPriceDescription: 'The price you enter is what you receive in full — the platform adds its fee to the customer price',
       price: 'Price',
       pricePlaceholder: 'Enter price',
       

@@ -183,6 +183,7 @@ export default function OrderDetailsPage() {
       PROCESSING: "قيد المعالجة",
       SHIPPED: "تم الشحن",
       DELIVERED: "تم التسليم",
+      DELIVERY_FAILED: "فشل التسليم",
       COMPLETED: "مكتمل",
       CANCELLED: "ملغي",
     };
@@ -192,6 +193,7 @@ export default function OrderDetailsPage() {
       PROCESSING: "Processing",
       SHIPPED: "Shipped",
       DELIVERED: "Delivered",
+      DELIVERY_FAILED: "Delivery failed",
       COMPLETED: "Completed",
       CANCELLED: "Cancelled",
     };
@@ -208,9 +210,13 @@ export default function OrderDetailsPage() {
   ];
   const stepOrder = ["PENDING", "CONFIRMED", "PROCESSING", "SHIPPED", "DELIVERED"];
   const isCancelled = (order.status || "").toUpperCase() === "CANCELLED";
+  const isDeliveryFailed = (order.status || "").toUpperCase() === "DELIVERY_FAILED";
   const currentStepIndex = (() => {
     const s = (order.status || "").toUpperCase();
     if (s === "PROCESSING") return 1; // treat as confirmed stage
+    // The goods left the warehouse; delivery is what failed. Keep the stepper at
+    // "Shipped" and explain below, rather than resetting it to "Placed".
+    if (s === "DELIVERY_FAILED") return 2;
     const idx = stepOrder.indexOf(s);
     if (idx === -1) return 0;
     // map PROCESSING-ish to confirmed position in the 4-step display
@@ -307,6 +313,16 @@ export default function OrderDetailsPage() {
                     );
                   })}
                 </div>
+                {isDeliveryFailed && (
+                  <div className="mt-4 flex items-center gap-3 rounded-lg border border-destructive/30 bg-destructive-soft p-3 text-sm">
+                    <PackageX className="size-5 shrink-0 text-destructive" />
+                    <span className="font-medium text-foreground">
+                      {locale === "ar"
+                        ? "لم نتمكن من تسليم طلبك. سنتواصل معك لتحديد موعد تسليم جديد."
+                        : "We couldn't deliver your order. We'll contact you to arrange a new delivery."}
+                    </span>
+                  </div>
+                )}
               </CardContent>
             </Card>
           ) : (

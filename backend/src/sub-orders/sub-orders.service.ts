@@ -2889,12 +2889,13 @@ export class SubOrdersService {
       this.logger.error("Failed to log SubOrder status change:", error);
     }
 
-    // Send notification
+    // Send notification. The sub-order moves back to ASSIGNED, but the
+    // customer-facing event is the reschedule.
     try {
       await this.notificationsService.notifySubOrderStatusChanged(
         subOrderId,
         subOrder.order.userId,
-        "ASSIGNED",
+        "RE_SCHEDULED",
         subOrder.order.orderNumber
       );
     } catch (error) {

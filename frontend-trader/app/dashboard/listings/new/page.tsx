@@ -17,7 +17,6 @@ import {
   SelectItem,
 } from "@/components/ui/select";
 import { ItemPicker } from "@/components/ui/item-picker";
-import { CommissionQuote } from "@/components/commission-quote";
 import { ArrowLeft, Loader2 } from "lucide-react";
 import { toast } from "react-hot-toast";
 import { useI18n } from "@/lib/i18n";
@@ -144,7 +143,6 @@ export default function NewListingPage() {
               <p className="text-xs text-muted-foreground">
                 {t.listings.supplierPriceDescription}
               </p>
-              <CommissionQuote price={formData.supplierPrice} />
             </div>
 
             <div className="grid gap-4 md:grid-cols-2">

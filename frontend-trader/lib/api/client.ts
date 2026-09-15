@@ -382,17 +382,6 @@ class ApiClient {
   }
 
   // Commission quote: banded platform commission + supplier net for a price
-  async getCommissionQuote(price: number) {
-    const response = await this.client.get("/trader/commissions/quote", {
-      params: { price },
-    });
-    return response.data as {
-      supplierPrice: number;
-      commission: number;
-      netAmount: number;
-      effectiveRate: number;
-    };
-  }
 
   // Supplier Listings methods
   async getListings() {

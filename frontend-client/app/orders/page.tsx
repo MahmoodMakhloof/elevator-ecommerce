@@ -48,6 +48,7 @@ const statusVariant = (status: string): StatusVariant => {
     case "CANCELLED":
     case "REJECTED":
     case "FAILED":
+    case "DELIVERY_FAILED":
       return "destructive";
     default:
       return "info";
@@ -61,6 +62,7 @@ const statusLabel = (status: string, locale: string) => {
     PROCESSING: "قيد المعالجة",
     SHIPPED: "تم الشحن",
     DELIVERED: "تم التسليم",
+    DELIVERY_FAILED: "فشل التسليم",
     COMPLETED: "مكتمل",
     CANCELLED: "ملغي",
   };
@@ -70,6 +72,7 @@ const statusLabel = (status: string, locale: string) => {
     PROCESSING: "Processing",
     SHIPPED: "Shipped",
     DELIVERED: "Delivered",
+    DELIVERY_FAILED: "Delivery failed",
     COMPLETED: "Completed",
     CANCELLED: "Cancelled",
   };
@@ -115,7 +118,7 @@ export default function OrdersPage() {
       const key = (o.status || "").toUpperCase();
       counts[key] = (counts[key] || 0) + 1;
     });
-    const order = ["PENDING", "CONFIRMED", "PROCESSING", "SHIPPED", "DELIVERED", "CANCELLED"];
+    const order = ["PENDING", "CONFIRMED", "PROCESSING", "SHIPPED", "DELIVERY_FAILED", "DELIVERED", "CANCELLED"];
     const present = order.filter((s) => counts[s]);
     return [
       { key: "ALL", count: orders.length },
