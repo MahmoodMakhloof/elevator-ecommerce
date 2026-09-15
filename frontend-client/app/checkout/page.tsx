@@ -48,7 +48,7 @@ export default function CheckoutPage() {
   const { t, locale } = useI18n();
   const { items, getTotal, clearCart, checkAvailability, applyServerShortfalls } =
     useCartStore();
-  const { user, fetchUser } = useAuthStore();
+  const { user, fetchUser, sessionState } = useAuthStore();
   const [mounted, setMounted] = useState(false);
   const [loading, setLoading] = useState(false);
   const [orderSubmitted, setOrderSubmitted] = useState(false); // Track if order was just submitted
@@ -166,9 +166,9 @@ export default function CheckoutPage() {
     // Check if user is logged in. The access token lives in an httpOnly cookie
     // and cannot be read by the client; we use the loaded user as the auth signal.
     if (!user) {
-      fetchUser().catch(() => {
-        router.push("/login?redirect=/checkout");
-      });
+      // fetchUser never rejects; decide from the session state instead.
+      if (sessionState === "anonymous") router.push("/login?redirect=/checkout");
+      else if (sessionState !== "authenticated") void fetchUser();
       return;
     }
 
@@ -178,7 +178,7 @@ export default function CheckoutPage() {
       router.replace("/cart");
       return;
     }
-  }, [mounted, items.length, user, router, fetchUser, orderSubmitted]);
+  }, [mounted, items.length, user, router, fetchUser, sessionState, orderSubmitted]);
 
   const subtotal = getTotal();
 

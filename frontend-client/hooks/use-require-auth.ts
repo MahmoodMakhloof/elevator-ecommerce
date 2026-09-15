@@ -15,29 +15,40 @@ import { useAuthStore } from "@/lib/store/auth.store";
 export function useRequireAuth() {
   const router = useRouter();
   const pathname = usePathname();
-  const { user, fetchUser } = useAuthStore();
+  const { user, fetchUser, sessionState } = useAuthStore();
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => setMounted(true), []);
 
   useEffect(() => {
     if (!mounted) return;
-    if (!user) {
-      // fetchUser never rejects; on a real 401/403 it logs out and the
-      // apiClient interceptor redirects to /login.
-      void fetchUser().catch(() => {
-        // Preserve the query string (e.g. prefill params for a quote
-        // request) so intent survives a mid-flow session expiry. Read from
-        // window rather than useSearchParams to avoid a Suspense boundary
-        // requirement, matching the pattern in app/login/page.tsx.
-        const target =
-          typeof window !== "undefined"
-            ? `${window.location.pathname}${window.location.search}`
-            : pathname;
-        router.replace(`/login?redirect=${encodeURIComponent(target)}`);
-      });
+    if (user) return;
+
+    if (sessionState === "anonymous") {
+      // Preserve the query string (e.g. prefill params for a quote request) so
+      // intent survives a mid-flow session expiry. Read from window rather than
+      // useSearchParams to avoid a Suspense boundary requirement, matching the
+      // pattern in app/login/page.tsx.
+      const target =
+        typeof window !== "undefined"
+          ? `${window.location.pathname}${window.location.search}`
+          : pathname;
+      router.replace(`/login?redirect=${encodeURIComponent(target)}`);
+      return;
     }
-  }, [mounted, user, fetchUser, router, pathname]);
+
+    if (sessionState === "unknown") {
+      void fetchUser();
+      return;
+    }
+
+    if (sessionState === "unreachable") {
+      // The check failed without saying the session is gone; retry rather than
+      // sending a signed-in customer to the login page over a network blip.
+      const retry = setTimeout(() => void fetchUser(), 4000);
+      return () => clearTimeout(retry);
+    }
+  }, [mounted, user, sessionState, fetchUser, router, pathname]);
 
   return { ready: mounted && !!user, user };
 }

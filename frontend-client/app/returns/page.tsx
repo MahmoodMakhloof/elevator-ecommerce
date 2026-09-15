@@ -79,7 +79,7 @@ const statusLabel = (status: string, locale: string) => {
 export default function ReturnsPage() {
   const router = useRouter();
   const { locale } = useI18n();
-  const { user, fetchUser } = useAuthStore();
+  const { user, fetchUser, sessionState } = useAuthStore();
   const [returns, setReturns] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
@@ -109,16 +109,16 @@ export default function ReturnsPage() {
 
     // If no user is loaded, try to fetch the current user from the cookie session
     if (!user) {
-      fetchUser().catch(() => {
-        router.push("/login?redirect=/returns");
-      });
+      // fetchUser never rejects; decide from the session state instead.
+      if (sessionState === "anonymous") router.push("/login?redirect=/returns");
+      else if (sessionState !== "authenticated") void fetchUser();
       return;
     }
 
     // User is logged in, load returns
     loadReturns();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mounted, user, router, fetchUser]);
+  }, [mounted, user, router, fetchUser, sessionState]);
 
   if (!mounted) {
     return (

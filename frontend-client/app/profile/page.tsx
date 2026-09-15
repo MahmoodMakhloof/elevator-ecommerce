@@ -29,7 +29,7 @@ export default function ProfilePage() {
   const router = useRouter();
   const { t, locale } = useI18n();
   const isAr = locale === "ar";
-  const { user, fetchUser } = useAuthStore();
+  const { user, fetchUser, sessionState } = useAuthStore();
   const [formData, setFormData] = useState({
     name: "",
     phone: "",
@@ -48,9 +48,9 @@ export default function ProfilePage() {
 
     // If no user is loaded, try to fetch the current user from the cookie session
     if (!user) {
-      fetchUser().catch(() => {
-        router.push("/login?redirect=/profile");
-      });
+      // fetchUser never rejects; decide from the session state instead.
+      if (sessionState === "anonymous") router.push("/login?redirect=/profile");
+      else if (sessionState !== "authenticated") void fetchUser();
       return;
     }
 
@@ -62,7 +62,7 @@ export default function ProfilePage() {
         email: user.email || "",
       });
     }
-  }, [mounted, user, router, fetchUser]);
+  }, [mounted, user, router, fetchUser, sessionState]);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target;

@@ -15,7 +15,7 @@ export default function PaymentPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { t, locale } = useI18n();
-  const { user, fetchUser } = useAuthStore();
+  const { user, fetchUser, sessionState } = useAuthStore();
 
   const orderId = searchParams.get("orderId");
   const [order, setOrder] = useState<any>(null);
@@ -25,10 +25,10 @@ export default function PaymentPage() {
   const [paid, setPaid] = useState(false);
 
   useEffect(() => {
-    if (!user) {
-      fetchUser().catch(() => router.push("/login?redirect=/payment"));
-    }
-  }, [user, router, fetchUser]);
+    if (user) return;
+    if (sessionState === "anonymous") router.push("/login?redirect=/payment");
+    else if (sessionState !== "authenticated") void fetchUser();
+  }, [user, router, fetchUser, sessionState]);
 
   useEffect(() => {
     if (!orderId || !user) return;

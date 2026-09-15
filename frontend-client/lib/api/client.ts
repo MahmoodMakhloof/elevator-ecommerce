@@ -56,7 +56,12 @@ class ApiClient {
     this.client.interceptors.response.use(
       (response) => response,
       (error: AxiosError<ApiError>) => {
-        if (error.response?.status === 401) {
+        // /auth/me is how every page asks "is anyone signed in?". For an
+        // anonymous visitor its 401 is the expected answer, and redirecting on
+        // it would bounce people off the homepage. Pages that need a session
+        // redirect themselves once the store says the visitor is anonymous.
+        const isSessionProbe = (error.config?.url ?? "").endsWith("/auth/me");
+        if (error.response?.status === 401 && !isSessionProbe) {
           // Unauthorized - redirect to login, preserving the current location
           // so the user returns here after login. The access token lives in an
           // httpOnly cookie and is cleared by the backend logout endpoint.

@@ -163,29 +163,47 @@ describe('Session isolation across dashboards (e2e)', () => {
       .expect(200);
   });
 
-  it('still accepts a session created before per-dashboard cookies existed', async () => {
+  // montra_access_token is the storefront's live cookie. Dashboards used to
+  // fall back to it for pre-split sessions; those have all expired or been
+  // migrated, and the fallback let a dashboard with no session of its own run
+  // on whatever customer was signed in (403s, or worse).
+  it("a dashboard does not authenticate with the storefront's cookie", async () => {
     const admin = await createActor(app, 'ADMIN');
 
-    // The cookie an already-signed-in admin is carrying at deploy time.
     await http()
       .get(`${P}/admin/stats`)
       .set('Origin', ADMIN_ORIGIN)
       .set('Cookie', `montra_access_token=${admin.token}`)
-      .expect(200);
+      .expect(401);
   });
 
-  it('migrates a legacy cookie to the per-dashboard one on first use', async () => {
+  it("logging out of a dashboard leaves the customer's storefront session intact", async () => {
     const admin = await createActor(app, 'ADMIN');
+    const customer = await createActor(app, 'CUSTOMER');
     const jar = new CookieJar();
 
-    const res = await http()
-      .get(`${P}/admin/stats`)
-      .set('Origin', ADMIN_ORIGIN)
-      .set('Cookie', `montra_access_token=${admin.token}`)
-      .expect(200);
-    jar.absorb(res);
+    // One browser, signed in to the storefront and the admin panel.
+    const both = `montra_admin_token=${admin.token}; montra_access_token=${customer.token}`;
 
-    expect(jar.names()).toContain('montra_admin_token');
+    const logout = await http()
+      .post(`${P}/auth/logout`)
+      .set('X-Montra-App', 'admin')
+      .set('Cookie', both)
+      .expect(200);
+    jar.absorb(logout);
+
+    const cleared = ((logout.headers['set-cookie'] as unknown as string[]) ?? []).map(
+      (raw) => raw.slice(0, raw.indexOf('=')),
+    );
+    expect(cleared).toContain('montra_admin_token');
+    expect(cleared).not.toContain('montra_access_token');
+
+    // The storefront session still works after the admin signed out.
+    await http()
+      .get(`${P}/auth/me`)
+      .set('X-Montra-App', 'client')
+      .set('Cookie', `montra_access_token=${customer.token}`)
+      .expect(200);
   });
 });
 

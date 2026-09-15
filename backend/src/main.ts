@@ -16,15 +16,16 @@ async function bootstrap() {
   });
 
   // Security
-  const isProduction = process.env.NODE_ENV === "production";
   app.use(
     helmet({
-      // In production use strict defaults. In development relax CORP/COEP so
-      // local assets and dev tools still work.
-      crossOriginResourcePolicy: {
-        policy: isProduction ? "same-origin" : "cross-origin",
-      },
-      crossOriginEmbedderPolicy: isProduction ? undefined : false,
+      // Always cross-origin. The storefront (montralift.com) embeds product
+      // images and brand logos served by this API host (api.montralift.com),
+      // a different origin; browsers enforce CORP on <img>, so "same-origin"
+      // blocked every image — staging, which runs NODE_ENV=production, was
+      // already broken this way. Cookies are SameSite and JSON is behind CORS,
+      // so relaxing CORP does not expose authenticated responses.
+      crossOriginResourcePolicy: { policy: "cross-origin" },
+      crossOriginEmbedderPolicy: false,
     })
   );
   app.use(compression());
