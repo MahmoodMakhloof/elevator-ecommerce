@@ -159,7 +159,10 @@ describe('PricingEngineService', () => {
       expect(res.finalPrice).toBe(5050);
     });
 
-    it('rounds finalPrice, adminMargin and commission to 2 decimals', async () => {
+    it('rounds the customer price UP to a whole pound, never down', async () => {
+      // Prices display without piastres, so a stored 343.99 would show as 344
+      // while invoices summed 343.99 — totals that visibly disagree. Rounding
+      // up (not to nearest) means the adjustment can only ever add margin.
       stubConfig(0.033, 1000, 0.017);
       const ctx: PricingContext = {
         itemId: 'i7',
@@ -168,11 +171,26 @@ describe('PricingEngineService', () => {
         ],
       };
       const res = await service.calculatePrice(ctx);
-      const hasAtMost2Decimals = (n: number) =>
-        Number.isFinite(n) && Number.isInteger(Math.round(n * 100));
-      expect(hasAtMost2Decimals(res.finalPrice)).toBe(true);
-      expect(hasAtMost2Decimals(res.adminMargin)).toBe(true);
-      expect(hasAtMost2Decimals(res.commission)).toBe(true);
+      // commission 333×3.3% = 10.989 → unrounded price 343.989 → 344.
+      expect(res.finalPrice).toBe(344);
+      expect(Number.isInteger(res.finalPrice)).toBe(true);
+      expect(res.adminMargin).toBe(res.finalPrice - res.internalSupplierPrice);
+      expect(Number.isInteger(Math.round(res.commission * 100))).toBe(true);
+    });
+
+    it('keeps a supplier price with piastres intact and still clears it', async () => {
+      stubConfig(0.03, 1000, 0.01);
+      const ctx: PricingContext = {
+        itemId: 'i7b',
+        supplierListings: [
+          { supplierId: 's1', supplierPrice: 99.5, stock: 5, leadTimeDays: 2 },
+        ],
+      };
+      const res = await service.calculatePrice(ctx);
+      // 99.5 + 2.985 = 102.485 → 103; margin is whatever that leaves, positive.
+      expect(res.finalPrice).toBe(103);
+      expect(res.internalSupplierPrice).toBe(99.5);
+      expect(res.adminMargin).toBeCloseTo(3.5, 6);
     });
 
     it('selects the best supplier (price-weighted) and reports total stock + lowest lead time', async () => {

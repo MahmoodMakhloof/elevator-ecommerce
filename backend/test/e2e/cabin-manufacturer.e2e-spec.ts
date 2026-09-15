@@ -383,12 +383,10 @@ describe('Cabin manufacturer (e2e)', () => {
       // COD settled on delivery
       expect(delivered.paymentStatus).toBe('PAID');
 
-      // Dual revenue: dues = platformMarkup (price spread) + banded supplier
-      // commission on manufacturerPrice (5% first band — pinned price < 25k).
-      // manufacturerPrice is what the assigned factory was frozen at; the platform
-      // margin is the locked customer total minus that.
+      // Single margin: dues = platformMarkup, the locked customer total minus
+      // the factory's frozen cost. The factory is charged nothing on top.
       const expectedMarkup = PINNED_STANDARD.total - PINNED_STANDARD.cost;
-      const expectedDues = expectedMarkup + PINNED_STANDARD.cost * 0.05;
+      const expectedDues = expectedMarkup;
       const dbOrder = await prisma.cabinOrder.findUnique({ where: { id: order.id } });
       expect(dbOrder!.commissionAccrued).toBe(true);
       expect(toNumber(dbOrder!.commissionAmount!)).toBeCloseTo(expectedDues, 6);
@@ -398,7 +396,7 @@ describe('Cabin manufacturer (e2e)', () => {
       });
       expect(record).toBeTruthy();
       expect(toNumber(record!.priceMargin!)).toBeCloseTo(expectedMarkup, 6);
-      expect(toNumber(record!.supplierCommission!)).toBeCloseTo(PINNED_STANDARD.cost * 0.05, 6);
+      expect(toNumber(record!.supplierCommission!)).toBeCloseTo(0, 6);
       expect(toNumber(record!.margin)).toBeCloseTo(expectedDues, 6);
       expect(toNumber(record!.supplierPrice)).toBe(PINNED_STANDARD.cost);
       expect(toNumber(record!.sellingPrice)).toBe(PINNED_STANDARD.total);

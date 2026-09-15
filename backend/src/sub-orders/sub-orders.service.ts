@@ -1,4 +1,5 @@
 import { SAFE_USER_SELECT } from "../common/safe-user.select";
+import { deriveOrderStatus } from "./order-status.util";
 import {
   Injectable,
   NotFoundException,
@@ -4708,8 +4709,6 @@ export class SubOrdersService {
       const totalSubOrders = subOrders.length;
       const activeSubOrders = totalSubOrders - statusCounts.REJECTED - statusCounts.CANCELLED;
 
-      // Determine new Order status based on SubOrder statuses
-      let newOrderStatus: OrderStatus = order.status;
 
       // Check if there are any unassigned items (items with no active SubOrder)
       const hasUnassignedItems = order.orderItems.some((orderItem: any) => {
@@ -4721,51 +4720,18 @@ export class SubOrdersService {
         return subOrderStatus === SubOrderStatus.REJECTED || subOrderStatus === SubOrderStatus.CANCELLED;
       });
 
-      // If all SubOrders are REJECTED or CANCELLED, check if there are items that can be reassigned
-      if (activeSubOrders === 0 && totalSubOrders > 0) {
-        if (hasUnassignedItems) {
-          this.logger.log(
-            `[WORKFLOW] Order ${orderId} has rejected SubOrders but still has items that can be reassigned. Keeping order CONFIRMED.`
-          );
-          newOrderStatus = OrderStatus.CONFIRMED; // Keep order active for reassignment
-        } else {
-          // All items have been processed and all SubOrders are rejected/cancelled
-          this.logger.warn(
-            `[WORKFLOW] Order ${orderId}: All SubOrders rejected/cancelled and no items to reassign. Cancelling order.`
-          );
-        newOrderStatus = OrderStatus.CANCELLED;
-        }
-      }
-      // If all SubOrders are DELIVERED, order is DELIVERED
-      else if (
-        statusCounts.DELIVERED === activeSubOrders &&
-        activeSubOrders > 0
-      ) {
-        newOrderStatus = OrderStatus.DELIVERED;
-      }
-      // If all active SubOrders are SHIPPED or higher, order is SHIPPED
-      else if (
-        statusCounts.SHIPPED + statusCounts.DELIVERED === activeSubOrders &&
-        activeSubOrders > 0
-      ) {
-        newOrderStatus = OrderStatus.SHIPPED;
-      }
-      // If any SubOrder is ASSIGNED or higher (SHIPPED, DELIVERED), order is PROCESSING
-      else if (
-        statusCounts.ASSIGNED + statusCounts.ACCEPTED + statusCounts.SHIPPED + statusCounts.DELIVERED > 0
-      ) {
-        newOrderStatus = OrderStatus.PROCESSING;
-      }
-      // If all SubOrders are CONFIRMED or ASSIGNED, order remains CONFIRMED
-      else if (
-        statusCounts.CONFIRMED + statusCounts.ASSIGNED === activeSubOrders &&
-        activeSubOrders > 0
-      ) {
-        newOrderStatus = OrderStatus.CONFIRMED;
-      }
-      // If any SubOrder is PENDING, order remains CONFIRMED (waiting for payment)
-      else if (statusCounts.PENDING > 0) {
-        newOrderStatus = OrderStatus.CONFIRMED;
+      // Decision rules live in deriveOrderStatus (unit-tested); this method
+      // only gathers the inputs and persists the result.
+      const newOrderStatus = deriveOrderStatus({
+        current: order.status,
+        subOrderStatuses: subOrders.map((so) => so.status),
+        hasUnassignedItems,
+      });
+
+      if (newOrderStatus === OrderStatus.CANCELLED && order.status !== OrderStatus.CANCELLED) {
+        this.logger.warn(
+          `[WORKFLOW] Order ${orderId}: All SubOrders rejected/cancelled and no items to reassign. Cancelling order.`
+        );
       }
 
       // Only update if status changed

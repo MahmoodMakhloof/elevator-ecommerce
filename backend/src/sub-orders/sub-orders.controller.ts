@@ -214,7 +214,7 @@ export class SubOrdersController {
     return this.subOrdersService.rescheduleFailedDelivery(
       id,
       user.id,
-      dto.newDeliveryDate,
+      dto.newDeliveryDate ? new Date(dto.newDeliveryDate) : undefined,
       dto.notes
     );
   }

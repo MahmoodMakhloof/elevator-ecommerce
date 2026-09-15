@@ -424,14 +424,14 @@ describe('SubOrders (e2e)', () => {
       expect(db.deliveredAt).not.toBeNull();
       expect(db.commissionAccrued).toBe(true);
 
-      // Dual revenue: dues = adminMargin (price spread) + banded supplier
-      // commission on internalPrice (5% in the first band).
+      // Single margin: dues are exactly the price spread (adminMargin); the
+      // commission bands are never applied a second time to internalPrice.
       const commission = await prisma.commissionRecord.findFirstOrThrow({
         where: { subOrderId: subOrder.id },
       });
-      const expectedDues = toNumber(db.adminMargin!) + toNumber(db.internalPrice!) * 0.05;
+      const expectedDues = toNumber(db.adminMargin!);
       expect(toNumber(commission.priceMargin)).toBeCloseTo(toNumber(db.adminMargin!), 6);
-      expect(toNumber(commission.supplierCommission)).toBeCloseTo(toNumber(db.internalPrice!) * 0.05, 6);
+      expect(toNumber(commission.supplierCommission)).toBeCloseTo(0, 6);
       expect(toNumber(commission.margin)).toBeCloseTo(expectedDues, 6);
       expect(commission.status).toBe('ACCRUED');
       expect(commission.traderId).toBe(traderA.traderProfileId);
@@ -533,11 +533,13 @@ describe('SubOrders (e2e)', () => {
       expect(db.deliveryFailedAt).not.toBeNull();
       expect((db.deliveryFailureReason as any).reason).toBe('CLIENT_NOT_AVAILABLE');
 
-      // Reschedule is admin-only and requires DELIVERY_FAILED
+      // Reschedule is admin-only and requires DELIVERY_FAILED. Send a real
+      // date: the DTO once typed it as Date, and implicit conversion made
+      // @IsDateString reject every dated reschedule with a 400.
       await http()
         .post(`${P}/sub-orders/${subOrder.id}/reschedule`)
         .set(auth(admin))
-        .send({ notes: 'retry tomorrow' })
+        .send({ notes: 'retry tomorrow', newDeliveryDate: '2026-09-20T10:00:00Z' })
         .expect(201);
       db = await prisma.subOrder.findUniqueOrThrow({ where: { id: subOrder.id } });
       expect(db.status).toBe('ASSIGNED');

@@ -643,19 +643,31 @@ export default function SubOrderDetailsPage() {
                   <SelectTrigger>
                         <SelectValue placeholder="اختر سبب الرفض/الفشل" />
                   </SelectTrigger>
+                  {/* Values MUST match the backend DeliveryFailureReason enum
+                      (report-delivery-failure.dto.ts). This list was copied from
+                      the project-order reasons, so every choice but "Other"
+                      failed with "Reason must be one of ...". Every reason other
+                      than OTHER counts against the customer's trust score, so do
+                      not add supplier-side causes (damaged goods, wrong address)
+                      here without changing that rule too. */}
                   <SelectContent>
-                        <SelectItem value="CUSTOMER_UNREACHABLE">العميل لا يرد</SelectItem>
-                        <SelectItem value="CUSTOMER_REFUSED">العميل رفض الاستلام</SelectItem>
-                        <SelectItem value="WRONG_ADDRESS">العنوان غير صحيح</SelectItem>
-                        <SelectItem value="DAMAGED_ITEMS">تلف في المنتجات</SelectItem>
+                        <SelectItem value="CLIENT_NOT_AVAILABLE">العميل مش موجود / مبيردش</SelectItem>
+                        <SelectItem value="CLIENT_REFUSED">العميل رفض الاستلام</SelectItem>
+                        <SelectItem value="PAYMENT_NOT_READY">العميل مش جاهز بالفلوس</SelectItem>
+                        <SelectItem value="SITE_NOT_READY">الموقع مش جاهز للاستلام</SelectItem>
                         <SelectItem value="OTHER">سبب آخر</SelectItem>
                   </SelectContent>
                 </Select>
             </div>
                   <div className="space-y-2">
-                <label className="text-sm font-medium">ملاحظات إضافية</label>
-                <Textarea 
-                    placeholder="اكتب مزيد من التفاصيل..." 
+                <label className="text-sm font-medium">
+                  ملاحظات إضافية
+                  {deliveryFailureReason === "OTHER" && (
+                    <span className="text-red-600"> * (مطلوبة لسبب آخر)</span>
+                  )}
+                </label>
+                <Textarea
+                    placeholder="اكتب مزيد من التفاصيل..."
                       value={deliveryFailureNotes}
                       onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setDeliveryFailureNotes(e.target.value)}
                     />
@@ -663,7 +675,17 @@ export default function SubOrderDetailsPage() {
               </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setShowDeliveryFailureDialog(false)}>إلغاء</Button>
-            <Button variant="destructive" onClick={handleReportDeliveryFailure} disabled={updating || !deliveryFailureReason}>
+            {/* The API rejects OTHER without notes; say so here instead of
+                letting the request fail after the trader has pressed confirm. */}
+            <Button
+              variant="destructive"
+              onClick={handleReportDeliveryFailure}
+              disabled={
+                updating ||
+                !deliveryFailureReason ||
+                (deliveryFailureReason === "OTHER" && !deliveryFailureNotes.trim())
+              }
+            >
               {updating && <Loader2 className="h-4 w-4 ml-2 animate-spin" />}
               تأكيد الفشل
             </Button>

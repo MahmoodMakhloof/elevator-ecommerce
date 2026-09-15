@@ -26,6 +26,10 @@ enum OrderStatus {
   SHIPPED
   DELIVERED
   CANCELLED
+  /// Delivery was attempted and failed with nothing else still in transit.
+  /// Derived for Order from its sub-orders (see order-status.util.ts); unused
+  /// by ProjectOrder/CabinOrder, whose transition maps give it no edges.
+  DELIVERY_FAILED
 }
 
 enum PaymentStatus {

@@ -10,6 +10,7 @@ import {
   calculateBandedCommission,
   getActiveCommissionBands,
 } from '../pricing-engine/commission-bands';
+import { computePlatformDues } from './platform-dues';
 import {
   Decimal,
   toDecimal,
@@ -31,9 +32,9 @@ export class CommissionService {
   constructor(private prisma: PrismaService) {}
 
   /**
-   * Supplier-side commission: degressive banded commission charged on the
-   * supplier's own price (deducted from the supplier's payout). This is
-   * revenue ON TOP of the price margin the platform keeps from the client.
+   * The banded commission for a given supplier price — the amount the pricing
+   * engine adds to the customer price. Used only to quote that figure; it is
+   * NOT charged to the supplier at accrual (see computePlatformDues).
    */
   private async calculateSupplierCommission(supplierPrice: Decimal): Promise<Decimal> {
     const bands = await getActiveCommissionBands(this.prisma);
@@ -85,8 +86,11 @@ export class CommissionService {
       );
     }
 
-    // Dual revenue: markup kept from the client + banded commission charged to the supplier
-    const priceMargin = toDecimal(subOrder.adminMargin);
+    // Single margin: the platform's cut is the spread it added to the customer
+    // price. See computePlatformDues for why nothing is charged on top.
+    const { priceMargin, supplierCommission, margin } = computePlatformDues(
+      subOrder.adminMargin
+    );
 
     // Validate price margin is not negative (matches project/cabin order guard)
     if (lt(priceMargin, 0)) {
@@ -94,9 +98,6 @@ export class CommissionService {
         `Cannot accrue commission for SubOrder ${subOrderId}. Negative margin detected: ${toNumber(priceMargin)} EGP. Selling price (${toNumber(sellingPrice)}) is less than supplier price (${toNumber(supplierPrice)}).`
       );
     }
-
-    const supplierCommission = await this.calculateSupplierCommission(supplierPrice);
-    const margin = round2(priceMargin.plus(supplierCommission));
 
     this.logger.log(
       `Creating commission record: supplierPrice=${toNumber(supplierPrice)} EGP, sellingPrice=${toNumber(sellingPrice)} EGP, priceMargin=${toNumber(priceMargin)} + supplierCommission=${toNumber(supplierCommission)} → dues=${toNumber(margin)} EGP`
@@ -221,8 +222,8 @@ export class CommissionService {
       );
     }
 
-    // 2. Dual revenue: priceMargin = total - sum(item.unitPrice * item.quantity),
-    // plus banded commission charged on the supplier price
+    // 2. Single margin: dues = total - sum(item.unitPrice * item.quantity).
+    // See computePlatformDues for why nothing is charged on top.
     const supplierPrice = round2(
       projectOrder.items.reduce(
         (acc, item) => acc.plus(toDecimal(item.unitPrice).mul(item.quantity)),
@@ -230,7 +231,9 @@ export class CommissionService {
       )
     );
     const sellingPrice = toDecimal(projectOrder.total);
-    const priceMargin = round2(sellingPrice.minus(supplierPrice));
+    const { priceMargin, supplierCommission, margin } = computePlatformDues(
+      sellingPrice.minus(supplierPrice)
+    );
 
     // Validate price margin is not negative
     if (lt(priceMargin, 0)) {
@@ -238,9 +241,6 @@ export class CommissionService {
         `Cannot accrue commission for ProjectOrder ${projectOrderId}. Negative margin detected: ${toNumber(priceMargin)} EGP. Selling price (${toNumber(sellingPrice)}) is less than supplier price (${toNumber(supplierPrice)}).`
       );
     }
-
-    const supplierCommission = await this.calculateSupplierCommission(supplierPrice);
-    const margin = round2(priceMargin.plus(supplierCommission));
 
     this.logger.log(
       `Creating commission record: supplierPrice=${toNumber(supplierPrice)} EGP, sellingPrice=${toNumber(sellingPrice)} EGP, priceMargin=${toNumber(priceMargin)} + supplierCommission=${toNumber(supplierCommission)} → dues=${toNumber(margin)} EGP`
@@ -375,16 +375,17 @@ export class CommissionService {
 
     const supplierPrice = toDecimal(cabinOrder.manufacturerPrice);
     const sellingPrice = toDecimal(cabinOrder.total);
-    const priceMargin = round2(sellingPrice.minus(supplierPrice));
+    // Single margin: the platform keeps its markup over the factory's frozen
+    // cost and charges the factory nothing on top (computePlatformDues).
+    const { priceMargin, supplierCommission, margin } = computePlatformDues(
+      sellingPrice.minus(supplierPrice)
+    );
 
     if (lt(priceMargin, 0)) {
       throw new BadRequestException(
         `Cannot accrue commission for CabinOrder ${cabinOrderId}. Negative margin: ${toNumber(priceMargin)} EGP.`
       );
     }
-
-    const supplierCommission = await this.calculateSupplierCommission(supplierPrice);
-    const margin = round2(priceMargin.plus(supplierCommission));
 
     const traderId = cabinOrder.manufacturerId;
 

@@ -1233,7 +1233,10 @@ export class OrdersService {
     PENDING: ["CONFIRMED", "PROCESSING", "SHIPPED", "DELIVERED", "CANCELLED"],
     CONFIRMED: ["PROCESSING", "SHIPPED", "DELIVERED", "CANCELLED"],
     PROCESSING: ["SHIPPED", "DELIVERED", "CANCELLED"],
-    SHIPPED: ["DELIVERED", "CANCELLED"],
+    SHIPPED: ["DELIVERED", "DELIVERY_FAILED", "CANCELLED"],
+    // Not terminal: a failed delivery is rescheduled (back to work in
+    // progress), retried, or cancelled.
+    DELIVERY_FAILED: ["PROCESSING", "SHIPPED", "DELIVERED", "CANCELLED"],
     DELIVERED: [],
     CANCELLED: [],
   };

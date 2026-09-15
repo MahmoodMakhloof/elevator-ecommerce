@@ -27,6 +27,8 @@ const VALID_STATUS_TRANSITIONS: Record<OrderStatus, OrderStatus[]> = {
   SHIPPED: ['DELIVERED', 'CANCELLED'],
   DELIVERED: [],
   CANCELLED: [],
+  // Derived for marketplace Orders only; a cabin order never enters it.
+  DELIVERY_FAILED: [],
 };
 
 const ORDER_INCLUDE = {
