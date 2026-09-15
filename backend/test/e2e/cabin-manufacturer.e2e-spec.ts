@@ -401,12 +401,25 @@ describe('Cabin manufacturer (e2e)', () => {
       expect(toNumber(record!.supplierPrice)).toBe(PINNED_STANDARD.cost);
       expect(toNumber(record!.sellingPrice)).toBe(PINNED_STANDARD.total);
 
-      // Trader (manufacturer) commission balance moved by the total dues.
+      // The dues are accrued on the ledger. A cabin record now has more than one
+      // entry, so ask for the ACCRUED one explicitly.
       const ledger = await prisma.commissionLedgerEntry.findFirst({
-        where: { traderId: mfgA.manufacturerId, commissionRecordId: record!.id },
+        where: {
+          traderId: mfgA.manufacturerId,
+          commissionRecordId: record!.id,
+          entryType: 'ACCRUED',
+        },
       });
       expect(ledger).toBeTruthy();
       expect(toNumber(ledger!.amount)).toBeCloseTo(expectedDues, 6);
+
+      // The deposit this suite confirmed is booked as owed to the factory, so
+      // its balance shows what the platform owes it: deposit − dues.
+      const payable = await prisma.commissionLedgerEntry.findFirst({
+        where: { commissionRecordId: record!.id, entryType: 'DEPOSIT_PAYABLE' },
+      });
+      expect(payable).toBeTruthy();
+      expect(toNumber(payable!.amount)).toBeCloseTo(-toNumber(dbOrder!.depositAmount), 6);
     });
 
     it('DELIVERED is terminal — no further transition', async () => {

@@ -395,7 +395,7 @@ export class CommissionService {
       await tx.$queryRaw`SELECT id FROM cabin_orders WHERE id = ${cabinOrderId} FOR UPDATE`;
       const freshCabinOrder = await tx.cabinOrder.findUnique({
         where: { id: cabinOrderId },
-        select: { commissionAccrued: true },
+        select: { commissionAccrued: true, depositStatus: true, depositAmount: true },
       });
       if (freshCabinOrder?.commissionAccrued) {
         this.logger.warn(`Commission already accrued for CabinOrder ${cabinOrderId} (concurrent accrual)`);
@@ -430,10 +430,9 @@ export class CommissionService {
         data: { commissionAccrued: true, commissionAmount: toNumber(commissionMargin) },
       });
 
-      await tx.traderProfile.update({
-        where: { id: traderId },
-        data: { commissionBalance: { increment: toNumber(commissionMargin) } },
-      });
+      // Explicit timestamps: the ledger chains entries by createdAt, and two
+      // rows written in the same millisecond would have no defined order.
+      const accruedAt = new Date();
 
       await tx.commissionLedgerEntry.create({
         data: {
@@ -444,6 +443,40 @@ export class CommissionService {
           balanceAfter: toNumber(balanceAfter),
           commissionRecordId: commissionRecord.id,
           description: `Commission accrued for CabinOrder ${cabinOrder.orderNumber}`,
+          createdAt: accruedAt,
+        },
+      });
+
+      // The platform is holding the customer's deposit for this factory. Now
+      // that it has delivered, book that deposit as owed to it, so the ledger
+      // shows what the platform owes: deposit − dues (a negative balance). The
+      // admin payout at settlement clears it. Previously only the dues were
+      // booked, and the money held for the factory never appeared at all.
+      const heldDeposit =
+        freshCabinOrder?.depositStatus === 'CONFIRMED'
+          ? toDecimal(freshCabinOrder.depositAmount ?? 0)
+          : toDecimal(0);
+      if (gt(heldDeposit, 0)) {
+        await tx.commissionLedgerEntry.create({
+          data: {
+            traderId,
+            entryType: 'DEPOSIT_PAYABLE',
+            amount: toNumber(heldDeposit.neg()),
+            balanceBefore: toNumber(balanceAfter),
+            balanceAfter: toNumber(round2(balanceAfter.minus(heldDeposit))),
+            commissionRecordId: commissionRecord.id,
+            description: `Deposit held for CabinOrder ${cabinOrder.orderNumber} — owed to the factory`,
+            createdAt: new Date(accruedAt.getTime() + 1),
+          },
+        });
+      }
+
+      await tx.traderProfile.update({
+        where: { id: traderId },
+        data: {
+          commissionBalance: {
+            increment: toNumber(round2(commissionMargin.minus(heldDeposit))),
+          },
         },
       });
 

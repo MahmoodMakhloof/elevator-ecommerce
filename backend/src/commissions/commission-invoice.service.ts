@@ -44,6 +44,8 @@ export class CommissionInvoiceService {
       by: ['traderId'],
       where: {
         status: CommissionStatus.ACCRUED,
+        // Skip cabin dues still netted against a held deposit (see generateInvoiceForTraderNow).
+        OR: [{ cabinOrderId: null }, { cabinOrder: { depositStatus: { not: 'CONFIRMED' } } }],
       },
       _count: true,
     });
@@ -86,6 +88,8 @@ export class CommissionInvoiceService {
           gte: periodStart,
           lte: periodEnd,
         },
+        // Skip cabin dues still netted against a held deposit (see generateInvoiceForTraderNow).
+        OR: [{ cabinOrderId: null }, { cabinOrder: { depositStatus: { not: 'CONFIRMED' } } }],
       },
       _count: true,
     });
@@ -131,6 +135,9 @@ export class CommissionInvoiceService {
       const locked = await tx.$queryRaw<{ id: string }[]>`
         SELECT id FROM commission_records
         WHERE traderId = ${traderId} AND status = ${CommissionStatus.ACCRUED}
+          -- Cabin dues are netted against the deposit the platform still holds;
+          -- invoicing them too would bill the factory twice.
+          AND (cabinOrderId IS NULL OR cabinOrderId NOT IN (SELECT id FROM cabin_orders WHERE depositStatus = 'CONFIRMED'))
         FOR UPDATE
       `;
       const lockedIds = locked.map((r) => r.id);
@@ -264,6 +271,8 @@ export class CommissionInvoiceService {
           AND status = ${CommissionStatus.ACCRUED}
           AND accruedAt >= ${periodStart}
           AND accruedAt <= ${periodEnd}
+          -- See generateInvoiceForTraderNow: held-deposit cabin dues are netted.
+          AND (cabinOrderId IS NULL OR cabinOrderId NOT IN (SELECT id FROM cabin_orders WHERE depositStatus = 'CONFIRMED'))
         FOR UPDATE
       `;
       const lockedIds = locked.map((r) => r.id);
