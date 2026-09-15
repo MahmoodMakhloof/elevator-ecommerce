@@ -669,7 +669,7 @@ export function PrintProjectTemplate({ project, offer, order }: PrintProjectTemp
                 color: '#047857',
                 display: 'block'
               }}>
-                {offer.totalPrice?.toFixed(2)} {offer.currency || 'EGP'}
+                {offer.totalPrice?.toLocaleString("en-EG", { maximumFractionDigits: 0 })} {offer.currency || 'EGP'}
               </span>
             </div>
             
@@ -779,14 +779,14 @@ export function PrintProjectTemplate({ project, offer, order }: PrintProjectTemp
                           fontSize: '12px',
                           color: '#065f46',
                           textAlign: isRTL ? 'left' : 'right'
-                        }}>{item.unitPrice?.toFixed(2)} {offer.currency || 'EGP'}</td>
+                        }}>{item.unitPrice?.toLocaleString("en-EG", { maximumFractionDigits: 0 })} {offer.currency || 'EGP'}</td>
                         <td style={{
                           padding: '10px 12px',
                           fontSize: '13px',
                           color: '#047857',
                           textAlign: isRTL ? 'left' : 'right',
                           fontWeight: '600'
-                        }}>{item.totalPrice?.toFixed(2)} {offer.currency || 'EGP'}</td>
+                        }}>{item.totalPrice?.toLocaleString("en-EG", { maximumFractionDigits: 0 })} {offer.currency || 'EGP'}</td>
                       </tr>
                     ))}
                     <tr style={{ background: '#047857', color: 'white' }}>
@@ -804,7 +804,7 @@ export function PrintProjectTemplate({ project, offer, order }: PrintProjectTemp
                         fontWeight: '700',
                         textAlign: isRTL ? 'left' : 'right'
                       }}>
-                        {offer.totalPrice?.toFixed(2)} {offer.currency || 'EGP'}
+                        {offer.totalPrice?.toLocaleString("en-EG", { maximumFractionDigits: 0 })} {offer.currency || 'EGP'}
                       </td>
                     </tr>
                   </tbody>
@@ -951,7 +951,7 @@ export function PrintProjectTemplate({ project, offer, order }: PrintProjectTemp
                 color: '#1e40af',
                 display: 'block'
               }}>
-                {order.total?.toFixed(2)} {order.currency || 'EGP'}
+                {order.total?.toLocaleString("en-EG", { maximumFractionDigits: 0 })} {order.currency || 'EGP'}
               </span>
             </div>
           </div>
@@ -1035,14 +1035,14 @@ export function PrintProjectTemplate({ project, offer, order }: PrintProjectTemp
                           fontSize: '12px',
                           color: '#1e40af',
                           textAlign: isRTL ? 'left' : 'right'
-                        }}>{item.unitPrice?.toFixed(2)} {order.currency || 'EGP'}</td>
+                        }}>{item.unitPrice?.toLocaleString("en-EG", { maximumFractionDigits: 0 })} {order.currency || 'EGP'}</td>
                         <td style={{
                           padding: '10px 12px',
                           fontSize: '13px',
                           color: '#1e40af',
                           textAlign: isRTL ? 'left' : 'right',
                           fontWeight: '600'
-                        }}>{item.totalPrice?.toFixed(2)} {order.currency || 'EGP'}</td>
+                        }}>{item.totalPrice?.toLocaleString("en-EG", { maximumFractionDigits: 0 })} {order.currency || 'EGP'}</td>
                       </tr>
                     ))}
                     <tr style={{ background: '#1e40af', color: 'white' }}>
@@ -1060,7 +1060,7 @@ export function PrintProjectTemplate({ project, offer, order }: PrintProjectTemp
                         fontWeight: '700',
                         textAlign: isRTL ? 'left' : 'right'
                       }}>
-                        {order.total?.toFixed(2)} {order.currency || 'EGP'}
+                        {order.total?.toLocaleString("en-EG", { maximumFractionDigits: 0 })} {order.currency || 'EGP'}
                       </td>
                     </tr>
                   </tbody>

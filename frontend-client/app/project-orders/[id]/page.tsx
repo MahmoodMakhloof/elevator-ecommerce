@@ -341,7 +341,7 @@ export default function ProjectOrderDetailsPage() {
                       {t.projectDetails.projectOrder?.totalAmount || "Total Amount"}
                     </p>
                     <p className="mt-2 text-3xl font-bold tracking-tight tabular-nums text-primary">
-                      {projectOrder.total.toFixed(2)}
+                      {projectOrder.total.toLocaleString("en-EG", { maximumFractionDigits: 0 })}
                     </p>
                   </div>
                   <Badge variant="electric">{projectOrder.currency}</Badge>
@@ -385,10 +385,10 @@ export default function ProjectOrderDetailsPage() {
                                 {item.quantity}
                               </td>
                               <td className="px-4 py-4 text-end tabular-nums text-muted-foreground">
-                                {item.unitPrice.toFixed(2)} {projectOrder.currency}
+                                {item.unitPrice.toLocaleString("en-EG", { maximumFractionDigits: 0 })} {projectOrder.currency}
                               </td>
                               <td className="px-6 py-4 text-end font-semibold tabular-nums text-foreground">
-                                {item.totalPrice.toFixed(2)} {projectOrder.currency}
+                                {item.totalPrice.toLocaleString("en-EG", { maximumFractionDigits: 0 })} {projectOrder.currency}
                               </td>
                             </tr>
                           ))}

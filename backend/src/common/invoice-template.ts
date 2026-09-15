@@ -46,9 +46,11 @@ export function montraMarkSvg(size = 34): string {
 /** Format an amount as Egyptian pounds with thousands separators. */
 export function formatEGP(amount: number): string {
   const n = Number.isFinite(amount) ? amount : 0;
+  // Whole pounds on every document — customer prices are stored as whole
+  // pounds, and "75.00 ج.م" was only noise (owner request).
   const formatted = new Intl.NumberFormat("en-EG", {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 0,
   }).format(n);
   return `${formatted} ج.م`;
 }

@@ -461,7 +461,7 @@ export default function ProjectDetailsPage() {
                         </p>
                         <p className="text-xs text-muted-foreground">
                           {order.orderNumber} •{" "}
-                          {order.total.toFixed(2)} {order.currency}
+                          {order.total.toLocaleString("en-EG", { maximumFractionDigits: 0 })} {order.currency}
                         </p>
                       </div>
                     </div>
@@ -596,7 +596,7 @@ export default function ProjectDetailsPage() {
                       {t.projectDetails.projectOrder.totalAmount}
                     </p>
                     <p className="mt-2 text-3xl font-bold tracking-tight tabular-nums text-primary">
-                      {order.total.toFixed(2)}
+                      {order.total.toLocaleString("en-EG", { maximumFractionDigits: 0 })}
                     </p>
                     <p className="mt-1 text-sm text-muted-foreground">
                       {order.currency}
@@ -641,10 +641,10 @@ export default function ProjectDetailsPage() {
                                   {item.quantity}
                                 </td>
                                 <td className="px-6 py-4 text-end tabular-nums">
-                                  {item.unitPrice.toFixed(2)} {order.currency}
+                                  {item.unitPrice.toLocaleString("en-EG", { maximumFractionDigits: 0 })} {order.currency}
                                 </td>
                                 <td className="px-6 py-4 text-end font-semibold tabular-nums">
-                                  {item.totalPrice.toFixed(2)} {order.currency}
+                                  {item.totalPrice.toLocaleString("en-EG", { maximumFractionDigits: 0 })} {order.currency}
                                 </td>
                               </tr>
                             ))}

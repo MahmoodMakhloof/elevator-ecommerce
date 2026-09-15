@@ -193,7 +193,7 @@ export default function AcceptedOrdersPage() {
                     <DollarSign className="h-4 w-4 text-muted-foreground" />
                     <div>
                       <p className="text-sm font-medium">
-                        {subOrder.total.toFixed(2)} {t.common.egp}
+                        {subOrder.total.toLocaleString("en-EG", { maximumFractionDigits: 0 })} {t.common.egp}
                       </p>
                       <p className="text-xs text-muted-foreground">{t.common.total}</p>
                     </div>
@@ -212,7 +212,7 @@ export default function AcceptedOrdersPage() {
                           <span className="text-muted-foreground">
                             {soi.orderItem.item?.name || soi.orderItem.item?.nameAr || t.common.items} x{soi.orderItem.quantity}
                           </span>
-                          <span>{soi.orderItem.price.toFixed(2)} {t.common.egp}</span>
+                          <span>{soi.orderItem.price.toLocaleString("en-EG", { maximumFractionDigits: 0 })} {t.common.egp}</span>
                         </div>
                       ))}
                     </div>

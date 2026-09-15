@@ -19,10 +19,13 @@ export function isUnpriced(item: { finalPrice?: number | null }): boolean {
 }
 
 export function formatCurrency(amount: number, currency = "EGP") {
+  // Whole pounds everywhere. maximumFractionDigits alone kept EGP's default
+  // two-digit minimum, so prices still showed "75.00" (owner request).
   return new Intl.NumberFormat("en-EG", {
     style: "currency",
     currency,
-    maximumFractionDigits: 2
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 0,
   }).format(amount);
 }
 

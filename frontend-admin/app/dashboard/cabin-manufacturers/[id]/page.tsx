@@ -26,7 +26,7 @@ const money = (value: string | number) =>
   new Intl.NumberFormat("en-EG", {
     style: "currency",
     currency: "EGP",
-    maximumFractionDigits: 2,
+    minimumFractionDigits: 0, maximumFractionDigits: 0,
   }).format(Number(value));
 
 export default function CabinManufacturerDetailPage() {

@@ -279,14 +279,14 @@ export default function OrdersPage() {
                               <div className="text-right">
                                 <p className="font-medium">
                                   {new Intl.NumberFormat("ar-EG", {
-                                    style: "currency",
+                                    style: "currency", minimumFractionDigits: 0, maximumFractionDigits: 0,
                                     currency: "EGP",
                                   }).format(item.price || 0)}
                                 </p>
                                 <p className="text-xs text-muted-foreground">
                                   Subtotal:{" "}
                                   {new Intl.NumberFormat("ar-EG", {
-                                    style: "currency",
+                                    style: "currency", minimumFractionDigits: 0, maximumFractionDigits: 0,
                                     currency: "EGP",
                                   }).format(
                                     item.subtotal || item.price * item.quantity || 0
@@ -304,7 +304,7 @@ export default function OrdersPage() {
                       <span className="font-semibold">Total:</span>
                       <span className="font-bold text-primary text-lg">
                         {new Intl.NumberFormat("ar-EG", {
-                          style: "currency",
+                          style: "currency", minimumFractionDigits: 0, maximumFractionDigits: 0,
                           currency: "EGP",
                         }).format(order.total || 0)}
                       </span>

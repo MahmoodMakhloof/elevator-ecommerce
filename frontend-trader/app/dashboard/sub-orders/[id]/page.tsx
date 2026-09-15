@@ -387,7 +387,7 @@ export default function SubOrderDetailsPage() {
                         <p className="text-xs text-blue-600 mt-1">{t.orders.supplierAmountDesc}</p>
                 </div>
                     <p className="text-2xl font-bold text-blue-700">
-                        {new Intl.NumberFormat(locale === 'ar' ? 'ar-EG' : 'en-US', { style: "currency", currency: "EGP" }).format(orderFinancials.totalSupplier)}
+                        {new Intl.NumberFormat(locale === 'ar' ? 'ar-EG' : 'en-US', { style: "currency", currency: "EGP", minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(orderFinancials.totalSupplier)}
                     </p>
             </div>
 
@@ -397,7 +397,7 @@ export default function SubOrderDetailsPage() {
                         <p className="text-xs text-purple-600 mt-1">{t.orders.totalMargin}</p>
                     </div>
                     <p className="text-2xl font-bold text-purple-700">
-                        {new Intl.NumberFormat(locale === 'ar' ? 'ar-EG' : 'en-US', { style: "currency", currency: "EGP" }).format(orderFinancials.totalMargin)}
+                        {new Intl.NumberFormat(locale === 'ar' ? 'ar-EG' : 'en-US', { style: "currency", currency: "EGP", minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(orderFinancials.totalMargin)}
                     </p>
                   </div>
 
@@ -408,7 +408,7 @@ export default function SubOrderDetailsPage() {
                         <p className="text-xs text-orange-600 mt-1">{t.orders.deliveryCost}</p>
                     </div>
                     <p className="text-2xl font-bold text-orange-700">
-                        {new Intl.NumberFormat(locale === 'ar' ? 'ar-EG' : 'en-US', { style: "currency", currency: "EGP" }).format(subOrder.shippingCost || 0)}
+                        {new Intl.NumberFormat(locale === 'ar' ? 'ar-EG' : 'en-US', { style: "currency", currency: "EGP", minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(subOrder.shippingCost || 0)}
                     </p>
                   </div>
                 )}
@@ -419,7 +419,7 @@ export default function SubOrderDetailsPage() {
                         <p className="text-xs text-green-600 mt-1">{t.orders.priceForCustomer}</p>
                     </div>
                     <p className="text-3xl font-extrabold text-green-700">
-                        {new Intl.NumberFormat(locale === 'ar' ? 'ar-EG' : 'en-US', { style: "currency", currency: "EGP" }).format(orderFinancials.totalFinal)}
+                        {new Intl.NumberFormat(locale === 'ar' ? 'ar-EG' : 'en-US', { style: "currency", currency: "EGP", minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(orderFinancials.totalFinal)}
                     </p>
                     </div>
                   </div>
@@ -585,13 +585,13 @@ export default function SubOrderDetailsPage() {
                                 </td>
                                 <td className="p-3 font-medium">{qty}</td>
                                 <td className="p-3 text-blue-600">
-                                    {new Intl.NumberFormat("ar-EG", { style: "currency", currency: "EGP" }).format(supplierPrice)}
+                                    {new Intl.NumberFormat("ar-EG", { style: "currency", currency: "EGP", minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(supplierPrice)}
                                 </td>
                                 <td className="p-3">
-                                    {new Intl.NumberFormat("ar-EG", { style: "currency", currency: "EGP" }).format(sellPrice)}
+                                    {new Intl.NumberFormat("ar-EG", { style: "currency", currency: "EGP", minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(sellPrice)}
                                 </td>
                                 <td className="p-3 font-bold text-green-600">
-                                    {new Intl.NumberFormat("ar-EG", { style: "currency", currency: "EGP" }).format(total)}
+                                    {new Intl.NumberFormat("ar-EG", { style: "currency", currency: "EGP", minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(total)}
                                 </td>
                             </tr>
                         );

@@ -9,10 +9,12 @@ export function formatCurrency(
   amount: number,
   currency: string = "EGP"
 ): string {
+  // Whole pounds everywhere: "75 EGP" not "75.00 EGP" (owner request).
   return new Intl.NumberFormat("en-EG", {
     style: "currency",
     currency,
-    minimumFractionDigits: 2,
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 0,
   }).format(amount);
 }
 

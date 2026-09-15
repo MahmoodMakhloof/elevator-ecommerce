@@ -6,9 +6,12 @@ export function cn(...inputs: ClassValue[]) {
 }
 
 export function formatCurrency(amount: number): string {
+  // Whole pounds everywhere: "75 ج.م" not "75.00 ج.م" (owner request).
   return new Intl.NumberFormat("ar-EG", {
     style: "currency",
     currency: "EGP",
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 0,
   }).format(amount);
 }
 

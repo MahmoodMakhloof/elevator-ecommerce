@@ -269,7 +269,7 @@ export default function OrderDetailsPage() {
                 <p className="text-sm text-muted-foreground">Total Amount</p>
                 <p className="text-2xl font-bold">
                   {new Intl.NumberFormat("ar-EG", {
-                    style: "currency",
+                    style: "currency", minimumFractionDigits: 0, maximumFractionDigits: 0,
                     currency: "EGP",
                   }).format(order.total || 0)}
                 </p>
@@ -315,7 +315,7 @@ export default function OrderDetailsPage() {
                 <p className="text-sm text-muted-foreground">Commission</p>
                 <p className="text-2xl font-bold text-purple-600">
                   {new Intl.NumberFormat("ar-EG", {
-                    style: "currency",
+                    style: "currency", minimumFractionDigits: 0, maximumFractionDigits: 0,
                     currency: "EGP",
                   }).format(totalCommission)}
                 </p>
@@ -392,7 +392,7 @@ export default function OrderDetailsPage() {
                       </p>
                       <p className="text-xs text-muted-foreground">
                         Qty: {item.quantity} × {new Intl.NumberFormat("ar-EG", {
-                          style: "currency",
+                          style: "currency", minimumFractionDigits: 0, maximumFractionDigits: 0,
                           currency: "EGP",
                         }).format(item.price || 0)}
                       </p>
@@ -407,7 +407,7 @@ export default function OrderDetailsPage() {
                     </div>
                     <p className="text-sm font-bold">
                       {new Intl.NumberFormat("ar-EG", {
-                        style: "currency",
+                        style: "currency", minimumFractionDigits: 0, maximumFractionDigits: 0,
                         currency: "EGP",
                       }).format(item.subtotal || item.price * item.quantity || 0)}
                     </p>
@@ -436,7 +436,7 @@ export default function OrderDetailsPage() {
               <span className="text-sm text-muted-foreground">Subtotal</span>
               <span className="font-medium">
                 {new Intl.NumberFormat("ar-EG", {
-                  style: "currency",
+                  style: "currency", minimumFractionDigits: 0, maximumFractionDigits: 0,
                   currency: "EGP",
                 }).format((order.total || 0) - (order.shippingCost || 0) - (order.tax || 0))}
               </span>
@@ -446,7 +446,7 @@ export default function OrderDetailsPage() {
                 <span className="text-sm text-muted-foreground">Shipping</span>
                 <span className="font-medium">
                   {new Intl.NumberFormat("ar-EG", {
-                    style: "currency",
+                    style: "currency", minimumFractionDigits: 0, maximumFractionDigits: 0,
                     currency: "EGP",
                   }).format(order.shippingCost || 0)}
                 </span>
@@ -457,7 +457,7 @@ export default function OrderDetailsPage() {
                 <span className="text-sm text-muted-foreground">Tax</span>
                 <span className="font-medium">
                   {new Intl.NumberFormat("ar-EG", {
-                    style: "currency",
+                    style: "currency", minimumFractionDigits: 0, maximumFractionDigits: 0,
                     currency: "EGP",
                   }).format(order.tax || 0)}
                 </span>
@@ -467,7 +467,7 @@ export default function OrderDetailsPage() {
               <span className="font-semibold">Total</span>
               <span className="font-bold text-lg">
                 {new Intl.NumberFormat("ar-EG", {
-                  style: "currency",
+                  style: "currency", minimumFractionDigits: 0, maximumFractionDigits: 0,
                   currency: "EGP",
                 }).format(order.total || 0)}
               </span>
@@ -482,7 +482,7 @@ export default function OrderDetailsPage() {
                   <span>Total Commission</span>
                   <span className="font-medium text-purple-600">
                     {new Intl.NumberFormat("ar-EG", {
-                      style: "currency",
+                      style: "currency", minimumFractionDigits: 0, maximumFractionDigits: 0,
                       currency: "EGP",
                     }).format(totalCommission)}
                   </span>
@@ -531,7 +531,7 @@ export default function OrderDetailsPage() {
                         {subOrder.commissionAmount && (
                           <Badge variant="outline" className="text-xs">
                             Commission: {new Intl.NumberFormat("ar-EG", {
-                              style: "currency",
+                              style: "currency", minimumFractionDigits: 0, maximumFractionDigits: 0,
                               currency: "EGP",
                             }).format(subOrder.commissionAmount)}
                           </Badge>
@@ -607,7 +607,7 @@ export default function OrderDetailsPage() {
                           <p className="text-muted-foreground">Total</p>
                           <p className="font-semibold">
                             {new Intl.NumberFormat("ar-EG", {
-                              style: "currency",
+                              style: "currency", minimumFractionDigits: 0, maximumFractionDigits: 0,
                               currency: "EGP",
                             }).format(subOrder.total || 0)}
                           </p>
@@ -617,7 +617,7 @@ export default function OrderDetailsPage() {
                             <p className="text-muted-foreground">Supplier Price</p>
                             <p className="font-semibold">
                               {new Intl.NumberFormat("ar-EG", {
-                                style: "currency",
+                                style: "currency", minimumFractionDigits: 0, maximumFractionDigits: 0,
                                 currency: "EGP",
                               }).format(subOrder.internalPrice)}
                             </p>
@@ -628,7 +628,7 @@ export default function OrderDetailsPage() {
                             <p className="text-muted-foreground">Platform Margin</p>
                             <p className="font-semibold text-purple-600">
                               {new Intl.NumberFormat("ar-EG", {
-                                style: "currency",
+                                style: "currency", minimumFractionDigits: 0, maximumFractionDigits: 0,
                                 currency: "EGP",
                               }).format(subOrder.adminMargin)}
                             </p>
@@ -639,7 +639,7 @@ export default function OrderDetailsPage() {
                             <p className="text-muted-foreground">Shipping Cost</p>
                             <p className="font-semibold text-blue-600">
                               {new Intl.NumberFormat("ar-EG", {
-                                style: "currency",
+                                style: "currency", minimumFractionDigits: 0, maximumFractionDigits: 0,
                                 currency: "EGP",
                               }).format(subOrder.shippingCost)}
                             </p>
@@ -686,7 +686,7 @@ export default function OrderDetailsPage() {
                 <p className="text-sm text-muted-foreground mb-1">Order Total</p>
                 <p className="text-xl font-bold">
                   {new Intl.NumberFormat("ar-EG", {
-                    style: "currency",
+                    style: "currency", minimumFractionDigits: 0, maximumFractionDigits: 0,
                     currency: "EGP",
                   }).format(financialDetails.customerPayment || order.total || 0)}
                 </p>
@@ -696,7 +696,7 @@ export default function OrderDetailsPage() {
                 <p className="text-sm text-muted-foreground mb-1">Platform Commission</p>
                 <p className="text-xl font-bold text-purple-600">
                   {new Intl.NumberFormat("ar-EG", {
-                    style: "currency",
+                    style: "currency", minimumFractionDigits: 0, maximumFractionDigits: 0,
                     currency: "EGP",
                   }).format(financialDetails.platformCommission || totalCommission)}
                 </p>
@@ -706,7 +706,7 @@ export default function OrderDetailsPage() {
                 <p className="text-sm text-muted-foreground mb-1">SubOrders Value</p>
                 <p className="text-xl font-bold text-blue-600">
                   {new Intl.NumberFormat("ar-EG", {
-                    style: "currency",
+                    style: "currency", minimumFractionDigits: 0, maximumFractionDigits: 0,
                     currency: "EGP",
                   }).format(totalSubOrderValue)}
                 </p>
@@ -731,7 +731,7 @@ export default function OrderDetailsPage() {
                           <p className="text-xs text-muted-foreground">Total Value</p>
                           <p className="text-lg font-bold">
                             {new Intl.NumberFormat("ar-EG", {
-                              style: "currency",
+                              style: "currency", minimumFractionDigits: 0, maximumFractionDigits: 0,
                               currency: "EGP",
                             }).format(
                               trader.subOrders?.reduce((sum: number, so: any) => 
@@ -749,7 +749,7 @@ export default function OrderDetailsPage() {
                                 <span className="font-medium">#{so.subOrderId.slice(0, 8)}</span>
                                 <span className="text-muted-foreground ml-2">
                                   {so.subOrderTotal ? new Intl.NumberFormat("ar-EG", {
-                                    style: "currency",
+                                    style: "currency", minimumFractionDigits: 0, maximumFractionDigits: 0,
                                     currency: "EGP",
                                   }).format(so.subOrderTotal) : "N/A"}
                                 </span>
@@ -757,7 +757,7 @@ export default function OrderDetailsPage() {
                               {so.adminMargin && (
                                 <span className="text-purple-600 font-medium">
                                   Commission: {new Intl.NumberFormat("ar-EG", {
-                                    style: "currency",
+                                    style: "currency", minimumFractionDigits: 0, maximumFractionDigits: 0,
                                     currency: "EGP",
                                   }).format(so.adminMargin)}
                                 </span>
