@@ -786,6 +786,14 @@ class ApiClient {
     return response.data;
   }
 
+  /** Signed ledger movements, newest first (ACCRUED, PAID, DEPOSIT_PAYABLE, PAYOUT, …). */
+  async getMyLedgerEntries(limit = 50) {
+    const response = await this.client.get("/trader/commissions/ledger-entries", {
+      params: { limit },
+    });
+    return response.data;
+  }
+
   async getMyCommissionLedger(year?: string, month?: string, limit?: number) {
     const params: any = {};
     if (year) params.year = year;
