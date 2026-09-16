@@ -160,7 +160,7 @@ export default function WalletTopupsPage() {
                           <p className="text-sm text-muted-foreground mt-1">
                             {methodLabels[topup.method] || topup.method}
                             {topup.referenceCode && (
-                              <span className="ml-2 font-mono text-xs">
+                              <span className="ms-2 font-mono text-xs">
                                 رقم المرجع: {topup.referenceCode}
                               </span>
                             )}
@@ -220,7 +220,7 @@ export default function WalletTopupsPage() {
                             {isRejecting ? (
                               <Loader2 className="h-4 w-4 animate-spin" />
                             ) : (
-                              <XCircle className="h-4 w-4 mr-1" />
+                              <XCircle className="h-4 w-4 me-1" />
                             )}
                             رفض
                           </Button>
@@ -232,7 +232,7 @@ export default function WalletTopupsPage() {
                             {isConfirming ? (
                               <Loader2 className="h-4 w-4 animate-spin" />
                             ) : (
-                              <CheckCircle2 className="h-4 w-4 mr-1" />
+                              <CheckCircle2 className="h-4 w-4 me-1" />
                             )}
                             تأكيد
                           </Button>

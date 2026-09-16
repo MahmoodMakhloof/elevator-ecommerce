@@ -120,14 +120,14 @@ export default function CommissionsPage() {
       }
     } catch (error: any) {
       console.error("Error loading commission records:", error);
-      toast.error(error?.response?.data?.message || "Failed to load commission records");
+      toast.error(error?.response?.data?.message || "تعذر تحميل سجلات العمولات");
     } finally {
       setLoading(false);
     }
   };
 
   const formatDate = (dateString: string) => {
-    return new Date(dateString).toLocaleDateString("en-US", {
+    return new Date(dateString).toLocaleDateString("ar-EG", {
       year: "numeric",
       month: "short",
       day: "numeric",
@@ -171,9 +171,9 @@ export default function CommissionsPage() {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold sm:text-3xl">Commission Records</h1>
+          <h1 className="text-2xl font-bold sm:text-3xl">سجلات العمولات</h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            View and manage all commission records
+            عرض وإدارة جميع سجلات العمولات
           </p>
         </div>
         <div className="flex gap-2">
@@ -188,12 +188,12 @@ export default function CommissionsPage() {
             ) : (
               <RefreshCw className="h-4 w-4" />
             )}
-            Refresh
+            تحديث
           </Button>
           <Link href="/dashboard/commissions/ledger">
             <Button variant="outline" className="gap-2">
               <TrendingUp className="h-4 w-4" />
-              View Ledger
+              عرض دفتر العمولات
             </Button>
           </Link>
         </div>
@@ -202,46 +202,46 @@ export default function CommissionsPage() {
       {/* Filters */}
       <Card>
         <CardHeader>
-          <CardTitle>Filters</CardTitle>
+          <CardTitle>التصفية</CardTitle>
         </CardHeader>
         <CardContent>
           <div className="flex flex-col gap-4 md:flex-row md:items-end">
             <div className="flex-1 space-y-2">
-              <Label htmlFor="search">Search</Label>
+              <Label htmlFor="search">بحث</Label>
               <div className="relative">
-                <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                <Search className="absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                 <Input
                   id="search"
-                  placeholder="Search by SubOrder, Order, Trader, or Invoice..."
+                  placeholder="البحث بالطلب الفرعي أو الطلب أو التاجر أو الفاتورة..."
                   value={search}
                   onChange={(e: React.ChangeEvent<HTMLInputElement>) => setSearch(e.target.value)}
-                  className="pl-9"
+                  className="ps-9"
                 />
               </div>
             </div>
             <div className="space-y-2">
-              <Label htmlFor="status">Status</Label>
+              <Label htmlFor="status">الحالة</Label>
               <Select value={statusFilter} onValueChange={setStatusFilter}>
                 <SelectTrigger id="status" className="w-[180px]">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="all">All Status</SelectItem>
-                  <SelectItem value="ACCRUED">Accrued</SelectItem>
-                  <SelectItem value="INVOICED">Invoiced</SelectItem>
-                  <SelectItem value="PAID">Paid</SelectItem>
-                  <SelectItem value="WAIVED">Waived</SelectItem>
+                  <SelectItem value="all">جميع الحالات</SelectItem>
+                  <SelectItem value="ACCRUED">مستحقة</SelectItem>
+                  <SelectItem value="INVOICED">تمت فوترتها</SelectItem>
+                  <SelectItem value="PAID">مدفوعة</SelectItem>
+                  <SelectItem value="WAIVED">معفاة</SelectItem>
                 </SelectContent>
               </Select>
             </div>
             <div className="space-y-2">
-              <Label htmlFor="trader">Trader</Label>
+              <Label htmlFor="trader">التاجر</Label>
               <Select value={traderIdFilter} onValueChange={setTraderIdFilter}>
                 <SelectTrigger id="trader" className="w-[200px]">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="all">All Traders</SelectItem>
+                  <SelectItem value="all">جميع التجار</SelectItem>
                   {traders.map((trader: TraderProfile) => (
                     <SelectItem key={trader.id} value={trader.id}>
                       {trader.companyName || trader.user?.name || trader.id}
@@ -257,20 +257,20 @@ export default function CommissionsPage() {
       {/* Commission Records Table */}
       <Card>
         <CardHeader>
-          <CardTitle>Commission Records</CardTitle>
+          <CardTitle>سجلات العمولات</CardTitle>
           <CardDescription>
-            Showing {filteredRecords.length} of {total} records
+            عرض {filteredRecords.length} من {total} سجلات
           </CardDescription>
         </CardHeader>
         <CardContent>
           {loading ? (
             <div className="flex items-center justify-center py-8 gap-2">
               <Loader2 className="h-6 w-6 animate-spin" />
-              <span>Loading records...</span>
+              <span>جارٍ تحميل السجلات...</span>
             </div>
           ) : filteredRecords.length === 0 ? (
             <div className="text-center py-8 text-muted-foreground">
-              No commission records found.
+              لا توجد سجلات عمولات.
             </div>
           ) : (
             <div className="space-y-4">
@@ -278,15 +278,15 @@ export default function CommissionsPage() {
                 <Table>
                   <TableHeader>
                     <TableRow>
-                      <TableHead>Date</TableHead>
-                      <TableHead>Trader</TableHead>
-                      <TableHead>SubOrder</TableHead>
-                      <TableHead>Selling Price</TableHead>
-                      <TableHead>Rate</TableHead>
-                      <TableHead>Commission</TableHead>
-                      <TableHead>Status</TableHead>
-                      <TableHead>Invoice</TableHead>
-                      <TableHead>Actions</TableHead>
+                      <TableHead>التاريخ</TableHead>
+                      <TableHead>التاجر</TableHead>
+                      <TableHead>الطلب الفرعي</TableHead>
+                      <TableHead>سعر البيع</TableHead>
+                      <TableHead>النسبة</TableHead>
+                      <TableHead>العمولة</TableHead>
+                      <TableHead>الحالة</TableHead>
+                      <TableHead>الفاتورة</TableHead>
+                      <TableHead>الإجراءات</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -298,7 +298,7 @@ export default function CommissionsPage() {
                         <TableCell>
                           <div className="space-y-1">
                             <p className="font-medium">
-                              {record.trader?.companyName || "N/A"}
+                              {record.trader?.companyName || "غير متاح"}
                             </p>
                             <p className="text-xs text-muted-foreground">
                               {record.traderId.slice(0, 8)}...
@@ -342,7 +342,7 @@ export default function CommissionsPage() {
                             {record.orderId && (
                               <Link href={`/dashboard/orders/${record.orderId}`}>
                                 <Button variant="ghost" size="sm">
-                                  View Order
+                                  عرض الطلب
                                 </Button>
                               </Link>
                             )}
@@ -358,8 +358,8 @@ export default function CommissionsPage() {
               {totalPages > 1 && (
                 <div className="flex items-center justify-between">
                   <p className="text-sm text-muted-foreground">
-                    Showing {(page - 1) * limit + 1} to{" "}
-                    {Math.min(page * limit, total)} of {total} records
+                    عرض {(page - 1) * limit + 1} إلى{" "}
+                    {Math.min(page * limit, total)} من {total} سجلات
                   </p>
                   <div className="flex gap-2">
                     <Button
@@ -368,7 +368,7 @@ export default function CommissionsPage() {
                       onClick={() => setPage(page - 1)}
                       disabled={page === 1 || loading}
                     >
-                      Previous
+                      السابق
                     </Button>
                     <Button
                       variant="outline"
@@ -376,7 +376,7 @@ export default function CommissionsPage() {
                       onClick={() => setPage(page + 1)}
                       disabled={page >= totalPages || loading}
                     >
-                      Next
+                      التالي
                     </Button>
                   </div>
                 </div>

@@ -66,7 +66,7 @@ describe("item-token.util", () => {
     it("maskItemForClient replaces the raw id with a resolvable token", () => {
       const masked = maskItemForClient(item, null, "project-1");
       expect(masked.id).not.toBe("item-42");
-      expect(masked.name).toBe("Motors");
+      expect(masked.name).toBe(item.name);
       expect(resolveItemRef("project-1", masked.id)).toBe("item-42");
     });
 
@@ -81,7 +81,8 @@ describe("item-token.util", () => {
       expect(masked.itemId).toBe(masked.item.id);
       expect(resolveItemRef("project-1", masked.itemId)).toBe("item-42");
       expect(JSON.stringify(masked)).not.toContain("item-42");
-      expect(JSON.stringify(masked)).not.toContain("ACME");
+      expect(masked.item.name).toBe(item.name);
+      expect(masked.item.supplierListings).toBeUndefined();
     });
   });
 });

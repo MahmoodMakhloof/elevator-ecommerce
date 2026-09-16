@@ -152,7 +152,7 @@ describe('BOM privacy / disintermediation guard (e2e)', () => {
   describe('pre-award masking', () => {
     let projectId: string;
 
-    it('GET /projects/:id hides brand/model/specs behind the generic BOM role', async () => {
+    it('GET /projects/:id shows material names while hiding supplier internals', async () => {
       ({ projectId } = await setupQuotedProject());
 
       const res = await http()
@@ -161,8 +161,8 @@ describe('BOM privacy / disintermediation guard (e2e)', () => {
         .expect(200);
 
       for (const bomItem of res.body.bomItems) {
-        expect(bomItem.item.masked).toBe(true);
-        expect(bomItem.item.name).toBe(bomItem.productRole);
+        expect(bomItem.item.masked).toBe(false);
+        expect(bomItem.item.name).toBeTruthy();
         expect(bomItem.item.brand).toBeUndefined();
         expect(bomItem.item.specifications).toBeUndefined();
         expect(bomItem.item.description).toBeUndefined();
@@ -170,8 +170,8 @@ describe('BOM privacy / disintermediation guard (e2e)', () => {
         expect(bomItem.item.category?.name).toBeTruthy();
       }
       const names = JSON.stringify(res.body.bomItems);
-      expect(names).not.toContain('Fermator');
-      expect(names).not.toContain('Montanari');
+      expect(names).toContain('Fermator');
+      expect(names).toContain('Montanari');
     });
 
     it('GET /projects/:id and /offers anonymize supplier identity and per-line prices', async () => {
@@ -197,7 +197,7 @@ describe('BOM privacy / disintermediation guard (e2e)', () => {
             expect(line.supplierUnitPrice).toBeUndefined();
             expect(line.supplierTotalPrice).toBeUndefined();
             expect(line.supplier?.companyName).toBeUndefined();
-            if (line.item) expect(line.item.masked).toBe(true);
+            if (line.item) expect(line.item.masked).toBe(false);
           }
         }
         // No trader company name anywhere in the payload

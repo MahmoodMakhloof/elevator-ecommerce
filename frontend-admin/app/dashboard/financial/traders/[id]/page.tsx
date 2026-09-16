@@ -1,5 +1,6 @@
 "use client";
 
+import { arabicLabel } from "@/lib/i18n";
 import { useState, useEffect } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
@@ -90,7 +91,7 @@ export default function TraderBalanceDetailsPage() {
     return new Intl.NumberFormat("ar-EG", {
       style: "currency",
       currency: "EGP",
-      minimumFractionDigits: 2,
+      minimumFractionDigits: 0, maximumFractionDigits: 0,
     }).format(amount);
   };
 
@@ -133,7 +134,7 @@ export default function TraderBalanceDetailsPage() {
             onClick={() => router.back()}
             className="flex items-center gap-2"
           >
-            <ArrowRight className="h-4 w-4" />
+            <ArrowRight className="h-4 w-4 rtl:rotate-180" />
             رجوع
           </Button>
           <h1 className="text-3xl font-bold">تفاصيل الرصيد المالي</h1>
@@ -215,7 +216,7 @@ export default function TraderBalanceDetailsPage() {
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">عدد SubOrders</CardTitle>
+            <CardTitle className="text-sm font-medium">عدد الطلبات الفرعية</CardTitle>
             <Package className="h-4 w-4 text-blue-600" />
           </CardHeader>
           <CardContent>
@@ -228,7 +229,7 @@ export default function TraderBalanceDetailsPage() {
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">عدد ProjectOrders</CardTitle>
+            <CardTitle className="text-sm font-medium">عدد طلبات المشاريع</CardTitle>
             <FileText className="h-4 w-4 text-purple-600" />
           </CardHeader>
           <CardContent>
@@ -265,10 +266,10 @@ export default function TraderBalanceDetailsPage() {
                 الكل ({breakdown.summary.totalSubOrders + breakdown.summary.totalProjectOrders})
               </TabsTrigger>
               <TabsTrigger value="suborders">
-                SubOrders ({breakdown.summary.totalSubOrders})
+                الطلبات الفرعية ({breakdown.summary.totalSubOrders})
               </TabsTrigger>
               <TabsTrigger value="projectorders">
-                ProjectOrders ({breakdown.summary.totalProjectOrders})
+                طلبات المشاريع ({breakdown.summary.totalProjectOrders})
               </TabsTrigger>
             </TabsList>
 
@@ -278,13 +279,13 @@ export default function TraderBalanceDetailsPage() {
                 <table className="w-full border-collapse">
                   <thead>
                     <tr className="border-b">
-                      <th className="text-right p-3 font-semibold">النوع</th>
-                      <th className="text-right p-3 font-semibold">رقم الطلب</th>
-                      <th className="text-right p-3 font-semibold">الإجمالي</th>
-                      <th className="text-right p-3 font-semibold">عمولة المنصة</th>
-                      <th className="text-right p-3 font-semibold">تاريخ التسليم</th>
-                      <th className="text-right p-3 font-semibold">الحالة</th>
-                      <th className="text-right p-3 font-semibold">الإجراءات</th>
+                      <th className="text-end p-3 font-semibold">النوع</th>
+                      <th className="text-end p-3 font-semibold">رقم الطلب</th>
+                      <th className="text-end p-3 font-semibold">الإجمالي</th>
+                      <th className="text-end p-3 font-semibold">عمولة المنصة</th>
+                      <th className="text-end p-3 font-semibold">تاريخ التسليم</th>
+                      <th className="text-end p-3 font-semibold">الحالة</th>
+                      <th className="text-end p-3 font-semibold">الإجراءات</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -305,7 +306,7 @@ export default function TraderBalanceDetailsPage() {
                                   : "bg-purple-50 text-purple-700"
                               }
                             >
-                              {item.type === "SUBORDER" ? "SubOrder" : "ProjectOrder"}
+                              {item.type === "SUBORDER" ? "الطلب الفرعي" : "طلب مشروع"}
                             </Badge>
                           </td>
                           <td className="p-3">{item.orderNumber}</td>
@@ -317,7 +318,7 @@ export default function TraderBalanceDetailsPage() {
                           </td>
                           <td className="p-3">{formatDate(item.deliveredAt)}</td>
                           <td className="p-3">
-                            <Badge variant="outline">{item.status}</Badge>
+                            <Badge variant="outline">{arabicLabel(item.status)}</Badge>
                           </td>
                           <td className="p-3">
                             {item.type === "SUBORDER" ? (
@@ -354,19 +355,19 @@ export default function TraderBalanceDetailsPage() {
                 <table className="w-full border-collapse">
                   <thead>
                     <tr className="border-b">
-                      <th className="text-right p-3 font-semibold">رقم الطلب</th>
-                      <th className="text-right p-3 font-semibold">الإجمالي</th>
-                      <th className="text-right p-3 font-semibold">عمولة المنصة</th>
-                      <th className="text-right p-3 font-semibold">تاريخ التسليم</th>
-                      <th className="text-right p-3 font-semibold">الحالة</th>
-                      <th className="text-right p-3 font-semibold">الإجراءات</th>
+                      <th className="text-end p-3 font-semibold">رقم الطلب</th>
+                      <th className="text-end p-3 font-semibold">الإجمالي</th>
+                      <th className="text-end p-3 font-semibold">عمولة المنصة</th>
+                      <th className="text-end p-3 font-semibold">تاريخ التسليم</th>
+                      <th className="text-end p-3 font-semibold">الحالة</th>
+                      <th className="text-end p-3 font-semibold">الإجراءات</th>
                     </tr>
                   </thead>
                   <tbody>
                     {breakdown.subOrders.length === 0 ? (
                       <tr>
                         <td colSpan={6} className="text-center p-8 text-muted-foreground">
-                          لا توجد SubOrders مكتملة
+                          لا توجد طلبات فرعية مكتملة
                         </td>
                       </tr>
                     ) : (
@@ -381,7 +382,7 @@ export default function TraderBalanceDetailsPage() {
                           </td>
                           <td className="p-3">{formatDate(item.deliveredAt)}</td>
                           <td className="p-3">
-                            <Badge variant="outline">{item.status}</Badge>
+                            <Badge variant="outline">{arabicLabel(item.status)}</Badge>
                           </td>
                           <td className="p-3">
                             <Link href={`/dashboard/orders/${item.orderId}`}>
@@ -404,19 +405,19 @@ export default function TraderBalanceDetailsPage() {
                 <table className="w-full border-collapse">
                   <thead>
                     <tr className="border-b">
-                      <th className="text-right p-3 font-semibold">رقم الطلب</th>
-                      <th className="text-right p-3 font-semibold">الإجمالي</th>
-                      <th className="text-right p-3 font-semibold">عمولة المنصة</th>
-                      <th className="text-right p-3 font-semibold">تاريخ التسليم</th>
-                      <th className="text-right p-3 font-semibold">الحالة</th>
-                      <th className="text-right p-3 font-semibold">الإجراءات</th>
+                      <th className="text-end p-3 font-semibold">رقم الطلب</th>
+                      <th className="text-end p-3 font-semibold">الإجمالي</th>
+                      <th className="text-end p-3 font-semibold">عمولة المنصة</th>
+                      <th className="text-end p-3 font-semibold">تاريخ التسليم</th>
+                      <th className="text-end p-3 font-semibold">الحالة</th>
+                      <th className="text-end p-3 font-semibold">الإجراءات</th>
                     </tr>
                   </thead>
                   <tbody>
                     {breakdown.projectOrders.length === 0 ? (
                       <tr>
                         <td colSpan={6} className="text-center p-8 text-muted-foreground">
-                          لا توجد ProjectOrders مكتملة
+                          لا توجد طلبات مشاريع مكتملة
                         </td>
                       </tr>
                     ) : (
@@ -431,7 +432,7 @@ export default function TraderBalanceDetailsPage() {
                           </td>
                           <td className="p-3">{formatDate(item.deliveredAt)}</td>
                           <td className="p-3">
-                            <Badge variant="outline">{item.status}</Badge>
+                            <Badge variant="outline">{arabicLabel(item.status)}</Badge>
                           </td>
                           <td className="p-3">
                             <Link href={`/dashboard/projects/orders/${item.id}`}>

@@ -84,19 +84,19 @@ const FormulaInput = ({
 };
 
 const bomCategories: { value: BOMCategory; label: string }[] = [
-  { value: "DOOR", label: "Door" },
-  { value: "MACHINE", label: "Machine" },
-  { value: "CONTROLLER", label: "Controller" },
-  { value: "RAIL", label: "Rail" },
-  { value: "CABLE", label: "Cable" },
-  { value: "ACCESSORY", label: "Accessory" },
+  { value: "DOOR", label: "باب" },
+  { value: "MACHINE", label: "ماكينة" },
+  { value: "CONTROLLER", label: "لوحة تحكم" },
+  { value: "RAIL", label: "دليل حركة" },
+  { value: "CABLE", label: "كابل" },
+  { value: "ACCESSORY", label: "ملحق" },
 ];
 
 const units: { value: BOMUnit; label: string }[] = [
-  { value: "PCS", label: "pcs" },
-  { value: "SET", label: "set" },
-  { value: "M", label: "m" },
-  { value: "KG", label: "kg" },
+  { value: "PCS", label: "قطعة" },
+  { value: "SET", label: "طقم" },
+  { value: "M", label: "متر" },
+  { value: "KG", label: "كجم" },
 ];
 
 type ConditionRow = { field: string; value: string };
@@ -145,7 +145,7 @@ export default function EditBomPatternPage() {
       // Backend returns array directly, not wrapped in data object
       setItems(Array.isArray(response) ? response : response.items || []);
     } catch (error) {
-      toast.error("Failed to load items");
+      toast.error("تعذر تحميل الأصناف");
     } finally {
       setLoadingItems(false);
     }
@@ -188,7 +188,7 @@ export default function EditBomPatternPage() {
       const message =
         error?.response?.data?.message ||
         error.message ||
-        "Failed to load pattern";
+        "تعذر تحميل القالب";
       toast.error(message);
       router.push("/dashboard/bom-patterns");
     } finally {
@@ -297,7 +297,7 @@ export default function EditBomPatternPage() {
 
   const handleSubmit = async () => {
     if (!name.trim()) {
-      toast.error("Name is required");
+      toast.error("الاسم مطلوب");
       return;
     }
     setSaving(true);
@@ -336,15 +336,15 @@ export default function EditBomPatternPage() {
         priority,
         items: mappedItems,
       });
-      toast.success("BOM pattern updated");
+      toast.success("تم تحديث قالب قائمة المواد");
       router.push("/dashboard/bom-patterns");
     } catch (error: unknown) {
-      if (error instanceof Error && error.message === "Invalid JSON") return;
+      if (error instanceof Error && error.message === "صيغة JSON غير صالحة") return;
       const err = error as any;
       const message =
         err?.response?.data?.message ||
         err?.message ||
-        "Failed to update BOM pattern";
+        "تعذر تحديث قالب قائمة المواد";
       toast.error(message);
     } finally {
       setSaving(false);
@@ -365,34 +365,34 @@ export default function EditBomPatternPage() {
       <div className="flex items-center gap-3">
         <Button variant="outline" size="icon" asChild>
           <Link href="/dashboard/bom-patterns">
-            <ArrowLeft className="h-4 w-4" />
+            <ArrowLeft className="h-4 w-4 rtl:rotate-180" />
           </Link>
         </Button>
         <div>
-          <h1 className="text-3xl font-bold">Edit BOM Pattern</h1>
+          <h1 className="text-3xl font-bold">تعديل قالب قائمة المواد</h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Update how BOM items are generated based on project specifications
+            تحديث طريقة إنشاء أصناف قائمة المواد حسب مواصفات المشروع
           </p>
         </div>
       </div>
 
       <Card>
         <CardHeader>
-          <CardTitle>Pattern Info</CardTitle>
+          <CardTitle>بيانات القالب</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="grid gap-4 md:grid-cols-2">
             <div className="space-y-2">
-              <Label htmlFor="name">Name</Label>
+              <Label htmlFor="name">الاسم</Label>
               <Input
                 id="name"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder="Standard 6 stops / 1mps / 1000kg"
+                placeholder="قياسي: 6 وقفات / 1 متر/ث / 1000 كجم"
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="priority">Priority</Label>
+              <Label htmlFor="priority">الأولوية</Label>
               <Input
                 id="priority"
                 type="number"
@@ -400,17 +400,17 @@ export default function EditBomPatternPage() {
                 onChange={(e) => setPriority(Number(e.target.value || 0))}
               />
               <p className="text-[11px] text-muted-foreground">
-                Higher priority patterns are considered first
+                تُراجع القوالب ذات الأولوية الأعلى أولًا
               </p>
             </div>
           </div>
           <div className="space-y-2">
-            <Label htmlFor="description">Description</Label>
+            <Label htmlFor="description">الوصف</Label>
             <Textarea
               id="description"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              placeholder="Internal description for this pattern"
+              placeholder="وصف داخلي لهذا القالب"
             />
           </div>
           <div className="flex items-center gap-2">
@@ -419,10 +419,10 @@ export default function EditBomPatternPage() {
               className="cursor-pointer"
               onClick={() => setIsActive((v) => !v)}
             >
-              {isActive ? "Active" : "Inactive"}
+              {isActive ? "نشط" : "غير نشط"}
             </Badge>
             <span className="text-xs text-muted-foreground">
-              Only active patterns can be used in projects
+              القوالب النشطة فقط متاحة للاستخدام في المشاريع
             </span>
           </div>
         </CardContent>
@@ -431,7 +431,7 @@ export default function EditBomPatternPage() {
       <Card>
         <CardHeader>
           <div className="flex items-center justify-between">
-            <CardTitle>Pattern Items</CardTitle>
+            <CardTitle>أصناف القالب</CardTitle>
             <Button
               variant="outline"
               size="sm"
@@ -439,15 +439,14 @@ export default function EditBomPatternPage() {
               onClick={addPatternItem}
             >
               <Plus className="h-4 w-4" />
-              Add Item
+              إضافة صنف
             </Button>
           </div>
         </CardHeader>
         <CardContent className="space-y-6">
           {patternItems.length === 0 && (
             <p className="text-sm text-muted-foreground">
-              No items yet. Add items to define doors, machines, controllers,
-              etc.
+              لا توجد أصناف بعد. أضف الأبواب والماكينات ولوحات التحكم وغيرها.
             </p>
           )}
           {patternItems.map((item, index) => (
@@ -456,7 +455,7 @@ export default function EditBomPatternPage() {
               className="space-y-4 rounded-lg border-2 border-border/60 bg-muted/20 p-4"
             >
               <div className="flex items-center justify-between">
-                <Badge variant="outline">Item #{index + 1}</Badge>
+                <Badge variant="outline">الصنف رقم {index + 1}</Badge>
                 <Button
                   type="button"
                   variant="ghost"
@@ -469,17 +468,17 @@ export default function EditBomPatternPage() {
 
               <div className="grid gap-3 md:grid-cols-2">
                 <div className="space-y-2">
-                  <Label>Label</Label>
+                  <Label>التسمية</Label>
                   <Input
                     value={item.label}
                     onChange={(e) =>
                       updatePatternItem(index, { label: e.target.value })
                     }
-                    placeholder="e.g., Landing Doors"
+                    placeholder="مثال: أبواب الأدوار"
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label>Role</Label>
+                  <Label>الدور</Label>
                   <Input
                     value={item.productRole}
                     onChange={(e) =>
@@ -492,7 +491,7 @@ export default function EditBomPatternPage() {
 
               <div className="grid gap-3 md:grid-cols-2">
                 <div className="space-y-2">
-                  <Label>Quantity Formula</Label>
+                  <Label>معادلة الكمية</Label>
                   <FormulaInput
                     value={item.quantityFormula}
                     onChange={(v) =>
@@ -501,12 +500,11 @@ export default function EditBomPatternPage() {
                     placeholder="stops * elevatorsCount"
                   />
                   <p className="text-xs text-muted-foreground">
-                    Available: stops, elevatorsCount, capacityKg, speedMps,
-                    buildingsCount, floorsPerBuilding
+                    المتغيرات المتاحة: stops، elevatorsCount، capacityKg، speedMps، buildingsCount، floorsPerBuilding
                   </p>
                 </div>
                 <div className="space-y-2">
-                  <Label>Unit</Label>
+                  <Label>الوحدة</Label>
                   <Select
                     value={item.unit}
                     onValueChange={(value: BOMUnit) =>
@@ -531,7 +529,7 @@ export default function EditBomPatternPage() {
               <div className="space-y-4 rounded-lg border border-primary/30 bg-primary/5 p-4">
                 <div className="flex items-center justify-between">
                   <Label className="text-base font-semibold">
-                    Item Selection Rules
+                    قواعد اختيار الصنف
                   </Label>
                   <Button
                     type="button"
@@ -539,18 +537,16 @@ export default function EditBomPatternPage() {
                     size="sm"
                     onClick={() => addRule(index)}
                   >
-                    <Plus className="h-4 w-4" /> Add Rule
+                    <Plus className="h-4 w-4" /> إضافة قاعدة
                   </Button>
                 </div>
                 <p className="text-xs text-muted-foreground">
-                  Define different items for different conditions (e.g.,
-                  automatic door vs manual door)
+                  حدد أصنافًا مختلفة حسب الشروط (مثل الباب الأوتوماتيكي أو اليدوي)
                 </p>
 
                 {item.selectionRules.length === 0 && (
                   <p className="text-sm text-muted-foreground italic">
-                    No rules defined. Add a rule to select items based on
-                    conditions.
+                    لا توجد قواعد. أضف قاعدة لاختيار الأصناف حسب الشروط.
                   </p>
                 )}
 
@@ -560,7 +556,7 @@ export default function EditBomPatternPage() {
                     className="space-y-3 rounded border border-border bg-background p-4"
                   >
                     <div className="flex items-start justify-between gap-2">
-                      <Badge variant="outline">Rule #{ruleIndex + 1}</Badge>
+                      <Badge variant="outline">القاعدة رقم {ruleIndex + 1}</Badge>
                       <Button
                         type="button"
                         variant="ghost"
@@ -573,7 +569,7 @@ export default function EditBomPatternPage() {
 
                     <div className="grid gap-3 md:grid-cols-2">
                       <div className="space-y-2">
-                        <Label>Item</Label>
+                        <Label>الصنف</Label>
                         <Select
                           value={rule.itemId}
                           onValueChange={(value) => {
@@ -590,7 +586,7 @@ export default function EditBomPatternPage() {
                           <SelectTrigger>
                             <SelectValue
                               placeholder={
-                                loadingItems ? "Loading..." : "Select item"
+                                loadingItems ? "جارٍ التحميل..." : "اختر صنفًا"
                               }
                             />
                           </SelectTrigger>
@@ -626,7 +622,7 @@ export default function EditBomPatternPage() {
                               <div className="flex items-center gap-2 p-2 bg-muted/50 rounded-md border border-border/50">
                                 <NextImage
                                   src={(selected as any).images[0]}
-                                  alt={selected?.name || "Item"}
+                                  alt={selected?.name || "الصنف"}
                                   width={40}
                                   height={40}
                                   className="rounded object-cover"
@@ -661,7 +657,7 @@ export default function EditBomPatternPage() {
                           htmlFor={`default-${index}-${rule.id}`}
                           className="text-sm"
                         >
-                          Use as default (if no conditions match)
+                          استخدام كاختيار افتراضي (عند عدم تطابق الشروط)
                         </Label>
                       </div>
                     </div>
@@ -669,19 +665,19 @@ export default function EditBomPatternPage() {
                     <div className="space-y-2">
                       <div className="flex items-center justify-between">
                         <Label className="text-sm">
-                          Conditions (ALL must match)
+                          الشروط (يجب تطابق جميعها)
                         </Label>
                         <Button
                           variant="outline"
                           size="sm"
                           onClick={() => addCondition(index, rule.id)}
                         >
-                          <Plus className="h-4 w-4" /> Add Condition
+                          <Plus className="h-4 w-4" /> إضافة شرط
                         </Button>
                       </div>
                       {rule.conditions.length === 0 && (
                         <p className="text-xs text-muted-foreground">
-                          No conditions. This rule will match any specification.
+                          لا توجد شروط. هذه القاعدة تطابق أي مواصفات.
                         </p>
                       )}
                       {rule.conditions.map((c, ci) => (
@@ -693,30 +689,30 @@ export default function EditBomPatternPage() {
                             }
                           >
                             <SelectTrigger className="w-48">
-                              <SelectValue placeholder="Spec field" />
+                              <SelectValue placeholder="حقل المواصفات" />
                             </SelectTrigger>
                             <SelectContent>
-                              <SelectItem value="doorType">doorType</SelectItem>
+                              <SelectItem value="doorType">نوع الباب</SelectItem>
                               <SelectItem value="machineType">
-                                machineType
+                                نوع الماكينة
                               </SelectItem>
                               <SelectItem value="controlType">
-                                controlType
+                                نوع التحكم
                               </SelectItem>
                               <SelectItem value="cabinType">
-                                cabinType
+                                نوع الكابينة
                               </SelectItem>
                               <SelectItem value="doorOriginPreference">
-                                doorOriginPreference
+                                منشأ الباب
                               </SelectItem>
                               <SelectItem value="machineOriginPreference">
-                                machineOriginPreference
+                                منشأ الماكينة
                               </SelectItem>
                               <SelectItem value="capacityKg">
-                                capacityKg
+                                الحمولة (كجم)
                               </SelectItem>
-                              <SelectItem value="stops">stops</SelectItem>
-                              <SelectItem value="speedMps">speedMps</SelectItem>
+                              <SelectItem value="stops">عدد الوقفات</SelectItem>
+                              <SelectItem value="speedMps">السرعة (متر/ث)</SelectItem>
                             </SelectContent>
                           </Select>
                           <span className="text-sm">=</span>
@@ -737,74 +733,74 @@ export default function EditBomPatternPage() {
                               }
                             >
                               <SelectTrigger className="w-56">
-                                <SelectValue placeholder="Value" />
+                                <SelectValue placeholder="القيمة" />
                               </SelectTrigger>
                               <SelectContent>
                                 {c.field === "doorType" && (
                                   <>
                                     <SelectItem value="AUTOMATIC">
-                                      AUTOMATIC
+                                      أوتوماتيكي
                                     </SelectItem>
                                     <SelectItem value="SEMI_AUTOMATIC">
-                                      SEMI_AUTOMATIC
+                                      نصف أوتوماتيكي
                                     </SelectItem>
                                   </>
                                 )}
                                 {c.field === "machineType" && (
                                   <>
                                     <SelectItem value="GEARED">
-                                      GEARED
+                                      بتروس
                                     </SelectItem>
                                     <SelectItem value="GEARLESS">
-                                      GEARLESS
+                                      بدون تروس
                                     </SelectItem>
                                   </>
                                 )}
                                 {c.field === "controlType" && (
                                   <>
-                                    <SelectItem value="PLC">PLC</SelectItem>
+                                    <SelectItem value="PLC">وحدة تحكم مبرمجة</SelectItem>
                                     <SelectItem value="MICROPROCESSOR">
-                                      MICROPROCESSOR
+                                      معالج دقيق
                                     </SelectItem>
                                   </>
                                 )}
                                 {c.field === "cabinType" && (
                                   <>
                                     <SelectItem value="STAINLESS">
-                                      STAINLESS
+                                      ستانلس ستيل
                                     </SelectItem>
-                                    <SelectItem value="WOOD">WOOD</SelectItem>
+                                    <SelectItem value="WOOD">خشب</SelectItem>
                                     <SelectItem value="CUSTOM">
-                                      CUSTOM
+                                      مخصص
                                     </SelectItem>
                                   </>
                                 )}
                                 {c.field === "doorOriginPreference" && (
                                   <>
-                                    <SelectItem value="EGYPT">EGYPT</SelectItem>
+                                    <SelectItem value="EGYPT">مصر</SelectItem>
                                     <SelectItem value="TURKEY">
-                                      TURKEY
+                                      تركيا
                                     </SelectItem>
-                                    <SelectItem value="CHINA">CHINA</SelectItem>
+                                    <SelectItem value="CHINA">الصين</SelectItem>
                                     <SelectItem value="EUROPE">
-                                      EUROPE
+                                      أوروبا
                                     </SelectItem>
-                                    <SelectItem value="ITALY">ITALY</SelectItem>
-                                    <SelectItem value="OTHER">OTHER</SelectItem>
+                                    <SelectItem value="ITALY">إيطاليا</SelectItem>
+                                    <SelectItem value="OTHER">أخرى</SelectItem>
                                   </>
                                 )}
                                 {c.field === "machineOriginPreference" && (
                                   <>
-                                    <SelectItem value="EGYPT">EGYPT</SelectItem>
+                                    <SelectItem value="EGYPT">مصر</SelectItem>
                                     <SelectItem value="TURKEY">
-                                      TURKEY
+                                      تركيا
                                     </SelectItem>
-                                    <SelectItem value="CHINA">CHINA</SelectItem>
+                                    <SelectItem value="CHINA">الصين</SelectItem>
                                     <SelectItem value="EUROPE">
-                                      EUROPE
+                                      أوروبا
                                     </SelectItem>
-                                    <SelectItem value="ITALY">ITALY</SelectItem>
-                                    <SelectItem value="OTHER">OTHER</SelectItem>
+                                    <SelectItem value="ITALY">إيطاليا</SelectItem>
+                                    <SelectItem value="OTHER">أخرى</SelectItem>
                                   </>
                                 )}
                               </SelectContent>
@@ -818,7 +814,7 @@ export default function EditBomPatternPage() {
                                 })
                               }
                               type="text"
-                              placeholder="Number or value"
+                              placeholder="رقم أو قيمة"
                               className="w-56"
                             />
                           )}
@@ -842,10 +838,10 @@ export default function EditBomPatternPage() {
 
       <div className="flex justify-end gap-2">
         <Button variant="outline" asChild>
-          <Link href="/dashboard/bom-patterns">Cancel</Link>
+          <Link href="/dashboard/bom-patterns">إلغاء</Link>
         </Button>
         <Button onClick={handleSubmit} disabled={saving}>
-          {saving ? "Saving..." : "Update Pattern"}
+          {saving ? "جارٍ الحفظ..." : "تحديث القالب"}
         </Button>
       </div>
     </div>

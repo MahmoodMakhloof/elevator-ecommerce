@@ -22,8 +22,8 @@ import { Loader2, Shield } from "lucide-react";
 import { ButtonLoading } from "@/components/ui/loading";
 
 const loginSchema = z.object({
-  email: z.string().email("Invalid email address"),
-  password: z.string().min(6, "Password must be at least 6 characters"),
+  email: z.string().email("البريد الإلكتروني غير صالح"),
+  password: z.string().min(6, "يجب ألا تقل كلمة المرور عن 6 أحرف"),
 });
 
 type LoginFormData = z.infer<typeof loginSchema>;
@@ -49,12 +49,12 @@ export default function LoginPage() {
       const { user: loggedInUser } = useAuthStore.getState();
 
       if (loggedInUser?.role !== "ADMIN") {
-        toast.error("Only admins can access this panel");
+        toast.error("هذه اللوحة متاحة للمسؤولين فقط");
         useAuthStore.getState().logout();
         return;
       }
 
-      toast.success(`Welcome back, ${loggedInUser?.name || "Admin"}!`);
+      toast.success(`مرحبًا بعودتك، ${loggedInUser?.name || "مسؤول النظام"}!`);
 
       // login() already set the authenticated state in the store; a soft
       // navigation keeps it instead of discarding it and re-deriving it from
@@ -62,7 +62,7 @@ export default function LoginPage() {
       router.push("/dashboard");
     } catch (err: unknown) {
       const errorMessage =
-        err instanceof Error ? err.message : "Login failed. Please try again.";
+        err instanceof Error ? err.message : "تعذر تسجيل الدخول. يرجى المحاولة مرة أخرى.";
       toast.error(errorMessage);
       setError(errorMessage);
     }
@@ -75,9 +75,9 @@ export default function LoginPage() {
           <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-primary/10">
             <Shield className="h-8 w-8 text-primary" />
           </div>
-          <CardTitle className="text-2xl font-bold">Admin Login</CardTitle>
+          <CardTitle className="text-2xl font-bold">تسجيل دخول الإدارة</CardTitle>
           <CardDescription>
-            Enter your credentials to access the admin panel
+            أدخل بياناتك للوصول إلى لوحة الإدارة
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -89,7 +89,7 @@ export default function LoginPage() {
             )}
 
             <div className="space-y-2">
-              <Label htmlFor="email">Email</Label>
+              <Label htmlFor="email">البريد الإلكتروني</Label>
               <Input
                 id="email"
                 type="email"
@@ -104,7 +104,7 @@ export default function LoginPage() {
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="password">Password</Label>
+              <Label htmlFor="password">كلمة المرور</Label>
               <Input
                 id="password"
                 type="password"
@@ -123,7 +123,7 @@ export default function LoginPage() {
               className="w-full shadow-lg hover:shadow-xl transition-all duration-300"
               disabled={isLoading}
             >
-              {isLoading ? <ButtonLoading /> : "Login"}
+              {isLoading ? <ButtonLoading /> : "تسجيل الدخول"}
             </Button>
           </form>
         </CardContent>

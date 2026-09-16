@@ -76,7 +76,7 @@ export default function TradersBalancesPage() {
     return new Intl.NumberFormat("ar-EG", {
       style: "currency",
       currency: "EGP",
-      minimumFractionDigits: 2,
+      minimumFractionDigits: 0, maximumFractionDigits: 0,
     }).format(amount);
   };
 
@@ -144,12 +144,12 @@ export default function TradersBalancesPage() {
       <Card>
         <CardContent className="pt-6">
           <div className="relative">
-            <Search className="absolute right-3 top-1/2 transform -translate-y-1/2 text-muted-foreground h-4 w-4" />
+            <Search className="absolute end-3 top-1/2 transform -translate-y-1/2 text-muted-foreground h-4 w-4" />
             <Input
               placeholder="ابحث عن مورد..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="pr-10"
+              className="pe-10"
             />
           </div>
         </CardContent>
@@ -165,15 +165,15 @@ export default function TradersBalancesPage() {
             <table className="w-full border-collapse">
               <thead>
                 <tr className="border-b">
-                  <th className="text-right p-3 font-semibold">اسم المورد</th>
-                  <th className="text-right p-3 font-semibold">البريد الإلكتروني</th>
-                  <th className="text-right p-3 font-semibold">مستحقات (ليه)</th>
-                  <th className="text-right p-3 font-semibold">مستحقات (عليه)</th>
-                  <th className="text-right p-3 font-semibold">الرصيد الصافي</th>
-                  <th className="text-right p-3 font-semibold">عدد SubOrders</th>
-                  <th className="text-right p-3 font-semibold">عدد ProjectOrders</th>
-                  <th className="text-right p-3 font-semibold">إجمالي العمولة</th>
-                  <th className="text-right p-3 font-semibold">الإجراءات</th>
+                  <th className="text-end p-3 font-semibold">اسم المورد</th>
+                  <th className="text-end p-3 font-semibold">البريد الإلكتروني</th>
+                  <th className="text-end p-3 font-semibold">مستحقات (ليه)</th>
+                  <th className="text-end p-3 font-semibold">مستحقات (عليه)</th>
+                  <th className="text-end p-3 font-semibold">الرصيد الصافي</th>
+                  <th className="text-end p-3 font-semibold">عدد الطلبات الفرعية</th>
+                  <th className="text-end p-3 font-semibold">عدد طلبات المشاريع</th>
+                  <th className="text-end p-3 font-semibold">إجمالي العمولة</th>
+                  <th className="text-end p-3 font-semibold">الإجراءات</th>
                 </tr>
               </thead>
               <tbody>

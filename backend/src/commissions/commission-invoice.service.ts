@@ -44,6 +44,8 @@ export class CommissionInvoiceService {
       by: ['traderId'],
       where: {
         status: CommissionStatus.ACCRUED,
+        // Skip cabin dues still netted against a held deposit (see generateInvoiceForTraderNow).
+        OR: [{ cabinOrderId: null }, { cabinOrder: { depositStatus: { not: 'CONFIRMED' } } }],
       },
       _count: true,
     });
@@ -86,6 +88,8 @@ export class CommissionInvoiceService {
           gte: periodStart,
           lte: periodEnd,
         },
+        // Skip cabin dues still netted against a held deposit (see generateInvoiceForTraderNow).
+        OR: [{ cabinOrderId: null }, { cabinOrder: { depositStatus: { not: 'CONFIRMED' } } }],
       },
       _count: true,
     });
@@ -131,6 +135,9 @@ export class CommissionInvoiceService {
       const locked = await tx.$queryRaw<{ id: string }[]>`
         SELECT id FROM commission_records
         WHERE traderId = ${traderId} AND status = ${CommissionStatus.ACCRUED}
+          -- Cabin dues are netted against the deposit the platform still holds;
+          -- invoicing them too would bill the factory twice.
+          AND (cabinOrderId IS NULL OR cabinOrderId NOT IN (SELECT id FROM cabin_orders WHERE depositStatus = 'CONFIRMED'))
         FOR UPDATE
       `;
       const lockedIds = locked.map((r) => r.id);
@@ -264,6 +271,8 @@ export class CommissionInvoiceService {
           AND status = ${CommissionStatus.ACCRUED}
           AND accruedAt >= ${periodStart}
           AND accruedAt <= ${periodEnd}
+          -- See generateInvoiceForTraderNow: held-deposit cabin dues are netted.
+          AND (cabinOrderId IS NULL OR cabinOrderId NOT IN (SELECT id FROM cabin_orders WHERE depositStatus = 'CONFIRMED'))
         FOR UPDATE
       `;
       const lockedIds = locked.map((r) => r.id);
@@ -702,6 +711,15 @@ export class CommissionInvoiceService {
       };
     };
 
+    // Under the single-margin model the platform's commission IS the price
+    // spread, and supplierCommission is always 0. Only invoices that still
+    // contain records accrued under the old dual model need the extra column —
+    // showing an empty "platform commission" beside the spread is what made the
+    // old invoice read as a double charge.
+    const hasLegacyCommission = invoice.commissionRecords.some(
+      (r: any) => breakdownOf(r).supplierCommission > 0
+    );
+
     const rows = invoice.commissionRecords
       .map((record: any) => {
         const b = breakdownOf(record);
@@ -714,8 +732,11 @@ export class CommissionInvoiceService {
             )}</td>
             <td class="num">${formatEGP(toNumber(record.supplierPrice))}</td>
             <td class="num">${formatEGP(toNumber(record.sellingPrice))}</td>
-            <td class="num">${formatEGP(b.priceMargin)}</td>
-            <td class="num">${formatEGP(b.supplierCommission)}</td>
+            <td class="num">${formatEGP(b.priceMargin)}</td>${
+              hasLegacyCommission
+                ? `<td class="num">${formatEGP(b.supplierCommission)}</td>`
+                : ""
+            }
             <td class="num">${formatEGP(toNumber(record.margin))}</td>
             <td>${
               record.subOrder?.deliveredAt
@@ -784,14 +805,17 @@ export class CommissionInvoiceService {
             <th>رقم الطلب</th>
             <th class="num">سعر المورد</th>
             <th class="num">سعر البيع</th>
-            <th class="num">فرق التسعير</th>
-            <th class="num">عمولة المنصة</th>
+            <th class="num">عمولة المنصة</th>${
+              hasLegacyCommission
+                ? `<th class="num">عمولة إضافية (نظام سابق)</th>`
+                : ""
+            }
             <th class="num">إجمالي المستحق</th>
             <th>تاريخ التسليم</th>
           </tr>
         </thead>
         <tbody>
-          ${rows || `<tr><td colspan="7" style="text-align:center;color:#94a3b8;">لا توجد سجلات</td></tr>`}
+          ${rows || `<tr><td colspan="${hasLegacyCommission ? 7 : 6}" style="text-align:center;color:#94a3b8;">لا توجد سجلات</td></tr>`}
         </tbody>
       </table>
 
@@ -800,12 +824,16 @@ export class CommissionInvoiceService {
           <div class="line"><span>عدد السجلات</span><span class="v">${
             invoice.commissionRecords.length
           }</span></div>
-          <div class="line"><span>إجمالي فرق التسعير</span><span class="v">${formatEGP(
+          <div class="line"><span>إجمالي عمولة المنصة</span><span class="v">${formatEGP(
             totalPriceMargin
           )}</span></div>
-          <div class="line"><span>إجمالي عمولة المنصة</span><span class="v">${formatEGP(
-            totalSupplierCommission
-          )}</span></div>
+          ${
+            hasLegacyCommission
+              ? `<div class="line"><span>إجمالي العمولة الإضافية (نظام سابق)</span><span class="v">${formatEGP(
+                  totalSupplierCommission
+                )}</span></div>`
+              : ""
+          }
           <div class="grand"><span>إجمالي المستحق للمنصة</span><span class="v">${formatEGP(
             toNumber(invoice.totalCommission)
           )}</span></div>

@@ -41,21 +41,21 @@ type PricingBasis =
   | "PER_CBM";
 
 const BASIS_LABEL: Record<PricingBasis, string> = {
-  FLAT: "Flat — charged once",
-  PER_SQM_WALL: "Per m² of wall area",
-  PER_SQM_CEILING: "Per m² of ceiling",
-  PER_SQM_FLOOR: "Per m² of floor",
-  PER_DOOR: "Per door",
-  PER_CBM: "Per m³ of cabin volume",
+  FLAT: "مبلغ ثابت — يُحسب مرة واحدة",
+  PER_SQM_WALL: "لكل م² من مساحة الجدران",
+  PER_SQM_CEILING: "لكل م² من السقف",
+  PER_SQM_FLOOR: "لكل م² من الأرضية",
+  PER_DOOR: "لكل باب",
+  PER_CBM: "لكل م³ من حجم الكابينة",
 };
 
 const BASIS_SHORT: Record<PricingBasis, string> = {
-  FLAT: "flat",
-  PER_SQM_WALL: "/m² wall",
-  PER_SQM_CEILING: "/m² ceiling",
-  PER_SQM_FLOOR: "/m² floor",
-  PER_DOOR: "/door",
-  PER_CBM: "/m³",
+  FLAT: "مبلغ ثابت",
+  PER_SQM_WALL: "لكل م² من الجدران",
+  PER_SQM_CEILING: "لكل م² من السقف",
+  PER_SQM_FLOOR: "لكل م² من الأرضية",
+  PER_DOOR: "لكل باب",
+  PER_CBM: "لكل م³",
 };
 
 interface CabinOption {
@@ -88,19 +88,17 @@ export default function CabinCatalogPage() {
       <header className="space-y-2">
         <div className="flex items-center gap-2">
           <Boxes className="h-6 w-6 text-primary" />
-          <h1 className="text-2xl font-bold">Cabin Catalog</h1>
+          <h1 className="text-2xl font-bold">كتالوج الكبائن</h1>
         </div>
         <p className="max-w-3xl text-sm text-muted-foreground">
-          The options every customer designs with and every factory prices against. One shared
-          catalog is what makes factory quotes comparable, so the system can rank them and assign a
-          job on its own.
+          خيارات تصميم العملاء وتسعير المصانع. يساعد الكتالوج الموحد في مقارنة عروض المصانع وترتيبها وإسناد الطلب تلقائيًا.
         </p>
       </header>
 
       <Tabs defaultValue="groups">
         <TabsList>
-          <TabsTrigger value="groups">Options</TabsTrigger>
-          <TabsTrigger value="models">Standard models</TabsTrigger>
+          <TabsTrigger value="groups">الخيارات</TabsTrigger>
+          <TabsTrigger value="models">النماذج القياسية</TabsTrigger>
         </TabsList>
         <TabsContent value="groups">
           <OptionGroups />
@@ -126,56 +124,55 @@ function OptionGroups() {
     apiClient
       .getCabinOptionGroups()
       .then(setGroups)
-      .catch(() => toast.error("Could not load the catalog"));
+      .catch(() => toast.error("تعذر تحميل الكتالوج"));
   };
 
   useEffect(load, []);
 
   const removeOption = async (option: CabinOption) => {
-    if (!confirm(`Delete "${option.name}"?`)) return;
+    if (!confirm(`حذف «${option.name}»؟`)) return;
     try {
       await apiClient.deleteCabinOption(option.id);
-      toast.success("Option deleted");
+      toast.success("تم حذف الخيار");
       load();
     } catch (e: any) {
       // The API refuses when a model or saved design still uses it, and explains
       // that deactivating is the safe alternative. Show that, not a generic error.
-      toast.error(e?.response?.data?.message ?? "Could not delete this option");
+      toast.error(e?.response?.data?.message ?? "تعذر حذف هذا الخيار");
     }
   };
 
   const removeGroup = async (group: OptionGroup) => {
-    if (!confirm(`Delete the "${group.name}" group?`)) return;
+    if (!confirm(`حذف «${group.name}»؟`)) return;
     try {
       await apiClient.deleteCabinOptionGroup(group.id);
-      toast.success("Group deleted");
+      toast.success("تم حذف المجموعة");
       load();
     } catch (e: any) {
-      toast.error(e?.response?.data?.message ?? "Could not delete this group");
+      toast.error(e?.response?.data?.message ?? "تعذر حذف هذه المجموعة");
     }
   };
 
-  if (!groups) return <p className="mt-4 text-sm text-muted-foreground">Loading…</p>;
+  if (!groups) return <p className="mt-4 text-sm text-muted-foreground">جارٍ التحميل…</p>;
 
   return (
     <div className="mt-4 space-y-4">
       <div className="flex justify-end">
         <Button size="sm" onClick={() => setEditingGroup("new")}>
           <Plus className="h-4 w-4" />
-          Add group
+          إضافة مجموعة
         </Button>
       </div>
 
       {groups.length === 0 && (
         <Card className="p-10 text-center">
-          <p className="text-sm font-medium">No option groups yet</p>
+          <p className="text-sm font-medium">لا توجد مجموعات خيارات بعد</p>
           <p className="mt-1 text-sm text-muted-foreground">
-            A group is a category of choice — wall material, ceiling design, handrail. Add one, then
-            add the options customers pick from.
+            المجموعة هي نوع من خيارات التصميم، مثل خامة الجدران أو تصميم السقف أو الدرابزين. أضف مجموعة ثم خيارات يختار منها العملاء.
           </p>
           <Button className="mt-4" size="sm" onClick={() => setEditingGroup("new")}>
             <Plus className="h-4 w-4" />
-            Add the first group
+            إضافة أول مجموعة
           </Button>
         </Card>
       )}
@@ -191,16 +188,16 @@ function OptionGroups() {
                     {group.nameAr}
                   </span>
                 )}
-                {group.isRequired && <Badge variant="secondary">Required</Badge>}
-                {group.selectionMode === "MULTI" && <Badge variant="outline">Multi-select</Badge>}
+                {group.isRequired && <Badge variant="secondary">مطلوب</Badge>}
+                {group.selectionMode === "MULTI" && <Badge variant="outline">اختيار متعدد</Badge>}
                 {!group.isActive && (
                   <Badge variant="outline">
-                    <EyeOff className="h-3 w-3" /> Hidden
+                    <EyeOff className="h-3 w-3" /> مخفي
                   </Badge>
                 )}
               </div>
               <p className="mt-0.5 text-xs text-muted-foreground">
-                Priced {BASIS_LABEL[group.pricingBasis].toLowerCase()} ·{" "}
+                له سعر {BASIS_LABEL[group.pricingBasis].toLowerCase()} ·{" "}
                 <code className="font-mono">{group.code}</code>
               </p>
             </div>
@@ -208,19 +205,19 @@ function OptionGroups() {
             <div className="flex items-center gap-2">
               <Button size="sm" variant="outline" onClick={() => setEditingOption({ group, option: null })}>
                 <Plus className="h-4 w-4" />
-                Add option
+                إضافة خيار
               </Button>
               <button
                 onClick={() => setEditingGroup(group)}
                 className="rounded p-1.5 hover:bg-muted"
-                aria-label={`Edit ${group.name}`}
+                aria-label={`تعديل ${group.name}`}
               >
                 <Pencil className="h-4 w-4" />
               </button>
               <button
                 onClick={() => removeGroup(group)}
                 className="rounded p-1.5 text-destructive hover:bg-destructive/10"
-                aria-label={`Delete ${group.name}`}
+                aria-label={`حذف ${group.name}`}
               >
                 <Trash2 className="h-4 w-4" />
               </button>
@@ -229,7 +226,7 @@ function OptionGroups() {
 
           {group.options.length === 0 ? (
             <p className="p-6 text-center text-sm text-muted-foreground">
-              No options yet. Customers cannot complete a design while a required group is empty.
+              لا توجد خيارات بعد. لا يمكن للعملاء إكمال التصميم إذا كانت المجموعة المطلوبة فارغة.
             </p>
           ) : (
             <div className="grid gap-2 p-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -253,18 +250,18 @@ function OptionGroups() {
                       {option.nameAr || <code className="font-mono">{option.code}</code>}
                     </p>
                   </div>
-                  {!option.isActive && <Badge variant="outline">Hidden</Badge>}
+                  {!option.isActive && <Badge variant="outline">مخفي</Badge>}
                   <button
                     onClick={() => setEditingOption({ group, option })}
                     className="rounded p-1.5 hover:bg-muted"
-                    aria-label={`Edit ${option.name}`}
+                    aria-label={`تعديل ${option.name}`}
                   >
                     <Pencil className="h-3.5 w-3.5" />
                   </button>
                   <button
                     onClick={() => removeOption(option)}
                     className="rounded p-1.5 text-destructive hover:bg-destructive/10"
-                    aria-label={`Delete ${option.name}`}
+                    aria-label={`حذف ${option.name}`}
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>
@@ -359,7 +356,7 @@ function GroupForm({
 
   const submit = async () => {
     if (!form.name.trim() || !form.code.trim()) {
-      toast.error("Name and code are both required");
+      toast.error("الاسم والرمز مطلوبان");
       return;
     }
     setSaving(true);
@@ -376,24 +373,24 @@ function GroupForm({
     try {
       if (group) await apiClient.updateCabinOptionGroup(group.id, payload);
       else await apiClient.createCabinOptionGroup(payload);
-      toast.success("Group saved");
+      toast.success("تم حفظ المجموعة");
       onSaved();
     } catch (e: any) {
-      toast.error(e?.response?.data?.message ?? "Could not save this group");
+      toast.error(e?.response?.data?.message ?? "تعذر حفظ هذه المجموعة");
       setSaving(false);
     }
   };
 
   return (
-    <FormDialog title={group ? "Edit group" : "Add group"} onClose={onClose}>
+    <FormDialog title={group ? "تعديل المجموعة" : "إضافة مجموعة"} onClose={onClose}>
       <div className="space-y-3">
         <div className="grid grid-cols-2 gap-3">
           <label className="text-sm">
-            <span className="mb-1 block text-xs text-muted-foreground">Name</span>
+            <span className="mb-1 block text-xs text-muted-foreground">الاسم</span>
             <input className={field} value={form.name} onChange={(e) => set({ name: e.target.value })} />
           </label>
           <label className="text-sm">
-            <span className="mb-1 block text-xs text-muted-foreground">Arabic name</span>
+            <span className="mb-1 block text-xs text-muted-foreground">الاسم بالعربية</span>
             <input
               className={field}
               value={form.nameAr ?? ""}
@@ -405,7 +402,7 @@ function GroupForm({
 
         <label className="text-sm">
           <span className="mb-1 block text-xs text-muted-foreground">
-            Code — used in the API, cannot be two groups the same
+            الرمز المستخدم في واجهة API — يجب أن يكون فريدًا
           </span>
           <input
             className={`${field} font-mono`}
@@ -418,7 +415,7 @@ function GroupForm({
         </label>
 
         <label className="text-sm">
-          <span className="mb-1 block text-xs text-muted-foreground">How factories price this</span>
+          <span className="mb-1 block text-xs text-muted-foreground">طريقة تسعير المصانع</span>
           <select
             className={field}
             value={form.pricingBasis}
@@ -436,26 +433,25 @@ function GroupForm({
           <p className="flex items-start gap-2 rounded-md border border-amber-300 bg-amber-50 p-3 text-xs text-amber-800 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-300">
             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
             <span>
-              Every price factories already entered here is expressed in the old unit. Saving is
-              refused while any exist — create a new group instead.
+              الأسعار الحالية مسجلة بالوحدة القديمة. لا يمكن الحفظ ما دامت هناك أسعار؛ أنشئ مجموعة جديدة بدلًا من ذلك.
             </span>
           </p>
         )}
 
         <div className="grid grid-cols-2 gap-3">
           <label className="text-sm">
-            <span className="mb-1 block text-xs text-muted-foreground">Customer may pick</span>
+            <span className="mb-1 block text-xs text-muted-foreground">خيارات العميل</span>
             <select
               className={field}
               value={form.selectionMode}
               onChange={(e) => set({ selectionMode: e.target.value })}
             >
-              <option value="SINGLE">One option</option>
-              <option value="MULTI">Several options</option>
+              <option value="SINGLE">خيار واحد</option>
+              <option value="MULTI">عدة خيارات</option>
             </select>
           </label>
           <label className="text-sm">
-            <span className="mb-1 block text-xs text-muted-foreground">Order in the configurator</span>
+            <span className="mb-1 block text-xs text-muted-foreground">الترتيب في أداة التصميم</span>
             <input
               type="number"
               className={field}
@@ -472,7 +468,7 @@ function GroupForm({
             checked={!!form.isRequired}
             onChange={(e) => set({ isRequired: e.target.checked })}
           />
-          Every design must choose from this group
+          يجب اختيار قيمة من هذه المجموعة في كل تصميم
         </label>
 
         <label className="flex items-center gap-2 text-sm">
@@ -481,16 +477,16 @@ function GroupForm({
             checked={!!form.isActive}
             onChange={(e) => set({ isActive: e.target.checked })}
           />
-          Show to customers
+          إظهار للعملاء
         </label>
 
         <div className="flex justify-end gap-2 pt-2">
           <Button variant="outline" onClick={onClose}>
-            Cancel
+            إلغاء
           </Button>
           <Button onClick={submit} disabled={saving}>
             {saving && <Loader2 className="h-4 w-4 animate-spin" />}
-            Save group
+            حفظ المجموعة
           </Button>
         </div>
       </div>
@@ -517,7 +513,7 @@ function OptionForm({
 
   const submit = async () => {
     if (!form.name.trim()) {
-      toast.error("Name is required");
+      toast.error("الاسم مطلوب");
       return;
     }
     setSaving(true);
@@ -533,28 +529,28 @@ function OptionForm({
     try {
       if (option) await apiClient.updateCabinOption(option.id, payload);
       else await apiClient.createCabinOption(payload);
-      toast.success("Option saved");
+      toast.success("تم حفظ الخيار");
       onSaved();
     } catch (e: any) {
-      toast.error(e?.response?.data?.message ?? "Could not save this option");
+      toast.error(e?.response?.data?.message ?? "تعذر حفظ هذا الخيار");
       setSaving(false);
     }
   };
 
   return (
-    <FormDialog title={`${option ? "Edit" : "Add"} option — ${group.name}`} onClose={onClose}>
+    <FormDialog title={`${option ? "تعديل" : "إضافة"} الخيار — ${group.name}`} onClose={onClose}>
       <div className="space-y-3">
         <p className="text-xs text-muted-foreground">
-          Factories will price this {BASIS_SHORT[group.pricingBasis]}.
+          سيحدد المصنع سعر هذا الخيار {BASIS_SHORT[group.pricingBasis]}.
         </p>
 
         <div className="grid grid-cols-2 gap-3">
           <label className="text-sm">
-            <span className="mb-1 block text-xs text-muted-foreground">Name</span>
+            <span className="mb-1 block text-xs text-muted-foreground">الاسم</span>
             <input className={field} value={form.name} onChange={(e) => set({ name: e.target.value })} />
           </label>
           <label className="text-sm">
-            <span className="mb-1 block text-xs text-muted-foreground">Arabic name</span>
+            <span className="mb-1 block text-xs text-muted-foreground">الاسم بالعربية</span>
             <input
               className={field}
               value={form.nameAr ?? ""}
@@ -565,7 +561,7 @@ function OptionForm({
         </div>
 
         <label className="text-sm">
-          <span className="mb-1 block text-xs text-muted-foreground">Swatch or photo URL</span>
+          <span className="mb-1 block text-xs text-muted-foreground">رابط عينة اللون أو الصورة</span>
           <input
             className={field}
             value={form.image ?? ""}
@@ -576,7 +572,7 @@ function OptionForm({
 
         <label className="text-sm">
           <span className="mb-1 block text-xs text-muted-foreground">
-            Order within the group
+            الترتيب داخل المجموعة
           </span>
           <input
             type="number"
@@ -593,16 +589,16 @@ function OptionForm({
             checked={!!form.isActive}
             onChange={(e) => set({ isActive: e.target.checked })}
           />
-          Show to customers
+          إظهار للعملاء
         </label>
 
         <div className="flex justify-end gap-2 pt-2">
           <Button variant="outline" onClick={onClose}>
-            Cancel
+            إلغاء
           </Button>
           <Button onClick={submit} disabled={saving}>
             {saving && <Loader2 className="h-4 w-4 animate-spin" />}
-            Save option
+            حفظ الخيار
           </Button>
         </div>
       </div>
@@ -625,40 +621,39 @@ function StandardModels() {
     apiClient
       .getCabinModels()
       .then(setModels)
-      .catch(() => toast.error("Could not load the models"));
+      .catch(() => toast.error("تعذر تحميل النماذج"));
     apiClient.getCabinOptionGroups().then(setGroups).catch(() => setGroups([]));
   };
 
   useEffect(load, []);
 
   const remove = async (model: any) => {
-    if (!confirm(`Delete "${model.name}"?`)) return;
+    if (!confirm(`حذف «${model.name}»؟`)) return;
     try {
       await apiClient.deleteCabinModel(model.id);
-      toast.success("Model deleted");
+      toast.success("تم حذف النموذج");
       load();
     } catch (e: any) {
-      toast.error(e?.response?.data?.message ?? "Could not delete this model");
+      toast.error(e?.response?.data?.message ?? "تعذر حذف هذا النموذج");
     }
   };
 
-  if (!models) return <p className="mt-4 text-sm text-muted-foreground">Loading…</p>;
+  if (!models) return <p className="mt-4 text-sm text-muted-foreground">جارٍ التحميل…</p>;
 
   return (
     <div className="mt-4 space-y-4">
       <div className="flex justify-end">
         <Button size="sm" onClick={() => setEditing("new")} disabled={!groups?.length}>
           <Plus className="h-4 w-4" />
-          Add model
+          إضافة نموذج
         </Button>
       </div>
 
       {models.length === 0 && (
         <Card className="p-10 text-center">
-          <p className="text-sm font-medium">No standard models yet</p>
+          <p className="text-sm font-medium">لا توجد نماذج قياسية بعد</p>
           <p className="mt-1 text-sm text-muted-foreground">
-            Without one, every customer starts from an empty configurator. A model gives them a
-            finished cabin to adjust instead.
+            يمنح النموذج العميل تصميم كابينة جاهزًا يمكنه تعديله حسب احتياجاته.
           </p>
         </Card>
       )}
@@ -685,30 +680,30 @@ function StandardModels() {
                     </p>
                   )}
                 </div>
-                {!model.isActive && <Badge variant="outline">Hidden</Badge>}
+                {!model.isActive && <Badge variant="outline">مخفي</Badge>}
               </div>
 
               <p className="text-xs text-muted-foreground" dir="ltr">
-                {model.widthMm}×{model.depthMm}×{model.heightMm} mm
-                {model.capacityKg ? ` · ${model.capacityKg} kg` : ""}
+                {model.widthMm}×{model.depthMm}×{model.heightMm} مم
+                {model.capacityKg ? ` · ${model.capacityKg} كجم` : ""}
               </p>
               <p className="text-xs text-muted-foreground">
-                {model.modelOptions?.length ?? 0} option
-                {(model.modelOptions?.length ?? 0) === 1 ? "" : "s"} preselected
+                {model.modelOptions?.length ?? 0} خيار
+                 محدد مسبقًا
               </p>
 
               <div className="flex justify-end gap-1 pt-1">
                 <button
                   onClick={() => setEditing(model)}
                   className="rounded p-1.5 hover:bg-muted"
-                  aria-label={`Edit ${model.name}`}
+                  aria-label={`تعديل ${model.name}`}
                 >
                   <Pencil className="h-4 w-4" />
                 </button>
                 <button
                   onClick={() => remove(model)}
                   className="rounded p-1.5 text-destructive hover:bg-destructive/10"
-                  aria-label={`Delete ${model.name}`}
+                  aria-label={`حذف ${model.name}`}
                 >
                   <Trash2 className="h-4 w-4" />
                 </button>
@@ -787,7 +782,7 @@ function ModelForm({
 
   const submit = async () => {
     if (!form.name.trim()) {
-      toast.error("Name is required");
+      toast.error("الاسم مطلوب");
       return;
     }
     setSaving(true);
@@ -812,24 +807,24 @@ function ModelForm({
     try {
       if (model) await apiClient.updateCabinModel(model.id, payload);
       else await apiClient.createCabinModel(payload);
-      toast.success("Model saved");
+      toast.success("تم حفظ النموذج");
       onSaved();
     } catch (e: any) {
-      toast.error(e?.response?.data?.message ?? "Could not save this model");
+      toast.error(e?.response?.data?.message ?? "تعذر حفظ هذا النموذج");
       setSaving(false);
     }
   };
 
   return (
-    <FormDialog title={model ? "Edit model" : "Add model"} onClose={onClose}>
+    <FormDialog title={model ? "تعديل النموذج" : "إضافة نموذج"} onClose={onClose}>
       <div className="max-h-[70vh] space-y-3 overflow-y-auto pe-1">
         <div className="grid grid-cols-2 gap-3">
           <label className="text-sm">
-            <span className="mb-1 block text-xs text-muted-foreground">Name</span>
+            <span className="mb-1 block text-xs text-muted-foreground">الاسم</span>
             <input className={field} value={form.name} onChange={(e) => set({ name: e.target.value })} />
           </label>
           <label className="text-sm">
-            <span className="mb-1 block text-xs text-muted-foreground">Arabic name</span>
+            <span className="mb-1 block text-xs text-muted-foreground">الاسم بالعربية</span>
             <input
               className={field}
               value={form.nameAr ?? ""}
@@ -840,7 +835,7 @@ function ModelForm({
         </div>
 
         <label className="text-sm">
-          <span className="mb-1 block text-xs text-muted-foreground">Photo URL</span>
+          <span className="mb-1 block text-xs text-muted-foreground">رابط الصورة</span>
           <input
             className={field}
             value={form.heroImage ?? ""}
@@ -851,9 +846,9 @@ function ModelForm({
 
         <div className="grid grid-cols-3 gap-3">
           {[
-            ["Width (mm)", "widthMm"],
-            ["Depth (mm)", "depthMm"],
-            ["Height (mm)", "heightMm"],
+            ["العرض (مم)", "widthMm"],
+            ["العمق (مم)", "depthMm"],
+            ["الارتفاع (مم)", "heightMm"],
           ].map(([label, key]) => (
             <label key={key} className="text-sm">
               <span className="mb-1 block text-xs text-muted-foreground">{label}</span>
@@ -870,7 +865,7 @@ function ModelForm({
 
         <div className="grid grid-cols-2 gap-3">
           <label className="text-sm">
-            <span className="mb-1 block text-xs text-muted-foreground">Capacity (kg)</span>
+            <span className="mb-1 block text-xs text-muted-foreground">الحمولة (كجم)</span>
             <input
               type="number"
               className={field}
@@ -880,7 +875,7 @@ function ModelForm({
             />
           </label>
           <label className="text-sm">
-            <span className="mb-1 block text-xs text-muted-foreground">People</span>
+            <span className="mb-1 block text-xs text-muted-foreground">عدد الأشخاص</span>
             <input
               type="number"
               className={field}
@@ -892,7 +887,7 @@ function ModelForm({
         </div>
 
         <div className="space-y-3 rounded-md border p-3">
-          <p className="text-sm font-medium">Preselected options</p>
+          <p className="text-sm font-medium">الخيارات المحددة مسبقًا</p>
           {groups.map((group) => (
             <div key={group.id}>
               <p className="mb-1.5 text-xs text-muted-foreground">
@@ -918,7 +913,7 @@ function ModelForm({
                   );
                 })}
                 {group.options.length === 0 && (
-                  <span className="text-xs text-muted-foreground">No options in this group yet</span>
+                  <span className="text-xs text-muted-foreground">لا توجد خيارات في هذه المجموعة بعد</span>
                 )}
               </div>
             </div>
@@ -931,16 +926,16 @@ function ModelForm({
             checked={!!form.isActive}
             onChange={(e) => set({ isActive: e.target.checked })}
           />
-          Show to customers
+          إظهار للعملاء
         </label>
 
         <div className="flex justify-end gap-2 pt-2">
           <Button variant="outline" onClick={onClose}>
-            Cancel
+            إلغاء
           </Button>
           <Button onClick={submit} disabled={saving}>
             {saving && <Loader2 className="h-4 w-4 animate-spin" />}
-            Save model
+            حفظ النموذج
           </Button>
         </div>
       </div>

@@ -8,10 +8,7 @@ import {
 } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
 import { CommissionService } from "../commissions/commission.service";
-import {
-  calculateBandedCommission,
-  getActiveCommissionBands,
-} from "../pricing-engine/commission-bands";
+import { computePlatformDues } from "../commissions/platform-dues";
 import { SettingsService } from "../settings/settings.service";
 import { escapeHtml } from "../common/html.util";
 import { montraMarkSvg } from "../common/invoice-template";
@@ -688,14 +685,11 @@ export class DeliveryNotesService {
       );
     }
 
-    // Dual revenue (must mirror CommissionService.accrueCommission):
-    // price spread kept from the client + banded commission charged to the supplier
-    const priceMargin = toDecimal(subOrder.adminMargin);
-    const bands = await getActiveCommissionBands(tx);
-    const supplierCommission = round2(
-      calculateBandedCommission(toNumber(supplierPrice), bands)
+    // Single margin — shared with CommissionService.accrueCommission so the two
+    // accrual paths can never diverge (this copy is how the dual charge hid).
+    const { priceMargin, supplierCommission, margin } = computePlatformDues(
+      subOrder.adminMargin
     );
-    const margin = round2(priceMargin.plus(supplierCommission));
 
     // Create commission record
     const commissionRecord = await tx.commissionRecord.create({
@@ -1698,9 +1692,9 @@ export class DeliveryNotesService {
     }
 
     if (document.readyState === 'loading') {
-      document.addEventListener('DOMContentLoaded', function() { setTimeout(generateBarcode, 100); });
+      document.addEventListener('DOMContentLoaded', generateBarcode);
     } else {
-      setTimeout(generateBarcode, 100);
+      generateBarcode();
     }
   </script>
 </body>
@@ -2183,9 +2177,9 @@ export class DeliveryNotesService {
     }
 
     if (document.readyState === 'loading') {
-      document.addEventListener('DOMContentLoaded', function() { setTimeout(generateBarcode, 100); });
+      document.addEventListener('DOMContentLoaded', generateBarcode);
     } else {
-      setTimeout(generateBarcode, 100);
+      generateBarcode();
     }
   </script>
 </body>

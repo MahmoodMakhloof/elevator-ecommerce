@@ -46,11 +46,32 @@ export function montraMarkSvg(size = 34): string {
 /** Format an amount as Egyptian pounds with thousands separators. */
 export function formatEGP(amount: number): string {
   const n = Number.isFinite(amount) ? amount : 0;
+  // Whole pounds on every document — customer prices are stored as whole
+  // pounds, and "75.00 ج.م" was only noise (owner request).
   const formatted = new Intl.NumberFormat("en-EG", {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 0,
   }).format(n);
   return `${formatted} ج.م`;
+}
+
+/**
+ * The subtotal / VAT / total lines of an invoice, in whole pounds, guaranteed
+ * to add up.
+ *
+ * Net and VAT are stored to the piastre and always sum to the total, but
+ * rounding each line on its own for display can show net + VAT a pound over
+ * the total (1381.50 + 193.50 = 1575 prints as 1382 + 194 = 1576) — exactly
+ * the sum a customer checks. So the total and VAT are rounded, and the net
+ * shown is whatever remains. Display only: stored amounts are untouched.
+ */
+export function displayVatBreakdown(
+  total: number,
+  vatAmount: number,
+): { subtotal: number; vatAmount: number; total: number } {
+  const shownTotal = Math.round(Number.isFinite(total) ? total : 0);
+  const shownVat = Math.round(Number.isFinite(vatAmount) ? vatAmount : 0);
+  return { subtotal: shownTotal - shownVat, vatAmount: shownVat, total: shownTotal };
 }
 
 /** Format a date for the document header in Arabic-Egypt locale. */

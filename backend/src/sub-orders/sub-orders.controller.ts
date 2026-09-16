@@ -142,7 +142,8 @@ export class SubOrdersController {
       id,
       trader.id,
       dto.status,
-      user.id
+      user.id,
+      { shippingClass: dto.shippingClass }
     );
     return { message: "SubOrder status updated successfully" };
   }
@@ -214,7 +215,7 @@ export class SubOrdersController {
     return this.subOrdersService.rescheduleFailedDelivery(
       id,
       user.id,
-      dto.newDeliveryDate,
+      dto.newDeliveryDate ? new Date(dto.newDeliveryDate) : undefined,
       dto.notes
     );
   }

@@ -61,7 +61,7 @@ function Toolbar({ editor }: { editor: Editor }) {
 
   const addLink = () => {
     const previous = editor.getAttributes("link").href as string | undefined;
-    const url = window.prompt("Link URL", previous || "https://");
+    const url = window.prompt("رابط الوجهة", previous || "https://");
     if (url === null) return;
     if (url === "") {
       editor.chain().focus().extendMarkRange("link").unsetLink().run();
@@ -79,51 +79,51 @@ function Toolbar({ editor }: { editor: Editor }) {
       const url = res?.url || res;
       if (url) editor.chain().focus().setImage({ src: url }).run();
     } catch {
-      toast.error("Failed to upload image");
+      toast.error("تعذر رفع الصورة");
     }
   };
 
   return (
     <div className="flex flex-wrap items-center gap-1 border-b border-input bg-muted/30 px-2 py-1.5">
-      <ToolbarButton onClick={() => editor.chain().focus().toggleBold().run()} active={editor.isActive("bold")} title="Bold">
+      <ToolbarButton onClick={() => editor.chain().focus().toggleBold().run()} active={editor.isActive("bold")} title="عريض">
         <Bold className="h-4 w-4" />
       </ToolbarButton>
-      <ToolbarButton onClick={() => editor.chain().focus().toggleItalic().run()} active={editor.isActive("italic")} title="Italic">
+      <ToolbarButton onClick={() => editor.chain().focus().toggleItalic().run()} active={editor.isActive("italic")} title="مائل">
         <Italic className="h-4 w-4" />
       </ToolbarButton>
-      <ToolbarButton onClick={() => editor.chain().focus().toggleUnderline().run()} active={editor.isActive("underline")} title="Underline">
+      <ToolbarButton onClick={() => editor.chain().focus().toggleUnderline().run()} active={editor.isActive("underline")} title="تسطير">
         <UnderlineIcon className="h-4 w-4" />
       </ToolbarButton>
       <span className="mx-1 h-5 w-px bg-border" />
-      <ToolbarButton onClick={() => editor.chain().focus().toggleHeading({ level: 2 }).run()} active={editor.isActive("heading", { level: 2 })} title="Heading 2">
+      <ToolbarButton onClick={() => editor.chain().focus().toggleHeading({ level: 2 }).run()} active={editor.isActive("heading", { level: 2 })} title="عنوان فرعي 2">
         <Heading2 className="h-4 w-4" />
       </ToolbarButton>
-      <ToolbarButton onClick={() => editor.chain().focus().toggleHeading({ level: 3 }).run()} active={editor.isActive("heading", { level: 3 })} title="Heading 3">
+      <ToolbarButton onClick={() => editor.chain().focus().toggleHeading({ level: 3 }).run()} active={editor.isActive("heading", { level: 3 })} title="عنوان فرعي 3">
         <Heading3 className="h-4 w-4" />
       </ToolbarButton>
       <span className="mx-1 h-5 w-px bg-border" />
-      <ToolbarButton onClick={() => editor.chain().focus().toggleBulletList().run()} active={editor.isActive("bulletList")} title="Bullet list">
+      <ToolbarButton onClick={() => editor.chain().focus().toggleBulletList().run()} active={editor.isActive("bulletList")} title="قائمة نقطية">
         <List className="h-4 w-4" />
       </ToolbarButton>
-      <ToolbarButton onClick={() => editor.chain().focus().toggleOrderedList().run()} active={editor.isActive("orderedList")} title="Numbered list">
+      <ToolbarButton onClick={() => editor.chain().focus().toggleOrderedList().run()} active={editor.isActive("orderedList")} title="قائمة مرقمة">
         <ListOrdered className="h-4 w-4" />
       </ToolbarButton>
-      <ToolbarButton onClick={() => editor.chain().focus().toggleBlockquote().run()} active={editor.isActive("blockquote")} title="Quote">
+      <ToolbarButton onClick={() => editor.chain().focus().toggleBlockquote().run()} active={editor.isActive("blockquote")} title="اقتباس">
         <Quote className="h-4 w-4" />
       </ToolbarButton>
       <span className="mx-1 h-5 w-px bg-border" />
-      <ToolbarButton onClick={addLink} active={editor.isActive("link")} title="Link">
+      <ToolbarButton onClick={addLink} active={editor.isActive("link")} title="رابط">
         <LinkIcon className="h-4 w-4" />
       </ToolbarButton>
-      <ToolbarButton onClick={() => fileInputRef.current?.click()} title="Insert image">
+      <ToolbarButton onClick={() => fileInputRef.current?.click()} title="إدراج صورة">
         <ImageIcon className="h-4 w-4" />
       </ToolbarButton>
       <input ref={fileInputRef} type="file" accept="image/*" className="hidden" onChange={onPickImage} />
       <span className="mx-1 h-5 w-px bg-border" />
-      <ToolbarButton onClick={() => editor.chain().focus().undo().run()} title="Undo">
+      <ToolbarButton onClick={() => editor.chain().focus().undo().run()} title="تراجع">
         <Undo className="h-4 w-4" />
       </ToolbarButton>
-      <ToolbarButton onClick={() => editor.chain().focus().redo().run()} title="Redo">
+      <ToolbarButton onClick={() => editor.chain().focus().redo().run()} title="إعادة">
         <Redo className="h-4 w-4" />
       </ToolbarButton>
     </div>

@@ -1,5 +1,5 @@
 import { Test, TestingModule } from "@nestjs/testing";
-import { ForbiddenException, BadRequestException, NotFoundException } from "@nestjs/common";
+import { ForbiddenException, BadRequestException, NotFoundException, Logger } from "@nestjs/common";
 import { OrdersService } from "./orders.service";
 import { PrismaService } from "../prisma/prisma.service";
 import { NotificationsService } from "../notifications/notifications.service";
@@ -11,6 +11,8 @@ import { ShippingCostService } from "../shipping/shipping-cost.service";
 import { SectionsService } from "../sections/sections.service";
 import { InvoiceService } from "../payments/invoice.service";
 import { LoyaltyService } from "../loyalty/loyalty.service";
+import { DepositStatus } from "@prisma/client";
+import { toDecimal } from "../common/money.util";
 
 /**
  * Regression tests for the order-status state machine and authorization
@@ -498,6 +500,180 @@ describe("OrdersService.create — fake-order protection", () => {
     expect(created.depositStatus).toBe("NOT_REQUIRED");
     expect(mockSubOrders.createSubOrdersForOrder).toHaveBeenCalledWith("order-1");
   });
+
+  // A 100% bank-transfer hold is a voluntary full prepayment, not a COD-cap
+  // deposit: nothing was exceeded and it isn't a عربون, so it must not reuse
+  // the tiered-deposit wording.
+  it("uses full-prepayment wording (not عربون) for a 100% bank transfer", async () => {
+    setItemPrice(10000);
+
+    const result = await service.create("user-1", {
+      ...itemDto,
+      paymentMethod: "BANK_TRANSFER",
+      bankTransferAmount: "FULL",
+    });
+
+    expect(result.deposit.percent).toBe(1);
+    expect(result.deposit.message).not.toContain("عربون");
+    expect(result.deposit.message).toContain("التحويل البنكي");
+
+    expect(mockNotifications.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        title: "بانتظار تأكيد التحويل البنكي",
+        message: expect.not.stringContaining("عربون"),
+      })
+    );
+  });
+
+  // Regression: the tiered COD-cap deposit keeps its original عربون wording
+  // and must not be affected by the new full-prepayment branch.
+  it("keeps the عربون wording for a tiered COD-cap deposit", async () => {
+    setItemPrice(50000); // > 15000 cap
+
+    const result = await service.create("user-1", itemDto);
+
+    expect(result.deposit.percent).toBe(0.25);
+    expect(result.deposit.message).toContain("عربون");
+    expect(result.deposit.message).toContain("يتجاوز حد الدفع عند الاستلام");
+
+    expect(mockNotifications.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        title: "مطلوب عربون لتأكيد الطلب",
+        message: expect.stringContaining("عربون"),
+      })
+    );
+  });
+});
+
+/**
+ * resolvePaymentHold decides how much money the platform must hold before
+ * releasing fulfillment. A bank transfer for the full total is modeled as a
+ * 100% deposit; everything else falls through to the tiered COD-cap logic.
+ */
+describe("bank transfer at checkout", () => {
+  let service: OrdersService;
+
+  const mockPrisma: any = {
+    order: { count: jest.fn().mockResolvedValue(0) },
+    systemSetting: { findMany: jest.fn(), findUnique: jest.fn() },
+  };
+
+  beforeEach(async () => {
+    const module: TestingModule = await Test.createTestingModule({
+      providers: [
+        OrdersService,
+        { provide: PrismaService, useValue: mockPrisma },
+        { provide: NotificationsService, useValue: {} },
+        { provide: ActivityLogsService, useValue: {} },
+        { provide: PricingEngineService, useValue: {} },
+        { provide: SupplierAssignService, useValue: {} },
+        { provide: SubOrdersService, useValue: {} },
+        { provide: ShippingCostService, useValue: {} },
+        { provide: SectionsService, useValue: {} },
+        { provide: InvoiceService, useValue: {} },
+        { provide: LoyaltyService, useValue: {} },
+      ],
+    }).compile();
+
+    service = module.get<OrdersService>(OrdersService);
+    jest.clearAllMocks();
+    mockPrisma.order.count.mockResolvedValue(0);
+    mockPrisma.systemSetting.findMany.mockResolvedValue([
+      { key: "cod_cap_base_egp", value: "5000" },
+      { key: "order_deposit_percent", value: "0.25" },
+    ]);
+    mockPrisma.systemSetting.findUnique.mockResolvedValue(null);
+  });
+
+  it("holds a FULL bank transfer as a 100% deposit", async () => {
+    const result = await service.resolvePaymentHold(
+      "user-1",
+      toDecimal(10000),
+      "BANK_TRANSFER" as any,
+      "FULL"
+    );
+    expect(result).toEqual({
+      depositStatus: DepositStatus.PENDING,
+      depositPercent: 1,
+      depositAmount: 10000,
+    });
+  });
+
+  it("falls back to the tiered deposit for a DEPOSIT bank transfer", async () => {
+    // cod_cap_base 5000, order_deposit_percent 0.25 → 10000 is over the cap
+    const result = await service.resolvePaymentHold(
+      "user-1",
+      toDecimal(10000),
+      "BANK_TRANSFER" as any,
+      "DEPOSIT"
+    );
+    expect(result.depositPercent).toBe(0.25);
+    expect(result.depositAmount).toBe(2500);
+  });
+
+  it("leaves a small COD order with no hold", async () => {
+    const result = await service.resolvePaymentHold(
+      "user-1",
+      toDecimal(1000),
+      "CASH_ON_DELIVERY" as any,
+      undefined
+    );
+    expect(result.depositStatus).toBe(DepositStatus.NOT_REQUIRED);
+  });
+
+  it("clamps a misconfigured order_deposit_percent below 1 so a tiered COD deposit can never read as paid-in-full", async () => {
+    // settleDeposit treats depositPercent >= 1 as "the whole order was paid
+    // by bank transfer at checkout" and marks paymentStatus PAID outright.
+    // If an admin ever sets order_deposit_percent to 1 (or more) via the raw
+    // system-settings endpoint, a genuinely partial COD-cap deposit must
+    // still never trip that signal.
+    mockPrisma.systemSetting.findMany.mockResolvedValue([
+      { key: "cod_cap_base_egp", value: "5000" },
+      { key: "order_deposit_percent", value: "1" },
+    ]);
+
+    const result = await service.resolvePaymentHold(
+      "user-1",
+      toDecimal(10000),
+      "CASH_ON_DELIVERY" as any,
+      undefined
+    );
+
+    expect(result.depositPercent).toBeLessThan(1);
+  });
+
+  it("logs a warning with the configured and clamped values when the clamp actually traps a value", async () => {
+    const warnSpy = jest.spyOn(Logger.prototype, "warn").mockImplementation(() => undefined);
+    mockPrisma.systemSetting.findMany.mockResolvedValue([
+      { key: "cod_cap_base_egp", value: "5000" },
+      { key: "order_deposit_percent", value: "1.5" },
+    ]);
+
+    await service.resolvePaymentHold(
+      "user-1",
+      toDecimal(10000),
+      "CASH_ON_DELIVERY" as any,
+      undefined
+    );
+
+    expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining("1.5"));
+    expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining("0.99"));
+    warnSpy.mockRestore();
+  });
+
+  it("does not warn when order_deposit_percent is within bounds", async () => {
+    const warnSpy = jest.spyOn(Logger.prototype, "warn").mockImplementation(() => undefined);
+
+    await service.resolvePaymentHold(
+      "user-1",
+      toDecimal(10000),
+      "CASH_ON_DELIVERY" as any,
+      undefined
+    );
+
+    expect(warnSpy).not.toHaveBeenCalled();
+    warnSpy.mockRestore();
+  });
 });
 
 /**
@@ -555,12 +731,26 @@ describe("OrdersService.settleDeposit", () => {
     await service.settleDeposit("order-1", "admin-1", "CONFIRM");
 
     const update = mockPrisma.order.update.mock.calls[0][0];
-    expect(update.where).toEqual({ id: "order-1" });
+    expect(update.where).toEqual({ id: "order-1", depositStatus: "PENDING", status: { notIn: ["CANCELLED", "DELIVERED"] } });
     expect(update.data.depositStatus).toBe("CONFIRMED");
     expect(update.data.status).toBe("CONFIRMED");
     expect(update.data.depositConfirmedBy).toBe("admin-1");
     expect(update.data.depositConfirmedAt).toBeInstanceOf(Date);
     expect(mockSubOrders.createSubOrdersForOrder).toHaveBeenCalledWith("order-1");
+  });
+
+  it("does not revive a cancelled order", async () => {
+    mockPrisma.order.findUnique.mockResolvedValue({ ...pendingOrder, status: "CANCELLED" });
+    await expect(service.settleDeposit("order-1", "admin-1", "CONFIRM")).rejects.toThrow(BadRequestException);
+    expect(mockPrisma.order.update).not.toHaveBeenCalled();
+    expect(mockSubOrders.createSubOrdersForOrder).not.toHaveBeenCalled();
+  });
+
+  it("rejects a concurrent payment-state change before fulfillment", async () => {
+    mockPrisma.order.findUnique.mockResolvedValue({ ...pendingOrder });
+    mockPrisma.order.update.mockRejectedValueOnce({ code: "P2025" });
+    await expect(service.settleDeposit("order-1", "admin-1", "CONFIRM")).rejects.toThrow("Payment state changed");
+    expect(mockSubOrders.createSubOrdersForOrder).not.toHaveBeenCalled();
   });
 
   it("waives a pending deposit and still releases fulfillment", async () => {
@@ -591,6 +781,221 @@ describe("OrdersService.settleDeposit", () => {
     await expect(
       service.settleDeposit("missing", "admin-1", "CONFIRM")
     ).rejects.toBeInstanceOf(NotFoundException);
+  });
+});
+
+/**
+ * settleDeposit also handles the offline-receipt flow: an admin can CONFIRM,
+ * WAIVE, or REJECT a submitted bank-transfer receipt. CONFIRM/WAIVE release
+ * fulfillment; REJECT sends the order back to awaiting payment. A CONFIRM on
+ * a depositPercent >= 1 order (the whole total was paid by transfer) also
+ * settles paymentStatus to PAID.
+ */
+describe("settleDeposit with receipts", () => {
+  let service: OrdersService;
+
+  const prisma: any = {
+    order: { findUnique: jest.fn(), update: jest.fn() },
+    user: { findMany: jest.fn().mockResolvedValue([]) },
+    notification: { createMany: jest.fn() },
+  };
+  const subOrdersService = { createSubOrdersForOrder: jest.fn() };
+  const mockNotifications = { create: jest.fn() };
+  const mockActivityLogs = { logOrderStatusChanged: jest.fn() };
+  const mockInvoiceService = { createInvoiceForOrder: jest.fn() };
+
+  beforeEach(async () => {
+    const module: TestingModule = await Test.createTestingModule({
+      providers: [
+        OrdersService,
+        { provide: PrismaService, useValue: prisma },
+        { provide: NotificationsService, useValue: mockNotifications },
+        { provide: ActivityLogsService, useValue: mockActivityLogs },
+        { provide: PricingEngineService, useValue: {} },
+        { provide: SupplierAssignService, useValue: {} },
+        { provide: SubOrdersService, useValue: subOrdersService },
+        { provide: ShippingCostService, useValue: {} },
+        { provide: SectionsService, useValue: {} },
+        { provide: InvoiceService, useValue: mockInvoiceService },
+        { provide: LoyaltyService, useValue: {} },
+      ],
+    }).compile();
+
+    service = module.get<OrdersService>(OrdersService);
+    jest.clearAllMocks();
+    prisma.user.findMany.mockResolvedValue([]);
+    prisma.order.update.mockResolvedValue({});
+    mockInvoiceService.createInvoiceForOrder.mockResolvedValue({});
+  });
+
+  const orderId = "order-1";
+  const adminId = "admin-1";
+  const base = {
+    id: orderId,
+    orderNumber: "ORD-1",
+    userId: "user-1",
+    status: "PENDING",
+    depositStatus: "RECEIPT_SUBMITTED",
+    depositAmount: 2500,
+    depositPercent: 0.25,
+  };
+
+  it("CONFIRM from RECEIPT_SUBMITTED releases fulfillment", async () => {
+    prisma.order.findUnique.mockResolvedValue({ ...base });
+    prisma.order.update.mockResolvedValue({ ...base, depositStatus: "CONFIRMED" });
+
+    await service.settleDeposit(orderId, adminId, "CONFIRM");
+
+    expect(prisma.order.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ depositStatus: "CONFIRMED", status: "CONFIRMED" }),
+      })
+    );
+    expect(subOrdersService.createSubOrdersForOrder).toHaveBeenCalledWith(orderId);
+  });
+
+  it("leaves paymentStatus PENDING when only a partial deposit was taken", async () => {
+    prisma.order.findUnique.mockResolvedValue({ ...base, depositPercent: 0.25 });
+    prisma.order.update.mockResolvedValue({ ...base, depositStatus: "CONFIRMED" });
+
+    await service.settleDeposit(orderId, adminId, "CONFIRM");
+
+    expect(prisma.order.update).not.toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ paymentStatus: "PAID" }) })
+    );
+  });
+
+  it("marks the order PAID when the transfer covered the whole total", async () => {
+    prisma.order.findUnique.mockResolvedValue({ ...base, depositPercent: 1 });
+    prisma.order.update.mockResolvedValue({ ...base, depositStatus: "CONFIRMED" });
+
+    await service.settleDeposit(orderId, adminId, "CONFIRM");
+
+    expect(prisma.order.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ paymentStatus: "PAID" }),
+      })
+    );
+  });
+
+  it("REJECT returns the order to PENDING with a reason and releases nothing", async () => {
+    prisma.order.findUnique.mockResolvedValue({ ...base });
+    prisma.order.update.mockResolvedValue({ ...base, depositStatus: "PENDING" });
+
+    await service.settleDeposit(orderId, adminId, "REJECT", "الإيصال غير واضح");
+
+    expect(prisma.order.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          depositStatus: "PENDING",
+          paymentReceiptUrl: null,
+          paymentReceiptRejectedReason: "الإيصال غير واضح",
+        }),
+      })
+    );
+    expect(subOrdersService.createSubOrdersForOrder).not.toHaveBeenCalled();
+  });
+
+  it("REJECT requires a reason", async () => {
+    prisma.order.findUnique.mockResolvedValue({ ...base });
+    await expect(service.settleDeposit(orderId, adminId, "REJECT")).rejects.toThrow(
+      BadRequestException
+    );
+  });
+
+  it("REJECT is refused when no receipt is awaiting review", async () => {
+    prisma.order.findUnique.mockResolvedValue({ ...base, depositStatus: "PENDING" });
+    await expect(
+      service.settleDeposit(orderId, adminId, "REJECT", "سبب")
+    ).rejects.toThrow(BadRequestException);
+  });
+
+});
+
+describe("OrdersService.submitPaymentReceipt", () => {
+  let service: OrdersService;
+
+  const prisma: any = {
+    order: { findUnique: jest.fn(), update: jest.fn() },
+    user: { findMany: jest.fn().mockResolvedValue([]) },
+    notification: { createMany: jest.fn() },
+  };
+  const mockSubOrders = { createSubOrdersForOrder: jest.fn() };
+  const mockNotifications = { create: jest.fn() };
+  const mockActivityLogs = { logOrderStatusChanged: jest.fn() };
+
+  beforeEach(async () => {
+    const module: TestingModule = await Test.createTestingModule({
+      providers: [
+        OrdersService,
+        { provide: PrismaService, useValue: prisma },
+        { provide: NotificationsService, useValue: mockNotifications },
+        { provide: ActivityLogsService, useValue: mockActivityLogs },
+        { provide: PricingEngineService, useValue: {} },
+        { provide: SupplierAssignService, useValue: {} },
+        { provide: SubOrdersService, useValue: mockSubOrders },
+        { provide: ShippingCostService, useValue: {} },
+        { provide: SectionsService, useValue: {} },
+        { provide: InvoiceService, useValue: {} },
+        { provide: LoyaltyService, useValue: {} },
+      ],
+    }).compile();
+
+    service = module.get<OrdersService>(OrdersService);
+    jest.clearAllMocks();
+    prisma.user.findMany.mockResolvedValue([]);
+  });
+
+  const orderId = "order-1";
+  const userId = "user-1";
+  const base = { id: orderId, userId, orderNumber: "ORD-1", depositStatus: "PENDING" };
+
+  it("404s when the order belongs to another customer", async () => {
+    prisma.order.findUnique.mockResolvedValue({ ...base, userId: "someone-else" });
+    await expect(
+      service.submitPaymentReceipt(userId, orderId, "http://x/r.png", "TRX-9")
+    ).rejects.toThrow(NotFoundException);
+  });
+
+  it("rejects a receipt once the deposit is already CONFIRMED", async () => {
+    prisma.order.findUnique.mockResolvedValue({ ...base, depositStatus: "CONFIRMED" });
+    await expect(
+      service.submitPaymentReceipt(userId, orderId, "http://x/r.png", "TRX-9")
+    ).rejects.toThrow(BadRequestException);
+  });
+
+  it("rejects a receipt when no money was ever required", async () => {
+    prisma.order.findUnique.mockResolvedValue({ ...base, depositStatus: "NOT_REQUIRED" });
+    await expect(
+      service.submitPaymentReceipt(userId, orderId, "http://x/r.png", "TRX-9")
+    ).rejects.toThrow(BadRequestException);
+  });
+
+  it("moves PENDING to RECEIPT_SUBMITTED and records the receipt", async () => {
+    prisma.order.findUnique.mockResolvedValue({ ...base });
+    prisma.order.update.mockResolvedValue({ ...base, depositStatus: "RECEIPT_SUBMITTED" });
+
+    await service.submitPaymentReceipt(userId, orderId, "http://x/r.png", "TRX-9");
+
+    expect(prisma.order.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: orderId, depositStatus: "PENDING", status: { notIn: ["CANCELLED", "DELIVERED"] } },
+        data: expect.objectContaining({
+          depositStatus: "RECEIPT_SUBMITTED",
+          paymentReceiptUrl: "http://x/r.png",
+          paymentReceiptRef: "TRX-9",
+          paymentReceiptRejectedReason: null,
+        }),
+      })
+    );
+  });
+
+  it("allows re-uploading over an already-submitted receipt", async () => {
+    prisma.order.findUnique.mockResolvedValue({ ...base, depositStatus: "RECEIPT_SUBMITTED" });
+    prisma.order.update.mockResolvedValue({ ...base, depositStatus: "RECEIPT_SUBMITTED" });
+    await expect(
+      service.submitPaymentReceipt(userId, orderId, "http://x/r2.png", "TRX-10")
+    ).resolves.toBeDefined();
   });
 });
 
@@ -967,5 +1372,168 @@ describe("OrdersService.releaseCheckoutReservations", () => {
 
     expect(mockPrisma.orderItem.findMany).not.toHaveBeenCalled();
     expect(mockPrisma.supplierListing.updateMany).not.toHaveBeenCalled();
+  });
+});
+
+/**
+ * The admin payment queue must surface both orders still awaiting a bank
+ * transfer AND orders where the customer has already submitted a receipt to
+ * review — not just PENDING. Newest submission first so the admin works the
+ * freshest receipts, falling back to order creation time for orders with no
+ * receipt yet.
+ */
+describe("OrdersService.findPendingDeposit", () => {
+  let service: OrdersService;
+
+  const mockPrisma: any = {
+    order: { findMany: jest.fn() },
+  };
+
+  beforeEach(async () => {
+    const module: TestingModule = await Test.createTestingModule({
+      providers: [
+        OrdersService,
+        { provide: PrismaService, useValue: mockPrisma },
+        { provide: NotificationsService, useValue: {} },
+        { provide: ActivityLogsService, useValue: {} },
+        { provide: PricingEngineService, useValue: {} },
+        { provide: SupplierAssignService, useValue: {} },
+        { provide: SubOrdersService, useValue: {} },
+        { provide: ShippingCostService, useValue: {} },
+        { provide: SectionsService, useValue: {} },
+        { provide: InvoiceService, useValue: {} },
+        { provide: LoyaltyService, useValue: {} },
+      ],
+    }).compile();
+
+    service = module.get<OrdersService>(OrdersService);
+    jest.clearAllMocks();
+    mockPrisma.order.findMany.mockResolvedValue([]);
+  });
+
+  it("includes both PENDING and RECEIPT_SUBMITTED orders, newest submission first", async () => {
+    await service.findPendingDeposit();
+
+    expect(mockPrisma.order.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          depositStatus: { in: ["PENDING", "RECEIPT_SUBMITTED"] },
+          status: { notIn: ["CANCELLED", "DELIVERED"] },
+        },
+        orderBy: [{ paymentReceiptAt: "desc" }, { createdAt: "desc" }],
+      })
+    );
+  });
+
+  it("returns the bare order array — the admin controller responds with it directly", async () => {
+    const orders = [{ id: "order-1" }];
+    mockPrisma.order.findMany.mockResolvedValue(orders);
+
+    const result = await service.findPendingDeposit();
+
+    expect(result).toBe(orders);
+  });
+});
+
+/**
+ * findOne must surface where to send a bank transfer whenever money is still
+ * owed on the order (PENDING or a receipt awaiting review), so the customer's
+ * own order page can render the same transfer instructions they got at
+ * checkout. Once the deposit is settled one way or another, no bank details
+ * are fetched — nothing is owed, so the setting lookup would be wasted work.
+ */
+describe("OrdersService.findOne — companyAccount", () => {
+  let service: OrdersService;
+
+  const mockPrisma: any = {
+    order: { findUnique: jest.fn() },
+    subOrder: { count: jest.fn().mockResolvedValue(0), findMany: jest.fn() },
+    systemSetting: { findUnique: jest.fn() },
+  };
+
+  const baseOrder = {
+    id: "order-1",
+    userId: "user-1",
+    status: "PENDING",
+    orderItems: [],
+    subOrders: [],
+  };
+
+  const bankDetails = { bankName: "بنك مصر", accountNumber: "12345" };
+
+  beforeEach(async () => {
+    const module: TestingModule = await Test.createTestingModule({
+      providers: [
+        OrdersService,
+        { provide: PrismaService, useValue: mockPrisma },
+        { provide: NotificationsService, useValue: {} },
+        { provide: ActivityLogsService, useValue: {} },
+        { provide: PricingEngineService, useValue: {} },
+        { provide: SupplierAssignService, useValue: {} },
+        { provide: SubOrdersService, useValue: {} },
+        { provide: ShippingCostService, useValue: {} },
+        { provide: SectionsService, useValue: {} },
+        { provide: InvoiceService, useValue: {} },
+        { provide: LoyaltyService, useValue: {} },
+      ],
+    }).compile();
+
+    service = module.get<OrdersService>(OrdersService);
+    jest.clearAllMocks();
+    mockPrisma.subOrder.count.mockResolvedValue(0);
+    mockPrisma.systemSetting.findUnique.mockResolvedValue({
+      key: "platform_bank_details",
+      value: JSON.stringify(bankDetails),
+    });
+  });
+
+  it("attaches companyAccount when the deposit is still PENDING", async () => {
+    mockPrisma.order.findUnique.mockResolvedValue({
+      ...baseOrder,
+      depositStatus: "PENDING",
+    });
+
+    const result = await service.findOne("order-1", "user-1", "CUSTOMER");
+
+    expect(result.companyAccount).toEqual(bankDetails);
+    expect(mockPrisma.systemSetting.findUnique).toHaveBeenCalledWith({
+      where: { key: "platform_bank_details" },
+    });
+  });
+
+  it("attaches companyAccount when a receipt is submitted and awaiting review", async () => {
+    mockPrisma.order.findUnique.mockResolvedValue({
+      ...baseOrder,
+      depositStatus: "RECEIPT_SUBMITTED",
+    });
+
+    const result = await service.findOne("order-1", "user-1", "CUSTOMER");
+
+    expect(result.companyAccount).toEqual(bankDetails);
+  });
+
+  it("does not fetch companyAccount once the deposit is settled", async () => {
+    mockPrisma.order.findUnique.mockResolvedValue({
+      ...baseOrder,
+      depositStatus: "CONFIRMED",
+    });
+
+    const result = await service.findOne("order-1", "user-1", "CUSTOMER");
+
+    expect(result.companyAccount).toBeNull();
+    expect(mockPrisma.systemSetting.findUnique).not.toHaveBeenCalled();
+  });
+
+  it("still preserves every existing field on the order", async () => {
+    mockPrisma.order.findUnique.mockResolvedValue({
+      ...baseOrder,
+      depositStatus: "NOT_REQUIRED",
+      orderNumber: "ORD-1",
+    });
+
+    const result = await service.findOne("order-1", "user-1", "CUSTOMER");
+
+    expect(result.orderNumber).toBe("ORD-1");
+    expect(result.status).toBe("PENDING");
   });
 });

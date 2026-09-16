@@ -1,5 +1,6 @@
 "use client";
 
+import { arabicLabel } from "@/lib/i18n";
 import { useState, useEffect, useCallback, useMemo } from "react";
 import Link from "next/link";
 import {
@@ -133,7 +134,7 @@ export default function ItemsPage() {
       setTotal(result.total || 0);
     } catch (error: any) {
       console.error("Error loading items:", error);
-      toast.error(error?.response?.data?.message || "Failed to load products");
+      toast.error(error?.response?.data?.message || "تعذر تحميل المنتجات");
     } finally {
       setLoading(false);
     }
@@ -147,7 +148,7 @@ export default function ItemsPage() {
     apiClient
       .getCategoryTree()
       .then(setTree)
-      .catch(() => toast.error("Failed to load categories"));
+      .catch(() => toast.error("تعذر تحميل التصنيفات"));
   }, []);
 
   useEffect(() => {
@@ -156,7 +157,7 @@ export default function ItemsPage() {
     apiClient
       .getBrands(true)
       .then(setBrands)
-      .catch(() => toast.error("Failed to load brands"));
+      .catch(() => toast.error("تعذر تحميل العلامات التجارية"));
   }, []);
 
   const subCategories = useMemo(() => {
@@ -202,7 +203,7 @@ export default function ItemsPage() {
       setItems((prev) =>
         prev.map((i) => (i.id === item.id ? { ...i, isActive: item.isActive } : i))
       );
-      toast.error(error?.response?.data?.message || "Failed to update product");
+      toast.error(error?.response?.data?.message || "تعذر تحديث المنتج");
     } finally {
       setPendingId(null);
     }
@@ -211,7 +212,7 @@ export default function ItemsPage() {
   const deleteItem = async (item: Item) => {
     if (
       !confirm(
-        `Delete "${item.name}"? This cannot be undone. If it appears in an order or a supplier listing, disable it instead.`
+        `حذف «${item.name}»؟ لا يمكن التراجع. إذا كان مرتبطًا بطلب أو عرض مورد، ألغِ تفعيله بدلًا من حذفه.`
       )
     ) {
       return;
@@ -219,10 +220,10 @@ export default function ItemsPage() {
     setPendingId(item.id);
     try {
       await apiClient.deleteItem(item.id);
-      toast.success("Product deleted");
+      toast.success("تم حذف المنتج");
       loadItems();
     } catch (error: any) {
-      toast.error(error?.response?.data?.message || "Failed to delete product");
+      toast.error(error?.response?.data?.message || "تعذر حذف المنتج");
     } finally {
       setPendingId(null);
     }
@@ -242,15 +243,15 @@ export default function ItemsPage() {
       });
 
       const skipped = result.skipped?.length
-        ? `, ${result.skipped.length} skipped`
+        ? `, ${result.skipped.length} تم تخطيها`
         : "";
-      toast.success(`${result.affected} product(s) updated${skipped}`);
+      toast.success(`${result.affected} منتج تم تحديثه${skipped}`);
 
       clearSelection();
       await loadItems();
       return result;
     } catch (error: any) {
-      toast.error(error?.response?.data?.message || "Bulk action failed");
+      toast.error(error?.response?.data?.message || "تعذر تنفيذ الإجراء الجماعي");
       return null;
     } finally {
       setBulkRunning(false);
@@ -276,7 +277,7 @@ export default function ItemsPage() {
       link.click();
       URL.revokeObjectURL(url);
     } catch (error: any) {
-      toast.error(error?.response?.data?.message || "Export failed");
+      toast.error(error?.response?.data?.message || "تعذر التصدير");
     } finally {
       setExporting(false);
     }
@@ -312,9 +313,9 @@ export default function ItemsPage() {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-3xl font-bold">Products</h1>
+          <h1 className="text-3xl font-bold">المنتجات</h1>
           <p className="mt-1 text-muted-foreground">
-            {total.toLocaleString()} products in the catalog
+            {total.toLocaleString("ar-EG")} منتج في الكتالوج
           </p>
         </div>
         <div className="flex gap-2">
@@ -324,20 +325,20 @@ export default function ItemsPage() {
             disabled={exporting || total === 0}
           >
             {exporting ? (
-              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+              <Loader2 className="me-2 h-4 w-4 animate-spin" />
             ) : (
-              <Download className="mr-2 h-4 w-4" />
+              <Download className="me-2 h-4 w-4" />
             )}
-            Export
+            تصدير
           </Button>
           <Button variant="outline" onClick={() => setImporting(true)}>
-            <Upload className="mr-2 h-4 w-4" />
-            Import
+            <Upload className="me-2 h-4 w-4" />
+            استيراد
           </Button>
           <Button asChild>
             <Link href="/dashboard/items/new">
-              <Plus className="mr-2 h-4 w-4" />
-              New Product
+              <Plus className="me-2 h-4 w-4" />
+              منتج جديد
             </Link>
           </Button>
         </div>
@@ -348,12 +349,12 @@ export default function ItemsPage() {
         <CardContent className="space-y-3 pt-6">
           <div className="flex flex-wrap gap-3">
             <div className="relative min-w-[220px] flex-1">
-              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <Search className="absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <Input
-                placeholder="Search name, Arabic name, or brand..."
+                placeholder="البحث بالاسم أو الاسم العربي أو العلامة التجارية..."
                 value={searchInput}
                 onChange={(e) => setSearchInput(e.target.value)}
-                className="pl-10"
+                className="ps-10"
               />
             </div>
 
@@ -367,10 +368,10 @@ export default function ItemsPage() {
               }}
             >
               <SelectTrigger className="w-[190px]">
-                <SelectValue placeholder="All main categories" />
+                <SelectValue placeholder="جميع التصنيفات الرئيسية" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value={ALL}>All main categories</SelectItem>
+                <SelectItem value={ALL}>جميع التصنيفات الرئيسية</SelectItem>
                 {tree.map((main) => (
                   <SelectItem key={main.id} value={main.id}>
                     {main.name}
@@ -388,10 +389,10 @@ export default function ItemsPage() {
               }}
             >
               <SelectTrigger className="w-[190px]">
-                <SelectValue placeholder="All sub-categories" />
+                <SelectValue placeholder="جميع التصنيفات الفرعية" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value={ALL}>All sub-categories</SelectItem>
+                <SelectItem value={ALL}>جميع التصنيفات الفرعية</SelectItem>
                 {subCategories.map((sub) => (
                   <SelectItem key={sub.id} value={sub.id}>
                     {sub.name}
@@ -401,7 +402,7 @@ export default function ItemsPage() {
             </Select>
 
             <Select
-              value={status}
+              value={arabicLabel(status)}
               onValueChange={(value) => {
                 setStatus(value);
                 setPage(1);
@@ -409,12 +410,12 @@ export default function ItemsPage() {
               }}
             >
               <SelectTrigger className="w-[150px]">
-                <SelectValue placeholder="Any status" />
+                <SelectValue placeholder="جميع الحالات" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value={ALL}>Any status</SelectItem>
-                <SelectItem value="active">Active only</SelectItem>
-                <SelectItem value="hidden">Hidden only</SelectItem>
+                <SelectItem value={ALL}>جميع الحالات</SelectItem>
+                <SelectItem value="active">النشطة فقط</SelectItem>
+                <SelectItem value="hidden">المخفية فقط</SelectItem>
               </SelectContent>
             </Select>
 
@@ -427,11 +428,11 @@ export default function ItemsPage() {
               }}
             >
               <SelectTrigger className="w-[190px]">
-                <SelectValue placeholder="Any brand" />
+                <SelectValue placeholder="جميع العلامات التجارية" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value={ALL}>Any brand</SelectItem>
-                <SelectItem value="none">No brand</SelectItem>
+                <SelectItem value={ALL}>جميع العلامات التجارية</SelectItem>
+                <SelectItem value="none">بدون علامة تجارية</SelectItem>
                 {brands.map((b) => (
                   <SelectItem key={b.id} value={b.id}>
                     {b.name}
@@ -450,17 +451,17 @@ export default function ItemsPage() {
                 setPage(1);
                 clearSelection();
               }}
-              title="Products attached directly to a main category cannot be browsed by customers"
+              title="المنتجات المضافة مباشرة إلى تصنيف رئيسي لا يمكن للعملاء تصفحها"
             >
-              <TriangleAlert className="mr-2 h-4 w-4" />
-              On a main category
+              <TriangleAlert className="me-2 h-4 w-4" />
+              في تصنيف رئيسي
               {orphanCount > 0 && ` (${orphanCount})`}
             </Button>
 
             {hasFilters && (
               <Button variant="ghost" size="sm" onClick={resetFilters}>
-                <X className="mr-2 h-4 w-4" />
-                Clear filters
+                <X className="me-2 h-4 w-4" />
+                مسح التصفية
               </Button>
             )}
           </div>
@@ -470,13 +471,13 @@ export default function ItemsPage() {
       {/* "Select all matching" escalation */}
       {pageFullySelected && !selectAllMatching && total > items.length && (
         <div className="rounded-md border bg-muted/50 p-3 text-sm">
-          All {items.length} products on this page are selected.{" "}
+          الكل {items.length} منتج في هذه الصفحة محدد.{" "}
           <button
             type="button"
             className="font-medium underline underline-offset-4"
             onClick={() => setSelectAllMatching(true)}
           >
-            Select all {total.toLocaleString()} matching this filter
+            تحديد جميع {total.toLocaleString("ar-EG")} المطابقة لهذه التصفية
           </button>
         </div>
       )}
@@ -490,17 +491,17 @@ export default function ItemsPage() {
         <Card>
           <CardContent className="py-12 text-center">
             <Package className="mx-auto mb-4 h-12 w-12 text-muted-foreground" />
-            <h3 className="mb-2 text-lg font-semibold">No products found</h3>
+            <h3 className="mb-2 text-lg font-semibold">لا توجد منتجات</h3>
             <p className="mb-4 text-muted-foreground">
               {hasFilters
-                ? "Try adjusting your filters"
-                : "Get started by creating your first product"}
+                ? "جرّب تعديل التصفية"
+                : "ابدأ بإنشاء أول منتج"}
             </p>
             {!hasFilters && (
               <Button asChild>
                 <Link href="/dashboard/items/new">
-                  <Plus className="mr-2 h-4 w-4" />
-                  Create Product
+                  <Plus className="me-2 h-4 w-4" />
+                  إنشاء منتج
                 </Link>
               </Button>
             )}
@@ -527,8 +528,8 @@ export default function ItemsPage() {
 
           <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="text-sm text-muted-foreground">
-              Showing {firstRow.toLocaleString()}–{lastRow.toLocaleString()} of{" "}
-              {total.toLocaleString()}
+              عرض {firstRow.toLocaleString("ar-EG")}–{lastRow.toLocaleString("ar-EG")} من{" "}
+              {total.toLocaleString("ar-EG")}
             </p>
 
             <div className="flex items-center gap-2">
@@ -546,7 +547,7 @@ export default function ItemsPage() {
                 <SelectContent>
                   {PAGE_SIZES.map((size) => (
                     <SelectItem key={size} value={String(size)}>
-                      {size} / page
+                      {size} / صفحة
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -558,10 +559,10 @@ export default function ItemsPage() {
                 disabled={page <= 1}
                 onClick={() => setPage((p) => Math.max(1, p - 1))}
               >
-                Previous
+                السابق
               </Button>
               <span className="text-sm text-muted-foreground">
-                Page {page} of {totalPages}
+                الصفحة {page} من {totalPages}
               </span>
               <Button
                 variant="outline"
@@ -569,7 +570,7 @@ export default function ItemsPage() {
                 disabled={page >= totalPages}
                 onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
               >
-                Next
+                التالي
               </Button>
             </div>
           </div>

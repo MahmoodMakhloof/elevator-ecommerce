@@ -1,5 +1,6 @@
-import { Request } from 'express';
+import { Request, Response } from 'express';
 import {
+  clearSessionCookie,
   extractSession,
   resolveAudience,
   sessionCookieName,
@@ -94,14 +95,24 @@ describe('extractSession', () => {
     expect(session).toEqual({ token: 'mine', cookieName: 'montra_admin_token' });
   });
 
-  it('accepts a session issued before per-app cookies existed', () => {
+  // montra_access_token is the storefront's LIVE cookie, not just a legacy
+  // name. A dashboard falling back to it ran on the customer's token (403s),
+  // and every pre-split session has long since expired or been migrated.
+  it("a dashboard never reads the storefront's session cookie", () => {
     const session = extractSession(
-      req({ headers, cookies: { montra_access_token: 'legacy' } }),
+      req({ headers, cookies: { montra_access_token: 'customer' } }),
     );
-    expect(session).toEqual({
-      token: 'legacy',
-      cookieName: 'montra_access_token',
-    });
+    expect(session).toBeNull();
+  });
+
+  it('the storefront still reads its own cookie', () => {
+    const session = extractSession(
+      req({
+        headers: { 'x-montra-app': 'client' },
+        cookies: { montra_access_token: 'customer' },
+      }),
+    );
+    expect(session).toEqual({ token: 'customer', cookieName: 'montra_access_token' });
   });
 
   it('falls back to the Authorization header', () => {
@@ -140,5 +151,29 @@ describe('sessionTtlMs', () => {
   it('falls back to the default rather than issuing a nonsense lifetime', () => {
     expect(sessionTtlMs('not-a-duration')).toBe(30 * 24 * 60 * 60 * 1000);
     expect(sessionTtlMs('')).toBe(30 * 24 * 60 * 60 * 1000);
+  });
+});
+
+describe('clearSessionCookie', () => {
+  const res = () => ({ clearCookie: jest.fn() }) as unknown as Response & {
+    clearCookie: jest.Mock;
+  };
+
+  // Signing out of the admin panel used to clear montra_access_token too, which
+  // signed the customer out of the storefront in the same browser.
+  it.each(['admin', 'trader'])('logging out of %s clears only that app\'s cookie', (app) => {
+    const r = res();
+    clearSessionCookie(req({ headers: { 'x-montra-app': app } }), r);
+    const cleared = r.clearCookie.mock.calls.map(([name]) => name);
+    expect(cleared).toEqual([`montra_${app}_token`]);
+    expect(cleared).not.toContain('montra_access_token');
+  });
+
+  it('logging out of the storefront clears the storefront cookie', () => {
+    const r = res();
+    clearSessionCookie(req({ headers: { 'x-montra-app': 'client' } }), r);
+    expect(r.clearCookie.mock.calls.map(([name]) => name)).toEqual([
+      'montra_access_token',
+    ]);
   });
 });

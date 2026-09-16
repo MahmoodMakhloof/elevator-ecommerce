@@ -42,8 +42,8 @@ describe('Admin commissions + ledger (e2e)', () => {
   let itemYId: string;
 
   /** ProjectOrder for traderA, total 500 over supplier-priced items worth 400.
-   *  Dual-revenue dues = priceMargin 100 + banded supplier commission 400×5% = 20
-   *  → margin (total) 120. Mirrors the project-orders exemplar. */
+   *  Single-margin dues = the spread alone → margin 100. Mirrors the
+   *  project-orders exemplar. */
   const makeOrder = (trader: TestActor, overrides: Record<string, any> = {}) =>
     createProjectOrder(
       prisma,
@@ -166,14 +166,14 @@ describe('Admin commissions + ledger (e2e)', () => {
     it('accruing a delivered order writes a +margin ACCRUED ledger entry and keeps the ledger balanced', async () => {
       const po = await driveDelivered(traderA);
 
-      // Dual revenue: priceMargin 100 + supplierCommission 20 → total dues 120, ACCRUED.
+      // Single margin: dues are the spread (100); nothing is charged on top.
       const record = await prisma.commissionRecord.findFirst({
         where: { projectOrderId: po.id },
       });
       expect(record).not.toBeNull();
       expect(toNumber(record!.priceMargin)).toBeCloseTo(100, 6);
-      expect(toNumber(record!.supplierCommission)).toBeCloseTo(20, 6);
-      expect(toNumber(record!.margin)).toBeCloseTo(120, 6);
+      expect(toNumber(record!.supplierCommission)).toBeCloseTo(0, 6);
+      expect(toNumber(record!.margin)).toBeCloseTo(100, 6);
       expect(record!.status).toBe('ACCRUED');
 
       // A matching ACCRUED ledger entry was written.
@@ -181,8 +181,8 @@ describe('Admin commissions + ledger (e2e)', () => {
         where: { commissionRecordId: record!.id, entryType: 'ACCRUED' },
       });
       expect(entry).not.toBeNull();
-      expect(toNumber(entry!.amount)).toBeCloseTo(120, 6);
-      expect(toNumber(entry!.balanceAfter) - toNumber(entry!.balanceBefore)).toBeCloseTo(120, 6);
+      expect(toNumber(entry!.amount)).toBeCloseTo(100, 6);
+      expect(toNumber(entry!.balanceAfter) - toNumber(entry!.balanceBefore)).toBeCloseTo(100, 6);
 
       // The verify endpoint reports a balanced, integral ledger.
       const res = await http()
@@ -197,7 +197,7 @@ describe('Admin commissions + ledger (e2e)', () => {
     });
 
     it('a second accrual accumulates the running balance and stays balanced', async () => {
-      await driveDelivered(traderA); // +120 more
+      await driveDelivered(traderA); // +100 more
 
       const res = await http()
         .get(`${P}/admin/commissions/traders/${traderA.traderProfileId}/ledger/verify`)
@@ -243,12 +243,17 @@ describe('Admin commissions + ledger (e2e)', () => {
       });
       expect(invoice).not.toBeNull();
 
+      // Send a payment date exactly as the admin "mark paid" dialog does
+      // (YYYY-MM-DD). The DTO used to type this field as Date, so the global
+      // ValidationPipe converted the string before @IsDateString ran and every
+      // real payment failed with a 400 — only the empty-body path was tested.
       const res = await http()
         .patch(`${P}/admin/commissions/invoices/${invoice!.id}/mark-paid`)
         .set(auth(admin))
-        .send({})
+        .send({ paymentDate: '2026-09-15' })
         .expect(200);
       expect(res.body.status).toBe('PAID');
+      expect(new Date(res.body.paidAt).toISOString().slice(0, 10)).toBe('2026-09-15');
 
       // A PAID ledger entry with the negative invoice total was written.
       const paidEntry = await prisma.commissionLedgerEntry.findFirst({

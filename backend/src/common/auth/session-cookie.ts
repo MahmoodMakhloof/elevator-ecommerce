@@ -98,16 +98,13 @@ export interface ExtractedSession {
 export function extractSession(req: Request): ExtractedSession | null {
   const cookies = (req as any)?.cookies ?? {};
 
+  // Only this app's own cookie. The shared pre-split name is the storefront's
+  // live cookie, so a dashboard falling back to it authenticated as whichever
+  // customer was signed in to the same browser. Pre-split sessions have all
+  // expired or been migrated by SessionRefreshInterceptor since the split.
   const name = sessionCookieName(req);
   if (cookies[name]) {
     return { token: cookies[name], cookieName: name };
-  }
-
-  if (cookies[LEGACY_SESSION_COOKIE]) {
-    return {
-      token: cookies[LEGACY_SESSION_COOKIE],
-      cookieName: LEGACY_SESSION_COOKIE,
-    };
   }
 
   const bearer = ExtractJwt.fromAuthHeaderAsBearerToken()(req);
@@ -170,12 +167,7 @@ export function setSessionCookie(
  */
 export function clearSessionCookie(req: Request, res: Response): void {
   const { maxAge, ...options } = { ...cookieOptions(), maxAge: 0 };
+  // Never the storefront's cookie from a dashboard: that signed customers out
+  // of the store whenever someone logged out of admin in the same browser.
   res.clearCookie(sessionCookieName(req), options);
-
-  // A session created before the split lives in the legacy cookie; leave it
-  // alone for the storefront (which owns that name) but clear it for the
-  // dashboards, otherwise logging out of admin appears to do nothing.
-  if (sessionCookieName(req) !== LEGACY_SESSION_COOKIE) {
-    res.clearCookie(LEGACY_SESSION_COOKIE, options);
-  }
 }

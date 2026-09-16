@@ -48,7 +48,7 @@ import { cn } from "@/lib/utils";
 export function Header() {
   const pathname = usePathname();
   const router = useRouter();
-  const { user, logout } = useAuthStore();
+  const { user, logout, sessionState } = useAuthStore();
   const { items } = useCartStore();
   const { toggle: toggleTheme, isDark } = useTheme();
   const { t, locale, setLocale } = useI18n();
@@ -276,7 +276,11 @@ export function Header() {
               </Link>
             </Button>
 
-            {user ? (
+            {sessionState === "unknown" ? (
+              // Session not resolved yet: reserve the space instead of flashing
+              // "Login" at a signed-in customer on every page load.
+              <span className="inline-block h-9 w-24 rounded-md bg-muted/50" aria-hidden />
+            ) : user ? (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <Button variant="outline" className="gap-2 ltr:pl-2.5 rtl:pr-2.5">
@@ -457,7 +461,7 @@ export function Header() {
                   </span>
                 </button>
 
-                {user ? (
+                {sessionState === "unknown" ? null : user ? (
                   <Button variant="outline" className="w-full" onClick={handleLogout}>
                     <LogOut className="h-4 w-4 ltr:mr-2 rtl:ml-2" />
                     {t.nav.logout}

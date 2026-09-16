@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { SectionsService } from '../sections/sections.service';
 import { CalculateShippingCostDto, ShippingItemDto } from './dto/calculate-shipping-cost.dto';
@@ -47,6 +47,25 @@ export class ShippingCostService {
       perWeightRate: getSetting('shipping_per_weight_rate', 5),
       maxCost: getSetting('shipping_max_cost', 500),
     };
+  }
+
+  async calculateClassShippingCost(dto: CalculateShippingCostDto, selectedClass?: string) {
+    const legacy = await this.calculateShippingCost(dto);
+    const weight = legacy.breakdown.totalWeight;
+    const volume = legacy.breakdown.totalVolume;
+    const shippingClass = selectedClass || (weight > 1000 || volume > 4000000 ? 'VERY_LARGE' : weight > 250 || volume > 1000000 ? 'LARGE' : weight > 25 || volume > 100000 ? 'MEDIUM' : 'SMALL');
+    const defaults: Record<string, [number, number]> = { SMALL: [100, 200], MEDIUM: [500, 1000], LARGE: [1500, 3000], VERY_LARGE: [3500, 5000] };
+    if (!defaults[shippingClass]) throw new BadRequestException('Invalid shipping class');
+    const setting = await this.prisma.systemSetting.findUnique({ where: { key: 'shipping_class_rates' } });
+    let configured: any = {};
+    if (setting?.value) {
+      try { configured = JSON.parse(setting.value); if (!configured || typeof configured !== 'object' || Array.isArray(configured)) throw new Error('Invalid object'); } catch { throw new BadRequestException('Invalid shipping rates configuration'); }
+    }
+    const range = configured.governorates?.[dto.destinationSectionId]?.[shippingClass] || configured.defaults?.[shippingClass] || defaults[shippingClass];
+    if (!Array.isArray(range) || range.length !== 2 || !range.every((amount) => typeof amount === 'number' && Number.isFinite(amount) && amount >= 0) || range[1] < range[0]) throw new BadRequestException('Invalid shipping class range');
+    const [minCost, maxCost] = range;
+    const fraction = Math.min(1, Math.max(0, legacy.breakdown.distanceKm / 1000));
+    return { ...legacy, cost: Math.round(minCost + (maxCost - minCost) * fraction), minCost, maxCost, shippingClass };
   }
 
   /**
@@ -120,7 +139,7 @@ export class ShippingCostService {
       },
     });
 
-    if (items.length !== itemIds.length) {
+    if (items.length !== new Set(itemIds).size) {
       throw new NotFoundException('One or more items not found');
     }
 
@@ -152,7 +171,7 @@ export class ShippingCostService {
         // If distance calculation fails, use 0
         distanceKm = 0;
       }
-    } else if (dto.destinationSectionId) {
+    } else if (!dto.sourceSectionId && dto.destinationSectionId) {
       // If no source section (e.g., in checkout before trader assignment),
       // estimate distance using average distance from all active sections to destination
       // This provides a reasonable shipping cost estimate
@@ -292,6 +311,10 @@ export class ShippingCostService {
       throw new NotFoundException(`SubOrder with ID ${subOrderId} not found`);
     }
 
+    if (subOrder.status === 'CANCELLED' || subOrder.status === 'REJECTED') return 0;
+    // Once the trader chooses a class, keep the invoiced charge stable.
+    if (subOrder.shippingClass && subOrder.shippingCost != null) return Number(subOrder.shippingCost);
+
     // Use provided sections or fall back to order's destination section
     const finalDestinationSectionId = destinationSectionId || subOrder.order.destinationSectionId;
     const finalSourceSectionId = sourceSectionId || subOrder.sourceSectionId;
@@ -306,7 +329,7 @@ export class ShippingCostService {
       quantity: subOrderItem.orderItem.quantity,
     }));
 
-    const result = await this.calculateShippingCost({
+    const result = await this.calculateClassShippingCost({
       items,
       destinationSectionId: finalDestinationSectionId,
       sourceSectionId: finalSourceSectionId,
@@ -348,6 +371,7 @@ export class ShippingCostService {
     const subOrderCosts = [];
 
     for (const subOrder of order.subOrders) {
+      if (subOrder.status === 'CANCELLED' || subOrder.status === 'REJECTED') continue;
       // Determine source section (trader's first section, or null if no trader assigned)
       const sourceSectionId = subOrder.trader?.sections?.[0]?.sectionId || subOrder.sourceSectionId || undefined;
 

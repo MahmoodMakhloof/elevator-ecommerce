@@ -1,5 +1,6 @@
 "use client";
 
+import { arabicLabel } from "@/lib/i18n";
 import { useCallback, useEffect, useState } from "react";
 import toast from "react-hot-toast";
 import {
@@ -103,7 +104,7 @@ export default function AdminItemRequestsPage() {
       setItems(allItems);
     } catch (error: any) {
       toast.error(
-        error?.response?.data?.message || "Failed to load item requests"
+        error?.response?.data?.message || "تعذر تحميل طلبات الأصناف"
       );
     } finally {
       setLoading(false);
@@ -138,28 +139,28 @@ export default function AdminItemRequestsPage() {
           brand: edit.brand.trim() || undefined,
           categoryId: edit.categoryId || undefined,
         });
-        toast.success("Request approved — item created");
+        toast.success("تم قبول الطلب وإنشاء الصنف");
       } else if (mode.type === "merge") {
         if (!mergeItemId) {
-          toast.error("Pick the existing item to merge into");
+          toast.error("اختر الصنف الموجود للدمج معه");
           setActing(false);
           return;
         }
         await apiClient.mergeItemRequest(mode.request.id, mergeItemId);
-        toast.success("Request merged into existing item");
+        toast.success("تم دمج الطلب مع الصنف الموجود");
       } else {
         if (!reason.trim()) {
-          toast.error("Rejection reason is required");
+          toast.error("سبب الرفض مطلوب");
           setActing(false);
           return;
         }
         await apiClient.rejectItemRequest(mode.request.id, reason.trim());
-        toast.success("Request rejected");
+        toast.success("تم رفض الطلب");
       }
       setMode(null);
       await load();
     } catch (error: any) {
-      toast.error(error?.response?.data?.message || "Action failed");
+      toast.error(error?.response?.data?.message || "تعذر تنفيذ الإجراء");
     } finally {
       setActing(false);
     }
@@ -189,9 +190,9 @@ export default function AdminItemRequestsPage() {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold">Item Requests</h1>
+          <h1 className="text-2xl font-bold">طلبات إضافة الأصناف</h1>
           <p className="text-muted-foreground">
-            Supplier-proposed catalog items awaiting review
+            أصناف اقترحها الموردون وتنتظر المراجعة
           </p>
         </div>
         <select
@@ -199,7 +200,7 @@ export default function AdminItemRequestsPage() {
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value)}
         >
-          <option value="">All statuses</option>
+          <option value="">جميع الحالات</option>
           {STATUSES.map((s) => (
             <option key={s} value={s}>
               {s}
@@ -212,7 +213,7 @@ export default function AdminItemRequestsPage() {
         <Card>
           <CardContent className="flex flex-col items-center justify-center py-12">
             <PackagePlus className="h-12 w-12 text-muted-foreground mb-3" />
-            <p className="text-muted-foreground">No item requests</p>
+            <p className="text-muted-foreground">لا توجد طلبات أصناف</p>
           </CardContent>
         </Card>
       ) : (
@@ -230,19 +231,19 @@ export default function AdminItemRequestsPage() {
                     <p className="text-sm text-muted-foreground">
                       {req.category?.name} ·{" "}
                       {req.supplier?.companyName || req.supplier?.user?.name} ·{" "}
-                      {new Date(req.createdAt).toLocaleString()}
+                      {new Date(req.createdAt).toLocaleString("ar-EG")}
                     </p>
                     {req.description && (
                       <p className="text-sm mt-1">{req.description}</p>
                     )}
                     {req.categoryNote && (
                       <p className="text-sm text-amber-700 mt-1">
-                        Category note: {req.categoryNote}
+                        ملاحظة التصنيف: {req.categoryNote}
                       </p>
                     )}
                     {req.rejectionReason && (
                       <p className="text-sm text-red-600 mt-1">
-                        Rejected: {req.rejectionReason}
+                        مرفوض: {req.rejectionReason}
                       </p>
                     )}
 
@@ -271,26 +272,26 @@ export default function AdminItemRequestsPage() {
                   </div>
                   <div className="flex items-center gap-2">
                     <Badge className={statusColors[req.status]}>
-                      {req.status}
+                      {arabicLabel(req.status)}
                     </Badge>
                     {req.status === "PENDING" && (
                       <>
                         <Button size="sm" onClick={() => openAction("approve", req)}>
-                          <CheckCircle className="h-4 w-4 mr-1" /> Approve
+                          <CheckCircle className="h-4 w-4 me-1" /> قبول
                         </Button>
                         <Button
                           size="sm"
                           variant="outline"
                           onClick={() => openAction("merge", req)}
                         >
-                          <GitMerge className="h-4 w-4 mr-1" /> Merge
+                          <GitMerge className="h-4 w-4 me-1" /> دمج
                         </Button>
                         <Button
                           size="sm"
                           variant="destructive"
                           onClick={() => openAction("reject", req)}
                         >
-                          <XCircle className="h-4 w-4 mr-1" /> Reject
+                          <XCircle className="h-4 w-4 me-1" /> رفض
                         </Button>
                       </>
                     )}
@@ -304,7 +305,7 @@ export default function AdminItemRequestsPage() {
                       req.images.length > 0 && (
                         <div>
                           <p className="text-sm font-medium mb-2">
-                            Photos carried over to the new product
+                            ستُنقل الصور إلى المنتج الجديد
                           </p>
                           <div className="flex flex-wrap gap-2">
                             {req.images.map((url) => (
@@ -323,7 +324,7 @@ export default function AdminItemRequestsPage() {
                     {mode.type === "approve" && (
                       <div className="grid gap-3 md:grid-cols-2">
                         <div>
-                          <label className="text-sm font-medium">Name (EN)</label>
+                          <label className="text-sm font-medium">الاسم (بالإنجليزية)</label>
                           <Input
                             value={edit.name}
                             onChange={(e) =>
@@ -332,7 +333,7 @@ export default function AdminItemRequestsPage() {
                           />
                         </div>
                         <div>
-                          <label className="text-sm font-medium">Name (AR)</label>
+                          <label className="text-sm font-medium">الاسم (بالعربية)</label>
                           <Input
                             dir="rtl"
                             value={edit.nameAr}
@@ -342,7 +343,7 @@ export default function AdminItemRequestsPage() {
                           />
                         </div>
                         <div>
-                          <label className="text-sm font-medium">Brand</label>
+                          <label className="text-sm font-medium">العلامة التجارية</label>
                           <Input
                             value={edit.brand}
                             onChange={(e) =>
@@ -351,7 +352,7 @@ export default function AdminItemRequestsPage() {
                           />
                         </div>
                         <div>
-                          <label className="text-sm font-medium">Category</label>
+                          <label className="text-sm font-medium">التصنيف</label>
                           <select
                             className="w-full h-10 rounded-md border border-input bg-background px-3 text-sm"
                             value={edit.categoryId}
@@ -372,10 +373,10 @@ export default function AdminItemRequestsPage() {
                     {mode.type === "merge" && (
                       <div className="space-y-2">
                         <label className="text-sm font-medium">
-                          Merge into existing item
+                          دمج مع صنف موجود
                         </label>
                         <Input
-                          placeholder="Filter items..."
+                          placeholder="البحث في الأصناف..."
                           value={itemFilter}
                           onChange={(e) => setItemFilter(e.target.value)}
                         />
@@ -384,7 +385,7 @@ export default function AdminItemRequestsPage() {
                           value={mergeItemId}
                           onChange={(e) => setMergeItemId(e.target.value)}
                         >
-                          <option value="">— pick item —</option>
+                          <option value="">— اختر صنفًا —</option>
                           {filteredItems.slice(0, 50).map((i) => (
                             <option key={i.id} value={i.id}>
                               {i.name}
@@ -398,7 +399,7 @@ export default function AdminItemRequestsPage() {
                     {mode.type === "reject" && (
                       <div>
                         <label className="text-sm font-medium">
-                          Rejection reason *
+                          سبب الرفض *
                         </label>
                         <textarea
                           className="w-full min-h-[80px] rounded-md border border-input bg-background px-3 py-2 text-sm"
@@ -411,16 +412,16 @@ export default function AdminItemRequestsPage() {
                     <div className="flex gap-2">
                       <Button size="sm" onClick={runAction} disabled={acting}>
                         {acting && (
-                          <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                          <Loader2 className="h-4 w-4 me-2 animate-spin" />
                         )}
-                        Confirm {mode.type}
+                        تأكيد {arabicLabel(mode.type)}
                       </Button>
                       <Button
                         size="sm"
                         variant="outline"
                         onClick={() => setMode(null)}
                       >
-                        Cancel
+                        إلغاء
                       </Button>
                     </div>
                   </div>
@@ -439,13 +440,13 @@ export default function AdminItemRequestsPage() {
       >
         <DialogContent className="max-w-3xl">
           <DialogHeader>
-            <DialogTitle>Submitted photo</DialogTitle>
+            <DialogTitle>الصورة المرسلة</DialogTitle>
           </DialogHeader>
           {previewImage && (
             // eslint-disable-next-line @next/next/no-img-element
             <img
               src={previewImage}
-              alt="Submitted product photo"
+              alt="صورة المنتج المرسلة"
               className="max-h-[70vh] w-full object-contain"
             />
           )}

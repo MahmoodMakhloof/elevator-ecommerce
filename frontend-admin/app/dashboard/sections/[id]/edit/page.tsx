@@ -84,7 +84,7 @@ export default function EditSectionPage() {
       });
     } catch (error: any) {
       console.error("Error loading data:", error);
-      toast.error(error?.response?.data?.message || "Failed to load section");
+      toast.error(error?.response?.data?.message || "تعذر تحميل المنطقة");
       router.push("/dashboard/sections");
     } finally {
       setLoading(false);
@@ -95,7 +95,7 @@ export default function EditSectionPage() {
     e.preventDefault();
 
     if (!formData.name || !formData.countryId || !formData.latitude || !formData.longitude) {
-      toast.error("Name, country, latitude, and longitude are required");
+      toast.error("الاسم والدولة وخط العرض وخط الطول مطلوبة");
       return;
     }
 
@@ -103,12 +103,12 @@ export default function EditSectionPage() {
     const lon = parseFloat(formData.longitude);
 
     if (isNaN(lat) || lat < -90 || lat > 90) {
-      toast.error("Latitude must be between -90 and 90");
+      toast.error("يجب أن يكون خط العرض بين -90 و90");
       return;
     }
 
     if (isNaN(lon) || lon < -180 || lon > 180) {
-      toast.error("Longitude must be between -180 and 180");
+      toast.error("يجب أن يكون خط الطول بين -180 و180");
       return;
     }
 
@@ -123,11 +123,11 @@ export default function EditSectionPage() {
         isActive: formData.isActive,
       });
 
-      toast.success("Section updated successfully");
+      toast.success("تم تحديث المنطقة بنجاح");
       router.push("/dashboard/sections");
     } catch (error: any) {
       console.error("Error updating section:", error);
-      toast.error(error?.response?.data?.message || "Failed to update section");
+      toast.error(error?.response?.data?.message || "تعذر تحديث المنطقة");
     } finally {
       setSaving(false);
     }
@@ -150,13 +150,13 @@ export default function EditSectionPage() {
       <div className="flex items-center gap-3">
         <Button variant="outline" size="icon" asChild>
           <Link href="/dashboard/sections">
-            <ArrowLeft className="h-4 w-4" />
+            <ArrowLeft className="h-4 w-4 rtl:rotate-180" />
           </Link>
         </Button>
         <div>
-          <h1 className="text-3xl font-bold">Edit Section</h1>
+          <h1 className="text-3xl font-bold">تعديل المنطقة</h1>
           <p className="text-muted-foreground mt-1">
-            Update section information and coordinates
+            تحديث بيانات المنطقة وإحداثياتها
           </p>
         </div>
       </div>
@@ -164,12 +164,12 @@ export default function EditSectionPage() {
       <form onSubmit={handleSubmit}>
         <Card>
           <CardHeader>
-            <CardTitle>Section Information</CardTitle>
+            <CardTitle>بيانات المنطقة</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="grid gap-4 md:grid-cols-2">
               <div className="space-y-2">
-                <Label htmlFor="name">Name *</Label>
+                <Label htmlFor="name">الاسم *</Label>
                 <Input
                   id="name"
                   value={formData.name}
@@ -180,7 +180,7 @@ export default function EditSectionPage() {
                 />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="nameAr">Name (Arabic)</Label>
+                <Label htmlFor="nameAr">الاسم (بالعربية)</Label>
                 <Input
                   id="nameAr"
                   value={formData.nameAr}
@@ -192,7 +192,7 @@ export default function EditSectionPage() {
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="countryId">Country *</Label>
+              <Label htmlFor="countryId">الدولة *</Label>
               <Select
                 value={formData.countryId}
                 onValueChange={(value) =>
@@ -201,7 +201,7 @@ export default function EditSectionPage() {
                 required
               >
                 <SelectTrigger>
-                  <SelectValue placeholder="Select country" />
+                  <SelectValue placeholder="اختر الدولة" />
                 </SelectTrigger>
                 <SelectContent>
                   {countries.map((country) => (
@@ -215,7 +215,7 @@ export default function EditSectionPage() {
 
             <div className="grid gap-4 md:grid-cols-2">
               <div className="space-y-2">
-                <Label htmlFor="latitude">Latitude *</Label>
+                <Label htmlFor="latitude">خط العرض *</Label>
                 <Input
                   id="latitude"
                   type="number"
@@ -227,11 +227,11 @@ export default function EditSectionPage() {
                   required
                 />
                 <p className="text-xs text-muted-foreground">
-                  Between -90 and 90
+                  بين -90 و90
                 </p>
               </div>
               <div className="space-y-2">
-                <Label htmlFor="longitude">Longitude *</Label>
+                <Label htmlFor="longitude">خط الطول *</Label>
                 <Input
                   id="longitude"
                   type="number"
@@ -243,7 +243,7 @@ export default function EditSectionPage() {
                   required
                 />
                 <p className="text-xs text-muted-foreground">
-                  Between -180 and 180
+                  بين -180 و180
                 </p>
               </div>
             </div>
@@ -259,7 +259,7 @@ export default function EditSectionPage() {
                 className="rounded border-gray-300"
               />
               <Label htmlFor="isActive" className="cursor-pointer">
-                Active (visible in system)
+                نشط (ظاهر في النظام)
               </Label>
             </div>
           </CardContent>
@@ -267,16 +267,16 @@ export default function EditSectionPage() {
 
         <div className="flex justify-end gap-2">
           <Button variant="outline" type="button" asChild>
-            <Link href="/dashboard/sections">Cancel</Link>
+            <Link href="/dashboard/sections">إلغاء</Link>
           </Button>
           <Button type="submit" disabled={saving}>
             {saving ? (
               <>
-                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                Saving...
+                <Loader2 className="h-4 w-4 me-2 animate-spin" />
+                جارٍ الحفظ...
               </>
             ) : (
-              "Save Changes"
+              "حفظ التغييرات"
             )}
           </Button>
         </div>

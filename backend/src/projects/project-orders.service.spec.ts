@@ -307,6 +307,7 @@ describe('ProjectOrdersService - Status Transition Validation', () => {
         SHIPPED: [OrderStatus.DELIVERED, OrderStatus.CANCELLED],
         DELIVERED: [], // Terminal state
         CANCELLED: [], // Terminal state
+        DELIVERY_FAILED: [], // Order-level only; unreachable for project orders
       };
 
       // Generate all possible status combinations

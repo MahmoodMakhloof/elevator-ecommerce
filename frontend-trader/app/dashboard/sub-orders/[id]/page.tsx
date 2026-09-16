@@ -1,5 +1,7 @@
 "use client";
 
+import { printHtmlDocument } from "@/lib/print";
+
 import { useState, useEffect, useMemo } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
@@ -94,6 +96,7 @@ export default function SubOrderDetailsPage() {
     return statusMap[status] || status;
   };
   
+  const [shippingClass, setShippingClass] = useState("");
   const [subOrder, setSubOrder] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [updating, setUpdating] = useState(false);
@@ -153,9 +156,10 @@ export default function SubOrderDetailsPage() {
 
   const handleStatusUpdate = async () => {
     if (!subOrder || !selectedStatus) return;
+    if (selectedStatus === "SHIPPED" && !shippingClass) { toast.error(locale === "ar" ? "اختر حجم الشحنة أولًا" : "Choose shipment size first"); return; }
     setUpdating(true);
     try {
-      await apiClient.updateSubOrderStatus(subOrder.id, selectedStatus as any);
+      await apiClient.updateSubOrderStatus(subOrder.id, selectedStatus as any, selectedStatus === "SHIPPED" ? shippingClass : undefined);
       toast.success(t.orders.statusUpdatedSuccess);
       setShowStatusDialog(false);
       await fetchSubOrder();
@@ -221,14 +225,7 @@ export default function SubOrderDetailsPage() {
     }
   };
 
-  const printHtml = (html: string) => {
-    const win = window.open("", "_blank");
-    if (win) {
-      win.document.write(html);
-      win.document.close();
-      win.onload = () => win.print();
-    }
-  };
+  const printHtml = printHtmlDocument;
 
   const formatAddress = (address: any): string => {
     if (!address) return "";
@@ -259,6 +256,14 @@ export default function SubOrderDetailsPage() {
 
   return (
     <div className="space-y-6 max-w-7xl mx-auto pb-10">
+      {["ASSIGNED", "ACCEPTED"].includes(subOrder.status) && <div className="rounded-lg border p-4 space-y-2">
+        <label htmlFor="shipping-class" className="font-medium">{locale === "ar" ? "حجم الشحنة — يتم حساب السعر حسب المحافظة والمسافة" : "Shipment size — priced by destination and distance"}</label>
+        <select id="shipping-class" className="block h-10 w-full rounded-md border bg-background px-3" value={shippingClass} onChange={(e) => setShippingClass(e.target.value)}>
+          <option value="" disabled>{locale === "ar" ? "اختر حجم الشحنة" : "Choose shipment size"}</option>
+          {[["SMALL", "صغيرة", "Small"], ["MEDIUM", "متوسطة (تروسيكل)", "Medium"], ["LARGE", "كبيرة", "Large"], ["VERY_LARGE", "كبيرة جدًا", "Very large"]].map(([value, ar, en]) => <option key={value} value={value}>{locale === "ar" ? ar : en}</option>)}
+        </select>
+      </div>}
+
       {/* Header Section */}
       <div className="flex flex-col md:flex-row gap-4 md:items-center justify-between bg-white p-6 rounded-xl border shadow-sm">
         <div>
@@ -387,7 +392,7 @@ export default function SubOrderDetailsPage() {
                         <p className="text-xs text-blue-600 mt-1">{t.orders.supplierAmountDesc}</p>
                 </div>
                     <p className="text-2xl font-bold text-blue-700">
-                        {new Intl.NumberFormat(locale === 'ar' ? 'ar-EG' : 'en-US', { style: "currency", currency: "EGP" }).format(orderFinancials.totalSupplier)}
+                        {new Intl.NumberFormat(locale === 'ar' ? 'ar-EG' : 'en-US', { style: "currency", currency: "EGP", minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(orderFinancials.totalSupplier)}
                     </p>
             </div>
 
@@ -397,7 +402,7 @@ export default function SubOrderDetailsPage() {
                         <p className="text-xs text-purple-600 mt-1">{t.orders.totalMargin}</p>
                     </div>
                     <p className="text-2xl font-bold text-purple-700">
-                        {new Intl.NumberFormat(locale === 'ar' ? 'ar-EG' : 'en-US', { style: "currency", currency: "EGP" }).format(orderFinancials.totalMargin)}
+                        {new Intl.NumberFormat(locale === 'ar' ? 'ar-EG' : 'en-US', { style: "currency", currency: "EGP", minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(orderFinancials.totalMargin)}
                     </p>
                   </div>
 
@@ -408,7 +413,7 @@ export default function SubOrderDetailsPage() {
                         <p className="text-xs text-orange-600 mt-1">{t.orders.deliveryCost}</p>
                     </div>
                     <p className="text-2xl font-bold text-orange-700">
-                        {new Intl.NumberFormat(locale === 'ar' ? 'ar-EG' : 'en-US', { style: "currency", currency: "EGP" }).format(subOrder.shippingCost || 0)}
+                        {new Intl.NumberFormat(locale === 'ar' ? 'ar-EG' : 'en-US', { style: "currency", currency: "EGP", minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(subOrder.shippingCost || 0)}
                     </p>
                   </div>
                 )}
@@ -419,7 +424,7 @@ export default function SubOrderDetailsPage() {
                         <p className="text-xs text-green-600 mt-1">{t.orders.priceForCustomer}</p>
                     </div>
                     <p className="text-3xl font-extrabold text-green-700">
-                        {new Intl.NumberFormat(locale === 'ar' ? 'ar-EG' : 'en-US', { style: "currency", currency: "EGP" }).format(orderFinancials.totalFinal)}
+                        {new Intl.NumberFormat(locale === 'ar' ? 'ar-EG' : 'en-US', { style: "currency", currency: "EGP", minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(orderFinancials.totalFinal)}
                     </p>
                     </div>
                   </div>
@@ -585,13 +590,13 @@ export default function SubOrderDetailsPage() {
                                 </td>
                                 <td className="p-3 font-medium">{qty}</td>
                                 <td className="p-3 text-blue-600">
-                                    {new Intl.NumberFormat("ar-EG", { style: "currency", currency: "EGP" }).format(supplierPrice)}
+                                    {new Intl.NumberFormat("ar-EG", { style: "currency", currency: "EGP", minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(supplierPrice)}
                                 </td>
                                 <td className="p-3">
-                                    {new Intl.NumberFormat("ar-EG", { style: "currency", currency: "EGP" }).format(sellPrice)}
+                                    {new Intl.NumberFormat("ar-EG", { style: "currency", currency: "EGP", minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(sellPrice)}
                                 </td>
                                 <td className="p-3 font-bold text-green-600">
-                                    {new Intl.NumberFormat("ar-EG", { style: "currency", currency: "EGP" }).format(total)}
+                                    {new Intl.NumberFormat("ar-EG", { style: "currency", currency: "EGP", minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(total)}
                                 </td>
                             </tr>
                         );
@@ -643,19 +648,31 @@ export default function SubOrderDetailsPage() {
                   <SelectTrigger>
                         <SelectValue placeholder="اختر سبب الرفض/الفشل" />
                   </SelectTrigger>
+                  {/* Values MUST match the backend DeliveryFailureReason enum
+                      (report-delivery-failure.dto.ts). This list was copied from
+                      the project-order reasons, so every choice but "Other"
+                      failed with "Reason must be one of ...". Every reason other
+                      than OTHER counts against the customer's trust score, so do
+                      not add supplier-side causes (damaged goods, wrong address)
+                      here without changing that rule too. */}
                   <SelectContent>
-                        <SelectItem value="CUSTOMER_UNREACHABLE">العميل لا يرد</SelectItem>
-                        <SelectItem value="CUSTOMER_REFUSED">العميل رفض الاستلام</SelectItem>
-                        <SelectItem value="WRONG_ADDRESS">العنوان غير صحيح</SelectItem>
-                        <SelectItem value="DAMAGED_ITEMS">تلف في المنتجات</SelectItem>
+                        <SelectItem value="CLIENT_NOT_AVAILABLE">العميل مش موجود / مبيردش</SelectItem>
+                        <SelectItem value="CLIENT_REFUSED">العميل رفض الاستلام</SelectItem>
+                        <SelectItem value="PAYMENT_NOT_READY">العميل مش جاهز بالفلوس</SelectItem>
+                        <SelectItem value="SITE_NOT_READY">الموقع مش جاهز للاستلام</SelectItem>
                         <SelectItem value="OTHER">سبب آخر</SelectItem>
                   </SelectContent>
                 </Select>
             </div>
                   <div className="space-y-2">
-                <label className="text-sm font-medium">ملاحظات إضافية</label>
-                <Textarea 
-                    placeholder="اكتب مزيد من التفاصيل..." 
+                <label className="text-sm font-medium">
+                  ملاحظات إضافية
+                  {deliveryFailureReason === "OTHER" && (
+                    <span className="text-red-600"> * (مطلوبة لسبب آخر)</span>
+                  )}
+                </label>
+                <Textarea
+                    placeholder="اكتب مزيد من التفاصيل..."
                       value={deliveryFailureNotes}
                       onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setDeliveryFailureNotes(e.target.value)}
                     />
@@ -663,7 +680,17 @@ export default function SubOrderDetailsPage() {
               </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setShowDeliveryFailureDialog(false)}>إلغاء</Button>
-            <Button variant="destructive" onClick={handleReportDeliveryFailure} disabled={updating || !deliveryFailureReason}>
+            {/* The API rejects OTHER without notes; say so here instead of
+                letting the request fail after the trader has pressed confirm. */}
+            <Button
+              variant="destructive"
+              onClick={handleReportDeliveryFailure}
+              disabled={
+                updating ||
+                !deliveryFailureReason ||
+                (deliveryFailureReason === "OTHER" && !deliveryFailureNotes.trim())
+              }
+            >
               {updating && <Loader2 className="h-4 w-4 ml-2 animate-spin" />}
               تأكيد الفشل
             </Button>

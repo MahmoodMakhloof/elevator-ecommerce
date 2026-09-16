@@ -38,7 +38,8 @@ export function BOMTable({
   onUpdate,
 }: BOMTableProps) {
   const { toast } = useToast();
-  const { t } = useLanguage();
+  const { t, locale } = useLanguage();
+  const unitLabel = (unit: string) => locale === "ar" ? ({ PCS: "قطعة", SET: "طقم", M: "متر", KG: "كجم" }[unit] || unit) : unit;
   const [editingId, setEditingId] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const [loading, setLoading] = useState<string | null>(null);
@@ -236,6 +237,8 @@ export function BOMTable({
                       {isEditing ? (
                         <div className="w-64">
                           <BOMItemSelector
+                            initialItem={item.item}
+                            categoryFilter={item.item?.category?.id}
                             value={editForm?.itemId}
                             onChange={(itemId) =>
                               setEditForm((prev) =>
@@ -254,8 +257,8 @@ export function BOMTable({
                             <Package className="size-4" />
                           </span>
                           <span>
-                            {item.item?.name ||
-                              t.projectDetails.bomTable.unknownItem}
+                            {(locale === "ar" ? item.item?.nameAr || item.item?.name : item.item?.name) ||
+                              item.productRole || t.projectDetails.bomTable.unknownItem}
                           </span>
                         </div>
                       )}
@@ -263,11 +266,11 @@ export function BOMTable({
                     <td className="px-5 py-3.5 text-muted-foreground">
                       {item.item?.category?.name ? (
                         <Badge variant="secondary">
-                          {item.item.category.name}
+                          {locale === "ar" ? item.item.category.nameAr || item.item.category.name : item.item.category.name}
                         </Badge>
                       ) : item.category ? (
                         <Badge variant="secondary">
-                          {item.category.toLowerCase()}
+                          {locale === "ar" ? ({ DOOR: "أبواب", MACHINE: "ماكينات", CONTROLLER: "لوحات تحكم", RAIL: "سكك", CABLE: "كابلات", ACCESSORY: "ملحقات" }[item.category] || item.category) : item.category.toLowerCase()}
                         </Badge>
                       ) : (
                         <span className="text-muted-foreground">N/A</span>
@@ -313,13 +316,13 @@ export function BOMTable({
                           <SelectContent>
                             {BOM_UNITS.map((unit) => (
                               <SelectItem key={unit} value={unit}>
-                                {unit}
+                                {unitLabel(unit)}
                               </SelectItem>
                             ))}
                           </SelectContent>
                         </Select>
                       ) : (
-                        <Badge variant="outline">{item.unit}</Badge>
+                        <Badge variant="outline">{unitLabel(item.unit)}</Badge>
                       )}
                     </td>
                     {!isConfirmed && (
@@ -414,7 +417,7 @@ export function BOMTable({
                       <SelectContent>
                         {BOM_UNITS.map((unit) => (
                           <SelectItem key={unit} value={unit}>
-                            {unit}
+                            {unitLabel(unit)}
                           </SelectItem>
                         ))}
                       </SelectContent>

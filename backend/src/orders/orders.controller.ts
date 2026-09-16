@@ -8,12 +8,15 @@ import {
   Query,
   UseGuards,
   ForbiddenException,
+  BadRequestException,
 } from "@nestjs/common";
 import { ApiTags, ApiOperation, ApiBearerAuth } from "@nestjs/swagger";
 import { Throttle } from "@nestjs/throttler";
 import { OrdersService } from "./orders.service";
 import { CreateOrderDto } from "./dto/create-order.dto";
 import { UpdateOrderStatusDto } from "./dto/update-order-status.dto";
+import { SettleOrderDepositDto } from "./dto/settle-order-deposit.dto";
+import { SubmitPaymentReceiptDto } from "./dto/submit-payment-receipt.dto";
 import { JwtAuthGuard } from "../common/guards/jwt-auth.guard";
 import { CurrentUser } from "../common/decorators/current-user.decorator";
 import { Public } from "../common/decorators/public.decorator";
@@ -66,19 +69,43 @@ export class OrdersController {
   }
 
   @Patch(":id/deposit")
-  @ApiOperation({ summary: "Confirm or waive a held large-order deposit (admin only)" })
+  @ApiOperation({
+    summary: "Confirm, reject, or waive a held order payment (admin only)",
+  })
   async settleDeposit(
     @Param("id") id: string,
-    @Body() body: { action: "CONFIRM" | "WAIVE" },
+    @Body() body: SettleOrderDepositDto,
     @CurrentUser() user: any
   ) {
     if (user.role !== "ADMIN") {
       throw new ForbiddenException("Only admins can settle order deposits");
     }
-    return this.ordersService.settleDeposit(
-      id,
+    // No default: a typo'd or malformed action must never silently confirm
+    // and release an order's fulfillment. Only these three exact values act.
+    if (
+      body?.action !== "CONFIRM" &&
+      body?.action !== "WAIVE" &&
+      body?.action !== "REJECT"
+    ) {
+      throw new BadRequestException(
+        'action must be exactly "CONFIRM", "WAIVE", or "REJECT"'
+      );
+    }
+    return this.ordersService.settleDeposit(id, user.id, body.action, body?.reason);
+  }
+
+  @Post(":id/payment-receipt")
+  @ApiOperation({ summary: "Attach proof of a bank transfer for an order" })
+  submitPaymentReceipt(
+    @Param("id") id: string,
+    @Body() dto: SubmitPaymentReceiptDto,
+    @CurrentUser() user: any
+  ) {
+    return this.ordersService.submitPaymentReceipt(
       user.id,
-      body?.action === "WAIVE" ? "WAIVE" : "CONFIRM"
+      id,
+      dto.receiptUrl,
+      dto.reference
     );
   }
 

@@ -65,24 +65,24 @@ export default function SectionsPage() {
       setSections(Array.isArray(sectionsData) ? sectionsData : []);
     } catch (error) {
       console.error("Error loading data:", error);
-      toast.error("Failed to load sections");
+      toast.error("تعذر تحميل المناطق");
     } finally {
       setLoading(false);
     }
   };
 
   const handleDelete = async (sectionId: string, sectionName: string) => {
-    if (!confirm(`Are you sure you want to delete "${sectionName}"?`)) {
+    if (!confirm(`هل أنت متأكد من حذف «${sectionName}»؟`)) {
       return;
     }
 
     try {
       await apiClient.deleteSection(sectionId);
-      toast.success("Section deleted successfully");
+      toast.success("تم حذف المنطقة بنجاح");
       loadData();
     } catch (error: any) {
       console.error("Error deleting section:", error);
-      toast.error(error?.response?.data?.message || "Failed to delete section");
+      toast.error(error?.response?.data?.message || "تعذر حذف المنطقة");
     }
   };
 
@@ -96,7 +96,7 @@ export default function SectionsPage() {
 
   const getCountryName = (countryId: string) => {
     const country = countries.find((c) => c.id === countryId);
-    return country?.name || "Unknown";
+    return country?.name || "غير معروف";
   };
 
   if (loading) {
@@ -111,31 +111,31 @@ export default function SectionsPage() {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-3xl font-bold">Sections (Governorates/Regions)</h1>
+          <h1 className="text-3xl font-bold">المناطق (المحافظات/الأقاليم)</h1>
           <p className="text-muted-foreground mt-1">
-            Manage shipping sections and regions for different countries
+            إدارة مناطق الشحن في الدول المختلفة
           </p>
         </div>
         <Button asChild>
           <Link href="/dashboard/sections/new">
-            <Plus className="h-4 w-4 mr-2" />
-            Add Section
+            <Plus className="h-4 w-4 me-2" />
+            إضافة منطقة
           </Link>
         </Button>
       </div>
 
       <div className="grid gap-4 md:grid-cols-[1fr,200px]">
         <Input
-          placeholder="Search sections..."
+          placeholder="البحث في المناطق..."
           value={searchTerm}
           onChange={(e) => setSearchTerm(e.target.value)}
         />
         <Select value={filterCountry} onValueChange={setFilterCountry}>
           <SelectTrigger>
-            <SelectValue placeholder="Filter by country" />
+            <SelectValue placeholder="تصفية حسب الدولة" />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">All Countries</SelectItem>
+            <SelectItem value="all">جميع الدول</SelectItem>
             {countries.map((country) => (
               <SelectItem key={country.id} value={country.id}>
                 {country.name} ({country.code})
@@ -149,7 +149,7 @@ export default function SectionsPage() {
         <Card>
           <CardContent className="flex flex-col items-center justify-center py-12">
             <MapPin className="h-12 w-12 text-muted-foreground mb-4" />
-            <p className="text-muted-foreground">No sections found</p>
+            <p className="text-muted-foreground">لا توجد مناطق</p>
             {searchTerm || filterCountry !== "all" ? (
               <Button
                 variant="outline"
@@ -159,11 +159,11 @@ export default function SectionsPage() {
                   setFilterCountry("all");
                 }}
               >
-                Clear filters
+                مسح التصفية
               </Button>
             ) : (
               <Button asChild className="mt-4">
-                <Link href="/dashboard/sections/new">Create first section</Link>
+                <Link href="/dashboard/sections/new">إنشاء أول منطقة</Link>
               </Button>
             )}
           </CardContent>
@@ -181,26 +181,26 @@ export default function SectionsPage() {
                     )}
                   </div>
                   <Badge variant={section.isActive ? "default" : "secondary"}>
-                    {section.isActive ? "Active" : "Inactive"}
+                    {section.isActive ? "نشط" : "غير نشط"}
                   </Badge>
                 </div>
               </CardHeader>
               <CardContent className="space-y-3">
                 <div className="text-sm space-y-1">
                   <p>
-                    <span className="text-muted-foreground">Country:</span>{" "}
+                    <span className="text-muted-foreground">الدولة:</span>{" "}
                     {getCountryName(section.countryId)}
                   </p>
                   <p>
-                    <span className="text-muted-foreground">Coordinates:</span>{" "}
+                    <span className="text-muted-foreground">الإحداثيات:</span>{" "}
                     {section.latitude.toFixed(4)}, {section.longitude.toFixed(4)}
                   </p>
                 </div>
                 <div className="flex gap-2 pt-2">
                   <Button variant="outline" size="sm" className="flex-1" asChild>
                     <Link href={`/dashboard/sections/${section.id}/edit`}>
-                      <Edit className="h-4 w-4 mr-2" />
-                      Edit
+                      <Edit className="h-4 w-4 me-2" />
+                      تعديل
                     </Link>
                   </Button>
                   <Button

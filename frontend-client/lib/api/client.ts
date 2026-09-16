@@ -56,7 +56,12 @@ class ApiClient {
     this.client.interceptors.response.use(
       (response) => response,
       (error: AxiosError<ApiError>) => {
-        if (error.response?.status === 401) {
+        // /auth/me is how every page asks "is anyone signed in?". For an
+        // anonymous visitor its 401 is the expected answer, and redirecting on
+        // it would bounce people off the homepage. Pages that need a session
+        // redirect themselves once the store says the visitor is anonymous.
+        const isSessionProbe = (error.config?.url ?? "").endsWith("/auth/me");
+        if (error.response?.status === 401 && !isSessionProbe) {
           // Unauthorized - redirect to login, preserving the current location
           // so the user returns here after login. The access token lives in an
           // httpOnly cookie and is cleared by the backend logout endpoint.
@@ -82,6 +87,22 @@ class ApiClient {
   async logout() {
     const response = await this.client.post("/auth/logout", {});
     return response.data;
+  }
+
+  async getNotifications(unreadOnly?: boolean) {
+    return (await this.client.get('/notifications', { params: unreadOnly ? { unreadOnly: 'true' } : {} })).data;
+  }
+  async markNotificationAsRead(id: string) {
+    return (await this.client.patch(`/notifications/${id}/read`)).data;
+  }
+  async getSavedAddresses(): Promise<Array<{ id: string; label: string; street: string; city: string; governorate: string; phone?: string; zipCode?: string; isDefault: boolean }>> {
+    return (await this.client.get('/users/addresses')).data;
+  }
+  async saveAddress(data: { label: string; street: string; city: string; governorate: string; phone?: string; zipCode?: string; isDefault?: boolean }) {
+    return (await this.client.post('/users/addresses', data)).data;
+  }
+  async deleteSavedAddress(id: string) {
+    return (await this.client.delete(`/users/addresses/${id}`)).data;
   }
 
   async register(data: {
@@ -221,20 +242,7 @@ class ApiClient {
     billingAddress?: Record<string, unknown>;
     destinationSectionId?: string;
     notes?: string;
-    startPayment?: boolean;
-    billingData?: {
-      firstName: string;
-      lastName: string;
-      email: string;
-      phone: string;
-      address?: string;
-      city?: string;
-      apartment?: string;
-      floor?: string;
-      building?: string;
-      postalCode?: string;
-      state?: string;
-    };
+    bankTransferAmount?: "FULL" | "DEPOSIT";
   }) {
     const response = await this.client.post("/orders", data);
     return response.data;
@@ -247,6 +255,18 @@ class ApiClient {
 
   async getOrder(id: string) {
     const response = await this.client.get(`/orders/${id}`);
+    return response.data;
+  }
+
+  async submitOrderPaymentReceipt(
+    orderId: string,
+    receiptUrl: string,
+    reference?: string
+  ) {
+    const response = await this.client.post(`/orders/${orderId}/payment-receipt`, {
+      receiptUrl,
+      reference,
+    });
     return response.data;
   }
 
@@ -451,25 +471,6 @@ class ApiClient {
     const response = await this.client.get(`/payments/${id}`);
     return response.data;
   }
-
-  async createPaymobPayment(data: {
-    orderId: string;
-    firstName: string;
-    lastName: string;
-    email: string;
-    phone: string;
-    address: string;
-    city: string;
-    governorate?: string;
-    apartment?: string;
-    floor?: string;
-    building?: string;
-    postalCode?: string;
-  }) {
-    const response = await this.client.post("/payments/paymob", data);
-    return response.data;
-  }
-
 
   // Invoice methods
   async getInvoices() {

@@ -16,7 +16,7 @@ describe('CabinOrdersService', () => {
   const manufacturerId = 'mfg-1';
 
   beforeEach(async () => {
-    prisma = createMockPrisma(['cabinDesign', 'cabinOrder', 'systemSetting']);
+    prisma = createMockPrisma(['cabinDesign', 'cabinOrder', 'systemSetting', 'notification']);
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         CabinOrdersService,

@@ -52,11 +52,11 @@ export function CategoryTree({ tree, onDelete }: CategoryTreeProps) {
                 type="button"
                 onClick={() => toggle(main.id)}
                 className="text-muted-foreground hover:text-foreground"
-                aria-label={isCollapsed ? "Expand" : "Collapse"}
+                aria-label={isCollapsed ? "توسيع" : "طيّ"}
                 aria-expanded={!isCollapsed}
               >
                 {isCollapsed ? (
-                  <ChevronRight className="h-4 w-4" />
+                  <ChevronRight className="h-4 w-4 rtl:rotate-180" />
                 ) : (
                   <ChevronDown className="h-4 w-4" />
                 )}
@@ -74,32 +74,32 @@ export function CategoryTree({ tree, onDelete }: CategoryTreeProps) {
               </div>
 
               <Badge variant="outline">
-                {children.length} sub-categor{children.length === 1 ? "y" : "ies"}
+                {children.length} تصنيف فرعي
               </Badge>
 
               {holdsProductsDirectly && (
                 <Link href="/dashboard/items?orphan=1">
                   <Badge variant="destructive" className="gap-1">
                     <TriangleAlert className="h-3 w-3" />
-                    {main._count.items} product
-                    {main._count.items === 1 ? "" : "s"} directly here
+                    {main._count.items} منتج
+                     هنا مباشرة
                   </Badge>
                 </Link>
               )}
 
-              {!main.isActive && <Badge variant="secondary">Inactive</Badge>}
+              {!main.isActive && <Badge variant="secondary">غير نشط</Badge>}
 
               <div className="flex gap-1">
                 <Button variant="ghost" size="sm" asChild>
                   <Link href={`/dashboard/categories/new?parentId=${main.id}`}>
-                    <Plus className="mr-1 h-4 w-4" />
-                    Sub
+                    <Plus className="me-1 h-4 w-4" />
+                    فرعي
                   </Link>
                 </Button>
                 <Button variant="ghost" size="sm" asChild>
                   <Link href={`/dashboard/categories/${main.id}/edit`}>
                     <Edit className="h-4 w-4" />
-                    <span className="sr-only">Edit {main.name}</span>
+                    <span className="sr-only">تعديل {main.name}</span>
                   </Link>
                 </Button>
                 <Button
@@ -108,7 +108,7 @@ export function CategoryTree({ tree, onDelete }: CategoryTreeProps) {
                   onClick={() => onDelete(main)}
                 >
                   <Trash2 className="h-4 w-4 text-destructive" />
-                  <span className="sr-only">Delete {main.name}</span>
+                  <span className="sr-only">حذف {main.name}</span>
                 </Button>
               </div>
             </div>
@@ -118,7 +118,7 @@ export function CategoryTree({ tree, onDelete }: CategoryTreeProps) {
                 {children.map((sub) => (
                   <div
                     key={sub.id}
-                    className="flex flex-wrap items-center gap-3 py-2 pl-12 pr-3"
+                    className="flex flex-wrap items-center gap-3 py-2 ps-12 pe-3"
                   >
                     <div className="min-w-0 flex-1">
                       <div className="text-sm font-medium">{sub.name}</div>
@@ -130,16 +130,16 @@ export function CategoryTree({ tree, onDelete }: CategoryTreeProps) {
                     </div>
 
                     <Badge variant="outline">
-                      {sub._count?.items ?? 0} product
-                      {(sub._count?.items ?? 0) === 1 ? "" : "s"}
+                      {sub._count?.items ?? 0} منتج
+
                     </Badge>
 
-                    {!sub.isActive && <Badge variant="secondary">Inactive</Badge>}
+                    {!sub.isActive && <Badge variant="secondary">غير نشط</Badge>}
 
                     <Button variant="ghost" size="sm" asChild>
                       <Link href={`/dashboard/categories/${sub.id}/edit`}>
                         <Edit className="h-4 w-4" />
-                        <span className="sr-only">Edit {sub.name}</span>
+                        <span className="sr-only">تعديل {sub.name}</span>
                       </Link>
                     </Button>
                     <Button
@@ -148,7 +148,7 @@ export function CategoryTree({ tree, onDelete }: CategoryTreeProps) {
                       onClick={() => onDelete(sub)}
                     >
                       <Trash2 className="h-4 w-4 text-destructive" />
-                      <span className="sr-only">Delete {sub.name}</span>
+                      <span className="sr-only">حذف {sub.name}</span>
                     </Button>
                   </div>
                 ))}
@@ -156,9 +156,8 @@ export function CategoryTree({ tree, onDelete }: CategoryTreeProps) {
             )}
 
             {!isCollapsed && children.length === 0 && (
-              <div className="border-t bg-muted/30 py-3 pl-12 pr-3 text-sm text-muted-foreground">
-                No sub-categories yet. Products cannot be added to a main
-                category — add a sub-category first.
+              <div className="border-t bg-muted/30 py-3 ps-12 pe-3 text-sm text-muted-foreground">
+                لا توجد تصنيفات فرعية بعد. أضف تصنيفًا فرعيًا أولًا لإضافة المنتجات إليه.
               </div>
             )}
           </div>

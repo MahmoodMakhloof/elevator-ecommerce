@@ -30,16 +30,16 @@ export function CommissionOrderReference({
     return (
       <div className={`space-y-1 ${className}`}>
         <p className="font-medium">
-          SubOrder: {commissionRecord.subOrderId.slice(0, 8)}...
+          الطلب الفرعي: {commissionRecord.subOrderId.slice(0, 8)}...
         </p>
         {showFullDetails && commissionRecord.subOrder?.orderId && (
           <p className="text-xs text-muted-foreground">
-            Order: {commissionRecord.subOrder.orderId.slice(0, 8)}...
+            الترتيب: {commissionRecord.subOrder.orderId.slice(0, 8)}...
           </p>
         )}
         {!showFullDetails && commissionRecord.orderId && (
           <p className="text-xs text-muted-foreground">
-            Order: {commissionRecord.orderId.slice(0, 8)}...
+            الترتيب: {commissionRecord.orderId.slice(0, 8)}...
           </p>
         )}
       </div>
@@ -51,7 +51,7 @@ export function CommissionOrderReference({
     return (
       <div className={`space-y-1 ${className}`}>
         <p className="font-medium">
-          Project: {commissionRecord.projectOrderId.slice(0, 8)}...
+          المشروع: {commissionRecord.projectOrderId.slice(0, 8)}...
         </p>
         {showFullDetails && commissionRecord.projectOrder?.orderNumber && (
           <p className="text-xs text-muted-foreground">
@@ -65,7 +65,7 @@ export function CommissionOrderReference({
   // No order reference
   return (
     <div className={className}>
-      <p className="text-muted-foreground">N/A</p>
+      <p className="text-muted-foreground">غير متاح</p>
     </div>
   );
 }
@@ -79,9 +79,9 @@ export function CommissionOrderReferenceInline({
   if (commissionRecord.subOrderId) {
     return (
       <span>
-        SubOrder: {commissionRecord.subOrderId.slice(0, 8)}...
+        الطلب الفرعي: {commissionRecord.subOrderId.slice(0, 8)}...
         {commissionRecord.subOrder?.orderId && (
-          <> | Order: {commissionRecord.subOrder.orderId.slice(0, 8)}...</>
+          <> ، الطلب: {commissionRecord.subOrder.orderId.slice(0, 8)}...</>
         )}
       </span>
     );
@@ -90,7 +90,7 @@ export function CommissionOrderReferenceInline({
   if (commissionRecord.projectOrderId) {
     return (
       <span>
-        Project: {commissionRecord.projectOrderId.slice(0, 8)}...
+        المشروع: {commissionRecord.projectOrderId.slice(0, 8)}...
         {commissionRecord.projectOrder?.orderNumber && (
           <> | {commissionRecord.projectOrder.orderNumber}</>
         )}
@@ -98,5 +98,5 @@ export function CommissionOrderReferenceInline({
     );
   }
 
-  return <span>N/A</span>;
+  return <span>غير متاح</span>;
 }

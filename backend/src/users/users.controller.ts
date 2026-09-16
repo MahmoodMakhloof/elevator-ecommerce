@@ -1,5 +1,6 @@
-import { Controller, Get, Patch, Param, Body, UseGuards } from '@nestjs/common';
+import { Controller, Get, Patch, Param, Body, UseGuards, Post, Delete } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
+import { SaveAddressDto } from './dto/save-address.dto';
 import { UsersService } from './users.service';
 import { UpdateUserAdminDto } from './dto/update-user-admin.dto';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
@@ -26,6 +27,21 @@ export class UsersController {
   @ApiOperation({ summary: 'Get all users (Admin only)' })
   findAll() {
     return this.usersService.findAll();
+  }
+
+  @Get('addresses')
+  getAddresses(@CurrentUser() user: any) {
+    return this.usersService.getAddresses(user.id);
+  }
+
+  @Post('addresses')
+  saveAddress(@CurrentUser() user: any, @Body() dto: SaveAddressDto) {
+    return this.usersService.saveAddress(user.id, dto);
+  }
+
+  @Delete('addresses/:addressId')
+  deleteAddress(@CurrentUser() user: any, @Param('addressId') addressId: string) {
+    return this.usersService.deleteAddress(user.id, addressId);
   }
 
   @Get(':id')

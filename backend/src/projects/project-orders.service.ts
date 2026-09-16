@@ -38,6 +38,8 @@ const VALID_STATUS_TRANSITIONS: Record<OrderStatus, OrderStatus[]> = {
   SHIPPED: ['DELIVERED', 'CANCELLED'],
   DELIVERED: [], // Terminal state - no transitions allowed
   CANCELLED: [], // Terminal state - no transitions allowed
+  // Derived for marketplace Orders only; a project order never enters it.
+  DELIVERY_FAILED: [],
 };
 
 @Injectable()

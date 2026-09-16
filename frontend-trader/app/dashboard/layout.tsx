@@ -1,5 +1,6 @@
 "use client";
 
+import { NotificationAlerts } from "@/components/NotificationAlerts";
 import { useState } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import Link from "next/link";
@@ -70,6 +71,7 @@ export default function DashboardLayout({
 
   return (
     <div className="flex min-h-screen bg-gradient-to-br from-background via-background to-muted/20">
+      <NotificationAlerts />
       {/* Desktop Sidebar */}
       <aside className="hidden w-72 border-r bg-gradient-to-b from-background to-muted/30 backdrop-blur-sm shadow-lg md:block">
         <div className="flex h-full flex-col">

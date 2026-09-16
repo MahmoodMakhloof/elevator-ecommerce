@@ -20,9 +20,9 @@ import { CategorySelect } from "@/components/ui/category-select";
 import Image from "next/image";
 
 const categorySchema = z.object({
-  name: z.string().min(2, "Name must be at least 2 characters"),
+  name: z.string().min(2, "يجب ألا يقل الاسم عن حرفين"),
   nameAr: z.string().optional(),
-  slug: z.string().optional().or(z.string().min(2, "Slug must be at least 2 characters")),
+  slug: z.string().optional().or(z.string().min(2, "يجب ألا يقل الرابط المختصر عن حرفين")),
   description: z.string().optional(),
   descriptionAr: z.string().optional(),
   parentId: z.string().optional(),
@@ -78,12 +78,12 @@ export default function NewCategoryPage() {
     if (!file) return;
 
     if (!ACCEPTED_IMAGE_TYPES.includes(file.type)) {
-      toast.error("Only JPG, PNG, and WebP images are allowed.");
+      toast.error("الصور المسموحة: JPG وPNG وWebP فقط.");
       return;
     }
 
     if (file.size > MAX_FILE_SIZE) {
-      toast.error("Image size must be less than 5MB.");
+      toast.error("يجب ألا يتجاوز حجم الصورة 5 ميجابايت.");
       return;
     }
 
@@ -109,7 +109,7 @@ export default function NewCategoryPage() {
           imageUrl = uploadResult?.url || uploadResult;
         } catch (uploadError) {
           console.error("Failed to upload image:", uploadError);
-          toast.error("Failed to upload image");
+          toast.error("تعذر رفع الصورة");
           setUploadingImage(false);
           return;
         } finally {
@@ -135,10 +135,10 @@ export default function NewCategoryPage() {
         parentId: data.parentId || undefined,
         image: imageUrl,
       });
-      toast.success("Category created successfully");
+      toast.success("تم إنشاء التصنيف بنجاح");
       router.push("/dashboard/categories");
     } catch (error: any) {
-      const message = error.response?.data?.message || error.message || "Failed to create category";
+      const message = error.response?.data?.message || error.message || "تعذر إنشاء التصنيف";
       toast.error(message);
     } finally {
       setSaving(false);
@@ -151,41 +151,41 @@ export default function NewCategoryPage() {
       <div className="flex items-center gap-4">
         <Button variant="outline" size="icon" asChild>
           <Link href="/dashboard/categories">
-            <ArrowLeft className="h-4 w-4" />
+            <ArrowLeft className="h-4 w-4 rtl:rotate-180" />
           </Link>
         </Button>
         <div>
           <h1 className="text-3xl md:text-4xl font-bold tracking-tight bg-gradient-to-r from-foreground to-foreground/70 bg-clip-text text-transparent">
-            New Category
+            تصنيف جديد
           </h1>
           <p className="text-muted-foreground text-base md:text-lg mt-2">
-            Create a new category or subcategory
+            إنشاء تصنيف رئيسي أو فرعي جديد
           </p>
         </div>
       </div>
 
       <Card className="border-2 shadow-lg">
         <CardHeader>
-          <CardTitle>Category Information</CardTitle>
+          <CardTitle>بيانات التصنيف</CardTitle>
         </CardHeader>
         <CardContent>
           <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
             <div className="grid gap-4 md:grid-cols-2">
               <div className="space-y-2">
-                <Label htmlFor="name">Name *</Label>
+                <Label htmlFor="name">الاسم *</Label>
                 <Input id="name" {...register("name")} />
                 {errors.name && (
                   <p className="text-sm text-destructive">{errors.name.message}</p>
                 )}
               </div>
               <div className="space-y-2">
-                <Label htmlFor="nameAr">Name (Arabic)</Label>
+                <Label htmlFor="nameAr">الاسم (بالعربية)</Label>
                 <Input id="nameAr" {...register("nameAr")} />
               </div>
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="slug">Slug *</Label>
+              <Label htmlFor="slug">الرابط المختصر *</Label>
               <Input 
                 id="slug" 
                 {...register("slug", {
@@ -209,31 +209,31 @@ export default function NewCategoryPage() {
                 <p className="text-sm text-destructive">{errors.slug.message}</p>
               )}
               <p className="text-xs text-muted-foreground">
-                Leave empty to auto-generate from name
+                اتركه فارغًا للإنشاء التلقائي من الاسم
               </p>
             </div>
 
             <div className="grid gap-4 md:grid-cols-2">
               <div className="space-y-2">
-                <Label htmlFor="description">Description</Label>
+                <Label htmlFor="description">الوصف</Label>
                 <Textarea id="description" {...register("description")} />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="descriptionAr">Description (Arabic)</Label>
+                <Label htmlFor="descriptionAr">الوصف (بالعربية)</Label>
                 <Textarea id="descriptionAr" {...register("descriptionAr")} />
               </div>
             </div>
 
             {/* Image Upload */}
             <div className="space-y-2">
-              <Label>Category Image</Label>
+              <Label>صورة التصنيف</Label>
               <div className="flex items-center gap-4">
                 {imagePreview ? (
                   <div className="relative">
                     <div className="relative h-32 w-32 rounded-lg overflow-hidden border-2 border-primary/20">
                       <img
                         src={imagePreview}
-                        alt="Category preview"
+                        alt="معاينة التصنيف"
                         className="w-full h-full object-cover"
                       />
                     </div>
@@ -261,21 +261,21 @@ export default function NewCategoryPage() {
                     disabled={uploadingImage}
                   />
                   <p className="text-xs text-muted-foreground mt-1">
-                    Recommended: Square image, max 5MB (JPG, PNG, WebP)
+                    يُفضل صورة مربعة، بحد أقصى 5 ميجابايت (JPG أو PNG أو WebP)
                   </p>
                 </div>
               </div>
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="parentId">Parent Category (optional)</Label>
+              <Label htmlFor="parentId">التصنيف الرئيسي (اختياري)</Label>
               <div className="flex gap-2">
                 <div className="flex-1">
                   <CategorySelect
                     value={watch("parentId") || "__none__"}
                     onValueChange={(value) => setValue("parentId", value === "__none__" ? undefined : value)}
                     categories={categories}
-                    placeholder="None (Top Level)"
+                    placeholder="بدون (تصنيف رئيسي)"
                     includeSubcategories={true}
                   />
                 </div>
@@ -285,7 +285,7 @@ export default function NewCategoryPage() {
                     variant="outline"
                     onClick={() => setValue("parentId", undefined)}
                   >
-                    Clear
+                    مسح
                   </Button>
                 )}
               </div>
@@ -293,11 +293,11 @@ export default function NewCategoryPage() {
 
             <div className="flex gap-2">
               <Button type="submit" disabled={saving || uploadingImage}>
-                {saving || uploadingImage ? <ButtonLoading /> : <Save className="mr-2 h-4 w-4" />}
-                {saving || uploadingImage ? "Creating..." : "Create Category"}
+                {saving || uploadingImage ? <ButtonLoading /> : <Save className="me-2 h-4 w-4" />}
+                {saving || uploadingImage ? "جارٍ الإنشاء..." : "إنشاء التصنيف"}
               </Button>
               <Button type="button" variant="outline" asChild>
-                <Link href="/dashboard/categories">Cancel</Link>
+                <Link href="/dashboard/categories">إلغاء</Link>
               </Button>
             </div>
           </form>

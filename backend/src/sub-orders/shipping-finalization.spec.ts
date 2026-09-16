@@ -1,0 +1,141 @@
+import { SubOrdersService } from "./sub-orders.service";
+import { toDecimal } from "../common/money.util";
+import { ForbiddenException } from "@nestjs/common";
+describe("Shipping finalization", () => {
+  const parent = {
+    id: "order",
+    userId: "customer",
+    user: { id: "customer" },
+    orderNumber: "ORD",
+    destinationSectionId: "cairo",
+    total: toDecimal(1675),
+    shippingCost: toDecimal(100),
+    paymentMethod: "CASH_ON_DELIVERY",
+  };
+  let prisma: any;
+  let shipping: any;
+  let service: SubOrdersService;
+  beforeEach(() => {
+    prisma = {
+      subOrder: {
+        findUnique: jest
+          .fn()
+          .mockResolvedValue({
+            id: "sub",
+            orderId: "order",
+            traderId: "trader",
+            status: "ASSIGNED",
+            sourceSectionId: "giza",
+            order: parent,
+          }),
+        update: jest
+          .fn()
+          .mockImplementation(({ data }) =>
+            Promise.resolve({ id: "sub", order: { ...parent }, ...data }),
+          ),
+        findMany: jest
+          .fn()
+          .mockResolvedValue([
+            { shippingCost: toDecimal(500) },
+            { shippingCost: toDecimal(250) },
+          ]),
+      },
+      subOrderItem: {
+        findMany: jest
+          .fn()
+          .mockResolvedValue([
+            { orderItem: { itemId: "product", quantity: 2 } },
+          ]),
+      },
+      order: {
+        findUniqueOrThrow: jest.fn().mockResolvedValue(parent),
+        update: jest.fn(),
+      },
+      invoice: {
+        updateMany: jest.fn(),
+        findMany: jest.fn().mockResolvedValue([
+          {
+            id: "invoice",
+            items: [
+              { name: "منتج", lineTotal: 1575 },
+              { name: "الشحن", lineTotal: 100 },
+            ],
+          },
+        ]),
+        update: jest.fn(),
+      },
+      $queryRaw: jest.fn(),
+      $transaction: jest.fn(),
+    };
+    prisma.$transaction.mockImplementation((fn: any) => fn(prisma));
+    shipping = {
+      calculateClassShippingCost: jest
+        .fn()
+        .mockResolvedValue({ cost: 500, shippingClass: "MEDIUM" }),
+    };
+    service = new SubOrdersService(
+      prisma,
+      { notifySubOrderStatusChanged: jest.fn() } as any,
+      { logSubOrderStatusChanged: jest.fn() } as any,
+      {} as any,
+      shipping,
+      {} as any,
+      { updateInvoiceStatusByOrder: jest.fn() } as any,
+      {} as any,
+    );
+    jest
+      .spyOn(service as any, "updateOrderStatusBasedOnSubOrders")
+      .mockResolvedValue(undefined);
+  });
+  it("replaces the estimate and updates invoice shipping once in the same transaction", async () => {
+    await service.updateSubOrderStatus("sub", "trader", "SHIPPED", "user", {
+      shippingClass: "MEDIUM",
+    });
+    expect(prisma.$queryRaw).toHaveBeenCalled();
+    expect(prisma.subOrder.update.mock.calls[0][0].data.shippingCost).toBe(500);
+    expect(prisma.order.update).toHaveBeenCalledWith({
+      where: { id: "order" },
+      data: { shippingCost: 750, total: 2325 },
+    });
+    const invoice = prisma.invoice.update.mock.calls[0][0].data.items;
+    expect(invoice.filter((line: any) => line.name === "الشحن")).toHaveLength(
+      1,
+    );
+    expect(
+      invoice.reduce((sum: number, line: any) => sum + line.lineTotal, 0),
+    ).toBe(2325);
+    expect(
+      prisma.order.update.mock.calls[0][0].data.adminMargin,
+    ).toBeUndefined();
+  });
+  it("keeps the parent unpaid while another shipment is outstanding", async () => {
+    prisma.subOrder.count = jest.fn().mockResolvedValue(1);
+    await (service as any).logPaymentForDeliveredCOD(
+      "sub",
+      { ...parent, orderId: "order", total: 1000 },
+      "trader",
+    );
+    expect(prisma.order.update).not.toHaveBeenCalled();
+  });
+  it("marks the parent paid once all shipments are complete", async () => {
+    prisma.subOrder.count = jest.fn().mockResolvedValue(0);
+    await (service as any).logPaymentForDeliveredCOD(
+      "sub",
+      { ...parent, orderId: "order", total: 1000 },
+      "trader",
+    );
+    expect(prisma.order.update).toHaveBeenCalledWith({
+      where: { id: "order" },
+      data: { paymentStatus: "PAID" },
+    });
+  });
+  it("does not calculate or write shipping for another trader", async () => {
+    await expect(
+      service.updateSubOrderStatus("sub", "other", "SHIPPED", "user", {
+        shippingClass: "MEDIUM",
+      }),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+    expect(shipping.calculateClassShippingCost).not.toHaveBeenCalled();
+    expect(prisma.subOrder.update).not.toHaveBeenCalled();
+  });
+});

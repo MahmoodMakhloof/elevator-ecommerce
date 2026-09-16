@@ -162,7 +162,7 @@ export function OfferList({
           : "Supplier");
     const moneyOrPlaceholder = (value?: number) =>
       typeof value === "number"
-        ? `${value.toFixed(2)} ${offer.currency}`
+        ? `${value.toLocaleString("en-EG", { maximumFractionDigits: 0 })} ${offer.currency}`
         : t.projectDetails.offerList.revealedAfterAccept;
 
     const printContent = `
@@ -264,7 +264,7 @@ export function OfferList({
           <div class="info-grid">
             <div class="info-box">
               <label>Total Price</label>
-              <value>${offer.totalPrice.toFixed(2)} ${offer.currency}</value>
+              <value>${offer.totalPrice.toLocaleString("en-EG", { maximumFractionDigits: 0 })} ${offer.currency}</value>
             </div>
             <div class="info-box">
               <label>Delivery Estimate</label>
@@ -312,7 +312,7 @@ export function OfferList({
               `).join('') || ''}
               <tr class="total-row">
                 <td colspan="3" style="text-align: right;">Total:</td>
-                <td>${offer.totalPrice.toFixed(2)} ${offer.currency}</td>
+                <td>${offer.totalPrice.toLocaleString("en-EG", { maximumFractionDigits: 0 })} ${offer.currency}</td>
               </tr>
             </tbody>
           </table>
@@ -525,11 +525,11 @@ export function OfferList({
                           {t.projectDetails.offerList.totalPrice}
                         </p>
                         <p className="text-xl font-bold tracking-tight tabular-nums text-primary">
-                          {offer.totalPrice.toFixed(2)} {offer.currency}
+                          {offer.totalPrice.toLocaleString("en-EG", { maximumFractionDigits: 0 })} {offer.currency}
                         </p>
                         {priceDelta > 0 ? (
                           <p className="text-xs font-semibold text-warning tabular-nums">
-                            +{priceDelta.toFixed(2)} {offer.currency}{" "}
+                            +{priceDelta.toLocaleString("en-EG", { maximumFractionDigits: 0 })} {offer.currency}{" "}
                             <span className="font-normal text-muted-foreground">
                               {locale === "ar"
                                 ? "مقابل الأفضل"
@@ -605,7 +605,7 @@ export function OfferList({
                             <span>{t.projectDetails.offerList.totalPrice}</span>
                           </div>
                           <p className="text-lg font-bold tabular-nums text-primary">
-                            {offer.totalPrice.toFixed(2)}
+                            {offer.totalPrice.toLocaleString("en-EG", { maximumFractionDigits: 0 })}
                           </p>
                           <p className="text-xs text-muted-foreground">
                             {offer.currency}
@@ -717,7 +717,7 @@ export function OfferList({
                                   </td>
                                   <td className="px-3 py-3 text-end">
                                     {typeof item.unitPrice === "number" ? (
-                                      `${item.unitPrice.toFixed(2)} ${offer.currency}`
+                                      `${item.unitPrice.toLocaleString("en-EG", { maximumFractionDigits: 0 })} ${offer.currency}`
                                     ) : (
                                       <span className="text-xs italic text-muted-foreground">
                                         {t.projectDetails.offerList.revealedAfterAccept}
@@ -726,7 +726,7 @@ export function OfferList({
                                   </td>
                                   <td className="px-3 py-3 text-end font-semibold">
                                     {typeof item.totalPrice === "number" ? (
-                                      `${item.totalPrice.toFixed(2)} ${offer.currency}`
+                                      `${item.totalPrice.toLocaleString("en-EG", { maximumFractionDigits: 0 })} ${offer.currency}`
                                     ) : (
                                       <span className="text-xs font-normal italic text-muted-foreground">
                                         {t.projectDetails.offerList.revealedAfterAccept}
@@ -743,7 +743,7 @@ export function OfferList({
                                   {t.projectDetails.offerList.total}:
                                 </td>
                                 <td className="px-3 py-3 text-end text-primary">
-                                  {offer.totalPrice.toFixed(2)} {offer.currency}
+                                  {offer.totalPrice.toLocaleString("en-EG", { maximumFractionDigits: 0 })} {offer.currency}
                                 </td>
                               </tr>
                             </tbody>
@@ -810,7 +810,7 @@ export function OfferList({
               <div className="flex justify-between text-sm">
                 <span className="text-muted-foreground">{t.projectDetails.offerList.totalPrice}:</span>
                 <span className="font-semibold">
-                  {selectedOffer.totalPrice.toFixed(2)} {selectedOffer.currency}
+                  {selectedOffer.totalPrice.toLocaleString("en-EG", { maximumFractionDigits: 0 })} {selectedOffer.currency}
                 </span>
               </div>
               <div className="flex justify-between text-sm">

@@ -1,3 +1,4 @@
+import { arabicErrorMessage } from "@/lib/i18n";
 import axios, { AxiosError, AxiosInstance } from "axios";
 import {
   ApiError,
@@ -57,6 +58,14 @@ class ApiClient {
           if (typeof window !== "undefined" && window.location.pathname !== "/login") {
             window.location.href = "/login";
           }
+        }
+        const originalMessage = error.response?.data?.message ?? error.message;
+        const message = arabicErrorMessage(originalMessage, error.response?.status);
+        // Retain the server detail for diagnostics while displaying Arabic errors.
+        Object.assign(error, { originalMessage });
+        error.message = message;
+        if (error.response?.data && typeof error.response.data === "object") {
+          error.response.data = { ...error.response.data, message };
         }
         return Promise.reject(error);
       }
@@ -211,6 +220,10 @@ class ApiClient {
     return response.data;
   }
 
+  async getOrderDeposits() { return (await this.client.get('/orders/pending-deposit')).data; }
+  async settleOrderDeposit(id: string, action: 'CONFIRM' | 'WAIVE' | 'REJECT', reason?: string) {
+    return (await this.client.patch(`/orders/${id}/deposit`, { action, reason })).data;
+  }
   async getSystemSettings() {
     const response = await this.client.get("/admin/settings");
     return response.data;

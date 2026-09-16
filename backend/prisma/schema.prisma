@@ -26,6 +26,10 @@ enum OrderStatus {
   SHIPPED
   DELIVERED
   CANCELLED
+  /// Delivery was attempted and failed with nothing else still in transit.
+  /// Derived for Order from its sub-orders (see order-status.util.ts); unused
+  /// by ProjectOrder/CabinOrder, whose transition maps give it no edges.
+  DELIVERY_FAILED
 }
 
 enum PaymentStatus {
@@ -46,10 +50,10 @@ enum PaymentTransactionStatus {
 }
 
 enum PaymentMethod {
+  CARD // Historical orders only; gateway retired.
+  MOBILE_WALLET // Historical orders only.
   CASH_ON_DELIVERY
   BANK_TRANSFER
-  MOBILE_WALLET
-  CARD
   MANUAL // Manual payment (for payouts)
 }
 
@@ -670,6 +674,14 @@ model Order {
   depositConfirmedAt DateTime?
   depositConfirmedBy String? // userId of the admin who confirmed/waived
 
+  // Bank-transfer proof: the customer attaches a photo of the transfer and an
+  // admin verifies it before fulfillment is released. Mirrors CabinOrder's
+  // deposit receipt fields.
+  paymentReceiptUrl            String?
+  paymentReceiptRef            String? // bank / InstaPay transfer reference
+  paymentReceiptAt             DateTime?
+  paymentReceiptRejectedReason String? @db.Text
+
   // Loyalty program: tier snapshot at checkout + discount funded from platform margin.
   // The discount is already reflected in total/orderItem prices — never charged to suppliers.
   loyaltyTier     String? // BRONZE | SILVER | GOLD (null = pre-program or program disabled)
@@ -1228,6 +1240,7 @@ model SubOrder {
   internalPrice         Decimal?       @db.Decimal(19, 4) // Internal supplier price
   adminMargin           Decimal?       @db.Decimal(19, 4) // Admin margin
   shippingCost          Decimal        @default(0) @db.Decimal(19, 4) // Calculated shipping cost for this suborder
+  shippingClass         String? @db.VarChar(20)
   sourceSectionId       String? // Trader's section (where shipment originates)
   destinationSectionId  String? // Customer's section (where shipment goes)
   assignedAt            DateTime? // When assigned to trader

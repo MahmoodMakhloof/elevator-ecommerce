@@ -43,7 +43,7 @@ export default function BlogCategoriesPage() {
       const data = await apiClient.getBlogCategoriesAdmin();
       setCategories(data || []);
     } catch {
-      toast.error("Failed to load categories");
+      toast.error("تعذر تحميل التصنيفات");
     } finally {
       setLoading(false);
     }
@@ -73,7 +73,7 @@ export default function BlogCategoriesPage() {
 
   const save = async () => {
     if (!form.name.trim()) {
-      toast.error("Name is required");
+      toast.error("الاسم مطلوب");
       return;
     }
     setSaving(true);
@@ -87,28 +87,28 @@ export default function BlogCategoriesPage() {
     try {
       if (editing) {
         await apiClient.updateBlogCategory(editing.id, payload);
-        toast.success("Category updated");
+        toast.success("تم تحديث التصنيف");
       } else {
         await apiClient.createBlogCategory(payload);
-        toast.success("Category created");
+        toast.success("تم إنشاء التصنيف");
       }
       setOpen(false);
       load();
     } catch (error: any) {
-      toast.error(error?.response?.data?.message || "Failed to save category");
+      toast.error(error?.response?.data?.message || "تعذر حفظ التصنيف");
     } finally {
       setSaving(false);
     }
   };
 
   const remove = async (c: BlogCategory) => {
-    if (!confirm(`Delete category "${c.name}"?`)) return;
+    if (!confirm(`حذف التصنيف «${c.name}»؟`)) return;
     try {
       await apiClient.deleteBlogCategory(c.id);
-      toast.success("Category deleted");
+      toast.success("تم حذف التصنيف");
       load();
     } catch (error: any) {
-      toast.error(error?.response?.data?.message || "Failed to delete category");
+      toast.error(error?.response?.data?.message || "تعذر حذف التصنيف");
     }
   };
 
@@ -116,12 +116,12 @@ export default function BlogCategoriesPage() {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-3xl font-bold">Blog Categories</h1>
-          <p className="text-muted-foreground mt-1">Organize blog posts into categories</p>
+          <h1 className="text-3xl font-bold">تصنيفات المقالات</h1>
+          <p className="text-muted-foreground mt-1">تنظيم المقالات حسب التصنيف</p>
         </div>
         <Button onClick={openCreate}>
-          <Plus className="h-4 w-4 mr-2" />
-          New Category
+          <Plus className="h-4 w-4 me-2" />
+          تصنيف جديد
         </Button>
       </div>
 
@@ -133,7 +133,7 @@ export default function BlogCategoriesPage() {
         <Card>
           <CardContent className="flex flex-col items-center justify-center py-12">
             <FolderTree className="h-12 w-12 text-muted-foreground mb-4" />
-            <p className="text-muted-foreground">No categories yet</p>
+            <p className="text-muted-foreground">لا توجد تصنيفات بعد</p>
           </CardContent>
         </Card>
       ) : (
@@ -146,10 +146,10 @@ export default function BlogCategoriesPage() {
                     <span className="font-semibold">{c.name}</span>
                     {c.nameAr && <span className="text-sm text-muted-foreground">· {c.nameAr}</span>}
                     <Badge variant={c.isActive ? "default" : "secondary"}>
-                      {c.isActive ? "Active" : "Hidden"}
+                      {c.isActive ? "نشط" : "مخفي"}
                     </Badge>
                   </div>
-                  <p className="mt-1 text-xs text-muted-foreground">/{c.slug} · order {c.order}</p>
+                  <p className="mt-1 text-xs text-muted-foreground">/{c.slug} · الترتيب {c.order}</p>
                 </div>
                 <Button variant="outline" size="sm" onClick={() => openEdit(c)}>
                   <Edit className="h-4 w-4" />
@@ -166,35 +166,35 @@ export default function BlogCategoriesPage() {
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>{editing ? "Edit Category" : "New Category"}</DialogTitle>
+            <DialogTitle>{editing ? "تعديل التصنيف" : "تصنيف جديد"}</DialogTitle>
           </DialogHeader>
           <div className="space-y-4">
             <div className="space-y-2">
-              <Label htmlFor="cat-name">Name *</Label>
+              <Label htmlFor="cat-name">الاسم *</Label>
               <Input id="cat-name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="cat-nameAr">Name (Arabic)</Label>
+              <Label htmlFor="cat-nameAr">الاسم (بالعربية)</Label>
               <Input id="cat-nameAr" dir="rtl" value={form.nameAr} onChange={(e) => setForm({ ...form, nameAr: e.target.value })} />
             </div>
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
-                <Label htmlFor="cat-slug">Slug</Label>
-                <Input id="cat-slug" placeholder="auto" value={form.slug} onChange={(e) => setForm({ ...form, slug: e.target.value })} />
+                <Label htmlFor="cat-slug">الرابط المختصر</Label>
+                <Input id="cat-slug" placeholder="تلقائي" value={form.slug} onChange={(e) => setForm({ ...form, slug: e.target.value })} />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="cat-order">Order</Label>
+                <Label htmlFor="cat-order">الطلب</Label>
                 <Input id="cat-order" type="number" value={form.order} onChange={(e) => setForm({ ...form, order: Number(e.target.value) })} />
               </div>
             </div>
             <div className="flex items-center gap-2">
               <Checkbox id="cat-active" checked={form.isActive} onCheckedChange={(c) => setForm({ ...form, isActive: c === true })} />
-              <Label htmlFor="cat-active" className="cursor-pointer">Active</Label>
+              <Label htmlFor="cat-active" className="cursor-pointer">نشط</Label>
             </div>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setOpen(false)}>Cancel</Button>
-            <Button onClick={save} disabled={saving}>{saving ? "Saving…" : "Save"}</Button>
+            <Button variant="outline" onClick={() => setOpen(false)}>إلغاء</Button>
+            <Button onClick={save} disabled={saving}>{saving ? "جارٍ الحفظ…" : "حفظ"}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

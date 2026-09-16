@@ -1,5 +1,6 @@
 "use client";
 
+import { arabicLabel } from "@/lib/i18n";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { Boxes, ChevronRight, Loader2, Wallet, AlertTriangle, Clock } from "lucide-react";
@@ -157,13 +158,13 @@ export default function AdminCabinOrdersPage() {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <Boxes className="h-6 w-6 text-primary" />
-          <h1 className="text-2xl font-bold">Cabin Orders</h1>
+          <h1 className="text-2xl font-bold">طلبات الكبائن</h1>
         </div>
         <Link
           href="/dashboard/cabin-orders/deposits"
           className="inline-flex items-center gap-2 rounded-md border px-3 py-1.5 text-sm font-medium hover:bg-muted"
         >
-          <Wallet className="h-4 w-4" /> طابور العرابين (Deposits)
+          <Wallet className="h-4 w-4" /> طلبات العربون
         </Link>
       </div>
 
@@ -178,14 +179,14 @@ export default function AdminCabinOrdersPage() {
               status === s ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground hover:bg-muted"
             }`}
           >
-            {s || "All"}
+            {s || "الكل"}
           </button>
         ))}
       </div>
 
-      {!orders && <p className="text-sm text-muted-foreground">Loading…</p>}
+      {!orders && <p className="text-sm text-muted-foreground">جارٍ التحميل…</p>}
       {orders && orders.length === 0 && (
-        <Card className="p-10 text-center text-sm text-muted-foreground">No cabin orders.</Card>
+        <Card className="p-10 text-center text-sm text-muted-foreground">لا توجد طلبات كبائن.</Card>
       )}
 
       <div className="space-y-3">
@@ -197,7 +198,7 @@ export default function AdminCabinOrdersPage() {
                 <p className="text-xs text-muted-foreground">
                   {o.manufacturer?.companyName} → {o.user?.name} ·{" "}
                   {o.configSnapshot?.dimensions?.widthMm}×{o.configSnapshot?.dimensions?.depthMm}×
-                  {o.configSnapshot?.dimensions?.heightMm} mm
+                  {o.configSnapshot?.dimensions?.heightMm} مم
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-3">
@@ -205,7 +206,7 @@ export default function AdminCabinOrdersPage() {
                   <div className="flex items-center gap-2">
                     {o.depositStatus !== "NOT_REQUIRED" && (
                       <span className="text-xs text-muted-foreground">
-                        عربون {o.depositAmount?.toLocaleString()} {o.currency}
+                        عربون {o.depositAmount?.toLocaleString("ar-EG")} {arabicLabel(o.currency)}
                       </span>
                     )}
                     <Badge
@@ -249,7 +250,7 @@ export default function AdminCabinOrdersPage() {
                   </div>
                 )}
                 <span className="text-sm font-semibold">
-                  {o.total?.toLocaleString()} {o.currency}
+                  {o.total?.toLocaleString("ar-EG")} {arabicLabel(o.currency)}
                 </span>
                 {o.assignmentState && o.assignmentState !== "ASSIGNED" && (
                   <Badge variant="outline" className={assignmentClass[o.assignmentState] ?? ""}>
@@ -257,8 +258,8 @@ export default function AdminCabinOrdersPage() {
                     {assignmentLabel[o.assignmentState] ?? o.assignmentState}
                   </Badge>
                 )}
-                <Badge variant={badgeVariant[o.status] ?? "secondary"}>{o.status}</Badge>
-                <ChevronRight className="h-4 w-4 text-muted-foreground" />
+                <Badge variant={badgeVariant[o.status] ?? "secondary"}>{arabicLabel(o.status)}</Badge>
+                <ChevronRight className="h-4 w-4 text-muted-foreground rtl:rotate-180" />
               </div>
             </Card>
           </Link>
@@ -276,8 +277,8 @@ export default function AdminCabinOrdersPage() {
             <AlertDialogTitle>إعفاء من العربون؟</AlertDialogTitle>
             <AlertDialogDescription>
               سيتم إعفاء الطلب {waiveTarget?.orderNumber} من عربون{" "}
-              {waiveTarget?.depositAmount?.toLocaleString()}{" "}
-              {waiveTarget?.currency}. لا يمكن التراجع عن هذا الإجراء.
+              {waiveTarget?.depositAmount?.toLocaleString("ar-EG")}{" "}
+              {arabicLabel(waiveTarget?.currency)}. لا يمكن التراجع عن هذا الإجراء.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

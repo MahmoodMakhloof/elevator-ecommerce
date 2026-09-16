@@ -196,10 +196,17 @@ describe('DepositEscrowService', () => {
       expect(prisma.$transaction).not.toHaveBeenCalled();
     });
 
-    it('ACCRUED record: pays out deposit−dues, marks record PAID, writes −margin ledger entry', async () => {
+    // At delivery the deposit is booked as owed to the factory (DEPOSIT_PAYABLE
+    // −40000) next to the dues (ACCRUED +17550), leaving the factory at −22450:
+    // the platform owes it 22450. Settling is the payout that clears that.
+    it('deposit booked as payable at delivery: pays out +(deposit−dues) and clears the balance', async () => {
       prisma.cabinOrder.findUnique.mockResolvedValue(baseOrder);
       prisma.commissionRecord.findFirst.mockResolvedValue(accruedRecord);
-      prisma.commissionLedgerEntry.findFirst.mockResolvedValue({ balanceAfter: 17550 });
+      prisma.commissionLedgerEntry.findFirst.mockImplementation(({ where }: any) =>
+        Promise.resolve(
+          where?.entryType === 'DEPOSIT_PAYABLE' ? { id: 'le-payable' } : { balanceAfter: -22450 },
+        ),
+      );
 
       await service.settleDeposit(orderId, adminId, 'OUT-77');
 
@@ -210,27 +217,51 @@ describe('DepositEscrowService', () => {
       expect(toNumber(tx.duesCollected)).toBe(17550);
       expect(tx.reference).toBe('OUT-77');
 
-      // Commission record flipped to PAID
+      // Dues were netted against the deposit, so the record is PAID
       expect(prisma.commissionRecord.update).toHaveBeenCalledWith(
         expect.objectContaining({ where: { id: 'cr-1' }, data: expect.objectContaining({ status: 'PAID' }) }),
       );
 
-      // Ledger entry: PAID, -17550, balanceAfter 0
+      // One ledger entry: the PAYOUT, +22450, taking the balance from −22450 to 0
+      expect(prisma.commissionLedgerEntry.create).toHaveBeenCalledTimes(1);
       const le = prisma.commissionLedgerEntry.create.mock.calls[0][0].data;
-      expect(le.entryType).toBe('PAID');
-      expect(toNumber(le.amount)).toBe(-17550);
-      expect(toNumber(le.balanceBefore)).toBe(17550);
+      expect(le.entryType).toBe('PAYOUT');
+      expect(toNumber(le.amount)).toBe(22450);
+      expect(toNumber(le.balanceBefore)).toBe(-22450);
       expect(toNumber(le.balanceAfter)).toBe(0);
+      expect(le.commissionRecordId).toBe('cr-1');
 
-      // Trader balance set to balanceAfter
+      // Balance moves by increment, never overwritten with an absolute value
       const traderUpdate = prisma.traderProfile.update.mock.calls[0][0];
-      expect(toNumber(traderUpdate.data.commissionBalance)).toBe(0);
+      expect(traderUpdate.data.commissionBalance).toEqual({ increment: 22450 });
 
       // Order moved to SETTLED
       expect(prisma.cabinOrder.update.mock.calls[0][0].data.depositStatus).toBe('SETTLED');
       // Post-tx hooks fired
       expect(commission.checkCreditLimit).toHaveBeenCalledWith(manufacturerId);
       expect(ledger.updateLedgerForPeriod).toHaveBeenCalled();
+    });
+
+    // Orders delivered before the payable entry existed have only ACCRUED +dues
+    // on the ledger. They keep the original behaviour: collect the dues out of
+    // the deposit with a −dues PAID entry.
+    it('legacy order with no payable booked: collects dues from the deposit as before', async () => {
+      prisma.cabinOrder.findUnique.mockResolvedValue(baseOrder);
+      prisma.commissionRecord.findFirst.mockResolvedValue(accruedRecord);
+      prisma.commissionLedgerEntry.findFirst.mockImplementation(({ where }: any) =>
+        Promise.resolve(where?.entryType === 'DEPOSIT_PAYABLE' ? null : { balanceAfter: 17550 }),
+      );
+
+      await service.settleDeposit(orderId, adminId, 'OUT-77');
+
+      const le = prisma.commissionLedgerEntry.create.mock.calls[0][0].data;
+      expect(le.entryType).toBe('PAID');
+      expect(toNumber(le.amount)).toBe(-17550);
+      expect(toNumber(le.balanceBefore)).toBe(17550);
+      expect(toNumber(le.balanceAfter)).toBe(0);
+
+      const traderUpdate = prisma.traderProfile.update.mock.calls[0][0];
+      expect(traderUpdate.data.commissionBalance).toEqual({ decrement: 17550 });
     });
 
     it('throws when dues exceed the deposit (ACCRUED) — must settle via invoice instead', async () => {

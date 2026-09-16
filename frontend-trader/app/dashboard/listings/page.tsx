@@ -8,6 +8,7 @@ import { VerificationStatusBanner } from "@/components/dashboard/VerificationSta
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { formatCurrency } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
 import {
   Loader2,
@@ -18,7 +19,6 @@ import {
   Plus,
   Download,
   Upload,
-  PackagePlus,
   AlertTriangle,
   EyeOff,
   X,
@@ -33,6 +33,10 @@ export default function ListingsPage() {
   const [traderProfile, setTraderProfile] = useState<TraderProfile | null>(null);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState("ALL");
+  const [categoryFilter, setCategoryFilter] = useState("ALL");
+  const [stockFilter, setStockFilter] = useState("ALL");
+  const [updatingId, setUpdatingId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [exporting, setExporting] = useState(false);
   const [importing, setImporting] = useState(false);
@@ -87,9 +91,13 @@ export default function ListingsPage() {
   };
 
   const filteredListings = listings.filter((listing) => {
-    if (!search) return true;
-    const searchLower = search.toLowerCase();
-    const itemName = getLocalizedName(listing.item).toLowerCase();
+    if (statusFilter !== "ALL" && listing.status !== statusFilter) return false;
+    if (categoryFilter !== "ALL" && listing.item.category.id !== categoryFilter) return false;
+    if (stockFilter === "IN_STOCK" && listing.stock <= 0) return false;
+    if (stockFilter === "OUT_OF_STOCK" && listing.stock > 0) return false;
+    if (!search.trim()) return true;
+    const searchLower = search.trim().toLowerCase();
+    const itemName = [listing.item.name, listing.item.nameAr].filter(Boolean).join(" ").toLowerCase();
     const itemBrand = listing.item.brand?.toLowerCase() || '';
     const itemDescription = getLocalizedDescription(listing.item)?.toLowerCase() || '';
     
@@ -99,6 +107,21 @@ export default function ListingsPage() {
       itemDescription.includes(searchLower)
     );
   });
+
+  const categories = Array.from(new Map(listings.map((listing) => [listing.item.category.id, listing.item.category])).values());
+
+  const toggleStatus = async (listing: SupplierListing) => {
+    setUpdatingId(listing.id);
+    try {
+      const updated = await apiClient.updateListing(listing.id, { status: listing.status === "ACTIVE" ? "INACTIVE" : "ACTIVE" });
+      setListings((current) => current.map((entry) => entry.id === listing.id ? { ...entry, ...updated } : entry));
+      toast.success(t.common.success);
+    } catch (error: any) {
+      toast.error(error?.response?.data?.message || t.common.error);
+    } finally {
+      setUpdatingId(null);
+    }
+  };
 
   // Until an admin verifies the supplier, the pricing engine drops their
   // listings, so even an ACTIVE one never reaches a customer.
@@ -216,15 +239,15 @@ export default function ListingsPage() {
           storefront — the badges below would otherwise imply they are live. */}
       <VerificationStatusBanner trader={traderProfile} />
 
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="text-3xl font-bold">{t.listings.myListings}</h1>
           <p className="text-muted-foreground mt-1">
             {t.listings.noListingsDescription}
           </p>
         </div>
-        <div className="flex gap-2">
-          <Button variant="outline" onClick={handleExport} disabled={exporting}>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" className="border-emerald-600 text-emerald-700 hover:bg-emerald-50 dark:text-emerald-400" onClick={handleExport} disabled={exporting}>
             {exporting ? (
               <Loader2 className="h-4 w-4 mr-2 animate-spin" />
             ) : (
@@ -233,13 +256,13 @@ export default function ListingsPage() {
             {t.analytics.exportExcel}
           </Button>
           <label className="cursor-pointer">
-            <span className="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 border border-input bg-background shadow-sm hover:bg-accent hover:text-accent-foreground h-9 px-4 py-2">
+            <span className="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 border border-blue-600 text-blue-700 dark:text-blue-400 bg-background shadow-sm hover:bg-blue-50 h-9 px-4 py-2">
               {importing ? (
                 <Loader2 className="h-4 w-4 mr-2 animate-spin" />
               ) : (
                 <Upload className="h-4 w-4 mr-2" />
               )}
-              Import Excel
+              {locale === "ar" ? "استيراد Excel" : "Import Excel"}
             </span>
             <input
               type="file"
@@ -249,12 +272,6 @@ export default function ListingsPage() {
               disabled={importing}
             />
           </label>
-          <Button variant="outline" asChild>
-            <Link href="/dashboard/item-requests">
-              <PackagePlus className="h-4 w-4 mr-2" />
-              {t.itemRequests.requestNew}
-            </Link>
-          </Button>
           <Button asChild>
             <Link href="/dashboard/listings/new">
               <Plus className="h-4 w-4 mr-2" />
@@ -266,7 +283,26 @@ export default function ListingsPage() {
 
       {/* Search */}
       <Card>
-        <CardContent className="pt-6">
+        <CardContent className="pt-6 space-y-4">
+          <div className="flex flex-wrap gap-2" role="tablist" aria-label={t.listings.status}>
+            {[["ALL", locale === "ar" ? "الكل" : "All"], ["ACTIVE", t.listings.active], ["INACTIVE", t.listings.inactive], ["PENDING_REVIEW", t.listings.pendingReview]].map(([value, label]) => (
+              <Button key={value} role="tab" aria-selected={statusFilter === value} variant={statusFilter === value ? "default" : "outline"} onClick={() => setStatusFilter(value)} className={value === "ACTIVE" ? "border-emerald-600" : value === "INACTIVE" ? "border-slate-400" : ""}>
+                {label} ({listings.filter((listing) => value === "ALL" || listing.status === value).length})
+              </Button>
+            ))}
+          </div>
+          <div className="flex flex-wrap gap-3">
+            <select aria-label={locale === "ar" ? "القسم" : "Category"} className="h-10 rounded-md border bg-background px-3" value={categoryFilter} onChange={(e) => setCategoryFilter(e.target.value)}>
+              <option value="ALL">{locale === "ar" ? "كل الأقسام" : "All categories"}</option>
+              {categories.map((category) => <option key={category.id} value={category.id}>{getLocalizedCategoryName(category)}</option>)}
+            </select>
+            <select aria-label={t.listings.stock} className="h-10 rounded-md border bg-background px-3" value={stockFilter} onChange={(e) => setStockFilter(e.target.value)}>
+              <option value="ALL">{locale === "ar" ? "كل المخزون" : "All stock"}</option>
+              <option value="IN_STOCK">{locale === "ar" ? "متوفر" : "In stock"}</option>
+              <option value="OUT_OF_STOCK">{locale === "ar" ? "نفد المخزون" : "Out of stock"}</option>
+            </select>
+            <Button variant="ghost" onClick={() => { setSearch(""); setStatusFilter("ALL"); setCategoryFilter("ALL"); setStockFilter("ALL"); }}>{locale === "ar" ? "مسح الفلاتر" : "Clear filters"}</Button>
+          </div>
           <div className="relative">
             <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
             <Input
@@ -358,6 +394,7 @@ export default function ListingsPage() {
                           </Badge>
                         ) : (
                           <Badge
+                            className={listing.status === "ACTIVE" ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300" : "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300"}
                             variant={
                               listing.status === "ACTIVE"
                                 ? "default"
@@ -393,7 +430,7 @@ export default function ListingsPage() {
                     <div className="grid grid-cols-2 md:grid-cols-3 gap-4 text-sm">
                       <div>
                         <p className="text-muted-foreground">{t.listings.price}</p>
-                        <p className="font-semibold">{listing.supplierPrice} {t.common.egp}</p>
+                        <p className="font-semibold">{formatCurrency(Number(listing.supplierPrice))}</p>
                       </div>
                       <div>
                         <p className="text-muted-foreground">{t.listings.stock}</p>
@@ -407,7 +444,11 @@ export default function ListingsPage() {
                       </div>
                     </div>
 
-                    <div className="flex gap-2 mt-4">
+                    <div className="flex flex-wrap gap-2 mt-4">
+                      {listing.status !== "PENDING_REVIEW" && <Button variant="outline" size="sm" onClick={() => toggleStatus(listing)} disabled={updatingId === listing.id}>
+                        {updatingId === listing.id && <Loader2 className="h-4 w-4 animate-spin" />}
+                        {listing.status === "ACTIVE" ? (locale === "ar" ? "إيقاف مؤقت" : "Deactivate") : (locale === "ar" ? "تنشيط" : "Activate")}
+                      </Button>}
                       <Button variant="outline" size="sm" asChild>
                         <Link href={`/dashboard/listings/${listing.id}/edit`}>
                           <Edit className="h-4 w-4 mr-2" />

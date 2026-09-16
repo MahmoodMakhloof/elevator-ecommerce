@@ -27,7 +27,7 @@ export default function EditBlogPostPage() {
         setCategories(cats || []);
       })
       .catch(() => {
-        toast.error("Failed to load post");
+        toast.error("تعذر تحميل المقال");
         router.push("/dashboard/blogs");
       })
       .finally(() => setLoading(false));
@@ -37,10 +37,10 @@ export default function EditBlogPostPage() {
     setSubmitting(true);
     try {
       await apiClient.updateBlogPost(id, payload);
-      toast.success("Post updated");
+      toast.success("تم تحديث المقال");
       router.push("/dashboard/blogs");
     } catch (error: any) {
-      toast.error(error?.response?.data?.message || "Failed to update post");
+      toast.error(error?.response?.data?.message || "تعذر تحديث المقال");
     } finally {
       setSubmitting(false);
     }
@@ -61,17 +61,17 @@ export default function EditBlogPostPage() {
       <div className="flex items-center gap-4">
         <Button variant="outline" size="icon" asChild>
           <Link href="/dashboard/blogs">
-            <ArrowLeft className="h-4 w-4" />
+            <ArrowLeft className="h-4 w-4 rtl:rotate-180" />
           </Link>
         </Button>
-        <h1 className="text-3xl font-bold tracking-tight">Edit Post</h1>
+        <h1 className="text-3xl font-bold tracking-tight">تعديل المقال</h1>
       </div>
 
       <BlogForm
         initial={post}
         categories={categories}
         submitting={submitting}
-        submitLabel="Save Changes"
+        submitLabel="حفظ التغييرات"
         onSubmit={handleSubmit}
       />
     </div>

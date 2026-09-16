@@ -32,35 +32,35 @@ export default function BannersPage() {
       setBanners(sorted);
     } catch (error) {
       console.error("Error loading banners:", error);
-      toast.error("Failed to load banners");
+      toast.error("تعذر تحميل البانرات");
     } finally {
       setLoading(false);
     }
   };
 
   const handleDelete = async (bannerId: string, bannerTitle: string) => {
-    if (!confirm(`Are you sure you want to delete "${bannerTitle}"?`)) {
+    if (!confirm(`هل أنت متأكد من حذف «${bannerTitle}»؟`)) {
       return;
     }
 
     try {
       await apiClient.deleteBanner(bannerId);
-      toast.success("Banner deleted successfully");
+      toast.success("تم حذف البانر بنجاح");
       loadBanners();
     } catch (error) {
       console.error("Error deleting banner:", error);
-      toast.error("Failed to delete banner");
+      toast.error("تعذر حذف البانر");
     }
   };
 
   const handleToggleStatus = async (bannerId: string, currentStatus: boolean) => {
     try {
       await apiClient.updateBanner(bannerId, { isActive: !currentStatus });
-      toast.success(`Banner ${!currentStatus ? "activated" : "deactivated"} successfully`);
+      toast.success(`البانر ${!currentStatus ? "تم تفعيله" : "تم إلغاء تفعيله"} بنجاح`);
       loadBanners();
     } catch (error) {
       console.error("Error updating banner:", error);
-      toast.error("Failed to update banner");
+      toast.error("تعذر تحديث البانر");
     }
   };
 
@@ -83,13 +83,13 @@ export default function BannersPage() {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-3xl font-bold">Banners</h1>
-          <p className="text-muted-foreground mt-1">Manage homepage banners</p>
+          <h1 className="text-3xl font-bold">البانرات</h1>
+          <p className="text-muted-foreground mt-1">إدارة بانرات الصفحة الرئيسية</p>
         </div>
         <Link href="/dashboard/banners/new">
           <Button>
-            <Plus className="h-4 w-4 mr-2" />
-            Add Banner
+            <Plus className="h-4 w-4 me-2" />
+            إضافة بانر
           </Button>
         </Link>
       </div>
@@ -98,11 +98,11 @@ export default function BannersPage() {
         <Card>
           <CardContent className="flex flex-col items-center justify-center py-12">
             <ImageIcon className="h-12 w-12 text-muted-foreground mb-4" />
-            <p className="text-muted-foreground">No banners found</p>
+            <p className="text-muted-foreground">لا توجد بانرات</p>
             <Link href="/dashboard/banners/new" className="mt-4">
               <Button variant="outline">
-                <Plus className="h-4 w-4 mr-2" />
-                Create First Banner
+                <Plus className="h-4 w-4 me-2" />
+                إنشاء أول بانر
               </Button>
             </Link>
           </CardContent>
@@ -129,9 +129,9 @@ export default function BannersPage() {
                       <ImageIcon className="h-12 w-12 text-muted-foreground" />
                     </div>
                   )}
-                  <div className="absolute top-2 right-2">
+                  <div className="absolute top-2 end-2">
                     <Badge variant={banner.isActive ? "default" : "secondary"}>
-                      {banner.isActive ? "Active" : "Inactive"}
+                      {banner.isActive ? "نشط" : "غير نشط"}
                     </Badge>
                   </div>
                 </div>
@@ -156,13 +156,13 @@ export default function BannersPage() {
                     </a>
                   )}
                   {banner.order !== undefined && (
-                    <p className="text-xs text-muted-foreground mt-2">Order: {banner.order}</p>
+                    <p className="text-xs text-muted-foreground mt-2">الترتيب: {banner.order}</p>
                   )}
                   <div className="flex items-center gap-2 mt-4">
                     <Link href={`/dashboard/banners/${banner.id}/edit`} className="flex-1">
                       <Button variant="outline" size="sm" className="w-full">
-                        <Edit className="h-4 w-4 mr-2" />
-                        Edit
+                        <Edit className="h-4 w-4 me-2" />
+                        تعديل
                       </Button>
                     </Link>
                     <Button

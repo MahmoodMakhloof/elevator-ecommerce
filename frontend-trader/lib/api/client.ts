@@ -382,17 +382,6 @@ class ApiClient {
   }
 
   // Commission quote: banded platform commission + supplier net for a price
-  async getCommissionQuote(price: number) {
-    const response = await this.client.get("/trader/commissions/quote", {
-      params: { price },
-    });
-    return response.data as {
-      supplierPrice: number;
-      commission: number;
-      netAmount: number;
-      effectiveRate: number;
-    };
-  }
 
   // Supplier Listings methods
   async getListings() {
@@ -582,8 +571,8 @@ class ApiClient {
     throw new Error("Reject endpoint is no longer available. Traders cannot reject orders if stock is available.");
   }
 
-  async updateSubOrderStatus(subOrderId: string, status: "SHIPPED" | "DELIVERED" | "CASH_RECEIVED") {
-    const response = await this.client.patch(`/sub-orders/${subOrderId}/status`, { status });
+  async updateSubOrderStatus(subOrderId: string, status: "SHIPPED" | "DELIVERED" | "CASH_RECEIVED", shippingClass?: string) {
+    const response = await this.client.patch(`/sub-orders/${subOrderId}/status`, { status, shippingClass });
     return response.data;
   }
 
@@ -794,6 +783,14 @@ class ApiClient {
 
   async getMyCommissionBalance() {
     const response = await this.client.get("/trader/commissions/balance");
+    return response.data;
+  }
+
+  /** Signed ledger movements, newest first (ACCRUED, PAID, DEPOSIT_PAYABLE, PAYOUT, …). */
+  async getMyLedgerEntries(limit = 50) {
+    const response = await this.client.get("/trader/commissions/ledger-entries", {
+      params: { limit },
+    });
     return response.data;
   }
 

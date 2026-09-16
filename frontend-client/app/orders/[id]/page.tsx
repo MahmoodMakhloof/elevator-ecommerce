@@ -12,6 +12,7 @@ import { formatCurrency, formatDate, humanizeEnum, cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PageHeader } from "@/components/ui/page-header";
+import { OrderPaymentReceiptCard } from "@/components/orders/OrderPaymentReceiptCard";
 import { useI18n } from "@/lib/i18n";
 import {
   PackageX,
@@ -68,20 +69,22 @@ export default function OrderDetailsPage() {
   const [returns, setReturns] = useState<any[]>([]);
   const [loadingReturns, setLoadingReturns] = useState(false);
 
+  const loadOrder = async () => {
+    setLoading(true);
+    try {
+      const data = await apiClient.getOrder(params.id);
+      setOrder(data);
+    } catch (error) {
+      console.error("Error loading order:", error);
+      router.push("/orders");
+    } finally {
+      setLoading(false);
+    }
+  };
+
   useEffect(() => {
-    const loadOrder = async () => {
-      setLoading(true);
-      try {
-        const data = await apiClient.getOrder(params.id);
-        setOrder(data);
-      } catch (error) {
-        console.error("Error loading order:", error);
-        router.push("/orders");
-      } finally {
-        setLoading(false);
-      }
-    };
     loadOrder();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [params.id, router]);
 
   useEffect(() => {
@@ -152,12 +155,12 @@ export default function OrderDetailsPage() {
     return sum + subOrderItemsTotal;
   }, 0);
 
-  const shippingTotal = subOrders.reduce((sum, subOrder) => {
-    return sum + (subOrder.shippingCost || 0);
-  }, 0);
-
+  // The API total includes the server shipping estimate, finalized shipment
+  // costs and loyalty adjustments. Rebuilding it from sub-orders dropped the
+  // fee while assignment was pending and could disagree with the invoice.
+  const shippingTotal = Number(order.shippingCost ?? 0);
   const loyaltyDiscount = order.loyaltyDiscount ?? 0;
-  const grandTotal = Math.max(0, itemsSubtotal + shippingTotal - loyaltyDiscount);
+  const grandTotal = Number(order.total);
   const hasUnassigned = subOrders.some((so) => !so.traderId);
 
   const getSubOrderStatusLabel = (status: string) => {
@@ -183,6 +186,7 @@ export default function OrderDetailsPage() {
       PROCESSING: "قيد المعالجة",
       SHIPPED: "تم الشحن",
       DELIVERED: "تم التسليم",
+      DELIVERY_FAILED: "فشل التسليم",
       COMPLETED: "مكتمل",
       CANCELLED: "ملغي",
     };
@@ -192,6 +196,7 @@ export default function OrderDetailsPage() {
       PROCESSING: "Processing",
       SHIPPED: "Shipped",
       DELIVERED: "Delivered",
+      DELIVERY_FAILED: "Delivery failed",
       COMPLETED: "Completed",
       CANCELLED: "Cancelled",
     };
@@ -208,9 +213,13 @@ export default function OrderDetailsPage() {
   ];
   const stepOrder = ["PENDING", "CONFIRMED", "PROCESSING", "SHIPPED", "DELIVERED"];
   const isCancelled = (order.status || "").toUpperCase() === "CANCELLED";
+  const isDeliveryFailed = (order.status || "").toUpperCase() === "DELIVERY_FAILED";
   const currentStepIndex = (() => {
     const s = (order.status || "").toUpperCase();
     if (s === "PROCESSING") return 1; // treat as confirmed stage
+    // The goods left the warehouse; delivery is what failed. Keep the stepper at
+    // "Shipped" and explain below, rather than resetting it to "Placed".
+    if (s === "DELIVERY_FAILED") return 2;
     const idx = stepOrder.indexOf(s);
     if (idx === -1) return 0;
     // map PROCESSING-ish to confirmed position in the 4-step display
@@ -307,6 +316,16 @@ export default function OrderDetailsPage() {
                     );
                   })}
                 </div>
+                {isDeliveryFailed && (
+                  <div className="mt-4 flex items-center gap-3 rounded-lg border border-destructive/30 bg-destructive-soft p-3 text-sm">
+                    <PackageX className="size-5 shrink-0 text-destructive" />
+                    <span className="font-medium text-foreground">
+                      {locale === "ar"
+                        ? "لم نتمكن من تسليم طلبك. سنتواصل معك لتحديد موعد تسليم جديد."
+                        : "We couldn't deliver your order. We'll contact you to arrange a new delivery."}
+                    </span>
+                  </div>
+                )}
               </CardContent>
             </Card>
           ) : (
@@ -319,6 +338,9 @@ export default function OrderDetailsPage() {
               </CardContent>
             </Card>
           )}
+
+          {/* Bank-transfer receipt: where to send the money and how to upload proof */}
+          <OrderPaymentReceiptCard order={order} onDone={loadOrder} />
 
           {/* Main grid: content + sticky summary */}
           <div className="grid gap-6 lg:grid-cols-[1fr_360px] lg:items-start">

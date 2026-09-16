@@ -186,18 +186,24 @@ export class PricingEngineService {
 
     // Final price = max(initialPrice, minimumRequiredPrice, minimumPriceAboveMax) to guarantee profit
     // This ensures: 1) profit margin on selected supplier, 2) price is always above the most expensive supplier
-    const finalPrice = Decimal.max(
+    const unroundedPrice = Decimal.max(
       initialPrice,
       minimumRequiredPrice,
       minimumPriceAboveMax
     );
 
+    // Customer prices are shown without piastres, so store them as whole pounds
+    // too — otherwise a stored 343.99 displays as 344 while invoices sum 343.99.
+    // Round UP, never to nearest: the adjustment may only ever add margin, which
+    // keeps every guarantee above intact.
+    const finalPrice = unroundedPrice.ceil();
+
     // Admin margin is the difference between final price and supplier price
     const adminMargin = finalPrice.minus(bestPrice);
 
     // Log pricing calculation for debugging
-    if (finalPrice.gt(initialPrice)) {
-      const appliedRule = finalPrice.equals(minimumPriceAboveMax)
+    if (unroundedPrice.gt(initialPrice)) {
+      const appliedRule = unroundedPrice.equals(minimumPriceAboveMax)
         ? "max supplier price rule (0.1% above)"
         : finalPrice.equals(minimumRequiredPrice)
         ? "minimum margin rate"

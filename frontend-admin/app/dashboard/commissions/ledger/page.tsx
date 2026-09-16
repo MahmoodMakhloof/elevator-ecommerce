@@ -1,5 +1,7 @@
 "use client";
 
+import { arabicSystemText } from "@/lib/i18n";
+
 import { useState, useEffect } from "react";
 import { useSearchParams } from "next/navigation";
 import { apiClient } from "@/lib/api/client";
@@ -155,7 +157,7 @@ export default function TraderLedgerPage() {
       }
     } catch (error) {
       console.error("Error loading traders:", error);
-      toast.error("Failed to load traders");
+      toast.error("تعذر تحميل التجار");
     } finally {
       setLoadingTraders(false);
     }
@@ -169,7 +171,7 @@ export default function TraderLedgerPage() {
       setBalance(data);
     } catch (error) {
       console.error("Error loading balance:", error);
-      toast.error("Failed to load trader balance");
+      toast.error("تعذر تحميل رصيد التاجر");
     } finally {
       setLoadingBalance(false);
     }
@@ -195,7 +197,7 @@ export default function TraderLedgerPage() {
       }
     } catch (error) {
       console.error("Error loading ledger entries:", error);
-      toast.error("Failed to load ledger entries");
+      toast.error("تعذر تحميل قيود دفتر العمولات");
     } finally {
       setLoadingEntries(false);
     }
@@ -218,7 +220,7 @@ export default function TraderLedgerPage() {
       }
     } catch (error: any) {
       console.error("Error loading ledger:", error);
-      toast.error(error?.response?.data?.message || "Failed to load ledger");
+      toast.error(error?.response?.data?.message || "تعذر تحميل دفتر العمولات");
       setLedgers([]);
     } finally {
       setLoadingSummary(false);
@@ -239,10 +241,10 @@ export default function TraderLedgerPage() {
       a.click();
       window.URL.revokeObjectURL(url);
       document.body.removeChild(a);
-      toast.success("Ledger entries exported successfully");
+      toast.success("تم تصدير القيود بنجاح");
     } catch (error: any) {
       console.error("Error exporting ledger:", error);
-      toast.error(error?.response?.data?.message || "Failed to export ledger entries");
+      toast.error(error?.response?.data?.message || "تعذر تصدير القيود");
     } finally {
       setExporting(false);
     }
@@ -256,13 +258,13 @@ export default function TraderLedgerPage() {
       const result = await apiClient.verifyLedgerBalance(selectedTraderId);
       setVerificationResult(result);
       if (result.integrity) {
-        toast.success("Ledger balance verification passed");
+        toast.success("تم التحقق من رصيد دفتر العمولات بنجاح");
       } else {
-        toast.error(`Ledger balance verification failed. Discrepancy: ${formatCurrency(result.discrepancy)}`);
+        toast.error(`فشل التحقق من الرصيد. الفرق: ${formatCurrency(result.discrepancy)}`);
       }
     } catch (error: any) {
       console.error("Error verifying balance:", error);
-      toast.error(error?.response?.data?.message || "Failed to verify ledger balance");
+      toast.error(error?.response?.data?.message || "تعذر التحقق من رصيد دفتر العمولات");
     } finally {
       setVerifying(false);
     }
@@ -271,14 +273,14 @@ export default function TraderLedgerPage() {
   const selectedTrader = traders.find((t) => t.id === selectedTraderId);
 
   const months = [
-    "January", "February", "March", "April", "May", "June",
-    "July", "August", "September", "October", "November", "December"
+    "يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو",
+    "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"
   ];
 
   const years = Array.from({ length: 5 }, (_, i) => new Date().getFullYear() - i);
 
   const formatDate = (dateString: string) => {
-    return new Date(dateString).toLocaleDateString("en-US", {
+    return new Date(dateString).toLocaleDateString("ar-EG", {
       year: "numeric",
       month: "short",
       day: "numeric",
@@ -293,36 +295,36 @@ export default function TraderLedgerPage() {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold sm:text-3xl">Commission Ledger</h1>
+          <h1 className="text-2xl font-bold sm:text-3xl">دفتر العمولات</h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            View commission ledger history and individual entries
+            عرض تاريخ دفتر العمولات والقيود الفردية
           </p>
         </div>
         <Link href="/dashboard/traders">
           <Button variant="outline" className="gap-2">
-            <ArrowLeft className="h-4 w-4" />
-            Back to Traders
+            <ArrowLeft className="h-4 w-4 rtl:rotate-180" />
+            العودة إلى التجار
           </Button>
         </Link>
       </div>
 
       <Card>
         <CardHeader>
-          <CardTitle>Filters</CardTitle>
-          <CardDescription>Select trader and view mode</CardDescription>
+          <CardTitle>التصفية</CardTitle>
+          <CardDescription>اختر التاجر وطريقة العرض</CardDescription>
         </CardHeader>
         <CardContent>
           <div className="flex flex-col gap-4">
             <div className="flex flex-col gap-4 md:flex-row md:items-end">
               <div className="flex-1 space-y-2">
-                <Label htmlFor="trader">Trader</Label>
+                <Label htmlFor="trader">التاجر</Label>
                 <Select
                   value={selectedTraderId}
                   onValueChange={setSelectedTraderId}
                   disabled={loadingTraders}
                 >
                   <SelectTrigger id="trader">
-                    <SelectValue placeholder="Select trader" />
+                    <SelectValue placeholder="اختر تاجرًا" />
                   </SelectTrigger>
                   <SelectContent>
                     {traders.map((trader: TraderProfile) => (
@@ -334,7 +336,7 @@ export default function TraderLedgerPage() {
                 </Select>
               </div>
               <div className="space-y-2">
-                <Label htmlFor="view-mode">View Mode</Label>
+                <Label htmlFor="view-mode">طريقة العرض</Label>
                 <Select
                   value={viewMode}
                   onValueChange={(value) => setViewMode(value as "entries" | "summary")}
@@ -343,15 +345,15 @@ export default function TraderLedgerPage() {
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="entries">Individual Entries</SelectItem>
-                    <SelectItem value="summary">Monthly Summary</SelectItem>
+                    <SelectItem value="entries">القيود الفردية</SelectItem>
+                    <SelectItem value="summary">الملخص الشهري</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
               {viewMode === "summary" && (
                 <>
                   <div className="space-y-2">
-                    <Label htmlFor="year">Year</Label>
+                    <Label htmlFor="year">السنة</Label>
                     <Select
                       value={selectedYear.toString()}
                       onValueChange={(value) => setSelectedYear(parseInt(value))}
@@ -369,7 +371,7 @@ export default function TraderLedgerPage() {
                     </Select>
                   </div>
                   <div className="space-y-2">
-                    <Label htmlFor="month">Month</Label>
+                    <Label htmlFor="month">الشهر</Label>
                     <Select
                       value={selectedMonth.toString()}
                       onValueChange={(value) => setSelectedMonth(parseInt(value))}
@@ -389,11 +391,11 @@ export default function TraderLedgerPage() {
                   <Button onClick={loadLedgerHistory} disabled={!selectedTraderId || loadingSummary}>
                     {loadingSummary ? (
                       <>
-                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                        Loading...
+                        <Loader2 className="me-2 h-4 w-4 animate-spin" />
+                        جارٍ التحميل...
                       </>
                     ) : (
-                      "Load Ledger"
+                      "تحميل دفتر العمولات"
                     )}
                   </Button>
                 </>
@@ -411,14 +413,14 @@ export default function TraderLedgerPage() {
               <CardContent className="py-8">
                 <div className="flex items-center justify-center gap-2">
                   <Loader2 className="h-6 w-6 animate-spin" />
-                  <span>Loading balance...</span>
+                  <span>جارٍ تحميل الرصيد...</span>
                 </div>
               </CardContent>
             </Card>
           ) : balance ? (
             <Card>
               <CardHeader>
-                <CardTitle>Trader Balance</CardTitle>
+                <CardTitle>رصيد التاجر</CardTitle>
               </CardHeader>
               <CardContent className="space-y-4">
                 <div>
@@ -426,27 +428,27 @@ export default function TraderLedgerPage() {
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                   <div className="space-y-1">
-                    <p className="text-sm text-muted-foreground">Current Balance</p>
+                    <p className="text-sm text-muted-foreground">الرصيد الحالي</p>
                     <p className={`text-2xl font-bold ${balance.currentBalance >= 0 ? "text-green-600" : "text-red-600"}`}>
                       {formatCurrency(balance.currentBalance)}
                     </p>
                   </div>
                   <div className="space-y-1">
-                    <p className="text-sm text-muted-foreground">Last Ledger Period</p>
+                    <p className="text-sm text-muted-foreground">آخر فترة في الدفتر</p>
                     <p className="text-lg font-semibold">
-                      {balance.lastLedgerPeriod || "N/A"}
+                      {balance.lastLedgerPeriod || "غير متاح"}
                     </p>
                     <p className="text-sm text-muted-foreground">
-                      Closing Balance: {formatCurrency(balance.lastLedgerClosingBalance)}
+                      الرصيد الختامي: {formatCurrency(balance.lastLedgerClosingBalance)}
                     </p>
                   </div>
                   <div className="space-y-1">
-                    <p className="text-sm text-muted-foreground">Unpaid Invoices</p>
+                    <p className="text-sm text-muted-foreground">الفواتير غير المدفوعة</p>
                     <p className="text-lg font-semibold">
-                      {balance.unpaidInvoices.length} invoices
+                      {balance.unpaidInvoices.length} فواتير
                     </p>
                     <p className="text-sm text-muted-foreground">
-                      Total: {formatCurrency(balance.totalUnpaid)}
+                      الإجمالي: {formatCurrency(balance.totalUnpaid)}
                     </p>
                   </div>
                 </div>
@@ -459,9 +461,9 @@ export default function TraderLedgerPage() {
             <CardHeader>
               <div className="flex items-center justify-between">
                 <div>
-                  <CardTitle>Ledger Entries</CardTitle>
+                  <CardTitle>قيود دفتر العمولات</CardTitle>
                   <CardDescription>
-                    All commission transactions (Accrued +, Paid -)
+                    جميع معاملات العمولة (المستحقة +، المدفوعة -)
                   </CardDescription>
                 </div>
                 <div className="flex gap-2">
@@ -473,13 +475,13 @@ export default function TraderLedgerPage() {
                   >
                     {verifying ? (
                       <>
-                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                        Verifying...
+                        <Loader2 className="me-2 h-4 w-4 animate-spin" />
+                        جارٍ التحقق...
                       </>
                     ) : (
                       <>
-                        <CheckCircle2 className="mr-2 h-4 w-4" />
-                        Verify Balance
+                        <CheckCircle2 className="me-2 h-4 w-4" />
+                        التحقق من الرصيد
                       </>
                     )}
                   </Button>
@@ -491,13 +493,13 @@ export default function TraderLedgerPage() {
                   >
                     {exporting ? (
                       <>
-                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                        Exporting...
+                        <Loader2 className="me-2 h-4 w-4 animate-spin" />
+                        جارٍ التصدير...
                       </>
                     ) : (
                       <>
-                        <Download className="mr-2 h-4 w-4" />
-                        Export CSV
+                        <Download className="me-2 h-4 w-4" />
+                        تصدير CSV
                       </>
                     )}
                   </Button>
@@ -508,7 +510,7 @@ export default function TraderLedgerPage() {
               {/* Date Range Filters */}
               <div className="mb-4 flex gap-4 items-end">
                 <div className="flex-1 space-y-2">
-                  <Label htmlFor="startDate">Start Date (Optional)</Label>
+                  <Label htmlFor="startDate">تاريخ البداية (اختياري)</Label>
                   <Input
                     id="startDate"
                     type="date"
@@ -517,7 +519,7 @@ export default function TraderLedgerPage() {
                   />
                 </div>
                 <div className="flex-1 space-y-2">
-                  <Label htmlFor="endDate">End Date (Optional)</Label>
+                  <Label htmlFor="endDate">تاريخ النهاية (اختياري)</Label>
                   <Input
                     id="endDate"
                     type="date"
@@ -532,7 +534,7 @@ export default function TraderLedgerPage() {
                     setEndDate("");
                   }}
                 >
-                  Clear
+                  مسح
                 </Button>
               </div>
 
@@ -552,20 +554,20 @@ export default function TraderLedgerPage() {
                     <h4 className={`font-semibold ${
                       verificationResult.integrity ? "text-green-900" : "text-red-900"
                     }`}>
-                      Balance Verification {verificationResult.integrity ? "Passed" : "Failed"}
+                      التحقق من الرصيد {verificationResult.integrity ? "ناجح" : "فشل"}
                     </h4>
                   </div>
                   <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
                     <div>
-                      <p className="text-muted-foreground">Stored Balance</p>
+                      <p className="text-muted-foreground">الرصيد المسجل</p>
                       <p className="font-semibold">{formatCurrency(verificationResult.storedBalance)}</p>
                     </div>
                     <div>
-                      <p className="text-muted-foreground">Calculated Balance</p>
+                      <p className="text-muted-foreground">الرصيد المحسوب</p>
                       <p className="font-semibold">{formatCurrency(verificationResult.calculatedBalance)}</p>
                     </div>
                     <div>
-                      <p className="text-muted-foreground">Discrepancy</p>
+                      <p className="text-muted-foreground">الفرق</p>
                       <p className={`font-semibold ${
                         Math.abs(verificationResult.discrepancy) > 0.01 ? "text-red-600" : "text-green-600"
                       }`}>
@@ -573,19 +575,18 @@ export default function TraderLedgerPage() {
                       </p>
                     </div>
                     <div>
-                      <p className="text-muted-foreground">Total Entries</p>
+                      <p className="text-muted-foreground">إجمالي القيود</p>
                       <p className="font-semibold">{verificationResult.totalEntries}</p>
                     </div>
                   </div>
                   {verificationResult.discrepancies && verificationResult.discrepancies.length > 0 && (
                     <div className="mt-2">
-                      <p className="text-sm font-semibold text-red-900">Found {verificationResult.discrepancies.length} discrepancies:</p>
+                      <p className="text-sm font-semibold text-red-900">تم العثور على {verificationResult.discrepancies.length} فروق:</p>
                       <ul className="list-disc list-inside text-sm text-red-800 mt-1">
                         {verificationResult.discrepancies.slice(0, 5).map((d: any, idx: number) => (
                           <li key={idx}>
-                            Entry {d.entryId.slice(0, 8)}: Expected {formatCurrency(d.expectedBalanceAfter)}, 
-                            Actual {formatCurrency(d.actualBalanceAfter)} 
-                            (Diff: {formatCurrency(d.difference)})
+                            القيد {d.entryId.slice(0, 8)}: المتوقع {formatCurrency(d.expectedBalanceAfter)}، الفعلي {formatCurrency(d.actualBalanceAfter)}
+                            (الفرق: {formatCurrency(d.difference)})
                           </li>
                         ))}
                       </ul>
@@ -596,11 +597,11 @@ export default function TraderLedgerPage() {
               {loadingEntries ? (
                 <div className="flex items-center justify-center py-8 gap-2">
                   <Loader2 className="h-6 w-6 animate-spin" />
-                  <span>Loading entries...</span>
+                  <span>جارٍ تحميل القيود...</span>
                 </div>
               ) : ledgerEntries.length === 0 ? (
                 <div className="text-center py-8 text-muted-foreground">
-                  No ledger entries found for this trader.
+                  لا توجد قيود لهذا التاجر.
                 </div>
               ) : (
                 <div className="space-y-4">
@@ -608,12 +609,12 @@ export default function TraderLedgerPage() {
                     <Table>
                       <TableHeader>
                         <TableRow>
-                          <TableHead>Date</TableHead>
-                          <TableHead>Type</TableHead>
-                          <TableHead>Description</TableHead>
-                          <TableHead className="text-right">Amount</TableHead>
-                          <TableHead className="text-right">Balance Before</TableHead>
-                          <TableHead className="text-right">Balance After</TableHead>
+                          <TableHead>التاريخ</TableHead>
+                          <TableHead>النوع</TableHead>
+                          <TableHead>الوصف</TableHead>
+                          <TableHead className="text-end">المبلغ</TableHead>
+                          <TableHead className="text-end">الرصيد قبل</TableHead>
+                          <TableHead className="text-end">الرصيد بعد</TableHead>
                         </TableRow>
                       </TableHeader>
                       <TableBody>
@@ -625,19 +626,19 @@ export default function TraderLedgerPage() {
                             <TableCell>
                               {entry.entryType === "ACCRUED" ? (
                                 <Badge variant="default" className="bg-green-500">
-                                  <TrendingUp className="h-3 w-3 mr-1" />
-                                  ACCRUED
+                                  <TrendingUp className="h-3 w-3 me-1" />
+                                  مستحقة
                                 </Badge>
                               ) : (
                                 <Badge variant="destructive">
-                                  <TrendingDown className="h-3 w-3 mr-1" />
-                                  PAID
+                                  <TrendingDown className="h-3 w-3 me-1" />
+                                  مدفوعة
                                 </Badge>
                               )}
                             </TableCell>
                             <TableCell>
                               <div className="space-y-1">
-                                <p className="text-sm">{entry.description}</p>
+                                <p className="text-sm">{arabicSystemText(entry.description)}</p>
                                 {entry.commissionRecord && (
                                   <p className="text-xs text-muted-foreground">
                                     <CommissionOrderReferenceInline commissionRecord={entry.commissionRecord} />
@@ -645,19 +646,19 @@ export default function TraderLedgerPage() {
                                 )}
                                 {entry.invoice && (
                                   <p className="text-xs text-muted-foreground">
-                                    Invoice: {entry.invoice.invoiceNumber}
+                                    الفاتورة: {entry.invoice.invoiceNumber}
                                   </p>
                                 )}
                               </div>
                             </TableCell>
-                            <TableCell className={`text-right font-semibold ${entry.entryType === "ACCRUED" ? "text-green-600" : "text-red-600"}`}>
+                            <TableCell className={`text-end font-semibold ${entry.entryType === "ACCRUED" ? "text-green-600" : "text-red-600"}`}>
                               {entry.entryType === "ACCRUED" ? "+" : "-"}
                               {formatCurrency(Math.abs(entry.amount))}
                             </TableCell>
-                            <TableCell className="text-right text-muted-foreground">
+                            <TableCell className="text-end text-muted-foreground">
                               {formatCurrency(entry.balanceBefore)}
                             </TableCell>
-                            <TableCell className="text-right font-semibold">
+                            <TableCell className="text-end font-semibold">
                               {formatCurrency(entry.balanceAfter)}
                             </TableCell>
                           </TableRow>
@@ -670,8 +671,8 @@ export default function TraderLedgerPage() {
                   {totalPages > 1 && (
                     <div className="flex items-center justify-between">
                       <p className="text-sm text-muted-foreground">
-                        Showing {(entriesPage - 1) * entriesLimit + 1} to{" "}
-                        {Math.min(entriesPage * entriesLimit, totalEntries)} of {totalEntries} entries
+                        عرض {(entriesPage - 1) * entriesLimit + 1} إلى{" "}
+                        {Math.min(entriesPage * entriesLimit, totalEntries)} من {totalEntries} قيود
                       </p>
                       <div className="flex gap-2">
                         <Button
@@ -680,7 +681,7 @@ export default function TraderLedgerPage() {
                           onClick={() => loadLedgerEntries(entriesPage - 1)}
                           disabled={entriesPage === 1 || loadingEntries}
                         >
-                          Previous
+                          السابق
                         </Button>
                         <Button
                           variant="outline"
@@ -688,7 +689,7 @@ export default function TraderLedgerPage() {
                           onClick={() => loadLedgerEntries(entriesPage + 1)}
                           disabled={entriesPage >= totalPages || loadingEntries}
                         >
-                          Next
+                          التالي
                         </Button>
                       </div>
                     </div>
@@ -704,10 +705,10 @@ export default function TraderLedgerPage() {
         <Card>
           <CardHeader>
             <CardTitle>
-              Ledger for {selectedTrader.companyName || selectedTrader.user?.name}
+              دفتر العمولات الخاص بـ {selectedTrader.companyName || selectedTrader.user?.name}
             </CardTitle>
             <CardDescription>
-              Commission ledger history
+              تاريخ دفتر العمولات
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -717,29 +718,29 @@ export default function TraderLedgerPage() {
               </div>
             ) : ledgers.length === 0 ? (
               <div className="flex items-center justify-center py-8 text-muted-foreground">
-                No ledger entries found
+                لا توجد قيود
               </div>
             ) : (
               <div className="overflow-x-auto">
                 <Table>
                   <TableHeader>
                     <TableRow>
-                      <TableHead>Period</TableHead>
-                      <TableHead>Opening Balance</TableHead>
+                      <TableHead>الفترة</TableHead>
+                      <TableHead>الرصيد الافتتاحي</TableHead>
                       <TableHead className="text-green-600">
                         <div className="flex items-center gap-1">
                           <TrendingUp className="h-4 w-4" />
-                          Commission Accrued (+)
+                          العمولات المستحقة (+)
                         </div>
                       </TableHead>
                       <TableHead className="text-red-600">
                         <div className="flex items-center gap-1">
                           <TrendingDown className="h-4 w-4" />
-                          Commission Paid (-)
+                          العمولات المدفوعة (-)
                         </div>
                       </TableHead>
-                      <TableHead>Closing Balance</TableHead>
-                      <TableHead>Details</TableHead>
+                      <TableHead>الرصيد الختامي</TableHead>
+                      <TableHead>التفاصيل</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -763,9 +764,9 @@ export default function TraderLedgerPage() {
                         <TableCell className="text-sm text-muted-foreground">
                           {ledger.details?.subOrderCount ? (
                             <div>
-                              <div>{ledger.details.subOrderCount} SubOrders</div>
+                              <div>{ledger.details.subOrderCount} الطلبات الفرعية</div>
                               {ledger.details.invoiceNumbers?.length > 0 && (
-                                <div>{ledger.details.invoiceNumbers.length} Invoices</div>
+                                <div>{ledger.details.invoiceNumbers.length} الفواتير</div>
                               )}
                             </div>
                           ) : (
@@ -786,7 +787,7 @@ export default function TraderLedgerPage() {
         <Card>
           <CardContent className="py-8">
             <div className="text-center text-muted-foreground">
-              Please select a trader to view their ledger entries and balance.
+              يرجى اختيار تاجر لعرض قيوده ورصيده.
             </div>
           </CardContent>
         </Card>

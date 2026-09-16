@@ -27,8 +27,11 @@ const NIL = '00000000-0000-0000-0000-000000000000';
  * so the tests assert the true escrow invariants regardless of the configured
  * commission rate:
  *   depositAmount    = round(order.total * 0.4)
- *   payout on settle = order.depositAmount − record.margin (dues)
- *   ledger entry     = −record.margin
+ *   at delivery      = ACCRUED +dues and DEPOSIT_PAYABLE −deposit, so the
+ *                      factory's balance shows the platform owes it
+ *                      deposit − dues (a negative balance)
+ *   payout on settle = PAYOUT +(deposit − dues), returning the balance to
+ *                      where it was before the order
  */
 const DEPOSIT_PERCENT = 0.4;
 
@@ -180,21 +183,49 @@ describe('Deposit escrow (e2e)', () => {
 
   // ───────────────────────── Settlement (the money) ─────────────────────────
 
-  it('full lifecycle → settle: pays deposit−dues, marks record PAID, writes −margin ledger, no double-billing', async () => {
+  it('full lifecycle → the ledger shows what the platform owes the factory, and the payout clears it', async () => {
     const order = await makeOrder();
     await submitReceipt(order.id).expect(201);
     await adminConfirm(order.id).expect(200);
     // Accepting the offer both assigns the factory and confirms the order.
     await assignSoleManufacturer(order.id);
     await mfgStatus(order.id, 'SHIPPED').expect(200);
+
+    const balance = async () =>
+      toNumber(
+        (await prisma.traderProfile.findUnique({ where: { id: mfg.manufacturerId } }))!
+          .commissionBalance,
+      );
+    const before = await balance();
+
     await mfgStatus(order.id, 'DELIVERED').expect(200);
 
     // Commission accrued at delivery — dues = the record's total margin
     const record = await prisma.commissionRecord.findFirst({ where: { cabinOrderId: order.id } });
     expect(record!.status).toBe('ACCRUED');
-    const dues = record!.margin;
-    expect(toNumber(dues)).toBeGreaterThan(0);
-    expect(toNumber(dues)).toBeLessThan(order.depositAmount); // dues fit inside the held deposit
+    const dues = toNumber(record!.margin);
+    expect(dues).toBeGreaterThan(0);
+    expect(dues).toBeLessThan(order.depositAmount); // dues fit inside the held deposit
+    const owedToFactory = order.depositAmount - dues;
+
+    // Owner's expectation: once the factory delivers, the ledger must show the
+    // platform owes it the held deposit minus the platform's cut.
+    const payable = await prisma.commissionLedgerEntry.findFirst({
+      where: { commissionRecordId: record!.id, entryType: 'DEPOSIT_PAYABLE' },
+    });
+    expect(payable).toBeTruthy();
+    expect(toNumber(payable!.amount)).toBeCloseTo(-order.depositAmount, 6);
+    expect(await balance()).toBeCloseTo(before - owedToFactory, 6);
+
+    // Those dues are already netted against the deposit, so the invoice run
+    // must not bill them to the factory as well.
+    await http()
+      .post(`${P}/admin/commissions/invoices/generate-for-trader/${mfg.manufacturerId}`)
+      .set(auth(admin))
+      .expect(400);
+    expect(
+      (await prisma.commissionRecord.findUnique({ where: { id: record!.id } }))!.status,
+    ).toBe('ACCRUED');
 
     const settled = (
       await http()
@@ -210,28 +241,33 @@ describe('Deposit escrow (e2e)', () => {
     const settleTx = await prisma.depositTransaction.findFirst({
       where: { cabinOrderId: order.id, type: 'SETTLED' },
     });
-    expect(toNumber(settleTx!.amount)).toBeCloseTo(toNumber(order.depositAmount) - toNumber(dues), 6);
-    expect(toNumber(settleTx!.duesCollected)).toBeCloseTo(toNumber(dues), 6);
+    expect(toNumber(settleTx!.amount)).toBeCloseTo(owedToFactory, 6);
+    expect(toNumber(settleTx!.duesCollected)).toBeCloseTo(dues, 6);
     expect(settleTx!.reference).toBe('OUT-77');
 
-    // Dues collected: record flipped to PAID
+    // Dues collected by netting: record flipped to PAID
     const paidRecord = await prisma.commissionRecord.findUnique({ where: { id: record!.id } });
     expect(paidRecord!.status).toBe('PAID');
 
-    // Offsetting PAID ledger entry of −margin
-    const ledgerEntries = await prisma.commissionLedgerEntry.findMany({
-      where: { commissionRecordId: record!.id },
-      orderBy: { createdAt: 'asc' },
+    // The payout is on the ledger and clears the amount owed…
+    const payout = await prisma.commissionLedgerEntry.findFirst({
+      where: { commissionRecordId: record!.id, entryType: 'PAYOUT' },
     });
-    const paidEntry = ledgerEntries.find((e) => e.entryType === 'PAID');
-    expect(paidEntry).toBeTruthy();
-    expect(toNumber(paidEntry!.amount)).toBeCloseTo(toNumber(dues.neg()), 6);
+    expect(payout).toBeTruthy();
+    expect(toNumber(payout!.amount)).toBeCloseTo(owedToFactory, 6);
+    expect(await balance()).toBeCloseTo(before, 6);
+
+    // …and the dues were not ALSO taken as a separate −margin entry.
+    expect(
+      await prisma.commissionLedgerEntry.count({
+        where: { commissionRecordId: record!.id, entryType: 'PAID' },
+      }),
+    ).toBe(0);
 
     // Ledger invariant: sum of all this trader's entries == trader.commissionBalance
     const all = await prisma.commissionLedgerEntry.findMany({ where: { traderId: mfg.manufacturerId } });
     const ledgerSum = toNumber(sum(all.map((e) => e.amount)));
-    const trader = await prisma.traderProfile.findUnique({ where: { id: mfg.manufacturerId } });
-    expect(toNumber(trader!.commissionBalance)).toBeCloseTo(ledgerSum, 6);
+    expect(await balance()).toBeCloseTo(ledgerSum, 6);
 
     // Double-billing regression: no ACCRUED record remains for this trader to invoice.
     const accruedLeft = await prisma.commissionRecord.count({

@@ -39,7 +39,7 @@ describe("FulfillmentReconciliationCronService", () => {
     expect(res).toEqual({ found: 2, recovered: 2, failed: 0 });
   });
 
-  it("excludes deposit-held and unpaid card orders (fulfillment not yet released)", async () => {
+  it("excludes deposit-held orders (fulfillment not yet released)", async () => {
     await service.reconcileMissingSubOrders();
 
     expect(prisma.order.findMany).toHaveBeenCalledWith(
@@ -49,10 +49,6 @@ describe("FulfillmentReconciliationCronService", () => {
           subOrders: { none: {} },
           createdAt: { lt: expect.any(Date) },
           depositStatus: { in: ["NOT_REQUIRED", "CONFIRMED", "WAIVED"] },
-          OR: [
-            { paymentMethod: { not: "CARD" } },
-            { paymentStatus: "PAID" },
-          ],
         }),
       }),
     );

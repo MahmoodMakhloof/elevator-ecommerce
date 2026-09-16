@@ -50,7 +50,7 @@ export default function NewSectionPage() {
       setCountries(Array.isArray(data) ? data : []);
     } catch (error) {
       console.error("Error loading countries:", error);
-      toast.error("Failed to load countries");
+      toast.error("تعذر تحميل الدول");
     }
   };
 
@@ -58,7 +58,7 @@ export default function NewSectionPage() {
     e.preventDefault();
 
     if (!formData.name || !formData.countryId || !formData.latitude || !formData.longitude) {
-      toast.error("Name, country, latitude, and longitude are required");
+      toast.error("الاسم والدولة وخط العرض وخط الطول مطلوبة");
       return;
     }
 
@@ -66,12 +66,12 @@ export default function NewSectionPage() {
     const lon = parseFloat(formData.longitude);
 
     if (isNaN(lat) || lat < -90 || lat > 90) {
-      toast.error("Latitude must be between -90 and 90");
+      toast.error("يجب أن يكون خط العرض بين -90 و90");
       return;
     }
 
     if (isNaN(lon) || lon < -180 || lon > 180) {
-      toast.error("Longitude must be between -180 and 180");
+      toast.error("يجب أن يكون خط الطول بين -180 و180");
       return;
     }
 
@@ -86,11 +86,11 @@ export default function NewSectionPage() {
         isActive: formData.isActive,
       });
 
-      toast.success("Section created successfully");
+      toast.success("تم إنشاء المنطقة بنجاح");
       router.push("/dashboard/sections");
     } catch (error: any) {
       console.error("Error creating section:", error);
-      toast.error(error?.response?.data?.message || "Failed to create section");
+      toast.error(error?.response?.data?.message || "تعذر إنشاء المنطقة");
     } finally {
       setLoading(false);
     }
@@ -101,13 +101,13 @@ export default function NewSectionPage() {
       <div className="flex items-center gap-3">
         <Button variant="outline" size="icon" asChild>
           <Link href="/dashboard/sections">
-            <ArrowLeft className="h-4 w-4" />
+            <ArrowLeft className="h-4 w-4 rtl:rotate-180" />
           </Link>
         </Button>
         <div>
-          <h1 className="text-3xl font-bold">New Section</h1>
+          <h1 className="text-3xl font-bold">منطقة جديدة</h1>
           <p className="text-muted-foreground mt-1">
-            Create a new section (governorate/region) for shipping calculations
+            إنشاء منطقة جديدة (محافظة/إقليم) لحساب تكلفة الشحن
           </p>
         </div>
       </div>
@@ -115,24 +115,24 @@ export default function NewSectionPage() {
       <form onSubmit={handleSubmit}>
         <Card>
           <CardHeader>
-            <CardTitle>Section Information</CardTitle>
+            <CardTitle>بيانات المنطقة</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="grid gap-4 md:grid-cols-2">
               <div className="space-y-2">
-                <Label htmlFor="name">Name *</Label>
+                <Label htmlFor="name">الاسم *</Label>
                 <Input
                   id="name"
                   value={formData.name}
                   onChange={(e) =>
                     setFormData({ ...formData, name: e.target.value })
                   }
-                  placeholder="e.g. Cairo"
+                  placeholder="مثال: القاهرة"
                   required
                 />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="nameAr">Name (Arabic)</Label>
+                <Label htmlFor="nameAr">الاسم (بالعربية)</Label>
                 <Input
                   id="nameAr"
                   value={formData.nameAr}
@@ -145,7 +145,7 @@ export default function NewSectionPage() {
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="countryId">Country *</Label>
+              <Label htmlFor="countryId">الدولة *</Label>
               <Select
                 value={formData.countryId}
                 onValueChange={(value) =>
@@ -154,7 +154,7 @@ export default function NewSectionPage() {
                 required
               >
                 <SelectTrigger>
-                  <SelectValue placeholder="Select country" />
+                  <SelectValue placeholder="اختر الدولة" />
                 </SelectTrigger>
                 <SelectContent>
                   {countries.map((country) => (
@@ -168,7 +168,7 @@ export default function NewSectionPage() {
 
             <div className="grid gap-4 md:grid-cols-2">
               <div className="space-y-2">
-                <Label htmlFor="latitude">Latitude *</Label>
+                <Label htmlFor="latitude">خط العرض *</Label>
                 <Input
                   id="latitude"
                   type="number"
@@ -177,15 +177,15 @@ export default function NewSectionPage() {
                   onChange={(e) =>
                     setFormData({ ...formData, latitude: e.target.value })
                   }
-                  placeholder="e.g. 30.0444"
+                  placeholder="مثال: 30.0444"
                   required
                 />
                 <p className="text-xs text-muted-foreground">
-                  Between -90 and 90
+                  بين -90 و90
                 </p>
               </div>
               <div className="space-y-2">
-                <Label htmlFor="longitude">Longitude *</Label>
+                <Label htmlFor="longitude">خط الطول *</Label>
                 <Input
                   id="longitude"
                   type="number"
@@ -194,11 +194,11 @@ export default function NewSectionPage() {
                   onChange={(e) =>
                     setFormData({ ...formData, longitude: e.target.value })
                   }
-                  placeholder="e.g. 31.2357"
+                  placeholder="مثال: 31.2357"
                   required
                 />
                 <p className="text-xs text-muted-foreground">
-                  Between -180 and 180
+                  بين -180 و180
                 </p>
               </div>
             </div>
@@ -214,7 +214,7 @@ export default function NewSectionPage() {
                 className="rounded border-gray-300"
               />
               <Label htmlFor="isActive" className="cursor-pointer">
-                Active (visible in system)
+                نشط (ظاهر في النظام)
               </Label>
             </div>
           </CardContent>
@@ -222,16 +222,16 @@ export default function NewSectionPage() {
 
         <div className="flex justify-end gap-2">
           <Button variant="outline" type="button" asChild>
-            <Link href="/dashboard/sections">Cancel</Link>
+            <Link href="/dashboard/sections">إلغاء</Link>
           </Button>
           <Button type="submit" disabled={loading}>
             {loading ? (
               <>
-                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                Creating...
+                <Loader2 className="h-4 w-4 me-2 animate-spin" />
+                جارٍ الإنشاء...
               </>
             ) : (
-              "Create Section"
+              "إنشاء المنطقة"
             )}
           </Button>
         </div>

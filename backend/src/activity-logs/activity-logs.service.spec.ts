@@ -80,6 +80,20 @@ describe('ActivityLogsService', () => {
     });
   });
 
+  it('records automated order changes without a fictitious user', async () => {
+    await service.logOrderStatusChanged('o1', undefined, '1001', 'PENDING', 'SHIPPED');
+    expect(prisma.activityLog.create).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({ userId: undefined, entityId: 'o1' }),
+    }));
+  });
+
+  it('stores trader actions against the trader profile', async () => {
+    await service.logSubOrderStatusChanged('s1', undefined, 'SHIPPED', 'DELIVERY_FAILED', undefined, 't1');
+    expect(prisma.activityLog.create).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({ userId: undefined, traderId: 't1' }),
+    }));
+  });
+
   describe('logSubOrderAccepted', () => {
     it('is a no-op (returns undefined) when the suborder does not exist', async () => {
       prisma.subOrder.findUnique.mockResolvedValue(null);

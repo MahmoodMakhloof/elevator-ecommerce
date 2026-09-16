@@ -93,6 +93,19 @@ describe('NotificationsService', () => {
     });
   });
 
+  it('admin sees broadcast notices and notices addressed to their own account', async () => {
+    await service.findAll(undefined, undefined, true, 'admin-1');
+    expect(prisma.notification.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { read: false, traderId: null, OR: [{ userId: null }, { userId: 'admin-1' }] } }));
+  });
+  it('admin read cannot mutate a customer notice', async () => {
+    await service.markAsRead('notice', undefined, undefined, 'admin-1');
+    expect(prisma.notification.updateMany).toHaveBeenCalledWith(expect.objectContaining({ where: { id: 'notice', traderId: null, OR: [{ userId: null }, { userId: 'admin-1' }] } }));
+  });
+  it('unaddressed read operations never bypass recipient scoping', async () => {
+    await service.markAsRead('notice');
+    expect(prisma.notification.updateMany).toHaveBeenCalledWith(expect.objectContaining({ where: { id: 'notice', userId: null, traderId: null } }));
+  });
+
   describe('notifyOrderCreated', () => {
     it('creates one admin notification plus one per trader', async () => {
       prisma.notification.create.mockResolvedValue({});

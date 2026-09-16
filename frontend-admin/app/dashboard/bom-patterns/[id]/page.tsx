@@ -1,5 +1,6 @@
 "use client";
 
+import { arabicLabel } from "@/lib/i18n";
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
@@ -41,7 +42,7 @@ export default function ViewBomPatternPage() {
         const message =
           err?.response?.data?.message ||
           err?.message ||
-          "Failed to load pattern";
+          "تعذر تحميل القالب";
         toast.error(message);
         router.push("/dashboard/bom-patterns");
       } finally {
@@ -52,11 +53,11 @@ export default function ViewBomPatternPage() {
   }, [id, router]);
 
   const handleDelete = async () => {
-    if (!confirm("Are you sure you want to delete this BOM pattern?")) return;
+    if (!confirm("هل أنت متأكد من حذف قالب قائمة المواد؟")) return;
     setDeleting(true);
     try {
       await apiClient.deleteBomPattern(id);
-      toast.success("BOM pattern deleted");
+      toast.success("تم حذف قالب قائمة المواد");
       router.push("/dashboard/bom-patterns");
     } catch (error: unknown) {
       const err = error as {
@@ -66,7 +67,7 @@ export default function ViewBomPatternPage() {
       const message =
         err?.response?.data?.message ||
         err?.message ||
-        "Failed to delete pattern";
+        "تعذر حذف القالب";
       toast.error(message);
     } finally {
       setDeleting(false);
@@ -85,7 +86,7 @@ export default function ViewBomPatternPage() {
   if (!pattern) {
     return (
       <div className="text-center py-12">
-        <p className="text-muted-foreground">Pattern not found</p>
+        <p className="text-muted-foreground">القالب غير موجود</p>
       </div>
     );
   }
@@ -96,14 +97,14 @@ export default function ViewBomPatternPage() {
       <div className="flex items-center gap-3">
         <Button variant="outline" size="icon" asChild>
           <Link href="/dashboard/bom-patterns">
-            <ArrowLeft className="h-4 w-4" />
+            <ArrowLeft className="h-4 w-4 rtl:rotate-180" />
           </Link>
         </Button>
         <div className="flex-1">
           <div className="flex items-center gap-3">
             <h1 className="text-3xl font-bold">{pattern.name}</h1>
             <Badge variant={pattern.isActive ? "default" : "secondary"}>
-              {pattern.isActive ? "Active" : "Inactive"}
+              {pattern.isActive ? "نشط" : "غير نشط"}
             </Badge>
           </div>
           {pattern.description && (
@@ -121,12 +122,12 @@ export default function ViewBomPatternPage() {
             className="gap-2"
           >
             <Trash2 className="h-4 w-4" />
-            {deleting ? "Deleting..." : "Delete"}
+            {deleting ? "جارٍ الحذف..." : "حذف"}
           </Button>
           <Button asChild className="gap-2">
             <Link href={`/dashboard/bom-patterns/${id}/edit`}>
               <Edit className="h-4 w-4" />
-              Edit
+              تعديل
             </Link>
           </Button>
         </div>
@@ -135,28 +136,28 @@ export default function ViewBomPatternPage() {
       {/* Pattern Info */}
       <Card>
         <CardHeader>
-          <CardTitle>Pattern Information</CardTitle>
+          <CardTitle>بيانات القالب</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="grid gap-4 md:grid-cols-3">
             <div>
-              <p className="text-sm text-muted-foreground">Priority</p>
+              <p className="text-sm text-muted-foreground">الأولوية</p>
               <p className="font-medium">{pattern.priority}</p>
               <p className="text-xs text-muted-foreground mt-1">
-                Higher priority patterns are considered first
+                تُراجع القوالب ذات الأولوية الأعلى أولًا
               </p>
             </div>
             <div>
-              <p className="text-sm text-muted-foreground">Status</p>
+              <p className="text-sm text-muted-foreground">الحالة</p>
               <Badge
                 variant={pattern.isActive ? "default" : "secondary"}
                 className="mt-1"
               >
-                {pattern.isActive ? "Active" : "Inactive"}
+                {pattern.isActive ? "نشط" : "غير نشط"}
               </Badge>
             </div>
             <div>
-              <p className="text-sm text-muted-foreground">Total Items</p>
+              <p className="text-sm text-muted-foreground">إجمالي الأصناف</p>
               <p className="font-medium text-2xl">
                 {pattern.items?.length || 0}
               </p>
@@ -169,11 +170,11 @@ export default function ViewBomPatternPage() {
       <Card>
         <CardHeader>
           <div className="flex items-center justify-between">
-            <CardTitle>Pattern Items ({pattern.items?.length || 0})</CardTitle>
+            <CardTitle>أصناف القالب ({pattern.items?.length || 0})</CardTitle>
             <Button variant="outline" size="sm" asChild>
               <Link href={`/dashboard/bom-patterns/${id}/edit`}>
-                <Edit className="h-4 w-4 mr-2" />
-                Edit Items
+                <Edit className="h-4 w-4 me-2" />
+                تعديل الأصناف
               </Link>
             </Button>
           </div>
@@ -181,7 +182,7 @@ export default function ViewBomPatternPage() {
         <CardContent>
           {!pattern.items || pattern.items.length === 0 ? (
             <p className="text-sm text-muted-foreground text-center py-8">
-              No items defined in this pattern
+              لا توجد أصناف في هذا القالب
             </p>
           ) : (
             <div className="space-y-3">
@@ -203,7 +204,7 @@ export default function ViewBomPatternPage() {
                       <div className="grid gap-2.5 text-sm">
                         <div className="flex gap-2 items-start">
                           <span className="text-muted-foreground min-w-36 font-medium">
-                            الدور (Role):
+                            الدور:
                           </span>
                           <span className="font-mono font-medium bg-muted px-2 py-0.5 rounded">
                             {item.productRole}
@@ -219,10 +220,10 @@ export default function ViewBomPatternPage() {
                         </div>
                         <div className="flex gap-2 items-start">
                           <span className="text-muted-foreground min-w-36 font-medium">
-                            الوحدة (Unit):
+                            الوحدة:
                           </span>
                           <Badge variant="secondary" className="font-semibold">
-                            {item.unit}
+                            {arabicLabel(item.unit)}
                           </Badge>
                         </div>
                         {item.itemSelectionRules &&
@@ -245,7 +246,7 @@ export default function ViewBomPatternPage() {
                     item.itemSelectionRules.length > 0 && (
                       <div className="mt-4 pt-4 border-t border-border/60">
                         <p className="text-xs font-semibold text-muted-foreground mb-3">
-                          📋 ملخص القواعد (Rules Summary):
+                          📋 ملخص القواعد:
                         </p>
                         <div className="space-y-2">
                           {item.itemSelectionRules.map(
@@ -278,7 +279,7 @@ export default function ViewBomPatternPage() {
                                           variant="default"
                                           className="text-[10px]"
                                         >
-                                          ✓ افتراضي (Default)
+                                          ✓ افتراضي
                                         </Badge>
                                       )}
                                     </div>
@@ -314,13 +315,13 @@ export default function ViewBomPatternPage() {
                                             className="flex items-center gap-2 font-mono text-[11px] bg-muted/50 px-2 py-1 rounded"
                                           >
                                             <span className="text-primary font-semibold">
-                                              {k}
+                                              {arabicLabel(k)}
                                             </span>
                                             <span className="text-muted-foreground">
                                               =
                                             </span>
                                             <span className="font-semibold">
-                                              {String(v)}
+                                              {arabicLabel(String(v))}
                                             </span>
                                           </div>
                                         )

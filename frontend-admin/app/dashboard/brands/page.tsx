@@ -27,24 +27,24 @@ export default function BrandsPage() {
       setBrands(data || []);
     } catch (error) {
       console.error("Error loading brands:", error);
-      toast.error("Failed to load brands");
+      toast.error("تعذر تحميل العلامات التجارية");
     } finally {
       setLoading(false);
     }
   };
 
   const handleDelete = async (brand: Brand) => {
-    if (!confirm(`Are you sure you want to delete "${brand.name}"?`)) return;
+    if (!confirm(`هل أنت متأكد من حذف «${brand.name}»؟`)) return;
 
     try {
       await apiClient.deleteBrand(brand.id);
-      toast.success("Brand deleted");
+      toast.success("تم حذف العلامة التجارية");
       loadBrands();
     } catch (error: any) {
       // The API refuses while products are still linked and says how many —
       // surfacing that message is more useful than a generic failure.
       const message =
-        error.response?.data?.message || error.message || "Failed to delete brand";
+        error.response?.data?.message || error.message || "تعذر حذف العلامة التجارية";
       toast.error(message);
     }
   };
@@ -64,17 +64,16 @@ export default function BrandsPage() {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-3xl md:text-4xl font-bold tracking-tight bg-gradient-to-r from-foreground to-foreground/70 bg-clip-text text-transparent">
-            Brands Management
+            إدارة العلامات التجارية
           </h1>
           <p className="text-muted-foreground text-base md:text-lg mt-2">
-            {brands.length} manufacturer{brands.length === 1 ? "" : "s"}, {linked} with
-            products
+            {brands.length} شركة مصنعة, {linked} لديها منتجات
           </p>
         </div>
         <Button asChild>
           <Link href="/dashboard/brands/new">
-            <Plus className="mr-2 h-4 w-4" />
-            New Brand
+            <Plus className="me-2 h-4 w-4" />
+            علامة تجارية جديدة
           </Link>
         </Button>
       </div>
@@ -83,11 +82,11 @@ export default function BrandsPage() {
         <Card className="border-2 shadow-lg">
           <CardContent className="flex flex-col items-center justify-center py-16">
             <Tag className="h-16 w-16 text-muted-foreground/50 mb-4" />
-            <p className="text-lg text-muted-foreground">No brands found</p>
+            <p className="text-lg text-muted-foreground">لا توجد علامات تجارية</p>
             <Button asChild className="mt-4">
               <Link href="/dashboard/brands/new">
-                <Plus className="mr-2 h-4 w-4" />
-                Create First Brand
+                <Plus className="me-2 h-4 w-4" />
+                إنشاء أول علامة تجارية
               </Link>
             </Button>
           </CardContent>
@@ -98,13 +97,13 @@ export default function BrandsPage() {
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead className="border-b bg-muted/50">
-                  <tr className="text-left">
-                    <th className="p-4 font-medium w-20">Logo</th>
-                    <th className="p-4 font-medium">Name</th>
-                    <th className="p-4 font-medium">Slug</th>
-                    <th className="p-4 font-medium text-right">Products</th>
-                    <th className="p-4 font-medium">Status</th>
-                    <th className="p-4 font-medium text-right">Actions</th>
+                  <tr className="text-start">
+                    <th className="p-4 font-medium w-20">الشعار</th>
+                    <th className="p-4 font-medium">الاسم</th>
+                    <th className="p-4 font-medium">الرابط المختصر</th>
+                    <th className="p-4 font-medium text-end">المنتجات</th>
+                    <th className="p-4 font-medium">الحالة</th>
+                    <th className="p-4 font-medium text-end">الإجراءات</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -137,7 +136,7 @@ export default function BrandsPage() {
                         <td className="p-4 font-mono text-xs text-muted-foreground">
                           {brand.slug}
                         </td>
-                        <td className="p-4 text-right tabular-nums">
+                        <td className="p-4 text-end tabular-nums">
                           {itemCount > 0 ? (
                             <Link
                               href={`/dashboard/items?brandId=${brand.id}`}
@@ -151,7 +150,7 @@ export default function BrandsPage() {
                         </td>
                         <td className="p-4">
                           <Badge variant={brand.isActive ? "default" : "secondary"}>
-                            {brand.isActive ? "Active" : "Inactive"}
+                            {brand.isActive ? "نشط" : "غير نشط"}
                           </Badge>
                         </td>
                         <td className="p-4">
@@ -170,8 +169,8 @@ export default function BrandsPage() {
                               disabled={itemCount > 0}
                               title={
                                 itemCount > 0
-                                  ? `${itemCount} product(s) still use this brand`
-                                  : "Delete brand"
+                                  ? `${itemCount} منتج لا يزال مرتبطًا بهذه العلامة التجارية`
+                                  : "حذف العلامة التجارية"
                               }
                             >
                               <Trash2 className="h-4 w-4" />

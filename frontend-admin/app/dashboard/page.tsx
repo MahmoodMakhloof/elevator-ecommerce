@@ -49,7 +49,7 @@ export default function AdminDashboardPage() {
       setStats(data);
     } catch (error) {
       console.error("Error loading admin stats:", error);
-      toast.error("Failed to load dashboard data");
+      toast.error("تعذر تحميل بيانات لوحة التحكم");
     } finally {
       setLoading(false);
     }
@@ -82,17 +82,17 @@ export default function AdminDashboardPage() {
     <div className="space-y-8">
       <div>
         <h1 className="text-3xl md:text-4xl font-bold tracking-tight bg-gradient-to-r from-foreground to-foreground/70 bg-clip-text text-transparent">
-          Admin Dashboard
+          لوحة تحكم الإدارة
         </h1>
         <p className="text-muted-foreground text-base md:text-lg mt-2">
-          Platform overview and statistics
+          نظرة عامة وإحصاءات المنصة
         </p>
       </div>
 
       <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
         <Card className="border-2 hover:border-primary/50 transition-all duration-300 shadow-md hover:shadow-xl hover:scale-[1.02]">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Total Users</CardTitle>
+            <CardTitle className="text-sm font-medium">إجمالي المستخدمين</CardTitle>
             <div className="p-2 rounded-lg bg-blue-500/10">
               <Users className="h-5 w-5 text-blue-600" />
             </div>
@@ -102,14 +102,14 @@ export default function AdminDashboardPage() {
               {stats?.users || 0}
             </div>
             <p className="text-xs text-muted-foreground mt-1">
-              Registered users
+              المستخدمون المسجلون
             </p>
           </CardContent>
         </Card>
 
         <Card className="border-2 hover:border-primary/50 transition-all duration-300 shadow-md hover:shadow-xl hover:scale-[1.02]">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Active Traders</CardTitle>
+            <CardTitle className="text-sm font-medium">التجار النشطون</CardTitle>
             <div className="p-2 rounded-lg bg-green-500/10">
               <Users className="h-5 w-5 text-green-600" />
             </div>
@@ -119,14 +119,14 @@ export default function AdminDashboardPage() {
               {stats?.traders || 0}
             </div>
             <p className="text-xs text-muted-foreground mt-1">
-              Active suppliers
+              الموردون النشطون
             </p>
           </CardContent>
         </Card>
 
         <Card className="border-2 hover:border-primary/50 transition-all duration-300 shadow-md hover:shadow-xl hover:scale-[1.02]">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Catalog Items</CardTitle>
+            <CardTitle className="text-sm font-medium">أصناف الكتالوج</CardTitle>
             <div className="p-2 rounded-lg bg-purple-500/10">
               <Package className="h-5 w-5 text-purple-600" />
             </div>
@@ -136,14 +136,14 @@ export default function AdminDashboardPage() {
               {stats?.items || 0}
             </div>
             <p className="text-xs text-muted-foreground mt-1">
-              {stats?.listings || 0} active listings
+              {stats?.listings || 0} عروض نشطة
             </p>
           </CardContent>
         </Card>
 
         <Card className="border-2 hover:border-primary/50 transition-all duration-300 shadow-md hover:shadow-xl hover:scale-[1.02]">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Total Orders</CardTitle>
+            <CardTitle className="text-sm font-medium">إجمالي الطلبات</CardTitle>
             <div className="p-2 rounded-lg bg-rose-500/10">
               <ShoppingBag className="h-5 w-5 text-rose-600" />
             </div>
@@ -153,14 +153,14 @@ export default function AdminDashboardPage() {
               {stats?.orders || 0}
             </div>
             <p className="text-xs text-green-600 font-medium mt-1">
-              {stats?.paidOrders || 0} paid · {stats?.deliveredOrders || 0} delivered
+              {stats?.paidOrders || 0} مدفوعة · {stats?.deliveredOrders || 0} تم تسليمها
             </p>
           </CardContent>
         </Card>
 
         <Card className="border-2 hover:border-primary/50 transition-all duration-300 shadow-md hover:shadow-xl hover:scale-[1.02]">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Project Orders</CardTitle>
+            <CardTitle className="text-sm font-medium">طلبات المشاريع</CardTitle>
             <div className="p-2 rounded-lg bg-indigo-500/10">
               <FolderTree className="h-5 w-5 text-indigo-600" />
             </div>
@@ -170,7 +170,7 @@ export default function AdminDashboardPage() {
               {stats?.projectOrders || 0}
             </div>
             <p className="text-xs text-muted-foreground mt-1">
-              RFQ/BOM orders
+              طلبات عروض الأسعار وقوائم المواد
             </p>
           </CardContent>
         </Card>
@@ -182,7 +182,7 @@ export default function AdminDashboardPage() {
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <TrendingUp className="h-5 w-5 text-green-600" />
-              Total Revenue
+              إجمالي الإيرادات
             </CardTitle>
           </CardHeader>
           <CardContent>
@@ -194,7 +194,7 @@ export default function AdminDashboardPage() {
               }).format(stats?.totalRevenue || 0)}
             </div>
             <p className="text-sm text-muted-foreground mt-2">
-              From {stats?.paidOrders || 0} paid orders
+              من {stats?.paidOrders || 0} طلبات مدفوعة
             </p>
           </CardContent>
         </Card>
@@ -203,7 +203,7 @@ export default function AdminDashboardPage() {
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <Target className="h-5 w-5 text-purple-600" />
-              Platform Commission
+              عمولة المنصة
             </CardTitle>
           </CardHeader>
           <CardContent>
@@ -216,14 +216,14 @@ export default function AdminDashboardPage() {
             </div>
             <div className="flex gap-4 mt-2 text-sm">
               <p className="text-green-600 font-medium">
-                Paid: {new Intl.NumberFormat("ar-EG", {
+                المدفوعة: {new Intl.NumberFormat("ar-EG", {
                   style: "currency",
                   currency: "EGP",
                   maximumFractionDigits: 0,
                 }).format(stats?.commission.paid || 0)}
               </p>
               <p className="text-orange-600 font-medium">
-                Pending: {new Intl.NumberFormat("ar-EG", {
+                المعلقة: {new Intl.NumberFormat("ar-EG", {
                   style: "currency",
                   currency: "EGP",
                   maximumFractionDigits: 0,
@@ -238,31 +238,31 @@ export default function AdminDashboardPage() {
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
         <Card className="border-2 shadow-lg">
           <CardHeader>
-            <CardTitle className="text-lg">Quick Actions</CardTitle>
+            <CardTitle className="text-lg">إجراءات سريعة</CardTitle>
           </CardHeader>
           <CardContent className="space-y-2">
             <Button asChild variant="outline" className="w-full justify-start">
               <Link href="/dashboard/traders">
-                <Users className="mr-2 h-4 w-4" />
-                Manage Traders
+                <Users className="me-2 h-4 w-4" />
+                إدارة التجار
               </Link>
             </Button>
             <Button asChild variant="outline" className="w-full justify-start">
               <Link href="/dashboard/items">
-                <Package className="mr-2 h-4 w-4" />
-                Manage Items
+                <Package className="me-2 h-4 w-4" />
+                إدارة الأصناف
               </Link>
             </Button>
             <Button asChild variant="outline" className="w-full justify-start">
               <Link href="/dashboard/categories">
-                <FolderTree className="mr-2 h-4 w-4" />
-                Manage Categories
+                <FolderTree className="me-2 h-4 w-4" />
+                إدارة التصنيفات
               </Link>
             </Button>
             <Button asChild variant="outline" className="w-full justify-start">
               <Link href="/dashboard/analytics">
-                <TrendingUp className="mr-2 h-4 w-4" />
-                View Analytics
+                <TrendingUp className="me-2 h-4 w-4" />
+                عرض التحليلات
               </Link>
             </Button>
           </CardContent>

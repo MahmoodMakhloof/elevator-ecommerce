@@ -654,8 +654,9 @@ describe('Projects (e2e)', () => {
       // supplier prices would expose the margin when compared with offers.
       expect(door.finalPrice).toBeCloseTo(62.5, 6);
       expect(door.stockAvailability.isAvailable).toBe(true);
-      // Pre-award the item identity is masked (disintermediation guard)
-      expect(door.masked).toBe(true);
+      // Catalog names remain visible; supplier identity and real ids stay hidden.
+      expect(door.masked).toBe(false);
+      expect(door.name).toBeTruthy();
       expect(door.brand).toBeUndefined();
       expect(door.specifications).toBeUndefined();
     });

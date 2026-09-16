@@ -25,14 +25,14 @@ export async function loginClient(page: Page) {
 }
 
 /**
- * Log in to the ADMIN app via UI. Admin login page is English; the dashboard
+ * Log in to the ADMIN app via UI. Admin login page is Arabic; the dashboard
  * layout has a client-side guard that redirects non-admins to /login.
  */
 export async function loginAdmin(page: Page) {
   await page.goto(`${ADMIN_URL}/login`);
   await page.locator("#email").fill(CREDS.admin.email);
   await page.locator("#password").fill(CREDS.admin.password);
-  await page.getByRole("button", { name: /^login$/i }).click();
+  await page.getByRole("button", { name: "تسجيل الدخول" }).click();
   // Login does a hard navigation to /dashboard on success.
   await page.waitForURL(/\/dashboard(\/|\?|$)/, { timeout: 30_000 });
 }

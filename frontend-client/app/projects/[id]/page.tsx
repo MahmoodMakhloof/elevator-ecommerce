@@ -1,5 +1,7 @@
 "use client";
 
+import { printElement } from "@/lib/print";
+
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { apiClient } from "@/lib/api/client";
@@ -91,54 +93,8 @@ export default function ProjectDetailsPage() {
 
   const handlePrint = () => {
     if (!project) return;
-
-    const printWindow = window.open("", "_blank");
-    if (!printWindow) return;
-
-    const printContent = document.getElementById("print-content");
-    if (!printContent) return;
-
-    const styles = `
-      <style>
-        @media print {
-          @page { size: A4; margin: 20mm; }
-          body { font-family: Arial, sans-serif; color: #000; background: #fff; }
-          .print-header { text-align: center; margin-bottom: 30px; border-bottom: 2px solid #000; padding-bottom: 20px; }
-          .print-section { margin-bottom: 25px; page-break-inside: avoid; }
-          .print-section h2 { font-size: 18px; font-weight: bold; margin-bottom: 10px; border-bottom: 1px solid #ccc; padding-bottom: 5px; }
-          .print-section h3 { font-size: 16px; font-weight: bold; margin-bottom: 8px; }
-          .print-table { width: 100%; border-collapse: collapse; margin-top: 10px; }
-          .print-table th, .print-table td { border: 1px solid #ddd; padding: 8px; text-align: left; }
-          .print-table th { background-color: #f5f5f5; font-weight: bold; }
-          .print-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 15px; margin-top: 10px; }
-          .print-grid-item { padding: 10px; border: 1px solid #ddd; border-radius: 4px; }
-          .print-grid-item label { font-weight: bold; display: block; margin-bottom: 5px; font-size: 12px; color: #666; }
-          .print-grid-item span { display: block; font-size: 14px; }
-          .print-footer { margin-top: 40px; text-align: center; font-size: 12px; color: #666; border-top: 1px solid #ccc; padding-top: 20px; }
-        }
-      </style>
-    `;
-
-    printWindow.document.write(`
-      <!DOCTYPE html>
-      <html>
-        <head>
-          <title>${project.name} - ${t.projectDetails.title}</title>
-          ${styles}
-        </head>
-        <body>
-          ${printContent.innerHTML}
-        </body>
-      </html>
-    `);
-
-    printWindow.document.close();
-    printWindow.focus();
-
-    setTimeout(() => {
-      printWindow.print();
-      printWindow.close();
-    }, 250);
+    const content = document.getElementById("print-content");
+    if (content) printElement(content, `${project.name} - ${t.projectDetails.title}`, locale);
   };
 
   const loadProject = async () => {
@@ -461,7 +417,7 @@ export default function ProjectDetailsPage() {
                         </p>
                         <p className="text-xs text-muted-foreground">
                           {order.orderNumber} •{" "}
-                          {order.total.toFixed(2)} {order.currency}
+                          {order.total.toLocaleString("en-EG", { maximumFractionDigits: 0 })} {order.currency}
                         </p>
                       </div>
                     </div>
@@ -596,7 +552,7 @@ export default function ProjectDetailsPage() {
                       {t.projectDetails.projectOrder.totalAmount}
                     </p>
                     <p className="mt-2 text-3xl font-bold tracking-tight tabular-nums text-primary">
-                      {order.total.toFixed(2)}
+                      {order.total.toLocaleString("en-EG", { maximumFractionDigits: 0 })}
                     </p>
                     <p className="mt-1 text-sm text-muted-foreground">
                       {order.currency}
@@ -641,10 +597,10 @@ export default function ProjectDetailsPage() {
                                   {item.quantity}
                                 </td>
                                 <td className="px-6 py-4 text-end tabular-nums">
-                                  {item.unitPrice.toFixed(2)} {order.currency}
+                                  {item.unitPrice.toLocaleString("en-EG", { maximumFractionDigits: 0 })} {order.currency}
                                 </td>
                                 <td className="px-6 py-4 text-end font-semibold tabular-nums">
-                                  {item.totalPrice.toFixed(2)} {order.currency}
+                                  {item.totalPrice.toLocaleString("en-EG", { maximumFractionDigits: 0 })} {order.currency}
                                 </td>
                               </tr>
                             ))}

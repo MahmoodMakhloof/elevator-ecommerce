@@ -36,7 +36,7 @@ export default function CompanySettingsPage() {
           setLogoPreview(map["company.logo"]);
         }
       } catch (e) {
-        console.error("Failed to load settings", e);
+        console.error("تعذر تحميل الإعدادات", e);
       } finally {
         setLoading(false);
       }
@@ -59,8 +59,8 @@ export default function CompanySettingsPage() {
           logoUrl = uploadResult?.url || uploadResult;
           setSettings((prev) => ({ ...prev, "company.logo": logoUrl }));
         } catch (uploadError: any) {
-          console.error("Failed to upload logo", uploadError);
-          alert(`Failed to upload logo: ${uploadError?.message || "Unknown error"}`);
+          console.error("تعذر رفع الشعار", uploadError);
+          alert(`تعذر رفع الشعار: ${uploadError?.message || "خطأ غير معروف"}`);
           return;
         }
       }
@@ -71,33 +71,33 @@ export default function CompanySettingsPage() {
       }));
 
       await apiClient.setCompanySettings(payload);
-      alert("Settings saved successfully!");
+      alert("تم حفظ الإعدادات بنجاح!");
       router.refresh();
     } catch (e: any) {
-      console.error("Failed to save settings", e);
-      const errorMessage = e?.response?.data?.message || e?.message || "Unknown error occurred";
-      alert(`Failed to save settings: ${errorMessage}`);
+      console.error("تعذر حفظ الإعدادات", e);
+      const errorMessage = e?.response?.data?.message || e?.message || "حدث خطأ غير معروف";
+      alert(`تعذر حفظ الإعدادات: ${errorMessage}`);
     } finally {
       setSaving(false);
     }
   };
 
   if (loading) {
-    return <div className="p-6">Loading...</div>;
+    return <div className="p-6">جارٍ التحميل...</div>;
   }
 
   return (
     <div className="p-6 space-y-8">
-      <h1 className="text-2xl font-bold">Company Info</h1>
+      <h1 className="text-2xl font-bold">بيانات الشركة</h1>
       <p className="text-sm text-slate-500">
-        Shown on generated invoices and delivery notes.
+        تظهر على الفواتير وأذون التسليم.
       </p>
 
       <section className="space-y-4">
-        <h2 className="text-xl font-semibold">Brand</h2>
+        <h2 className="text-xl font-semibold">العلامة التجارية</h2>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <label className="space-y-2">
-            <span className="text-sm text-slate-600">Name</span>
+            <span className="text-sm text-slate-600">الاسم</span>
             <input
               className="border rounded p-2 w-full"
               value={settings["company.name"] || ""}
@@ -105,7 +105,7 @@ export default function CompanySettingsPage() {
             />
           </label>
           <label className="space-y-2">
-            <span className="text-sm text-slate-600">Tagline</span>
+            <span className="text-sm text-slate-600">العبارة التعريفية</span>
             <input
               className="border rounded p-2 w-full"
               value={settings["company.tagline"] || ""}
@@ -114,18 +114,18 @@ export default function CompanySettingsPage() {
           </label>
         </div>
         <div className="space-y-2">
-          <span className="text-sm text-slate-600">Logo</span>
+          <span className="text-sm text-slate-600">الشعار</span>
           <div className="flex items-center gap-4">
             <div className="h-16 w-16 rounded border border-dashed flex items-center justify-center overflow-hidden bg-white">
               {logoPreview ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
                   src={logoPreview}
-                  alt="Logo preview"
+                  alt="معاينة الشعار"
                   className="h-full w-full object-contain"
                 />
               ) : (
-                <span className="text-xs text-slate-400">No logo</span>
+                <span className="text-xs text-slate-400">لا يوجد شعار</span>
               )}
             </div>
             <input
@@ -149,7 +149,7 @@ export default function CompanySettingsPage() {
                   setSettings((prev) => ({ ...prev, "company.logo": "" }));
                 }}
               >
-                Remove
+                إزالة
               </button>
             )}
           </div>
@@ -157,10 +157,10 @@ export default function CompanySettingsPage() {
       </section>
 
       <section className="space-y-4">
-        <h2 className="text-xl font-semibold">Contact</h2>
+        <h2 className="text-xl font-semibold">التواصل</h2>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <label className="space-y-2">
-            <span className="text-sm text-slate-600">Phone</span>
+            <span className="text-sm text-slate-600">الهاتف</span>
             <input
               className="border rounded p-2 w-full"
               value={settings["company.phone"] || ""}
@@ -168,7 +168,7 @@ export default function CompanySettingsPage() {
             />
           </label>
           <label className="space-y-2">
-            <span className="text-sm text-slate-600">Email</span>
+            <span className="text-sm text-slate-600">البريد الإلكتروني</span>
             <input
               className="border rounded p-2 w-full"
               value={settings["company.email"] || ""}
@@ -176,7 +176,7 @@ export default function CompanySettingsPage() {
             />
           </label>
           <label className="space-y-2">
-            <span className="text-sm text-slate-600">Website</span>
+            <span className="text-sm text-slate-600">الموقع الإلكتروني</span>
             <input
               className="border rounded p-2 w-full"
               value={settings["company.website"] || ""}
@@ -185,7 +185,7 @@ export default function CompanySettingsPage() {
             />
           </label>
           <label className="space-y-2 md:col-span-2">
-            <span className="text-sm text-slate-600">Address</span>
+            <span className="text-sm text-slate-600">العنوان</span>
             <input
               className="border rounded p-2 w-full"
               value={settings["company.address"] || ""}
@@ -200,7 +200,7 @@ export default function CompanySettingsPage() {
         onClick={onSave}
         className="px-4 py-2 rounded bg-blue-600 text-white disabled:opacity-50"
       >
-        {saving ? "Saving..." : "Save Settings"}
+        {saving ? "جارٍ الحفظ..." : "حفظ الإعدادات"}
       </button>
     </div>
   );

@@ -27,7 +27,7 @@ export default function EditBrandPage() {
         if (!cancelled) setBrand(data);
       } catch (error) {
         console.error("Error loading brand:", error);
-        if (!cancelled) toast.error("Failed to load brand");
+        if (!cancelled) toast.error("تعذر تحميل العلامة التجارية");
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -49,9 +49,9 @@ export default function EditBrandPage() {
   if (!brand) {
     return (
       <div className="space-y-4">
-        <p className="text-muted-foreground">Brand not found.</p>
+        <p className="text-muted-foreground">العلامة التجارية غير موجودة.</p>
         <Button asChild variant="outline">
-          <Link href="/dashboard/brands">Back to brands</Link>
+          <Link href="/dashboard/brands">العودة إلى العلامات التجارية</Link>
         </Button>
       </div>
     );
@@ -64,7 +64,7 @@ export default function EditBrandPage() {
       <div className="flex items-center gap-4">
         <Button variant="outline" size="icon" asChild>
           <Link href="/dashboard/brands">
-            <ArrowLeft className="h-4 w-4" />
+            <ArrowLeft className="h-4 w-4 rtl:rotate-180" />
           </Link>
         </Button>
         <div>
@@ -73,8 +73,8 @@ export default function EditBrandPage() {
           </h1>
           <p className="text-muted-foreground text-base md:text-lg mt-2">
             {itemCount === 0
-              ? "No products use this brand yet"
-              : `${itemCount} product${itemCount === 1 ? "" : "s"} use this brand`}
+              ? "لا توجد منتجات لهذه العلامة التجارية بعد"
+              : `${itemCount} منتج مرتبط بهذه العلامة التجارية`}
           </p>
         </div>
       </div>

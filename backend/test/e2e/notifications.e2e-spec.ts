@@ -59,6 +59,18 @@ describe('Notifications (e2e)', () => {
 
   const http = () => request(app.getHttpServer());
 
+  it('admin receives personal alerts without seeing customer alerts', async () => {
+    const notice = await getPrisma(app).notification.create({ data: {
+      userId: admin.id, type: 'SYSTEM_ALERT', title: 'Admin deposit', message: 'Review receipt',
+    } });
+    const response = await http().get(`${P}/notifications`).set(auth(admin)).expect(200);
+    expect(response.body.map((n: any) => n.id)).toContain(notice.id);
+    const read = await http().patch(`${P}/notifications/${aUnreadId}/read`).set(auth(admin)).expect(200);
+    expect(read.body.count).toBe(0);
+    expect((await getPrisma(app).notification.findUniqueOrThrow({ where: { id: aUnreadId } })).read).toBe(false);
+    await getPrisma(app).notification.delete({ where: { id: notice.id } });
+  });
+
   // ---------------------------------------------------------------
   // GET /notifications
   // ---------------------------------------------------------------

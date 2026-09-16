@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Inter, Tajawal } from "next/font/google";
 import { Toaster } from "react-hot-toast";
 import { AuthProvider } from "@/components/providers/auth-provider";
+import { ADMIN_DIRECTION } from "@/lib/i18n";
 import "./globals.css";
 
 const inter = Inter({
@@ -16,8 +17,8 @@ const tajawal = Tajawal({
 });
 
 export const metadata: Metadata = {
-  title: "Admin Panel - Montra",
-  description: "Admin dashboard for managing the platform",
+  title: "لوحة الإدارة - مونترا",
+  description: "لوحة إدارة المنصة",
 };
 
 export default function RootLayout({
@@ -26,14 +27,14 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
+    <html lang="ar" dir={ADMIN_DIRECTION}>
       <body
         className={`${tajawal.variable} ${inter.variable} ${tajawal.className} antialiased`}
       >
         <AuthProvider>
           {children}
         </AuthProvider>
-        <Toaster position="top-right" />
+        <Toaster position="top-left" />
       </body>
     </html>
   );

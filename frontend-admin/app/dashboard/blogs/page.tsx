@@ -28,7 +28,7 @@ export default function BlogsPage() {
       setPosts(data?.items || []);
     } catch (error) {
       console.error("Error loading posts:", error);
-      toast.error("Failed to load blog posts");
+      toast.error("تعذر تحميل المقالات");
     } finally {
       setLoading(false);
     }
@@ -39,13 +39,13 @@ export default function BlogsPage() {
   }, []);
 
   const handleDelete = async (id: string, title: string) => {
-    if (!confirm(`Delete "${title}"? This cannot be undone.`)) return;
+    if (!confirm(`حذف «${title}»؟ لا يمكن التراجع عن هذا الإجراء.`)) return;
     try {
       await apiClient.deleteBlogPost(id);
-      toast.success("Post deleted");
+      toast.success("تم حذف المقال");
       load();
     } catch {
-      toast.error("Failed to delete post");
+      toast.error("تعذر حذف المقال");
     }
   };
 
@@ -61,13 +61,13 @@ export default function BlogsPage() {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-3xl font-bold">Blog</h1>
-          <p className="text-muted-foreground mt-1">Create and manage blog posts</p>
+          <h1 className="text-3xl font-bold">المدونة</h1>
+          <p className="text-muted-foreground mt-1">إنشاء المقالات وإدارتها</p>
         </div>
         <Link href="/dashboard/blogs/new">
           <Button>
-            <Plus className="h-4 w-4 mr-2" />
-            New Post
+            <Plus className="h-4 w-4 me-2" />
+            مقال جديد
           </Button>
         </Link>
       </div>
@@ -76,11 +76,11 @@ export default function BlogsPage() {
         <Card>
           <CardContent className="flex flex-col items-center justify-center py-12">
             <BookOpen className="h-12 w-12 text-muted-foreground mb-4" />
-            <p className="text-muted-foreground">No blog posts yet</p>
+            <p className="text-muted-foreground">لا توجد مقالات بعد</p>
             <Link href="/dashboard/blogs/new" className="mt-4">
               <Button variant="outline">
-                <Plus className="h-4 w-4 mr-2" />
-                Write your first post
+                <Plus className="h-4 w-4 me-2" />
+                اكتب أول مقال
               </Button>
             </Link>
           </CardContent>
@@ -110,12 +110,12 @@ export default function BlogsPage() {
                     </div>
                     <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                       <Badge variant={post.status === "PUBLISHED" ? "default" : "secondary"}>
-                        {post.status === "PUBLISHED" ? "Published" : "Draft"}
+                        {post.status === "PUBLISHED" ? "منشور" : "مسودة"}
                       </Badge>
                       {post.category && <span>· {post.category.name}</span>}
                       <span>· /{post.slug}</span>
                       {post.publishedAt && (
-                        <span>· {new Date(post.publishedAt).toLocaleDateString()}</span>
+                        <span>· {new Date(post.publishedAt).toLocaleDateString("ar-EG")}</span>
                       )}
                     </div>
                   </div>
@@ -123,8 +123,8 @@ export default function BlogsPage() {
                   <div className="flex shrink-0 items-center gap-2">
                     <Link href={`/dashboard/blogs/${post.id}/edit`}>
                       <Button variant="outline" size="sm">
-                        <Edit className="h-4 w-4 mr-2" />
-                        Edit
+                        <Edit className="h-4 w-4 me-2" />
+                        تعديل
                       </Button>
                     </Link>
                     <Button variant="outline" size="sm" onClick={() => handleDelete(post.id, post.title)}>

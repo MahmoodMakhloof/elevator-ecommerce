@@ -37,22 +37,21 @@ import {
   Info,
   Loader2,
   Check,
-  CreditCard,
 } from "lucide-react";
 import { MontraGuarantee } from "@/components/shared/MontraGuarantee";
 
-type PaymentMethod = "CASH_ON_DELIVERY" | "CARD";
+type PaymentMethod = "CASH_ON_DELIVERY" | "BANK_TRANSFER";
 
 export default function CheckoutPage() {
   const router = useRouter();
   const { t, locale } = useI18n();
   const { items, getTotal, clearCart, checkAvailability, applyServerShortfalls } =
     useCartStore();
-  const { user, fetchUser } = useAuthStore();
+  const { user, fetchUser, sessionState } = useAuthStore();
   const [mounted, setMounted] = useState(false);
   const [loading, setLoading] = useState(false);
   const [orderSubmitted, setOrderSubmitted] = useState(false); // Track if order was just submitted
-  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("CASH_ON_DELIVERY");
+  const paymentMethod: PaymentMethod = "CASH_ON_DELIVERY";
   const [formData, setFormData] = useState({
     fullName: "",
     phone: "",
@@ -63,11 +62,32 @@ export default function CheckoutPage() {
     postalCode: "",
     destinationSectionId: "",
   });
+  const [savedAddresses, setSavedAddresses] = useState<Awaited<ReturnType<typeof apiClient.getSavedAddresses>>>([]);
+  const [savingAddress, setSavingAddress] = useState(false);
+  const [addressLabel, setAddressLabel] = useState("");
+  useEffect(() => {
+    if (user?.id) apiClient.getSavedAddresses().then(setSavedAddresses).catch(() => {});
+  }, [user?.id]);
+  const saveCurrentAddress = async () => {
+    if (!formData.street.trim() || !formData.city.trim() || !formData.governorate) {
+      toast.error(locale === "ar" ? "أدخل الشارع والمدينة والمحافظة أولًا" : "Enter street, city and governorate first");
+      return;
+    }
+    setSavingAddress(true);
+    try {
+      await apiClient.saveAddress({ label: addressLabel.trim() || (locale === "ar" ? "عنواني" : "My address"), street: formData.street.trim(), city: formData.city.trim(), governorate: formData.governorate, zipCode: formData.postalCode, phone: formData.phone, isDefault: savedAddresses.length === 0 });
+      setSavedAddresses(await apiClient.getSavedAddresses());
+      toast.success(locale === "ar" ? "تم حفظ العنوان" : "Address saved");
+    } catch { toast.error(locale === "ar" ? "تعذر حفظ العنوان" : "Could not save address"); }
+    finally { setSavingAddress(false); }
+  };
   const [sections, setSections] = useState<
     Array<{ id: string; name: string; nameAr?: string }>
   >([]);
   const [shippingEstimate, setShippingEstimate] = useState<{
     cost: number;
+    minCost?: number;
+    maxCost?: number;
     breakdown?: any;
   } | null>(null);
   // Loyalty profile (fetched once; null for guests / disabled program)
@@ -166,9 +186,9 @@ export default function CheckoutPage() {
     // Check if user is logged in. The access token lives in an httpOnly cookie
     // and cannot be read by the client; we use the loaded user as the auth signal.
     if (!user) {
-      fetchUser().catch(() => {
-        router.push("/login?redirect=/checkout");
-      });
+      // fetchUser never rejects; decide from the session state instead.
+      if (sessionState === "anonymous") router.push("/login?redirect=/checkout");
+      else if (sessionState !== "authenticated") void fetchUser();
       return;
     }
 
@@ -178,7 +198,7 @@ export default function CheckoutPage() {
       router.replace("/cart");
       return;
     }
-  }, [mounted, items.length, user, router, fetchUser, orderSubmitted]);
+  }, [mounted, items.length, user, router, fetchUser, sessionState, orderSubmitted]);
 
   const subtotal = getTotal();
 
@@ -262,12 +282,13 @@ export default function CheckoutPage() {
         { id: toastId }
       );
 
-      if (paymentMethod === "CARD") {
-        router.push(`/payment?orderId=${order.id}`);
+      clearCart(); // Clear cart after successful order creation
+
+      if (order.depositRequired || order.depositStatus === "PENDING") {
+        router.push(`/orders/${order.id}`);
         return;
       }
 
-      clearCart(); // Clear cart after successful order creation
       router.push("/orders");
     } catch (error: any) {
       setOrderSubmitted(false); // Reset flag on error
@@ -390,6 +411,17 @@ export default function CheckoutPage() {
         </ol>
       </div>
 
+      {savedAddresses.length > 0 && <Card className="mt-6"><CardContent className="pt-6 space-y-3">
+        <Label>{locale === "ar" ? "العناوين المحفوظة" : "Saved addresses"}</Label>
+        <div className="flex flex-wrap gap-2">{savedAddresses.map((address) => <div key={address.id} className="flex items-center gap-1">
+          <Button type="button" variant="outline" onClick={() => { const section = sections.find((s) => s.name === address.governorate || s.nameAr === address.governorate); setFormData((prev) => ({ ...prev, street: address.street, city: address.city, governorate: address.governorate, phone: address.phone || prev.phone, postalCode: address.zipCode || "", destinationSectionId: section?.id || "" })); }}>{address.label}: {address.street}</Button>
+          <Button type="button" variant="ghost" aria-label={locale === "ar" ? "حذف العنوان" : "Delete address"} onClick={async () => { try { await apiClient.deleteSavedAddress(address.id); setSavedAddresses((current) => current.filter((a) => a.id !== address.id)); } catch { toast.error(locale === "ar" ? "تعذر حذف العنوان" : "Could not delete address"); } }}>×</Button>
+        </div>)}</div>
+      </CardContent></Card>}
+      <div className="flex flex-wrap gap-2 mt-4">
+        <Input className="max-w-xs" aria-label={locale === "ar" ? "اسم العنوان" : "Address label"} placeholder={locale === "ar" ? "اسم العنوان (المنزل، العمل...)" : "Address label (home, work...)"} value={addressLabel} onChange={(e) => setAddressLabel(e.target.value)} />
+        <Button type="button" variant="outline" disabled={savingAddress} onClick={saveCurrentAddress}>{locale === "ar" ? "حفظ العنوان الحالي" : "Save current address"}</Button>
+      </div>
       <form onSubmit={handleSubmit} className="mt-8">
         <div className="grid items-start gap-6 lg:gap-8 xl:grid-cols-[1fr,380px]">
           {/* Left column — form sections */}
@@ -565,8 +597,8 @@ export default function CheckoutPage() {
                   3,
                   locale === "ar" ? "طريقة الدفع" : "Payment method",
                   locale === "ar"
-                    ? "اختر كيف تفضّل الدفع."
-                    : "Choose how you'd like to pay."
+                    ? "الدفع عند الاستلام. الطلبات الكبيرة قد تتطلب عربونًا تؤكده المنصة بعد إرفاق الإيصال."
+                    : "Cash on delivery. Large orders may require a deposit verified by the platform from your receipt."
                 )}
                 <div className="space-y-3">
                   {[
@@ -579,15 +611,6 @@ export default function CheckoutPage() {
                           ? "يتم تحصيل المبلغ نقدًا عند وصول طلبك إلى موقعك."
                           : "Payment is collected in cash when your order arrives at your site.",
                     },
-                    {
-                      key: "CARD" as PaymentMethod,
-                      icon: CreditCard,
-                      label: locale === "ar" ? "بطاقة ائتمان / خصم" : "Credit / debit card",
-                      description:
-                        locale === "ar"
-                          ? "ادفع الآن بأمان عبر Paymob (Visa / Mastercard / Meeza)."
-                          : "Pay now securely via Paymob (Visa / Mastercard / Meeza).",
-                    },
                   ].map((method) => {
                     const Icon = method.icon;
                     const selected = paymentMethod === method.key;
@@ -595,7 +618,6 @@ export default function CheckoutPage() {
                       <button
                         key={method.key}
                         type="button"
-                        onClick={() => setPaymentMethod(method.key)}
                         className={`flex w-full items-start gap-3 rounded-xl border-2 p-4 text-start shadow-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background ${
                           selected
                             ? "border-primary bg-accent/40"
@@ -623,6 +645,8 @@ export default function CheckoutPage() {
                       </button>
                     );
                   })}
+
+
                 </div>
               </CardContent>
             </Card>
@@ -716,7 +740,7 @@ export default function CheckoutPage() {
                     <dt className="text-muted-foreground">{t.cart.shipping}</dt>
                     <dd className="font-semibold tabular-nums">
                       {shippingEstimate
-                        ? formatCurrency(shippingEstimate.cost)
+                        ? (shippingEstimate.minCost != null && shippingEstimate.maxCost != null ? `${formatCurrency(shippingEstimate.minCost)} – ${formatCurrency(shippingEstimate.maxCost)}` : formatCurrency(shippingEstimate.cost))
                         : locale === "ar"
                         ? "يُحدّد لاحقًا"
                         : "Set later"}

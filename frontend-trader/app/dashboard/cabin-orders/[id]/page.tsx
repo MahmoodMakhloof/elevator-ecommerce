@@ -135,13 +135,12 @@ function Inner() {
   const depositGated = order.status === "PENDING" && !depositCleared;
 
   const snap = order.configSnapshot ?? {};
-  const sel = snap.selections ?? {};
-  const selRows: Array<[string, any]> = [
-    [L("خامة الجدران", "Wall"), sel.wall],
-    [L("السقف", "Ceiling"), sel.ceiling],
-    [L("الأرضية / الرخامة", "Floor / Marble"), sel.floor],
-    [L("نمط الباب", "Door style"), sel.doorStyle],
-  ];
+  const legacySelections = Object.entries(snap.selections ?? {}).map(([group, option]: [string, any]) => ({ groupName: group, groupNameAr: group, optionName: option?.name, optionNameAr: option?.nameAr }));
+  const designLines = snap.lines?.length ? snap.lines : legacySelections;
+  const selRows: Array<[string, any]> = designLines.map((line: any) => [
+    locale === "ar" ? line.groupNameAr || line.groupName : line.groupName,
+    { name: line.optionName, nameAr: line.optionNameAr },
+  ]);
 
   return (
     <div className="space-y-6">
@@ -174,6 +173,19 @@ function Inner() {
             {L("صافيك", "Your net")}: {order.manufacturerPrice?.toLocaleString()} {order.currency}
           </p>
         </div>
+      </Card>
+
+      <Card className="p-5 space-y-3">
+        <h2 className="font-semibold">{L("تفاصيل المستحقات", "Financial details")}</h2>
+        <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {[
+            [L("مستحقات المصنع", "Manufacturer earnings"), Number(order.manufacturerPrice ?? 0)],
+            [L("عمولة المنصة", "Platform margin"), order.manufacturerPrice != null ? Number(order.total) - Number(order.manufacturerPrice) : null],
+            [(["CONFIRMED", "SETTLED"].includes(dep ?? "") ? L("العربون لدى المنصة", "Deposit held by platform") : L("العربون المطلوب", "Required deposit")), Number(order.depositAmount ?? 0)],
+            [L("تحصيل من العميل عند التسليم", "Collect from customer on delivery"), Number(order.total) - (["CONFIRMED", "SETTLED"].includes(dep ?? "") ? Number(order.depositAmount ?? 0) : 0)],
+          ].map(([title, amount]) => <div key={String(title)}><dt className="text-xs text-muted-foreground">{title}</dt><dd className="font-bold mt-1">{amount == null ? L("بعد قبول العرض", "After offer acceptance") : Number(amount).toLocaleString(locale === "ar" ? "ar-EG" : "en-EG", { maximumFractionDigits: 0 })} {amount != null && order.currency}</dd></div>)}
+        </dl>
+        {order.manufacturerPrice != null && <p className="text-sm text-muted-foreground">{L("نسبة المنصة من سعر العميل", "Platform share of customer price")}: {order.total > 0 ? Math.round((Number(order.total) - Number(order.manufacturerPrice)) / Number(order.total) * 100) : 0}%</p>}
       </Card>
 
       {/* deposit escrow — read-only; held & verified by the platform */}

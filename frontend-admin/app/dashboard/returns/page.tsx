@@ -99,7 +99,7 @@ export default function ReturnsPage() {
         </div>
         <Button asChild>
           <Link href="/dashboard/returns/analytics">
-            <TrendingUp className="mr-2 h-4 w-4" />
+            <TrendingUp className="me-2 h-4 w-4" />
             الإحصائيات
           </Link>
         </Button>
@@ -110,12 +110,12 @@ export default function ReturnsPage() {
         <CardHeader>
           <div className="flex items-center gap-4">
             <div className="flex-1 relative">
-              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              <Search className="absolute start-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
               <Input
                 placeholder="بحث برقم المرتجع، الطلب، أو العميل..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                className="pl-10"
+                className="ps-10"
               />
             </div>
             <div className="flex items-center gap-2">

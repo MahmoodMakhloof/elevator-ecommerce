@@ -27,6 +27,8 @@ const VALID_STATUS_TRANSITIONS: Record<OrderStatus, OrderStatus[]> = {
   SHIPPED: ['DELIVERED', 'CANCELLED'],
   DELIVERED: [],
   CANCELLED: [],
+  // Derived for marketplace Orders only; a cabin order never enters it.
+  DELIVERY_FAILED: [],
 };
 
 const ORDER_INCLUDE = {
@@ -159,8 +161,21 @@ export class CabinOrdersService {
       );
     }
 
+    await this.notifyOrder(order, 'تم استلام طلب الكابينة');
     this.logger.log(`Cabin order ${order.orderNumber} created (total ${toNumber(order.total)} ${order.currency})`);
     return order;
+  }
+
+  private async notifyOrder(order: any, title: string) {
+    try {
+      const message = `${title} — رقم الطلب ${order.orderNumber}`;
+      await Promise.all([
+        this.prisma.notification.create({ data: { userId: order.userId, type: 'SYSTEM_ALERT', title, message, link: `/cabin-orders/${order.id}` } }),
+        this.prisma.notification.create({ data: { type: 'SYSTEM_ALERT', title, message, link: `/dashboard/cabin-orders/${order.id}` } }),
+      ]);
+    } catch (error) {
+      this.logger.error(`Cabin order notification failed: ${(error as Error).message}`);
+    }
   }
 
   // ───────────────── Manufacturer order management ─────────────────
@@ -276,6 +291,8 @@ export class CabinOrdersService {
       }
     }
 
+    const statusLabel = { CONFIRMED: 'تم تأكيد طلب الكابينة', SHIPPED: 'تم شحن الكابينة', DELIVERED: 'تم تسليم الكابينة', CANCELLED: 'تم إلغاء طلب الكابينة' }[next] || 'تم تحديث طلب الكابينة';
+    await this.notifyOrder(updated, statusLabel);
     return updated;
   }
 

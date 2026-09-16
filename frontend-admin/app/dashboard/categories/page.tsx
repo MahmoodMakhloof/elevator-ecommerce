@@ -28,24 +28,24 @@ export default function CategoriesPage() {
       setTree(data || []);
     } catch (error) {
       console.error("Error loading categories:", error);
-      toast.error("Failed to load categories");
+      toast.error("تعذر تحميل التصنيفات");
     } finally {
       setLoading(false);
     }
   };
 
   const handleDelete = async (category: CategoryTreeNode) => {
-    if (!confirm(`Are you sure you want to delete "${category.name}"?`)) {
+    if (!confirm(`هل أنت متأكد من حذف «${category.name}»؟`)) {
       return;
     }
 
     try {
       await apiClient.deleteCategory(category.id);
-      toast.success("Category deleted successfully");
+      toast.success("تم حذف التصنيف بنجاح");
       loadCategories();
     } catch (error) {
       console.error("Error deleting category:", error);
-      toast.error("Failed to delete category");
+      toast.error("تعذر حذف التصنيف");
     }
   };
 
@@ -62,17 +62,16 @@ export default function CategoriesPage() {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-3xl md:text-4xl font-bold tracking-tight bg-gradient-to-r from-foreground to-foreground/70 bg-clip-text text-transparent">
-            Categories Management
+            إدارة التصنيفات
           </h1>
           <p className="text-muted-foreground text-base md:text-lg mt-2">
-            Main categories group the catalog; products live in their
-            sub-categories
+            التصنيفات الرئيسية تنظم الكتالوج؛ والمنتجات تضاف إلى التصنيفات الفرعية
           </p>
         </div>
         <Button asChild>
           <Link href="/dashboard/categories/new">
-            <Plus className="mr-2 h-4 w-4" />
-            New Category
+            <Plus className="me-2 h-4 w-4" />
+            تصنيف جديد
           </Link>
         </Button>
       </div>
@@ -81,11 +80,11 @@ export default function CategoriesPage() {
         <Card className="border-2 shadow-lg">
           <CardContent className="flex flex-col items-center justify-center py-16">
             <FolderTree className="h-16 w-16 text-muted-foreground/50 mb-4" />
-            <p className="text-lg text-muted-foreground">No categories found</p>
+            <p className="text-lg text-muted-foreground">لا توجد تصنيفات</p>
             <Button asChild className="mt-4">
               <Link href="/dashboard/categories/new">
-                <Plus className="mr-2 h-4 w-4" />
-                Create First Category
+                <Plus className="me-2 h-4 w-4" />
+                إنشاء أول تصنيف
               </Link>
             </Button>
           </CardContent>

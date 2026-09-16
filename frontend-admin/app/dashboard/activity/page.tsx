@@ -1,5 +1,6 @@
 "use client";
 
+import { arabicLabel, arabicSystemText } from "@/lib/i18n";
 import { useState, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -58,7 +59,7 @@ export default function ActivityPage() {
       setActivities(data.logs || []);
     } catch (error) {
       console.error("Error loading activities:", error);
-      toast.error("Failed to load activity logs");
+      toast.error("تعذر تحميل سجل النشاط");
     } finally {
       setLoading(false);
     }
@@ -67,7 +68,7 @@ export default function ActivityPage() {
   const filteredActivities = activities.filter((activity) => {
     const matchesSearch =
       !search ||
-      activity.description.toLowerCase().includes(search.toLowerCase()) ||
+      arabicSystemText(activity.description).toLowerCase().includes(search.toLowerCase()) ||
       activity.user?.name?.toLowerCase().includes(search.toLowerCase()) ||
       activity.trader?.companyName?.toLowerCase().includes(search.toLowerCase());
     const matchesType = typeFilter === "all" || activity.entityType === typeFilter;
@@ -121,10 +122,10 @@ export default function ActivityPage() {
     <div className="space-y-6">
       <div>
         <h1 className="text-3xl md:text-4xl font-bold tracking-tight bg-gradient-to-r from-foreground to-foreground/70 bg-clip-text text-transparent">
-          Activity Logs
+          سجل النشاط
         </h1>
         <p className="text-muted-foreground text-base md:text-lg mt-2">
-          View recent activities and changes on the platform
+          عرض آخر الأنشطة والتغييرات على المنصة
         </p>
       </div>
 
@@ -132,25 +133,25 @@ export default function ActivityPage() {
         <CardContent className="p-4">
           <div className="grid gap-4 md:grid-cols-2">
             <div className="relative">
-              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              <Search className="absolute start-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
               <Input
-                placeholder="Search activities..."
+                placeholder="البحث في الأنشطة..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                className="pl-9"
+                className="ps-9"
               />
             </div>
             <Select value={typeFilter} onValueChange={setTypeFilter}>
               <SelectTrigger>
-                <SelectValue placeholder="All Types" />
+                <SelectValue placeholder="جميع الأنواع" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">All Types</SelectItem>
-                <SelectItem value="order">Orders</SelectItem>
-                <SelectItem value="product">Items</SelectItem>
-                <SelectItem value="user">Users</SelectItem>
-                <SelectItem value="trader">Traders</SelectItem>
-                <SelectItem value="category">Categories</SelectItem>
+                <SelectItem value="all">جميع الأنواع</SelectItem>
+                <SelectItem value="order">الطلبات</SelectItem>
+                <SelectItem value="product">الأصناف</SelectItem>
+                <SelectItem value="user">المستخدمون</SelectItem>
+                <SelectItem value="trader">التجار</SelectItem>
+                <SelectItem value="category">التصنيفات</SelectItem>
               </SelectContent>
             </Select>
           </div>
@@ -161,7 +162,7 @@ export default function ActivityPage() {
         <Card className="border-2 shadow-lg">
           <CardContent className="flex flex-col items-center justify-center py-16">
             <Activity className="h-16 w-16 text-muted-foreground/50 mb-4" />
-            <p className="text-lg text-muted-foreground">No activities found</p>
+            <p className="text-lg text-muted-foreground">لا توجد أنشطة</p>
           </CardContent>
         </Card>
       ) : (
@@ -175,23 +176,23 @@ export default function ActivityPage() {
                     <div className="flex-1">
                       <div className="flex items-center gap-2 mb-2">
                         <Badge variant={getTypeColor(activity.entityType)}>
-                          {activity.entityType}
+                          {arabicLabel(activity.entityType)}
                         </Badge>
-                        <Badge variant="outline">{activity.action}</Badge>
+                        <Badge variant="outline">{arabicLabel(activity.action)}</Badge>
                       </div>
-                      <p className="font-medium">{activity.description}</p>
+                      <p className="font-medium">{arabicSystemText(activity.description)}</p>
                       {(activity.user || activity.trader) && (
                         <p className="text-sm text-muted-foreground mt-1">
-                          By: {activity.user?.name || activity.trader?.companyName || "System"}
+                          بواسطة: {activity.user?.name || activity.trader?.companyName || "النظام"}
                         </p>
                       )}
                       <p className="text-xs text-muted-foreground mt-2">
-                        {new Date(activity.createdAt).toLocaleString()}
+                        {new Date(activity.createdAt).toLocaleString("ar-EG")}
                       </p>
                     </div>
                     {link && (
                       <Button variant="outline" size="sm" asChild>
-                        <Link href={link}>View</Link>
+                        <Link href={link}>عرض</Link>
                       </Button>
                     )}
                   </div>

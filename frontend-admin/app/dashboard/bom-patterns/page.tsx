@@ -31,20 +31,20 @@ export default function BomPatternsPage() {
     <div className="space-y-6">
       <div className="flex items-center justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-bold">BOM Patterns</h1>
+          <h1 className="text-3xl font-bold">قوالب قوائم المواد</h1>
           <p className="text-muted-foreground mt-1">
-            Define reusable Bill of Materials patterns that installers can apply to their projects.
+            حدد قوالب قوائم مواد قابلة لإعادة الاستخدام في مشاريع تركيب المصاعد.
           </p>
         </div>
         <div className="flex gap-2">
           <Button variant="outline" size="sm" className="gap-2">
             <Filter className="h-4 w-4" />
-            Filter
+            تصفية
           </Button>
           <Link href="/dashboard/bom-patterns/new">
             <Button className="gap-2">
               <Plus className="h-4 w-4" />
-              New Pattern
+              قالب جديد
             </Button>
           </Link>
         </div>
@@ -59,12 +59,12 @@ export default function BomPatternsPage() {
       ) : patterns.length === 0 ? (
         <Card>
           <CardContent className="py-10 text-center text-muted-foreground">
-            <p className="font-medium">No BOM patterns defined yet.</p>
+            <p className="font-medium">لا توجد قوالب قوائم مواد بعد.</p>
             <p className="mt-2 text-sm">
-              Create your first pattern to define how BOM items are generated from project specifications.
+              أنشئ أول قالب لتحديد طريقة إنشاء أصناف قائمة المواد حسب مواصفات المشروع.
             </p>
             <Link href="/dashboard/bom-patterns/new">
-              <Button className="mt-4">Create pattern</Button>
+              <Button className="mt-4">إنشاء قالب</Button>
             </Link>
           </CardContent>
         </Card>
@@ -81,7 +81,7 @@ export default function BomPatternsPage() {
                         variant={pattern.isActive ? "default" : "secondary"}
                         className="uppercase text-[11px]"
                       >
-                        {pattern.isActive ? "Active" : "Inactive"}
+                        {pattern.isActive ? "نشط" : "غير نشط"}
                       </Badge>
                     </div>
                     {pattern.description && (
@@ -92,13 +92,13 @@ export default function BomPatternsPage() {
                   </div>
                   <div className="mt-4 flex items-center justify-between text-xs text-muted-foreground">
                     <span>
-                      Items:{" "}
+                      الأصناف:{" "}
                       <span className="font-semibold">
                         {pattern.items?.length ?? 0}
                       </span>
                     </span>
                     <span>
-                      Priority:{" "}
+                      الأولوية:{" "}
                       <span className="font-semibold">{pattern.priority}</span>
                     </span>
                   </div>

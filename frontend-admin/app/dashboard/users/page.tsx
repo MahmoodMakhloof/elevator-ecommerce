@@ -1,5 +1,6 @@
 "use client";
 
+import { arabicLabel } from "@/lib/i18n";
 import { useState, useEffect, useMemo } from "react";
 import Link from "next/link";
 import { User } from "@/lib/types";
@@ -29,7 +30,7 @@ export default function UsersPage() {
       setUsers(data || []);
     } catch (error) {
       console.error("Error loading users:", error);
-      toast.error("Failed to load users");
+      toast.error("تعذر تحميل المستخدمين");
     } finally {
       setLoading(false);
     }
@@ -72,10 +73,10 @@ export default function UsersPage() {
     <div className="space-y-6">
       <div>
         <h1 className="text-3xl md:text-4xl font-bold tracking-tight bg-gradient-to-r from-foreground to-foreground/70 bg-clip-text text-transparent">
-          Users Management
+          إدارة المستخدمين
         </h1>
         <p className="text-muted-foreground text-base md:text-lg mt-2">
-          Manage all users on the platform
+          إدارة جميع المستخدمين على المنصة
         </p>
       </div>
 
@@ -83,16 +84,16 @@ export default function UsersPage() {
         <CardContent className="p-4">
           <div className="flex gap-4">
             <div className="relative flex-1">
-              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              <Search className="absolute start-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
               <Input
-                placeholder="Search users..."
+                placeholder="البحث في المستخدمين..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                className="pl-9"
+                className="ps-9"
               />
             </div>
             <div className="flex items-center gap-2">
-              <label className="text-sm text-muted-foreground">Items per page:</label>
+              <label className="text-sm text-muted-foreground">عدد الأصناف في الصفحة:</label>
               <select
                 value={itemsPerPage}
                 onChange={(e) => {
@@ -111,15 +112,15 @@ export default function UsersPage() {
       </Card>
 
       <div className="text-sm text-muted-foreground">
-        Showing {startIndex + 1}-{Math.min(endIndex, filteredUsers.length)} of{" "}
-        {filteredUsers.length} users
+        عرض {startIndex + 1}-{Math.min(endIndex, filteredUsers.length)} من{" "}
+        {filteredUsers.length} مستخدمون
       </div>
 
       {filteredUsers.length === 0 ? (
         <Card className="border-2 shadow-lg">
           <CardContent className="flex flex-col items-center justify-center py-16">
             <Users className="h-16 w-16 text-muted-foreground/50 mb-4" />
-            <p className="text-lg text-muted-foreground">No users found</p>
+            <p className="text-lg text-muted-foreground">لا يوجد مستخدمون</p>
           </CardContent>
         </Card>
       ) : (
@@ -137,12 +138,12 @@ export default function UsersPage() {
                       )}
                       <div className="mt-2">
                         <Badge variant={user.role === "ADMIN" ? "default" : "secondary"}>
-                          {user.role}
+                          {arabicLabel(user.role)}
                         </Badge>
                       </div>
                     </div>
                     <Button variant="outline" size="sm" asChild>
-                      <Link href={`/dashboard/users/${user.id}`}>View Details</Link>
+                      <Link href={`/dashboard/users/${user.id}`}>عرض التفاصيل</Link>
                     </Button>
                   </div>
                 </CardContent>
@@ -158,7 +159,7 @@ export default function UsersPage() {
                 onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
                 disabled={currentPage === 1}
               >
-                Previous
+                السابق
               </Button>
               <div className="flex items-center gap-1">
                 {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
@@ -191,7 +192,7 @@ export default function UsersPage() {
                 onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
                 disabled={currentPage === totalPages}
               >
-                Next
+                التالي
               </Button>
             </div>
           )}

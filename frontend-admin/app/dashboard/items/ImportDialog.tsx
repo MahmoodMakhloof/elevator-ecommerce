@@ -1,5 +1,6 @@
 "use client";
 
+import { arabicLabel } from "@/lib/i18n";
 import { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -61,7 +62,7 @@ export function ImportDialog({ open, onOpenChange, onImported }: ImportDialogPro
       setReport(await apiClient.importItems(selected, true));
     } catch (error: any) {
       setFile(null);
-      toast.error(error?.response?.data?.message || "Could not read that file");
+      toast.error(error?.response?.data?.message || "تعذر قراءة الملف");
     } finally {
       setBusy(false);
     }
@@ -73,13 +74,13 @@ export function ImportDialog({ open, onOpenChange, onImported }: ImportDialogPro
     try {
       const result = await apiClient.importItems(file, false);
       toast.success(
-        `${result.created} created, ${result.updated} updated` +
-          (result.errors ? `, ${result.errors} failed` : "")
+        `${result.created} تم إنشاؤها، ${result.updated} تم تحديثها` +
+          (result.errors ? `, ${result.errors} فشلت` : "")
       );
       onImported();
       close();
     } catch (error: any) {
-      toast.error(error?.response?.data?.message || "Import failed");
+      toast.error(error?.response?.data?.message || "تعذر الاستيراد");
       setBusy(false);
     }
   };
@@ -92,11 +93,9 @@ export function ImportDialog({ open, onOpenChange, onImported }: ImportDialogPro
     <Dialog open={open} onOpenChange={(next) => (next ? onOpenChange(true) : close())}>
       <DialogContent className="max-w-3xl">
         <DialogHeader>
-          <DialogTitle>Import products</DialogTitle>
+          <DialogTitle>استيراد المنتجات</DialogTitle>
           <DialogDescription>
-            Export the catalog first, edit it, then upload it here. Rows keeping
-            their <strong>id</strong> update that product; rows with a blank id
-            create a new one. Nothing is written until you confirm.
+            صدّر الكتالوج أولًا، ثم عدّله وارفعه هنا. الصفوف التي تحتفظ بـ <strong>id</strong> تحدّث المنتج الموجود؛ والصفوف التي لا تحتوي على معرّف تنشئ منتجًا جديدًا. لن تُحفظ البيانات حتى تؤكد.
           </DialogDescription>
         </DialogHeader>
 
@@ -124,18 +123,18 @@ export function ImportDialog({ open, onOpenChange, onImported }: ImportDialogPro
               <FileSpreadsheet className="h-8 w-8" />
             )}
             <span className="font-medium">
-              {busy ? "Checking the file..." : "Choose a spreadsheet"}
+              {busy ? "جارٍ فحص الملف..." : "اختر ملف جدول بيانات"}
             </span>
-            <span className="text-xs">.xlsx — up to 2,000 rows</span>
+            <span className="text-xs">.xlsx — حتى 2000 صف</span>
           </button>
         ) : (
           <>
             <div className="flex flex-wrap items-center gap-2">
-              <Badge variant="outline">{report.total} rows</Badge>
-              <Badge variant="secondary">{report.created} to create</Badge>
-              <Badge variant="secondary">{report.updated} to update</Badge>
+              <Badge variant="outline">{report.total} صفوف</Badge>
+              <Badge variant="secondary">{report.created} للإنشاء</Badge>
+              <Badge variant="secondary">{report.updated} للتحديث</Badge>
               {report.errors > 0 && (
-                <Badge variant="destructive">{report.errors} with errors</Badge>
+                <Badge variant="destructive">{report.errors} بها أخطاء</Badge>
               )}
               <span className="truncate text-xs text-muted-foreground">
                 {file?.name}
@@ -146,10 +145,10 @@ export function ImportDialog({ open, onOpenChange, onImported }: ImportDialogPro
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead className="w-[70px]">Row</TableHead>
-                    <TableHead className="w-[90px]">Action</TableHead>
-                    <TableHead>Product</TableHead>
-                    <TableHead>Problem</TableHead>
+                    <TableHead className="w-[70px]">الصف</TableHead>
+                    <TableHead className="w-[90px]">الإجراء</TableHead>
+                    <TableHead>المنتج</TableHead>
+                    <TableHead>المشكلة</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -164,7 +163,7 @@ export function ImportDialog({ open, onOpenChange, onImported }: ImportDialogPro
                             row.action === "error" ? "destructive" : "secondary"
                           }
                         >
-                          {row.action}
+                          {arabicLabel(row.action)}
                         </Badge>
                       </TableCell>
                       <TableCell className="max-w-[220px] truncate">
@@ -181,8 +180,7 @@ export function ImportDialog({ open, onOpenChange, onImported }: ImportDialogPro
 
             {report.errors > 0 && applicable > 0 && (
               <p className="text-sm text-muted-foreground">
-                Rows with errors are skipped. The other {applicable} will be
-                applied.
+                سيتم تخطي الصفوف التي بها أخطاء. باقي {applicable} سيتم تطبيقها.
               </p>
             )}
           </>
@@ -190,20 +188,20 @@ export function ImportDialog({ open, onOpenChange, onImported }: ImportDialogPro
 
         <DialogFooter>
           <Button variant="outline" onClick={close} disabled={busy}>
-            Cancel
+            إلغاء
           </Button>
           {report && (
             <>
               <Button variant="outline" onClick={reset} disabled={busy}>
-                Choose another file
+                اختر ملفًا آخر
               </Button>
               <Button onClick={commit} disabled={busy || applicable === 0}>
                 {busy ? (
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  <Loader2 className="me-2 h-4 w-4 animate-spin" />
                 ) : (
-                  <Upload className="mr-2 h-4 w-4" />
+                  <Upload className="me-2 h-4 w-4" />
                 )}
-                Import {applicable} row{applicable === 1 ? "" : "s"}
+                استيراد {applicable} صف
               </Button>
             </>
           )}

@@ -1,5 +1,6 @@
 "use client";
 
+import { arabicLabel } from "@/lib/i18n";
 import { useState, useEffect, useCallback } from "react";
 import { useRouter, useParams } from "next/navigation";
 import Link from "next/link";
@@ -23,10 +24,10 @@ import {
 import { toast } from "react-hot-toast";
 
 const money = (value: string | number) =>
-  new Intl.NumberFormat("en-EG", {
+  new Intl.NumberFormat("ar-EG", {
     style: "currency",
     currency: "EGP",
-    maximumFractionDigits: 2,
+    minimumFractionDigits: 0, maximumFractionDigits: 0,
   }).format(Number(value));
 
 export default function CabinManufacturerDetailPage() {
@@ -71,7 +72,7 @@ export default function CabinManufacturerDetailPage() {
       });
     } catch (error: any) {
       toast.error(
-        error?.response?.data?.message || "Failed to load this cabin factory"
+        error?.response?.data?.message || "تعذر تحميل مصنع الكبائن"
       );
       router.push("/dashboard/cabin-manufacturers");
     } finally {
@@ -92,7 +93,7 @@ export default function CabinManufacturerDetailPage() {
     } catch (error: any) {
       const raw = error?.response?.data?.message;
       toast.error(
-        (Array.isArray(raw) ? raw.join(", ") : raw) || "Failed to save changes"
+        (Array.isArray(raw) ? raw.join(", ") : raw) || "تعذر حفظ التغييرات"
       );
     } finally {
       setSaving(false);
@@ -102,7 +103,7 @@ export default function CabinManufacturerDetailPage() {
   const remove = async () => {
     if (
       !window.confirm(
-        "Delete this cabin factory and its account? This cannot be undone."
+        "حذف مصنع الكبائن وحسابه؟ لا يمكن التراجع عن هذا الإجراء."
       )
     ) {
       return;
@@ -110,12 +111,12 @@ export default function CabinManufacturerDetailPage() {
     setDeleting(true);
     try {
       await apiClient.deleteCabinManufacturer(id);
-      toast.success("Cabin factory deleted");
+      toast.success("تم حذف مصنع الكبائن");
       router.push("/dashboard/cabin-manufacturers");
     } catch (error: any) {
       // A 409 names the orders and designs that block deletion — show it verbatim.
       toast.error(
-        error?.response?.data?.message || "Failed to delete this cabin factory"
+        error?.response?.data?.message || "تعذر حذف مصنع الكبائن"
       );
     } finally {
       setDeleting(false);
@@ -137,7 +138,7 @@ export default function CabinManufacturerDetailPage() {
       <div className="flex items-center gap-3">
         <Button variant="outline" size="icon" asChild>
           <Link href="/dashboard/cabin-manufacturers">
-            <ArrowLeft className="h-4 w-4" />
+            <ArrowLeft className="h-4 w-4 rtl:rotate-180" />
           </Link>
         </Button>
         <div>
@@ -150,33 +151,33 @@ export default function CabinManufacturerDetailPage() {
 
       <Card>
         <CardHeader>
-          <CardTitle>Storefront status</CardTitle>
+          <CardTitle>حالة الظهور للعملاء</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="flex flex-wrap items-center gap-2">
             {factory.publiclyVisible ? (
               <Badge variant="outline" className="bg-green-50 text-green-700 border-green-300">
-                <Eye className="h-3 w-3 mr-1" />
-                Visible to customers
+                <Eye className="h-3 w-3 me-1" />
+                ظاهر للعملاء
               </Badge>
             ) : (
               <Badge variant="outline" className="bg-amber-50 text-amber-700 border-amber-300">
-                <EyeOff className="h-3 w-3 mr-1" />
-                Hidden from customers
+                <EyeOff className="h-3 w-3 me-1" />
+                مخفي عن العملاء
               </Badge>
             )}
             <Badge variant={factory.isActive ? "default" : "secondary"}>
-              {factory.isActive ? "Active" : "Inactive"}
+              {factory.isActive ? "نشط" : "غير نشط"}
             </Badge>
             {factory.isVerified && (
               <Badge variant="outline" className="bg-green-50 text-green-700 border-green-300">
-                Verified
+                موثّق
               </Badge>
             )}
           </div>
 
           {!factory.publiclyVisible && factory.visibilityBlockers.length > 0 && (
-            <ul className="list-disc pl-5 text-sm text-muted-foreground">
+            <ul className="list-disc ps-5 text-sm text-muted-foreground">
               {factory.visibilityBlockers.map((blocker) => (
                 <li key={blocker}>{blocker}</li>
               ))}
@@ -190,12 +191,12 @@ export default function CabinManufacturerDetailPage() {
               onClick={() =>
                 save(
                   { isActive: !factory.isActive },
-                  factory.isActive ? "Factory deactivated" : "Factory activated"
+                  factory.isActive ? "تم إلغاء تفعيل المصنع" : "تم تفعيل المصنع"
                 )
               }
             >
-              <Power className="h-4 w-4 mr-2" />
-              {factory.isActive ? "Deactivate" : "Activate"}
+              <Power className="h-4 w-4 me-2" />
+              {factory.isActive ? "إلغاء التفعيل" : "تفعيل"}
             </Button>
             <Button
               variant="outline"
@@ -203,12 +204,12 @@ export default function CabinManufacturerDetailPage() {
               onClick={() =>
                 save(
                   { isVerified: !factory.isVerified },
-                  factory.isVerified ? "Verification removed" : "Factory verified"
+                  factory.isVerified ? "تم إلغاء التوثيق" : "تم توثيق المصنع"
                 )
               }
             >
-              <BadgeCheck className="h-4 w-4 mr-2" />
-              {factory.isVerified ? "Unverify" : "Verify"}
+              <BadgeCheck className="h-4 w-4 me-2" />
+              {factory.isVerified ? "إلغاء التوثيق" : "توثيق"}
             </Button>
           </div>
         </CardContent>
@@ -216,11 +217,11 @@ export default function CabinManufacturerDetailPage() {
 
       <Card>
         <CardHeader>
-          <CardTitle>Company information</CardTitle>
+          <CardTitle>بيانات الشركة</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="space-y-2">
-            <Label htmlFor="companyName">Company name</Label>
+            <Label htmlFor="companyName">اسم الشركة</Label>
             <Input
               id="companyName"
               value={company.companyName}
@@ -230,7 +231,7 @@ export default function CabinManufacturerDetailPage() {
             />
           </div>
           <div className="space-y-2">
-            <Label htmlFor="description">Description</Label>
+            <Label htmlFor="description">الوصف</Label>
             <Textarea
               id="description"
               rows={3}
@@ -242,7 +243,7 @@ export default function CabinManufacturerDetailPage() {
           </div>
           <div className="grid gap-4 md:grid-cols-2">
             <div className="space-y-2">
-              <Label htmlFor="commercialRecord">Commercial record</Label>
+              <Label htmlFor="commercialRecord">السجل التجاري</Label>
               <Input
                 id="commercialRecord"
                 value={company.commercialRecord}
@@ -252,7 +253,7 @@ export default function CabinManufacturerDetailPage() {
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="taxId">Tax ID</Label>
+              <Label htmlFor="taxId">الرقم الضريبي</Label>
               <Input
                 id="taxId"
                 value={company.taxId}
@@ -263,12 +264,12 @@ export default function CabinManufacturerDetailPage() {
           <div className="flex justify-end">
             <Button
               disabled={saving}
-              onClick={() => save(company, "Company information saved")}
+              onClick={() => save(company, "تم حفظ بيانات الشركة")}
             >
               {saving ? (
-                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                <Loader2 className="h-4 w-4 me-2 animate-spin" />
               ) : null}
-              Save company info
+              حفظ بيانات الشركة
             </Button>
           </div>
         </CardContent>
@@ -276,20 +277,20 @@ export default function CabinManufacturerDetailPage() {
 
       <Card>
         <CardHeader>
-          <CardTitle>Contact information</CardTitle>
+          <CardTitle>بيانات التواصل</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="grid gap-4 md:grid-cols-2">
             <div className="space-y-2">
-              <Label>Owner</Label>
+              <Label>المالك</Label>
               <Input value={factory.user?.name || ""} disabled />
             </div>
             <div className="space-y-2">
-              <Label>Account email</Label>
+              <Label>بريد الحساب</Label>
               <Input value={factory.user?.email || ""} disabled />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="phone">Phone</Label>
+              <Label htmlFor="phone">الهاتف</Label>
               <Input
                 id="phone"
                 value={contact.phone}
@@ -297,7 +298,7 @@ export default function CabinManufacturerDetailPage() {
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="address">Address</Label>
+              <Label htmlFor="address">العنوان</Label>
               <Input
                 id="address"
                 value={contact.address}
@@ -307,7 +308,7 @@ export default function CabinManufacturerDetailPage() {
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="city">City</Label>
+              <Label htmlFor="city">المدينة</Label>
               <Input
                 id="city"
                 value={contact.city}
@@ -315,7 +316,7 @@ export default function CabinManufacturerDetailPage() {
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="governorate">Governorate</Label>
+              <Label htmlFor="governorate">المحافظة</Label>
               <Input
                 id="governorate"
                 value={contact.governorate}
@@ -328,12 +329,12 @@ export default function CabinManufacturerDetailPage() {
           <div className="flex justify-end">
             <Button
               disabled={saving}
-              onClick={() => save(contact, "Contact information saved")}
+              onClick={() => save(contact, "تم حفظ بيانات التواصل")}
             >
               {saving ? (
-                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                <Loader2 className="h-4 w-4 me-2 animate-spin" />
               ) : null}
-              Save contact info
+              حفظ بيانات التواصل
             </Button>
           </div>
         </CardContent>
@@ -342,17 +343,17 @@ export default function CabinManufacturerDetailPage() {
       <div className="grid gap-6 lg:grid-cols-2">
         <Card>
           <CardHeader>
-            <CardTitle>Catalog</CardTitle>
+            <CardTitle>الكتالوج</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
             <p className="text-sm text-muted-foreground">
-              Managed by the factory in the supplier portal.
+              يديره المصنع من بوابة الموردين.
             </p>
             {(
               [
-                ["Materials", factory.catalog.materials],
-                ["Floors", factory.catalog.floorOptions],
-                ["Door styles", factory.catalog.doorStyles],
+                ["الخامات", factory.catalog.materials],
+                ["الأرضيات", factory.catalog.floorOptions],
+                ["أنواع الأبواب", factory.catalog.doorStyles],
               ] as const
             ).map(([label, entries]) => (
               <div key={label} className="space-y-1">
@@ -360,7 +361,7 @@ export default function CabinManufacturerDetailPage() {
                   {label} ({entries.length})
                 </p>
                 {entries.length === 0 ? (
-                  <p className="text-sm text-muted-foreground">None yet.</p>
+                  <p className="text-sm text-muted-foreground">لا توجد بيانات بعد.</p>
                 ) : (
                   <ul className="space-y-1">
                     {entries.map((entry) => (
@@ -374,7 +375,7 @@ export default function CabinManufacturerDetailPage() {
                         )}
                         {!entry.isActive && (
                           <Badge variant="secondary" className="text-xs">
-                            Inactive
+                            غير نشط
                           </Badge>
                         )}
                       </li>
@@ -388,29 +389,29 @@ export default function CabinManufacturerDetailPage() {
 
         <Card>
           <CardHeader>
-            <CardTitle>Pricing</CardTitle>
+            <CardTitle>التسعير</CardTitle>
           </CardHeader>
           <CardContent className="space-y-2">
             {!factory.pricing ? (
               <p className="text-sm text-muted-foreground">
-                No pricing profile — this factory cannot quote yet.
+                لا توجد بيانات تسعير — لا يمكن لهذا المصنع تقديم عرض بعد.
               </p>
             ) : (
               <>
                 {!factory.pricing.isActive && (
-                  <Badge variant="secondary">Inactive</Badge>
+                  <Badge variant="secondary">غير نشط</Badge>
                 )}
                 <dl className="grid grid-cols-2 gap-2 text-sm">
-                  <dt className="text-muted-foreground">Base price</dt>
+                  <dt className="text-muted-foreground">السعر الأساسي</dt>
                   <dd>{money(factory.pricing.basePrice)}</dd>
-                  <dt className="text-muted-foreground">Per m³</dt>
+                  <dt className="text-muted-foreground">لكل م³</dt>
                   <dd>{money(factory.pricing.pricePerCubicMeter)}</dd>
-                  <dt className="text-muted-foreground">Per extra door</dt>
+                  <dt className="text-muted-foreground">لكل باب إضافي</dt>
                   <dd>{money(factory.pricing.pricePerExtraDoor)}</dd>
-                  <dt className="text-muted-foreground">Lead time</dt>
-                  <dd>{factory.pricing.leadTimeDays} days</dd>
-                  <dt className="text-muted-foreground">Currency</dt>
-                  <dd>{factory.pricing.currency}</dd>
+                  <dt className="text-muted-foreground">مدة التنفيذ</dt>
+                  <dd>{factory.pricing.leadTimeDays} أيام</dd>
+                  <dt className="text-muted-foreground">العملة</dt>
+                  <dd>{arabicLabel(factory.pricing.currency)}</dd>
                 </dl>
               </>
             )}
@@ -420,11 +421,11 @@ export default function CabinManufacturerDetailPage() {
 
       <Card>
         <CardHeader>
-          <CardTitle>Recent cabin orders ({factory.counts.orders})</CardTitle>
+          <CardTitle>آخر طلبات الكبائن ({factory.counts.orders})</CardTitle>
         </CardHeader>
         <CardContent>
           {factory.recentOrders.length === 0 ? (
-            <p className="text-sm text-muted-foreground">No cabin orders yet.</p>
+            <p className="text-sm text-muted-foreground">لا توجد طلبات كبائن بعد.</p>
           ) : (
             <div className="space-y-2">
               {factory.recentOrders.map((order) => (
@@ -436,10 +437,10 @@ export default function CabinManufacturerDetailPage() {
                   <span className="font-medium">
                     {order.orderNumber || order.id.slice(0, 8)}
                   </span>
-                  <Badge variant="outline">{order.status}</Badge>
+                  <Badge variant="outline">{arabicLabel(order.status)}</Badge>
                   <span>{money(order.totalPrice)}</span>
                   <span className="text-muted-foreground">
-                    {new Date(order.createdAt).toLocaleDateString()}
+                    {new Date(order.createdAt).toLocaleDateString("ar-EG")}
                   </span>
                 </Link>
               ))}
@@ -450,20 +451,19 @@ export default function CabinManufacturerDetailPage() {
 
       <Card className="border-destructive/40">
         <CardHeader>
-          <CardTitle className="text-destructive">Danger zone</CardTitle>
+          <CardTitle className="text-destructive">إجراءات حساسة</CardTitle>
         </CardHeader>
         <CardContent className="flex flex-wrap items-center justify-between gap-3">
           <p className="text-sm text-muted-foreground">
-            A factory with cabin orders or saved designs cannot be deleted —
-            deactivate it instead.
+            لا يمكن حذف مصنع مرتبط بطلبات أو تصميمات محفوظة؛ يمكنك إلغاء تفعيله.
           </p>
           <Button variant="destructive" onClick={remove} disabled={deleting}>
             {deleting ? (
-              <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+              <Loader2 className="h-4 w-4 me-2 animate-spin" />
             ) : (
-              <Trash2 className="h-4 w-4 mr-2" />
+              <Trash2 className="h-4 w-4 me-2" />
             )}
-            Delete factory
+            حذف المصنع
           </Button>
         </CardContent>
       </Card>

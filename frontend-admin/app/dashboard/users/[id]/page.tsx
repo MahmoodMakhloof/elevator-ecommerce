@@ -43,7 +43,7 @@ export default function UserDetailsPage() {
       setRole(data.role);
     } catch (error) {
       console.error("Error loading user:", error);
-      toast.error("Failed to load user details");
+      toast.error("تعذر تحميل تفاصيل المستخدم");
       router.push("/dashboard/users");
     } finally {
       setLoading(false);
@@ -58,10 +58,10 @@ export default function UserDetailsPage() {
         isActive,
         role,
       });
-      toast.success("User updated successfully");
+      toast.success("تم تحديث المستخدم بنجاح");
       loadUser();
     } catch (error: any) {
-      const message = error.response?.data?.message || error.message || "Failed to update user";
+      const message = error.response?.data?.message || error.message || "تعذر تحديث المستخدم";
       toast.error(message);
     } finally {
       setSaving(false);
@@ -83,9 +83,9 @@ export default function UserDetailsPage() {
   if (!user) {
     return (
       <div className="text-center py-12">
-        <p className="text-muted-foreground text-lg">User not found</p>
+        <p className="text-muted-foreground text-lg">المستخدم غير موجود</p>
         <Button asChild className="mt-4">
-          <Link href="/dashboard/users">Back to Users</Link>
+          <Link href="/dashboard/users">العودة إلى المستخدمين</Link>
         </Button>
       </div>
     );
@@ -96,7 +96,7 @@ export default function UserDetailsPage() {
       <div className="flex items-center gap-4">
         <Button variant="outline" size="icon" asChild>
           <Link href="/dashboard/users">
-            <ArrowLeft className="h-4 w-4" />
+            <ArrowLeft className="h-4 w-4 rtl:rotate-180" />
           </Link>
         </Button>
         <div>
@@ -104,45 +104,45 @@ export default function UserDetailsPage() {
             {user.name}
           </h1>
           <p className="text-muted-foreground text-base md:text-lg mt-2">
-            User Details
+            تفاصيل المستخدم
           </p>
         </div>
       </div>
 
       <Card className="border-2 shadow-lg">
         <CardHeader>
-          <CardTitle>User Information</CardTitle>
+          <CardTitle>بيانات المستخدم</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
           <div>
-            <p className="text-sm text-muted-foreground">Name</p>
+            <p className="text-sm text-muted-foreground">الاسم</p>
             <p className="font-medium">{user.name}</p>
           </div>
           <div>
-            <p className="text-sm text-muted-foreground">Email</p>
+            <p className="text-sm text-muted-foreground">البريد الإلكتروني</p>
             <p className="font-medium">{user.email}</p>
           </div>
           {user.phone && (
             <div>
-              <p className="text-sm text-muted-foreground">Phone</p>
+              <p className="text-sm text-muted-foreground">الهاتف</p>
               <p className="font-medium">{user.phone}</p>
             </div>
           )}
           <div>
-            <p className="text-sm text-muted-foreground mb-2">Role</p>
+            <p className="text-sm text-muted-foreground mb-2">الدور</p>
             <Select value={role} onValueChange={(value) => setRole(value as UserRole)}>
               <SelectTrigger className="w-[180px]">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="ADMIN">ADMIN</SelectItem>
-                <SelectItem value="TRADER">TRADER</SelectItem>
-                <SelectItem value="CUSTOMER">CUSTOMER</SelectItem>
+                <SelectItem value="ADMIN">مسؤول النظام</SelectItem>
+                <SelectItem value="TRADER">تاجر</SelectItem>
+                <SelectItem value="CUSTOMER">عميل</SelectItem>
               </SelectContent>
             </Select>
           </div>
           <div>
-            <p className="text-sm text-muted-foreground mb-2">Status</p>
+            <p className="text-sm text-muted-foreground mb-2">الحالة</p>
             <div className="flex items-center gap-3">
               <Button
                 variant={isActive ? "default" : "outline"}
@@ -153,23 +153,23 @@ export default function UserDetailsPage() {
                 {isActive ? (
                   <>
                     <CheckCircle2 className="h-4 w-4" />
-                    Active
+                    نشط
                   </>
                 ) : (
                   <>
                     <XCircle className="h-4 w-4" />
-                    Inactive
+                    غير نشط
                   </>
                 )}
               </Button>
               <Badge variant={isActive ? "default" : "secondary"}>
-                {isActive ? "Active" : "Inactive"}
+                {isActive ? "نشط" : "غير نشط"}
               </Badge>
             </div>
           </div>
           <div>
-            <p className="text-sm text-muted-foreground">Created At</p>
-            <p className="font-medium">{new Date(user.createdAt).toLocaleString()}</p>
+            <p className="text-sm text-muted-foreground">تاريخ الإنشاء</p>
+            <p className="font-medium">{new Date(user.createdAt).toLocaleString("ar-EG")}</p>
           </div>
           {(isActive !== (user.isActive ?? true) || role !== user.role) && (
             <div className="pt-4 border-t">
@@ -180,13 +180,13 @@ export default function UserDetailsPage() {
               >
                 {saving ? (
                   <>
-                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                    Saving...
+                    <Loader2 className="me-2 h-4 w-4 animate-spin" />
+                    جارٍ الحفظ...
                   </>
                 ) : (
                   <>
-                    <Save className="mr-2 h-4 w-4" />
-                    Save Changes
+                    <Save className="me-2 h-4 w-4" />
+                    حفظ التغييرات
                   </>
                 )}
               </Button>

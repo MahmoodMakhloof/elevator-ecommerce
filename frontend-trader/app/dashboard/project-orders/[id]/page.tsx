@@ -1,5 +1,7 @@
 "use client";
 
+import { printHtmlDocument } from "@/lib/print";
+
 import { useState, useEffect, useMemo } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -218,14 +220,7 @@ export default function ProjectOrderDetailsPage() {
     }
   };
 
-  const printHtml = (html: string) => {
-    const win = window.open("", "_blank");
-    if (win) {
-      win.document.write(html);
-      win.document.close();
-      win.onload = () => win.print();
-    }
-  };
+  const printHtml = printHtmlDocument;
 
   const formatAddress = (address: any): string => {
     if (!address) return "";
@@ -386,7 +381,7 @@ export default function ProjectOrderDetailsPage() {
                   <p className="text-xs text-blue-600 mt-1">{t.amountTransferred}</p>
                 </div>
                 <p className="text-2xl font-bold text-blue-700">
-                  {new Intl.NumberFormat(locale === 'ar' ? 'ar-EG' : 'en-US', { style: "currency", currency: "EGP" }).format(orderFinancials.totalSupplier)}
+                  {new Intl.NumberFormat(locale === 'ar' ? 'ar-EG' : 'en-US', { style: "currency", currency: "EGP", minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(orderFinancials.totalSupplier)}
                 </p>
               </div>
 
@@ -404,7 +399,7 @@ export default function ProjectOrderDetailsPage() {
                     <p className="text-xs text-purple-600 mt-1">{t.totalMargin}</p>
                   </div>
                   <p className="text-2xl font-bold text-purple-700">
-                    {new Intl.NumberFormat(locale === 'ar' ? 'ar-EG' : 'en-US', { style: "currency", currency: "EGP" }).format(projectOrder.commissionAmount)}
+                    {new Intl.NumberFormat(locale === 'ar' ? 'ar-EG' : 'en-US', { style: "currency", currency: "EGP", minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(projectOrder.commissionAmount)}
                   </p>
                 </div>
               )}
@@ -416,7 +411,7 @@ export default function ProjectOrderDetailsPage() {
                     <p className="text-xs text-orange-600 mt-1">{t.deliveryExpenses}</p>
                   </div>
                   <p className="text-2xl font-bold text-orange-700">
-                    {new Intl.NumberFormat(locale === 'ar' ? 'ar-EG' : 'en-US', { style: "currency", currency: "EGP" }).format(projectOrder.shippingCost)}
+                    {new Intl.NumberFormat(locale === 'ar' ? 'ar-EG' : 'en-US', { style: "currency", currency: "EGP", minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(projectOrder.shippingCost)}
                   </p>
                 </div>
               )}
@@ -427,7 +422,7 @@ export default function ProjectOrderDetailsPage() {
                   <p className="text-xs text-green-600 mt-1">{t.customerPrice}</p>
                 </div>
                 <p className="text-3xl font-extrabold text-green-700">
-                  {new Intl.NumberFormat(locale === 'ar' ? 'ar-EG' : 'en-US', { style: "currency", currency: "EGP" }).format(projectOrder.total)}
+                  {new Intl.NumberFormat(locale === 'ar' ? 'ar-EG' : 'en-US', { style: "currency", currency: "EGP", minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(projectOrder.total)}
                 </p>
               </div>
             </div>
@@ -608,13 +603,13 @@ export default function ProjectOrderDetailsPage() {
                       </td>
                       <td className="p-3 font-medium">{qty}</td>
                       <td className="p-3 text-blue-600">
-                        {new Intl.NumberFormat(locale === 'ar' ? 'ar-EG' : 'en-US', { style: "currency", currency: "EGP" }).format(supplierPrice)}
+                        {new Intl.NumberFormat(locale === 'ar' ? 'ar-EG' : 'en-US', { style: "currency", currency: "EGP", minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(supplierPrice)}
                       </td>
                       <td className="p-3">
-                        {new Intl.NumberFormat(locale === 'ar' ? 'ar-EG' : 'en-US', { style: "currency", currency: "EGP" }).format(sellPrice)}
+                        {new Intl.NumberFormat(locale === 'ar' ? 'ar-EG' : 'en-US', { style: "currency", currency: "EGP", minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(sellPrice)}
                       </td>
                       <td className="p-3 font-bold text-green-600">
-                        {new Intl.NumberFormat(locale === 'ar' ? 'ar-EG' : 'en-US', { style: "currency", currency: "EGP" }).format(total)}
+                        {new Intl.NumberFormat(locale === 'ar' ? 'ar-EG' : 'en-US', { style: "currency", currency: "EGP", minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(total)}
                       </td>
                     </tr>
                   );

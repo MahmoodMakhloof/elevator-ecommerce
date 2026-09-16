@@ -282,15 +282,6 @@ export class DepositEscrowService {
       const freshPayout = round2(toDecimal(order.depositAmount).minus(freshDues));
 
       if (freshCollectFromDeposit) {
-        // Collect dues: flip the record to PAID and write the offsetting ledger entry,
-        // mirroring CommissionInvoiceService.markInvoicePaid conventions exactly.
-        const previousEntry = await tx.commissionLedgerEntry.findFirst({
-          where: { traderId },
-          orderBy: { createdAt: 'desc' },
-        });
-        const balanceBefore = toDecimal(previousEntry?.balanceAfter ?? 0);
-        const balanceAfter = round2(balanceBefore.minus(freshDues));
-
         await tx.commissionRecord.update({
           where: { id: freshRecord.id },
           data: {
@@ -299,21 +290,63 @@ export class DepositEscrowService {
             notes: 'Collected from deposit escrow',
           },
         });
-        await tx.traderProfile.update({
-          where: { id: traderId },
-          data: { commissionBalance: balanceAfter },
+      }
+
+      // Orders delivered since the payable was introduced have the deposit on
+      // the ledger as owed to the factory (DEPOSIT_PAYABLE), netted against the
+      // dues. Older orders only have ACCRUED +dues.
+      const payableBooked = await tx.commissionLedgerEntry.findFirst({
+        where: { commissionRecordId: freshRecord.id, entryType: 'DEPOSIT_PAYABLE' },
+      });
+
+      if (payableBooked || freshCollectFromDeposit) {
+        const previousEntry = await tx.commissionLedgerEntry.findFirst({
+          where: { traderId },
+          orderBy: { createdAt: 'desc' },
         });
-        await tx.commissionLedgerEntry.create({
-          data: {
-            traderId,
-            entryType: 'PAID',
-            amount: freshDues.neg(),
-            balanceBefore,
-            balanceAfter,
-            commissionRecordId: freshRecord.id,
-            description: `Dues collected from deposit escrow for CabinOrder ${order.orderNumber}`,
-          },
-        });
+        const balanceBefore = toDecimal(previousEntry?.balanceAfter ?? 0);
+
+        if (payableBooked) {
+          // Paying the factory clears what the ledger says it is owed. Written
+          // even when the record was already settled some other way, otherwise
+          // the booked payable would leave the balance negative for good.
+          const balanceAfter = round2(balanceBefore.plus(freshPayout));
+          await tx.traderProfile.update({
+            where: { id: traderId },
+            data: { commissionBalance: { increment: toNumber(freshPayout) } },
+          });
+          await tx.commissionLedgerEntry.create({
+            data: {
+              traderId,
+              entryType: 'PAYOUT',
+              amount: freshPayout,
+              balanceBefore,
+              balanceAfter,
+              commissionRecordId: freshRecord.id,
+              description: `Deposit paid out to the factory for CabinOrder ${order.orderNumber} (ref ${reference})`,
+            },
+          });
+        } else {
+          // Legacy path: collect the dues out of the deposit, mirroring
+          // CommissionInvoiceService.markInvoicePaid.
+          const balanceAfter = round2(balanceBefore.minus(freshDues));
+          await tx.traderProfile.update({
+            where: { id: traderId },
+            // Never an absolute write: that could erase a concurrent accrual.
+            data: { commissionBalance: { decrement: toNumber(freshDues) } },
+          });
+          await tx.commissionLedgerEntry.create({
+            data: {
+              traderId,
+              entryType: 'PAID',
+              amount: freshDues.neg(),
+              balanceBefore,
+              balanceAfter,
+              commissionRecordId: freshRecord.id,
+              description: `Dues collected from deposit escrow for CabinOrder ${order.orderNumber}`,
+            },
+          });
+        }
       }
 
       await tx.depositTransaction.create({

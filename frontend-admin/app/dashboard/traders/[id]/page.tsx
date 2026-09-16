@@ -1,5 +1,6 @@
 "use client";
 
+import { arabicLabel } from "@/lib/i18n";
 import { useState, useEffect } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
@@ -118,7 +119,7 @@ export default function TraderDetailsPage() {
       });
     } catch (error) {
       console.error("Error loading trader:", error);
-      toast.error("Failed to load trader details");
+      toast.error("تعذر تحميل تفاصيل التاجر");
       router.push("/dashboard/traders");
     } finally {
       setLoading(false);
@@ -132,9 +133,9 @@ export default function TraderDetailsPage() {
         isActive: !(trader.isActive ?? true),
       });
       toast.success(
-        `Trader ${
-          !(trader.isActive ?? true) ? "activated" : "deactivated"
-        } successfully`
+        `التاجر ${
+          !(trader.isActive ?? true) ? "تم تفعيله" : "تم إلغاء تفعيله"
+        } بنجاح`
       );
       loadTrader();
     } catch (error: unknown) {
@@ -143,7 +144,7 @@ export default function TraderDetailsPage() {
         message?: string;
       };
       const message =
-        e.response?.data?.message || e.message || "Failed to update trader";
+        e.response?.data?.message || e.message || "تعذر تحديث التاجر";
       toast.error(message);
     }
   };
@@ -157,7 +158,7 @@ export default function TraderDetailsPage() {
         ? null
         : parseFloat(editForm.customCommissionRate);
     if (customCommissionRate !== null && isNaN(customCommissionRate)) {
-      toast.error("Custom commission rate must be a number");
+      toast.error("يجب أن تكون نسبة العمولة المخصصة رقمًا");
       return;
     }
 
@@ -166,7 +167,7 @@ export default function TraderDetailsPage() {
         ? null
         : parseFloat(editForm.creditLimit);
     if (creditLimit !== null && (isNaN(creditLimit) || creditLimit < 0)) {
-      toast.error("Credit limit must be 0 or greater");
+      toast.error("يجب ألا يقل الحد الائتماني عن 0");
       return;
     }
 
@@ -178,7 +179,7 @@ export default function TraderDetailsPage() {
         reliabilityScore < 0 ||
         reliabilityScore > 100
       ) {
-        toast.error("Reliability score must be between 0 and 100");
+        toast.error("يجب أن تكون درجة الموثوقية بين 0 و100");
         return;
       }
     }
@@ -213,7 +214,7 @@ export default function TraderDetailsPage() {
         ...(reliabilityScore !== undefined ? { reliabilityScore } : {}),
         brandAuthorizations,
       });
-      toast.success("Trader updated successfully");
+      toast.success("تم تحديث التاجر بنجاح");
       setEditOpen(false);
       loadTrader();
     } catch (error: unknown) {
@@ -222,7 +223,7 @@ export default function TraderDetailsPage() {
         message?: string;
       };
       const message =
-        e.response?.data?.message || e.message || "Failed to update trader";
+        e.response?.data?.message || e.message || "تعذر تحديث التاجر";
       toast.error(message);
     } finally {
       setSaving(false);
@@ -235,7 +236,7 @@ export default function TraderDetailsPage() {
     try {
       setDeleting(true);
       await apiClient.deleteTrader(trader.id);
-      toast.success("Trader deleted successfully");
+      toast.success("تم حذف التاجر بنجاح");
       router.push("/dashboard/traders");
     } catch (error: unknown) {
       const e = error as {
@@ -243,7 +244,7 @@ export default function TraderDetailsPage() {
         message?: string;
       };
       const message =
-        e.response?.data?.message || e.message || "Failed to delete trader";
+        e.response?.data?.message || e.message || "تعذر حذف التاجر";
       toast.error(message);
     } finally {
       setDeleting(false);
@@ -261,9 +262,9 @@ export default function TraderDetailsPage() {
   if (!trader) {
     return (
       <div className="text-center py-12">
-        <p className="text-muted-foreground text-lg">Trader not found</p>
+        <p className="text-muted-foreground text-lg">التاجر غير موجود</p>
         <Button asChild className="mt-4">
-          <Link href="/dashboard/traders">Back to Traders</Link>
+          <Link href="/dashboard/traders">العودة إلى التجار</Link>
         </Button>
       </div>
     );
@@ -277,7 +278,7 @@ export default function TraderDetailsPage() {
       <div className="flex items-center gap-4">
         <Button variant="outline" size="icon" asChild>
           <Link href="/dashboard/traders">
-            <ArrowLeft className="h-4 w-4" />
+            <ArrowLeft className="h-4 w-4 rtl:rotate-180" />
           </Link>
         </Button>
         <div className="flex-1">
@@ -285,28 +286,28 @@ export default function TraderDetailsPage() {
             {trader.companyName}
           </h1>
           <p className="text-muted-foreground text-base md:text-lg mt-2">
-            Trader Details
+            تفاصيل التاجر
           </p>
         </div>
         <div className="flex gap-2">
           <Dialog open={editOpen} onOpenChange={setEditOpen}>
             <DialogTrigger asChild>
               <Button variant="outline">
-                <Edit className="mr-2 h-4 w-4" />
-                Edit
+                <Edit className="me-2 h-4 w-4" />
+                تعديل
               </Button>
             </DialogTrigger>
             <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
               <DialogHeader>
-                <DialogTitle>Edit Trader</DialogTitle>
+                <DialogTitle>تعديل التاجر</DialogTitle>
                 <DialogDescription>
-                  Update trader information and company details
+                  تحديث بيانات التاجر والشركة
                 </DialogDescription>
               </DialogHeader>
               <form onSubmit={handleEdit} className="space-y-4">
                 <div className="grid gap-4 md:grid-cols-2">
                   <div className="space-y-2">
-                    <Label htmlFor="companyName">Company Name *</Label>
+                    <Label htmlFor="companyName">اسم الشركة *</Label>
                     <Input
                       id="companyName"
                       value={editForm.companyName}
@@ -320,7 +321,7 @@ export default function TraderDetailsPage() {
                     />
                   </div>
                   <div className="space-y-2">
-                    <Label htmlFor="phone">Phone</Label>
+                    <Label htmlFor="phone">الهاتف</Label>
                     <Input
                       id="phone"
                       value={editForm.phone}
@@ -332,7 +333,7 @@ export default function TraderDetailsPage() {
                 </div>
 
                 <div className="space-y-2">
-                  <Label htmlFor="description">Description (English)</Label>
+                  <Label htmlFor="description">الوصف (بالإنجليزية)</Label>
                   <Textarea
                     id="description"
                     value={editForm.description}
@@ -344,7 +345,7 @@ export default function TraderDetailsPage() {
                 </div>
 
                 <div className="space-y-2">
-                  <Label htmlFor="descriptionAr">Description (Arabic)</Label>
+                  <Label htmlFor="descriptionAr">الوصف (بالعربية)</Label>
                   <Textarea
                     id="descriptionAr"
                     value={editForm.descriptionAr}
@@ -361,7 +362,7 @@ export default function TraderDetailsPage() {
 
                 <div className="grid gap-4 md:grid-cols-2">
                   <div className="space-y-2">
-                    <Label htmlFor="city">City</Label>
+                    <Label htmlFor="city">المدينة</Label>
                     <Input
                       id="city"
                       value={editForm.city}
@@ -371,7 +372,7 @@ export default function TraderDetailsPage() {
                     />
                   </div>
                   <div className="space-y-2">
-                    <Label htmlFor="governorate">Governorate</Label>
+                    <Label htmlFor="governorate">المحافظة</Label>
                     <Input
                       id="governorate"
                       value={editForm.governorate}
@@ -386,7 +387,7 @@ export default function TraderDetailsPage() {
                 </div>
 
                 <div className="space-y-2">
-                  <Label htmlFor="address">Address</Label>
+                  <Label htmlFor="address">العنوان</Label>
                   <Input
                     id="address"
                     value={editForm.address}
@@ -398,7 +399,7 @@ export default function TraderDetailsPage() {
 
                 <div className="grid gap-4 md:grid-cols-2">
                   <div className="space-y-2">
-                    <Label htmlFor="commercialRecord">Commercial Record</Label>
+                    <Label htmlFor="commercialRecord">السجل التجاري</Label>
                     <Input
                       id="commercialRecord"
                       value={editForm.commercialRecord}
@@ -411,7 +412,7 @@ export default function TraderDetailsPage() {
                     />
                   </div>
                   <div className="space-y-2">
-                    <Label htmlFor="taxId">Tax ID</Label>
+                    <Label htmlFor="taxId">الرقم الضريبي</Label>
                     <Input
                       id="taxId"
                       value={editForm.taxId}
@@ -424,7 +425,7 @@ export default function TraderDetailsPage() {
 
                 <div className="border-t pt-4 space-y-4">
                   <p className="text-sm font-semibold">
-                    Trust & Economics
+                    الثقة والشؤون المالية
                   </p>
 
                   <div className="flex items-center gap-2">
@@ -439,13 +440,13 @@ export default function TraderDetailsPage() {
                       }
                     />
                     <Label htmlFor="isVerified" className="cursor-pointer">
-                      Verified trader
+                      تاجر موثّق
                     </Label>
                   </div>
 
                   <div className="grid gap-4 md:grid-cols-3">
                     <div className="space-y-2">
-                      <Label htmlFor="creditLimit">Credit Limit (EGP)</Label>
+                      <Label htmlFor="creditLimit">الحد الائتماني (ج.م)</Label>
                       <Input
                         id="creditLimit"
                         type="number"
@@ -458,15 +459,15 @@ export default function TraderDetailsPage() {
                             creditLimit: e.target.value,
                           })
                         }
-                        placeholder="Default"
+                        placeholder="افتراضي"
                       />
                       <p className="text-xs text-muted-foreground">
-                        Empty = global default, 0 = unlimited
+                        فارغ = الإعداد العام، 0 = بدون حد
                       </p>
                     </div>
                     <div className="space-y-2">
                       <Label htmlFor="customCommissionRate">
-                        Custom Commission (%)
+                        العمولة المخصصة (%)
                       </Label>
                       <Input
                         id="customCommissionRate"
@@ -481,15 +482,15 @@ export default function TraderDetailsPage() {
                             customCommissionRate: e.target.value,
                           })
                         }
-                        placeholder="Default"
+                        placeholder="افتراضي"
                       />
                       <p className="text-xs text-muted-foreground">
-                        Empty = global commission rate
+                        فارغ = نسبة العمولة العامة
                       </p>
                     </div>
                     <div className="space-y-2">
                       <Label htmlFor="reliabilityScore">
-                        Reliability Score
+                        درجة الموثوقية
                       </Label>
                       <Input
                         id="reliabilityScore"
@@ -507,14 +508,14 @@ export default function TraderDetailsPage() {
                         placeholder="0-100"
                       />
                       <p className="text-xs text-muted-foreground">
-                        0-100; low scores are excluded from auto-assignment
+                        من 0 إلى 100؛ الدرجات المنخفضة تُستبعد من الإسناد التلقائي
                       </p>
                     </div>
                   </div>
 
                   <div className="space-y-2">
                     <Label htmlFor="brandAuthorizations">
-                      Brand Authorizations
+                      تفويضات العلامات التجارية
                     </Label>
                     <Textarea
                       id="brandAuthorizations"
@@ -529,8 +530,7 @@ export default function TraderDetailsPage() {
                       placeholder={"Mitsubishi\nKone\nOtis"}
                     />
                     <p className="text-xs text-muted-foreground">
-                      One brand per line; the trader is authorized to sell
-                      these brands
+                      علامة تجارية واحدة في كل سطر؛ التاجر مخوّل ببيع هذه العلامات
                     </p>
                   </div>
                 </div>
@@ -541,16 +541,16 @@ export default function TraderDetailsPage() {
                     variant="outline"
                     onClick={() => setEditOpen(false)}
                   >
-                    Cancel
+                    إلغاء
                   </Button>
                   <Button type="submit" disabled={saving}>
                     {saving ? (
                       <>
-                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                        Saving...
+                        <Loader2 className="me-2 h-4 w-4 animate-spin" />
+                        جارٍ الحفظ...
                       </>
                     ) : (
-                      "Save Changes"
+                      "حفظ التغييرات"
                     )}
                   </Button>
                 </div>
@@ -561,36 +561,34 @@ export default function TraderDetailsPage() {
           <AlertDialog>
             <AlertDialogTrigger asChild>
               <Button variant="destructive">
-                <Trash2 className="mr-2 h-4 w-4" />
-                Delete
+                <Trash2 className="me-2 h-4 w-4" />
+                حذف
               </Button>
             </AlertDialogTrigger>
             <AlertDialogContent>
               <AlertDialogHeader>
-                <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
+                <AlertDialogTitle>هل أنت متأكد تمامًا؟</AlertDialogTitle>
                 <AlertDialogDescription>
-                  This action cannot be undone. This will permanently delete the
-                  trader account and remove all associated data from our
-                  servers.
+                  لا يمكن التراجع عن هذا الإجراء. سيُحذف حساب التاجر وجميع بياناته المرتبطة نهائيًا من الخادم.
                   {listingsCount > 0 && (
                     <span className="block mt-3 p-3 bg-destructive/10 border border-destructive/20 rounded-md">
                       <span className="font-semibold text-destructive block mb-1">
-                        ⚠️ This will also delete:
+                        ⚠️ سيؤدي هذا أيضًا إلى حذف:
                       </span>
-                      <ul className="text-sm space-y-1 ml-4 list-disc">
+                      <ul className="text-sm space-y-1 ms-4 list-disc">
                         <li>
-                          {listingsCount} supplier listing
-                          {listingsCount !== 1 ? "s" : ""}
+                          {listingsCount} عروض المورد
+
                         </li>
-                        <li>All associated reviews and ratings</li>
-                        <li>Trader profile and user account</li>
+                        <li>جميع المراجعات والتقييمات المرتبطة</li>
+                        <li>ملف التاجر وحساب المستخدم</li>
                       </ul>
                     </span>
                   )}
                 </AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>
-                <AlertDialogCancel>Cancel</AlertDialogCancel>
+                <AlertDialogCancel>إلغاء</AlertDialogCancel>
                 <AlertDialogAction
                   onClick={handleDelete}
                   disabled={deleting}
@@ -598,11 +596,11 @@ export default function TraderDetailsPage() {
                 >
                   {deleting ? (
                     <>
-                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                      Deleting...
+                      <Loader2 className="me-2 h-4 w-4 animate-spin" />
+                      جارٍ الحذف...
                     </>
                   ) : (
-                    "Delete Trader"
+                    "حذف التاجر"
                   )}
                 </AlertDialogAction>
               </AlertDialogFooter>
@@ -616,12 +614,12 @@ export default function TraderDetailsPage() {
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <Package className="h-5 w-5" />
-              Listings
+              العروض
             </CardTitle>
           </CardHeader>
           <CardContent>
             <p className="text-3xl font-bold">{listingsCount}</p>
-            <p className="text-sm text-muted-foreground">Total listings</p>
+            <p className="text-sm text-muted-foreground">إجمالي العروض</p>
           </CardContent>
         </Card>
 
@@ -629,29 +627,29 @@ export default function TraderDetailsPage() {
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <ShoppingCart className="h-5 w-5" />
-              Reviews
+              المراجعات
             </CardTitle>
           </CardHeader>
           <CardContent>
             <p className="text-3xl font-bold">{trader._count?.reviews || 0}</p>
-            <p className="text-sm text-muted-foreground">Total reviews</p>
+            <p className="text-sm text-muted-foreground">إجمالي المراجعات</p>
           </CardContent>
         </Card>
 
         <Card className="border-2 shadow-lg">
           <CardHeader>
-            <CardTitle>Status</CardTitle>
+            <CardTitle>الحالة</CardTitle>
           </CardHeader>
           <CardContent>
             <Badge
               variant={trader.isActive !== false ? "default" : "secondary"}
               className="text-sm"
             >
-              {trader.isActive !== false ? "Active" : "Inactive"}
+              {trader.isActive !== false ? "نشط" : "غير نشط"}
             </Badge>
             {trader.isVerified && (
-              <Badge variant="outline" className="bg-green-50 ml-2">
-                Verified
+              <Badge variant="outline" className="bg-green-50 ms-2">
+                موثّق
               </Badge>
             )}
           </CardContent>
@@ -661,7 +659,7 @@ export default function TraderDetailsPage() {
       <div className="grid gap-6 md:grid-cols-2">
         <Card className="border-2 shadow-lg">
           <CardHeader>
-            <CardTitle>Company Information</CardTitle>
+            <CardTitle>بيانات الشركة</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
             {logoUrl && (
@@ -685,12 +683,12 @@ export default function TraderDetailsPage() {
               </div>
             )}
             <div>
-              <p className="text-sm text-muted-foreground">Company Name</p>
+              <p className="text-sm text-muted-foreground">اسم الشركة</p>
               <p className="font-medium">{trader.companyName}</p>
             </div>
             {trader.description && (
               <div>
-                <p className="text-sm text-muted-foreground">Description</p>
+                <p className="text-sm text-muted-foreground">الوصف</p>
                 <p className="font-medium">{trader.description}</p>
               </div>
             )}
@@ -698,18 +696,18 @@ export default function TraderDetailsPage() {
               <Badge
                 variant={trader.isActive !== false ? "default" : "secondary"}
               >
-                {trader.isActive !== false ? "Active" : "Inactive"}
+                {trader.isActive !== false ? "نشط" : "غير نشط"}
               </Badge>
               {trader.isVerified && (
                 <Badge variant="outline" className="bg-green-50">
-                  Verified
+                  موثّق
                 </Badge>
               )}
             </div>
             {trader.descriptionAr && (
               <div>
                 <p className="text-sm text-muted-foreground">
-                  Description (Arabic)
+                  الوصف (بالعربية)
                 </p>
                 <p className="font-medium" dir="rtl">
                   {trader.descriptionAr}
@@ -721,32 +719,32 @@ export default function TraderDetailsPage() {
 
         <Card className="border-2 shadow-lg">
           <CardHeader>
-            <CardTitle>Contact Information</CardTitle>
+            <CardTitle>بيانات التواصل</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
             <div>
-              <p className="text-sm text-muted-foreground">Owner Name</p>
+              <p className="text-sm text-muted-foreground">اسم المالك</p>
               <p className="font-medium">{trader.user?.name}</p>
             </div>
             <div>
-              <p className="text-sm text-muted-foreground">Email</p>
+              <p className="text-sm text-muted-foreground">البريد الإلكتروني</p>
               <p className="font-medium">{trader.user?.email}</p>
             </div>
             {trader.user?.phone && (
               <div>
-                <p className="text-sm text-muted-foreground">Phone</p>
+                <p className="text-sm text-muted-foreground">الهاتف</p>
                 <p className="font-medium">{trader.user.phone}</p>
               </div>
             )}
             {trader.address && (
               <div>
-                <p className="text-sm text-muted-foreground">Address</p>
+                <p className="text-sm text-muted-foreground">العنوان</p>
                 <p className="font-medium">{trader.address}</p>
               </div>
             )}
             {(trader.city || trader.governorate) && (
               <div>
-                <p className="text-sm text-muted-foreground">Location</p>
+                <p className="text-sm text-muted-foreground">الموقع</p>
                 <p className="font-medium">
                   {trader.city}
                   {trader.city && trader.governorate && ", "}
@@ -757,14 +755,14 @@ export default function TraderDetailsPage() {
             {trader.commercialRecord && (
               <div>
                 <p className="text-sm text-muted-foreground">
-                  Commercial Record
+                  السجل التجاري
                 </p>
                 <p className="font-medium">{trader.commercialRecord}</p>
               </div>
             )}
             {trader.taxId && (
               <div>
-                <p className="text-sm text-muted-foreground">Tax ID</p>
+                <p className="text-sm text-muted-foreground">الرقم الضريبي</p>
                 <p className="font-medium">{trader.taxId}</p>
               </div>
             )}
@@ -777,7 +775,7 @@ export default function TraderDetailsPage() {
         <Card className="border-2 shadow-lg">
           <CardHeader>
             <CardTitle>
-              Supplier Listings ({trader.supplierListings.length})
+              عروض المورد ({trader.supplierListings.length})
             </CardTitle>
           </CardHeader>
           <CardContent>
@@ -790,8 +788,8 @@ export default function TraderDetailsPage() {
                   <div className="flex-1">
                     <p className="font-medium">{listing.item?.name}</p>
                     <p className="text-sm text-muted-foreground">
-                      {listing.item?.category?.name} • Price:{" "}
-                      {listing.supplierPrice?.toLocaleString()} EGP
+                      {listing.item?.category?.name} • السعر:{" "}
+                      {listing.supplierPrice?.toLocaleString("ar-EG")} ج.م
                     </p>
                   </div>
                   <div className="flex items-center gap-2">
@@ -800,11 +798,11 @@ export default function TraderDetailsPage() {
                         listing.status === "ACTIVE" ? "default" : "secondary"
                       }
                     >
-                      {listing.status}
+                      {arabicLabel(listing.status)}
                     </Badge>
                     {listing.stock !== null && (
                       <span className="text-sm text-muted-foreground">
-                        Stock: {listing.stock}
+                        المخزون: {listing.stock}
                       </span>
                     )}
                   </div>
@@ -817,26 +815,26 @@ export default function TraderDetailsPage() {
 
       <Card className="border-2 shadow-lg">
         <CardHeader>
-          <CardTitle>Actions</CardTitle>
+          <CardTitle>الإجراءات</CardTitle>
         </CardHeader>
         <CardContent>
           <div className="flex gap-2 flex-wrap">
             <Button variant="outline" onClick={handleToggleStatus}>
               {trader.isActive !== false ? (
                 <>
-                  <XCircle className="mr-2 h-4 w-4" />
-                  Deactivate Trader
+                  <XCircle className="me-2 h-4 w-4" />
+                  إلغاء تفعيل التاجر
                 </>
               ) : (
                 <>
-                  <CheckCircle2 className="mr-2 h-4 w-4" />
-                  Activate Trader
+                  <CheckCircle2 className="me-2 h-4 w-4" />
+                  تفعيل التاجر
                 </>
               )}
             </Button>
             <Button variant="outline" asChild>
               <Link href={`/dashboard/items?traderId=${trader.id}`}>
-                View All Items
+                عرض جميع الأصناف
               </Link>
             </Button>
           </div>

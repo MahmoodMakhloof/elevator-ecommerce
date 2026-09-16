@@ -80,7 +80,11 @@ services:
       OPENAI_API_KEY: ${OPENAI_API_KEY}
       OPENAI_API_URL: ${OPENAI_API_URL:-}
       OPENAI_MODEL: ${OPENAI_MODEL:-}
-      NODE_ENV: ${NODE_ENV}
+      # Default to production, as docker-compose.staging.yml already does. An
+      # unset variable used to override the image's NODE_ENV=production with
+      # an empty string, so prod ran in development mode: session cookies went
+      # out without Secure and with SameSite=lax.
+      NODE_ENV: ${NODE_ENV:-production}
       BACKEND_URL: ${BACKEND_URL:-https://api.montralift.com}
       CORS_ORIGINS: ${CORS_ORIGINS:-https://montralift.com,https://www.montralift.com,https://admin.montralift.com,https://trader.montralift.com,https://api.montralift.com}
     depends_on:

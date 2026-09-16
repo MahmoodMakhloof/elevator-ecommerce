@@ -43,9 +43,14 @@ class GenerateInvoicesDto {
 }
 
 class MarkInvoicePaidDto {
+  // Typed string on purpose. The global ValidationPipe runs with
+  // enableImplicitConversion, which turns a `Date`-typed field into a Date
+  // object BEFORE validation — and @IsDateString rejects anything that is not a
+  // string. Every real payment therefore failed with a 400. The handler
+  // converts it with `new Date()`.
   @IsOptional()
   @IsDateString()
-  paymentDate?: Date;
+  paymentDate?: string;
 
   @IsOptional()
   @IsString()

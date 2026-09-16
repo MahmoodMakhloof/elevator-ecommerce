@@ -63,11 +63,13 @@ export default function AcceptedOrdersPage() {
 
   const statusOptions = [
     { value: "ALL", label: t.orders.allOrders },
-    { value: "ASSIGNED", label: t.orders.status.processing },
+    { value: "ASSIGNED", label: t.orders.status.assigned },
     { value: "ACCEPTED", label: t.orders.status.confirmed },
     { value: "SHIPPED", label: t.orders.status.shipped },
     { value: "DELIVERED", label: t.orders.status.delivered },
-    { value: "CASH_RECEIVED", label: t.orders.status.delivered },
+    { value: "CASH_RECEIVED", label: t.orders.status.cashReceived },
+    { value: "DELIVERY_FAILED", label: t.orders.status.deliveryFailed },
+    { value: "RE_SCHEDULED", label: t.orders.status.reScheduled },
     { value: "REJECTED", label: t.orders.status.cancelled },
   ];
 
@@ -159,7 +161,7 @@ export default function AcceptedOrdersPage() {
                     </p>
                   </div>
                   <Badge className={statusColors[subOrder.status] || "bg-gray-500"}>
-                    {subOrder.status}
+                    {statusOptions.find((option) => option.value === subOrder.status)?.label || subOrder.status}
                   </Badge>
                 </div>
               </CardHeader>
@@ -193,7 +195,7 @@ export default function AcceptedOrdersPage() {
                     <DollarSign className="h-4 w-4 text-muted-foreground" />
                     <div>
                       <p className="text-sm font-medium">
-                        {subOrder.total.toFixed(2)} {t.common.egp}
+                        {subOrder.total.toLocaleString("en-EG", { maximumFractionDigits: 0 })} {t.common.egp}
                       </p>
                       <p className="text-xs text-muted-foreground">{t.common.total}</p>
                     </div>
@@ -212,7 +214,7 @@ export default function AcceptedOrdersPage() {
                           <span className="text-muted-foreground">
                             {soi.orderItem.item?.name || soi.orderItem.item?.nameAr || t.common.items} x{soi.orderItem.quantity}
                           </span>
-                          <span>{soi.orderItem.price.toFixed(2)} {t.common.egp}</span>
+                          <span>{soi.orderItem.price.toLocaleString("en-EG", { maximumFractionDigits: 0 })} {t.common.egp}</span>
                         </div>
                       ))}
                     </div>

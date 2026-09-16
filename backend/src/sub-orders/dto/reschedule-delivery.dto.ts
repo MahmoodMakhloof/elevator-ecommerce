@@ -7,9 +7,11 @@ export class RescheduleDeliveryDto {
     description: "New delivery date (optional)",
     required: false,
   })
+  // Typed string: implicit conversion would turn a Date-typed field into a
+  // Date object before @IsDateString runs, rejecting every dated reschedule.
   @IsDateString()
   @IsOptional()
-  newDeliveryDate?: Date;
+  newDeliveryDate?: string;
 
   @ApiProperty({
     example: "Client requested reschedule for next week",
