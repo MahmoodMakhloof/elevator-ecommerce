@@ -512,7 +512,7 @@ export default function BalancePage() {
                       </td>
                       <td className="p-3">
                         {record.subOrderId && (
-                          <Link href={`/dashboard/sub-orders/${record.subOrderId}`}>
+                          <Link href={`/dashboard/orders/${record.subOrderId}`}>
                             <Button variant="outline" size="sm">
                               {t.common.view}
                             </Button>

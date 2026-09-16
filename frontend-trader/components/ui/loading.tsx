@@ -1,6 +1,8 @@
 import { Loader2 } from "lucide-react";
 
-export function ButtonLoading() {
-  return <Loader2 className="h-4 w-4 animate-spin" />;
-}
+import { cn } from "@/lib/utils";
 
+/** Inline spinner for buttons. For page/section loading use <LoadingState>. */
+export function ButtonLoading({ className }: { className?: string }) {
+  return <Loader2 aria-hidden="true" className={cn("size-4 animate-spin", className)} />;
+}

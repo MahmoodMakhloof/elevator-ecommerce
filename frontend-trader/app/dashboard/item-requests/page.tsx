@@ -1,23 +1,35 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import * as React from "react";
 import Link from "next/link";
 import { toast } from "react-hot-toast";
+import { ImagePlus, Loader2, PackagePlus, Plus, Search, X, XCircle } from "lucide-react";
+
+import { RoleGate } from "@/components/RoleGate";
+import { ItemThumb } from "@/components/listings/item-thumb";
 import {
-  ImagePlus,
-  Loader2,
-  PackagePlus,
-  Plus,
-  Search,
-  X,
-  XCircle,
-} from "lucide-react";
+  DateText,
+  EmptyState,
+  ErrorState,
+  LoadingState,
+  PageHeader,
+  ResponsiveTable,
+  Section,
+  StatusBadge,
+  useConfirm,
+  type ResponsiveColumn,
+} from "@/components/portal";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { ButtonLoading } from "@/components/ui/loading";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
 import { apiClient } from "@/lib/api/client";
-import { useI18n } from "@/lib/i18n";
+import { getErrorMessage } from "@/lib/api/errors";
+import { localizedBrand, localizedName, resolveImageUrl } from "@/lib/catalog";
+import { interpolate, useI18n } from "@/lib/i18n";
+import { formatNumber } from "@/lib/utils";
 
 /** Enough to show a part from a few angles without turning review into a gallery crawl. */
 const MAX_REQUEST_IMAGES = 5;
@@ -34,6 +46,7 @@ interface SimilarItem {
   name: string;
   nameAr?: string | null;
   brand?: string | null;
+  brandRef?: { name?: string | null; nameAr?: string | null } | null;
   category?: { name: string; nameAr?: string | null };
 }
 
@@ -50,99 +63,145 @@ interface ItemRequest {
   createdAt: string;
 }
 
-const statusVariant: Record<ItemRequest["status"], string> = {
-  PENDING: "bg-orange-500",
-  APPROVED: "bg-green-600",
-  MERGED: "bg-blue-500",
-  REJECTED: "bg-red-500",
-  CANCELLED: "bg-gray-400",
+interface RequestForm {
+  name: string;
+  nameAr: string;
+  description: string;
+  categoryId: string;
+  categoryNote: string;
+  brand: string;
+  images: string[];
+}
+
+const EMPTY_FORM: RequestForm = {
+  name: "",
+  nameAr: "",
+  description: "",
+  categoryId: "",
+  categoryNote: "",
+  brand: "",
+  images: [],
 };
 
+/** Depth-first flatten so child categories follow their parent, at any depth. */
+function flattenCategories(categories: Category[], depth = 0): Array<{ category: Category; depth: number }> {
+  return categories.flatMap((category) => [
+    { category, depth },
+    ...flattenCategories(category.children ?? [], depth + 1),
+  ]);
+}
+
+const listingLink = (itemId: string) => `/dashboard/listings/new?itemId=${encodeURIComponent(itemId)}`;
+
 export default function ItemRequestsPage() {
+  return (
+    <RoleGate allow={["TRADER"]}>
+      <ItemRequestsContent />
+    </RoleGate>
+  );
+}
+
+function ItemRequestsContent() {
   const { t, locale } = useI18n();
-  const [requests, setRequests] = useState<ItemRequest[]>([]);
-  const [categories, setCategories] = useState<Category[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [showForm, setShowForm] = useState(false);
-  const [submitting, setSubmitting] = useState(false);
-  const [cancellingId, setCancellingId] = useState<string | null>(null);
-  const [similar, setSimilar] = useState<SimilarItem[]>([]);
-  const searchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const { confirm, confirmDialog } = useConfirm();
 
-  const [form, setForm] = useState({
-    name: "",
-    nameAr: "",
-    description: "",
-    categoryId: "",
-    categoryNote: "",
-    brand: "",
-    images: [] as string[],
-  });
-  const [uploadingImages, setUploadingImages] = useState(false);
-  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [requests, setRequests] = React.useState<ItemRequest[]>([]);
+  const [categories, setCategories] = React.useState<Category[]>([]);
+  const [loading, setLoading] = React.useState(true);
+  const [loadError, setLoadError] = React.useState<unknown>(null);
 
-  const statusLabel = (s: ItemRequest["status"]) =>
-    ({
-      PENDING: t.itemRequests.statusPending,
-      APPROVED: t.itemRequests.statusApproved,
-      MERGED: t.itemRequests.statusMerged,
-      REJECTED: t.itemRequests.statusRejected,
-      CANCELLED: t.itemRequests.statusCancelled,
-    })[s];
+  const [showForm, setShowForm] = React.useState(false);
+  const [form, setForm] = React.useState<RequestForm>(EMPTY_FORM);
+  const [fieldErrors, setFieldErrors] = React.useState<{ name?: string; categoryId?: string }>({});
+  const [submitting, setSubmitting] = React.useState(false);
+  const [uploadingImages, setUploadingImages] = React.useState(false);
+  const [cancellingId, setCancellingId] = React.useState<string | null>(null);
+  const [similar, setSimilar] = React.useState<SimilarItem[]>([]);
 
-  const loadData = useCallback(async () => {
+  const searchTimer = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+  const fileInputRef = React.useRef<HTMLInputElement>(null);
+  const formRef = React.useRef<HTMLFormElement>(null);
+  const ids = {
+    name: React.useId(),
+    nameAr: React.useId(),
+    category: React.useId(),
+    brand: React.useId(),
+    description: React.useId(),
+    categoryNote: React.useId(),
+    photos: React.useId(),
+  };
+
+  const loadData = React.useCallback(async () => {
+    setLoading(true);
+    setLoadError(null);
     try {
-      const [reqs, cats] = await Promise.all([
-        apiClient.getMyItemRequests(),
-        apiClient.getCategories(),
-      ]);
-      setRequests(reqs);
-      setCategories(cats);
-    } catch (error: any) {
-      toast.error(error?.response?.data?.message || t.common.error);
+      const [reqs, cats] = await Promise.all([apiClient.getMyItemRequests(), apiClient.getCategories()]);
+      setRequests(Array.isArray(reqs) ? reqs : []);
+      setCategories(Array.isArray(cats) ? cats : []);
+    } catch (error) {
+      setLoadError(error);
     } finally {
       setLoading(false);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  useEffect(() => {
+  React.useEffect(() => {
     loadData();
+    return () => {
+      if (searchTimer.current) clearTimeout(searchTimer.current);
+    };
   }, [loadData]);
 
-  // Duplicate detection: debounce the name field against /item-requests/similar
-  const onNameChange = (value: string) => {
-    setForm((f) => ({ ...f, name: value }));
+  const flatCategories = React.useMemo(() => flattenCategories(categories), [categories]);
+
+  const openForm = () => {
+    setShowForm(true);
+    requestAnimationFrame(() => {
+      formRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+      document.getElementById(ids.name)?.focus({ preventScroll: true });
+    });
+  };
+
+  const closeForm = () => {
+    setShowForm(false);
+    setForm(EMPTY_FORM);
+    setFieldErrors({});
+    setSimilar([]);
+  };
+
+  // Duplicate detection: debounce either name field against /item-requests/similar.
+  const lookupSimilar = (value: string) => {
     if (searchTimer.current) clearTimeout(searchTimer.current);
-    if (value.trim().length < 2) {
+    const q = value.trim();
+    if (q.length < 2) {
       setSimilar([]);
       return;
     }
     searchTimer.current = setTimeout(async () => {
       try {
-        const items = await apiClient.getSimilarItems(value.trim());
-        setSimilar(items);
+        const items = await apiClient.getSimilarItems(q);
+        setSimilar(Array.isArray(items) ? items : []);
       } catch {
         setSimilar([]);
       }
     }, 400);
   };
 
-  /**
-   * Uploads each chosen file to /upload/image and keeps the returned URLs.
-   * The endpoint is JWT-only with no role restriction, so suppliers can use the
-   * same one the rest of the app does.
-   */
+  const setField = <K extends keyof RequestForm>(key: K, value: RequestForm[K]) => {
+    setForm((f) => ({ ...f, [key]: value }));
+    if (key === "name" || key === "categoryId") {
+      setFieldErrors((e) => ({ ...e, [key]: undefined }));
+    }
+  };
+
   const handleImagesChosen = async (files: FileList | null) => {
     if (!files || files.length === 0) return;
-
     const room = MAX_REQUEST_IMAGES - form.images.length;
     if (room <= 0) {
-      toast.error(t.itemRequests.maxPhotos);
+      toast.error(interpolate(t.itemRequests.maxPhotos, { max: formatNumber(MAX_REQUEST_IMAGES, locale) }));
       return;
     }
     const chosen = Array.from(files).slice(0, room);
-
     setUploadingImages(true);
     try {
       for (const file of chosen) {
@@ -150,8 +209,8 @@ export default function ItemRequestsPage() {
           const { url } = await apiClient.uploadImage(file);
           setForm((f) => ({ ...f, images: [...f.images, url] }));
         } catch {
-          // Report per file: one rejected image should not discard the others.
-          toast.error(`${t.itemRequests.uploadFailed}: ${file.name}`);
+          // One rejected image should not discard the others.
+          toast.error(interpolate(t.itemRequests.uploadFailed, { name: file.name }));
         }
       }
     } finally {
@@ -160,12 +219,17 @@ export default function ItemRequestsPage() {
     }
   };
 
-  const removeImage = (url: string) =>
-    setForm((f) => ({ ...f, images: f.images.filter((i) => i !== url) }));
+  const removeImage = (url: string) => setForm((f) => ({ ...f, images: f.images.filter((i) => i !== url) }));
 
-  const handleSubmit = async () => {
-    if (!form.name.trim() || !form.categoryId) {
-      toast.error(t.itemRequests.requiredFields);
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const errors: { name?: string; categoryId?: string } = {};
+    if (!form.name.trim()) errors.name = t.itemRequests.nameRequired;
+    if (!form.categoryId) errors.categoryId = t.itemRequests.categoryRequired;
+    if (errors.name || errors.categoryId) {
+      setFieldErrors(errors);
+      toast.error(t.itemRequests.fixErrors);
+      document.getElementById(errors.name ? ids.name : ids.category)?.focus();
       return;
     }
     setSubmitting(true);
@@ -180,331 +244,410 @@ export default function ItemRequestsPage() {
         images: form.images.length > 0 ? form.images : undefined,
       });
       toast.success(t.itemRequests.submitted);
-      setShowForm(false);
-      setForm({
-        name: "",
-        nameAr: "",
-        description: "",
-        categoryId: "",
-        categoryNote: "",
-        brand: "",
-        images: [],
-      });
-      setSimilar([]);
+      closeForm();
       await loadData();
-    } catch (error: any) {
-      toast.error(error?.response?.data?.message || t.common.error);
+    } catch (error) {
+      toast.error(getErrorMessage(error, t, t.itemRequests.submitFailed));
     } finally {
       setSubmitting(false);
     }
   };
 
-  const handleCancel = async (id: string) => {
-    setCancellingId(id);
+  const handleCancel = async (request: ItemRequest) => {
+    const { confirmed } = await confirm({
+      title: t.itemRequests.cancelConfirmTitle,
+      description: t.itemRequests.cancelConfirmDescription,
+      confirmLabel: t.itemRequests.cancelRequest,
+      tone: "destructive",
+    });
+    if (!confirmed) return;
+    setCancellingId(request.id);
     try {
-      await apiClient.cancelItemRequest(id);
+      await apiClient.cancelItemRequest(request.id);
+      setRequests((current) =>
+        current.map((r) => (r.id === request.id ? { ...r, status: "CANCELLED" } : r)),
+      );
       toast.success(t.itemRequests.cancelled);
-      await loadData();
-    } catch (error: any) {
-      toast.error(error?.response?.data?.message || t.common.error);
+    } catch (error) {
+      toast.error(getErrorMessage(error, t, t.itemRequests.cancelFailed));
     } finally {
       setCancellingId(null);
     }
   };
 
-  const catName = (c?: { name: string; nameAr?: string | null }) =>
-    !c ? "" : locale === "ar" && c.nameAr ? c.nameAr : c.name;
+  // ---- list ---------------------------------------------------------------
+  const requestName = (r: ItemRequest) => localizedName(r, locale);
 
-  const flatCategories: Category[] = categories.flatMap((c) => [
-    c,
-    ...(c.children || []),
-  ]);
+  const notes = (r: ItemRequest) => {
+    if (r.status === "REJECTED" && r.rejectionReason) {
+      return (
+        <span className="whitespace-normal text-sm text-destructive">
+          {interpolate(t.itemRequests.rejectionReason, { reason: r.rejectionReason })}
+        </span>
+      );
+    }
+    if (r.status === "MERGED") return <span className="text-sm text-muted-foreground">{t.itemRequests.mergedNote}</span>;
+    if (r.status === "APPROVED") return <span className="text-sm text-muted-foreground">{t.itemRequests.approvedNote}</span>;
+    return <span className="text-muted-foreground">{t.common.notAvailable}</span>;
+  };
 
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center min-h-[400px]">
-        <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
-      </div>
-    );
-  }
-
-  return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold">{t.itemRequests.title}</h1>
-          <p className="text-muted-foreground">{t.itemRequests.subtitle}</p>
-        </div>
-        <Button onClick={() => setShowForm((v) => !v)}>
-          <Plus className="h-4 w-4 me-2" />
-          {t.itemRequests.requestNew}
+  const actions = (r: ItemRequest) => {
+    if ((r.status === "APPROVED" || r.status === "MERGED") && r.resultingItemId) {
+      return (
+        <Button variant="outline" size="sm" asChild>
+          <Link href={listingLink(r.resultingItemId)}>
+            <Plus aria-hidden="true" />
+            {t.itemRequests.addListingInstead}
+          </Link>
         </Button>
-      </div>
+      );
+    }
+    if (r.status === "PENDING") {
+      return (
+        <Button variant="ghost" size="sm" disabled={cancellingId === r.id} onClick={() => handleCancel(r)}>
+          {cancellingId === r.id ? <ButtonLoading /> : <XCircle aria-hidden="true" />}
+          {t.itemRequests.cancelRequest}
+        </Button>
+      );
+    }
+    return null;
+  };
 
-      {showForm && (
-        <Card>
-          <CardHeader>
-            <CardTitle>{t.itemRequests.requestNew}</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="grid gap-4 md:grid-cols-2">
-              <div>
-                <label className="text-sm font-medium">
-                  {t.itemRequests.name} *
-                </label>
-                <Input
-                  value={form.name}
-                  onChange={(e) => onNameChange(e.target.value)}
-                />
-              </div>
-              <div>
-                <label className="text-sm font-medium">
-                  {t.itemRequests.nameAr}
-                </label>
-                <Input
-                  value={form.nameAr}
-                  onChange={(e) =>
-                    setForm((f) => ({ ...f, nameAr: e.target.value }))
-                  }
-                  dir="rtl"
-                />
-              </div>
-              <div>
-                <label className="text-sm font-medium">
-                  {t.itemRequests.category} *
-                </label>
-                <select
-                  className="w-full h-10 rounded-md border border-input bg-background px-3 text-sm"
-                  value={form.categoryId}
-                  onChange={(e) =>
-                    setForm((f) => ({ ...f, categoryId: e.target.value }))
-                  }
-                >
-                  <option value="">—</option>
-                  {flatCategories.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {catName(c)}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label className="text-sm font-medium">
-                  {t.itemRequests.brand}
-                </label>
-                <Input
-                  value={form.brand}
-                  onChange={(e) =>
-                    setForm((f) => ({ ...f, brand: e.target.value }))
-                  }
-                />
-              </div>
-              <div className="md:col-span-2">
-                <label className="text-sm font-medium">
-                  {t.itemRequests.description}
-                </label>
-                <textarea
-                  className="w-full min-h-[80px] rounded-md border border-input bg-background px-3 py-2 text-sm"
-                  value={form.description}
-                  onChange={(e) =>
-                    setForm((f) => ({ ...f, description: e.target.value }))
-                  }
-                />
-              </div>
-              <div className="md:col-span-2">
-                <label className="text-sm font-medium">
-                  {t.itemRequests.categoryNote}
-                </label>
-                <Input
-                  placeholder={t.itemRequests.categoryNotePlaceholder}
-                  value={form.categoryNote}
-                  onChange={(e) =>
-                    setForm((f) => ({ ...f, categoryNote: e.target.value }))
-                  }
-                />
-              </div>
+  const columns: ResponsiveColumn<ItemRequest>[] = [
+    {
+      key: "item",
+      header: t.itemRequests.colItem,
+      mobile: "title",
+      cell: (r) => (
+        <span className="flex min-w-0 items-center gap-3">
+          <ItemThumb images={r.images} className="size-10" />
+          <span className="flex min-w-0 flex-col">
+            <span className="truncate font-medium text-foreground">{requestName(r)}</span>
+            {r.brand ? <span className="truncate text-xs font-normal text-muted-foreground">{r.brand}</span> : null}
+          </span>
+        </span>
+      ),
+    },
+    {
+      key: "category",
+      header: t.itemRequests.colCategory,
+      mobile: "subtitle",
+      cell: (r) => localizedName(r.category, locale) || t.common.notAvailable,
+    },
+    { key: "date", header: t.itemRequests.colDate, cell: (r) => <DateText value={r.createdAt} /> },
+    {
+      key: "status",
+      header: t.itemRequests.colStatus,
+      mobile: "badge",
+      cell: (r) => <StatusBadge kind="itemRequest" status={r.status} />,
+    },
+    { key: "notes", header: t.itemRequests.colNotes, cell: notes, className: "max-w-72" },
+    {
+      key: "actions",
+      header: <span className="sr-only">{t.itemRequests.colActions}</span>,
+      cell: (r) => actions(r) ?? null,
+      className: "w-px whitespace-nowrap",
+    },
+  ];
 
-              <div className="md:col-span-2 space-y-2">
-                <label className="text-sm font-medium">
-                  {t.itemRequests.photos}
-                </label>
-                <p className="text-xs text-muted-foreground">
-                  {t.itemRequests.photosHint}
+  // ---- render -------------------------------------------------------------
+  const categoryLabel = (c: Category) => localizedName(c, locale);
+  const optionalTag = (
+    <span className="text-xs font-normal text-muted-foreground">({t.itemRequests.optional})</span>
+  );
+  const requiredMark = (
+    <span className="text-destructive" aria-hidden="true">
+      *
+    </span>
+  );
+
+  const formSection = showForm ? (
+    <form ref={formRef} onSubmit={handleSubmit} noValidate>
+      <Section title={t.itemRequests.formTitle} description={t.itemRequests.formDescription}>
+        <div className="flex flex-col gap-5">
+          <div className="grid gap-5 md:grid-cols-2">
+            <div className="flex flex-col gap-2">
+              <Label htmlFor={ids.name}>
+                {t.itemRequests.name}
+                {requiredMark}
+              </Label>
+              <Input
+                id={ids.name}
+                dir="auto"
+                value={form.name}
+                maxLength={191}
+                required
+                aria-invalid={fieldErrors.name ? true : undefined}
+                aria-describedby={`${ids.name}-hint${fieldErrors.name ? ` ${ids.name}-error` : ""}`}
+                onChange={(e) => {
+                  setField("name", e.target.value);
+                  lookupSimilar(e.target.value);
+                }}
+              />
+              {fieldErrors.name ? (
+                <p id={`${ids.name}-error`} className="text-xs font-medium text-destructive">
+                  {fieldErrors.name}
                 </p>
+              ) : null}
+              <p id={`${ids.name}-hint`} className="text-xs text-muted-foreground">
+                {t.itemRequests.nameHint}
+              </p>
+            </div>
 
-                <div className="flex flex-wrap gap-2">
-                  {form.images.map((url) => (
-                    <div
-                      key={url}
-                      className="relative h-20 w-20 overflow-hidden rounded-md border"
+            <div className="flex flex-col gap-2">
+              <Label htmlFor={ids.nameAr}>
+                {t.itemRequests.nameAr}
+                {optionalTag}
+              </Label>
+              <Input
+                id={ids.nameAr}
+                dir="rtl"
+                value={form.nameAr}
+                maxLength={191}
+                onChange={(e) => {
+                  setField("nameAr", e.target.value);
+                  if (!form.name.trim()) lookupSimilar(e.target.value);
+                }}
+              />
+            </div>
+
+            <div className="flex flex-col gap-2">
+              <Label htmlFor={ids.category}>
+                {t.itemRequests.category}
+                {requiredMark}
+              </Label>
+              <Select value={form.categoryId || undefined} onValueChange={(v) => setField("categoryId", v)}>
+                <SelectTrigger
+                  id={ids.category}
+                  className="w-full"
+                  aria-invalid={fieldErrors.categoryId ? true : undefined}
+                  aria-describedby={fieldErrors.categoryId ? `${ids.category}-error` : undefined}
+                >
+                  <SelectValue placeholder={t.itemRequests.categoryPlaceholder} />
+                </SelectTrigger>
+                <SelectContent className="max-h-80">
+                  {flatCategories.map(({ category, depth }) => (
+                    <SelectItem
+                      key={category.id}
+                      value={category.id}
+                      style={{ paddingInlineStart: `${2 + depth}rem` }}
+                      className={depth === 0 ? "font-semibold" : undefined}
                     >
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src={url}
-                        alt=""
-                        className="h-full w-full object-cover"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => removeImage(url)}
-                        aria-label={t.itemRequests.removePhoto}
-                        className="absolute end-0 top-0 rounded-bs-md bg-black/60 p-1 text-white hover:bg-black/80"
-                      >
-                        <X className="h-3 w-3" />
-                      </button>
-                    </div>
+                      {categoryLabel(category)}
+                    </SelectItem>
                   ))}
+                </SelectContent>
+              </Select>
+              {fieldErrors.categoryId ? (
+                <p id={`${ids.category}-error`} className="text-xs font-medium text-destructive">
+                  {fieldErrors.categoryId}
+                </p>
+              ) : null}
+            </div>
 
-                  {form.images.length < MAX_REQUEST_IMAGES && (
+            <div className="flex flex-col gap-2">
+              <Label htmlFor={ids.brand}>
+                {t.itemRequests.brand}
+                {optionalTag}
+              </Label>
+              <Input
+                id={ids.brand}
+                dir="auto"
+                value={form.brand}
+                maxLength={191}
+                onChange={(e) => setField("brand", e.target.value)}
+              />
+            </div>
+
+            <div className="flex flex-col gap-2 md:col-span-2">
+              <Label htmlFor={ids.description}>
+                {t.itemRequests.description}
+                {optionalTag}
+              </Label>
+              <Textarea
+                id={ids.description}
+                dir="auto"
+                rows={3}
+                value={form.description}
+                placeholder={t.itemRequests.descriptionPlaceholder}
+                onChange={(e) => setField("description", e.target.value)}
+              />
+            </div>
+
+            <div className="flex flex-col gap-2 md:col-span-2">
+              <Label htmlFor={ids.categoryNote}>
+                {t.itemRequests.categoryNote}
+                {optionalTag}
+              </Label>
+              <Input
+                id={ids.categoryNote}
+                dir="auto"
+                maxLength={500}
+                value={form.categoryNote}
+                placeholder={t.itemRequests.categoryNotePlaceholder}
+                onChange={(e) => setField("categoryNote", e.target.value)}
+              />
+            </div>
+
+            <fieldset className="flex flex-col gap-2 md:col-span-2" aria-describedby={`${ids.photos}-hint`}>
+              <legend className="text-sm font-medium text-foreground">
+                {t.itemRequests.photos}{" "}
+                <span className="text-xs font-normal text-muted-foreground">({t.itemRequests.optional})</span>
+              </legend>
+              <p id={`${ids.photos}-hint`} className="text-xs text-muted-foreground">
+                {interpolate(t.itemRequests.photosHint, { max: formatNumber(MAX_REQUEST_IMAGES, locale) })}
+              </p>
+              <ul className="flex flex-wrap gap-2">
+                {form.images.map((url, i) => (
+                  <li key={url} className="relative size-20 overflow-hidden rounded border border-border bg-muted">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={resolveImageUrl(url) ?? undefined}
+                      alt={interpolate(t.itemRequests.photoAlt, { n: formatNumber(i + 1, locale) })}
+                      className="size-full object-cover"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => removeImage(url)}
+                      aria-label={t.itemRequests.removePhoto}
+                      className="absolute end-1 top-1 flex size-6 items-center justify-center rounded-full bg-scrim text-scrim-foreground hover:bg-scrim/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      <X className="size-3.5" aria-hidden="true" />
+                    </button>
+                  </li>
+                ))}
+                {form.images.length < MAX_REQUEST_IMAGES ? (
+                  <li>
                     <button
                       type="button"
                       onClick={() => fileInputRef.current?.click()}
                       disabled={uploadingImages}
-                      className="flex h-20 w-20 flex-col items-center justify-center gap-1 rounded-md border-2 border-dashed text-muted-foreground hover:border-primary hover:text-foreground disabled:opacity-60"
+                      className="flex size-20 flex-col items-center justify-center gap-1 rounded border-2 border-dashed border-border text-muted-foreground transition-colors hover:border-primary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
                     >
                       {uploadingImages ? (
-                        <Loader2 className="h-5 w-5 animate-spin" />
+                        <Loader2 className="size-5 animate-spin" aria-hidden="true" />
                       ) : (
-                        <ImagePlus className="h-5 w-5" />
+                        <ImagePlus className="size-5" aria-hidden="true" />
                       )}
-                      <span className="text-[10px]">
-                        {uploadingImages
-                          ? t.itemRequests.uploading
-                          : t.itemRequests.addPhotos}
+                      <span className="text-[11px] leading-tight">
+                        {uploadingImages ? t.itemRequests.uploading : t.itemRequests.addPhotos}
                       </span>
                     </button>
-                  )}
-                </div>
+                  </li>
+                ) : null}
+              </ul>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/jpeg,image/png,image/webp,image/gif"
+                multiple
+                className="sr-only"
+                tabIndex={-1}
+                aria-hidden="true"
+                onChange={(e) => handleImagesChosen(e.target.files)}
+              />
+            </fieldset>
+          </div>
 
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept="image/jpeg,image/png,image/webp,image/gif"
-                  multiple
-                  className="hidden"
-                  onChange={(e) => handleImagesChosen(e.target.files)}
-                />
-              </div>
-            </div>
-
-            {similar.length > 0 && (
-              <div className="rounded-md border border-amber-300 bg-amber-50 dark:bg-amber-950/30 p-3 space-y-2">
-                <p className="text-sm font-medium flex items-center gap-2">
-                  <Search className="h-4 w-4" />
-                  {t.itemRequests.similarFound}
-                </p>
-                {similar.map((item) => (
-                  <div
-                    key={item.id}
-                    className="flex items-center justify-between gap-2 text-sm"
-                  >
-                    <span>
-                      {locale === "ar" && item.nameAr ? item.nameAr : item.name}
-                      {item.brand ? ` — ${item.brand}` : ""}
-                      {item.category ? ` (${catName(item.category)})` : ""}
-                    </span>
-                    <Link href="/dashboard/listings">
-                      <Button variant="outline" size="sm">
-                        {t.itemRequests.addListingInstead}
-                      </Button>
-                    </Link>
-                  </div>
-                ))}
-              </div>
-            )}
-
-            <div className="flex gap-2">
-              <Button onClick={handleSubmit} disabled={submitting}>
-                {submitting && <Loader2 className="h-4 w-4 me-2 animate-spin" />}
-                {t.itemRequests.submit}
-              </Button>
-              <Button variant="outline" onClick={() => setShowForm(false)}>
-                {t.itemRequests.cancel}
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
-      )}
-
-      {requests.length === 0 ? (
-        <Card>
-          <CardContent className="flex flex-col items-center justify-center py-12 text-center">
-            <PackagePlus className="h-12 w-12 text-muted-foreground mb-3" />
-            <p className="text-muted-foreground">{t.itemRequests.empty}</p>
-          </CardContent>
-        </Card>
-      ) : (
-        <div className="space-y-3">
-          {requests.map((req) => (
-            <Card key={req.id}>
-              <CardContent className="flex flex-wrap items-center justify-between gap-3 py-4">
-                <div className="min-w-0">
-                  <p className="font-medium">
-                    {locale === "ar" && req.nameAr ? req.nameAr : req.name}
-                    {req.brand ? ` — ${req.brand}` : ""}
-                  </p>
-                  <p className="text-sm text-muted-foreground">
-                    {catName(req.category)} ·{" "}
-                    {new Date(req.createdAt).toLocaleDateString(
-                      locale === "ar" ? "ar-EG" : "en-US"
-                    )}
-                  </p>
-                  {req.status === "REJECTED" && req.rejectionReason && (
-                    <div className="mt-2 rounded-md border border-red-300 bg-red-50 p-2 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300">
-                      <span className="font-medium">
-                        {t.itemRequests.rejectionReason}:
-                      </span>{" "}
-                      {req.rejectionReason}
-                    </div>
-                  )}
-
-                  {Array.isArray(req.images) && req.images.length > 0 && (
-                    <div className="mt-2 flex flex-wrap gap-1.5">
-                      {req.images.map((url) => (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img
-                          key={url}
-                          src={url}
-                          alt=""
-                          className="h-12 w-12 rounded border object-cover"
-                        />
-                      ))}
-                    </div>
-                  )}
-                </div>
-                <div className="flex items-center gap-2">
-                  <Badge className={statusVariant[req.status]}>
-                    {statusLabel(req.status)}
-                  </Badge>
-                  {(req.status === "APPROVED" || req.status === "MERGED") &&
-                    req.resultingItemId && (
-                      <Link href="/dashboard/listings">
-                        <Button variant="outline" size="sm">
+          {similar.length > 0 ? (
+            <div role="status" className="flex flex-col gap-3 rounded-md border border-warning/30 bg-warning-soft p-4">
+              <p className="flex items-start gap-2 text-sm font-medium text-foreground">
+                <Search className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden="true" />
+                {t.itemRequests.similarFound}
+              </p>
+              <ul className="flex flex-col divide-y divide-border rounded border border-border bg-card">
+                {similar.map((item) => {
+                  const meta = [localizedBrand(item, locale), localizedName(item.category, locale)]
+                    .filter(Boolean)
+                    .join(" · ");
+                  return (
+                    <li key={item.id} className="flex flex-col gap-2 p-3 sm:flex-row sm:items-center sm:justify-between">
+                      <span className="flex min-w-0 flex-col">
+                        <span className="font-medium text-foreground">{localizedName(item, locale)}</span>
+                        {meta ? <span className="text-xs text-muted-foreground">{meta}</span> : null}
+                      </span>
+                      <Button variant="outline" size="sm" asChild className="w-fit">
+                        <Link href={listingLink(item.id)}>
+                          <Plus aria-hidden="true" />
                           {t.itemRequests.addListingInstead}
-                        </Button>
-                      </Link>
-                    )}
-                  {req.status === "PENDING" && (
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      disabled={cancellingId === req.id}
-                      onClick={() => handleCancel(req.id)}
-                    >
-                      {cancellingId === req.id ? (
-                        <Loader2 className="h-4 w-4 animate-spin" />
-                      ) : (
-                        <XCircle className="h-4 w-4 me-1" />
-                      )}
-                      {t.itemRequests.cancelRequest}
-                    </Button>
-                  )}
-                </div>
-              </CardContent>
-            </Card>
-          ))}
+                        </Link>
+                      </Button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          ) : null}
+
+          <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+            <Button type="button" variant="outline" onClick={closeForm} disabled={submitting}>
+              {t.itemRequests.cancel}
+            </Button>
+            <Button type="submit" variant="electric" disabled={submitting || uploadingImages}>
+              {submitting ? <ButtonLoading /> : null}
+              {submitting ? t.itemRequests.submitting : t.itemRequests.submit}
+            </Button>
+          </div>
         </div>
-      )}
+      </Section>
+    </form>
+  ) : null;
+
+  let list: React.ReactNode;
+  if (loading && requests.length === 0) {
+    list = <LoadingState variant="list" count={4} />;
+  } else if (loadError) {
+    list = <ErrorState title={t.itemRequests.loadFailed} error={loadError} onRetry={loadData} />;
+  } else {
+    list = (
+      <ResponsiveTable
+        data={requests}
+        columns={columns}
+        getRowKey={(r) => r.id}
+        empty={
+          <EmptyState
+            icon={<PackagePlus />}
+            title={t.itemRequests.empty}
+            description={t.itemRequests.emptyDescription}
+            action={
+              !showForm ? (
+                <Button variant="electric" onClick={openForm}>
+                  <Plus aria-hidden="true" />
+                  {t.itemRequests.requestNew}
+                </Button>
+              ) : undefined
+            }
+          />
+        }
+      />
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-6">
+      {confirmDialog}
+      <PageHeader
+        className="mb-0 md:mb-0"
+        title={t.itemRequests.title}
+        description={t.itemRequests.subtitle}
+        actions={
+          !showForm ? (
+            <Button variant="electric" onClick={openForm} disabled={loading && categories.length === 0}>
+              <Plus aria-hidden="true" />
+              {t.itemRequests.requestNew}
+            </Button>
+          ) : undefined
+        }
+      />
+
+      {formSection}
+
+      <section className="flex flex-col gap-3" aria-labelledby="item-requests-list-title">
+        <h2 id="item-requests-list-title" className="text-base font-semibold tracking-tight text-foreground">
+          {t.itemRequests.listTitle}
+        </h2>
+        {list}
+      </section>
     </div>
   );
 }

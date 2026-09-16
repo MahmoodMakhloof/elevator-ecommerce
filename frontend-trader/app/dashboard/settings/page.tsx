@@ -1,599 +1,842 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { toast } from "react-hot-toast";
+import {
+  AlertCircle,
+  Building2,
+  ImageUp,
+  Info,
+  Lock,
+  Moon,
+  RotateCcw,
+  SlidersHorizontal,
+  Sun,
+  Trash2,
+  UserRound,
+} from "lucide-react";
+
+import { useLoad, type LoadState } from "@/components/dashboard/use-load";
+import { ErrorState, LoadingState, PageHeader, Section, SegmentedControl } from "@/components/portal";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
-import { Button } from "@/components/ui/button";
 import { ButtonLoading } from "@/components/ui/loading";
-import { apiClient } from "@/lib/api/client";
-import { useAuthStore } from "@/lib/store/auth.store";
-import { toast } from "react-hot-toast";
-import { Loader2, Save, Lock, User, Upload, X } from "lucide-react";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import Image from "next/image";
-import { useI18n } from "@/lib/i18n";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Textarea } from "@/components/ui/textarea";
+import { apiClient } from "@/lib/api/client";
+import { getErrorMessage, getErrorStatus } from "@/lib/api/errors";
+import { resolveAssetUrl } from "@/lib/asset-url";
+import { interpolate, isLocale, useI18n } from "@/lib/i18n";
+import { useAuthStore } from "@/lib/store/auth.store";
+import { useNotificationsStore } from "@/lib/store/notifications.store";
+import { useTheme } from "@/lib/theme";
+import { cn } from "@/lib/utils";
 
-const traderProfileSchema = z.object({
-  companyName: z.string().min(2, "Company name must be at least 2 characters"),
-  description: z.string().optional(),
-  descriptionAr: z.string().optional(),
-  commercialRecord: z.string().optional(),
-  taxId: z.string().optional(),
-  address: z.string().optional(),
-  city: z.string().optional(),
-  governorate: z.string().optional(),
-  phone: z.string().min(10, "Phone must be at least 10 characters"),
-  pickupSectionId: z.string().optional(),
-});
+// ── Data ────────────────────────────────────────────────────────────────
 
-const userProfileSchema = z.object({
-  name: z.string().min(2, "Name must be at least 2 characters"),
-  email: z.string().email("Invalid email address"),
-});
+interface SettingsProfile {
+  companyName?: string | null;
+  description?: string | null;
+  descriptionAr?: string | null;
+  commercialRecord?: string | null;
+  taxId?: string | null;
+  address?: string | null;
+  city?: string | null;
+  governorate?: string | null;
+  phone?: string | null;
+  logo?: string | null;
+  pickupSectionId?: string | null;
+  user?: { name?: string | null; email?: string | null; phone?: string | null } | null;
+}
 
-const passwordSchema = z.object({
-  currentPassword: z.string().min(6, "Current password is required"),
-  newPassword: z.string().min(6, "New password must be at least 6 characters"),
-  confirmPassword: z.string().min(6, "Please confirm your password"),
-}).refine((data) => data.newPassword === data.confirmPassword, {
-  message: "Passwords don't match",
-  path: ["confirmPassword"],
-});
+interface PickupSection {
+  id: string;
+  name: string;
+  nameAr?: string | null;
+}
 
-type TraderProfileFormData = z.infer<typeof traderProfileSchema>;
-type UserProfileFormData = z.infer<typeof userProfileSchema>;
-type PasswordFormData = z.infer<typeof passwordSchema>;
+const loadProfile = () => apiClient.getMyTraderProfile() as Promise<SettingsProfile>;
+const loadSections = async () => {
+  const data = await apiClient.getSections();
+  return (Array.isArray(data) ? data : []) as PickupSection[];
+};
 
-export default function SettingsPage() {
-  const { t } = useI18n();
-  const { user, checkAuth } = useAuthStore();
-  const [loading, setLoading] = useState(true);
-  const [trader, setTrader] = useState<any>(null);
-  const [savingProfile, setSavingProfile] = useState(false);
-  const [savingUser, setSavingUser] = useState(false);
-  const [changingPassword, setChangingPassword] = useState(false);
+/** Mirrors backend/src/upload (UploadService): 5 MB, raster images only. */
+const LOGO_MAX_BYTES = 5 * 1024 * 1024;
+const LOGO_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
+const NO_PICKUP = "__none__";
+const PHONE_PATTERN = /^\+?[0-9\s-]{10,15}$/;
+
+// ── Small building blocks ───────────────────────────────────────────────
+
+function Field({
+  id,
+  label,
+  error,
+  hint,
+  required,
+  className,
+  children,
+}: {
+  id: string;
+  label: React.ReactNode;
+  error?: string;
+  hint?: React.ReactNode;
+  required?: boolean;
+  className?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className={cn("flex flex-col gap-2", className)}>
+      <Label htmlFor={id}>
+        {label}
+        {required ? (
+          <span className="text-destructive" aria-hidden="true">
+            *
+          </span>
+        ) : null}
+      </Label>
+      {children}
+      {error ? (
+        <p id={`${id}-error`} className="text-xs font-medium text-destructive">
+          {error}
+        </p>
+      ) : hint ? (
+        <p id={`${id}-hint`} className="text-xs leading-relaxed text-muted-foreground">
+          {hint}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+function describedBy(id: string, error?: unknown, hint?: unknown) {
+  if (error) return `${id}-error`;
+  if (hint) return `${id}-hint`;
+  return undefined;
+}
+
+function FormAlert({ message }: { message: string }) {
+  return (
+    <div
+      role="alert"
+      className="flex items-start gap-2 rounded border border-destructive/30 bg-destructive-soft px-3 py-2.5 text-sm text-destructive"
+    >
+      <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+      <span>{message}</span>
+    </div>
+  );
+}
+
+function PreferenceRow({
+  title,
+  hint,
+  control,
+}: {
+  title: React.ReactNode;
+  hint: React.ReactNode;
+  control: React.ReactNode;
+}) {
+  return (
+    <div className="flex flex-col gap-3 py-4 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
+      <div className="flex min-w-0 flex-col gap-0.5">
+        <span className="text-sm font-medium text-foreground">{title}</span>
+        <span className="text-xs leading-relaxed text-muted-foreground">{hint}</span>
+      </div>
+      <div className="shrink-0">{control}</div>
+    </div>
+  );
+}
+
+function ProfileGate({
+  profile,
+  children,
+}: {
+  profile: LoadState<SettingsProfile>;
+  children: (data: SettingsProfile) => React.ReactNode;
+}) {
+  if (profile.error) return <ErrorState error={profile.error} onRetry={profile.reload} />;
+  if (profile.loading || !profile.data) return <LoadingState variant="detail" />;
+  return <>{children(profile.data)}</>;
+}
+
+// ── Company tab ─────────────────────────────────────────────────────────
+
+function CompanyForm({ profile }: { profile: SettingsProfile }) {
+  const { t, locale } = useI18n();
+  const sections = useLoad(loadSections);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const logoInputId = useId();
+
+  // Logo: the stored value is only sent back when the user actually changed it
+  // (new file or removal). Re-sending the resolved absolute URL used to
+  // overwrite the stored relative path.
+  const [storedLogo, setStoredLogo] = useState<string | null>(profile.logo ?? null);
   const [logoFile, setLogoFile] = useState<File | null>(null);
-  const [logoPreview, setLogoPreview] = useState<string | null>(null);
-  const [uploadingLogo, setUploadingLogo] = useState(false);
-  const [sections, setSections] = useState<Array<{ id: string; name: string; nameAr?: string; countryId: string }>>([]);
-
-  const traderForm = useForm<TraderProfileFormData>({
-    resolver: zodResolver(traderProfileSchema),
-  });
-
-  const userForm = useForm<UserProfileFormData>({
-    resolver: zodResolver(userProfileSchema),
-  });
-
-  const passwordForm = useForm<PasswordFormData>({
-    resolver: zodResolver(passwordSchema),
-  });
+  const [logoRemoved, setLogoRemoved] = useState(false);
+  const [logoError, setLogoError] = useState<string | null>(null);
+  const [filePreview, setFilePreview] = useState<string | null>(null);
 
   useEffect(() => {
-    loadData();
-  }, []);
+    if (!logoFile) return;
+    const url = URL.createObjectURL(logoFile);
+    setFilePreview(url);
+    return () => URL.revokeObjectURL(url);
+  }, [logoFile]);
 
-  const loadData = async () => {
-    setLoading(true);
-    try {
-      const traderData = await apiClient.getMyTraderProfile();
-      setTrader(traderData);
-      
-      // Set form defaults
-      traderForm.reset({
-        companyName: traderData.companyName || "",
-        description: traderData.description || "",
-        descriptionAr: traderData.descriptionAr || "",
-        commercialRecord: traderData.commercialRecord || "",
-        taxId: traderData.taxId || "",
-        address: traderData.address || "",
-        city: traderData.city || "",
-        governorate: traderData.governorate || "",
-        phone: traderData.user?.phone || traderData.phone || "",
-        pickupSectionId: traderData.pickupSectionId || "",
-      });
+  const schema = useMemo(
+    () =>
+      z.object({
+        companyName: z.string().trim().min(2, interpolate(t.validation.minLength, { min: 2 })),
+        phone: z.string().trim().regex(PHONE_PATTERN, t.validation.invalidPhone),
+        description: z.string(),
+        descriptionAr: z.string(),
+        commercialRecord: z.string(),
+        taxId: z.string(),
+        address: z.string(),
+        city: z.string(),
+        governorate: z.string(),
+        pickupSectionId: z.string(),
+      }),
+    [t],
+  );
+  type CompanyValues = z.infer<typeof schema>;
 
-      // Set logo preview if exists
-      if (traderData.logo) {
-        // Handle both full URLs and relative paths
-        let logoUrl = traderData.logo;
-        if (logoUrl.startsWith("/uploads/")) {
-          const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4422";
-          logoUrl = apiBaseUrl.replace("/api/v1", "") + logoUrl;
-        }
-        setLogoPreview(logoUrl);
-      } else {
-        setLogoPreview(null);
-      }
+  const toValues = (p: SettingsProfile): CompanyValues => ({
+    companyName: p.companyName ?? "",
+    phone: p.user?.phone || p.phone || "",
+    description: p.description ?? "",
+    descriptionAr: p.descriptionAr ?? "",
+    commercialRecord: p.commercialRecord ?? "",
+    taxId: p.taxId ?? "",
+    address: p.address ?? "",
+    city: p.city ?? "",
+    governorate: p.governorate ?? "",
+    pickupSectionId: p.pickupSectionId ?? "",
+  });
 
-      if (traderData.user) {
-        userForm.reset({
-          name: traderData.user.name || "",
-          email: traderData.user.email || "",
-        });
-      }
+  const form = useForm<CompanyValues>({ resolver: zodResolver(schema), defaultValues: toValues(profile) });
+  const { errors, isSubmitting, dirtyFields } = form.formState;
+  const [formError, setFormError] = useState<string | null>(null);
 
-      // Load sections for pickup location dropdown
-      await loadSections();
-    } catch (error) {
-      console.error("Error loading data:", error);
-      toast.error(t.common.error);
-    } finally {
-      setLoading(false);
+  const previewUrl = logoFile ? filePreview : logoRemoved ? null : resolveAssetUrl(storedLogo);
+
+  const pickLogo = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    if (!LOGO_TYPES.includes(file.type)) {
+      setLogoError(t.settings.logoInvalidType);
+      return;
     }
-  };
-
-  const loadSections = async () => {
-    try {
-      const sectionsData = await apiClient.getSections();
-      setSections(Array.isArray(sectionsData) ? sectionsData : []);
-    } catch (error) {
-      console.error("Error loading sections:", error);
+    if (file.size > LOGO_MAX_BYTES) {
+      setLogoError(t.settings.logoTooLarge);
+      return;
     }
-  };
-
-  const onTraderProfileSubmit = async (data: TraderProfileFormData) => {
-    setSavingProfile(true);
-    try {
-      let logoUrl = logoPreview;
-
-      // Upload logo if a new file is selected
-      if (logoFile) {
-        setUploadingLogo(true);
-        try {
-          const uploadResult = await apiClient.uploadImage(logoFile);
-          logoUrl = uploadResult?.url || uploadResult;
-        } catch (uploadError) {
-          toast.error(t.common.error);
-          setUploadingLogo(false);
-          setSavingProfile(false);
-          return;
-        } finally {
-          setUploadingLogo(false);
-        }
-      }
-
-      await apiClient.updateTraderProfile({
-        ...data,
-        logo: logoUrl || undefined,
-      });
-      toast.success(t.settings.companyUpdated);
-      setLogoFile(null);
-      loadData();
-    } catch (error: any) {
-      const message = error.response?.data?.message || error.message || "Failed to update profile";
-      toast.error(message);
-    } finally {
-      setSavingProfile(false);
-    }
-  };
-
-  const handleLogoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      // Validate file type
-      if (!file.type.startsWith("image/")) {
-        toast.error(t.common.error);
-        return;
-      }
-      // Validate file size (max 5MB)
-      if (file.size > 5 * 1024 * 1024) {
-        toast.error(t.common.error);
-        return;
-      }
-      setLogoFile(file);
-      setLogoPreview(URL.createObjectURL(file));
-    }
+    setLogoError(null);
+    setLogoRemoved(false);
+    setLogoFile(file);
   };
 
   const removeLogo = () => {
+    setLogoError(null);
     setLogoFile(null);
-    setLogoPreview(null);
+    setFilePreview(null);
+    setLogoRemoved(Boolean(storedLogo));
   };
 
-  const onUserProfileSubmit = async (data: UserProfileFormData) => {
-    setSavingUser(true);
+  const onSubmit = async (values: CompanyValues) => {
+    setFormError(null);
+    const payload: Record<string, string | null> = {};
+    (Object.keys(values) as Array<keyof CompanyValues>).forEach((key) => {
+      if (dirtyFields[key]) payload[key] = values[key].trim();
+    });
+
+    if (logoFile) {
+      try {
+        const result = await apiClient.uploadImage(logoFile);
+        const url = typeof result === "string" ? result : result?.url;
+        if (!url) throw new Error("upload returned no url");
+        payload.logo = url;
+      } catch (err) {
+        setLogoError(getErrorMessage(err, t, t.settings.logoUploadFailed));
+        return;
+      }
+    } else if (logoRemoved) {
+      // UpdateTraderDto.logo is optional; null clears it (the service writes
+      // any value that is not undefined).
+      payload.logo = null;
+    }
+
+    if (Object.keys(payload).length === 0) {
+      toast(t.settings.noChanges);
+      return;
+    }
+
     try {
-      await apiClient.updateUserProfile(data);
-      toast.success(t.settings.profileUpdated);
-      await checkAuth();
-      loadData();
-    } catch (error: any) {
-      const message = error.response?.data?.message || error.message || "Failed to update profile";
-      toast.error(message);
-    } finally {
-      setSavingUser(false);
+      const updated = (await apiClient.patch("/traders/me", payload)) as SettingsProfile | undefined;
+      const nextLogo = updated && "logo" in updated ? (updated.logo ?? null) : payload.logo !== undefined ? payload.logo : storedLogo;
+      setStoredLogo(nextLogo);
+      setLogoFile(null);
+      setFilePreview(null);
+      setLogoRemoved(false);
+      form.reset(values);
+      toast.success(t.settings.companyUpdated);
+    } catch (err) {
+      setFormError(getErrorMessage(err, t));
     }
   };
 
-  const onPasswordSubmit = async (data: PasswordFormData) => {
-    setChangingPassword(true);
-    try {
-      await apiClient.changePassword({
-        currentPassword: data.currentPassword,
-        newPassword: data.newPassword,
-      });
-      toast.success(t.settings.passwordChanged);
-      passwordForm.reset();
-    } catch (error: any) {
-      const message = error.response?.data?.message || error.message || "Failed to change password";
-      toast.error(message);
-    } finally {
-      setChangingPassword(false);
-    }
-  };
-
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center py-12">
-        <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
-      </div>
-    );
-  }
+  const sectionName = (s: PickupSection) => (locale === "ar" ? s.nameAr || s.name : s.name || s.nameAr || "");
+  const pickupValue = form.watch("pickupSectionId") || NO_PICKUP;
+  const companyName = form.watch("companyName");
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-3xl font-bold tracking-tight bg-gradient-to-r from-foreground to-foreground/70 bg-clip-text text-transparent">
-          {t.settings.title}
-        </h1>
-        <p className="text-muted-foreground mt-2">{t.settings.profile}</p>
-      </div>
+    <form onSubmit={form.handleSubmit(onSubmit)} noValidate className="flex flex-col gap-6">
+      <Section title={t.settings.companyTitle} description={t.settings.companyInfoDescription} icon={<Building2 />}>
+        <div className="flex flex-col gap-5">
+          {/* Logo */}
+          <div className="flex flex-col gap-2">
+            <Label htmlFor={logoInputId}>{t.settings.logo}</Label>
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
+              <div className="flex size-20 shrink-0 items-center justify-center overflow-hidden rounded-md border border-border bg-surface">
+                {previewUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element -- blob: previews and API-hosted uploads
+                  <img
+                    src={previewUrl}
+                    alt={interpolate(t.settings.logoAlt, { name: companyName || profile.companyName || "" })}
+                    className="size-full object-contain"
+                  />
+                ) : (
+                  <Building2 className="size-7 text-muted-foreground" aria-hidden="true" />
+                )}
+              </div>
+              <div className="flex min-w-0 flex-col gap-2">
+                <div className="flex flex-wrap gap-2">
+                  <input
+                    ref={fileInputRef}
+                    id={logoInputId}
+                    type="file"
+                    accept={LOGO_TYPES.join(",")}
+                    className="sr-only"
+                    onChange={pickLogo}
+                    aria-describedby={`${logoInputId}-hint`}
+                  />
+                  <Button type="button" variant="outline" size="sm" onClick={() => fileInputRef.current?.click()}>
+                    <ImageUp aria-hidden="true" />
+                    {previewUrl ? t.settings.logoChange : t.settings.logoUpload}
+                  </Button>
+                  {logoRemoved ? (
+                    <Button type="button" variant="ghost" size="sm" onClick={() => setLogoRemoved(false)}>
+                      <RotateCcw aria-hidden="true" />
+                      {t.settings.logoUndo}
+                    </Button>
+                  ) : previewUrl ? (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="text-destructive hover:bg-destructive-soft hover:text-destructive"
+                      onClick={removeLogo}
+                    >
+                      <Trash2 aria-hidden="true" />
+                      {t.settings.logoRemove}
+                    </Button>
+                  ) : null}
+                </div>
+                <p id={`${logoInputId}-hint`} className="text-xs text-muted-foreground">
+                  {logoRemoved
+                    ? t.settings.logoWillBeRemoved
+                    : logoFile
+                      ? t.settings.logoWillBeUploaded
+                      : t.settings.logoHint}
+                </p>
+                {logoError ? (
+                  <p role="alert" className="text-xs font-medium text-destructive">
+                    {logoError}
+                  </p>
+                ) : null}
+              </div>
+            </div>
+          </div>
 
-      <Tabs defaultValue="trader" className="space-y-6">
-        <TabsList className="grid w-full grid-cols-3">
-          <TabsTrigger value="trader">
-            <User className="mr-2 h-4 w-4" />
-            {t.settings.company}
+          <div className="grid gap-5 md:grid-cols-2">
+            <Field id="phone" label={t.settings.phone} required error={errors.phone?.message}>
+              <Input
+                id="phone"
+                type="tel"
+                dir="ltr"
+                autoComplete="tel"
+                className="text-start"
+                aria-invalid={Boolean(errors.phone)}
+                aria-describedby={describedBy("phone", errors.phone)}
+                {...form.register("phone")}
+              />
+            </Field>
+          </div>
+
+          <div className="grid gap-5 md:grid-cols-2">
+            <Field id="descriptionAr" label={t.settings.descriptionAr}>
+              <Textarea
+                id="descriptionAr"
+                dir="rtl"
+                rows={4}
+                placeholder={t.settings.descriptionPlaceholder}
+                {...form.register("descriptionAr")}
+              />
+            </Field>
+            <Field id="description" label={t.settings.descriptionEn}>
+              <Textarea
+                id="description"
+                dir="ltr"
+                rows={4}
+                placeholder={t.settings.descriptionPlaceholder}
+                {...form.register("description")}
+              />
+            </Field>
+          </div>
+        </div>
+      </Section>
+
+      <Section title={t.settings.legalTitle} icon={<Info />}>
+        <div className="flex flex-col gap-5">
+          <p className="flex items-start gap-2 rounded border border-info/20 bg-info-soft px-3 py-2.5 text-sm text-foreground/80">
+            <Info className="mt-0.5 size-4 shrink-0 text-info" aria-hidden="true" />
+            {t.settings.legalNote}
+          </p>
+          <div className="grid gap-5 md:grid-cols-3">
+            <Field id="companyName" label={t.settings.companyName} required error={errors.companyName?.message}>
+              <Input
+                id="companyName"
+                autoComplete="organization"
+                aria-invalid={Boolean(errors.companyName)}
+                aria-describedby={describedBy("companyName", errors.companyName)}
+                {...form.register("companyName")}
+              />
+            </Field>
+            <Field id="commercialRecord" label={t.settings.commercialRecord}>
+              <Input id="commercialRecord" dir="ltr" className="text-start" {...form.register("commercialRecord")} />
+            </Field>
+            <Field id="taxId" label={t.settings.taxId}>
+              <Input id="taxId" dir="ltr" className="text-start" {...form.register("taxId")} />
+            </Field>
+          </div>
+        </div>
+      </Section>
+
+      <Section title={t.settings.addressTitle}>
+        <div className="flex flex-col gap-5">
+          <div className="grid gap-5 md:grid-cols-3">
+            <Field id="address" label={t.settings.address} className="md:col-span-3">
+              <Input id="address" autoComplete="street-address" {...form.register("address")} />
+            </Field>
+            <Field id="city" label={t.settings.city}>
+              <Input id="city" autoComplete="address-level2" {...form.register("city")} />
+            </Field>
+            <Field id="governorate" label={t.settings.governorate}>
+              <Input id="governorate" autoComplete="address-level1" {...form.register("governorate")} />
+            </Field>
+            <Field
+              id="pickupSectionId"
+              label={t.settings.pickupLocation}
+              hint={sections.error ? undefined : t.settings.pickupHint}
+            >
+              <Select
+                value={pickupValue}
+                onValueChange={(value) =>
+                  form.setValue("pickupSectionId", value === NO_PICKUP ? "" : value, { shouldDirty: true })
+                }
+                disabled={sections.loading || Boolean(sections.error)}
+              >
+                <SelectTrigger
+                  id="pickupSectionId"
+                  className="w-full"
+                  aria-describedby={sections.error ? undefined : "pickupSectionId-hint"}
+                >
+                  <SelectValue placeholder={t.settings.pickupNone} />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={NO_PICKUP}>{t.settings.pickupNone}</SelectItem>
+                  {(sections.data ?? []).map((section) => (
+                    <SelectItem key={section.id} value={section.id}>
+                      {sectionName(section)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              {sections.error ? (
+                <p className="flex flex-wrap items-center gap-2 text-xs text-destructive">
+                  {t.settings.pickupLoadFailed}
+                  <Button type="button" variant="link" size="sm" className="h-auto text-xs" onClick={sections.reload}>
+                    {t.common.retry}
+                  </Button>
+                </p>
+              ) : null}
+            </Field>
+          </div>
+        </div>
+      </Section>
+
+      {formError ? <FormAlert message={formError} /> : null}
+
+      <div className="flex justify-end">
+        <Button type="submit" disabled={isSubmitting} className="w-full sm:w-auto">
+          {isSubmitting ? <ButtonLoading /> : null}
+          {isSubmitting ? t.common.saving : t.settings.saveChanges}
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+// ── Account tab ─────────────────────────────────────────────────────────
+
+function AccountForm({ profile }: { profile: SettingsProfile }) {
+  const { t } = useI18n();
+  const user = useAuthStore((s) => s.user);
+  const checkAuth = useAuthStore((s) => s.checkAuth);
+  const [formError, setFormError] = useState<string | null>(null);
+
+  const schema = useMemo(
+    () =>
+      z.object({
+        name: z.string().trim().min(2, interpolate(t.validation.minLength, { min: 2 })),
+        email: z.string().trim().email(t.validation.invalidEmail),
+      }),
+    [t],
+  );
+  type AccountValues = z.infer<typeof schema>;
+
+  const form = useForm<AccountValues>({
+    resolver: zodResolver(schema),
+    defaultValues: {
+      name: profile.user?.name ?? user?.name ?? "",
+      email: profile.user?.email ?? user?.email ?? "",
+    },
+  });
+  const { errors, isSubmitting, isDirty } = form.formState;
+
+  const onSubmit = async (values: AccountValues) => {
+    setFormError(null);
+    if (!isDirty) {
+      toast(t.settings.noChanges);
+      return;
+    }
+    try {
+      await apiClient.updateUserProfile(values);
+      form.reset(values);
+      toast.success(t.settings.profileUpdated);
+      await checkAuth();
+    } catch (err) {
+      const message = getErrorMessage(err, t);
+      if (getErrorStatus(err) === 409) form.setError("email", { message });
+      else setFormError(message);
+    }
+  };
+
+  return (
+    <form onSubmit={form.handleSubmit(onSubmit)} noValidate>
+      <Section title={t.settings.accountTitle} description={t.settings.accountDescription} icon={<UserRound />}>
+        <div className="flex flex-col gap-5">
+          <div className="grid gap-5 md:grid-cols-2">
+            <Field id="name" label={t.settings.name} required error={errors.name?.message}>
+              <Input
+                id="name"
+                autoComplete="name"
+                aria-invalid={Boolean(errors.name)}
+                aria-describedby={describedBy("name", errors.name)}
+                {...form.register("name")}
+              />
+            </Field>
+            <Field id="email" label={t.settings.email} required error={errors.email?.message}>
+              <Input
+                id="email"
+                type="email"
+                dir="ltr"
+                autoComplete="email"
+                className="text-start"
+                aria-invalid={Boolean(errors.email)}
+                aria-describedby={describedBy("email", errors.email)}
+                {...form.register("email")}
+              />
+            </Field>
+          </div>
+          {formError ? <FormAlert message={formError} /> : null}
+          <div className="flex justify-end">
+            <Button type="submit" disabled={isSubmitting} className="w-full sm:w-auto">
+              {isSubmitting ? <ButtonLoading /> : null}
+              {isSubmitting ? t.common.saving : t.settings.saveChanges}
+            </Button>
+          </div>
+        </div>
+      </Section>
+    </form>
+  );
+}
+
+// ── Security tab ────────────────────────────────────────────────────────
+
+function PasswordForm() {
+  const { t } = useI18n();
+  const [formError, setFormError] = useState<string | null>(null);
+
+  const schema = useMemo(
+    () =>
+      z
+        .object({
+          currentPassword: z.string().min(1, t.validation.required),
+          newPassword: z.string().min(8, interpolate(t.validation.passwordMin, { min: 8 })),
+          confirmPassword: z.string().min(1, t.validation.required),
+        })
+        .refine((d) => d.newPassword === d.confirmPassword, {
+          message: t.validation.passwordsMismatch,
+          path: ["confirmPassword"],
+        })
+        .refine((d) => d.newPassword !== d.currentPassword, {
+          message: t.validation.samePassword,
+          path: ["newPassword"],
+        }),
+    [t],
+  );
+  type PasswordValues = z.infer<typeof schema>;
+
+  const form = useForm<PasswordValues>({
+    resolver: zodResolver(schema),
+    defaultValues: { currentPassword: "", newPassword: "", confirmPassword: "" },
+  });
+  const { errors, isSubmitting } = form.formState;
+
+  const onSubmit = async (values: PasswordValues) => {
+    setFormError(null);
+    try {
+      await apiClient.changePassword({
+        currentPassword: values.currentPassword,
+        newPassword: values.newPassword,
+      });
+      form.reset();
+      toast.success(t.settings.passwordChanged);
+    } catch (err) {
+      // A wrong current password is a 401 that does not sign the user out
+      // (lib/auth-redirect.ts); show it on the field itself.
+      const message = getErrorMessage(err, t);
+      if (getErrorStatus(err) === 401 || message === t.errors.currentPasswordIncorrect) {
+        form.setError("currentPassword", { message: t.errors.currentPasswordIncorrect }, { shouldFocus: true });
+      } else {
+        setFormError(message);
+      }
+    }
+  };
+
+  return (
+    <form onSubmit={form.handleSubmit(onSubmit)} noValidate>
+      <Section title={t.settings.securityTitle} description={t.settings.securityDescription} icon={<Lock />}>
+        <div className="flex max-w-xl flex-col gap-5">
+          <Field
+            id="currentPassword"
+            label={t.settings.currentPassword}
+            required
+            error={errors.currentPassword?.message}
+          >
+            <Input
+              id="currentPassword"
+              type="password"
+              autoComplete="current-password"
+              aria-invalid={Boolean(errors.currentPassword)}
+              aria-describedby={describedBy("currentPassword", errors.currentPassword)}
+              {...form.register("currentPassword")}
+            />
+          </Field>
+          <Field
+            id="newPassword"
+            label={t.settings.newPassword}
+            required
+            error={errors.newPassword?.message}
+            hint={t.settings.passwordHint}
+          >
+            <Input
+              id="newPassword"
+              type="password"
+              autoComplete="new-password"
+              aria-invalid={Boolean(errors.newPassword)}
+              aria-describedby={describedBy("newPassword", errors.newPassword, true)}
+              {...form.register("newPassword")}
+            />
+          </Field>
+          <Field
+            id="confirmPassword"
+            label={t.settings.confirmPassword}
+            required
+            error={errors.confirmPassword?.message}
+          >
+            <Input
+              id="confirmPassword"
+              type="password"
+              autoComplete="new-password"
+              aria-invalid={Boolean(errors.confirmPassword)}
+              aria-describedby={describedBy("confirmPassword", errors.confirmPassword)}
+              {...form.register("confirmPassword")}
+            />
+          </Field>
+          {formError ? <FormAlert message={formError} /> : null}
+          <div>
+            <Button type="submit" disabled={isSubmitting} className="w-full sm:w-auto">
+              {isSubmitting ? <ButtonLoading /> : <Lock aria-hidden="true" />}
+              {t.settings.changePassword}
+            </Button>
+          </div>
+        </div>
+      </Section>
+    </form>
+  );
+}
+
+// ── Preferences tab ─────────────────────────────────────────────────────
+
+function Preferences() {
+  const { t, locale, setLocale } = useI18n();
+  const { theme, setTheme } = useTheme();
+  const userId = useAuthStore((s) => s.user?.id);
+  const soundEnabled = useNotificationsStore((s) => s.soundEnabled);
+  const setSoundEnabled = useNotificationsStore((s) => s.setSoundEnabled);
+  const loadSoundPreference = useNotificationsStore((s) => s.loadSoundPreference);
+
+  useEffect(() => {
+    if (userId) loadSoundPreference(userId);
+  }, [userId, loadSoundPreference]);
+
+  return (
+    <Section
+      title={t.settings.preferencesTitle}
+      description={t.settings.preferencesDescription}
+      icon={<SlidersHorizontal />}
+    >
+      <div className="flex flex-col divide-y divide-border">
+        <PreferenceRow
+          title={t.settings.language}
+          hint={t.settings.languageHint}
+          control={
+            <SegmentedControl
+              ariaLabel={t.settings.language}
+              value={locale}
+              onChange={(value) => {
+                if (isLocale(value)) setLocale(value);
+              }}
+              options={[
+                { value: "ar", label: <span lang="ar">{t.settings.languageArabic}</span> },
+                { value: "en", label: <span lang="en">{t.settings.languageEnglish}</span> },
+              ]}
+            />
+          }
+        />
+        <PreferenceRow
+          title={t.settings.theme}
+          hint={t.settings.themeHint}
+          control={
+            <SegmentedControl
+              ariaLabel={t.settings.theme}
+              value={theme}
+              onChange={(value) => setTheme(value === "dark" ? "dark" : "light")}
+              options={[
+                {
+                  value: "light",
+                  label: (
+                    <>
+                      <Sun className="size-4" aria-hidden="true" />
+                      {t.settings.themeLight}
+                    </>
+                  ),
+                },
+                {
+                  value: "dark",
+                  label: (
+                    <>
+                      <Moon className="size-4" aria-hidden="true" />
+                      {t.settings.themeDark}
+                    </>
+                  ),
+                },
+              ]}
+            />
+          }
+        />
+        {userId ? (
+          <PreferenceRow
+            title={t.settings.notificationSound}
+            hint={t.settings.notificationSoundHint}
+            control={
+              <button
+                type="button"
+                role="switch"
+                aria-checked={soundEnabled}
+                aria-label={t.settings.notificationSound}
+                onClick={() => setSoundEnabled(userId, !soundEnabled)}
+                className={cn(
+                  "relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border border-transparent transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+                  soundEnabled ? "bg-primary" : "bg-border-strong",
+                )}
+              >
+                <span
+                  aria-hidden="true"
+                  className={cn(
+                    "inline-block size-5 rounded-full bg-card shadow-sm transition-transform",
+                    soundEnabled ? "translate-x-5 rtl:-translate-x-5" : "translate-x-0.5 rtl:-translate-x-0.5",
+                  )}
+                />
+              </button>
+            }
+          />
+        ) : null}
+      </div>
+    </Section>
+  );
+}
+
+// ── Page ────────────────────────────────────────────────────────────────
+
+export default function SettingsPage() {
+  const { t } = useI18n();
+  const profile = useLoad(loadProfile);
+
+  return (
+    <div className="flex flex-col">
+      <PageHeader title={t.settings.title} description={t.settings.description} />
+
+      <Tabs defaultValue="company" className="gap-6">
+        <TabsList className="w-full sm:w-fit max-[420px]:[&_svg]:hidden">
+          <TabsTrigger value="company">
+            <Building2 aria-hidden="true" />
+            {t.settings.tabCompany}
           </TabsTrigger>
           <TabsTrigger value="account">
-            <User className="mr-2 h-4 w-4" />
-            {t.settings.profile}
+            <UserRound aria-hidden="true" />
+            {t.settings.tabAccount}
           </TabsTrigger>
-          <TabsTrigger value="password">
-            <Lock className="mr-2 h-4 w-4" />
-            {t.settings.security}
+          <TabsTrigger value="security">
+            <Lock aria-hidden="true" />
+            {t.settings.tabSecurity}
+          </TabsTrigger>
+          <TabsTrigger value="preferences">
+            <SlidersHorizontal aria-hidden="true" />
+            {t.settings.tabPreferences}
           </TabsTrigger>
         </TabsList>
 
-        {/* Trader Profile Tab */}
-        <TabsContent value="trader">
-          <Card className="border-2 shadow-lg">
-            <CardHeader>
-              <CardTitle>{t.settings.company}</CardTitle>
-              <CardDescription>{t.settings.companyInfoDescription}</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <form onSubmit={traderForm.handleSubmit(onTraderProfileSubmit)} className="space-y-6">
-                {/* Logo Upload */}
-                <div className="space-y-2">
-                  <Label>{t.settings.companyLogo}</Label>
-                  <div className="flex items-center gap-4">
-                    {logoPreview ? (
-                      <div className="relative">
-                        <div className="relative h-24 w-24 rounded-lg overflow-hidden border-2 border-primary/20 bg-muted">
-                          {logoPreview.startsWith("http") || logoPreview.startsWith("/") ? (
-                            // eslint-disable-next-line @next/next/no-img-element
-                            <img
-                              src={logoPreview}
-                              alt="Company logo"
-                              className="w-full h-full object-cover"
-                              onError={(e) => {
-                                console.error("Failed to load logo:", logoPreview);
-                                e.currentTarget.style.display = "none";
-                              }}
-                            />
-                          ) : (
-                            <Image
-                              src={logoPreview}
-                              alt="Company logo"
-                              fill
-                              className="object-cover"
-                              unoptimized
-                              onError={() => {
-                                console.error("Failed to load logo:", logoPreview);
-                              }}
-                            />
-                          )}
-                        </div>
-                        <Button
-                          type="button"
-                          variant="destructive"
-                          size="icon"
-                          className="absolute -top-2 -right-2 h-6 w-6 rounded-full"
-                          onClick={removeLogo}
-                        >
-                          <X className="h-4 w-4" />
-                        </Button>
-                      </div>
-                    ) : (
-                      <div className="h-24 w-24 rounded-lg border-2 border-dashed border-muted-foreground/25 flex items-center justify-center bg-muted/50">
-                        <Upload className="h-8 w-8 text-muted-foreground/50" />
-                      </div>
-                    )}
-                    <div className="flex-1">
-                      <Input
-                        type="file"
-                        accept="image/*"
-                        onChange={handleLogoChange}
-                        className="cursor-pointer"
-                        disabled={uploadingLogo}
-                      />
-                      <p className="text-xs text-muted-foreground mt-1">
-                        {t.settings.uploadLogo}
-                      </p>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="grid gap-4 md:grid-cols-2">
-                  <div className="space-y-2">
-                    <Label htmlFor="companyName">{t.settings.companyName} *</Label>
-                    <Input
-                      id="companyName"
-                      {...traderForm.register("companyName")}
-                    />
-                    {traderForm.formState.errors.companyName && (
-                      <p className="text-sm text-destructive">
-                        {traderForm.formState.errors.companyName.message}
-                      </p>
-                    )}
-                  </div>
-
-                  <div className="space-y-2">
-                    <Label htmlFor="phone">{t.settings.phone} *</Label>
-                    <Input
-                      id="phone"
-                      type="tel"
-                      {...traderForm.register("phone")}
-                    />
-                    {traderForm.formState.errors.phone && (
-                      <p className="text-sm text-destructive">
-                        {traderForm.formState.errors.phone.message}
-                      </p>
-                    )}
-                  </div>
-                </div>
-
-                <div className="grid gap-4 md:grid-cols-2">
-                  <div className="space-y-2">
-                    <Label htmlFor="description">{t.settings.companyDescription}</Label>
-                    <Textarea
-                      id="description"
-                      className="min-h-[100px]"
-                      {...traderForm.register("description")}
-                    />
-                  </div>
-
-                  <div className="space-y-2">
-                    <Label htmlFor="descriptionAr">{t.settings.companyDescription} (عربي)</Label>
-                    <Textarea
-                      id="descriptionAr"
-                      className="min-h-[100px]"
-                      {...traderForm.register("descriptionAr")}
-                    />
-                  </div>
-                </div>
-
-                <div className="grid gap-4 md:grid-cols-2">
-                  <div className="space-y-2">
-                    <Label htmlFor="commercialRecord">{t.settings.commercialRecord}</Label>
-                    <Input
-                      id="commercialRecord"
-                      {...traderForm.register("commercialRecord")}
-                    />
-                  </div>
-
-                  <div className="space-y-2">
-                    <Label htmlFor="taxId">{t.settings.taxId}</Label>
-                    <Input
-                      id="taxId"
-                      {...traderForm.register("taxId")}
-                    />
-                  </div>
-                </div>
-
-                <div className="grid gap-4 md:grid-cols-3">
-                  <div className="space-y-2">
-                    <Label htmlFor="address">{t.settings.address}</Label>
-                    <Input
-                      id="address"
-                      {...traderForm.register("address")}
-                    />
-                  </div>
-
-                  <div className="space-y-2">
-                    <Label htmlFor="city">{t.settings.city}</Label>
-                    <Input
-                      id="city"
-                      {...traderForm.register("city")}
-                    />
-                  </div>
-
-                  <div className="space-y-2">
-                    <Label htmlFor="governorate">{t.settings.governorate}</Label>
-                    <Input
-                      id="governorate"
-                      {...traderForm.register("governorate")}
-                    />
-                  </div>
-                </div>
-
-                <div className="space-y-2">
-                  <Label htmlFor="pickupSectionId">{t.settings.pickupLocation}</Label>
-                  <Select
-                    value={traderForm.watch("pickupSectionId") || "__none__"}
-                    onValueChange={(value) => traderForm.setValue("pickupSectionId", value === "__none__" ? undefined : value)}
-                  >
-                    <SelectTrigger id="pickupSectionId">
-                      <SelectValue placeholder={t.settings.selectPickupLocation} />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="__none__">{t.settings.selectPickupLocation}</SelectItem>
-                      {sections.map((section) => (
-                        <SelectItem key={section.id} value={section.id}>
-                          {section.nameAr || section.name}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                  <p className="text-xs text-muted-foreground">
-                    {t.settings.selectPickupLocation}
-                  </p>
-                </div>
-
-                <Button
-                  type="submit"
-                  disabled={savingProfile}
-                  className="shadow-lg hover:shadow-xl transition-all duration-300"
-                >
-                  {savingProfile ? (
-                    <ButtonLoading />
-                  ) : (
-                    <>
-                      <Save className="mr-2 h-4 w-4" />
-                      {t.common.save}
-                    </>
-                  )}
-                </Button>
-              </form>
-            </CardContent>
-          </Card>
+        <TabsContent value="company">
+          <ProfileGate profile={profile}>{(data) => <CompanyForm profile={data} />}</ProfileGate>
         </TabsContent>
-
-        {/* Account Tab */}
         <TabsContent value="account">
-          <Card className="border-2 shadow-lg">
-            <CardHeader>
-              <CardTitle>{t.settings.profile}</CardTitle>
-              <CardDescription>{t.settings.profileDescription}</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <form onSubmit={userForm.handleSubmit(onUserProfileSubmit)} className="space-y-6">
-                <div className="grid gap-4 md:grid-cols-2">
-                  <div className="space-y-2">
-                    <Label htmlFor="name">{t.settings.name} *</Label>
-                    <Input
-                      id="name"
-                      {...userForm.register("name")}
-                    />
-                    {userForm.formState.errors.name && (
-                      <p className="text-sm text-destructive">
-                        {userForm.formState.errors.name.message}
-                      </p>
-                    )}
-                  </div>
-
-                  <div className="space-y-2">
-                    <Label htmlFor="email">{t.settings.email} *</Label>
-                    <Input
-                      id="email"
-                      type="email"
-                      {...userForm.register("email")}
-                    />
-                    {userForm.formState.errors.email && (
-                      <p className="text-sm text-destructive">
-                        {userForm.formState.errors.email.message}
-                      </p>
-                    )}
-                  </div>
-                </div>
-
-                <Button
-                  type="submit"
-                  disabled={savingUser}
-                  className="shadow-lg hover:shadow-xl transition-all duration-300"
-                >
-                  {savingUser ? (
-                    <ButtonLoading />
-                  ) : (
-                    <>
-                      <Save className="mr-2 h-4 w-4" />
-                      {t.common.save}
-                    </>
-                  )}
-                </Button>
-              </form>
-            </CardContent>
-          </Card>
+          <ProfileGate profile={profile}>{(data) => <AccountForm profile={data} />}</ProfileGate>
         </TabsContent>
-
-        {/* Password Tab */}
-        <TabsContent value="password">
-          <Card className="border-2 shadow-lg">
-            <CardHeader>
-              <CardTitle>{t.settings.changePassword}</CardTitle>
-              <CardDescription>{t.settings.securityDescription}</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <form onSubmit={passwordForm.handleSubmit(onPasswordSubmit)} className="space-y-6">
-                <div className="space-y-2">
-                  <Label htmlFor="currentPassword">{t.settings.currentPassword} *</Label>
-                  <Input
-                    id="currentPassword"
-                    type="password"
-                    {...passwordForm.register("currentPassword")}
-                  />
-                  {passwordForm.formState.errors.currentPassword && (
-                    <p className="text-sm text-destructive">
-                      {passwordForm.formState.errors.currentPassword.message}
-                    </p>
-                  )}
-                </div>
-
-                <div className="grid gap-4 md:grid-cols-2">
-                  <div className="space-y-2">
-                    <Label htmlFor="newPassword">{t.settings.newPassword} *</Label>
-                    <Input
-                      id="newPassword"
-                      type="password"
-                      {...passwordForm.register("newPassword")}
-                    />
-                    {passwordForm.formState.errors.newPassword && (
-                      <p className="text-sm text-destructive">
-                        {passwordForm.formState.errors.newPassword.message}
-                      </p>
-                    )}
-                  </div>
-
-                  <div className="space-y-2">
-                    <Label htmlFor="confirmPassword">{t.settings.confirmPassword} *</Label>
-                    <Input
-                      id="confirmPassword"
-                      type="password"
-                      {...passwordForm.register("confirmPassword")}
-                    />
-                    {passwordForm.formState.errors.confirmPassword && (
-                      <p className="text-sm text-destructive">
-                        {passwordForm.formState.errors.confirmPassword.message}
-                      </p>
-                    )}
-                  </div>
-                </div>
-
-                <Button
-                  type="submit"
-                  disabled={changingPassword}
-                  className="shadow-lg hover:shadow-xl transition-all duration-300"
-                >
-                  {changingPassword ? (
-                    <ButtonLoading />
-                  ) : (
-                    <>
-                      <Lock className="mr-2 h-4 w-4" />
-                      {t.settings.changePassword}
-                    </>
-                  )}
-                </Button>
-              </form>
-            </CardContent>
-          </Card>
+        <TabsContent value="security">
+          <PasswordForm />
+        </TabsContent>
+        <TabsContent value="preferences">
+          <Preferences />
         </TabsContent>
       </Tabs>
     </div>

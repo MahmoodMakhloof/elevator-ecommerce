@@ -1,6 +1,23 @@
 import axios, { AxiosError, AxiosInstance } from "axios";
-import { ApiError, CabinOrder } from "../types/index";
+import type {
+  ApiError,
+  AppNotification,
+  CabinOffer,
+  CabinOptionPriceInput,
+  CabinOrder,
+  CabinOrderDetail,
+  CabinPriceBook,
+  CabinPricingInput,
+  CabinPricingProfile,
+  CabinOrderStatus,
+  DeliveryFailureReason,
+  ShippingClass,
+  SubOrderStatus,
+  TraderSubOrder,
+} from "../types/index";
 import { LOGIN_PATH, shouldRedirectToLogin } from "../auth-redirect";
+import type { ReturnStatus, TraderReturn, TraderReturnAction } from "../types/returns";
+import type { CreateTicketInput, SupportTicket, SupportTicketMessage } from "../types/support";
 
 export type PriceGuardVerdict = "OK" | "WARN" | "REVIEW";
 
@@ -76,7 +93,11 @@ class ApiClient {
       (error: AxiosError<ApiError>) => {
         if (
           typeof window !== "undefined" &&
-          shouldRedirectToLogin(error.response?.status, window.location.pathname)
+          shouldRedirectToLogin(
+            error.response?.status,
+            window.location.pathname,
+            error.config?.url,
+          )
         ) {
           window.location.href = LOGIN_PATH;
         }
@@ -236,27 +257,8 @@ class ApiClient {
     return response.data;
   }
 
-  // Deprecated: Traders should not see orders, only SubOrders
-  async getOrders() {
-    console.warn("getOrders() is deprecated for traders. Use getAcceptedSubOrders() instead.");
-    return [];
-  }
-
-  // Deprecated: Traders should not see orders, only SubOrders
-  async getOrder(id: string) {
-    console.warn("getOrder() is deprecated for traders. Use getSubOrder() instead.");
-    throw new Error("Traders cannot view orders. Use SubOrders instead.");
-  }
-
   async updateOrderStatus(id: string, status: string) {
     const response = await this.client.patch(`/orders/${id}/status`, { status });
-    return response.data;
-  }
-
-  async confirmCashPayment(orderId: string, amount: number) {
-    const response = await this.client.post(`/payments/confirm-cash/${orderId}`, {
-      amount,
-    });
     return response.data;
   }
 
@@ -276,11 +278,6 @@ class ApiClient {
     return response.data;
   }
 
-  async sendInvoiceToCustomer(invoiceId: string) {
-    const response = await this.client.post(`/invoices/${invoiceId}/send`);
-    return response.data;
-  }
-
   async getOrderInvoice(orderId: string) {
     // Get invoices for the order
     const invoices = await this.getInvoices();
@@ -288,14 +285,16 @@ class ApiClient {
     return orderInvoice;
   }
 
-  // Notifications methods
-  async getNotifications(unreadOnly?: boolean) {
+  // Notifications (backend: src/notifications/notifications.controller.ts)
+  /** Newest first, capped at 100 by the backend. */
+  async getNotifications(unreadOnly?: boolean): Promise<AppNotification[]> {
     const params = unreadOnly ? { unreadOnly: "true" } : {};
     const response = await this.client.get("/notifications", { params });
-    return response.data;
+    const data = response.data;
+    return Array.isArray(data) ? data : (data?.notifications ?? []);
   }
 
-  async getUnreadNotificationsCount() {
+  async getUnreadNotificationsCount(): Promise<{ count: number }> {
     const response = await this.client.get("/notifications/unread-count");
     return response.data;
   }
@@ -311,30 +310,30 @@ class ApiClient {
   }
 
   // Support ticket methods
-  async createTicket(data: {
-    title: string;
-    message: string;
-    category?: string;
-    attachments?: string;
-  }) {
+  async createTicket(data: CreateTicketInput): Promise<SupportTicket> {
     const response = await this.client.post("/support/tickets", data);
     return response.data;
   }
 
-  async getTickets() {
+  async getTickets(): Promise<SupportTicket[]> {
     const response = await this.client.get("/support/tickets");
-    return response.data;
+    return Array.isArray(response.data) ? response.data : [];
   }
 
-  async getTicket(id: string) {
+  async getTicket(id: string): Promise<SupportTicket> {
     const response = await this.client.get(`/support/tickets/${id}`);
     return response.data;
   }
 
-  async updateTicketStatus(id: string, status: string) {
-    const response = await this.client.patch(`/support/tickets/${id}/status`, {
-      status,
-    });
+  /** Conversation, oldest first. */
+  async getTicketMessages(id: string): Promise<SupportTicketMessage[]> {
+    const response = await this.client.get(`/support/tickets/${id}/messages`);
+    return Array.isArray(response.data) ? response.data : [];
+  }
+
+  /** Reply (1–5000 chars). 400 when the ticket is CLOSED. */
+  async addTicketMessage(id: string, body: string): Promise<SupportTicketMessage> {
+    const response = await this.client.post(`/support/tickets/${id}/messages`, { body });
     return response.data;
   }
 
@@ -419,6 +418,8 @@ class ApiClient {
       stock?: number;
       leadTimeDays?: number;
       status?: string;
+      /** Stock value the form loaded; the backend answers 409 if it moved since. */
+      expectedStock?: number;
     }
   ) {
     const response = await this.client.patch(`/supplier/listings/${id}`, data);
@@ -492,218 +493,75 @@ class ApiClient {
     return response.data;
   }
 
-  // Supplier Orders methods (assignment workflow)
-  // Note: getPendingAssignments now uses SubOrders endpoint
-  async getPendingAssignments(params?: { page?: number; limit?: number }) {
-    try {
-      const response = await this.client.get("/supplier/orders/pending", {
-        params,
-      });
-      return response.data;
-    } catch (error: any) {
-      // If endpoint returns 500 (e.g., Prisma client not regenerated), return empty array
-      if (error.response?.status === 500) {
-        console.warn("SubOrders endpoint returned 500, returning empty array. Prisma client may need regeneration.");
-        return [];
-      }
-      throw error;
-    }
+  // Supplier orders (SubOrders, trader view — no customer prices or margin).
+  // Errors (including 500s) propagate so pages can render <ErrorState />.
+  async getTraderSubOrders(status?: SubOrderStatus): Promise<TraderSubOrder[]> {
+    const params = status ? { status } : {};
+    const response = await this.client.get("/sub-orders/trader", { params });
+    return Array.isArray(response.data) ? response.data : [];
   }
 
-  async getAssignmentHistory(params?: {
-    page?: number;
-    limit?: number;
-    status?: string;
-  }) {
-    const response = await this.client.get("/supplier/orders/history", {
-      params,
-    });
-    return response.data;
-  }
-
-  // SubOrder methods (new system)
-  async getPendingSubOrders() {
-    // Alias for getPendingAssignments for clarity
-    return this.getPendingAssignments();
-  }
-
-  async getAcceptedSubOrders() {
-    try {
-      const response = await this.client.get("/sub-orders/trader/accepted");
-      return response.data;
-    } catch (error: any) {
-      // If endpoint returns 500, return empty array
-      if (error.response?.status === 500) {
-        console.warn("Accepted SubOrders endpoint returned 500, returning empty array.");
-        return [];
-      }
-      throw error;
-    }
-  }
-
-  async getTraderSubOrders(status?: string) {
-    try {
-      const params = status ? { status } : {};
-      const response = await this.client.get("/sub-orders/trader", { params });
-      return response.data;
-    } catch (error: any) {
-      // If endpoint returns 500, return empty array
-      if (error.response?.status === 500) {
-        console.warn("Trader SubOrders endpoint returned 500, returning empty array.");
-        return [];
-      }
-      throw error;
-    }
-  }
-
-  async getSubOrder(subOrderId: string) {
+  async getSubOrder(subOrderId: string): Promise<TraderSubOrder> {
     const response = await this.client.get(`/sub-orders/${subOrderId}`);
     return response.data;
   }
 
-  // DEPRECATED: Accept/reject endpoints removed - assignments are now automatic
-  // Suborders are automatically accepted when stock is available
-  async acceptSubOrder(subOrderId: string) {
-    throw new Error("Accept endpoint is no longer available. Assignments are now automatic.");
-  }
-
-  async rejectSubOrder(subOrderId: string, reason: string) {
-    throw new Error("Reject endpoint is no longer available. Traders cannot reject orders if stock is available.");
-  }
-
-  async updateSubOrderStatus(subOrderId: string, status: "SHIPPED" | "DELIVERED" | "CASH_RECEIVED", shippingClass?: string) {
-    const response = await this.client.patch(`/sub-orders/${subOrderId}/status`, { status, shippingClass });
+  /** ASSIGNED/ACCEPTED → SHIPPED (with shipment size), SHIPPED → DELIVERED. 409 if it changed meanwhile. */
+  async updateSubOrderStatus(subOrderId: string, status: "SHIPPED" | "DELIVERED", shippingClass?: ShippingClass) {
+    const response = await this.client.patch(`/sub-orders/${subOrderId}/status`, {
+      status,
+      ...(shippingClass ? { shippingClass } : {}),
+    });
     return response.data;
   }
 
-  async getSubOrderInvoice(subOrderId: string, type?: 'client' | 'supplier') {
-    const params = type ? `?type=${type}` : '';
-    const response = await this.client.get(`/sub-orders/${subOrderId}/invoice${params}`);
+  /** SHIPPED only. `notes` is required by the API when reason is OTHER. */
+  async reportDeliveryFailure(subOrderId: string, reason: DeliveryFailureReason, notes?: string) {
+    const response = await this.client.post(`/sub-orders/${subOrderId}/delivery-failed`, {
+      reason,
+      ...(notes ? { notes } : {}),
+    });
     return response.data;
   }
 
-  async getSubOrderClientInvoice(subOrderId: string) {
-    return this.getSubOrderInvoice(subOrderId, 'client');
-  }
-
-  async getSubOrderSupplierInvoice(subOrderId: string) {
-    return this.getSubOrderInvoice(subOrderId, 'supplier');
-  }
-
-  async generateSubOrderInvoice(subOrderId: string) {
-    // DEPRECATED: Manual invoice generation removed - invoices are auto-created on payment
-    throw new Error("Manual invoice generation is no longer supported. Invoices are automatically created on payment confirmation.");
-  }
-
-  async getSubOrderDeliveryNote(subOrderId: string) {
-    const response = await this.client.get(`/sub-orders/${subOrderId}/delivery-note`);
-    return response.data;
-  }
-
-  async getSubOrderDeliveryNoteHTML(subOrderId: string) {
-    const response = await this.client.get(`/sub-orders/${subOrderId}/delivery-note/html`);
-    return response.data.html || response.data;
-  }
-
-  async generateSubOrderDeliveryNote(subOrderId: string) {
+  /** Creates the delivery note if needed and returns its printable HTML. */
+  async generateSubOrderDeliveryNote(subOrderId: string): Promise<{ html?: string }> {
     const response = await this.client.post(`/sub-orders/${subOrderId}/delivery-note/generate`);
     return response.data;
   }
 
-  async getSubOrderDetailsHTML(subOrderId: string) {
+  async getSubOrderDeliveryNoteHTML(subOrderId: string): Promise<string> {
+    const response = await this.client.get(`/sub-orders/${subOrderId}/delivery-note/html`);
+    return response.data.html || response.data;
+  }
+
+  async getSubOrderDetailsHTML(subOrderId: string): Promise<string> {
     const response = await this.client.get(`/sub-orders/${subOrderId}/order-details-html`);
     return response.data.html || response.data;
   }
 
-  // DEPRECATED: Payment is now automatically logged when status becomes DELIVERED
-  async confirmCashPaymentForSubOrder(subOrderId: string) {
-    const response = await this.client.post(`/sub-orders/${subOrderId}/confirm-cash-payment`);
-    return response.data;
-  }
-
-  async reportDeliveryFailure(subOrderId: string, reason: string, notes?: string) {
-    const response = await this.client.post(`/sub-orders/${subOrderId}/delivery-failed`, {
-      reason,
-      notes,
-    });
-    return response.data;
-  }
-
-  async rescheduleFailedDelivery(subOrderId: string, newDeliveryDate?: Date, notes?: string) {
-    const response = await this.client.post(`/sub-orders/${subOrderId}/reschedule`, {
-      newDeliveryDate,
-      notes,
-    });
-    return response.data;
-  }
-
-  // DEPRECATED: Legacy methods - accept/reject no longer available
-  async acceptAssignment(assignmentId: string) {
-    throw new Error("Accept assignment is no longer available. Assignments are now automatic.");
-  }
-
-  async rejectAssignment(assignmentId: string, reason?: string) {
-    throw new Error("Reject assignment is no longer available. Traders cannot reject orders if stock is available.");
-  }
-
-  // Returns methods
-  async getTraderReturns(status?: string) {
+  // Returns methods (supplier view: own lines at own prices only)
+  async getTraderReturns(status?: ReturnStatus): Promise<TraderReturn[]> {
     const params = status ? { status } : {};
     const response = await this.client.get("/returns/trader", { params });
-    return response.data;
+    return Array.isArray(response.data) ? response.data : [];
   }
 
-  async getReturn(id: string) {
+  async getReturn(id: string): Promise<TraderReturn> {
     const response = await this.client.get(`/returns/${id}`);
     return response.data;
   }
 
-  async updateReturnStatus(id: string, data: { status: string; notes?: string }) {
+  /**
+   * Supplier transitions only: REQUESTED→UNDER_REVIEW/APPROVED/REJECTED,
+   * UNDER_REVIEW→APPROVED/REJECTED, APPROVED→PROCESSING. 403 for anything
+   * reserved to the platform; 409 if the return moved meanwhile.
+   */
+  async updateReturnStatus(
+    id: string,
+    data: { status: TraderReturnAction; notes?: string },
+  ): Promise<TraderReturn> {
     const response = await this.client.patch(`/returns/${id}/status`, data);
-    return response.data;
-  }
-
-  // Trader Payout methods
-  async getMyPayoutBalance() {
-    // Get trader profile first to get traderId
-    const profile = await this.getMyTraderProfile();
-    if (!profile?.id) {
-      throw new Error("Trader profile not found");
-    }
-    const response = await this.client.get(`/payments/traders/${profile.id}/balance`);
-    return response.data;
-  }
-
-  async getMyPayouts() {
-    // Get trader profile first to get traderId
-    const profile = await this.getMyTraderProfile();
-    if (!profile?.id) {
-      throw new Error("Trader profile not found");
-    }
-    const response = await this.client.get(`/payments/traders/${profile.id}/payouts`);
-    return response.data;
-  }
-
-  async requestPayout(amount: number, notes?: string) {
-    // Get trader profile first to get traderId
-    const profile = await this.getMyTraderProfile();
-    if (!profile?.id) {
-      throw new Error("Trader profile not found");
-    }
-    const response = await this.client.post(`/payments/traders/${profile.id}/payouts/request`, {
-      amount,
-      notes,
-    });
-    return response.data;
-  }
-
-  async confirmPayout(paymentId: string) {
-    const response = await this.client.post(`/payments/payouts/${paymentId}/confirm`);
-    return response.data;
-  }
-
-  async getPayoutInvoice(paymentId: string) {
-    const response = await this.client.get(`/payments/payouts/${paymentId}/invoice`);
     return response.data;
   }
 
@@ -738,38 +596,64 @@ class ApiClient {
     return response.data;
   }
 
+  // Projects awarded to this supplier (types: lib/types/projects.ts)
+  /** Projects where this supplier has a project order. `status` is the PROJECT status. */
+  async getMyProjects(params?: {
+    status?: string;
+    page?: number;
+    limit?: number;
+  }): Promise<import("../types/projects").TraderProjectsPage> {
+    const response = await this.client.get("/traders/projects/my-projects", { params });
+    const body = response.data ?? {};
+    const data = body.data ?? body.projects ?? [];
+    return { ...body, data, total: body.total ?? data.length };
+  }
+
+  async getMyProject(id: string): Promise<import("../types/projects").TraderProject> {
+    const response = await this.client.get(`/traders/projects/my-projects/${id}`);
+    return response.data;
+  }
+
   // Project Order methods
-  async getProjectOrder(id: string) {
+  async getProjectOrder(id: string): Promise<import("../types/projects").ProjectOrderDetail> {
     const response = await this.client.get(`/trader/project-orders/${id}`);
     return response.data;
   }
 
-  async updateProjectOrderStatus(id: string, status: string) {
-    const response = await this.client.patch(`/trader/project-orders/${id}/status`, { status });
-    return response.data;
-  }
-
-  async reportProjectOrderDeliveryFailure(id: string, reason: string, notes?: string) {
-    const response = await this.client.post(`/trader/project-orders/${id}/delivery-failure`, {
-      reason,
-      notes,
+  async updateProjectOrderStatus(
+    id: string,
+    status: import("../types/projects").ProjectOrderStatus,
+    cancellationReason?: string,
+  ): Promise<{ message: string }> {
+    const response = await this.client.patch(`/trader/project-orders/${id}/status`, {
+      status,
+      ...(status === "CANCELLED" && cancellationReason ? { cancellationReason } : {}),
     });
     return response.data;
   }
 
-  async getProjectOrderInvoiceHTML(id: string) {
-    const response = await this.client.get(`/trader/project-orders/${id}/invoice-html`);
-    return response.data.html || response.data;
-  }
-
-  async getProjectOrderDeliveryNoteHTML(id: string) {
-    const response = await this.client.get(`/trader/project-orders/${id}/delivery-note-html`);
-    return response.data.html || response.data;
-  }
-
-  async generateProjectOrderDeliveryNote(id: string) {
-    const response = await this.client.post(`/trader/project-orders/${id}/delivery-note`);
+  /** SHIPPED only. `notes` is required by the backend when reason is OTHER. */
+  async reportProjectOrderDeliveryFailure(
+    id: string,
+    reason: import("../types/projects").DeliveryFailureCode,
+    notes?: string,
+  ) {
+    const response = await this.client.post(`/trader/project-orders/${id}/delivery-failure`, {
+      reason,
+      ...(notes ? { notes } : {}),
+    });
     return response.data;
+  }
+
+  async getProjectOrderInvoiceHTML(id: string): Promise<string> {
+    const response = await this.client.get(`/trader/project-orders/${id}/invoice-html`);
+    return response.data?.html ?? response.data;
+  }
+
+  /** Returns the delivery note HTML, creating the note first if it doesn't exist yet. */
+  async getProjectOrderDeliveryNoteHTML(id: string): Promise<string> {
+    const response = await this.client.get(`/trader/project-orders/${id}/delivery-note-html`);
+    return response.data?.html ?? response.data;
   }
 
   // Commission methods
@@ -824,79 +708,47 @@ class ApiClient {
     return response.data;
   }
 
-  // ─────────────── Cabin manufacturer (Design Your Cabin) ───────────────
-  async getCabinMaterials() {
-    return (await this.client.get("/cabin/manufacturer/materials")).data;
-  }
-  async createCabinMaterial(data: any) {
-    return (await this.client.post("/cabin/manufacturer/materials", data)).data;
-  }
-  async updateCabinMaterial(id: string, data: any) {
-    return (await this.client.patch(`/cabin/manufacturer/materials/${id}`, data)).data;
-  }
-  async deleteCabinMaterial(id: string) {
-    return (await this.client.delete(`/cabin/manufacturer/materials/${id}`)).data;
-  }
+  // ─────────────── Cabin factory (CABIN_MANUFACTURER) ───────────────
+  // The per-factory materials/floors/door-styles catalog is retired (writes are
+  // 410 Gone): the platform owns the catalog and factories only price it.
 
-  async getCabinFloors() {
-    return (await this.client.get("/cabin/manufacturer/floors")).data;
-  }
-  async createCabinFloor(data: any) {
-    return (await this.client.post("/cabin/manufacturer/floors", data)).data;
-  }
-  async updateCabinFloor(id: string, data: any) {
-    return (await this.client.patch(`/cabin/manufacturer/floors/${id}`, data)).data;
-  }
-  async deleteCabinFloor(id: string) {
-    return (await this.client.delete(`/cabin/manufacturer/floors/${id}`)).data;
-  }
-
-  async getCabinDoorStyles() {
-    return (await this.client.get("/cabin/manufacturer/door-styles")).data;
-  }
-  async createCabinDoorStyle(data: any) {
-    return (await this.client.post("/cabin/manufacturer/door-styles", data)).data;
-  }
-  async updateCabinDoorStyle(id: string, data: any) {
-    return (await this.client.patch(`/cabin/manufacturer/door-styles/${id}`, data)).data;
-  }
-  async deleteCabinDoorStyle(id: string) {
-    return (await this.client.delete(`/cabin/manufacturer/door-styles/${id}`)).data;
-  }
-
-  // ── Price book: my prices against the admin-owned standard catalog ──
-  async getCabinPriceBook() {
+  /** My price for every standard option; unpriced ones come back price: null. */
+  async getCabinPriceBook(): Promise<CabinPriceBook> {
     return (await this.client.get("/cabin/manufacturer/price-book")).data;
   }
-  async saveCabinPrices(prices: any[]) {
+  /** Offered rows need price > 0; switching an option off sends isOffered: false. */
+  async saveCabinPrices(prices: CabinOptionPriceInput[]): Promise<{ saved: number }> {
     return (await this.client.put("/cabin/manufacturer/price-book", { prices })).data;
   }
 
-  // ── Orders offered to me, awaiting accept or decline ──
-  async getOfferedCabinOrders() {
-    return (await this.client.get("/cabin/manufacturer/orders/offered")).data;
+  /** Base rates, size range and capacity. null until saved once. */
+  async getCabinPricing(): Promise<CabinPricingProfile | null> {
+    return (await this.client.get("/cabin/manufacturer/pricing")).data || null;
   }
-  async acceptCabinOrder(id: string) {
-    return (await this.client.patch(`/cabin/manufacturer/orders/${id}/accept`)).data;
-  }
-  async rejectCabinOrder(id: string, reason: string) {
-    return (await this.client.patch(`/cabin/manufacturer/orders/${id}/reject`, { reason })).data;
-  }
-
-  async getCabinPricing() {
-    return (await this.client.get("/cabin/manufacturer/pricing")).data;
-  }
-  async upsertCabinPricing(data: any) {
+  async upsertCabinPricing(data: CabinPricingInput): Promise<CabinPricingProfile> {
     return (await this.client.put("/cabin/manufacturer/pricing", data)).data;
   }
 
-  async getCabinOrders(status?: string): Promise<CabinOrder[]> {
+  /** Jobs offered to me and waiting on my answer. */
+  async getOfferedCabinOrders(): Promise<CabinOffer[]> {
+    return (await this.client.get("/cabin/manufacturer/orders/offered")).data;
+  }
+  /** 400 = offer expired; 409 = blocked / at capacity / pricing switched off. */
+  async acceptCabinOrder(id: string): Promise<CabinOrderDetail> {
+    return (await this.client.patch(`/cabin/manufacturer/orders/${id}/accept`)).data;
+  }
+  async rejectCabinOrder(id: string, reason: string): Promise<{ ok: boolean }> {
+    return (await this.client.patch(`/cabin/manufacturer/orders/${id}/reject`, { reason })).data;
+  }
+
+  async getCabinOrders(status?: CabinOrderStatus): Promise<CabinOrder[]> {
     return (await this.client.get("/cabin/manufacturer/orders", { params: status ? { status } : {} })).data;
   }
-  async getCabinOrder(id: string): Promise<CabinOrder> {
+  async getCabinOrder(id: string): Promise<CabinOrderDetail> {
     return (await this.client.get(`/cabin/manufacturer/orders/${id}`)).data;
   }
-  async updateCabinOrderStatus(id: string, status: string, cancellationReason?: string): Promise<CabinOrder> {
+  /** Cancelling always refunds the customer's deposit and costs reliability points. */
+  async updateCabinOrderStatus(id: string, status: CabinOrderStatus, cancellationReason?: string): Promise<CabinOrder> {
     return (await this.client.patch(`/cabin/manufacturer/orders/${id}/status`, { status, cancellationReason })).data;
   }
 }

@@ -1,208 +1,189 @@
 "use client";
 
-import { NotificationAlerts } from "@/components/NotificationAlerts";
 import { useState } from "react";
-import { useRouter, usePathname } from "next/navigation";
 import Link from "next/link";
-import { useAuthStore } from "@/lib/store/auth.store";
-import { useI18n } from "@/lib/i18n";
-import { Button } from "@/components/ui/button";
-import {
-  LayoutDashboard,
-  Package,
-  Settings,
-  LogOut,
-  Menu,
-  X,
-  MessageSquare,
-  RotateCcw,
-  Wallet,
-  FolderKanban,
-  ShoppingBag,
-  Boxes,
-  ClipboardList,
-} from "lucide-react";
-import { LanguageSwitcher } from "@/components/layout/LanguageSwitcher";
-import { MontraMark } from "@/components/brand/MontraLogo";
-import { cn } from "@/lib/utils";
+import { usePathname, useRouter } from "next/navigation";
+import * as DialogPrimitive from "@radix-ui/react-dialog";
+import { LogOut, Menu, X } from "lucide-react";
 import { toast } from "react-hot-toast";
 
-export default function DashboardLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
+import { NotificationAlerts } from "@/components/NotificationAlerts";
+import { MontraMark } from "@/components/brand/MontraLogo";
+import { LanguageSwitcher } from "@/components/layout/LanguageSwitcher";
+import { NotificationBell } from "@/components/shell/NotificationBell";
+import { ThemeToggle } from "@/components/shell/ThemeToggle";
+import { getNavigation, isNavItemActive, type NavItem } from "@/components/shell/nav-config";
+import { Button } from "@/components/ui/button";
+import { useI18n } from "@/lib/i18n";
+import { useAuthStore } from "@/lib/store/auth.store";
+import { cn } from "@/lib/utils";
+
+export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
   const { isAuthenticated, canAccessDashboard, logout, user } = useAuthStore();
-  const { t, locale } = useI18n();
-  const L = (ar: string, en: string) => (locale === "ar" ? ar : en);
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const { t } = useI18n();
+  const [mobileOpen, setMobileOpen] = useState(false);
 
-  const role = user?.role;
-  const allNavigation = [
-    { name: t.nav.dashboard, href: "/dashboard", icon: LayoutDashboard, key: "dashboard" },
-    { name: t.nav.listings, href: "/dashboard/listings", icon: Package, key: "listings", roles: ["TRADER"] },
-    { name: L("كتالوج الكابينة", "Cabin Catalog"), href: "/dashboard/cabin-catalog", icon: Boxes, key: "cabin-catalog", roles: ["CABIN_MANUFACTURER"] },
-    { name: t.nav.projects, href: "/dashboard/projects", icon: FolderKanban, key: "projects", roles: ["TRADER"] },
-    { name: t.nav.orders, href: "/dashboard/sub-orders", icon: ShoppingBag, key: "orders", roles: ["TRADER"] },
-    { name: L("طلبات الكابينة", "Cabin Orders"), href: "/dashboard/cabin-orders", icon: ClipboardList, key: "cabin-orders", roles: ["CABIN_MANUFACTURER"] },
-    { name: t.nav.balance, href: "/dashboard/balance", icon: Wallet, key: "balance" },
-    { name: t.nav.returns, href: "/dashboard/returns", icon: RotateCcw, key: "returns", roles: ["TRADER"] },
-    { name: t.nav.support, href: "/dashboard/support", icon: MessageSquare, key: "support" },
-    { name: t.nav.settings, href: "/dashboard/settings", icon: Settings, key: "settings" },
-  ];
-  const navigation = allNavigation.filter(
-    (item) => !("roles" in item) || (item.roles as string[]).includes(role ?? ""),
-  );
-
-  // AuthProvider owns the redirect once checkAuth() has resolved; duplicating
-  // it here fired before that, pushing authenticated traders back to /login
-  // during the first render.
+  // AuthProvider owns the redirect once checkAuth() has resolved.
   if (!isAuthenticated || !canAccessDashboard()) {
     return null;
   }
 
+  const navigation = getNavigation(user?.role, t);
+  const portalName =
+    user?.role === "CABIN_MANUFACTURER" ? t.shell.portalCabin : t.shell.portalSupplier;
+
   const handleLogout = () => {
     logout();
-    toast.success(t.nav.logout);
+    toast.success(t.shell.loggedOut);
     router.push("/login");
   };
 
+  const brand = (
+    <Link href="/dashboard" className="flex items-center gap-2.5 rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+      <MontraMark className="h-8 w-8" />
+      <span className="flex flex-col leading-tight">
+        <span className="text-sm font-bold uppercase tracking-[0.14em] text-foreground">Montra</span>
+        <span className="text-xs text-muted-foreground">{portalName}</span>
+      </span>
+    </Link>
+  );
+
+  const userCard = (
+    <div className="flex items-center gap-3 rounded-md border border-border bg-surface px-3 py-2.5">
+      <span
+        aria-hidden="true"
+        className="flex size-9 shrink-0 items-center justify-center rounded-full bg-accent text-sm font-semibold text-accent-foreground"
+      >
+        {(user?.name ?? "?").trim().charAt(0).toUpperCase()}
+      </span>
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="truncate text-sm font-medium text-foreground">{user?.name}</span>
+        <bdi dir="ltr" className="truncate text-start text-xs text-muted-foreground">{user?.email}</bdi>
+      </span>
+      <Button
+        variant="ghost"
+        size="icon-sm"
+        onClick={handleLogout}
+        aria-label={t.shell.logout}
+        title={t.shell.logout}
+        className="text-muted-foreground hover:bg-destructive-soft hover:text-destructive"
+      >
+        <LogOut className="rtl:rotate-180" aria-hidden="true" />
+      </Button>
+    </div>
+  );
+
   return (
-    <div className="flex min-h-screen bg-gradient-to-br from-background via-background to-muted/20">
+    <div className="flex min-h-dvh bg-background">
+      <a
+        href="#main"
+        className="sr-only focus:not-sr-only focus:fixed focus:start-4 focus:top-4 focus:z-[70] focus:rounded focus:bg-card focus:px-3 focus:py-2 focus:shadow-md"
+      >
+        {t.shell.skipToContent}
+      </a>
       <NotificationAlerts />
-      {/* Desktop Sidebar */}
-      <aside className="hidden w-72 border-r bg-gradient-to-b from-background to-muted/30 backdrop-blur-sm shadow-lg md:block">
-        <div className="flex h-full flex-col">
-          {/* Logo Section */}
-          <div className="flex h-20 items-center border-b bg-background/80 backdrop-blur-sm px-6 shadow-sm">
-            <div className="flex items-center gap-3">
-              <MontraMark className="h-10 w-10" />
-              <div>
-                <h2 className="text-lg font-bold uppercase tracking-[0.14em]">Montra</h2>
-                <p className="text-xs text-muted-foreground">
-                  {t.nav.dashboard}
-                </p>
-              </div>
-            </div>
-          </div>
 
-          {/* Navigation */}
-          <nav className="flex-1 space-y-1 p-4 overflow-y-auto">
-            {navigation.map((item) => {
-              const Icon = item.icon;
-              const isActive =
-                pathname === item.href || pathname?.startsWith(item.href + "/");
-              return (
-                <Link
-                  key={item.key}
-                  href={item.href}
-                  className={cn(
-                    "flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium transition-all duration-200",
-                    isActive
-                      ? "bg-primary text-primary-foreground shadow-md shadow-primary/20"
-                      : "text-muted-foreground hover:bg-muted/80 hover:text-foreground hover:shadow-sm"
-                  )}
-                >
-                  <Icon className="h-5 w-5 flex-shrink-0" />
-                  <span>{item.name}</span>
-                </Link>
-              );
-            })}
-          </nav>
-
-          {/* User Section */}
-          <div className="border-t bg-background/80 backdrop-blur-sm p-4">
-            <div className="mb-3 px-4 py-2 text-sm rounded-lg bg-muted/50">
-              <p className="font-medium truncate">{user?.name}</p>
-              <p className="text-xs text-muted-foreground truncate">{user?.email}</p>
-            </div>
-            <div className="flex gap-2">
-              <LanguageSwitcher />
-              <Button
-                variant="ghost"
-                className="flex-1 justify-start hover:bg-destructive/10 hover:text-destructive"
-                onClick={handleLogout}
-              >
-                <LogOut className="mr-2 h-4 w-4" />
-                {t.nav.logout}
-              </Button>
-            </div>
-          </div>
-        </div>
+      {/* Desktop sidebar */}
+      <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col border-e border-border bg-card lg:flex">
+        <div className="flex h-16 items-center border-b border-border px-5">{brand}</div>
+        <SidebarNav items={navigation} pathname={pathname} label={t.shell.mainNav} />
+        <div className="border-t border-border p-3">{userCard}</div>
       </aside>
 
-      {/* Mobile Header */}
-      <div className="md:hidden fixed top-0 left-0 right-0 z-50 border-b bg-background/95 backdrop-blur-sm shadow-sm">
-        <div className="flex h-16 items-center justify-between px-4">
-          <div className="flex items-center gap-3">
-            <MontraMark className="h-9 w-9" />
-            <h2 className="text-lg font-bold uppercase tracking-[0.14em]">Montra</h2>
-          </div>
-          <div className="flex items-center gap-2">
-            <LanguageSwitcher />
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-            >
-              {mobileMenuOpen ? (
-                <X className="h-5 w-5" />
-              ) : (
-                <Menu className="h-5 w-5" />
-              )}
-            </Button>
-          </div>
-        </div>
-
-        {/* Mobile Menu */}
-        {mobileMenuOpen && (
-          <div className="border-t bg-background/95 backdrop-blur-sm p-4 max-h-[calc(100vh-4rem)] overflow-y-auto">
-            <div className="mb-4 p-3 rounded-lg bg-muted/50">
-              <p className="font-medium text-sm">{user?.name}</p>
-              <p className="text-xs text-muted-foreground">{user?.email}</p>
-            </div>
-            <nav className="space-y-1">
-              {navigation.map((item) => {
-                const Icon = item.icon;
-                const isActive =
-                  pathname === item.href ||
-                  pathname?.startsWith(item.href + "/");
-                return (
-                  <Link
-                    key={item.key}
-                    href={item.href}
-                    onClick={() => setMobileMenuOpen(false)}
-                    className={cn(
-                      "flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium transition-all duration-200",
-                      isActive
-                        ? "bg-primary text-primary-foreground shadow-md"
-                        : "text-muted-foreground hover:bg-muted"
-                    )}
-                  >
-                    <Icon className="h-5 w-5" />
-                    <span>{item.name}</span>
-                  </Link>
-                );
-              })}
+      <div className="flex min-w-0 flex-1 flex-col">
+        {/* Top bar */}
+        <header className="sticky top-0 z-40 flex h-16 items-center gap-2 border-b border-border bg-card/95 px-4 backdrop-blur supports-[backdrop-filter]:bg-card/80 sm:px-6">
+          <DialogPrimitive.Root open={mobileOpen} onOpenChange={setMobileOpen}>
+            <DialogPrimitive.Trigger asChild>
               <Button
                 variant="ghost"
-                className="w-full justify-start hover:bg-destructive/10 hover:text-destructive mt-2"
-                onClick={handleLogout}
+                size="icon-sm"
+                className="-ms-2 lg:hidden"
+                aria-label={t.common.openMenu}
               >
-                <LogOut className="mr-2 h-4 w-4" />
-                {t.nav.logout}
+                <Menu aria-hidden="true" />
               </Button>
-            </nav>
-          </div>
-        )}
-      </div>
+            </DialogPrimitive.Trigger>
+            <DialogPrimitive.Portal>
+              <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-foreground/40 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 lg:hidden" />
+              <DialogPrimitive.Content className="fixed inset-y-0 start-0 z-50 flex w-[18rem] max-w-[85vw] flex-col border-e border-border bg-card shadow-lg data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 lg:hidden">
+                <DialogPrimitive.Title className="sr-only">{t.shell.mainNav}</DialogPrimitive.Title>
+                <div className="flex h-16 items-center justify-between border-b border-border px-4">
+                  {brand}
+                  <DialogPrimitive.Close asChild>
+                    <Button variant="ghost" size="icon-sm" aria-label={t.common.closeMenu}>
+                      <X aria-hidden="true" />
+                    </Button>
+                  </DialogPrimitive.Close>
+                </div>
+                <SidebarNav
+                  items={navigation}
+                  pathname={pathname}
+                  label={t.shell.mainNav}
+                  onNavigate={() => setMobileOpen(false)}
+                />
+                <div className="border-t border-border p-3">{userCard}</div>
+              </DialogPrimitive.Content>
+            </DialogPrimitive.Portal>
+          </DialogPrimitive.Root>
 
-      {/* Main Content */}
-      <div className="flex flex-1 flex-col md:ml-0">
-        <main className="flex-1 p-4 md:p-8 mt-16 md:mt-0">{children}</main>
+          <div className="lg:hidden">{brand}</div>
+
+          <div className="ms-auto flex items-center gap-1">
+            <LanguageSwitcher compact className="sm:hidden" />
+            <LanguageSwitcher className="hidden sm:inline-flex" />
+            <ThemeToggle />
+            <NotificationBell />
+          </div>
+        </header>
+
+        <main id="main" className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 md:py-8 lg:px-8">
+          {children}
+        </main>
       </div>
     </div>
+  );
+}
+
+function SidebarNav({
+  items,
+  pathname,
+  label,
+  onNavigate,
+}: {
+  items: NavItem[];
+  pathname: string | null;
+  label: string;
+  onNavigate?: () => void;
+}) {
+  return (
+    <nav aria-label={label} className="flex-1 overflow-y-auto p-3">
+      <ul className="flex flex-col gap-0.5">
+        {items.map((item) => {
+          const Icon = item.icon;
+          const active = isNavItemActive(item, pathname);
+          return (
+            <li key={item.key}>
+              <Link
+                href={item.href}
+                aria-current={active ? "page" : undefined}
+                onClick={onNavigate}
+                className={cn(
+                  "flex items-center gap-3 rounded px-3 py-2.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  active
+                    ? "bg-accent text-accent-foreground"
+                    : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                )}
+              >
+                <Icon className={cn("size-[18px] shrink-0", active && "text-primary")} aria-hidden="true" />
+                <span className="truncate">{item.label}</span>
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    </nav>
   );
 }

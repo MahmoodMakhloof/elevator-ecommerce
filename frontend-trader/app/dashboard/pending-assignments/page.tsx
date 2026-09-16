@@ -1,46 +1,6 @@
-"use client";
+import { redirect } from "next/navigation";
 
-import Link from "next/link";
-import { Card, CardContent } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { Package, CheckCircle, ArrowRight } from "lucide-react";
-import { useI18n } from "@/lib/i18n";
-
-export default function PendingAssignmentsPage() {
-  const { t } = useI18n();
-  
-  return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-3xl md:text-4xl font-bold tracking-tight bg-gradient-to-r from-foreground to-foreground/70 bg-clip-text text-transparent">
-          {t.nav.pendingAssignments}
-        </h1>
-        <p className="text-muted-foreground text-base md:text-lg mt-2">
-          {t.dashboard.viewPendingAssignments}
-        </p>
-      </div>
-
-      <Card className="border-2">
-        <CardContent className="flex flex-col items-center justify-center py-16">
-          <div className="bg-green-100 dark:bg-green-900/20 rounded-full p-4 mb-6">
-            <CheckCircle className="h-12 w-12 text-green-600 dark:text-green-400" />
-          </div>
-          <h2 className="text-2xl font-bold mb-3">{t.orders.status.confirmed}</h2>
-          <p className="text-center text-muted-foreground max-w-2xl mb-2">
-            {t.orders.noOrdersDescription}
-          </p>
-          <p className="text-center text-muted-foreground max-w-2xl mb-8">
-            {t.orders.allOrders}
-          </p>
-          <Button asChild size="lg" className="gap-2">
-            <Link href="/dashboard/supplier-orders/accepted">
-              <Package className="h-5 w-5" />
-              {t.nav.subOrders}
-              <ArrowRight className="h-5 w-5" />
-            </Link>
-          </Button>
-        </CardContent>
-      </Card>
-    </div>
-  );
+/** Legacy route — supplier orders now live at /dashboard/orders. */
+export default function LegacyOrdersRedirect() {
+  redirect("/dashboard/orders");
 }

@@ -1,217 +1,261 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import * as React from "react";
 import Link from "next/link";
-import { Item } from "@/lib/types";
-import { apiClient } from "@/lib/api/client";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Button } from "@/components/ui/button";
-import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectTrigger,
-  SelectValue,
-  SelectContent,
-  SelectItem,
-} from "@/components/ui/select";
-import { ItemPicker } from "@/components/ui/item-picker";
-import { ArrowLeft, Loader2 } from "lucide-react";
+import { useSearchParams } from "next/navigation";
 import { toast } from "react-hot-toast";
+import { Info, PackageCheck } from "lucide-react";
+
+import { RoleGate } from "@/components/RoleGate";
+import {
+  ListingFields,
+  validateListingNumbers,
+  type ListingNumberErrors,
+  type ListingNumbers,
+} from "@/components/listings/listing-fields";
+import { EmptyState, ErrorState, LoadingState, PageHeader, Section } from "@/components/portal";
+import { Button } from "@/components/ui/button";
+import { ItemPicker } from "@/components/ui/item-picker";
+import { Label } from "@/components/ui/label";
+import { ButtonLoading } from "@/components/ui/loading";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { apiClient } from "@/lib/api/client";
+import { getErrorMessage } from "@/lib/api/errors";
 import { useI18n } from "@/lib/i18n";
 import { notifyPriceGuard } from "@/lib/price-guard";
+import type { Item } from "@/lib/types";
+
+const EMPTY_NUMBERS: ListingNumbers = { supplierPrice: "", stock: "", leadTimeDays: "" };
 
 export default function NewListingPage() {
-  const { t } = useI18n();
-  const [loading, setLoading] = useState(false);
-  const [items, setItems] = useState<Item[]>([]);
-  // Typeahead handled inside ItemPicker
-  const [selectedItemId, setSelectedItemId] = useState("");
+  return (
+    <RoleGate allow={["TRADER"]}>
+      {/* useSearchParams needs a Suspense boundary in the App Router. */}
+      <React.Suspense fallback={<LoadingState variant="detail" />}>
+        <NewListingContent />
+      </React.Suspense>
+    </RoleGate>
+  );
+}
 
-  const [formData, setFormData] = useState({
-    itemId: "",
-    supplierPrice: "",
-    stock: "",
-    leadTimeDays: "",
-    status: "ACTIVE" as "ACTIVE" | "INACTIVE",
-  });
+function NewListingContent() {
+  const { t, locale } = useI18n();
+  const searchParams = useSearchParams();
+  const requestedItemId = searchParams.get("itemId") ?? "";
 
-  useEffect(() => {
-    loadAvailableItems();
-  }, []);
-  const loadAvailableItems = async () => {
+  const [items, setItems] = React.useState<Item[]>([]);
+  const [itemsLoading, setItemsLoading] = React.useState(true);
+  const [itemsError, setItemsError] = React.useState<unknown>(null);
+
+  const [itemId, setItemId] = React.useState("");
+  const [itemError, setItemError] = React.useState<string | null>(null);
+  const [preselectMissing, setPreselectMissing] = React.useState(false);
+  const [numbers, setNumbers] = React.useState<ListingNumbers>(EMPTY_NUMBERS);
+  const [errors, setErrors] = React.useState<ListingNumberErrors>({});
+  const [startStatus, setStartStatus] = React.useState<"ACTIVE" | "INACTIVE">("ACTIVE");
+  const [submitting, setSubmitting] = React.useState(false);
+
+  const pickerId = React.useId();
+  const statusId = React.useId();
+  const itemHintId = `${pickerId}-hint`;
+  const itemErrorId = `${pickerId}-error`;
+
+  const loadItems = React.useCallback(async () => {
+    setItemsLoading(true);
+    setItemsError(null);
     try {
       const data = await apiClient.getAvailableItemsForListing();
-      setItems(Array.isArray(data) ? data : data.items || []);
+      setItems(Array.isArray(data) ? data : data?.items ?? []);
     } catch (error) {
-      console.error("Error loading available items:", error);
-      toast.error(t.listings.failedToLoadItems);
+      setItemsError(error);
+    } finally {
+      setItemsLoading(false);
     }
+  }, []);
+
+  React.useEffect(() => {
+    loadItems();
+  }, [loadItems]);
+
+  // Preselect from ?itemId= (e.g. "list this item" from an item request).
+  const preselectDone = React.useRef(false);
+  React.useEffect(() => {
+    if (preselectDone.current || itemsLoading || itemsError || !requestedItemId) return;
+    preselectDone.current = true;
+    if (items.some((item) => item.id === requestedItemId)) {
+      setItemId(requestedItemId);
+    } else {
+      setPreselectMissing(true);
+    }
+  }, [items, itemsLoading, itemsError, requestedItemId]);
+
+  const handleSelect = (id: string) => {
+    setItemId(id);
+    setItemError(null);
+    setPreselectMissing(false);
   };
 
-  const handleItemSelect = (itemId: string) => {
-    setSelectedItemId(itemId);
-    setFormData({ ...formData, itemId });
+  const handleNumberChange = (field: keyof ListingNumbers, value: string) => {
+    setNumbers((current) => ({ ...current, [field]: value }));
+    setErrors((current) => ({ ...current, [field]: undefined }));
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-
-    if (!formData.itemId) {
-      toast.error(t.listings.pleaseSelectItem);
+    const parsed = validateListingNumbers(numbers, t);
+    const missingItem = !itemId;
+    if (missingItem) setItemError(t.listings.mustSelectItem);
+    if (!parsed.ok) setErrors(parsed.errors);
+    if (missingItem || !parsed.ok) {
+      toast.error(t.listings.fixErrors);
       return;
     }
 
-    setLoading(true);
+    setSubmitting(true);
     try {
       const created = await apiClient.createListing({
-        itemId: formData.itemId,
-        supplierPrice: parseFloat(formData.supplierPrice),
-        stock: parseInt(formData.stock, 10),
-        leadTimeDays: parseInt(formData.leadTimeDays, 10),
-        status: formData.status,
+        itemId,
+        ...parsed.value,
+        status: startStatus,
       });
-
-      notifyPriceGuard(created?.priceGuard, t, t.listings.listingCreated);
-      setSelectedItemId("");
-      setFormData({ itemId: "", supplierPrice: "", stock: "", leadTimeDays: "", status: "ACTIVE" });
-      setItems((current) => current.filter((item) => item.id !== formData.itemId));
+      notifyPriceGuard(created?.priceGuard, t, locale, t.listings.listingCreated);
+      // Stay on the page so the supplier can add the next item quickly.
+      setItems((current) => current.filter((item) => item.id !== itemId));
+      setItemId("");
+      setNumbers(EMPTY_NUMBERS);
+      setErrors({});
+      setStartStatus("ACTIVE");
       window.scrollTo({ top: 0, behavior: "smooth" });
-    } catch (error: any) {
-      console.error("Error creating listing:", error);
-      toast.error(error?.response?.data?.message || t.listings.failedToCreateListing);
+    } catch (error) {
+      toast.error(getErrorMessage(error, t, t.listings.failedToCreateListing));
     } finally {
-      setLoading(false);
+      setSubmitting(false);
     }
   };
 
-  return (
-    <div className="space-y-6">
-      <div className="flex items-center gap-3">
-        <Button variant="outline" size="icon" asChild>
-          <Link href="/dashboard/listings">
-            <ArrowLeft className="h-4 w-4" />
-          </Link>
-        </Button>
-        <div>
-          <h1 className="text-3xl font-bold">{t.listings.newListing}</h1>
-          <p className="text-muted-foreground mt-1">
-            {t.listings.createListingDescription}
-          </p>
-        </div>
+  const requestLink = (
+    <Link
+      href="/dashboard/item-requests"
+      className="w-fit text-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+    >
+      {t.listings.cantFindItem}
+    </Link>
+  );
+
+  const header = (
+    <PageHeader
+      title={t.listings.newListing}
+      description={t.listings.createListingDescription}
+      backHref="/dashboard/listings"
+      backLabel={t.listings.backToListings}
+    />
+  );
+
+  if (itemsError) {
+    return (
+      <div>
+        {header}
+        <ErrorState title={t.listings.itemsLoadFailed} error={itemsError} onRetry={loadItems} />
       </div>
+    );
+  }
 
-      <form onSubmit={handleSubmit}>
-        <Card>
-          <CardHeader>
-            <CardTitle>{t.listings.itemSelection}</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <Label>{t.listings.itemRequired}</Label>
+  if (!itemsLoading && items.length === 0) {
+    return (
+      <div>
+        {header}
+        <EmptyState
+          icon={<PackageCheck />}
+          title={t.listings.noAvailableItems}
+          description={t.listings.noAvailableItemsDescription}
+          action={
+            <>
+              <Button variant="electric" asChild>
+                <Link href="/dashboard/item-requests">{t.itemRequests.requestNew}</Link>
+              </Button>
+              <Button variant="outline" asChild>
+                <Link href="/dashboard/listings">{t.listings.backToListings}</Link>
+              </Button>
+            </>
+          }
+        />
+      </div>
+    );
+  }
+
+  return (
+    <div>
+      {header}
+      <form onSubmit={handleSubmit} noValidate className="flex max-w-3xl flex-col gap-5">
+        <Section title={t.listings.itemSelection} description={t.listings.itemSelectionHint}>
+          <div className="flex flex-col gap-3">
+            <Label htmlFor={pickerId}>
+              {t.listings.item}
+              <span className="text-destructive" aria-hidden="true">*</span>
+            </Label>
             <ItemPicker
-              key={selectedItemId || "empty"}
+              id={pickerId}
               items={items}
-              disabled={loading}
-              value={selectedItemId}
-              onSelect={handleItemSelect}
-              placeholder={t.listings.searchItems}
+              loading={itemsLoading}
+              value={itemId}
+              onSelect={handleSelect}
+              disabled={submitting}
+              invalid={Boolean(itemError)}
+              describedBy={itemError ? `${itemErrorId} ${itemHintId}` : itemHintId}
             />
-            {!selectedItemId && (
-              <p className="text-xs text-muted-foreground">
-                {t.listings.mustSelectItem}
+            {itemError ? (
+              <p id={itemErrorId} className="text-xs font-medium text-destructive">
+                {itemError}
               </p>
-            )}
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle>{t.listings.pricingAndStock}</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="supplierPrice">{t.listings.supplierPriceRequired}</Label>
-              <Input
-                id="supplierPrice"
-                type="number"
-                step="0.01"
-                min="0"
-                value={formData.supplierPrice}
-                onChange={(e) =>
-                  setFormData({ ...formData, supplierPrice: e.target.value })
-                }
-                placeholder="1000"
-                required
-              />
-              <p className="text-xs text-muted-foreground">
-                {t.listings.supplierPriceDescription}
-              </p>
-            </div>
-
-            <div className="grid gap-4 md:grid-cols-2">
-              <div className="space-y-2">
-                <Label htmlFor="stock">{t.listings.stockRequired}</Label>
-                <Input
-                  id="stock"
-                  type="number"
-                  min="0"
-                  value={formData.stock}
-                  onChange={(e) =>
-                    setFormData({ ...formData, stock: e.target.value })
-                  }
-                  placeholder="50"
-                  required
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="leadTimeDays">{t.listings.leadTimeDaysRequired}</Label>
-                <Input
-                  id="leadTimeDays"
-                  type="number"
-                  min="0"
-                  value={formData.leadTimeDays}
-                  onChange={(e) =>
-                    setFormData({ ...formData, leadTimeDays: e.target.value })
-                  }
-                  placeholder={t.listings.leadTimeDaysPlaceholder}
-                  required
-                />
-              </div>
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="status">{t.listings.status}</Label>
-              <Select
-                value={formData.status}
-                onValueChange={(value: "ACTIVE" | "INACTIVE") =>
-                  setFormData({ ...formData, status: value })
-                }
+            ) : null}
+            {preselectMissing ? (
+              <div
+                role="status"
+                className="flex items-start gap-2 rounded border border-info/30 bg-info-soft px-3 py-2.5 text-sm text-info"
               >
-                <SelectTrigger>
+                <Info className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+                <span>{t.listings.preselectUnavailable}</span>
+              </div>
+            ) : null}
+            <p id={itemHintId} className="sr-only">
+              {t.listings.itemSelectionHint}
+            </p>
+            {requestLink}
+          </div>
+        </Section>
+
+        <Section title={t.listings.pricingAndStock}>
+          <div className="flex flex-col gap-5">
+            <ListingFields values={numbers} errors={errors} disabled={submitting} onChange={handleNumberChange} />
+            <div className="flex flex-col gap-2">
+              <Label htmlFor={statusId}>{t.listings.startStatus}</Label>
+              <Select
+                value={startStatus}
+                onValueChange={(v) => setStartStatus(v as "ACTIVE" | "INACTIVE")}
+                disabled={submitting}
+              >
+                <SelectTrigger id={statusId} className="w-full sm:w-72" aria-describedby={`${statusId}-hint`}>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="ACTIVE">{t.listings.active}</SelectItem>
-                  <SelectItem value="INACTIVE">{t.listings.inactive}</SelectItem>
+                  <SelectItem value="ACTIVE">{t.listings.startLive}</SelectItem>
+                  <SelectItem value="INACTIVE">{t.listings.startPaused}</SelectItem>
                 </SelectContent>
               </Select>
+              <p id={`${statusId}-hint`} className="text-xs text-muted-foreground">
+                {t.listings.statusHint}
+              </p>
             </div>
-          </CardContent>
-        </Card>
+          </div>
+        </Section>
 
-        <div className="flex justify-end gap-2">
+        <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
           <Button variant="outline" type="button" asChild>
             <Link href="/dashboard/listings">{t.common.cancel}</Link>
           </Button>
-          <Button type="submit" disabled={loading}>
-            {loading ? (
-              <>
-                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                {t.listings.creating}
-              </>
-            ) : (
-              t.listings.createListing
-            )}
+          <Button type="submit" variant="electric" disabled={submitting || itemsLoading}>
+            {submitting ? <ButtonLoading /> : null}
+            {submitting ? t.listings.creating : t.listings.createListing}
           </Button>
         </div>
       </form>

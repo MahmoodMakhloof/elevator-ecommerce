@@ -1,139 +1,175 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { apiClient } from "@/lib/api/client";
-import { Card, CardContent } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Search, MessageSquare, Plus } from "lucide-react";
-import { useI18n } from "@/lib/i18n";
+import { LifeBuoy, Plus, SearchX } from "lucide-react";
 
-interface SupportTicket {
-  id: string;
-  title: string;
-  message: string;
-  status: string;
-  category?: string;
-  createdAt: string;
-}
+import {
+  DateText,
+  EmptyState,
+  ErrorState,
+  FilterTabs,
+  LoadingState,
+  PageHeader,
+  ResponsiveTable,
+  SearchInput,
+  StatusBadge,
+  getStatusLabel,
+  type FilterOption,
+  type ResponsiveColumn,
+} from "@/components/portal";
+import { Button } from "@/components/ui/button";
+import { apiClient } from "@/lib/api/client";
+import { useI18n } from "@/lib/i18n";
+import { SUPPORT_STATUSES, isSupportCategory, matchesTicketSearch } from "@/lib/support";
+import type { SupportStatus, SupportTicket } from "@/lib/types/support";
+
+type Filter = "all" | SupportStatus;
 
 export default function SupportPage() {
   const { t } = useI18n();
-  const [tickets, setTickets] = useState<SupportTicket[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [tickets, setTickets] = useState<SupportTicket[] | null>(null);
+  const [error, setError] = useState<unknown>(null);
+  const [filter, setFilter] = useState<Filter>("all");
   const [search, setSearch] = useState("");
 
+  const [attempt, setAttempt] = useState(0);
+
   useEffect(() => {
-    loadTickets();
-  }, []);
+    let cancelled = false;
+    apiClient.getTickets().then(
+      (data) => {
+        if (cancelled) return;
+        setTickets(data);
+        setError(null);
+      },
+      (err: unknown) => {
+        if (!cancelled) setError(err);
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [attempt]);
 
-  const loadTickets = async () => {
-    setLoading(true);
-    try {
-      const data = await apiClient.getTickets();
-      setTickets(data || []);
-    } catch (error) {
-      console.error("Error loading tickets:", error);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const filtered = tickets.filter(
-    (t) =>
-      t.title.toLowerCase().includes(search.toLowerCase()) ||
-      t.message.toLowerCase().includes(search.toLowerCase())
+  const visible = useMemo(
+    () =>
+      (tickets ?? []).filter(
+        (ticket) => (filter === "all" || ticket.status === filter) && matchesTicketSearch(ticket, search),
+      ),
+    [tickets, filter, search],
   );
 
-  // Helper to get localized status label
-  const getStatusLabel = (status: string) => {
-    const statusMap: Record<string, string> = {
-      'open': t.support.status.open,
-      'inProgress': t.support.status.inProgress,
-      'resolved': t.support.status.resolved,
-      'closed': t.support.status.closed,
-    };
-    return statusMap[status] || status;
-  };
+  const filterOptions: FilterOption<Filter>[] = [
+    { value: "all", label: t.support.filterAll, count: tickets?.length ?? 0 },
+    ...SUPPORT_STATUSES.map((s) => ({
+      value: s,
+      label: getStatusLabel(t, "support", s),
+      count: (tickets ?? []).filter((ticket) => ticket.status === s).length,
+    })),
+  ];
+
+  const categoryLabel = (category?: string | null) =>
+    isSupportCategory(category) ? t.support.categories[category] : category || t.support.categoryNone;
+
+  const columns: ResponsiveColumn<SupportTicket>[] = [
+    {
+      key: "subject",
+      header: t.support.subject,
+      mobile: "title",
+      cell: (ticket) => <span className="line-clamp-2 break-words">{ticket.title}</span>,
+    },
+    {
+      key: "status",
+      header: t.support.status,
+      mobile: "badge",
+      cell: (ticket) => <StatusBadge kind="support" status={ticket.status} />,
+    },
+    {
+      key: "category",
+      header: t.support.category,
+      mobile: "subtitle",
+      cell: (ticket) => <span className="text-muted-foreground">{categoryLabel(ticket.category)}</span>,
+    },
+    {
+      key: "created",
+      header: t.support.createdAt,
+      cell: (ticket) => <DateText value={ticket.createdAt} className="text-muted-foreground" />,
+    },
+    {
+      key: "updated",
+      header: t.support.lastActivity,
+      cell: (ticket) => <DateText value={ticket.updatedAt} relative className="text-muted-foreground" />,
+    },
+  ];
+
+  const newTicketButton = (
+    <Button asChild variant="electric">
+      <Link href="/dashboard/support/new">
+        <Plus aria-hidden="true" />
+        {t.support.newTicket}
+      </Link>
+    </Button>
+  );
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-semibold">{t.support.title}</h1>
-          <p className="text-sm text-muted-foreground">{t.support.myTickets}</p>
-        </div>
-        <Button asChild>
-          <Link href="/dashboard/support/new">
-            <Plus className="mr-2 h-4 w-4" /> {t.support.createTicket}
-          </Link>
-        </Button>
-      </div>
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        title={t.support.title}
+        description={t.support.description}
+        actions={newTicketButton}
+        className="mb-0 md:mb-0"
+      />
 
-      <div className="relative">
-        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-        <Input
-          placeholder={t.support.searchPlaceholder || t.common.search}
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          className="pl-9"
+      {error && !tickets ? (
+        <ErrorState title={t.support.loadError} error={error} onRetry={() => {
+            setError(null);
+            setAttempt((n) => n + 1);
+          }} />
+      ) : !tickets ? (
+        <LoadingState variant="table" />
+      ) : tickets.length === 0 ? (
+        <EmptyState
+          icon={<LifeBuoy />}
+          title={t.support.noTicketsTitle}
+          description={t.support.noTicketsDescription}
         />
-      </div>
-
-      {loading ? (
-        <div className="grid gap-4">
-          {[1, 2, 3].map((i) => (
-            <Card key={i} className="border-border/70">
-              <CardContent className="p-6">
-                <div className="h-20 bg-muted animate-pulse rounded" />
-              </CardContent>
-            </Card>
-          ))}
-        </div>
-      ) : filtered.length === 0 ? (
-        <Card className="border-border/70">
-          <CardContent className="p-12 text-center">
-            <MessageSquare className="mx-auto h-12 w-12 text-muted-foreground" />
-            <h3 className="mt-4 text-lg font-semibold">{t.support.noTickets}</h3>
-            <p className="mt-2 text-sm text-muted-foreground">
-              {t.support.noTicketsDescription}
-            </p>
-            <Button asChild className="mt-4">
-              <Link href="/dashboard/support/new">{t.support.createTicket}</Link>
-            </Button>
-          </CardContent>
-        </Card>
       ) : (
-        <div className="grid gap-4">
-          {filtered.map((ticket) => (
-            <Link key={ticket.id} href={`/dashboard/support/${ticket.id}`}>
-              <Card className="border-border/70 hover:shadow-md transition-shadow">
-                <CardContent className="p-6">
-                  <div className="flex items-start justify-between gap-4">
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-3 mb-2">
-                        <h3 className="font-semibold text-lg truncate">{ticket.title}</h3>
-                        <Badge>{getStatusLabel(ticket.status)}</Badge>
-                      </div>
-                      <p className="text-sm text-muted-foreground line-clamp-2">
-                        {ticket.message}
-                      </p>
-                      <div className="flex items-center gap-4 mt-3 text-xs text-muted-foreground">
-                        {ticket.category && (
-                          <span className="bg-muted px-2 py-1 rounded">
-                            {ticket.category}
-                          </span>
-                        )}
-                        <span>{new Date(ticket.createdAt).toLocaleDateString()}</span>
-                      </div>
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
-            </Link>
-          ))}
+        <div className="flex flex-col gap-4">
+          <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
+            <FilterTabs value={filter} onChange={setFilter} options={filterOptions} ariaLabel={t.support.filterLabel} />
+            <SearchInput
+              value={search}
+              onChange={setSearch}
+              placeholder={t.support.searchPlaceholder}
+              aria-label={t.support.searchPlaceholder}
+            />
+          </div>
+          <ResponsiveTable
+            data={visible}
+            columns={columns}
+            getRowKey={(ticket) => ticket.id}
+            rowHref={(ticket) => `/dashboard/support/${ticket.id}`}
+            empty={
+              <EmptyState
+                icon={<SearchX />}
+                title={t.support.noMatchesTitle}
+                description={t.support.noMatchesDescription}
+                action={
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      setFilter("all");
+                      setSearch("");
+                    }}
+                  >
+                    {t.support.clearFilters}
+                  </Button>
+                }
+              />
+            }
+          />
         </div>
       )}
     </div>

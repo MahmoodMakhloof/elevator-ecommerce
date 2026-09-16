@@ -1,176 +1,193 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Card, CardContent } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
+import { AlertTriangle, ArrowLeft, ShieldAlert, Wallet } from "lucide-react";
+
+import { Money } from "@/components/portal";
 import { Button } from "@/components/ui/button";
-import { AlertTriangle, CreditCard, ShieldAlert } from "lucide-react";
 import { apiClient } from "@/lib/api/client";
-import { useI18n } from "@/lib/i18n";
+import { interpolate, useI18n } from "@/lib/i18n";
 import type { TraderProfile } from "@/lib/types";
+import { cn, formatCurrency, formatNumber } from "@/lib/utils";
+
+/** The /traders/me fields this banner reads. */
+export type CreditProfile = Pick<TraderProfile, "creditBlocked"> & {
+  commissionBalance?: number | string | null;
+  creditLimit?: number | string | null;
+  /**
+   * Limit after applying the global default (null creditLimit) — added to
+   * /traders/me on another branch. Preferred over creditLimit when present.
+   */
+  effectiveCreditLimit?: number | string | null;
+};
 
 interface CreditStatusBannerProps {
   /**
-   * Pass the already-fetched trader profile to avoid a duplicate request.
-   * When omitted, the banner fetches the profile itself.
+   * Pass the already-fetched profile to avoid a duplicate request. When
+   * omitted, the banner fetches it itself (and stays hidden if that fails).
    */
-  trader?: TraderProfile | null;
+  trader?: CreditProfile | null;
+  /**
+   * Only render when the user needs to act: blocked, or at/over the warning
+   * threshold. Used on the home page; the account page shows the usage always.
+   */
+  attentionOnly?: boolean;
 }
 
-export function CreditStatusBanner({ trader: traderProp }: CreditStatusBannerProps) {
+/** Share of the limit at which we start warning. */
+const NEAR_LIMIT_RATIO = 0.7;
+
+function toAmount(value: number | string | null | undefined): number | null {
+  if (value === null || value === undefined || value === "") return null;
+  const n = Number(value);
+  return Number.isFinite(n) ? n : null;
+}
+
+/**
+ * What the account owes the platform against its credit limit. Never shows a
+ * commission rate or margin — only the amount owed and the limit.
+ *
+ * When no numeric limit is known (null, or 0 which means "no limit set for
+ * this account") the bar is simply not shown; we do not claim "no limit".
+ */
+export function CreditStatusBanner({ trader: traderProp, attentionOnly = false }: CreditStatusBannerProps) {
   const { t, locale } = useI18n();
   const selfFetch = traderProp === undefined;
-  const [fetchedTrader, setFetchedTrader] = useState<TraderProfile | null>(null);
+  const [fetched, setFetched] = useState<CreditProfile | null>(null);
 
   useEffect(() => {
     if (!selfFetch) return;
     let cancelled = false;
     apiClient
       .getMyTraderProfile()
-      .then((data: TraderProfile) => {
-        if (!cancelled) setFetchedTrader(data);
+      .then((data: CreditProfile) => {
+        if (!cancelled) setFetched(data);
       })
       .catch(() => {
-        /* banner is non-critical; stay hidden on failure */
+        /* non-critical: stay hidden */
       });
     return () => {
       cancelled = true;
     };
   }, [selfFetch]);
 
-  const trader = selfFetch ? fetchedTrader : traderProp;
+  const trader = selfFetch ? fetched : traderProp;
   if (!trader) return null;
 
-  const balance = trader.commissionBalance ?? 0;
-  const limit = trader.creditLimit ?? null;
+  const balance = Math.max(0, toAmount(trader.commissionBalance) ?? 0);
+  const rawLimit = toAmount(trader.effectiveCreditLimit ?? trader.creditLimit);
+  const limit = rawLimit !== null && rawLimit > 0 ? rawLimit : null;
   const blocked = trader.creditBlocked === true;
+  const ratio = limit ? balance / limit : 0;
+  const near = !blocked && limit !== null && ratio >= NEAR_LIMIT_RATIO;
 
-  const formatCurrency = (amount: number) =>
-    new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-EG", {
-      style: "currency",
-      currency: "EGP",
-      maximumFractionDigits: 0,
-    }).format(amount);
+  if (attentionOnly && !blocked && !near) return null;
 
-  // Blocked: highest priority red alert
+  const percentText = formatNumber(Math.min(ratio, 1), locale, {
+    style: "percent",
+    maximumFractionDigits: 0,
+  });
+
   if (blocked) {
     return (
-      <Card className="border-2 border-red-500/60 bg-red-50 dark:bg-red-950/30 shadow-lg">
-        <CardContent className="pt-6">
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-            <div className="flex items-start gap-3">
-              <div className="p-2 rounded-lg bg-red-100 dark:bg-red-900/40 shrink-0">
-                <ShieldAlert className="h-5 w-5 text-red-600 dark:text-red-400" />
-              </div>
-              <div>
-                <p className="font-bold text-red-700 dark:text-red-300">
-                  {t.dashboard.creditBlockedTitle}
-                </p>
-                <p className="text-sm text-red-700/90 dark:text-red-300/90 mt-1">
-                  {t.dashboard.creditBlockedBody
-                    .replace("{balance}", formatCurrency(balance))
-                    .replace("{limit}", limit !== null ? formatCurrency(limit) : "—")}
-                </p>
-              </div>
-            </div>
-            <Button variant="destructive" className="shrink-0" asChild>
-              <Link href="/dashboard/balance">
-                <CreditCard className="h-4 w-4 ltr:mr-2 rtl:ml-2" />
-                {t.dashboard.creditPayInvoice}
-              </Link>
-            </Button>
-          </div>
-        </CardContent>
-      </Card>
-    );
-  }
-
-  // No usable limit: show balance only (no progress bar)
-  if (limit === null || limit === 0) {
-    return (
-      <Card className="border-2 shadow-sm">
-        <CardContent className="pt-6">
-          <div className="flex items-center justify-between gap-4">
-            <div className="flex items-center gap-3">
-              <div className="p-2 rounded-lg bg-primary/10">
-                <CreditCard className="h-5 w-5 text-primary" />
-              </div>
-              <div>
-                <p className="text-sm text-muted-foreground">
-                  {t.dashboard.creditCommissionBalance}
-                </p>
-                <p className="text-xl font-bold">{formatCurrency(balance)}</p>
-              </div>
-            </div>
-            {limit === 0 && (
-              <Badge variant="outline" className="text-muted-foreground">
-                {t.dashboard.creditLimitLabel}: {t.dashboard.creditNoLimit}
-              </Badge>
-            )}
-          </div>
-        </CardContent>
-      </Card>
-    );
-  }
-
-  const percent = Math.min(100, Math.max(0, (balance / limit) * 100));
-  const isRed = percent >= 90;
-  const isAmber = percent >= 70;
-  const barColor = isRed ? "bg-red-500" : isAmber ? "bg-amber-500" : "bg-emerald-500";
-  const textColor = isRed
-    ? "text-red-600 dark:text-red-400"
-    : isAmber
-      ? "text-amber-600 dark:text-amber-400"
-      : "text-emerald-600 dark:text-emerald-400";
-  const borderClass = isRed
-    ? "border-red-300 dark:border-red-800"
-    : isAmber
-      ? "border-amber-300 dark:border-amber-800"
-      : "";
-
-  return (
-    <Card className={`border-2 shadow-sm ${borderClass}`}>
-      <CardContent className="pt-6 space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-3">
-            <div className="p-2 rounded-lg bg-primary/10">
-              <CreditCard className="h-5 w-5 text-primary" />
-            </div>
-            <p className="font-semibold">{t.dashboard.creditUsageTitle}</p>
-          </div>
-          <p className={`text-sm font-bold ${textColor}`} dir="ltr">
-            {percent.toFixed(0)}%
-          </p>
-        </div>
-
-        <div className="h-3 w-full rounded-full bg-muted overflow-hidden">
-          <div
-            className={`h-full rounded-full transition-all ${barColor}`}
-            style={{ width: `${percent}%` }}
-          />
-        </div>
-
-        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
-          <span>
-            {t.dashboard.creditCommissionBalance}:{" "}
-            <span className="font-semibold text-foreground">{formatCurrency(balance)}</span>
+      <div
+        role="alert"
+        className="flex flex-col gap-4 rounded-md border border-destructive/30 bg-destructive-soft p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5"
+      >
+        <div className="flex items-start gap-3">
+          <span
+            className="flex size-9 shrink-0 items-center justify-center rounded bg-card text-destructive [&_svg]:size-4"
+            aria-hidden="true"
+          >
+            <ShieldAlert />
           </span>
-          <span>
-            {t.dashboard.creditLimitLabel}:{" "}
-            <span className="font-semibold text-foreground">{formatCurrency(limit)}</span>
-          </span>
-        </div>
-
-        {isAmber && (
-          <div className="flex items-center gap-2 rounded-lg bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 p-2.5">
-            <AlertTriangle className="h-4 w-4 text-amber-600 dark:text-amber-400 shrink-0" />
-            <p className="text-sm font-medium text-amber-800 dark:text-amber-200">
-              {t.dashboard.creditNearLimit}
+          <div className="flex min-w-0 flex-col gap-1">
+            <p className="font-semibold text-destructive">{t.dashboard.creditBlockedTitle}</p>
+            <p className="text-sm leading-relaxed text-foreground/80">
+              {interpolate(t.dashboard.creditBlockedBody, { balance: formatCurrency(balance, locale) })}
             </p>
           </div>
-        )}
-      </CardContent>
-    </Card>
+        </div>
+        <Button variant="destructive" size="sm" className="shrink-0 self-start sm:self-center" asChild>
+          <Link href="/dashboard/balance">
+            <Wallet aria-hidden="true" />
+            {t.dashboard.creditPayNow}
+          </Link>
+        </Button>
+      </div>
+    );
+  }
+
+  return (
+    <div
+      role={near ? "alert" : undefined}
+      className={cn(
+        "flex flex-col gap-3 rounded-md border p-4 sm:p-5",
+        near ? "border-warning/30 bg-warning-soft" : "border-border bg-card shadow-sm",
+      )}
+    >
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="flex items-start gap-3">
+          <span
+            className={cn(
+              "flex size-9 shrink-0 items-center justify-center rounded [&_svg]:size-4",
+              near ? "bg-card text-warning" : "bg-accent text-accent-foreground",
+            )}
+            aria-hidden="true"
+          >
+            {near ? <AlertTriangle /> : <Wallet />}
+          </span>
+          <div className="flex min-w-0 flex-col gap-1">
+            <p className="font-semibold text-foreground">
+              {near ? t.dashboard.creditNearTitle : t.dashboard.creditUsageTitle}
+            </p>
+            {near ? (
+              <p className="text-sm leading-relaxed text-foreground/80">{t.dashboard.creditNearBody}</p>
+            ) : null}
+          </div>
+        </div>
+        <Button variant={near ? "outline" : "ghost"} size="sm" className="shrink-0" asChild>
+          <Link href="/dashboard/balance">
+            {t.dashboard.creditViewAccount}
+            <ArrowLeft className="ltr:rotate-180" aria-hidden="true" />
+          </Link>
+        </Button>
+      </div>
+
+      {limit !== null ? (
+        <div className="flex flex-col gap-2">
+          <div
+            className="h-2 w-full overflow-hidden rounded-full bg-muted"
+            role="progressbar"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={Math.round(Math.min(ratio, 1) * 100)}
+            aria-label={t.dashboard.creditUsageTitle}
+          >
+            <div
+              className={cn("h-full rounded-full transition-[width]", near ? "bg-warning" : "bg-primary")}
+              style={{ width: `${Math.min(ratio, 1) * 100}%` }}
+            />
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-xs text-muted-foreground">
+            <span>
+              {t.dashboard.creditOwed}{" "}
+              <Money amount={balance} className="font-semibold text-foreground" />
+            </span>
+            <span className="numeric">{interpolate(t.dashboard.creditUsedPercent, { percent: percentText })}</span>
+            <span>
+              {t.dashboard.creditLimitLabel}{" "}
+              <Money amount={limit} className="font-semibold text-foreground" />
+            </span>
+          </div>
+        </div>
+      ) : (
+        <p className="text-sm text-muted-foreground">
+          {t.dashboard.creditOwed}{" "}
+          <Money amount={balance} className="text-base font-semibold text-foreground" />
+        </p>
+      )}
+    </div>
   );
 }

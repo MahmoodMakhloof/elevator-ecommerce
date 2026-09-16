@@ -1,352 +1,406 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import * as React from "react";
 import Link from "next/link";
 import { toast } from "react-hot-toast";
-import { ClipboardList, ChevronRight, Clock, Loader2 } from "lucide-react";
-import { Card } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Modal } from "@/components/ui/modal";
-import { useI18n } from "@/lib/i18n";
-import { apiClient } from "@/lib/api/client";
+import { Box, Check, ClipboardList, Inbox, MapPin, Ruler, DoorOpen, X } from "lucide-react";
+
 import { RoleGate } from "@/components/RoleGate";
+import {
+  ConfirmDialog,
+  DateText,
+  EmptyState,
+  ErrorState,
+  FilterTabs,
+  LoadingState,
+  Money,
+  PageHeader,
+  ResponsiveTable,
+  Section,
+  StatusBadge,
+  useConfirm,
+  type FilterOption,
+  type ResponsiveColumn,
+} from "@/components/portal";
+import { Button } from "@/components/ui/button";
+import { ButtonLoading } from "@/components/ui/loading";
+import { apiClient } from "@/lib/api/client";
+import { useI18n } from "@/lib/i18n";
+import type { CabinOffer, CabinOrder, CabinOrderStatus } from "@/lib/types";
+import { cn, formatNumber } from "@/lib/utils";
 
-const STATUSES = ["", "PENDING", "CONFIRMED", "SHIPPED", "DELIVERED", "CANCELLED"];
+import {
+  acceptErrorMessage,
+  deliveryAreaText,
+  dimensionsText,
+  doorsText,
+  isOfferExpired,
+  modelName,
+  OfferCountdown,
+  useNow,
+  useVisiblePolling,
+} from "./_components/cabin-shared";
 
-const statusBadge: Record<string, "default" | "secondary" | "outline" | "destructive"> = {
-  PENDING: "secondary",
-  CONFIRMED: "default",
-  SHIPPED: "default",
-  DELIVERED: "default",
-  CANCELLED: "destructive",
+type Tab = "active" | "shipped" | "delivered" | "cancelled" | "all";
+
+const TAB_STATUSES: Record<Exclude<Tab, "all">, CabinOrderStatus[]> = {
+  // Accepting an offer lands the order in CONFIRMED; PENDING/PROCESSING are legacy.
+  active: ["PENDING", "CONFIRMED", "PROCESSING"],
+  shipped: ["SHIPPED"],
+  delivered: ["DELIVERED"],
+  cancelled: ["CANCELLED"],
 };
 
 export default function CabinOrdersPage() {
   return (
     <RoleGate allow={["CABIN_MANUFACTURER"]}>
-      <Inner />
+      <CabinOrdersInner />
     </RoleGate>
   );
 }
 
-function Inner() {
-  const { locale } = useI18n();
-  const L = (ar: string, en: string) => (locale === "ar" ? ar : en);
-  const [orders, setOrders] = useState<any[] | null>(null);
-  const [filter, setFilter] = useState("");
-  const [refresh, setRefresh] = useState(0);
+function CabinOrdersInner() {
+  const { t } = useI18n();
+  const c = t.cabin;
 
-  useEffect(() => {
-    apiClient.getCabinOrders(filter || undefined).then(setOrders).catch(() => setOrders([]));
-  }, [filter, refresh]);
-
-  const label = (s: string) =>
-    ({
-      PENDING: L("قيد الانتظار", "Pending"),
-      CONFIRMED: L("مؤكد", "Confirmed"),
-      SHIPPED: L("تم الشحن", "Shipped"),
-      DELIVERED: L("تم التسليم", "Delivered"),
-      CANCELLED: L("ملغي", "Cancelled"),
-    }[s] ?? s);
-
-  const depositBadge = (o: any) => {
-    if (!o.depositStatus || o.depositStatus === "NOT_REQUIRED") return null;
-    const amount = (o.depositAmount ?? 0).toLocaleString();
-    const cls: Record<string, string> = {
-      PENDING: "border-amber-300 bg-amber-50 text-amber-700 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-400",
-      RECEIPT_SUBMITTED: "border-amber-300 bg-amber-50 text-amber-700 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-400",
-      CONFIRMED: "border-green-300 bg-green-50 text-green-700 dark:border-green-800 dark:bg-green-950/30 dark:text-green-400",
-      SETTLED: "border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/30 dark:text-emerald-400",
-      REFUNDED: "border-blue-300 bg-blue-50 text-blue-700 dark:border-blue-800 dark:bg-blue-950/30 dark:text-blue-400",
-      FORFEITED: "border-red-300 bg-red-50 text-red-700 dark:border-red-800 dark:bg-red-950/30 dark:text-red-400",
-      WAIVED: "border-gray-300 bg-gray-50 text-gray-600 dark:border-gray-700 dark:bg-gray-900/30 dark:text-gray-400",
-    };
-    const txt: Record<string, string> = {
-      PENDING: L("بانتظار العربون", "Deposit pending"),
-      RECEIPT_SUBMITTED: L("بانتظار مراجعة المنصة", "Awaiting review"),
-      CONFIRMED: L("محجوز لدى المنصة", "Deposit held"),
-      SETTLED: L("تمت التسوية", "Settled"),
-      REFUNDED: L("تم الاسترداد", "Refunded"),
-      FORFEITED: L("مصادَر", "Forfeited"),
-      WAIVED: L("عربون معفى", "Deposit waived"),
-    };
-    return (
-      <Badge variant="outline" className={cls[o.depositStatus] ?? ""}>
-        <span dir="ltr">{amount}</span>
-        <span className="mx-1">·</span>
-        {txt[o.depositStatus] ?? o.depositStatus}
-      </Badge>
-    );
-  };
+  // Accepting an offer creates an order, so the list reloads after every answer.
+  const [ordersVersion, setOrdersVersion] = React.useState(0);
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center gap-2">
-        <ClipboardList className="h-6 w-6 text-primary" />
-        <h1 className="text-2xl font-bold">{L("طلبات الكابينة", "Cabin Orders")}</h1>
-      </div>
+    <div className="flex flex-col gap-6">
+      <PageHeader className="mb-0 md:mb-0" title={c.orders.title} description={c.orders.description} />
+      <OffersInbox onAnswered={() => setOrdersVersion((v) => v + 1)} />
+      <OrdersList version={ordersVersion} />
+    </div>
+  );
+}
 
-      <OfferInbox onAnswered={() => setRefresh((n) => n + 1)} />
+/* ───────────────────────────── Offers inbox ───────────────────────────── */
 
-      <div className="flex flex-wrap gap-2">
-        {STATUSES.map((s) => (
-          <button
-            key={s || "all"}
-            onClick={() => setFilter(s)}
-            className={`rounded-full border px-3 py-1 text-sm ${
-              filter === s ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground hover:bg-muted"
-            }`}
-          >
-            {s ? label(s) : L("الكل", "All")}
-          </button>
-        ))}
-      </div>
+function OffersInbox({ onAnswered }: { onAnswered: () => void }) {
+  const { t, locale } = useI18n();
+  const c = t.cabin;
+  const now = useNow(30_000);
+  const { confirm, confirmDialog } = useConfirm();
 
-      {!orders && <p className="text-sm text-muted-foreground">{L("جارٍ التحميل…", "Loading…")}</p>}
-      {orders && orders.length === 0 && (
-        <Card className="p-10 text-center text-sm text-muted-foreground">
-          {L("لا توجد طلبات.", "No orders.")}
-        </Card>
+  const [offers, setOffers] = React.useState<CabinOffer[] | null>(null);
+  const [error, setError] = React.useState<unknown>(null);
+  const [busyId, setBusyId] = React.useState<string | null>(null);
+  const [declining, setDeclining] = React.useState<CabinOffer | null>(null);
+
+  const load = React.useCallback(async (silent = false) => {
+    if (!silent) setError(null);
+    try {
+      const data = await apiClient.getOfferedCabinOrders();
+      setOffers(Array.isArray(data) ? data : []);
+      setError(null);
+    } catch (err) {
+      // A failed background poll keeps what is on screen.
+      if (!silent) setError(err);
+    }
+  }, []);
+
+  React.useEffect(() => {
+    void load();
+  }, [load]);
+
+  const poll = React.useCallback(() => void load(true), [load]);
+  useVisiblePolling(poll, 60_000);
+
+  const accept = async (offer: CabinOffer) => {
+    const { confirmed } = await confirm({
+      title: c.offers.acceptTitle,
+      description: c.offers.acceptDescription,
+      confirmLabel: c.offers.acceptConfirm,
+    });
+    if (!confirmed) return;
+    setBusyId(offer.offerId);
+    try {
+      await apiClient.acceptCabinOrder(offer.order.id);
+      toast.success(c.offers.accepted);
+      onAnswered();
+    } catch (err) {
+      toast.error(acceptErrorMessage(err, t));
+    } finally {
+      setBusyId(null);
+      void load(true);
+    }
+  };
+
+  const decline = async (offer: CabinOffer, reason?: string) => {
+    await apiClient.rejectCabinOrder(offer.order.id, reason ?? "");
+    toast.success(c.offers.declined);
+    void load(true);
+    onAnswered();
+  };
+
+  const count = offers?.length ?? 0;
+
+  return (
+    <Section
+      title={
+        <span className="inline-flex items-center gap-2">
+          {c.offers.title}
+          {count > 0 ? (
+            <span className="numeric min-w-6 rounded-full bg-warning-soft px-2 text-center text-xs font-semibold leading-6 text-warning">
+              {formatNumber(count, locale)}
+            </span>
+          ) : null}
+        </span>
+      }
+      description={c.offers.description}
+      icon={<Inbox />}
+    >
+      {error ? (
+        <ErrorState compact description={c.offers.loadError} onRetry={() => void load()} />
+      ) : offers === null ? (
+        <LoadingState variant="list" count={2} />
+      ) : offers.length === 0 ? (
+        <EmptyState compact icon={<Inbox />} title={c.offers.emptyTitle} description={c.offers.emptyDescription} />
+      ) : (
+        <ul className="grid gap-3 lg:grid-cols-2">
+          {offers.map((offer) => (
+            <li key={offer.offerId}>
+              <OfferCard
+                offer={offer}
+                now={now}
+                busy={busyId === offer.offerId}
+                disabled={busyId !== null}
+                onAccept={() => void accept(offer)}
+                onDecline={() => setDeclining(offer)}
+              />
+            </li>
+          ))}
+        </ul>
       )}
 
-      <div className="space-y-3">
-        {orders?.map((o) => (
-          <Link key={o.id} href={`/dashboard/cabin-orders/${o.id}`}>
-            <Card className="flex items-center justify-between p-4 transition-shadow hover:shadow-md">
-              <div>
-                <p className="font-mono text-sm font-semibold" dir="ltr">{o.orderNumber}</p>
-                <p className="text-xs text-muted-foreground">
-                  {o.user?.name} ·{" "}
-                  <span dir="ltr">
-                    {o.configSnapshot?.dimensions?.widthMm}×{o.configSnapshot?.dimensions?.depthMm}×
-                    {o.configSnapshot?.dimensions?.heightMm} mm
-                  </span>
-                </p>
-              </div>
-              <div className="flex items-center gap-3">
-                <span className="text-sm font-semibold" dir="ltr">
-                  {o.total?.toLocaleString()} {o.currency}
-                </span>
-                {depositBadge(o)}
-                <Badge variant={statusBadge[o.status] ?? "secondary"}>{label(o.status)}</Badge>
-                <ChevronRight className="h-4 w-4 text-muted-foreground rtl:rotate-180" />
-              </div>
-            </Card>
+      {confirmDialog}
+      <ConfirmDialog
+        open={declining !== null}
+        onOpenChange={(open) => {
+          if (!open) setDeclining(null);
+        }}
+        title={c.offers.declineTitle}
+        description={c.offers.declineDescription}
+        reasonRequired
+        reasonLabel={c.offers.declineReasonLabel}
+        reasonPlaceholder={c.offers.declineReasonPlaceholder}
+        confirmLabel={c.offers.declineConfirm}
+        tone="destructive"
+        onConfirm={(reason) => (declining ? decline(declining, reason) : undefined)}
+      />
+    </Section>
+  );
+}
+
+function OfferCard({
+  offer,
+  now,
+  busy,
+  disabled,
+  onAccept,
+  onDecline,
+}: {
+  offer: CabinOffer;
+  now: number;
+  busy: boolean;
+  disabled: boolean;
+  onAccept: () => void;
+  onDecline: () => void;
+}) {
+  const { t, locale } = useI18n();
+  const c = t.cabin;
+  const expired = isOfferExpired(offer.respondBy, now);
+  const area = deliveryAreaText(offer.order, locale);
+
+  return (
+    <article className="flex h-full flex-col gap-4 rounded-md border border-border bg-card p-4 shadow-sm">
+      <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <Link
+            href={`/dashboard/cabin-orders/${offer.order.id}`}
+            className="truncate font-semibold text-foreground hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            {modelName(offer.order, t, locale)}
           </Link>
-        ))}
+          <span className="text-xs text-muted-foreground">
+            {c.common.orderNumber}: <bdi dir="ltr">{offer.order.orderNumber}</bdi>
+          </span>
+        </div>
+        <div className="flex flex-col items-end gap-0.5">
+          <span className="text-xs text-muted-foreground">{c.common.yourPrice}</span>
+          <Money amount={offer.yourPrice} className="text-lg font-bold text-foreground" />
+        </div>
+      </div>
+
+      <dl className="grid grid-cols-1 gap-2 text-sm sm:grid-cols-2">
+        <OfferFact icon={<Ruler />} label={c.common.dimensions}>
+          <bdi dir="ltr">{dimensionsText(offer.order, t, locale)}</bdi>
+        </OfferFact>
+        <OfferFact icon={<DoorOpen />} label={c.common.doors}>
+          {doorsText(offer.order, t, locale)}
+        </OfferFact>
+        <OfferFact icon={<MapPin />} label={c.common.deliveryArea} className="sm:col-span-2">
+          {area ?? t.common.notAvailable}
+        </OfferFact>
+      </dl>
+
+      <div className="mt-auto flex flex-wrap items-center justify-between gap-3 border-t border-border pt-3">
+        <OfferCountdown respondBy={offer.respondBy} now={now} />
+        <div className="flex flex-wrap items-center gap-2">
+          <Button asChild variant="ghost" size="sm">
+            <Link href={`/dashboard/cabin-orders/${offer.order.id}`}>{c.offers.viewDetails}</Link>
+          </Button>
+          {!expired ? (
+            <>
+              <Button variant="outline" size="sm" onClick={onDecline} disabled={disabled}>
+                <X aria-hidden="true" />
+                {c.common.decline}
+              </Button>
+              <Button variant="electric" size="sm" onClick={onAccept} disabled={disabled}>
+                {busy ? <ButtonLoading /> : <Check aria-hidden="true" />}
+                {busy ? c.common.accepting : c.common.accept}
+              </Button>
+            </>
+          ) : null}
+        </div>
+      </div>
+    </article>
+  );
+}
+
+function OfferFact({
+  icon,
+  label,
+  children,
+  className,
+}: {
+  icon: React.ReactNode;
+  label: React.ReactNode;
+  children: React.ReactNode;
+  className?: string;
+}) {
+  return (
+    <div className={cn("flex min-w-0 items-start gap-2", className)}>
+      <span className="mt-0.5 text-muted-foreground [&_svg]:size-4" aria-hidden="true">
+        {icon}
+      </span>
+      <div className="flex min-w-0 flex-col">
+        <dt className="text-xs text-muted-foreground">{label}</dt>
+        <dd className="break-words font-medium text-foreground">{children}</dd>
       </div>
     </div>
   );
 }
 
-/** How long is left to answer, in the words a person would actually use. */
-function timeLeft(deadline: string | null, locale: string): { text: string; urgent: boolean } {
-  const ar = locale === "ar";
-  if (!deadline) return { text: ar ? "من غير موعد نهائي" : "No deadline", urgent: false };
+/* ───────────────────────────── Orders list ───────────────────────────── */
 
-  const ms = new Date(deadline).getTime() - Date.now();
-  if (ms <= 0) return { text: ar ? "الموعد فات" : "Deadline passed", urgent: true };
+function OrdersList({ version }: { version: number }) {
+  const { t, locale } = useI18n();
+  const c = t.cabin;
 
-  const hours = Math.floor(ms / 3_600_000);
-  if (hours >= 24) {
-    const days = Math.floor(hours / 24);
-    return { text: ar ? `فاضل ${days} يوم` : `${days}d left`, urgent: false };
-  }
-  if (hours >= 1) return { text: ar ? `فاضل ${hours} ساعة` : `${hours}h left`, urgent: hours < 4 };
+  const [orders, setOrders] = React.useState<CabinOrder[] | null>(null);
+  const [error, setError] = React.useState<unknown>(null);
+  const [tab, setTab] = React.useState<Tab>("active");
 
-  const minutes = Math.max(1, Math.floor(ms / 60_000));
-  return { text: ar ? `فاضل ${minutes} دقيقة` : `${minutes}m left`, urgent: true };
-}
-
-/**
- * Work being offered to this factory, waiting on an answer.
- *
- * These orders have no manufacturer yet, so they never appear in the list below.
- * If nobody answers before the deadline the order moves to the next factory, so
- * the deadline is the most important thing on the card after the money.
- */
-function OfferInbox({ onAnswered }: { onAnswered: () => void }) {
-  const { locale } = useI18n();
-  const L = (ar: string, en: string) => (locale === "ar" ? ar : en);
-
-  const [offers, setOffers] = useState<any[] | null>(null);
-  const [busyId, setBusyId] = useState<string | null>(null);
-  const [declining, setDeclining] = useState<any | null>(null);
-
-  const load = () => {
-    apiClient.getOfferedCabinOrders().then(setOffers).catch(() => setOffers([]));
-  };
-
-  useEffect(load, []);
-
-  const accept = async (offer: any) => {
-    setBusyId(offer.order.id);
+  const load = React.useCallback(async () => {
+    setError(null);
     try {
-      await apiClient.acceptCabinOrder(offer.order.id);
-      toast.success(L("خدت الطلب — ابدأ التصنيع", "Order taken — you can start production"));
-      load();
-      onAnswered();
-    } catch (e: any) {
-      toast.error(
-        e?.response?.data?.message ??
-          L("مانفعش ناخد الطلب", "Could not take this order"),
-      );
-    } finally {
-      setBusyId(null);
+      const data = await apiClient.getCabinOrders();
+      setOrders(Array.isArray(data) ? data : []);
+    } catch (err) {
+      setError(err);
     }
-  };
+  }, []);
 
-  if (!offers || offers.length === 0) return null;
+  React.useEffect(() => {
+    void load();
+  }, [load, version]);
+
+  const counts = React.useMemo(() => {
+    const list = orders ?? [];
+    const countOf = (statuses: CabinOrderStatus[]) => list.filter((o) => statuses.includes(o.status)).length;
+    return {
+      active: countOf(TAB_STATUSES.active),
+      shipped: countOf(TAB_STATUSES.shipped),
+      delivered: countOf(TAB_STATUSES.delivered),
+      cancelled: countOf(TAB_STATUSES.cancelled),
+      all: list.length,
+    };
+  }, [orders]);
+
+  const visible = React.useMemo(() => {
+    const list = orders ?? [];
+    return tab === "all" ? list : list.filter((o) => TAB_STATUSES[tab].includes(o.status));
+  }, [orders, tab]);
+
+  const options: FilterOption<Tab>[] = [
+    { value: "active", label: c.orders.tabConfirmed, count: orders ? counts.active : undefined },
+    { value: "shipped", label: c.orders.tabShipped, count: orders ? counts.shipped : undefined },
+    { value: "delivered", label: c.orders.tabDelivered, count: orders ? counts.delivered : undefined },
+    { value: "cancelled", label: c.orders.tabCancelled, count: orders ? counts.cancelled : undefined },
+    { value: "all", label: c.orders.tabAll, count: orders ? counts.all : undefined },
+  ];
+
+  const columns: ResponsiveColumn<CabinOrder>[] = [
+    {
+      key: "number",
+      header: c.common.orderNumber,
+      cell: (o) => <bdi dir="ltr">{o.orderNumber}</bdi>,
+      mobile: "title",
+    },
+    {
+      key: "model",
+      header: c.common.model,
+      cell: (o) => modelName(o, t, locale),
+      mobile: "subtitle",
+    },
+    {
+      key: "date",
+      header: c.common.date,
+      cell: (o) => <DateText value={o.createdAt} />,
+    },
+    {
+      key: "price",
+      header: c.common.yourPrice,
+      cell: (o) => <Money amount={o.manufacturerPrice} className="font-semibold" />,
+    },
+    {
+      key: "deposit",
+      header: c.common.deposit,
+      cell: (o) => <StatusBadge kind="deposit" status={o.depositStatus} className="whitespace-normal text-center" />,
+    },
+    {
+      key: "status",
+      header: c.common.status,
+      cell: (o) => <StatusBadge kind="cabinOrder" status={o.status} />,
+      mobile: "badge",
+    },
+  ];
 
   return (
-    <section className="space-y-3">
-      <h2 className="text-lg font-semibold">
-        {L("شغل معروض عليك", "Offered to you")}{" "}
-        <span className="text-muted-foreground">({offers.length})</span>
-      </h2>
-
-      {offers.map((offer) => {
-        const left = timeLeft(offer.respondBy, locale);
-        const dims = offer.order?.cabinDesign;
-        return (
-          <Card key={offer.offerId} className="space-y-3 border-primary/30 p-4">
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div>
-                <p className="font-mono text-sm font-semibold" dir="ltr">
-                  {offer.order?.orderNumber}
-                </p>
-                <p className="text-xs text-muted-foreground">
-                  {offer.order?.user?.name}
-                  {dims && (
-                    <>
-                      {" · "}
-                      <span dir="ltr">
-                        {dims.widthMm}×{dims.depthMm}×{dims.heightMm} mm
-                      </span>
-                    </>
-                  )}
-                </p>
-              </div>
-
-              <div className="text-end">
-                <p className="text-lg font-bold tabular-nums" dir="ltr">
-                  {offer.yourPrice?.toLocaleString()} {offer.order?.currency ?? "EGP"}
-                </p>
-                <p className="text-xs text-muted-foreground">{L("اللي هتاخده", "You get paid")}</p>
-              </div>
-            </div>
-
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <span
-                className={`inline-flex items-center gap-1.5 text-xs ${
-                  left.urgent ? "font-semibold text-destructive" : "text-muted-foreground"
-                }`}
-              >
-                <Clock className="h-3.5 w-3.5" />
-                {left.text}
-                <span className="text-muted-foreground">
-                  {L("· بعدها بيروح لمصنع تاني", "· then it goes to another factory")}
-                </span>
-              </span>
-
-              <div className="flex gap-2">
-                <Button variant="outline" size="sm" onClick={() => setDeclining(offer)}>
-                  {L("اعتذر", "Decline")}
-                </Button>
-                <Button
-                  size="sm"
-                  onClick={() => accept(offer)}
-                  disabled={busyId === offer.order.id}
-                >
-                  {busyId === offer.order.id && <Loader2 className="h-4 w-4 animate-spin" />}
-                  {L("خد الطلب", "Take it")}
-                </Button>
-              </div>
-            </div>
-          </Card>
-        );
-      })}
-
-      {declining && (
-        <DeclineDialog
-          offer={declining}
-          onClose={() => setDeclining(null)}
-          onDeclined={() => {
-            setDeclining(null);
-            load();
-            onAnswered();
-          }}
+    <Section title={c.orders.sectionTitle} icon={<ClipboardList />} contentClassName="flex flex-col gap-4">
+      <FilterTabs value={tab} onChange={setTab} options={options} ariaLabel={c.orders.filterLabel} />
+      {error ? (
+        <ErrorState compact description={c.orders.loadError} onRetry={() => void load()} />
+      ) : orders === null ? (
+        <LoadingState variant="table" count={4} />
+      ) : (
+        <ResponsiveTable
+          data={visible}
+          columns={columns}
+          getRowKey={(o) => o.id}
+          rowHref={(o) => `/dashboard/cabin-orders/${o.id}`}
+          empty={
+            <EmptyState
+              compact
+              icon={<Box />}
+              title={c.orders.emptyTitle}
+              description={tab === "all" ? c.orders.emptyDescription : c.orders.emptyFilteredDescription}
+            />
+          }
         />
       )}
-    </section>
-  );
-}
-
-/**
- * Declining asks for a reason. Admins read these to spot a factory that is
- * chronically unable to take the work it is priced for.
- */
-function DeclineDialog({
-  offer,
-  onClose,
-  onDeclined,
-}: {
-  offer: any;
-  onClose: () => void;
-  onDeclined: () => void;
-}) {
-  const { locale } = useI18n();
-  const L = (ar: string, en: string) => (locale === "ar" ? ar : en);
-  const [reason, setReason] = useState("");
-  const [saving, setSaving] = useState(false);
-
-  const submit = async () => {
-    if (!reason.trim()) {
-      toast.error(L("اكتب السبب", "Give a reason"));
-      return;
-    }
-    setSaving(true);
-    try {
-      await apiClient.rejectCabinOrder(offer.order.id, reason.trim());
-      toast.success(L("اعتذرت عن الطلب", "You declined the order"));
-      onDeclined();
-    } catch {
-      toast.error(L("مانفعش نسجّل الاعتذار", "Could not record your decline"));
-      setSaving(false);
-    }
-  };
-
-  return (
-    <Modal open onClose={onClose} title={L("اعتذار عن الطلب", "Decline this order")}>
-      <div className="space-y-3">
-        <p className="text-sm text-muted-foreground">
-          {L(
-            "الطلب هيتحوّل لمصنع تاني على طول، والعميل مش هيشوف السبب. الاعتذار المتكرر بيقلّل ترتيبك في إسناد الطلبات.",
-            "The order moves to another factory straight away and the customer never sees your reason. Declining often lowers your ranking for future work.",
-          )}
-        </p>
-        <label className="block text-sm">
-          <span className="mb-1 block text-xs text-muted-foreground">
-            {L("ليه مش قادر تنفّذه؟", "Why can you not take it?")}
-          </span>
-          <textarea
-            className="min-h-24 w-full rounded-md border bg-background p-3 text-sm"
-            value={reason}
-            onChange={(e) => setReason(e.target.value)}
-            placeholder={L("مثلاً: الاستانلس خلص الشهر ده", "For example: out of stainless this month")}
-          />
-        </label>
-        <div className="flex justify-end gap-2 pt-1">
-          <Button variant="outline" onClick={onClose}>
-            {L("رجوع", "Back")}
-          </Button>
-          <Button variant="destructive" onClick={submit} disabled={saving}>
-            {saving && <Loader2 className="h-4 w-4 animate-spin" />}
-            {L("أكّد الاعتذار", "Confirm decline")}
-          </Button>
-        </div>
-      </div>
-    </Modal>
+    </Section>
   );
 }
