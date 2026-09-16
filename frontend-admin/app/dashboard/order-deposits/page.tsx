@@ -1,5 +1,6 @@
 "use client";
-import { useEffect, useState } from "react";
+
+import { isAxiosError } from "axios";import { useEffect, useState } from "react";
 import { apiClient } from "@/lib/api/client";
 import { toast } from "react-hot-toast";
 import { Button } from "@/components/ui/button";
@@ -34,11 +35,20 @@ export default function OrderDepositsPage() {
       return;
     setBusy(id);
     try {
-      await apiClient.settleOrderDeposit(id, action, reason);
-      toast.success("تم تحديث الطلب");
+      const result = await apiClient.settleOrderDeposit(id, action, reason);
+      // Say whether a trader actually has the order — confirming the money
+      // doesn't guarantee someone could take it.
+      const f = result?.fulfillment;
+      if (!f || action === "REJECT" || (f.status !== "FAILED" && !f.awaitingAssignment)) {
+        toast.success(action === "REJECT" ? "تم رفض الإيصال" : f?.status === "ASSIGNED" ? "تم التأكيد والطلب اتسند لتاجر" : "تم تحديث الطلب");
+      } else if (f.status === "FAILED") {
+        toast.error(`العربون اتأكد بس الإسناد فشل: ${f.error ?? ""} — افتح الطلب واسنده يدويًا`, { duration: 8000 });
+      } else {
+        toast(`العربون اتأكد، بس ${f.awaitingAssignment} طلب فرعي بانتظار إسناد (مفيش تاجر متاح). افتح الطلب واسنده يدويًا.`, { icon: "⚠️", duration: 8000 });
+      }
       await load();
-    } catch {
-      toast.error("تعذر تحديث الطلب");
+    } catch (error) {
+      toast.error((isAxiosError(error) && error.response?.data?.message) || "تعذر تحديث الطلب");
     } finally {
       setBusy(null);
     }

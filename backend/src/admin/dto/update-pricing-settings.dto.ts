@@ -130,4 +130,35 @@ export class UpdatePricingSettingsDto {
   @IsNumber()
   @Min(0)
   loyaltyMonthlyCap?: number;
+
+  /** Ask for a deposit on cash orders above the customer's COD cap. */
+  @IsOptional()
+  @ToBoolean()
+  @IsBoolean()
+  orderDepositEnabled?: boolean;
+
+  /** COD cap (EGP) for a customer with no delivered orders. */
+  @IsOptional()
+  @IsNumber()
+  @Min(1)
+  codCapBase?: number;
+
+  /** Cap increase (EGP) per delivered order. */
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  codCapIncrement?: number;
+
+  /** Highest the cap can grow (EGP). 0 = no ceiling. */
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  codCapMax?: number;
+
+  /** Deposit as a fraction of the order total, e.g. 0.25 = 25%. */
+  @IsOptional()
+  @IsNumber()
+  @Min(0.01)
+  @Max(0.99)
+  orderDepositPercent?: number;
 }

@@ -1,4 +1,5 @@
 import { Injectable, BadRequestException } from "@nestjs/common";
+import { getNumericSettings, POLICY_DEFAULTS, POLICY_KEYS } from "../common/platform-settings.util";
 import { PrismaService } from "../prisma/prisma.service";
 import { FinancialService } from "../payments/financial.service";
 import { UpdatePricingSettingsDto } from "./dto/update-pricing-settings.dto";
@@ -780,6 +781,11 @@ export class AdminService {
       "loyalty_gold_discount",
       "loyalty_margin_guard",
       "loyalty_monthly_cap_egp",
+      POLICY_KEYS.ORDER_DEPOSIT_ENABLED,
+      POLICY_KEYS.COD_CAP_BASE,
+      POLICY_KEYS.COD_CAP_INCREMENT,
+      POLICY_KEYS.COD_CAP_MAX,
+      POLICY_KEYS.ORDER_DEPOSIT_PERCENT,
       COMMISSION_BANDS_KEY,
     ];
     const rows = await this.prisma.systemSetting.findMany({ where: { key: { in: keys } } });
@@ -817,6 +823,13 @@ export class AdminService {
     const loyaltyGoldDiscount = num("loyalty_gold_discount", 0.02);
     const loyaltyMarginGuard = num("loyalty_margin_guard", 0.5);
     const loyaltyMonthlyCap = num("loyalty_monthly_cap_egp", 5000);
+    // Deposit on large cash orders — the same defaults checkout falls back to.
+    const policy = (key: string) => num(key, POLICY_DEFAULTS[key]);
+    const orderDepositEnabled = policy(POLICY_KEYS.ORDER_DEPOSIT_ENABLED) === 1;
+    const codCapBase = policy(POLICY_KEYS.COD_CAP_BASE);
+    const codCapIncrement = policy(POLICY_KEYS.COD_CAP_INCREMENT);
+    const codCapMax = policy(POLICY_KEYS.COD_CAP_MAX);
+    const orderDepositPercent = policy(POLICY_KEYS.ORDER_DEPOSIT_PERCENT);
 
     // Degressive commission bands (primary scheme for spare-part pricing).
     // Row missing → pricing engine lazily creates defaults, so report defaults as active.
@@ -877,6 +890,12 @@ export class AdminService {
       loyaltyGoldDiscountPercent: loyaltyGoldDiscount * 100,
       loyaltyMarginGuardPercent: loyaltyMarginGuard * 100,
       loyaltyMonthlyCap,
+      // Deposit on large cash orders
+      orderDepositEnabled,
+      codCapBase,
+      codCapIncrement,
+      codCapMax,
+      orderDepositPercent,
       currency: "EGP",
       examples,
       updatedAt: rateConfig?.updatedAt || capConfig?.updatedAt || marginConfig?.updatedAt || platformCommissionConfig?.updatedAt,
@@ -1144,6 +1163,58 @@ export class AdminService {
         "loyalty_monthly_cap_egp", dto.loyaltyMonthlyCap, "loyalty",
         "Loyalty Monthly Cap (EGP)",
         "Max total loyalty discount a single customer can receive per calendar month. 0 = no cap."
+      ));
+    }
+
+    if (
+      dto.orderDepositEnabled !== undefined ||
+      dto.codCapBase !== undefined ||
+      dto.codCapIncrement !== undefined ||
+      dto.codCapMax !== undefined ||
+      dto.orderDepositPercent !== undefined
+    ) {
+      // Validate against the rules that will be in force after this save.
+      const current = await getNumericSettings(this.prisma, [POLICY_KEYS.COD_CAP_BASE, POLICY_KEYS.COD_CAP_MAX]);
+      const base = dto.codCapBase ?? current[POLICY_KEYS.COD_CAP_BASE];
+      const max = dto.codCapMax ?? current[POLICY_KEYS.COD_CAP_MAX];
+      if (max > 0 && max < base) {
+        throw new BadRequestException("الحد الأقصى لسقف الكاش لازم يكون أكبر من أو يساوي السقف الأساسي.");
+      }
+    }
+
+    if (dto.orderDepositEnabled !== undefined) {
+      updates.push(upsertSetting(
+        POLICY_KEYS.ORDER_DEPOSIT_ENABLED, dto.orderDepositEnabled ? 1 : 0, "payment",
+        "Order Deposit Enabled",
+        "1 = cash orders above the customer's COD cap wait for a deposit; 0 = never ask for one"
+      ));
+    }
+    if (dto.codCapBase !== undefined) {
+      updates.push(upsertSetting(
+        POLICY_KEYS.COD_CAP_BASE, dto.codCapBase, "payment",
+        "COD Cap — Base (EGP)",
+        "Largest cash order a customer with no delivered orders can place without a deposit"
+      ));
+    }
+    if (dto.codCapIncrement !== undefined) {
+      updates.push(upsertSetting(
+        POLICY_KEYS.COD_CAP_INCREMENT, dto.codCapIncrement, "payment",
+        "COD Cap — Increase per Delivered Order (EGP)",
+        "How much the cap grows with each order the customer actually received"
+      ));
+    }
+    if (dto.codCapMax !== undefined) {
+      updates.push(upsertSetting(
+        POLICY_KEYS.COD_CAP_MAX, dto.codCapMax, "payment",
+        "COD Cap — Ceiling (EGP)",
+        "The cap never grows past this. 0 = no ceiling"
+      ));
+    }
+    if (dto.orderDepositPercent !== undefined) {
+      updates.push(upsertSetting(
+        POLICY_KEYS.ORDER_DEPOSIT_PERCENT, dto.orderDepositPercent, "payment",
+        "Order Deposit (fraction)",
+        "Share of the order total paid upfront when an order is above the cap (e.g. 0.25 = 25%)"
       ));
     }
 

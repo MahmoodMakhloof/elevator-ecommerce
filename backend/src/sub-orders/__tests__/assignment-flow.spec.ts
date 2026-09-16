@@ -363,6 +363,7 @@ describe("Assignment Flow Integration Tests", () => {
       mockPrisma.subOrder.findUnique.mockResolvedValue({
         id: subOrderId,
         orderId: "order-123",
+        total: 5000,
         status: SubOrderStatus.CONFIRMED,
         traderId: null,
         subOrderItems: [
@@ -386,6 +387,7 @@ describe("Assignment Flow Integration Tests", () => {
         id: "listing-1",
         itemId: "item-123",
         supplierId: traderId,
+        supplierPrice: 2000,
         stock: 10,
         supplierScore: 95,
       });

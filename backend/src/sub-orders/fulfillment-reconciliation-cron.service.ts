@@ -78,6 +78,15 @@ export class FulfillmentReconciliationCronService {
         `Sub-order reconciliation: found=${orders.length} recovered=${recovered} failed=${failed}`,
       );
     }
-    return { found: orders.length, recovered, failed };
+
+    // Sub-orders that exist but still have no trader (parked when nobody had
+    // stock, or whose automatic assignment failed) — nothing retried these.
+    const parked = await this.subOrdersService.assignParkedSubOrders();
+    if (parked.found > 0) {
+      this.logger.warn(
+        `Parked sub-order retry: found=${parked.found} assigned=${parked.assigned}`,
+      );
+    }
+    return { found: orders.length, recovered, failed, parked };
   }
 }

@@ -1,0 +1,309 @@
+"use client";
+
+import { useState } from "react";
+import { isAxiosError } from "axios";
+import { toast } from "react-hot-toast";
+import { Ban, CheckCircle2, Loader2, Repeat, Truck, UserMinus, UserPlus, XCircle, type LucideIcon } from "lucide-react";
+import { apiClient } from "@/lib/api/client";
+import { formatCurrency } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+
+type Action = "assign" | "reassign" | "unassign" | "ship" | "deliver" | "fail" | "cancel";
+
+interface AvailableTrader {
+  id: string;
+  companyName?: string;
+  user?: { name?: string };
+  isCurrent?: boolean;
+  traderCost?: number;
+  platformMargin?: number;
+}
+
+/** Statuses the backend lets the admin act on — mirrors sub-orders.service. */
+const HAS_TRADER_BEFORE_SHIPPING = ["ASSIGNED", "ACCEPTED", "RE_SCHEDULED"];
+const CANCELLABLE = ["PENDING", "CONFIRMED", "ASSIGNED", "ACCEPTED", "RE_SCHEDULED", "DELIVERY_FAILED"];
+
+const SHIPPING_CLASSES: Array<[string, string]> = [
+  ["SMALL", "صغيرة"],
+  ["MEDIUM", "متوسطة (تروسيكل)"],
+  ["LARGE", "كبيرة"],
+  ["VERY_LARGE", "كبيرة جدًا"],
+];
+
+const FAILURE_REASONS: Array<[string, string]> = [
+  ["CLIENT_NOT_AVAILABLE", "العميل غير متاح"],
+  ["CLIENT_REFUSED", "رفض العميل الاستلام"],
+  ["PAYMENT_NOT_READY", "الفلوس مش جاهزة"],
+  ["SITE_NOT_READY", "الموقع مش جاهز"],
+  ["OTHER", "سبب آخر"],
+];
+
+const TITLES: Record<Action, { title: string; description: string; confirm: string }> = {
+  assign: {
+    title: "إسناد الطلب لتاجر",
+    description: "اختار التاجر اللي هيجهّز الطلب. المخزون بيتخصم منه على طول.",
+    confirm: "إسناد",
+  },
+  reassign: {
+    title: "تغيير التاجر",
+    description: "الطلب هيتشال من التاجر الحالي ويتبعت للتاجر الجديد، والمخزون بيرجع للأول. التاجر الحالي هيوصله إشعار.",
+    confirm: "تغيير التاجر",
+  },
+  unassign: {
+    title: "إلغاء الإسناد",
+    description: "الطلب هيرجع «بانتظار إسناد» والمخزون يرجع للتاجر. النظام هيحاول يسنده تاني تلقائيًا، أو تقدر تسنده بنفسك.",
+    confirm: "إلغاء الإسناد",
+  },
+  ship: {
+    title: "تسجيل الشحن",
+    description: "سجّل إن التاجر شحن الطلب. اختار حجم الشحنة عشان تتحسب تكلفة الشحن.",
+    confirm: "تم الشحن",
+  },
+  deliver: {
+    title: "تسجيل التسليم",
+    description: "سجّل إن العميل استلم الطلب. العمولة بتتحسب على التاجر بعد التسليم.",
+    confirm: "تم التسليم",
+  },
+  fail: {
+    title: "تعذر التسليم",
+    description: "سجّل سبب عدم التسليم. تقدر تعيد الجدولة بعد كده.",
+    confirm: "تسجيل تعذر التسليم",
+  },
+  cancel: {
+    title: "إلغاء الطلب الفرعي",
+    description: "الإلغاء نهائي. المخزون بيرجع للتاجر، والتاجر والعميل هيوصلهم إشعار.",
+    confirm: "إلغاء الطلب الفرعي",
+  },
+};
+
+const errorMessage = (error: unknown, fallback: string) => {
+  const message = isAxiosError(error) ? error.response?.data?.message : undefined;
+  return Array.isArray(message) ? message.join("، ") : message || fallback;
+};
+
+const traderLabel = (t: AvailableTrader) => t.companyName || t.user?.name || t.id.slice(0, 8);
+
+/** The fields of a sub-order these controls read. */
+export interface ControllableSubOrder {
+  id: string;
+  status: string;
+  traderId?: string | null;
+}
+
+export function SubOrderControls({ subOrder, onChanged }: { subOrder: ControllableSubOrder; onChanged: () => void }) {
+  const [action, setAction] = useState<Action | null>(null);
+  const [reason, setReason] = useState("");
+  const [notes, setNotes] = useState("");
+  const [shippingClass, setShippingClass] = useState("SMALL");
+  const [failureReason, setFailureReason] = useState("CLIENT_NOT_AVAILABLE");
+  const [traders, setTraders] = useState<AvailableTrader[] | null>(null);
+  const [traderId, setTraderId] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  const status: string = subOrder.status;
+  const hasTrader = Boolean(subOrder.traderId);
+  const beforeShipping = hasTrader && HAS_TRADER_BEFORE_SHIPPING.includes(status);
+
+  const open = async (next: Action) => {
+    setAction(next);
+    setReason("");
+    setNotes("");
+    setTraderId("");
+    if (next === "assign" || next === "reassign") {
+      setTraders(null);
+      try {
+        const list: AvailableTrader[] = await apiClient.getAvailableTradersForSubOrder(subOrder.id);
+        setTraders(list.filter((t) => !t.isCurrent && t.id !== subOrder.traderId));
+      } catch (error) {
+        setTraders([]);
+        toast.error(errorMessage(error, "تعذر تحميل التجار"));
+      }
+    }
+  };
+
+  const needsReason = action === "reassign" || action === "unassign" || action === "cancel";
+  const needsTrader = action === "assign" || action === "reassign";
+  const canSubmit =
+    !busy &&
+    (!needsReason || reason.trim().length >= 2) &&
+    (!needsTrader || Boolean(traderId)) &&
+    (action !== "fail" || failureReason !== "OTHER" || notes.trim().length > 0);
+
+  const submit = async () => {
+    if (!action || !canSubmit) return;
+    setBusy(true);
+    try {
+      switch (action) {
+        case "assign":
+          await apiClient.assignSubOrder(subOrder.id, traderId);
+          break;
+        case "reassign":
+          await apiClient.reassignSubOrder(subOrder.id, traderId, reason.trim());
+          break;
+        case "unassign":
+          await apiClient.unassignSubOrder(subOrder.id, reason.trim());
+          break;
+        case "ship":
+          await apiClient.adminUpdateSubOrderStatus(subOrder.id, { status: "SHIPPED", shippingClass });
+          break;
+        case "deliver":
+          await apiClient.adminUpdateSubOrderStatus(subOrder.id, { status: "DELIVERED" });
+          break;
+        case "fail":
+          await apiClient.reportSubOrderDeliveryFailure(subOrder.id, failureReason, notes.trim() || undefined);
+          break;
+        case "cancel":
+          await apiClient.adminUpdateSubOrderStatus(subOrder.id, { status: "CANCELLED", reason: reason.trim() });
+          break;
+      }
+      toast.success("تم");
+      setAction(null);
+      onChanged();
+    } catch (error) {
+      toast.error(errorMessage(error, "تعذر تنفيذ العملية"));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const buttons: Array<{ key: Action; label: string; icon: LucideIcon; className?: string; show: boolean }> = [
+    { key: "assign", label: "إسناد لتاجر", icon: UserPlus, className: "bg-blue-600 hover:bg-blue-700 text-white", show: !hasTrader && status === "CONFIRMED" },
+    { key: "ship", label: "تم الشحن", icon: Truck, show: hasTrader && ["ASSIGNED", "ACCEPTED"].includes(status) },
+    { key: "deliver", label: "تم التسليم", icon: CheckCircle2, className: "bg-green-600 hover:bg-green-700 text-white", show: status === "SHIPPED" },
+    { key: "fail", label: "تعذر التسليم", icon: XCircle, show: status === "SHIPPED" },
+    { key: "reassign", label: "تغيير التاجر", icon: Repeat, show: beforeShipping },
+    { key: "unassign", label: "إلغاء الإسناد", icon: UserMinus, show: beforeShipping },
+    { key: "cancel", label: "إلغاء", icon: Ban, className: "text-red-600 border-red-300 hover:bg-red-50", show: CANCELLABLE.includes(status) },
+  ];
+  const visible = buttons.filter((b) => b.show);
+  if (visible.length === 0) return null;
+
+  const copy = action ? TITLES[action] : null;
+  const selected = traders?.find((t) => t.id === traderId);
+
+  return (
+    <>
+      <div className="flex flex-wrap gap-2 pt-2 border-t">
+        {visible.map(({ key, label, icon: Icon, className }) => (
+          <Button key={key} size="sm" variant={className?.includes("text-white") ? "default" : "outline"} className={className} onClick={() => open(key)}>
+            <Icon className="h-4 w-4 me-1" />
+            {label}
+          </Button>
+        ))}
+      </div>
+
+      <Dialog open={action !== null} onOpenChange={(o) => !o && !busy && setAction(null)}>
+        <DialogContent dir="rtl">
+          {copy && (
+            <DialogHeader>
+              <DialogTitle>{copy.title}</DialogTitle>
+              <DialogDescription>{copy.description}</DialogDescription>
+            </DialogHeader>
+          )}
+
+          <div className="space-y-4 py-2">
+            {needsTrader && (
+              <div className="space-y-2">
+                <Label>التاجر</Label>
+                {traders === null ? (
+                  <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+                ) : traders.length === 0 ? (
+                  <p className="text-sm text-amber-700 bg-amber-50 border border-amber-200 rounded-md p-3">
+                    مفيش تاجر تاني عنده كل الأصناف بالكمية المطلوبة دلوقتي.
+                  </p>
+                ) : (
+                  <div className="space-y-2 max-h-72 overflow-y-auto">
+                    {traders.map((t) => {
+                      const losing = (t.platformMargin ?? 0) < 0;
+                      return (
+                        <label
+                          key={t.id}
+                          className={`flex items-center justify-between gap-3 rounded-md border p-3 cursor-pointer ${traderId === t.id ? "border-blue-500 bg-blue-50" : ""} ${losing ? "opacity-60" : ""}`}
+                        >
+                          <span className="flex items-center gap-2">
+                            <input type="radio" name="trader" value={t.id} checked={traderId === t.id} disabled={losing} onChange={() => setTraderId(t.id)} />
+                            <span className="font-medium">{traderLabel(t)}</span>
+                          </span>
+                          {t.traderCost !== undefined && (
+                            <span className="text-xs text-end">
+                              <span className="block">سعر التاجر: {formatCurrency(t.traderCost)}</span>
+                              <span className={`block ${losing ? "text-red-600" : "text-green-700"}`}>
+                                {losing ? `خسارة ${formatCurrency(-(t.platformMargin ?? 0))}` : `ربح المنصة ${formatCurrency(t.platformMargin ?? 0)}`}
+                              </span>
+                            </span>
+                          )}
+                        </label>
+                      );
+                    })}
+                  </div>
+                )}
+                {selected && (selected.platformMargin ?? 0) >= 0 && (
+                  <p className="text-xs text-muted-foreground">هيتسند لـ {traderLabel(selected)}.</p>
+                )}
+              </div>
+            )}
+
+            {action === "ship" && (
+              <div className="space-y-2">
+                <Label htmlFor="shippingClass">حجم الشحنة</Label>
+                <select id="shippingClass" className="w-full rounded-md border px-3 py-2 text-sm bg-background" value={shippingClass} onChange={(e) => setShippingClass(e.target.value)}>
+                  {SHIPPING_CLASSES.map(([value, label]) => (
+                    <option key={value} value={value}>{label}</option>
+                  ))}
+                </select>
+              </div>
+            )}
+
+            {action === "fail" && (
+              <>
+                <div className="space-y-2">
+                  <Label htmlFor="failureReason">السبب</Label>
+                  <select id="failureReason" className="w-full rounded-md border px-3 py-2 text-sm bg-background" value={failureReason} onChange={(e) => setFailureReason(e.target.value)}>
+                    {FAILURE_REASONS.map(([value, label]) => (
+                      <option key={value} value={value}>{label}</option>
+                    ))}
+                  </select>
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="failureNotes">ملاحظات {failureReason === "OTHER" ? "(مطلوبة)" : "(اختياري)"}</Label>
+                  <Textarea id="failureNotes" rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} />
+                </div>
+              </>
+            )}
+
+            {needsReason && (
+              <div className="space-y-2">
+                <Label htmlFor="actionReason">السبب (مطلوب — بيظهر في تاريخ الطلب)</Label>
+                <Textarea id="actionReason" rows={3} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="مثلًا: التاجر مش بيرد" />
+              </div>
+            )}
+          </div>
+
+          <DialogFooter className="gap-2">
+            <Button variant="outline" onClick={() => setAction(null)} disabled={busy}>
+              رجوع
+            </Button>
+            <Button
+              onClick={submit}
+              disabled={!canSubmit}
+              className={action === "cancel" || action === "unassign" ? "bg-red-600 hover:bg-red-700 text-white" : undefined}
+            >
+              {busy && <Loader2 className="h-4 w-4 me-2 animate-spin" />}
+              {copy?.confirm}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}

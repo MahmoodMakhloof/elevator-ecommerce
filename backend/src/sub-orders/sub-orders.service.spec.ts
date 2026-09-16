@@ -24,6 +24,7 @@ describe("SubOrdersService accept/reject atomicity", () => {
       subOrder: { findUnique: jest.fn(), update: jest.fn() },
       subOrderAssignment: { findFirst: jest.fn(), update: jest.fn() },
       supplierListing: { updateMany: jest.fn() },
+      orderItem: { update: jest.fn() },
       $transaction: jest.fn(async (cb: any) => cb(prisma)),
       $queryRaw: jest.fn(),
     };
@@ -69,7 +70,9 @@ describe("SubOrdersService accept/reject atomicity", () => {
     status: SubOrderStatus.ASSIGNED,
     traderId: "trader-1",
     stockDecremented: false,
-    subOrderItems: [{ orderItem: { itemId: "item-1", quantity: 2 } }],
+    subOrderItems: [
+      { orderItem: { id: "oi-1", itemId: "item-1", quantity: 2, reservedSupplierId: "trader-1" } },
+    ],
     ...overrides,
   });
 
@@ -121,6 +124,11 @@ describe("SubOrdersService accept/reject atomicity", () => {
           data: { reservedStock: { decrement: 2 } },
         })
       );
+      // ...and marked converted, so cancelling the order cannot release it twice.
+      expect(prisma.orderItem.update).toHaveBeenCalledWith({
+        where: { id: "oi-1" },
+        data: { reservedSupplierId: null },
+      });
       expect(prisma.subOrder.update).toHaveBeenCalledWith(
         expect.objectContaining({
           where: { id: "so-1" },

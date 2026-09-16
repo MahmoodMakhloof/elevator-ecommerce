@@ -331,12 +331,14 @@ describe('SupplierOrders (e2e)', () => {
         trader: traderA,
         qty: 2,
       });
-      // traderB also lists the item — eligible fallback
+      // traderB also lists the item — eligible fallback. Priced so the
+      // platform still keeps a margin on the 103/unit sale: a fallback that
+      // would lose money is refused (order-fulfillment-control.e2e-spec).
       const listingB = await createListing(prisma, {
         itemId: item.id,
         supplierId: traderB.traderProfileId!,
         stock: 4,
-        supplierPrice: 110,
+        supplierPrice: 100,
       });
 
       await http()

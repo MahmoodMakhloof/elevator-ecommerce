@@ -109,6 +109,15 @@ export class OrdersController {
     );
   }
 
+  @Get(":id/timeline")
+  @ApiOperation({ summary: "Order history and journey map (admin only)" })
+  getTimeline(@Param("id") id: string, @CurrentUser() user: any) {
+    if (user.role !== "ADMIN") {
+      throw new ForbiddenException("Only admins can view an order's history");
+    }
+    return this.ordersService.getOrderTimeline(id);
+  }
+
   @Get(":id")
   @ApiOperation({ summary: "Get order by ID" })
   findOne(@Param("id") id: string, @CurrentUser() user: any) {

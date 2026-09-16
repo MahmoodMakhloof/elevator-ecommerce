@@ -16,6 +16,11 @@ import { ApiTags, ApiOperation, ApiBearerAuth, ApiResponse } from "@nestjs/swagg
 import { SubOrdersService } from "./sub-orders.service";
 import { OrderDetailsService } from "./order-details.service";
 import { AssignSubOrderDto } from "./dto/assign-suborder.dto";
+import {
+  AdminSubOrderStatusDto,
+  ReassignSubOrderDto,
+  UnassignSubOrderDto,
+} from "./dto/admin-sub-order.dto";
 import { UpdateSubOrderStatusDto } from "./dto/update-suborder-status.dto";
 import { ReportDeliveryFailureDto } from "./dto/report-delivery-failure.dto";
 import { RescheduleDeliveryDto } from "./dto/reschedule-delivery.dto";
@@ -115,6 +120,39 @@ export class SubOrdersController {
     return { message: "SubOrder assigned successfully" };
   }
 
+  @Post(":id/unassign")
+  @Roles("ADMIN")
+  @ApiOperation({ summary: "Take a SubOrder back from its trader before it ships (admin only)" })
+  async unassignSubOrder(
+    @Param("id", ParseUUIDPipe) id: string,
+    @Body() dto: UnassignSubOrderDto,
+    @CurrentUser() user: any
+  ) {
+    return this.subOrdersService.unassignSubOrder(id, user.id, dto.reason);
+  }
+
+  @Post(":id/reassign")
+  @Roles("ADMIN")
+  @ApiOperation({ summary: "Move a SubOrder to another trader before it ships (admin only)" })
+  async reassignSubOrder(
+    @Param("id", ParseUUIDPipe) id: string,
+    @Body() dto: ReassignSubOrderDto,
+    @CurrentUser() user: any
+  ) {
+    return this.subOrdersService.reassignSubOrder(id, dto.traderId, user.id, dto.reason);
+  }
+
+  @Post(":id/admin-status")
+  @Roles("ADMIN")
+  @ApiOperation({ summary: "Ship, deliver or cancel a SubOrder on the trader's behalf (admin only)" })
+  async adminUpdateSubOrderStatus(
+    @Param("id", ParseUUIDPipe) id: string,
+    @Body() dto: AdminSubOrderStatusDto,
+    @CurrentUser() user: any
+  ) {
+    return this.subOrdersService.adminUpdateSubOrderStatus(id, user.id, dto);
+  }
+
   // Accept/Reject endpoints removed - forced assignment automatically accepts when stock is available
   // Traders cannot manually accept or reject orders
 
@@ -171,7 +209,7 @@ export class SubOrdersController {
   }
 
   @Post(":id/delivery-failed")
-  @Roles("TRADER")
+  @Roles("TRADER", "ADMIN")
   @ApiOperation({ summary: "Report delivery failure for SubOrder (trader only)" })
   @ApiResponse({ status: 200, description: "Delivery failure reported successfully" })
   @ApiResponse({ status: 400, description: "Invalid delivery failure report" })
@@ -181,12 +219,28 @@ export class SubOrdersController {
     @Body() dto: ReportDeliveryFailureDto,
     @CurrentUser() user: any
   ) {
-    const trader = await this.prisma.traderProfile.findUnique({
-      where: { userId: user.id },
-    });
-
-    if (!trader) {
-      throw new NotFoundException("Trader profile not found");
+    // An admin records the failure on behalf of the trader holding the order.
+    let traderId: string;
+    if (user.role === "ADMIN") {
+      const subOrder = await this.prisma.subOrder.findUnique({
+        where: { id },
+        select: { traderId: true },
+      });
+      if (!subOrder) {
+        throw new NotFoundException("SubOrder not found");
+      }
+      if (!subOrder.traderId) {
+        throw new BadRequestException("الطلب مش متسند لتاجر.");
+      }
+      traderId = subOrder.traderId;
+    } else {
+      const trader = await this.prisma.traderProfile.findUnique({
+        where: { userId: user.id },
+      });
+      if (!trader) {
+        throw new NotFoundException("Trader profile not found");
+      }
+      traderId = trader.id;
     }
 
     // Validate notes if reason is OTHER
@@ -196,7 +250,7 @@ export class SubOrdersController {
 
     return this.subOrdersService.reportDeliveryFailure(
       id,
-      trader.id,
+      traderId,
       dto.reason,
       dto.notes
     );

@@ -13,6 +13,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import { apiClient } from "@/lib/api/client";
+import { OrderDepositRulesCard } from "@/components/settings/OrderDepositRulesCard";
 import { isAxiosError } from "axios";
 import { toast } from "react-hot-toast";
 import {
@@ -1030,6 +1031,8 @@ export default function PricingSettingsPage() {
           </Button>
         </CardContent>
       </Card>
+
+      <OrderDepositRulesCard />
 
       {/* Loyalty Program */}
       <Card>

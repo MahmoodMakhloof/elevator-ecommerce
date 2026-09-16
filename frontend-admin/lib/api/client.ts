@@ -18,6 +18,34 @@ const API_URL =
   process.env.NEXT_PUBLIC_API_URL ||
   "http://localhost:4422/api/v1";
 
+export interface OrderTimelineEvent {
+  at: string;
+  kind: string;
+  subOrderId?: string;
+  fromStatus?: string;
+  toStatus?: string;
+  actor: { kind: "ADMIN" | "CUSTOMER" | "TRADER" | "SYSTEM"; name?: string };
+  traderName?: string;
+  fromTraderName?: string;
+  toTraderName?: string;
+  reason?: string;
+  details?: Record<string, unknown>;
+}
+
+export interface OrderTimeline {
+  order: { id: string; orderNumber: string; status: string };
+  events: OrderTimelineEvent[];
+  journeys: {
+    order: string[];
+    subOrders: Array<{
+      subOrderId: string;
+      status: string;
+      traderName?: string;
+      path: Array<{ status: string; at: string; traderName?: string }>;
+    }>;
+  };
+}
+
 class ApiClient {
   private client: AxiosInstance;
 
@@ -180,6 +208,11 @@ class ApiClient {
     loyaltyGoldDiscountPercent?: number;
     loyaltyMarginGuardPercent?: number;
     loyaltyMonthlyCap?: number;
+    orderDepositEnabled?: boolean;
+    codCapBase?: number;
+    codCapIncrement?: number;
+    codCapMax?: number;
+    orderDepositPercent?: number; // fraction
     currency: string;
     examples: Array<{
       supplierPrice: number;
@@ -215,6 +248,11 @@ class ApiClient {
     loyaltyGoldDiscount?: number; // fraction 0..1
     loyaltyMarginGuard?: number; // fraction 0..1
     loyaltyMonthlyCap?: number; // EGP, >= 0 (0 = no cap)
+    orderDepositEnabled?: boolean;
+    codCapBase?: number; // EGP, >= 1
+    codCapIncrement?: number; // EGP per delivered order
+    codCapMax?: number; // EGP, 0 = no ceiling
+    orderDepositPercent?: number; // fraction 0.01..0.99
   }) {
     const response = await this.client.patch("/admin/settings/pricing", data);
     return response.data;
@@ -410,6 +448,33 @@ class ApiClient {
       traderId,
     });
     return response.data;
+  }
+
+  /** Take a sub-order back from its trader (before it ships). */
+  async unassignSubOrder(subOrderId: string, reason: string) {
+    return (await this.client.post(`/sub-orders/${subOrderId}/unassign`, { reason })).data;
+  }
+
+  /** Move a sub-order to another trader (before it ships). */
+  async reassignSubOrder(subOrderId: string, traderId: string, reason: string) {
+    return (await this.client.post(`/sub-orders/${subOrderId}/reassign`, { traderId, reason })).data;
+  }
+
+  /** Move a sub-order forward on the trader's behalf, or cancel it. */
+  async adminUpdateSubOrderStatus(
+    subOrderId: string,
+    data: { status: "SHIPPED" | "DELIVERED" | "CANCELLED"; reason?: string; shippingClass?: string }
+  ) {
+    return (await this.client.post(`/sub-orders/${subOrderId}/admin-status`, data)).data;
+  }
+
+  async reportSubOrderDeliveryFailure(subOrderId: string, reason: string, notes?: string) {
+    return (await this.client.post(`/sub-orders/${subOrderId}/delivery-failed`, { reason, notes })).data;
+  }
+
+  /** Everything that happened to an order, and the path each part took. */
+  async getOrderTimeline(orderId: string): Promise<OrderTimeline> {
+    return (await this.client.get(`/orders/${orderId}/timeline`)).data;
   }
 
   async rescheduleFailedDelivery(subOrderId: string, notes?: string) {
