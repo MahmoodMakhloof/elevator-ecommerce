@@ -73,7 +73,9 @@ export function computeSupplierView({ subOrder, order }: SupplierViewInput): Sup
   const method = String(order.paymentMethod ?? "");
   const fullyPrepaid =
     PREPAID_METHODS.has(method) ||
-    (method !== "CASH_ON_DELIVERY" && order.paymentStatus === "PAID");
+    // An order with no recorded method is never treated as prepaid: the platform
+    // only holds money it can point to (a gateway method or a confirmed transfer).
+    (method !== "" && method !== "CASH_ON_DELIVERY" && order.paymentStatus === "PAID");
 
   const toCollect = fullyPrepaid
     ? toDecimal(0)

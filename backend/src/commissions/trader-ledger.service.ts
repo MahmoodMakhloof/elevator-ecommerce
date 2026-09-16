@@ -1,4 +1,5 @@
 import { Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { resolveEffectiveCreditLimit } from './credit-limit.util';
 import { PrismaService } from '../prisma/prisma.service';
 import { CommissionStatus } from '@prisma/client';
 import { startOfMonth, endOfMonth, format, subMonths } from 'date-fns';
@@ -24,56 +25,46 @@ export class TraderLedgerService {
       `Updating ledger for trader ${traderId} for period ${format(periodStart, 'yyyy-MM')} `
     );
 
-    // 1. Get the most recent prior ledger for the opening balance. An exact
-    // previous-month lookup breaks whenever a month was skipped (the opening
-    // balance silently resets to 0).
-    const previousLedger = await this.prisma.traderLedger.findFirst({
-      where: {
-        traderId,
-        periodStart: { lt: periodStart },
-      },
-      orderBy: { periodStart: 'desc' },
-    });
+    // 1. Opening balance: the chain balance just before the period.
+    // Balances come from the immutable ledger chain, not from summing record
+    // margins: reversals, waivers, held money and payouts all move the balance,
+    // and a record-margin sum ignored every one of them.
+    const [lastBefore, lastInPeriod] = await Promise.all([
+      this.prisma.commissionLedgerEntry.findFirst({
+        where: { traderId, createdAt: { lt: periodStart } },
+        orderBy: { createdAt: 'desc' },
+        select: { balanceAfter: true },
+      }),
+      this.prisma.commissionLedgerEntry.findFirst({
+        where: { traderId, createdAt: { gte: periodStart, lte: periodEnd } },
+        orderBy: { createdAt: 'desc' },
+        select: { balanceAfter: true },
+      }),
+    ]);
+    const openingBalance = toDecimal(lastBefore?.balanceAfter ?? 0);
 
-    const openingBalance = toDecimal(previousLedger?.closingBalance ?? 0);
-
-    // 2. Sum all commissions ACCRUED in this period
-    const accruedResult = await this.prisma.commissionRecord.aggregate({
-      where: {
-        traderId,
-        accruedAt: {
-          gte: periodStart,
-          lte: periodEnd,
-        },
-      },
-      _sum: {
-        margin: true,
-      },
+    const movements = await this.prisma.commissionLedgerEntry.groupBy({
+      by: ['entryType'],
+      where: { traderId, createdAt: { gte: periodStart, lte: periodEnd } },
+      _sum: { amount: true },
       _count: true,
     });
+    const sumOf = (type: string) =>
+      toDecimal(movements.find((m) => m.entryType === type)?._sum.amount ?? 0);
 
-    const commissionAccrued = toDecimal(accruedResult._sum.margin ?? 0);
-    const subOrderCount = accruedResult._count;
+    // 2. Dues ACCRUED in this period (gross, as booked)
+    const commissionAccrued = round2(sumOf('ACCRUED'));
+    const subOrderCount = movements.find((m) => m.entryType === 'ACCRUED')?._count ?? 0;
 
-    // 3. Sum all payments PAID in this period (from commission invoices)
-    const paidResult = await this.prisma.commissionRecord.aggregate({
-      where: {
-        traderId,
-        status: CommissionStatus.PAID,
-        paidAt: {
-          gte: periodStart,
-          lte: periodEnd,
-        },
-      },
-      _sum: {
-        margin: true,
-      },
-    });
+    // 3. Invoice payments made to the platform in this period
+    const commissionPaid = round2(sumOf('PAID').negated());
 
-    const commissionPaid = toDecimal(paidResult._sum.margin ?? 0);
-
-    // 4. Calculate closing balance
-    const closingBalance = round2(openingBalance.plus(commissionAccrued).minus(commissionPaid));
+    // 4. Closing balance: the chain's balance at period end
+    const closingBalance = round2(toDecimal(lastInPeriod?.balanceAfter ?? openingBalance));
+    // Everything else that moved the balance (reversals, waivers, held money, payouts)
+    const otherMovements = round2(
+      closingBalance.minus(openingBalance).minus(commissionAccrued).plus(commissionPaid)
+    );
 
     // 5. Get invoice IDs for this period
     const invoices = await this.prisma.commissionInvoice.findMany({
@@ -98,6 +89,7 @@ export class TraderLedgerService {
       subOrderCount,
       invoiceIds: invoices.map((i) => i.id),
       invoiceNumbers: invoices.map((i) => i.invoiceNumber),
+      otherMovements: toNumber(otherMovements),
       calculatedAt: new Date().toISOString(),
     };
 
@@ -181,7 +173,14 @@ export class TraderLedgerService {
       take: limit,
     });
 
-    return ledgers;
+    // Rows are snapshots; rebuild them from the ledger chain so a month stored
+    // before a later reversal/waiver/payout (or by the old margin-sum logic)
+    // never shows a stale balance.
+    const refreshed = [];
+    for (const ledger of ledgers) {
+      refreshed.push(await this.updateLedgerForPeriod(traderId, ledger.periodStart, ledger.periodEnd));
+    }
+    return refreshed;
   }
 
   /**
@@ -612,5 +611,160 @@ export class TraderLedgerService {
       discrepancies,
       integrity: discrepancies.length === 0 && balanceMatch,
     };
+  }
+
+  // ─────────────────────── Supplier-facing position (no margin) ───────────────────────
+
+  /** Ledger entry types as the supplier sees them. */
+  private static readonly NEUTRAL_TYPES: Record<string, string> = {
+    ACCRUED: 'DUES_ADDED',
+    REVERSED: 'DUES_REVERSED',
+    WAIVED: 'DUES_WAIVED',
+    PAID: 'INVOICE_PAID',
+    DEPOSIT_PAYABLE: 'HELD_MONEY_CREDITED',
+    PAYOUT: 'PAYOUT',
+  };
+
+  /**
+   * Where a supplier stands with the platform, from the single source of truth
+   * (traderProfile.commissionBalance + the ledger chain). Sign convention of
+   * `net` and of every entry's balanceAfter: positive = the supplier owes the
+   * platform, negative = the platform owes the supplier. Never exposes margin,
+   * selling prices or commission rates.
+   */
+  async getTraderPosition(traderId: string) {
+    const trader = await this.prisma.traderProfile.findUnique({
+      where: { id: traderId },
+      select: { id: true, commissionBalance: true, creditLimit: true, creditBlocked: true },
+    });
+    if (!trader) {
+      throw new NotFoundException(`Trader ${traderId} not found`);
+    }
+
+    const balance = round2(toDecimal(trader.commissionBalance ?? 0));
+    const youOwePlatform = Decimal.max(balance, 0);
+    const platformOwesYou = Decimal.max(balance.negated(), 0);
+    const creditLimit = await resolveEffectiveCreditLimit(this.prisma, trader.creditLimit);
+
+    const [unpaid, openRecords, lastPaid, entries] = await Promise.all([
+      this.prisma.commissionInvoice.findMany({
+        where: { traderId, status: { in: ['ISSUED', 'OVERDUE'] } },
+        select: { id: true, invoiceNumber: true, totalCommission: true, dueDate: true, status: true },
+        orderBy: { dueDate: 'asc' },
+      }),
+      // What the next invoice run would bill (same filter as invoice generation).
+      this.prisma.commissionRecord.findMany({
+        where: {
+          traderId,
+          status: CommissionStatus.ACCRUED,
+          OR: [{ cabinOrderId: null }, { cabinOrder: { depositStatus: { not: 'CONFIRMED' } } }],
+        },
+        select: { margin: true, reversedAmount: true },
+      }),
+      this.prisma.commissionLedgerEntry.findFirst({
+        where: { traderId, entryType: 'PAID' },
+        orderBy: { createdAt: 'desc' },
+        select: { amount: true, createdAt: true },
+      }),
+      this.getTraderStatement(traderId, 1, 20),
+    ]);
+
+    const nextInvoiceEstimate = round2(
+      openRecords.reduce(
+        (acc, r) => acc.plus(Decimal.max(toDecimal(r.margin).minus(r.reversedAmount ?? 0), 0)),
+        toDecimal(0),
+      ),
+    );
+
+    return {
+      youOwePlatform: toNumber(youOwePlatform),
+      platformOwesYou: toNumber(platformOwesYou),
+      net: toNumber(balance),
+      netDirection: balance.gt(0.005)
+        ? 'YOU_OWE_PLATFORM'
+        : balance.lt(-0.005)
+          ? 'PLATFORM_OWES_YOU'
+          : 'SETTLED',
+      creditLimit,
+      creditUsedPercent:
+        creditLimit && creditLimit > 0
+          ? Math.round((toNumber(youOwePlatform) / creditLimit) * 1000) / 10
+          : 0,
+      creditBlocked: trader.creditBlocked,
+      unpaidInvoices: unpaid.map((inv) => ({
+        id: inv.id,
+        number: inv.invoiceNumber,
+        amount: toNumber(inv.totalCommission),
+        dueDate: inv.dueDate,
+        status: inv.status,
+      })),
+      nextInvoiceEstimate: toNumber(nextInvoiceEstimate),
+      lastPayment: lastPaid
+        ? { amount: toNumber(toDecimal(lastPaid.amount).abs()), date: lastPaid.createdAt }
+        : null,
+      recentEntries: entries.entries,
+    };
+  }
+
+  /**
+   * The supplier's ledger in neutral wording, newest first:
+   * {id, type, amount (signed, + raises what they owe), balanceAfter, reference, date}.
+   */
+  async getTraderStatement(traderId: string, page = 1, limit = 50) {
+    const take = Math.min(Math.max(limit || 50, 1), 200);
+    const skip = (Math.max(page || 1, 1) - 1) * take;
+    const [rows, total] = await Promise.all([
+      this.prisma.commissionLedgerEntry.findMany({
+        where: { traderId },
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        skip,
+        take,
+        select: {
+          id: true,
+          entryType: true,
+          amount: true,
+          balanceAfter: true,
+          metadata: true,
+          createdAt: true,
+          invoice: { select: { invoiceNumber: true } },
+          commissionRecord: {
+            select: {
+              subOrder: { select: { order: { select: { orderNumber: true } } } },
+              projectOrder: { select: { orderNumber: true } },
+              cabinOrder: { select: { orderNumber: true } },
+            },
+          },
+        },
+      }),
+      this.prisma.commissionLedgerEntry.count({ where: { traderId } }),
+    ]);
+
+    const entries = rows.map((row) => {
+      const meta = (row.metadata ?? {}) as Record<string, any>;
+      const orderNumber =
+        row.commissionRecord?.subOrder?.order?.orderNumber ??
+        row.commissionRecord?.projectOrder?.orderNumber ??
+        row.commissionRecord?.cabinOrder?.orderNumber ??
+        meta.orderNumber ??
+        null;
+      const invoiceNumber = row.invoice?.invoiceNumber ?? null;
+      return {
+        id: row.id,
+        type: TraderLedgerService.NEUTRAL_TYPES[row.entryType] ?? 'ADJUSTMENT',
+        amount: toNumber(round2(toDecimal(row.amount))),
+        balanceAfter: toNumber(round2(toDecimal(row.balanceAfter))),
+        reference:
+          row.entryType === 'PAYOUT'
+            ? meta.reference ?? orderNumber
+            : row.entryType === 'REVERSED'
+              ? meta.returnNumber ?? orderNumber
+              : invoiceNumber ?? orderNumber,
+        orderNumber,
+        invoiceNumber,
+        date: row.createdAt,
+      };
+    });
+
+    return { entries, total, page: Math.max(page || 1, 1), limit: take, totalPages: Math.ceil(total / take) };
   }
 }

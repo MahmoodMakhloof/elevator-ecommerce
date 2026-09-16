@@ -136,9 +136,15 @@ describe('Trader ProjectOrders (e2e)', () => {
       expect(res.body.commissionAccrued).toBe(false);
       expect(res.body.commissionRecord).toBeNull();
       expect(res.body.deliveryNote).toBeNull();
-      // Commission computed from totals: 500 - (2*100 + 1*200) = 100 (25%)
-      expect(res.body.commissionAmount).toBeCloseTo(100, 6);
-      expect(res.body.commissionRate).toBeCloseTo(25, 6);
+      // Supplier-safe: the supplier's own total (2*100 + 1*200 = 400), what to
+      // collect (the COD total, 500) — never the platform commission or its rate.
+      expect(res.body).not.toHaveProperty('commissionAmount');
+      expect(res.body).not.toHaveProperty('commissionRate');
+      expect(res.body.total).toBeCloseTo(400, 6);
+      expect(res.body.supplierTotal).toBeCloseTo(400, 6);
+      expect(res.body.supplierView).toEqual({ amountOwedToSupplier: 400, amountToCollectFromCustomer: 500 });
+      expect(res.body.items.map((i: any) => i.supplierSubtotal).sort()).toEqual([200, 200]);
+      expect(res.body.user?.email).toBeUndefined();
     });
   });
 
@@ -255,7 +261,7 @@ describe('Trader ProjectOrders (e2e)', () => {
         .set(auth(traderA))
         .expect(200);
       expect(res.body.commissionRecord.id).toBe(commission!.id);
-      expect(res.body.commissionRecord.margin).toBeCloseTo(100, 6);
+      expect(res.body.commissionRecord).not.toHaveProperty('margin');
     });
 
     it('cancellation from PENDING records a default reason', async () => {
@@ -363,6 +369,12 @@ describe('Trader ProjectOrders (e2e)', () => {
         .expect(200);
       expect(typeof res.body.html).toBe('string');
       expect(res.body.html).toContain(po.orderNumber);
+      // Supplier copy: their dues line, never the platform commission or the
+      // marked-up grand total label.
+      expect(res.body.html).toContain('مستحقك');
+      expect(res.body.html).toContain('400 ج.م');
+      expect(res.body.html).not.toContain('عمولة المنصة');
+      expect(res.body.html).not.toContain('المبلغ الإجمالي');
     });
   });
 

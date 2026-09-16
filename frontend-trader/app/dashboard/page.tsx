@@ -146,7 +146,8 @@ interface EnhancedAnalytics {
     id: string;
     type: "SUBORDER" | "PROJECT_ORDER";
     orderNumber: string;
-    total: number;
+    /** The supplier's own value for the order (their prices), never the customer total. */
+    supplierAmount: number;
     status: string;
     createdAt: string;
   }>;
@@ -759,7 +760,7 @@ export default function EnhancedDashboardPage() {
                       </div>
                     </div>
                     <div className="text-end">
-                      <p className="font-bold text-primary">{formatCurrency(order.total)}</p>
+                      <p className="font-bold text-primary">{formatCurrency(order.supplierAmount)}</p>
                       <Badge variant="outline" className="text-xs mt-1">
                         {order.status}
                       </Badge>

@@ -1,6 +1,6 @@
 import { Injectable, Logger, NotFoundException } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
-import { sum, toDecimal, toNumber } from "../common/money.util";
+import { Decimal, round2, sum, toDecimal, toNumber } from "../common/money.util";
 
 @Injectable()
 export class FinancialService {
@@ -9,69 +9,38 @@ export class FinancialService {
   constructor(private prisma: PrismaService) {}
 
   /**
-   * Get trader balance (payable and receivable)
-   * Payable: 0
-   * Receivable (عليه): total platform dues from CommissionRecords of DELIVERED
-   * COD suborders — margin = priceMargin + supplierCommission, net of reversals.
+   * Get trader balance (payable and receivable).
+   *
+   * One truth: traderProfile.commissionBalance, kept by the commission ledger
+   * (accruals, held money, reversals, waivers, invoice payments, payouts).
+   *  - receivable (عليه): what the trader owes the platform = max(balance, 0)
+   *  - payable (له):      what the platform owes the trader = max(−balance, 0)
+   *  - netBalance = payable − receivable (negative means trader owes platform)
    */
   async getTraderBalance(traderId: string): Promise<{
     payable: number;
     receivable: number;
     netBalance: number;
   }> {
-    const subOrders = await this.prisma.subOrder.findMany({
-      where: {
-        traderId,
-        status: "DELIVERED",
-        order: {
-          paymentMethod: "CASH_ON_DELIVERY", // Only COD orders
-        },
-      },
-      select: { id: true, adminMargin: true },
+    const trader = await this.prisma.traderProfile.findUnique({
+      where: { id: traderId },
+      select: { commissionBalance: true },
     });
-
-    const records = await this.prisma.commissionRecord.findMany({
-      where: {
-        traderId,
-        status: { notIn: ["WAIVED", "REVERSED"] },
-        subOrderId: { in: subOrders.map((so) => so.id) },
-      },
-      select: { subOrderId: true, margin: true, reversedAmount: true },
-    });
-
-    const recordBySubOrder = new Map(records.map((r) => [r.subOrderId, r]));
-
-    let receivable = 0;
-    for (const so of subOrders) {
-      const record = recordBySubOrder.get(so.id);
-      if (record) {
-        receivable = toNumber(
-          toDecimal(receivable).plus(
-            toDecimal(record.margin).minus(record.reversedAmount ?? 0),
-          ),
-        );
-      } else {
-        // Fall back to the SubOrder margin for rows that have not been
-        // accrued into a CommissionRecord yet.
-        receivable = toNumber(toDecimal(receivable).plus(so.adminMargin ?? 0));
-      }
-    }
-
-    // Payable is always 0
-    const payable = 0;
-
-    // Negative means trader owes platform
-    const netBalance = toNumber(toDecimal(payable).minus(receivable));
+    // Unknown trader: zero balances (documented behaviour, no 404).
+    const balance = round2(toDecimal(trader?.commissionBalance ?? 0));
+    const receivable = toNumber(Decimal.max(balance, 0)) || 0;
+    const payable = toNumber(Decimal.max(balance.negated(), 0)) || 0; // never -0
 
     return {
       payable,
       receivable,
-      netBalance,
+      netBalance: toNumber(round2(toDecimal(payable).minus(receivable))),
     };
   }
 
   /**
-   * Get detailed breakdown of trader balance by SubOrder
+   * Get detailed breakdown of trader balance by SubOrder: every delivered
+   * sub-order with the dues it still carries (0 once waived or fully reversed).
    */
   async getTraderBalanceBreakdown(traderId: string): Promise<
     Array<{
@@ -88,23 +57,12 @@ export class FinancialService {
       where: {
         traderId,
         status: "DELIVERED",
-        order: {
-          paymentMethod: "CASH_ON_DELIVERY", // Only COD orders
-        },
       },
       include: {
         order: {
           select: {
             id: true,
             orderNumber: true,
-            total: true,
-            subOrders: {
-              select: {
-                id: true,
-                total: true,
-                createdAt: true,
-              },
-            },
           },
         },
       },
@@ -113,20 +71,21 @@ export class FinancialService {
       },
     })) as any[];
 
-    // Per-suborder dues come from the accrued CommissionRecord (priceMargin +
-    // supplierCommission); fall back to the price spread when not accrued yet.
+    // Per-suborder dues come from the accrued CommissionRecord, net of
+    // reversals; waived/reversed records owe nothing. Only a sub-order with no
+    // record at all (not accrued yet) falls back to its price spread.
     const records = await this.prisma.commissionRecord.findMany({
       where: { traderId, subOrderId: { in: subOrders.map((so) => so.id) } },
-      select: { subOrderId: true, margin: true, reversedAmount: true },
+      select: { subOrderId: true, margin: true, reversedAmount: true, status: true },
     });
     const duesBySubOrder = new Map<string, number>();
     records.forEach((r) => {
-      if (r.subOrderId) {
-        duesBySubOrder.set(
-          r.subOrderId,
-          toNumber(toDecimal(r.margin).minus(r.reversedAmount ?? 0)),
-        );
-      }
+      if (!r.subOrderId) return;
+      const dues =
+        r.status === "WAIVED" || r.status === "REVERSED"
+          ? toDecimal(0)
+          : Decimal.max(toDecimal(r.margin).minus(r.reversedAmount ?? 0), 0);
+      duesBySubOrder.set(r.subOrderId, toNumber(round2(dues)));
     });
 
     return subOrders.map((so) => {
@@ -498,8 +457,8 @@ export class FinancialService {
             user: trader.user,
           },
           payable: balance.payable,
-          receivable: totalCommission, // Use commission records total
-          netBalance: toNumber(toDecimal(balance.payable).minus(totalCommission)),
+          receivable: balance.receivable,
+          netBalance: balance.netBalance,
           subOrdersCount,
           projectOrdersCount,
           totalCommission,

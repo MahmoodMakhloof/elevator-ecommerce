@@ -6,6 +6,8 @@ import { CommissionService } from '../commissions/commission.service';
 import { DeliveryNotesService } from '../delivery-notes/delivery-notes.service';
 import { SettingsService } from '../settings/settings.service';
 import { escapeHtml } from '../common/html.util';
+import { paymentMethodLabelAr } from '../common/payment-method-label';
+import { computeSupplierView } from '../sub-orders/supplier-view.util';
 import {
   renderInvoiceShell,
   formatEGP,
@@ -41,6 +43,31 @@ const VALID_STATUS_TRANSITIONS: Record<OrderStatus, OrderStatus[]> = {
   // Derived for marketplace Orders only; a project order never enters it.
   DELIVERY_FAILED: [],
 };
+
+/**
+ * Supplier-side money for a project order, with the same semantics as a
+ * sub-order's supplierView: owed = their own item prices; collect = the
+ * customer's total unless the order was prepaid. Project orders carry no
+ * deposit, and an unset payment method is settled in cash on delivery.
+ */
+function projectOrderSupplierView(projectOrder: any, supplierTotal: Decimal) {
+  const view = computeSupplierView({
+    subOrder: {
+      total: toDecimal(projectOrder.total ?? 0).minus(projectOrder.shippingCost ?? 0),
+      shippingCost: projectOrder.shippingCost ?? 0,
+      internalPrice: supplierTotal,
+    },
+    order: {
+      total: projectOrder.total,
+      paymentMethod: projectOrder.paymentMethod ?? 'CASH_ON_DELIVERY',
+      paymentStatus: projectOrder.paymentStatus,
+    },
+  });
+  return {
+    amountOwedToSupplier: view.amountOwedToSupplier,
+    amountToCollectFromCustomer: view.amountToCollectFromCustomer,
+  };
+}
 
 @Injectable()
 export class ProjectOrdersService {
@@ -147,40 +174,51 @@ export class ProjectOrdersService {
    * @private
    */
   private normalizeProjectOrderResponse(projectOrder: any) {
-    // Calculate commission info for display
+    // Every caller of this is a trader route: the supplier sees their own
+    // prices (items are stored at supplier price) and what to collect, never
+    // the marked-up customer total, the platform's commission or its rate.
     const supplierTotal = round2(
       (projectOrder.items ?? []).reduce(
         (acc, item) => acc.plus(toDecimal(item.unitPrice ?? 0).mul(item.quantity)),
         toDecimal(0)
       )
     );
+    const supplierView = projectOrderSupplierView(projectOrder, supplierTotal);
 
-    const commissionAmount = projectOrder.commissionAmount
-      ? toDecimal(projectOrder.commissionAmount)
-      : round2(toDecimal(projectOrder.total).minus(supplierTotal));
-    const commissionRate =
-      projectOrder.commissionRate ??
-      (gt(supplierTotal, 0)
-        ? toNumber(round2(toDecimal(projectOrder.total).minus(supplierTotal)).div(supplierTotal).mul(100))
-        : 0);
+    const {
+      total: _customerTotal,
+      commissionAmount: _commissionAmount,
+      commissionRate: _commissionRate,
+      commissionRecords,
+      user,
+      ...rest
+    } = projectOrder;
+    const latestRecord = commissionRecords?.[0];
 
     return {
-      ...projectOrder,
+      ...rest,
+      // The supplier's total for this order (Σ supplier unit price × qty).
+      total: toNumber(supplierTotal),
+      supplierTotal: toNumber(supplierTotal),
+      items: (projectOrder.items ?? []).map((item: any) => ({
+        ...item,
+        supplierPrice: toNumber(toDecimal(item.unitPrice ?? 0)),
+        supplierSubtotal: toNumber(round2(toDecimal(item.unitPrice ?? 0).mul(item.quantity))),
+      })),
+      user: user ? { id: user.id, name: user.name, phone: user.phone } : user,
+      supplierView,
       // Status tracking fields - provide null as default (already nullable in schema)
       shippedAt: projectOrder.shippedAt ?? null,
       deliveredAt: projectOrder.deliveredAt ?? null,
       deliveryFailedAt: projectOrder.deliveryFailedAt ?? null,
       deliveryFailureReason: projectOrder.deliveryFailureReason ?? null,
       cancellationReason: projectOrder.cancellationReason ?? null,
-      
-      // Commission fields - provide defaults and calculated values
-      commissionRate: commissionRate,
-      commissionAmount: toNumber(commissionAmount),
       commissionAccrued: projectOrder.commissionAccrued ?? false,
-      
-      // Ensure related records are null if not present
-      // Get the most recent commission record if multiple exist
-      commissionRecord: projectOrder.commissionRecords?.[0] ?? null,
+
+      // Ensure related records are null if not present; no margin on them.
+      commissionRecord: latestRecord
+        ? { id: latestRecord.id, status: latestRecord.status, accruedAt: latestRecord.accruedAt ?? null }
+        : null,
       deliveryNote: projectOrder.deliveryNote ?? null,
     };
   }
@@ -660,10 +698,7 @@ export class ProjectOrdersService {
         toDecimal(0)
       )
     );
-    const sellingTotal = toDecimal(projectOrder.total);
-    const commission = projectOrder.commissionAmount
-      ? toDecimal(projectOrder.commissionAmount)
-      : round2(sellingTotal.minus(supplierTotal));
+    const supplierView = projectOrderSupplierView(projectOrder, supplierTotal);
     const shippingCost = toDecimal(projectOrder.shippingCost ?? 0);
     const tax = toDecimal(projectOrder.tax ?? 0);
 
@@ -689,12 +724,7 @@ export class ProjectOrdersService {
     };
     const statusText = statusMap[projectOrder.status] || projectOrder.status;
 
-    const paymentMethodAr =
-      projectOrder.paymentMethod === 'CASH_ON_DELIVERY'
-        ? 'الدفع عند الاستلام'
-        : projectOrder.paymentMethod
-        ? 'دفع إلكتروني'
-        : 'غير محدد';
+    const paymentMethodAr = paymentMethodLabelAr(projectOrder.paymentMethod);
 
     const itemsSubtotal = round2(
       items.reduce((acc, i) => acc.plus(i.totalPrice || 0), toDecimal(0))
@@ -767,8 +797,8 @@ export class ProjectOrdersService {
           <div class="line"><span>مجموع الأصناف</span><span class="v">${formatEGP(toNumber(itemsSubtotal))}</span></div>
           ${gt(shippingCost, 0) ? `<div class="line"><span>تكلفة الشحن</span><span class="v">${formatEGP(toNumber(shippingCost))}</span></div>` : ''}
           ${gt(tax, 0) ? `<div class="line"><span>الضريبة</span><span class="v">${formatEGP(toNumber(tax))}</span></div>` : ''}
-          ${projectOrder.status === 'DELIVERED' && gt(commission, 0) ? `<div class="line"><span>عمولة المنصة</span><span class="v">${formatEGP(toNumber(commission))}</span></div>` : ''}
-          <div class="grand"><span>المبلغ الإجمالي</span><span class="v">${formatEGP(toNumber(sellingTotal))}</span></div>
+          <div class="line"><span>المطلوب تحصيله من العميل</span><span class="v">${formatEGP(supplierView.amountToCollectFromCustomer)}</span></div>
+          <div class="grand"><span>مستحقك</span><span class="v">${formatEGP(supplierView.amountOwedToSupplier)}</span></div>
         </div>
       </div>
 

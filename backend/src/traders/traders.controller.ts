@@ -41,7 +41,7 @@ export class TradersController {
   @ApiBearerAuth()
   @ApiOperation({ summary: "Get my trader profile" })
   getMyProfile(@CurrentUser() user: any) {
-    return this.tradersService.getMyProfile(user.id);
+    return this.tradersService.getMyProfileView(user.id);
   }
 
   @Patch("me")
@@ -78,7 +78,13 @@ export class TradersController {
   @ApiOperation({ summary: "Get my financial balance breakdown (Trader / Cabin Manufacturer)" })
   async getMyBalanceBreakdown(@CurrentUser() user: any) {
     const trader = await this.tradersService.getMyProfile(user.id);
-    return this.financialService.getTraderBalanceBreakdown(trader.id);
+    const rows = await this.financialService.getTraderBalanceBreakdown(trader.id);
+    // Supplier-safe: no customer total, and the per-order figure is labelled
+    // as what they owe, not as the platform's margin.
+    return rows.map(({ subOrderTotal, adminMargin, ...row }) => ({
+      ...row,
+      duesAmount: adminMargin,
+    }));
   }
 
   @Post("me/settlements")

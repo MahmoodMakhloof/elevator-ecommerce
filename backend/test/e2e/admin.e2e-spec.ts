@@ -84,6 +84,11 @@ describe('Admin (e2e)', () => {
         status: 'ACCRUED',
       },
     });
+    // The ledger keeps the balance: only the unpaid 20 is still owed.
+    await prisma.traderProfile.update({
+      where: { id: trader.traderProfileId! },
+      data: { commissionBalance: 20 },
+    });
 
     // Pricing settings must pre-exist: updatePricingSettings uses update(),
     // not upsert(), so it requires seeded rows.
@@ -451,9 +456,8 @@ describe('Admin (e2e)', () => {
         .expect(200);
 
       expect(res.body).toHaveLength(1);
-      // NOTE: in this listing, receivable = sum of unpaid (ACCRUED/INVOICED)
-      // commission records (20) — unlike GET .../traders/:id which uses the
-      // delivered-COD SubOrder adminMargin (100).
+      // One truth: receivable = the trader's ledger balance (20 still unpaid),
+      // the same figure GET .../traders/:id reports.
       expect(res.body[0]).toMatchObject({
         traderId: trader.traderProfileId,
         payable: 0,
@@ -475,13 +479,15 @@ describe('Admin (e2e)', () => {
         .expect(400);
     });
 
-    it('200: balance of a trader with one delivered COD suborder', async () => {
+    it('200: balance of a trader comes from the ledger balance, not sub-order margins', async () => {
       const res = await http()
         .get(`${P}/admin/financial/traders/${trader.traderProfileId}`)
         .set(auth(admin))
         .expect(200);
 
-      expect(res.body).toEqual({ payable: 0, receivable: 100, netBalance: -100 });
+      // The delivered sub-order's adminMargin (100) is not what is owed; the
+      // ledger balance (20 unpaid) is.
+      expect(res.body).toEqual({ payable: 0, receivable: 20, netBalance: -20 });
     });
 
     it('200: unknown trader id returns zero balances (no 404 — documented behavior)', async () => {

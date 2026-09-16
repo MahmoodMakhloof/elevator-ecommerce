@@ -226,7 +226,7 @@ export class ProjectOrdersController {
     const html = await this.deliveryNotesService.generateDeliveryNoteHTML(deliveryNote.id);
 
     return {
-      deliveryNote,
+      deliveryNote: this.deliveryNotesService.toTraderDeliveryNoteView(deliveryNote),
       html,
     };
   }

@@ -175,6 +175,12 @@ const navigation = [
         icon: BookOpen,
         key: "commission-ledger",
       },
+      {
+        name: "مستحقات الموردين",
+        href: "/dashboard/commissions/supplier-payouts",
+        icon: Wallet,
+        key: "supplier-payouts",
+      },
     ],
   },
   {

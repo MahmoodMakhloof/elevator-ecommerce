@@ -164,8 +164,14 @@ export function toManufacturerOrderView(
     depositSettledAt: order.depositSettledAt,
     /** Cash the factory collects from the customer on delivery. */
     amountToCollectFromCustomer: toNumber(collect),
-    /** What the platform transfers from the held deposit at settlement. */
-    depositPayoutAmount: toNumber(round2(yourPrice.minus(collect))),
+    /** What the platform transfers from the held deposit at settlement (never negative). */
+    depositPayoutAmount: toNumber(Prisma.Decimal.max(round2(yourPrice.minus(collect)), 0)),
+    /**
+     * When the platform's dues exceed the held deposit, the cash collected at the
+     * door already includes them: this is what the factory then owes the platform
+     * (billed on its dues invoice). 0 otherwise.
+     */
+    manufacturerOwesPlatform: toNumber(Prisma.Decimal.max(round2(collect.minus(yourPrice)), 0)),
 
     notes: opts.revealCustomer ? order.notes : null,
     customer: opts.revealCustomer

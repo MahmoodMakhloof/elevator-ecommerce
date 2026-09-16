@@ -61,10 +61,11 @@ export class DeliveryNotesController {
       throw new NotFoundException("SubOrder not found or access denied");
     }
 
-    return this.deliveryNotesService.createDeliveryNote(
+    const note = await this.deliveryNotesService.createDeliveryNote(
       { subOrderId, traderId: trader.id },
       body?.notes
     );
+    return this.deliveryNotesService.toTraderDeliveryNoteView(note);
   }
 
   @Post(":id/confirm")
@@ -95,12 +96,22 @@ export class DeliveryNotesController {
     const confirmationType =
       body.confirmationType || DeliveryConfirmationType.VENDOR_CLICK;
 
-    return this.deliveryNotesService.confirmDelivery(
+    const result = await this.deliveryNotesService.confirmDelivery(
       id,
       confirmationType,
       { id: user.id, role: user.role },
       body.notes
     );
+    if (user.role === "TRADER") {
+      // The supplier learns the note is confirmed, not the platform's margin.
+      return {
+        ...result,
+        commissionRecord: result.commissionRecord
+          ? { id: result.commissionRecord.id, status: result.commissionRecord.status }
+          : null,
+      };
+    }
+    return result;
   }
 
   // Admin-only: a supplier rejecting their own delivery note used to flip the
@@ -154,7 +165,10 @@ export class DeliveryNotesController {
       }
     }
 
-    return this.deliveryNotesService.getDeliveryNoteBySubOrder(subOrderId);
+    const note = await this.deliveryNotesService.getDeliveryNoteBySubOrder(subOrderId);
+    if (user.role === "TRADER") return this.deliveryNotesService.toTraderDeliveryNoteView(note);
+    if (user.role === "CUSTOMER") return this.deliveryNotesService.toCustomerDeliveryNoteView(note);
+    return note;
   }
 
   @Get(":id")

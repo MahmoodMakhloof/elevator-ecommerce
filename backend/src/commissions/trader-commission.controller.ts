@@ -50,18 +50,6 @@ export class TraderCommissionController {
   // ============================================
 
   /**
-   * Quote the banded platform commission for a supplier price.
-   * Lets the listing form show "سعرك / عمولة المنصة / صافيك" live.
-   */
-  @Get('quote')
-  async quoteCommission(@Query('price') price?: string) {
-    const supplierPrice = Number(price);
-    return this.commissionService.quoteSupplierCommission(
-      Number.isFinite(supplierPrice) ? supplierPrice : 0
-    );
-  }
-
-  /**
    * Get my commission records
    */
   @Get('records')
@@ -111,7 +99,10 @@ export class TraderCommissionController {
     @Query('status') status?: CommissionInvoiceStatus
   ) {
     const traderId = await this.getTraderIdFromUser(user.id);
-    return this.commissionInvoiceService.getTraderInvoices(traderId, status);
+    const invoices = await this.commissionInvoiceService.getTraderInvoices(traderId, status);
+    // Supplier-safe: the stored per-order summary carries selling prices and
+    // margin, so the list only exposes what is owed and when.
+    return invoices.map((inv) => this.commissionInvoiceService.toTraderInvoiceSummary(inv));
   }
 
   /**
@@ -127,7 +118,7 @@ export class TraderCommissionController {
       throw new NotFoundException('Invoice not found');
     }
 
-    return invoice;
+    return this.commissionInvoiceService.toTraderInvoiceDetail(invoice);
   }
 
   /**
@@ -147,7 +138,7 @@ export class TraderCommissionController {
       throw new NotFoundException('Invoice not found');
     }
 
-    const pdf = await this.commissionInvoiceService.exportInvoicePDF(id);
+    const pdf = await this.commissionInvoiceService.exportInvoicePDF(id, { forTrader: true });
     res.set({
       'Content-Type': 'application/pdf',
       'Content-Disposition': `attachment; filename="${invoice.invoiceNumber}.pdf"`,
@@ -187,6 +178,34 @@ export class TraderCommissionController {
   }
 
   /**
+   * Where I stand with the platform: what I owe, what I am owed, credit usage,
+   * unpaid invoices and the latest statement lines. No margin or rates.
+   */
+  @Get('position')
+  async getMyPosition(@CurrentUser() user: any) {
+    const traderId = await this.getTraderIdFromUser(user.id);
+    return this.traderLedgerService.getTraderPosition(traderId);
+  }
+
+  /**
+   * My statement in neutral wording (DUES_ADDED, DUES_REVERSED, DUES_WAIVED,
+   * INVOICE_PAID, HELD_MONEY_CREDITED, PAYOUT), newest first, paginated.
+   */
+  @Get('statement')
+  async getMyStatement(
+    @CurrentUser() user: any,
+    @Query('page') page?: string,
+    @Query('limit') limit?: string
+  ) {
+    const traderId = await this.getTraderIdFromUser(user.id);
+    return this.traderLedgerService.getTraderStatement(
+      traderId,
+      page ? parseInt(page, 10) : 1,
+      limit ? parseInt(limit, 10) : 50
+    );
+  }
+
+  /**
    * Get my current balance
    */
   @Get('balance')
@@ -205,15 +224,29 @@ export class TraderCommissionController {
     @Query('limit') limit?: string
   ) {
     const traderId = await this.getTraderIdFromUser(user.id);
-    
+    // The joined commission record carries the selling price and margin; the
+    // supplier's copy keeps only what identifies the order.
+    const safe = (entry: any) => ({
+      ...entry,
+      commissionRecord: entry.commissionRecord
+        ? {
+            id: entry.commissionRecord.id,
+            subOrderId: entry.commissionRecord.subOrderId,
+            subOrder: entry.commissionRecord.subOrder,
+          }
+        : null,
+    });
+
     if (page && limit) {
-      return this.traderLedgerService.getLedgerEntriesPaginated(
+      const result = await this.traderLedgerService.getLedgerEntriesPaginated(
         traderId,
         parseInt(page),
         parseInt(limit)
       );
+      return { ...result, entries: result.entries.map(safe) };
     }
     const limitNum = limit ? parseInt(limit) : 100;
-    return this.traderLedgerService.getLedgerEntries(traderId, limitNum);
+    const entries = await this.traderLedgerService.getLedgerEntries(traderId, limitNum);
+    return entries.map(safe);
   }
 }

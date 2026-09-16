@@ -391,6 +391,7 @@ describe('Cabin manufacturer (e2e)', () => {
       expect(view.depositPayoutAmount).toBe(
         PINNED_STANDARD.cost - view.amountToCollectFromCustomer,
       );
+      expect(view.manufacturerOwesPlatform).toBe(0);
       expect(view.design.dimensions).toEqual({ widthMm: 1500, depthMm: 1000, heightMm: 2000 });
       expect(view.design.lines.map((l: any) => l.optionName)).toEqual(
         expect.arrayContaining(['Oak Panel', 'Carrara Marble']),

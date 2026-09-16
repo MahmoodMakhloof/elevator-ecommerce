@@ -32,6 +32,7 @@ describe('ProjectOrdersController', () => {
     getDeliveryNoteByProjectOrder: jest.fn(),
     createDeliveryNote: jest.fn(),
     generateDeliveryNoteHTML: jest.fn(),
+    toTraderDeliveryNoteView: jest.fn((note) => note),
   };
 
   const mockUser = {

@@ -7,7 +7,11 @@ import {
 import { PrismaService } from "../prisma/prisma.service";
 import { OrderStatus } from "@prisma/client";
 import { UpdateTraderDto } from "./dto/update-trader.dto";
-import { round2, sum, toDecimal, toNumber } from "../common/money.util";
+import {
+  recheckCreditLimit,
+  resolveEffectiveCreditLimit,
+} from "../commissions/credit-limit.util";
+import { Decimal, round2, sum, toDecimal, toNumber } from "../common/money.util";
 
 @Injectable()
 export class TradersService {
@@ -142,6 +146,20 @@ export class TradersService {
     return trader;
   }
 
+  /**
+   * GET /traders/me: the profile plus the credit limit that actually applies
+   * (the trader's own, else the platform default; null = unlimited). The legacy
+   * commission-rate fields are dropped — suppliers never see platform rates.
+   */
+  async getMyProfileView(userId: string) {
+    const trader = await this.getMyProfile(userId);
+    const { defaultCommissionRate, customCommissionRate, ...safe } = trader as any;
+    return {
+      ...safe,
+      effectiveCreditLimit: await resolveEffectiveCreditLimit(this.prisma, trader.creditLimit),
+    };
+  }
+
   async updateMyProfile(
     userId: string,
     data: UpdateTraderDto
@@ -267,7 +285,7 @@ export class TradersService {
             orderNumber: true,
             userId: true,
             user: {
-              select: { id: true, name: true, email: true },
+              select: { id: true, name: true },
             },
           },
         },
@@ -303,7 +321,7 @@ export class TradersService {
           },
         },
         user: {
-          select: { id: true, name: true, email: true },
+          select: { id: true, name: true },
         },
         project: {
           select: { id: true, name: true },
@@ -319,6 +337,7 @@ export class TradersService {
         createdAt: { gte: previousPeriodStart, lt: since },
         status: OrderStatus.DELIVERED,
       },
+      include: { items: { select: { unitPrice: true, quantity: true } } },
     });
 
     // ============================================
@@ -368,53 +387,66 @@ export class TradersService {
     const deliveredSubOrders = subOrders.filter((so) => so.status === OrderStatus.DELIVERED);
     const deliveredProjectOrders = projectOrders.filter((po) => po.status === OrderStatus.DELIVERED);
 
-    const subOrdersRevenue = toNumber(round2(sum(deliveredSubOrders.map((so) => so.total || 0))));
+    // Suppliers see their own sales — what they are owed (supplier prices) —
+    // never the customer price, the platform margin or its commission.
+    const subOrderSupplierAmount = (so: { internalPrice?: any }) => toDecimal(so.internalPrice ?? 0);
+    const projectOrderSupplierAmount = (po: { items?: Array<{ unitPrice: any; quantity: number }> }) =>
+      sum((po.items ?? []).map((item) => toDecimal(item.unitPrice).mul(item.quantity)));
+    const orderSupplierAmount = (order: any) =>
+      'internalPrice' in order ? subOrderSupplierAmount(order) : projectOrderSupplierAmount(order);
+
+    const subOrdersRevenue = toNumber(round2(sum(deliveredSubOrders.map(subOrderSupplierAmount))));
     const projectOrdersRevenue = toNumber(
-      round2(sum(deliveredProjectOrders.map((po) => po.total || 0))),
+      round2(sum(deliveredProjectOrders.map(projectOrderSupplierAmount))),
     );
-    const totalRevenue = toNumber(round2(sum([subOrdersRevenue, projectOrdersRevenue])));
+    const supplierSales = toNumber(round2(sum([subOrdersRevenue, projectOrdersRevenue])));
 
     // Previous period revenue
     const previousSubOrdersRevenue = toNumber(
-      round2(sum(previousSubOrders.map((so) => so.total || 0))),
+      round2(sum(previousSubOrders.map(subOrderSupplierAmount))),
     );
     const previousProjectOrdersRevenue = toNumber(
-      round2(sum(previousProjectOrders.map((po) => po.total || 0))),
+      round2(sum(previousProjectOrders.map(projectOrderSupplierAmount))),
     );
     const previousRevenue = toNumber(
       round2(sum([previousSubOrdersRevenue, previousProjectOrdersRevenue])),
     );
 
     const revenueGrowth = previousRevenue > 0
-      ? ((totalRevenue - previousRevenue) / previousRevenue) * 100
+      ? ((supplierSales - previousRevenue) / previousRevenue) * 100
       : 0;
 
     const totalOrders = deliveredSubOrders.length + deliveredProjectOrders.length;
-    const averageOrderValue = totalOrders > 0 ? totalRevenue / totalOrders : 0;
+    const averageOrderValue = totalOrders > 0 ? supplierSales / totalOrders : 0;
 
-    // Commission breakdown
+    // Dues owed to the platform, net of refund reversals
+    const openDues = (c: { margin: any; reversedAmount?: any }) =>
+      Decimal.max(toDecimal(c.margin).minus(c.reversedAmount ?? 0), 0);
     const commissionOwed = {
       accrued: toNumber(
-        round2(sum(commissionRecords.filter((c) => c.status === 'ACCRUED').map((c) => c.margin))),
+        round2(sum(commissionRecords.filter((c) => c.status === 'ACCRUED').map(openDues))),
       ),
       invoiced: toNumber(
-        round2(sum(commissionRecords.filter((c) => c.status === 'INVOICED').map((c) => c.margin))),
+        round2(sum(commissionRecords.filter((c) => c.status === 'INVOICED').map(openDues))),
       ),
       paid: toNumber(
-        round2(sum(commissionRecords.filter((c) => c.status === 'PAID').map((c) => c.margin))),
+        round2(sum(commissionRecords.filter((c) => c.status === 'PAID').map(openDues))),
       ),
-      total: toNumber(round2(sum(commissionRecords.map((c) => c.margin)))),
+      total: toNumber(
+        round2(
+          sum(
+            commissionRecords
+              .filter((c) => c.status !== 'WAIVED' && c.status !== 'REVERSED')
+              .map(openDues),
+          ),
+        ),
+      ),
     };
 
-    // Get balance from TraderLedger (use closingBalance)
-    const balanceAggregate = await this.prisma.traderLedger.aggregate({
-      where: { traderId: trader.id },
-      _sum: { 
-        closingBalance: true,
-      },
-    });
-
-    const netBalance = toNumber(balanceAggregate._sum?.closingBalance ?? 0);
+    // Current position from the single source of truth. Positive commissionBalance
+    // = the supplier owes the platform. (Summing monthly closing balances counted
+    // every month's carried-over balance again.)
+    const netBalance = toNumber(round2(toDecimal(trader.commissionBalance ?? 0)));
 
     // ============================================
     // 7. CALCULATE SALES PERFORMANCE
@@ -445,7 +477,7 @@ export class TradersService {
         dailyRevenue[date] = { revenue: 0, orders: 0 };
       }
       dailyRevenue[date].revenue = toNumber(
-        round2(sum([dailyRevenue[date].revenue, order.total || 0])),
+        round2(sum([dailyRevenue[date].revenue, orderSupplierAmount(order)])),
       );
       dailyRevenue[date].orders += 1;
     });
@@ -503,7 +535,7 @@ export class TradersService {
               round2(
                 sum([
                   itemStats[itemId].revenue,
-                  toDecimal(orderItem.price).mul(orderItem.quantity),
+                  toDecimal(orderItem.internalSupplierPrice ?? 0).mul(orderItem.quantity),
                 ]),
               ),
             );
@@ -523,7 +555,7 @@ export class TradersService {
                 round2(
                   sum([
                     categoryStats[categoryId].revenue,
-                    toDecimal(orderItem.price).mul(orderItem.quantity),
+                    toDecimal(orderItem.internalSupplierPrice ?? 0).mul(orderItem.quantity),
                   ]),
                 ),
               );
@@ -638,7 +670,6 @@ export class TradersService {
     const customerOrders: Record<string, {
       userId: string;
       name: string;
-      email: string;
       ordersCount: number;
       totalSpent: number;
     }> = {};
@@ -654,14 +685,13 @@ export class TradersService {
             customerOrders[userId] = {
               userId,
               name: user.name || 'Unknown',
-              email: user.email,
               ordersCount: 0,
               totalSpent: 0,
             };
           }
           customerOrders[userId].ordersCount += 1;
           customerOrders[userId].totalSpent = toNumber(
-            round2(sum([customerOrders[userId].totalSpent, subOrder.total || 0])),
+            round2(sum([customerOrders[userId].totalSpent, subOrderSupplierAmount(subOrder)])),
           );
         }
       });
@@ -674,14 +704,13 @@ export class TradersService {
           customerOrders[userId] = {
             userId,
             name: projectOrder.user.name || 'Unknown',
-            email: projectOrder.user.email,
             ordersCount: 0,
             totalSpent: 0,
           };
         }
         customerOrders[userId].ordersCount += 1;
         customerOrders[userId].totalSpent = toNumber(
-          round2(sum([customerOrders[userId].totalSpent, projectOrder.total || 0])),
+          round2(sum([customerOrders[userId].totalSpent, projectOrderSupplierAmount(projectOrder)])),
         );
       }
     });
@@ -717,7 +746,7 @@ export class TradersService {
           id: so.id,
           type: 'SUBORDER' as const,
           orderNumber: so.order?.orderNumber || so.orderId.slice(0, 8),
-          total: so.total || 0,
+          supplierAmount: toNumber(round2(subOrderSupplierAmount(so))),
           status: so.status,
           createdAt: so.createdAt,
         })),
@@ -728,7 +757,7 @@ export class TradersService {
           id: po.id,
           type: 'PROJECT_ORDER' as const,
           orderNumber: po.orderNumber || po.id.slice(0, 8),
-          total: po.total || 0,
+          supplierAmount: toNumber(round2(projectOrderSupplierAmount(po))),
           status: po.status,
           createdAt: po.createdAt,
         })),
@@ -746,7 +775,9 @@ export class TradersService {
         days,
       },
       financialSummary: {
-        totalRevenue,
+        supplierSales,
+        // Deprecated alias of supplierSales (kept one release for the portal).
+        totalRevenue: supplierSales,
         revenueGrowth,
         averageOrderValue,
         commissionOwed,
@@ -902,6 +933,16 @@ export class TradersService {
         where: { id: trader.userId },
         data: { phone: data.phone },
       });
+    }
+
+    // A new limit can block or unblock the trader at their current balance.
+    if (data.creditLimit !== undefined) {
+      await recheckCreditLimit(this.prisma, id);
+      const { creditBlocked } = await this.prisma.traderProfile.findUniqueOrThrow({
+        where: { id },
+        select: { creditBlocked: true },
+      });
+      (updatedTrader as any).creditBlocked = creditBlocked;
     }
 
     return updatedTrader;

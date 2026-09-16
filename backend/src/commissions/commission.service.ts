@@ -4,19 +4,16 @@ import { Prisma, CommissionStatus, CommissionInvoiceStatus, SubOrderStatus } fro
 import {
   POLICY_KEYS,
   getNumericSetting,
-  effectiveCreditLimit,
 } from '../common/platform-settings.util';
-import {
-  calculateBandedCommission,
-  getActiveCommissionBands,
-} from '../pricing-engine/commission-bands';
 import { computePlatformDues } from './platform-dues';
+import { lockTraderLedger, latestLedgerBalance, nextLedgerTimestamp } from './ledger-lock.util';
+import { recheckCreditLimit } from './credit-limit.util';
+import { computeSupplierView } from '../sub-orders/supplier-view.util';
 import {
   Decimal,
   toDecimal,
   toNumber,
   round2,
-  sum,
   eq,
   gt,
   gte,
@@ -32,18 +29,6 @@ export class CommissionService {
   constructor(private prisma: PrismaService) {}
 
   /**
-   * The banded commission for a given supplier price — the amount the pricing
-   * engine adds to the customer price. Used only to quote that figure; it is
-   * NOT charged to the supplier at accrual (see computePlatformDues).
-   */
-  private async calculateSupplierCommission(supplierPrice: Decimal): Promise<Decimal> {
-    const bands = await getActiveCommissionBands(this.prisma);
-    const price = toNumber(supplierPrice);
-    const commission = calculateBandedCommission(price, bands);
-    return round2(commission);
-  }
-
-  /**
    * Accrue commission for a delivered SubOrder
    * Called when SubOrder status → DELIVERED
    * Idempotent: Can be called multiple times safely
@@ -51,12 +36,57 @@ export class CommissionService {
   async accrueCommission(subOrderId: string) {
     this.logger.log(`Accruing commission for SubOrder ${subOrderId}`);
 
-    // 1. Get SubOrder with trader info
-    const subOrder = await this.prisma.subOrder.findUnique({
+    const outcome = await this.prisma.$transaction((tx) => this.accrueSubOrderInTx(tx, subOrderId));
+    const result = outcome.record;
+
+    if (outcome.created && result) {
+      this.logger.log(
+        `Commission accrued: ${toNumber(result.margin)} EGP for SubOrder ${subOrderId} (Trader: ${result.traderId})`
+      );
+      await this.checkCreditLimit(result.traderId);
+    }
+
+    return result;
+  }
+
+  /**
+   * The one sub-order accrual, shared by the DELIVERED status change and the
+   * delivery-note confirmation so the two can never drift apart. Runs inside
+   * the caller's transaction.
+   *
+   * Books, exactly once (sub-order row lock + commissionAccrued flag):
+   *  - ACCRUED +dues (single margin, computePlatformDues).
+   *  - DEPOSIT_PAYABLE −held when the platform holds money for this sub-order
+   *    (a confirmed deposit share, or a full prepayment). That money belongs to
+   *    the supplier, so the ledger shows the net position: dues − held. When the
+   *    held money covers the dues the record is PAID on the spot — the platform
+   *    already has its cut — so it is never invoiced; the remainder is paid out
+   *    via recordSupplierPayout.
+   *
+   * Every ledger read-then-append runs under the trader row lock.
+   */
+  async accrueSubOrderInTx(
+    tx: Prisma.TransactionClient,
+    subOrderId: string,
+  ): Promise<{ record: any; created: boolean; heldCredited: number }> {
+    // Locking read of the flag: a plain read could come from a snapshot taken
+    // before this transaction waited for the row (REPEATABLE READ).
+    const locked = await tx.$queryRaw<Array<{ commissionAccrued: unknown }>>`
+      SELECT commissionAccrued FROM sub_orders WHERE id = ${subOrderId} FOR UPDATE`;
+    const lockedAccrued = Array.isArray(locked) && locked[0] ? Boolean(Number(locked[0].commissionAccrued)) : false;
+    const subOrder = await tx.subOrder.findUnique({
       where: { id: subOrderId },
       include: {
-        trader: true,
-        order: true,
+        order: {
+          select: {
+            orderNumber: true,
+            total: true,
+            paymentMethod: true,
+            paymentStatus: true,
+            depositStatus: true,
+            depositAmount: true,
+          },
+        },
       },
     });
 
@@ -64,7 +94,13 @@ export class CommissionService {
       throw new NotFoundException(`SubOrder ${subOrderId} not found`);
     }
 
-    if (!subOrder.trader) {
+    if (lockedAccrued || subOrder.commissionAccrued) {
+      this.logger.warn(`Commission already accrued for SubOrder ${subOrderId}`);
+      const existing = await tx.commissionRecord.findFirst({ where: { subOrderId } });
+      return { record: existing, created: false, heldCredited: 0 };
+    }
+
+    if (!subOrder.traderId) {
       throw new BadRequestException(`SubOrder ${subOrderId} has no trader assigned`);
     }
 
@@ -75,7 +111,6 @@ export class CommissionService {
       );
     }
 
-    // 2. Get prices from SubOrder
     const supplierPrice = toDecimal(subOrder.internalPrice ?? 0);
     const sellingPrice = toDecimal(subOrder.total);
 
@@ -88,9 +123,7 @@ export class CommissionService {
 
     // Single margin: the platform's cut is the spread it added to the customer
     // price. See computePlatformDues for why nothing is charged on top.
-    const { priceMargin, supplierCommission, margin } = computePlatformDues(
-      subOrder.adminMargin
-    );
+    const { priceMargin, supplierCommission, margin } = computePlatformDues(subOrder.adminMargin);
 
     // Validate price margin is not negative (matches project/cabin order guard)
     if (lt(priceMargin, 0)) {
@@ -99,95 +132,81 @@ export class CommissionService {
       );
     }
 
-    this.logger.log(
-      `Creating commission record: supplierPrice=${toNumber(supplierPrice)} EGP, sellingPrice=${toNumber(sellingPrice)} EGP, priceMargin=${toNumber(priceMargin)} + supplierCommission=${toNumber(supplierCommission)} → dues=${toNumber(margin)} EGP`
-    );
+    const traderId = subOrder.traderId;
+    const orderRef = subOrder.order?.orderNumber ?? `SubOrder ${subOrderId.slice(0, 8)}...`;
 
-    // 3-5. Create CommissionRecord, update SubOrder, update TraderProfile, and create LedgerEntry in a transaction.
-    // Lock the SubOrder row so concurrent deliveries cannot double-accrue.
-    const result = await this.prisma.$transaction(async (tx) => {
-      // Lock row and re-read commissionAccrued inside the transaction.
-      await tx.$queryRaw`SELECT id FROM sub_orders WHERE id = ${subOrderId} FOR UPDATE`;
-      const freshSubOrder = await tx.subOrder.findUnique({
-        where: { id: subOrderId },
-        select: { commissionAccrued: true },
-      });
-      if (freshSubOrder?.commissionAccrued) {
-        this.logger.warn(`Commission already accrued for SubOrder ${subOrderId} (concurrent accrual)`);
-        return tx.commissionRecord.findFirst({
-          where: { subOrderId },
-        });
-      }
+    // Money the platform holds for this sub-order (deposit share or prepayment).
+    const held = subOrder.order
+      ? toDecimal(computeSupplierView({ subOrder, order: subOrder.order }).depositHeldByPlatform)
+      : toDecimal(0);
+    const heldCoversDues = gt(held, 0) && gte(held, margin);
+    const now = new Date();
 
-      // Get current balance from previous ledger entries (if any)
-      const previousEntry = await tx.commissionLedgerEntry.findFirst({
-        where: { traderId: subOrder.traderId },
-        orderBy: { createdAt: 'desc' },
-      });
+    await lockTraderLedger(tx, traderId);
+    const balanceBefore = await latestLedgerBalance(tx, traderId);
 
-      const balanceBefore = toDecimal(previousEntry?.balanceAfter ?? 0);
-
-      // Create CommissionRecord
-      const commissionRecord = await tx.commissionRecord.create({
-        data: {
-          subOrderId,
-          traderId: subOrder.traderId,
-          orderId: subOrder.orderId,
-          supplierPrice: toNumber(supplierPrice),
-          sellingPrice: toNumber(sellingPrice),
-          margin: toNumber(margin),
-          priceMargin: toNumber(priceMargin),
-          supplierCommission: toNumber(supplierCommission),
-          status: CommissionStatus.ACCRUED,
-          accruedAt: new Date(),
-        },
-      });
-
-      // Use margin from CommissionRecord to ensure consistency
-      const commissionMargin = toDecimal(commissionRecord.margin);
-      const balanceAfter = round2(balanceBefore.plus(commissionMargin));
-
-      // Update SubOrder
-      await tx.subOrder.update({
-        where: { id: subOrderId },
-        data: {
-          commissionAccrued: true,
-        },
-      });
-
-      // Update TraderProfile balance
-      await tx.traderProfile.update({
-        where: { id: subOrder.traderId },
-        data: {
-          commissionBalance: {
-            increment: commissionMargin,
-          },
-        },
-      });
-
-      // Create Ledger Entry for ACCRUED commission - use margin from CommissionRecord
-      await tx.commissionLedgerEntry.create({
-        data: {
-          traderId: subOrder.traderId,
-          entryType: 'ACCRUED',
-          amount: toNumber(commissionMargin),
-          balanceBefore: toNumber(balanceBefore),
-          balanceAfter: toNumber(balanceAfter),
-          commissionRecordId: commissionRecord.id,
-          description: `Commission accrued for SubOrder ${subOrderId.slice(0, 8)}...`,
-        },
-      });
-
-      return commissionRecord;
+    const commissionRecord = await tx.commissionRecord.create({
+      data: {
+        subOrderId,
+        traderId,
+        orderId: subOrder.orderId,
+        supplierPrice: toNumber(supplierPrice),
+        sellingPrice: toNumber(sellingPrice),
+        margin: toNumber(margin),
+        priceMargin: toNumber(priceMargin),
+        supplierCommission: toNumber(supplierCommission),
+        status: heldCoversDues ? CommissionStatus.PAID : CommissionStatus.ACCRUED,
+        accruedAt: now,
+        ...(heldCoversDues
+          ? { paidAt: now, notes: 'Dues collected from money held by the platform' }
+          : {}),
+      },
     });
 
-    this.logger.log(
-      `Commission accrued: ${toNumber(result.margin)} EGP for SubOrder ${subOrderId} (Trader: ${subOrder.trader.companyName})`
-    );
+    const commissionMargin = toDecimal(commissionRecord.margin);
+    const balanceAfter = round2(balanceBefore.plus(commissionMargin));
 
-    await this.checkCreditLimit(subOrder.traderId);
+    await tx.subOrder.update({
+      where: { id: subOrderId },
+      data: { commissionAccrued: true },
+    });
 
-    return result;
+    const accruedAt = await nextLedgerTimestamp(tx, traderId);
+    await tx.commissionLedgerEntry.create({
+      data: {
+        traderId,
+        entryType: 'ACCRUED',
+        amount: toNumber(commissionMargin),
+        balanceBefore: toNumber(balanceBefore),
+        balanceAfter: toNumber(balanceAfter),
+        commissionRecordId: commissionRecord.id,
+        description: `Commission accrued for order ${orderRef}`,
+        createdAt: accruedAt,
+      },
+    });
+
+    if (gt(held, 0)) {
+      await tx.commissionLedgerEntry.create({
+        data: {
+          traderId,
+          entryType: 'DEPOSIT_PAYABLE',
+          amount: toNumber(held.neg()),
+          balanceBefore: toNumber(balanceAfter),
+          balanceAfter: toNumber(round2(balanceAfter.minus(held))),
+          commissionRecordId: commissionRecord.id,
+          description: `Money held by the platform for order ${orderRef} — owed to the supplier`,
+          metadata: { source: 'SUB_ORDER', subOrderId, orderNumber: subOrder.order?.orderNumber ?? null },
+          createdAt: new Date(accruedAt.getTime() + 1),
+        },
+      });
+    }
+
+    await tx.traderProfile.update({
+      where: { id: traderId },
+      data: { commissionBalance: { increment: toNumber(round2(commissionMargin.minus(held))) } },
+    });
+
+    return { record: commissionRecord, created: true, heldCredited: toNumber(held) };
   }
 
   /**
@@ -262,13 +281,9 @@ export class CommissionService {
         });
       }
 
-      // Get current balance from previous ledger entries (if any)
-      const previousEntry = await tx.commissionLedgerEntry.findFirst({
-        where: { traderId: projectOrder.traderId },
-        orderBy: { createdAt: 'desc' },
-      });
-
-      const balanceBefore = toDecimal(previousEntry?.balanceAfter ?? 0);
+      // Serialize ledger writers for this trader before chaining off the last entry.
+      await lockTraderLedger(tx, projectOrder.traderId);
+      const balanceBefore = await latestLedgerBalance(tx, projectOrder.traderId);
 
       // Create CommissionRecord
       const commissionRecord = await tx.commissionRecord.create({
@@ -318,6 +333,7 @@ export class CommissionService {
           balanceAfter: toNumber(balanceAfter),
           commissionRecordId: commissionRecord.id,
           description: `Commission accrued for ProjectOrder ${projectOrder.orderNumber}`,
+          createdAt: await nextLedgerTimestamp(tx, projectOrder.traderId),
         },
       });
 
@@ -402,11 +418,8 @@ export class CommissionService {
         return tx.commissionRecord.findFirst({ where: { cabinOrderId } });
       }
 
-      const previousEntry = await tx.commissionLedgerEntry.findFirst({
-        where: { traderId },
-        orderBy: { createdAt: 'desc' },
-      });
-      const balanceBefore = toDecimal(previousEntry?.balanceAfter ?? 0);
+      await lockTraderLedger(tx, traderId);
+      const balanceBefore = await latestLedgerBalance(tx, traderId);
 
       const commissionRecord = await tx.commissionRecord.create({
         data: {
@@ -432,7 +445,7 @@ export class CommissionService {
 
       // Explicit timestamps: the ledger chains entries by createdAt, and two
       // rows written in the same millisecond would have no defined order.
-      const accruedAt = new Date();
+      const accruedAt = await nextLedgerTimestamp(tx, traderId);
 
       await tx.commissionLedgerEntry.create({
         data: {
@@ -490,27 +503,6 @@ export class CommissionService {
     await this.checkCreditLimit(traderId);
 
     return result;
-  }
-
-  /**
-   * Quote the supplier-side banded commission for a given supplier price.
-   * Used by the trader UI to show "your price / platform commission / your net"
-   * live while the supplier types a listing price.
-   */
-  async quoteSupplierCommission(supplierPrice: number): Promise<{
-    supplierPrice: number;
-    commission: number;
-    netAmount: number;
-    effectiveRate: number;
-  }> {
-    const price = Number.isFinite(supplierPrice) && supplierPrice > 0 ? supplierPrice : 0;
-    const commission = await this.calculateSupplierCommission(toDecimal(price));
-    return {
-      supplierPrice: price,
-      commission: toNumber(commission),
-      netAmount: toNumber(round2(toDecimal(price).minus(commission))),
-      effectiveRate: price > 0 ? toNumber(commission) / price : 0,
-    };
   }
 
   /**
@@ -580,97 +572,60 @@ export class CommissionService {
   /**
    * Credit control: when a trader's outstanding balance reaches their effective
    * credit limit, flag them as creditBlocked (assignment excludes them live) and
-   * notify the trader + admins. Unblocks happen in markInvoicePaid.
+   * notify the trader + admins; lift the block when it drops back below.
    * Never throws — accruals must not fail because of notification plumbing.
    */
   async checkCreditLimit(traderId: string): Promise<void> {
-    try {
-      const [trader, globalDefault] = await Promise.all([
-        this.prisma.traderProfile.findUnique({
-          where: { id: traderId },
-          select: { id: true, companyName: true, commissionBalance: true, creditLimit: true, creditBlocked: true },
-        }),
-        getNumericSetting(this.prisma, POLICY_KEYS.CREDIT_LIMIT_DEFAULT),
-      ]);
-      if (!trader) return;
-
-      const limit = effectiveCreditLimit(toNumber(trader.creditLimit ?? 0), globalDefault);
-      const balance = toNumber(trader.commissionBalance ?? 0);
-      const shouldBlock = gte(balance, limit);
-
-      if (shouldBlock === trader.creditBlocked) return;
-
-      await this.prisma.traderProfile.update({
-        where: { id: traderId },
-        data: { creditBlocked: shouldBlock },
-      });
-
-      if (shouldBlock) {
-        this.logger.warn(
-          `Trader ${trader.companyName} credit-blocked: balance ${balance} >= limit ${limit}`
-        );
-        await this.prisma.notification.create({
-          data: {
-            traderId,
-            type: 'SYSTEM_ALERT',
-            title: 'تم إيقاف استقبال طلبات جديدة مؤقتاً',
-            message: `رصيد العمولات المستحق عليك (${Math.round(balance)} ج) وصل للحد الائتماني المسموح (${Math.round(limit)} ج). سدّد فاتورة العمولة لاستئناف استقبال الطلبات.`,
-            link: '/dashboard/balance',
-            metadata: { balance, limit },
-          },
-        });
-        await this.notifyAdmins(
-          'مورّد تجاوز الحد الائتماني',
-          `المورّد «${trader.companyName}» وصل رصيده المستحق ${Math.round(balance)} ج (الحد: ${Math.round(limit)} ج) وتم إيقاف إسناد طلبات جديدة له تلقائياً.`,
-          { traderId, balance, limit }
-        );
-      } else {
-        this.logger.log(`Trader ${trader.companyName} credit-unblocked (balance ${balance} < ${limit})`);
-        await this.prisma.notification.create({
-          data: {
-            traderId,
-            type: 'SYSTEM_ALERT',
-            title: 'تم استئناف استقبال الطلبات',
-            message: 'انخفض رصيدك المستحق تحت الحد الائتماني وتم تفعيل استقبال الطلبات الجديدة تلقائياً.',
-            link: '/dashboard/balance',
-          },
-        });
-      }
-    } catch (error) {
-      this.logger.error(`checkCreditLimit failed for trader ${traderId}: ${(error as Error).message}`);
-    }
+    await recheckCreditLimit(this.prisma, traderId);
   }
 
-  /** Notify all active admin users with a SYSTEM_ALERT. */
-  private async notifyAdmins(title: string, message: string, metadata?: any): Promise<void> {
+  /**
+   * A money notification for a supplier/factory portal (read by traderId, links
+   * to the balance page). Never throws. Wording never mentions the platform's
+   * margin or rates — only what the supplier owes, is owed, or was paid.
+   */
+  async notifyTrader(
+    traderId: string,
+    title: string,
+    message: string,
+    metadata?: Record<string, any>,
+    client: Prisma.TransactionClient | PrismaService = this.prisma,
+  ): Promise<void> {
     try {
-      const admins = await this.prisma.user.findMany({
-        where: { role: 'ADMIN', isActive: true },
-        select: { id: true },
-      });
-      if (!admins.length) return;
-      await this.prisma.notification.createMany({
-        data: admins.map((a) => ({
-          userId: a.id,
-          type: 'SYSTEM_ALERT' as any,
+      await client.notification.create({
+        data: {
+          traderId,
+          type: 'PAYMENT_RECEIVED',
           title,
           message,
+          link: '/dashboard/balance',
           metadata,
-        })),
+        },
       });
     } catch (error) {
-      this.logger.error(`notifyAdmins failed: ${(error as Error).message}`);
+      this.logger.error(`notifyTrader failed for ${traderId}: ${(error as Error).message}`);
     }
   }
 
   /**
    * Reverse the platform commission for a completed refund return.
-   * Reversal amount is proportional to the refunded value relative to the
-   * original selling price, capped at what hasn't been reversed yet.
+   *
+   * The reversal is the exact platform dues on the returned lines:
+   *   Σ (customer unit price − supplier unit price) × returned qty
+   * per sub-order record (computePlatformDues semantics), never more than what
+   * is still unreversed on that record (margin − reversedAmount). Records for
+   * sub-orders the return does not touch are left alone. Only when the return
+   * lines cannot be priced (no lines, or no supplier price on a line — legacy
+   * rows, project/cabin records) does it fall back to a share of the record's
+   * margin proportional to the refunded value.
+   *
    * Idempotency is the caller's responsibility (ReturnRequest.commissionReversedAt).
    * Works for ACCRUED, INVOICED and PAID records: the trader balance and the
    * immutable ledger always carry the correction; a fully-reversed ACCRUED
    * record flips to REVERSED so it never gets invoiced.
+   *
+   * When the caller passes its transaction it must re-run checkCreditLimit
+   * after commit; without one this method does so itself.
    */
   async reverseCommissionForReturn(
     params: {
@@ -686,28 +641,69 @@ export class CommissionService {
 
     if (refundedValue <= 0) return null;
 
-    // When called without a transaction, wrap the entire operation. When called
-    // from another transaction (e.g. return completion), participate in it so
-    // the return status and commission ledger stay atomically consistent.
+    // When called without a transaction, wrap the entire operation and re-check
+    // the credit block once it has committed. When called from another
+    // transaction (e.g. return completion), participate in it so the return
+    // status and commission ledger stay atomically consistent.
     if (!tx) {
-      return this.prisma.$transaction((txClient) =>
+      const result = await this.prisma.$transaction((txClient) =>
         this.reverseCommissionForReturn(params, txClient),
       );
+      if (result && result.reversed > 0) {
+        await this.checkCreditLimit(traderId);
+      }
+      return result;
     }
 
-    // Find commission records for this order + trader (regular orders accrue per SubOrder)
-    const records = await tx.commissionRecord.findMany({
-      where: {
-        traderId,
-        orderId,
-        status: { in: [CommissionStatus.ACCRUED, CommissionStatus.INVOICED, CommissionStatus.PAID] },
-      },
-    });
+    // Trader row first (ledger chain), then the records (so a concurrent
+    // invoice run cannot re-price them under us).
+    await lockTraderLedger(tx, traderId);
+    // Locking read of the records themselves: the caller's transaction may have
+    // taken its REPEATABLE READ snapshot long before it queued behind the trader
+    // lock, so a plain read could return a stale status or reversedAmount (and
+    // over-reverse, or miss that an invoice run picked the record up).
+    const lockedRecords = await tx.$queryRaw<any[]>`
+      SELECT id, subOrderId, status, margin, reversedAmount, sellingPrice, invoiceId
+      FROM commission_records
+      WHERE traderId = ${traderId} AND orderId = ${orderId}
+        AND status IN ('ACCRUED', 'INVOICED', 'PAID')
+      FOR UPDATE`;
+    const records: Array<{
+      id: string;
+      subOrderId: string | null;
+      status: CommissionStatus;
+      margin: any;
+      reversedAmount: any;
+      sellingPrice: any;
+      invoiceId: string | null;
+    }> = Array.isArray(lockedRecords)
+      ? lockedRecords
+      : await tx.commissionRecord.findMany({
+          where: {
+            traderId,
+            orderId,
+            status: { in: [CommissionStatus.ACCRUED, CommissionStatus.INVOICED, CommissionStatus.PAID] },
+          },
+        });
 
     if (!records.length) {
       this.logger.warn(`No commission records to reverse for return ${returnNumber} (order ${orderId})`);
       return null;
     }
+
+    const returnLines = await tx.returnRequestItem.findMany({
+      where: { returnRequestId },
+      select: {
+        quantity: true,
+        orderItem: {
+          select: {
+            price: true,
+            internalSupplierPrice: true,
+            subOrderItem: { select: { subOrderId: true } },
+          },
+        },
+      },
+    });
 
     let totalReversed = toDecimal(0);
 
@@ -715,18 +711,12 @@ export class CommissionService {
       const remaining = toDecimal(record.margin).minus(record.reversedAmount);
       if (lte(remaining, 0)) continue;
 
-      // Proportional share of this record's margin
-      const proportional = gt(record.sellingPrice, 0)
-        ? toDecimal(record.margin).mul(toDecimal(refundedValue).div(toDecimal(record.sellingPrice)))
-        : remaining;
-      const reversal = round2(min(remaining, proportional));
+      const reversal = round2(
+        min(remaining, this.returnedDues(record, returnLines, refundedValue)),
+      );
       if (lte(reversal, 0)) continue;
 
-      const previousEntry = await tx.commissionLedgerEntry.findFirst({
-        where: { traderId },
-        orderBy: { createdAt: 'desc' },
-      });
-      const balanceBefore = toDecimal(previousEntry?.balanceAfter ?? 0);
+      const balanceBefore = await latestLedgerBalance(tx, traderId);
       const balanceAfter = round2(balanceBefore.minus(reversal));
 
       const fullyReversed = gte(
@@ -755,12 +745,16 @@ export class CommissionService {
       // If the record is linked to an invoice that has not been paid yet, reduce
       // the invoice total so the trader is never charged for reversed commission.
       if (record.invoiceId) {
-        const invoice = await tx.commissionInvoice.findUnique({
-          where: { id: record.invoiceId },
-          select: { status: true, totalCommission: true },
-        });
+        const lockedInvoice = await tx.$queryRaw<Array<{ status: string; totalCommission: any }>>`
+          SELECT status, totalCommission FROM commission_invoices WHERE id = ${record.invoiceId} FOR UPDATE`;
+        const invoice = Array.isArray(lockedInvoice)
+          ? lockedInvoice[0]
+          : await tx.commissionInvoice.findUnique({
+              where: { id: record.invoiceId },
+              select: { status: true, totalCommission: true },
+            });
         if (invoice && invoice.status !== CommissionInvoiceStatus.PAID && invoice.status !== CommissionInvoiceStatus.CANCELLED) {
-          const newTotal = round2(toDecimal(invoice.totalCommission).minus(reversal));
+          const newTotal = Decimal.max(round2(toDecimal(invoice.totalCommission).minus(reversal)), 0);
           await tx.commissionInvoice.update({
             where: { id: record.invoiceId },
             data: { totalCommission: newTotal },
@@ -777,6 +771,8 @@ export class CommissionService {
           balanceAfter: balanceAfter,
           commissionRecordId: record.id,
           description: `Commission reversed for return ${returnNumber} (refund)`,
+          metadata: { returnRequestId, returnNumber },
+          createdAt: await nextLedgerTimestamp(tx, traderId),
         },
       });
 
@@ -787,15 +783,65 @@ export class CommissionService {
       this.logger.log(
         `Reversed ${toNumber(totalReversed)} EGP commission for return ${returnNumber} (trader ${traderId})`
       );
-      // Balance may have dropped below the credit limit — re-evaluate the block.
-      // Only run when we own the transaction; when participating in a caller's
-      // transaction the caller must re-evaluate after commit.
-      if (!tx) {
-        await this.checkCreditLimit(traderId);
-      }
+      await this.notifyTrader(
+        traderId,
+        'تم تخفيض المستحق عليك بسبب مرتجع',
+        `بسبب المرتجع ${returnNumber} تم تخفيض المستحق عليك للمنصة بمبلغ ${toNumber(round2(totalReversed))} ج.`,
+        { returnRequestId, returnNumber, amount: toNumber(round2(totalReversed)) },
+        tx,
+      );
     }
 
     return { reversed: toNumber(totalReversed) };
+  }
+
+  /**
+   * Platform dues carried by the returned lines of one commission record.
+   * Exact when every line on the record's sub-order has a supplier price;
+   * otherwise a proportional share of the record's margin.
+   */
+  private returnedDues(
+    record: { subOrderId: string | null; margin: any; sellingPrice: any },
+    returnLines: Array<{
+      quantity: number;
+      orderItem: { price: any; internalSupplierPrice: any; subOrderItem: { subOrderId: string } | null } | null;
+    }>,
+    refundedValue: number,
+  ): Decimal {
+    const proportional = (value: Decimal) =>
+      gt(record.sellingPrice, 0)
+        ? toDecimal(record.margin).mul(value.div(toDecimal(record.sellingPrice)))
+        : toDecimal(record.margin);
+
+    if (!record.subOrderId || returnLines.length === 0) {
+      return proportional(toDecimal(refundedValue));
+    }
+
+    const lines = returnLines.filter(
+      (l) => l.orderItem?.subOrderItem?.subOrderId === record.subOrderId,
+    );
+    // The return does not touch this sub-order — nothing of its dues to reverse.
+    if (lines.length === 0) return toDecimal(0);
+
+    if (lines.every((l) => l.orderItem?.internalSupplierPrice != null)) {
+      const spread = lines.reduce(
+        (acc, l) =>
+          acc.plus(
+            Decimal.max(
+              toDecimal(l.orderItem!.price).minus(toDecimal(l.orderItem!.internalSupplierPrice)),
+              0,
+            ).mul(l.quantity),
+          ),
+        toDecimal(0),
+      );
+      return computePlatformDues(spread).margin;
+    }
+
+    const linesValue = lines.reduce(
+      (acc, l) => acc.plus(toDecimal(l.orderItem?.price ?? 0).mul(l.quantity)),
+      toDecimal(0),
+    );
+    return proportional(linesValue);
   }
 
   /**
@@ -928,6 +974,15 @@ export class CommissionService {
 
   /**
    * Waive commission (admin override)
+   *
+   * Removes what is still owed on the record (margin − reversedAmount) from the
+   * trader's balance with a WAIVED ledger entry, whatever stage it is at:
+   *  - ACCRUED: just the balance/ledger correction.
+   *  - INVOICED on an unpaid invoice: the invoice total drops by the same amount
+   *    (an invoice left with nothing on it is cancelled), so the trader is never
+   *    billed for a waived order. Refused if that invoice is already paid.
+   *  - PAID / REVERSED: refused — there is nothing left to waive.
+   * The credit block is re-evaluated after commit.
    */
   async waiveCommission(commissionRecordId: string, reason: string, adminUserId: string) {
     this.logger.log(`Waiving commission record ${commissionRecordId}. Reason: ${reason}`);
@@ -945,9 +1000,55 @@ export class CommissionService {
       throw new BadRequestException('Cannot waive a commission that has already been paid');
     }
 
-    // Update record, adjust trader balance, and create a WAIVED ledger entry in transaction
     const result = await this.prisma.$transaction(async (tx) => {
-      // Update commission record
+      await lockTraderLedger(tx, record.traderId);
+      await tx.$queryRaw`SELECT id FROM commission_records WHERE id = ${commissionRecordId} FOR UPDATE`;
+      const fresh = await tx.commissionRecord.findUnique({ where: { id: commissionRecordId } });
+      if (!fresh) {
+        throw new NotFoundException(`Commission record ${commissionRecordId} not found`);
+      }
+      if (fresh.status === CommissionStatus.WAIVED) {
+        return fresh; // idempotent
+      }
+      if (fresh.status === CommissionStatus.PAID) {
+        throw new BadRequestException('Cannot waive a commission that has already been paid');
+      }
+      if (fresh.status === CommissionStatus.REVERSED) {
+        throw new BadRequestException('Cannot waive a commission that was fully reversed by a refund');
+      }
+
+      const amount = Decimal.max(round2(toDecimal(fresh.margin).minus(fresh.reversedAmount)), 0);
+
+      if (fresh.status === CommissionStatus.INVOICED && fresh.invoiceId) {
+        const invoice = await tx.commissionInvoice.findUnique({ where: { id: fresh.invoiceId } });
+        if (invoice?.status === CommissionInvoiceStatus.PAID) {
+          throw new BadRequestException(
+            `Cannot waive: this commission is on invoice ${invoice.invoiceNumber}, which is already paid`
+          );
+        }
+        if (invoice && invoice.status !== CommissionInvoiceStatus.CANCELLED) {
+          const newTotal = Decimal.max(round2(toDecimal(invoice.totalCommission).minus(amount)), 0);
+          const stillBilled = await tx.commissionRecord.count({
+            where: {
+              invoiceId: invoice.id,
+              status: CommissionStatus.INVOICED,
+              id: { not: fresh.id },
+            },
+          });
+          await tx.commissionInvoice.update({
+            where: { id: invoice.id },
+            data:
+              stillBilled === 0 && lte(newTotal, 0)
+                ? {
+                    totalCommission: newTotal,
+                    status: CommissionInvoiceStatus.CANCELLED,
+                    notes: `Cancelled: every commission on it was waived (last by admin ${adminUserId})`,
+                  }
+                : { totalCommission: newTotal },
+          });
+        }
+      }
+
       const updated = await tx.commissionRecord.update({
         where: { id: commissionRecordId },
         data: {
@@ -956,33 +1057,25 @@ export class CommissionService {
         },
       });
 
-      // Decrease trader's commission balance (only if not already invoiced/paid)
-      if (record.status === CommissionStatus.ACCRUED) {
-        const previousEntry = await tx.commissionLedgerEntry.findFirst({
-          where: { traderId: record.traderId },
-          orderBy: { createdAt: 'desc' },
-        });
-        const balanceBefore = toDecimal(previousEntry?.balanceAfter ?? 0);
-        const balanceAfter = round2(balanceBefore.minus(record.margin));
+      if (gt(amount, 0)) {
+        const balanceBefore = await latestLedgerBalance(tx, record.traderId);
+        const balanceAfter = round2(balanceBefore.minus(amount));
 
         await tx.traderProfile.update({
           where: { id: record.traderId },
-          data: {
-            commissionBalance: {
-              decrement: record.margin,
-            },
-          },
+          data: { commissionBalance: { decrement: toNumber(amount) } },
         });
 
         await tx.commissionLedgerEntry.create({
           data: {
             traderId: record.traderId,
             entryType: 'WAIVED',
-            amount: toDecimal(record.margin).negated(),
+            amount: amount.negated(),
             balanceBefore: balanceBefore,
             balanceAfter: balanceAfter,
             commissionRecordId: record.id,
             description: `Commission waived by admin ${adminUserId}. Reason: ${reason}`,
+            createdAt: await nextLedgerTimestamp(tx, record.traderId),
           },
         });
       }
@@ -993,6 +1086,8 @@ export class CommissionService {
     this.logger.log(
       `Commission waived: ${record.margin} EGP for SubOrder ${record.subOrderId} (Trader: ${record.trader.companyName})`
     );
+
+    await this.checkCreditLimit(record.traderId);
 
     return result;
   }
@@ -1148,6 +1243,279 @@ export class CommissionService {
         amount: toNumber(item._sum.margin ?? 0),
         count: item._count,
       })),
+    };
+  }
+
+  // ─────────────────────────── Supplier payouts ───────────────────────────
+
+  /**
+   * What each trader's pending cabin escrow currently contributes to their
+   * balance. Cabin deposits are settled order-by-order through
+   * DepositEscrowService.settleDeposit, which brings that contribution back to
+   * zero, so the supplier-payout flow must leave it alone or the same deposit
+   * would be paid out twice.
+   *   payable booked (DEPOSIT_PAYABLE): +open dues − deposit
+   *   legacy (no payable booked):       +open dues
+   * where open dues = margin − reversedAmount while ACCRUED/INVOICED, else 0.
+   */
+  private async cabinEscrowContribution(
+    client: Prisma.TransactionClient | PrismaService,
+    traderIds?: string[],
+  ): Promise<Map<string, Decimal>> {
+    const orders = await client.cabinOrder.findMany({
+      where: {
+        depositStatus: 'CONFIRMED',
+        commissionAccrued: true,
+        manufacturerId: traderIds ? { in: traderIds } : { not: null },
+      },
+      select: {
+        manufacturerId: true,
+        depositAmount: true,
+        commissionRecords: {
+          select: {
+            status: true,
+            margin: true,
+            reversedAmount: true,
+            ledgerEntries: { where: { entryType: 'DEPOSIT_PAYABLE' }, select: { id: true } },
+          },
+        },
+      },
+    });
+    const byTrader = new Map<string, Decimal>();
+    for (const order of orders) {
+      const record = order.commissionRecords[0];
+      if (!order.manufacturerId || !record) continue;
+      const openDues =
+        record.status === CommissionStatus.ACCRUED || record.status === CommissionStatus.INVOICED
+          ? toDecimal(record.margin).minus(record.reversedAmount)
+          : toDecimal(0);
+      const contribution = record.ledgerEntries.length
+        ? openDues.minus(order.depositAmount)
+        : openDues;
+      byTrader.set(
+        order.manufacturerId,
+        (byTrader.get(order.manufacturerId) ?? toDecimal(0)).plus(contribution),
+      );
+    }
+    return byTrader;
+  }
+
+  /** The platform-owes-the-supplier amount that can be paid out now (≥ 0). */
+  private payableNow(balance: any, cabinContribution: Decimal | undefined): Decimal {
+    const nonCabin = toDecimal(balance ?? 0).minus(cabinContribution ?? 0);
+    return round2(Decimal.max(nonCabin.negated(), 0));
+  }
+
+  /**
+   * Admin: suppliers/factories the platform currently owes money to (held
+   * deposits/prepayments net of their dues), excluding cabin escrow that is
+   * settled per order.
+   */
+  async listSupplierPayables() {
+    const cabin = await this.cabinEscrowContribution(this.prisma);
+    const traders = await this.prisma.traderProfile.findMany({
+      where: {
+        OR: [
+          { commissionBalance: { lt: 0 } },
+          ...(cabin.size ? [{ id: { in: [...cabin.keys()] } }] : []),
+        ],
+      },
+      select: {
+        id: true,
+        companyName: true,
+        phone: true,
+        isCabinManufacturer: true,
+        commissionBalance: true,
+        user: { select: { name: true, email: true, phone: true } },
+      },
+    });
+
+    const rows = [];
+    for (const trader of traders) {
+      const payable = this.payableNow(trader.commissionBalance, cabin.get(trader.id));
+      if (lte(payable, 0)) continue;
+      const lastPayout = await this.prisma.commissionLedgerEntry.findFirst({
+        where: { traderId: trader.id, entryType: 'PAYOUT' },
+        orderBy: { createdAt: 'desc' },
+        select: { amount: true, createdAt: true, metadata: true },
+      });
+      rows.push({
+        traderId: trader.id,
+        companyName: trader.companyName,
+        phone: trader.phone ?? trader.user?.phone ?? null,
+        email: trader.user?.email ?? null,
+        isCabinManufacturer: trader.isCabinManufacturer,
+        balance: toNumber(round2(toDecimal(trader.commissionBalance))),
+        cabinEscrowPending: toNumber(round2((cabin.get(trader.id) ?? toDecimal(0)).negated())),
+        payableNow: toNumber(payable),
+        lastPayout: lastPayout
+          ? {
+              amount: toNumber(lastPayout.amount),
+              date: lastPayout.createdAt,
+              reference: (lastPayout.metadata as any)?.reference ?? null,
+            }
+          : null,
+      });
+    }
+    return rows.sort((a, b) => b.payableNow - a.payableNow);
+  }
+
+  /**
+   * Admin: record a transfer to a supplier of money the platform holds for them.
+   * Mirrors DepositEscrowService.settleDeposit:
+   *  - atomic under the trader ledger lock;
+   *  - dues netting: a negative balance means held money already covers every
+   *    open due, so open ACCRUED records and unpaid invoices are closed as PAID
+   *    out of it in the same transaction (no ledger entry — the balance already
+   *    nets them) and are never billed again;
+   *  - a PAYOUT +amount entry brings the balance back toward zero;
+   *  - idempotent on the transfer reference: repeating the same reference (and
+   *    amount) returns the recorded payout, a different amount is refused.
+   */
+  async recordSupplierPayout(
+    traderId: string,
+    dto: { amount?: number; reference: string; method: string; notes?: string },
+    adminUserId: string,
+  ) {
+    const reference = (dto.reference ?? '').trim();
+    if (!reference) {
+      throw new BadRequestException('A transfer reference is required');
+    }
+    const trader = await this.prisma.traderProfile.findUnique({
+      where: { id: traderId },
+      select: { id: true, companyName: true },
+    });
+    if (!trader) {
+      throw new NotFoundException(`Trader ${traderId} not found`);
+    }
+
+    const outcome = await this.prisma.$transaction(async (tx) => {
+      await lockTraderLedger(tx, traderId);
+
+      const existing = await tx.commissionLedgerEntry.findFirst({
+        where: {
+          traderId,
+          entryType: 'PAYOUT',
+          metadata: { path: '$.reference', equals: reference },
+        },
+      });
+      if (existing) {
+        if (dto.amount != null && !eq(round2(toDecimal(existing.amount)), round2(toDecimal(dto.amount)))) {
+          throw new BadRequestException(
+            `Transfer reference ${reference} was already recorded for ${toNumber(existing.amount)} EGP`
+          );
+        }
+        return { entry: existing, alreadyRecorded: true, nettedRecords: 0, nettedInvoices: [] as string[] };
+      }
+
+      const fresh = await tx.traderProfile.findUniqueOrThrow({
+        where: { id: traderId },
+        select: { commissionBalance: true },
+      });
+      const cabin = await this.cabinEscrowContribution(tx, [traderId]);
+      const payable = this.payableNow(fresh.commissionBalance, cabin.get(traderId));
+      if (lte(payable, 0)) {
+        throw new BadRequestException('The platform owes this supplier nothing right now');
+      }
+      const amount = dto.amount != null ? round2(toDecimal(dto.amount)) : payable;
+      if (lte(amount, 0)) {
+        throw new BadRequestException('Payout amount must be greater than zero');
+      }
+      if (gt(amount, payable.plus(0.01))) {
+        throw new BadRequestException(
+          `Payout ${toNumber(amount)} exceeds what the platform owes this supplier (${toNumber(payable)})`
+        );
+      }
+
+      const paidAt = new Date();
+      const nettedNote = `Netted against supplier payout ${reference}`;
+
+      // Open dues, excluding cabin dues still held against their own escrow.
+      const netted = await tx.commissionRecord.updateMany({
+        where: {
+          traderId,
+          status: CommissionStatus.ACCRUED,
+          OR: [{ cabinOrderId: null }, { cabinOrder: { depositStatus: { not: 'CONFIRMED' } } }],
+        },
+        data: { status: CommissionStatus.PAID, paidAt, notes: nettedNote },
+      });
+
+      const openInvoices = await tx.commissionInvoice.findMany({
+        where: {
+          traderId,
+          status: { in: [CommissionInvoiceStatus.ISSUED, CommissionInvoiceStatus.OVERDUE] },
+        },
+        select: { id: true, invoiceNumber: true },
+      });
+      for (const invoice of openInvoices) {
+        await tx.commissionInvoice.update({
+          where: { id: invoice.id },
+          data: { status: CommissionInvoiceStatus.PAID, paidAt, notes: nettedNote },
+        });
+        await tx.commissionRecord.updateMany({
+          where: { invoiceId: invoice.id, status: CommissionStatus.INVOICED },
+          data: { status: CommissionStatus.PAID, paidAt },
+        });
+      }
+
+      const balanceBefore = await latestLedgerBalance(tx, traderId);
+      const balanceAfter = round2(balanceBefore.plus(amount));
+      await tx.traderProfile.update({
+        where: { id: traderId },
+        data: { commissionBalance: { increment: toNumber(amount) } },
+      });
+      const entry = await tx.commissionLedgerEntry.create({
+        data: {
+          traderId,
+          entryType: 'PAYOUT',
+          amount: toNumber(amount),
+          balanceBefore,
+          balanceAfter,
+          description: `Payout to supplier (ref ${reference})`,
+          metadata: {
+            kind: 'SUPPLIER_PAYOUT',
+            reference,
+            method: dto.method,
+            notes: dto.notes ?? null,
+            performedById: adminUserId,
+            nettedRecords: netted.count,
+            nettedInvoices: openInvoices.map((i) => i.invoiceNumber),
+          },
+          createdAt: await nextLedgerTimestamp(tx, traderId),
+        },
+      });
+
+      return {
+        entry,
+        alreadyRecorded: false,
+        nettedRecords: netted.count,
+        nettedInvoices: openInvoices.map((i) => i.invoiceNumber),
+      };
+    });
+
+    if (!outcome.alreadyRecorded) {
+      await this.notifyTrader(
+        traderId,
+        'تم تحويل مستحقاتك',
+        `حوّلت المنصة إليك ${toNumber(outcome.entry.amount)} ج من المبالغ المحتفظ بها لصالحك (مرجع التحويل: ${reference}).`,
+        { amount: toNumber(outcome.entry.amount), reference, method: dto.method },
+      );
+      await this.checkCreditLimit(traderId);
+      this.logger.log(
+        `Supplier payout ${toNumber(outcome.entry.amount)} EGP to ${trader.companyName} (ref ${reference}) by ${adminUserId}`
+      );
+    }
+
+    return {
+      traderId,
+      amount: toNumber(outcome.entry.amount),
+      reference,
+      method: (outcome.entry.metadata as any)?.method ?? dto.method,
+      balanceAfter: toNumber(outcome.entry.balanceAfter),
+      alreadyRecorded: outcome.alreadyRecorded,
+      nettedRecords: outcome.nettedRecords,
+      nettedInvoices: outcome.nettedInvoices,
+      recordedAt: outcome.entry.createdAt,
     };
   }
 }

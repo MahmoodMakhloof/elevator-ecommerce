@@ -8,6 +8,8 @@ import {
   formatInvoiceDate,
 } from "../common/invoice-template";
 import { toDecimal } from "../common/money.util";
+import { paymentMethodLabelAr } from "../common/payment-method-label";
+import { computeSupplierView } from "./supplier-view.util";
 
 @Injectable()
 export class OrderDetailsService {
@@ -24,7 +26,13 @@ export class OrderDetailsService {
    * Montra logo, brand palette, RTL Arabic. Line items carry no unit prices
    * (per requirements) — only the net total is shown.
    */
-  async generateOrderDetailsHTML(subOrderId: string): Promise<string> {
+  async generateOrderDetailsHTML(
+    subOrderId: string,
+    options: { forTrader?: boolean } = {}
+  ): Promise<string> {
+    // The supplier's copy never prints the customer-facing total or margin: it
+    // shows their own unit prices, what they are owed and what to collect.
+    const forTrader = options.forTrader === true;
     const subOrder = await this.prisma.subOrder.findUnique({
       where: { id: subOrderId },
       include: {
@@ -87,12 +95,8 @@ export class OrderDetailsService {
       return "غير متوفر";
     };
 
-    const paymentMethodAr =
-      order.paymentMethod === "CASH_ON_DELIVERY"
-        ? "الدفع عند الاستلام"
-        : order.paymentMethod
-        ? "دفع إلكتروني"
-        : "غير محدد";
+    const paymentMethodAr = paymentMethodLabelAr(order.paymentMethod);
+    const supplierView = computeSupplierView({ subOrder, order });
 
     const items =
       subOrder.subOrderItems?.map((soi) => ({
@@ -102,6 +106,10 @@ export class OrderDetailsService {
           "صنف غير معروف",
         sku: soi.orderItem.itemId?.slice(0, 8).toUpperCase() || "—",
         quantity: soi.orderItem.quantity,
+        supplierUnitPrice: toDecimal(soi.orderItem.internalSupplierPrice ?? 0).toNumber(),
+        supplierSubtotal: toDecimal(soi.orderItem.internalSupplierPrice ?? 0)
+          .mul(soi.orderItem.quantity)
+          .toNumber(),
         description:
           soi.orderItem.item?.descriptionAr ||
           soi.orderItem.item?.description ||
@@ -122,7 +130,13 @@ export class OrderDetailsService {
           <td style="font-family:'Courier New',monospace;color:var(--muted);">${escapeHtml(
             item.sku
           )}</td>
-          <td class="num">${item.quantity}</td>
+          <td class="num">${item.quantity}</td>${
+            forTrader
+              ? `
+          <td class="num">${formatEGP(item.supplierUnitPrice)}</td>
+          <td class="num">${formatEGP(item.supplierSubtotal)}</td>`
+              : ""
+          }
         </tr>`
       )
       .join("");
@@ -190,20 +204,35 @@ export class OrderDetailsService {
           <tr>
             <th>تفاصيل المنتج</th>
             <th>كود الصنف</th>
-            <th class="num">الكمية</th>
+            <th class="num">الكمية</th>${
+              forTrader
+                ? `
+            <th class="num">سعر الوحدة (سعرك)</th>
+            <th class="num">الإجمالي (سعرك)</th>`
+                : ""
+            }
           </tr>
         </thead>
         <tbody>
-          ${itemsRows || `<tr><td colspan="3" style="text-align:center;color:#94a3b8;">لا توجد أصناف</td></tr>`}
+          ${itemsRows || `<tr><td colspan="${forTrader ? 5 : 3}" style="text-align:center;color:#94a3b8;">لا توجد أصناف</td></tr>`}
         </tbody>
       </table>
 
       <p style="font-size:12px;color:var(--muted);margin:14px 0 0;">الأسعار شاملة ضريبة القيمة المضافة</p>
       <div class="totals">
         <div class="box">
-          <div class="grand"><span>المبلغ الإجمالي</span><span class="v">${formatEGP(
-            toDecimal(subOrder.total).toNumber()
-          )}</span></div>
+          ${
+            forTrader
+              ? `<div class="line"><span>المطلوب تحصيله من العميل</span><span class="v">${formatEGP(
+                  supplierView.amountToCollectFromCustomer
+                )}</span></div>
+          <div class="grand"><span>مستحقك</span><span class="v">${formatEGP(
+                  supplierView.amountOwedToSupplier
+                )}</span></div>`
+              : `<div class="grand"><span>المبلغ الإجمالي</span><span class="v">${formatEGP(
+                  toDecimal(subOrder.total).toNumber()
+                )}</span></div>`
+          }
         </div>
       </div>
 

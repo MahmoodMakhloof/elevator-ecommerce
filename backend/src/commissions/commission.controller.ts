@@ -26,6 +26,10 @@ import {
   IsNumber,
   IsOptional,
   IsDateString,
+  IsIn,
+  IsNotEmpty,
+  MaxLength,
+  Min,
 } from 'class-validator';
 
 // DTOs
@@ -60,6 +64,29 @@ class MarkInvoicePaidDto {
 class CancelInvoiceDto {
   @IsString()
   reason: string;
+}
+
+export const SUPPLIER_PAYOUT_METHODS = ['BANK_TRANSFER', 'INSTAPAY', 'CASH', 'WALLET', 'OTHER'] as const;
+
+class RecordSupplierPayoutDto {
+  /** Defaults to everything the platform currently owes the supplier. */
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0.01)
+  amount?: number;
+
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(120)
+  reference: string;
+
+  @IsIn(SUPPLIER_PAYOUT_METHODS as unknown as string[])
+  method: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(1000)
+  notes?: string;
 }
 
 @Controller('admin/commissions')
@@ -116,6 +143,32 @@ export class CommissionController {
     @CurrentUser() user: any
   ) {
     return this.commissionService.waiveCommission(id, dto.reason, user.id);
+  }
+
+  // ============================================
+  // SUPPLIER PAYOUTS (money the platform holds for suppliers)
+  // ============================================
+
+  /**
+   * Suppliers the platform currently owes (held deposits/prepayments net of
+   * their dues), excluding cabin escrow that is settled per order.
+   */
+  @Get('supplier-payables')
+  async getSupplierPayables() {
+    return this.commissionService.listSupplierPayables();
+  }
+
+  /**
+   * Record a transfer to a supplier. Idempotent on the transfer reference;
+   * open dues are netted out of the held money in the same transaction.
+   */
+  @Post('traders/:traderId/payouts')
+  async recordSupplierPayout(
+    @Param('traderId', ParseUUIDPipe) traderId: string,
+    @Body() dto: RecordSupplierPayoutDto,
+    @CurrentUser() user: any
+  ) {
+    return this.commissionService.recordSupplierPayout(traderId, dto, user.id);
   }
 
   /**

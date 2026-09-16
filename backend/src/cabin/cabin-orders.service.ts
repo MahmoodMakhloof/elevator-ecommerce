@@ -43,6 +43,37 @@ const ORDER_INCLUDE = {
   cabinDesign: true,
 } satisfies Prisma.CabinOrderInclude;
 
+/**
+ * A cabin order as its customer may see it. The raw row carries the factory
+ * chain (manufacturer ids + their frozen costs), the accepted factory's price,
+ * the platform markup and the commission fields — none of which the customer
+ * may see. Keeps every field the customer order pages read.
+ */
+export function toCustomerCabinOrderView(order: any) {
+  if (!order) return order;
+  const {
+    manufacturerPrice,
+    platformMarkup,
+    chainSnapshot,
+    commissionRate,
+    commissionAmount,
+    commissionAccrued,
+    depositConfirmedBy,
+    cancelledBy,
+    cancellationOutcome,
+    escalatedAt,
+    user,
+    ...safe
+  } = order;
+  const { commissionRate: _rate, baseAmount: _base, hasFallback: _fallback, ...snapshot } =
+    (order.configSnapshot ?? {}) as Record<string, any>;
+  return {
+    ...safe,
+    configSnapshot: snapshot,
+    user: user ? { id: user.id, name: user.name, phone: user.phone } : user,
+  };
+}
+
 @Injectable()
 export class CabinOrdersService {
   private readonly logger = new Logger(CabinOrdersService.name);

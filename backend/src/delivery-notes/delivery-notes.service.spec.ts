@@ -25,7 +25,7 @@ describe('DeliveryNotesService', () => {
     ]);
     service = new DeliveryNotesService(
       prisma as any,
-      {} as any, // CommissionService — unused on these paths
+      { checkCreditLimit: jest.fn() } as any, // CommissionService — only the post-commit credit check
       {} as any, // SettingsService — unused on these paths
       { get: jest.fn(() => subOrdersService) } as any, // ModuleRef -> SubOrdersService
     );

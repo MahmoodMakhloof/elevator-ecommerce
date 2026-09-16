@@ -9,6 +9,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { CabinAssignmentService } from './cabin-assignment.service';
 import { CommissionService } from '../commissions/commission.service';
 import { TraderLedgerService } from '../commissions/trader-ledger.service';
+import { lockTraderLedger, latestLedgerBalance, nextLedgerTimestamp } from '../commissions/ledger-lock.util';
 import { POLICY_KEYS, getJsonSetting } from '../common/platform-settings.util';
 import { Decimal, gt, round2, toDecimal, toNumber } from '../common/money.util';
 
@@ -269,6 +270,12 @@ export class DepositEscrowService {
         );
       }
 
+      // Trader ledger lock before the record lock (same order as every other
+      // ledger writer), so the ledger chain below cannot fork.
+      if (traderId) {
+        await lockTraderLedger(tx, traderId);
+      }
+
       // Re-read and lock the commission record inside the transaction so an
       // invoice created concurrently cannot be missed. The monthly invoice run
       // keys off trader/period (it never takes the cabin-order lock), so the
@@ -316,11 +323,8 @@ export class DepositEscrowService {
       });
 
       if (payableBooked || freshCollectFromDeposit) {
-        const previousEntry = await tx.commissionLedgerEntry.findFirst({
-          where: { traderId },
-          orderBy: { createdAt: 'desc' },
-        });
-        const balanceBefore = toDecimal(previousEntry?.balanceAfter ?? 0);
+        const balanceBefore = await latestLedgerBalance(tx, traderId);
+        const entryAt = await nextLedgerTimestamp(tx, traderId);
 
         if (payableBooked) {
           // Paying the factory clears what the ledger says it is owed. Written
@@ -340,6 +344,8 @@ export class DepositEscrowService {
               balanceAfter,
               commissionRecordId: freshRecord.id,
               description: `Deposit paid out to the factory for CabinOrder ${order.orderNumber} (ref ${reference})`,
+              metadata: { kind: 'CABIN_DEPOSIT_SETTLEMENT', reference, cabinOrderId: orderId },
+              createdAt: entryAt,
             },
           });
         } else {
@@ -360,6 +366,7 @@ export class DepositEscrowService {
               balanceAfter,
               commissionRecordId: freshRecord.id,
               description: `Dues collected from deposit escrow for CabinOrder ${order.orderNumber}`,
+              createdAt: entryAt,
             },
           });
         }

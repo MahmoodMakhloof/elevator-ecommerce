@@ -1381,6 +1381,24 @@ class ApiClient {
     return response.data;
   }
 
+  /** Suppliers the platform owes (held deposits/prepayments net of dues). */
+  async getSupplierPayables(): Promise<SupplierPayable[]> {
+    const response = await this.client.get("/admin/commissions/supplier-payables");
+    return response.data;
+  }
+
+  /** Record a transfer to a supplier; idempotent on the transfer reference. */
+  async recordSupplierPayout(
+    traderId: string,
+    data: { amount?: number; reference: string; method: string; notes?: string }
+  ) {
+    const response = await this.client.post(
+      `/admin/commissions/traders/${traderId}/payouts`,
+      data
+    );
+    return response.data;
+  }
+
   async settleCabinOrderDeposit(
     id: string,
     data: { reference: string; notes?: string }
@@ -1577,3 +1595,16 @@ class ApiClient {
 
 export const apiClient = new ApiClient();
 
+export interface SupplierPayable {
+  traderId: string;
+  companyName: string;
+  phone: string | null;
+  email: string | null;
+  isCabinManufacturer: boolean;
+  /** Signed ledger balance: negative = the platform owes the supplier. */
+  balance: number;
+  /** Cabin deposits still held in escrow — settled per order, not here. */
+  cabinEscrowPending: number;
+  payableNow: number;
+  lastPayout: { amount: number; date: string; reference: string | null } | null;
+}
