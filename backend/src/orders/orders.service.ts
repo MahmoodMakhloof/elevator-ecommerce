@@ -29,6 +29,7 @@ import { ShippingCostService } from "../shipping/shipping-cost.service";
 import { SectionsService } from "../sections/sections.service";
 import { InvoiceService } from "../payments/invoice.service";
 import { LoyaltyService } from "../loyalty/loyalty.service";
+import { loadTraderOrders } from "./trader-order-view.util";
 import { Decimal, DecimalLike, round2, sum, toDecimal } from "../common/money.util";
 import {
   StockShortfall,
@@ -1225,14 +1226,10 @@ export class OrdersService {
     if (userRole === "CUSTOMER") {
       where.userId = userId;
     } else if (userRole === "TRADER") {
-      // Get trader's assigned orders
-      const trader = await this.prisma.traderProfile.findUnique({
-        where: { userId },
-      });
-
-      if (trader) {
-        where.traderId = trader.id;
-      }
+      // Only orders the supplier fulfils part of, trimmed to their own part.
+      return loadTraderOrders(this.prisma, await this.requireTraderProfileId(userId));
+    } else {
+      this.assertStaffOrderReader(userRole);
     }
     // ADMIN sees all
 
@@ -1272,7 +1269,42 @@ export class OrdersService {
     });
   }
 
+  /** Staff roles that may read every order; everyone else is refused. */
+  private assertStaffOrderReader(userRole: string) {
+    if (userRole !== "ADMIN" && userRole !== "FINANCE") {
+      throw new ForbiddenException("You are not allowed to view orders");
+    }
+  }
+
+  private async requireTraderProfileId(userId: string): Promise<string> {
+    const trader = await this.prisma.traderProfile.findUnique({
+      where: { userId },
+      select: { id: true },
+    });
+    if (!trader) {
+      throw new ForbiddenException("Trader profile not found");
+    }
+    return trader.id;
+  }
+
   async findOne(id: string, userId: string, userRole: string) {
+    if (userRole === "TRADER") {
+      // A supplier may read an order only if they own a sub-order of it, and
+      // only their own part of it.
+      const [own] = await loadTraderOrders(
+        this.prisma,
+        await this.requireTraderProfileId(userId),
+        id
+      );
+      if (!own) {
+        throw new NotFoundException("Order not found");
+      }
+      return own;
+    }
+    if (userRole !== "CUSTOMER") {
+      this.assertStaffOrderReader(userRole);
+    }
+
     const order = await this.prisma.order.findUnique({
       where: { id },
       include: {
@@ -1348,23 +1380,6 @@ export class OrdersService {
     // Check permissions
     if (userRole === "CUSTOMER" && order.userId !== userId) {
       throw new NotFoundException("Order not found");
-    }
-
-    if (userRole === "TRADER") {
-      const trader = await this.prisma.traderProfile.findUnique({
-        where: { userId },
-      });
-
-      if (trader) {
-        const hasItem = order.orderItems.some((item) =>
-          item.item?.supplierListings?.some(
-            (listing) => listing.supplierId === trader.id
-          )
-        );
-        if (!hasItem) {
-          throw new NotFoundException("Order not found");
-        }
-      }
     }
 
     // Ensure suborders are included in response
@@ -1454,17 +1469,16 @@ export class OrdersService {
     userId: string,
     userRole: string
   ) {
-    const order = await this.findOne(id, userId, userRole);
-    const oldStatus = order.status;
-
-    // SECURITY: Customers must never drive their own order's fulfilment status
-    // (e.g. self-mark DELIVERED, which would flag the order paid and accrue
-    // commission for undelivered goods). Only staff/traders manage status.
-    if (userRole === "CUSTOMER") {
+    // SECURITY: only admins drive the order-level status. Customers must never
+    // self-mark DELIVERED (paid + commission for undelivered goods), and
+    // suppliers move their own sub-orders, never the whole order.
+    if (userRole !== "ADMIN") {
       throw new ForbiddenException(
         "You are not allowed to change the order status."
       );
     }
+    const order = await this.findOne(id, userId, userRole);
+    const oldStatus = order.status;
 
     // Validate the transition against the state machine to block illegal jumps
     // and resurrection of terminal orders.

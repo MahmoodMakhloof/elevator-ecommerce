@@ -137,12 +137,43 @@ export class NotificationsService {
       await this.create({
         traderId,
         type: NotificationType.ORDER_CREATED,
-        title: 'New SubOrder Assigned',
-        message: `You have been assigned a new SubOrder for order #${subOrder.order.orderNumber}`,
+        title: 'طلب جديد مُسند إليك',
+        message: `تم إسناد طلب جديد إليك ضمن الطلب رقم ${subOrder.order.orderNumber}. جهّز الشحنة.`,
         link: `/dashboard/sub-orders/${subOrderId}`,
         metadata: { subOrderId, orderId: subOrder.orderId },
       });
     }
+  }
+
+  /** The supplier learns an admin rescheduled their failed delivery and it is back on their list. */
+  async notifySubOrderRescheduled(subOrderId: string, traderId: string, orderNumber: string) {
+    await this.create({
+      traderId,
+      type: NotificationType.ORDER_STATUS_CHANGED,
+      title: 'تمت إعادة جدولة التوصيل',
+      message: `أعادت الإدارة جدولة توصيل الطلب رقم ${orderNumber}. برجاء إعادة الشحن للعميل.`,
+      link: `/dashboard/sub-orders/${subOrderId}`,
+      metadata: { subOrderId, orderNumber, status: 'RE_SCHEDULED' },
+    });
+  }
+
+  /** Admin-scoped (userId and traderId null) alert that a delivery failed. */
+  async notifyAdminsSubOrderDeliveryFailed(
+    subOrderId: string,
+    orderId: string,
+    orderNumber: string,
+    reason: string,
+    cancelled: boolean
+  ) {
+    await this.create({
+      type: NotificationType.ORDER_STATUS_CHANGED,
+      title: cancelled ? 'إلغاء بعد فشل التوصيل مرتين' : 'فشل توصيل طلب',
+      message: cancelled
+        ? `فشل توصيل جزء من الطلب رقم ${orderNumber} بعد إعادة الجدولة وتم إلغاؤه. السبب: ${reason}`
+        : `أبلغ المورد عن فشل توصيل جزء من الطلب رقم ${orderNumber}. السبب: ${reason}. يمكن إعادة الجدولة من لوحة الإدارة.`,
+      link: `/dashboard/orders/${orderId}`,
+      metadata: { subOrderId, orderId, orderNumber, reason, status: cancelled ? 'CANCELLED' : 'DELIVERY_FAILED' },
+    });
   }
 
   async notifySubOrderAccepted(subOrderId: string, traderId: string) {

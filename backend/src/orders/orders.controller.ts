@@ -116,12 +116,17 @@ export class OrdersController {
   }
 
   @Patch(":id/status")
-  @ApiOperation({ summary: "Update order status" })
+  @ApiOperation({ summary: "Update order status (admin only)" })
   updateStatus(
     @Param("id") id: string,
     @Body() dto: UpdateOrderStatusDto,
     @CurrentUser() user: any
   ) {
+    // Suppliers and manufacturers move their own sub-orders; customers never
+    // move status. Only an admin may drive the order-level status.
+    if (user.role !== "ADMIN") {
+      throw new ForbiddenException("Only admins can change the order status");
+    }
     return this.ordersService.updateStatus(
       id,
       dto.status as any,

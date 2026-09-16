@@ -149,71 +149,102 @@ describe('SupplierOrders (e2e)', () => {
       const entry = res.body.find((p: any) => p.subOrderId === mine.subOrder.id);
       expect(entry.items).toHaveLength(1);
       expect(entry.items[0].quantity).toBe(2);
-      expect(Number(entry.total)).toBe(Number(mine.subOrder.total));
+      expect(entry.amountOwedToSupplier).toBe(Number(mine.subOrder.internalPrice));
+      expect(entry).not.toHaveProperty('total');
       expect(entry.customer.id).toBe(customer.id);
+      expect(entry.customer).not.toHaveProperty('email');
     });
   });
 
   // ---------------- GET /supplier/orders/history ----------------
 
   describe('GET /supplier/orders/history', () => {
-    beforeAll(async () => {
-      const item = await createItem(prisma);
-      const orderA = await createOrder(prisma, { userId: customer.id });
-      const orderB = await createOrder(prisma, { userId: customer.id });
-      await prisma.orderAssignment.createMany({
-        data: [
-          {
-            orderId: orderA.id,
-            itemId: item.id,
-            supplierId: traderA.traderProfileId!,
-            status: 'ACCEPTED',
-            timeoutAt: future(),
-          },
-          {
-            orderId: orderB.id,
-            itemId: item.id,
-            supplierId: traderA.traderProfileId!,
-            status: 'REJECTED',
-            timeoutAt: future(),
-          },
-          {
-            orderId: orderB.id,
-            itemId: item.id,
-            supplierId: traderB.traderProfileId!,
-            status: 'ACCEPTED',
-            timeoutAt: future(),
-          },
-        ],
+    // Sub-order based: only finished outcomes (delivered / failed / cancelled)
+    // of the calling trader, priced at the supplier's own price.
+    const seedFinished = async (trader: TestActor, status: string) => {
+      const seeded = await seedAssigned({ trader });
+      await prisma.subOrder.update({
+        where: { id: seeded.subOrder.id },
+        data: {
+          status: status as any,
+          ...(status === 'DELIVERED' ? { deliveredAt: new Date() } : {}),
+        },
       });
+      return seeded;
+    };
+
+    let delivered: Awaited<ReturnType<typeof seedFinished>>;
+    let cancelled: Awaited<ReturnType<typeof seedFinished>>;
+    let otherTrader: Awaited<ReturnType<typeof seedFinished>>;
+
+    beforeAll(async () => {
+      delivered = await seedFinished(traderA, 'DELIVERED');
+      cancelled = await seedFinished(traderA, 'CANCELLED');
+      otherTrader = await seedFinished(traderB, 'DELIVERED');
+      await seedFinished(traderA, 'SHIPPED'); // in progress — not history
     });
 
-    it('returns only the calling trader’s assignments', async () => {
+    it('returns only the calling trader’s finished sub-orders in the clean shape', async () => {
       const res = await http()
         .get(`${P}/supplier/orders/history`)
         .set(auth(traderA))
         .expect(200);
-      expect(res.body.total).toBe(2);
+      const ids = res.body.assignments.map((a: any) => a.subOrderId);
+      expect(ids).toEqual(
+        expect.arrayContaining([delivered.subOrder.id, cancelled.subOrder.id]),
+      );
+      expect(ids).not.toContain(otherTrader.subOrder.id);
       for (const a of res.body.assignments) {
-        expect(a.supplierId).toBe(traderA.traderProfileId);
+        expect(['DELIVERED', 'CASH_RECEIVED', 'DELIVERY_FAILED', 'CANCELLED']).toContain(a.status);
       }
+
+      const row = res.body.assignments.find((a: any) => a.subOrderId === delivered.subOrder.id);
+      expect(Object.keys(row).sort()).toEqual(
+        [
+          'amountOwedToSupplier',
+          'createdAt',
+          'deliveredAt',
+          'id',
+          'itemsSummary',
+          'orderNumber',
+          'status',
+          'subOrderId',
+        ].sort(),
+      );
+      expect(row.orderNumber).toBe(delivered.order.orderNumber);
+      expect(row.amountOwedToSupplier).toBe(200); // internalPrice, not the 206 customer total
+      expect(row.itemsSummary).toContain('× 2');
+      expect(row.deliveredAt).not.toBeNull();
     });
 
     it('supports status filter and pagination', async () => {
-      const rejected = await http()
-        .get(`${P}/supplier/orders/history?status=REJECTED`)
+      const onlyCancelled = await http()
+        .get(`${P}/supplier/orders/history?status=CANCELLED`)
         .set(auth(traderA))
         .expect(200);
-      expect(rejected.body.total).toBe(1);
-      expect(rejected.body.assignments[0].status).toBe('REJECTED');
+      expect(onlyCancelled.body.total).toBeGreaterThanOrEqual(1);
+      for (const a of onlyCancelled.body.assignments) {
+        expect(a.status).toBe('CANCELLED');
+      }
 
+      const all = await http()
+        .get(`${P}/supplier/orders/history`)
+        .set(auth(traderA))
+        .expect(200);
       const page = await http()
         .get(`${P}/supplier/orders/history?page=1&limit=1`)
         .set(auth(traderA))
         .expect(200);
       expect(page.body.assignments).toHaveLength(1);
-      expect(page.body.total).toBe(2);
+      expect(page.body.total).toBe(all.body.total);
       expect(page.body.limit).toBe(1);
+    });
+
+    it('400: a non-history status filter', async () => {
+      await http()
+        .get(`${P}/supplier/orders/history?status=SHIPPED`)
+        .set(auth(traderA))
+        .expect(400);
     });
   });
 

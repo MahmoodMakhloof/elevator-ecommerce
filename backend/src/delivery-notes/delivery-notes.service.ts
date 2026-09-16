@@ -6,7 +6,9 @@ import {
   BadRequestException,
   ForbiddenException,
 } from "@nestjs/common";
+import { ModuleRef } from "@nestjs/core";
 import { PrismaService } from "../prisma/prisma.service";
+import { SubOrdersService } from "../sub-orders/sub-orders.service";
 import { CommissionService } from "../commissions/commission.service";
 import { computePlatformDues } from "../commissions/platform-dues";
 import { SettingsService } from "../settings/settings.service";
@@ -33,8 +35,17 @@ export class DeliveryNotesService {
   constructor(
     private prisma: PrismaService,
     private commissionService: CommissionService,
-    private settingsService: SettingsService
+    private settingsService: SettingsService,
+    private moduleRef: ModuleRef
   ) {}
+
+  /**
+   * SubOrdersModule imports this module, so SubOrdersService is resolved
+   * lazily rather than injected (no module cycle).
+   */
+  private subOrdersService(): SubOrdersService {
+    return this.moduleRef.get(SubOrdersService, { strict: false });
+  }
 
   /**
    * Enforce object-level access control for a delivery note.
@@ -461,6 +472,29 @@ export class DeliveryNotesService {
       );
     }
 
+    // A delivery note can only confirm goods that are actually out for
+    // delivery. A SHIPPED sub-order is delivered through the one real delivery
+    // path (conditional status write, deliveredAt, order status, COD paid,
+    // supplier reliability, commission) — never by flipping the status here.
+    if (deliveryNote.subOrderId) {
+      const current = await this.prisma.subOrder.findUnique({
+        where: { id: deliveryNote.subOrderId },
+        select: { status: true, traderId: true },
+      });
+      if (current?.status === SubOrderStatus.SHIPPED && current.traderId) {
+        await this.subOrdersService().updateSubOrderStatus(
+          deliveryNote.subOrderId,
+          current.traderId,
+          "DELIVERED",
+          caller.id === "system" ? undefined : caller.id
+        );
+      } else if (current?.status !== SubOrderStatus.DELIVERED) {
+        throw new BadRequestException(
+          `Cannot confirm delivery: SubOrder must be SHIPPED (current: ${current?.status ?? "missing"})`
+        );
+      }
+    }
+
     // Deferred ProjectOrder commission accrual flag (see branch below): the
     // project-order accrual opens its own transaction, so it runs after this one.
     let needsProjectOrderAccrual = false;
@@ -479,23 +513,18 @@ export class DeliveryNotesService {
         },
       });
 
-      // 2. Update SubOrder or ProjectOrder status, but never resurrect a
+      // 2. The sub-order was delivered above; re-check it stayed that way.
+      // ProjectOrders keep their own status flip, never resurrecting a
       // cancelled or already-delivered order.
       if (deliveryNote.subOrderId) {
         const subOrder = await tx.subOrder.findUnique({
           where: { id: deliveryNote.subOrderId },
           select: { status: true },
         });
-        if (subOrder?.status === SubOrderStatus.CANCELLED) {
-          throw new BadRequestException(
-            `Cannot confirm delivery: SubOrder is ${subOrder.status}`
-          );
-        }
         if (subOrder?.status !== SubOrderStatus.DELIVERED) {
-          await tx.subOrder.update({
-            where: { id: deliveryNote.subOrderId },
-            data: { status: SubOrderStatus.DELIVERED },
-          });
+          throw new BadRequestException(
+            `Cannot confirm delivery: SubOrder is ${subOrder?.status}`
+          );
         }
       } else if (deliveryNote.projectOrderId) {
         const projectOrder = await tx.projectOrder.findUnique({
@@ -803,17 +832,11 @@ export class DeliveryNotesService {
       },
     });
 
-    // Update SubOrder status if present
-    if (deliveryNote.subOrderId) {
-      await this.prisma.subOrder.update({
-        where: { id: deliveryNote.subOrderId },
-        data: {
-          status: SubOrderStatus.REJECTED,
-          rejectionReason: reason,
-          rejectedAt: new Date(),
-        },
-      });
-    }
+    // Deliberately does NOT touch the sub-order. Flipping it to REJECTED here
+    // (the old behaviour) skipped stock restore, reassignment and order-status
+    // recomputation, stranding the goods. A disputed delivery is resolved by an
+    // admin through the sub-order flows (reschedule / cancel), which do all of
+    // that. Suppliers can no longer reach this route (admin-only).
 
     this.logger.log(
       `Delivery note ${deliveryNote.deliveryNoteNumber} rejected: ${reason}`

@@ -1,6 +1,6 @@
 import { SubOrdersService } from "./sub-orders.service";
 import { toDecimal } from "../common/money.util";
-import { ForbiddenException } from "@nestjs/common";
+import { ConflictException, ForbiddenException } from "@nestjs/common";
 describe("Shipping finalization", () => {
   const parent = {
     id: "order",
@@ -28,6 +28,8 @@ describe("Shipping finalization", () => {
             sourceSectionId: "giza",
             order: parent,
           }),
+        // Guarded status claim: one row moved unless a test says otherwise.
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
         update: jest
           .fn()
           .mockImplementation(({ data }) =>
@@ -107,6 +109,25 @@ describe("Shipping finalization", () => {
     expect(
       prisma.order.update.mock.calls[0][0].data.adminMargin,
     ).toBeUndefined();
+  });
+  it("claims the status with a guarded updateMany before writing", async () => {
+    await service.updateSubOrderStatus("sub", "trader", "SHIPPED", "user", {
+      shippingClass: "MEDIUM",
+    });
+    expect(prisma.subOrder.updateMany).toHaveBeenCalledWith({
+      where: { id: "sub", status: "ASSIGNED" },
+      data: { status: "SHIPPED" },
+    });
+  });
+  it("409s and writes nothing when the status moved underneath it", async () => {
+    prisma.subOrder.updateMany.mockResolvedValue({ count: 0 });
+    await expect(
+      service.updateSubOrderStatus("sub", "trader", "SHIPPED", "user", {
+        shippingClass: "MEDIUM",
+      }),
+    ).rejects.toBeInstanceOf(ConflictException);
+    expect(prisma.subOrder.update).not.toHaveBeenCalled();
+    expect(prisma.order.update).not.toHaveBeenCalled();
   });
   it("keeps the parent unpaid while another shipment is outstanding", async () => {
     prisma.subOrder.count = jest.fn().mockResolvedValue(1);

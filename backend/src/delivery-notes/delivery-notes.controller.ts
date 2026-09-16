@@ -103,31 +103,18 @@ export class DeliveryNotesController {
     );
   }
 
+  // Admin-only: a supplier rejecting their own delivery note used to flip the
+  // sub-order to REJECTED with no stock handling. Rejection now only marks the
+  // note; the admin settles the sub-order via reschedule / cancel.
   @Post(":id/reject")
-  @Roles("TRADER", "ADMIN")
-  @ApiOperation({ summary: "Reject delivery" })
+  @Roles("ADMIN")
+  @ApiOperation({ summary: "Reject delivery note (admin only; sub-order untouched)" })
   @ApiResponse({ status: 200, description: "Delivery rejected successfully" })
   async rejectDelivery(
     @Param("id", ParseUUIDPipe) id: string,
     @CurrentUser() user: any,
     @Body() body: { reason: string }
   ) {
-    // Validate access
-    if (user.role === "TRADER") {
-      const trader = await this.prisma.traderProfile.findUnique({
-        where: { userId: user.id },
-      });
-      if (!trader) {
-        throw new NotFoundException("Trader profile not found");
-      }
-      const deliveryNote = await this.prisma.deliveryNote.findUnique({
-        where: { id },
-      });
-      if (!deliveryNote || deliveryNote.deliveredBy !== trader.id) {
-        throw new NotFoundException("Delivery note not found or access denied");
-      }
-    }
-
     return this.deliveryNotesService.rejectDelivery(
       id,
       body.reason,

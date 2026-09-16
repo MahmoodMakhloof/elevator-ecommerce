@@ -9,8 +9,16 @@ import { PrismaService } from "../prisma/prisma.service";
 import { NotificationsService } from "../notifications/notifications.service";
 import { SupplierAssignService } from "../services/supplier-assign.service";
 import { SubOrdersService } from "../sub-orders/sub-orders.service";
-import { OrderStatus } from "@prisma/client";
+import { OrderStatus, SubOrderStatus } from "@prisma/client";
 import { round2, toDecimal } from "../common/money.util";
+
+/** Sub-order outcomes that count as finished work in the supplier history. */
+const HISTORY_STATUSES: SubOrderStatus[] = [
+  SubOrderStatus.DELIVERED,
+  SubOrderStatus.CASH_RECEIVED,
+  SubOrderStatus.DELIVERY_FAILED,
+  SubOrderStatus.CANCELLED,
+];
 
 @Injectable()
 export class SupplierOrdersService {
@@ -44,8 +52,9 @@ export class SupplierOrdersService {
       include: {
         order: {
           include: {
+            // No customer email for suppliers — name + phone to deliver.
             user: {
-              select: { id: true, name: true, email: true },
+              select: { id: true, name: true, phone: true },
             },
           },
         },
@@ -124,7 +133,8 @@ export class SupplierOrdersService {
         customer: subOrder.order.user,
         items: items, // Multiple items in SubOrder
         item: items.length > 0 ? items[0] : null, // Keep for backward compatibility (first item)
-        total: subOrder.total,
+        // Supplier's own price, never the customer total (which reveals the margin).
+        amountOwedToSupplier: round2(toDecimal(subOrder.internalPrice ?? 0)).toNumber(),
         assignedAt: subOrder.assignedAt || new Date(),
         timeoutAt: timeout,
         remainingMinutes,
@@ -133,7 +143,11 @@ export class SupplierOrdersService {
   }
 
   /**
-   * Get order assignment history
+   * Finished-work history for a supplier, read from sub-orders (the legacy
+   * OrderAssignment table is no longer written). Only terminal outcomes:
+   * delivered, cancelled, failed delivery. Amounts are the supplier's own
+   * price — never the customer price or the platform margin.
+   * @deprecated the trader portal lists these via GET /sub-orders/trader?status=…
    */
   async getHistory(
     userId: string,
@@ -147,40 +161,70 @@ export class SupplierOrdersService {
       throw new NotFoundException("Trader profile not found");
     }
 
-    const where: any = { supplierId: trader.id };
-    if (filters.status) {
-      where.status = filters.status;
+    const page = Number.isFinite(filters.page) && filters.page > 0 ? filters.page : 1;
+    const limit =
+      Number.isFinite(filters.limit) && filters.limit > 0 ? Math.min(filters.limit, 100) : 20;
+
+    if (filters.status && !HISTORY_STATUSES.includes(filters.status as SubOrderStatus)) {
+      throw new BadRequestException(
+        `status must be one of ${HISTORY_STATUSES.join(", ")}`
+      );
     }
 
-    const [assignments, total] = await Promise.all([
-      this.prisma.orderAssignment.findMany({
+    const where = {
+      traderId: trader.id,
+      status: filters.status
+        ? (filters.status as SubOrderStatus)
+        : { in: HISTORY_STATUSES },
+    };
+
+    const [subOrders, total] = await Promise.all([
+      this.prisma.subOrder.findMany({
         where,
-        include: {
-          order: {
+        select: {
+          id: true,
+          status: true,
+          internalPrice: true,
+          createdAt: true,
+          deliveredAt: true,
+          order: { select: { orderNumber: true } },
+          subOrderItems: {
             select: {
-              orderNumber: true,
-              total: true,
-              status: true,
-            },
-          },
-          item: {
-            select: {
-              name: true,
+              orderItem: {
+                select: {
+                  quantity: true,
+                  item: { select: { name: true, nameAr: true } },
+                },
+              },
             },
           },
         },
         orderBy: { createdAt: "desc" },
-        skip: (filters.page - 1) * filters.limit,
-        take: filters.limit,
+        skip: (page - 1) * limit,
+        take: limit,
       }),
-      this.prisma.orderAssignment.count({ where }),
+      this.prisma.subOrder.count({ where }),
     ]);
 
     return {
-      assignments,
+      assignments: subOrders.map((so) => ({
+        id: so.id,
+        subOrderId: so.id,
+        orderNumber: so.order.orderNumber,
+        status: so.status,
+        itemsSummary: so.subOrderItems
+          .map((soi) => {
+            const name = soi.orderItem.item?.nameAr || soi.orderItem.item?.name || "—";
+            return `${name} × ${soi.orderItem.quantity}`;
+          })
+          .join("، "),
+        amountOwedToSupplier: round2(toDecimal(so.internalPrice ?? 0)).toNumber(),
+        createdAt: so.createdAt,
+        deliveredAt: so.deliveredAt,
+      })),
       total,
-      page: filters.page,
-      limit: filters.limit,
+      page,
+      limit,
     };
   }
 
