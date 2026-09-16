@@ -5,7 +5,7 @@
  * identity of the suppliers behind offers are the platform's engineering and
  * matchmaking value. Until the customer commits — a ProjectOrder exists — the
  * customer-facing payloads are masked:
- * - BOM lines show category + generic role + quantity/specs, not brand/model.
+ * - BOM lines show catalog material names, category and quantity/specs.
  * - Offers show the total, delivery and trust signals only — no supplier
  *   identity, no supplier ids, no per-line prices.
  * Everything unlocks once the project is awarded. Admin payloads are never
@@ -44,11 +44,11 @@ export function isProjectRevealed(project: {
 }
 
 /**
- * Reduce a catalog item to a generic, non-identifying shape. When a projectId
+ * Return catalog material names without supplier or internal pricing fields.
+ * When a projectId
  * is supplied the raw catalog id is replaced with a project-scoped opaque
  * token (see item-token.util.ts) so BOM editing / matching selection keep
- * working without revealing which item it is; name falls back to the BOM
- * line's generic role, then the category name.
+ * working while catalog names remain visible for material selection.
  */
 export function maskItemForClient(
   item: any,
@@ -66,9 +66,9 @@ export function maskItemForClient(
           nameAr: item.category.nameAr ?? null,
         }
       : undefined,
-    name: genericName || item.category?.name || "Unspecified item",
-    nameAr: item.category?.nameAr ?? null,
-    masked: true,
+    name: item.name || genericName || item.category?.name || "Unspecified item",
+    nameAr: item.nameAr || item.category?.nameAr || null,
+    masked: false,
   };
 }
 

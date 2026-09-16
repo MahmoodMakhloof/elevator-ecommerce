@@ -53,7 +53,7 @@ export function MainSubCategorySelect({
   return (
     <div className="grid gap-4 sm:grid-cols-2">
       <div className="space-y-2">
-        <Label>Main category</Label>
+        <Label>التصنيف الرئيسي</Label>
         <Select
           value={selectedMainId ?? NONE}
           disabled={disabled}
@@ -66,7 +66,7 @@ export function MainSubCategorySelect({
           }}
         >
           <SelectTrigger>
-            <SelectValue placeholder="Choose a main category" />
+            <SelectValue placeholder="اختر تصنيفًا رئيسيًا" />
           </SelectTrigger>
           <SelectContent>
             {tree.map((main) => (
@@ -79,7 +79,7 @@ export function MainSubCategorySelect({
       </div>
 
       <div className="space-y-2">
-        <Label>Sub-category *</Label>
+        <Label>التصنيف الفرعي *</Label>
         <Select
           value={value || NONE}
           disabled={disabled || !selectedMainId}
@@ -89,8 +89,8 @@ export function MainSubCategorySelect({
             <SelectValue
               placeholder={
                 selectedMainId
-                  ? "Choose a sub-category"
-                  : "Choose a main category first"
+                  ? "اختر تصنيفًا فرعيًا"
+                  : "اختر التصنيف الرئيسي أولًا"
               }
             />
           </SelectTrigger>
@@ -103,7 +103,7 @@ export function MainSubCategorySelect({
           </SelectContent>
         </Select>
         <p className="text-xs text-muted-foreground">
-          Products live in sub-categories — that is what makes them browsable.
+          تُضاف المنتجات إلى التصنيفات الفرعية ليتمكن العملاء من تصفحها.
         </p>
       </div>
     </div>

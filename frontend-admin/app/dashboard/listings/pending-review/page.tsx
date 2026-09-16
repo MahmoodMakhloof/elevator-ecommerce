@@ -1,5 +1,7 @@
 "use client";
 
+import { arabicLabel } from "@/lib/i18n";
+
 import { useCallback, useEffect, useState } from "react";
 import toast from "react-hot-toast";
 import {
@@ -57,7 +59,7 @@ export default function PendingPriceReviewPage() {
       setListings(data || []);
     } catch (error: any) {
       toast.error(
-        error?.response?.data?.message || "Failed to load pending reviews"
+        error?.response?.data?.message || "تعذر تحميل مراجعات الأسعار"
       );
     } finally {
       setLoading(false);
@@ -73,11 +75,11 @@ export default function PendingPriceReviewPage() {
     try {
       await apiClient.reviewListing(id, action);
       toast.success(
-        action === "APPROVE" ? "Listing approved & activated" : "Listing rejected"
+        action === "APPROVE" ? "تم قبول العرض وتفعيله" : "تم رفض العرض"
       );
       setListings((prev) => prev.filter((l) => l.id !== id));
     } catch (error: any) {
-      toast.error(error?.response?.data?.message || "Action failed");
+      toast.error(error?.response?.data?.message || "تعذر تنفيذ الإجراء");
     } finally {
       setActingId(null);
     }
@@ -96,10 +98,9 @@ export default function PendingPriceReviewPage() {
       <div className="flex items-center gap-3">
         <ShieldAlert className="h-7 w-7 text-amber-500" />
         <div>
-          <h1 className="text-3xl font-bold">Price Reviews</h1>
+          <h1 className="text-3xl font-bold">مراجعة الأسعار</h1>
           <p className="text-muted-foreground mt-1">
-            Listings the deviation guard held because their price is far from the
-            market. Approve to activate, or reject to deactivate.
+            عروض أوقفها النظام لأن أسعارها بعيدة عن سعر السوق. اقبل العرض لتفعيله أو ارفضه لإلغاء تفعيله.
           </p>
         </div>
       </div>
@@ -108,9 +109,9 @@ export default function PendingPriceReviewPage() {
         <Card>
           <CardContent className="py-12 text-center">
             <CheckCircle className="h-12 w-12 mx-auto text-green-500 mb-4" />
-            <h3 className="text-lg font-semibold mb-1">All clear</h3>
+            <h3 className="text-lg font-semibold mb-1">لا توجد مراجعات معلقة</h3>
             <p className="text-muted-foreground">
-              No listings are currently held for price review.
+              لا توجد عروض تنتظر مراجعة السعر حاليًا.
             </p>
           </CardContent>
         </Card>
@@ -125,18 +126,18 @@ export default function PendingPriceReviewPage() {
                     <div className="flex-1 min-w-[240px]">
                       <div className="flex items-center gap-2 mb-1">
                         <h3 className="font-semibold text-lg">
-                          {listing.item?.name ?? "Item"}
+                          {listing.item?.name ?? "الصنف"}
                         </h3>
                         <Badge
                           variant="outline"
                           className="border-amber-500 text-amber-600 dark:text-amber-400"
                         >
-                          <AlertTriangle className="h-3 w-3 mr-1" />
-                          {fmtPct(latest?.deviationPct)} vs market
+                          <AlertTriangle className="h-3 w-3 me-1" />
+                          {fmtPct(latest?.deviationPct)} مقارنة بالسوق
                         </Badge>
                       </div>
                       <p className="text-sm text-muted-foreground">
-                        {listing.supplier?.companyName ?? "Supplier"}
+                        {listing.supplier?.companyName ?? "المورد"}
                         {listing.item?.category
                           ? ` · ${listing.item.category.name}`
                           : ""}
@@ -144,29 +145,29 @@ export default function PendingPriceReviewPage() {
 
                       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 text-sm mt-4">
                         <div>
-                          <p className="text-muted-foreground">Submitted price</p>
+                          <p className="text-muted-foreground">السعر المرسل</p>
                           <p className="font-semibold">
-                            {listing.supplierPrice} EGP
+                            {listing.supplierPrice} ج.م
                           </p>
                         </div>
                         <div>
-                          <p className="text-muted-foreground">Previous price</p>
+                          <p className="text-muted-foreground">السعر السابق</p>
                           <p className="font-semibold">
                             {latest?.oldPrice != null
-                              ? `${latest.oldPrice} EGP`
-                              : "— (new)"}
+                              ? `${latest.oldPrice} ج.م`
+                              : "— (جديد)"}
                           </p>
                         </div>
                         <div>
-                          <p className="text-muted-foreground">Deviation</p>
+                          <p className="text-muted-foreground">الانحراف</p>
                           <p className="font-semibold text-amber-600 dark:text-amber-400">
                             {fmtPct(latest?.deviationPct)}
                           </p>
                         </div>
                         <div>
-                          <p className="text-muted-foreground">Source</p>
+                          <p className="text-muted-foreground">المصدر</p>
                           <p className="font-semibold">
-                            {latest?.source ?? "MANUAL"}
+                            {arabicLabel(latest?.source ?? "MANUAL")}
                           </p>
                         </div>
                       </div>
@@ -183,8 +184,8 @@ export default function PendingPriceReviewPage() {
                           <Loader2 className="h-4 w-4 animate-spin" />
                         ) : (
                           <>
-                            <CheckCircle className="h-4 w-4 mr-2" />
-                            Approve
+                            <CheckCircle className="h-4 w-4 me-2" />
+                            قبول
                           </>
                         )}
                       </Button>
@@ -194,8 +195,8 @@ export default function PendingPriceReviewPage() {
                         onClick={() => review(listing.id, "REJECT")}
                         disabled={actingId === listing.id}
                       >
-                        <XCircle className="h-4 w-4 mr-2" />
-                        Reject
+                        <XCircle className="h-4 w-4 me-2" />
+                        رفض
                       </Button>
                     </div>
                   </div>

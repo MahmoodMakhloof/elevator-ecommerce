@@ -1,3 +1,4 @@
+import { NotificationAlerts } from "@/components/NotificationAlerts";
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { Inter, Tajawal } from "next/font/google";
@@ -88,6 +89,7 @@ export default async function RootLayout({
       <body className={`${tajawal.variable} ${inter.variable} ${tajawal.className}`}>
         <SiteJsonLd />
         <AppProvider>
+          <NotificationAlerts />
           <div className="flex min-h-screen flex-col">
             <Header />
             <main className="flex-1 overflow-x-clip">

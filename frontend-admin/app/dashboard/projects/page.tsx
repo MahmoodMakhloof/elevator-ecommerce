@@ -1,5 +1,6 @@
 "use client";
 
+import { arabicLabel } from "@/lib/i18n";
 import { useEffect, useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -196,11 +197,11 @@ export default function AdminProjectsPage() {
             onClick={handleRefresh}
             disabled={refreshing}
           >
-            <RefreshCw className={`h-4 w-4 mr-2 ${refreshing ? 'animate-spin' : ''}`} />
+            <RefreshCw className={`h-4 w-4 me-2 ${refreshing ? 'animate-spin' : ''}`} />
             تحديث
           </Button>
           <Button variant="outline" size="sm">
-            <Download className="h-4 w-4 mr-2" />
+            <Download className="h-4 w-4 me-2" />
             تصدير
           </Button>
         </div>
@@ -219,7 +220,7 @@ export default function AdminProjectsPage() {
             <CardContent>
               <p className="text-3xl font-bold text-blue-900 dark:text-blue-100">{stats.total}</p>
               <p className="text-xs text-blue-600 dark:text-blue-400 mt-1">
-                {getTotalProjectValue().toFixed(0)} EGP قيمة
+                {getTotalProjectValue().toFixed(0)} ج.م قيمة
               </p>
             </CardContent>
           </Card>
@@ -351,12 +352,12 @@ export default function AdminProjectsPage() {
                 </SelectContent>
               </Select>
               <div className="relative w-full md:w-64">
-                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                <Search className="absolute start-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                 <Input
                   placeholder="بحث في المشاريع..."
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
-                  className="pl-10"
+                  className="ps-10"
                 />
               </div>
             </div>
@@ -390,7 +391,7 @@ export default function AdminProjectsPage() {
                       </Badge>
                       {projectOrders(project).some((o) => o.commissionAccrued) && (
                         <Badge variant="outline" className="bg-green-50 text-green-700 border-green-300">
-                          <CheckCircle2 className="h-3 w-3 mr-1" />
+                          <CheckCircle2 className="h-3 w-3 me-1" />
                           عمولة مستحقة
                         </Badge>
                       )}
@@ -408,7 +409,7 @@ export default function AdminProjectsPage() {
                     size="sm"
                     className="shrink-0"
                   >
-                    <Eye className="h-4 w-4 mr-2" />
+                    <Eye className="h-4 w-4 me-2" />
                     عرض التفاصيل
                   </Button>
                 </div>
@@ -462,7 +463,7 @@ export default function AdminProjectsPage() {
                       <div>
                         <p className="text-xs text-green-700 dark:text-green-300">القيمة</p>
                         <p className="font-semibold text-green-900 dark:text-green-100 text-xs">
-                          {projectValue(project).toLocaleString()} EGP
+                          {projectValue(project).toLocaleString("ar-EG")} ج.م
                         </p>
                       </div>
                     </div>
@@ -540,12 +541,12 @@ export default function AdminProjectsPage() {
                             )}
                           </p>
                           <p className="text-xs text-green-700 dark:text-green-300">
-                            {order.itemsCount} منتج • {order.total.toLocaleString()} {order.currency}
+                            {order.itemsCount} منتج • {order.total.toLocaleString("ar-EG")} {arabicLabel(order.currency)}
                           </p>
                         </div>
                       </div>
                       <Badge variant="outline" className="text-xs bg-white dark:bg-gray-900">
-                        {order.status}
+                        {arabicLabel(order.status)}
                       </Badge>
                     </div>
                     {order.commissionAmount && (
@@ -554,7 +555,7 @@ export default function AdminProjectsPage() {
                           العمولة ({(order.commissionRate ?? 0).toFixed(2)}%)
                         </p>
                         <p className="text-sm font-bold text-green-900 dark:text-green-100">
-                          {order.commissionAmount.toLocaleString()} EGP
+                          {order.commissionAmount.toLocaleString("ar-EG")} ج.م
                         </p>
                       </div>
                     )}

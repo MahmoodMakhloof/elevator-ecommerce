@@ -1,5 +1,6 @@
 "use client";
 
+import { arabicLabel, arabicSystemText } from "@/lib/i18n";
 import { useState, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -34,7 +35,7 @@ export default function NotificationsPage() {
       setNotifications(data || []);
     } catch (error) {
       console.error("Error loading notifications:", error);
-      toast.error("Failed to load notifications");
+      toast.error("تعذر تحميل الإشعارات");
     } finally {
       setLoading(false);
     }
@@ -48,7 +49,7 @@ export default function NotificationsPage() {
       );
     } catch (error) {
       console.error("Error marking notification as read:", error);
-      toast.error("Failed to mark notification as read");
+      toast.error("تعذر تسجيل الإشعار كمقروء");
     }
   };
 
@@ -56,10 +57,10 @@ export default function NotificationsPage() {
     try {
       await apiClient.markAllNotificationsAsRead();
       setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
-      toast.success("All notifications marked as read");
+      toast.success("تم تسجيل جميع الإشعارات كمقروءة");
     } catch (error) {
       console.error("Error marking all as read:", error);
-      toast.error("Failed to mark all as read");
+      toast.error("تعذر تسجيل جميع الإشعارات كمقروءة");
     }
   };
 
@@ -78,16 +79,16 @@ export default function NotificationsPage() {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-3xl md:text-4xl font-bold tracking-tight bg-gradient-to-r from-foreground to-foreground/70 bg-clip-text text-transparent">
-            Notifications
+            الإشعارات
           </h1>
           <p className="text-muted-foreground text-base md:text-lg mt-2">
-            {unreadCount > 0 ? `${unreadCount} unread notifications` : "All caught up!"}
+            {unreadCount > 0 ? `${unreadCount} إشعارات غير مقروءة` : "أنت على اطلاع بكل جديد!"}
           </p>
         </div>
         {unreadCount > 0 && (
           <Button variant="outline" onClick={markAllAsRead}>
-            <CheckCircle2 className="mr-2 h-4 w-4" />
-            Mark All as Read
+            <CheckCircle2 className="me-2 h-4 w-4" />
+            تسجيل الكل كمقروء
           </Button>
         )}
       </div>
@@ -96,7 +97,7 @@ export default function NotificationsPage() {
         <Card className="border-2 shadow-lg">
           <CardContent className="flex flex-col items-center justify-center py-16">
             <Bell className="h-16 w-16 text-muted-foreground/50 mb-4" />
-            <p className="text-lg text-muted-foreground">No notifications</p>
+            <p className="text-lg text-muted-foreground">لا توجد إشعارات</p>
           </CardContent>
         </Card>
       ) : (
@@ -121,24 +122,24 @@ export default function NotificationsPage() {
                             : "outline"
                         }
                       >
-                        {notification.type}
+                        {arabicLabel(notification.type)}
                       </Badge>
                       {!notification.read && (
                         <div className="h-2 w-2 rounded-full bg-primary" />
                       )}
                     </div>
-                    <h3 className="font-semibold text-lg">{notification.title}</h3>
+                    <h3 className="font-semibold text-lg">{arabicSystemText(notification.title)}</h3>
                     <p className="text-sm text-muted-foreground mt-1">
-                      {notification.message}
+                      {arabicSystemText(notification.message)}
                     </p>
                     <p className="text-xs text-muted-foreground mt-2">
-                      {new Date(notification.createdAt).toLocaleString()}
+                      {new Date(notification.createdAt).toLocaleString("ar-EG")}
                     </p>
                   </div>
                   <div className="flex gap-2">
                     {notification.link && (
                       <Button variant="outline" size="sm" asChild>
-                        <Link href={notification.link}>View</Link>
+                        <Link href={notification.link}>عرض</Link>
                       </Button>
                     )}
                     {!notification.read && (
@@ -147,7 +148,7 @@ export default function NotificationsPage() {
                         size="sm"
                         onClick={() => markAsRead(notification.id)}
                       >
-                        Mark Read
+                        تسجيل كمقروء
                       </Button>
                     )}
                   </div>

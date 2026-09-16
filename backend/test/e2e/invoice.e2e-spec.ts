@@ -251,11 +251,14 @@ describe('Invoices (e2e)', () => {
       // Branding: Montra wordmark + embedded logo gradient.
       expect(body).toContain('MONTRA');
       expect(body).toContain('montraGrad');
-      // VAT shown explicitly, and net + VAT == gross total (1000 + 140 = 1140).
+      // VAT shown explicitly, and net + VAT == gross total (1000 + 140 = 1140),
+      // in whole pounds. Matched with the surrounding markup: a bare '140'
+      // would also match inside '1,140'.
       expect(body).toContain('ضريبة القيمة المضافة');
-      expect(body).toContain('1,000.00');
-      expect(body).toContain('140.00');
-      expect(body).toContain('1,140.00');
+      expect(body).toContain('<span class="v">1,000 ج.م</span>');
+      expect(body).toContain('<span class="v">140 ج.م</span>');
+      expect(body).toContain('<span class="v">1,140 ج.م</span>');
+      expect(body).not.toContain('.00 ج.م');
     });
 
     it('customer B must NOT read customer A’s invoice HTML (IDOR/PII)', async () => {

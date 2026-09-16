@@ -33,7 +33,7 @@ interface BrandSelectProps {
 export function BrandSelect({
   value,
   onValueChange,
-  placeholder = "No brand",
+  placeholder = "بدون علامة تجارية",
   disabled,
 }: BrandSelectProps) {
   const [brands, setBrands] = useState<Brand[]>([]);
@@ -71,12 +71,12 @@ export function BrandSelect({
       }}
     >
       <SelectTrigger>
-        <SelectValue placeholder={loading ? "Loading brands..." : placeholder} />
+        <SelectValue placeholder={loading ? "جارٍ تحميل العلامات التجارية..." : placeholder} />
       </SelectTrigger>
       <SelectContent>
         <SelectItem value={NO_BRAND}>{placeholder}</SelectItem>
         {selectedMissing && value && (
-          <SelectItem value={value}>(current brand — inactive)</SelectItem>
+          <SelectItem value={value}>(العلامة الحالية — غير نشطة)</SelectItem>
         )}
         {brands.map((brand) => (
           <SelectItem key={brand.id} value={brand.id}>

@@ -1,5 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { SaveAddressDto } from './dto/save-address.dto';
 import { UserRole } from '@prisma/client';
 import { ActivityLogsService } from '../activity-logs/activity-logs.service';
 
@@ -9,6 +10,23 @@ export class UsersService {
     private prisma: PrismaService,
     private activityLogsService: ActivityLogsService,
   ) {}
+
+  async getAddresses(userId: string) {
+    return this.prisma.address.findMany({ where: { userId }, orderBy: [{ isDefault: 'desc' }, { createdAt: 'desc' }] });
+  }
+
+  async saveAddress(userId: string, dto: SaveAddressDto) {
+    return this.prisma.$transaction(async (tx) => {
+      if (dto.isDefault) await tx.address.updateMany({ where: { userId }, data: { isDefault: false } });
+      return tx.address.create({ data: { ...dto, userId } });
+    });
+  }
+
+  async deleteAddress(userId: string, addressId: string) {
+    const result = await this.prisma.address.deleteMany({ where: { id: addressId, userId } });
+    if (!result.count) throw new NotFoundException('Address not found');
+    return { deleted: true };
+  }
 
   async getProfile(userId: string) {
     return this.prisma.user.findUnique({

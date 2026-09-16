@@ -1,5 +1,6 @@
 "use client";
 
+import { arabicLabel } from "@/lib/i18n";
 import { useState, useEffect, useMemo } from "react";
 import Link from "next/link";
 import { apiClient } from "@/lib/api/client";
@@ -49,7 +50,7 @@ export default function SupportPage() {
       setTickets(data || []);
     } catch (error) {
       console.error("Error loading tickets:", error);
-      toast.error("Failed to load support tickets");
+      toast.error("تعذر تحميل تذاكر الدعم");
     } finally {
       setLoading(false);
     }
@@ -97,10 +98,10 @@ export default function SupportPage() {
     <div className="space-y-6">
       <div>
         <h1 className="text-3xl md:text-4xl font-bold tracking-tight bg-gradient-to-r from-foreground to-foreground/70 bg-clip-text text-transparent">
-          Support Tickets
+          تذاكر الدعم
         </h1>
         <p className="text-muted-foreground text-base md:text-lg mt-2">
-          Manage customer support tickets
+          إدارة تذاكر دعم العملاء
         </p>
       </div>
 
@@ -108,29 +109,29 @@ export default function SupportPage() {
         <CardContent className="p-4">
           <div className="grid gap-4 md:grid-cols-3">
             <div className="relative">
-              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              <Search className="absolute start-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
               <Input
-                placeholder="Search tickets..."
+                placeholder="البحث في التذاكر..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                className="pl-9"
+                className="ps-9"
               />
             </div>
             <Select value={statusFilter} onValueChange={setStatusFilter}>
               <SelectTrigger>
-                <SelectValue placeholder="All Status" />
+                <SelectValue placeholder="جميع الحالات" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">All Status</SelectItem>
-                <SelectItem value="OPEN">Open</SelectItem>
-                <SelectItem value="PENDING">Pending</SelectItem>
-                <SelectItem value="RESOLVED">Resolved</SelectItem>
-                <SelectItem value="CLOSED">Closed</SelectItem>
+                <SelectItem value="all">جميع الحالات</SelectItem>
+                <SelectItem value="OPEN">مفتوحة</SelectItem>
+                <SelectItem value="PENDING">قيد الانتظار</SelectItem>
+                <SelectItem value="RESOLVED">تم الحل</SelectItem>
+                <SelectItem value="CLOSED">مغلقة</SelectItem>
               </SelectContent>
             </Select>
             <div className="flex items-center gap-2">
               <label className="text-sm text-muted-foreground">
-                Items per page:
+                عدد الأصناف في الصفحة:
               </label>
               <select
                 value={itemsPerPage}
@@ -150,15 +151,15 @@ export default function SupportPage() {
       </Card>
 
       <div className="text-sm text-muted-foreground">
-        Showing {startIndex + 1}-{Math.min(endIndex, filteredTickets.length)} of{" "}
-        {filteredTickets.length} tickets
+        عرض {startIndex + 1}-{Math.min(endIndex, filteredTickets.length)} من{" "}
+        {filteredTickets.length} تذاكر
       </div>
 
       {filteredTickets.length === 0 ? (
         <Card className="border-2 shadow-lg">
           <CardContent className="flex flex-col items-center justify-center py-16">
             <MessageSquare className="h-16 w-16 text-muted-foreground/50 mb-4" />
-            <p className="text-lg text-muted-foreground">No tickets found</p>
+            <p className="text-lg text-muted-foreground">لا توجد تذاكر</p>
           </CardContent>
         </Card>
       ) : (
@@ -176,7 +177,7 @@ export default function SupportPage() {
                         <h3 className="font-semibold text-lg">
                           {ticket.title}
                         </h3>
-                        <Badge variant="secondary">{ticket.status}</Badge>
+                        <Badge variant="secondary">{arabicLabel(ticket.status)}</Badge>
                       </div>
                       <p className="text-sm text-muted-foreground mb-2 line-clamp-2">
                         {ticket.message}
@@ -185,12 +186,12 @@ export default function SupportPage() {
                         {ticket.user.name} • {ticket.user.email}
                       </p>
                       <p className="text-sm text-muted-foreground">
-                        {new Date(ticket.createdAt).toLocaleDateString()}
+                        {new Date(ticket.createdAt).toLocaleDateString("ar-EG")}
                       </p>
                     </div>
                     <Button variant="outline" size="sm" asChild>
                       <Link href={`/dashboard/support/${ticket.id}`}>
-                        View Details
+                        عرض التفاصيل
                       </Link>
                     </Button>
                   </div>
@@ -207,7 +208,7 @@ export default function SupportPage() {
                 onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
                 disabled={currentPage === 1}
               >
-                Previous
+                السابق
               </Button>
               <div className="flex items-center gap-1">
                 {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
@@ -242,7 +243,7 @@ export default function SupportPage() {
                 }
                 disabled={currentPage === totalPages}
               >
-                Next
+                التالي
               </Button>
             </div>
           )}

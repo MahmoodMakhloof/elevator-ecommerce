@@ -55,6 +55,25 @@ export function formatEGP(amount: number): string {
   return `${formatted} ج.م`;
 }
 
+/**
+ * The subtotal / VAT / total lines of an invoice, in whole pounds, guaranteed
+ * to add up.
+ *
+ * Net and VAT are stored to the piastre and always sum to the total, but
+ * rounding each line on its own for display can show net + VAT a pound over
+ * the total (1381.50 + 193.50 = 1575 prints as 1382 + 194 = 1576) — exactly
+ * the sum a customer checks. So the total and VAT are rounded, and the net
+ * shown is whatever remains. Display only: stored amounts are untouched.
+ */
+export function displayVatBreakdown(
+  total: number,
+  vatAmount: number,
+): { subtotal: number; vatAmount: number; total: number } {
+  const shownTotal = Math.round(Number.isFinite(total) ? total : 0);
+  const shownVat = Math.round(Number.isFinite(vatAmount) ? vatAmount : 0);
+  return { subtotal: shownTotal - shownVat, vatAmount: shownVat, total: shownTotal };
+}
+
 /** Format a date for the document header in Arabic-Egypt locale. */
 export function formatInvoiceDate(date: Date | string | null | undefined): string {
   if (!date) return "—";

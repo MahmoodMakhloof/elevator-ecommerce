@@ -571,8 +571,8 @@ class ApiClient {
     throw new Error("Reject endpoint is no longer available. Traders cannot reject orders if stock is available.");
   }
 
-  async updateSubOrderStatus(subOrderId: string, status: "SHIPPED" | "DELIVERED" | "CASH_RECEIVED") {
-    const response = await this.client.patch(`/sub-orders/${subOrderId}/status`, { status });
+  async updateSubOrderStatus(subOrderId: string, status: "SHIPPED" | "DELIVERED" | "CASH_RECEIVED", shippingClass?: string) {
+    const response = await this.client.patch(`/sub-orders/${subOrderId}/status`, { status, shippingClass });
     return response.data;
   }
 

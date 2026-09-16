@@ -89,7 +89,7 @@ export default function ReturnDetailsPage() {
         </div>
         <Button variant="outline" asChild>
           <Link href="/dashboard/returns">
-            <ArrowLeft className="mr-2 h-4 w-4" />
+            <ArrowLeft className="me-2 h-4 w-4 rtl:rotate-180" />
             العودة للمرتجعات
           </Link>
         </Button>
@@ -283,7 +283,7 @@ export default function ReturnDetailsPage() {
                               </div>
                               {/* Exchange item if exists */}
                               {item.exchangeItem && (
-                                <div className="mt-2 p-2 bg-primary/5 rounded border-r-2 border-primary">
+                                <div className="mt-2 p-2 bg-primary/5 rounded border-e-2 border-primary">
                                   <p className="text-xs font-medium text-primary mb-1">المنتج البديل:</p>
                                   <p className="text-sm">
                                     {item.exchangeItem.name || item.exchangeItem.nameAr} × {item.exchangeQuantity || 1}
@@ -291,7 +291,7 @@ export default function ReturnDetailsPage() {
                                 </div>
                               )}
                             </div>
-                            <div className="text-right ml-4">
+                            <div className="text-end ms-4">
                               <p className="font-semibold">
                                 {formatCurrency(item.orderItem?.price || 0)}
                               </p>
@@ -449,7 +449,7 @@ export default function ReturnDetailsPage() {
                     </div>
                   )}
                 </div>
-                <div className="text-right">
+                <div className="text-end">
                   <p className="text-sm font-medium">
                     {formatCurrency(item.orderItem?.price || 0)}
                   </p>

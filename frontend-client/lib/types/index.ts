@@ -201,6 +201,27 @@ export interface LoyaltyProfile {
   tiers: LoyaltyTierConfig[];
 }
 
+// No online payment gateway: a bank-transfer order is held here until an
+// admin verifies the customer's uploaded receipt. NOT_REQUIRED/CONFIRMED and
+// terminal cabin-only states (SETTLED/REFUNDED/FORFEITED) never appear on a
+// regular order's depositStatus, but the type stays permissive since it
+// shares the backend's DepositStatus enum.
+export type OrderDepositStatus =
+  | "NOT_REQUIRED"
+  | "PENDING"
+  | "RECEIPT_SUBMITTED"
+  | "CONFIRMED"
+  | "WAIVED";
+
+/** Platform bank / InstaPay details the customer transfers payment to. */
+export interface OrderCompanyAccount {
+  bankName?: string;
+  accountName?: string;
+  accountNumber?: string;
+  iban?: string;
+  instapay?: string;
+}
+
 export interface Order {
   id: string;
   orderNumber?: string;
@@ -221,6 +242,15 @@ export interface Order {
   subOrders?: SubOrder[];
   createdAt?: string;
   updatedAt?: string;
+  // Bank-transfer payment hold (fake-order protection / full prepayment)
+  depositStatus?: OrderDepositStatus;
+  depositAmount?: number;
+  depositPercent?: number;
+  paymentReceiptUrl?: string | null;
+  paymentReceiptRef?: string | null;
+  paymentReceiptAt?: string | null;
+  paymentReceiptRejectedReason?: string | null;
+  companyAccount?: OrderCompanyAccount | null;
 }
 
 // Review types

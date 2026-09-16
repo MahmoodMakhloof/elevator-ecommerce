@@ -574,7 +574,7 @@ export function PrintProjectTemplate({ project, offer, order }: PrintProjectTemp
                       fontSize: '12px',
                       color: '#64748b',
                       textAlign: 'center'
-                    }}>{item.unit || 'pcs'}</td>
+                    }}>{isRTL ? ({ PCS: 'قطعة', SET: 'طقم', M: 'متر', KG: 'كجم' }[String(item.unit).toUpperCase()] || item.unit || 'قطعة') : item.unit || 'pcs'}</td>
                   </tr>
                 ))}
               </tbody>

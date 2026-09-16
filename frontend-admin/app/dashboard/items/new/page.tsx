@@ -58,7 +58,7 @@ export default function NewItemPage() {
       setTree(data || []);
     } catch (error) {
       console.error("Error loading categories:", error);
-      toast.error("Failed to load categories");
+      toast.error("تعذر تحميل التصنيفات");
     }
   };
 
@@ -70,10 +70,10 @@ export default function NewItemPage() {
         ...prev,
         images: [...prev.images, response.url],
       }));
-      toast.success("Image uploaded successfully");
+      toast.success("تم رفع الصورة بنجاح");
     } catch (error: any) {
       console.error("Error uploading image:", error);
-      toast.error(error?.response?.data?.message || "Failed to upload image");
+      toast.error(error?.response?.data?.message || "تعذر رفع الصورة");
     } finally {
       setUploading(false);
     }
@@ -90,7 +90,7 @@ export default function NewItemPage() {
     e.preventDefault();
     
     if (!formData.name || !formData.categoryId) {
-      toast.error("Name and category are required");
+      toast.error("الاسم والتصنيف مطلوبان");
       return;
     }
 
@@ -101,7 +101,7 @@ export default function NewItemPage() {
         try {
           specifications = JSON.parse(formData.specifications);
         } catch {
-          toast.error("Invalid JSON in specifications");
+          toast.error("صيغة JSON للمواصفات غير صالحة");
           return;
         }
       }
@@ -123,11 +123,11 @@ export default function NewItemPage() {
         weight: formData.weight ? parseFloat(formData.weight) : undefined,
       });
 
-      toast.success("Item created successfully");
+      toast.success("تم إنشاء الصنف بنجاح");
       router.push("/dashboard/items");
     } catch (error: any) {
       console.error("Error creating item:", error);
-      toast.error(error?.response?.data?.message || "Failed to create item");
+      toast.error(error?.response?.data?.message || "تعذر إنشاء الصنف");
     } finally {
       setLoading(false);
     }
@@ -138,13 +138,13 @@ export default function NewItemPage() {
       <div className="flex items-center gap-3">
         <Button variant="outline" size="icon" asChild>
           <Link href="/dashboard/items">
-            <ArrowLeft className="h-4 w-4" />
+            <ArrowLeft className="h-4 w-4 rtl:rotate-180" />
           </Link>
         </Button>
         <div>
-          <h1 className="text-3xl font-bold">New Item</h1>
+          <h1 className="text-3xl font-bold">صنف جديد</h1>
           <p className="text-muted-foreground mt-1">
-            Create a new global item that suppliers can list
+            إنشاء صنف في الكتالوج يمكن للموردين عرضه
           </p>
         </div>
       </div>
@@ -152,24 +152,24 @@ export default function NewItemPage() {
       <form onSubmit={handleSubmit}>
         <Card>
           <CardHeader>
-            <CardTitle>Item Information</CardTitle>
+            <CardTitle>بيانات الصنف</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="grid gap-4 md:grid-cols-2">
               <div className="space-y-2">
-                <Label htmlFor="name">Name *</Label>
+                <Label htmlFor="name">الاسم *</Label>
                 <Input
                   id="name"
                   value={formData.name}
                   onChange={(e) =>
                     setFormData({ ...formData, name: e.target.value })
                   }
-                  placeholder="Elevator Door - Semi Automatic"
+                  placeholder="باب مصعد نصف أوتوماتيكي"
                   required
                 />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="nameAr">Name (Arabic)</Label>
+                <Label htmlFor="nameAr">الاسم (بالعربية)</Label>
                 <Input
                   id="nameAr"
                   value={formData.nameAr}
@@ -195,17 +195,16 @@ export default function NewItemPage() {
                 }
               />
               <div>
-                <Label>Visible on the storefront</Label>
+                <Label>ظاهر في المتجر</Label>
                 <p className="text-xs text-muted-foreground">
-                  Turn this off to keep the product out of the catalog, search,
-                  and sitemap while you finish setting it up.
+                  ألغِ التفعيل لإخفاء المنتج من الكتالوج والبحث وخريطة الموقع حتى تنتهي من إعداده.
                 </p>
               </div>
             </div>
 
             <div className="grid gap-4 md:grid-cols-2">
               <div className="space-y-2">
-                <Label htmlFor="brand">Brand</Label>
+                <Label htmlFor="brand">العلامة التجارية</Label>
                 <BrandSelect
                   value={formData.brandId}
                   // The denormalised `brand` text is kept in step with the link
@@ -219,9 +218,9 @@ export default function NewItemPage() {
                   }
                 />
                 <p className="text-xs text-muted-foreground">
-                  Missing a manufacturer?{" "}
+                  هل الشركة المصنعة غير موجودة؟{" "}
                   <Link href="/dashboard/brands/new" className="underline">
-                    Add it under Brands
+                    أضفها في العلامات التجارية
                   </Link>
                   .
                 </p>
@@ -229,20 +228,20 @@ export default function NewItemPage() {
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="description">Description</Label>
+              <Label htmlFor="description">الوصف</Label>
               <Textarea
                 id="description"
                 value={formData.description}
                 onChange={(e) =>
                   setFormData({ ...formData, description: e.target.value })
                 }
-                placeholder="High quality semi-automatic elevator door..."
+                placeholder="باب مصعد نصف أوتوماتيكي عالي الجودة..."
                 rows={3}
               />
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="descriptionAr">Description (Arabic)</Label>
+              <Label htmlFor="descriptionAr">الوصف (بالعربية)</Label>
               <Textarea
                 id="descriptionAr"
                 value={formData.descriptionAr}
@@ -255,7 +254,7 @@ export default function NewItemPage() {
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="specifications">Specifications (JSON)</Label>
+              <Label htmlFor="specifications">المواصفات (JSON)</Label>
               <Textarea
                 id="specifications"
                 value={formData.specifications}
@@ -266,15 +265,15 @@ export default function NewItemPage() {
                 rows={4}
               />
               <p className="text-xs text-muted-foreground">
-                Enter specifications as JSON object (optional)
+                أدخل المواصفات بصيغة JSON (اختياري)
               </p>
             </div>
 
             <div className="border-t pt-4">
-              <h3 className="text-lg font-semibold mb-4">Shipping Dimensions & Weight</h3>
+              <h3 className="text-lg font-semibold mb-4">أبعاد الشحن والوزن</h3>
               <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
                 <div className="space-y-2">
-                  <Label htmlFor="length">Length (cm)</Label>
+                  <Label htmlFor="length">الطول (سم)</Label>
                   <Input
                     id="length"
                     type="number"
@@ -283,11 +282,11 @@ export default function NewItemPage() {
                     onChange={(e) =>
                       setFormData({ ...formData, length: e.target.value })
                     }
-                    placeholder="e.g. 30.5"
+                    placeholder="مثال: 30.5"
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="width">Width (cm)</Label>
+                  <Label htmlFor="width">العرض (سم)</Label>
                   <Input
                     id="width"
                     type="number"
@@ -296,11 +295,11 @@ export default function NewItemPage() {
                     onChange={(e) =>
                       setFormData({ ...formData, width: e.target.value })
                     }
-                    placeholder="e.g. 20.0"
+                    placeholder="مثال: 20.0"
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="height">Height (cm)</Label>
+                  <Label htmlFor="height">الارتفاع (سم)</Label>
                   <Input
                     id="height"
                     type="number"
@@ -309,11 +308,11 @@ export default function NewItemPage() {
                     onChange={(e) =>
                       setFormData({ ...formData, height: e.target.value })
                     }
-                    placeholder="e.g. 15.5"
+                    placeholder="مثال: 15.5"
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="weight">Weight (kg)</Label>
+                  <Label htmlFor="weight">الوزن (كجم)</Label>
                   <Input
                     id="weight"
                     type="number"
@@ -322,23 +321,23 @@ export default function NewItemPage() {
                     onChange={(e) =>
                       setFormData({ ...formData, weight: e.target.value })
                     }
-                    placeholder="e.g. 2.5"
+                    placeholder="مثال: 2.5"
                   />
                 </div>
               </div>
               <p className="text-xs text-muted-foreground mt-2">
-                Required for accurate shipping cost calculation. Volume = L × W × H (cm³)
+                مطلوبة لحساب تكلفة الشحن بدقة. الحجم = الطول × العرض × الارتفاع (سم³)
               </p>
             </div>
 
             <div className="space-y-2">
-              <Label>Images</Label>
+              <Label>الصور</Label>
               <div className="flex flex-wrap gap-4">
                 {formData.images.map((url, index) => (
                   <div key={index} className="relative group">
                     <img
                       src={url}
-                      alt={`Image ${index + 1}`}
+                      alt={`الصورة ${index + 1}`}
                       className="w-24 h-24 object-cover rounded border"
                     />
                     <Button
@@ -376,16 +375,16 @@ export default function NewItemPage() {
 
         <div className="flex justify-end gap-2">
           <Button variant="outline" type="button" asChild>
-            <Link href="/dashboard/items">Cancel</Link>
+            <Link href="/dashboard/items">إلغاء</Link>
           </Button>
           <Button type="submit" disabled={loading}>
             {loading ? (
               <>
-                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                Creating...
+                <Loader2 className="h-4 w-4 me-2 animate-spin" />
+                جارٍ الإنشاء...
               </>
             ) : (
-              "Create Item"
+              "إنشاء الصنف"
             )}
           </Button>
         </div>

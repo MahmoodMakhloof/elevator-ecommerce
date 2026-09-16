@@ -1,5 +1,6 @@
 "use client";
 
+import { arabicLabel } from "@/lib/i18n";
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -117,7 +118,7 @@ export default function AdminProjectDetailsPage() {
             size="sm"
             onClick={() => router.push("/dashboard/projects")}
           >
-            <ArrowLeft className="h-4 w-4 mr-2" />
+            <ArrowLeft className="h-4 w-4 me-2 rtl:rotate-180" />
             رجوع
           </Button>
           <div className="flex-1">
@@ -128,7 +129,7 @@ export default function AdminProjectDetailsPage() {
               </Badge>
               {project.order?.commissionAccrued && (
                 <Badge variant="outline" className="bg-green-50 text-green-700 border-green-300">
-                  <CheckCircle2 className="h-3 w-3 mr-1" />
+                  <CheckCircle2 className="h-3 w-3 me-1" />
                   عمولة مستحقة
                 </Badge>
               )}
@@ -145,11 +146,11 @@ export default function AdminProjectDetailsPage() {
             onClick={handleRefresh}
             disabled={refreshing}
           >
-            <RefreshCw className={`h-4 w-4 mr-2 ${refreshing ? 'animate-spin' : ''}`} />
+            <RefreshCw className={`h-4 w-4 me-2 ${refreshing ? 'animate-spin' : ''}`} />
             تحديث
           </Button>
           <Button variant="outline" size="sm">
-            <Download className="h-4 w-4 mr-2" />
+            <Download className="h-4 w-4 me-2" />
             تصدير
           </Button>
         </div>
@@ -364,7 +365,7 @@ export default function AdminProjectDetailsPage() {
                   <p className="text-xs text-green-700 dark:text-green-300 font-medium">الإجمالي</p>
                 </div>
                 <p className="text-2xl font-bold text-green-900 dark:text-green-100">
-                  {order.total.toLocaleString()} <span className="text-sm">{order.currency}</span>
+                  {order.total.toLocaleString("ar-EG")} <span className="text-sm">{arabicLabel(order.currency)}</span>
                 </p>
               </div>
               <div className="p-4 bg-muted/50 rounded-lg border">
@@ -372,7 +373,7 @@ export default function AdminProjectDetailsPage() {
                   <Package className="h-4 w-4 text-muted-foreground" />
                   <p className="text-xs text-muted-foreground font-medium">حالة الطلب</p>
                 </div>
-                <Badge variant="outline" className="text-sm">{order.status}</Badge>
+                <Badge variant="outline" className="text-sm">{arabicLabel(order.status)}</Badge>
               </div>
               <div className="p-4 bg-muted/50 rounded-lg border">
                 <div className="flex items-center gap-2 mb-2">
@@ -398,13 +399,13 @@ export default function AdminProjectDetailsPage() {
                       </p>
                     </div>
                   </div>
-                  <div className="text-right">
+                  <div className="text-end">
                     <p className="text-2xl font-bold text-amber-900 dark:text-amber-100">
-                      {order.commissionAmount.toLocaleString()} EGP
+                      {order.commissionAmount.toLocaleString("ar-EG")} ج.م
                     </p>
                     {order.commissionAccrued && (
                       <Badge variant="outline" className="mt-1 bg-green-50 text-green-700 border-green-300">
-                        <CheckCircle2 className="h-3 w-3 mr-1" />
+                        <CheckCircle2 className="h-3 w-3 me-1" />
                         مستحقة
                       </Badge>
                     )}
@@ -503,12 +504,12 @@ export default function AdminProjectDetailsPage() {
                         </p>
                       </div>
                     </div>
-                    <div className="text-right">
+                    <div className="text-end">
                       <p className="font-bold text-lg">
-                        {item.totalPrice.toLocaleString()} {order.currency}
+                        {item.totalPrice.toLocaleString("ar-EG")} {arabicLabel(order.currency)}
                       </p>
                       <p className="text-sm text-muted-foreground">
-                        {item.unitPrice.toLocaleString()} / وحدة
+                        {item.unitPrice.toLocaleString("ar-EG")} / وحدة
                       </p>
                     </div>
                   </div>
@@ -548,7 +549,7 @@ export default function AdminProjectDetailsPage() {
                         </p>
                         {offer.rank === 1 && (
                           <Badge className="bg-green-500">
-                            <CheckCircle2 className="h-3 w-3 mr-1" />
+                            <CheckCircle2 className="h-3 w-3 me-1" />
                             الأفضل
                           </Badge>
                         )}
@@ -571,9 +572,9 @@ export default function AdminProjectDetailsPage() {
                         </div>
                       </div>
                     </div>
-                    <div className="text-right">
+                    <div className="text-end">
                       <p className="text-2xl font-bold text-green-600">
-                        {offer.totalPrice.toLocaleString()} {offer.currency}
+                        {offer.totalPrice.toLocaleString("ar-EG")} {arabicLabel(offer.currency)}
                       </p>
                       <p className="text-xs text-muted-foreground mt-1">
                         السعر الإجمالي
@@ -590,7 +591,7 @@ export default function AdminProjectDetailsPage() {
                           <div key={item.id} className="text-xs p-2 bg-muted/50 rounded">
                             <p className="font-medium truncate">{item.item?.name || item.bomItem?.productRole}</p>
                             <p className="text-muted-foreground">
-                              {item.quantity} × {item.unitPrice.toLocaleString()}
+                              {item.quantity} × {item.unitPrice.toLocaleString("ar-EG")}
                             </p>
                           </div>
                         ))}
@@ -647,9 +648,9 @@ export default function AdminProjectDetailsPage() {
                     </div>
                   </div>
                 </div>
-                <div className="text-right">
+                <div className="text-end">
                   <p className="text-xl font-bold">
-                    {bomItem.quantity} {bomItem.unit}
+                    {bomItem.quantity} {arabicLabel(bomItem.unit)}
                   </p>
                   <p className="text-xs text-muted-foreground mt-1">الكمية المطلوبة</p>
                 </div>

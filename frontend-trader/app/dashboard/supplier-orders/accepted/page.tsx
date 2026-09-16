@@ -63,11 +63,13 @@ export default function AcceptedOrdersPage() {
 
   const statusOptions = [
     { value: "ALL", label: t.orders.allOrders },
-    { value: "ASSIGNED", label: t.orders.status.processing },
+    { value: "ASSIGNED", label: t.orders.status.assigned },
     { value: "ACCEPTED", label: t.orders.status.confirmed },
     { value: "SHIPPED", label: t.orders.status.shipped },
     { value: "DELIVERED", label: t.orders.status.delivered },
-    { value: "CASH_RECEIVED", label: t.orders.status.delivered },
+    { value: "CASH_RECEIVED", label: t.orders.status.cashReceived },
+    { value: "DELIVERY_FAILED", label: t.orders.status.deliveryFailed },
+    { value: "RE_SCHEDULED", label: t.orders.status.reScheduled },
     { value: "REJECTED", label: t.orders.status.cancelled },
   ];
 
@@ -159,7 +161,7 @@ export default function AcceptedOrdersPage() {
                     </p>
                   </div>
                   <Badge className={statusColors[subOrder.status] || "bg-gray-500"}>
-                    {subOrder.status}
+                    {statusOptions.find((option) => option.value === subOrder.status)?.label || subOrder.status}
                   </Badge>
                 </div>
               </CardHeader>

@@ -61,7 +61,7 @@ export default function TradersPage() {
       setTraders(data || []);
     } catch (error) {
       console.error("Error loading traders:", error);
-      toast.error("Failed to load traders");
+      toast.error("تعذر تحميل التجار");
     } finally {
       setLoading(false);
     }
@@ -119,10 +119,10 @@ export default function TradersPage() {
     try {
       // Note: This endpoint might need to be added to backend
       await apiClient.updateTrader(traderId, { isActive: !currentStatus });
-      toast.success(`Trader ${!currentStatus ? "activated" : "deactivated"} successfully`);
+      toast.success(`التاجر ${!currentStatus ? "تم تفعيله" : "تم إلغاء تفعيله"} بنجاح`);
       loadTraders();
     } catch (error: any) {
-      const message = error.response?.data?.message || error.message || "Failed to update trader";
+      const message = error.response?.data?.message || error.message || "تعذر تحديث التاجر";
       toast.error(message);
     }
   };
@@ -161,16 +161,16 @@ export default function TradersPage() {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-3xl md:text-4xl font-bold tracking-tight bg-gradient-to-r from-foreground to-foreground/70 bg-clip-text text-transparent">
-            Traders Management
+            إدارة التجار
           </h1>
           <p className="text-muted-foreground text-base md:text-lg mt-2">
-            Manage all traders on the platform
+            إدارة جميع التجار على المنصة
           </p>
         </div>
         <Button asChild>
           <Link href="/dashboard/traders/new">
-            <Plus className="mr-2 h-4 w-4" />
-            Create Trader
+            <Plus className="me-2 h-4 w-4" />
+            إنشاء التاجر
           </Link>
         </Button>
       </div>
@@ -178,18 +178,18 @@ export default function TradersPage() {
       {/* Filters */}
       <Card className="border-2 shadow-lg">
         <CardHeader className="pb-4">
-          <CardTitle className="text-lg">Filters</CardTitle>
+          <CardTitle className="text-lg">التصفية</CardTitle>
         </CardHeader>
         <CardContent>
           <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4">
             <div className="flex-1 space-y-2">
               <div className="relative">
-                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                <Search className="absolute start-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                 <Input
-                  placeholder="Search traders..."
+                  placeholder="البحث في التجار..."
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
-                  className="pl-9"
+                  className="ps-9"
                 />
               </div>
             </div>
@@ -198,7 +198,7 @@ export default function TradersPage() {
                 className="text-sm text-muted-foreground"
                 htmlFor="verification-filter"
               >
-                Verification:
+                التوثيق:
               </label>
               <select
                 id="verification-filter"
@@ -206,15 +206,15 @@ export default function TradersPage() {
                 onChange={(e) => setVerificationFilter(e.target.value)}
                 className="rounded-md border border-input bg-background px-3 py-1 text-sm"
               >
-                <option value="all">All</option>
-                <option value="verified">Verified</option>
+                <option value="all">الكل</option>
+                <option value="verified">موثّق</option>
                 <option value="unverified">
-                  Unverified{unverifiedCount > 0 ? ` (${unverifiedCount})` : ""}
+                  غير موثّق{unverifiedCount > 0 ? ` (${unverifiedCount})` : ""}
                 </option>
               </select>
             </div>
             <div className="flex items-center gap-2">
-              <label className="text-sm text-muted-foreground">Items per page:</label>
+              <label className="text-sm text-muted-foreground">عدد الأصناف في الصفحة:</label>
               <select
                 value={itemsPerPage}
                 onChange={(e) => {
@@ -234,15 +234,15 @@ export default function TradersPage() {
 
       {/* Results Count */}
       <div className="text-sm text-muted-foreground">
-        Showing {startIndex + 1}-{Math.min(endIndex, filteredTraders.length)} of{" "}
-        {filteredTraders.length} traders
+        عرض {startIndex + 1}-{Math.min(endIndex, filteredTraders.length)} من{" "}
+        {filteredTraders.length} تجار
       </div>
 
       {filteredTraders.length === 0 ? (
         <Card className="border-2 shadow-lg">
           <CardContent className="flex flex-col items-center justify-center py-16">
             <Users className="h-16 w-16 text-muted-foreground/50 mb-4" />
-            <p className="text-lg text-muted-foreground">No traders found</p>
+            <p className="text-lg text-muted-foreground">لا يوجد تجار</p>
           </CardContent>
         </Card>
       ) : (
@@ -288,17 +288,17 @@ export default function TradersPage() {
                             )}
                             <div className="mt-2 flex items-center gap-2 flex-wrap">
                               <Badge variant={trader.isActive !== false ? "default" : "secondary"}>
-                                {trader.isActive !== false ? "Active" : "Inactive"}
+                                {trader.isActive !== false ? "نشط" : "غير نشط"}
                               </Badge>
                               {((trader as any).isCabinManufacturer ||
                                 (trader as any).user?.role === "CABIN_MANUFACTURER") && (
                                 <Badge variant="outline" className="bg-blue-50">
-                                  Cabin Manufacturer
+                                  مصنع كبائن
                                 </Badge>
                               )}
                               {trader.isVerified ? (
                                 <Badge variant="outline" className="bg-green-50">
-                                  Verified
+                                  موثّق
                                 </Badge>
                               ) : (
                                 // Stated explicitly, not just omitted: an
@@ -308,7 +308,7 @@ export default function TradersPage() {
                                   variant="outline"
                                   className="bg-amber-50 text-amber-700 border-amber-300"
                                 >
-                                  Unverified
+                                  غير موثّق
                                 </Badge>
                               )}
                               {typeof trader.reliabilityScore === "number" && (
@@ -318,12 +318,12 @@ export default function TradersPage() {
                                     trader.reliabilityScore
                                   )}
                                 >
-                                  Reliability: {trader.reliabilityScore}
+                                  الموثوقية: {trader.reliabilityScore}
                                 </Badge>
                               )}
                               {trader.creditBlocked && (
                                 <Badge variant="destructive">
-                                  محظور ائتمانياً / Credit blocked
+                                  محظور ائتمانيًا
                                 </Badge>
                               )}
                               {typeof trader.commissionBalance === "number" && (
@@ -335,9 +335,9 @@ export default function TradersPage() {
                                       : "text-muted-foreground"
                                   }
                                 >
-                                  Balance:{" "}
-                                  {trader.commissionBalance.toLocaleString()}{" "}
-                                  EGP
+                                  الرصيد:{" "}
+                                  {trader.commissionBalance.toLocaleString("ar-EG")}{" "}
+                                  ج.م
                                 </Badge>
                               )}
                             </div>
@@ -352,12 +352,12 @@ export default function TradersPage() {
                               >
                                 {generatingInvoice === trader.id ? (
                                   <>
-                                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                                    <Loader2 className="me-2 h-4 w-4 animate-spin" />
                                     جاري الإصدار...
                                   </>
                                 ) : (
                                   <>
-                                    <FileText className="mr-2 h-4 w-4" />
+                                    <FileText className="me-2 h-4 w-4" />
                                     إصدار فاتورة ({accruedCommissions[trader.id]?.count})
                                   </>
                                 )}
@@ -370,19 +370,19 @@ export default function TradersPage() {
                             >
                               {trader.isActive !== false ? (
                                 <>
-                                  <XCircle className="mr-2 h-4 w-4" />
-                                  Deactivate
+                                  <XCircle className="me-2 h-4 w-4" />
+                                  إلغاء التفعيل
                                 </>
                               ) : (
                                 <>
-                                  <CheckCircle2 className="mr-2 h-4 w-4" />
-                                  Activate
+                                  <CheckCircle2 className="me-2 h-4 w-4" />
+                                  تفعيل
                                 </>
                               )}
                             </Button>
                             <Button variant="outline" size="sm" asChild>
                               <Link href={`/dashboard/traders/${trader.id}`}>
-                                View Details
+                                عرض التفاصيل
                               </Link>
                             </Button>
                           </div>
@@ -404,7 +404,7 @@ export default function TradersPage() {
                 onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
                 disabled={currentPage === 1}
               >
-                Previous
+                السابق
               </Button>
               <div className="flex items-center gap-1">
                 {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
@@ -437,7 +437,7 @@ export default function TradersPage() {
                 onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
                 disabled={currentPage === totalPages}
               >
-                Next
+                التالي
               </Button>
             </div>
           )}

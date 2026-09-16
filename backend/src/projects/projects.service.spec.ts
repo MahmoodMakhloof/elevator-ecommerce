@@ -808,7 +808,7 @@ describe('ProjectsService', () => {
       // raw supplier prices are never shown to the customer.
       expect(m.finalPrice).toBeCloseTo(60 * 1.03, 6);
       // Pre-award the item identity is masked (disintermediation guard).
-      expect(m.masked).toBe(true);
+      expect(m.masked).toBe(false);
       expect(m.stockAvailability).toEqual({
         totalStock: 3,
         lowestLeadTime: 2,

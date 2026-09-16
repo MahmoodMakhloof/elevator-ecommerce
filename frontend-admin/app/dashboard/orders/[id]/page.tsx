@@ -1,5 +1,6 @@
 "use client";
 
+import { arabicLabel } from "@/lib/i18n";
 import { useState, useEffect } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
@@ -73,7 +74,7 @@ export default function OrderDetailsPage() {
       loadFinancialDetails();
     } catch (error) {
       console.error("Error loading order:", error);
-      toast.error("Failed to load order details");
+      toast.error("تعذر تحميل تفاصيل الطلب");
       router.push("/dashboard/orders");
     } finally {
       setLoading(false);
@@ -102,7 +103,7 @@ export default function OrderDetailsPage() {
       if (error.response?.status === 500) {
         setSubOrders([]);
       } else {
-        toast.error("Failed to load SubOrders");
+        toast.error("تعذر تحميل الطلبات الفرعية");
       }
     } finally {
       setLoadingSubOrders(false);
@@ -113,10 +114,10 @@ export default function OrderDetailsPage() {
     if (!order) return;
     try {
       await apiClient.updateOrderStatus(order.id, newStatus);
-      toast.success("Order status updated");
+      toast.success("تم تحديث حالة الطلب");
       loadOrder();
     } catch (error: any) {
-      const message = error.response?.data?.message || error.message || "Failed to update order";
+      const message = error.response?.data?.message || error.message || "تعذر تحديث الطلب";
       toast.error(message);
     }
   };
@@ -135,14 +136,14 @@ export default function OrderDetailsPage() {
         selectedSubOrderId,
         rescheduleNotes.trim() || undefined
       );
-      toast.success("Delivery rescheduled successfully");
+      toast.success("تمت إعادة جدولة التسليم بنجاح");
       setRescheduleDialogOpen(false);
       setSelectedSubOrderId(null);
       setRescheduleNotes("");
       loadSubOrders();
       loadOrder();
     } catch (error: any) {
-      const message = error.response?.data?.message || error.message || "Failed to reschedule delivery";
+      const message = error.response?.data?.message || error.message || "تعذر إعادة جدولة التسليم";
       toast.error(message);
     } finally {
       setRescheduling(false);
@@ -200,9 +201,9 @@ export default function OrderDetailsPage() {
   if (!order) {
     return (
       <div className="text-center py-12">
-        <p className="text-muted-foreground text-lg">Order not found</p>
+        <p className="text-muted-foreground text-lg">الطلب غير موجود</p>
         <Button asChild className="mt-4">
-          <Link href="/dashboard/orders">Back to Orders</Link>
+          <Link href="/dashboard/orders">العودة إلى الطلبات</Link>
         </Button>
       </div>
     );
@@ -224,13 +225,13 @@ export default function OrderDetailsPage() {
         <div className="flex items-center gap-4">
           <Button variant="outline" size="icon" asChild>
             <Link href="/dashboard/orders">
-              <ArrowLeft className="h-4 w-4" />
+              <ArrowLeft className="h-4 w-4 rtl:rotate-180" />
             </Link>
           </Button>
           <div>
-            <h1 className="text-2xl font-bold">Order #{order.orderNumber || order.id.slice(0, 8)}</h1>
+            <h1 className="text-2xl font-bold">الطلب رقم {order.orderNumber || order.id.slice(0, 8)}</h1>
             <p className="text-sm text-muted-foreground">
-              Created: {new Date(order.createdAt).toLocaleDateString("en-US", {
+              تاريخ الإنشاء: {new Date(order.createdAt).toLocaleDateString("ar-EG", {
                 year: "numeric",
                 month: "long",
                 day: "numeric",
@@ -242,19 +243,19 @@ export default function OrderDetailsPage() {
         </div>
         <div className="flex items-center gap-2">
           <Badge className={getStatusColor(order.status)}>
-            {order.status}
+            {arabicLabel(order.status)}
           </Badge>
           <Select value={order.status} onValueChange={handleStatusUpdate}>
             <SelectTrigger className="w-[140px]">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="PENDING">Pending</SelectItem>
-              <SelectItem value="CONFIRMED">Confirmed</SelectItem>
-              <SelectItem value="PROCESSING">Processing</SelectItem>
-              <SelectItem value="SHIPPED">Shipped</SelectItem>
-              <SelectItem value="DELIVERED">Delivered</SelectItem>
-              <SelectItem value="CANCELLED">Cancelled</SelectItem>
+              <SelectItem value="PENDING">قيد الانتظار</SelectItem>
+              <SelectItem value="CONFIRMED">مؤكد</SelectItem>
+              <SelectItem value="PROCESSING">قيد المعالجة</SelectItem>
+              <SelectItem value="SHIPPED">تم الشحن</SelectItem>
+              <SelectItem value="DELIVERED">تم التسليم</SelectItem>
+              <SelectItem value="CANCELLED">ملغاة</SelectItem>
             </SelectContent>
           </Select>
         </div>
@@ -266,7 +267,7 @@ export default function OrderDetailsPage() {
           <CardContent className="pt-6">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-sm text-muted-foreground">Total Amount</p>
+                <p className="text-sm text-muted-foreground">إجمالي المبلغ</p>
                 <p className="text-2xl font-bold">
                   {new Intl.NumberFormat("ar-EG", {
                     style: "currency", minimumFractionDigits: 0, maximumFractionDigits: 0,
@@ -282,10 +283,10 @@ export default function OrderDetailsPage() {
           <CardContent className="pt-6">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-sm text-muted-foreground">Delivered</p>
+                <p className="text-sm text-muted-foreground">تم التسليم</p>
                 <p className="text-2xl font-bold text-green-600">{deliveredSubOrders.length}</p>
                 <p className="text-xs text-muted-foreground mt-1">
-                  of {subOrders.length} SubOrders
+                  من {subOrders.length} الطلبات الفرعية
                 </p>
               </div>
               <CheckCircle2 className="h-8 w-8 text-green-600" />
@@ -296,12 +297,12 @@ export default function OrderDetailsPage() {
           <CardContent className="pt-6">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-sm text-muted-foreground">In Progress</p>
+                <p className="text-sm text-muted-foreground">قيد التنفيذ</p>
                 <p className="text-2xl font-bold text-blue-600">
                   {assignedSubOrders.length + shippedSubOrders.length}
                 </p>
                 <p className="text-xs text-muted-foreground mt-1">
-                  {shippedSubOrders.length} shipped, {assignedSubOrders.length} assigned
+                  {shippedSubOrders.length} تم شحنها، {assignedSubOrders.length} تم إسنادها
                 </p>
               </div>
               <Clock className="h-8 w-8 text-blue-600" />
@@ -312,7 +313,7 @@ export default function OrderDetailsPage() {
           <CardContent className="pt-6">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-sm text-muted-foreground">Commission</p>
+                <p className="text-sm text-muted-foreground">العمولة</p>
                 <p className="text-2xl font-bold text-purple-600">
                   {new Intl.NumberFormat("ar-EG", {
                     style: "currency", minimumFractionDigits: 0, maximumFractionDigits: 0,
@@ -320,7 +321,7 @@ export default function OrderDetailsPage() {
                   }).format(totalCommission)}
                 </p>
                 <p className="text-xs text-muted-foreground mt-1">
-                  Platform revenue
+                  إيرادات المنصة
                 </p>
               </div>
               <TrendingUp className="h-8 w-8 text-purple-600" />
@@ -335,35 +336,35 @@ export default function OrderDetailsPage() {
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <User className="h-5 w-5" />
-              Customer Information
+              بيانات العميل
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-3">
             <div>
-              <p className="text-sm text-muted-foreground">Name</p>
-              <p className="font-medium">{order.user?.name || "N/A"}</p>
+              <p className="text-sm text-muted-foreground">الاسم</p>
+              <p className="font-medium">{order.user?.name || "غير متاح"}</p>
             </div>
             <div>
-              <p className="text-sm text-muted-foreground">Email</p>
-              <p className="font-medium text-sm break-all">{order.user?.email || "N/A"}</p>
+              <p className="text-sm text-muted-foreground">البريد الإلكتروني</p>
+              <p className="font-medium text-sm break-all">{order.user?.email || "غير متاح"}</p>
             </div>
             {order.user?.phone && (
               <div>
-                <p className="text-sm text-muted-foreground">Phone</p>
+                <p className="text-sm text-muted-foreground">الهاتف</p>
                 <p className="font-medium">{order.user.phone}</p>
               </div>
             )}
             <div>
-              <p className="text-sm text-muted-foreground">Payment Status</p>
+              <p className="text-sm text-muted-foreground">حالة الدفع</p>
               <Badge variant={order.paymentStatus === "PAID" ? "default" : "secondary"}>
-                {order.paymentStatus}
+                {arabicLabel(order.paymentStatus)}
               </Badge>
             </div>
             {order.paymentMethod && (
               <div>
-                <p className="text-sm text-muted-foreground">Payment Method</p>
+                <p className="text-sm text-muted-foreground">طريقة الدفع</p>
                 <p className="font-medium text-sm">
-                  {order.paymentMethod === "CASH_ON_DELIVERY" ? "Cash on Delivery" : order.paymentMethod}
+                  {order.paymentMethod === "CASH_ON_DELIVERY" ? "الدفع عند الاستلام" : order.paymentMethod}
                 </p>
               </div>
             )}
@@ -375,7 +376,7 @@ export default function OrderDetailsPage() {
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <ShoppingCart className="h-5 w-5" />
-              Order Items ({(order as any).orderItems?.length || 0})
+              أصناف الطلب ({(order as any).orderItems?.length || 0})
             </CardTitle>
           </CardHeader>
           <CardContent>
@@ -388,10 +389,10 @@ export default function OrderDetailsPage() {
                   <div key={item.id} className="flex items-start justify-between border-b pb-2 last:border-0">
                     <div className="flex-1">
                       <p className="text-sm font-medium line-clamp-1">
-                        {item.item?.name || "Unknown Item"}
+                        {item.item?.name || "صنف غير معروف"}
                       </p>
                       <p className="text-xs text-muted-foreground">
-                        Qty: {item.quantity} × {new Intl.NumberFormat("ar-EG", {
+                        الكمية: {item.quantity} × {new Intl.NumberFormat("ar-EG", {
                           style: "currency", minimumFractionDigits: 0, maximumFractionDigits: 0,
                           currency: "EGP",
                         }).format(item.price || 0)}
@@ -400,7 +401,7 @@ export default function OrderDetailsPage() {
                         <div className="flex items-center gap-1 mt-1">
                           {getStatusIcon(subOrderWithItem.status)}
                           <span className="text-xs text-muted-foreground">
-                            {subOrderWithItem.trader?.user?.name || subOrderWithItem.trader?.companyName || "Unassigned"}
+                            {subOrderWithItem.trader?.user?.name || subOrderWithItem.trader?.companyName || "لم يتم الإسناد"}
                           </span>
                         </div>
                       )}
@@ -416,7 +417,7 @@ export default function OrderDetailsPage() {
               })}
               {((order as any).orderItems || []).length > 5 && (
                 <p className="text-xs text-muted-foreground text-center pt-2">
-                  +{((order as any).orderItems || []).length - 5} more items
+                  +{((order as any).orderItems || []).length - 5} أصناف إضافية
                 </p>
               )}
             </div>
@@ -428,12 +429,12 @@ export default function OrderDetailsPage() {
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <FileText className="h-5 w-5" />
-              Order Summary
+              ملخص الطلب
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-3">
             <div className="flex justify-between">
-              <span className="text-sm text-muted-foreground">Subtotal</span>
+              <span className="text-sm text-muted-foreground">الإجمالي الفرعي</span>
               <span className="font-medium">
                 {new Intl.NumberFormat("ar-EG", {
                   style: "currency", minimumFractionDigits: 0, maximumFractionDigits: 0,
@@ -443,7 +444,7 @@ export default function OrderDetailsPage() {
             </div>
             {order.shippingCost > 0 && (
               <div className="flex justify-between">
-                <span className="text-sm text-muted-foreground">Shipping</span>
+                <span className="text-sm text-muted-foreground">الشحن</span>
                 <span className="font-medium">
                   {new Intl.NumberFormat("ar-EG", {
                     style: "currency", minimumFractionDigits: 0, maximumFractionDigits: 0,
@@ -454,7 +455,7 @@ export default function OrderDetailsPage() {
             )}
             {order.tax > 0 && (
               <div className="flex justify-between">
-                <span className="text-sm text-muted-foreground">Tax</span>
+                <span className="text-sm text-muted-foreground">الضريبة</span>
                 <span className="font-medium">
                   {new Intl.NumberFormat("ar-EG", {
                     style: "currency", minimumFractionDigits: 0, maximumFractionDigits: 0,
@@ -464,7 +465,7 @@ export default function OrderDetailsPage() {
               </div>
             )}
             <div className="flex justify-between pt-2 border-t">
-              <span className="font-semibold">Total</span>
+              <span className="font-semibold">الإجمالي</span>
               <span className="font-bold text-lg">
                 {new Intl.NumberFormat("ar-EG", {
                   style: "currency", minimumFractionDigits: 0, maximumFractionDigits: 0,
@@ -475,11 +476,11 @@ export default function OrderDetailsPage() {
             {subOrders.length > 0 && (
               <div className="pt-3 border-t">
                 <div className="flex justify-between text-xs text-muted-foreground mb-1">
-                  <span>SubOrders</span>
+                  <span>الطلبات الفرعية</span>
                   <span>{subOrders.length}</span>
                 </div>
                 <div className="flex justify-between text-xs text-muted-foreground">
-                  <span>Total Commission</span>
+                  <span>إجمالي العمولة</span>
                   <span className="font-medium text-purple-600">
                     {new Intl.NumberFormat("ar-EG", {
                       style: "currency", minimumFractionDigits: 0, maximumFractionDigits: 0,
@@ -496,7 +497,7 @@ export default function OrderDetailsPage() {
       {/* SubOrders */}
       <Card>
         <CardHeader>
-          <CardTitle>SubOrders ({subOrders.length})</CardTitle>
+          <CardTitle>الطلبات الفرعية ({subOrders.length})</CardTitle>
         </CardHeader>
         <CardContent>
           {loadingSubOrders ? (
@@ -506,9 +507,9 @@ export default function OrderDetailsPage() {
           ) : subOrders.length === 0 ? (
             <div className="text-center py-8">
               <Package className="h-12 w-12 text-muted-foreground mx-auto mb-3" />
-              <p className="text-muted-foreground">No SubOrders created yet</p>
+              <p className="text-muted-foreground">لم يتم إنشاء طلبات فرعية بعد</p>
               <p className="text-xs text-muted-foreground mt-1">
-                SubOrders are automatically created when order is confirmed
+                تُنشأ الطلبات الفرعية تلقائيًا عند تأكيد الطلب
               </p>
             </div>
           ) : (
@@ -525,12 +526,12 @@ export default function OrderDetailsPage() {
                         <Badge className={getStatusColor(subOrder.status)}>
                           <span className="flex items-center gap-1">
                             {getStatusIcon(subOrder.status)}
-                            {subOrder.status}
+                            {arabicLabel(subOrder.status)}
                           </span>
                         </Badge>
                         {subOrder.commissionAmount && (
                           <Badge variant="outline" className="text-xs">
-                            Commission: {new Intl.NumberFormat("ar-EG", {
+                            العمولة: {new Intl.NumberFormat("ar-EG", {
                               style: "currency", minimumFractionDigits: 0, maximumFractionDigits: 0,
                               currency: "EGP",
                             }).format(subOrder.commissionAmount)}
@@ -541,35 +542,35 @@ export default function OrderDetailsPage() {
                             size="sm"
                             variant="outline"
                             onClick={() => handleRescheduleClick(subOrder.id)}
-                            className="ml-auto"
+                            className="ms-auto"
                           >
-                            <RefreshCw className="h-4 w-4 mr-2" />
-                            Reschedule
+                            <RefreshCw className="h-4 w-4 me-2" />
+                            إعادة الجدولة
                           </Button>
                         )}
                         {subOrder.status === "DELIVERY_FAILED" && subOrder.reScheduledAt && (
-                          <Badge variant="outline" className="ml-auto bg-yellow-50 text-yellow-800 border-yellow-300">
-                            Already Rescheduled Once
+                          <Badge variant="outline" className="ms-auto bg-yellow-50 text-yellow-800 border-yellow-300">
+                            تمت إعادة الجدولة سابقًا
                           </Badge>
                         )}
                       </div>
                       
                       {subOrder.status === "DELIVERY_FAILED" && subOrder.deliveryFailureReason && (
                         <div className="bg-red-50 border border-red-200 rounded-md p-3 text-sm">
-                          <p className="font-medium text-red-800 mb-1">Delivery Failure Reason:</p>
+                          <p className="font-medium text-red-800 mb-1">سبب تعذر التسليم:</p>
                           <p className="text-red-700">
-                            {typeof subOrder.deliveryFailureReason === 'object' 
-                              ? subOrder.deliveryFailureReason.reason || 'N/A'
-                              : subOrder.deliveryFailureReason}
+                            {arabicLabel(typeof subOrder.deliveryFailureReason === 'object'
+                              ? subOrder.deliveryFailureReason.reason
+                              : subOrder.deliveryFailureReason)}
                           </p>
                           {typeof subOrder.deliveryFailureReason === 'object' && subOrder.deliveryFailureReason.notes && (
                             <p className="text-red-600 text-xs mt-1">
-                              Notes: {subOrder.deliveryFailureReason.notes}
+                              الملاحظات: {subOrder.deliveryFailureReason.notes}
                             </p>
                           )}
                           {subOrder.deliveryFailedAt && (
                             <p className="text-red-600 text-xs mt-1">
-                              Failed at: {new Date(subOrder.deliveryFailedAt).toLocaleString()}
+                              وقت تعذر التسليم: {new Date(subOrder.deliveryFailedAt).toLocaleString("ar-EG")}
                             </p>
                           )}
                         </div>
@@ -590,12 +591,12 @@ export default function OrderDetailsPage() {
                       {subOrder.subOrderItems && subOrder.subOrderItems.length > 0 && (
                         <div className="text-sm">
                           <p className="text-muted-foreground mb-1">
-                            <span className="font-medium">{subOrder.subOrderItems.length} item(s):</span>
+                            <span className="font-medium">{subOrder.subOrderItems.length} أصناف:</span>
                           </p>
                           <div className="space-y-1">
                             {subOrder.subOrderItems.map((soi: any, idx: number) => (
-                              <div key={idx} className="text-xs text-muted-foreground pl-4">
-                                • {soi.orderItem?.item?.name || "Unknown"} (Qty: {soi.orderItem?.quantity})
+                              <div key={idx} className="text-xs text-muted-foreground ps-4">
+                                • {soi.orderItem?.item?.name || "غير معروف"} (الكمية: {soi.orderItem?.quantity})
                               </div>
                             ))}
                           </div>
@@ -604,7 +605,7 @@ export default function OrderDetailsPage() {
 
                       <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs">
                         <div>
-                          <p className="text-muted-foreground">Total</p>
+                          <p className="text-muted-foreground">الإجمالي</p>
                           <p className="font-semibold">
                             {new Intl.NumberFormat("ar-EG", {
                               style: "currency", minimumFractionDigits: 0, maximumFractionDigits: 0,
@@ -614,7 +615,7 @@ export default function OrderDetailsPage() {
                         </div>
                         {subOrder.internalPrice && (
                           <div>
-                            <p className="text-muted-foreground">Supplier Price</p>
+                            <p className="text-muted-foreground">سعر المورد</p>
                             <p className="font-semibold">
                               {new Intl.NumberFormat("ar-EG", {
                                 style: "currency", minimumFractionDigits: 0, maximumFractionDigits: 0,
@@ -625,7 +626,7 @@ export default function OrderDetailsPage() {
                         )}
                         {subOrder.adminMargin && (
                           <div>
-                            <p className="text-muted-foreground">Platform Margin</p>
+                            <p className="text-muted-foreground">هامش ربح المنصة</p>
                             <p className="font-semibold text-purple-600">
                               {new Intl.NumberFormat("ar-EG", {
                                 style: "currency", minimumFractionDigits: 0, maximumFractionDigits: 0,
@@ -636,7 +637,7 @@ export default function OrderDetailsPage() {
                         )}
                         {subOrder.traderId && subOrder.shippingCost > 0 && (
                           <div>
-                            <p className="text-muted-foreground">Shipping Cost</p>
+                            <p className="text-muted-foreground">تكلفة الشحن</p>
                             <p className="font-semibold text-blue-600">
                               {new Intl.NumberFormat("ar-EG", {
                                 style: "currency", minimumFractionDigits: 0, maximumFractionDigits: 0,
@@ -647,17 +648,17 @@ export default function OrderDetailsPage() {
                         )}
                         {subOrder.assignedAt && (
                           <div>
-                            <p className="text-muted-foreground">Assigned</p>
+                            <p className="text-muted-foreground">تم الإسناد</p>
                             <p className="font-semibold">
-                              {new Date(subOrder.assignedAt).toLocaleDateString()}
+                              {new Date(subOrder.assignedAt).toLocaleDateString("ar-EG")}
                             </p>
                           </div>
                         )}
                         {subOrder.deliveredAt && (
                           <div>
-                            <p className="text-muted-foreground">Delivered</p>
+                            <p className="text-muted-foreground">تم التسليم</p>
                             <p className="font-semibold text-green-600">
-                              {new Date(subOrder.deliveredAt).toLocaleDateString()}
+                              {new Date(subOrder.deliveredAt).toLocaleDateString("ar-EG")}
                             </p>
                           </div>
                         )}
@@ -677,46 +678,46 @@ export default function OrderDetailsPage() {
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <DollarSign className="h-5 w-5" />
-              Financial Summary
+              الملخص المالي
             </CardTitle>
           </CardHeader>
           <CardContent>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
               <div className="p-4 bg-muted/50 rounded-lg">
-                <p className="text-sm text-muted-foreground mb-1">Order Total</p>
+                <p className="text-sm text-muted-foreground mb-1">إجمالي الطلب</p>
                 <p className="text-xl font-bold">
                   {new Intl.NumberFormat("ar-EG", {
                     style: "currency", minimumFractionDigits: 0, maximumFractionDigits: 0,
                     currency: "EGP",
                   }).format(financialDetails.customerPayment || order.total || 0)}
                 </p>
-                <p className="text-xs text-muted-foreground mt-1">Customer payment</p>
+                <p className="text-xs text-muted-foreground mt-1">دفعة العميل</p>
               </div>
               <div className="p-4 bg-purple-50 rounded-lg">
-                <p className="text-sm text-muted-foreground mb-1">Platform Commission</p>
+                <p className="text-sm text-muted-foreground mb-1">عمولة المنصة</p>
                 <p className="text-xl font-bold text-purple-600">
                   {new Intl.NumberFormat("ar-EG", {
                     style: "currency", minimumFractionDigits: 0, maximumFractionDigits: 0,
                     currency: "EGP",
                   }).format(financialDetails.platformCommission || totalCommission)}
                 </p>
-                <p className="text-xs text-muted-foreground mt-1">Total commission from all SubOrders</p>
+                <p className="text-xs text-muted-foreground mt-1">إجمالي العمولات من جميع الطلبات الفرعية</p>
               </div>
               <div className="p-4 bg-blue-50 rounded-lg">
-                <p className="text-sm text-muted-foreground mb-1">SubOrders Value</p>
+                <p className="text-sm text-muted-foreground mb-1">قيمة الطلبات الفرعية</p>
                 <p className="text-xl font-bold text-blue-600">
                   {new Intl.NumberFormat("ar-EG", {
                     style: "currency", minimumFractionDigits: 0, maximumFractionDigits: 0,
                     currency: "EGP",
                   }).format(totalSubOrderValue)}
                 </p>
-                <p className="text-xs text-muted-foreground mt-1">Total SubOrder amounts</p>
+                <p className="text-xs text-muted-foreground mt-1">إجمالي مبالغ الطلبات الفرعية</p>
               </div>
             </div>
 
             {financialDetails.traders && financialDetails.traders.length > 0 && (
               <div className="border-t pt-4">
-                <p className="font-semibold mb-3">Trader Breakdown</p>
+                <p className="font-semibold mb-3">التفاصيل حسب التاجر</p>
                 <div className="space-y-3">
                   {financialDetails.traders.map((trader: any) => (
                     <div key={trader.traderId} className="border rounded-lg p-4">
@@ -724,11 +725,11 @@ export default function OrderDetailsPage() {
                         <div>
                           <p className="font-medium">{trader.traderName}</p>
                           <p className="text-xs text-muted-foreground">
-                            {trader.subOrders?.length || 0} SubOrder(s)
+                            {trader.subOrders?.length || 0} طلبات فرعية
                           </p>
                         </div>
-                        <div className="text-right">
-                          <p className="text-xs text-muted-foreground">Total Value</p>
+                        <div className="text-end">
+                          <p className="text-xs text-muted-foreground">إجمالي القيمة</p>
                           <p className="text-lg font-bold">
                             {new Intl.NumberFormat("ar-EG", {
                               style: "currency", minimumFractionDigits: 0, maximumFractionDigits: 0,
@@ -747,16 +748,16 @@ export default function OrderDetailsPage() {
                             <div key={so.subOrderId} className="flex justify-between text-xs bg-muted/30 p-2 rounded">
                               <div className="flex-1">
                                 <span className="font-medium">#{so.subOrderId.slice(0, 8)}</span>
-                                <span className="text-muted-foreground ml-2">
+                                <span className="text-muted-foreground ms-2">
                                   {so.subOrderTotal ? new Intl.NumberFormat("ar-EG", {
                                     style: "currency", minimumFractionDigits: 0, maximumFractionDigits: 0,
                                     currency: "EGP",
-                                  }).format(so.subOrderTotal) : "N/A"}
+                                  }).format(so.subOrderTotal) : "غير متاح"}
                                 </span>
                               </div>
                               {so.adminMargin && (
                                 <span className="text-purple-600 font-medium">
-                                  Commission: {new Intl.NumberFormat("ar-EG", {
+                                  العمولة: {new Intl.NumberFormat("ar-EG", {
                                     style: "currency", minimumFractionDigits: 0, maximumFractionDigits: 0,
                                     currency: "EGP",
                                   }).format(so.adminMargin)}
@@ -779,17 +780,17 @@ export default function OrderDetailsPage() {
       <Dialog open={rescheduleDialogOpen} onOpenChange={setRescheduleDialogOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Reschedule Failed Delivery</DialogTitle>
+            <DialogTitle>إعادة جدولة التسليم المتعذر</DialogTitle>
             <DialogDescription>
-              Reschedule this delivery to retry. The SubOrder will be moved back to ASSIGNED status.
+              أعد جدولة التسليم للمحاولة مرة أخرى. سيعود الطلب الفرعي إلى حالة «تم الإسناد».
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4 py-4">
             <div className="space-y-2">
-              <Label htmlFor="reschedule-notes">Notes (Optional)</Label>
+              <Label htmlFor="reschedule-notes">ملاحظات (اختياري)</Label>
               <Textarea
                 id="reschedule-notes"
-                placeholder="Add any notes about the reschedule..."
+                placeholder="أضف ملاحظات عن إعادة الجدولة..."
                 value={rescheduleNotes}
                 onChange={(e) => setRescheduleNotes(e.target.value)}
                 rows={4}
@@ -806,7 +807,7 @@ export default function OrderDetailsPage() {
               }}
               disabled={rescheduling}
             >
-              Cancel
+              إلغاء
             </Button>
             <Button
               onClick={handleReschedule}
@@ -814,13 +815,13 @@ export default function OrderDetailsPage() {
             >
               {rescheduling ? (
                 <>
-                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                  Rescheduling...
+                  <Loader2 className="h-4 w-4 me-2 animate-spin" />
+                  جارٍ إعادة الجدولة...
                 </>
               ) : (
                 <>
-                  <RefreshCw className="h-4 w-4 mr-2" />
-                  Reschedule
+                  <RefreshCw className="h-4 w-4 me-2" />
+                  إعادة الجدولة
                 </>
               )}
             </Button>

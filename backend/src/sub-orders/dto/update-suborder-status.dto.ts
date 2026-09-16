@@ -1,5 +1,5 @@
 import { ApiProperty } from "@nestjs/swagger";
-import { IsEnum } from "class-validator";
+import { IsEnum, IsIn, IsOptional } from "class-validator";
 import { SubOrderStatus } from "@prisma/client";
 
 export enum SubOrderStatusUpdateEnum {
@@ -17,5 +17,9 @@ export class UpdateSubOrderStatusDto {
     message: "Status must be one of: SHIPPED, DELIVERED",
   })
   status: SubOrderStatusUpdateEnum;
+
+  @IsOptional()
+  @IsIn(["SMALL", "MEDIUM", "LARGE", "VERY_LARGE"])
+  shippingClass?: string;
 }
 

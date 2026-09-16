@@ -1,5 +1,7 @@
 "use client";
 
+import { printHtmlDocument } from "@/lib/print";
+
 import { useState, useEffect, useMemo } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
@@ -94,6 +96,7 @@ export default function SubOrderDetailsPage() {
     return statusMap[status] || status;
   };
   
+  const [shippingClass, setShippingClass] = useState("");
   const [subOrder, setSubOrder] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [updating, setUpdating] = useState(false);
@@ -153,9 +156,10 @@ export default function SubOrderDetailsPage() {
 
   const handleStatusUpdate = async () => {
     if (!subOrder || !selectedStatus) return;
+    if (selectedStatus === "SHIPPED" && !shippingClass) { toast.error(locale === "ar" ? "اختر حجم الشحنة أولًا" : "Choose shipment size first"); return; }
     setUpdating(true);
     try {
-      await apiClient.updateSubOrderStatus(subOrder.id, selectedStatus as any);
+      await apiClient.updateSubOrderStatus(subOrder.id, selectedStatus as any, selectedStatus === "SHIPPED" ? shippingClass : undefined);
       toast.success(t.orders.statusUpdatedSuccess);
       setShowStatusDialog(false);
       await fetchSubOrder();
@@ -221,14 +225,7 @@ export default function SubOrderDetailsPage() {
     }
   };
 
-  const printHtml = (html: string) => {
-    const win = window.open("", "_blank");
-    if (win) {
-      win.document.write(html);
-      win.document.close();
-      win.onload = () => win.print();
-    }
-  };
+  const printHtml = printHtmlDocument;
 
   const formatAddress = (address: any): string => {
     if (!address) return "";
@@ -259,6 +256,14 @@ export default function SubOrderDetailsPage() {
 
   return (
     <div className="space-y-6 max-w-7xl mx-auto pb-10">
+      {["ASSIGNED", "ACCEPTED"].includes(subOrder.status) && <div className="rounded-lg border p-4 space-y-2">
+        <label htmlFor="shipping-class" className="font-medium">{locale === "ar" ? "حجم الشحنة — يتم حساب السعر حسب المحافظة والمسافة" : "Shipment size — priced by destination and distance"}</label>
+        <select id="shipping-class" className="block h-10 w-full rounded-md border bg-background px-3" value={shippingClass} onChange={(e) => setShippingClass(e.target.value)}>
+          <option value="" disabled>{locale === "ar" ? "اختر حجم الشحنة" : "Choose shipment size"}</option>
+          {[["SMALL", "صغيرة", "Small"], ["MEDIUM", "متوسطة (تروسيكل)", "Medium"], ["LARGE", "كبيرة", "Large"], ["VERY_LARGE", "كبيرة جدًا", "Very large"]].map(([value, ar, en]) => <option key={value} value={value}>{locale === "ar" ? ar : en}</option>)}
+        </select>
+      </div>}
+
       {/* Header Section */}
       <div className="flex flex-col md:flex-row gap-4 md:items-center justify-between bg-white p-6 rounded-xl border shadow-sm">
         <div>

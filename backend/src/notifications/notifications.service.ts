@@ -28,88 +28,35 @@ export class NotificationsService {
     });
   }
 
-  async findAll(userId?: string, traderId?: string, unreadOnly: boolean = false) {
-    const where: any = {};
-    
-    if (userId) {
-      where.userId = userId;
-    }
-    if (traderId) {
-      where.traderId = traderId;
-    }
-    // If neither userId nor traderId, return admin notifications (both null)
-    if (!userId && !traderId) {
-      where.userId = null;
-      where.traderId = null;
-    }
-    
-    if (unreadOnly) {
-      where.read = false;
-    }
+  private scope(userId?: string, traderId?: string, adminUserId?: string) {
+    if (userId || traderId) return { ...(userId ? { userId } : {}), ...(traderId ? { traderId } : {}) };
+    if (adminUserId) return { traderId: null, OR: [{ userId: null }, { userId: adminUserId }] };
+    return { userId: null, traderId: null };
+  }
 
+  async findAll(userId?: string, traderId?: string, unreadOnly = false, adminUserId?: string) {
     return this.prisma.notification.findMany({
-      where,
-      orderBy: {
-        createdAt: 'desc',
-      },
-      take: 100,
+      where: { ...this.scope(userId, traderId, adminUserId), ...(unreadOnly ? { read: false } : {}) },
+      orderBy: { createdAt: 'desc' }, take: 100,
     });
   }
 
-  async markAsRead(id: string, userId?: string, traderId?: string) {
-    const where: any = { id };
-    if (userId) {
-      where.userId = userId;
-    }
-    if (traderId) {
-      where.traderId = traderId;
-    }
-
+  async markAsRead(id: string, userId?: string, traderId?: string, adminUserId?: string) {
     return this.prisma.notification.updateMany({
-      where,
-      data: {
-        read: true,
-        readAt: new Date(),
-      },
+      where: { id, ...this.scope(userId, traderId, adminUserId) },
+      data: { read: true, readAt: new Date() },
     });
   }
 
-  async markAllAsRead(userId?: string, traderId?: string) {
-    const where: any = { read: false };
-    if (userId) {
-      where.userId = userId;
-    }
-    if (traderId) {
-      where.traderId = traderId;
-    }
-    if (!userId && !traderId) {
-      where.userId = null;
-      where.traderId = null;
-    }
-
+  async markAllAsRead(userId?: string, traderId?: string, adminUserId?: string) {
     return this.prisma.notification.updateMany({
-      where,
-      data: {
-        read: true,
-        readAt: new Date(),
-      },
+      where: { read: false, ...this.scope(userId, traderId, adminUserId) },
+      data: { read: true, readAt: new Date() },
     });
   }
 
-  async getUnreadCount(userId?: string, traderId?: string): Promise<number> {
-    const where: any = { read: false };
-    if (userId) {
-      where.userId = userId;
-    }
-    if (traderId) {
-      where.traderId = traderId;
-    }
-    if (!userId && !traderId) {
-      where.userId = null;
-      where.traderId = null;
-    }
-
-    return this.prisma.notification.count({ where });
+  async getUnreadCount(userId?: string, traderId?: string, adminUserId?: string): Promise<number> {
+    return this.prisma.notification.count({ where: { read: false, ...this.scope(userId, traderId, adminUserId) } });
   }
 
   // Helper methods for creating specific notification types

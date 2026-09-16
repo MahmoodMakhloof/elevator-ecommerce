@@ -1,5 +1,7 @@
 "use client";
 
+import { arabicLabel, arabicSetting } from "@/lib/i18n";
+
 import { useState, useEffect } from "react";
 import {
   Card,
@@ -111,7 +113,7 @@ export default function SystemSettingsPage() {
       setHasBankSetting(bankFound);
     } catch (error: unknown) {
       console.error("Error fetching system settings:", error);
-      toast.error("Failed to load settings");
+      toast.error("تعذر تحميل الإعدادات");
     } finally {
       setLoading(false);
     }
@@ -123,11 +125,11 @@ export default function SystemSettingsPage() {
       await apiClient.updateSystemSettings([
         { key: BANK_DETAILS_KEY, value: JSON.stringify(bank) },
       ]);
-      toast.success("Bank details updated");
+      toast.success("تم تحديث البيانات البنكية");
       await fetchSettings();
     } catch (error: unknown) {
       console.error("Error saving bank details:", error);
-      toast.error("Failed to save bank details");
+      toast.error("تعذر حفظ البيانات البنكية");
     } finally {
       setSavingBank(false);
     }
@@ -148,11 +150,11 @@ export default function SystemSettingsPage() {
       }));
 
       await apiClient.updateSystemSettings(updates);
-      toast.success("Settings updated successfully");
+      toast.success("تم تحديث الإعدادات بنجاح");
       await fetchSettings();
     } catch (error: unknown) {
       console.error("Error saving settings:", error);
-      toast.error("Failed to save settings");
+      toast.error("تعذر حفظ الإعدادات");
     } finally {
       setSaving(false);
     }
@@ -186,7 +188,7 @@ export default function SystemSettingsPage() {
   };
 
   const getCategoryTitle = (category: string) => {
-    return category.charAt(0).toUpperCase() + category.slice(1);
+    return arabicLabel(category);
   };
 
   if (loading) {
@@ -202,9 +204,9 @@ export default function SystemSettingsPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-3xl font-bold tracking-tight">System Settings</h1>
+        <h1 className="text-3xl font-bold tracking-tight">إعدادات النظام</h1>
         <p className="text-muted-foreground mt-2">
-          Configure all dynamic platform variables and parameters
+          ضبط متغيرات المنصة ومعاملاتها
         </p>
       </div>
 
@@ -212,12 +214,12 @@ export default function SystemSettingsPage() {
       <Card className="border-2">
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
-            <Landmark className="h-5 w-5" /> Platform bank details
+            <Landmark className="h-5 w-5" /> البيانات البنكية للمنصة
           </CardTitle>
           <CardDescription>
             بيانات الحساب التي يحوّل إليها العملاء عربون الكبائن (تُعرض في صفحة الدفع).
             {!hasBankSetting && (
-              <span className="ml-1 text-amber-600">
+              <span className="ms-1 text-amber-600">
                 لم يتم ضبطها بعد — احفظها لإنشاء الإعداد.
               </span>
             )}
@@ -245,11 +247,11 @@ export default function SystemSettingsPage() {
             <Button onClick={handleSaveBank} disabled={savingBank} className="min-w-[160px]">
               {savingBank ? (
                 <>
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Saving...
+                  <Loader2 className="me-2 h-4 w-4 animate-spin" /> جارٍ الحفظ...
                 </>
               ) : (
                 <>
-                  <Save className="mr-2 h-4 w-4" /> Save bank details
+                  <Save className="me-2 h-4 w-4" /> حفظ البيانات البنكية
                 </>
               )}
             </Button>
@@ -262,13 +264,12 @@ export default function SystemSettingsPage() {
           <CardContent className="pt-6">
             <div className="flex flex-col items-center justify-center min-h-[400px] text-center">
               <Settings className="h-12 w-12 text-muted-foreground mb-4" />
-              <h3 className="text-lg font-semibold mb-2">No System Settings</h3>
+              <h3 className="text-lg font-semibold mb-2">لا توجد إعدادات للنظام</h3>
               <p className="text-muted-foreground max-w-md">
-                System settings will appear here once they are configured in the database. 
-                Settings are managed through the backend configuration.
+                ستظهر إعدادات النظام بعد إعدادها في قاعدة البيانات. تُدار من إعدادات الخادم.
               </p>
               <Button variant="outline" onClick={fetchSettings} className="mt-6">
-                Refresh Settings
+                تحديث الإعدادات
               </Button>
             </div>
           </CardContent>
@@ -297,10 +298,10 @@ export default function SystemSettingsPage() {
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
                   {getCategoryIcon(category)}
-                  {getCategoryTitle(category)} Settings
+                  {getCategoryTitle(category)} الإعدادات
                 </CardTitle>
                 <CardDescription>
-                  Configure {category} related parameters
+                  ضبط المعاملات المرتبطة بـ{getCategoryTitle(category)}
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-6">
@@ -312,12 +313,12 @@ export default function SystemSettingsPage() {
                       htmlFor={setting.key}
                       className="text-base font-semibold"
                     >
-                      {setting.label || setting.key}
+                      {arabicSetting(setting.key, setting.label, setting.description).label}
                     </Label>
                     {setting.description && (
                       <div className="flex items-start gap-2 text-sm text-muted-foreground mb-2">
                         <Info className="h-4 w-4 mt-0.5 flex-shrink-0" />
-                        <p>{setting.description}</p>
+                        <p>{arabicSetting(setting.key, setting.label, setting.description).description}</p>
                       </div>
                     )}
                     <Input
@@ -329,8 +330,8 @@ export default function SystemSettingsPage() {
                       className="max-w-md"
                     />
                     <p className="text-xs text-muted-foreground">
-                      Last updated:{" "}
-                      {new Date(setting.updatedAt).toLocaleString()}
+                      آخر تحديث:{" "}
+                      {new Date(setting.updatedAt).toLocaleString("ar-EG")}
                     </p>
                   </div>
                 ))}
@@ -342,7 +343,7 @@ export default function SystemSettingsPage() {
 
           <div className="flex justify-end gap-4">
             <Button variant="outline" onClick={fetchSettings} disabled={saving}>
-              Reset
+              إعادة تعيين
             </Button>
             <Button
               onClick={handleSave}
@@ -351,13 +352,13 @@ export default function SystemSettingsPage() {
             >
               {saving ? (
                 <>
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  Saving...
+                  <Loader2 className="me-2 h-4 w-4 animate-spin" />
+                  جارٍ الحفظ...
                 </>
               ) : (
                 <>
-                  <Save className="mr-2 h-4 w-4" />
-                  Save All
+                  <Save className="me-2 h-4 w-4" />
+                  حفظ الكل
                 </>
               )}
             </Button>

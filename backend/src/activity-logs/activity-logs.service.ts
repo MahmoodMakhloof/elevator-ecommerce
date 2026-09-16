@@ -131,7 +131,7 @@ export class ActivityLogsService {
 
   async logOrderStatusChanged(
     orderId: string,
-    userId: string,
+    userId: string | undefined,
     orderNumber: string,
     oldStatus: string,
     newStatus: string,
@@ -463,13 +463,15 @@ export class ActivityLogsService {
 
   async logSubOrderStatusChanged(
     subOrderId: string,
-    userId: string,
+    userId: string | undefined,
     oldStatus: string,
     newStatus: string,
-    metadata?: any
+    metadata?: any,
+    traderId?: string
   ) {
     return this.create({
       userId,
+      traderId,
       type: ActivityType.SYSTEM_EVENT,
       entityType: "subOrder",
       entityId: subOrderId,

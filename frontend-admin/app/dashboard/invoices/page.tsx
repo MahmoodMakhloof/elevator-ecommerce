@@ -1,5 +1,6 @@
 "use client";
 
+import { arabicLabel } from "@/lib/i18n";
 import { useState, useEffect } from "react";
 import { apiClient } from "@/lib/api/client";
 import {
@@ -83,7 +84,7 @@ export default function InvoicesPage() {
       setFilteredInvoices(invoicesList);
     } catch (error) {
       const err = error as { response?: { data?: { message?: string } } };
-      toast.error(err?.response?.data?.message || "Failed to load invoices");
+      toast.error(err?.response?.data?.message || "تعذر تحميل الفواتير");
     } finally {
       setLoading(false);
     }
@@ -122,7 +123,7 @@ export default function InvoicesPage() {
       OVERDUE: "destructive",
       CANCELLED: "outline",
     };
-    return <Badge variant={variants[status] || "outline"}>{status}</Badge>;
+    return <Badge variant={variants[status] || "outline"}>{arabicLabel(status)}</Badge>;
   };
 
   const handleGenerateAll = async () => {
@@ -145,7 +146,7 @@ export default function InvoicesPage() {
       loadInvoices();
     } catch (error) {
       const err = error as { response?: { data?: { message?: string } } };
-      toast.error(err?.response?.data?.message || "Failed to generate invoices");
+      toast.error(err?.response?.data?.message || "تعذر إنشاء الفواتير");
     } finally {
       setGenerating(false);
     }
@@ -161,7 +162,7 @@ export default function InvoicesPage() {
       }
     } catch (error) {
       const err = error as { response?: { data?: { message?: string } } };
-      toast.error(err?.response?.data?.message || "Failed to load invoice");
+      toast.error(err?.response?.data?.message || "تعذر تحميل الفاتورة");
     }
   };
 
@@ -187,7 +188,7 @@ export default function InvoicesPage() {
       loadInvoices();
     } catch (error) {
       const err = error as { response?: { data?: { message?: string } } };
-      toast.error(err?.response?.data?.message || "Failed to mark invoice as paid");
+      toast.error(err?.response?.data?.message || "تعذر تسجيل الفاتورة كمدفوعة");
     } finally {
       setMarkingPaid(false);
     }
@@ -197,9 +198,9 @@ export default function InvoicesPage() {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold sm:text-3xl">Commission Invoices</h1>
+          <h1 className="text-2xl font-bold sm:text-3xl">فواتير العمولات</h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Manage commission invoices for traders
+            إدارة فواتير عمولات التجار
           </p>
         </div>
         <Button
@@ -208,12 +209,12 @@ export default function InvoicesPage() {
         >
           {generating ? (
             <>
-              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+              <Loader2 className="me-2 h-4 w-4 animate-spin" />
               جاري الإصدار...
             </>
           ) : (
             <>
-              <Plus className="mr-2 h-4 w-4" />
+              <Plus className="me-2 h-4 w-4" />
               إصدار فواتير للجميع
             </>
           )}
@@ -222,31 +223,31 @@ export default function InvoicesPage() {
 
       <Card>
         <CardHeader>
-          <CardTitle>Invoice Filters</CardTitle>
-          <CardDescription>Filter and search invoices</CardDescription>
+          <CardTitle>تصفية الفواتير</CardTitle>
+          <CardDescription>تصفية الفواتير والبحث فيها</CardDescription>
         </CardHeader>
         <CardContent>
           <div className="flex flex-col gap-4 md:flex-row md:items-center">
             <div className="relative flex-1">
-              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <Search className="absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <Input
-                placeholder="Search by invoice #, trader name..."
+                placeholder="البحث برقم الفاتورة أو اسم التاجر..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="pl-9"
+                className="ps-9"
               />
             </div>
             <Select value={statusFilter} onValueChange={setStatusFilter}>
               <SelectTrigger className="w-full md:w-[200px]">
-                <SelectValue placeholder="Filter by status" />
+                <SelectValue placeholder="تصفية حسب الحالة" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">All Statuses</SelectItem>
-                <SelectItem value="DRAFT">Draft</SelectItem>
-                <SelectItem value="ISSUED">Issued</SelectItem>
-                <SelectItem value="PAID">Paid</SelectItem>
-                <SelectItem value="OVERDUE">Overdue</SelectItem>
-                <SelectItem value="CANCELLED">Cancelled</SelectItem>
+                <SelectItem value="all">جميع الحالات</SelectItem>
+                <SelectItem value="DRAFT">مسودة</SelectItem>
+                <SelectItem value="ISSUED">صادرة</SelectItem>
+                <SelectItem value="PAID">مدفوعة</SelectItem>
+                <SelectItem value="OVERDUE">متأخرة</SelectItem>
+                <SelectItem value="CANCELLED">ملغاة</SelectItem>
               </SelectContent>
             </Select>
             <Button
@@ -265,30 +266,30 @@ export default function InvoicesPage() {
 
       <Card>
         <CardHeader>
-          <CardTitle>All Invoices ({filteredInvoices.length})</CardTitle>
+          <CardTitle>جميع الفواتير ({filteredInvoices.length})</CardTitle>
         </CardHeader>
         <CardContent>
           {loading ? (
             <div className="flex items-center justify-center py-8 text-muted-foreground">
-              Loading invoices...
+              جارٍ تحميل الفواتير...
             </div>
           ) : filteredInvoices.length === 0 ? (
             <div className="flex items-center justify-center py-8 text-muted-foreground">
-              No invoices found
+              لا توجد فواتير
             </div>
           ) : (
             <div className="overflow-x-auto">
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Invoice #</TableHead>
-                    <TableHead>Trader</TableHead>
-                    <TableHead>Period</TableHead>
-                    <TableHead>Total</TableHead>
-                    <TableHead>Records</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead>Due Date</TableHead>
-                    <TableHead>Actions</TableHead>
+                    <TableHead>الفاتورة رقم </TableHead>
+                    <TableHead>التاجر</TableHead>
+                    <TableHead>الفترة</TableHead>
+                    <TableHead>الإجمالي</TableHead>
+                    <TableHead>السجلات</TableHead>
+                    <TableHead>الحالة</TableHead>
+                    <TableHead>تسجيل الفاتورة كمدفوعة</TableHead>
+                    <TableHead>الإجراءات</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -298,14 +299,14 @@ export default function InvoicesPage() {
                         {invoice.invoiceNumber}
                       </TableCell>
                       <TableCell>
-                        {invoice.trader.companyName || "N/A"}
+                        {invoice.trader.companyName || "غير متاح"}
                       </TableCell>
                       <TableCell className="text-sm text-muted-foreground">
-                        {new Date(invoice.periodStart).toLocaleDateString("en-US", {
+                        {new Date(invoice.periodStart).toLocaleDateString("ar-EG", {
                           month: "short",
                           day: "numeric",
                           year: "numeric",
-                        })} - {new Date(invoice.periodEnd).toLocaleDateString("en-US", {
+                        })} - {new Date(invoice.periodEnd).toLocaleDateString("ar-EG", {
                           month: "short",
                           day: "numeric",
                           year: "numeric",
@@ -319,7 +320,7 @@ export default function InvoicesPage() {
                       </TableCell>
                       <TableCell>{getStatusBadge(invoice.status)}</TableCell>
                       <TableCell className="text-sm text-muted-foreground">
-                        {new Date(invoice.dueDate).toLocaleDateString("en-US", {
+                        {new Date(invoice.dueDate).toLocaleDateString("ar-EG", {
                           year: "numeric",
                           month: "short",
                           day: "numeric",
@@ -358,14 +359,14 @@ export default function InvoicesPage() {
       <Dialog open={markPaidDialogOpen} onOpenChange={setMarkPaidDialogOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Mark Invoice as Paid</DialogTitle>
+            <DialogTitle>تسجيل الفاتورة كمدفوعة</DialogTitle>
             <DialogDescription>
-              Mark invoice {selectedInvoice?.invoiceNumber} as paid
+              تسجيل الفاتورة {selectedInvoice?.invoiceNumber} كمدفوعة
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4 py-4">
             <div className="space-y-2">
-              <Label htmlFor="paymentDate">Payment Date</Label>
+              <Label htmlFor="paymentDate">تاريخ الدفع</Label>
               <Input
                 id="paymentDate"
                 type="date"
@@ -374,7 +375,7 @@ export default function InvoicesPage() {
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="receiptUrl">Receipt URL (Optional)</Label>
+              <Label htmlFor="receiptUrl">رابط الإيصال (اختياري)</Label>
               <Input
                 id="receiptUrl"
                 type="url"
@@ -390,16 +391,16 @@ export default function InvoicesPage() {
               onClick={() => setMarkPaidDialogOpen(false)}
               disabled={markingPaid}
             >
-              Cancel
+              إلغاء
             </Button>
             <Button onClick={handleMarkPaid} disabled={markingPaid}>
               {markingPaid ? (
                 <>
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  Processing...
+                  <Loader2 className="me-2 h-4 w-4 animate-spin" />
+                  جارٍ المعالجة...
                 </>
               ) : (
-                "Mark as Paid"
+                "تسجيل كمدفوعة"
               )}
             </Button>
           </DialogFooter>

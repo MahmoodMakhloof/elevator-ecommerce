@@ -1,5 +1,6 @@
 "use client";
 
+import { arabicLabel } from "@/lib/i18n";
 import { useEffect, useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -81,7 +82,7 @@ export default function ProjectRiskSignalsPage() {
   }, [staleDays]);
 
   const fmt = (n: number | null, currency = "EGP") =>
-    n == null ? "—" : `${n.toLocaleString()} ${currency}`;
+    n == null ? "—" : `${n.toLocaleString("ar-EG")} ${currency}`;
 
   return (
     <div className="space-y-6">
@@ -91,10 +92,9 @@ export default function ProjectRiskSignalsPage() {
             <ShieldAlert className="size-6" />
           </div>
           <div>
-            <h1 className="text-2xl font-bold tracking-tight">Project Risk Signals</h1>
+            <h1 className="text-2xl font-bold tracking-tight">مؤشرات مخاطر المشاريع</h1>
             <p className="text-sm text-muted-foreground">
-              Possible off-platform deals: abandoned-after-offer projects and
-              suppliers with high post-award cancellation rates.
+              صفقات محتملة خارج المنصة: مشاريع متروكة بعد تلقي العروض وموردون بمعدلات إلغاء مرتفعة بعد الترسية.
             </p>
           </div>
         </div>
@@ -104,13 +104,13 @@ export default function ProjectRiskSignalsPage() {
             onChange={(e) => setStaleDays(parseInt(e.target.value))}
             className="rounded-md border border-border bg-background px-3 py-2 text-sm"
           >
-            <option value={7}>Abandoned &gt; 7 days</option>
-            <option value={14}>Abandoned &gt; 14 days</option>
-            <option value={30}>Abandoned &gt; 30 days</option>
+            <option value={7}>متروكة لأكثر من 7 أيام</option>
+            <option value={14}>متروكة لأكثر من 14 يومًا</option>
+            <option value={30}>متروكة لأكثر من 30 يومًا</option>
           </select>
           <Button variant="outline" size="sm" onClick={load} disabled={loading}>
             <RefreshCw className={`size-4 ${loading ? "animate-spin" : ""}`} />
-            Refresh
+            تحديث
           </Button>
         </div>
       </div>
@@ -126,7 +126,7 @@ export default function ProjectRiskSignalsPage() {
               <p className="text-2xl font-bold tabular-nums">
                 {data?.abandonedAfterOffers.length ?? 0}
               </p>
-              <p className="text-xs text-muted-foreground">Abandoned after offers</p>
+              <p className="text-xs text-muted-foreground">متروكة بعد تلقي العروض</p>
             </div>
           </CardContent>
         </Card>
@@ -139,7 +139,7 @@ export default function ProjectRiskSignalsPage() {
               <p className="text-2xl font-bold tabular-nums">
                 {data?.repeatCustomers.length ?? 0}
               </p>
-              <p className="text-xs text-muted-foreground">Repeat abandoners</p>
+              <p className="text-xs text-muted-foreground">عملاء يكررون ترك المشاريع</p>
             </div>
           </CardContent>
         </Card>
@@ -152,7 +152,7 @@ export default function ProjectRiskSignalsPage() {
               <p className="text-2xl font-bold tabular-nums">
                 {data?.flaggedSuppliers.length ?? 0}
               </p>
-              <p className="text-xs text-muted-foreground">Flagged suppliers</p>
+              <p className="text-xs text-muted-foreground">موردون تحت المراقبة</p>
             </div>
           </CardContent>
         </Card>
@@ -164,7 +164,7 @@ export default function ProjectRiskSignalsPage() {
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-base">
               <AlertTriangle className="size-4 text-red-600" />
-              Customers abandoning repeatedly
+              عملاء يتركون المشاريع بشكل متكرر
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-2">
@@ -180,7 +180,7 @@ export default function ProjectRiskSignalsPage() {
                     {rc.customer.phone ? ` • ${rc.customer.phone}` : ""}
                   </p>
                 </div>
-                <Badge variant="destructive">{rc.count} projects abandoned</Badge>
+                <Badge variant="destructive">{rc.count} مشاريع متروكة</Badge>
               </div>
             ))}
           </CardContent>
@@ -190,25 +190,25 @@ export default function ProjectRiskSignalsPage() {
       {/* Abandoned after offers */}
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Projects abandoned after offers</CardTitle>
+          <CardTitle className="text-base">مشاريع متروكة بعد تلقي العروض</CardTitle>
         </CardHeader>
         <CardContent className="p-0">
           {loading ? (
-            <div className="p-8 text-center text-sm text-muted-foreground">Loading…</div>
+            <div className="p-8 text-center text-sm text-muted-foreground">جارٍ التحميل…</div>
           ) : !data || data.abandonedAfterOffers.length === 0 ? (
             <div className="p-8 text-center text-sm text-muted-foreground">
-              No abandoned-after-offer projects in this window.
+              لا توجد مشاريع متروكة بعد العروض في هذه الفترة.
             </div>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead className="border-b border-border bg-muted/40 text-xs uppercase tracking-wide text-muted-foreground">
                   <tr>
-                    <th className="px-4 py-3 text-start font-medium">Project</th>
-                    <th className="px-4 py-3 text-start font-medium">Customer</th>
-                    <th className="px-4 py-3 text-end font-medium">Offers</th>
-                    <th className="px-4 py-3 text-end font-medium">Best offer</th>
-                    <th className="px-4 py-3 text-end font-medium">Days idle</th>
+                    <th className="px-4 py-3 text-start font-medium">المشروع</th>
+                    <th className="px-4 py-3 text-start font-medium">العميل</th>
+                    <th className="px-4 py-3 text-end font-medium">العروض</th>
+                    <th className="px-4 py-3 text-end font-medium">أفضل عرض</th>
+                    <th className="px-4 py-3 text-end font-medium">أيام عدم النشاط</th>
                     <th className="px-4 py-3 text-end font-medium"></th>
                   </tr>
                 </thead>
@@ -218,7 +218,7 @@ export default function ProjectRiskSignalsPage() {
                       <td className="px-4 py-3">
                         <div className="font-medium">{row.projectName}</div>
                         <Badge variant="secondary" className="mt-1">
-                          {row.status}
+                          {arabicLabel(row.status)}
                         </Badge>
                       </td>
                       <td className="px-4 py-3">
@@ -260,25 +260,25 @@ export default function ProjectRiskSignalsPage() {
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-base">
             <Building2 className="size-4" />
-            Supplier post-award cancellation rates
+            معدلات إلغاء الموردين بعد الترسية
           </CardTitle>
         </CardHeader>
         <CardContent className="p-0">
           {loading ? (
-            <div className="p-8 text-center text-sm text-muted-foreground">Loading…</div>
+            <div className="p-8 text-center text-sm text-muted-foreground">جارٍ التحميل…</div>
           ) : !data || data.supplierCancellationStats.length === 0 ? (
             <div className="p-8 text-center text-sm text-muted-foreground">
-              No awarded project orders yet.
+              لا توجد طلبات مشاريع تمت ترسيتها بعد.
             </div>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead className="border-b border-border bg-muted/40 text-xs uppercase tracking-wide text-muted-foreground">
                   <tr>
-                    <th className="px-4 py-3 text-start font-medium">Supplier</th>
-                    <th className="px-4 py-3 text-end font-medium">Awarded</th>
-                    <th className="px-4 py-3 text-end font-medium">Cancelled</th>
-                    <th className="px-4 py-3 text-end font-medium">Rate</th>
+                    <th className="px-4 py-3 text-start font-medium">المورد</th>
+                    <th className="px-4 py-3 text-end font-medium">تمت الترسية</th>
+                    <th className="px-4 py-3 text-end font-medium">ملغاة</th>
+                    <th className="px-4 py-3 text-end font-medium">النسبة</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
@@ -293,7 +293,7 @@ export default function ProjectRiskSignalsPage() {
                           {s.flagged && (
                             <Badge variant="destructive" className="gap-1">
                               <AlertTriangle className="size-3" />
-                              Flagged
+                              تحت المراقبة
                             </Badge>
                           )}
                         </div>

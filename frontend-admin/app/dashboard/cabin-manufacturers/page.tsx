@@ -33,7 +33,7 @@ export default function CabinManufacturersPage() {
       setRows(data || []);
     } catch (error: any) {
       toast.error(
-        error?.response?.data?.message || "Failed to load cabin factories"
+        error?.response?.data?.message || "تعذر تحميل مصانع الكبائن"
       );
     } finally {
       setLoading(false);
@@ -50,11 +50,11 @@ export default function CabinManufacturersPage() {
     setTogglingId(row.id);
     try {
       await apiClient.updateCabinManufacturer(row.id, { isActive: !row.isActive });
-      toast.success(row.isActive ? "Factory deactivated" : "Factory activated");
+      toast.success(row.isActive ? "تم إلغاء تفعيل المصنع" : "تم تفعيل المصنع");
       await load(search);
     } catch (error: any) {
       toast.error(
-        error?.response?.data?.message || "Failed to update the factory"
+        error?.response?.data?.message || "تعذر تحديث المصنع"
       );
     } finally {
       setTogglingId(null);
@@ -65,33 +65,33 @@ export default function CabinManufacturersPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-3xl font-bold">Cabin Factories</h1>
+          <h1 className="text-3xl font-bold">مصانع الكبائن</h1>
           <p className="text-muted-foreground mt-1">
-            Cabin manufacturers customers can design a cabin with
+            مصانع يمكن للعملاء تصميم الكبائن معها
           </p>
         </div>
         <Button asChild>
           <Link href="/dashboard/cabin-manufacturers/new">
-            <Plus className="h-4 w-4 mr-2" />
-            New Factory
+            <Plus className="h-4 w-4 me-2" />
+            مصنع جديد
           </Link>
         </Button>
       </div>
 
       <div className="relative max-w-md">
-        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+        <Search className="absolute start-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
         <Input
-          placeholder="Search by company or email"
+          placeholder="البحث باسم الشركة أو البريد الإلكتروني"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          className="pl-9 pr-9"
+          className="ps-9 pe-9"
         />
         {search && (
           <button
             type="button"
             onClick={() => setSearch("")}
-            className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-            aria-label="Clear search"
+            className="absolute end-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+            aria-label="مسح البحث"
           >
             <X className="h-4 w-4" />
           </button>
@@ -108,14 +108,14 @@ export default function CabinManufacturersPage() {
             <Factory className="h-10 w-10 text-muted-foreground" />
             <p className="text-muted-foreground">
               {search
-                ? "No cabin factory matches this search."
-                : "No cabin factories yet."}
+                ? "لا توجد مصانع كبائن تطابق البحث."
+                : "لا توجد مصانع كبائن بعد."}
             </p>
             {!search && (
               <Button asChild>
                 <Link href="/dashboard/cabin-manufacturers/new">
-                  <Plus className="h-4 w-4 mr-2" />
-                  Add the first factory
+                  <Plus className="h-4 w-4 me-2" />
+                  إضافة أول مصنع
                 </Link>
               </Button>
             )}
@@ -141,43 +141,43 @@ export default function CabinManufacturersPage() {
 
                   <div className="flex flex-wrap items-center gap-2">
                     <Badge variant={row.isActive ? "default" : "secondary"}>
-                      {row.isActive ? "Active" : "Inactive"}
+                      {row.isActive ? "نشط" : "غير نشط"}
                     </Badge>
                     {row.isVerified && (
                       <Badge variant="outline" className="bg-green-50 text-green-700 border-green-300">
-                        Verified
+                        موثّق
                       </Badge>
                     )}
                     {row.hasPricing && (
                       <Badge variant="outline" className="bg-blue-50 text-blue-700 border-blue-300">
-                        Pricing set
+                        تم إعداد الأسعار
                       </Badge>
                     )}
                     {row.publiclyVisible ? (
                       <Badge variant="outline" className="bg-green-50 text-green-700 border-green-300">
-                        <Eye className="h-3 w-3 mr-1" />
-                        Visible to customers
+                        <Eye className="h-3 w-3 me-1" />
+                        ظاهر للعملاء
                       </Badge>
                     ) : (
                       <Badge variant="outline" className="bg-amber-50 text-amber-700 border-amber-300">
-                        <EyeOff className="h-3 w-3 mr-1" />
-                        Hidden
+                        <EyeOff className="h-3 w-3 me-1" />
+                        مخفي
                       </Badge>
                     )}
                   </div>
 
                   {!row.publiclyVisible && row.visibilityBlockers.length > 0 && (
                     <p className="text-xs text-muted-foreground">
-                      Hidden because: {row.visibilityBlockers.join(", ")}
+                      مخفي بسبب: {row.visibilityBlockers.join(", ")}
                     </p>
                   )}
                 </div>
 
                 <div className="flex flex-wrap items-center gap-6 text-sm text-muted-foreground">
-                  <span>{row.counts.materials} materials</span>
-                  <span>{row.counts.floorOptions} floors</span>
-                  <span>{row.counts.doorStyles} door styles</span>
-                  <span>{row.counts.orders} orders</span>
+                  <span>{row.counts.materials} الخامات</span>
+                  <span>{row.counts.floorOptions} الأرضيات</span>
+                  <span>{row.counts.doorStyles} أنواع الأبواب</span>
+                  <span>{row.counts.orders} طلبات</span>
                 </div>
 
                 <div className="flex items-center gap-2">
@@ -191,14 +191,14 @@ export default function CabinManufacturersPage() {
                       <Loader2 className="h-4 w-4 animate-spin" />
                     ) : (
                       <>
-                        <Power className="h-4 w-4 mr-2" />
-                        {row.isActive ? "Deactivate" : "Activate"}
+                        <Power className="h-4 w-4 me-2" />
+                        {row.isActive ? "إلغاء التفعيل" : "تفعيل"}
                       </>
                     )}
                   </Button>
                   <Button variant="outline" size="sm" asChild>
                     <Link href={`/dashboard/cabin-manufacturers/${row.id}`}>
-                      Manage
+                      إدارة
                     </Link>
                   </Button>
                 </div>

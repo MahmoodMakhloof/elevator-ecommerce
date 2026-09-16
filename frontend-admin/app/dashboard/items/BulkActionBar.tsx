@@ -1,5 +1,7 @@
 "use client";
 
+import { arabicDeletionReason } from "@/lib/i18n";
+
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
@@ -77,10 +79,10 @@ export function BulkActionBar({
           a 3,600px page — invisible exactly when you select rows at the top.
           Fixed keeps it in reach at any scroll position. */}
       <div className="fixed bottom-6 left-1/2 z-30 flex w-auto max-w-[calc(100vw-2rem)] -translate-x-1/2 flex-wrap items-center gap-2 rounded-lg border bg-card p-3 shadow-lg">
-        <span className="mr-1 text-sm font-medium">
+        <span className="me-1 text-sm font-medium">
           {targetingFilter
-            ? `All ${selectedCount} matching selected`
-            : `${selectedCount} selected`}
+            ? `تم تحديد جميع المنتجات المطابقة (${selectedCount})`
+            : `${selectedCount} محدد`}
         </span>
 
         <Button
@@ -89,8 +91,8 @@ export function BulkActionBar({
           disabled={running}
           onClick={() => run("enable")}
         >
-          <Eye className="mr-2 h-4 w-4" />
-          Enable
+          <Eye className="me-2 h-4 w-4" />
+          تفعيل
         </Button>
 
         <Button
@@ -99,8 +101,8 @@ export function BulkActionBar({
           disabled={running}
           onClick={() => run("disable")}
         >
-          <EyeOff className="mr-2 h-4 w-4" />
-          Disable
+          <EyeOff className="me-2 h-4 w-4" />
+          إلغاء التفعيل
         </Button>
 
         <Button
@@ -109,13 +111,13 @@ export function BulkActionBar({
           disabled={running}
           onClick={() => setRecategorizing(true)}
         >
-          <FolderTree className="mr-2 h-4 w-4" />
-          Change category
+          <FolderTree className="me-2 h-4 w-4" />
+          تغيير التصنيف
         </Button>
 
         <Button variant="outline" size="sm" disabled={running} onClick={onExport}>
-          <Download className="mr-2 h-4 w-4" />
-          Export selected
+          <Download className="me-2 h-4 w-4" />
+          تصدير المحدد
         </Button>
 
         <Button
@@ -124,15 +126,15 @@ export function BulkActionBar({
           disabled={running}
           onClick={() => setConfirmingDelete(true)}
         >
-          <Trash2 className="mr-2 h-4 w-4" />
-          Delete
+          <Trash2 className="me-2 h-4 w-4" />
+          حذف
         </Button>
 
         {running && <Loader2 className="h-4 w-4 animate-spin" />}
 
-        <Button variant="ghost" size="sm" className="ml-auto" onClick={onClear}>
-          <X className="mr-2 h-4 w-4" />
-          Clear
+        <Button variant="ghost" size="sm" className="ms-auto" onClick={onClear}>
+          <X className="me-2 h-4 w-4" />
+          مسح
         </Button>
       </div>
 
@@ -140,17 +142,15 @@ export function BulkActionBar({
       <Dialog open={recategorizing} onOpenChange={setRecategorizing}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Move to a sub-category</DialogTitle>
+            <DialogTitle>نقل إلى تصنيف فرعي</DialogTitle>
             <DialogDescription>
-              Moving {selectedCount} product{selectedCount === 1 ? "" : "s"}.
-              Products can only live in a sub-category — that is what makes them
-              browsable on the storefront.
+              نقل {selectedCount} منتج. تُضاف المنتجات إلى التصنيفات الفرعية ليتمكن العملاء من تصفحها.
             </DialogDescription>
           </DialogHeader>
 
           <Select value={targetCategoryId} onValueChange={setTargetCategoryId}>
             <SelectTrigger>
-              <SelectValue placeholder="Choose a sub-category" />
+              <SelectValue placeholder="اختر تصنيفًا فرعيًا" />
             </SelectTrigger>
             <SelectContent>
               {subCategories.map((sub) => (
@@ -163,7 +163,7 @@ export function BulkActionBar({
 
           <DialogFooter>
             <Button variant="outline" onClick={() => setRecategorizing(false)}>
-              Cancel
+              إلغاء
             </Button>
             <Button
               disabled={!targetCategoryId || running}
@@ -173,7 +173,7 @@ export function BulkActionBar({
                 setTargetCategoryId("");
               }}
             >
-              Move products
+              نقل المنتجات
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -184,22 +184,19 @@ export function BulkActionBar({
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>
-              Delete {selectedCount} product{selectedCount === 1 ? "" : "s"}?
+              حذف {selectedCount} منتج?
             </AlertDialogTitle>
             <AlertDialogDescription>
-              This cannot be undone. Products that appear in an order, a BOM, a
-              supplier listing, or an item request will be kept and listed
-              afterwards — deleting those would break existing records. Disable
-              a product instead if you only want it off the storefront.
+              لا يمكن التراجع عن هذا الإجراء. ستُحفظ المنتجات المرتبطة بطلبات أو قوائم مواد أو عروض موردين أو طلبات أصناف لحماية السجلات الحالية. يمكنك إلغاء تفعيل المنتج لإخفائه من المتجر.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>إلغاء</AlertDialogCancel>
             <AlertDialogAction
               onClick={() => run("delete")}
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >
-              Delete
+              حذف
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -210,22 +207,22 @@ export function BulkActionBar({
         <DialogContent>
           <DialogHeader>
             <DialogTitle>
-              {skipped.length} product{skipped.length === 1 ? "" : "s"} skipped
+              {skipped.length} منتج تم تخطيها
             </DialogTitle>
             <DialogDescription>
-              Everything else was updated. These were left untouched:
+              تم تحديث باقي المنتجات. لم يتم تعديل المنتجات التالية:
             </DialogDescription>
           </DialogHeader>
           <div className="max-h-72 space-y-2 overflow-y-auto">
             {skipped.map((row) => (
               <div key={row.id} className="rounded border p-2 text-sm">
                 <div className="font-medium">{row.name}</div>
-                <div className="text-muted-foreground">{row.reason}</div>
+                <div className="text-muted-foreground">{arabicDeletionReason(row.reason)}</div>
               </div>
             ))}
           </div>
           <DialogFooter>
-            <Button onClick={() => setSkipped([])}>Close</Button>
+            <Button onClick={() => setSkipped([])}>إغلاق</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

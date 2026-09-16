@@ -1,5 +1,6 @@
 "use client";
 
+import { arabicLabel } from "@/lib/i18n";
 import { useState, useEffect } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
@@ -50,7 +51,7 @@ export default function TicketDetailsPage() {
       setTicket(data);
     } catch (error) {
       console.error("Error loading ticket:", error);
-      toast.error("Failed to load ticket details");
+      toast.error("تعذر تحميل تفاصيل التذكرة");
       router.push("/dashboard/support");
     } finally {
       setLoading(false);
@@ -61,13 +62,13 @@ export default function TicketDetailsPage() {
     if (!ticket) return;
     try {
       await apiClient.updateTicketStatus(ticket.id, newStatus);
-      toast.success("Ticket status updated successfully");
+      toast.success("تم تحديث حالة التذكرة بنجاح");
       loadTicket();
     } catch (error: any) {
       const message =
         error.response?.data?.message ||
         error.message ||
-        "Failed to update ticket";
+        "تعذر تحديث التذكرة";
       toast.error(message);
     }
   };
@@ -83,9 +84,9 @@ export default function TicketDetailsPage() {
   if (!ticket) {
     return (
       <div className="text-center py-12">
-        <p className="text-muted-foreground text-lg">Ticket not found</p>
+        <p className="text-muted-foreground text-lg">التذكرة غير موجودة</p>
         <Button asChild className="mt-4">
-          <Link href="/dashboard/support">Back to Tickets</Link>
+          <Link href="/dashboard/support">العودة إلى التذاكر</Link>
         </Button>
       </div>
     );
@@ -96,7 +97,7 @@ export default function TicketDetailsPage() {
       <div className="flex items-center gap-4">
         <Button variant="outline" size="icon" asChild>
           <Link href="/dashboard/support">
-            <ArrowLeft className="h-4 w-4" />
+            <ArrowLeft className="h-4 w-4 rtl:rotate-180" />
           </Link>
         </Button>
         <div>
@@ -104,7 +105,7 @@ export default function TicketDetailsPage() {
             {ticket.title}
           </h1>
           <p className="text-muted-foreground text-base md:text-lg mt-2">
-            Support Ticket Details
+            تفاصيل تذكرة الدعم
           </p>
         </div>
       </div>
@@ -112,13 +113,13 @@ export default function TicketDetailsPage() {
       <div className="grid gap-6 md:grid-cols-2">
         <Card className="border-2 shadow-lg">
           <CardHeader>
-            <CardTitle>Ticket Information</CardTitle>
+            <CardTitle>بيانات التذكرة</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
             <div>
-              <p className="text-sm text-muted-foreground">Status</p>
+              <p className="text-sm text-muted-foreground">الحالة</p>
               <div className="flex items-center gap-2 mt-1">
-                <Badge variant="secondary">{ticket.status}</Badge>
+                <Badge variant="secondary">{arabicLabel(ticket.status)}</Badge>
                 <Select
                   value={ticket.status}
                   onValueChange={handleStatusUpdate}
@@ -127,18 +128,18 @@ export default function TicketDetailsPage() {
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="OPEN">Open</SelectItem>
-                    <SelectItem value="PENDING">Pending</SelectItem>
-                    <SelectItem value="RESOLVED">Resolved</SelectItem>
-                    <SelectItem value="CLOSED">Closed</SelectItem>
+                    <SelectItem value="OPEN">مفتوحة</SelectItem>
+                    <SelectItem value="PENDING">قيد الانتظار</SelectItem>
+                    <SelectItem value="RESOLVED">تم الحل</SelectItem>
+                    <SelectItem value="CLOSED">مغلقة</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
             </div>
             <div>
-              <p className="text-sm text-muted-foreground">Created At</p>
+              <p className="text-sm text-muted-foreground">تاريخ الإنشاء</p>
               <p className="font-medium">
-                {new Date(ticket.createdAt).toLocaleString()}
+                {new Date(ticket.createdAt).toLocaleString("ar-EG")}
               </p>
             </div>
           </CardContent>
@@ -146,15 +147,15 @@ export default function TicketDetailsPage() {
 
         <Card className="border-2 shadow-lg">
           <CardHeader>
-            <CardTitle>Customer Information</CardTitle>
+            <CardTitle>بيانات العميل</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
             <div>
-              <p className="text-sm text-muted-foreground">Name</p>
+              <p className="text-sm text-muted-foreground">الاسم</p>
               <p className="font-medium">{ticket.user.name}</p>
             </div>
             <div>
-              <p className="text-sm text-muted-foreground">Email</p>
+              <p className="text-sm text-muted-foreground">البريد الإلكتروني</p>
               <p className="font-medium">{ticket.user.email}</p>
             </div>
           </CardContent>
@@ -163,7 +164,7 @@ export default function TicketDetailsPage() {
 
       <Card className="border-2 shadow-lg">
         <CardHeader>
-          <CardTitle>Message</CardTitle>
+          <CardTitle>الرسالة</CardTitle>
         </CardHeader>
         <CardContent>
           <p className="whitespace-pre-wrap">{ticket.message}</p>

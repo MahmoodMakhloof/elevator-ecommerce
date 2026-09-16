@@ -23,7 +23,7 @@ export function CategorySelect({
   value,
   onValueChange,
   categories,
-  placeholder = "Select category",
+  placeholder = "اختر التصنيف",
   includeSubcategories = true,
   excludeIds = [],
 }: CategorySelectProps) {
@@ -59,7 +59,7 @@ export function CategorySelect({
         <SelectValue placeholder={placeholder} />
       </SelectTrigger>
       <SelectContent>
-        <SelectItem value="__none__">None (Top Level)</SelectItem>
+        <SelectItem value="__none__">بدون (تصنيف رئيسي)</SelectItem>
         {categories.map((category) => renderCategory(category))}
       </SelectContent>
     </Select>

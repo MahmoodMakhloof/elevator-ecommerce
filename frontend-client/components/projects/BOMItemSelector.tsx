@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { apiClient } from "@/lib/api/client";
 import type { Item } from "@/lib/types";
 import {
@@ -18,6 +18,7 @@ import { useI18n } from "@/lib/i18n";
 
 interface BOMItemSelectorProps {
   value?: string;
+  initialItem?: Item;
   onChange: (itemId: string, item: Item) => void;
   categoryFilter?: string;
   excludeItemIds?: string[]; // Items already in BOM to exclude
@@ -25,6 +26,7 @@ interface BOMItemSelectorProps {
 
 export function BOMItemSelector({
   value,
+  initialItem,
   onChange,
   categoryFilter,
   excludeItemIds = [],
@@ -34,61 +36,31 @@ export function BOMItemSelector({
   const [items, setItems] = useState<Item[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
-  const [selectedItem, setSelectedItem] = useState<Item | null>(null);
+  const requestVersion = useRef(0);
+  const selectedItem = items.find((item) => item.id === value) || (initialItem?.id === value ? initialItem : null);
 
   useEffect(() => {
-    loadItems();
+    void loadItems();
+    return () => { requestVersion.current++; };
   }, [categoryFilter]);
 
-  useEffect(() => {
-    if (value && items.length > 0) {
-      const item = items.find((i) => i.id === value);
-      if (item) {
-        setSelectedItem(item);
-      }
-    }
-  }, [value, items]);
-
   const loadItems = async () => {
+    const version = ++requestVersion.current;
     setLoading(true);
+    setItems([]);
     try {
-      console.log('BOMItemSelector: Fetching items from API...');
       const response = await apiClient.getItems({
         limit: 1000,
         ...(categoryFilter && { categoryId: categoryFilter }),
       });
-      console.log('BOMItemSelector: Raw API response:', response);
-      
-      // Handle multiple response formats
-      let itemsData: Item[] = [];
-      
-      if (Array.isArray(response)) {
-        // Direct array response
-        itemsData = response;
-      } else if (response?.items && Array.isArray(response.items)) {
-        // Response with items array (from client-items service)
-        itemsData = response.items;
-      } else if (response?.data && Array.isArray(response.data)) {
-        // Paginated response with data array
-        itemsData = response.data;
-      } else {
-        console.warn('BOMItemSelector: Unexpected response format:', response);
-      }
-      
-      console.log('BOMItemSelector: Loaded items:', itemsData.length);
-      console.log('BOMItemSelector: First 3 items:', itemsData.slice(0, 3));
-      
-      setItems(itemsData);
-    } catch (error: any) {
-      console.error("BOMItemSelector: Failed to load items:", error);
-      console.error("BOMItemSelector: Error details:", {
-        message: error?.message,
-        response: error?.response?.data,
-        status: error?.response?.status,
-      });
-      setItems([]); // Set empty array on error
+      const itemsData: Item[] = Array.isArray(response) ? response
+        : Array.isArray(response?.items) ? response.items
+        : Array.isArray(response?.data) ? response.data : [];
+      if (version === requestVersion.current) setItems(itemsData);
+    } catch {
+      if (version === requestVersion.current) setItems([]);
     } finally {
-      setLoading(false);
+      if (version === requestVersion.current) setLoading(false);
     }
   };
 
@@ -101,28 +73,16 @@ export function BOMItemSelector({
         
         // Apply search filter
         if (search) {
-          return item.name.toLowerCase().includes(search.toLowerCase()) ||
-                 item.description?.toLowerCase().includes(search.toLowerCase());
+          return [item.name, item.nameAr, item.description].filter(Boolean).some((text) => text!.toLowerCase().includes(search.toLowerCase()));
         }
         
         return true;
       })
     : [];
 
-  // Debug logging
-  useEffect(() => {
-    console.log('BOMItemSelector state:', {
-      totalItems: items.length,
-      filteredItems: filteredItems.length,
-      excludedCount: excludeItemIds.length,
-      searchTerm: search,
-    });
-  }, [items, filteredItems, excludeItemIds, search]);
-
   const handleSelect = (itemId: string) => {
     const item = items.find((i) => i.id === itemId);
     if (item) {
-      setSelectedItem(item);
       onChange(itemId, item);
     }
   };
@@ -139,7 +99,7 @@ export function BOMItemSelector({
             {selectedItem ? (
               <div className="flex items-center gap-2">
                 <Package className="size-4 text-primary" />
-                <span className="truncate">{selectedItem.name}</span>
+                <span className="truncate">{locale === "ar" ? selectedItem.nameAr || selectedItem.name : selectedItem.name}</span>
               </div>
             ) : (
               L("اختر مادة...", "Select an item...")
@@ -190,9 +150,9 @@ export function BOMItemSelector({
               <SelectItem key={item.id} value={item.id} className="cursor-pointer">
                 <div className="flex flex-col gap-1 py-1">
                   <div className="flex items-center gap-2">
-                    <span className="font-medium">{item.name}</span>
+                    <span className="font-medium">{locale === "ar" ? item.nameAr || item.name : item.name}</span>
                     <Badge variant="outline" className="text-[10px]">
-                      {item.category.name}
+                      {locale === "ar" ? item.category.nameAr || item.category.name : item.category.name}
                     </Badge>
                   </div>
                   {item.description && (

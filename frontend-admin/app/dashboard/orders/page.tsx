@@ -1,5 +1,6 @@
 "use client";
 
+import { arabicLabel } from "@/lib/i18n";
 import { useState, useEffect, useMemo } from "react";
 import Link from "next/link";
 import { Order } from "@/lib/types";
@@ -68,7 +69,7 @@ export default function OrdersPage() {
       setOrders(data || []);
     } catch (error) {
       console.error("Error loading orders:", error);
-      toast.error("Failed to load orders");
+      toast.error("تعذر تحميل الطلبات");
     } finally {
       setLoading(false);
     }
@@ -106,13 +107,13 @@ export default function OrdersPage() {
   const handleStatusUpdate = async (orderId: string, newStatus: string) => {
     try {
       await apiClient.updateOrderStatus(orderId, newStatus);
-      toast.success("Order status updated successfully");
+      toast.success("تم تحديث حالة الطلب بنجاح");
       loadOrders();
     } catch (error: any) {
       const message =
         error.response?.data?.message ||
         error.message ||
-        "Failed to update order";
+        "تعذر تحديث الطلب";
       toast.error(message);
     }
   };
@@ -130,10 +131,10 @@ export default function OrdersPage() {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-3xl md:text-4xl font-bold tracking-tight bg-gradient-to-r from-foreground to-foreground/70 bg-clip-text text-transparent">
-            Orders Management
+            إدارة الطلبات
           </h1>
           <p className="text-muted-foreground text-base md:text-lg mt-2">
-            Manage all orders on the platform
+            إدارة جميع الطلبات على المنصة
           </p>
         </div>
       </div>
@@ -142,31 +143,31 @@ export default function OrdersPage() {
         <CardContent className="p-4">
           <div className="grid gap-4 md:grid-cols-3">
             <div className="relative">
-              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              <Search className="absolute start-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
               <Input
-                placeholder="Search orders..."
+                placeholder="البحث في الطلبات..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                className="pl-9"
+                className="ps-9"
               />
             </div>
             <Select value={statusFilter} onValueChange={setStatusFilter}>
               <SelectTrigger>
-                <SelectValue placeholder="All Status" />
+                <SelectValue placeholder="جميع الحالات" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">All Status</SelectItem>
-                <SelectItem value="PENDING">Pending</SelectItem>
-                <SelectItem value="CONFIRMED">Confirmed</SelectItem>
-                <SelectItem value="PROCESSING">Processing</SelectItem>
-                <SelectItem value="SHIPPED">Shipped</SelectItem>
-                <SelectItem value="DELIVERED">Delivered</SelectItem>
-                <SelectItem value="CANCELLED">Cancelled</SelectItem>
+                <SelectItem value="all">جميع الحالات</SelectItem>
+                <SelectItem value="PENDING">قيد الانتظار</SelectItem>
+                <SelectItem value="CONFIRMED">مؤكد</SelectItem>
+                <SelectItem value="PROCESSING">قيد المعالجة</SelectItem>
+                <SelectItem value="SHIPPED">تم الشحن</SelectItem>
+                <SelectItem value="DELIVERED">تم التسليم</SelectItem>
+                <SelectItem value="CANCELLED">ملغاة</SelectItem>
               </SelectContent>
             </Select>
             <div className="flex items-center gap-2">
               <label className="text-sm text-muted-foreground">
-                Items per page:
+                عدد الأصناف في الصفحة:
               </label>
               <select
                 value={itemsPerPage}
@@ -186,15 +187,15 @@ export default function OrdersPage() {
       </Card>
 
       <div className="text-sm text-muted-foreground">
-        Showing {startIndex + 1}-{Math.min(endIndex, filteredOrders.length)} of{" "}
-        {filteredOrders.length} orders
+        عرض {startIndex + 1}-{Math.min(endIndex, filteredOrders.length)} من{" "}
+        {filteredOrders.length} طلبات
       </div>
 
       {filteredOrders.length === 0 ? (
         <Card className="border-2 shadow-lg">
           <CardContent className="flex flex-col items-center justify-center py-16">
             <ShoppingBag className="h-16 w-16 text-muted-foreground/50 mb-4" />
-            <p className="text-lg text-muted-foreground">No orders found</p>
+            <p className="text-lg text-muted-foreground">لا توجد طلبات</p>
           </CardContent>
         </Card>
       ) : (
@@ -211,17 +212,17 @@ export default function OrdersPage() {
                       <div className="flex-1">
                         <div className="flex items-center gap-3 mb-2">
                           <h3 className="font-semibold text-lg">
-                            Order #{order.id.slice(0, 8)}
+                            الطلب رقم {order.id.slice(0, 8)}
                           </h3>
                           <Badge className={getStatusClassName(order.status)}>
-                            {order.status}
+                            {arabicLabel(order.status)}
                           </Badge>
                         </div>
                         <p className="text-sm text-muted-foreground">
                           {order.user?.name} • {order.user?.email}
                         </p>
                         <p className="text-sm text-muted-foreground">
-                          {new Date(order.createdAt).toLocaleDateString()}
+                          {new Date(order.createdAt).toLocaleDateString("ar-EG")}
                         </p>
                       </div>
                       <div className="flex gap-2">
@@ -235,19 +236,19 @@ export default function OrdersPage() {
                             <SelectValue />
                           </SelectTrigger>
                           <SelectContent>
-                            <SelectItem value="PENDING">Pending</SelectItem>
-                            <SelectItem value="CONFIRMED">Confirmed</SelectItem>
+                            <SelectItem value="PENDING">قيد الانتظار</SelectItem>
+                            <SelectItem value="CONFIRMED">مؤكد</SelectItem>
                             <SelectItem value="PROCESSING">
-                              Processing
+                              قيد المعالجة
                             </SelectItem>
-                            <SelectItem value="SHIPPED">Shipped</SelectItem>
-                            <SelectItem value="DELIVERED">Delivered</SelectItem>
-                            <SelectItem value="CANCELLED">Cancelled</SelectItem>
+                            <SelectItem value="SHIPPED">تم الشحن</SelectItem>
+                            <SelectItem value="DELIVERED">تم التسليم</SelectItem>
+                            <SelectItem value="CANCELLED">ملغاة</SelectItem>
                           </SelectContent>
                         </Select>
                         <Button variant="outline" size="sm" asChild>
                           <Link href={`/dashboard/orders/${order.id}`}>
-                            View Details
+                            عرض التفاصيل
                           </Link>
                         </Button>
                       </div>
@@ -258,7 +259,7 @@ export default function OrdersPage() {
                     (order.items && order.items.length > 0) ? (
                       <div className="border-t pt-4">
                         <h4 className="text-sm font-medium mb-3">
-                          Order Items:
+                          أصناف الطلب:
                         </h4>
                         <div className="space-y-2">
                           {((order as any).orderItems || order.items || []).map((item: any) => (
@@ -270,13 +271,13 @@ export default function OrdersPage() {
                                 <p className="font-medium">
                                   {item.item?.name ||
                                     item.product?.name ||
-                                    "Unknown Item"}
+                                    "صنف غير معروف"}
                                 </p>
                                 <p className="text-xs text-muted-foreground">
-                                  Quantity: {item.quantity}
+                                  الكمية: {item.quantity}
                                 </p>
                               </div>
-                              <div className="text-right">
+                              <div className="text-end">
                                 <p className="font-medium">
                                   {new Intl.NumberFormat("ar-EG", {
                                     style: "currency", minimumFractionDigits: 0, maximumFractionDigits: 0,
@@ -284,7 +285,7 @@ export default function OrdersPage() {
                                   }).format(item.price || 0)}
                                 </p>
                                 <p className="text-xs text-muted-foreground">
-                                  Subtotal:{" "}
+                                  الإجمالي الفرعي:{" "}
                                   {new Intl.NumberFormat("ar-EG", {
                                     style: "currency", minimumFractionDigits: 0, maximumFractionDigits: 0,
                                     currency: "EGP",
@@ -301,7 +302,7 @@ export default function OrdersPage() {
 
                     {/* Order Total */}
                     <div className="border-t pt-3 flex items-center justify-between">
-                      <span className="font-semibold">Total:</span>
+                      <span className="font-semibold">الإجمالي:</span>
                       <span className="font-bold text-primary text-lg">
                         {new Intl.NumberFormat("ar-EG", {
                           style: "currency", minimumFractionDigits: 0, maximumFractionDigits: 0,
@@ -323,7 +324,7 @@ export default function OrdersPage() {
                 onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
                 disabled={currentPage === 1}
               >
-                Previous
+                السابق
               </Button>
               <div className="flex items-center gap-1">
                 {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
@@ -358,7 +359,7 @@ export default function OrdersPage() {
                 }
                 disabled={currentPage === totalPages}
               >
-                Next
+                التالي
               </Button>
             </div>
           )}

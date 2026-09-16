@@ -24,7 +24,7 @@ import {
   effectiveCreditLimit,
 } from "../common/platform-settings.util";
 import { WalletService } from "../wallet/wallet.service";
-import { Decimal, DecimalLike, round2, toDecimal } from "../common/money.util";
+import { Decimal, DecimalLike, round2, toDecimal, splitVatInclusive } from "../common/money.util";
 
 @Injectable()
 export class SubOrdersService {
@@ -2298,7 +2298,7 @@ export class SubOrdersService {
     traderId: string,
     newStatus: "SHIPPED" | "DELIVERED",
     userId?: string,
-    options?: { skipFinancialLogging?: boolean }
+    options?: { skipFinancialLogging?: boolean; shippingClass?: string }
   ): Promise<any> {
     const subOrder = await this.prisma.subOrder.findUnique({
       where: { id: subOrderId },
@@ -2340,6 +2340,8 @@ export class SubOrdersService {
       );
     }
 
+    if (options?.shippingClass && newStatus !== 'SHIPPED') throw new BadRequestException('Shipment size can only be finalized when shipping');
+
     // Prepare update data with timestamps
     const updateData: any = {
       status: newStatus,
@@ -2347,13 +2349,24 @@ export class SubOrdersService {
 
     if (newStatus === "SHIPPED") {
       updateData.shippedAt = new Date();
+      if (options?.shippingClass) {
+        if (!subOrder.order.destinationSectionId) throw new BadRequestException('Destination governorate is required for shipping');
+        const lines = await this.prisma.subOrderItem.findMany({ where: { subOrderId }, include: { orderItem: true } });
+        const shipping = await this.shippingCostService.calculateClassShippingCost({
+          destinationSectionId: subOrder.order.destinationSectionId,
+          sourceSectionId: subOrder.sourceSectionId || undefined,
+          items: lines.filter((line) => line.orderItem.itemId).map((line) => ({ itemId: line.orderItem.itemId!, quantity: line.orderItem.quantity })),
+        }, options.shippingClass);
+        updateData.shippingClass = shipping.shippingClass;
+        updateData.shippingCost = shipping.cost;
+      }
     } else if (newStatus === "DELIVERED") {
       updateData.deliveredAt = new Date();
     }
 
     // Update SubOrder status
-    const updatedSubOrder = await this.prisma.subOrder.update({
-      where: { id: subOrderId },
+    const persist = (db: any) => db.subOrder.update({
+      where: { id: subOrderId, ...(options?.shippingClass ? { status: subOrder.status } : {}) },
       data: updateData,
       include: {
         order: {
@@ -2368,6 +2381,26 @@ export class SubOrdersService {
         },
       },
     });
+
+    const updatedSubOrder = options?.shippingClass ? await this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM orders WHERE id = ${subOrder.orderId} FOR UPDATE`;
+      const updated = await persist(tx);
+      const all = await tx.subOrder.findMany({ where: { orderId: subOrder.orderId, status: { notIn: ['CANCELLED', 'REJECTED'] } }, select: { shippingCost: true } });
+      const shippingCost = all.reduce((sum, line) => sum.plus(line.shippingCost), toDecimal(0));
+      const parent = await tx.order.findUniqueOrThrow({ where: { id: subOrder.orderId } });
+      const total = round2(toDecimal(parent.total).minus(parent.shippingCost).plus(shippingCost));
+      await tx.order.update({ where: { id: parent.id }, data: { shippingCost: shippingCost.toNumber(), total: total.toNumber() } });
+      const vat = splitVatInclusive(total);
+      await tx.invoice.updateMany({ where: { orderId: parent.id, status: 'ISSUED' }, data: { total: total.toNumber(), subtotal: vat.subtotal.toNumber(), vatAmount: vat.vatAmount.toNumber() } });
+      const invoices = await tx.invoice.findMany({ where: { orderId: parent.id, status: 'ISSUED' }, select: { id: true, items: true } });
+      for (const invoice of invoices) {
+        const items = (Array.isArray(invoice.items) ? invoice.items : []).filter((line: any) => line.name !== 'الشحن');
+        items.push({ name: 'الشحن', quantity: 1, unitPrice: shippingCost.toNumber(), lineTotal: shippingCost.toNumber() });
+        await tx.invoice.update({ where: { id: invoice.id }, data: { items } });
+      }
+      updated.order.total = total; updated.order.shippingCost = shippingCost;
+      return updated;
+    }) : await persist(this.prisma);
 
     // Accrue commission and log payment when SubOrder is DELIVERED
     if (newStatus === "DELIVERED" && !options?.skipFinancialLogging) {
@@ -2431,9 +2464,11 @@ export class SubOrdersService {
     try {
       await this.activityLogsService.logSubOrderStatusChanged(
         subOrderId,
-        userId || traderId,
+        userId,
         subOrder.status,
-        newStatus
+        newStatus,
+        undefined,
+        traderId
       );
     } catch (error) {
       this.logger.error("Failed to log SubOrder status change:", error);
@@ -2481,6 +2516,11 @@ export class SubOrdersService {
     this.logger.log(
       `SubOrder ${subOrderId} delivered - COD payment: ${netAmount} EGP. Commission tracking via CommissionRecord.`
     );
+
+    const awaitingDelivery = await this.prisma.subOrder.count({
+      where: { orderId: subOrder.orderId, status: { notIn: ['DELIVERED', 'CASH_RECEIVED', 'CANCELLED', 'REJECTED'] } },
+    });
+    if (awaitingDelivery > 0) return;
 
     // Update Order paymentStatus to PAID for COD orders when delivered
     // This ensures revenue is counted in analytics
@@ -2692,9 +2732,11 @@ export class SubOrdersService {
       try {
         await this.activityLogsService.logSubOrderStatusChanged(
           subOrderId,
-          traderId,
+          undefined,
           subOrder.status,
-          "CANCELLED"
+          "CANCELLED",
+          undefined,
+          traderId
         );
       } catch (error) {
         this.logger.error("Failed to log SubOrder status change:", error);
@@ -2767,9 +2809,11 @@ export class SubOrdersService {
     try {
       await this.activityLogsService.logSubOrderStatusChanged(
         subOrderId,
-        traderId,
+        undefined,
         subOrder.status,
-        "DELIVERY_FAILED"
+        "DELIVERY_FAILED",
+        undefined,
+        traderId
       );
     } catch (error) {
       this.logger.error("Failed to log SubOrder status change:", error);
@@ -4765,7 +4809,7 @@ export class SubOrdersService {
             // Log activity
             await this.activityLogsService.logOrderStatusChanged(
               orderId,
-              "system",
+              undefined,
               orderWithUser.orderNumber,
               order.status,
               newOrderStatus

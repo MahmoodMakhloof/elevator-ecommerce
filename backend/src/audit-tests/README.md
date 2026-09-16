@@ -7,7 +7,6 @@ They document and regression-guard the most critical bugs discovered during code
 
 | File | Module | Vulnerability guarded |
 |------|--------|-----------------------|
-| `src/payments/paymob.webhook.security.spec.ts` | Paymob webhook | Missing HMAC verification, missing amount/currency validation |
 | `src/wallet/wallet-topup.security.spec.ts` | Wallet / top-up | Manual credit/debit has no idempotency key; rejectTopup is non-transactional |
 | `src/orders/orders.stock.spec.ts` | Orders | Stock is checked but not reserved/decremented at checkout (oversell) |
 | `src/projects/projects.accept-offer.race.spec.ts` | Projects / RFQ | acceptOffer project-order check and order numbering are outside the transaction |
@@ -20,12 +19,6 @@ They document and regression-guard the most critical bugs discovered during code
 |------|--------------|
 | `src/audit-tests/integration/wallet-topup-race.integration.spec.ts` | MySQL test DB running (`npm run test:db:up`). Set `RUN_INTEGRATION_TESTS=1` to enable. |
 
-## E2E tests
-
-| File | Requirements |
-|------|--------------|
-| `e2e/tests/paymob-webhook-security.spec.ts` | Running backend + a seeded pending card order. Set `RUN_E2E_SECURITY_TESTS=1` and `E2E_PAYMOB_TARGET_ORDER_ID`. |
-
 ## Running
 
 ```bash
@@ -35,7 +28,4 @@ npm test
 # Integration tests (requires Docker / test DB)
 npm run test:db:up
 RUN_INTEGRATION_TESTS=1 npm test -- src/audit-tests/integration
-
-# E2E security tests (requires full stack)
-RUN_E2E_SECURITY_TESTS=1 E2E_PAYMOB_TARGET_ORDER_ID=<uuid> npx playwright test paymob-webhook-security.spec.ts
 ```

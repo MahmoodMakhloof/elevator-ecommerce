@@ -19,7 +19,7 @@ import { Save, Upload, X } from "lucide-react";
 import { ButtonLoading } from "@/components/ui/loading";
 
 const brandSchema = z.object({
-  name: z.string().min(1, "Name is required"),
+  name: z.string().min(1, "الاسم مطلوب"),
   nameAr: z.string().optional(),
   slug: z.string().optional(),
   description: z.string().optional(),
@@ -86,11 +86,11 @@ export function BrandForm({ brand }: Props) {
     if (!file) return;
 
     if (!ACCEPTED_IMAGE_TYPES.includes(file.type)) {
-      toast.error("Only JPG, PNG, and WebP images are allowed.");
+      toast.error("الصور المسموحة: JPG وPNG وWebP فقط.");
       return;
     }
     if (file.size > MAX_FILE_SIZE) {
-      toast.error("Image size must be less than 5MB.");
+      toast.error("يجب ألا يتجاوز حجم الصورة 5 ميجابايت.");
       return;
     }
 
@@ -116,7 +116,7 @@ export function BrandForm({ brand }: Props) {
           logo = uploadResult?.url || uploadResult;
         } catch (uploadError) {
           console.error("Failed to upload logo:", uploadError);
-          toast.error("Failed to upload logo");
+          toast.error("تعذر رفع الشعار");
           return;
         } finally {
           setUploading(false);
@@ -137,10 +137,10 @@ export function BrandForm({ brand }: Props) {
       if (isEdit && brand) {
         // logo is sent explicitly (not via `undefined`) so clearing it persists.
         await apiClient.updateBrand(brand.id, { ...payload, logo: logo ?? null });
-        toast.success("Brand updated");
+        toast.success("تم تحديث العلامة التجارية");
       } else {
         await apiClient.createBrand(payload);
-        toast.success("Brand created");
+        toast.success("تم إنشاء العلامة التجارية");
       }
       router.push("/dashboard/brands");
       router.refresh();
@@ -148,7 +148,7 @@ export function BrandForm({ brand }: Props) {
       const message =
         error.response?.data?.message ||
         error.message ||
-        `Failed to ${isEdit ? "update" : "create"} brand`;
+        `تعذر ${isEdit ? "تحديث" : "إنشاء"} العلامة التجارية`;
       toast.error(message);
     } finally {
       setSaving(false);
@@ -161,46 +161,46 @@ export function BrandForm({ brand }: Props) {
   return (
     <Card className="border-2 shadow-lg">
       <CardHeader>
-        <CardTitle>Brand Information</CardTitle>
+        <CardTitle>بيانات العلامة التجارية</CardTitle>
       </CardHeader>
       <CardContent>
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
           <div className="grid gap-4 md:grid-cols-2">
             <div className="space-y-2">
-              <Label htmlFor="name">Name *</Label>
+              <Label htmlFor="name">الاسم *</Label>
               <Input id="name" {...register("name")} />
               {errors.name && (
                 <p className="text-sm text-destructive">{errors.name.message}</p>
               )}
             </div>
             <div className="space-y-2">
-              <Label htmlFor="nameAr">Name (Arabic)</Label>
+              <Label htmlFor="nameAr">الاسم (بالعربية)</Label>
               <Input id="nameAr" dir="rtl" {...register("nameAr")} />
             </div>
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="slug">Slug</Label>
+            <Label htmlFor="slug">الرابط المختصر</Label>
             <Input id="slug" {...register("slug")} />
             <p className="text-xs text-muted-foreground">
-              Leave empty to auto-generate
-              {nameValue ? ` — will become "${slugify(nameValue) || "brand-…"}"` : ""}
+              اتركه فارغًا للإنشاء التلقائي
+              {nameValue ? ` — سيصبح «${slugify(nameValue) || "brand-…"}»` : ""}
             </p>
           </div>
 
           <div className="grid gap-4 md:grid-cols-2">
             <div className="space-y-2">
-              <Label htmlFor="description">Description</Label>
+              <Label htmlFor="description">الوصف</Label>
               <Textarea id="description" {...register("description")} />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="descriptionAr">Description (Arabic)</Label>
+              <Label htmlFor="descriptionAr">الوصف (بالعربية)</Label>
               <Textarea id="descriptionAr" dir="rtl" {...register("descriptionAr")} />
             </div>
           </div>
 
           <div className="space-y-2">
-            <Label>Logo</Label>
+            <Label>الشعار</Label>
             <div className="flex items-center gap-4">
               {logoPreview ? (
                 <div className="relative">
@@ -208,7 +208,7 @@ export function BrandForm({ brand }: Props) {
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
                       src={logoPreview}
-                      alt="Logo preview"
+                      alt="معاينة الشعار"
                       className="w-full h-full object-contain"
                     />
                   </div>
@@ -236,7 +236,7 @@ export function BrandForm({ brand }: Props) {
                   disabled={uploading}
                 />
                 <p className="text-xs text-muted-foreground mt-1">
-                  Recommended: square, transparent background, max 5MB (JPG, PNG, WebP)
+                  يُفضل صورة مربعة بخلفية شفافة، بحد أقصى 5 ميجابايت (JPG أو PNG أو WebP)
                 </p>
               </div>
             </div>
@@ -244,7 +244,7 @@ export function BrandForm({ brand }: Props) {
 
           <div className="grid gap-4 md:grid-cols-2">
             <div className="space-y-2">
-              <Label htmlFor="order">Sort order</Label>
+              <Label htmlFor="order">ترتيب العرض</Label>
               <Input
                 id="order"
                 type="number"
@@ -256,7 +256,7 @@ export function BrandForm({ brand }: Props) {
               )}
             </div>
             <div className="space-y-2">
-              <Label htmlFor="isActive">Active</Label>
+              <Label htmlFor="isActive">نشط</Label>
               <div className="flex items-center gap-3 h-10">
                 <Switch
                   id="isActive"
@@ -265,8 +265,8 @@ export function BrandForm({ brand }: Props) {
                 />
                 <span className="text-sm text-muted-foreground">
                   {watch("isActive") ?? true
-                    ? "Shown in brand pickers"
-                    : "Hidden from brand pickers"}
+                    ? "تظهر في قوائم اختيار العلامات التجارية"
+                    : "مخفية من قوائم اختيار العلامات التجارية"}
                 </span>
               </div>
             </div>
@@ -274,17 +274,17 @@ export function BrandForm({ brand }: Props) {
 
           <div className="flex gap-2">
             <Button type="submit" disabled={busy}>
-              {busy ? <ButtonLoading /> : <Save className="mr-2 h-4 w-4" />}
+              {busy ? <ButtonLoading /> : <Save className="me-2 h-4 w-4" />}
               {busy
                 ? isEdit
-                  ? "Saving..."
-                  : "Creating..."
+                  ? "جارٍ الحفظ..."
+                  : "جارٍ الإنشاء..."
                 : isEdit
-                  ? "Save Changes"
-                  : "Create Brand"}
+                  ? "حفظ التغييرات"
+                  : "إنشاء علامة تجارية"}
             </Button>
             <Button type="button" variant="outline" asChild>
-              <Link href="/dashboard/brands">Cancel</Link>
+              <Link href="/dashboard/brands">إلغاء</Link>
             </Button>
           </div>
         </form>

@@ -18,12 +18,12 @@ import { toast } from "react-hot-toast";
 import { ArrowLeft, Save, Upload, X, Loader2 } from "lucide-react";
 
 const bannerSchema = z.object({
-  title: z.string().min(2, "Title must be at least 2 characters"),
+  title: z.string().min(2, "يجب ألا يقل العنوان عن حرفين"),
   titleAr: z.string().optional(),
   description: z.string().optional(),
   descriptionAr: z.string().optional(),
-  image: z.string().min(1, "Image is required"),
-  link: z.string().url("Invalid URL").optional().or(z.literal("")),
+  image: z.string().min(1, "الصورة مطلوبة"),
+  link: z.string().url("الرابط غير صالح").optional().or(z.literal("")),
   order: z.number().int().min(0).optional(),
   isActive: z.boolean(),
 });
@@ -98,7 +98,7 @@ export default function EditBannerPage() {
       }
     } catch (error) {
       console.error("Error loading banner:", error);
-      toast.error("Failed to load banner");
+      toast.error("تعذر تحميل البانر");
       router.push("/dashboard/banners");
     } finally {
       setLoading(false);
@@ -110,12 +110,12 @@ export default function EditBannerPage() {
     if (!file) return;
 
     if (!ACCEPTED_IMAGE_TYPES.includes(file.type)) {
-      toast.error("Only JPG, PNG, and WebP images are allowed.");
+      toast.error("الصور المسموحة: JPG وPNG وWebP فقط.");
       return;
     }
 
     if (file.size > MAX_FILE_SIZE) {
-      toast.error("Image size must be less than 5MB.");
+      toast.error("يجب ألا يتجاوز حجم الصورة 5 ميجابايت.");
       return;
     }
 
@@ -154,7 +154,7 @@ export default function EditBannerPage() {
           imageUrl = uploadResult?.url || uploadResult;
         } catch (uploadError) {
           console.error("Failed to upload image:", uploadError);
-          toast.error("Failed to upload image");
+          toast.error("تعذر رفع الصورة");
           setUploadingImage(false);
           return;
         } finally {
@@ -172,13 +172,13 @@ export default function EditBannerPage() {
         order: data.order,
         isActive: data.isActive,
       });
-      toast.success("Banner updated successfully");
+      toast.success("تم تحديث البانر بنجاح");
       router.push("/dashboard/banners");
     } catch (error: any) {
       const message =
         error.response?.data?.message ||
         error.message ||
-        "Failed to update banner";
+        "تعذر تحديث البانر";
       toast.error(message);
     } finally {
       setSaving(false);
@@ -198,15 +198,15 @@ export default function EditBannerPage() {
       <div className="flex items-center gap-4">
         <Button variant="outline" size="icon" asChild>
           <Link href="/dashboard/banners">
-            <ArrowLeft className="h-4 w-4" />
+            <ArrowLeft className="h-4 w-4 rtl:rotate-180" />
           </Link>
         </Button>
         <div>
           <h1 className="text-3xl md:text-4xl font-bold tracking-tight">
-            Edit Banner
+            تعديل البانر
           </h1>
           <p className="text-muted-foreground mt-1">
-            Update banner information
+            تحديث بيانات البانر
           </p>
         </div>
       </div>
@@ -215,15 +215,15 @@ export default function EditBannerPage() {
         <div className="grid gap-6 md:grid-cols-2">
           <Card>
             <CardHeader>
-              <CardTitle>Banner Information</CardTitle>
+              <CardTitle>بيانات البانر</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="space-y-2">
-                <Label htmlFor="title">Title *</Label>
+                <Label htmlFor="title">العنوان *</Label>
                 <Input
                   id="title"
                   {...register("title")}
-                  placeholder="Banner title"
+                  placeholder="عنوان البانر"
                 />
                 {errors.title && (
                   <p className="text-sm text-destructive">
@@ -233,7 +233,7 @@ export default function EditBannerPage() {
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="titleAr">Title (Arabic)</Label>
+                <Label htmlFor="titleAr">العنوان (بالعربية)</Label>
                 <Input
                   id="titleAr"
                   {...register("titleAr")}
@@ -247,11 +247,11 @@ export default function EditBannerPage() {
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="description">Description</Label>
+                <Label htmlFor="description">الوصف</Label>
                 <Textarea
                   id="description"
                   {...register("description")}
-                  placeholder="Banner description"
+                  placeholder="وصف البانر"
                   rows={3}
                 />
                 {errors.description && (
@@ -262,7 +262,7 @@ export default function EditBannerPage() {
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="descriptionAr">Description (Arabic)</Label>
+                <Label htmlFor="descriptionAr">الوصف (بالعربية)</Label>
                 <Textarea
                   id="descriptionAr"
                   {...register("descriptionAr")}
@@ -277,7 +277,7 @@ export default function EditBannerPage() {
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="link">Link URL</Label>
+                <Label htmlFor="link">رابط الوجهة</Label>
                 <Input
                   id="link"
                   type="url"
@@ -293,7 +293,7 @@ export default function EditBannerPage() {
 
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <Label htmlFor="order">Display Order</Label>
+                  <Label htmlFor="order">ترتيب العرض</Label>
                   <Input
                     id="order"
                     type="number"
@@ -309,7 +309,7 @@ export default function EditBannerPage() {
                 </div>
 
                 <div className="space-y-2">
-                  <Label>Status</Label>
+                  <Label>الحالة</Label>
                   <div className="flex items-center space-x-2 pt-2">
                     <Checkbox
                       id="isActive"
@@ -322,7 +322,7 @@ export default function EditBannerPage() {
                       htmlFor="isActive"
                       className="font-normal cursor-pointer"
                     >
-                      Active
+                      نشط
                     </Label>
                   </div>
                 </div>
@@ -332,11 +332,11 @@ export default function EditBannerPage() {
 
           <Card>
             <CardHeader>
-              <CardTitle>Banner Image</CardTitle>
+              <CardTitle>صورة البانر</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="space-y-2">
-                <Label htmlFor="image">Image *</Label>
+                <Label htmlFor="image">الصورة *</Label>
                 <div className="flex items-center gap-2">
                   <Input
                     id="image"
@@ -367,7 +367,7 @@ export default function EditBannerPage() {
                 <div className="relative w-full h-64 rounded-lg overflow-hidden border-2 border-border">
                   <img
                     src={imagePreview}
-                    alt="Preview"
+                    alt="معاينة"
                     className="w-full h-full object-cover"
                   />
                 </div>
@@ -378,7 +378,7 @@ export default function EditBannerPage() {
                   <div className="text-center">
                     <Upload className="h-12 w-12 text-muted-foreground mx-auto mb-2" />
                     <p className="text-sm text-muted-foreground">
-                      No image selected
+                      لم يتم اختيار صورة
                     </p>
                   </div>
                 </div>
@@ -395,18 +395,18 @@ export default function EditBannerPage() {
 
         <div className="flex items-center justify-end gap-4 mt-6">
           <Button type="button" variant="outline" asChild>
-            <Link href="/dashboard/banners">Cancel</Link>
+            <Link href="/dashboard/banners">إلغاء</Link>
           </Button>
           <Button type="submit" disabled={saving || uploadingImage}>
             {saving || uploadingImage ? (
               <>
-                <Save className="h-4 w-4 mr-2 animate-spin" />
-                {uploadingImage ? "Uploading..." : "Saving..."}
+                <Save className="h-4 w-4 me-2 animate-spin" />
+                {uploadingImage ? "جارٍ الرفع..." : "جارٍ الحفظ..."}
               </>
             ) : (
               <>
-                <Save className="h-4 w-4 mr-2" />
-                Update Banner
+                <Save className="h-4 w-4 me-2" />
+                تحديث البانر
               </>
             )}
           </Button>

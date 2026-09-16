@@ -142,7 +142,8 @@ export class SubOrdersController {
       id,
       trader.id,
       dto.status,
-      user.id
+      user.id,
+      { shippingClass: dto.shippingClass }
     );
     return { message: "SubOrder status updated successfully" };
   }

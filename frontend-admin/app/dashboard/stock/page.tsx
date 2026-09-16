@@ -84,7 +84,7 @@ export default function StockPage() {
       setCategories(categoriesData || []);
     } catch (error: any) {
       console.error("Error loading stock data:", error);
-      toast.error(error?.response?.data?.message || "Failed to load stock data");
+      toast.error(error?.response?.data?.message || "تعذر تحميل بيانات المخزون");
     } finally {
       setLoading(false);
     }
@@ -100,18 +100,18 @@ export default function StockPage() {
 
   const handleUpdateMinStock = async (itemId: string) => {
     if (editingValue < 0) {
-      toast.error("Minimum stock cannot be negative");
+      toast.error("لا يمكن أن يكون الحد الأدنى للمخزون سالبًا");
       return;
     }
 
     try {
       await apiClient.updateItemMinStock(itemId, editingValue);
-      toast.success("Minimum stock updated successfully");
+      toast.success("تم تحديث الحد الأدنى للمخزون بنجاح");
       setEditingMinStock(null);
       loadStockData();
     } catch (error: any) {
       console.error("Error updating min stock:", error);
-      toast.error(error?.response?.data?.message || "Failed to update minimum stock");
+      toast.error(error?.response?.data?.message || "تعذر تحديث الحد الأدنى للمخزون");
     }
   };
 
@@ -147,22 +147,22 @@ export default function StockPage() {
       case "EMPTY":
         return (
           <Badge className="bg-red-600 hover:bg-red-700 text-white border-0">
-            <XCircle className="h-3 w-3 mr-1" />
-            Empty
+            <XCircle className="h-3 w-3 me-1" />
+            فارغ
           </Badge>
         );
       case "LOW":
         return (
           <Badge className="bg-yellow-600 hover:bg-yellow-700 text-white border-0">
-            <AlertTriangle className="h-3 w-3 mr-1" />
-            Low Stock
+            <AlertTriangle className="h-3 w-3 me-1" />
+            مخزون منخفض
           </Badge>
         );
       case "OK":
         return (
           <Badge className="bg-green-600 hover:bg-green-700 text-white border-0">
-            <CheckCircle2 className="h-3 w-3 mr-1" />
-            OK
+            <CheckCircle2 className="h-3 w-3 me-1" />
+            جيد
           </Badge>
         );
     }
@@ -170,15 +170,15 @@ export default function StockPage() {
 
   const exportToCSV = () => {
     const headers = [
-      "Item Name",
-      "Category",
-      "Brand",
-      "Total Stock",
-      "Available Stock",
-      "Min Stock",
-      "Average Supplier Price",
-      "Traders Count",
-      "Status",
+      "اسم الصنف",
+      "التصنيف",
+      "العلامة التجارية",
+      "إجمالي المخزون",
+      "المخزون المتاح",
+      "الحد الأدنى للمخزون",
+      "متوسط سعر المورد",
+      "عدد التجار",
+      "الحالة",
     ];
 
     const rows = stockData.map((item) => [
@@ -207,7 +207,7 @@ export default function StockPage() {
     link.click();
     document.body.removeChild(link);
 
-    toast.success("Stock report exported successfully");
+    toast.success("تم تصدير تقرير المخزون بنجاح");
   };
 
   const hasActiveFilters =
@@ -257,10 +257,10 @@ export default function StockPage() {
             <div className="p-2 rounded-lg bg-primary/10">
               <Warehouse className="h-8 w-8 text-primary" />
             </div>
-            Stock Management
+            إدارة المخزون
           </h1>
           <p className="text-muted-foreground text-base md:text-lg mt-2">
-            Monitor stock levels across all items and traders
+            متابعة مخزون جميع الأصناف والتجار
           </p>
         </div>
         <div className="flex gap-2">
@@ -272,11 +272,11 @@ export default function StockPage() {
             disabled={stockData.length === 0}
           >
             <Download className="h-4 w-4" />
-            Export CSV
+            تصدير CSV
           </Button>
           <Button onClick={loadStockData} variant="outline" size="sm" className="gap-2">
             <RefreshCw className="h-4 w-4" />
-            Refresh
+            تحديث
           </Button>
         </div>
       </div>
@@ -286,7 +286,7 @@ export default function StockPage() {
         <Card className="border-2 hover:border-primary/50 transition-all duration-300 shadow-md hover:shadow-xl hover:scale-[1.02] bg-gradient-to-br from-primary/5 to-white dark:from-primary/10 dark:to-background">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium text-muted-foreground">
-              Total Items
+              إجمالي الأصناف
             </CardTitle>
             <div className="p-2 rounded-lg bg-primary/10">
               <Package className="h-5 w-5 text-primary" />
@@ -294,10 +294,10 @@ export default function StockPage() {
           </CardHeader>
           <CardContent>
             <div className="text-3xl font-bold text-primary">
-              {summary.totalItems.toLocaleString()}
+              {summary.totalItems.toLocaleString("ar-EG")}
             </div>
             <p className="text-xs text-muted-foreground mt-1">
-              Items being tracked
+              أصناف تتم متابعتها
             </p>
           </CardContent>
         </Card>
@@ -305,7 +305,7 @@ export default function StockPage() {
         <Card className="border-2 hover:border-red-500/50 transition-all duration-300 shadow-md hover:shadow-xl hover:scale-[1.02] bg-gradient-to-br from-red-50/50 to-white dark:from-red-950/10 dark:to-background">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium text-muted-foreground">
-              Out of Stock
+              نفد المخزون
             </CardTitle>
             <div className="p-2 rounded-lg bg-red-500/10">
               <XCircle className="h-5 w-5 text-red-600" />
@@ -313,10 +313,10 @@ export default function StockPage() {
           </CardHeader>
           <CardContent>
             <div className="text-3xl font-bold text-red-600">
-              {summary.emptyStock.toLocaleString()}
+              {summary.emptyStock.toLocaleString("ar-EG")}
             </div>
             <p className="text-xs text-muted-foreground mt-1">
-              Items with zero stock
+              أصناف بدون مخزون
             </p>
           </CardContent>
         </Card>
@@ -324,7 +324,7 @@ export default function StockPage() {
         <Card className="border-2 hover:border-yellow-500/50 transition-all duration-300 shadow-md hover:shadow-xl hover:scale-[1.02] bg-gradient-to-br from-yellow-50/50 to-white dark:from-yellow-950/10 dark:to-background">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium text-muted-foreground">
-              Low Stock
+              مخزون منخفض
             </CardTitle>
             <div className="p-2 rounded-lg bg-yellow-500/10">
               <AlertTriangle className="h-5 w-5 text-yellow-600" />
@@ -332,10 +332,10 @@ export default function StockPage() {
           </CardHeader>
           <CardContent>
             <div className="text-3xl font-bold text-yellow-600">
-              {summary.lowStock.toLocaleString()}
+              {summary.lowStock.toLocaleString("ar-EG")}
             </div>
             <p className="text-xs text-muted-foreground mt-1">
-              Below minimum threshold
+              أقل من الحد الأدنى
             </p>
           </CardContent>
         </Card>
@@ -343,7 +343,7 @@ export default function StockPage() {
         <Card className="border-2 hover:border-green-500/50 transition-all duration-300 shadow-md hover:shadow-xl hover:scale-[1.02] bg-gradient-to-br from-green-50/50 to-white dark:from-green-950/10 dark:to-background">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium text-muted-foreground">
-              Total Stock Value
+              إجمالي قيمة المخزون
             </CardTitle>
             <div className="p-2 rounded-lg bg-green-500/10">
               <DollarSign className="h-5 w-5 text-green-600" />
@@ -354,7 +354,7 @@ export default function StockPage() {
               {formatCurrency(summary.totalStockValue)}
             </div>
             <p className="text-xs text-muted-foreground mt-1">
-              Estimated value
+              القيمة التقديرية
             </p>
           </CardContent>
         </Card>
@@ -366,12 +366,12 @@ export default function StockPage() {
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <Filter className="h-5 w-5 text-muted-foreground" />
-              <CardTitle>Filters & Search</CardTitle>
+              <CardTitle>التصفية والبحث</CardTitle>
             </div>
             {hasActiveFilters && (
               <Button variant="ghost" size="sm" onClick={clearFilters} className="gap-2">
                 <X className="h-4 w-4" />
-                Clear All
+                مسح الكل
               </Button>
             )}
           </div>
@@ -379,26 +379,26 @@ export default function StockPage() {
         <CardContent>
           <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
             <div className="relative">
-              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              <Search className="absolute start-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
               <Input
-                placeholder="Search items..."
+                placeholder="البحث في الأصناف..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 onKeyDown={(e) => {
-                  if (e.key === "Enter") {
+                  if (e.key === "أدخل") {
                     handleSearch();
                   }
                 }}
-                className="pl-10"
+                className="ps-10"
               />
             </div>
 
             <Select value={categoryFilter} onValueChange={setCategoryFilter}>
               <SelectTrigger>
-                <SelectValue placeholder="All Categories" />
+                <SelectValue placeholder="جميع التصنيفات" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">All Categories</SelectItem>
+                <SelectItem value="all">جميع التصنيفات</SelectItem>
                 {categories.map((category) => (
                   <SelectItem key={category.id} value={category.id}>
                     {category.name}
@@ -412,19 +412,19 @@ export default function StockPage() {
               onValueChange={(value) => setStatusFilter(value as typeof statusFilter)}
             >
               <SelectTrigger>
-                <SelectValue placeholder="Stock Status" />
+                <SelectValue placeholder="حالة المخزون" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">All Status</SelectItem>
-                <SelectItem value="EMPTY">Empty</SelectItem>
-                <SelectItem value="LOW">Low Stock</SelectItem>
-                <SelectItem value="OK">OK</SelectItem>
+                <SelectItem value="all">جميع الحالات</SelectItem>
+                <SelectItem value="EMPTY">فارغ</SelectItem>
+                <SelectItem value="LOW">مخزون منخفض</SelectItem>
+                <SelectItem value="OK">جيد</SelectItem>
               </SelectContent>
             </Select>
 
             <Button onClick={handleSearch} className="gap-2">
               <Search className="h-4 w-4" />
-              Search
+              بحث
             </Button>
           </div>
         </CardContent>
@@ -437,13 +437,13 @@ export default function StockPage() {
             <div>
               <CardTitle className="flex items-center gap-2">
                 <Package className="h-5 w-5 text-primary" />
-                Stock Overview
+                نظرة عامة على المخزون
               </CardTitle>
               <CardDescription className="mt-1">
-                Showing <span className="font-semibold">{stockData.length}</span> items
+                عرض <span className="font-semibold">{stockData.length}</span> أصناف
                 {hasActiveFilters && (
-                  <span className="ml-2 text-xs px-2 py-1 bg-primary/10 text-primary rounded-full">
-                    filtered
+                  <span className="ms-2 text-xs px-2 py-1 bg-primary/10 text-primary rounded-full">
+                    بعد التصفية
                   </span>
                 )}
               </CardDescription>
@@ -455,13 +455,13 @@ export default function StockPage() {
             <Table>
               <TableHeader>
                 <TableRow className="bg-muted/50">
-                  <TableHead className="min-w-[200px]">Item</TableHead>
-                  <TableHead className="text-center min-w-[100px]">Total Stock</TableHead>
-                  <TableHead className="text-center min-w-[100px]">Available</TableHead>
-                  <TableHead className="text-center min-w-[120px]">Min Stock</TableHead>
-                  <TableHead className="text-right min-w-[130px]">Avg Supplier Price</TableHead>
-                  <TableHead className="text-center min-w-[100px]">Traders</TableHead>
-                  <TableHead className="text-center min-w-[120px]">Status</TableHead>
+                  <TableHead className="min-w-[200px]">الصنف</TableHead>
+                  <TableHead className="text-center min-w-[100px]">إجمالي المخزون</TableHead>
+                  <TableHead className="text-center min-w-[100px]">المتاح</TableHead>
+                  <TableHead className="text-center min-w-[120px]">الحد الأدنى للمخزون</TableHead>
+                  <TableHead className="text-end min-w-[130px]">متوسط سعر المورد</TableHead>
+                  <TableHead className="text-center min-w-[100px]">التجار</TableHead>
+                  <TableHead className="text-center min-w-[120px]">الحالة</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -473,20 +473,20 @@ export default function StockPage() {
                           <Package className="h-12 w-12 text-muted-foreground/50" />
                         </div>
                         <div>
-                          <p className="font-semibold text-lg">No items found</p>
+                          <p className="font-semibold text-lg">لا توجد أصناف</p>
                           {hasActiveFilters ? (
                             <p className="text-sm text-muted-foreground mt-1">
-                              Try adjusting your filters or search terms
+                              جرّب تعديل التصفية أو كلمات البحث
                             </p>
                           ) : (
                             <p className="text-sm text-muted-foreground mt-1">
-                              No stock data available
+                              لا تتوفر بيانات مخزون
                             </p>
                           )}
                         </div>
                         {hasActiveFilters && (
                           <Button variant="outline" size="sm" onClick={clearFilters}>
-                            Clear Filters
+                            مسح التصفية
                           </Button>
                         )}
                       </div>
@@ -535,10 +535,10 @@ export default function StockPage() {
                           </div>
                         </TableCell>
                         <TableCell className="text-center font-semibold">
-                          {item.totalStock.toLocaleString()}
+                          {item.totalStock.toLocaleString("ar-EG")}
                         </TableCell>
                         <TableCell className="text-center text-muted-foreground">
-                          {item.availableStock.toLocaleString()}
+                          {item.availableStock.toLocaleString("ar-EG")}
                         </TableCell>
                         <TableCell>
                           {isEditing ? (
@@ -584,7 +584,7 @@ export default function StockPage() {
                             </div>
                           )}
                         </TableCell>
-                        <TableCell className="text-right font-mono">
+                        <TableCell className="text-end font-mono">
                           {item.averageSupplierPrice > 0
                             ? formatCurrency(item.averageSupplierPrice)
                             : "-"}

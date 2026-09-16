@@ -86,6 +86,7 @@ export function ItemPicker({
       e.preventDefault();
       setHoverIndex((prev) => Math.max(prev - 1, 0));
     } else if (e.key === "Enter") {
+      e.preventDefault();
       if (hoverIndex >= 0 && hoverIndex < filtered.length) {
         const item = filtered[hoverIndex];
         onSelect(item.id);
@@ -117,8 +118,8 @@ export function ItemPicker({
           />
         </div>
         {selectedItem && (
-          <div className="flex items-center gap-3 p-2 rounded border bg-muted text-sm">
-            <div className="relative h-10 w-10 flex-shrink-0 overflow-hidden rounded">
+          <div className="flex items-center gap-4 p-4 rounded border bg-muted text-sm">
+            <div className="relative h-32 w-32 sm:h-44 sm:w-44 flex-shrink-0 overflow-hidden rounded">
               <Image
                 src={
                   (Array.isArray(selectedItem.images)
@@ -127,8 +128,8 @@ export function ItemPicker({
                 }
                 alt={getItemName(selectedItem)}
                 fill
-                sizes="40px"
-                className="object-cover"
+                sizes="(min-width: 640px) 176px, 128px"
+                className="object-contain"
               />
             </div>
             <div className="flex flex-col">

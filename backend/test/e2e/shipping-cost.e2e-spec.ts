@@ -231,8 +231,8 @@ describe('ShippingCost (e2e)', () => {
         )
         .set(auth(customer))
         .expect(200);
-      // Same inputs as the qty-2 calculate test above.
-      expect(res.text).toBe('172');
+      // 2 × 20 kg uses MEDIUM [500, 1000], interpolated at 100 km.
+      expect(res.text).toBe('550');
     });
 
     it('GET /shipping/order/:id sums the sub-order costs', async () => {
@@ -240,9 +240,9 @@ describe('ShippingCost (e2e)', () => {
         .get(`${P}/shipping/order/${orderId}`)
         .set(auth(customer))
         .expect(200);
-      expect(res.body.totalCost).toBe(172);
+      expect(res.body.totalCost).toBe(550);
       expect(res.body.subOrderCosts).toEqual([
-        { subOrderId, cost: 172 },
+        { subOrderId, cost: 550 },
       ]);
     });
 

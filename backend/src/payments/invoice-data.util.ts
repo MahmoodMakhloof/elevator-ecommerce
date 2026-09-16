@@ -14,6 +14,7 @@ export interface OrderForInvoice {
   orderNumber: string;
   userId: string | null;
   total: number;
+  shippingCost?: number;
   paymentStatus: string | null;
   paymentMethod: string | null;
   shippingAddress: any;
@@ -74,6 +75,9 @@ export function buildClientInvoiceData(
     unitPrice: toDecimal(oi.price).toNumber(),
     lineTotal: toDecimal(oi.subtotal).toNumber(),
   }));
+
+  const shipping = toDecimal(order.shippingCost ?? 0).toNumber();
+  if (shipping > 0) items.push({ name: 'الشحن', quantity: 1, unitPrice: shipping, lineTotal: shipping });
 
   const isPaid = order.paymentStatus === "PAID";
   const now = new Date();

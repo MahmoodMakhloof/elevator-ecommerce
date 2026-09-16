@@ -42,6 +42,13 @@ describe("buildClientInvoiceData", () => {
     expect(data.subtotal + data.vatAmount).toBe(data.total);
   });
 
+  it("includes shipping once as a separate line without increasing the stored total", () => {
+    const data = buildClientInvoiceData(makeOrder({ total: 1290, shippingCost: 150 }), "INV-SHIPPING");
+    expect(data.total).toBe(1290);
+    expect(data.items.filter((item) => item.name === 'الشحن')).toEqual([{ name: 'الشحن', quantity: 1, unitPrice: 150, lineTotal: 150 }]);
+    expect(data.items.reduce((sum, item) => sum + item.lineTotal, 0)).toBe(data.total);
+  });
+
   it("carries identity + linkage fields", () => {
     const data = buildClientInvoiceData(makeOrder(), "INV-2026-000001");
     expect(data.invoiceNumber).toBe("INV-2026-000001");

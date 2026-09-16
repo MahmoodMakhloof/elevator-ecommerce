@@ -1,5 +1,6 @@
 "use client";
 
+import { arabicLabel } from "@/lib/i18n";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, ChevronRight, Loader2, Wallet } from "lucide-react";
@@ -22,7 +23,7 @@ const QUEUES: Array<{ key: "RECEIPT_SUBMITTED" | "CONFIRMED"; title: string; hin
 ];
 
 function fmt(n: number | undefined, cur = "EGP") {
-  return `${(n ?? 0).toLocaleString()} ${cur}`;
+  return `${(n ?? 0).toLocaleString("ar-EG")} ${arabicLabel(cur)}`;
 }
 
 export default function CabinDepositsQueuePage() {
@@ -64,13 +65,13 @@ export default function CabinDepositsQueuePage() {
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
           <Wallet className="h-6 w-6 text-primary" />
-          <h1 className="text-2xl font-bold">طابور العرابين (Deposit escrow)</h1>
+          <h1 className="text-2xl font-bold">طلبات العربون</h1>
         </div>
         <Link
           href="/dashboard/cabin-orders"
           className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
         >
-          <ArrowLeft className="h-4 w-4" /> كل طلبات الكبائن
+          <ArrowLeft className="h-4 w-4 rtl:rotate-180" /> كل طلبات الكبائن
         </Link>
       </div>
 
@@ -93,13 +94,13 @@ export default function CabinDepositsQueuePage() {
               <h2 className="text-lg font-semibold">
                 {q.title}
                 {items && (
-                  <span className="ml-2 text-sm font-normal text-muted-foreground">({items.length})</span>
+                  <span className="ms-2 text-sm font-normal text-muted-foreground">({items.length})</span>
                 )}
               </h2>
               <p className="text-xs text-muted-foreground">{q.hint}</p>
             </div>
 
-            {!items && <p className="text-sm text-muted-foreground">Loading…</p>}
+            {!items && <p className="text-sm text-muted-foreground">جارٍ التحميل…</p>}
             {items && items.length === 0 && (
               <Card className="p-6 text-center text-sm text-muted-foreground">لا يوجد طلبات في هذا الطابور.</Card>
             )}
@@ -117,9 +118,9 @@ export default function CabinDepositsQueuePage() {
                     </div>
                     <div className="flex flex-wrap items-center gap-3">
                       <span className="text-sm font-semibold">
-                        عربون {o.depositAmount?.toLocaleString()} {o.currency}
+                        عربون {o.depositAmount?.toLocaleString("ar-EG")} {arabicLabel(o.currency)}
                         {o.depositPercent != null && (
-                          <span className="ml-1 text-xs font-normal text-muted-foreground">
+                          <span className="ms-1 text-xs font-normal text-muted-foreground">
                             ({Math.round((o.depositPercent ?? 0) * 100)}%)
                           </span>
                         )}
@@ -135,10 +136,10 @@ export default function CabinDepositsQueuePage() {
                                 : ""
                           }
                         >
-                          {o.status}
+                          {arabicLabel(o.status)}
                         </Badge>
                       )}
-                      <ChevronRight className="h-4 w-4 text-muted-foreground" />
+                      <ChevronRight className="h-4 w-4 text-muted-foreground rtl:rotate-180" />
                     </div>
                   </Card>
                 </Link>

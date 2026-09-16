@@ -1692,9 +1692,9 @@ export class DeliveryNotesService {
     }
 
     if (document.readyState === 'loading') {
-      document.addEventListener('DOMContentLoaded', function() { setTimeout(generateBarcode, 100); });
+      document.addEventListener('DOMContentLoaded', generateBarcode);
     } else {
-      setTimeout(generateBarcode, 100);
+      generateBarcode();
     }
   </script>
 </body>
@@ -2177,9 +2177,9 @@ export class DeliveryNotesService {
     }
 
     if (document.readyState === 'loading') {
-      document.addEventListener('DOMContentLoaded', function() { setTimeout(generateBarcode, 100); });
+      document.addEventListener('DOMContentLoaded', generateBarcode);
     } else {
-      setTimeout(generateBarcode, 100);
+      generateBarcode();
     }
   </script>
 </body>

@@ -9,13 +9,14 @@ import { loginAdmin } from "./helpers";
 test("admin can log in and the dashboard renders", async ({ page }) => {
   await loginAdmin(page);
 
-  // Admin dashboard headline is English: "Admin Dashboard".
+  await expect(page.locator("html")).toHaveAttribute("lang", "ar");
+  await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
   await expect(
-    page.getByRole("heading", { level: 1, name: /admin dashboard/i }),
+    page.getByRole("heading", { level: 1, name: "لوحة تحكم الإدارة" }),
   ).toBeVisible({ timeout: 45_000 });
 
-  // A known stats widget ("Total Users") confirms the dashboard body rendered.
-  await expect(page.getByText(/total users/i).first()).toBeVisible({
+  // A stats widget confirms the dashboard body rendered.
+  await expect(page.getByText("إجمالي المستخدمين").first()).toBeVisible({
     timeout: 30_000,
   });
 });

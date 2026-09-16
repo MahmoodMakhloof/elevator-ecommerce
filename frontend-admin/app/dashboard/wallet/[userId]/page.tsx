@@ -1,5 +1,7 @@
 "use client";
 
+import { arabicSystemText } from "@/lib/i18n";
+
 import { useState, useEffect } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
@@ -176,7 +178,7 @@ export default function CustomerWalletPage() {
       <div className="flex items-center gap-4">
         <Button variant="outline" size="icon" asChild>
           <Link href="/dashboard/wallet">
-            <ArrowLeft className="h-4 w-4" />
+            <ArrowLeft className="h-4 w-4 rtl:rotate-180" />
           </Link>
         </Button>
         <div>
@@ -242,7 +244,7 @@ export default function CustomerWalletPage() {
                 onClick={() => setEntryType("CREDIT")}
                 className="flex-1"
               >
-                <TrendingUp className="h-4 w-4 mr-2" />
+                <TrendingUp className="h-4 w-4 me-2" />
                 إضافة رصيد
               </Button>
               <Button
@@ -251,7 +253,7 @@ export default function CustomerWalletPage() {
                 onClick={() => setEntryType("DEBIT")}
                 className="flex-1"
               >
-                <TrendingDown className="h-4 w-4 mr-2" />
+                <TrendingDown className="h-4 w-4 me-2" />
                 خصم رصيد
               </Button>
             </div>
@@ -321,7 +323,7 @@ export default function CustomerWalletPage() {
               >
                 {submitting ? (
                   <>
-                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    <Loader2 className="me-2 h-4 w-4 animate-spin" />
                     جارٍ الحفظ...
                   </>
                 ) : entryType === "CREDIT" ? (
@@ -362,7 +364,7 @@ export default function CustomerWalletPage() {
                         </Badge>
                         {tx.description && (
                           <p className="text-sm text-muted-foreground truncate">
-                            {tx.description}
+                            {arabicSystemText(tx.description)}
                           </p>
                         )}
                       </div>
@@ -370,7 +372,7 @@ export default function CustomerWalletPage() {
                         {formatDate(tx.createdAt)}
                       </p>
                     </div>
-                    <div className="text-right shrink-0 ml-4">
+                    <div className="text-end shrink-0 ms-4">
                       <p
                         className={`font-bold text-base ${
                           isCredit ? "text-green-600" : "text-red-600"

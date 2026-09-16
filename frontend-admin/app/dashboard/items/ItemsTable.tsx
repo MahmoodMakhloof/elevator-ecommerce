@@ -39,8 +39,8 @@ interface ItemsTableProps {
 }
 
 const COLUMNS: Array<{ field: ItemSortField; label: string }> = [
-  { field: "name", label: "Product" },
-  { field: "category", label: "Category" },
+  { field: "name", label: "المنتج" },
+  { field: "category", label: "التصنيف" },
 ];
 
 export function ItemsTable({
@@ -80,7 +80,7 @@ export function ItemsTable({
               <Checkbox
                 checked={allOnPageSelected}
                 onCheckedChange={(checked) => onToggleAllOnPage(!!checked)}
-                aria-label="Select all products on this page"
+                aria-label="تحديد جميع منتجات هذه الصفحة"
               />
             </TableHead>
             <TableHead className="w-[64px]" />
@@ -96,9 +96,9 @@ export function ItemsTable({
                 </button>
               </TableHead>
             ))}
-            <TableHead>Brand</TableHead>
-            <TableHead className="w-[110px]">Status</TableHead>
-            <TableHead className="w-[110px] text-right">Actions</TableHead>
+            <TableHead>العلامة التجارية</TableHead>
+            <TableHead className="w-[110px]">الحالة</TableHead>
+            <TableHead className="w-[110px] text-end">الإجراءات</TableHead>
           </TableRow>
         </TableHeader>
 
@@ -119,7 +119,7 @@ export function ItemsTable({
                   <Checkbox
                     checked={selected.has(item.id)}
                     onCheckedChange={() => onToggleRow(item.id)}
-                    aria-label={`Select ${item.name}`}
+                    aria-label={`تحديد ${item.name}`}
                   />
                 </TableCell>
 
@@ -155,10 +155,10 @@ export function ItemsTable({
                     <Badge
                       variant="destructive"
                       className="gap-1 whitespace-nowrap"
-                      title="Sitting on a main category — customers cannot browse to it"
+                      title="مضاف إلى تصنيف رئيسي — لا يمكن للعملاء تصفحه"
                     >
                       <TriangleAlert className="h-3 w-3" />
-                      {item.category?.name ?? "Uncategorized"}
+                      {item.category?.name ?? "بدون تصنيف"}
                     </Badge>
                   ) : (
                     <span className="whitespace-nowrap text-sm">
@@ -185,22 +185,22 @@ export function ItemsTable({
                       onCheckedChange={() => onToggleActive(item)}
                       aria-label={
                         item.isActive
-                          ? `Hide ${item.name} from the storefront`
-                          : `Show ${item.name} on the storefront`
+                          ? `إخفاء ${item.name} من المتجر`
+                          : `إظهار ${item.name} في المتجر`
                       }
                     />
                     <span className="text-xs text-muted-foreground">
-                      {item.isActive ? "Active" : "Hidden"}
+                      {item.isActive ? "نشط" : "مخفي"}
                     </span>
                   </div>
                 </TableCell>
 
-                <TableCell className="text-right">
+                <TableCell className="text-end">
                   <div className="flex justify-end gap-1">
                     <Button variant="ghost" size="sm" asChild>
                       <Link href={`/dashboard/items/${item.id}/edit`}>
                         <Edit className="h-4 w-4" />
-                        <span className="sr-only">Edit {item.name}</span>
+                        <span className="sr-only">تعديل {item.name}</span>
                       </Link>
                     </Button>
                     <Button
@@ -210,7 +210,7 @@ export function ItemsTable({
                       disabled={pendingId === item.id}
                     >
                       <Trash2 className="h-4 w-4 text-destructive" />
-                      <span className="sr-only">Delete {item.name}</span>
+                      <span className="sr-only">حذف {item.name}</span>
                     </Button>
                   </div>
                 </TableCell>

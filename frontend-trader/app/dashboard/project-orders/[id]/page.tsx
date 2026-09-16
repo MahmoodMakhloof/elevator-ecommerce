@@ -1,5 +1,7 @@
 "use client";
 
+import { printHtmlDocument } from "@/lib/print";
+
 import { useState, useEffect, useMemo } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -218,14 +220,7 @@ export default function ProjectOrderDetailsPage() {
     }
   };
 
-  const printHtml = (html: string) => {
-    const win = window.open("", "_blank");
-    if (win) {
-      win.document.write(html);
-      win.document.close();
-      win.onload = () => win.print();
-    }
-  };
+  const printHtml = printHtmlDocument;
 
   const formatAddress = (address: any): string => {
     if (!address) return "";

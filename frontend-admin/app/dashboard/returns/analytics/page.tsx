@@ -1,5 +1,6 @@
 "use client";
 
+import { arabicLabel } from "@/lib/i18n";
 import { useState, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { apiClient } from "@/lib/api/client";
@@ -49,7 +50,7 @@ export default function ReturnsAnalyticsPage() {
         </div>
         <Button variant="outline" asChild>
           <Link href="/dashboard/returns">
-            <ArrowLeft className="mr-2 h-4 w-4" />
+            <ArrowLeft className="me-2 h-4 w-4 rtl:rotate-180" />
             العودة للمرتجعات
           </Link>
         </Button>
@@ -107,8 +108,8 @@ export default function ReturnsAnalyticsPage() {
         <CardContent>
           <div className="space-y-2">
             {Object.entries(byStatus).map(([status, count]: [string, any]) => (
-              <div key={status} className="flex items-center justify-between">
-                <span className="text-sm">{status}</span>
+              <div key={arabicLabel(status)} className="flex items-center justify-between">
+                <span className="text-sm">{arabicLabel(status)}</span>
                 <span className="font-medium">{count}</span>
               </div>
             ))}

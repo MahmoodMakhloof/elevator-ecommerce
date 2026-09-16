@@ -8,10 +8,17 @@ import {
 } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
 import { CreateOrderDto } from "./dto/create-order.dto";
-import { OrderStatus, PaymentMethod, DepositStatus } from "@prisma/client";
+import {
+  Prisma,
+  OrderStatus,
+  PaymentMethod,
+  DepositStatus,
+  NotificationType,
+} from "@prisma/client";
 import {
   POLICY_KEYS,
   getNumericSettings,
+  getJsonSetting,
 } from "../common/platform-settings.util";
 import { NotificationsService } from "../notifications/notifications.service";
 import { ActivityLogsService } from "../activity-logs/activity-logs.service";
@@ -236,18 +243,17 @@ export class OrdersService {
 
     // SECURITY: Never trust a client-supplied shipping cost — a buyer could send
     // 0 (or a negative value) to zero out / reduce their order total. Real
-    // shipping is computed server-side per sub-order after trader assignment, so
-    // the order-level shipping starts at 0 regardless of what the client sends.
+    // shipping is computed server-side. Never trust a client-supplied fee.
     let calculatedShippingCost = toDecimal(0);
-    // Skip shipping cost calculation at checkout - will be calculated per suborder after trader assignment
-    if (false && destinationSectionId && itemBasedOrders.length > 0) {
+    // Store a server-calculated estimate; the supplier finalizes shipment size.
+    if (destinationSectionId && itemBasedOrders.length > 0) {
       try {
         const shippingItems = itemBasedOrders.map((item) => ({
           itemId: item.itemId!,
           quantity: item.quantity,
         }));
 
-        const shippingResult = await this.shippingCostService.calculateShippingCost({
+        const shippingResult = await this.shippingCostService.calculateClassShippingCost({
           items: shippingItems,
           destinationSectionId,
           sourceSectionId: undefined, // Will be calculated per suborder later
@@ -257,36 +263,39 @@ export class OrdersService {
         this.logger.log(`Calculated shipping cost: ${calculatedShippingCost} EGP for order items`);
       } catch (error) {
         this.logger.warn(`Could not calculate shipping cost: ${error.message}`);
-        // Use provided shipping cost or default to 0
+        throw new BadRequestException("تعذر حساب الشحن. راجع المحافظة وبيانات الأصناف.");
       }
     }
 
     // Add shipping cost and round total to integer
     total = round2(total.plus(calculatedShippingCost));
 
-    // Honour the requested payment method. Online card payments are held until
-    // Paymob confirms payment; COD orders use the tiered deposit guard.
-    const requestedMethod = (dto.paymentMethod as PaymentMethod) || PaymentMethod.CASH_ON_DELIVERY;
-    const isCardPayment = requestedMethod === PaymentMethod.CARD;
+    // Honour the requested payment method. There is no online payment: an order
+    // is either collected in cash on delivery or paid by bank transfer, and a
+    // transfer is verified by an admin from the receipt the customer uploads.
+    const requestedMethod =
+      (dto.paymentMethod as PaymentMethod) || PaymentMethod.CASH_ON_DELIVERY;
     const paymentMethod: PaymentMethod = requestedMethod;
 
     // Calculate admin margin (round to integer)
-    const adminMargin = round2(total.minus(totalInternalSupplierPrice));
+    const adminMargin = round2(total.minus(calculatedShippingCost).minus(totalInternalSupplierPrice));
 
-    // Fake-order protection: COD orders above the customer's tiered cap aren't
-    // rejected — they're held pending a deposit so a supplier is never committed
-    // to a large unpaid order from an unproven buyer. Card payments are always
-    // held until the gateway confirms the charge.
-    const deposit = isCardPayment
-      ? { depositStatus: DepositStatus.NOT_REQUIRED, depositPercent: 0, depositAmount: 0 }
-      : await this.resolveDepositRequirement(userId, total);
+    // Fake-order protection: orders above the customer's tiered cap aren't
+    // rejected — they're held pending money in hand so a supplier is never
+    // committed to a large unpaid order from an unproven buyer. A customer who
+    // opted to prepay the whole order by transfer is held the same way.
+    const deposit = await this.resolvePaymentHold(
+      userId,
+      total,
+      paymentMethod,
+      dto.bankTransferAmount
+    );
     const depositRequired = deposit.depositStatus === DepositStatus.PENDING;
 
-    // A deposit-held order waits in PENDING until the deposit is confirmed;
-    // card payments also wait in PENDING until the gateway webhook arrives;
+    // A held order waits in PENDING until an admin confirms the money arrived;
     // otherwise it is CONFIRMED and fulfillment starts immediately.
-    const initialOrderStatus = depositRequired || isCardPayment ? "PENDING" : "CONFIRMED";
-    const initialPaymentStatus = "PENDING"; // Payment status stays PENDING until full payment
+    const initialOrderStatus = depositRequired ? "PENDING" : "CONFIRMED";
+    const initialPaymentStatus = "PENDING"; // stays PENDING until paid in full
 
     // Create order with items in a transaction. Lock the chosen supplier listings
     // and re-check stock atomically to prevent overselling under concurrency.
@@ -450,11 +459,10 @@ export class OrdersService {
       );
     }
 
-    // Deposit-held and unpaid card orders DON'T create sub-orders or notify
-    // suppliers yet — no supplier is committed until the payment settles.
-    // OrdersService.settleDeposit (deposits) and PaymobService.handleWebhook
-    // (card payments) release this same fulfillment once confirmed.
-    const releaseFulfillment = !depositRequired && !isCardPayment;
+    // Deposit-held orders DON'T create sub-orders or notify suppliers yet — no
+    // supplier is committed until the money is confirmed. OrdersService.settleDeposit
+    // releases this same fulfillment once an admin confirms the receipt.
+    const releaseFulfillment = !depositRequired;
     if (releaseFulfillment) {
       // Create SubOrders for this order
       try {
@@ -478,16 +486,7 @@ export class OrdersService {
 
     // Create notifications
     try {
-      if (isCardPayment) {
-        // Card orders are pending payment; suppliers are not notified yet.
-        await this.notificationsService.create({
-          userId,
-          title: "Order awaiting payment",
-          message: `Order ${order.orderNumber} is waiting for online payment.`,
-          type: "ORDER" as any,
-          metadata: { orderId: order.id },
-        });
-      } else if (depositRequired) {
+      if (depositRequired) {
         await this.notifyDepositRequired(order.id, order.orderNumber, userId, deposit);
       } else {
         const userName = (order as any).user?.name || "Customer";
@@ -527,9 +526,17 @@ export class OrdersService {
         ? {
             percent: deposit.depositPercent,
             amount: deposit.depositAmount,
+            // A 100% hold is a voluntary full bank transfer, not a COD-cap
+            // deposit — nothing was "exceeded" and it isn't a عربون, so it gets
+            // its own wording rather than reusing the tiered-deposit message.
             message:
-              "هذا الطلب يتجاوز حد الدفع عند الاستلام لحسابك. مطلوب دفع عربون لتأكيد الطلب قبل بدء التنفيذ.",
+              deposit.depositPercent >= 1
+                ? "بانتظار تأكيد استلام التحويل البنكي بكامل قيمة الطلب. سيتم تأكيد الطلب وبدء التنفيذ فور مراجعة الإدارة للإيصال."
+                : "هذا الطلب يتجاوز حد الدفع عند الاستلام لحسابك. مطلوب دفع عربون لتأكيد الطلب قبل بدء التنفيذ.",
           }
+        : null,
+      companyAccount: depositRequired
+        ? await getJsonSetting(this.prisma, POLICY_KEYS.PLATFORM_BANK_DETAILS)
         : null,
     };
   }
@@ -542,6 +549,33 @@ export class OrdersService {
         "Your wallet has an outstanding balance. Please settle it before placing new orders.",
       );
     }
+  }
+
+  /**
+   * How much money the platform must hold before releasing fulfillment.
+   *
+   * A bank-transfer customer who chose to prepay the whole order is held as a
+   * 100% deposit, so admin confirmation of their receipt both releases the
+   * order and marks it paid. Everything else falls through to the tiered COD
+   * cap, which may or may not require a partial deposit.
+   */
+  async resolvePaymentHold(
+    userId: string,
+    total: DecimalLike,
+    paymentMethod: PaymentMethod,
+    bankTransferAmount: "FULL" | "DEPOSIT" | undefined
+  ): Promise<{ depositStatus: DepositStatus; depositPercent: number; depositAmount: number }> {
+    if (
+      paymentMethod === PaymentMethod.BANK_TRANSFER &&
+      bankTransferAmount === "FULL"
+    ) {
+      return {
+        depositStatus: DepositStatus.PENDING,
+        depositPercent: 1,
+        depositAmount: toDecimal(total).toDecimalPlaces(0).toNumber(),
+      };
+    }
+    return this.resolveDepositRequirement(userId, total);
   }
 
   /**
@@ -584,11 +618,24 @@ export class OrdersService {
 
     const percent = settings[POLICY_KEYS.ORDER_DEPOSIT_PERCENT] || 0;
     if (percent <= 0) return none; // deposit disabled but cap set → let it through
+    // Clamp below 1: settleDeposit reads a CONFIRMed depositPercent >= 1 as
+    // "the whole order was paid by bank transfer at checkout" (the only other
+    // producer of depositPercent, in resolvePaymentHold above) and marks the
+    // order PAID outright. order_deposit_percent is an admin-editable raw
+    // SystemSetting with no upper-bound validation, so a misconfiguration to
+    // 1 or more must never let a genuinely partial tiered deposit read as a
+    // full prepayment.
+    const clampedPercent = Math.min(percent, 0.99);
+    if (clampedPercent !== percent) {
+      this.logger.warn(
+        `order_deposit_percent is misconfigured to ${percent} (>= 1); clamped to ${clampedPercent} for this deposit`
+      );
+    }
     return {
       depositStatus: DepositStatus.PENDING,
-      depositPercent: percent,
+      depositPercent: clampedPercent,
       // Deposits are quoted to customers in whole pounds ("عربون X ج").
-      depositAmount: totalDec.times(percent).toDecimalPlaces(0).toNumber(),
+      depositAmount: totalDec.times(clampedPercent).toDecimalPlaces(0).toNumber(),
     };
   }
 
@@ -599,13 +646,20 @@ export class OrdersService {
     userId: string,
     deposit: { depositPercent: number; depositAmount: number }
   ): Promise<void> {
+    // A 100% hold is a voluntary full bank transfer, not a COD-cap deposit:
+    // nothing was exceeded and it isn't a عربون, so it needs its own copy
+    // rather than reusing the tiered-deposit wording below.
+    const isFullPrepayment = deposit.depositPercent >= 1;
+
     await this.notificationsService.create({
       userId,
       type: "SYSTEM_ALERT" as any,
-      title: "مطلوب عربون لتأكيد الطلب",
-      message: `طلبك رقم ${orderNumber} يتجاوز حد الدفع عند الاستلام لحسابك. مطلوب عربون ${Math.round(
-        deposit.depositPercent * 100
-      )}% (${deposit.depositAmount} ج) لتأكيد الطلب وبدء التنفيذ.`,
+      title: isFullPrepayment ? "بانتظار تأكيد التحويل البنكي" : "مطلوب عربون لتأكيد الطلب",
+      message: isFullPrepayment
+        ? `طلبك رقم ${orderNumber} بانتظار تأكيد استلام تحويلك البنكي بقيمة ${deposit.depositAmount} ج. سيتم تأكيد الطلب وبدء التنفيذ فور مراجعة الإيصال.`
+        : `طلبك رقم ${orderNumber} يتجاوز حد الدفع عند الاستلام لحسابك. مطلوب عربون ${Math.round(
+            deposit.depositPercent * 100
+          )}% (${deposit.depositAmount} ج) لتأكيد الطلب وبدء التنفيذ.`,
       metadata: { orderId, depositAmount: deposit.depositAmount },
     });
 
@@ -618,8 +672,10 @@ export class OrdersService {
         data: admins.map((a) => ({
           userId: a.id,
           type: "SYSTEM_ALERT" as any,
-          title: "طلب كبير بانتظار عربون",
-          message: `الطلب ${orderNumber} محجوز بانتظار عربون ${deposit.depositAmount} ج. لن يُسند لمورد قبل تأكيد العربون.`,
+          title: isFullPrepayment ? "طلب بانتظار تأكيد تحويل بنكي" : "طلب كبير بانتظار عربون",
+          message: isFullPrepayment
+            ? `الطلب ${orderNumber} محجوز بانتظار تأكيد تحويل بنكي بقيمة ${deposit.depositAmount} ج. لن يُسند لمورد قبل مراجعة الإيصال.`
+            : `الطلب ${orderNumber} محجوز بانتظار عربون ${deposit.depositAmount} ج. لن يُسند لمورد قبل تأكيد العربون.`,
           metadata: { orderId, depositAmount: deposit.depositAmount },
         })),
       });
@@ -627,15 +683,97 @@ export class OrdersService {
   }
 
   /**
-   * Admin settles a held large-order deposit. CONFIRM = funds received;
-   * WAIVE = exceptionally released without payment. Either way the held order
-   * is moved to CONFIRMED and its fulfillment (sub-orders + supplier
-   * assignment) is released now — the work that was deferred at checkout.
+   * The customer attaches proof that they transferred the money to the platform
+   * account. This does not release anything — an admin verifies the funds
+   * arrived and settles the order. Re-uploading over a submitted-but-unverified
+   * receipt is allowed so a customer can correct a bad photo without waiting
+   * for a rejection.
+   */
+  private async updateHeldPayment(args: Prisma.OrderUpdateArgs) {
+    try { return await this.prisma.order.update(args); }
+    catch (error: any) {
+      if (error?.code === 'P2025') throw new BadRequestException('Payment state changed; reload the order before retrying');
+      throw error;
+    }
+  }
+
+  async submitPaymentReceipt(
+    userId: string,
+    orderId: string,
+    receiptUrl: string,
+    reference?: string
+  ) {
+    const order = await this.prisma.order.findUnique({
+      where: { id: orderId },
+      select: {
+        id: true,
+        userId: true,
+        orderNumber: true,
+        depositStatus: true,
+        status: true,
+      },
+    });
+    if (!order || order.userId !== userId) {
+      throw new NotFoundException("Order not found");
+    }
+    if (order.status === 'CANCELLED' || order.status === 'DELIVERED') throw new BadRequestException('Cannot change payment for a terminal order');
+    if (
+      order.depositStatus !== DepositStatus.PENDING &&
+      order.depositStatus !== DepositStatus.RECEIPT_SUBMITTED
+    ) {
+      throw new BadRequestException(
+        `Cannot submit a payment receipt while the order payment is ${order.depositStatus}`
+      );
+    }
+
+    const updated = await this.updateHeldPayment({
+      where: { id: orderId, depositStatus: order.depositStatus, status: { notIn: ['CANCELLED', 'DELIVERED'] } },
+      data: {
+        depositStatus: DepositStatus.RECEIPT_SUBMITTED,
+        paymentReceiptUrl: receiptUrl,
+        paymentReceiptRef: reference ?? null,
+        paymentReceiptAt: new Date(),
+        paymentReceiptRejectedReason: null,
+      },
+    });
+
+    try {
+      await this.notificationsService.create({
+        userId: order.userId,
+        type: NotificationType.SYSTEM_ALERT,
+        title: "تم استلام إيصال التحويل",
+        message: `استلمنا إيصال تحويل طلبك رقم ${order.orderNumber}. جاري التحقق من وصول المبلغ لحساب المنصة.`,
+        metadata: { orderId },
+      });
+      await this.notificationsService.create({
+        type: NotificationType.SYSTEM_ALERT,
+        title: "إيصال تحويل جديد للمراجعة",
+        message: `العميل أرفق إيصال تحويل للطلب ${order.orderNumber}. راجعه من صفحة عربون الطلبات.`,
+        metadata: { orderId },
+      });
+    } catch (err) {
+      this.logger.error(`Receipt-submitted notification failed for order ${orderId}:`, err);
+    }
+
+    this.logger.log(`Payment receipt submitted for order ${order.orderNumber}`);
+    return updated;
+  }
+
+  /**
+   * Admin settles a held order. CONFIRM = the money arrived in the platform
+   * account; WAIVE = exceptionally released without payment; REJECT = the
+   * receipt didn't check out, so the order drops back to awaiting payment and
+   * the customer is told why.
+   *
+   * CONFIRM and WAIVE both release the fulfillment that was deferred at
+   * checkout. A confirmed transfer that covered the whole total also settles
+   * the order's payment status.
    */
   async settleDeposit(
     orderId: string,
     adminId: string,
-    action: "CONFIRM" | "WAIVE"
+    action: "CONFIRM" | "WAIVE" | "REJECT",
+    reason?: string
   ) {
     const order = await this.prisma.order.findUnique({
       where: { id: orderId },
@@ -646,32 +784,87 @@ export class OrdersService {
         status: true,
         depositStatus: true,
         depositAmount: true,
+        depositPercent: true,
       },
     });
     if (!order) {
       throw new NotFoundException("Order not found");
     }
-    if (order.depositStatus !== DepositStatus.PENDING) {
+    if (order.status === 'CANCELLED' || order.status === 'DELIVERED') throw new BadRequestException('Cannot change payment for a terminal order');
+    if (
+      order.depositStatus !== DepositStatus.PENDING &&
+      order.depositStatus !== DepositStatus.RECEIPT_SUBMITTED
+    ) {
       throw new BadRequestException(
-        `Order deposit is not pending (current: ${order.depositStatus}). Nothing to settle.`
+        `Order payment is not awaiting settlement (current: ${order.depositStatus}). Nothing to settle.`
       );
     }
 
-    await this.prisma.order.update({
-      where: { id: orderId },
+    if (action === "REJECT") {
+      if (!reason?.trim()) {
+        throw new BadRequestException("A reason is required when rejecting a receipt");
+      }
+      if (order.depositStatus !== DepositStatus.RECEIPT_SUBMITTED) {
+        throw new BadRequestException(
+          `No receipt awaiting verification (status ${order.depositStatus})`
+        );
+      }
+
+      const rejected = await this.updateHeldPayment({
+        where: { id: orderId, depositStatus: order.depositStatus, status: { notIn: ['CANCELLED', 'DELIVERED'] } },
+        data: {
+          depositStatus: DepositStatus.PENDING,
+          paymentReceiptUrl: null,
+          paymentReceiptRef: null,
+          paymentReceiptAt: null,
+          paymentReceiptRejectedReason: reason.trim(),
+        },
+      });
+
+      try {
+        await this.notificationsService.create({
+          userId: order.userId,
+          type: NotificationType.SYSTEM_ALERT,
+          title: "لم يتم تأكيد إيصال التحويل",
+          message: `لم نتمكن من تأكيد إيصال تحويل طلبك رقم ${order.orderNumber}. السبب: ${reason.trim()}. برجاء إعادة رفع الإيصال.`,
+          metadata: { orderId },
+        });
+      } catch (err) {
+        this.logger.error(`Receipt-rejected notification failed for order ${orderId}:`, err);
+      }
+
+      this.logger.log(
+        `Payment receipt rejected for order ${order.orderNumber} by ${adminId}: ${reason.trim()}`
+      );
+      return { message: "Receipt rejected", action, reason: reason.trim() };
+    }
+
+    // A transfer that covered the whole total settles the payment outright;
+    // a partial deposit leaves the balance to collect on delivery.
+    const paidInFull =
+      action === "CONFIRM" && Number(order.depositPercent) >= 1;
+
+    await this.updateHeldPayment({
+      where: { id: orderId, depositStatus: order.depositStatus, status: { notIn: ['CANCELLED', 'DELIVERED'] } },
       data: {
         depositStatus:
           action === "WAIVE" ? DepositStatus.WAIVED : DepositStatus.CONFIRMED,
         depositConfirmedAt: new Date(),
         depositConfirmedBy: adminId,
         status: "CONFIRMED",
+        ...(paidInFull ? { paymentStatus: "PAID" as const } : {}),
       },
     });
 
-    // Release the held fulfillment. createSubOrdersForOrder is idempotent
-    // (no-ops if sub-orders already exist) and assigns/notifies suppliers.
+    // Release the held fulfillment. For a fully-paid order releasePaidOrder
+    // does this and raises the customer invoice; otherwise create the sub-orders
+    // directly. Both are idempotent.
     try {
-      await this.subOrdersService.createSubOrdersForOrder(orderId);
+      if (paidInFull) {
+        await this.releasePaidOrder(orderId);
+      } else {
+        await this.subOrdersService.createSubOrdersForOrder(orderId);
+      }
     } catch (err) {
       this.logger.error(
         `Failed to release fulfillment for order ${orderId} after deposit ${action}:`,
@@ -687,7 +880,7 @@ export class OrdersService {
         message:
           action === "WAIVE"
             ? `تم إعفاء العربون وتأكيد طلبك رقم ${order.orderNumber}. جارٍ تجهيزه.`
-            : `تم استلام العربون وتأكيد طلبك رقم ${order.orderNumber}. جارٍ تجهيزه.`,
+            : `تم استلام المبلغ وتأكيد طلبك رقم ${order.orderNumber}. جارٍ تجهيزه.`,
         metadata: { orderId },
       });
       await this.activityLogsService.logOrderStatusChanged(
@@ -746,7 +939,7 @@ export class OrdersService {
     try {
       await this.notificationsService.create({
         userId: order.userId,
-        type: "ORDER" as any,
+        type: NotificationType.PAYMENT_RECEIVED,
         title: "تم تأكيد الدفع",
         message: `تم استلام الدفع وتأكيد طلبك رقم ${order.orderNumber}. جارٍ تجهيزه.`,
         metadata: { orderId },
@@ -765,11 +958,16 @@ export class OrdersService {
     return { message: "Payment confirmed and fulfillment released" };
   }
 
-  /** Orders held awaiting a large-order deposit (admin queue). */
+  /** Orders held awaiting money — either not yet paid, or a receipt to review. */
   async findPendingDeposit() {
     return this.prisma.order.findMany({
-      where: { depositStatus: DepositStatus.PENDING },
-      orderBy: { createdAt: "desc" },
+      where: {
+        depositStatus: {
+          in: [DepositStatus.PENDING, DepositStatus.RECEIPT_SUBMITTED],
+        },
+        status: { notIn: [OrderStatus.CANCELLED, OrderStatus.DELIVERED] },
+      },
+      orderBy: [{ paymentReceiptAt: "desc" }, { createdAt: "desc" }],
       include: {
         user: { select: { id: true, name: true, email: true, phone: true } },
         orderItems: { select: { id: true, quantity: true } },
@@ -1220,7 +1418,16 @@ export class OrdersService {
       this.logger.error(`Error processing suborders for order ${id}:`, error);
     }
 
-    return order;
+    // Money still owed (no receipt yet, or one awaiting review) → the order
+    // page needs the transfer instructions again, same as at checkout.
+    // Anything settled has nothing left to pay, so skip the lookup.
+    const companyAccount =
+      order.depositStatus === DepositStatus.PENDING ||
+      order.depositStatus === DepositStatus.RECEIPT_SUBMITTED
+        ? await getJsonSetting(this.prisma, POLICY_KEYS.PLATFORM_BANK_DETAILS)
+        : null;
+
+    return { ...order, companyAccount };
   }
 
   // Explicit order-status state machine. Forward progress + cancellation from
@@ -1672,7 +1879,7 @@ export class OrdersService {
    */
   async estimateShippingCost(items: Array<{ itemId: string; quantity: number }>, destinationSectionId: string) {
     try {
-      const result = await this.shippingCostService.calculateShippingCost({
+      const result = await this.shippingCostService.calculateClassShippingCost({
         items,
         destinationSectionId,
         sourceSectionId: undefined, // Will be calculated per suborder after assignment

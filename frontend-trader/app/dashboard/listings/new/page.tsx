@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Item } from "@/lib/types";
 import { apiClient } from "@/lib/api/client";
@@ -23,7 +22,6 @@ import { useI18n } from "@/lib/i18n";
 import { notifyPriceGuard } from "@/lib/price-guard";
 
 export default function NewListingPage() {
-  const router = useRouter();
   const { t } = useI18n();
   const [loading, setLoading] = useState(false);
   const [items, setItems] = useState<Item[]>([]);
@@ -75,7 +73,10 @@ export default function NewListingPage() {
       });
 
       notifyPriceGuard(created?.priceGuard, t, t.listings.listingCreated);
-      router.push("/dashboard/listings");
+      setSelectedItemId("");
+      setFormData({ itemId: "", supplierPrice: "", stock: "", leadTimeDays: "", status: "ACTIVE" });
+      setItems((current) => current.filter((item) => item.id !== formData.itemId));
+      window.scrollTo({ top: 0, behavior: "smooth" });
     } catch (error: any) {
       console.error("Error creating listing:", error);
       toast.error(error?.response?.data?.message || t.listings.failedToCreateListing);
@@ -108,7 +109,9 @@ export default function NewListingPage() {
           <CardContent className="space-y-4">
             <Label>{t.listings.itemRequired}</Label>
             <ItemPicker
+              key={selectedItemId || "empty"}
               items={items}
+              disabled={loading}
               value={selectedItemId}
               onSelect={handleItemSelect}
               placeholder={t.listings.searchItems}

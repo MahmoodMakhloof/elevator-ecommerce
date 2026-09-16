@@ -53,15 +53,16 @@ describe('project-privacy', () => {
       expect(masked.description).toBeUndefined();
       expect((masked as any).specifications).toBeUndefined();
       expect((masked as any).images).toBeUndefined();
-      expect(masked.masked).toBe(true);
+      expect(masked.masked).toBe(false);
     });
 
-    it('uses the generic name when provided, else the category name', () => {
+    it('shows catalog names and uses a category fallback for unnamed materials', () => {
       expect(maskItemForClient(item, 'Traction machine 6.3kW').name).toBe(
-        'Traction machine 6.3kW',
+        item.name,
       );
-      expect(maskItemForClient(item).name).toBe('Traction Machines');
-      expect(maskItemForClient(item).nameAr).toBe('ماكينات جر');
+      expect(maskItemForClient(item).name).toBe(item.name);
+      expect(maskItemForClient({ ...item, name: null }).name).toBe('Traction Machines');
+      expect(maskItemForClient(item).nameAr).toBe(item.nameAr);
     });
 
     it('passes through null/undefined', () => {
@@ -79,9 +80,9 @@ describe('project-privacy', () => {
         item: { id: 'item-1', name: 'Fermator 40/10 Automatic', brand: 'Fermator' },
       };
       const masked = maskBomItemForClient(bomItem);
-      expect(masked.item.name).toBe('Landing Doors');
+      expect(masked.item.name).toBe(bomItem.item.name);
       expect(masked.item.brand).toBeUndefined();
-      expect(masked.item.masked).toBe(true);
+      expect(masked.item.masked).toBe(false);
       expect(masked.quantity).toBe(12); // quantities stay visible
     });
 
@@ -212,9 +213,9 @@ describe('project-privacy', () => {
     it('masks item identities down to the generic BOM role', () => {
       const anon = anonymizeOfferForClient(offer);
       expect(anon.items[0].itemId).toBeNull();
-      expect(anon.items[0].item.name).toBe('Landing Doors');
+      expect(anon.items[0].item.name).toBe(offer.items[0].item.name);
       expect(anon.items[0].item.brand).toBeUndefined();
-      expect(anon.items[0].bomItem.item.name).toBe('Landing Doors');
+      expect(anon.items[0].bomItem.item.name).toBe(offer.items[0].bomItem.item.name);
       expect(anon.items[1].item).toBeNull();
     });
 

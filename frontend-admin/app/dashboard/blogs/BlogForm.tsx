@@ -101,11 +101,11 @@ export function BlogForm({ initial, categories, submitting, submitLabel, onSubmi
     const file = e.target.files?.[0];
     if (!file) return;
     if (!ACCEPTED_IMAGE_TYPES.includes(file.type)) {
-      toast.error("Only JPG, PNG, and WebP images are allowed.");
+      toast.error("الصور المسموحة: JPG وPNG وWebP فقط.");
       return;
     }
     if (file.size > MAX_FILE_SIZE) {
-      toast.error("Image size must be less than 5MB.");
+      toast.error("يجب ألا يتجاوز حجم الصورة 5 ميجابايت.");
       return;
     }
     setCoverFile(file);
@@ -120,7 +120,7 @@ export function BlogForm({ initial, categories, submitting, submitLabel, onSubmi
 
   const submit = async (values: BlogFormValues) => {
     if (isEmptyHtml(content)) {
-      toast.error("English content is required");
+      toast.error("المحتوى الإنجليزي مطلوب");
       return;
     }
 
@@ -130,7 +130,7 @@ export function BlogForm({ initial, categories, submitting, submitLabel, onSubmi
         const res = await apiClient.uploadImage(coverFile);
         coverUrl = res?.url || res;
       } catch {
-        toast.error("Failed to upload cover image");
+        toast.error("تعذر رفع صورة الغلاف");
         return;
       }
     }
@@ -168,27 +168,27 @@ export function BlogForm({ initial, categories, submitting, submitLabel, onSubmi
       <div className="space-y-6 lg:col-span-2">
         <Card>
           <CardHeader>
-            <CardTitle>Content</CardTitle>
+            <CardTitle>المحتوى</CardTitle>
           </CardHeader>
           <CardContent>
             <Tabs defaultValue="en">
               <TabsList>
-                <TabsTrigger value="en">English</TabsTrigger>
+                <TabsTrigger value="en">الإنجليزية</TabsTrigger>
                 <TabsTrigger value="ar">العربية</TabsTrigger>
               </TabsList>
 
               <TabsContent value="en" className="space-y-4 pt-4">
                 <div className="space-y-2">
-                  <Label htmlFor="title">Title *</Label>
-                  <Input id="title" {...register("title", { required: "Title is required" })} placeholder="Post title" />
+                  <Label htmlFor="title">العنوان *</Label>
+                  <Input id="title" {...register("title", { required: "العنوان مطلوب" })} placeholder="عنوان المقال" />
                   {errors.title && <p className="text-sm text-destructive">{errors.title.message}</p>}
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="excerpt">Excerpt</Label>
-                  <Textarea id="excerpt" rows={2} {...register("excerpt")} placeholder="Short summary shown on cards" />
+                  <Label htmlFor="excerpt">الملخص</Label>
+                  <Textarea id="excerpt" rows={2} {...register("excerpt")} placeholder="ملخص قصير يظهر على البطاقات" />
                 </div>
                 <div className="space-y-2">
-                  <Label>Body *</Label>
+                  <Label>المحتوى *</Label>
                   <RichTextEditor value={content} onChange={setContent} dir="ltr" />
                 </div>
               </TabsContent>
@@ -215,7 +215,7 @@ export function BlogForm({ initial, categories, submitting, submitLabel, onSubmi
         <Card>
           <CardHeader className="cursor-pointer" onClick={() => setSeoOpen((v) => !v)}>
             <CardTitle className="flex items-center justify-between text-base">
-              SEO (optional)
+              تحسين محركات البحث (اختياري)
               <ChevronDown className={`h-4 w-4 transition-transform ${seoOpen ? "rotate-180" : ""}`} />
             </CardTitle>
           </CardHeader>
@@ -223,21 +223,21 @@ export function BlogForm({ initial, categories, submitting, submitLabel, onSubmi
             <CardContent className="space-y-4">
               <div className="grid gap-4 md:grid-cols-2">
                 <div className="space-y-2">
-                  <Label htmlFor="metaTitle">Meta title</Label>
+                  <Label htmlFor="metaTitle">عنوان محركات البحث</Label>
                   <Input id="metaTitle" {...register("metaTitle")} />
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="metaTitleAr">Meta title (Arabic)</Label>
+                  <Label htmlFor="metaTitleAr">عنوان محركات البحث (بالعربية)</Label>
                   <Input id="metaTitleAr" {...register("metaTitleAr")} dir="rtl" />
                 </div>
               </div>
               <div className="grid gap-4 md:grid-cols-2">
                 <div className="space-y-2">
-                  <Label htmlFor="metaDescription">Meta description</Label>
+                  <Label htmlFor="metaDescription">وصف محركات البحث</Label>
                   <Textarea id="metaDescription" rows={2} {...register("metaDescription")} />
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="metaDescriptionAr">Meta description (Arabic)</Label>
+                  <Label htmlFor="metaDescriptionAr">وصف محركات البحث (بالعربية)</Label>
                   <Textarea id="metaDescriptionAr" rows={2} {...register("metaDescriptionAr")} dir="rtl" />
                 </div>
               </div>
@@ -250,25 +250,25 @@ export function BlogForm({ initial, categories, submitting, submitLabel, onSubmi
       <div className="space-y-6">
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">Publish</CardTitle>
+            <CardTitle className="text-base">النشر</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="space-y-2">
-              <Label htmlFor="status">Status</Label>
+              <Label htmlFor="status">الحالة</Label>
               <select
                 id="status"
                 {...register("status")}
                 className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm"
               >
-                <option value="DRAFT">Draft</option>
-                <option value="PUBLISHED">Published</option>
+                <option value="DRAFT">مسودة</option>
+                <option value="PUBLISHED">منشور</option>
               </select>
             </div>
             {status === "PUBLISHED" && (
               <div className="space-y-2">
-                <Label htmlFor="publishedAt">Publish date</Label>
+                <Label htmlFor="publishedAt">تاريخ النشر</Label>
                 <Input id="publishedAt" type="date" {...register("publishedAt")} />
-                <p className="text-xs text-muted-foreground">Leave empty to use today.</p>
+                <p className="text-xs text-muted-foreground">اتركه فارغًا لاستخدام تاريخ اليوم.</p>
               </div>
             )}
             <div className="flex items-center gap-2">
@@ -277,30 +277,30 @@ export function BlogForm({ initial, categories, submitting, submitLabel, onSubmi
                 checked={isFeatured}
                 onCheckedChange={(c) => setValue("isFeatured", c === true)}
               />
-              <Label htmlFor="isFeatured" className="cursor-pointer">Featured</Label>
+              <Label htmlFor="isFeatured" className="cursor-pointer">مميز</Label>
             </div>
             <Button type="submit" className="w-full" disabled={submitting}>
-              {submitting ? "Saving…" : submitLabel}
+              {submitting ? "جارٍ الحفظ…" : submitLabel}
             </Button>
           </CardContent>
         </Card>
 
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">Cover image</CardTitle>
+            <CardTitle className="text-base">صورة الغلاف</CardTitle>
           </CardHeader>
           <CardContent className="space-y-3">
             {coverPreview ? (
               <div className="relative">
-                <img src={coverPreview} alt="cover" className="w-full rounded-md object-cover" />
-                <Button type="button" variant="outline" size="icon" className="absolute top-2 right-2" onClick={removeCover}>
+                <img src={coverPreview} alt="غلاف المقال" className="w-full rounded-md object-cover" />
+                <Button type="button" variant="outline" size="icon" className="absolute top-2 end-2" onClick={removeCover}>
                   <X className="h-4 w-4" />
                 </Button>
               </div>
             ) : (
               <label className="flex flex-col items-center justify-center gap-2 rounded-md border border-dashed border-input py-8 text-sm text-muted-foreground cursor-pointer hover:bg-muted/40">
                 <Upload className="h-5 w-5" />
-                Upload cover image
+                رفع صورة الغلاف
                 <input type="file" accept="image/*" className="hidden" onChange={handleCoverChange} />
               </label>
             )}
@@ -309,29 +309,29 @@ export function BlogForm({ initial, categories, submitting, submitLabel, onSubmi
 
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">Details</CardTitle>
+            <CardTitle className="text-base">التفاصيل</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="space-y-2">
-              <Label htmlFor="categoryId">Category</Label>
+              <Label htmlFor="categoryId">التصنيف</Label>
               <select
                 id="categoryId"
                 {...register("categoryId")}
                 className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm"
               >
-                <option value="">— None —</option>
+                <option value="">— بدون —</option>
                 {categories.map((c) => (
                   <option key={c.id} value={c.id}>{c.name}</option>
                 ))}
               </select>
             </div>
             <div className="space-y-2">
-              <Label htmlFor="author">Author</Label>
-              <Input id="author" {...register("author")} placeholder="Byline" />
+              <Label htmlFor="author">الكاتب</Label>
+              <Input id="author" {...register("author")} placeholder="اسم الكاتب" />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="slug">Slug</Label>
-              <Input id="slug" {...register("slug")} placeholder="auto-generated from title" />
+              <Label htmlFor="slug">الرابط المختصر</Label>
+              <Input id="slug" {...register("slug")} placeholder="يُنشأ تلقائيًا من العنوان" />
             </div>
           </CardContent>
         </Card>

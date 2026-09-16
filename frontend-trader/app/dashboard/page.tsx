@@ -299,11 +299,6 @@ export default function EnhancedDashboardPage() {
           before anything else on the page. */}
       <VerificationStatusBanner trader={traderProfile} />
 
-      {/* Credit usage / block status. Credit limits govern suppliers taking
-          orders on account; a cabin manufacturer quotes per project and has no
-          such line, so the banner would only ever read as a meaningless zero. */}
-      {!isManufacturer && <CreditStatusBanner trader={traderProfile} />}
-
       {/* Enhanced Header with Gradient Background */}
       <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-primary/10 via-primary/5 to-background border-2 border-primary/20 p-6 md:p-8 shadow-lg">
         <div className="absolute inset-0 bg-grid-white/10 [mask-image:linear-gradient(0deg,white,rgba(255,255,255,0.6))]" />
@@ -474,6 +469,8 @@ export default function EnhancedDashboardPage() {
             </div>
           </CardContent>
         </Card>
+
+        {!isManufacturer && <CreditStatusBanner trader={traderProfile} />}
 
         {/* Reliability is driven by supplier fulfilment (rejections, failed
             deliveries) — nothing a manufacturer's cabin quotes feed into. */}

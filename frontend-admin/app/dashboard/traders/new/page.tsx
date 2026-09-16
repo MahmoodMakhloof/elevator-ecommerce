@@ -23,11 +23,11 @@ import { toast } from "react-hot-toast";
 import { ArrowLeft } from "lucide-react";
 
 const registerTraderSchema = z.object({
-  name: z.string().min(2, "Name must be at least 2 characters"),
-  email: z.string().email("Invalid email address"),
-  password: z.string().min(6, "Password must be at least 6 characters"),
-  phone: z.string().min(10, "Phone number must be at least 10 characters"),
-  companyName: z.string().min(2, "Company name must be at least 2 characters"),
+  name: z.string().min(2, "يجب ألا يقل الاسم عن حرفين"),
+  email: z.string().email("البريد الإلكتروني غير صالح"),
+  password: z.string().min(6, "يجب ألا تقل كلمة المرور عن 6 أحرف"),
+  phone: z.string().min(10, "يجب ألا يقل رقم الهاتف عن 10 أرقام"),
+  companyName: z.string().min(2, "يجب ألا يقل اسم الشركة عن حرفين"),
   description: z.string().optional(),
   commercialRecord: z.string().optional(),
   taxId: z.string().optional(),
@@ -56,14 +56,14 @@ export default function NewTraderPage() {
     setLoading(true);
     try {
       await apiClient.registerTrader(data);
-      toast.success("Trader created successfully!");
+      toast.success("تم إنشاء التاجر بنجاح!");
       router.push("/dashboard/traders");
     } catch (err) {
       const message =
         typeof err === "object" && err && "response" in err
           ? (err as { response?: { data?: { message?: string } } }).response
-              ?.data?.message ?? "Failed to create trader. Please try again."
-          : "Failed to create trader. Please try again.";
+              ?.data?.message ?? "تعذر إنشاء التاجر. يرجى المحاولة مرة أخرى."
+          : "تعذر إنشاء التاجر. يرجى المحاولة مرة أخرى.";
       toast.error(message);
       setError(message);
     } finally {
@@ -76,23 +76,23 @@ export default function NewTraderPage() {
       <div className="flex items-center gap-4">
         <Button variant="outline" size="icon" asChild>
           <Link href="/dashboard/traders">
-            <ArrowLeft className="h-4 w-4" />
+            <ArrowLeft className="h-4 w-4 rtl:rotate-180" />
           </Link>
         </Button>
         <div>
           <h1 className="text-3xl md:text-4xl font-bold tracking-tight bg-gradient-to-r from-foreground to-foreground/70 bg-clip-text text-transparent">
-            Create New Trader
+            إنشاء تاجر جديد
           </h1>
           <p className="text-muted-foreground text-base md:text-lg mt-2">
-            Register a new trader account
+            تسجيل حساب تاجر جديد
           </p>
         </div>
       </div>
 
       <Card className="border-2 shadow-lg">
         <CardHeader>
-          <CardTitle>Trader Information</CardTitle>
-          <CardDescription>Enter the details for the new trader account</CardDescription>
+          <CardTitle>بيانات التاجر</CardTitle>
+          <CardDescription>أدخل بيانات حساب التاجر الجديد</CardDescription>
         </CardHeader>
         <CardContent>
           <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
@@ -104,11 +104,11 @@ export default function NewTraderPage() {
 
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
               <div className="space-y-2">
-                <Label htmlFor="name">Full Name *</Label>
+                <Label htmlFor="name">الاسم الكامل *</Label>
                 <Input
                   id="name"
                   type="text"
-                  placeholder="John Doe"
+                  placeholder="أحمد محمد"
                   {...register("name")}
                 />
                 {errors.name && (
@@ -119,7 +119,7 @@ export default function NewTraderPage() {
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="email">Email *</Label>
+                <Label htmlFor="email">البريد الإلكتروني *</Label>
                 <Input
                   id="email"
                   type="email"
@@ -136,7 +136,7 @@ export default function NewTraderPage() {
 
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
               <div className="space-y-2">
-                <Label htmlFor="phone">Phone Number *</Label>
+                <Label htmlFor="phone">رقم الهاتف *</Label>
                 <Input
                   id="phone"
                   type="tel"
@@ -151,7 +151,7 @@ export default function NewTraderPage() {
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="password">Password *</Label>
+                <Label htmlFor="password">كلمة المرور *</Label>
                 <Input
                   id="password"
                   type="password"
@@ -167,11 +167,11 @@ export default function NewTraderPage() {
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="companyName">Company Name *</Label>
+              <Label htmlFor="companyName">اسم الشركة *</Label>
               <Input
                 id="companyName"
                 type="text"
-                placeholder="Your Company Name"
+                placeholder="اسم شركتك"
                 {...register("companyName")}
               />
               {errors.companyName && (
@@ -182,17 +182,17 @@ export default function NewTraderPage() {
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="description">Description</Label>
+              <Label htmlFor="description">الوصف</Label>
               <Textarea
                 id="description"
-                placeholder="Tell us about the business..."
+                placeholder="اكتب نبذة عن النشاط..."
                 {...register("description")}
               />
             </div>
 
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
               <div className="space-y-2">
-                <Label htmlFor="commercialRecord">Commercial Record</Label>
+                <Label htmlFor="commercialRecord">السجل التجاري</Label>
                 <Input
                   id="commercialRecord"
                   type="text"
@@ -202,7 +202,7 @@ export default function NewTraderPage() {
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="taxId">Tax ID</Label>
+                <Label htmlFor="taxId">الرقم الضريبي</Label>
                 <Input
                   id="taxId"
                   type="text"
@@ -214,31 +214,31 @@ export default function NewTraderPage() {
 
             <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
               <div className="space-y-2">
-                <Label htmlFor="address">Address</Label>
+                <Label htmlFor="address">العنوان</Label>
                 <Input
                   id="address"
                   type="text"
-                  placeholder="Street address"
+                  placeholder="عنوان الشارع"
                   {...register("address")}
                 />
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="city">City</Label>
+                <Label htmlFor="city">المدينة</Label>
                 <Input
                   id="city"
                   type="text"
-                  placeholder="Cairo"
+                  placeholder="القاهرة"
                   {...register("city")}
                 />
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="governorate">Governorate</Label>
+                <Label htmlFor="governorate">المحافظة</Label>
                 <Input
                   id="governorate"
                   type="text"
-                  placeholder="Cairo"
+                  placeholder="القاهرة"
                   {...register("governorate")}
                 />
               </div>
@@ -251,7 +251,7 @@ export default function NewTraderPage() {
                 disabled={loading}
                 size="lg"
               >
-                {loading ? <ButtonLoading /> : "Create Trader"}
+                {loading ? <ButtonLoading /> : "إنشاء التاجر"}
               </Button>
               <Button
                 type="button"
@@ -259,7 +259,7 @@ export default function NewTraderPage() {
                 onClick={() => router.push("/dashboard/traders")}
                 size="lg"
               >
-                Cancel
+                إلغاء
               </Button>
             </div>
           </form>

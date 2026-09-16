@@ -90,24 +90,24 @@ function bandedCommission(supplierPrice: number, bands: CommissionBand[]): numbe
 
 /** Parse editor rows → bands; returns error string or the parsed bands. */
 function parseBandRows(rows: BandRow[]): { bands?: CommissionBand[]; error?: string } {
-  if (rows.length === 0) return { error: "At least one band is required" };
+  if (rows.length === 0) return { error: "يجب إضافة شريحة واحدة على الأقل" };
   const bands: CommissionBand[] = [];
   let previousUpTo = 0;
   for (let i = 0; i < rows.length; i++) {
     const isLast = i === rows.length - 1;
     const rate = parseFloat(rows[i].ratePercent);
     if (isNaN(rate) || rate < 0 || rate > 100) {
-      return { error: `Band #${i + 1}: rate must be between 0 and 100 (%)` };
+      return { error: `الشريحة رقم ${i + 1}: يجب أن تكون النسبة بين 0 و100 (%)` };
     }
     if (isLast) {
       bands.push({ upTo: null, rate: rate / 100 });
     } else {
       const upTo = parseFloat(rows[i].upTo);
       if (isNaN(upTo) || upTo <= 0) {
-        return { error: `Band #${i + 1}: "up to" must be a positive amount (EGP)` };
+        return { error: `الشريحة رقم ${i + 1}: يجب أن يكون الحد الأعلى مبلغًا موجبًا (ج.م)` };
       }
       if (upTo <= previousUpTo) {
-        return { error: `Band #${i + 1}: "up to" must be greater than the previous band (${previousUpTo.toLocaleString()} EGP)` };
+        return { error: `الشريحة رقم ${i + 1}: يجب أن يكون الحد الأعلى أكبر من الشريحة السابقة (${previousUpTo.toLocaleString("ar-EG")} ج.م)` };
       }
       bands.push({ upTo, rate: rate / 100 });
       previousUpTo = upTo;
@@ -239,7 +239,7 @@ export default function PricingSettingsPage() {
       }
     } catch (error: unknown) {
       console.error("Error fetching pricing settings:", error);
-      let message = "Failed to load settings";
+      let message = "تعذر تحميل الإعدادات";
       if (isAxiosError(error)) {
         const data = (error.response?.data as ApiErrorPayload) || {};
         message = data.message || message;
@@ -259,17 +259,17 @@ export default function PricingSettingsPage() {
       const marginValue = parseFloat(minimumMarginRate);
 
       if (isNaN(rateValue) || rateValue < 0 || rateValue > 100) {
-        toast.error("Commission rate must be between 0 and 100");
+        toast.error("يجب أن تكون نسبة العمولة بين 0 و100");
         return;
       }
 
       if (isNaN(capValue) || capValue < 0) {
-        toast.error("Commission max cap must be greater than 0");
+        toast.error("يجب أن يكون الحد الأقصى للعمولة أكبر من 0");
         return;
       }
 
       if (isNaN(marginValue) || marginValue < 0 || marginValue > 100) {
-        toast.error("Minimum margin rate must be between 0 and 100");
+        toast.error("يجب أن تكون نسبة الهامش الأدنى بين 0 و100");
         return;
       }
 
@@ -279,11 +279,11 @@ export default function PricingSettingsPage() {
         minimumMarginRate: marginValue / 100, // Convert percentage to decimal
       });
 
-      toast.success("Pricing settings updated successfully");
+      toast.success("تم تحديث إعدادات التسعير بنجاح");
       await fetchSettings();
     } catch (error: unknown) {
       console.error("Error saving pricing settings:", error);
-      let message = "Failed to save settings";
+      let message = "تعذر حفظ الإعدادات";
       if (isAxiosError(error)) {
         const data = (error.response?.data as ApiErrorPayload) || {};
         message = data.message || message;
@@ -297,17 +297,17 @@ export default function PricingSettingsPage() {
   const handleSaveBands = async () => {
     const parsed = parseBandRows(bandRows);
     if (parsed.error || !parsed.bands) {
-      toast.error(parsed.error || "Invalid bands");
+      toast.error(parsed.error || "الشرائح غير صالحة");
       return;
     }
     try {
       setSavingBands(true);
       await apiClient.updateAdminPricingSettings({ commissionBands: parsed.bands });
-      toast.success("Commission bands updated");
+      toast.success("تم تحديث شرائح العمولة");
       await fetchSettings();
     } catch (error: unknown) {
       console.error("Error saving commission bands:", error);
-      let message = "Failed to save commission bands";
+      let message = "تعذر حفظ شرائح العمولة";
       if (isAxiosError(error)) {
         const data = (error.response?.data as ApiErrorPayload) || {};
         message = data.message || message;
@@ -335,22 +335,22 @@ export default function PricingSettingsPage() {
         projectRateValue < 0 ||
         projectRateValue > 100
       ) {
-        toast.error("Project commission rate must be between 0 and 100");
+        toast.error("يجب أن تكون نسبة عمولة المشاريع بين 0 و100");
         return;
       }
 
       if (isNaN(cabinRateValue) || cabinRateValue < 0 || cabinRateValue > 100) {
-        toast.error("Cabin commission rate must be between 0 and 100");
+        toast.error("يجب أن تكون نسبة عمولة الكبائن بين 0 و100");
         return;
       }
 
       if (isNaN(creditLimitValue) || creditLimitValue < 0) {
-        toast.error("Default credit limit must be 0 or greater");
+        toast.error("يجب ألا يقل الحد الائتماني الافتراضي عن 0");
         return;
       }
 
       if (isNaN(depositValue) || depositValue < 0 || depositValue > 100) {
-        toast.error("Cabin deposit percent must be between 0 and 100");
+        toast.error("يجب أن تكون نسبة عربون الكبائن بين 0 و100");
         return;
       }
 
@@ -359,17 +359,17 @@ export default function PricingSettingsPage() {
         returnWindowValue < 1 ||
         returnWindowValue > 60
       ) {
-        toast.error("Return window must be between 1 and 60 days");
+        toast.error("يجب أن تكون فترة الإرجاع بين يوم و60 يومًا");
         return;
       }
 
       if (isNaN(staleDaysValue) || staleDaysValue < 0) {
-        toast.error("Listing stale days must be 0 or greater");
+        toast.error("يجب ألا تقل مدة تقادم العروض عن 0");
         return;
       }
 
       if (isNaN(minScoreValue) || minScoreValue < 0 || minScoreValue > 100) {
-        toast.error("Reliability minimum score must be between 0 and 100");
+        toast.error("يجب أن يكون الحد الأدنى للموثوقية بين 0 و100");
         return;
       }
 
@@ -383,11 +383,11 @@ export default function PricingSettingsPage() {
         reliabilityMinScore: minScoreValue,
       });
 
-      toast.success("Marketplace & credit policies updated successfully");
+      toast.success("تم تحديث سياسات السوق والائتمان بنجاح");
       await fetchSettings();
     } catch (error: unknown) {
       console.error("Error saving marketplace policies:", error);
-      let message = "Failed to save settings";
+      let message = "تعذر حفظ الإعدادات";
       if (isAxiosError(error)) {
         const data = (error.response?.data as ApiErrorPayload) || {};
         message = data.message || message;
@@ -411,22 +411,22 @@ export default function PricingSettingsPage() {
       const monthlyCapValue = parseFloat(loyaltyMonthlyCap);
 
       if (isNaN(windowValue) || windowValue < 7 || windowValue > 365) {
-        toast.error("Loyalty window must be between 7 and 365 days");
+        toast.error("يجب أن تكون فترة الولاء بين 7 و365 يومًا");
         return;
       }
 
       if (isNaN(silverThresholdValue) || silverThresholdValue < 0) {
-        toast.error("Silver threshold must be 0 or greater");
+        toast.error("يجب ألا يقل الحد الفضي عن 0");
         return;
       }
 
       if (isNaN(goldThresholdValue) || goldThresholdValue < 0) {
-        toast.error("Gold threshold must be 0 or greater");
+        toast.error("يجب ألا يقل الحد الذهبي عن 0");
         return;
       }
 
       if (goldThresholdValue <= silverThresholdValue) {
-        toast.error("Gold threshold must be greater than silver threshold");
+        toast.error("يجب أن يكون الحد الذهبي أكبر من الحد الفضي");
         return;
       }
 
@@ -435,7 +435,7 @@ export default function PricingSettingsPage() {
         silverDiscountValue < 0 ||
         silverDiscountValue > 20
       ) {
-        toast.error("Silver discount must be between 0 and 20");
+        toast.error("يجب أن يكون الخصم الفضي بين 0 و20");
         return;
       }
 
@@ -444,17 +444,17 @@ export default function PricingSettingsPage() {
         goldDiscountValue < 0 ||
         goldDiscountValue > 20
       ) {
-        toast.error("Gold discount must be between 0 and 20");
+        toast.error("يجب أن يكون الخصم الذهبي بين 0 و20");
         return;
       }
 
       if (isNaN(marginGuardValue) || marginGuardValue < 0 || marginGuardValue > 100) {
-        toast.error("Margin guard must be between 0 and 100");
+        toast.error("يجب أن تكون نسبة حماية الهامش بين 0 و100");
         return;
       }
 
       if (isNaN(monthlyCapValue) || monthlyCapValue < 0) {
-        toast.error("Monthly cap must be 0 or greater");
+        toast.error("يجب ألا يقل السقف الشهري عن 0");
         return;
       }
 
@@ -469,11 +469,11 @@ export default function PricingSettingsPage() {
         loyaltyMonthlyCap: monthlyCapValue,
       });
 
-      toast.success("Loyalty program settings updated successfully");
+      toast.success("تم تحديث إعدادات برنامج الولاء بنجاح");
       await fetchSettings();
     } catch (error: unknown) {
       console.error("Error saving loyalty settings:", error);
-      let message = "Failed to save settings";
+      let message = "تعذر حفظ الإعدادات";
       if (isAxiosError(error)) {
         const data = (error.response?.data as ApiErrorPayload) || {};
         message = data.message || message;
@@ -489,7 +489,7 @@ export default function PricingSettingsPage() {
       setSavingTimeout(true);
       const minutes = parseInt(supplierTimeoutMinutes, 10);
       if (isNaN(minutes) || minutes <= 0) {
-        toast.error("Timeout must be a positive number of minutes");
+        toast.error("يجب أن تكون المهلة عددًا موجبًا من الدقائق");
         return;
       }
 
@@ -500,11 +500,11 @@ export default function PricingSettingsPage() {
         },
       ]);
 
-      toast.success("Supplier timeout updated successfully");
+      toast.success("تم تحديث مهلة المورد بنجاح");
       await fetchSettings();
     } catch (error: unknown) {
       console.error("Error saving supplier timeout:", error);
-      let message = "Failed to save setting";
+      let message = "تعذر حفظ الإعداد";
       if (isAxiosError(error)) {
         const data = (error.response?.data as ApiErrorPayload) || {};
         message = data.message || message;
@@ -526,9 +526,9 @@ export default function PricingSettingsPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-3xl font-bold tracking-tight">Pricing Settings</h1>
+        <h1 className="text-3xl font-bold tracking-tight">إعدادات التسعير</h1>
         <p className="text-muted-foreground mt-2">
-          Configure commission rates and pricing rules for the platform
+          ضبط نسب العمولة وقواعد تسعير المنصة
         </p>
       </div>
 
@@ -537,17 +537,15 @@ export default function PricingSettingsPage() {
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <Calculator className="h-5 w-5" />
-            Degressive Commission Bands
+            شرائح العمولة التنازلية
             {settings?.commissionBandsActive === false && (
               <span className="text-xs font-semibold text-destructive bg-destructive/10 px-2 py-0.5 rounded">
-                Inactive — legacy flat rate in use
+                غير نشطة — تُستخدم النسبة الثابتة السابقة
               </span>
             )}
           </CardTitle>
           <CardDescription>
-            Marginal brackets applied to each item&apos;s supplier price (like tax
-            brackets): each rate only applies to the slice inside its bracket, so
-            large orders pay more in total but a lower effective percentage.
+            تُطبق الشرائح على سعر المورد لكل صنف: تسري نسبة كل شريحة على الجزء الواقع داخلها فقط، فتدفع الطلبات الكبيرة عمولة إجمالية أعلى بنسبة فعلية أقل.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-5">
@@ -561,19 +559,19 @@ export default function PricingSettingsPage() {
                   <div className="w-36">
                     {i === 0 && (
                       <Label className="text-xs text-muted-foreground">
-                        From (EGP)
+                        من (ج.م)
                       </Label>
                     )}
-                    <Input value={from.toLocaleString()} disabled />
+                    <Input value={from.toLocaleString("ar-EG")} disabled />
                   </div>
                   <div className="w-40">
                     {i === 0 && (
                       <Label className="text-xs text-muted-foreground">
-                        Up to (EGP)
+                        حتى (ج.م)
                       </Label>
                     )}
                     {isLast ? (
-                      <Input value="∞ (no limit)" disabled />
+                      <Input value="∞ (بدون حد)" disabled />
                     ) : (
                       <Input
                         type="number"
@@ -594,7 +592,7 @@ export default function PricingSettingsPage() {
                   <div className="w-32">
                     {i === 0 && (
                       <Label className="text-xs text-muted-foreground">
-                        Rate (%)
+                        النسبة (%)
                       </Label>
                     )}
                     <Input
@@ -622,7 +620,7 @@ export default function PricingSettingsPage() {
                         setBandRows((rows) => rows.filter((_, j) => j !== i))
                       }
                     >
-                      Remove
+                      إزالة
                     </Button>
                   )}
                 </div>
@@ -642,7 +640,7 @@ export default function PricingSettingsPage() {
                 })
               }
             >
-              + Add band
+              + إضافة شريحة
             </Button>
           </div>
 
@@ -658,7 +656,7 @@ export default function PricingSettingsPage() {
             return (
               <div className="pt-4 border-t">
                 <p className="text-sm font-medium mb-2">
-                  Live preview — commission per supplier price:
+                  معاينة مباشرة — العمولة حسب سعر المورد:
                 </p>
                 <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
                   {PREVIEW_PRICES.map((price) => {
@@ -669,13 +667,13 @@ export default function PricingSettingsPage() {
                         className="bg-muted rounded-md p-3 text-center"
                       >
                         <p className="text-xs text-muted-foreground">
-                          {price.toLocaleString()} EGP
+                          {price.toLocaleString("ar-EG")} ج.م
                         </p>
                         <p className="text-lg font-bold text-primary">
-                          {Math.round(c).toLocaleString()}
+                          {Math.round(c).toLocaleString("ar-EG")}
                         </p>
                         <p className="text-xs text-muted-foreground">
-                          {((c / price) * 100).toFixed(2)}% effective
+                          {((c / price) * 100).toFixed(2)}% نسبة فعلية
                         </p>
                       </div>
                     );
@@ -688,13 +686,13 @@ export default function PricingSettingsPage() {
           <Button onClick={handleSaveBands} disabled={savingBands}>
             {savingBands ? (
               <>
-                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                Saving...
+                <Loader2 className="h-4 w-4 me-2 animate-spin" />
+                جارٍ الحفظ...
               </>
             ) : (
               <>
-                <Save className="h-4 w-4 mr-2" />
-                Save Commission Bands
+                <Save className="h-4 w-4 me-2" />
+                حفظ شرائح العمولة
               </>
             )}
           </Button>
@@ -707,15 +705,15 @@ export default function PricingSettingsPage() {
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <Calculator className="h-5 w-5" />
-              Legacy Flat Commission (Fallback)
+              العمولة الثابتة السابقة (بديل احتياطي)
             </CardTitle>
             <CardDescription>
-              Used only when the degressive bands above are blank or invalid
+              تُستخدم فقط عندما تكون الشرائح أعلاه فارغة أو غير صالحة
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="space-y-2">
-              <Label htmlFor="commissionRate">Commission Rate (%)</Label>
+              <Label htmlFor="commissionRate">نسبة العمولة (%)</Label>
               <Input
                 id="commissionRate"
                 type="number"
@@ -727,14 +725,13 @@ export default function PricingSettingsPage() {
                 placeholder="3.0"
               />
               <p className="text-xs text-muted-foreground">
-                Percentage of supplier price charged as commission (e.g., 3 for
-                3%)
+                نسبة من سعر المورد تُحسب كعمولة (مثل 3 لنسبة 3%)
               </p>
             </div>
 
             <div className="space-y-2">
               <Label htmlFor="commissionMaxCap">
-                Maximum Commission Cap (EGP)
+                الحد الأقصى للعمولة (ج.م)
               </Label>
               <Input
                 id="commissionMaxCap"
@@ -746,13 +743,13 @@ export default function PricingSettingsPage() {
                 placeholder="1000"
               />
               <p className="text-xs text-muted-foreground">
-                Maximum commission amount per item unit in Egyptian Pounds
+                الحد الأقصى للعمولة لكل وحدة بالجنيه المصري
               </p>
             </div>
 
             <div className="space-y-2">
               <Label htmlFor="minimumMarginRate">
-                Minimum Margin Rate (%)
+                الحد الأدنى لهامش الربح (%)
               </Label>
               <Input
                 id="minimumMarginRate"
@@ -765,27 +762,27 @@ export default function PricingSettingsPage() {
                 placeholder="1.0"
               />
               <p className="text-xs text-muted-foreground">
-                Minimum margin rate to ensure selling price is always greater than supplier price (e.g., 1 for 1%)
+                نسبة الهامش الأدنى لضمان زيادة سعر البيع على سعر المورد (مثل 1 لنسبة 1%)
               </p>
             </div>
 
             <Button onClick={handleSave} disabled={saving} className="w-full">
               {saving ? (
                 <>
-                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                  Saving...
+                  <Loader2 className="h-4 w-4 me-2 animate-spin" />
+                  جارٍ الحفظ...
                 </>
               ) : (
                 <>
-                  <Save className="h-4 w-4 mr-2" />
-                  Save Settings
+                  <Save className="h-4 w-4 me-2" />
+                  حفظ الإعدادات
                 </>
               )}
             </Button>
 
             {settings?.updatedAt && (
               <p className="text-xs text-muted-foreground text-center">
-                Last updated: {new Date(settings.updatedAt).toLocaleString()}
+                آخر تحديث: {new Date(settings.updatedAt).toLocaleString("ar-EG")}
               </p>
             )}
           </CardContent>
@@ -796,17 +793,17 @@ export default function PricingSettingsPage() {
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <TrendingUp className="h-5 w-5" />
-              Current Configuration
+              الإعدادات الحالية
             </CardTitle>
             <CardDescription>
-              Active commission settings applied to all pricing calculations
+              إعدادات العمولة المطبقة على جميع حسابات الأسعار
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="grid grid-cols-3 gap-4">
               <div className="space-y-1">
                 <p className="text-sm font-medium text-muted-foreground">
-                  Commission Rate
+                  نسبة العمولة
                 </p>
                 <p className="text-2xl font-bold text-primary">
                   {settings?.commissionRatePercent}%
@@ -814,15 +811,15 @@ export default function PricingSettingsPage() {
               </div>
               <div className="space-y-1">
                 <p className="text-sm font-medium text-muted-foreground">
-                  Max Cap
+                  الحد الأقصى
                 </p>
                 <p className="text-2xl font-bold text-primary">
-                  {settings?.commissionMaxCap} EGP
+                  {settings?.commissionMaxCap} ج.م
                 </p>
               </div>
               <div className="space-y-1">
                 <p className="text-sm font-medium text-muted-foreground">
-                  Min Margin
+                  الهامش الأدنى
                 </p>
                 <p className="text-2xl font-bold text-primary">
                   {settings?.minimumMarginRatePercent || 1}%
@@ -831,44 +828,43 @@ export default function PricingSettingsPage() {
             </div>
 
             <div className="pt-4 border-t">
-              <p className="text-sm font-medium mb-2">Pricing Formula:</p>
+              <p className="text-sm font-medium mb-2">معادلة التسعير:</p>
               <div className="bg-muted p-3 rounded-md space-y-1 text-sm font-mono">
                 {settings?.commissionBandsActive !== false &&
                 settings?.commissionBands?.length ? (
                   <>
-                    <div>Commission = marginal bands:</div>
+                    <div>العمولة = الشرائح:</div>
                     {settings.commissionBands.map((b, i) => {
                       const from =
                         i === 0
                           ? 0
                           : settings.commissionBands![i - 1].upTo || 0;
                       return (
-                        <div key={i} className="pl-4">
-                          {from.toLocaleString()} →{" "}
-                          {b.upTo === null ? "∞" : b.upTo.toLocaleString()} EGP
-                          : {(b.rate * 100).toFixed(2)}%
+                        <div key={i} className="ps-4">
+                          {from.toLocaleString("ar-EG")} →{" "}
+                          {b.upTo === null ? "∞" : b.upTo.toLocaleString("ar-EG")} ج.م : {(b.rate * 100).toFixed(2)}%
                         </div>
                       );
                     })}
                   </>
                 ) : (
                   <>
-                    <div>Commission = min(</div>
-                    <div className="pl-4">
-                      Supplier Price × {settings?.commissionRatePercent}%,
+                    <div>العمولة = الحد الأدنى (</div>
+                    <div className="ps-4">
+                      سعر المورد × {settings?.commissionRatePercent}%,
                     </div>
-                    <div className="pl-4">{settings?.commissionMaxCap} EGP</div>
+                    <div className="ps-4">{settings?.commissionMaxCap} ج.م</div>
                     <div>)</div>
                   </>
                 )}
                 <div className="pt-2 border-t border-border mt-2">
-                  Initial Price = Supplier Price + Commission
+                  السعر الأولي = سعر المورد + العمولة
                 </div>
                 <div className="pt-2 border-t border-border mt-2">
-                  Minimum Required = Supplier Price × (1 + {settings?.minimumMarginRatePercent || 1}%)
+                  الحد الأدنى المطلوب = سعر المورد × (1 + {settings?.minimumMarginRatePercent || 1}%)
                 </div>
                 <div className="pt-2 border-t border-border mt-2 font-bold">
-                  Final Price = max(Initial Price, Minimum Required)
+                  السعر النهائي = الأكبر (السعر الأولي، الحد الأدنى المطلوب)
                 </div>
               </div>
             </div>
@@ -881,18 +877,17 @@ export default function PricingSettingsPage() {
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <ShieldCheck className="h-5 w-5" />
-            Marketplace & Credit Policies
+            سياسات السوق والائتمان
           </CardTitle>
           <CardDescription>
-            Configure project/cabin commissions, trader credit, deposits, and
-            trust thresholds
+            ضبط عمولات المشاريع والكبائن وائتمان التجار والعربون وحدود الثقة
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
             <div className="space-y-2">
               <Label htmlFor="projectCommissionRate">
-                Project Commission Rate (%)
+                نسبة عمولة المشاريع (%)
               </Label>
               <Input
                 id="projectCommissionRate"
@@ -905,13 +900,13 @@ export default function PricingSettingsPage() {
                 placeholder="3.0"
               />
               <p className="text-xs text-muted-foreground">
-                Commission percentage applied to elevator project orders
+                نسبة العمولة المطبقة على طلبات مشاريع المصاعد
               </p>
             </div>
 
             <div className="space-y-2">
               <Label htmlFor="cabinCommissionRate">
-                Cabin Commission Rate (%)
+                نسبة عمولة الكبائن (%)
               </Label>
               <Input
                 id="cabinCommissionRate"
@@ -924,13 +919,13 @@ export default function PricingSettingsPage() {
                 placeholder="4.0"
               />
               <p className="text-xs text-muted-foreground">
-                Commission percentage applied to custom cabin orders
+                نسبة العمولة المطبقة على طلبات الكبائن المخصصة
               </p>
             </div>
 
             <div className="space-y-2">
               <Label htmlFor="creditLimitDefault">
-                Default Credit Limit (EGP)
+                الحد الائتماني الافتراضي (ج.م)
               </Label>
               <Input
                 id="creditLimitDefault"
@@ -942,13 +937,12 @@ export default function PricingSettingsPage() {
                 placeholder="0"
               />
               <p className="text-xs text-muted-foreground">
-                Maximum unpaid commission balance per trader; 0 disables credit
-                limits
+                الحد الأقصى لرصيد العمولات غير المدفوعة لكل تاجر؛ 0 يلغي الحد
               </p>
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="cabinDepositPercent">Cabin Deposit (%)</Label>
+              <Label htmlFor="cabinDepositPercent">عربون الكبائن (%)</Label>
               <Input
                 id="cabinDepositPercent"
                 type="number"
@@ -960,12 +954,12 @@ export default function PricingSettingsPage() {
                 placeholder="20"
               />
               <p className="text-xs text-muted-foreground">
-                Upfront deposit required from customers on cabin orders
+                العربون المطلوب مقدمًا من العملاء لطلبات الكبائن
               </p>
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="returnWindowDays">Return Window (days)</Label>
+              <Label htmlFor="returnWindowDays">فترة الإرجاع (أيام)</Label>
               <Input
                 id="returnWindowDays"
                 type="number"
@@ -977,13 +971,12 @@ export default function PricingSettingsPage() {
                 placeholder="14"
               />
               <p className="text-xs text-muted-foreground">
-                How many days after delivery a customer can request a return
-                (1-60)
+                عدد الأيام بعد التسليم التي يمكن خلالها طلب إرجاع (1–60)
               </p>
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="listingStaleDays">Listing Stale (days)</Label>
+              <Label htmlFor="listingStaleDays">مدة تقادم العروض (أيام)</Label>
               <Input
                 id="listingStaleDays"
                 type="number"
@@ -994,14 +987,13 @@ export default function PricingSettingsPage() {
                 placeholder="30"
               />
               <p className="text-xs text-muted-foreground">
-                Listings not updated within this period are flagged as stale; 0
-                disables
+                تُعلّم العروض التي لم تُحدّث خلال هذه المدة كقديمة؛ 0 يلغي التحقق
               </p>
             </div>
 
             <div className="space-y-2">
               <Label htmlFor="reliabilityMinScore">
-                Reliability Minimum Score
+                الحد الأدنى للموثوقية
               </Label>
               <Input
                 id="reliabilityMinScore"
@@ -1014,8 +1006,7 @@ export default function PricingSettingsPage() {
                 placeholder="50"
               />
               <p className="text-xs text-muted-foreground">
-                Traders scoring below this (0-100) are excluded from automatic
-                assignment
+                يُستبعد التجار الأقل من هذه الدرجة (0–100) من الإسناد التلقائي
               </p>
             </div>
           </div>
@@ -1027,13 +1018,13 @@ export default function PricingSettingsPage() {
           >
             {savingPolicies ? (
               <>
-                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                Saving...
+                <Loader2 className="h-4 w-4 me-2 animate-spin" />
+                جارٍ الحفظ...
               </>
             ) : (
               <>
-                <Save className="h-4 w-4 mr-2" />
-                Save Policies
+                <Save className="h-4 w-4 me-2" />
+                حفظ السياسات
               </>
             )}
           </Button>
@@ -1045,17 +1036,16 @@ export default function PricingSettingsPage() {
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <Award className="h-5 w-5" />
-            Loyalty Program (Customer Rewards)
+            برنامج الولاء (مكافآت العملاء)
           </CardTitle>
           <CardDescription>
-            Tiered discounts for repeat customers based on delivered order
-            value over a rolling window
+            خصومات متدرجة للعملاء المتكررين حسب قيمة الطلبات المسلمة خلال فترة متحركة
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
             <div className="space-y-2">
-              <Label htmlFor="loyaltyEnabled">Enabled</Label>
+              <Label htmlFor="loyaltyEnabled">مفعّل</Label>
               <div className="flex items-center gap-2 h-10">
                 <Checkbox
                   id="loyaltyEnabled"
@@ -1065,16 +1055,16 @@ export default function PricingSettingsPage() {
                   }
                 />
                 <span className="text-sm">
-                  {loyaltyEnabled ? "On" : "Off"}
+                  {loyaltyEnabled ? "تشغيل" : "إيقاف"}
                 </span>
               </div>
               <p className="text-xs text-muted-foreground">
-                Master switch for tiered customer discounts
+                تفعيل الخصومات المتدرجة للعملاء
               </p>
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="loyaltyWindowDays">Window (days)</Label>
+              <Label htmlFor="loyaltyWindowDays">الفترة (أيام)</Label>
               <Input
                 id="loyaltyWindowDays"
                 type="number"
@@ -1086,14 +1076,13 @@ export default function PricingSettingsPage() {
                 placeholder="90"
               />
               <p className="text-xs text-muted-foreground">
-                Rolling window of delivered order value used for tier
-                computation
+                الفترة المتحركة لقيمة الطلبات المسلمة المستخدمة لتحديد المستوى
               </p>
             </div>
 
             <div className="space-y-2">
               <Label htmlFor="loyaltySilverThreshold">
-                Silver Threshold (EGP)
+                الحد الفضي (ج.م)
               </Label>
               <Input
                 id="loyaltySilverThreshold"
@@ -1105,13 +1094,13 @@ export default function PricingSettingsPage() {
                 placeholder="50000"
               />
               <p className="text-xs text-muted-foreground">
-                Delivered value to reach SILVER
+                قيمة الطلبات المسلمة المطلوبة للمستوى الفضي
               </p>
             </div>
 
             <div className="space-y-2">
               <Label htmlFor="loyaltyGoldThreshold">
-                Gold Threshold (EGP)
+                الحد الذهبي (ج.م)
               </Label>
               <Input
                 id="loyaltyGoldThreshold"
@@ -1123,13 +1112,13 @@ export default function PricingSettingsPage() {
                 placeholder="150000"
               />
               <p className="text-xs text-muted-foreground">
-                Delivered value to reach GOLD
+                قيمة الطلبات المسلمة المطلوبة للمستوى الذهبي
               </p>
             </div>
 
             <div className="space-y-2">
               <Label htmlFor="loyaltySilverDiscount">
-                Silver Discount (%)
+                الخصم الفضي (%)
               </Label>
               <Input
                 id="loyaltySilverDiscount"
@@ -1142,12 +1131,12 @@ export default function PricingSettingsPage() {
                 placeholder="1"
               />
               <p className="text-xs text-muted-foreground">
-                Discount applied to SILVER customers&apos; orders
+                الخصم المطبق على طلبات عملاء المستوى الفضي
               </p>
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="loyaltyGoldDiscount">Gold Discount (%)</Label>
+              <Label htmlFor="loyaltyGoldDiscount">الخصم الذهبي (%)</Label>
               <Input
                 id="loyaltyGoldDiscount"
                 type="number"
@@ -1159,12 +1148,12 @@ export default function PricingSettingsPage() {
                 placeholder="2"
               />
               <p className="text-xs text-muted-foreground">
-                Discount applied to GOLD customers&apos; orders
+                الخصم المطبق على طلبات عملاء المستوى الذهبي
               </p>
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="loyaltyMarginGuard">Margin Guard (%)</Label>
+              <Label htmlFor="loyaltyMarginGuard">حماية الهامش (%)</Label>
               <Input
                 id="loyaltyMarginGuard"
                 type="number"
@@ -1176,13 +1165,12 @@ export default function PricingSettingsPage() {
                 placeholder="50"
               />
               <p className="text-xs text-muted-foreground">
-                Loss-proof cap: discount never exceeds this share of the
-                order&apos;s platform margin
+                حد يحمي من الخسارة: لا يتجاوز الخصم هذه النسبة من هامش ربح المنصة للطلب
               </p>
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="loyaltyMonthlyCap">Monthly Cap (EGP)</Label>
+              <Label htmlFor="loyaltyMonthlyCap">السقف الشهري (ج.م)</Label>
               <Input
                 id="loyaltyMonthlyCap"
                 type="number"
@@ -1193,7 +1181,7 @@ export default function PricingSettingsPage() {
                 placeholder="5000"
               />
               <p className="text-xs text-muted-foreground">
-                Max discount per customer per calendar month; 0 = no cap
+                أقصى خصم لكل عميل في الشهر؛ 0 يلغي السقف
               </p>
             </div>
           </div>
@@ -1211,14 +1199,14 @@ export default function PricingSettingsPage() {
             );
             return (
               <p className="text-xs text-muted-foreground pt-2 border-t">
-                Example: a GOLD customer placing a{" "}
-                {exampleOrder.toLocaleString()} EGP order with{" "}
-                {exampleMargin.toLocaleString()} EGP margin gets min(
-                {goldPct}%, guard×margin) ={" "}
+                مثال: عميل ذهبي يطلب بقيمة{" "}
+                {exampleOrder.toLocaleString("ar-EG")} ج.م وهامش ربح{" "}
+                {exampleMargin.toLocaleString("ar-EG")} ج.م يحصل على الأقل من (
+                {goldPct}%، نسبة الحماية × الهامش) ={" "}
                 <span className="font-semibold text-foreground">
-                  {Math.round(discount).toLocaleString()} EGP
+                  {Math.round(discount).toLocaleString("ar-EG")} ج.م
                 </span>{" "}
-                off
+                خصمًا
               </p>
             );
           })()}
@@ -1230,13 +1218,13 @@ export default function PricingSettingsPage() {
           >
             {savingLoyalty ? (
               <>
-                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                Saving...
+                <Loader2 className="h-4 w-4 me-2 animate-spin" />
+                جارٍ الحفظ...
               </>
             ) : (
               <>
-                <Save className="h-4 w-4 mr-2" />
-                Save Loyalty Settings
+                <Save className="h-4 w-4 me-2" />
+                حفظ إعدادات الولاء
               </>
             )}
           </Button>
@@ -1248,16 +1236,15 @@ export default function PricingSettingsPage() {
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <Timer className="h-5 w-5" />
-            Supplier Assignment Timeout
+            مهلة إسناد المورد
           </CardTitle>
           <CardDescription>
-            Configure how long a supplier has to accept an order assignment
-            before fallback to the next supplier
+            حدد مهلة قبول المورد للطلب قبل الانتقال إلى المورد التالي
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="space-y-2 max-w-md">
-            <Label htmlFor="supplierTimeoutMinutes">Timeout (minutes)</Label>
+            <Label htmlFor="supplierTimeoutMinutes">المهلة (دقائق)</Label>
             <Input
               id="supplierTimeoutMinutes"
               type="number"
@@ -1268,8 +1255,7 @@ export default function PricingSettingsPage() {
               placeholder="30"
             />
             <p className="text-xs text-muted-foreground">
-              After this time, pending assignments will timeout and the system
-              will automatically try the next best supplier.
+              بعد انتهاء المهلة، يحاول النظام الإسناد تلقائيًا إلى أفضل مورد تالٍ.
             </p>
           </div>
 
@@ -1280,13 +1266,13 @@ export default function PricingSettingsPage() {
           >
             {savingTimeout ? (
               <>
-                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                Saving...
+                <Loader2 className="h-4 w-4 me-2 animate-spin" />
+                جارٍ الحفظ...
               </>
             ) : (
               <>
-                <Save className="h-4 w-4 mr-2" />
-                Save Timeout
+                <Save className="h-4 w-4 me-2" />
+                حفظ المهلة
               </>
             )}
           </Button>
@@ -1296,9 +1282,9 @@ export default function PricingSettingsPage() {
       {/* Examples */}
       <Card>
         <CardHeader>
-          <CardTitle>Pricing Examples</CardTitle>
+          <CardTitle>أمثلة التسعير</CardTitle>
           <CardDescription>
-            See how commission is calculated for different supplier prices
+            شاهد حساب العمولة لأسعار موردين مختلفة
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -1306,13 +1292,13 @@ export default function PricingSettingsPage() {
             <table className="w-full">
               <thead>
                 <tr className="border-b">
-                  <th className="text-left p-2 font-medium">Supplier Price</th>
-                  <th className="text-left p-2 font-medium">
-                    Commission ({settings?.commissionRatePercent}%)
+                  <th className="text-start p-2 font-medium">سعر المورد</th>
+                  <th className="text-start p-2 font-medium">
+                    العمولة ({settings?.commissionRatePercent}%)
                   </th>
-                  <th className="text-left p-2 font-medium">Min Required</th>
-                  <th className="text-left p-2 font-medium">Final Price</th>
-                  <th className="text-left p-2 font-medium">Your Profit</th>
+                  <th className="text-start p-2 font-medium">الحد الأدنى المطلوب</th>
+                  <th className="text-start p-2 font-medium">السعر النهائي</th>
+                  <th className="text-start p-2 font-medium">ربحك</th>
                 </tr>
               </thead>
               <tbody>
@@ -1325,18 +1311,18 @@ export default function PricingSettingsPage() {
                   return (
                     <tr key={idx} className="border-b hover:bg-muted/50">
                       <td className="p-2 font-medium">
-                        {example.supplierPrice.toLocaleString()} EGP
+                        {example.supplierPrice.toLocaleString("ar-EG")} ج.م
                       </td>
                       <td className="p-2">
-                        {example.commission.toLocaleString()} EGP
+                        {example.commission.toLocaleString("ar-EG")} ج.م
                         {isCapped && (
-                          <span className="text-orange-600 ml-1">⚠️</span>
+                          <span className="text-orange-600 ms-1">⚠️</span>
                         )}
                       </td>
                       <td className="p-2">
                         {example.minimumRequired ? (
                           <span className={isMinimumApplied ? "text-blue-600 font-medium" : "text-muted-foreground"}>
-                            {example.minimumRequired.toLocaleString()} EGP
+                            {example.minimumRequired.toLocaleString("ar-EG")} ج.م
                             {isMinimumApplied && " ✓"}
                           </span>
                         ) : (
@@ -1344,10 +1330,10 @@ export default function PricingSettingsPage() {
                         )}
                       </td>
                       <td className="p-2 font-bold">
-                        {example.finalPrice.toLocaleString()} EGP
+                        {example.finalPrice.toLocaleString("ar-EG")} ج.م
                       </td>
                       <td className="p-2 text-primary font-bold">
-                        {profit.toLocaleString()} EGP
+                        {profit.toLocaleString("ar-EG")} ج.م
                       </td>
                     </tr>
                   );
@@ -1356,7 +1342,7 @@ export default function PricingSettingsPage() {
             </table>
           </div>
           <p className="text-xs text-muted-foreground mt-4">
-            ⚠️ = Commission capped at maximum limit | ✓ = Minimum margin applied to guarantee profit
+            ⚠️ = العمولة وصلت للحد الأقصى، ✓ = تم تطبيق الهامش الأدنى لضمان الربح
           </p>
         </CardContent>
       </Card>

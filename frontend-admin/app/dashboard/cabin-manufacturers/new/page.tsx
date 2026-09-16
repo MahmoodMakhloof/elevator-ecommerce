@@ -25,11 +25,11 @@ import { ArrowLeft } from "lucide-react";
 // Password floor matches the backend DTO (@MinLength(8)); anything shorter is
 // rejected server-side with a field list.
 const createFactorySchema = z.object({
-  name: z.string().min(2, "Name must be at least 2 characters"),
-  email: z.string().email("Invalid email address"),
-  password: z.string().min(8, "Password must be at least 8 characters"),
-  phone: z.string().min(10, "Phone number must be at least 10 characters"),
-  companyName: z.string().min(2, "Company name must be at least 2 characters"),
+  name: z.string().min(2, "يجب ألا يقل الاسم عن حرفين"),
+  email: z.string().email("البريد الإلكتروني غير صالح"),
+  password: z.string().min(8, "يجب ألا تقل كلمة المرور عن 8 أحرف"),
+  phone: z.string().min(10, "يجب ألا يقل رقم الهاتف عن 10 أرقام"),
+  companyName: z.string().min(2, "يجب ألا يقل اسم الشركة عن حرفين"),
   description: z.string().optional(),
   commercialRecord: z.string().optional(),
   taxId: z.string().optional(),
@@ -58,14 +58,14 @@ export default function NewCabinManufacturerPage() {
     setLoading(true);
     try {
       await apiClient.createCabinManufacturer(data);
-      toast.success("Cabin factory created");
+      toast.success("تم إنشاء مصنع الكبائن");
       router.push("/dashboard/cabin-manufacturers");
     } catch (err: any) {
       // Validation failures come back as an array of field messages.
       const raw = err?.response?.data?.message;
       const message = Array.isArray(raw)
         ? raw.join(", ")
-        : raw || "Failed to create the cabin factory. Please try again.";
+        : raw || "تعذر إنشاء مصنع الكبائن. يرجى المحاولة مرة أخرى.";
       toast.error(message);
       setError(message);
     } finally {
@@ -78,24 +78,24 @@ export default function NewCabinManufacturerPage() {
       <div className="flex items-center gap-4">
         <Button variant="outline" size="icon" asChild>
           <Link href="/dashboard/cabin-manufacturers">
-            <ArrowLeft className="h-4 w-4" />
+            <ArrowLeft className="h-4 w-4 rtl:rotate-180" />
           </Link>
         </Button>
         <div>
           <h1 className="text-3xl md:text-4xl font-bold tracking-tight">
-            New Cabin Factory
+            مصنع كبائن جديد
           </h1>
           <p className="text-muted-foreground text-base md:text-lg mt-2">
-            Create the factory account and its company profile
+            إنشاء حساب المصنع وبيانات شركته
           </p>
         </div>
       </div>
 
       <Card className="border-2 shadow-lg">
         <CardHeader>
-          <CardTitle>Factory Information</CardTitle>
+          <CardTitle>بيانات المصنع</CardTitle>
           <CardDescription>
-            The owner signs in to the supplier portal with this email and password
+            يستخدم المالك هذا البريد وكلمة المرور للدخول إلى بوابة الموردين
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -108,15 +108,15 @@ export default function NewCabinManufacturerPage() {
 
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
               <div className="space-y-2">
-                <Label htmlFor="name">Owner Name *</Label>
-                <Input id="name" {...register("name")} placeholder="Ahmed Mohamed" />
+                <Label htmlFor="name">اسم المالك *</Label>
+                <Input id="name" {...register("name")} placeholder="أحمد محمد" />
                 {errors.name && (
                   <p className="text-sm text-destructive">{errors.name.message}</p>
                 )}
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="email">Email *</Label>
+                <Label htmlFor="email">البريد الإلكتروني *</Label>
                 <Input
                   id="email"
                   type="email"
@@ -129,7 +129,7 @@ export default function NewCabinManufacturerPage() {
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="phone">Phone Number *</Label>
+                <Label htmlFor="phone">رقم الهاتف *</Label>
                 <Input id="phone" {...register("phone")} placeholder="01000000000" />
                 {errors.phone && (
                   <p className="text-sm text-destructive">{errors.phone.message}</p>
@@ -137,7 +137,7 @@ export default function NewCabinManufacturerPage() {
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="password">Password *</Label>
+                <Label htmlFor="password">كلمة المرور *</Label>
                 <Input id="password" type="password" {...register("password")} />
                 {errors.password && (
                   <p className="text-sm text-destructive">{errors.password.message}</p>
@@ -146,7 +146,7 @@ export default function NewCabinManufacturerPage() {
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="companyName">Company Name *</Label>
+              <Label htmlFor="companyName">اسم الشركة *</Label>
               <Input
                 id="companyName"
                 {...register("companyName")}
@@ -160,51 +160,49 @@ export default function NewCabinManufacturerPage() {
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="description">Description</Label>
+              <Label htmlFor="description">الوصف</Label>
               <Textarea id="description" rows={3} {...register("description")} />
             </div>
 
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
               <div className="space-y-2">
-                <Label htmlFor="commercialRecord">Commercial Record</Label>
+                <Label htmlFor="commercialRecord">السجل التجاري</Label>
                 <Input id="commercialRecord" {...register("commercialRecord")} />
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="taxId">Tax ID</Label>
+                <Label htmlFor="taxId">الرقم الضريبي</Label>
                 <Input id="taxId" {...register("taxId")} />
               </div>
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="address">Address</Label>
+              <Label htmlFor="address">العنوان</Label>
               <Input id="address" {...register("address")} />
             </div>
 
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
               <div className="space-y-2">
-                <Label htmlFor="city">City</Label>
-                <Input id="city" {...register("city")} placeholder="Cairo" />
+                <Label htmlFor="city">المدينة</Label>
+                <Input id="city" {...register("city")} placeholder="القاهرة" />
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="governorate">Governorate</Label>
-                <Input id="governorate" {...register("governorate")} placeholder="Cairo" />
+                <Label htmlFor="governorate">المحافظة</Label>
+                <Input id="governorate" {...register("governorate")} placeholder="القاهرة" />
               </div>
             </div>
 
             <p className="text-sm text-muted-foreground">
-              The factory sets up its own materials, floors, door styles and pricing
-              from the supplier portal. It stays hidden from customers until it is
-              verified and has pricing.
+              يُعد المصنع خاماته وأرضياته وأنواع الأبواب والأسعار من بوابة الموردين. يظل مخفيًا عن العملاء حتى يتم توثيقه وإضافة أسعاره.
             </p>
 
             <div className="flex justify-end gap-2 pt-2">
               <Button variant="outline" type="button" asChild>
-                <Link href="/dashboard/cabin-manufacturers">Cancel</Link>
+                <Link href="/dashboard/cabin-manufacturers">إلغاء</Link>
               </Button>
               <Button type="submit" disabled={loading}>
-                {loading ? <ButtonLoading /> : "Create Factory"}
+                {loading ? <ButtonLoading /> : "إنشاء المصنع"}
               </Button>
             </div>
           </form>

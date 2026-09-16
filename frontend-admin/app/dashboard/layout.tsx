@@ -1,5 +1,6 @@
 "use client";
 
+import { NotificationAlerts } from "@/components/NotificationAlerts";
 import { useEffect, useState } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import Link from "next/link";
@@ -46,58 +47,60 @@ import { apiClient } from "@/lib/api/client";
 import { Badge } from "@/components/ui/badge";
 
 const navigation = [
+  { name: "عربون طلبات الأصناف", href: "/dashboard/order-deposits", icon: Receipt, key: "order-deposits" },
+  { name: "أسعار الشحن", href: "/dashboard/shipping-rates", icon: MapPin, key: "shipping-rates" },
   {
-    name: "Dashboard",
+    name: "لوحة التحكم",
     href: "/dashboard",
     icon: LayoutDashboard,
     key: "overview",
   },
   {
-    name: "Analytics",
+    name: "التحليلات",
     href: "/dashboard/analytics",
     icon: BarChart3,
     key: "analytics",
   },
-  { name: "Traders", href: "/dashboard/traders", icon: Users, key: "traders" },
-  { name: "Items", href: "/dashboard/items", icon: Package, key: "items" },
+  { name: "التجار", href: "/dashboard/traders", icon: Users, key: "traders" },
+  { name: "الأصناف", href: "/dashboard/items", icon: Package, key: "items" },
   {
-    name: "Item Requests",
+    name: "طلبات إضافة الأصناف",
     href: "/dashboard/item-requests",
     icon: PackagePlus,
     key: "item-requests",
   },
   {
-    name: "Price Reviews",
+    name: "مراجعة الأسعار",
     href: "/dashboard/listings/pending-review",
     icon: ShieldAlert,
     key: "price-reviews",
   },
   {
-    name: "Stock",
+    name: "المخزون",
     href: "/dashboard/stock",
     icon: Warehouse,
     key: "stock",
   },
   {
-    name: "Orders",
+    name: "الطلبات",
     href: "/dashboard/orders",
     icon: ShoppingBag,
     key: "orders",
   },
   {
-    name: "Cabin Orders",
+    name: "طلبات الكبائن",
     href: "/dashboard/cabin-orders",
     icon: Boxes,
     key: "cabin-orders",
     submenu: [
       {
-        name: "All Orders",
+        name: "جميع الطلبات",
         href: "/dashboard/cabin-orders",
         icon: Boxes,
         key: "cabin-orders-all",
       },
       {
-        name: "Deposits",
+        name: "العربون",
         href: "/dashboard/cabin-orders/deposits",
         icon: Wallet,
         key: "cabin-orders-deposits",
@@ -105,31 +108,31 @@ const navigation = [
     ],
   },
   {
-    name: "Cabin Catalog",
+    name: "كتالوج الكبائن",
     href: "/dashboard/cabin-catalog",
     icon: Boxes,
     key: "cabin-catalog",
   },
   {
-    name: "Cabin Factories",
+    name: "مصانع الكبائن",
     href: "/dashboard/cabin-manufacturers",
     icon: Factory,
     key: "cabin-manufacturers",
   },
   {
-    name: "Projects",
+    name: "المشاريع",
     href: "/dashboard/projects",
     icon: FolderKanban,
     key: "projects",
     submenu: [
       {
-        name: "All Projects",
+        name: "جميع المشاريع",
         href: "/dashboard/projects",
         icon: FolderKanban,
         key: "projects-all",
       },
       {
-        name: "Risk Signals",
+        name: "مؤشرات المخاطر",
         href: "/dashboard/projects/signals",
         icon: ShieldAlert,
         key: "projects-signals",
@@ -137,7 +140,7 @@ const navigation = [
     ],
   },
   {
-    name: "Returns",
+    name: "المرتجعات",
     href: "/dashboard/returns",
     icon: RotateCcw,
     key: "returns",
@@ -149,25 +152,25 @@ const navigation = [
     key: "wallet",
   },
   {
-    name: "Commissions",
+    name: "العمولات",
     href: "/dashboard/commissions",
     icon: TrendingUp,
     key: "commissions",
     submenu: [
       {
-        name: "Records",
+        name: "السجلات",
         href: "/dashboard/commissions",
         icon: Receipt,
         key: "commission-records",
       },
       {
-        name: "Invoices",
+        name: "الفواتير",
         href: "/dashboard/invoices",
         icon: FileText,
         key: "commission-invoices",
       },
       {
-        name: "Ledger",
+        name: "دفتر العمولات",
         href: "/dashboard/commissions/ledger",
         icon: BookOpen,
         key: "commission-ledger",
@@ -175,70 +178,70 @@ const navigation = [
     ],
   },
   {
-    name: "Financial",
+    name: "الشؤون المالية",
     href: "/dashboard/financial/traders",
     icon: CreditCard,
     key: "financial",
   },
   {
-    name: "Categories",
+    name: "التصنيفات",
     href: "/dashboard/categories",
     icon: FolderTree,
     key: "categories",
   },
   {
-    name: "Brands",
+    name: "العلامات التجارية",
     href: "/dashboard/brands",
     icon: Tag,
     key: "brands",
   },
   {
-    name: "Sections",
+    name: "المناطق",
     href: "/dashboard/sections",
     icon: MapPin,
     key: "sections",
   },
-  { name: "Banners", href: "/dashboard/banners", icon: Image, key: "banners" },
-  { name: "Blog", href: "/dashboard/blogs", icon: BookOpen, key: "blogs" },
+  { name: "البانرات", href: "/dashboard/banners", icon: Image, key: "banners" },
+  { name: "المدونة", href: "/dashboard/blogs", icon: BookOpen, key: "blogs" },
   {
-    name: "Blog Categories",
+    name: "تصنيفات المقالات",
     href: "/dashboard/blog-categories",
     icon: FolderTree,
     key: "blog-categories",
   },
   {
-    name: "BOM Patterns",
+    name: "قوالب قوائم المواد",
     href: "/dashboard/bom-patterns",
     icon: BarChart3,
     key: "bom-patterns",
   },
-  { name: "Users", href: "/dashboard/users", icon: Users, key: "users" },
+  { name: "المستخدمون", href: "/dashboard/users", icon: Users, key: "users" },
   {
-    name: "Support",
+    name: "الدعم",
     href: "/dashboard/support",
     icon: MessageSquare,
     key: "support",
   },
   {
-    name: "Notifications",
+    name: "الإشعارات",
     href: "/dashboard/notifications",
     icon: Bell,
     key: "notifications",
   },
   {
-    name: "Activity",
+    name: "النشاط",
     href: "/dashboard/activity",
     icon: Activity,
     key: "activity",
   },
   {
-    name: "System Settings",
+    name: "إعدادات النظام",
     href: "/dashboard/settings/system",
     icon: Settings,
     key: "system-settings",
   },
   {
-    name: "Company Info",
+    name: "بيانات الشركة",
     href: "/dashboard/settings/company",
     icon: Building2,
     key: "company-settings",
@@ -284,16 +287,17 @@ export default function DashboardLayout({
   };
 
   return (
-    <div className="flex min-h-screen bg-background">
+    <div className="flex min-h-screen flex-col md:flex-row bg-background">
+      <NotificationAlerts />
       {/* Sidebar */}
-      <aside className="hidden w-64 border-r bg-muted/40 md:block">
+      <aside className="hidden w-64 border-e bg-muted/40 md:block">
         <div className="flex h-full flex-col">
           <div className="flex h-16 items-center border-b px-6">
             <div className="flex items-center gap-2">
               <MontraMark className="h-8 w-8" />
               <div>
                 <h2 className="text-base font-bold uppercase leading-none tracking-[0.14em]">Montra</h2>
-                <p className="text-xs text-muted-foreground">Admin Panel</p>
+                <p className="text-xs text-muted-foreground">لوحة الإدارة</p>
               </div>
             </div>
           </div>
@@ -321,12 +325,12 @@ export default function DashboardLayout({
                     >
                       <Icon className="h-5 w-5" />
                       {item.name}
-                      <span className="ml-auto text-xs">
-                        {isSubmenuOpen ? "▼" : "▶"}
+                      <span className="ms-auto text-xs">
+                        {isSubmenuOpen ? "▼" : "◀"}
                       </span>
                     </button>
                     {isSubmenuOpen && (
-                      <div className="ml-4 space-y-1 mt-1 pl-2 border-l">
+                      <div className="ms-4 space-y-1 mt-1 ps-2 border-s">
                         {item.submenu.map((subitem: any) => {
                           const SubIcon = subitem.icon;
                           const isSubActive =
@@ -373,15 +377,15 @@ export default function DashboardLayout({
           </nav>
           <div className="border-t p-4">
             <div className="mb-2 px-3 py-2 text-sm text-muted-foreground">
-              {user?.name || "Admin"}
+              {user?.name || "مسؤول النظام"}
             </div>
             <Button
               variant="ghost"
               className="w-full justify-start"
               onClick={handleLogout}
             >
-              <LogOut className="mr-2 h-4 w-4" />
-              Logout
+              <LogOut className="me-2 h-4 w-4" />
+              تسجيل الخروج
             </Button>
           </div>
         </div>
@@ -397,6 +401,8 @@ export default function DashboardLayout({
           <Button
             variant="ghost"
             size="icon"
+            aria-label={mobileMenuOpen ? "إغلاق القائمة" : "فتح القائمة"}
+            aria-expanded={mobileMenuOpen}
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
           >
             {mobileMenuOpen ? (
@@ -433,12 +439,12 @@ export default function DashboardLayout({
                       >
                         <Icon className="h-5 w-5" />
                         {item.name}
-                        <span className="ml-auto text-xs">
-                          {isSubmenuOpen ? "▼" : "▶"}
+                        <span className="ms-auto text-xs">
+                          {isSubmenuOpen ? "▼" : "◀"}
                         </span>
                       </button>
                       {isSubmenuOpen && (
-                        <div className="ml-4 space-y-1 mt-1 pl-2 border-l">
+                        <div className="ms-4 space-y-1 mt-1 ps-2 border-s">
                           {item.submenu.map((subitem: any) => {
                             const SubIcon = subitem.icon;
                             const isSubActive =
@@ -490,12 +496,13 @@ export default function DashboardLayout({
       </div>
 
       {/* Main content */}
-      <main className="flex-1 overflow-auto">
+      <main className="min-w-0 flex-1 overflow-auto">
         <div className="container mx-auto p-4 md:p-8">
           <div className="flex justify-end mb-4">
             <Button variant="outline" size="icon" asChild className="relative">
               <Link href="/dashboard/notifications">
                 <Bell className="h-5 w-5" />
+                <span className="sr-only">الإشعارات</span>
                 {unreadCount > 0 && (
                   <Badge className="absolute -top-1 -right-1 h-5 w-5 flex items-center justify-center p-0 text-xs">
                     {unreadCount > 9 ? "9+" : unreadCount}

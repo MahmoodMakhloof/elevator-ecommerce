@@ -12,6 +12,7 @@ import { escapeHtml } from "../common/html.util";
 import {
   renderInvoiceShell,
   formatEGP,
+  displayVatBreakdown,
   formatInvoiceDate,
   statusBadge,
 } from "../common/invoice-template";
@@ -295,6 +296,11 @@ export class InvoiceService {
         )}</span></div>`
       : "";
 
+    const shownTotals = displayVatBreakdown(
+      toDecimal(invoice.total).toNumber(),
+      toDecimal(invoice.vatAmount).toNumber(),
+    );
+
     const itemsRows = items
       .map(
         (item) => `
@@ -355,13 +361,13 @@ export class InvoiceService {
       <div class="totals">
         <div class="box">
           <div class="line"><span>القيمة قبل الضريبة</span><span class="v">${formatEGP(
-            toDecimal(invoice.subtotal).toNumber()
+            shownTotals.subtotal
           )}</span></div>
           <div class="line"><span>ضريبة القيمة المضافة (${invoice.vatPercentage}%)</span><span class="v">${formatEGP(
-            toDecimal(invoice.vatAmount).toNumber()
+            shownTotals.vatAmount
           )}</span></div>
           <div class="grand"><span>الإجمالي المستحق</span><span class="v">${formatEGP(
-            toDecimal(invoice.total).toNumber()
+            shownTotals.total
           )}</span></div>
         </div>
       </div>
