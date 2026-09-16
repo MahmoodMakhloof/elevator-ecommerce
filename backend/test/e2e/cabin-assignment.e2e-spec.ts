@@ -83,7 +83,7 @@ describe('Cabin assignment chain (e2e)', () => {
   };
 
   /** Design → order → deposit confirmed (which starts the chain). */
-  const placeFundedOrder = async () => {
+  const placeFundedOrder = async (submit: Record<string, any> = {}) => {
     const design = (
       await http()
         .post(`${P}/cabin/designs`)
@@ -96,7 +96,7 @@ describe('Cabin assignment chain (e2e)', () => {
       await http()
         .post(`${P}/cabin/designs/${design.id}/submit`)
         .set(auth(customer))
-        .send({})
+        .send(submit)
         .expect(201)
     ).body;
 
@@ -352,7 +352,7 @@ describe('Cabin assignment chain (e2e)', () => {
         .expect(403);
     });
 
-    it('refuses once a factory has taken the job — that is theirs to cancel', async () => {
+    it('once a factory has taken the job, the admin must say what happens to the deposit', async () => {
       const order = await placeFundedOrder();
       await http()
         .patch(`${P}/cabin/manufacturer/orders/${order.id}/accept`)
@@ -364,6 +364,246 @@ describe('Cabin assignment chain (e2e)', () => {
         .set(auth(admin))
         .send({ reason: 'too late' })
         .expect(400);
+      await http()
+        .post(`${P}/admin/cabin/orders/${order.id}/cancel`)
+        .set(auth(admin))
+        .send({ reason: 'too late', outcome: 'SOMETHING' })
+        .expect(400);
+      expect((await prisma.cabinOrder.findUnique({ where: { id: order.id } }))!.status).toBe(
+        'CONFIRMED',
+      );
+    });
+
+    it('an admin can cancel an accepted order with REFUND, and the factory is told', async () => {
+      const order = await placeFundedOrder();
+      await http()
+        .patch(`${P}/cabin/manufacturer/orders/${order.id}/accept`)
+        .set(auth(cheapActor))
+        .expect(200);
+
+      await http()
+        .post(`${P}/admin/cabin/orders/${order.id}/cancel`)
+        .set(auth(admin))
+        .send({ reason: 'site not ready', outcome: 'REFUND' })
+        .expect(201);
+
+      const row = await prisma.cabinOrder.findUnique({ where: { id: order.id } });
+      expect(row).toMatchObject({
+        status: 'CANCELLED',
+        cancelledBy: 'ADMIN',
+        cancellationOutcome: 'REFUND',
+        cancelledFromStatus: 'CONFIRMED',
+      });
+
+      const factoryNote = await prisma.notification.findFirst({
+        where: { traderId: cheapActor.traderProfileId!, link: `/dashboard/cabin-orders/${order.id}`, title: { contains: 'إلغاء' } },
+      });
+      expect(factoryNote).toBeTruthy();
+      expect(factoryNote!.userId).toBeNull();
+      const customerNote = await prisma.notification.findFirst({
+        where: { userId: customer.id, link: `/cabin-orders/${order.id}`, title: 'تم إلغاء طلب الكابينة' },
+      });
+      expect(customerNote).toBeTruthy();
+    });
+
+    it('FORFEIT is refused on an order no factory has taken', async () => {
+      const order = await placeFundedOrder();
+      await http()
+        .post(`${P}/admin/cabin/orders/${order.id}/cancel`)
+        .set(auth(admin))
+        .send({ reason: 'x', outcome: 'FORFEIT' })
+        .expect(400);
+    });
+
+    it('a racing accept and cancel leave one consistent outcome, never both', async () => {
+      const order = await placeFundedOrder();
+      const [accept, cancel] = await Promise.all([
+        http().patch(`${P}/cabin/manufacturer/orders/${order.id}/accept`).set(auth(cheapActor)),
+        http()
+          .post(`${P}/admin/cabin/orders/${order.id}/cancel`)
+          .set(auth(admin))
+          .send({ reason: 'race' }),
+      ]);
+
+      const row = await prisma.cabinOrder.findUnique({ where: { id: order.id } });
+      if (row!.status === 'CANCELLED') {
+        expect(cancel.status).toBe(201);
+        expect(accept.status).not.toBe(200);
+        expect(row!.manufacturerId).toBeNull();
+        expect(row!.cancelledFromStatus).toBe('PENDING');
+      } else {
+        expect(accept.status).toBe(200);
+        expect(cancel.status).toBe(400);
+        expect(row!.status).toBe('CONFIRMED');
+        expect(row!.manufacturerId).toBe(cheapActor.traderProfileId);
+      }
+    });
+
+    it('admin assign re-checks under the lock: a cancelled order cannot be assigned', async () => {
+      const order = await placeFundedOrder();
+      await http()
+        .post(`${P}/admin/cabin/orders/${order.id}/cancel`)
+        .set(auth(admin))
+        .send({ reason: 'gone' })
+        .expect(201);
+      await http()
+        .post(`${P}/admin/cabin/orders/${order.id}/assign`)
+        .set(auth(admin))
+        .send({ manufacturerId: cheapActor.traderProfileId, quotedCost: CHEAP_COST })
+        .expect(400);
+    });
+  });
+
+  // ───────────────────────── accept re-checks ─────────────────────────
+
+  describe('accepting re-checks the offer and the factory', () => {
+    it('400: an offer past its deadline cannot be accepted', async () => {
+      const order = await placeFundedOrder();
+      await prisma.cabinOrderAssignment.updateMany({
+        where: { cabinOrderId: order.id, manufacturerId: cheapActor.traderProfileId!, status: 'PENDING' },
+        data: { timeoutAt: new Date(Date.now() - 60_000) },
+      });
+      const res = await http()
+        .patch(`${P}/cabin/manufacturer/orders/${order.id}/accept`)
+        .set(auth(cheapActor))
+        .expect(400);
+      expect(res.body.message).toMatch(/expired/i);
+    });
+
+    it('409: a factory blocked for unpaid dues since the offer cannot accept', async () => {
+      const order = await placeFundedOrder();
+      await prisma.traderProfile.update({
+        where: { id: cheapActor.traderProfileId! },
+        data: { creditBlocked: true },
+      });
+      try {
+        const res = await http()
+          .patch(`${P}/cabin/manufacturer/orders/${order.id}/accept`)
+          .set(auth(cheapActor))
+          .expect(409);
+        expect(res.body.message).toMatch(/blocked/i);
+        expect((await prisma.cabinOrder.findUnique({ where: { id: order.id } }))!.manufacturerId).toBeNull();
+      } finally {
+        await prisma.traderProfile.update({
+          where: { id: cheapActor.traderProfileId! },
+          data: { creditBlocked: false },
+        });
+      }
+    });
+
+    it('409: a factory that filled up to its capacity since the offer cannot accept', async () => {
+      const order = await placeFundedOrder();
+      const open = await prisma.cabinOrder.count({
+        where: {
+          manufacturerId: cheapActor.traderProfileId!,
+          status: { in: ['PENDING', 'CONFIRMED', 'PROCESSING', 'SHIPPED'] },
+        },
+      });
+      if (open === 0) {
+        const other = await placeFundedOrder();
+        await http()
+          .post(`${P}/admin/cabin/orders/${other.id}/assign`)
+          .set(auth(admin))
+          .send({ manufacturerId: cheapActor.traderProfileId, quotedCost: CHEAP_COST })
+          .expect(201);
+      }
+      const nowOpen = Math.max(open, 1);
+      await prisma.cabinPricingProfile.update({
+        where: { manufacturerId: cheapActor.traderProfileId! },
+        data: { maxOpenOrders: nowOpen },
+      });
+      try {
+        const res = await http()
+          .patch(`${P}/cabin/manufacturer/orders/${order.id}/accept`)
+          .set(auth(cheapActor))
+          .expect(409);
+        expect(res.body.message).toMatch(/capacity/i);
+      } finally {
+        await prisma.cabinPricingProfile.update({
+          where: { manufacturerId: cheapActor.traderProfileId! },
+          data: { maxOpenOrders: 1000 },
+        });
+      }
+    });
+  });
+
+  // ───────────────────────── what an offered factory sees ─────────────────────────
+
+  describe('offers hide the customer and the rest of the chain', () => {
+    const SHIPPING = { street: '12 Nile St', city: 'Giza', governorate: 'Giza', phone: '01000000000' };
+
+    it('an offer shows the job and my price, but no customer, no chain, no margin', async () => {
+      const order = await placeFundedOrder({ shippingAddress: SHIPPING, notes: 'call Ahmed on 0100' });
+
+      const offered = await http()
+        .get(`${P}/cabin/manufacturer/orders/offered`)
+        .set(auth(cheapActor))
+        .expect(200);
+      const mine = offered.body.find((o: any) => o.order.id === order.id);
+      expect(mine).toBeTruthy();
+      expect(mine).not.toHaveProperty('attemptOrder');
+      expect(mine.yourPrice).toBe(CHEAP_COST);
+
+      const view = mine.order;
+      for (const key of ['chainSnapshot', 'configSnapshot', 'platformMarkup', 'total', 'user', 'commissionRate']) {
+        expect(view).not.toHaveProperty(key);
+      }
+      expect(view.customer).toBeNull();
+      expect(view.shippingAddress).toBeNull();
+      expect(view.notes).toBeNull();
+      expect(view.deliveryArea).toEqual({ city: 'Giza', governorate: 'Giza' });
+      expect(view.manufacturerPrice).toBe(CHEAP_COST);
+      expect(view.amountToCollectFromCustomer).toBe(CUSTOMER_TOTAL - Number(order.depositAmount));
+
+      const json = JSON.stringify(mine);
+      expect(json).not.toContain(dearActor.traderProfileId!);
+      expect(json).not.toContain(String(DEAR_COST));
+      expect(json).not.toContain('Nile');
+      expect(json).not.toContain('Ahmed');
+
+      // The offer notification deep-links to the order, which the factory can open.
+      const note = await prisma.notification.findFirst({
+        where: { traderId: cheapActor.traderProfileId!, metadata: { path: '$.cabinOrderId', equals: order.id } },
+      });
+      expect(note!.link).toBe(`/dashboard/cabin-orders/${order.id}`);
+      const detail = await http()
+        .get(`${P}/cabin/manufacturer/orders/${order.id}`)
+        .set(auth(cheapActor))
+        .expect(200);
+      expect(detail.body.customer).toBeNull();
+      expect(detail.body.offer.respondBy).toBeTruthy();
+
+      // A factory it was not offered to still gets nothing.
+      await http()
+        .get(`${P}/cabin/manufacturer/orders/${order.id}`)
+        .set(auth(dearActor))
+        .expect(404);
+    });
+
+    it('accepting reveals the customer to that factory, and tells the customer with a link', async () => {
+      const order = await placeFundedOrder({ shippingAddress: SHIPPING, notes: 'call Ahmed' });
+
+      const accepted = await http()
+        .patch(`${P}/cabin/manufacturer/orders/${order.id}/accept`)
+        .set(auth(cheapActor))
+        .expect(200);
+      expect(accepted.body).not.toHaveProperty('platformMarkup');
+      expect(accepted.body).not.toHaveProperty('chainSnapshot');
+      expect(accepted.body.customer).toEqual(expect.objectContaining({ name: expect.any(String) }));
+      expect(accepted.body.shippingAddress).toEqual(SHIPPING);
+      expect(accepted.body.notes).toBe('call Ahmed');
+      expect(accepted.body.manufacturerPrice).toBe(CHEAP_COST);
+
+      const note = await prisma.notification.findFirst({
+        where: { userId: customer.id, title: 'تم إسناد تصنيع الكابينة', link: `/cabin-orders/${order.id}` },
+      });
+      expect(note).toBeTruthy();
+    });
+
+    it('the factory reads its offer notification through the notifications API', async () => {
+      const order = await placeFundedOrder();
+      const res = await http().get(`${P}/notifications`).set(auth(cheapActor)).expect(200);
+      expect(res.body.map((n: any) => n.link)).toContain(`/dashboard/cabin-orders/${order.id}`);
     });
   });
 

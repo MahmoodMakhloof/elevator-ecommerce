@@ -264,6 +264,14 @@ export class CabinStandardCatalogService {
     if (negative) {
       throw new BadRequestException('A price cannot be negative');
     }
+    // An offered option priced at 0 is almost always a blank field saved by
+    // mistake — and it would make this factory win every comparison for free.
+    const unpriced = rows.find((r) => (r.isOffered ?? true) && !(r.price > 0));
+    if (unpriced) {
+      throw new BadRequestException(
+        'Every option you offer needs a price above 0 — turn the option off instead of leaving it blank',
+      );
+    }
 
     const optionIds = rows.map((r) => r.optionId);
     const valid = await this.prisma.cabinOption.findMany({
