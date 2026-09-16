@@ -16,6 +16,8 @@ import type {
   TraderSubOrder,
 } from "../types/index";
 import { LOGIN_PATH, shouldRedirectToLogin } from "../auth-redirect";
+import type { ReturnStatus, TraderReturn, TraderReturnAction } from "../types/returns";
+import type { CreateTicketInput, SupportTicket, SupportTicketMessage } from "../types/support";
 
 export type PriceGuardVerdict = "OK" | "WARN" | "REVIEW";
 
@@ -308,30 +310,30 @@ class ApiClient {
   }
 
   // Support ticket methods
-  async createTicket(data: {
-    title: string;
-    message: string;
-    category?: string;
-    attachments?: string;
-  }) {
+  async createTicket(data: CreateTicketInput): Promise<SupportTicket> {
     const response = await this.client.post("/support/tickets", data);
     return response.data;
   }
 
-  async getTickets() {
+  async getTickets(): Promise<SupportTicket[]> {
     const response = await this.client.get("/support/tickets");
-    return response.data;
+    return Array.isArray(response.data) ? response.data : [];
   }
 
-  async getTicket(id: string) {
+  async getTicket(id: string): Promise<SupportTicket> {
     const response = await this.client.get(`/support/tickets/${id}`);
     return response.data;
   }
 
-  async updateTicketStatus(id: string, status: string) {
-    const response = await this.client.patch(`/support/tickets/${id}/status`, {
-      status,
-    });
+  /** Conversation, oldest first. */
+  async getTicketMessages(id: string): Promise<SupportTicketMessage[]> {
+    const response = await this.client.get(`/support/tickets/${id}/messages`);
+    return Array.isArray(response.data) ? response.data : [];
+  }
+
+  /** Reply (1–5000 chars). 400 when the ticket is CLOSED. */
+  async addTicketMessage(id: string, body: string): Promise<SupportTicketMessage> {
+    const response = await this.client.post(`/support/tickets/${id}/messages`, { body });
     return response.data;
   }
 
@@ -538,19 +540,27 @@ class ApiClient {
     return response.data.html || response.data;
   }
 
-  // Returns methods
-  async getTraderReturns(status?: string) {
+  // Returns methods (supplier view: own lines at own prices only)
+  async getTraderReturns(status?: ReturnStatus): Promise<TraderReturn[]> {
     const params = status ? { status } : {};
     const response = await this.client.get("/returns/trader", { params });
-    return response.data;
+    return Array.isArray(response.data) ? response.data : [];
   }
 
-  async getReturn(id: string) {
+  async getReturn(id: string): Promise<TraderReturn> {
     const response = await this.client.get(`/returns/${id}`);
     return response.data;
   }
 
-  async updateReturnStatus(id: string, data: { status: string; notes?: string }) {
+  /**
+   * Supplier transitions only: REQUESTED→UNDER_REVIEW/APPROVED/REJECTED,
+   * UNDER_REVIEW→APPROVED/REJECTED, APPROVED→PROCESSING. 403 for anything
+   * reserved to the platform; 409 if the return moved meanwhile.
+   */
+  async updateReturnStatus(
+    id: string,
+    data: { status: TraderReturnAction; notes?: string },
+  ): Promise<TraderReturn> {
     const response = await this.client.patch(`/returns/${id}/status`, data);
     return response.data;
   }
