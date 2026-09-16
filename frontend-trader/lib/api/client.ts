@@ -1,5 +1,16 @@
 import axios, { AxiosError, AxiosInstance } from "axios";
-import { ApiError, AppNotification, CabinOrder } from "../types/index";
+import type {
+  ApiError,
+  AppNotification,
+  CabinOffer,
+  CabinOptionPriceInput,
+  CabinOrder,
+  CabinOrderDetail,
+  CabinPriceBook,
+  CabinPricingInput,
+  CabinPricingProfile,
+  CabinOrderStatus,
+} from "../types/index";
 import { LOGIN_PATH, shouldRedirectToLogin } from "../auth-redirect";
 
 export type PriceGuardVerdict = "OK" | "WARN" | "REVIEW";
@@ -693,79 +704,47 @@ class ApiClient {
     return response.data;
   }
 
-  // ─────────────── Cabin manufacturer (Design Your Cabin) ───────────────
-  async getCabinMaterials() {
-    return (await this.client.get("/cabin/manufacturer/materials")).data;
-  }
-  async createCabinMaterial(data: any) {
-    return (await this.client.post("/cabin/manufacturer/materials", data)).data;
-  }
-  async updateCabinMaterial(id: string, data: any) {
-    return (await this.client.patch(`/cabin/manufacturer/materials/${id}`, data)).data;
-  }
-  async deleteCabinMaterial(id: string) {
-    return (await this.client.delete(`/cabin/manufacturer/materials/${id}`)).data;
-  }
+  // ─────────────── Cabin factory (CABIN_MANUFACTURER) ───────────────
+  // The per-factory materials/floors/door-styles catalog is retired (writes are
+  // 410 Gone): the platform owns the catalog and factories only price it.
 
-  async getCabinFloors() {
-    return (await this.client.get("/cabin/manufacturer/floors")).data;
-  }
-  async createCabinFloor(data: any) {
-    return (await this.client.post("/cabin/manufacturer/floors", data)).data;
-  }
-  async updateCabinFloor(id: string, data: any) {
-    return (await this.client.patch(`/cabin/manufacturer/floors/${id}`, data)).data;
-  }
-  async deleteCabinFloor(id: string) {
-    return (await this.client.delete(`/cabin/manufacturer/floors/${id}`)).data;
-  }
-
-  async getCabinDoorStyles() {
-    return (await this.client.get("/cabin/manufacturer/door-styles")).data;
-  }
-  async createCabinDoorStyle(data: any) {
-    return (await this.client.post("/cabin/manufacturer/door-styles", data)).data;
-  }
-  async updateCabinDoorStyle(id: string, data: any) {
-    return (await this.client.patch(`/cabin/manufacturer/door-styles/${id}`, data)).data;
-  }
-  async deleteCabinDoorStyle(id: string) {
-    return (await this.client.delete(`/cabin/manufacturer/door-styles/${id}`)).data;
-  }
-
-  // ── Price book: my prices against the admin-owned standard catalog ──
-  async getCabinPriceBook() {
+  /** My price for every standard option; unpriced ones come back price: null. */
+  async getCabinPriceBook(): Promise<CabinPriceBook> {
     return (await this.client.get("/cabin/manufacturer/price-book")).data;
   }
-  async saveCabinPrices(prices: any[]) {
+  /** Offered rows need price > 0; switching an option off sends isOffered: false. */
+  async saveCabinPrices(prices: CabinOptionPriceInput[]): Promise<{ saved: number }> {
     return (await this.client.put("/cabin/manufacturer/price-book", { prices })).data;
   }
 
-  // ── Orders offered to me, awaiting accept or decline ──
-  async getOfferedCabinOrders() {
-    return (await this.client.get("/cabin/manufacturer/orders/offered")).data;
+  /** Base rates, size range and capacity. null until saved once. */
+  async getCabinPricing(): Promise<CabinPricingProfile | null> {
+    return (await this.client.get("/cabin/manufacturer/pricing")).data || null;
   }
-  async acceptCabinOrder(id: string) {
-    return (await this.client.patch(`/cabin/manufacturer/orders/${id}/accept`)).data;
-  }
-  async rejectCabinOrder(id: string, reason: string) {
-    return (await this.client.patch(`/cabin/manufacturer/orders/${id}/reject`, { reason })).data;
-  }
-
-  async getCabinPricing() {
-    return (await this.client.get("/cabin/manufacturer/pricing")).data;
-  }
-  async upsertCabinPricing(data: any) {
+  async upsertCabinPricing(data: CabinPricingInput): Promise<CabinPricingProfile> {
     return (await this.client.put("/cabin/manufacturer/pricing", data)).data;
   }
 
-  async getCabinOrders(status?: string): Promise<CabinOrder[]> {
+  /** Jobs offered to me and waiting on my answer. */
+  async getOfferedCabinOrders(): Promise<CabinOffer[]> {
+    return (await this.client.get("/cabin/manufacturer/orders/offered")).data;
+  }
+  /** 400 = offer expired; 409 = blocked / at capacity / pricing switched off. */
+  async acceptCabinOrder(id: string): Promise<CabinOrderDetail> {
+    return (await this.client.patch(`/cabin/manufacturer/orders/${id}/accept`)).data;
+  }
+  async rejectCabinOrder(id: string, reason: string): Promise<{ ok: boolean }> {
+    return (await this.client.patch(`/cabin/manufacturer/orders/${id}/reject`, { reason })).data;
+  }
+
+  async getCabinOrders(status?: CabinOrderStatus): Promise<CabinOrder[]> {
     return (await this.client.get("/cabin/manufacturer/orders", { params: status ? { status } : {} })).data;
   }
-  async getCabinOrder(id: string): Promise<CabinOrder> {
+  async getCabinOrder(id: string): Promise<CabinOrderDetail> {
     return (await this.client.get(`/cabin/manufacturer/orders/${id}`)).data;
   }
-  async updateCabinOrderStatus(id: string, status: string, cancellationReason?: string): Promise<CabinOrder> {
+  /** Cancelling always refunds the customer's deposit and costs reliability points. */
+  async updateCabinOrderStatus(id: string, status: CabinOrderStatus, cancellationReason?: string): Promise<CabinOrder> {
     return (await this.client.patch(`/cabin/manufacturer/orders/${id}/status`, { status, cancellationReason })).data;
   }
 }

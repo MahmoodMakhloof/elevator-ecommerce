@@ -3,6 +3,7 @@
 import { analytics } from "./analytics";
 import { auth } from "./auth";
 import { balance } from "./balance";
+import { cabin } from "./cabin";
 import { common } from "./common";
 import { dashboard } from "./dashboard";
 import { errors } from "./errors";
@@ -26,6 +27,7 @@ export const en: Messages = {
   analytics,
   auth,
   balance,
+  cabin,
   common,
   dashboard,
   errors,

@@ -1,383 +1,712 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { useParams } from "next/navigation";
-import Link from "next/link";
+import * as React from "react";
+import { useParams, useRouter } from "next/navigation";
 import { toast } from "react-hot-toast";
-import { ArrowLeft, Banknote, Info, Loader2, Lock, Package, ShieldCheck, User } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { useI18n } from "@/lib/i18n";
-import { apiClient } from "@/lib/api/client";
+import {
+  AlertTriangle,
+  Ban,
+  Banknote,
+  Check,
+  CircleCheck,
+  Inbox,
+  ListChecks,
+  Lock,
+  Package,
+  Truck,
+  User,
+  X,
+} from "lucide-react";
+
 import { RoleGate } from "@/components/RoleGate";
-import { useConfirm } from "@/components/portal";
+import {
+  ConfirmDialog,
+  DateText,
+  ErrorState,
+  InfoList,
+  InfoRow,
+  LoadingState,
+  Money,
+  PageHeader,
+  Section,
+  StatusBadge,
+  useConfirm,
+} from "@/components/portal";
+import { Button } from "@/components/ui/button";
+import { ButtonLoading } from "@/components/ui/loading";
+import { apiClient } from "@/lib/api/client";
+import { getErrorMessage, getErrorStatus } from "@/lib/api/errors";
+import { interpolate, useI18n, type Messages } from "@/lib/i18n";
+import type { CabinDesignLine, CabinOrderDetail, CabinOrderStatus } from "@/lib/types";
+import { cn, formatCurrency, formatDate, formatNumber } from "@/lib/utils";
 
-const NEXT: Record<string, string[]> = {
-  PENDING: ["CONFIRMED", "CANCELLED"],
-  CONFIRMED: ["SHIPPED", "CANCELLED"],
-  SHIPPED: ["DELIVERED", "CANCELLED"],
-  DELIVERED: [],
-  CANCELLED: [],
-};
+import {
+  acceptErrorMessage,
+  CANCELLABLE_STATUSES,
+  deliveryAreaText,
+  dimensionsText,
+  doorsText,
+  isOfferExpired,
+  modelName,
+  OfferCountdown,
+  useNow,
+} from "../_components/cabin-shared";
 
-const statusBadge: Record<string, "default" | "secondary" | "outline" | "destructive"> = {
-  PENDING: "secondary",
-  CONFIRMED: "default",
-  SHIPPED: "default",
-  DELIVERED: "default",
-  CANCELLED: "destructive",
-};
+const LIST_HREF = "/dashboard/cabin-orders";
 
-function swatchColor(name = ""): string {
-  let h = 0;
-  for (let i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) % 360;
-  return `hsl(${h}, 20%, 60%)`;
-}
-
-/** Minimal read-only top-view of the cabin footprint + door marks. */
-function MiniPlan({ snap }: { snap: any }) {
-  const d = snap?.dimensions;
-  if (!d) return null;
-  const VB = 220;
-  const pad = 28;
-  const scale = Math.min((VB - pad * 2) / d.widthMm, (VB - pad * 2) / d.depthMm);
-  const w = d.widthMm * scale;
-  const h = d.depthMm * scale;
-  const ox = (VB - w) / 2;
-  const oy = (VB - h) / 2;
-  const doors: any[] = snap?.doorPlacements ?? [];
-  return (
-    <svg viewBox={`0 0 ${VB} ${VB}`} className="h-44 w-44">
-      <rect x={ox} y={oy} width={w} height={h} className="fill-muted/40 stroke-foreground/60" strokeWidth={2} rx={2} />
-      {doors.map((dr, i) => {
-        const off = Math.min(dr.offsetMm, (dr.wall === "FRONT" || dr.wall === "BACK" ? d.widthMm : d.depthMm) - dr.widthMm) * scale;
-        const wpx = dr.widthMm * scale;
-        let x1 = ox, y1 = oy, x2 = ox, y2 = oy;
-        if (dr.wall === "FRONT") { x1 = ox + off; y1 = oy + h; x2 = ox + off + wpx; y2 = oy + h; }
-        else if (dr.wall === "BACK") { x1 = ox + off; y1 = oy; x2 = ox + off + wpx; y2 = oy; }
-        else if (dr.wall === "LEFT") { x1 = ox; y1 = oy + off; x2 = ox; y2 = oy + off + wpx; }
-        else { x1 = ox + w; y1 = oy + off; x2 = ox + w; y2 = oy + off + wpx; }
-        return <line key={i} x1={x1} y1={y1} x2={x2} y2={y2} className="stroke-primary" strokeWidth={5} strokeLinecap="round" />;
-      })}
-    </svg>
-  );
-}
+/** Deposit states in which the platform hasn't confirmed the money yet. */
+const DEPOSIT_UNCONFIRMED = ["PENDING", "RECEIPT_SUBMITTED"];
 
 export default function CabinOrderDetailPage() {
   return (
     <RoleGate allow={["CABIN_MANUFACTURER"]}>
-      <Inner />
+      <CabinOrderDetailInner />
     </RoleGate>
   );
 }
 
-function Inner() {
-  const { confirm, confirmDialog } = useConfirm();
+function CabinOrderDetailInner() {
   const params = useParams();
+  const router = useRouter();
   const id = params?.id as string;
-  const { locale } = useI18n();
-  const L = (ar: string, en: string) => (locale === "ar" ? ar : en);
-  const [order, setOrder] = useState<any | null>(null);
-  const [busy, setBusy] = useState<string | null>(null);
+  const { t, locale } = useI18n();
+  const c = t.cabin;
+  const d = c.detail;
+  const now = useNow(30_000);
+  const { confirm, confirmDialog } = useConfirm();
 
-  const load = () => {
-    apiClient.getCabinOrder(id).then(setOrder).catch(() => toast.error(L("فشل التحميل", "Failed to load")));
-  };
-  useEffect(() => { if (id) load(); }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [order, setOrder] = React.useState<CabinOrderDetail | null>(null);
+  const [error, setError] = React.useState<unknown>(null);
+  const [busy, setBusy] = React.useState<string | null>(null);
+  const [declineOpen, setDeclineOpen] = React.useState(false);
 
-  const advance = async (status: string) => {
-    let reason: string | undefined;
-    if (status === "CANCELLED") {
-      // Cancelling the dialog must never cancel the order.
-      const result = await confirm({
-        title: L("إلغاء الطلب", "Cancel order"),
-        description: L("متأكد إنك عايز تلغي الطلب ده؟", "Are you sure you want to cancel this order?"),
-        reasonRequired: true,
-        reasonLabel: L("سبب الإلغاء", "Cancellation reason"),
-        confirmLabel: L("إلغاء الطلب", "Cancel order"),
-        cancelLabel: L("رجوع", "Back"),
-        tone: "destructive",
-      });
-      if (!result.confirmed) return;
-      reason = result.reason;
-    }
-    setBusy(status);
+  const load = React.useCallback(async () => {
+    if (!id) return;
+    setError(null);
     try {
-      await apiClient.updateCabinOrderStatus(id, status, reason);
-      toast.success(L("تم تحديث الحالة", "Status updated"));
-      load();
-    } catch (e: any) {
-      toast.error(e?.response?.data?.message || L("فشل التحديث", "Update failed"));
+      setOrder(await apiClient.getCabinOrder(id));
+    } catch (err) {
+      setOrder(null);
+      setError(err);
+    }
+  }, [id]);
+
+  React.useEffect(() => {
+    void load();
+  }, [load]);
+
+  if (error) {
+    const notFound = getErrorStatus(error) === 404;
+    return (
+      <div className="flex flex-col gap-6">
+        <PageHeader title={c.orders.title} backHref={LIST_HREF} backLabel={d.backToList} />
+        <ErrorState
+          title={notFound ? d.notFoundTitle : undefined}
+          description={notFound ? d.notFoundDescription : getErrorMessage(error, t, d.loadError)}
+          onRetry={notFound ? undefined : () => void load()}
+        />
+      </div>
+    );
+  }
+
+  if (!order) return <LoadingState variant="detail" />;
+
+  const offer = order.offer;
+  const offerExpired = offer ? isOfferExpired(offer.respondBy, now) : false;
+  const isCancelled = order.status === "CANCELLED";
+
+  /* ── actions ── */
+
+  const nextStep = offer ? null : getNextStep(order, d, locale);
+  const depositGated = nextStep?.status === "CONFIRMED" && DEPOSIT_UNCONFIRMED.includes(order.depositStatus);
+  const canCancel = !offer && (CANCELLABLE_STATUSES as readonly string[]).includes(order.status);
+
+  const advance = async () => {
+    if (!nextStep) return;
+    const { confirmed } = await confirm({
+      title: nextStep.confirmTitle,
+      description: nextStep.confirmDescription,
+      confirmLabel: nextStep.label,
+    });
+    if (!confirmed) return;
+    setBusy(nextStep.status);
+    try {
+      setOrder({ ...(await apiClient.updateCabinOrderStatus(order.id, nextStep.status)), offer: null });
+      toast.success(d.statusUpdated);
+    } catch (err) {
+      toast.error(getErrorMessage(err, t));
+      void load();
     } finally {
       setBusy(null);
     }
   };
 
-  const label = (s: string) =>
-    ({ PENDING: L("قيد الانتظار", "Pending"), CONFIRMED: L("مؤكد", "Confirmed"), SHIPPED: L("تم الشحن", "Shipped"), DELIVERED: L("تم التسليم", "Delivered"), CANCELLED: L("ملغي", "Cancelled") }[s] ?? s);
-
-  const depositLabel = (s: string) =>
-    ({
-      PENDING: L("بانتظار العربون", "Deposit pending"),
-      RECEIPT_SUBMITTED: L("بانتظار مراجعة المنصة", "Awaiting platform review"),
-      CONFIRMED: L("محجوز لدى المنصة", "Held by platform"),
-      SETTLED: L("تمت التسوية", "Settled"),
-      REFUNDED: L("تم الاسترداد", "Refunded"),
-      FORFEITED: L("مصادَر", "Forfeited"),
-      WAIVED: L("عربون معفى", "Deposit waived"),
-    }[s] ?? s);
-
-  const depositBadgeClass: Record<string, string> = {
-    PENDING: "border-amber-300 bg-amber-50 text-amber-700 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-400",
-    RECEIPT_SUBMITTED: "border-amber-300 bg-amber-50 text-amber-700 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-400",
-    CONFIRMED: "border-green-300 bg-green-50 text-green-700 dark:border-green-800 dark:bg-green-950/30 dark:text-green-400",
-    SETTLED: "border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/30 dark:text-emerald-400",
-    REFUNDED: "border-blue-300 bg-blue-50 text-blue-700 dark:border-blue-800 dark:bg-blue-950/30 dark:text-blue-400",
-    FORFEITED: "border-red-300 bg-red-50 text-red-700 dark:border-red-800 dark:bg-red-950/30 dark:text-red-400",
-    WAIVED: "border-gray-300 bg-gray-50 text-gray-600 dark:border-gray-700 dark:bg-gray-900/30 dark:text-gray-400",
+  const cancelOrder = async () => {
+    // Dismissing the dialog resolves { confirmed: false } and never cancels.
+    const { confirmed, reason } = await confirm({
+      title: d.cancelTitle,
+      description: d.cancelWarning,
+      tone: "destructive",
+      withReason: true,
+      reasonRequired: true,
+      reasonLabel: d.cancelReasonLabel,
+      reasonPlaceholder: d.cancelReasonPlaceholder,
+      confirmLabel: d.cancelConfirm,
+      cancelLabel: d.cancelKeep,
+    });
+    if (!confirmed || !reason) return;
+    setBusy("CANCELLED");
+    try {
+      setOrder({ ...(await apiClient.updateCabinOrderStatus(order.id, "CANCELLED", reason)), offer: null });
+      toast.success(d.cancelled);
+    } catch (err) {
+      toast.error(getErrorMessage(err, t));
+      void load();
+    } finally {
+      setBusy(null);
+    }
   };
 
-  if (!order) return <p className="text-sm text-muted-foreground">{L("جارٍ التحميل…", "Loading…")}</p>;
+  const acceptOffer = async () => {
+    const { confirmed } = await confirm({
+      title: c.offers.acceptTitle,
+      description: c.offers.acceptDescription,
+      confirmLabel: c.offers.acceptConfirm,
+    });
+    if (!confirmed) return;
+    setBusy("accept");
+    try {
+      setOrder(await apiClient.acceptCabinOrder(order.id));
+      toast.success(c.offers.accepted);
+    } catch (err) {
+      toast.error(acceptErrorMessage(err, t));
+      void load();
+    } finally {
+      setBusy(null);
+    }
+  };
 
-  // Deposit gate: manufacturer can only advance PENDING -> CONFIRMED once the
-  // platform has confirmed (or waived) the escrowed deposit.
-  const dep = order.depositStatus as string | undefined;
-  const depositRequired = !!dep && dep !== "NOT_REQUIRED";
-  const depositCleared = !depositRequired || dep === "CONFIRMED" || dep === "WAIVED";
-  const depositGated = order.status === "PENDING" && !depositCleared;
+  const declineOffer = async (reason?: string) => {
+    await apiClient.rejectCabinOrder(order.id, reason ?? "");
+    toast.success(c.offers.declined);
+    router.push(LIST_HREF);
+  };
 
-  const snap = order.configSnapshot ?? {};
-  const legacySelections = Object.entries(snap.selections ?? {}).map(([group, option]: [string, any]) => ({ groupName: group, groupNameAr: group, optionName: option?.name, optionNameAr: option?.nameAr }));
-  const designLines = snap.lines?.length ? snap.lines : legacySelections;
-  const selRows: Array<[string, any]> = designLines.map((line: any) => [
-    locale === "ar" ? line.groupNameAr || line.groupName : line.groupName,
-    { name: line.optionName, nameAr: line.optionNameAr },
-  ]);
+  const headerActions = offer ? null : (
+    <>
+      {canCancel ? (
+        <Button variant="outline" onClick={() => void cancelOrder()} disabled={busy !== null} className="text-destructive hover:text-destructive">
+          {busy === "CANCELLED" ? <ButtonLoading /> : <Ban aria-hidden="true" />}
+          {d.cancel}
+        </Button>
+      ) : null}
+      {nextStep ? (
+        <Button variant="electric" onClick={() => void advance()} disabled={busy !== null || depositGated}>
+          {busy === nextStep.status ? <ButtonLoading /> : depositGated ? <Lock aria-hidden="true" /> : nextStep.icon}
+          {nextStep.label}
+        </Button>
+      ) : null}
+    </>
+  );
 
   return (
-    <>
+    <div className="flex flex-col gap-6">
       {confirmDialog}
-    <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <Button asChild variant="ghost" size="sm">
-          <Link href="/dashboard/cabin-orders">
-            <ArrowLeft className="h-4 w-4 rtl:rotate-180" />
-            {L("رجوع", "Back")}
-          </Link>
-        </Button>
-        <Badge variant={statusBadge[order.status] ?? "secondary"}>{label(order.status)}</Badge>
+      <ConfirmDialog
+        open={declineOpen}
+        onOpenChange={setDeclineOpen}
+        title={c.offers.declineTitle}
+        description={c.offers.declineDescription}
+        reasonRequired
+        reasonLabel={c.offers.declineReasonLabel}
+        reasonPlaceholder={c.offers.declineReasonPlaceholder}
+        confirmLabel={c.offers.declineConfirm}
+        tone="destructive"
+        onConfirm={declineOffer}
+      />
+
+      <PageHeader
+        className="mb-0 md:mb-0"
+        backHref={LIST_HREF}
+        backLabel={d.backToList}
+        title={<bdi dir="ltr">{order.orderNumber}</bdi>}
+        meta={
+          offer ? (
+            <StatusBadge kind="cabinOffer" status="PENDING" />
+          ) : (
+            <StatusBadge kind="cabinOrder" status={order.status} />
+          )
+        }
+        description={
+          <>
+            {modelName(order, t, locale)} · <DateText value={order.createdAt} />
+          </>
+        }
+        actions={headerActions}
+      />
+
+      {depositGated ? (
+        <Banner tone="warning" icon={<Lock />}>
+          {d.depositGate}
+        </Banner>
+      ) : null}
+
+      {offer ? (
+        <section
+          aria-labelledby="offer-banner-title"
+          className="flex flex-col gap-4 rounded-md border border-warning/30 bg-warning-soft p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5"
+        >
+          <div className="flex min-w-0 items-start gap-3">
+            <span className="mt-0.5 text-warning [&_svg]:size-5" aria-hidden="true">
+              <Inbox />
+            </span>
+            <div className="flex min-w-0 flex-col gap-1">
+              <h2 id="offer-banner-title" className="font-semibold text-foreground">
+                {d.offerBannerTitle}
+              </h2>
+              <p className="text-sm text-foreground/80">{d.offerBannerDescription}</p>
+              <OfferCountdown respondBy={offer.respondBy} now={now} />
+            </div>
+          </div>
+          {!offerExpired ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <Button variant="outline" onClick={() => setDeclineOpen(true)} disabled={busy !== null}>
+                <X aria-hidden="true" />
+                {c.common.decline}
+              </Button>
+              <Button variant="electric" onClick={() => void acceptOffer()} disabled={busy !== null}>
+                {busy === "accept" ? <ButtonLoading /> : <Check aria-hidden="true" />}
+                {busy === "accept" ? c.common.accepting : c.common.accept}
+              </Button>
+            </div>
+          ) : null}
+        </section>
+      ) : null}
+
+      {isCancelled ? <CancellationBanner order={order} /> : null}
+
+      <div className="grid gap-4 lg:grid-cols-3 lg:gap-6">
+        <div className="flex min-w-0 flex-col gap-4 lg:col-span-2 lg:gap-6">
+          <DesignSection order={order} />
+          <CustomerSection order={order} />
+        </div>
+        <div className="flex min-w-0 flex-col gap-4 lg:gap-6">
+          <MoneySection order={order} />
+          {offer ? null : <TimelineSection order={order} />}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ───────────────────────────── helpers ───────────────────────────── */
+
+interface NextStep {
+  status: CabinOrderStatus;
+  label: string;
+  confirmTitle: string;
+  confirmDescription: string;
+  icon: React.ReactNode;
+}
+
+function getNextStep(
+  order: CabinOrderDetail,
+  d: Messages["cabin"]["detail"],
+  locale: "ar" | "en",
+): NextStep | null {
+  switch (order.status) {
+    case "PENDING":
+      return {
+        status: "CONFIRMED",
+        label: d.startProduction,
+        confirmTitle: d.startProductionTitle,
+        confirmDescription: d.startProductionDescription,
+        icon: <Package aria-hidden="true" />,
+      };
+    case "CONFIRMED":
+    case "PROCESSING":
+      return {
+        status: "SHIPPED",
+        label: d.markShipped,
+        confirmTitle: d.markShippedTitle,
+        confirmDescription: d.markShippedDescription,
+        icon: <Truck aria-hidden="true" />,
+      };
+    case "SHIPPED":
+      return {
+        status: "DELIVERED",
+        label: d.markDelivered,
+        confirmTitle: d.markDeliveredTitle,
+        confirmDescription:
+          order.amountToCollectFromCustomer > 0
+            ? interpolate(d.markDeliveredDescription, {
+                amount: formatCurrency(order.amountToCollectFromCustomer, locale),
+              })
+            : d.markDeliveredNoCollect,
+        icon: <CircleCheck aria-hidden="true" />,
+      };
+    default:
+      return null;
+  }
+}
+
+function Banner({
+  tone,
+  icon,
+  title,
+  children,
+}: {
+  tone: "warning" | "danger" | "neutral";
+  icon: React.ReactNode;
+  title?: React.ReactNode;
+  children?: React.ReactNode;
+}) {
+  return (
+    <div
+      role={tone === "danger" ? "alert" : "status"}
+      className={cn(
+        "flex items-start gap-3 rounded-md border p-4 text-sm",
+        tone === "warning" && "border-warning/30 bg-warning-soft",
+        tone === "danger" && "border-destructive/30 bg-destructive-soft",
+        tone === "neutral" && "border-border bg-muted"
+      )}
+    >
+      <span
+        className={cn(
+          "mt-0.5 [&_svg]:size-5",
+          tone === "warning" && "text-warning",
+          tone === "danger" && "text-destructive",
+          tone === "neutral" && "text-muted-foreground"
+        )}
+        aria-hidden="true"
+      >
+        {icon}
+      </span>
+      <div className="flex min-w-0 flex-col gap-1">
+        {title ? <p className="font-semibold text-foreground">{title}</p> : null}
+        {children ? <div className="text-foreground/80">{children}</div> : null}
+      </div>
+    </div>
+  );
+}
+
+function CancellationBanner({ order }: { order: CabinOrderDetail }) {
+  const { t } = useI18n();
+  const d = t.cabin.detail;
+  const by = order.cancelledBy
+    ? (t.cabin.cancelledBy as Record<string, string>)[order.cancelledBy] ?? t.cabin.cancelledBy.unknown
+    : null;
+
+  let depositOutcome: string | null = null;
+  if (order.depositStatus === "REFUNDED") depositOutcome = d.depositRefunded;
+  else if (order.depositStatus === "FORFEITED") depositOutcome = d.depositForfeited;
+  else if (order.depositStatus === "CONFIRMED" || order.depositStatus === "RECEIPT_SUBMITTED")
+    depositOutcome = d.depositWillRefund;
+
+  return (
+    <Banner tone="danger" icon={<AlertTriangle />} title={d.cancellationTitle}>
+      <dl className="flex flex-col gap-1">
+        {by ? (
+          <div className="flex flex-wrap gap-x-1.5">
+            <dt className="text-muted-foreground">{d.cancelledByLabel}:</dt>
+            <dd className="font-medium text-foreground">{by}</dd>
+          </div>
+        ) : null}
+        {order.cancellationReason ? (
+          <div className="flex flex-wrap gap-x-1.5">
+            <dt className="text-muted-foreground">{d.cancellationReason}:</dt>
+            <dd className="break-words font-medium text-foreground">{order.cancellationReason}</dd>
+          </div>
+        ) : null}
+        {depositOutcome ? <dd className="font-medium text-foreground">{depositOutcome}</dd> : null}
+      </dl>
+    </Banner>
+  );
+}
+
+/* ───────────────────────────── sections ───────────────────────────── */
+
+interface LineGroup {
+  key: string;
+  label: string;
+  options: string[];
+}
+
+function groupLines(lines: CabinDesignLine[], t: Messages, locale: "ar" | "en"): LineGroup[] {
+  const groups = new Map<string, LineGroup>();
+  lines.forEach((line) => {
+    // groupCode is the stable identity; names can repeat across groups.
+    const key = line.groupCode ?? line.groupName ?? "__other";
+    const label =
+      (locale === "ar" ? line.groupNameAr || line.groupName : line.groupName || line.groupNameAr) ||
+      t.cabin.detail.otherGroup;
+    const option = (locale === "ar" ? line.optionNameAr || line.optionName : line.optionName || line.optionNameAr) || "";
+    const existing = groups.get(key);
+    if (existing) {
+      if (option) existing.options.push(option);
+    } else {
+      groups.set(key, { key, label, options: option ? [option] : [] });
+    }
+  });
+  return Array.from(groups.values());
+}
+
+function DesignSection({ order }: { order: CabinOrderDetail }) {
+  const { t, locale } = useI18n();
+  const d = t.cabin.detail;
+  const n = (v: number) => formatNumber(v, locale);
+  const groups = groupLines(order.design?.lines ?? [], t, locale);
+  const doors = order.design?.doorPlacements ?? [];
+  const wallLabel = (wall: string) => (t.cabin.walls as Record<string, string>)[wall] ?? wall;
+
+  return (
+    <Section title={d.design} icon={<Package />} contentClassName="flex flex-col gap-5">
+      <InfoList>
+        <InfoRow label={t.cabin.common.model} value={modelName(order, t, locale)} />
+        <InfoRow label={t.cabin.common.dimensions} value={dimensionsText(order, t, locale)} ltr />
+        <InfoRow label={t.cabin.common.doors} value={doorsText(order, t, locale)} />
+        {order.design?.estimatedLeadTimeDays != null ? (
+          <InfoRow
+            label={d.leadTime}
+            value={interpolate(d.leadTimeValue, { days: n(order.design.estimatedLeadTimeDays) })}
+          />
+        ) : null}
+      </InfoList>
+
+      {doors.length > 0 ? (
+        <div className="flex flex-col gap-2">
+          <h3 className="text-sm font-semibold text-foreground">{d.doorPlacements}</h3>
+          <ol className="flex flex-col gap-1.5 text-sm text-foreground/90">
+            {doors.map((door, index) => (
+              <li key={`${door.wall}-${door.offsetMm}-${index}`} className="rounded bg-surface px-3 py-2">
+                {interpolate(d.doorPlacement, {
+                  n: n(index + 1),
+                  wall: wallLabel(door.wall),
+                  offset: n(door.offsetMm),
+                  width: n(door.widthMm),
+                })}
+              </li>
+            ))}
+          </ol>
+        </div>
+      ) : null}
+
+      <div className="flex flex-col gap-2">
+        <h3 className="text-sm font-semibold text-foreground">{d.options}</h3>
+        {groups.length === 0 ? (
+          <p className="text-sm text-muted-foreground">{d.noOptions}</p>
+        ) : (
+          <InfoList className="rounded border border-border px-3">
+            {groups.map((group) => (
+              <InfoRow
+                key={group.key}
+                label={group.label}
+                value={group.options.length ? group.options.join(locale === "ar" ? "، " : ", ") : null}
+              />
+            ))}
+          </InfoList>
+        )}
       </div>
 
-      <Card className="flex flex-wrap items-center justify-between gap-4 p-5">
-        <div>
-          <p className="text-xs text-muted-foreground">{L("رقم الطلب", "Order #")}</p>
-          <p className="font-mono text-lg font-bold" dir="ltr">{order.orderNumber}</p>
+      {order.notes ? (
+        <div className="flex flex-col gap-1 rounded bg-surface p-3 text-sm">
+          <span className="text-xs font-medium text-muted-foreground">{d.customerNotes}</span>
+          <p className="whitespace-pre-line break-words text-foreground">{order.notes}</p>
         </div>
-        <div className="flex items-center gap-2">
-          <User className="h-4 w-4 text-muted-foreground" />
-          <div>
-            <p className="text-sm font-medium">{order.user?.name}</p>
-            <p className="text-xs text-muted-foreground" dir="ltr">{order.user?.phone || order.user?.email}</p>
-          </div>
-        </div>
-        <div className="text-end">
-          <p className="text-xs text-muted-foreground">{L("الإجمالي", "Total")}</p>
-          <p className="text-lg font-bold" dir="ltr">{order.total?.toLocaleString()} {order.currency}</p>
-          <p className="text-xs text-muted-foreground" dir="ltr">
-            {L("صافيك", "Your net")}: {order.manufacturerPrice?.toLocaleString()} {order.currency}
+      ) : null}
+    </Section>
+  );
+}
+
+const ADDRESS_KEYS = [
+  "street",
+  "address",
+  "addressLine1",
+  "addressLine2",
+  "building",
+  "floor",
+  "apartment",
+  "area",
+  "district",
+  "city",
+  "governorate",
+  "state",
+];
+
+function formatAddress(address: CabinOrderDetail["shippingAddress"], locale: "ar" | "en"): string | null {
+  if (!address) return null;
+  if (typeof address === "string") return address.trim() || null;
+  const parts = ADDRESS_KEYS.map((key) => address[key])
+    .filter((v): v is string | number => (typeof v === "string" && v.trim() !== "") || typeof v === "number")
+    .map(String);
+  return parts.length ? parts.join(locale === "ar" ? "، " : ", ") : null;
+}
+
+function CustomerSection({ order }: { order: CabinOrderDetail }) {
+  const { t, locale } = useI18n();
+  const d = t.cabin.detail;
+  const area = deliveryAreaText(order, locale);
+  const revealed = !order.offer && order.customer !== null;
+  const phone = order.customer?.phone ?? null;
+
+  return (
+    <Section title={d.customerAndDelivery} icon={<User />}>
+      {revealed ? (
+        <InfoList>
+          <InfoRow label={d.customerName} value={order.customer?.name} />
+          <InfoRow
+            label={d.customerPhone}
+            value={
+              phone ? (
+                <a href={`tel:${phone}`} className="text-primary hover:underline">
+                  {phone}
+                </a>
+              ) : null
+            }
+            copyText={phone ?? undefined}
+            copyable={Boolean(phone)}
+            ltr
+          />
+          <InfoRow label={d.address} value={formatAddress(order.shippingAddress, locale) ?? area} stacked />
+        </InfoList>
+      ) : (
+        <div className="flex flex-col gap-3">
+          <InfoList>
+            <InfoRow label={t.cabin.common.deliveryArea} value={area} />
+          </InfoList>
+          <p className="flex items-start gap-2 rounded bg-surface p-3 text-sm text-muted-foreground">
+            <Lock className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+            {d.customerHidden}
           </p>
         </div>
-      </Card>
+      )}
+    </Section>
+  );
+}
 
-      <Card className="p-5 space-y-3">
-        <h2 className="font-semibold">{L("تفاصيل المستحقات", "Financial details")}</h2>
-        <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {[
-            [L("مستحقات المصنع", "Manufacturer earnings"), Number(order.manufacturerPrice ?? 0)],
-            [L("عمولة المنصة", "Platform margin"), order.manufacturerPrice != null ? Number(order.total) - Number(order.manufacturerPrice) : null],
-            [(["CONFIRMED", "SETTLED"].includes(dep ?? "") ? L("العربون لدى المنصة", "Deposit held by platform") : L("العربون المطلوب", "Required deposit")), Number(order.depositAmount ?? 0)],
-            [L("تحصيل من العميل عند التسليم", "Collect from customer on delivery"), Number(order.total) - (["CONFIRMED", "SETTLED"].includes(dep ?? "") ? Number(order.depositAmount ?? 0) : 0)],
-          ].map(([title, amount]) => <div key={String(title)}><dt className="text-xs text-muted-foreground">{title}</dt><dd className="font-bold mt-1">{amount == null ? L("بعد قبول العرض", "After offer acceptance") : Number(amount).toLocaleString(locale === "ar" ? "ar-EG" : "en-EG", { maximumFractionDigits: 0 })} {amount != null && order.currency}</dd></div>)}
-        </dl>
-        {order.manufacturerPrice != null && <p className="text-sm text-muted-foreground">{L("نسبة المنصة من سعر العميل", "Platform share of customer price")}: {order.total > 0 ? Math.round((Number(order.total) - Number(order.manufacturerPrice)) / Number(order.total) * 100) : 0}%</p>}
-      </Card>
+function MoneySection({ order }: { order: CabinOrderDetail }) {
+  const { t, locale } = useI18n();
+  const d = t.cabin.detail;
+  const hasDeposit = order.depositStatus !== "NOT_REQUIRED" && Number(order.depositAmount) > 0;
+  const isCancelled = order.status === "CANCELLED";
+  const showPayout = hasDeposit && !isCancelled && order.depositStatus !== "REFUNDED";
 
-      {/* deposit escrow — read-only; held & verified by the platform */}
-      {depositRequired && (
-        <Card className="space-y-3 p-4">
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <div className="flex items-center gap-3">
-              <div className="rounded-lg bg-primary/10 p-2">
-                <Banknote className="h-5 w-5 text-primary" />
-              </div>
-              <div>
-                <p className="text-sm font-semibold">
-                  {L("عربون محجوز لدى المنصة", "Deposit held in escrow")}
-                  {order.depositPercent ? (
-                    <span className="text-xs font-normal text-muted-foreground" dir="ltr"> ({order.depositPercent}%)</span>
-                  ) : null}
-                </p>
-                <p className="text-sm font-bold" dir="ltr">
-                  {(order.depositAmount ?? 0).toLocaleString()} {order.currency}
-                </p>
-              </div>
-              <Badge variant="outline" className={depositBadgeClass[dep!] ?? ""}>
-                {depositLabel(dep!)}
-              </Badge>
-            </div>
-          </div>
+  return (
+    <Section title={d.money} icon={<Banknote />}>
+      <div className="flex flex-col gap-4">
+        <div className="flex flex-col gap-1 rounded bg-accent/60 p-3">
+          <span className="text-sm text-muted-foreground">{d.yourPrice}</span>
+          <Money amount={order.manufacturerPrice} className="text-2xl font-bold text-foreground" />
+          <span className="text-xs text-muted-foreground">{d.yourPriceHint}</span>
+        </div>
 
-          {/* escrow status message */}
-          {(dep === "PENDING" || dep === "RECEIPT_SUBMITTED") && (
-            <div className="flex items-start gap-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-800 dark:bg-amber-950/30 dark:text-amber-300">
-              <Info className="mt-0.5 h-4 w-4 shrink-0" />
-              <span>
-                {L(
-                  "في انتظار تأكيد العربون من المنصة. لا يمكن بدء التصنيع حتى يتم تأكيد العربون.",
-                  "Waiting for the platform to confirm the deposit. Manufacturing cannot start until the deposit is confirmed."
-                )}
-              </span>
-            </div>
+        <InfoList>
+          {hasDeposit ? (
+            <InfoRow
+              label={d.depositHeld}
+              stacked
+              value={
+                <span className="flex flex-wrap items-center gap-2">
+                  <Money amount={order.depositAmount} />
+                  <StatusBadge kind="deposit" status={order.depositStatus} className="whitespace-normal" />
+                </span>
+              }
+            />
+          ) : (
+            <InfoRow
+              label={t.cabin.common.deposit}
+              value={<StatusBadge kind="deposit" status={order.depositStatus} />}
+            />
           )}
-          {dep === "CONFIRMED" && (
-            <div className="flex items-start gap-2 rounded-lg bg-green-50 p-3 text-sm text-green-800 dark:bg-green-950/30 dark:text-green-300">
-              <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" />
-              <span>{L("العربون محجوز لدى المنصة — يمكنك بدء التصنيع.", "Deposit secured by the platform — you can start manufacturing.")}</span>
-            </div>
-          )}
-          {dep === "WAIVED" && (
-            <div className="flex items-start gap-2 rounded-lg bg-muted/50 p-3 text-sm text-muted-foreground">
-              <Info className="mt-0.5 h-4 w-4 shrink-0" />
-              <span>{L("تم إعفاء هذا الطلب من العربون — يمكنك بدء التصنيع.", "This order is exempt from a deposit — you can start manufacturing.")}</span>
-            </div>
-          )}
-          {dep === "SETTLED" && (
-            <div className="space-y-2 rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800 dark:bg-emerald-950/30 dark:text-emerald-300">
-              <div className="flex items-start gap-2">
-                <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" />
-                <span>
-                  {L("تمت تسوية العربون من قبل المنصة.", "The deposit has been settled by the platform.")}
+          {!isCancelled ? (
+            <InfoRow label={d.collectOnDelivery} value={<Money amount={order.amountToCollectFromCustomer} />} stacked />
+          ) : null}
+          {showPayout ? (
+            <InfoRow
+              label={d.payoutAfterSettlement}
+              stacked
+              value={
+                <span className="flex flex-col gap-0.5">
+                  <Money amount={order.depositPayoutAmount} />
                   {order.depositSettledAt ? (
-                    <span className="text-emerald-700/80 dark:text-emerald-400/80" dir="ltr">
-                      {" "}
-                      ({new Date(order.depositSettledAt).toLocaleDateString(locale === "ar" ? "ar-EG" : "en-US")})
+                    <span className="text-xs font-normal text-muted-foreground">
+                      {interpolate(d.settledOn, { date: formatDate(order.depositSettledAt, { locale }) })}
                     </span>
                   ) : null}
                 </span>
-              </div>
-              {(() => {
-                const deposit = Number(order.depositAmount ?? 0);
-                const dues = Number(order.commissionAmount ?? 0);
-                if (!deposit) return null;
-                const payout = deposit - dues;
-                return (
-                  <dl className="grid grid-cols-1 gap-1 border-t border-emerald-200/60 pt-2 text-xs dark:border-emerald-800/60" dir="ltr">
-                    <div className="flex items-center justify-between">
-                      <dt>{L("العربون", "Deposit")}</dt>
-                      <dd className="font-medium">{deposit.toLocaleString()} {order.currency}</dd>
-                    </div>
-                    <div className="flex items-center justify-between">
-                      <dt>{L("مستحقات المنصة", "Platform dues")}</dt>
-                      <dd className="font-medium">− {dues.toLocaleString()} {order.currency}</dd>
-                    </div>
-                    <div className="flex items-center justify-between border-t border-emerald-200/60 pt-1 font-semibold dark:border-emerald-800/60">
-                      <dt>{L("صافي ما يُحوَّل إليك", "Net paid to you")}</dt>
-                      <dd>{payout.toLocaleString()} {order.currency}</dd>
-                    </div>
-                  </dl>
-                );
-              })()}
-            </div>
-          )}
-          {dep === "REFUNDED" && (
-            <div className="flex items-start gap-2 rounded-lg bg-blue-50 p-3 text-sm text-blue-800 dark:bg-blue-950/30 dark:text-blue-300">
-              <Info className="mt-0.5 h-4 w-4 shrink-0" />
-              <span>{L("تم استرداد العربون للعميل من قبل المنصة.", "The deposit was refunded to the customer by the platform.")}</span>
-            </div>
-          )}
-          {dep === "FORFEITED" && (
-            <div className="flex items-start gap-2 rounded-lg bg-red-50 p-3 text-sm text-red-800 dark:bg-red-950/30 dark:text-red-300">
-              <Info className="mt-0.5 h-4 w-4 shrink-0" />
-              <span>{L("تمت مصادرة العربون من قبل المنصة.", "The deposit was forfeited by the platform.")}</span>
-            </div>
-          )}
-        </Card>
-      )}
+              }
+            />
+          ) : null}
+        </InfoList>
+      </div>
+    </Section>
+  );
+}
 
-      {/* status actions */}
-      {NEXT[order.status]?.length > 0 && (
-        <Card className="space-y-3 p-4">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-sm font-medium">{L("تحديث الحالة:", "Update status:")}</span>
-            {NEXT[order.status].map((s) => {
-              const blocked = s === "CONFIRMED" && depositGated;
-              return (
-                <Button
-                  key={s}
-                  size="sm"
-                  variant={s === "CANCELLED" ? "destructive" : "default"}
-                  disabled={!!busy || blocked}
-                  onClick={() => advance(s)}
-                >
-                  {busy === s && <Loader2 className="h-4 w-4 animate-spin" />}
-                  {blocked && <Lock className="h-3.5 w-3.5" />}
-                  {label(s)}
-                </Button>
-              );
-            })}
-          </div>
-          {depositGated && (
-            <div className="flex items-start gap-2 rounded-lg bg-amber-50 p-3 text-xs text-amber-800 dark:bg-amber-950/30 dark:text-amber-300">
-              <Info className="mt-0.5 h-4 w-4 shrink-0" />
-              <span>
-                {L(
-                  "لا يمكنك بدء التصنيع (تأكيد الطلب) حتى تؤكد المنصة استلام العربون.",
-                  "You cannot start manufacturing (confirm the order) until the platform confirms the deposit."
+function TimelineSection({ order }: { order: CabinOrderDetail }) {
+  const { t } = useI18n();
+  const d = t.cabin.detail;
+
+  const rank: Record<string, number> = { PENDING: 0, CONFIRMED: 1, PROCESSING: 1, SHIPPED: 2, DELIVERED: 3 };
+  const reached = order.status === "CANCELLED" ? -1 : rank[order.status] ?? 0;
+
+  const steps: Array<{ key: string; label: string; date: string | null; done: boolean; current: boolean }> = [
+    { key: "placed", label: d.stepPlaced, date: order.createdAt, done: true, current: reached === 0 },
+    { key: "production", label: d.stepInProduction, date: null, done: reached >= 1, current: reached === 1 },
+    { key: "shipped", label: d.stepShipped, date: order.shippedAt, done: reached >= 2 || Boolean(order.shippedAt), current: reached === 2 },
+    { key: "delivered", label: d.stepDelivered, date: order.deliveredAt, done: reached >= 3, current: reached === 3 },
+  ];
+
+  const visibleSteps =
+    order.status === "CANCELLED"
+      ? [
+          ...steps.filter((s) => s.key === "placed" || (s.key === "shipped" && s.done)),
+          { key: "cancelled", label: d.stepCancelled, date: order.updatedAt, done: true, current: true },
+        ]
+      : steps;
+
+  return (
+    <Section title={d.timeline} icon={<ListChecks />}>
+      <ol aria-label={d.progressLabel} className="flex flex-col">
+        {visibleSteps.map((step, index) => {
+          const last = index === visibleSteps.length - 1;
+          const cancelled = step.key === "cancelled";
+          return (
+            <li key={step.key} className="relative flex gap-3 pb-5 last:pb-0" aria-current={step.current ? "step" : undefined}>
+              {!last ? (
+                <span
+                  aria-hidden="true"
+                  className={cn(
+                    "absolute start-[11px] top-6 h-[calc(100%-1.5rem)] w-px",
+                    visibleSteps[index + 1]?.done ? "bg-primary" : "bg-border"
+                  )}
+                />
+              ) : null}
+              <span
+                aria-hidden="true"
+                className={cn(
+                  "relative z-10 flex size-6 shrink-0 items-center justify-center rounded-full border text-xs [&_svg]:size-3.5",
+                  cancelled
+                    ? "border-destructive bg-destructive text-destructive-foreground"
+                    : step.done
+                      ? "border-primary bg-primary text-primary-foreground"
+                      : "border-border bg-card text-muted-foreground"
                 )}
+              >
+                {cancelled ? <X /> : step.done ? <Check /> : null}
               </span>
-            </div>
-          )}
-        </Card>
-      )}
-
-      {/* design summary */}
-      <Card className="p-5">
-        <div className="mb-4 flex items-center gap-2 text-sm font-semibold">
-          <Package className="h-4 w-4 text-primary" />
-          {L("تفاصيل التصميم", "Design details")}
-        </div>
-        <div className="grid gap-5 md:grid-cols-2">
-          <div className="flex flex-col items-center gap-2">
-            <MiniPlan snap={snap} />
-            <p className="text-sm font-medium" dir="ltr">
-              {snap.dimensions?.widthMm} × {snap.dimensions?.depthMm} × {snap.dimensions?.heightMm} mm
-            </p>
-            <p className="text-xs text-muted-foreground">
-              {(snap.doorPlacements ?? []).length} {L("باب", "door(s)")}
-            </p>
-          </div>
-          <dl className="divide-y rounded-lg border">
-            {selRows.map(([k, s]) => (
-              <div key={k} className="flex items-center justify-between gap-3 px-3 py-2">
-                <dt className="text-xs text-muted-foreground">{k}</dt>
-                <dd className="flex items-center gap-2 text-sm font-medium">
-                  {s && <span className="h-4 w-4 rounded border" style={{ backgroundColor: swatchColor(s.name) }} />}
-                  <span>{s ? (locale === "ar" && s.nameAr ? s.nameAr : s.name) : "—"}</span>
-                  {s?.price ? <span className="text-xs text-muted-foreground" dir="ltr">+{s.price.toLocaleString()}</span> : null}
-                </dd>
+              <div className="flex min-w-0 flex-col gap-0.5">
+                <span className={cn("text-sm font-medium", step.done ? "text-foreground" : "text-muted-foreground")}>
+                  {step.label}
+                </span>
+                <span className="text-xs text-muted-foreground">
+                  {step.date ? <DateText value={step.date} withTime /> : step.done ? null : d.stepPending}
+                </span>
               </div>
-            ))}
-          </dl>
-        </div>
-        {order.notes && (
-          <div className="mt-4 rounded-lg bg-muted/40 p-3 text-sm">
-            <span className="text-xs text-muted-foreground">{L("ملاحظات العميل", "Customer notes")}: </span>
-            {order.notes}
-          </div>
-        )}
-      </Card>
-    </div>
-    </>
+            </li>
+          );
+        })}
+      </ol>
+    </Section>
   );
 }
