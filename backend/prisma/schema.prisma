@@ -67,6 +67,13 @@ enum ReturnStatus {
   CANCELLED // ملغي
 }
 
+enum ReturnRefundMethod {
+  WALLET // credited to the customer wallet
+  BANK_TRANSFER
+  INSTAPAY
+  CASH
+}
+
 enum ReturnType {
   EXCHANGE // استبدال (افتراضي)
   REFUND_ONLY // إرجاع بدون استبدال (فقط للشحن الخاطئ)
@@ -911,10 +918,26 @@ model SupportTicket {
   createdAt   DateTime      @default(now())
   updatedAt   DateTime      @updatedAt
 
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user     User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  messages SupportTicketMessage[]
 
   @@index([userId])
   @@map("support_tickets")
+}
+
+// Two-way conversation on a support ticket (owner <-> admins)
+model SupportTicketMessage {
+  id           String   @id @default(uuid())
+  ticketId     String
+  authorUserId String // User.id of the author (no relation on purpose — audit field)
+  authorRole   UserRole
+  body         String   @db.Text
+  createdAt    DateTime @default(now())
+
+  ticket SupportTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+
+  @@index([ticketId, createdAt])
+  @@map("support_ticket_messages")
 }
 
 // Notification Model
@@ -1408,6 +1431,11 @@ model ReturnRequest {
   exchangeOrderId      String? // طلب الاستبدال (إن وُجد)
   returnGroupId        String? // معرف المجموعة للمرتجعات المجمعة
   commissionReversedAt DateTime? // تاريخ عكس العمولة (للإرجاع المالي) — يضمن عدم التكرار
+  refundMethod         ReturnRefundMethod? // how the customer was refunded (set by admin on completion)
+  refundReference      String? // wallet transaction id, or bank/cash reference
+  refundAmount         Decimal? @db.Decimal(19, 4) // customer-price value refunded
+  refundedAt           DateTime?
+  escalatedAt          DateTime? // stuck-in-REQUESTED escalation sent to admins (once)
 
   // Relations
   order         Order               @relation(fields: [orderId], references: [id])

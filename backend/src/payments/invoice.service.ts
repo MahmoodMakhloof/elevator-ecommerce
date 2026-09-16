@@ -115,10 +115,16 @@ export class InvoiceService {
   }
 
   /**
-   * Send invoice to customer via email (placeholder - implement email service)
+   * Send invoice to customer via email (placeholder - implement email service).
+   *
+   * `caller` is enforced exactly like a read: the owning customer, a trader
+   * whose sub-order the invoice belongs to, or an admin. Anyone else gets 403.
    */
-  async sendInvoiceToCustomer(invoiceId: string) {
-    const invoice = await this.getInvoice(invoiceId);
+  async sendInvoiceToCustomer(
+    invoiceId: string,
+    caller?: { userId?: string; role?: string }
+  ) {
+    const invoice = await this.getInvoice(invoiceId, caller);
     const customerEmail = invoice.order?.user?.email ?? invoice.user?.email;
     const customerName = invoice.order?.user?.name ?? invoice.user?.name;
 
@@ -148,9 +154,9 @@ export class InvoiceService {
   /**
    * Get invoice by ID.
    *
-   * Pass `caller` ({ userId, role }) to enforce ownership: only the invoice's
-   * owner (invoice.userId === caller.userId) or an ADMIN may read it; anyone
-   * else gets a 403. Internal/trusted callers (e.g. HTML/send helpers) omit
+   * Pass `caller` ({ userId, role }) to enforce ownership: the invoice's owner
+   * (invoice.userId or the order's customer), a TRADER whose sub-order the
+   * invoice belongs to, or an ADMIN may read it; anyone else gets a 403. Internal/trusted callers (e.g. HTML/send helpers) omit
    * `caller` to bypass the check — those paths are reached only after the
    * controller has already authorized the caller.
    */
@@ -168,6 +174,7 @@ export class InvoiceService {
           },
         },
         user: { select: InvoiceService.SAFE_USER_SELECT },
+        subOrder: { select: { traderId: true } },
       },
     });
 
@@ -175,11 +182,21 @@ export class InvoiceService {
       throw new NotFoundException("Invoice not found");
     }
 
-    // Ownership enforcement (default-deny): only the owner or an ADMIN may read.
+    // Ownership enforcement (default-deny).
     if (caller) {
       const isAdmin = caller.role === "ADMIN";
-      const isOwner = !!invoice.userId && invoice.userId === caller.userId;
-      if (!isAdmin && !isOwner) {
+      const isOwner =
+        !!caller.userId &&
+        (invoice.userId === caller.userId || invoice.order?.userId === caller.userId);
+      let isSubOrderTrader = false;
+      if (!isAdmin && !isOwner && caller.role === "TRADER" && caller.userId && invoice.subOrder?.traderId) {
+        const trader = await this.prisma.traderProfile.findUnique({
+          where: { userId: caller.userId },
+          select: { id: true },
+        });
+        isSubOrderTrader = !!trader && trader.id === invoice.subOrder.traderId;
+      }
+      if (!isAdmin && !isOwner && !isSubOrderTrader) {
         throw new ForbiddenException(
           "You are not authorized to access this invoice"
         );
@@ -442,7 +459,9 @@ export class InvoiceService {
         where: { userId },
       });
       if (trader) {
-        where.order = { traderId: trader.id };
+        // Only invoices of the trader's own sub-orders. Whole-order client
+        // invoices carry customer prices and other suppliers' lines.
+        where.subOrder = { traderId: trader.id };
       } else {
         // Default-deny: a trader without a profile sees nothing (never all).
         return [];

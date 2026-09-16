@@ -13,7 +13,7 @@ const labels: Record<string, string> = {
   PAID: "مدفوع", FAILED: "فشل", REFUNDED: "تم رد المبلغ",
   CARD: "بطاقة بنكية", MOBILE_WALLET: "محفظة إلكترونية",
   CASH_ON_DELIVERY: "الدفع عند الاستلام", BANK_TRANSFER: "تحويل بنكي",
-  MANUAL: "يدوي", INSTAPAY: "إنستاباي",
+  MANUAL: "يدوي", INSTAPAY: "إنستاباي", WALLET: "محفظة العميل", CASH: "نقدًا",
   REQUESTED: "تم الطلب", UNDER_REVIEW: "قيد المراجعة", APPROVED: "مقبول",
   REJECTED: "مرفوض", COMPLETED: "مكتمل", EXCHANGE: "استبدال",
   REFUND_ONLY: "إرجاع واسترداد المبلغ", ACCRUED: "مستحقة", INVOICED: "تمت فوترتها",
@@ -94,6 +94,13 @@ const errorMessages: Record<string, string> = {
   "Action must be APPROVE or REJECT": "يجب اختيار القبول أو الرفض",
   "categoryId is required for recategorize": "اختر التصنيف الجديد أولًا",
   "Provide either ids or filter": "حدد المنتجات أو شروط التصفية أولًا",
+  "Return request not found": "طلب المرتجع غير موجود",
+  "Exchange returns are not refunded — the replacement is delivered instead": "مرتجعات الاستبدال لا يُرد مبلغها؛ يتم تسليم البديل بدلًا من ذلك",
+  "refundReference is required for a BANK_TRANSFER refund": "أدخل مرجع التحويل البنكي",
+  "refundReference is required for a INSTAPAY refund": "أدخل مرجع تحويل إنستاباي",
+  "Return status was changed by another process — reload and try again": "تم تغيير حالة المرتجع من مستخدم آخر. حدّث الصفحة وحاول مرة أخرى",
+  "This ticket is closed. Open a new ticket to continue.": "هذه التذكرة مغلقة. غيّر حالتها أولًا للرد عليها",
+  "body must not be empty": "اكتب نص الرد أولًا",
 };
 
 /** Keeps Arabic server messages and translates validation errors for the admin UI. */

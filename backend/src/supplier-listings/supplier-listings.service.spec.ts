@@ -31,6 +31,7 @@ describe('SupplierListingsService', () => {
       'projectOrderItem',
     ]);
     prisma.supplierListing.findMany.mockResolvedValue([]); // default: no market for the item
+    prisma.supplierListing.updateMany.mockResolvedValue({ count: 1 }); // guarded writes succeed by default
     prisma.subOrderItem.count.mockResolvedValue(0);
     prisma.orderAssignment.count.mockResolvedValue(0);
     prisma.projectOrderItem.count.mockResolvedValue(0);
@@ -116,17 +117,17 @@ describe('SupplierListingsService', () => {
 
       const res = await service.update('u1', 'l1', {});
       expect(res).toMatchObject(listing);
-      expect(prisma.supplierListing.update).not.toHaveBeenCalled();
+      expect(prisma.supplierListing.updateMany).not.toHaveBeenCalled();
     });
 
     it('updates only the provided fields', async () => {
       prisma.user.findUnique.mockResolvedValue(TRADER_USER);
       prisma.supplierListing.findUnique.mockResolvedValue({ id: 'l1', supplierId: 'tp1' });
-      prisma.supplierListing.update.mockResolvedValue({ id: 'l1' });
+      prisma.supplierListing.findUniqueOrThrow.mockResolvedValue({ id: 'l1' });
 
       await service.update('u1', 'l1', { stock: 0, status: 'INACTIVE' as any });
 
-      const arg = prisma.supplierListing.update.mock.calls[0][0];
+      const arg = prisma.supplierListing.updateMany.mock.calls[0][0];
       expect(arg.where).toEqual({ id: 'l1' });
       expect(arg.data).toEqual({ stock: 0, status: 'INACTIVE' });
     });
@@ -178,7 +179,7 @@ describe('SupplierListingsService', () => {
       prisma.supplierListing.findUnique
         .mockResolvedValueOnce({ id: 'l-upd' }) // existing listing for i-upd
         .mockResolvedValueOnce(null); // none for i-new
-      prisma.supplierListing.update.mockResolvedValue({});
+      prisma.supplierListing.findUniqueOrThrow.mockResolvedValue({});
       prisma.supplierListing.create.mockResolvedValue({});
 
       const res = await service.importFromExcel('u1', Buffer.from(''));
@@ -189,7 +190,7 @@ describe('SupplierListingsService', () => {
         flagged: 0,
         errors: [expect.stringContaining('i-missing')],
       });
-      expect(prisma.supplierListing.update).toHaveBeenCalledWith({
+      expect(prisma.supplierListing.updateMany).toHaveBeenCalledWith({
         where: { id: 'l-upd' },
         data: { supplierPrice: 70, stock: 7 },
       });
@@ -244,7 +245,7 @@ describe('SupplierListingsService', () => {
       expect(res.summary).toEqual({ ok: 0, warn: 0, review: 1, errors: 1 });
 
       expect(prisma.supplierListing.create).not.toHaveBeenCalled();
-      expect(prisma.supplierListing.update).not.toHaveBeenCalled();
+      expect(prisma.supplierListing.updateMany).not.toHaveBeenCalled();
       expect(prisma.listingPriceHistory.create).not.toHaveBeenCalled();
       expect(notifications.create).not.toHaveBeenCalled();
     });
@@ -286,12 +287,12 @@ describe('SupplierListingsService', () => {
       prisma.item.findUnique.mockResolvedValue({ id: 'i-upd', name: 'Upd' });
       prisma.supplierListing.findUnique.mockResolvedValue({ id: 'l-upd', supplierPrice: 100 });
       prisma.supplierListing.findMany.mockResolvedValue([{ supplierPrice: 100 }]);
-      prisma.supplierListing.update.mockResolvedValue({});
+      prisma.supplierListing.findUniqueOrThrow.mockResolvedValue({});
 
       const res = await service.importFromExcel('u1', Buffer.from(''));
 
       expect(res.flagged).toBe(1);
-      expect(prisma.supplierListing.update).toHaveBeenCalledWith({
+      expect(prisma.supplierListing.updateMany).toHaveBeenCalledWith({
         where: { id: 'l-upd' },
         data: { supplierPrice: 500, stock: 7, status: 'PENDING_REVIEW' },
       });
@@ -510,13 +511,13 @@ describe('SupplierListingsService', () => {
 
       beforeEach(() => {
         prisma.supplierListing.findUnique.mockResolvedValue(OWN_LISTING);
-        prisma.supplierListing.update.mockResolvedValue({ id: 'l1' });
+        prisma.supplierListing.findUniqueOrThrow.mockResolvedValue({ id: 'l1' });
       });
 
       it('forces PENDING_REVIEW when the new price deviates >60% from own last price (no market)', async () => {
         const res = await service.update('u1', 'l1', { supplierPrice: 300 });
 
-        const arg = prisma.supplierListing.update.mock.calls[0][0];
+        const arg = prisma.supplierListing.updateMany.mock.calls[0][0];
         expect(arg.data.supplierPrice).toBe(300);
         expect(arg.data.status).toBe('PENDING_REVIEW');
         expect(res.priceGuard).toEqual(
@@ -535,7 +536,7 @@ describe('SupplierListingsService', () => {
 
         expect(res.priceGuard.basis).toBe('MARKET_MEDIAN');
         expect(res.priceGuard.verdict).toBe('OK');
-        expect(prisma.supplierListing.update.mock.calls[0][0].data.status).toBeUndefined();
+        expect(prisma.supplierListing.updateMany.mock.calls[0][0].data.status).toBeUndefined();
       });
 
       it('skips the guard and audit when the price did not change', async () => {
@@ -543,7 +544,7 @@ describe('SupplierListingsService', () => {
 
         expect(prisma.listingPriceHistory.create).not.toHaveBeenCalled();
         expect(notifications.create).not.toHaveBeenCalled();
-        const arg = prisma.supplierListing.update.mock.calls[0][0];
+        const arg = prisma.supplierListing.updateMany.mock.calls[0][0];
         expect(arg.data.status).toBeUndefined();
       });
 

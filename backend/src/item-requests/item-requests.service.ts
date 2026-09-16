@@ -32,6 +32,30 @@ export class ItemRequestsService {
     return user.traderProfile;
   }
 
+  /**
+   * Moves a request out of PENDING with a guarded write (status must still be
+   * PENDING at write time). Two admins/suppliers racing on the same request:
+   * exactly one wins, the other gets 409. Runs inside the caller's transaction.
+   */
+  private async claimPending(
+    tx: Pick<PrismaService, "itemRequest">,
+    id: string,
+    data: Record<string, any>
+  ) {
+    const res = await tx.itemRequest.updateMany({
+      where: { id, status: "PENDING" },
+      data,
+    });
+    if (res.count === 0) {
+      const current = await tx.itemRequest.findUnique({ where: { id } });
+      throw new ConflictException(
+        current
+          ? `Item request was already ${current.status.toLowerCase()}`
+          : "Item request was already processed"
+      );
+    }
+  }
+
   /** Loads a request and enforces it is still PENDING (409 otherwise). */
   private async getPendingRequest(id: string) {
     const request = await this.prisma.itemRequest.findUnique({ where: { id } });
@@ -107,9 +131,9 @@ export class ItemRequestsService {
         `Item request was already ${request.status.toLowerCase()}`
       );
     }
-    return this.prisma.itemRequest.update({
-      where: { id },
-      data: { status: "CANCELLED" },
+    return this.prisma.$transaction(async (tx) => {
+      await this.claimPending(tx, id, { status: "CANCELLED" });
+      return tx.itemRequest.findUniqueOrThrow({ where: { id } });
     });
   }
 
@@ -170,6 +194,13 @@ export class ItemRequestsService {
     assertIsSubCategory(category);
 
     const updated = await this.prisma.$transaction(async (tx) => {
+      // Claim the request first so a concurrent approve/merge/reject/cancel
+      // can't also act on it; the item is only created by the winner.
+      await this.claimPending(tx, id, {
+        status: "APPROVED",
+        reviewedById: adminUserId,
+        reviewedAt: new Date(),
+      });
       const item = await tx.item.create({
         data: {
           name: dto.name ?? request.name,
@@ -185,12 +216,7 @@ export class ItemRequestsService {
       });
       return tx.itemRequest.update({
         where: { id },
-        data: {
-          status: "APPROVED",
-          resultingItemId: item.id,
-          reviewedById: adminUserId,
-          reviewedAt: new Date(),
-        },
+        data: { resultingItemId: item.id },
         include: { resultingItem: true },
       });
     });
@@ -217,15 +243,17 @@ export class ItemRequestsService {
       throw new NotFoundException("Item not found");
     }
 
-    const updated = await this.prisma.itemRequest.update({
-      where: { id },
-      data: {
+    const updated = await this.prisma.$transaction(async (tx) => {
+      await this.claimPending(tx, id, {
         status: "MERGED",
         resultingItemId: item.id,
         reviewedById: adminUserId,
         reviewedAt: new Date(),
-      },
-      include: { resultingItem: true },
+      });
+      return tx.itemRequest.findUniqueOrThrow({
+        where: { id },
+        include: { resultingItem: true },
+      });
     });
 
     await this.notifications.create({
@@ -243,14 +271,14 @@ export class ItemRequestsService {
   async reject(adminUserId: string, id: string, dto: RejectItemRequestDto) {
     const request = await this.getPendingRequest(id);
 
-    const updated = await this.prisma.itemRequest.update({
-      where: { id },
-      data: {
+    const updated = await this.prisma.$transaction(async (tx) => {
+      await this.claimPending(tx, id, {
         status: "REJECTED",
         rejectionReason: dto.reason,
         reviewedById: adminUserId,
         reviewedAt: new Date(),
-      },
+      });
+      return tx.itemRequest.findUniqueOrThrow({ where: { id } });
     });
 
     await this.notifications.create({
