@@ -3,6 +3,7 @@ import {
   NotFoundException,
   ForbiddenException,
   BadRequestException,
+  ConflictException,
 } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
 import { SubOrderStatus, OrderStatus } from "@prisma/client";
@@ -272,12 +273,32 @@ export class SupplierListingsService {
   async update(userId: string, id: string, dto: UpdateSupplierListingDto) {
     const listing = await this.findOne(userId, id);
 
+    // A listing held for admin price review stays held: the supplier may fix
+    // price/stock/lead time, but only an admin can release it.
+    if (listing.status === "PENDING_REVIEW" && dto.status !== undefined) {
+      throw new BadRequestException(
+        "This listing is on hold pending admin price review. Its status cannot be changed until an admin reviews it; you can still update price, stock and lead time."
+      );
+    }
+
+    if (dto.supplierPrice !== undefined && !(Number(dto.supplierPrice) > 0)) {
+      throw new BadRequestException("supplierPrice must be greater than 0");
+    }
+
+    if (dto.expectedStock !== undefined && dto.expectedStock !== listing.stock) {
+      throw new ConflictException(
+        `Stock was changed to ${listing.stock} since you loaded this listing (you expected ${dto.expectedStock}). Reload and try again.`
+      );
+    }
+
     // Build update data - only include fields that are provided
     const updateData: any = {};
     if (dto.supplierPrice !== undefined) updateData.supplierPrice = dto.supplierPrice;
     if (dto.stock !== undefined) updateData.stock = dto.stock;
     if (dto.leadTimeDays !== undefined) updateData.leadTimeDays = dto.leadTimeDays;
-    if (dto.status !== undefined) updateData.status = dto.status;
+    if (dto.status !== undefined && listing.status !== "PENDING_REVIEW") {
+      updateData.status = dto.status;
+    }
 
     // If no fields to update, return the listing as-is
     if (Object.keys(updateData).length === 0) {
@@ -301,9 +322,25 @@ export class SupplierListingsService {
       }
     }
 
-    const updated = await this.prisma.supplierListing.update({
-      where: { id },
+    // Guarded write: the status (and, when the client sent expectedStock, the
+    // stock) must still be what we validated against — a concurrent admin
+    // review or order reservation turns this into a 409 instead of a silent
+    // overwrite (or a release of a listing that was just put on hold).
+    const guardedWrite = await this.prisma.supplierListing.updateMany({
+      where: {
+        id,
+        status: listing.status,
+        ...(dto.expectedStock !== undefined ? { stock: dto.expectedStock } : {}),
+      },
       data: updateData,
+    });
+    if (guardedWrite.count === 0) {
+      throw new ConflictException(
+        "This listing was changed by someone else since you loaded it. Reload and try again."
+      );
+    }
+    const updated = await this.prisma.supplierListing.findUniqueOrThrow({
+      where: { id },
       include: {
         item: {
           include: {
@@ -468,9 +505,9 @@ export class SupplierListingsService {
     // Process each row
     for (const row of rows) {
       try {
-        if (toDecimal(row.supplier_price).lt(0) || row.stock < 0) {
+        if (!toDecimal(row.supplier_price).gt(0) || row.stock < 0) {
           results.errors.push(
-            `Invalid row: ${row.item_name} — supplier price and stock must be non-negative`
+            `Invalid row: ${row.item_name} — supplier price must be greater than 0 and stock non-negative`
           );
           continue;
         }
@@ -507,8 +544,11 @@ export class SupplierListingsService {
 
         let listingId: string;
         if (existing) {
-          await this.prisma.supplierListing.update({
-            where: { id: existing.id },
+          // Never touches status except to put a listing ON hold, so an import
+          // cannot release a PENDING_REVIEW listing. Guarded on the stock we
+          // just read so a concurrent change is reported, not overwritten.
+          const written = await this.prisma.supplierListing.updateMany({
+            where: { id: existing.id, stock: existing.stock },
             data: {
               supplierPrice: row.supplier_price,
               stock: row.stock,
@@ -517,6 +557,13 @@ export class SupplierListingsService {
                 : {}),
             },
           });
+          if (written.count === 0) {
+            if (guard.verdict === "REVIEW") results.flagged--;
+            results.errors.push(
+              `Stock for ${row.item_name} changed while importing — row skipped, re-export and try again`
+            );
+            continue;
+          }
           listingId = existing.id;
           results.updated++;
         } else {

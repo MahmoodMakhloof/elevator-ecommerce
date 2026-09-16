@@ -1,5 +1,6 @@
 import { SAFE_USER_SELECT } from "../common/safe-user.select";
-import { Injectable, BadRequestException, NotFoundException, ForbiddenException } from '@nestjs/common';
+import { Injectable, BadRequestException, NotFoundException, ForbiddenException, Logger, Optional } from '@nestjs/common';
+import { NotificationsService } from '../notifications/notifications.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { OrderStatus } from '@prisma/client';
 import { CommissionService } from '../commissions/commission.service';
@@ -71,12 +72,38 @@ function projectOrderSupplierView(projectOrder: any, supplierTotal: Decimal) {
 
 @Injectable()
 export class ProjectOrdersService {
+  private readonly logger = new Logger(ProjectOrdersService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly commissionService: CommissionService,
     private readonly deliveryNotesService: DeliveryNotesService,
     private readonly settingsService: SettingsService,
+    @Optional() private readonly notificationsService?: NotificationsService,
   ) {}
+
+  /** Tell the customer their project order moved; never blocks the change. */
+  private async notifyCustomerOfStatus(projectOrder: { id: string; orderNumber: string; userId: string; projectId: string }, status: OrderStatus, reason?: string) {
+    if (!this.notificationsService) return;
+    const titles: Partial<Record<OrderStatus, string>> = {
+      CONFIRMED: 'تم تأكيد طلب المشروع',
+      SHIPPED: 'تم شحن طلب المشروع',
+      DELIVERED: 'تم تسليم طلب المشروع',
+      CANCELLED: 'تم إلغاء طلب المشروع',
+    };
+    try {
+      await this.notificationsService.create({
+        userId: projectOrder.userId,
+        type: 'ORDER_STATUS_CHANGED',
+        title: titles[status] ?? 'تحديث حالة طلب المشروع',
+        message: `تم تحديث حالة طلب المشروع ${projectOrder.orderNumber} إلى ${status}${reason ? ` — ${reason}` : ''}`,
+        link: `/projects/${projectOrder.projectId}`,
+        metadata: { projectOrderId: projectOrder.id, projectId: projectOrder.projectId, status },
+      });
+    } catch (error) {
+      this.logger.error(`Failed to notify customer about project order ${projectOrder.orderNumber}: ${(error as Error).message}`);
+    }
+  }
 
   /**
    * Get project order details with authorization check
@@ -313,6 +340,7 @@ export class ProjectOrdersService {
     newStatus: OrderStatus,
     traderId: string,
     cancellationReason?: string,
+    extraUpdate: Record<string, any> = {},
   ) {
     // 1. Get project order with authorization check
     const projectOrder = await this.prisma.projectOrder.findUnique({
@@ -344,6 +372,7 @@ export class ProjectOrdersService {
 
     // 4. Prepare update data based on new status
     const updateData: any = {
+      ...extraUpdate,
       status: newStatus,
     };
 
@@ -459,6 +488,12 @@ export class ProjectOrdersService {
       return [updatedOrder];
     });
 
+    await this.notifyCustomerOfStatus(
+      projectOrder,
+      newStatus,
+      newStatus === OrderStatus.CANCELLED ? updateData.cancellationReason : undefined,
+    );
+
     // 6. Handle side effects based on status
     if (newStatus === OrderStatus.SHIPPED) {
       // Create delivery note when order is shipped
@@ -513,33 +548,25 @@ export class ProjectOrdersService {
       );
     }
 
-    // 4. Update project order with delivery failure information
-    const updatedOrder = await this.prisma.projectOrder.update({
-      where: { id: projectOrderId },
-      data: {
-        status: OrderStatus.CANCELLED, // Using CANCELLED as DELIVERY_FAILED doesn't exist in schema
+    // 4. A failed delivery cancels the order through the SAME path as a
+    //    trader cancellation: stock is restored, the project award is voided
+    //    when nothing else is live, and the customer is notified. Project
+    //    orders have no DELIVERY_FAILED state, so CANCELLED is used.
+    const trimmedNotes = notes?.trim() || '';
+    return this.updateStatus(
+      projectOrderId,
+      OrderStatus.CANCELLED,
+      traderId,
+      `Delivery failed: ${reason}${trimmedNotes ? ` — ${trimmedNotes}` : ''}`,
+      {
         deliveryFailedAt: new Date(),
         deliveryFailureReason: {
           reason,
-          notes: notes || '',
+          notes: trimmedNotes,
           reportedAt: new Date().toISOString(),
         },
       },
-      include: {
-        items: {
-          include: {
-            item: true,
-          },
-        },
-        user: { select: SAFE_USER_SELECT },
-        trader: true,
-        deliveryNote: true,
-        commissionRecords: true,
-      },
-    });
-
-    // Return normalized response for backward compatibility
-    return this.normalizeProjectOrderResponse(updatedOrder);
+    );
   }
 
   /**

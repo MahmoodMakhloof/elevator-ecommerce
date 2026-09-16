@@ -1,10 +1,10 @@
-import { ForbiddenException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { SupportService } from './support.service';
 import { createMockPrisma } from '../../test/helpers/prisma.mock';
 
 describe('SupportService', () => {
   let prisma: ReturnType<typeof createMockPrisma>;
-  let notifications: { notifySupportTicketCreated: jest.Mock };
+  let notifications: { notifySupportTicketCreated: jest.Mock; create: jest.Mock };
   let service: SupportService;
 
   const ticket = {
@@ -17,9 +17,10 @@ describe('SupportService', () => {
   };
 
   beforeEach(() => {
-    prisma = createMockPrisma(['supportTicket']);
+    prisma = createMockPrisma(['supportTicket', 'supportTicketMessage', 'traderProfile', 'user']);
     notifications = {
       notifySupportTicketCreated: jest.fn().mockResolvedValue(undefined),
+      create: jest.fn().mockResolvedValue(undefined),
     };
     service = new SupportService(prisma as any, notifications as any);
   });
@@ -109,7 +110,23 @@ describe('SupportService', () => {
   });
 
   describe('updateStatus', () => {
+    it('rejects an unknown status without writing', async () => {
+      await expect(service.updateStatus('tk1', 'NOPE')).rejects.toBeInstanceOf(BadRequestException);
+      expect(prisma.supportTicket.update).not.toHaveBeenCalled();
+    });
+
+    it('notifies a trader owner via traderId, a customer via userId', async () => {
+      prisma.supportTicket.findUnique.mockResolvedValue(ticket);
+      prisma.supportTicket.update.mockResolvedValue({ ...ticket, status: 'PENDING' });
+      prisma.traderProfile.findUnique.mockResolvedValueOnce({ id: 'tp1' }).mockResolvedValueOnce(null);
+      await service.updateStatus('tk1', 'PENDING');
+      await service.updateStatus('tk1', 'PENDING');
+      expect(notifications.create.mock.calls[0][0]).toMatchObject({ traderId: 'tp1', link: '/dashboard/support/tk1' });
+      expect(notifications.create.mock.calls[1][0]).toMatchObject({ userId: 'owner1', link: '/support/tk1' });
+    });
+
     it('writes the new status', async () => {
+      prisma.supportTicket.findUnique.mockResolvedValue(ticket);
       prisma.supportTicket.update.mockResolvedValue({ ...ticket, status: 'RESOLVED' });
       const result = await service.updateStatus('tk1', 'RESOLVED');
       expect(prisma.supportTicket.update).toHaveBeenCalledWith({

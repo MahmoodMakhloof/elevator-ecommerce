@@ -237,6 +237,24 @@ describe('Item Requests (e2e)', () => {
         .expect(409);
     });
 
+    it('race: concurrent approve + reject + cancel — exactly one wins, others 409, one Item at most', async () => {
+      const id = await submit('Contended Part');
+      const prisma = getPrisma(app);
+      const itemsBefore = await prisma.item.count();
+      const results = await Promise.all([
+        http().patch(`${P}/item-requests/${id}/approve`).set(auth(admin)).send({}),
+        http().patch(`${P}/item-requests/${id}/approve`).set(auth(admin)).send({}),
+        http().patch(`${P}/item-requests/${id}/reject`).set(auth(admin)).send({ reason: 'dup' }),
+        http().patch(`${P}/item-requests/${id}/cancel`).set(auth(traderA)),
+      ]);
+      const codes = results.map((r) => r.status);
+      expect(codes.filter((c) => c === 200)).toHaveLength(1);
+      expect(codes.filter((c) => c === 409)).toHaveLength(3);
+      const final = await prisma.itemRequest.findUnique({ where: { id } });
+      const created = (await prisma.item.count()) - itemsBefore;
+      expect(created).toBe(final!.status === 'APPROVED' ? 1 : 0);
+    });
+
     it('merge: links to an existing item; 404 for a ghost item', async () => {
       const id = await submit('Mergeable Machine');
       await http()

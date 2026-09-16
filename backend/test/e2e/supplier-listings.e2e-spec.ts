@@ -355,4 +355,125 @@ describe('Supplier Listings (e2e)', () => {
       expect(Number(created!.supplierPrice)).toBe(300);
     });
   });
+
+  // ---------------- PENDING_REVIEW hold, stock race, price > 0 ----------------
+
+  describe('hold / race / price guards', () => {
+    const newHeldListing = async () => {
+      const prisma = getPrisma(app);
+      const item = await createItem(prisma, { categoryId });
+      return createListing(prisma, {
+        itemId: item.id,
+        supplierId: traderA.traderProfileId!,
+        supplierPrice: 400,
+        stock: 9,
+        status: 'PENDING_REVIEW',
+      });
+    };
+
+    it('400: supplier cannot release a PENDING_REVIEW listing via PATCH {status:"ACTIVE"}', async () => {
+      const held = await newHeldListing();
+      const res = await http()
+        .patch(`${P}/supplier/listings/${held.id}`)
+        .set(auth(traderA))
+        .send({ status: 'ACTIVE' })
+        .expect(400);
+      expect(res.body.message).toMatch(/pending admin price review/i);
+      const row = await getPrisma(app).supplierListing.findUnique({ where: { id: held.id } });
+      expect(row!.status).toBe('PENDING_REVIEW');
+    });
+
+    it('200: supplier can still edit stock, lead time and price while held (stays PENDING_REVIEW)', async () => {
+      const held = await newHeldListing();
+      const res = await http()
+        .patch(`${P}/supplier/listings/${held.id}`)
+        .set(auth(traderA))
+        .send({ stock: 3, leadTimeDays: 5, supplierPrice: 410 })
+        .expect(200);
+      expect(res.body.stock).toBe(3);
+      expect(res.body.leadTimeDays).toBe(5);
+      expect(Number(res.body.supplierPrice)).toBe(410);
+      expect(res.body.status).toBe('PENDING_REVIEW');
+      // price change re-ran the guard and was audited
+      expect(res.body.priceGuard).toBeDefined();
+      const history = await getPrisma(app).listingPriceHistory.count({ where: { listingId: held.id } });
+      expect(history).toBe(1);
+    });
+
+    it('Excel import cannot release a held listing', async () => {
+      const held = await newHeldListing();
+      const sheetRows = [
+        ['item_id', 'item_name', 'supplier_price', 'stock'],
+        [held.itemId, 'Held', 400, 15],
+      ];
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(sheetRows), 'Listings');
+      const buf = XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' }) as Buffer;
+      const res = await http()
+        .post(`${P}/supplier/listings/upload/excel`)
+        .set(auth(traderA))
+        .attach('file', buf, 'listings.xlsx')
+        .expect(201);
+      expect(res.body.updated).toBe(1);
+      const row = await getPrisma(app).supplierListing.findUnique({ where: { id: held.id } });
+      expect(row!.status).toBe('PENDING_REVIEW');
+      expect(row!.stock).toBe(15);
+    });
+
+    it('400: price must be > 0 on create, update and import', async () => {
+      const prisma = getPrisma(app);
+      const item = await createItem(prisma, { categoryId });
+      await http()
+        .post(`${P}/supplier/listings`)
+        .set(auth(traderA))
+        .send({ itemId: item.id, supplierPrice: 0, stock: 1, leadTimeDays: 1 })
+        .expect(400);
+      await http()
+        .patch(`${P}/supplier/listings/${listingA1Id}`)
+        .set(auth(traderA))
+        .send({ supplierPrice: 0 })
+        .expect(400);
+
+      const sheetRows = [
+        ['item_id', 'item_name', 'supplier_price', 'stock'],
+        [item.id, 'Zero', 0, 1],
+      ];
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(sheetRows), 'Listings');
+      const buf = XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' }) as Buffer;
+      const res = await http()
+        .post(`${P}/supplier/listings/upload/excel`)
+        .set(auth(traderA))
+        .attach('file', buf, 'listings.xlsx')
+        .expect(201);
+      expect(res.body.created).toBe(0);
+      expect(res.body.errors[0]).toMatch(/greater than 0/);
+    });
+
+    it('409: expectedStock that no longer matches the stored stock is rejected; matching one applies', async () => {
+      const prisma = getPrisma(app);
+      const item = await createItem(prisma, { categoryId });
+      const listing = await createListing(prisma, {
+        itemId: item.id,
+        supplierId: traderA.traderProfileId!,
+        stock: 10,
+      });
+      // someone else (e.g. an order) changed stock meanwhile
+      await prisma.supplierListing.update({ where: { id: listing.id }, data: { stock: 8 } });
+
+      await http()
+        .patch(`${P}/supplier/listings/${listing.id}`)
+        .set(auth(traderA))
+        .send({ stock: 25, expectedStock: 10 })
+        .expect(409);
+      expect((await prisma.supplierListing.findUnique({ where: { id: listing.id } }))!.stock).toBe(8);
+
+      const ok = await http()
+        .patch(`${P}/supplier/listings/${listing.id}`)
+        .set(auth(traderA))
+        .send({ stock: 25, expectedStock: 8 })
+        .expect(200);
+      expect(ok.body.stock).toBe(25);
+    });
+  });
 });

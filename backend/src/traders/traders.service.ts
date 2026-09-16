@@ -3,8 +3,11 @@ import {
   Injectable,
   NotFoundException,
   BadRequestException,
+  Logger,
+  Optional,
 } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
+import { NotificationsService } from "../notifications/notifications.service";
 import { OrderStatus } from "@prisma/client";
 import { UpdateTraderDto } from "./dto/update-trader.dto";
 import {
@@ -15,7 +18,22 @@ import { Decimal, round2, sum, toDecimal, toNumber } from "../common/money.util"
 
 @Injectable()
 export class TradersService {
-  constructor(private prisma: PrismaService) {}
+  private readonly logger = new Logger(TradersService.name);
+
+  constructor(
+    private prisma: PrismaService,
+    @Optional() private notificationsService?: NotificationsService
+  ) {}
+
+  /** Notification side effects must never fail the profile update itself. */
+  private async notifySafely(data: Parameters<NotificationsService["create"]>[0]) {
+    if (!this.notificationsService) return;
+    try {
+      await this.notificationsService.create(data);
+    } catch (error) {
+      this.logger.error(`Failed to send trader notification: ${(error as Error).message}`);
+    }
+  }
 
   async findAll(sortBy?: string, limit?: number) {
     const traders = await this.prisma.traderProfile.findMany({
@@ -216,6 +234,29 @@ export class TradersService {
         where: { id: userId },
         data: { phone: data.phone },
       });
+    }
+
+    // A verified supplier changing their legal identity must be re-checked by
+    // an admin (verification is not revoked automatically).
+    if (trader.isVerified) {
+      const legalFields = ["companyName", "commercialRecord", "taxId"] as const;
+      const changed = legalFields.filter(
+        (f) => updateData[f] !== undefined && (updateData[f] ?? null) !== (trader[f] ?? null)
+      );
+      if (changed.length > 0) {
+        await this.notifySafely({
+          type: "SYSTEM_ALERT",
+          title: "Verified supplier changed legal details",
+          message: `${updatedTrader.companyName} changed ${changed.join(", ")}. Please re-check their verification.`,
+          link: `/dashboard/traders/${trader.id}`,
+          metadata: {
+            traderId: trader.id,
+            changedFields: changed,
+            previous: Object.fromEntries(changed.map((f) => [f, trader[f] ?? null])),
+            current: Object.fromEntries(changed.map((f) => [f, updateData[f] ?? null])),
+          },
+        });
+      }
     }
 
     return updatedTrader;
@@ -943,6 +984,32 @@ export class TradersService {
         select: { creditBlocked: true },
       });
       (updatedTrader as any).creditBlocked = creditBlocked;
+    }
+
+    // Tell the supplier when the admin changes their standing.
+    if (data.isVerified !== undefined && data.isVerified !== trader.isVerified) {
+      await this.notifySafely({
+        traderId: id,
+        type: "SYSTEM_ALERT",
+        title: data.isVerified ? "حسابك اتوثّق" : "توثيق حسابك اتلغى",
+        message: data.isVerified
+          ? "فريق المنصة وثّق حساب شركتك."
+          : "فريق المنصة لغى توثيق حساب شركتك. كلّم الدعم لو محتاج تعرف التفاصيل.",
+        link: "/dashboard/settings",
+        metadata: { traderId: id, isVerified: data.isVerified },
+      });
+    }
+    if (data.isActive !== undefined && data.isActive !== trader.isActive) {
+      await this.notifySafely({
+        traderId: id,
+        type: "SYSTEM_ALERT",
+        title: data.isActive ? "حسابك اتفعّل" : "حسابك اتوقف",
+        message: data.isActive
+          ? "فريق المنصة فعّل حساب شركتك."
+          : "فريق المنصة وقّف حساب شركتك مؤقتًا. كلّم الدعم لو محتاج تعرف التفاصيل.",
+        link: "/dashboard/settings",
+        metadata: { traderId: id, isActive: data.isActive },
+      });
     }
 
     return updatedTrader;

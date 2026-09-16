@@ -1,4 +1,4 @@
-import { IsString, IsNotEmpty, IsOptional } from 'class-validator';
+import { IsString, IsNotEmpty, IsOptional, IsIn } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
 
 export class ReportProjectOrderDeliveryFailureDto {
@@ -9,6 +9,9 @@ export class ReportProjectOrderDeliveryFailureDto {
   })
   @IsString()
   @IsNotEmpty()
+  @IsIn(['CUSTOMER_UNREACHABLE', 'CUSTOMER_REFUSED', 'WRONG_ADDRESS', 'DAMAGED_ITEMS', 'OTHER'], {
+    message: 'reason must be one of: CUSTOMER_UNREACHABLE, CUSTOMER_REFUSED, WRONG_ADDRESS, DAMAGED_ITEMS, OTHER',
+  })
   reason: string;
 
   @ApiProperty({

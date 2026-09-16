@@ -569,6 +569,16 @@ class ApiClient {
     return response.data;
   }
 
+  async getSupportTicketMessages(id: string) {
+    const response = await this.client.get(`/support/tickets/${id}/messages`);
+    return response.data;
+  }
+
+  async addSupportTicketMessage(id: string, body: string) {
+    const response = await this.client.post(`/support/tickets/${id}/messages`, { body });
+    return response.data;
+  }
+
   // Notifications methods
   async getNotifications(unreadOnly?: boolean) {
     const params = unreadOnly ? { unreadOnly: "true" } : {};
@@ -1081,6 +1091,31 @@ class ApiClient {
 
   async getReturn(id: string) {
     const response = await this.client.get(`/returns/${id}`);
+    return response.data;
+  }
+
+  /** Paginated per-supplier returns: { data, total, page, limit }. */
+  async getAdminReturns(filters?: { status?: string; traderId?: string; page?: number; limit?: number }) {
+    const params: Record<string, string> = {};
+    if (filters?.status) params.status = filters.status;
+    if (filters?.traderId) params.traderId = filters.traderId;
+    if (filters?.page) params.page = String(filters.page);
+    if (filters?.limit) params.limit = String(filters.limit);
+    const response = await this.client.get("/returns/admin", { params });
+    return response.data as { data: any[]; total: number; page: number; limit: number };
+  }
+
+  async getAdminReturn(id: string) {
+    const response = await this.client.get(`/returns/admin/${id}`);
+    return response.data;
+  }
+
+  /** Admin-only status change; COMPLETED records the customer refund. */
+  async adminUpdateReturnStatus(
+    id: string,
+    data: { status: string; notes?: string; refundMethod?: string; refundReference?: string }
+  ) {
+    const response = await this.client.patch(`/returns/admin/${id}/status`, data);
     return response.data;
   }
 

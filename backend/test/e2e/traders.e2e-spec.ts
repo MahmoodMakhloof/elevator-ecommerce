@@ -411,6 +411,67 @@ describe('Traders (e2e)', () => {
     });
   });
 
+  describe('trader standing / legal-detail notifications', () => {
+    it('verified trader changing companyName/taxId notifies admins (stays verified)', async () => {
+      const prisma = getPrisma(app);
+      const t = await createActor(app, 'TRADER');
+      await http()
+        .patch(`${P}/traders/me`)
+        .set(auth(t))
+        .send({ companyName: 'Renamed Lifts LLC', taxId: 'TAX-NEW-1' })
+        .expect(200);
+      const note = await prisma.notification.findFirst({
+        where: { userId: null, traderId: null, link: `/dashboard/traders/${t.traderProfileId}` },
+      });
+      expect(note).not.toBeNull();
+      expect((note!.metadata as any).changedFields).toEqual(
+        expect.arrayContaining(['companyName', 'taxId']),
+      );
+      const profile = await prisma.traderProfile.findUnique({ where: { id: t.traderProfileId! } });
+      expect(profile!.isVerified).toBe(true);
+    });
+
+    it('non-legal edits (description) do not notify admins', async () => {
+      const prisma = getPrisma(app);
+      const t = await createActor(app, 'TRADER');
+      await http().patch(`${P}/traders/me`).set(auth(t)).send({ description: 'hello' }).expect(200);
+      const count = await prisma.notification.count({
+        where: { userId: null, traderId: null, link: `/dashboard/traders/${t.traderProfileId}` },
+      });
+      expect(count).toBe(0);
+    });
+
+    it('admin toggling isVerified / isActive notifies the trader', async () => {
+      const prisma = getPrisma(app);
+      const t = await createActor(app, 'TRADER');
+      await http()
+        .patch(`${P}/traders/admin/${t.traderProfileId}`)
+        .set(auth(admin))
+        .send({ isVerified: false })
+        .expect(200);
+      await http()
+        .patch(`${P}/traders/admin/${t.traderProfileId}`)
+        .set(auth(admin))
+        .send({ isActive: false })
+        .expect(200);
+      const notes = await prisma.notification.findMany({ where: { traderId: t.traderProfileId! } });
+      const meta = notes.map((n) => n.metadata as any);
+      expect(meta).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ isVerified: false }),
+          expect.objectContaining({ isActive: false }),
+        ]),
+      );
+      // unchanged value -> no extra notification
+      await http()
+        .patch(`${P}/traders/admin/${t.traderProfileId}`)
+        .set(auth(admin))
+        .send({ isActive: false })
+        .expect(200);
+      expect(await prisma.notification.count({ where: { traderId: t.traderProfileId! } })).toBe(2);
+    });
+  });
+
   describe('DELETE /traders/admin/:id', () => {
     it('403: customer cannot delete traders', async () => {
       await http()

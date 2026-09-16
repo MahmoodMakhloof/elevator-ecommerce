@@ -926,6 +926,15 @@ describe('Projects (e2e)', () => {
       expect(project!.assignedTraderId).toBe(trader1.traderProfileId);
       const projectOrders = await prisma.projectOrder.findMany({ where: { projectId } });
       expect(projectOrders.map((o) => o.id)).toEqual([order!.id]);
+
+      // The awarded supplier is notified of the new project order.
+      const awardNote = await prisma.notification.findFirst({
+        where: {
+          traderId: trader1.traderProfileId!,
+          link: `/dashboard/project-orders/${order!.id}`,
+        },
+      });
+      expect(awardNote).not.toBeNull();
     });
 
     it('GET /projects/:id/orders now returns the created order', async () => {

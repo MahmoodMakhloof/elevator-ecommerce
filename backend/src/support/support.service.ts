@@ -2,13 +2,25 @@ import {
   Injectable,
   NotFoundException,
   ForbiddenException,
+  BadRequestException,
+  Logger,
 } from "@nestjs/common";
+import { SupportStatus, UserRole } from "@prisma/client";
 import { PrismaService } from "../prisma/prisma.service";
 import { CreateTicketDto } from "./dto/create-ticket.dto";
 import { NotificationsService } from "../notifications/notifications.service";
 
+const SUPPORT_STATUS_LABELS: Record<SupportStatus, string> = {
+  OPEN: "مفتوحة",
+  PENDING: "قيد الانتظار",
+  RESOLVED: "تم الحل",
+  CLOSED: "مغلقة",
+};
+
 @Injectable()
 export class SupportService {
+  private readonly logger = new Logger(SupportService.name);
+
   constructor(
     private prisma: PrismaService,
     private notificationsService: NotificationsService,
@@ -74,10 +86,140 @@ export class SupportService {
   }
 
   async updateStatus(id: string, status: string) {
-    // Prisma expects the enum type for status; cast the incoming string to the enum type.
-    return this.prisma.supportTicket.update({
+    if (!Object.values(SupportStatus).includes(status as SupportStatus)) {
+      throw new BadRequestException(
+        `status must be one of: ${Object.values(SupportStatus).join(", ")}`,
+      );
+    }
+    const existing = await this.prisma.supportTicket.findUnique({ where: { id } });
+    if (!existing) throw new NotFoundException("Ticket not found");
+
+    const updated = await this.prisma.supportTicket.update({
       where: { id },
-      data: { status: status as any },
+      data: { status: status as SupportStatus },
     });
+
+    if (existing.status !== updated.status) {
+      await this.notifyTicketOwner(existing, {
+        title: "تم تحديث حالة تذكرة الدعم",
+        message: `تذكرة "${existing.title}" أصبحت: ${SUPPORT_STATUS_LABELS[updated.status]}`,
+        metadata: { ticketId: id, status: updated.status },
+      });
+    }
+
+    return updated;
+  }
+
+  /** Thread of a ticket, oldest first. Owner or admin only. */
+  async getMessages(ticketId: string, userId: string, role: string) {
+    const ticket = await this.getTicket(ticketId, userId, role);
+    const messages = await this.prisma.supportTicketMessage.findMany({
+      where: { ticketId },
+      orderBy: { createdAt: "asc" },
+    });
+    const authorIds = [...new Set(messages.map((m) => m.authorUserId))];
+    const authors = authorIds.length
+      ? await this.prisma.user.findMany({
+          where: { id: { in: authorIds } },
+          select: { id: true, name: true },
+        })
+      : [];
+    const nameById = new Map(authors.map((a) => [a.id, a.name]));
+    return messages.map((m) => ({
+      id: m.id,
+      ticketId: m.ticketId,
+      authorUserId: m.authorUserId,
+      authorRole: m.authorRole,
+      // Customers/suppliers see "Support team" rather than an admin's name.
+      authorName:
+        m.authorRole === "ADMIN" && role !== "ADMIN"
+          ? "فريق الدعم"
+          : nameById.get(m.authorUserId) ?? null,
+      isMine: m.authorUserId === userId,
+      body: m.body,
+      createdAt: m.createdAt,
+      ticketStatus: ticket.status,
+    }));
+  }
+
+  /** Owner or admin replies; the other side is notified. */
+  async addMessage(ticketId: string, userId: string, role: string, body: string) {
+    const ticket = await this.getTicket(ticketId, userId, role);
+    const text = (body ?? "").trim();
+    if (!text) throw new BadRequestException("body must not be empty");
+    if (ticket.status === "CLOSED") {
+      throw new BadRequestException("This ticket is closed. Open a new ticket to continue.");
+    }
+
+    const authorRole = (Object.values(UserRole) as string[]).includes(role)
+      ? (role as UserRole)
+      : UserRole.CUSTOMER;
+    const message = await this.prisma.supportTicketMessage.create({
+      data: { ticketId, authorUserId: userId, authorRole, body: text },
+    });
+    // Bump updatedAt so ticket lists sort by latest activity.
+    await this.prisma.supportTicket.update({
+      where: { id: ticketId },
+      data: { updatedAt: new Date() },
+    });
+
+    const preview = text.length > 120 ? `${text.slice(0, 117)}...` : text;
+    if (role === "ADMIN") {
+      await this.notifyTicketOwner(ticket, {
+        title: "رد جديد من فريق الدعم",
+        message: `رد على تذكرة "${ticket.title}": ${preview}`,
+        metadata: { ticketId, messageId: message.id },
+      });
+    } else {
+      try {
+        await this.notificationsService.create({
+          type: "SUPPORT_TICKET_UPDATED",
+          title: "New reply on support ticket",
+          message: `${ticket.user?.name ?? "User"} replied on "${ticket.title}": ${preview}`,
+          link: `/dashboard/support/${ticketId}`,
+          metadata: { ticketId, messageId: message.id },
+        });
+      } catch (error) {
+        this.logger.error(`Failed to notify admins about ticket ${ticketId}: ${(error as Error).message}`);
+      }
+    }
+
+    return {
+      id: message.id,
+      ticketId: message.ticketId,
+      authorUserId: message.authorUserId,
+      authorRole: message.authorRole,
+      authorName: role === "ADMIN" ? "فريق الدعم" : ticket.user?.name ?? null,
+      isMine: true,
+      body: message.body,
+      createdAt: message.createdAt,
+      ticketStatus: ticket.status,
+    };
+  }
+
+  /**
+   * Suppliers/factories read notifications by traderId; customers by userId.
+   * Links point into the matching portal.
+   */
+  private async notifyTicketOwner(
+    ticket: { id: string; userId: string },
+    content: { title: string; message: string; metadata: Record<string, any> },
+  ) {
+    try {
+      const trader = await this.prisma.traderProfile.findUnique({
+        where: { userId: ticket.userId },
+        select: { id: true },
+      });
+      await this.notificationsService.create({
+        ...(trader ? { traderId: trader.id } : { userId: ticket.userId }),
+        type: "SUPPORT_TICKET_UPDATED",
+        title: content.title,
+        message: content.message,
+        link: trader ? `/dashboard/support/${ticket.id}` : `/support/${ticket.id}`,
+        metadata: content.metadata,
+      });
+    } catch (error) {
+      this.logger.error(`Failed to notify owner of ticket ${ticket.id}: ${(error as Error).message}`);
+    }
   }
 }

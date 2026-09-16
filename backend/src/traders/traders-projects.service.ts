@@ -11,6 +11,8 @@ export class TradersProjectsService {
     page: number = 1,
     limit: number = 20,
   ) {
+    page = Number.isFinite(page) && page > 0 ? Math.floor(page) : 1;
+    limit = Number.isFinite(limit) && limit > 0 ? Math.min(100, Math.floor(limit)) : 20;
     // A project may be awarded to several suppliers (composite offers), so
     // membership is defined by having a ProjectOrder, not by assignedTraderId.
     const where: any = {
@@ -63,8 +65,9 @@ export class TradersProjectsService {
       this.prisma.project.count({ where }),
     ]);
 
-    return {
-      projects: projects.map((project) => ({
+    const data = projects.map((project) => {
+      const order = project.projectOrders[0];
+      return {
         id: project.id,
         name: project.name,
         description: project.description,
@@ -79,15 +82,23 @@ export class TradersProjectsService {
           email: project.installer.email,
           phone: project.installer.phone,
         },
-        bomItems: project.bomItems,
+        // Only the BOM lines this supplier fulfils — not the whole project.
+        bomItems: this.filterBomItemsForTrader(project.bomItems, order),
         specifications: project.specifications,
-        order: this.mapTraderOrder(project.projectOrders[0]),
+        order: this.mapTraderOrder(order),
         createdAt: project.createdAt,
         updatedAt: project.updatedAt,
-      })),
+      };
+    });
+
+    return {
+      data,
       total,
       page,
+      limit,
       totalPages: Math.ceil(total / limit),
+      /** @deprecated use `data` */
+      projects: data,
     };
   }
 
@@ -175,7 +186,7 @@ export class TradersProjectsService {
         email: project.installer.email,
         phone: project.installer.phone,
       },
-      bomItems: project.bomItems,
+      bomItems: this.filterBomItemsForTrader(project.bomItems, project.projectOrders[0]),
       specifications: project.specifications,
       order: this.mapTraderOrder(project.projectOrders[0]),
       acceptedOffer: this.scopeOfferToTrader(project.offers[0]),
@@ -204,16 +215,50 @@ export class TradersProjectsService {
     };
   }
 
+  /**
+   * BOM lines belonging to this supplier's order: matched by the order line's
+   * bomItemId; legacy order lines without bomItemId fall back to itemId.
+   */
+  private filterBomItemsForTrader(bomItems: any[], projectOrder: any) {
+    if (!projectOrder) return [];
+    const lines: any[] = projectOrder.items ?? [];
+    const bomIds = new Set(lines.map((l) => l.bomItemId).filter(Boolean));
+    const legacyItemIds = new Set(lines.filter((l) => !l.bomItemId).map((l) => l.itemId));
+    return (bomItems ?? []).filter(
+      (b) => bomIds.has(b.id) || (b.itemId && legacyItemIds.has(b.itemId)),
+    );
+  }
+
   private mapTraderOrder(projectOrder: any) {
     if (!projectOrder) return null;
+    const items: any[] = projectOrder.items ?? [];
+    const failure = projectOrder.deliveryFailureReason as
+      | { reason?: string; notes?: string }
+      | string
+      | null
+      | undefined;
+    const deliveryFailureReason =
+      failure == null
+        ? null
+        : typeof failure === 'string'
+          ? failure
+          : [failure.reason, failure.notes].filter(Boolean).join(' — ') || null;
     return {
       id: projectOrder.id,
       orderNumber: projectOrder.orderNumber,
-      total: projectOrder.total,
+      // Supplier-price total of this supplier's own lines. ProjectOrder.total
+      // is the marked-up customer total and would reveal the platform margin.
+      total: items.reduce((sum, i) => sum + Number(i.totalPrice ?? 0), 0),
       currency: projectOrder.currency,
       status: projectOrder.status,
       paymentStatus: projectOrder.paymentStatus,
-      items: projectOrder.items,
+      shippedAt: projectOrder.shippedAt ?? null,
+      deliveredAt: projectOrder.deliveredAt ?? null,
+      deliveryFailedAt: projectOrder.deliveryFailedAt ?? null,
+      deliveryFailureReason,
+      cancellationReason: projectOrder.cancellationReason ?? null,
+      itemsCount: items.length,
+      items,
     };
   }
 }

@@ -76,7 +76,12 @@ export class ProjectOrdersController {
       throw new NotFoundException('Trader profile not found');
     }
 
-    await this.projectOrdersService.updateStatus(id, dto.status, trader.id);
+    await this.projectOrdersService.updateStatus(
+      id,
+      dto.status,
+      trader.id,
+      dto.status === 'CANCELLED' ? dto.cancellationReason?.trim() || undefined : undefined,
+    );
     return { message: 'Project order status updated successfully' };
   }
 
@@ -103,7 +108,12 @@ export class ProjectOrdersController {
 
     // Validate notes if reason is OTHER
     if (dto.reason === 'OTHER' && (!dto.notes || dto.notes.trim() === '')) {
-      throw new BadRequestException('Notes are required when reason is OTHER');
+      // Same shape as class-validator errors so clients render one format.
+      throw new BadRequestException({
+        statusCode: 400,
+        error: 'Bad Request',
+        message: ['notes is required when reason is OTHER'],
+      });
     }
 
     return this.projectOrdersService.reportDeliveryFailure(

@@ -275,6 +275,34 @@ describe('Trader ProjectOrders (e2e)', () => {
       expect(row!.status).toBe('CANCELLED');
       expect(row!.cancellationReason).toBe('Cancelled by trader');
     });
+
+    it('cancellationReason sent by the trader is stored; customer is notified', async () => {
+      const po = await makeOrder();
+      await http()
+        .patch(`${P}/trader/project-orders/${po.id}/status`)
+        .set(auth(traderA))
+        .send({ status: 'CANCELLED', cancellationReason: 'Item discontinued' })
+        .expect(200);
+      const row = await prisma.projectOrder.findUnique({ where: { id: po.id } });
+      expect(row!.cancellationReason).toBe('Item discontinued');
+      const note = await prisma.notification.findFirst({
+        where: { userId: customer.id, type: 'ORDER_STATUS_CHANGED', metadata: { path: '$.projectOrderId', equals: po.id } },
+      });
+      expect(note).not.toBeNull();
+    });
+
+    it('customer is notified on every status change (CONFIRMED)', async () => {
+      const po = await makeOrder();
+      await http()
+        .patch(`${P}/trader/project-orders/${po.id}/status`)
+        .set(auth(traderA))
+        .send({ status: 'CONFIRMED' })
+        .expect(200);
+      const notes = await prisma.notification.findMany({
+        where: { userId: customer.id, metadata: { path: '$.projectOrderId', equals: po.id } },
+      });
+      expect(notes.map((n) => (n.metadata as any).status)).toContain('CONFIRMED');
+    });
   });
 
   // ---------------- POST /trader/project-orders/:id/delivery-failure ----------------
@@ -340,6 +368,110 @@ describe('Trader ProjectOrders (e2e)', () => {
         .set(auth(traderA))
         .send({ reason: 'WRONG_ADDRESS' })
         .expect(400);
+    });
+  });
+
+  describe('delivery failure goes through the cancel path', () => {
+    it('restores stock, voids the award, stores reason; OTHER without notes has a clean 400', async () => {
+      // Confirm (stock decremented), ship, then fail delivery.
+      const po = await makeOrder();
+      const listingBefore = await prisma.supplierListing.findUnique({
+        where: { itemId_supplierId: { itemId: itemXId, supplierId: traderA.traderProfileId! } },
+      });
+      await prisma.project.update({ where: { id: po.projectId }, data: { status: 'ORDERED' } });
+      for (const status of ['CONFIRMED', 'SHIPPED']) {
+        await http()
+          .patch(`${P}/trader/project-orders/${po.id}/status`)
+          .set(auth(traderA))
+          .send({ status })
+          .expect(200);
+      }
+      const afterConfirm = await prisma.supplierListing.findUnique({ where: { id: listingBefore!.id } });
+      expect(afterConfirm!.stock).toBe(listingBefore!.stock - 2);
+
+      const bad = await http()
+        .post(`${P}/trader/project-orders/${po.id}/delivery-failure`)
+        .set(auth(traderA))
+        .send({ reason: 'OTHER' })
+        .expect(400);
+      expect(bad.body.message).toEqual(['notes is required when reason is OTHER']);
+
+      await http()
+        .post(`${P}/trader/project-orders/${po.id}/delivery-failure`)
+        .set(auth(traderA))
+        .send({ reason: 'CUSTOMER_REFUSED', notes: 'Refused at gate' })
+        .expect(201);
+
+      const row = await prisma.projectOrder.findUnique({ where: { id: po.id } });
+      expect(row!.status).toBe('CANCELLED');
+      expect(row!.cancellationReason).toBe('Delivery failed: CUSTOMER_REFUSED — Refused at gate');
+      expect(row!.deliveryFailureReason).toMatchObject({ reason: 'CUSTOMER_REFUSED', notes: 'Refused at gate' });
+      const restored = await prisma.supplierListing.findUnique({ where: { id: listingBefore!.id } });
+      expect(restored!.stock).toBe(afterConfirm!.stock + 2);
+      const project = await prisma.project.findUnique({ where: { id: po.projectId } });
+      expect(project!.status).toBe('QUOTED');
+    });
+
+    it('400: unknown failure reason', async () => {
+      const po = await makeOrder({ status: 'SHIPPED' });
+      await http()
+        .post(`${P}/trader/project-orders/${po.id}/delivery-failure`)
+        .set(auth(traderA))
+        .send({ reason: 'ALIENS' })
+        .expect(400);
+    });
+  });
+
+  describe('GET /traders/projects/my-projects (trader view)', () => {
+    it('paginates {data,total,page,limit}, scopes BOM to own lines, returns supplier totals and tracking fields', async () => {
+      const t = await createActor(app, 'TRADER');
+      const other = await createActor(app, 'TRADER');
+      const project = await prisma.project.create({
+        data: { installerId: customer.id, name: 'Scoped BOM', buildingsCount: 1, floorsPerBuilding: 5, elevatorsCount: 1, status: 'ORDERED' },
+      });
+      const spec = await prisma.projectSpecification.create({
+        data: { projectId: project.id, elevatorIndex: 0, capacityKg: 630, speedMps: 1, stops: 5, doorType: 'AUTOMATIC', machineType: 'GEARLESS', controlType: 'MICROPROCESSOR', features: [] },
+      });
+      const bomMine = await prisma.billOfMaterialItem.create({
+        data: { projectId: project.id, specId: spec.id, category: 'DOOR', productRole: 'landing door', quantity: 2, unit: 'PCS', itemId: itemXId },
+      });
+      const bomOther = await prisma.billOfMaterialItem.create({
+        data: { projectId: project.id, specId: spec.id, category: 'MACHINE', productRole: 'machine', quantity: 1, unit: 'PCS', itemId: itemYId },
+      });
+      const mine = await prisma.projectOrder.create({
+        data: {
+          orderNumber: `PRJ-SCOPE-${Date.now()}`, projectId: project.id, userId: customer.id, traderId: t.traderProfileId!,
+          status: 'CANCELLED', total: 999, cancellationReason: 'x',
+          deliveryFailureReason: { reason: 'WRONG_ADDRESS', notes: 'no street' },
+          items: { create: [{ itemId: itemXId, bomItemId: bomMine.id, quantity: 2, unitPrice: 100, totalPrice: 200 }] },
+        },
+      });
+      await prisma.projectOrder.create({
+        data: {
+          orderNumber: `PRJ-SCOPE-O-${Date.now()}`, projectId: project.id, userId: customer.id, traderId: other.traderProfileId!,
+          status: 'PENDING', total: 400,
+          items: { create: [{ itemId: itemYId, bomItemId: bomOther.id, quantity: 1, unitPrice: 300, totalPrice: 300 }] },
+        },
+      });
+
+      const res = await http()
+        .get(`${P}/traders/projects/my-projects?page=1&limit=10`)
+        .set(auth(t))
+        .expect(200);
+      expect(res.body).toMatchObject({ total: 1, page: 1, limit: 10 });
+      expect(res.body.data).toHaveLength(1);
+      const p = res.body.data[0];
+      expect(p.bomItems.map((b: any) => b.id)).toEqual([bomMine.id]);
+      expect(p.order.id).toBe(mine.id);
+      expect(p.order.total).toBe(200); // supplier total, not the marked-up 999
+      expect(p.order.itemsCount).toBe(1);
+      expect(p.order.cancellationReason).toBe('x');
+      expect(p.order.deliveryFailureReason).toBe('WRONG_ADDRESS — no street');
+      expect(p.order).toHaveProperty('shippedAt');
+      expect(p.order).toHaveProperty('deliveredAt');
+
+      const detail = await http().get(`${P}/traders/projects/my-projects/${project.id}`).set(auth(t)).expect(200);
+      expect(detail.body.bomItems.map((b: any) => b.id)).toEqual([bomMine.id]);
     });
   });
 

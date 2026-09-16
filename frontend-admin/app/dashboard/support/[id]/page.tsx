@@ -1,6 +1,6 @@
 "use client";
 
-import { arabicLabel } from "@/lib/i18n";
+import { arabicErrorMessage, arabicLabel } from "@/lib/i18n";
 import { useState, useEffect } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
@@ -8,6 +8,7 @@ import { apiClient } from "@/lib/api/client";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
 import {
   Select,
   SelectContent,
@@ -15,7 +16,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Loader2, ArrowLeft } from "lucide-react";
+import { Loader2, ArrowLeft, Send } from "lucide-react";
 import { toast } from "react-hot-toast";
 
 interface SupportTicket {
@@ -31,18 +32,59 @@ interface SupportTicket {
   createdAt: string;
 }
 
+interface TicketMessage {
+  id: string;
+  authorRole: string;
+  authorName: string | null;
+  isMine: boolean;
+  body: string;
+  createdAt: string;
+}
+
 export default function TicketDetailsPage() {
   const params = useParams();
   const router = useRouter();
   const id = params.id as string;
   const [ticket, setTicket] = useState<SupportTicket | null>(null);
   const [loading, setLoading] = useState(true);
+  const [messages, setMessages] = useState<TicketMessage[]>([]);
+  const [reply, setReply] = useState("");
+  const [sending, setSending] = useState(false);
 
   useEffect(() => {
     if (id) {
       loadTicket();
+      loadMessages();
     }
   }, [id]);
+
+  const loadMessages = async () => {
+    try {
+      const data = await apiClient.getSupportTicketMessages(id);
+      setMessages(Array.isArray(data) ? data : []);
+    } catch (error: any) {
+      toast.error(arabicErrorMessage(error?.response?.data?.message, error?.response?.status));
+    }
+  };
+
+  const handleSendReply = async () => {
+    const body = reply.trim();
+    if (!body) {
+      toast.error("اكتب نص الرد أولًا");
+      return;
+    }
+    setSending(true);
+    try {
+      await apiClient.addSupportTicketMessage(id, body);
+      setReply("");
+      toast.success("تم إرسال الرد وإشعار صاحب التذكرة");
+      await loadMessages();
+    } catch (error: any) {
+      toast.error(arabicErrorMessage(error?.response?.data?.message, error?.response?.status));
+    } finally {
+      setSending(false);
+    }
+  };
 
   const loadTicket = async () => {
     setLoading(true);
@@ -168,6 +210,58 @@ export default function TicketDetailsPage() {
         </CardHeader>
         <CardContent>
           <p className="whitespace-pre-wrap">{ticket.message}</p>
+        </CardContent>
+      </Card>
+
+      <Card className="border-2 shadow-lg">
+        <CardHeader>
+          <CardTitle>المحادثة</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          {messages.length === 0 ? (
+            <p className="text-sm text-muted-foreground">لا توجد ردود بعد.</p>
+          ) : (
+            <div className="space-y-3">
+              {messages.map((m) => {
+                const fromAdmin = m.authorRole === "ADMIN";
+                return (
+                  <div
+                    key={m.id}
+                    className={`rounded-lg border p-3 ${fromAdmin ? "bg-primary/5 border-primary/30 ms-8" : "bg-muted/40 me-8"}`}
+                  >
+                    <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground mb-1">
+                      <span className="font-medium text-foreground">
+                        {m.authorName || arabicLabel(m.authorRole)}
+                        {fromAdmin ? " (الدعم)" : ` (${arabicLabel(m.authorRole)})`}
+                      </span>
+                      <span>{new Date(m.createdAt).toLocaleString("ar-EG")}</span>
+                    </div>
+                    <p className="text-sm whitespace-pre-wrap">{m.body}</p>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          {ticket.status === "CLOSED" ? (
+            <p className="text-sm text-muted-foreground">التذكرة مغلقة. غيّر حالتها للرد عليها.</p>
+          ) : (
+            <div className="space-y-2">
+              <Textarea
+                value={reply}
+                onChange={(e) => setReply(e.target.value)}
+                placeholder="اكتب ردك على صاحب التذكرة..."
+                maxLength={5000}
+                rows={4}
+              />
+              <div className="flex justify-end">
+                <Button onClick={handleSendReply} disabled={sending || !reply.trim()}>
+                  {sending ? <Loader2 className="me-2 h-4 w-4 animate-spin" /> : <Send className="me-2 h-4 w-4 rtl:rotate-180" />}
+                  إرسال الرد
+                </Button>
+              </div>
+            </div>
+          )}
         </CardContent>
       </Card>
     </div>

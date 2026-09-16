@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import { apiClient } from "@/lib/api/client";
+import { arabicErrorMessage, arabicLabel } from "@/lib/i18n";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -14,9 +15,11 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Loader2, PackageX, Search, Filter, TrendingUp } from "lucide-react";
+import { Loader2, PackageX, Search, Filter, TrendingUp, ChevronRight, ChevronLeft } from "lucide-react";
 import { toast } from "react-hot-toast";
-import { formatDate } from "@/lib/utils";
+import { formatCurrency, formatDate } from "@/lib/utils";
+
+const PAGE_SIZE = 20;
 
 const statusColors: Record<string, string> = {
   REQUESTED: "bg-orange-500",
@@ -26,26 +29,14 @@ const statusColors: Record<string, string> = {
   PROCESSING: "bg-purple-500",
   COMPLETED: "bg-green-600",
   CANCELLED: "bg-gray-500",
-  PARTIALLY_APPROVED: "bg-green-400",
-  PARTIALLY_REJECTED: "bg-red-400",
-  PARTIALLY_COMPLETED: "bg-green-500",
 };
 
-const statusLabels: Record<string, string> = {
-  REQUESTED: "مطلوب",
-  UNDER_REVIEW: "قيد المراجعة",
-  APPROVED: "موافق عليه",
-  REJECTED: "مرفوض",
-  PROCESSING: "قيد المعالجة",
-  COMPLETED: "مكتمل",
-  CANCELLED: "ملغي",
-  PARTIALLY_APPROVED: "موافق عليه جزئياً",
-  PARTIALLY_REJECTED: "مرفوض جزئياً",
-  PARTIALLY_COMPLETED: "مكتمل جزئياً",
-};
+const STATUSES = ["REQUESTED", "UNDER_REVIEW", "APPROVED", "PROCESSING", "COMPLETED", "REJECTED", "CANCELLED"];
 
 export default function ReturnsPage() {
   const [returns, setReturns] = useState<any[]>([]);
+  const [total, setTotal] = useState(0);
+  const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [search, setSearch] = useState("");
@@ -53,13 +44,16 @@ export default function ReturnsPage() {
   const fetchReturns = async () => {
     try {
       setLoading(true);
-      const data = await apiClient.getAllReturns({
+      const res = await apiClient.getAdminReturns({
         status: statusFilter === "all" ? undefined : statusFilter,
+        page,
+        limit: PAGE_SIZE,
       });
-      setReturns(Array.isArray(data) ? data : data.data || []);
-    } catch (error) {
+      setReturns(res.data || []);
+      setTotal(res.total || 0);
+    } catch (error: any) {
       console.error("Error fetching returns:", error);
-      toast.error("فشل تحميل المرتجعات");
+      toast.error(arabicErrorMessage(error?.response?.data?.message, error?.response?.status) || "فشل تحميل المرتجعات");
     } finally {
       setLoading(false);
     }
@@ -67,34 +61,30 @@ export default function ReturnsPage() {
 
   useEffect(() => {
     fetchReturns();
-  }, [statusFilter]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [statusFilter, page]);
+
+  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
   const filteredReturns = returns.filter((r) => {
     if (!search) return true;
-    const searchLower = search.toLowerCase();
+    const q = search.toLowerCase();
     return (
-      r.returnNumber.toLowerCase().includes(searchLower) ||
-      r.order?.orderNumber?.toLowerCase().includes(searchLower) ||
-      r.user?.name?.toLowerCase().includes(searchLower) ||
-      r.user?.email?.toLowerCase().includes(searchLower)
+      r.returnNumber?.toLowerCase().includes(q) ||
+      r.order?.orderNumber?.toLowerCase().includes(q) ||
+      r.user?.name?.toLowerCase().includes(q) ||
+      r.user?.email?.toLowerCase().includes(q) ||
+      r.trader?.companyName?.toLowerCase().includes(q)
     );
   });
 
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center min-h-[400px]">
-        <Loader2 className="h-8 w-8 animate-spin text-primary" />
-      </div>
-    );
-  }
-
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-3xl font-bold tracking-tight">المرتجعات</h1>
           <p className="text-muted-foreground mt-2">
-            إدارة جميع طلبات المرتجعات والاستبدالات
+            المورد يراجع الطلب ويستلم المنتجات، والإدارة تُكمل المرتجع وتسجل رد المبلغ للعميل
           </p>
         </div>
         <Button asChild>
@@ -105,14 +95,13 @@ export default function ReturnsPage() {
         </Button>
       </div>
 
-      {/* Filters */}
       <Card>
         <CardHeader>
-          <div className="flex items-center gap-4">
+          <div className="flex flex-col gap-3 md:flex-row md:items-center">
             <div className="flex-1 relative">
-              <Search className="absolute start-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              <Search className="absolute start-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
               <Input
-                placeholder="بحث برقم المرتجع، الطلب، أو العميل..."
+                placeholder="بحث برقم المرتجع أو الطلب أو العميل أو المورد في هذه الصفحة..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 className="ps-10"
@@ -120,15 +109,21 @@ export default function ReturnsPage() {
             </div>
             <div className="flex items-center gap-2">
               <Filter className="h-4 w-4 text-muted-foreground" />
-              <Select value={statusFilter} onValueChange={setStatusFilter}>
-                <SelectTrigger className="w-[180px]">
+              <Select
+                value={statusFilter}
+                onValueChange={(v) => {
+                  setStatusFilter(v);
+                  setPage(1);
+                }}
+              >
+                <SelectTrigger className="w-[200px]">
                   <SelectValue placeholder="جميع الحالات" />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">جميع الحالات</SelectItem>
-                  {Object.entries(statusLabels).map(([value, label]) => (
+                  {STATUSES.map((value) => (
                     <SelectItem key={value} value={value}>
-                      {label}
+                      {value === "PROCESSING" ? "بانتظار إكمال الإدارة" : arabicLabel(value)}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -137,92 +132,86 @@ export default function ReturnsPage() {
           </div>
         </CardHeader>
         <CardContent>
-          {filteredReturns.length === 0 ? (
+          {loading ? (
+            <div className="flex items-center justify-center min-h-[300px]">
+              <Loader2 className="h-8 w-8 animate-spin text-primary" />
+            </div>
+          ) : filteredReturns.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-12">
               <PackageX className="h-12 w-12 text-muted-foreground mb-4" />
-              <p className="text-lg font-medium text-muted-foreground">
-                لا توجد مرتجعات
-              </p>
+              <p className="text-lg font-medium text-muted-foreground">لا توجد مرتجعات</p>
             </div>
           ) : (
             <div className="space-y-4">
-              {filteredReturns.map((returnRequest) => {
-                const displayStatus = returnRequest.aggregateStatus || returnRequest.status;
-                const isSplit = returnRequest.splitCount && returnRequest.splitCount > 1;
-                
-                return (
-                  <Card key={returnRequest.id} className="hover:shadow-lg transition-shadow">
-                    <CardHeader>
-                      <div className="flex items-start justify-between">
-                        <div>
-                          <div className="flex items-center gap-2">
-                            <CardTitle className="text-xl">
-                              {returnRequest.returnNumber}
-                            </CardTitle>
-                            {isSplit && (
-                              <Badge variant="outline" className="text-xs">
-                                {returnRequest.splitCount} مورد
-                              </Badge>
-                            )}
-                          </div>
-                          <p className="text-sm text-muted-foreground mt-1">
-                            طلب: {returnRequest.order?.orderNumber || returnRequest.orderId.slice(-6)}
-                          </p>
-                        </div>
-                        <Badge className={statusColors[displayStatus] || "bg-gray-500"}>
-                          {statusLabels[displayStatus] || displayStatus}
-                        </Badge>
-                      </div>
-                    </CardHeader>
-                    <CardContent className="space-y-4">
-                      <div className="grid grid-cols-1 md:grid-cols-4 gap-4 text-sm">
-                        <div>
-                          <p className="text-muted-foreground">العميل</p>
-                          <p className="font-medium">{returnRequest.user?.name || "غير معروف"}</p>
-                          <p className="text-xs text-muted-foreground">{returnRequest.user?.email}</p>
-                        </div>
-                        <div>
-                          <p className="text-muted-foreground">المورد</p>
-                          <p className="font-medium">
-                            {isSplit ? `${returnRequest.splitCount} مورد(ين)` : (returnRequest.trader?.user?.name || returnRequest.trader?.companyName || "غير معروف")}
-                          </p>
-                          {isSplit && returnRequest.splitReturns && (
-                            <div className="text-xs text-muted-foreground mt-1">
-                              {returnRequest.splitReturns.map((split: any, idx: number) => (
-                                <p key={split.id}>
-                                  • {split.traderName}: {statusLabels[split.status] || split.status}
-                                </p>
-                              ))}
-                            </div>
-                          )}
-                        </div>
-                        <div>
-                          <p className="text-muted-foreground">النوع</p>
-                          <p className="font-medium">
-                            {returnRequest.returnType === "EXCHANGE" ? "استبدال" : "إرجاع"}
-                          </p>
-                        </div>
-                        <div>
-                          <p className="text-muted-foreground">التاريخ</p>
-                          <p className="font-medium">{formatDate(returnRequest.requestedAt)}</p>
-                        </div>
-                      </div>
-                      {returnRequest.reason && (
-                        <p className="text-sm text-muted-foreground line-clamp-2">
-                          {returnRequest.reason}
+              {filteredReturns.map((r) => (
+                <Card key={r.id} className="hover:shadow-lg transition-shadow">
+                  <CardHeader>
+                    <div className="flex items-start justify-between gap-3">
+                      <div>
+                        <CardTitle className="text-xl">{r.returnNumber}</CardTitle>
+                        <p className="text-sm text-muted-foreground mt-1">
+                          طلب: {r.order?.orderNumber || r.orderId?.slice(-6)}
                         </p>
-                      )}
-                      <div className="flex justify-end">
-                        <Button asChild variant="outline">
-                          <Link href={`/dashboard/returns/${returnRequest.id}`}>
-                            عرض التفاصيل
-                          </Link>
-                        </Button>
                       </div>
-                    </CardContent>
-                  </Card>
-                );
-              })}
+                      <div className="flex flex-col items-end gap-1">
+                        <Badge className={statusColors[r.status] || "bg-gray-500"}>{arabicLabel(r.status)}</Badge>
+                        {r.status === "PROCESSING" && (
+                          <span className="text-xs font-medium text-purple-600">يحتاج إكمال الإدارة</span>
+                        )}
+                      </div>
+                    </div>
+                  </CardHeader>
+                  <CardContent className="space-y-4">
+                    <div className="grid grid-cols-1 md:grid-cols-5 gap-4 text-sm">
+                      <div>
+                        <p className="text-muted-foreground">العميل</p>
+                        <p className="font-medium">{r.user?.name || "غير معروف"}</p>
+                        <p className="text-xs text-muted-foreground">{r.user?.email}</p>
+                      </div>
+                      <div>
+                        <p className="text-muted-foreground">المورد</p>
+                        <p className="font-medium">{r.trader?.companyName || r.trader?.user?.name || "غير معروف"}</p>
+                      </div>
+                      <div>
+                        <p className="text-muted-foreground">النوع</p>
+                        <p className="font-medium">{arabicLabel(r.returnType)}</p>
+                      </div>
+                      <div>
+                        <p className="text-muted-foreground">قيمة المرتجع (سعر العميل)</p>
+                        <p className="font-medium">{formatCurrency(r.refundableAmount || 0)}</p>
+                      </div>
+                      <div>
+                        <p className="text-muted-foreground">تاريخ الطلب</p>
+                        <p className="font-medium">{formatDate(r.requestedAt)}</p>
+                      </div>
+                    </div>
+                    {r.reason && <p className="text-sm text-muted-foreground line-clamp-2">{r.reason}</p>}
+                    <div className="flex justify-end">
+                      <Button asChild variant="outline">
+                        <Link href={`/dashboard/returns/${r.id}`}>عرض التفاصيل</Link>
+                      </Button>
+                    </div>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          )}
+
+          {!loading && total > PAGE_SIZE && (
+            <div className="flex items-center justify-between pt-6">
+              <p className="text-sm text-muted-foreground">
+                صفحة {page} من {totalPages} — إجمالي {total} مرتجع
+              </p>
+              <div className="flex gap-2">
+                <Button variant="outline" size="sm" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>
+                  <ChevronRight className="h-4 w-4" />
+                  السابق
+                </Button>
+                <Button variant="outline" size="sm" disabled={page >= totalPages} onClick={() => setPage((p) => p + 1)}>
+                  التالي
+                  <ChevronLeft className="h-4 w-4" />
+                </Button>
+              </div>
             </div>
           )}
         </CardContent>
@@ -230,4 +219,3 @@ export default function ReturnsPage() {
     </div>
   );
 }
-

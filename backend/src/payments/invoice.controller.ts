@@ -80,11 +80,17 @@ export class InvoiceController {
 
   @Post(":id/send")
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles("TRADER", "ADMIN")
+  @Roles("CUSTOMER", "TRADER", "ADMIN")
   @ApiBearerAuth()
-  @ApiOperation({ summary: "Send invoice to customer (for traders/admins)" })
-  async sendInvoice(@Param("id") id: string) {
-    return this.invoiceService.sendInvoiceToCustomer(id);
+  @ApiOperation({
+    summary:
+      "Send invoice to customer (order owner, trader of the invoice's sub-order, or admin)",
+  })
+  async sendInvoice(@Param("id") id: string, @Req() req: any) {
+    return this.invoiceService.sendInvoiceToCustomer(id, {
+      userId: req.user?.id,
+      role: req.user?.role,
+    });
   }
 
   @Get("public/:id")
