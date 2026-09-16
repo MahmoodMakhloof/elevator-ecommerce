@@ -5,19 +5,26 @@ import {
   IsOptional,
   IsString,
   MaxLength,
+  ValidateIf,
 } from "class-validator";
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
 
-export class CreateItemRequestDto {
-  @ApiProperty({ example: "Gearless Traction Machine 630kg" })
-  @IsString()
-  @IsNotEmpty()
-  @MaxLength(191)
-  name: string;
+const hasText = (v: unknown) => typeof v === "string" && v.trim().length > 0;
 
-  @ApiPropertyOptional({ example: "ماكينة جر بدون تروس 630 كجم" })
-  @IsOptional()
+export class CreateItemRequestDto {
+  /** English name. Optional when the Arabic name is given (at least one is required). */
+  @ApiPropertyOptional({ example: "Gearless Traction Machine 630kg" })
+  @ValidateIf((o: CreateItemRequestDto) => !hasText(o.nameAr) || hasText(o.name))
   @IsString()
+  @IsNotEmpty({ message: "name or nameAr is required" })
+  @MaxLength(191)
+  name?: string;
+
+  /** Arabic name. Optional when the English name is given (at least one is required). */
+  @ApiPropertyOptional({ example: "ماكينة جر بدون تروس 630 كجم" })
+  @ValidateIf((o: CreateItemRequestDto) => !hasText(o.name) || hasText(o.nameAr))
+  @IsString()
+  @IsNotEmpty({ message: "name or nameAr is required" })
   @MaxLength(191)
   nameAr?: string;
 

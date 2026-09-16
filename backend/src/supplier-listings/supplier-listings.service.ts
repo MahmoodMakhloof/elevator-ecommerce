@@ -15,11 +15,34 @@ import { PriceGuardService, PriceGuardResult } from "./price-guard.service";
 import { NotificationsService } from "../notifications/notifications.service";
 import { DecimalLike, toDecimal } from "../common/money.util";
 
+/**
+ * Stable per-row import error codes. The portal localizes these; `message`
+ * stays as an English fallback for API consumers.
+ */
+export type ImportRowErrorCode =
+  | "PRICE_NOT_POSITIVE"
+  | "INVALID_STOCK"
+  | "DUPLICATE_ROW"
+  | "ITEM_NOT_FOUND"
+  | "STOCK_CHANGED"
+  | "PROCESSING_FAILED";
+
+export interface ImportRowError {
+  /** 1-based position among the file's data rows (the header is not counted). */
+  row: number;
+  itemId: string;
+  itemName: string;
+  code: ImportRowErrorCode;
+  message: string;
+}
+
 export interface ImportResults {
   created: number;
   updated: number;
   flagged: number;
+  /** Human-readable (English) messages, one per failed row. */
   errors: string[];
+  rowErrors: ImportRowError[];
 }
 
 export type ImportPreviewRow = ListingRow & {
@@ -29,6 +52,7 @@ export type ImportPreviewRow = ListingRow & {
   referencePrice?: number | null;
   basis?: string;
   error?: string;
+  errorCode?: ImportRowErrorCode;
 };
 
 export interface ImportPreview {
@@ -495,20 +519,25 @@ export class SupplierListingsService {
       return this.previewImport(rows, supplierId);
     }
 
-    const results = {
+    const results: ImportResults = {
       created: 0,
       updated: 0,
       flagged: 0,
-      errors: [] as string[],
+      errors: [],
+      rowErrors: [],
     };
+    const fail = (index: number, row: ListingRow, code: ImportRowErrorCode, message: string) => {
+      results.errors.push(message);
+      results.rowErrors.push({ row: index + 1, itemId: row.item_id, itemName: row.item_name, code, message });
+    };
+    const seen = new Set<string>();
 
     // Process each row
-    for (const row of rows) {
+    for (const [index, row] of rows.entries()) {
       try {
-        if (!toDecimal(row.supplier_price).gt(0) || row.stock < 0) {
-          results.errors.push(
-            `Invalid row: ${row.item_name} — supplier price must be greater than 0 and stock non-negative`
-          );
+        const invalid = this.validateImportRow(row, seen);
+        if (invalid) {
+          fail(index, row, invalid.code, invalid.message);
           continue;
         }
 
@@ -518,9 +547,7 @@ export class SupplierListingsService {
         });
 
         if (!item) {
-          results.errors.push(
-            `Item not found: ${row.item_id} (${row.item_name})`
-          );
+          fail(index, row, "ITEM_NOT_FOUND", `Item not found: ${row.item_id} (${row.item_name})`);
           continue;
         }
 
@@ -559,7 +586,10 @@ export class SupplierListingsService {
           });
           if (written.count === 0) {
             if (guard.verdict === "REVIEW") results.flagged--;
-            results.errors.push(
+            fail(
+              index,
+              row,
+              "STOCK_CHANGED",
               `Stock for ${row.item_name} changed while importing — row skipped, re-export and try again`
             );
             continue;
@@ -592,9 +622,7 @@ export class SupplierListingsService {
           guard,
         });
       } catch (error) {
-        results.errors.push(
-          `Error processing ${row.item_name}: ${error.message}`
-        );
+        fail(index, row, "PROCESSING_FAILED", `Error processing ${row.item_name}: ${error.message}`);
       }
     }
 
@@ -620,14 +648,52 @@ export class SupplierListingsService {
     return results;
   }
 
+  /**
+   * Checks that need no database: a price above 0, a whole non-negative stock,
+   * and each item at most once per file (the first occurrence wins).
+   */
+  private validateImportRow(
+    row: ListingRow,
+    seen: Set<string>
+  ): { code: ImportRowErrorCode; message: string } | null {
+    if (!Number.isFinite(row.supplier_price) || !toDecimal(row.supplier_price).gt(0)) {
+      return {
+        code: "PRICE_NOT_POSITIVE",
+        message: `Invalid row: ${row.item_name} — supplier price must be greater than 0`,
+      };
+    }
+    if (!Number.isInteger(row.stock) || row.stock < 0) {
+      return {
+        code: "INVALID_STOCK",
+        message: `Invalid row: ${row.item_name} — stock must be a whole number, 0 or more`,
+      };
+    }
+    if (seen.has(row.item_id)) {
+      return {
+        code: "DUPLICATE_ROW",
+        message: `Duplicate row: ${row.item_id} (${row.item_name}) appears more than once — only the first row is used`,
+      };
+    }
+    seen.add(row.item_id);
+    return null;
+  }
+
   private async previewImport(
     rows: ListingRow[],
     supplierId: string
   ): Promise<ImportPreview> {
     const previewRows: ImportPreviewRow[] = [];
     const summary = { ok: 0, warn: 0, review: 0, errors: 0 };
+    const seen = new Set<string>();
 
     for (const row of rows) {
+      const invalid = this.validateImportRow(row, seen);
+      if (invalid) {
+        previewRows.push({ ...row, error: invalid.message, errorCode: invalid.code });
+        summary.errors++;
+        continue;
+      }
+
       const item = await this.prisma.item.findUnique({
         where: { id: row.item_id },
       });
@@ -636,6 +702,7 @@ export class SupplierListingsService {
         previewRows.push({
           ...row,
           error: `Item not found: ${row.item_id}`,
+          errorCode: "ITEM_NOT_FOUND",
         });
         summary.errors++;
         continue;

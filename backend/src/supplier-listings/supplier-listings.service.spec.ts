@@ -189,6 +189,9 @@ describe('SupplierListingsService', () => {
         updated: 1,
         flagged: 0,
         errors: [expect.stringContaining('i-missing')],
+        rowErrors: [
+          expect.objectContaining({ row: 3, itemId: 'i-missing', itemName: 'Ghost', code: 'ITEM_NOT_FOUND' }),
+        ],
       });
       expect(prisma.supplierListing.updateMany).toHaveBeenCalledWith({
         where: { id: 'l-upd' },
@@ -241,6 +244,7 @@ describe('SupplierListingsService', () => {
       expect(res.rows[1]).toMatchObject({
         item_id: 'i-missing',
         error: expect.stringContaining('not found'),
+        errorCode: 'ITEM_NOT_FOUND',
       });
       expect(res.summary).toEqual({ ok: 0, warn: 0, review: 1, errors: 1 });
 
@@ -248,6 +252,44 @@ describe('SupplierListingsService', () => {
       expect(prisma.supplierListing.updateMany).not.toHaveBeenCalled();
       expect(prisma.listingPriceHistory.create).not.toHaveBeenCalled();
       expect(notifications.create).not.toHaveBeenCalled();
+    });
+
+    it('reports bad price, bad stock and duplicate rows with stable codes, in preview and on commit', async () => {
+      const rows = [
+        { item_id: 'i-ok', item_name: 'Ok', supplier_price: 10, stock: 1 },
+        { item_id: 'i-zero', item_name: 'Zero', supplier_price: 0, stock: 1 },
+        { item_id: 'i-nan', item_name: 'NaN', supplier_price: NaN, stock: 1 },
+        { item_id: 'i-neg', item_name: 'Neg', supplier_price: 10, stock: -1 },
+        { item_id: 'i-frac', item_name: 'Frac', supplier_price: 10, stock: 1.5 },
+        { item_id: 'i-ok', item_name: 'Ok again', supplier_price: 12, stock: 2 },
+      ];
+      excel.parseListingsFromExcel.mockReturnValue(rows);
+      prisma.item.findUnique.mockResolvedValue({ id: 'i-ok' });
+      prisma.supplierListing.findUnique.mockResolvedValue(null);
+      prisma.supplierListing.findMany.mockResolvedValue([]);
+      prisma.supplierListing.create.mockResolvedValue({ id: 'l-ok' });
+
+      const preview = await service.importFromExcel('u1', Buffer.from(''), true);
+      expect(preview.rows.map((r) => r.errorCode ?? null)).toEqual([
+        null,
+        'PRICE_NOT_POSITIVE',
+        'PRICE_NOT_POSITIVE',
+        'INVALID_STOCK',
+        'INVALID_STOCK',
+        'DUPLICATE_ROW',
+      ]);
+      expect(preview.summary.errors).toBe(5);
+
+      const res = await service.importFromExcel('u1', Buffer.from(''));
+      expect(res.created).toBe(1);
+      expect(res.rowErrors.map((e) => [e.row, e.code])).toEqual([
+        [2, 'PRICE_NOT_POSITIVE'],
+        [3, 'PRICE_NOT_POSITIVE'],
+        [4, 'INVALID_STOCK'],
+        [5, 'INVALID_STOCK'],
+        [6, 'DUPLICATE_ROW'],
+      ]);
+      expect(res.errors).toHaveLength(5);
     });
 
     it('commit holds deviant rows as PENDING_REVIEW, records EXCEL audit rows and one aggregate notification pair', async () => {
@@ -261,7 +303,7 @@ describe('SupplierListingsService', () => {
 
       const res = await service.importFromExcel('u1', Buffer.from(''));
 
-      expect(res).toEqual({ created: 1, updated: 0, flagged: 1, errors: [] });
+      expect(res).toEqual({ created: 1, updated: 0, flagged: 1, errors: [], rowErrors: [] });
       expect(prisma.supplierListing.create).toHaveBeenCalledWith({
         data: expect.objectContaining({ status: 'PENDING_REVIEW', supplierPrice: 500 }),
       });

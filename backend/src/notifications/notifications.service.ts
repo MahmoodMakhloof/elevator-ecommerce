@@ -77,7 +77,8 @@ export class NotificationsService {
         type: NotificationType.ORDER_CREATED,
         title: 'New Order',
         message: `You have a new order #${orderNumber} from ${customerName}`,
-        link: `/dashboard/orders/${orderId}`,
+        // The trader portal routes orders by sub-order id, not order id.
+        link: `/dashboard/orders`,
         metadata: { orderId, orderNumber },
       });
     }
@@ -107,7 +108,8 @@ export class NotificationsService {
         type: NotificationType.ORDER_STATUS_CHANGED,
         title: 'Order Status Updated',
         message: `Order #${orderNumber} status changed to ${newStatus}`,
-        link: `/dashboard/orders/${orderId}`,
+        // The trader portal routes orders by sub-order id, not order id.
+        link: `/dashboard/orders`,
         metadata: { orderId, orderNumber, status: newStatus },
       });
     }

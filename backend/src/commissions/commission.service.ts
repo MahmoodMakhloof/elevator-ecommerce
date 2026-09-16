@@ -845,6 +845,121 @@ export class CommissionService {
   }
 
   /**
+   * Undo the held-money credit (DEPOSIT_PAYABLE) of the returned lines when a
+   * money-back return is completed. The platform refunds the customer out of
+   * the money it held for that sub-order, so that part is no longer owed to
+   * the supplier.
+   *
+   *   reversal = held × returnedLinesValue / subOrderCustomerTotal
+   *
+   * clamped so a record's held credit never goes below zero. Idempotent per
+   * (return, commission record). Must run inside the completion transaction;
+   * takes the trader ledger lock itself. Cabin and project records are never
+   * touched (they have no sub-order).
+   */
+  async reverseHeldCreditForReturn(
+    params: { returnRequestId: string; returnNumber: string; orderId: string; traderId: string },
+    tx: Prisma.TransactionClient,
+  ): Promise<{ reversed: number }> {
+    const { returnRequestId, returnNumber, orderId, traderId } = params;
+
+    await lockTraderLedger(tx, traderId);
+
+    const records = await tx.commissionRecord.findMany({
+      where: {
+        traderId,
+        orderId,
+        subOrderId: { not: null },
+        ledgerEntries: { some: { entryType: 'DEPOSIT_PAYABLE' } },
+      },
+      select: {
+        id: true,
+        subOrderId: true,
+        subOrder: { select: { total: true, shippingCost: true, order: { select: { orderNumber: true } } } },
+        ledgerEntries: {
+          where: { entryType: { in: ['DEPOSIT_PAYABLE', 'DEPOSIT_PAYABLE_REVERSED'] } },
+          select: { entryType: true, amount: true, metadata: true },
+        },
+      },
+    });
+    if (!records.length) return { reversed: 0 };
+
+    const returnLines = await tx.returnRequestItem.findMany({
+      where: { returnRequestId },
+      select: {
+        quantity: true,
+        orderItem: { select: { price: true, subOrderItem: { select: { subOrderId: true } } } },
+      },
+    });
+
+    let total = toDecimal(0);
+    for (const record of records) {
+      const alreadyForThisReturn = record.ledgerEntries.some(
+        (e) =>
+          e.entryType === 'DEPOSIT_PAYABLE_REVERSED' &&
+          (e.metadata as Record<string, unknown> | null)?.returnRequestId === returnRequestId,
+      );
+      if (alreadyForThisReturn) continue;
+
+      const held = record.ledgerEntries
+        .filter((e) => e.entryType === 'DEPOSIT_PAYABLE')
+        .reduce((acc, e) => acc.plus(toDecimal(e.amount).negated()), toDecimal(0));
+      const reversedBefore = record.ledgerEntries
+        .filter((e) => e.entryType === 'DEPOSIT_PAYABLE_REVERSED')
+        .reduce((acc, e) => acc.plus(toDecimal(e.amount)), toDecimal(0));
+      const remaining = held.minus(reversedBefore);
+      if (lte(remaining, 0)) continue;
+
+      let lines = returnLines.filter((l) => l.orderItem?.subOrderItem?.subOrderId === record.subOrderId);
+      // Legacy lines without a sub-order link belong to the only held record.
+      if (!lines.length && records.length === 1 && returnLines.every((l) => !l.orderItem?.subOrderItem)) {
+        lines = returnLines;
+      }
+      if (!lines.length) continue;
+
+      const linesValue = lines.reduce(
+        (acc, l) => acc.plus(toDecimal(l.orderItem?.price ?? 0).mul(l.quantity)),
+        toDecimal(0),
+      );
+      const customerTotal = toDecimal(record.subOrder?.total ?? 0).plus(
+        toDecimal(record.subOrder?.shippingCost ?? 0),
+      );
+      if (lte(linesValue, 0) || lte(customerTotal, 0)) continue;
+
+      const reversal = round2(min(remaining, held.mul(linesValue).div(customerTotal)));
+      if (lte(reversal, 0)) continue;
+
+      const balanceBefore = await latestLedgerBalance(tx, traderId);
+      const balanceAfter = round2(balanceBefore.plus(reversal));
+      await tx.traderProfile.update({
+        where: { id: traderId },
+        data: { commissionBalance: { increment: toNumber(reversal) } },
+      });
+      await tx.commissionLedgerEntry.create({
+        data: {
+          traderId,
+          entryType: 'DEPOSIT_PAYABLE_REVERSED',
+          amount: toNumber(reversal),
+          balanceBefore,
+          balanceAfter,
+          commissionRecordId: record.id,
+          description: `Held money refunded to the customer for return ${returnNumber}`,
+          metadata: {
+            returnRequestId,
+            returnNumber,
+            subOrderId: record.subOrderId,
+            orderNumber: record.subOrder?.order?.orderNumber ?? null,
+          },
+          createdAt: await nextLedgerTimestamp(tx, traderId),
+        },
+      });
+      total = total.plus(reversal);
+    }
+
+    return { reversed: toNumber(round2(total)) };
+  }
+
+  /**
    * Get trader's commission summary
    */
   async getTraderCommissionSummary(

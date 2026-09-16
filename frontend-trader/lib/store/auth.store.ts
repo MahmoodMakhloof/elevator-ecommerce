@@ -60,7 +60,7 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
         user,
         isAuthenticated: true,
       });
-    } catch (error) {
+    } catch {
       removeTokenCookie();
       set({
         user: null,

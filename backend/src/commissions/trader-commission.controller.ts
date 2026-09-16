@@ -14,7 +14,6 @@ import { RolesGuard } from '../common/guards/roles.guard';
 import { Roles } from '../common/decorators/roles.decorator';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { PrismaService } from '../prisma/prisma.service';
-import { CommissionService } from './commission.service';
 import { CommissionInvoiceService } from './commission-invoice.service';
 import { TraderLedgerService } from './trader-ledger.service';
 import { CommissionInvoiceStatus } from '@prisma/client';
@@ -25,7 +24,6 @@ import { CommissionInvoiceStatus } from '@prisma/client';
 export class TraderCommissionController {
   constructor(
     private prisma: PrismaService,
-    private commissionService: CommissionService,
     private commissionInvoiceService: CommissionInvoiceService,
     private traderLedgerService: TraderLedgerService
   ) {}
@@ -43,47 +41,6 @@ export class TraderCommissionController {
     }
 
     return trader.id;
-  }
-
-  // ============================================
-  // COMMISSION RECORDS ENDPOINTS
-  // ============================================
-
-  /**
-   * Get my commission records
-   */
-  @Get('records')
-  async getMyCommissions(
-    @CurrentUser() user: any,
-    @Query('startDate') startDate?: string,
-    @Query('endDate') endDate?: string
-  ) {
-    const traderId = await this.getTraderIdFromUser(user.id);
-
-    return this.commissionService.getTraderCommissionSummary(
-      traderId,
-      startDate ? new Date(startDate) : undefined,
-      endDate ? new Date(endDate) : undefined
-    );
-  }
-
-  /**
-   * Get specific commission record
-   */
-  @Get('records/:id')
-  async getCommissionRecord(
-    @CurrentUser() user: any,
-    @Param('id', ParseUUIDPipe) id: string
-  ) {
-    const traderId = await this.getTraderIdFromUser(user.id);
-    const record = await this.commissionService.getCommissionRecord(id);
-
-    // Ensure trader owns this commission record
-    if (record.traderId !== traderId) {
-      throw new NotFoundException('Commission record not found');
-    }
-
-    return record;
   }
 
   // ============================================
@@ -205,48 +162,7 @@ export class TraderCommissionController {
     );
   }
 
-  /**
-   * Get my current balance
-   */
-  @Get('balance')
-  async getMyBalance(@CurrentUser() user: any) {
-    const traderId = await this.getTraderIdFromUser(user.id);
-    return this.traderLedgerService.getTraderBalance(traderId);
-  }
-
-  /**
-   * Get my ledger entries
-   */
-  @Get('ledger-entries')
-  async getMyLedgerEntries(
-    @CurrentUser() user: any,
-    @Query('page') page?: string,
-    @Query('limit') limit?: string
-  ) {
-    const traderId = await this.getTraderIdFromUser(user.id);
-    // The joined commission record carries the selling price and margin; the
-    // supplier's copy keeps only what identifies the order.
-    const safe = (entry: any) => ({
-      ...entry,
-      commissionRecord: entry.commissionRecord
-        ? {
-            id: entry.commissionRecord.id,
-            subOrderId: entry.commissionRecord.subOrderId,
-            subOrder: entry.commissionRecord.subOrder,
-          }
-        : null,
-    });
-
-    if (page && limit) {
-      const result = await this.traderLedgerService.getLedgerEntriesPaginated(
-        traderId,
-        parseInt(page),
-        parseInt(limit)
-      );
-      return { ...result, entries: result.entries.map(safe) };
-    }
-    const limitNum = limit ? parseInt(limit) : 100;
-    const entries = await this.traderLedgerService.getLedgerEntries(traderId, limitNum);
-    return entries.map(safe);
-  }
+  // The old /records, /records/:id, /balance and /ledger-entries routes were
+  // removed: they carried selling prices and margin, and the portal now reads
+  // /position and /statement instead.
 }

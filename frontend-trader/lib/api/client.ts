@@ -1,4 +1,4 @@
-import axios, { AxiosError, AxiosInstance } from "axios";
+import axios, { AxiosError, AxiosInstance, type AxiosRequestConfig } from "axios";
 import type {
   ApiError,
   AppNotification,
@@ -18,8 +18,31 @@ import type {
 import { LOGIN_PATH, shouldRedirectToLogin } from "../auth-redirect";
 import type { ReturnStatus, TraderReturn, TraderReturnAction } from "../types/returns";
 import type { CreateTicketInput, SupportTicket, SupportTicketMessage } from "../types/support";
+import type {
+  Statement,
+  TraderInvoiceDetail,
+  TraderInvoiceSummary,
+  TraderPosition,
+} from "../types/balance";
 
 export type PriceGuardVerdict = "OK" | "WARN" | "REVIEW";
+
+/** Stable per-row Excel import error codes (backend supplier-listings.service). */
+export type ImportRowErrorCode =
+  | "PRICE_NOT_POSITIVE"
+  | "INVALID_STOCK"
+  | "DUPLICATE_ROW"
+  | "ITEM_NOT_FOUND"
+  | "STOCK_CHANGED"
+  | "PROCESSING_FAILED";
+
+export interface ImportRowError {
+  row: number;
+  itemId: string;
+  itemName: string;
+  code: ImportRowErrorCode;
+  message: string;
+}
 
 export interface ImportPreviewRow {
   item_id: string;
@@ -31,7 +54,9 @@ export interface ImportPreviewRow {
   deviationPct?: number | null;
   referencePrice?: number | null;
   basis?: string;
+  /** English fallback; prefer errorCode. */
   error?: string;
+  errorCode?: ImportRowErrorCode;
 }
 
 export interface ImportPreview {
@@ -61,19 +86,8 @@ class ApiClient {
   private client: AxiosInstance;
 
   constructor() {
-    // SSR against a self-signed local backend needs relaxed TLS, but
-    // production must always verify certificates.
-    let httpsAgent = undefined;
-    if (typeof window === "undefined" && process.env.NODE_ENV !== "production") {
-      try {
-        const https = require("https");
-        httpsAgent = new https.Agent({ rejectUnauthorized: false });
-      } catch (error) {
-        // https module not available, continue without it
-        console.warn("https module not available, continuing without httpsAgent");
-      }
-    }
-
+    // Every caller is a client component that fetches in effects/handlers, so
+    // requests always run in the browser; no Node https agent is needed.
     this.client = axios.create({
       baseURL: API_URL,
       headers: {
@@ -84,7 +98,6 @@ class ApiClient {
         // replaced this session and every request came back 403.
         "X-Montra-App": "trader",
       },
-      ...(httpsAgent && { httpsAgent }),
       withCredentials: true,
     });
 
@@ -263,28 +276,6 @@ class ApiClient {
   }
 
   // Invoice methods
-  async getInvoices() {
-    const response = await this.client.get("/invoices");
-    return response.data;
-  }
-
-  async getInvoice(invoiceId: string) {
-    const response = await this.client.get(`/invoices/${invoiceId}`);
-    return response.data;
-  }
-
-  async getInvoiceHTML(invoiceId: string) {
-    const response = await this.client.get(`/invoices/${invoiceId}/html`);
-    return response.data;
-  }
-
-  async getOrderInvoice(orderId: string) {
-    // Get invoices for the order
-    const invoices = await this.getInvoices();
-    const orderInvoice = invoices.find((inv: any) => inv.order?.id === orderId || inv.orderId === orderId);
-    return orderInvoice;
-  }
-
   // Notifications (backend: src/notifications/notifications.controller.ts)
   /** Newest first, capped at 100 by the backend. */
   async getNotifications(unreadOnly?: boolean): Promise<AppNotification[]> {
@@ -354,8 +345,9 @@ class ApiClient {
     return response.data;
   }
 
+  /** At least one of name / nameAr is required. */
   async createItemRequest(data: {
-    name: string;
+    name?: string;
     nameAr?: string;
     description?: string;
     descriptionAr?: string;
@@ -455,6 +447,7 @@ class ApiClient {
       updated: number;
       flagged: number;
       errors: string[];
+      rowErrors?: ImportRowError[];
     };
   }
 
@@ -656,54 +649,48 @@ class ApiClient {
     return response.data?.html ?? response.data;
   }
 
-  // Commission methods
-  async getMyCommissionRecords(startDate?: string, endDate?: string) {
-    const params: any = {};
-    if (startDate) params.startDate = startDate;
-    if (endDate) params.endDate = endDate;
-    const response = await this.client.get("/trader/commissions/records", { params });
-    return response.data;
+  // ─────────────── Account with the platform (both audiences) ───────────────
+  // backend: src/commissions/trader-commission.controller.ts. Margin-free.
+
+  /** What I owe / am owed, credit usage, unpaid invoices, latest statement lines. */
+  async getMyPosition(): Promise<TraderPosition> {
+    return (await this.client.get("/trader/commissions/position")).data;
   }
 
-  async getMyCommissionBalance() {
-    const response = await this.client.get("/trader/commissions/balance");
-    return response.data;
+  /** Statement lines, newest first. */
+  async getMyStatement(page = 1, limit = 20): Promise<Statement> {
+    return (await this.client.get("/trader/commissions/statement", { params: { page, limit } })).data;
   }
 
-  /** Signed ledger movements, newest first (ACCRUED, PAID, DEPOSIT_PAYABLE, PAYOUT, …). */
-  async getMyLedgerEntries(limit = 50) {
-    const response = await this.client.get("/trader/commissions/ledger-entries", {
-      params: { limit },
-    });
-    return response.data;
+  async getMyCommissionInvoices(): Promise<TraderInvoiceSummary[]> {
+    return (await this.client.get("/trader/commissions/invoices")).data;
   }
 
-  async getMyCommissionLedger(year?: string, month?: string, limit?: number) {
-    const params: any = {};
-    if (year) params.year = year;
-    if (month) params.month = month;
-    if (limit) params.limit = limit;
-    const response = await this.client.get("/trader/commissions/ledger", { params });
-    return response.data;
+  async getMyCommissionInvoice(id: string): Promise<TraderInvoiceDetail> {
+    return (await this.client.get(`/trader/commissions/invoices/${id}`)).data;
+  }
+
+  async downloadMyCommissionInvoicePdf(id: string): Promise<Blob> {
+    return (await this.client.get(`/trader/commissions/invoices/${id}/pdf`, { responseType: "blob" })).data;
   }
 
   // Generic HTTP methods for flexibility
-  async get(url: string, config?: any) {
+  async get(url: string, config?: AxiosRequestConfig) {
     const response = await this.client.get(url, config);
     return response.data;
   }
 
-  async post(url: string, data?: any, config?: any) {
+  async post(url: string, data?: unknown, config?: AxiosRequestConfig) {
     const response = await this.client.post(url, data, config);
     return response.data;
   }
 
-  async patch(url: string, data?: any, config?: any) {
+  async patch(url: string, data?: unknown, config?: AxiosRequestConfig) {
     const response = await this.client.patch(url, data, config);
     return response.data;
   }
 
-  async delete(url: string, config?: any) {
+  async delete(url: string, config?: AxiosRequestConfig) {
     const response = await this.client.delete(url, config);
     return response.data;
   }

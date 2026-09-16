@@ -83,6 +83,7 @@ a government form and not slang.
 | Delivery note | إذن التسليم | delivery note | — |
 | Invoice (platform → supplier) | فاتورة | invoice | — |
 | Balance page | **الحساب مع المنصة** | account with the platform | الرصيد (as page name) |
+| What the account owes the platform | **مستحقات المنصة** | platform dues | عمولة، هامش |
 | Support ticket | تذكرة / الدعم | ticket / support | — |
 | Dashboard home | **الرئيسية** | Home | لوحة التحكم |
 | Platform (Montra) | المنصة / فريق المنصة | the platform / Montra team | الإدارة |
@@ -102,7 +103,7 @@ a government form and not slang.
 Suppliers and factories must **not** see the platform margin, commission rate
 or customer mark-up. Show: what they are owed (their own price), the deposit
 the platform holds, cash to collect on delivery, and what they owe the
-platform on the account page. Some legacy keys (`platformCommission`,
-`totalMargin`, `priceForCustomer`, `commissionRate`…) still exist for old
-pages — do not use them in rebuilt pages; delete them when your page stops
-using them.
+platform on the account page. What they owe is always «مستحقات المنصة»
+("platform dues") — never «عمولة» or a percentage. The legacy margin keys
+(`platformCommission`, `totalMargin`, `priceForCustomer`, `commissionRate`…)
+are gone; do not reintroduce them.

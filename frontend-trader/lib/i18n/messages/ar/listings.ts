@@ -103,6 +103,14 @@ export const listings = {
   importResultErrors: "، و{n} صف فيه أخطاء متطبّقش",
   importFailed: "معرفناش نقرا الملف. اتأكد إنه ملف Excel صحيح وحاول تاني.",
   importApplyFailed: "معرفناش نطبّق الملف. حاول تاني.",
+  importErrors: {
+    PRICE_NOT_POSITIVE: "السعر لازم يكون أكبر من صفر",
+    INVALID_STOCK: "المخزون لازم يكون رقم صحيح، صفر أو أكتر",
+    DUPLICATE_ROW: "الصنف ده متكرر في الملف — هنستخدم أول صف بس",
+    ITEM_NOT_FOUND: "الصنف مش موجود في الكتالوج. اتأكد من كود الصنف",
+    STOCK_CHANGED: "المخزون اتغيّر أثناء الاستيراد. صدّر الملف تاني وجرّب",
+    PROCESSING_FAILED: "معرفناش نطبّق الصف ده. حاول تاني",
+  },
 
   // New listing
   newListing: "ضيف منتج جديد",

@@ -746,7 +746,7 @@ function ImportPreviewDialog({
   const validRows = summary.ok + summary.warn + summary.review;
 
   const verdictBadge = (row: ImportPreviewRow) => {
-    if (row.error) return <Badge variant="danger">{t.listings.importVerdictError}</Badge>;
+    if (row.error || row.errorCode) return <Badge variant="danger">{t.listings.importVerdictError}</Badge>;
     if (row.verdict === "REVIEW") return <Badge variant="info">{t.listings.importVerdictReview}</Badge>;
     if (row.verdict === "WARN") return <Badge variant="warning">{t.listings.importVerdictWarn}</Badge>;
     return <Badge variant="success">{t.listings.importVerdictOk}</Badge>;
@@ -775,9 +775,9 @@ function ImportPreviewDialog({
       cell: (row) => (
         <span className="flex flex-col gap-0.5">
           <bdi className="font-medium">{row.item_name}</bdi>
-          {row.error ? (
+          {row.error || row.errorCode ? (
             <bdi dir="auto" className="whitespace-normal text-xs text-destructive">
-              {row.error}
+              {(row.errorCode && t.listings.importErrors[row.errorCode]) || row.error}
             </bdi>
           ) : null}
         </span>

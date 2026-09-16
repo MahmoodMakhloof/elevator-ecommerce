@@ -77,6 +77,32 @@ describe('Item Requests (e2e)', () => {
         .expect(400);
     });
 
+    it('400 when both names are blank', async () => {
+      await http()
+        .post(`${P}/item-requests`)
+        .set(auth(traderA))
+        .send({ categoryId, name: '', nameAr: '   ' })
+        .expect(400);
+    });
+
+    it('201 with an Arabic name only: the Arabic text is kept as-is (never romanised)', async () => {
+      const res = await http()
+        .post(`${P}/item-requests`)
+        .set(auth(traderA))
+        .send({ categoryId, name: '', nameAr: 'ماكينة جر بدون تروس' })
+        .expect(201);
+      expect(res.body.nameAr).toBe('ماكينة جر بدون تروس');
+      expect(res.body.name).toBe('ماكينة جر بدون تروس');
+
+      const englishOnly = await http()
+        .post(`${P}/item-requests`)
+        .set(auth(traderA))
+        .send({ categoryId, name: 'Door operator' })
+        .expect(201);
+      expect(englishOnly.body.name).toBe('Door operator');
+      expect(englishOnly.body.nameAr).toBeNull();
+    });
+
     it('404 for a non-existent category', async () => {
       await http()
         .post(`${P}/item-requests`)

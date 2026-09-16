@@ -624,6 +624,167 @@ describe('Supplier money: held money, payouts, position (e2e)', () => {
     });
   });
 
+  // ─────────────────────────── held money on refunds ───────────────────────────
+
+  describe('admin refund of a prepaid/deposit sub-order takes back the held-money credit', () => {
+    let traderE: TestActor;
+    let traderF: TestActor;
+    let traderG: TestActor;
+
+    beforeAll(async () => {
+      traderE = await createActor(app, 'TRADER');
+      traderF = await createActor(app, 'TRADER');
+      traderG = await createActor(app, 'TRADER');
+    });
+
+    const TWO_LINES = [
+      { qty: 2, price: 150, supplierPrice: 100 },
+      { qty: 1, price: 110, supplierPrice: 100 },
+    ];
+
+    /** A PROCESSING refund return for one line, completed by the admin through the API. */
+    const refundLine = async (trader: TestActor, orderId: string, orderItemId: string, quantity: number) => {
+      const ret = await prisma.returnRequest.create({
+        data: {
+          returnNumber: `RET-HM-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          orderId,
+          traderId: trader.traderProfileId!,
+          userId: customer.id,
+          returnType: 'REFUND_ONLY',
+          status: 'PROCESSING',
+          reason: 'test',
+          returnItems: { create: [{ orderItemId, quantity }] },
+        },
+      });
+      await http()
+        .patch(`${P}/returns/admin/${ret.id}/status`)
+        .set(auth(admin))
+        .send({ status: 'COMPLETED' })
+        .expect(200);
+      return ret;
+    };
+
+    const heldReversals = (t: TestActor) =>
+      prisma.commissionLedgerEntry.findMany({
+        where: { traderId: t.traderProfileId!, entryType: 'DEPOSIT_PAYABLE_REVERSED' },
+        orderBy: { createdAt: 'asc' },
+      });
+
+    it('full prepayment: the refunded lines leave the supplier with exactly their price of what was kept', async () => {
+      // customer 410 (all held), supplier 300, dues 110 → platform owes 300.
+      const { order, subOrder, orderItems } = await seed({
+        trader: traderE,
+        lines: TWO_LINES,
+        order: {
+          paymentMethod: 'BANK_TRANSFER',
+          paymentStatus: 'PAID',
+          depositStatus: 'CONFIRMED',
+          depositPercent: 1,
+          depositAmount: 410,
+        },
+      });
+      await deliverFresh(traderE, subOrder.id);
+      expect(await balanceOf(traderE)).toBeCloseTo(-300, 6);
+
+      // Line 2 (1 × 110 customer / 100 supplier): dues −10, held +110 → owes 200.
+      const r1 = await refundLine(traderE, order.id, orderItems[1].id, 1);
+      let reversals = await heldReversals(traderE);
+      expect(reversals.map((e) => toNumber(e.amount))).toEqual([110]);
+      expect((reversals[0].metadata as any).returnRequestId).toBe(r1.id);
+      expect(await balanceOf(traderE)).toBeCloseTo(-200, 6);
+
+      // Retrying the completion is refused and books nothing twice.
+      await http()
+        .patch(`${P}/returns/admin/${r1.id}/status`)
+        .set(auth(admin))
+        .send({ status: 'COMPLETED' })
+        .expect((res) => expect([200, 400]).toContain(res.status));
+      await prisma.$transaction((tx) =>
+        app.get(CommissionService).reverseHeldCreditForReturn(
+          { returnRequestId: r1.id, returnNumber: r1.returnNumber, orderId: order.id, traderId: traderE.traderProfileId! },
+          tx,
+        ),
+      );
+      expect(await heldReversals(traderE)).toHaveLength(1);
+      expect(await balanceOf(traderE)).toBeCloseTo(-200, 6);
+
+      // The rest (2 × 150 / 100): dues −100, held +300 → nothing left either way.
+      await refundLine(traderE, order.id, orderItems[0].id, 2);
+      reversals = await heldReversals(traderE);
+      expect(reversals.map((e) => toNumber(e.amount))).toEqual([110, 300]);
+      expect(await balanceOf(traderE)).toBeCloseTo(0, 6);
+      await verifyLedger(traderE);
+
+      const statement = await http().get(`${P}/trader/commissions/statement`).set(auth(traderE)).expect(200);
+      const held = statement.body.entries.filter((e: any) => e.type === 'HELD_MONEY_REVERSED');
+      expect(held).toHaveLength(2);
+      expect(held.every((e: any) => e.amount > 0 && e.orderNumber === order.orderNumber)).toBe(true);
+      for (const key of MARGIN_KEYS) expect(allKeys(statement.body).has(key)).toBe(false);
+    });
+
+    it('never takes back more than was credited', async () => {
+      const { order, subOrder, orderItems } = await seed({
+        trader: traderF,
+        lines: TWO_LINES,
+        order: {
+          paymentMethod: 'BANK_TRANSFER',
+          paymentStatus: 'PAID',
+          depositStatus: 'CONFIRMED',
+          depositPercent: 1,
+          depositAmount: 410,
+        },
+      });
+      await deliverFresh(traderF, subOrder.id);
+      const record = await prisma.commissionRecord.findFirstOrThrow({ where: { subOrderId: subOrder.id } });
+      // Pretend an earlier correction already took back 400 of the 410 held.
+      await prisma.commissionLedgerEntry.create({
+        data: {
+          traderId: traderF.traderProfileId!,
+          entryType: 'DEPOSIT_PAYABLE_REVERSED',
+          amount: 400,
+          balanceBefore: -300,
+          balanceAfter: 100,
+          commissionRecordId: record.id,
+          metadata: { returnRequestId: 'manual' },
+          createdAt: new Date(Date.now() + 5),
+        },
+      });
+      await prisma.traderProfile.update({
+        where: { id: traderF.traderProfileId! },
+        data: { commissionBalance: { increment: 400 } },
+      });
+      await new Promise((r) => setTimeout(r, 10));
+
+      await refundLine(traderF, order.id, orderItems[0].id, 2);
+      const reversals = await heldReversals(traderF);
+      expect(reversals.map((e) => toNumber(e.amount))).toEqual([400, 10]);
+      await verifyLedger(traderF);
+    });
+
+    it('COD with a partial deposit: only the returned share of the deposit is taken back; plain COD books nothing', async () => {
+      // 25% deposit (102.5) held on a 410 order; returning 110 of it → 27.5.
+      const withDeposit = await seed({
+        trader: traderG,
+        lines: TWO_LINES,
+        order: { depositStatus: 'CONFIRMED', depositPercent: 0.25, depositAmount: 102.5 },
+      });
+      await deliverFresh(traderG, withDeposit.subOrder.id);
+      // COD orders turn PAID once delivered.
+      expect((await prisma.order.findUniqueOrThrow({ where: { id: withDeposit.order.id } })).paymentStatus).toBe('PAID');
+      const before = await balanceOf(traderG); // 110 − 102.5 = 7.5
+      expect(before).toBeCloseTo(7.5, 6);
+      await refundLine(traderG, withDeposit.order.id, withDeposit.orderItems[1].id, 1);
+      expect((await heldReversals(traderG)).map((e) => toNumber(e.amount))).toEqual([27.5]);
+      expect(await balanceOf(traderG)).toBeCloseTo(7.5 - 10 + 27.5, 6);
+
+      const plain = await seed({ trader: traderG, lines: TWO_LINES });
+      await deliverFresh(traderG, plain.subOrder.id);
+      await refundLine(traderG, plain.order.id, plain.orderItems[1].id, 1);
+      expect(await heldReversals(traderG)).toHaveLength(1);
+      await verifyLedger(traderG);
+    });
+  });
+
   // ─────────────────────────── 8/9. margin never reaches suppliers ───────────────────────────
 
   describe('supplier-facing responses carry no margin', () => {

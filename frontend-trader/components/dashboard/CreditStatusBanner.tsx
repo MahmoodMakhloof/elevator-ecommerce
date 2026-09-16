@@ -33,6 +33,8 @@ interface CreditStatusBannerProps {
    * threshold. Used on the home page; the account page shows the usage always.
    */
   attentionOnly?: boolean;
+  /** Hide the "account with the platform" links (when already on that page). */
+  hideAccountLink?: boolean;
 }
 
 /** Share of the limit at which we start warning. */
@@ -51,7 +53,11 @@ function toAmount(value: number | string | null | undefined): number | null {
  * When no numeric limit is known (null, or 0 which means "no limit set for
  * this account") the bar is simply not shown; we do not claim "no limit".
  */
-export function CreditStatusBanner({ trader: traderProp, attentionOnly = false }: CreditStatusBannerProps) {
+export function CreditStatusBanner({
+  trader: traderProp,
+  attentionOnly = false,
+  hideAccountLink = false,
+}: CreditStatusBannerProps) {
   const { t, locale } = useI18n();
   const selfFetch = traderProp === undefined;
   const [fetched, setFetched] = useState<CreditProfile | null>(null);
@@ -109,12 +115,14 @@ export function CreditStatusBanner({ trader: traderProp, attentionOnly = false }
             </p>
           </div>
         </div>
-        <Button variant="destructive" size="sm" className="shrink-0 self-start sm:self-center" asChild>
-          <Link href="/dashboard/balance">
-            <Wallet aria-hidden="true" />
-            {t.dashboard.creditPayNow}
-          </Link>
-        </Button>
+        {hideAccountLink ? null : (
+          <Button variant="destructive" size="sm" className="shrink-0 self-start sm:self-center" asChild>
+            <Link href="/dashboard/balance">
+              <Wallet aria-hidden="true" />
+              {t.dashboard.creditPayNow}
+            </Link>
+          </Button>
+        )}
       </div>
     );
   }
@@ -147,12 +155,14 @@ export function CreditStatusBanner({ trader: traderProp, attentionOnly = false }
             ) : null}
           </div>
         </div>
-        <Button variant={near ? "outline" : "ghost"} size="sm" className="shrink-0" asChild>
-          <Link href="/dashboard/balance">
-            {t.dashboard.creditViewAccount}
-            <ArrowLeft className="ltr:rotate-180" aria-hidden="true" />
-          </Link>
-        </Button>
+        {hideAccountLink ? null : (
+          <Button variant={near ? "outline" : "ghost"} size="sm" className="shrink-0" asChild>
+            <Link href="/dashboard/balance">
+              {t.dashboard.creditViewAccount}
+              <ArrowLeft className="ltr:rotate-180" aria-hidden="true" />
+            </Link>
+          </Button>
+        )}
       </div>
 
       {limit !== null ? (

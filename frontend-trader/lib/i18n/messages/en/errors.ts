@@ -23,5 +23,5 @@ export const errors: typeof Ar = {
   accountInactive: "This account is disabled. Please contact support.",
   insufficientStock: "Not enough stock.",
   invalidStatusTransition: "The order can't move to that status from its current one.",
-  creditBlocked: "New orders are paused until you pay the commission due.",
+  creditBlocked: "New orders are paused until you pay the platform dues.",
 };

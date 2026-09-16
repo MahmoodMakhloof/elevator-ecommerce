@@ -1026,7 +1026,7 @@ export class ReturnsService {
 
         // Another concurrent call already completed this return.
         if (freshReturn.status === ReturnStatus.COMPLETED) {
-          return { updatedReturn: freshReturn, reversed: 0, alreadyCompleted: true, audit: null };
+          return { updatedReturn: freshReturn, reversed: 0, heldReversed: 0, alreadyCompleted: true, audit: null };
         }
 
         // The row was modified by another process before we acquired the lock.
@@ -1037,6 +1037,7 @@ export class ReturnsService {
         }
 
         let reversed = 0;
+        let heldReversed = 0;
         let commissionReversedAt = freshReturn.commissionReversedAt;
         const refundData: Record<string, any> = {};
         let audit: typeof walletAudit = null;
@@ -1070,6 +1071,22 @@ export class ReturnsService {
 
           // Only money the customer actually paid is refunded.
           const customerPaid = freshReturn.order?.paymentStatus === "PAID";
+          // The customer is refunded out of the money the platform held for
+          // this sub-order (prepayment / deposit), so that share is no longer
+          // owed to the supplier. Idempotent per return.
+          if (customerPaid && refundedValue > 0) {
+            const heldResult = await this.commissionService.reverseHeldCreditForReturn(
+              {
+                returnRequestId: freshReturn.id,
+                returnNumber: freshReturn.returnNumber,
+                orderId: freshReturn.orderId,
+                traderId: freshReturn.traderId,
+              },
+              tx
+            );
+            heldReversed = heldResult?.reversed ?? 0;
+          }
+
           if (customerPaid && refundedValue > 0 && !freshReturn.refundedAt) {
             const method = dto.refundMethod ?? ReturnRefundMethod.WALLET;
             let reference = dto.refundReference?.trim() || null;
@@ -1140,10 +1157,13 @@ export class ReturnsService {
           include: ReturnsService.FULL_RETURN_INCLUDE,
         });
 
-        return { updatedReturn: afterUpdate, reversed, alreadyCompleted: false, audit };
-      });
+        return { updatedReturn: afterUpdate, reversed, heldReversed, alreadyCompleted: false, audit };
+        // Completion takes several row locks (return, trader ledger, commission
+        // records, wallet) and may queue behind other ledger writers; the 5s
+        // default is too tight under load.
+      }, { timeout: 20000, maxWait: 10000 });
 
-      if (completionResult.reversed > 0) {
+      if (completionResult.reversed > 0 || completionResult.heldReversed > 0) {
         await this.commissionService.checkCreditLimit(returnRequest.traderId);
       }
       walletAudit = completionResult.audit;

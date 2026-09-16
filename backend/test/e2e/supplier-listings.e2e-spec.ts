@@ -354,6 +354,53 @@ describe('Supplier Listings (e2e)', () => {
       );
       expect(Number(created!.supplierPrice)).toBe(300);
     });
+    it('POST upload/excel: every bad row carries a stable error code (preview and commit)', async () => {
+      const prisma = getPrisma(app);
+      const fresh = await createItem(prisma, { categoryId });
+      const sheetRows = [
+        ['item_id', 'item_name', 'supplier_price', 'stock'],
+        [fresh.id, 'Fresh', 150, 2],
+        [fresh.id, 'Fresh twice', 160, 3],
+        [NIL, 'Ghost', 100, 1],
+        [fresh.id + 'x', 'Zero price', 0, 1],
+        [fresh.id + 'y', 'Negative stock', 50, -4],
+      ];
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(sheetRows), 'Listings');
+      const buf = XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' }) as Buffer;
+
+      const preview = await http()
+        .post(`${P}/supplier/listings/upload/excel?dryRun=true`)
+        .set(auth(traderB))
+        .attach('file', buf, 'listings.xlsx')
+        .expect(201);
+      expect(preview.body.rows.map((r: any) => r.errorCode ?? null)).toEqual([
+        null,
+        'DUPLICATE_ROW',
+        'ITEM_NOT_FOUND',
+        'PRICE_NOT_POSITIVE',
+        'INVALID_STOCK',
+      ]);
+      expect(preview.body.summary.errors).toBe(4);
+
+      const res = await http()
+        .post(`${P}/supplier/listings/upload/excel`)
+        .set(auth(traderB))
+        .attach('file', buf, 'listings.xlsx')
+        .expect(201);
+      expect(res.body.created).toBe(1);
+      expect(res.body.rowErrors.map((e: any) => [e.row, e.code])).toEqual([
+        [2, 'DUPLICATE_ROW'],
+        [3, 'ITEM_NOT_FOUND'],
+        [4, 'PRICE_NOT_POSITIVE'],
+        [5, 'INVALID_STOCK'],
+      ]);
+      expect(res.body.errors).toHaveLength(4);
+      const listing = await prisma.supplierListing.findUnique({
+        where: { itemId_supplierId: { itemId: fresh.id, supplierId: traderB.traderProfileId! } },
+      });
+      expect(Number(listing!.supplierPrice)).toBe(150);
+    });
   });
 
   // ---------------- PENDING_REVIEW hold, stock race, price > 0 ----------------

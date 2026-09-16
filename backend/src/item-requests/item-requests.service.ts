@@ -80,11 +80,20 @@ export class ItemRequestsService {
       throw new NotFoundException("Category not found");
     }
 
+    // Either name is enough. Item.name is required, so an Arabic-only request
+    // stores the Arabic text there too (never romanised); the admin can add an
+    // English name on approval.
+    const name = dto.name?.trim() || "";
+    const nameAr = dto.nameAr?.trim() || "";
+    if (!name && !nameAr) {
+      throw new BadRequestException("name or nameAr is required");
+    }
+
     const request = await this.prisma.itemRequest.create({
       data: {
         supplierId: profile.id,
-        name: dto.name,
-        nameAr: dto.nameAr,
+        name: name || nameAr,
+        nameAr: nameAr || null,
         description: dto.description,
         descriptionAr: dto.descriptionAr,
         categoryId: dto.categoryId,
@@ -100,7 +109,7 @@ export class ItemRequestsService {
     await this.notifications.create({
       type: "ITEM_REQUEST_SUBMITTED",
       title: "New item request",
-      message: `Supplier requested a new catalog item: ${dto.name}`,
+      message: `Supplier requested a new catalog item: ${name || nameAr}`,
       link: "/dashboard/item-requests",
       metadata: { itemRequestId: request.id },
     });

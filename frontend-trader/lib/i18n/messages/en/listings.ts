@@ -105,6 +105,14 @@ export const listings: typeof Ar = {
   importResultErrors: ", {n} row(s) with errors skipped",
   importFailed: "Couldn't read the file. Make sure it's a valid Excel file and try again.",
   importApplyFailed: "Couldn't apply the file. Try again.",
+  importErrors: {
+    PRICE_NOT_POSITIVE: "Price must be greater than zero",
+    INVALID_STOCK: "Stock must be a whole number, 0 or more",
+    DUPLICATE_ROW: "This item appears more than once — only the first row is used",
+    ITEM_NOT_FOUND: "Item not found in the catalog. Check the item ID",
+    STOCK_CHANGED: "Stock changed during the import. Export again and retry",
+    PROCESSING_FAILED: "Couldn't apply this row. Try again",
+  },
 
   // New listing
   newListing: "Add a new listing",

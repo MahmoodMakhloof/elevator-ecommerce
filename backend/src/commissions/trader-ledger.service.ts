@@ -622,6 +622,7 @@ export class TraderLedgerService {
     WAIVED: 'DUES_WAIVED',
     PAID: 'INVOICE_PAID',
     DEPOSIT_PAYABLE: 'HELD_MONEY_CREDITED',
+    DEPOSIT_PAYABLE_REVERSED: 'HELD_MONEY_REVERSED',
     PAYOUT: 'PAYOUT',
   };
 
@@ -756,7 +757,7 @@ export class TraderLedgerService {
         reference:
           row.entryType === 'PAYOUT'
             ? meta.reference ?? orderNumber
-            : row.entryType === 'REVERSED'
+            : row.entryType === 'REVERSED' || row.entryType === 'DEPOSIT_PAYABLE_REVERSED'
               ? meta.returnNumber ?? orderNumber
               : invoiceNumber ?? orderNumber,
         orderNumber,

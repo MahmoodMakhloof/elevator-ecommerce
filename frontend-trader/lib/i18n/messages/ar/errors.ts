@@ -25,5 +25,5 @@ export const errors = {
   accountInactive: "الحساب ده متوقف. كلّم الدعم.",
   insufficientStock: "المخزون مش كفاية.",
   invalidStatusTransition: "مينفعش تنقل الطلب للحالة دي من حالته الحالية.",
-  creditBlocked: "استقبال الطلبات واقف لحد ما تسدّد العمولة المستحقة.",
+  creditBlocked: "استقبال الطلبات واقف لحد ما تسدّد مستحقات المنصة.",
 };

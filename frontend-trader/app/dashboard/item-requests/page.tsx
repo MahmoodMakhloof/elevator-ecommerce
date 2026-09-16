@@ -158,7 +158,7 @@ function ItemRequestsContent() {
     setShowForm(true);
     requestAnimationFrame(() => {
       formRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-      document.getElementById(ids.name)?.focus({ preventScroll: true });
+      document.getElementById(ids.nameAr)?.focus({ preventScroll: true });
     });
   };
 
@@ -189,8 +189,10 @@ function ItemRequestsContent() {
 
   const setField = <K extends keyof RequestForm>(key: K, value: RequestForm[K]) => {
     setForm((f) => ({ ...f, [key]: value }));
-    if (key === "name" || key === "categoryId") {
-      setFieldErrors((e) => ({ ...e, [key]: undefined }));
+    if (key === "name" || key === "nameAr") {
+      setFieldErrors((e) => ({ ...e, name: undefined }));
+    } else if (key === "categoryId") {
+      setFieldErrors((e) => ({ ...e, categoryId: undefined }));
     }
   };
 
@@ -224,18 +226,19 @@ function ItemRequestsContent() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const errors: { name?: string; categoryId?: string } = {};
-    if (!form.name.trim()) errors.name = t.itemRequests.nameRequired;
+    // Either name is enough; Arabic is the one we ask for first.
+    if (!form.name.trim() && !form.nameAr.trim()) errors.name = t.itemRequests.nameRequired;
     if (!form.categoryId) errors.categoryId = t.itemRequests.categoryRequired;
     if (errors.name || errors.categoryId) {
       setFieldErrors(errors);
       toast.error(t.itemRequests.fixErrors);
-      document.getElementById(errors.name ? ids.name : ids.category)?.focus();
+      document.getElementById(errors.name ? ids.nameAr : ids.category)?.focus();
       return;
     }
     setSubmitting(true);
     try {
       await apiClient.createItemRequest({
-        name: form.name.trim(),
+        name: form.name.trim() || undefined,
         nameAr: form.nameAr.trim() || undefined,
         description: form.description.trim() || undefined,
         categoryId: form.categoryId,
@@ -367,48 +370,51 @@ function ItemRequestsContent() {
         <div className="flex flex-col gap-5">
           <div className="grid gap-5 md:grid-cols-2">
             <div className="flex flex-col gap-2">
-              <Label htmlFor={ids.name}>
-                {t.itemRequests.name}
-                {requiredMark}
-              </Label>
-              <Input
-                id={ids.name}
-                dir="auto"
-                value={form.name}
-                maxLength={191}
-                required
-                aria-invalid={fieldErrors.name ? true : undefined}
-                aria-describedby={`${ids.name}-hint${fieldErrors.name ? ` ${ids.name}-error` : ""}`}
-                onChange={(e) => {
-                  setField("name", e.target.value);
-                  lookupSimilar(e.target.value);
-                }}
-              />
-              {fieldErrors.name ? (
-                <p id={`${ids.name}-error`} className="text-xs font-medium text-destructive">
-                  {fieldErrors.name}
-                </p>
-              ) : null}
-              <p id={`${ids.name}-hint`} className="text-xs text-muted-foreground">
-                {t.itemRequests.nameHint}
-              </p>
-            </div>
-
-            <div className="flex flex-col gap-2">
               <Label htmlFor={ids.nameAr}>
                 {t.itemRequests.nameAr}
-                {optionalTag}
+                {requiredMark}
               </Label>
               <Input
                 id={ids.nameAr}
                 dir="rtl"
                 value={form.nameAr}
                 maxLength={191}
+                aria-invalid={fieldErrors.name ? true : undefined}
+                aria-describedby={`${ids.nameAr}-hint${fieldErrors.name ? ` ${ids.nameAr}-error` : ""}`}
                 onChange={(e) => {
                   setField("nameAr", e.target.value);
-                  if (!form.name.trim()) lookupSimilar(e.target.value);
+                  lookupSimilar(e.target.value);
                 }}
               />
+              {fieldErrors.name ? (
+                <p id={`${ids.nameAr}-error`} className="text-xs font-medium text-destructive">
+                  {fieldErrors.name}
+                </p>
+              ) : null}
+              <p id={`${ids.nameAr}-hint`} className="text-xs text-muted-foreground">
+                {t.itemRequests.nameArHint}
+              </p>
+            </div>
+
+            <div className="flex flex-col gap-2">
+              <Label htmlFor={ids.name}>
+                {t.itemRequests.name}
+                {optionalTag}
+              </Label>
+              <Input
+                id={ids.name}
+                dir="ltr"
+                value={form.name}
+                maxLength={191}
+                aria-describedby={`${ids.name}-hint`}
+                onChange={(e) => {
+                  setField("name", e.target.value);
+                  if (!form.nameAr.trim()) lookupSimilar(e.target.value);
+                }}
+              />
+              <p id={`${ids.name}-hint`} className="text-xs text-muted-foreground">
+                {t.itemRequests.nameHint}
+              </p>
             </div>
 
             <div className="flex flex-col gap-2">

@@ -233,7 +233,7 @@ export interface Item {
   category?: Category;
   brand?: string;
   brandAr?: string;
-  specifications?: Record<string, any>;
+  specifications?: Record<string, unknown>;
   images?: string[];
   isActive: boolean;
   createdAt: string;

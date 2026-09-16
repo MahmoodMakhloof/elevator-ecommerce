@@ -77,13 +77,12 @@ describe('Trader commissions (e2e)', () => {
 
   describe('auth matrix', () => {
     const routes: Array<[string, string]> = [
-      ['get', `${P}/trader/commissions/records`],
-      ['get', `${P}/trader/commissions/records/${NIL}`],
+      ['get', `${P}/trader/commissions/position`],
+      ['get', `${P}/trader/commissions/statement`],
       ['get', `${P}/trader/commissions/invoices`],
       ['get', `${P}/trader/commissions/invoices/${NIL}`],
+      ['get', `${P}/trader/commissions/invoices/${NIL}/pdf`],
       ['get', `${P}/trader/commissions/ledger`],
-      ['get', `${P}/trader/commissions/balance`],
-      ['get', `${P}/trader/commissions/ledger-entries`],
     ];
 
     it.each(routes)('%s %s -> 401 without token', async (method, url) => {
@@ -102,34 +101,24 @@ describe('Trader commissions (e2e)', () => {
   // ---------------- own data only ----------------
 
   describe('a trader sees only their own commissions', () => {
-    it('GET /records returns the trader’s own commission summary', async () => {
+    it('GET /position and /statement are scoped to the calling trader', async () => {
       await driveDelivered(traderA);
-      const res = await http()
-        .get(`${P}/trader/commissions/records`)
-        .set(auth(traderA))
-        .expect(200);
-      expect(res.body.totalAccrued).toBeGreaterThan(0);
-      expect(Array.isArray(res.body.records)).toBe(true);
-      // Every returned record belongs to traderA.
-      for (const r of res.body.records) {
-        expect(r.traderId).toBe(traderA.traderProfileId);
-      }
+      const pos = await http().get(`${P}/trader/commissions/position`).set(auth(traderA)).expect(200);
+      expect(pos.body.youOwePlatform).toBeGreaterThan(0);
+      expect(pos.body.netDirection).toBe('YOU_OWE_PLATFORM');
+
+      const statement = await http().get(`${P}/trader/commissions/statement`).set(auth(traderA)).expect(200);
+      const ownIds = (
+        await prisma.commissionLedgerEntry.findMany({ where: { traderId: traderA.traderProfileId! }, select: { id: true } })
+      ).map((e) => e.id);
+      expect(statement.body.entries.length).toBeGreaterThan(0);
+      for (const e of statement.body.entries) expect(ownIds).toContain(e.id);
+      expect(statement.body.entries.some((e: any) => e.type === 'DUES_ADDED')).toBe(true);
     });
 
-    it('GET /balance and /ledger-entries are scoped to the calling trader', async () => {
-      const bal = await http()
-        .get(`${P}/trader/commissions/balance`)
-        .set(auth(traderA))
-        .expect(200);
-      expect(bal.body).toBeDefined();
-
-      const entries = await http()
-        .get(`${P}/trader/commissions/ledger-entries`)
-        .set(auth(traderA))
-        .expect(200);
-      const list = Array.isArray(entries.body) ? entries.body : entries.body.entries;
-      for (const e of list ?? []) {
-        expect(e.traderId).toBe(traderA.traderProfileId);
+    it('the legacy margin-carrying routes are gone', async () => {
+      for (const url of ['records', `records/${NIL}`, 'balance', 'ledger-entries']) {
+        await http().get(`${P}/trader/commissions/${url}`).set(auth(traderA)).expect(404);
       }
     });
   });
@@ -137,26 +126,6 @@ describe('Trader commissions (e2e)', () => {
   // ---------------- IDOR: trader B cannot read trader A's data ----------------
 
   describe('financial IDOR: cross-trader access is denied', () => {
-    it('404: trader B cannot read trader A’s commission record by id', async () => {
-      await driveDelivered(traderA);
-      const record = await prisma.commissionRecord.findFirst({
-        where: { traderId: traderA.traderProfileId! },
-      });
-      expect(record).not.toBeNull();
-
-      // Owner can read it.
-      await http()
-        .get(`${P}/trader/commissions/records/${record!.id}`)
-        .set(auth(traderA))
-        .expect(200);
-
-      // Trader B is denied with not-found semantics.
-      await http()
-        .get(`${P}/trader/commissions/records/${record!.id}`)
-        .set(auth(traderB))
-        .expect(404);
-    });
-
     it('404: trader B cannot read trader A’s commission invoice by id', async () => {
       // Generate an invoice for traderA via the admin endpoint.
       await driveDelivered(traderA);
@@ -184,13 +153,11 @@ describe('Trader commissions (e2e)', () => {
         .expect(404);
     });
 
-    it('a fresh trader with no commissions sees an empty/zero summary', async () => {
-      const res = await http()
-        .get(`${P}/trader/commissions/records`)
-        .set(auth(traderB))
-        .expect(200);
-      // traderB never had an order delivered → no accrued commission.
-      expect(res.body.totalAccrued ?? 0).toBe(0);
+    it('a fresh trader with no commissions sees a settled position and an empty statement', async () => {
+      const res = await http().get(`${P}/trader/commissions/position`).set(auth(traderB)).expect(200);
+      expect(res.body).toMatchObject({ youOwePlatform: 0, platformOwesYou: 0, netDirection: 'SETTLED' });
+      const statement = await http().get(`${P}/trader/commissions/statement`).set(auth(traderB)).expect(200);
+      expect(statement.body.total).toBe(0);
     });
   });
 });

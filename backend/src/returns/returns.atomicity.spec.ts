@@ -54,6 +54,7 @@ describe("ReturnsService completion atomicity", () => {
   beforeEach(() => {
     commissionService = {
       reverseCommissionForReturn: jest.fn().mockResolvedValue({ reversed: 50 }),
+      reverseHeldCreditForReturn: jest.fn().mockResolvedValue({ reversed: 0 }),
       checkCreditLimit: jest.fn(),
     };
 
