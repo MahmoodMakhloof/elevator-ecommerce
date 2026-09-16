@@ -1,6 +1,7 @@
 "use client";
 
 import { useCabinDesignStore } from "@/lib/store/cabinDesign.store";
+import { materialAppearance } from "@/lib/cabin/materials";
 import { swatchColor } from "@/lib/cabin/swatch";
 import { useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -31,7 +32,9 @@ function OptionGroupGrid({ group }: { group: CabinOptionGroup }) {
           </span>
         )}
         {group.isRequired && selected.length === 0 && (
-          <span className="text-xs font-medium text-destructive">{L("مطلوب", "required")}</span>
+          <span className="text-xs font-medium text-destructive">
+            {L("مطلوب", "required")}
+          </span>
         )}
       </div>
 
@@ -51,17 +54,23 @@ function OptionGroupGrid({ group }: { group: CabinOptionGroup }) {
               aria-checked={group.selectionMode === "SINGLE" ? on : undefined}
               aria-pressed={group.selectionMode === "MULTI" ? on : undefined}
               className={cn(
-                "group flex items-center gap-2 rounded-lg border p-2 text-start transition-all",
+                "group flex flex-col items-stretch gap-2 rounded-xl border p-2 text-start transition-all",
                 on
                   ? "border-primary bg-primary/5 ring-2 ring-primary/30"
                   : "border-border hover:border-primary/40 hover:bg-surface",
               )}
             >
               <span
-                className="h-8 w-8 shrink-0 rounded-md border border-border-strong/40 bg-cover bg-center"
+                className="h-20 w-full shrink-0 rounded-md border border-border-strong/40 bg-cover bg-center"
                 style={
-                  option.image
-                    ? { backgroundImage: `url(${option.image})` }
+                  option.image || materialAppearance(option).texture
+                    ? {
+                        backgroundImage: `url(${option.image || materialAppearance(option).texture})`,
+                        backgroundColor: materialAppearance(option).color,
+                        backgroundBlendMode: option.image
+                          ? undefined
+                          : "multiply",
+                      }
                     : { backgroundColor: swatchColor(option) }
                 }
               />
@@ -77,13 +86,30 @@ function OptionGroupGrid({ group }: { group: CabinOptionGroup }) {
 }
 
 export function MaterialPalette() {
+  const { locale } = useI18n();
   const catalog = useCabinDesignStore((s) => s.catalog);
+  const selections = useCabinDesignStore((s) => s.selections);
   if (!catalog) return null;
 
   return (
-    <div className="space-y-5">
-      {catalog.groups.map((group) => (
-        <OptionGroupGrid key={group.id} group={group} />
+    <div className="space-y-3">
+      {catalog.groups.map((group, index) => (
+        <details
+          key={group.id}
+          open={index === 0}
+          className="rounded-xl border border-border p-3"
+        >
+          <summary className="mb-3 cursor-pointer text-sm font-medium">
+            {group.nameAr && locale === "ar" ? group.nameAr : group.name}
+            <span className="ms-2 text-xs font-normal text-muted-foreground">
+              {group.options
+                .filter((o) => selections[group.id]?.includes(o.id))
+                .map((o) => (locale === "ar" && o.nameAr ? o.nameAr : o.name))
+                .join(" · ")}
+            </span>
+          </summary>
+          <OptionGroupGrid group={group} />
+        </details>
       ))}
     </div>
   );

@@ -7,14 +7,13 @@ import { ArrowLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { GuidancePanel } from "@/components/ui/guidance-panel";
 import { useI18n } from "@/lib/i18n";
 import { useCabinDesignStore } from "@/lib/store/cabinDesign.store";
 import { CabinConfigurator } from "@/components/cabin/CabinConfigurator";
 
 export default function ConfigureCabinPage() {
   const router = useRouter();
-  const { t, locale } = useI18n();
+  const { locale } = useI18n();
   const L = (ar: string, en: string) => (locale === "ar" ? ar : en);
 
   const catalog = useCabinDesignStore((s) => s.catalog);
@@ -47,24 +46,22 @@ export default function ConfigureCabinPage() {
         </Button>
       </div>
 
-      <GuidancePanel
-        storageKey="cabin"
-        title={t.guidance.cabin.title}
-        steps={[
-          t.guidance.cabin.step1,
-          t.guidance.cabin.step2,
-          t.guidance.cabin.step3,
-          t.guidance.cabin.step4,
-        ]}
-        learnMoreHref="/how-it-works#cabin"
-        className="mb-6"
-      />
+      <p className="mb-6 max-w-2xl text-sm text-muted-foreground">
+        {L(
+          "اختار المقاس والخامات، وشوف كابينتك تتجمع قدامك بثلاثة أبعاد. السعر بيتحدث تلقائيًا.",
+          "Choose a size and your finishes. Explore your cabin in 3D as it comes together, with a live price for your design.",
+        )}
+      </p>
 
       {catalogError && (
         <Card className="border-destructive/30 bg-destructive-soft">
           <CardContent className="flex items-center justify-between p-5">
             <span className="text-sm text-destructive">{catalogError}</span>
-            <Button variant="outline" size="sm" onClick={() => void loadCatalog()}>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => void loadCatalog()}
+            >
               {L("إعادة المحاولة", "Try again")}
             </Button>
           </CardContent>
@@ -79,7 +76,9 @@ export default function ConfigureCabinPage() {
       )}
 
       {catalog && !catalogLoading && (
-        <CabinConfigurator onContinue={() => router.push("/design-cabin/review")} />
+        <CabinConfigurator
+          onContinue={() => router.push("/design-cabin/review")}
+        />
       )}
     </div>
   );

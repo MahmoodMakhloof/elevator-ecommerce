@@ -26,7 +26,11 @@ import { clampDoorOffset, wallLengthMm } from "@/lib/cabin/geometry";
  *    the server — debounced while designing, authoritative on submit.
  */
 
-const DEFAULT_DIMENSIONS: Dimensions = { widthMm: 1400, depthMm: 1100, heightMm: 2300 };
+const DEFAULT_DIMENSIONS: Dimensions = {
+  widthMm: 1400,
+  depthMm: 1100,
+  heightMm: 2300,
+};
 const DEFAULT_DOOR_WIDTH = 900;
 
 /**
@@ -48,8 +52,9 @@ const QUOTE_DEBOUNCE_MS = 600;
 
 let doorSeq = 0;
 function nextDoorId() {
+  // Persisted doors survive reloads, so a process-local counter alone can collide.
   doorSeq += 1;
-  return `door-${doorSeq}-${doorSeq * 7}`;
+  return `door-${Date.now()}-${doorSeq}-${Math.random().toString(36).slice(2, 9)}`;
 }
 
 let quoteTimer: ReturnType<typeof setTimeout> | null = null;
@@ -132,21 +137,28 @@ export const useCabinDesignStore = create<CabinDesignState>()(
           const previous = get().selections;
           for (const group of catalog.groups) {
             const available = new Set(group.options.map((o) => o.id));
-            const kept = (previous[group.id] ?? []).filter((id) => available.has(id));
+            const kept = (previous[group.id] ?? []).filter((id) =>
+              available.has(id),
+            );
             if (kept.length) valid[group.id] = kept;
-            else if (group.isRequired && group.options[0]) valid[group.id] = [group.options[0].id];
+            else if (group.isRequired && group.options[0])
+              valid[group.id] = [group.options[0].id];
           }
 
           set({ catalog, catalogLoading: false, selections: valid });
 
           if (get().doors.length === 0) {
-            get().addDoorAt("FRONT", get().dimensions.widthMm / 2 - DEFAULT_DOOR_WIDTH / 2);
+            get().addDoorAt(
+              "FRONT",
+              get().dimensions.widthMm / 2 - DEFAULT_DOOR_WIDTH / 2,
+            );
           }
           get().scheduleQuote();
         } catch (e: any) {
           set({
             catalogLoading: false,
-            catalogError: e?.response?.data?.message || "Failed to load the catalog",
+            catalogError:
+              e?.response?.data?.message || "Failed to load the catalog",
           });
         }
       },
@@ -164,7 +176,9 @@ export const useCabinDesignStore = create<CabinDesignState>()(
       applyModel: (model) => {
         const selections: Record<string, string[]> = {};
         const groupOf = new Map(
-          (get().catalog?.groups ?? []).flatMap((g) => g.options.map((o) => [o.id, g.id] as const)),
+          (get().catalog?.groups ?? []).flatMap((g) =>
+            g.options.map((o) => [o.id, g.id] as const),
+          ),
         );
         for (const { optionId } of model.modelOptions ?? []) {
           const groupId = groupOf.get(optionId);
@@ -182,21 +196,35 @@ export const useCabinDesignStore = create<CabinDesignState>()(
           modelId: model.id,
           dimensions,
           selections,
-          doors: (model.defaultDoorPlacements ?? []).map((d) => ({ ...d, id: nextDoorId() })),
+          doors: (model.defaultDoorPlacements ?? []).map((d) => ({
+            ...d,
+            id: nextDoorId(),
+          })),
           selectedDoorId: null,
           armedWall: null,
         });
 
         if (get().doors.length === 0) {
-          get().addDoorAt("FRONT", dimensions.widthMm / 2 - DEFAULT_DOOR_WIDTH / 2);
+          get().addDoorAt(
+            "FRONT",
+            dimensions.widthMm / 2 - DEFAULT_DOOR_WIDTH / 2,
+          );
         }
         get().scheduleQuote();
       },
 
       startFromScratch: () => {
         get().reset();
-        set({ modelId: null });
-        get().addDoorAt("FRONT", DEFAULT_DIMENSIONS.widthMm / 2 - DEFAULT_DOOR_WIDTH / 2);
+        const selections = Object.fromEntries(
+          (get().catalog?.groups ?? [])
+            .filter((group) => group.isRequired && group.options.length)
+            .map((group) => [group.id, [group.options[0].id]]),
+        );
+        set({ modelId: null, selections });
+        get().addDoorAt(
+          "FRONT",
+          DEFAULT_DIMENSIONS.widthMm / 2 - DEFAULT_DOOR_WIDTH / 2,
+        );
       },
 
       setDimensions: (patch) => {
@@ -205,7 +233,13 @@ export const useCabinDesignStore = create<CabinDesignState>()(
         // Keep doors on their (possibly shorter) walls.
         const fixed = doors.map((d) => ({
           ...d,
-          offsetMm: clampDoorOffset(d.offsetMm, wallLengthMm(d.wall, next), d.widthMm),
+          widthMm: Math.min(d.widthMm, wallLengthMm(d.wall, next)),
+          heightMm: Math.min(d.heightMm ?? next.heightMm * 0.9, next.heightMm),
+          offsetMm: clampDoorOffset(
+            d.offsetMm,
+            wallLengthMm(d.wall, next),
+            Math.min(d.widthMm, wallLengthMm(d.wall, next)),
+          ),
         }));
         set({ dimensions: next, doors: fixed });
         get().scheduleQuote();
@@ -224,7 +258,11 @@ export const useCabinDesignStore = create<CabinDesignState>()(
           offsetMm: clampDoorOffset(offsetMm, wl, w),
           heightMm: Math.round(dimensions.heightMm * 0.9),
         };
-        set({ doors: [...doors, door], armedWall: null, selectedDoorId: door.id });
+        set({
+          doors: [...doors, door],
+          armedWall: null,
+          selectedDoorId: door.id,
+        });
         get().scheduleQuote();
       },
 
@@ -235,12 +273,16 @@ export const useCabinDesignStore = create<CabinDesignState>()(
             d.id === id
               ? {
                   ...d,
-                  offsetMm: clampDoorOffset(offsetMm, wallLengthMm(d.wall, dimensions), d.widthMm),
+                  offsetMm: clampDoorOffset(
+                    offsetMm,
+                    wallLengthMm(d.wall, dimensions),
+                    d.widthMm,
+                  ),
                 }
               : d,
           ),
         });
-        // Moving a door along a wall changes nothing about the price.
+        get().scheduleQuote(); // Server validation also depends on placement.
       },
 
       setDoorWidth: (id, widthMm) => {
@@ -249,10 +291,18 @@ export const useCabinDesignStore = create<CabinDesignState>()(
           doors: doors.map((d) => {
             if (d.id !== id) return d;
             const wl = wallLengthMm(d.wall, dimensions);
-            const w = Math.min(Math.max(400, widthMm), wl);
-            return { ...d, widthMm: w, offsetMm: clampDoorOffset(d.offsetMm, wl, w) };
+            const w = Math.min(
+              Math.max(400, Number.isFinite(widthMm) ? widthMm : 400),
+              wl,
+            );
+            return {
+              ...d,
+              widthMm: w,
+              offsetMm: clampDoorOffset(d.offsetMm, wl, w),
+            };
           }),
         });
+        get().scheduleQuote();
       },
 
       selectDoor: (id) => set({ selectedDoorId: id }),
@@ -279,7 +329,10 @@ export const useCabinDesignStore = create<CabinDesignState>()(
           } else {
             // A required single-choice group must keep its selection: tapping the
             // chosen option again would otherwise silently invalidate the design.
-            next = current.includes(optionId) && !group?.isRequired ? [] : [optionId];
+            next =
+              current.includes(optionId) && !group?.isRequired
+                ? []
+                : [optionId];
           }
           return { selections: { ...s.selections, [groupId]: next } };
         });
@@ -288,6 +341,7 @@ export const useCabinDesignStore = create<CabinDesignState>()(
 
       reset: () => {
         if (quoteTimer) clearTimeout(quoteTimer);
+        quoteRun += 1;
         set({
           modelId: null,
           dimensions: { ...DEFAULT_DIMENSIONS },
@@ -304,7 +358,16 @@ export const useCabinDesignStore = create<CabinDesignState>()(
       /** Coalesce rapid edits into one request. */
       scheduleQuote: () => {
         if (quoteTimer) clearTimeout(quoteTimer);
-        quoteTimer = setTimeout(() => void get().refreshQuote(), QUOTE_DEBOUNCE_MS);
+        quoteRun += 1;
+        set({
+          quote: null,
+          quoteError: null,
+          quoteLoading: get().validate().ok,
+        });
+        quoteTimer = setTimeout(
+          () => void get().refreshQuote(),
+          QUOTE_DEBOUNCE_MS,
+        );
       },
 
       refreshQuote: async () => {
@@ -327,7 +390,8 @@ export const useCabinDesignStore = create<CabinDesignState>()(
           set({
             quote: null,
             quoteLoading: false,
-            quoteError: e?.response?.data?.message || "We could not price this design",
+            quoteError:
+              e?.response?.data?.message || "We could not price this design",
           });
         }
       },
@@ -356,16 +420,41 @@ export const useCabinDesignStore = create<CabinDesignState>()(
       validate: () => {
         const s = get();
         const missingGroups = (s.catalog?.groups ?? [])
-          .filter((g) => g.isRequired && !(s.selections[g.id]?.length))
+          .filter((g) => g.isRequired && !s.selections[g.id]?.length)
           .map((g) => g.id);
-        return { ok: s.doors.length >= 1 && missingGroups.length === 0, missingGroups };
+        return {
+          ok: !!s.catalog && s.doors.length >= 1 && missingGroups.length === 0,
+          missingGroups,
+        };
       },
     }),
     {
       name: "cabin-design-storage",
-      storage: createJSONStorage(() =>
-        (typeof window !== "undefined" ? localStorage : undefined) as Storage,
-      ),
+      storage: createJSONStorage(() => ({
+        getItem: (key) => {
+          try {
+            return typeof window === "undefined"
+              ? null
+              : localStorage.getItem(key);
+          } catch {
+            return null;
+          }
+        },
+        setItem: (key, value) => {
+          try {
+            if (typeof window !== "undefined") localStorage.setItem(key, value);
+          } catch {
+            /* Private browsing or storage quota: keep the in-memory design. */
+          }
+        },
+        removeItem: (key) => {
+          try {
+            if (typeof window !== "undefined") localStorage.removeItem(key);
+          } catch {
+            /* Storage may be disabled. */
+          }
+        },
+      })),
       // The catalog and the quote are server truth — persisting either would show
       // a stale price after a catalog or price-book change.
       partialize: (s) => ({
@@ -379,10 +468,23 @@ export const useCabinDesignStore = create<CabinDesignState>()(
 );
 
 function clampDimensions(d: Dimensions): Dimensions {
-  const clamp = (v: number, lo: number, hi: number) => Math.min(Math.max(v, lo), hi);
+  const clamp = (v: number, lo: number, hi: number) =>
+    Math.min(Math.max(Number.isFinite(v) ? Math.round(v) : lo, lo), hi);
   return {
-    widthMm: clamp(d.widthMm, DIMENSION_LIMITS.minWidthMm, DIMENSION_LIMITS.maxWidthMm),
-    depthMm: clamp(d.depthMm, DIMENSION_LIMITS.minDepthMm, DIMENSION_LIMITS.maxDepthMm),
-    heightMm: clamp(d.heightMm, DIMENSION_LIMITS.minHeightMm, DIMENSION_LIMITS.maxHeightMm),
+    widthMm: clamp(
+      d.widthMm,
+      DIMENSION_LIMITS.minWidthMm,
+      DIMENSION_LIMITS.maxWidthMm,
+    ),
+    depthMm: clamp(
+      d.depthMm,
+      DIMENSION_LIMITS.minDepthMm,
+      DIMENSION_LIMITS.maxDepthMm,
+    ),
+    heightMm: clamp(
+      d.heightMm,
+      DIMENSION_LIMITS.minHeightMm,
+      DIMENSION_LIMITS.maxHeightMm,
+    ),
   };
 }
