@@ -10,6 +10,10 @@ import type {
   CabinPricingInput,
   CabinPricingProfile,
   CabinOrderStatus,
+  DeliveryFailureReason,
+  ShippingClass,
+  SubOrderStatus,
+  TraderSubOrder,
 } from "../types/index";
 import { LOGIN_PATH, shouldRedirectToLogin } from "../auth-redirect";
 
@@ -487,87 +491,51 @@ class ApiClient {
     return response.data;
   }
 
-  // Supplier Orders methods (assignment workflow)
-  // Note: getPendingAssignments now uses SubOrders endpoint
-  async getPendingAssignments(params?: { page?: number; limit?: number }) {
-    const response = await this.client.get("/supplier/orders/pending", {
-      params,
-    });
-    return response.data;
-  }
-
-  async getAssignmentHistory(params?: {
-    page?: number;
-    limit?: number;
-    status?: string;
-  }) {
-    const response = await this.client.get("/supplier/orders/history", {
-      params,
-    });
-    return response.data;
-  }
-
-  // SubOrder methods (new system)
-  async getPendingSubOrders() {
-    // Alias for getPendingAssignments for clarity
-    return this.getPendingAssignments();
-  }
-
-  async getAcceptedSubOrders() {
-    const response = await this.client.get("/sub-orders/trader/accepted");
-    return response.data;
-  }
-
-  // Errors (including 500s) propagate so pages can render <ErrorState />;
-  // they used to be swallowed into [] and looked like "no orders".
-  async getTraderSubOrders(status?: string) {
+  // Supplier orders (SubOrders, trader view — no customer prices or margin).
+  // Errors (including 500s) propagate so pages can render <ErrorState />.
+  async getTraderSubOrders(status?: SubOrderStatus): Promise<TraderSubOrder[]> {
     const params = status ? { status } : {};
     const response = await this.client.get("/sub-orders/trader", { params });
-    return response.data;
+    return Array.isArray(response.data) ? response.data : [];
   }
 
-  async getSubOrder(subOrderId: string) {
+  async getSubOrder(subOrderId: string): Promise<TraderSubOrder> {
     const response = await this.client.get(`/sub-orders/${subOrderId}`);
     return response.data;
   }
 
-  async updateSubOrderStatus(subOrderId: string, status: "SHIPPED" | "DELIVERED" | "CASH_RECEIVED", shippingClass?: string) {
-    const response = await this.client.patch(`/sub-orders/${subOrderId}/status`, { status, shippingClass });
+  /** ASSIGNED/ACCEPTED → SHIPPED (with shipment size), SHIPPED → DELIVERED. 409 if it changed meanwhile. */
+  async updateSubOrderStatus(subOrderId: string, status: "SHIPPED" | "DELIVERED", shippingClass?: ShippingClass) {
+    const response = await this.client.patch(`/sub-orders/${subOrderId}/status`, {
+      status,
+      ...(shippingClass ? { shippingClass } : {}),
+    });
     return response.data;
   }
 
-  async getSubOrderDeliveryNote(subOrderId: string) {
-    const response = await this.client.get(`/sub-orders/${subOrderId}/delivery-note`);
+  /** SHIPPED only. `notes` is required by the API when reason is OTHER. */
+  async reportDeliveryFailure(subOrderId: string, reason: DeliveryFailureReason, notes?: string) {
+    const response = await this.client.post(`/sub-orders/${subOrderId}/delivery-failed`, {
+      reason,
+      ...(notes ? { notes } : {}),
+    });
     return response.data;
   }
 
-  async getSubOrderDeliveryNoteHTML(subOrderId: string) {
-    const response = await this.client.get(`/sub-orders/${subOrderId}/delivery-note/html`);
-    return response.data.html || response.data;
-  }
-
-  async generateSubOrderDeliveryNote(subOrderId: string) {
+  /** Creates the delivery note if needed and returns its printable HTML. */
+  async generateSubOrderDeliveryNote(subOrderId: string): Promise<{ html?: string }> {
     const response = await this.client.post(`/sub-orders/${subOrderId}/delivery-note/generate`);
     return response.data;
   }
 
-  async getSubOrderDetailsHTML(subOrderId: string) {
-    const response = await this.client.get(`/sub-orders/${subOrderId}/order-details-html`);
+  async getSubOrderDeliveryNoteHTML(subOrderId: string): Promise<string> {
+    const response = await this.client.get(`/sub-orders/${subOrderId}/delivery-note/html`);
     return response.data.html || response.data;
   }
 
-  // DEPRECATED: Payment is now automatically logged when status becomes DELIVERED
-  async confirmCashPaymentForSubOrder(subOrderId: string) {
-    const response = await this.client.post(`/sub-orders/${subOrderId}/confirm-cash-payment`);
-    return response.data;
-  }
-
-  async reportDeliveryFailure(subOrderId: string, reason: string, notes?: string) {
-    const response = await this.client.post(`/sub-orders/${subOrderId}/delivery-failed`, {
-      reason,
-      notes,
-    });
-    return response.data;
+  async getSubOrderDetailsHTML(subOrderId: string): Promise<string> {
+    const response = await this.client.get(`/sub-orders/${subOrderId}/order-details-html`);
+    return response.data.html || response.data;
   }
 
   // Returns methods

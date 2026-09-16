@@ -257,7 +257,9 @@ export type OrderStatus =
 export type PaymentMethod =
   | "CASH_ON_DELIVERY"
   | "BANK_TRANSFER"
-  | "MOBILE_WALLET";
+  | "MOBILE_WALLET"
+  | "CARD"
+  | "MANUAL";
 
 export interface Address {
   street: string;
@@ -384,4 +386,108 @@ export interface AppNotification {
   readAt?: string | null;
   metadata?: Record<string, unknown> | null;
   createdAt: string;
+}
+
+// ---------------------------------------------------------------------------
+// Supplier orders (backend SubOrder, trimmed trader view —
+// backend/src/sub-orders/supplier-view.util.ts toTraderSubOrderView()).
+// Suppliers never receive customer prices, totals or the platform margin.
+// ---------------------------------------------------------------------------
+
+export type SubOrderStatus =
+  | "PENDING"
+  | "CONFIRMED"
+  | "ASSIGNED"
+  | "ACCEPTED"
+  | "SHIPPED"
+  | "DELIVERED"
+  | "DELIVERY_FAILED"
+  | "RE_SCHEDULED"
+  | "CASH_RECEIVED"
+  | "REJECTED"
+  | "CANCELLED";
+
+/** Shipment size chosen when shipping (UpdateSubOrderStatusDto.shippingClass). */
+export type ShippingClass = "SMALL" | "MEDIUM" | "LARGE" | "VERY_LARGE";
+
+/** backend DeliveryFailureReason (report-delivery-failure.dto.ts). */
+export type DeliveryFailureReason =
+  | "CLIENT_NOT_AVAILABLE"
+  | "CLIENT_REFUSED"
+  | "PAYMENT_NOT_READY"
+  | "SITE_NOT_READY"
+  | "OTHER";
+
+/** Stored JSON on SubOrder.deliveryFailureReason (legacy rows may be a plain string). */
+export interface DeliveryFailureDetails {
+  reason: DeliveryFailureReason | string;
+  notes?: string | null;
+  customerFault?: boolean;
+  reportedAt?: string;
+}
+
+/** Money is a number or a Prisma Decimal string. */
+export type MoneyValue = number | string;
+
+export interface SupplierView {
+  /** What the platform owes the supplier for this order (their own prices). */
+  amountOwedToSupplier: number;
+  /** Cash to collect from the customer at the door (0 = nothing to collect). */
+  amountToCollectFromCustomer: number;
+  /** Customer money the platform already holds for this order. */
+  depositHeldByPlatform: number;
+}
+
+export interface TraderSubOrderItem {
+  id: string;
+  orderItemId: string;
+  orderItem: {
+    id: string;
+    itemId: string;
+    quantity: number;
+    /** The supplier's own unit price. */
+    unitSupplierPrice: MoneyValue | null;
+    /** Same value as unitSupplierPrice (legacy name). */
+    internalSupplierPrice?: MoneyValue | null;
+    item: {
+      id: string;
+      name: string;
+      nameAr?: string | null;
+      image?: string | null;
+    } | null;
+  };
+}
+
+export interface TraderSubOrder {
+  id: string;
+  orderId: string;
+  traderId: string | null;
+  status: SubOrderStatus;
+  internalPrice: MoneyValue | null;
+  shippingCost: MoneyValue | null;
+  shippingClass: ShippingClass | null;
+  assignedAt: string | null;
+  acceptedAt: string | null;
+  shippedAt: string | null;
+  deliveredAt: string | null;
+  deliveryFailedAt: string | null;
+  deliveryFailureReason: DeliveryFailureDetails | string | null;
+  reScheduledAt: string | null;
+  cancellationReason: string | null;
+  createdAt: string;
+  updatedAt: string;
+  order: {
+    id: string;
+    orderNumber: string;
+    createdAt: string;
+    status: string;
+    paymentMethod: PaymentMethod | string | null;
+    depositStatus: DepositStatus | null;
+    notes: string | null;
+    /** Checkout form JSON (fullName, phone, street, city, governorate, postalCode) or a string. */
+    shippingAddress: Record<string, unknown> | string | null;
+    user: { name: string; phone: string | null } | null;
+  };
+  subOrderItems: TraderSubOrderItem[];
+  supplierView: SupplierView;
 }
