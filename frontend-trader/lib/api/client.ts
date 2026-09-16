@@ -401,6 +401,8 @@ class ApiClient {
       stock?: number;
       leadTimeDays?: number;
       status?: string;
+      /** Stock value the form loaded; the backend answers 409 if it moved since. */
+      expectedStock?: number;
     }
   ) {
     const response = await this.client.patch(`/supplier/listings/${id}`, data);
