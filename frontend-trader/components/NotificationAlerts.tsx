@@ -1,140 +1,190 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
-import { apiClient } from "@/lib/api/client";
-import { useAuthStore } from "@/lib/store/auth.store";
 
-type Notice = { id: string; title: string; message: string };
+import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { Bell, X } from "lucide-react";
+
+import { apiClient } from "@/lib/api/client";
+import { useI18n } from "@/lib/i18n";
+import { useAuthStore } from "@/lib/store/auth.store";
+import {
+  resolveNotificationHref,
+  useNotificationsStore,
+} from "@/lib/store/notifications.store";
+import type { AppNotification } from "@/lib/types";
+
+const POLL_MS = 20000;
+const TOAST_MS = 10000;
+
+/**
+ * The single notification poller for the portal.
+ *
+ * - Polls unread notifications every 20s, only while the tab is visible
+ *   (resumes with an immediate poll when the tab comes back).
+ * - Keeps the bell's unread count in the shared store.
+ * - Pops a small toast for notifications that arrived since the last poll
+ *   (never for the backlog present at page load), with an optional chime.
+ *   The sound toggle lives in the bell menu — no floating button over content.
+ */
 export function NotificationAlerts() {
+  const router = useRouter();
+  const { t, dir } = useI18n();
   const userId = useAuthStore((state) => state.user?.id);
-  const [alerts, setAlerts] = useState<Notice[]>([]);
-  const [alertUserId, setAlertUserId] = useState<string>();
-  const [sound, setSound] = useState(true);
-  const soundRef = useRef(sound);
-  soundRef.current = sound;
+  const setUnreadCount = useNotificationsStore((s) => s.setUnreadCount);
+  const loadSoundPreference = useNotificationsStore((s) => s.loadSoundPreference);
+  const markRead = useNotificationsStore((s) => s.markRead);
+  const resetStore = useNotificationsStore((s) => s.reset);
+  const [toasts, setToasts] = useState<AppNotification[]>([]);
+  const soundRef = useRef(true);
+
+  useEffect(
+    () =>
+      useNotificationsStore.subscribe((state) => {
+        soundRef.current = state.soundEnabled;
+      }),
+    [],
+  );
+
   useEffect(() => {
-    setAlerts([]);
-    if (!userId) return;
-    try {
-      const saved = localStorage.getItem(`notification-sound-${userId}`);
-      setSound(saved !== "off");
-    } catch {}
-  }, [userId]);
-  useEffect(() => {
-    if (!userId) return;
+    setToasts([]);
+    if (!userId) {
+      resetStore();
+      return;
+    }
+    loadSoundPreference(userId);
+
     let stopped = false;
     let initialized = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
     const seen = new Set<string>();
-    let timer: ReturnType<typeof setTimeout>;
     let audio: AudioContext | undefined;
-    const unlock = () => {
-      if (!audio) audio = new AudioContext();
-      void audio.resume().catch(() => {});
+
+    const unlockAudio = () => {
+      try {
+        if (!audio) audio = new AudioContext();
+        void audio.resume().catch(() => undefined);
+      } catch {
+        /* audio unsupported */
+      }
     };
-    document.addEventListener("pointerdown", unlock);
+    document.addEventListener("pointerdown", unlockAudio);
+
+    const chime = () => {
+      if (!soundRef.current || audio?.state !== "running") return;
+      const tone = audio.createOscillator();
+      const gain = audio.createGain();
+      tone.connect(gain);
+      gain.connect(audio.destination);
+      tone.frequency.value = 880;
+      gain.gain.setValueAtTime(0.12, audio.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, audio.currentTime + 0.4);
+      tone.start();
+      tone.stop(audio.currentTime + 0.4);
+    };
+
+    const schedule = () => {
+      clearTimeout(timer);
+      if (!stopped && document.visibilityState === "visible") {
+        timer = setTimeout(poll, POLL_MS);
+      }
+    };
+
     const poll = async () => {
       try {
-        const response = await apiClient.getNotifications(true);
+        const unread = await apiClient.getNotifications(true);
         if (stopped) return;
-        const notices: Notice[] = Array.isArray(response)
-          ? response
-          : (response.notifications ?? []);
-        const fresh = notices.filter((notice) => !seen.has(notice.id));
-        notices.forEach((notice) => seen.add(notice.id));
+        // The list is capped at 100 server-side; ask for the exact count then.
+        if (unread.length >= 100) {
+          const { count } = await apiClient.getUnreadNotificationsCount();
+          setUnreadCount(Number(count) || unread.length);
+        } else {
+          setUnreadCount(unread.length);
+        }
+        const fresh = unread.filter((n) => !seen.has(n.id));
+        unread.forEach((n) => seen.add(n.id));
         if (initialized && fresh.length) {
-          setAlertUserId(userId);
-          setAlerts((current) => [...fresh, ...current].slice(0, 5));
-          if (soundRef.current && audio?.state === "running") {
-            const tone = audio.createOscillator();
-            const gain = audio.createGain();
-            tone.connect(gain);
-            gain.connect(audio.destination);
-            tone.frequency.value = 880;
-            gain.gain.setValueAtTime(0.12, audio.currentTime);
-            gain.gain.exponentialRampToValueAtTime(
-              0.001,
-              audio.currentTime + 0.4,
-            );
-            tone.start();
-            tone.stop(audio.currentTime + 0.4);
-          }
+          setToasts((current) => [...fresh, ...current].slice(0, 3));
+          chime();
         }
         initialized = true;
       } catch {
-        /* retry without disrupting the user's session */
+        /* keep the session undisturbed; try again next tick */
       } finally {
-        if (!stopped) timer = setTimeout(poll, 15000);
+        schedule();
       }
     };
+
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") {
+        void poll();
+      } else {
+        clearTimeout(timer);
+      }
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+
     void poll();
     return () => {
       stopped = true;
       clearTimeout(timer);
-      document.removeEventListener("pointerdown", unlock);
-      if (audio) void audio.close();
+      document.removeEventListener("pointerdown", unlockAudio);
+      document.removeEventListener("visibilitychange", onVisibility);
+      if (audio) void audio.close().catch(() => undefined);
     };
-  }, [userId]);
-  if (!userId) return null;
+  }, [userId, setUnreadCount, loadSoundPreference, resetStore]);
+
+  // Auto-dismiss toasts.
+  useEffect(() => {
+    if (!toasts.length) return;
+    const timer = setTimeout(() => setToasts((current) => current.slice(0, -1)), TOAST_MS);
+    return () => clearTimeout(timer);
+  }, [toasts]);
+
+  if (!userId || toasts.length === 0) return null;
+
+  const dismiss = (id: string) => setToasts((current) => current.filter((n) => n.id !== id));
+
+  const open = async (notice: AppNotification) => {
+    dismiss(notice.id);
+    void markRead(notice.id).catch(() => undefined);
+    const href = resolveNotificationHref(notice.link);
+    if (!href) return;
+    if (href.startsWith("/")) router.push(href);
+    else window.open(href, "_blank", "noopener,noreferrer");
+  };
+
   return (
     <div
-      className="fixed bottom-4 end-4 z-50 w-80 max-w-[calc(100vw-2rem)] space-y-2"
-      dir="rtl"
+      dir={dir}
+      aria-live="polite"
+      className="pointer-events-none fixed inset-x-4 bottom-4 z-[60] flex flex-col gap-2 sm:inset-x-auto sm:end-4 sm:w-80"
     >
-      <button
-        type="button"
-        className="rounded-md border bg-background px-3 py-2 text-xs shadow"
-        onClick={() =>
-          setSound((current) => {
-            const next = !current;
-            try {
-              localStorage.setItem(
-                `notification-sound-${userId}`,
-                next ? "on" : "off",
-              );
-            } catch {}
-            return next;
-          })
-        }
-      >
-        {sound ? "🔔 صوت الإشعارات مفعّل" : "🔕 تفعيل صوت الإشعارات"}
-      </button>
-      <div aria-live="polite" className="space-y-2">
-        {(alertUserId === userId ? alerts : []).map((notice) => (
-          <div
-            key={notice.id}
-            className="rounded-lg border bg-background p-4 shadow-lg"
+      {toasts.map((notice) => (
+        <div
+          key={notice.id}
+          className="pointer-events-auto flex items-start gap-3 rounded-md border border-border bg-popover p-3.5 text-popover-foreground shadow-lg animate-in fade-in-0 slide-in-from-bottom-2"
+        >
+          <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full bg-accent text-accent-foreground">
+            <Bell className="size-4" aria-hidden="true" />
+          </span>
+          <button
+            type="button"
+            onClick={() => void open(notice)}
+            className="min-w-0 flex-1 text-start focus-visible:outline-none"
           >
-            <div className="flex items-start justify-between gap-2">
-              <strong className="text-sm">{notice.title}</strong>
-              <button
-                type="button"
-                aria-label="إغلاق الإشعار"
-                onClick={() =>
-                  setAlerts((current) =>
-                    current.filter((item) => item.id !== notice.id),
-                  )
-                }
-              >
-                ×
-              </button>
-            </div>
-            <p className="mt-1 text-sm">{notice.message}</p>
-            <button
-              type="button"
-              className="mt-2 text-xs underline"
-              onClick={async () => {
-                try {
-                  await apiClient.markNotificationAsRead(notice.id);
-                  setAlerts((current) =>
-                    current.filter((item) => item.id !== notice.id),
-                  );
-                } catch {}
-              }}
-            >
-              تمت القراءة
-            </button>
-          </div>
-        ))}
-      </div>
+            <p className="truncate text-sm font-semibold">{notice.title}</p>
+            <p className="mt-0.5 line-clamp-2 text-sm text-muted-foreground">{notice.message}</p>
+          </button>
+          <button
+            type="button"
+            aria-label={t.notifications.dismiss}
+            onClick={() => dismiss(notice.id)}
+            className="flex size-6 shrink-0 items-center justify-center rounded-sm text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <X className="size-3.5" />
+          </button>
+        </div>
+      ))}
     </div>
   );
 }

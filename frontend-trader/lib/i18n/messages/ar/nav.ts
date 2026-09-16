@@ -1,0 +1,18 @@
+export const nav = {
+  dashboard: "الرئيسية",
+  analytics: "التحليلات",
+  listings: "منتجاتي",
+  itemRequests: "طلبات إضافة صنف",
+  projects: "المشاريع",
+  projectOrders: "طلبات المشاريع",
+  orders: "طلباتي",
+  subOrders: "طلباتي",
+  supplierOrders: "طلباتي",
+  pendingAssignments: "طلبات جديدة",
+  balance: "الحساب مع المنصة",
+  payouts: "التحويلات",
+  returns: "المرتجعات",
+  settings: "الإعدادات",
+  support: "الدعم",
+  logout: "تسجيل الخروج",
+};

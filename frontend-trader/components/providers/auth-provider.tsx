@@ -1,53 +1,56 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useRouter, usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
+import { Loader2 } from "lucide-react";
+
+import { isAuthPage } from "@/lib/auth-redirect";
 import { useAuthStore } from "@/lib/store/auth.store";
 
+/**
+ * Bootstraps the session once and guards routes.
+ *
+ * Only the INITIAL checkAuth() blocks rendering. It used to hide the whole app
+ * whenever `isLoading` was true — which login() also sets — so the login page
+ * unmounted mid-submit: the spinner never showed and any error was lost.
+ * Auth pages render immediately (no blank screen while /auth/me answers).
+ */
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
-  const { checkAuth, isAuthenticated, canAccessDashboard, isLoading } = useAuthStore();
-  const [isInitialized, setIsInitialized] = useState(false);
+  const checkAuth = useAuthStore((s) => s.checkAuth);
+  const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
+  const canAccessDashboard = useAuthStore((s) => s.canAccessDashboard);
+  const [bootstrapped, setBootstrapped] = useState(false);
+  const onAuthPage = isAuthPage(pathname);
 
-  // Initialize auth on mount
   useEffect(() => {
-    const initAuth = async () => {
-      await checkAuth();
-      setIsInitialized(true);
+    let cancelled = false;
+    checkAuth().finally(() => {
+      if (!cancelled) setBootstrapped(true);
+    });
+    return () => {
+      cancelled = true;
     };
-    initAuth();
   }, [checkAuth]);
 
-  // Handle route protection after initialization
   useEffect(() => {
-    if (!isInitialized || isLoading) return;
-
-    // Every page in the (auth) group. /register is gone — accounts are created
-    // by an admin — and forgot/reset were missing, so a signed-out user asking
-    // to reset their password was redirected straight back to /login.
-    const isAuthPage = ["/login", "/forgot-password", "/reset-password"].some(
-      (route) => pathname?.startsWith(route),
-    );
-    
-    if (!isAuthPage) {
-      if (!isAuthenticated) {
-        router.push("/login");
-      } else if (!canAccessDashboard()) {
-        router.push("/login");
-      }
-    } else {
-      if (isAuthenticated && canAccessDashboard()) {
-        router.push("/dashboard");
-      }
+    if (!bootstrapped) return;
+    const allowed = isAuthenticated && canAccessDashboard();
+    if (!onAuthPage && !allowed) {
+      router.replace("/login");
+    } else if (onAuthPage && allowed && pathname === "/login") {
+      router.replace("/dashboard");
     }
-  }, [pathname, isAuthenticated, canAccessDashboard, router, isInitialized, isLoading]);
+  }, [bootstrapped, pathname, onAuthPage, isAuthenticated, canAccessDashboard, router]);
 
-  // Show nothing while initializing
-  if (!isInitialized || isLoading) {
-    return null;
+  if (!bootstrapped && !onAuthPage) {
+    return (
+      <div className="flex min-h-dvh items-center justify-center bg-background" role="status" aria-busy="true">
+        <Loader2 className="size-7 animate-spin text-muted-foreground" aria-hidden="true" />
+      </div>
+    );
   }
 
   return <>{children}</>;
 }
-

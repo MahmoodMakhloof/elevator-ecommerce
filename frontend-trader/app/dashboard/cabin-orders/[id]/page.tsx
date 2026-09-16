@@ -11,6 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import { useI18n } from "@/lib/i18n";
 import { apiClient } from "@/lib/api/client";
 import { RoleGate } from "@/components/RoleGate";
+import { useConfirm } from "@/components/portal";
 
 const NEXT: Record<string, string[]> = {
   PENDING: ["CONFIRMED", "CANCELLED"],
@@ -72,6 +73,7 @@ export default function CabinOrderDetailPage() {
 }
 
 function Inner() {
+  const { confirm, confirmDialog } = useConfirm();
   const params = useParams();
   const id = params?.id as string;
   const { locale } = useI18n();
@@ -87,7 +89,18 @@ function Inner() {
   const advance = async (status: string) => {
     let reason: string | undefined;
     if (status === "CANCELLED") {
-      reason = prompt(L("سبب الإلغاء", "Cancellation reason") + ":") || undefined;
+      // Cancelling the dialog must never cancel the order.
+      const result = await confirm({
+        title: L("إلغاء الطلب", "Cancel order"),
+        description: L("متأكد إنك عايز تلغي الطلب ده؟", "Are you sure you want to cancel this order?"),
+        reasonRequired: true,
+        reasonLabel: L("سبب الإلغاء", "Cancellation reason"),
+        confirmLabel: L("إلغاء الطلب", "Cancel order"),
+        cancelLabel: L("رجوع", "Back"),
+        tone: "destructive",
+      });
+      if (!result.confirmed) return;
+      reason = result.reason;
     }
     setBusy(status);
     try {
@@ -143,6 +156,8 @@ function Inner() {
   ]);
 
   return (
+    <>
+      {confirmDialog}
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <Button asChild variant="ghost" size="sm">
@@ -363,5 +378,6 @@ function Inner() {
         )}
       </Card>
     </div>
+    </>
   );
 }

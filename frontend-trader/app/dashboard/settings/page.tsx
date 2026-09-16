@@ -1,5 +1,6 @@
 "use client";
 
+import { getErrorMessage } from "@/lib/api/errors";
 import { useState, useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -222,8 +223,9 @@ export default function SettingsPage() {
       toast.success(t.settings.passwordChanged);
       passwordForm.reset();
     } catch (error: any) {
-      const message = error.response?.data?.message || error.message || "Failed to change password";
-      toast.error(message);
+      // A wrong current password is a 401 that no longer signs the user out;
+      // show it as a friendly form error.
+      toast.error(getErrorMessage(error, t));
     } finally {
       setChangingPassword(false);
     }

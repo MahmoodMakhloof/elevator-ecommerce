@@ -26,8 +26,10 @@ import {
 import Image from "next/image";
 import { toast } from "react-hot-toast";
 import { useI18n } from "@/lib/i18n";
+import { useConfirm } from "@/components/portal";
 
 export default function ListingsPage() {
+  const { confirm, confirmDialog } = useConfirm();
   const { t, locale } = useI18n();
   const [listings, setListings] = useState<SupplierListing[]>([]);
   const [traderProfile, setTraderProfile] = useState<TraderProfile | null>(null);
@@ -129,9 +131,13 @@ export default function ListingsPage() {
     traderProfile !== null && !traderProfile.isVerified;
 
   const handleDelete = async (id: string) => {
-    if (!confirm(t.listings.confirmDelete)) {
-      return;
-    }
+    const { confirmed } = await confirm({
+      title: t.listings.deleteListing,
+      description: t.listings.confirmDelete,
+      confirmLabel: t.common.delete,
+      tone: "destructive",
+    });
+    if (!confirmed) return;
 
     setDeletingId(id);
     try {
@@ -234,6 +240,8 @@ export default function ListingsPage() {
   }
 
   return (
+    <>
+      {confirmDialog}
     <div className="space-y-6">
       {/* An unverified supplier's listings are ACTIVE here but invisible on the
           storefront — the badges below would otherwise imply they are live. */}
@@ -486,6 +494,7 @@ export default function ListingsPage() {
         />
       )}
     </div>
+    </>
   );
 }
 

@@ -103,7 +103,7 @@ export function ItemPicker({
     <div ref={containerRef} className="relative w-full" onBlur={handleBlur}>
       <div className="flex flex-col gap-2">
         <div className="relative">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+          <Search className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input
             disabled={disabled}
             placeholder={placeholder}
@@ -114,7 +114,7 @@ export function ItemPicker({
               setOpen(true);
             }}
             onKeyDown={handleKeyDown}
-            className="pl-10"
+            className="ps-10"
           />
         </div>
         {selectedItem && (
@@ -168,7 +168,7 @@ export function ItemPicker({
                   onSelect(item.id);
                   setOpen(false);
                 }}
-                className={`flex w-full items-center gap-3 px-3 py-2 text-left text-sm transition-colors ${
+                className={`flex w-full items-center gap-3 px-3 py-2 text-start text-sm transition-colors ${
                   isHover ? "bg-muted" : ""
                 } ${isSelected ? "bg-primary/10" : ""}`}
               >

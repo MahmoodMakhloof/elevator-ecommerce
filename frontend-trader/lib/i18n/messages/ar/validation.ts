@@ -1,0 +1,20 @@
+/** Form validation messages. Use with zod: z.string().min(1, t.validation.required). */
+export const validation = {
+  required: "الخانة دي مطلوبة",
+  invalidEmail: "اكتب إيميل صحيح",
+  invalidPhone: "اكتب رقم موبايل صحيح",
+  minLength: "لازم {min} حروف على الأقل",
+  maxLength: "أقصى عدد {max} حرف",
+  passwordMin: "كلمة المرور لازم تكون {min} حروف على الأقل",
+  passwordsMismatch: "كلمتين المرور مش متطابقين",
+  samePassword: "كلمة المرور الجديدة لازم تكون مختلفة عن الحالية",
+  number: "اكتب رقم",
+  positiveNumber: "اكتب رقم أكبر من صفر",
+  nonNegativeNumber: "اكتب رقم صفر أو أكتر",
+  integer: "اكتب رقم صحيح من غير كسور",
+  min: "أقل قيمة {min}",
+  max: "أكبر قيمة {max}",
+  reasonRequired: "اكتب السبب",
+  fileTooLarge: "الملف أكبر من {size}",
+  invalidFileType: "نوع الملف ده مش مدعوم",
+};

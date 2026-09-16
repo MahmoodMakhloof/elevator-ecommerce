@@ -1,0 +1,27 @@
+import type { errors as Ar } from "../ar/errors";
+
+export const errors: typeof Ar = {
+  generic: "Something went wrong. Please try again.",
+  loadTitle: "We couldn't load this",
+  loadDescription: "Something went wrong while loading this page. Please try again shortly.",
+  network: "No connection, or the server isn't responding. Check your internet and try again.",
+  timeout: "The request took too long. Please try again.",
+  badRequest: "Some of the data sent isn't valid. Review it and try again.",
+  unauthorized: "Please sign in first.",
+  sessionExpired: "Your session has ended. Please sign in again.",
+  forbidden: "You're not allowed to do this.",
+  notFound: "What you're looking for doesn't exist or was removed.",
+  conflict: "This conflicts with the current state. Refresh the page and try again.",
+  payloadTooLarge: "The file is too large.",
+  tooManyRequests: "Too many attempts. Wait a minute and try again.",
+  server: "Something went wrong on our side. Please try again shortly.",
+  serviceUnavailable: "The service is unavailable right now. Please try again shortly.",
+  invalidCredentials: "Incorrect email or password.",
+  currentPasswordIncorrect: "Your current password is incorrect.",
+  invalidResetToken: "This password reset link is invalid or has expired.",
+  emailInUse: "This email is already used by another account.",
+  accountInactive: "This account is disabled. Please contact support.",
+  insufficientStock: "Not enough stock.",
+  invalidStatusTransition: "The order can't move to that status from its current one.",
+  creditBlocked: "New orders are paused until you pay the commission due.",
+};

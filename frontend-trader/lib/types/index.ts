@@ -222,3 +222,32 @@ export interface SupplierListing {
     images?: string[];
   };
 }
+
+// Notifications (backend Notification model)
+export type NotificationType =
+  | "ORDER_CREATED"
+  | "ORDER_STATUS_CHANGED"
+  | "ORDER_CANCELLED"
+  | "SUPPORT_TICKET_CREATED"
+  | "SUPPORT_TICKET_UPDATED"
+  | "PRODUCT_LOW_STOCK"
+  | "PAYMENT_RECEIVED"
+  | "SYSTEM_ALERT"
+  | "RETURN_REQUESTED"
+  | "RETURN_STATUS_UPDATED"
+  | "ITEM_REQUEST_SUBMITTED"
+  | "ITEM_REQUEST_REVIEWED"
+  | "LISTING_PRICE_FLAGGED";
+
+export interface AppNotification {
+  id: string;
+  type: NotificationType | string;
+  title: string;
+  message: string;
+  /** In-portal path to the related resource (may be absent). */
+  link?: string | null;
+  read: boolean;
+  readAt?: string | null;
+  metadata?: Record<string, unknown> | null;
+  createdAt: string;
+}

@@ -1,0 +1,23 @@
+/** App shell: sidebar navigation, top bar, account menu. */
+export const shell = {
+  brand: "مونترا",
+  portalSupplier: "بوابة الموردين",
+  portalCabin: "بوابة مصانع الكبائن",
+  home: "الرئيسية",
+  myOrders: "طلباتي",
+  listings: "منتجاتي",
+  itemRequests: "طلبات إضافة صنف",
+  projects: "المشاريع",
+  returns: "المرتجعات",
+  cabinOrders: "عروض وطلبات الكبائن",
+  cabinPrices: "أسعار الكبائن",
+  balance: "الحساب مع المنصة",
+  support: "الدعم",
+  settings: "الإعدادات",
+  notifications: "الإشعارات",
+  logout: "تسجيل الخروج",
+  loggedOut: "خرجت من حسابك",
+  mainNav: "القائمة الرئيسية",
+  account: "الحساب",
+  skipToContent: "انتقل للمحتوى",
+};
