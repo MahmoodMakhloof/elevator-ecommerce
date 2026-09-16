@@ -149,9 +149,9 @@ describe('Cabin manufacturer (e2e)', () => {
     });
   });
 
-  // ---------------- Materials CRUD + cross-manufacturer scoping ----------------
+  // ---------------- Legacy per-factory catalog: reads only ----------------
 
-  describe('materials CRUD', () => {
+  describe('legacy catalog (materials / floors / door styles) is read-only', () => {
     it('lists only the caller’s own materials', async () => {
       const res = await http()
         .get(`${P}/cabin/manufacturer/materials`)
@@ -162,96 +162,47 @@ describe('Cabin manufacturer (e2e)', () => {
       expect(ids).not.toContain(mfgB.wallMaterialId); // cross-manufacturer isolation
     });
 
-    it('400: invalid kind enum', async () => {
-      await http()
-        .post(`${P}/cabin/manufacturer/materials`)
-        .set(auth(mfgAActor))
-        .send({ kind: 'FLOOR', name: 'Nope' })
-        .expect(400);
+    it('floors and door styles still list', async () => {
+      const floors = await http().get(`${P}/cabin/manufacturer/floors`).set(auth(mfgAActor)).expect(200);
+      expect(floors.body.map((f: any) => f.id)).toContain(mfgA.floorOptionId);
+      const doors = await http().get(`${P}/cabin/manufacturer/door-styles`).set(auth(mfgAActor)).expect(200);
+      expect(doors.body.map((d: any) => d.id)).toContain(mfgA.doorStyleId);
     });
 
-    it('create -> update -> delete round-trip (DB-verified, owner-scoped)', async () => {
-      const created = (
-        await http()
-          .post(`${P}/cabin/manufacturer/materials`)
-          .set(auth(mfgAActor))
-          .send({ kind: 'WALL', name: 'Walnut', priceModifier: 700, pricePerSqM: 250 })
-          .expect(201)
-      ).body;
-      expect(created.manufacturerId).toBe(mfgA.manufacturerId);
+    const writes: Array<[string, string]> = [
+      ['post', 'materials'],
+      ['patch', 'materials/ID'],
+      ['delete', 'materials/ID'],
+      ['post', 'floors'],
+      ['patch', 'floors/ID'],
+      ['delete', 'floors/ID'],
+      ['post', 'door-styles'],
+      ['patch', 'door-styles/ID'],
+      ['delete', 'door-styles/ID'],
+    ];
 
-      await http()
-        .patch(`${P}/cabin/manufacturer/materials/${created.id}`)
+    it.each(writes)('%s %s -> 410 Gone, nothing written', async (method, path) => {
+      const url = `${P}/cabin/manufacturer/${path.replace('ID', mfgA.wallMaterialId)}`;
+      const before = await prisma.cabinMaterial.count();
+      await (http() as any)[method](url)
         .set(auth(mfgAActor))
-        .send({ priceModifier: 800 })
-        .expect(200);
-      expect(
-        toNumber(
-          (await prisma.cabinMaterial.findUnique({ where: { id: created.id } }))!.priceModifier,
-        ),
-      ).toBe(800);
-
-      await http()
-        .delete(`${P}/cabin/manufacturer/materials/${created.id}`)
-        .set(auth(mfgAActor))
-        .expect(200);
-      expect(await prisma.cabinMaterial.findUnique({ where: { id: created.id } })).toBeNull();
+        .send({ kind: 'WALL', name: 'Walnut', priceModifier: 1 })
+        .expect(410);
+      expect(await prisma.cabinMaterial.count()).toBe(before);
     });
 
-    it('404 IDOR: manufacturer B cannot UPDATE manufacturer A’s material', async () => {
+    it('the material itself is untouched by a PATCH', async () => {
       await http()
         .patch(`${P}/cabin/manufacturer/materials/${mfgA.wallMaterialId}`)
-        .set(auth(mfgBActor))
+        .set(auth(mfgAActor))
         .send({ priceModifier: 1 })
-        .expect(404);
-      // unchanged
+        .expect(410);
       expect(
         toNumber(
           (await prisma.cabinMaterial.findUnique({ where: { id: mfgA.wallMaterialId } }))!
             .priceModifier,
         ),
       ).toBe(1000);
-    });
-
-    it('404 IDOR: manufacturer B cannot DELETE manufacturer A’s material', async () => {
-      await http()
-        .delete(`${P}/cabin/manufacturer/materials/${mfgA.wallMaterialId}`)
-        .set(auth(mfgBActor))
-        .expect(404);
-      expect(
-        await prisma.cabinMaterial.findUnique({ where: { id: mfgA.wallMaterialId } }),
-      ).toBeTruthy();
-    });
-  });
-
-  // ---------------- Floors + door styles (scoping smoke + IDOR) ----------------
-
-  describe('floors & door styles', () => {
-    it('floors are owner-scoped; IDOR update 404s', async () => {
-      const listA = await http()
-        .get(`${P}/cabin/manufacturer/floors`)
-        .set(auth(mfgAActor))
-        .expect(200);
-      expect(listA.body.map((f: any) => f.id)).toContain(mfgA.floorOptionId);
-
-      await http()
-        .patch(`${P}/cabin/manufacturer/floors/${mfgA.floorOptionId}`)
-        .set(auth(mfgBActor))
-        .send({ priceModifier: 5 })
-        .expect(404);
-    });
-
-    it('door styles are owner-scoped; IDOR delete 404s', async () => {
-      const listA = await http()
-        .get(`${P}/cabin/manufacturer/door-styles`)
-        .set(auth(mfgAActor))
-        .expect(200);
-      expect(listA.body.map((d: any) => d.id)).toContain(mfgA.doorStyleId);
-
-      await http()
-        .delete(`${P}/cabin/manufacturer/door-styles/${mfgA.doorStyleId}`)
-        .set(auth(mfgBActor))
-        .expect(404);
     });
   });
 
@@ -300,6 +251,72 @@ describe('Cabin manufacturer (e2e)', () => {
     });
   });
 
+  describe('pricing profile validation', () => {
+    it('PUT accepts and persists maxOpenOrders (the portal sends it on every save)', async () => {
+      const actor = await createActor(app, 'CABIN_MANUFACTURER');
+      await attachCatalog(prisma, actor.traderProfileId!);
+      const res = await http()
+        .put(`${P}/cabin/manufacturer/pricing`)
+        .set(auth(actor))
+        .send({ basePrice: 12000, maxOpenOrders: 3, leadTimeDays: 20 })
+        .expect(200);
+      expect(res.body.maxOpenOrders).toBe(3);
+      const row = await prisma.cabinPricingProfile.findUnique({
+        where: { manufacturerId: actor.traderProfileId! },
+      });
+      expect(row!.maxOpenOrders).toBe(3);
+    });
+
+    it('400: maxOpenOrders below 1', async () => {
+      await http()
+        .put(`${P}/cabin/manufacturer/pricing`)
+        .set(auth(mfgAActor))
+        .send({ maxOpenOrders: 0 })
+        .expect(400);
+    });
+
+    it('400: a minimum size above the maximum, including against the saved profile', async () => {
+      await http()
+        .put(`${P}/cabin/manufacturer/pricing`)
+        .set(auth(mfgAActor))
+        .send({ minWidthMm: 2000, maxWidthMm: 1000 })
+        .expect(400);
+      // Saved maxHeightMm is 3000; raising only the minimum past it is refused.
+      await http()
+        .put(`${P}/cabin/manufacturer/pricing`)
+        .set(auth(mfgAActor))
+        .send({ minHeightMm: 3500 })
+        .expect(400);
+    });
+  });
+
+  describe('price book validation', () => {
+    it('400: an offered option priced at 0 (a blank field) is refused', async () => {
+      await http()
+        .put(`${P}/cabin/manufacturer/price-book`)
+        .set(auth(mfgAActor))
+        .send({ prices: [{ optionId: catalog.options.wall, price: 0, isOffered: true }] })
+        .expect(400);
+      const row = await prisma.cabinManufacturerOptionPrice.findUnique({
+        where: {
+          manufacturerId_optionId: {
+            manufacturerId: mfgA.manufacturerId,
+            optionId: catalog.options.wall,
+          },
+        },
+      });
+      expect(toNumber(row!.price)).toBe(DEFAULT_PRICE_BOOK.wall);
+    });
+
+    it('a positive price saves', async () => {
+      await http()
+        .put(`${P}/cabin/manufacturer/price-book`)
+        .set(auth(mfgAActor))
+        .send({ prices: [{ optionId: catalog.options.wall, price: DEFAULT_PRICE_BOOK.wall }] })
+        .expect(200);
+    });
+  });
+
   // ---------------- Incoming orders: cross-manufacturer visibility ----------------
 
   describe('incoming orders (cross-manufacturer isolation)', () => {
@@ -339,6 +356,94 @@ describe('Cabin manufacturer (e2e)', () => {
       expect(
         (await prisma.cabinOrder.findUnique({ where: { id: orderA.id } }))!.status,
       ).toBe('CONFIRMED');
+    });
+  });
+
+  // ---------------- What a factory may see ----------------
+
+  describe('manufacturer order view hides platform and chain data', () => {
+    const FORBIDDEN = [
+      'chainSnapshot',
+      'configSnapshot',
+      'platformMarkup',
+      'total',
+      'commissionAmount',
+      'commissionRate',
+      'commissionAccrued',
+      'assignments',
+      'manufacturer',
+      'user',
+      'billingAddress',
+    ];
+
+    const expectSafe = (view: any, order: any) => {
+      for (const key of FORBIDDEN) expect(view).not.toHaveProperty(key);
+      const json = JSON.stringify(view);
+      // Other factories' ids never appear anywhere in the payload.
+      expect(json).not.toContain(mfgB.manufacturerId);
+      // No worst-cost line amount leaks through the design lines.
+      for (const line of view.design.lines) expect(line).not.toHaveProperty('amount');
+      expect(view.manufacturerPrice).toBe(PINNED_STANDARD.cost);
+      expect(view.depositAmount).toBe(toNumber(order.depositAmount));
+      expect(view.amountToCollectFromCustomer).toBe(
+        toNumber(order.total) - toNumber(order.depositAmount),
+      );
+      expect(view.depositPayoutAmount).toBe(
+        PINNED_STANDARD.cost - view.amountToCollectFromCustomer,
+      );
+      expect(view.design.dimensions).toEqual({ widthMm: 1500, depthMm: 1000, heightMm: 2000 });
+      expect(view.design.lines.map((l: any) => l.optionName)).toEqual(
+        expect.arrayContaining(['Oak Panel', 'Carrara Marble']),
+      );
+      // Assigned to this factory, so it may see who to deliver to.
+      expect(view.customer).not.toBeNull();
+      expect(view.customer.name).toEqual(expect.any(String));
+    };
+
+    it('GET orders and GET orders/:id return the explicit manufacturer shape', async () => {
+      const order = await makeOrderFor(mfgA, customer);
+      const row = await prisma.cabinOrder.findUnique({ where: { id: order.id } });
+      // The raw row really does carry the other factory in its chain.
+      expect(JSON.stringify(row!.chainSnapshot)).toContain(mfgB.manufacturerId);
+
+      const one = await http()
+        .get(`${P}/cabin/manufacturer/orders/${order.id}`)
+        .set(auth(mfgAActor))
+        .expect(200);
+      expectSafe(one.body, row);
+
+      const list = await http().get(`${P}/cabin/manufacturer/orders`).set(auth(mfgAActor)).expect(200);
+      const mine = list.body.find((o: any) => o.id === order.id);
+      expectSafe(mine, row);
+    });
+
+    it('a status change answers with the same safe shape', async () => {
+      const order = await makeOrderFor(mfgA, customer);
+      const res = await http()
+        .patch(`${P}/cabin/manufacturer/orders/${order.id}/status`)
+        .set(auth(mfgAActor))
+        .send({ status: 'SHIPPED' })
+        .expect(200);
+      expect(res.body).not.toHaveProperty('chainSnapshot');
+      expect(res.body).not.toHaveProperty('platformMarkup');
+      expect(res.body).not.toHaveProperty('total');
+    });
+
+    it('a status change notifies the customer (their portal) and the admin inbox, not everyone', async () => {
+      const order = await makeOrderFor(mfgA, customer);
+      await http()
+        .patch(`${P}/cabin/manufacturer/orders/${order.id}/status`)
+        .set(auth(mfgAActor))
+        .send({ status: 'SHIPPED' })
+        .expect(200);
+      const notes = await prisma.notification.findMany({
+        where: { link: { contains: order.id }, title: 'تم شحن الكابينة' },
+      });
+      expect(notes).toHaveLength(2);
+      expect(notes.find((n) => n.userId === customer.id)!.link).toBe(`/cabin-orders/${order.id}`);
+      const adminNote = notes.find((n) => n.userId === null)!;
+      expect(adminNote.traderId).toBeNull();
+      expect(adminNote.link).toBe(`/dashboard/cabin-orders/${order.id}`);
     });
   });
 

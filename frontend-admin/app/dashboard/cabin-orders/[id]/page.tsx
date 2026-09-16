@@ -126,6 +126,9 @@ export default function AdminCabinOrderDetail() {
   const [refundRef, setRefundRef] = useState("");
   const [forfeitOpen, setForfeitOpen] = useState(false);
   const [forfeitRef, setForfeitRef] = useState("");
+  const [cancelOpen, setCancelOpen] = useState(false);
+  const [cancelReason, setCancelReason] = useState("");
+  const [cancelOutcome, setCancelOutcome] = useState<"REFUND" | "FORFEIT">("REFUND");
 
   const loadOrder = () => {
     if (id)
@@ -230,6 +233,29 @@ export default function AdminCabinOrderDetail() {
     }
   };
 
+  const handleCancelOrder = async () => {
+    if (!cancelReason.trim()) {
+      toast.error("يرجى كتابة سبب الإلغاء");
+      return;
+    }
+    const ok = await run(
+      () =>
+        apiClient.cancelCabinOrder(id, {
+          reason: cancelReason.trim(),
+          ...(order && (order.manufacturer || order.assignmentState === "ASSIGNED")
+            ? { outcome: cancelOutcome }
+            : {}),
+        }),
+      "تم إلغاء الطلب",
+      "فشل إلغاء الطلب"
+    );
+    if (ok) {
+      setCancelOpen(false);
+      setCancelReason("");
+      setCancelOutcome("REFUND");
+    }
+  };
+
   if (!order) return <p className="text-sm text-muted-foreground">جارٍ التحميل…</p>;
 
   const snap = order.configSnapshot ?? {};
@@ -250,7 +276,11 @@ export default function AdminCabinOrderDetail() {
   const awaitingVerification = ds === "RECEIPT_SUBMITTED" || ds === "PENDING";
   const showSettle = ds === "CONFIRMED" && order.status === "DELIVERED";
   const showCancelActions = ds === "CONFIRMED" && order.status === "CANCELLED";
-  const refundable = order.cancelledFromStatus === "PENDING";
+  // Only an admin cancel with the customer at fault forfeits; everything else —
+  // including a factory walking away from a job it accepted — is a refund.
+  const refundable = order.cancellationOutcome !== "FORFEIT";
+  const assigned = !!order.manufacturer || order.assignmentState === "ASSIGNED";
+  const cancellable = order.status !== "CANCELLED" && order.status !== "DELIVERED";
 
   return (
     <div className="space-y-6">
@@ -258,8 +288,32 @@ export default function AdminCabinOrderDetail() {
         <Link href="/dashboard/cabin-orders" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
           <ArrowLeft className="h-4 w-4 rtl:rotate-180" /> رجوع
         </Link>
-        <Badge variant={badgeVariant[order.status] ?? "secondary"}>{arabicLabel(order.status)}</Badge>
+        <div className="flex items-center gap-2">
+          {cancellable && (
+            <Button size="sm" variant="outline" disabled={processing} onClick={() => setCancelOpen(true)}>
+              إلغاء الطلب
+            </Button>
+          )}
+          <Badge variant={badgeVariant[order.status] ?? "secondary"}>{arabicLabel(order.status)}</Badge>
+        </div>
       </div>
+
+      {order.status === "CANCELLED" && (
+        <Card className="space-y-1 p-4 text-sm">
+          <p className="font-semibold">
+            {order.cancelledBy === "MANUFACTURER"
+              ? "ألغاه المصنع"
+              : order.cancelledBy === "ADMIN"
+                ? "ألغته الإدارة"
+                : "ملغي"}
+            {" · "}
+            {refundable ? "العربون يُرد للعميل" : "العربون يُحوَّل للمصنع (خطأ العميل)"}
+          </p>
+          {order.cancellationReason && (
+            <p className="text-xs text-muted-foreground">السبب: {order.cancellationReason}</p>
+          )}
+        </Card>
+      )}
 
       <Card className="grid gap-4 p-5 sm:grid-cols-4">
         <div>
@@ -577,7 +631,7 @@ export default function AdminCabinOrderDetail() {
           <DialogHeader>
             <DialogTitle>رد العربون للعميل</DialogTitle>
             <DialogDescription>
-              تم الإلغاء قبل بدء التصنيع، سيتم رد كامل العربون ({deposit.toLocaleString("ar-EG")} {arabicLabel(cur)}) للعميل.
+              سيتم رد كامل العربون ({deposit.toLocaleString("ar-EG")} {arabicLabel(cur)}) للعميل.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-2">
@@ -600,13 +654,67 @@ export default function AdminCabinOrderDetail() {
         </DialogContent>
       </Dialog>
 
+      {/* Cancel order dialog */}
+      <Dialog open={cancelOpen} onOpenChange={(o) => { if (!o) setCancelOpen(false); }}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>إلغاء طلب الكابينة</DialogTitle>
+            <DialogDescription>
+              {assigned
+                ? "المصنع قبل الطلب بالفعل. حدد مصير العربون: رده للعميل، أو تحويله للمصنع فقط لو الإلغاء بسبب العميل."
+                : "لم يقبل أي مصنع الطلب بعد، لذلك سيتم رد العربون للعميل بالكامل."}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3">
+            {assigned && (
+              <div className="space-y-2">
+                <Label>مصير العربون</Label>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  <Button
+                    type="button"
+                    variant={cancelOutcome === "REFUND" ? "default" : "outline"}
+                    onClick={() => setCancelOutcome("REFUND")}
+                  >
+                    رد العربون للعميل
+                  </Button>
+                  <Button
+                    type="button"
+                    variant={cancelOutcome === "FORFEIT" ? "destructive" : "outline"}
+                    onClick={() => setCancelOutcome("FORFEIT")}
+                  >
+                    تحويله للمصنع (خطأ العميل)
+                  </Button>
+                </div>
+              </div>
+            )}
+            <div className="space-y-2">
+              <Label htmlFor="cancel-reason">سبب الإلغاء *</Label>
+              <Textarea
+                id="cancel-reason"
+                value={cancelReason}
+                onChange={(e) => setCancelReason(e.target.value)}
+                placeholder="يظهر السبب للعميل"
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setCancelOpen(false)} disabled={processing}>
+              رجوع
+            </Button>
+            <Button variant="destructive" onClick={handleCancelOrder} disabled={processing}>
+              {processing ? <Loader2 className="h-4 w-4 animate-spin" /> : "تأكيد الإلغاء"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
       {/* Forfeit dialog */}
       <Dialog open={forfeitOpen} onOpenChange={(o) => { if (!o) setForfeitOpen(false); }}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>تحويل العربون للمصنع</DialogTitle>
             <DialogDescription>
-              تم الإلغاء بعد بدء التصنيع، سيتم تحويل العربون ({deposit.toLocaleString("ar-EG")} {arabicLabel(cur)}) للمصنع كتعويض.
+              تم الإلغاء بخطأ من العميل، سيتم تحويل العربون ({deposit.toLocaleString("ar-EG")} {arabicLabel(cur)}) للمصنع كتعويض.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-2">

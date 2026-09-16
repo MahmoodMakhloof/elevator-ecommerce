@@ -2153,8 +2153,13 @@ model CabinOrder {
   depositReceiptAt   DateTime?
   depositSettledAt   DateTime?
 
-  // Order status at the moment of cancellation — drives refund vs forfeit policy
+  // Order status at the moment of cancellation — kept for the audit trail
   cancelledFromStatus String?
+  // Who cancelled: MANUFACTURER | ADMIN
+  cancelledBy         String? @db.VarChar(20)
+  // What happens to a held deposit: REFUND (customer) | FORFEIT (factory).
+  // A factory cancelling is always REFUND; only an admin can choose FORFEIT.
+  cancellationOutcome String? @db.VarChar(20)
 
   // ---- Manufacturer assignment chain -------------------------------------
   assignmentState CabinAssignmentState @default(NOT_STARTED)

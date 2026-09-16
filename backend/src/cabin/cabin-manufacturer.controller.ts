@@ -11,6 +11,7 @@ import {
   UseGuards,
   ParseUUIDPipe,
   NotFoundException,
+  GoneException,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { OrderStatus } from '@prisma/client';
@@ -23,16 +24,7 @@ import { CabinCatalogService } from './cabin-catalog.service';
 import { CabinOrdersService } from './cabin-orders.service';
 import { CabinStandardCatalogService } from './cabin-standard-catalog.service';
 import { CabinAssignmentService } from './cabin-assignment.service';
-import {
-  CreateCabinMaterialDto,
-  UpdateCabinMaterialDto,
-  CreateCabinFloorOptionDto,
-  UpdateCabinFloorOptionDto,
-  CreateCabinDoorStyleDto,
-  UpdateCabinDoorStyleDto,
-  UpsertCabinPricingDto,
-  UpdateCabinOrderStatusDto,
-} from './dto/cabin-catalog.dto';
+import { UpsertCabinPricingDto, UpdateCabinOrderStatusDto } from './dto/cabin-catalog.dto';
 import { SaveOptionPricesDto, RejectCabinOrderDto } from './dto/cabin-standard-catalog.dto';
 
 /** Cabin manufacturer dashboard endpoints — own catalog + incoming orders. */
@@ -86,7 +78,9 @@ export class CabinManufacturerController {
   @Get('orders/offered')
   @ApiOperation({
     summary: 'Cabin orders offered to me and awaiting my answer',
-    description: 'yourPrice is what I get paid, not what the customer pays.',
+    description:
+      'yourPrice is what I get paid, not what the customer pays. The customer name, ' +
+      'phone and address are withheld until I accept.',
   })
   async listOfferedOrders(@CurrentUser() user: any) {
     return this.ordersService.listOfferedOrders(await this.manufacturerId(user));
@@ -98,7 +92,9 @@ export class CabinManufacturerController {
     description: 'Pays me the cost frozen when the order was placed, not a fresh quote.',
   })
   async acceptOrder(@CurrentUser() user: any, @Param('id', ParseUUIDPipe) id: string) {
-    return this.assignment.accept(await this.manufacturerId(user), id);
+    const manufacturerId = await this.manufacturerId(user);
+    await this.assignment.accept(manufacturerId, id);
+    return this.ordersService.getManufacturerOrder(manufacturerId, id);
   }
 
   @Patch('orders/:id/reject')
@@ -115,7 +111,20 @@ export class CabinManufacturerController {
     return { ok: true };
   }
 
-  // ── Materials (legacy, retired with the promotion script) ──
+  // ── Legacy per-manufacturer catalog (materials / floors / door styles) ──
+  //
+  // Retired: the admin owns the standard catalog and factories only price it
+  // (price-book). Nothing prices from these rows any more, so writes answer
+  // 410 Gone instead of silently accepting edits that change nothing. Reads stay
+  // for historical orders.
+
+  private retired(): never {
+    throw new GoneException(
+      'The per-factory catalog is retired — the platform owns the cabin catalog; set your prices in the price book (PUT /cabin/manufacturer/price-book)',
+    );
+  }
+
+  // ── Materials ──
   @Get('materials')
   @ApiOperation({ summary: 'List my wall/ceiling materials' })
   async listMaterials(@CurrentUser() user: any) {
@@ -123,22 +132,18 @@ export class CabinManufacturerController {
   }
 
   @Post('materials')
-  async createMaterial(@CurrentUser() user: any, @Body() dto: CreateCabinMaterialDto) {
-    return this.catalogService.createMaterial(await this.manufacturerId(user), dto);
+  createMaterial(): never {
+    return this.retired();
   }
 
   @Patch('materials/:id')
-  async updateMaterial(
-    @CurrentUser() user: any,
-    @Param('id', ParseUUIDPipe) id: string,
-    @Body() dto: UpdateCabinMaterialDto,
-  ) {
-    return this.catalogService.updateMaterial(await this.manufacturerId(user), id, dto);
+  updateMaterial(): never {
+    return this.retired();
   }
 
   @Delete('materials/:id')
-  async deleteMaterial(@CurrentUser() user: any, @Param('id', ParseUUIDPipe) id: string) {
-    return this.catalogService.deleteMaterial(await this.manufacturerId(user), id);
+  deleteMaterial(): never {
+    return this.retired();
   }
 
   // ── Floor / marble options ──
@@ -149,22 +154,18 @@ export class CabinManufacturerController {
   }
 
   @Post('floors')
-  async createFloor(@CurrentUser() user: any, @Body() dto: CreateCabinFloorOptionDto) {
-    return this.catalogService.createFloor(await this.manufacturerId(user), dto);
+  createFloor(): never {
+    return this.retired();
   }
 
   @Patch('floors/:id')
-  async updateFloor(
-    @CurrentUser() user: any,
-    @Param('id', ParseUUIDPipe) id: string,
-    @Body() dto: UpdateCabinFloorOptionDto,
-  ) {
-    return this.catalogService.updateFloor(await this.manufacturerId(user), id, dto);
+  updateFloor(): never {
+    return this.retired();
   }
 
   @Delete('floors/:id')
-  async deleteFloor(@CurrentUser() user: any, @Param('id', ParseUUIDPipe) id: string) {
-    return this.catalogService.deleteFloor(await this.manufacturerId(user), id);
+  deleteFloor(): never {
+    return this.retired();
   }
 
   // ── Door styles ──
@@ -175,22 +176,18 @@ export class CabinManufacturerController {
   }
 
   @Post('door-styles')
-  async createDoorStyle(@CurrentUser() user: any, @Body() dto: CreateCabinDoorStyleDto) {
-    return this.catalogService.createDoorStyle(await this.manufacturerId(user), dto);
+  createDoorStyle(): never {
+    return this.retired();
   }
 
   @Patch('door-styles/:id')
-  async updateDoorStyle(
-    @CurrentUser() user: any,
-    @Param('id', ParseUUIDPipe) id: string,
-    @Body() dto: UpdateCabinDoorStyleDto,
-  ) {
-    return this.catalogService.updateDoorStyle(await this.manufacturerId(user), id, dto);
+  updateDoorStyle(): never {
+    return this.retired();
   }
 
   @Delete('door-styles/:id')
-  async deleteDoorStyle(@CurrentUser() user: any, @Param('id', ParseUUIDPipe) id: string) {
-    return this.catalogService.deleteDoorStyle(await this.manufacturerId(user), id);
+  deleteDoorStyle(): never {
+    return this.retired();
   }
 
   // ── Pricing profile ──

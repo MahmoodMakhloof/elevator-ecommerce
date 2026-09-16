@@ -312,9 +312,19 @@ describe('DepositEscrowService', () => {
       expect(prisma.commissionLedgerEntry.create).not.toHaveBeenCalled();
     });
 
-    it('refuses to refund when manufacturing had started (cancelledFromStatus CONFIRMED)', async () => {
+    it('refunds when the factory cancelled a job it had accepted (never forfeit to the canceller)', async () => {
       prisma.cabinOrder.findUnique.mockResolvedValue({
         ...baseOrder, status: 'CANCELLED', cancelledFromStatus: 'CONFIRMED',
+        cancelledBy: 'MANUFACTURER', cancellationOutcome: 'REFUND',
+      });
+      await service.refundDeposit(orderId, adminId, 'OUT-REF');
+      expect(prisma.depositTransaction.create.mock.calls[0][0].data.type).toBe('REFUNDED');
+    });
+
+    it('refuses to refund when an admin cancelled with the customer at fault (FORFEIT)', async () => {
+      prisma.cabinOrder.findUnique.mockResolvedValue({
+        ...baseOrder, status: 'CANCELLED', cancelledFromStatus: 'CONFIRMED',
+        cancelledBy: 'ADMIN', cancellationOutcome: 'FORFEIT',
       });
       await expect(service.refundDeposit(orderId, adminId, 'OUT')).rejects.toThrow(BadRequestException);
     });
@@ -328,9 +338,10 @@ describe('DepositEscrowService', () => {
   });
 
   describe('forfeitDeposit', () => {
-    it('forfeits the full deposit to the manufacturer when manufacturing had started', async () => {
+    it('forfeits the full deposit to the manufacturer when an admin cancelled with outcome FORFEIT', async () => {
       prisma.cabinOrder.findUnique.mockResolvedValue({
         ...baseOrder, status: 'CANCELLED', cancelledFromStatus: 'CONFIRMED',
+        cancelledBy: 'ADMIN', cancellationOutcome: 'FORFEIT',
       });
       await service.forfeitDeposit(orderId, adminId, 'OUT-FF');
       const tx = prisma.depositTransaction.create.mock.calls[0][0].data;
@@ -339,6 +350,14 @@ describe('DepositEscrowService', () => {
       expect(toNumber(tx.duesCollected)).toBe(0);
       expect(prisma.cabinOrder.update.mock.calls[0][0].data.depositStatus).toBe('FORFEITED');
       expect(prisma.commissionLedgerEntry.create).not.toHaveBeenCalled();
+    });
+
+    it('refuses to forfeit a factory-initiated cancellation, even after manufacturing started', async () => {
+      prisma.cabinOrder.findUnique.mockResolvedValue({
+        ...baseOrder, status: 'CANCELLED', cancelledFromStatus: 'CONFIRMED',
+        cancelledBy: 'MANUFACTURER', cancellationOutcome: 'REFUND',
+      });
+      await expect(service.forfeitDeposit(orderId, adminId, 'OUT')).rejects.toThrow(BadRequestException);
     });
 
     it('refuses to forfeit when the order was cancelled before manufacturing (PENDING)', async () => {

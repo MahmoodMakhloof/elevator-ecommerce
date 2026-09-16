@@ -1451,6 +1451,14 @@ class ApiClient {
     return (await this.client.delete(`/admin/cabin/models/${id}`)).data;
   }
 
+  /**
+   * Cancel a cabin order. outcome is required once a factory has taken it:
+   * REFUND the customer, or FORFEIT the deposit to the factory (customer at fault).
+   */
+  async cancelCabinOrder(id: string, data: { reason: string; outcome?: "REFUND" | "FORFEIT" }) {
+    return (await this.client.post(`/admin/cabin/orders/${id}/cancel`, data)).data;
+  }
+
   /** Rescue an escalated order: quotedCost is what the factory gets paid. */
   async assignCabinOrder(id: string, manufacturerId: string, quotedCost: number) {
     return (

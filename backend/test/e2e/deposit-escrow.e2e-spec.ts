@@ -364,12 +364,87 @@ describe('Deposit escrow (e2e)', () => {
       .expect(400);
   });
 
-  it('cancel AFTER manufacturing started → admin forfeits the full deposit to the manufacturer', async () => {
+  it('a factory cancelling a job it accepted: deposit refunded, never forfeited to it, reliability penalised', async () => {
     const order = await makeOrder();
     await submitReceipt(order.id).expect(201);
     await adminConfirm(order.id).expect(200);
-    await assignSoleManufacturer(order.id); // manufacturing started
-    await mfgStatus(order.id, 'CANCELLED').expect(200);
+    await assignSoleManufacturer(order.id); // CONFIRMED — the old forfeit trigger
+
+    const before = (await prisma.traderProfile.findUnique({ where: { id: mfg.manufacturerId } }))!
+      .reliabilityScore;
+
+    const cancelled = await http()
+      .patch(`${P}/cabin/manufacturer/orders/${order.id}/status`)
+      .set(auth(mfgActor))
+      .send({ status: 'CANCELLED', cancellationReason: 'we are overbooked' })
+      .expect(200);
+    expect(cancelled.body.cancelledBy).toBe('MANUFACTURER');
+
+    const row = await prisma.cabinOrder.findUnique({ where: { id: order.id } });
+    expect(row).toMatchObject({
+      status: 'CANCELLED',
+      cancelledFromStatus: 'CONFIRMED',
+      cancelledBy: 'MANUFACTURER',
+      cancellationOutcome: 'REFUND',
+    });
+
+    const after = (await prisma.traderProfile.findUnique({ where: { id: mfg.manufacturerId } }))!
+      .reliabilityScore;
+    expect(after).toBe(Math.max(0, before - 10));
+
+    // The cancelling factory can never be paid the customer's deposit…
+    await http()
+      .patch(`${P}/admin/cabin/orders/${order.id}/forfeit-deposit`)
+      .set(auth(admin))
+      .send({ reference: 'OUT-FF' })
+      .expect(400);
+    expect(
+      await prisma.depositTransaction.count({ where: { cabinOrderId: order.id, type: 'FORFEITED' } }),
+    ).toBe(0);
+
+    // …the customer gets it back in full.
+    const refunded = (
+      await http()
+        .patch(`${P}/admin/cabin/orders/${order.id}/refund-deposit`)
+        .set(auth(admin))
+        .send({ reference: 'OUT-REF' })
+        .expect(200)
+    ).body;
+    expect(refunded.depositStatus).toBe('REFUNDED');
+    const tx = await prisma.depositTransaction.findFirst({
+      where: { cabinOrderId: order.id, type: 'REFUNDED' },
+    });
+    expect(toNumber(tx!.amount)).toBe(order.depositAmount);
+
+    // Customer and admin are both told.
+    const customerNote = await prisma.notification.findFirst({
+      where: { userId: customer.id, link: `/cabin-orders/${order.id}`, title: 'تم إلغاء طلب الكابينة' },
+    });
+    expect(customerNote!.message).toContain('رد العربون');
+    const adminNotes = await prisma.notification.findMany({
+      where: { userId: null, traderId: null, link: `/dashboard/cabin-orders/${order.id}` },
+    });
+    expect(adminNotes.some((n) => n.title.includes('رد عربون'))).toBe(true);
+  });
+
+  it('an admin cancelling a taken order with the customer at fault (FORFEIT) pays the factory, and only then', async () => {
+    const order = await makeOrder();
+    await submitReceipt(order.id).expect(201);
+    await adminConfirm(order.id).expect(200);
+    await assignSoleManufacturer(order.id);
+
+    await http()
+      .post(`${P}/admin/cabin/orders/${order.id}/cancel`)
+      .set(auth(admin))
+      .send({ reason: 'customer vanished after production started', outcome: 'FORFEIT' })
+      .expect(201);
+
+    // Refund is not the recorded outcome.
+    await http()
+      .patch(`${P}/admin/cabin/orders/${order.id}/refund-deposit`)
+      .set(auth(admin))
+      .send({ reference: 'OUT' })
+      .expect(400);
 
     const forfeited = (
       await http()
@@ -385,19 +460,64 @@ describe('Deposit escrow (e2e)', () => {
     });
     expect(toNumber(tx!.amount)).toBe(order.depositAmount);
     expect(toNumber(tx!.duesCollected)).toBe(0);
+
+    // The factory is told where its portal reads: by traderId.
+    const note = await prisma.notification.findFirst({
+      where: { traderId: mfg.manufacturerId, title: 'تعويض إلغاء طلب كابينة', link: `/dashboard/cabin-orders/${order.id}` },
+    });
+    expect(note).toBeTruthy();
   });
 
-  it('refund cannot be used when manufacturing had started', async () => {
+  it('an admin cancelling a taken order with REFUND lets the refund through', async () => {
     const order = await makeOrder();
     await submitReceipt(order.id).expect(201);
     await adminConfirm(order.id).expect(200);
     await assignSoleManufacturer(order.id);
-    await mfgStatus(order.id, 'CANCELLED').expect(200);
     await http()
-      .patch(`${P}/admin/cabin/orders/${order.id}/refund-deposit`)
+      .post(`${P}/admin/cabin/orders/${order.id}/cancel`)
+      .set(auth(admin))
+      .send({ reason: 'platform could not deliver', outcome: 'REFUND' })
+      .expect(201);
+    await http()
+      .patch(`${P}/admin/cabin/orders/${order.id}/forfeit-deposit`)
       .set(auth(admin))
       .send({ reference: 'OUT' })
       .expect(400);
+    await http()
+      .patch(`${P}/admin/cabin/orders/${order.id}/refund-deposit`)
+      .set(auth(admin))
+      .send({ reference: 'OUT-REF' })
+      .expect(200);
+  });
+
+  it('settlement notifies the factory by traderId, without revealing the platform dues', async () => {
+    const order = await deliverOrder();
+    await http()
+      .patch(`${P}/admin/cabin/orders/${order.id}/settle-deposit`)
+      .set(auth(admin))
+      .send({ reference: 'OUT-NOTE' })
+      .expect(200);
+
+    const res = await http().get(`${P}/notifications`).set(auth(mfgActor)).expect(200);
+    const note = res.body.find(
+      (n: any) => n.title === 'تمت تسوية العربون' && n.link === `/dashboard/cabin-orders/${order.id}`,
+    );
+    expect(note).toBeTruthy();
+    expect(note.message).not.toContain('مستحقات');
+    const record = await prisma.commissionRecord.findFirst({ where: { cabinOrderId: order.id } });
+    expect(note.message).not.toContain(String(toNumber(record!.margin)));
+  });
+
+  it('a factory marking DELIVERED cannot settle its own deposit — settlement is admin-only', async () => {
+    const order = await deliverOrder();
+    await http()
+      .patch(`${P}/admin/cabin/orders/${order.id}/settle-deposit`)
+      .set(auth(mfgActor))
+      .send({ reference: 'SELF' })
+      .expect(403);
+    expect((await prisma.cabinOrder.findUnique({ where: { id: order.id } }))!.depositStatus).toBe(
+      'CONFIRMED',
+    );
   });
 
   // ───────────────────────── Auth / IDOR ─────────────────────────
