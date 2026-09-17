@@ -379,6 +379,27 @@ export class ReturnsService {
       throw new BadRequestException("No valid return items found");
     }
 
+    // The replacement is chosen by the customer, so an unknown id would blow up
+    // as a foreign-key error (500) at insert time instead of a readable 400.
+    const exchangeItemIds = Array.from(
+      new Set(
+        dto.items
+          .map((item) => item.exchangeItemId)
+          .filter((id): id is string => !!id)
+      )
+    );
+    if (exchangeItemIds.length > 0) {
+      const found = await this.prisma.item.findMany({
+        where: { id: { in: exchangeItemIds } },
+        select: { id: true },
+      });
+      const foundIds = new Set(found.map((item) => item.id));
+      const missing = exchangeItemIds.find((id) => !foundIds.has(id));
+      if (missing) {
+        throw new BadRequestException(`Replacement item ${missing} not found`);
+      }
+    }
+
     // Determine return type. The client flow requests same-item exchanges
     // (every line carries exchangeItemId; the trader ships the replacement) —
     // but a request without any exchange line is a money-back return and must

@@ -13,7 +13,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
 import { PageContainer } from "@/components/layout/PageContainer";
-import { formatDate } from "@/lib/utils";
+import { formatCurrency, formatDate } from "@/lib/utils";
 import { useAuthStore } from "@/lib/store/auth.store";
 import { useI18n } from "@/lib/i18n";
 import {
@@ -22,6 +22,7 @@ import {
   ArrowLeft,
   Repeat,
   Layers,
+  Wallet,
 } from "lucide-react";
 
 type StatusVariant = NonNullable<BadgeProps["variant"]>;
@@ -240,11 +241,11 @@ export default function ReturnsPage() {
                               <span className="mx-1.5 text-border-strong">·</span>
                               {isExchange
                                 ? locale === "ar"
-                                  ? "استبدال"
+                                  ? "استبدال بصنف تاني"
                                   : "Exchange"
                                 : locale === "ar"
-                                  ? "إرجاع"
-                                  : "Return"}
+                                  ? "استرداد فلوسي"
+                                  : "Refund"}
                             </p>
                           </div>
                         </div>
@@ -268,6 +269,15 @@ export default function ReturnsPage() {
                         </p>
                         {returnRequest.reason && (
                           <p className="line-clamp-2">{returnRequest.reason}</p>
+                        )}
+                        {!isExchange && returnRequest.refundedAt && (
+                          <p className="inline-flex items-center gap-1.5 rounded-md bg-success-soft px-2.5 py-1 text-xs font-medium text-success">
+                            <Wallet className="size-3.5" />
+                            {locale === "ar" ? "تم رد " : "Refunded "}
+                            <span className="tabular-nums">
+                              {formatCurrency(returnRequest.refundAmount ?? 0, locale)}
+                            </span>
+                          </p>
                         )}
                         {isSplit && returnRequest.splitReturns && (
                           <div className="space-y-1.5 rounded-md bg-surface/60 p-3">
