@@ -61,8 +61,17 @@ export class NotificationsService {
   }
 
   // Helper methods for creating specific notification types
-  async notifyOrderCreated(orderId: string, orderNumber: string, customerName: string, traderIds: string[]) {
-    // Notify admin
+  /**
+   * A new order landed — admin-only.
+   *
+   * Suppliers are deliberately NOT notified here. A candidate supplier at
+   * checkout is not yet responsible for anything: the actionable notification
+   * is `notifySubOrderAssigned`, which fires once the sub-order is really
+   * theirs and links straight to it. Sending both gave one supplier two
+   * notifications («وصلك طلب جديد» + «طلب جديد مُسند إليك») for the same order,
+   * the first of which linked to a list instead of the work.
+   */
+  async notifyOrderCreated(orderId: string, orderNumber: string, customerName: string) {
     await this.create({
       type: NotificationType.ORDER_CREATED,
       title: 'طلب جديد',
@@ -70,19 +79,31 @@ export class NotificationsService {
       link: `/dashboard/orders/${orderId}`,
       metadata: { orderId, orderNumber },
     });
+  }
 
-    // Notify traders
-    for (const traderId of traderIds) {
-      await this.create({
-        traderId,
-        type: NotificationType.ORDER_CREATED,
-        title: 'وصلك طلب جديد',
-        message: `وصلك طلب جديد رقم ${orderNumber}. جهّز الشحنة.`,
-        // The trader portal routes orders by sub-order id, not order id.
-        link: `/dashboard/orders`,
-        metadata: { orderId, orderNumber },
-      });
-    }
+  /**
+   * The customer's order total moved after checkout (a supplier's real pickup
+   * point re-priced the shipping). Only sent when the total actually moved —
+   * see SubOrdersService.TOTAL_CHANGE_NOTIFY_THRESHOLD_EGP.
+   */
+  async notifyOrderTotalAdjusted(
+    orderId: string,
+    orderNumber: string,
+    customerId: string,
+    previousTotal: number,
+    newTotal: number
+  ) {
+    const wentUp = newTotal > previousTotal;
+    await this.create({
+      userId: customerId,
+      type: NotificationType.ORDER_STATUS_CHANGED,
+      title: 'اتعدّل إجمالي طلبك',
+      message: wentUp
+        ? `بعد ما حدّدنا مكان الشحن الحقيقي لطلبك رقم ${orderNumber}، الإجمالي بقى ${newTotal.toLocaleString('ar-EG')} ج.م بدل ${previousTotal.toLocaleString('ar-EG')} ج.م. ده المبلغ اللي هتدفعه عند الاستلام.`
+        : `بعد ما حدّدنا مكان الشحن الحقيقي لطلبك رقم ${orderNumber}، الإجمالي قلّ وبقى ${newTotal.toLocaleString('ar-EG')} ج.م بدل ${previousTotal.toLocaleString('ar-EG')} ج.م.`,
+      link: `/orders/${orderId}`,
+      metadata: { orderId, orderNumber, previousTotal, newTotal },
+    });
   }
 
   async notifyOrderStatusChanged(

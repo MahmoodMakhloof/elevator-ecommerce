@@ -107,19 +107,31 @@ describe('NotificationsService', () => {
   });
 
   describe('notifyOrderCreated', () => {
-    it('creates one admin notification plus one per trader', async () => {
+    it('notifies admins only — the supplier hears about it at assignment', async () => {
       prisma.notification.create.mockResolvedValue({});
 
-      await service.notifyOrderCreated('o1', 'ORD-1', 'Customer X', ['t1', 't2']);
+      await service.notifyOrderCreated('o1', 'ORD-1', 'Customer X');
 
-      expect(prisma.notification.create).toHaveBeenCalledTimes(3);
-      const datas = prisma.notification.create.mock.calls.map((c) => c[0].data);
-      // First call: admin notification (no userId/traderId).
-      expect(datas[0].userId).toBeUndefined();
-      expect(datas[0].traderId).toBeUndefined();
-      expect(datas.map((d) => d.traderId)).toEqual(
-        expect.arrayContaining(['t1', 't2']),
-      );
+      expect(prisma.notification.create).toHaveBeenCalledTimes(1);
+      const data = prisma.notification.create.mock.calls[0][0].data;
+      // Admin notification: no userId, no traderId.
+      expect(data.userId).toBeUndefined();
+      expect(data.traderId).toBeUndefined();
+      expect(data.link).toBe('/dashboard/orders/o1');
+    });
+  });
+
+  describe('notifyOrderTotalAdjusted', () => {
+    it('tells the customer the new total and links to their order', async () => {
+      prisma.notification.create.mockResolvedValue({});
+
+      await service.notifyOrderTotalAdjusted('o1', 'ORD-1', 'u1', 12715, 12700);
+
+      const data = prisma.notification.create.mock.calls[0][0].data;
+      expect(data.userId).toBe('u1');
+      expect(data.traderId).toBeUndefined();
+      expect(data.link).toBe('/orders/o1');
+      expect(data.metadata).toMatchObject({ previousTotal: 12715, newTotal: 12700 });
     });
   });
 

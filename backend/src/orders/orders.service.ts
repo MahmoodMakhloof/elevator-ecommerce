@@ -85,7 +85,6 @@ export class OrdersService {
     let selectedSupplierId: string | null = null;
     let totalInternalSupplierPrice = toDecimal(0);
     const orderItemsData: any[] = [];
-    const supplierIds = new Set<string>();
 
     // Build a grouped supplier plan to minimize number of suppliers and cost
     const itemsForPlan = itemBasedOrders.map((i) => ({
@@ -149,7 +148,6 @@ export class OrdersService {
       const internalPrice = toDecimal(chosen.internalSupplierPrice ?? 0);
       const subtotal = round2(finalPrice.times(item.quantity));
       total = total.plus(subtotal);
-      supplierIds.add(chosen.supplierId);
       if (!selectedSupplierId) {
         selectedSupplierId = chosen.supplierId;
       }
@@ -491,11 +489,12 @@ export class OrdersService {
         await this.notifyDepositRequired(order.id, order.orderNumber, userId, deposit);
       } else {
         const userName = (order as any).user?.name || "Customer";
+        // Admin-only: the supplier hears about it once the sub-order is
+        // actually assigned to them (notifySubOrderAssigned).
         await this.notificationsService.notifyOrderCreated(
           order.id,
           order.orderNumber,
-          userName,
-          Array.from(supplierIds)
+          userName
         );
       }
     } catch (error) {
