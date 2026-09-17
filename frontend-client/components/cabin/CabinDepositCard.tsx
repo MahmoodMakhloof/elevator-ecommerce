@@ -189,9 +189,11 @@ export function CabinDepositCard({ order, onUpdated }: Props) {
   }
 
   const canSubmit = !!receiptUrl && !!reference.trim() && !uploading && !submitting;
+  // depositPercent is a fraction (0.4 = 40%), and the copy already carries the
+  // "%" sign — printing it raw showed a 40% deposit as "0.4% of the order".
   const percentText = t.cabinDeposit.percentNote.replace(
     "{percent}",
-    String(order.depositPercent),
+    String(Math.round(order.depositPercent * 100)),
   );
 
   return (
