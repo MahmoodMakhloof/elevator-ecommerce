@@ -23,7 +23,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ButtonLoading } from "@/components/ui/loading";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { CategoryPicker } from "@/components/ui/category-picker";
 import { Textarea } from "@/components/ui/textarea";
 import { apiClient } from "@/lib/api/client";
 import { getErrorMessage } from "@/lib/api/errors";
@@ -82,14 +82,6 @@ const EMPTY_FORM: RequestForm = {
   brand: "",
   images: [],
 };
-
-/** Depth-first flatten so child categories follow their parent, at any depth. */
-function flattenCategories(categories: Category[], depth = 0): Array<{ category: Category; depth: number }> {
-  return categories.flatMap((category) => [
-    { category, depth },
-    ...flattenCategories(category.children ?? [], depth + 1),
-  ]);
-}
 
 const listingLink = (itemId: string) => `/dashboard/listings/new?itemId=${encodeURIComponent(itemId)}`;
 
@@ -151,8 +143,6 @@ function ItemRequestsContent() {
       if (searchTimer.current) clearTimeout(searchTimer.current);
     };
   }, [loadData]);
-
-  const flatCategories = React.useMemo(() => flattenCategories(categories), [categories]);
 
   const openForm = () => {
     setShowForm(true);
@@ -354,7 +344,6 @@ function ItemRequestsContent() {
   ];
 
   // ---- render -------------------------------------------------------------
-  const categoryLabel = (c: Category) => localizedName(c, locale);
   const optionalTag = (
     <span className="text-xs font-normal text-muted-foreground">({t.itemRequests.optional})</span>
   );
@@ -422,33 +411,27 @@ function ItemRequestsContent() {
                 {t.itemRequests.category}
                 {requiredMark}
               </Label>
-              <Select value={form.categoryId || undefined} onValueChange={(v) => setField("categoryId", v)}>
-                <SelectTrigger
-                  id={ids.category}
-                  className="w-full"
-                  aria-invalid={fieldErrors.categoryId ? true : undefined}
-                  aria-describedby={fieldErrors.categoryId ? `${ids.category}-error` : undefined}
-                >
-                  <SelectValue placeholder={t.itemRequests.categoryPlaceholder} />
-                </SelectTrigger>
-                <SelectContent className="max-h-80">
-                  {flatCategories.map(({ category, depth }) => (
-                    <SelectItem
-                      key={category.id}
-                      value={category.id}
-                      style={{ paddingInlineStart: `${2 + depth}rem` }}
-                      className={depth === 0 ? "font-semibold" : undefined}
-                    >
-                      {categoryLabel(category)}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              {/* Leaf-only: a main category can never be approved onto, so it is
+                  a heading here and nothing more. */}
+              <CategoryPicker
+                id={ids.category}
+                categories={categories}
+                value={form.categoryId}
+                onSelect={(v) => setField("categoryId", v)}
+                invalid={!!fieldErrors.categoryId}
+                describedBy={
+                  fieldErrors.categoryId ? `${ids.category}-error` : `${ids.category}-hint`
+                }
+              />
               {fieldErrors.categoryId ? (
                 <p id={`${ids.category}-error`} className="text-xs font-medium text-destructive">
                   {fieldErrors.categoryId}
                 </p>
-              ) : null}
+              ) : (
+                <p id={`${ids.category}-hint`} className="text-xs text-muted-foreground">
+                  {t.itemRequests.categoryHint}
+                </p>
+              )}
             </div>
 
             <div className="flex flex-col gap-2">

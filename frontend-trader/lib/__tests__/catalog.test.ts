@@ -2,6 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
   apiOrigin,
+  collectLeafCategories,
   firstImageUrl,
   localizedBrand,
   localizedName,
@@ -88,4 +89,49 @@ test('parseWholeNumber validates without truncating', () => {
   assert.deepEqual(parseWholeNumber('-1', 0), { ok: false, error: 'min', min: 0 })
   assert.deepEqual(parseWholeNumber('1e3', 0), { ok: false, error: 'number', min: 0 })
   assert.deepEqual(parseWholeNumber('abc', 0), { ok: false, error: 'number', min: 0 })
+})
+
+test('collectLeafCategories offers only sub-categories, grouped by their main', () => {
+  const tree = [
+    {
+      id: 'doors',
+      name: 'Doors',
+      nameAr: 'الأبواب',
+      children: [
+        { id: 'auto', name: 'Automatic Doors', nameAr: 'أبواب أوتوماتيك' },
+        { id: 'semi', name: 'Semi-Automatic Doors', nameAr: 'أبواب نصف أوتوماتيك' },
+      ],
+    },
+    // A main with no children at all is a dead end: the backend refuses it, so
+    // it must not be offered as if it were a leaf.
+    { id: 'rails', name: 'Rails', nameAr: 'قضبان', children: [] },
+  ]
+
+  const ar = collectLeafCategories(tree, 'ar')
+  assert.deepEqual(
+    ar.map((l) => [l.category.id, l.group]),
+    [
+      ['auto', 'الأبواب'],
+      ['semi', 'الأبواب'],
+    ],
+  )
+  assert.equal(collectLeafCategories(tree, 'en')[0].group, 'Doors')
+  assert.deepEqual(collectLeafCategories([], 'ar'), [])
+})
+
+test('collectLeafCategories keeps the top-level group for deeper nesting', () => {
+  const tree = [
+    {
+      id: 'a',
+      name: 'Main',
+      nameAr: 'رئيسي',
+      children: [
+        { id: 'b', name: 'Mid', nameAr: 'وسط', children: [{ id: 'c', name: 'Leaf', nameAr: 'ورقة' }] },
+      ],
+    },
+  ]
+  assert.deepEqual(
+    collectLeafCategories(tree, 'ar').map((l) => [l.category.id, l.group]),
+    [['c', 'رئيسي']],
+  )
 })

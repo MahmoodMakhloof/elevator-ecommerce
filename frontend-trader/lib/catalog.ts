@@ -30,6 +30,33 @@ export function secondaryName(entity: Named | null | undefined, locale: AppLocal
   return other && other !== primary ? other : "";
 }
 
+/** A category node as the categories endpoint returns it (mains carry `children`). */
+export interface CategoryNode extends Named {
+  id: string;
+  name: string;
+  children?: CategoryNode[] | null;
+}
+
+/**
+ * Depth-first walk collecting ONLY the selectable leaves, each tagged with its
+ * top-level group for context.
+ *
+ * A category is selectable when it has a parent AND no children: the backend
+ * rejects anything else (`assertIsSubCategory`), so offering a main category
+ * just sets the supplier up for a request the platform cannot approve. A main
+ * with no children at all is dropped entirely rather than shown as a dead end.
+ */
+export function collectLeafCategories(
+  categories: CategoryNode[],
+  locale: AppLocale,
+  group = "",
+): Array<{ category: CategoryNode; group: string }> {
+  return categories.flatMap((category) => {
+    if ((category.children?.length ?? 0) === 0) return group ? [{ category, group }] : [];
+    return collectLeafCategories(category.children ?? [], locale, group || localizedName(category, locale));
+  });
+}
+
 /** Item as it arrives from the listings endpoints (brand is being moved to a relation). */
 export interface BrandedItem {
   brand?: string | null;
