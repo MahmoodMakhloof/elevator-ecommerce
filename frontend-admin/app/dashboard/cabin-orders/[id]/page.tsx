@@ -766,11 +766,43 @@ const OFFER_STATUS_CLASS: Record<string, string> = {
  */
 function AssignmentPanel({ order, onChanged }: { order: any; onChanged: () => void }) {
   const [assigning, setAssigning] = useState(false);
+  const [factoryNames, setFactoryNames] = useState<Record<string, string>>({});
   const chain: any[] = Array.isArray(order.chainSnapshot) ? order.chainSnapshot : [];
   const attempts: any[] = order.assignments ?? [];
 
   const byManufacturer = new Map(attempts.map((a: any) => [a.manufacturerId, a]));
   const escalated = order.assignmentState === "ESCALATED";
+
+  // chainSnapshot stores ids only, and a factory that has not answered yet has
+  // no assignment row to join a name from — so a raw UUID used to sit in the
+  // list until it replied. Look the names up once instead.
+  useEffect(() => {
+    if (!chain.length) return;
+    let cancelled = false;
+    apiClient
+      .getCabinManufacturers()
+      .then((list: any) => {
+        if (cancelled || !Array.isArray(list)) return;
+        setFactoryNames(
+          Object.fromEntries(
+            list
+              .filter((m: any) => m?.id && m?.companyName)
+              .map((m: any) => [m.id as string, m.companyName as string])
+          )
+        );
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [chain.length]);
+
+  /** Name if we know it; otherwise say what the row actually is, never a UUID. */
+  const factoryLabel = (member: any, attempt: any) =>
+    attempt?.manufacturer?.companyName ??
+    factoryNames[member.manufacturerId] ??
+    "مصنع مستني الرد";
 
   const assign = async (manufacturerId: string, quotedCost: number) => {
     if (
@@ -827,7 +859,7 @@ function AssignmentPanel({ order, onChanged }: { order: any; onChanged: () => vo
 
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-medium">
-                  {attempt?.manufacturer?.companyName ?? member.manufacturerId}
+                  {factoryLabel(member, attempt)}
                 </p>
                 {attempt?.rejectionReason && (
                   <p className="truncate text-xs text-muted-foreground">

@@ -1,6 +1,6 @@
 "use client";
 
-import { arabicLabel } from "@/lib/i18n";
+import { arabicLabel, arabicName } from "@/lib/i18n";
 import { useState, useEffect } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
@@ -788,7 +788,7 @@ export default function TraderDetailsPage() {
                   <div className="flex-1">
                     <p className="font-medium">{listing.item?.name}</p>
                     <p className="text-sm text-muted-foreground">
-                      {listing.item?.category?.name} • السعر:{" "}
+                      {arabicName(listing.item?.category)} • السعر:{" "}
                       {listing.supplierPrice?.toLocaleString("ar-EG")} ج.م
                     </p>
                   </div>

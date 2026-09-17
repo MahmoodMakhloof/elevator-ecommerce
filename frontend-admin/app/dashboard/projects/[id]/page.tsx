@@ -1,6 +1,6 @@
 "use client";
 
-import { arabicLabel } from "@/lib/i18n";
+import { arabicLabel, arabicName } from "@/lib/i18n";
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -496,7 +496,7 @@ export default function AdminProjectDetailsPage() {
                       <p className="font-semibold">{item.item.name}</p>
                       <div className="flex items-center gap-3 mt-1">
                         <p className="text-sm text-muted-foreground">
-                          {item.item.category?.name}
+                          {arabicName(item.item.category)}
                         </p>
                         <span className="text-muted-foreground">•</span>
                         <p className="text-sm font-medium">
@@ -635,7 +635,7 @@ export default function AdminProjectDetailsPage() {
                     </p>
                     <div className="flex items-center gap-3 mt-1">
                       <p className="text-sm text-muted-foreground">
-                        {bomItem.item?.category?.name || bomItem.category}
+                        {bomItem.item?.category ? arabicName(bomItem.item.category) : bomItem.category}
                       </p>
                       {bomItem.item?.code && (
                         <>

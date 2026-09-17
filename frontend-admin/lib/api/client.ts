@@ -1,4 +1,4 @@
-import { arabicErrorMessage } from "@/lib/i18n";
+import { arabicErrorCode, arabicErrorMessage } from "@/lib/i18n";
 import axios, { AxiosError, AxiosInstance } from "axios";
 import {
   ApiError,
@@ -60,7 +60,11 @@ class ApiClient {
           }
         }
         const originalMessage = error.response?.data?.message ?? error.message;
-        const message = arabicErrorMessage(originalMessage, error.response?.status);
+        // A machine-readable `error` code wins over the prose: the API can
+        // reword the message without the UI falling back to a generic failure.
+        const message =
+          arabicErrorCode(error.response?.data?.error) ??
+          arabicErrorMessage(originalMessage, error.response?.status);
         // Retain the server detail for diagnostics while displaying Arabic errors.
         Object.assign(error, { originalMessage });
         error.message = message;

@@ -1,6 +1,6 @@
 "use client";
 
-import { arabicLabel } from "@/lib/i18n";
+import { arabicLabel, arabicName } from "@/lib/i18n";
 
 import { useCallback, useEffect, useState } from "react";
 import toast from "react-hot-toast";
@@ -139,7 +139,7 @@ export default function PendingPriceReviewPage() {
                       <p className="text-sm text-muted-foreground">
                         {listing.supplier?.companyName ?? "المورد"}
                         {listing.item?.category
-                          ? ` · ${listing.item.category.name}`
+                          ? ` · ${arabicName(listing.item.category)}`
                           : ""}
                       </p>
 

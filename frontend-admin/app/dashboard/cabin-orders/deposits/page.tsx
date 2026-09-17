@@ -12,12 +12,12 @@ import type { CabinOrder, DepositEscrowSummary } from "@/lib/types/index";
 const QUEUES: Array<{ key: "RECEIPT_SUBMITTED" | "CONFIRMED"; title: string; hint: string }> = [
   {
     key: "RECEIPT_SUBMITTED",
-    title: "بانتظار المراجعة (Awaiting verification)",
+    title: "بانتظار مراجعة الإيصال",
     hint: "العميل أرفق إيصال التحويل، راجع وأكّد الاستلام.",
   },
   {
     key: "CONFIRMED",
-    title: "بانتظار التسوية (Awaiting settlement)",
+    title: "بانتظار التسوية مع المصنع",
     hint: "العربون محفوظ، يُسوّى للمصنع بعد التسليم أو يُرد/يُحوّل عند الإلغاء.",
   },
 ];
@@ -51,13 +51,13 @@ export default function CabinDepositsQueuePage() {
   }, [load]);
 
   const stats: Array<{ label: string; value: string; accent?: string }> = [
-    { label: "محفوظ حالياً (Held)", value: `${summary?.heldCount ?? 0}`, accent: "text-primary" },
+    { label: "عرابين محفوظة حالياً", value: `${summary?.heldCount ?? 0}`, accent: "text-primary" },
     { label: "إجمالي المحفوظ", value: fmt(summary?.heldTotal) },
     { label: "إجمالي المستلم", value: fmt(summary?.receivedTotal) },
     { label: "المُسوّى للمصنّعين", value: fmt(summary?.settledTotal) },
     { label: "عمولة محصّلة", value: fmt(summary?.duesCollectedTotal), accent: "text-emerald-600" },
     { label: "مردود للعملاء", value: fmt(summary?.refundedTotal) },
-    { label: "محوّل (Forfeited)", value: fmt(summary?.forfeitedTotal) },
+    { label: "عرابين مُصادرة", value: fmt(summary?.forfeitedTotal) },
   ];
 
   return (

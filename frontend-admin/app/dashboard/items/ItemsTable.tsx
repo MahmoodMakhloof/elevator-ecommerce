@@ -1,5 +1,7 @@
 "use client";
 
+import { arabicName } from "@/lib/i18n";
+
 import Link from "next/link";
 import Image from "next/image";
 import {
@@ -158,15 +160,15 @@ export function ItemsTable({
                       title="مضاف إلى تصنيف رئيسي — لا يمكن للعملاء تصفحه"
                     >
                       <TriangleAlert className="h-3 w-3" />
-                      {item.category?.name ?? "بدون تصنيف"}
+                      {item.category ? arabicName(item.category) : "بدون تصنيف"}
                     </Badge>
                   ) : (
                     <span className="whitespace-nowrap text-sm">
                       <span className="text-muted-foreground">
-                        {item.category?.parent?.name}
+                        {arabicName(item.category?.parent)}
                       </span>
                       <span className="mx-1 text-muted-foreground">›</span>
-                      {item.category?.name}
+                      {arabicName(item.category)}
                     </span>
                   )}
                 </TableCell>
