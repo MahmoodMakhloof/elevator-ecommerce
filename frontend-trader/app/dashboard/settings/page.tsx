@@ -226,6 +226,16 @@ function CompanyForm({ profile }: { profile: SettingsProfile }) {
 
   const previewUrl = logoFile ? filePreview : logoRemoved ? null : resolveAssetUrl(storedLogo);
 
+  // A logo whose file is missing (deleted upload, bad URL) used to render its
+  // alt text raw, spilling the company name out of the 80px tile. Once the
+  // image fails we fall back to the same neutral placeholder an account with
+  // no logo gets.
+  const [logoBroken, setLogoBroken] = useState(false);
+  useEffect(() => {
+    setLogoBroken(false);
+  }, [previewUrl]);
+  const showLogo = Boolean(previewUrl) && !logoBroken;
+
   const pickLogo = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     event.target.value = "";
@@ -305,12 +315,13 @@ function CompanyForm({ profile }: { profile: SettingsProfile }) {
             <Label htmlFor={logoInputId}>{t.settings.logo}</Label>
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
               <div className="flex size-20 shrink-0 items-center justify-center overflow-hidden rounded-md border border-border bg-surface">
-                {previewUrl ? (
+                {showLogo ? (
                   // eslint-disable-next-line @next/next/no-img-element -- blob: previews and API-hosted uploads
                   <img
-                    src={previewUrl}
+                    src={previewUrl ?? ""}
                     alt={interpolate(t.settings.logoAlt, { name: companyName || profile.companyName || "" })}
-                    className="size-full object-contain"
+                    onError={() => setLogoBroken(true)}
+                    className="size-full overflow-hidden break-all object-contain text-[10px] leading-tight text-muted-foreground"
                   />
                 ) : (
                   <Building2 className="size-7 text-muted-foreground" aria-hidden="true" />

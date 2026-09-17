@@ -26,6 +26,7 @@ import {
   ErrorState,
   InfoList,
   InfoRow,
+  Interpolated,
   LoadingState,
   Money,
   PageHeader,
@@ -146,9 +147,13 @@ function ProjectOrderDetail() {
   const next = getNextProjectOrderStatus(order.status);
   const projectId = order.project?.id ?? order.projectId;
   const backHref = projectId ? `/dashboard/projects/${projectId}` : "/dashboard/projects";
-  const backLabel = order.project?.name
-    ? interpolate(p.backToProject, { name: order.project.name })
-    : p.backToProjects;
+  // The project name is customer-typed and often Latin — isolate it so the
+  // Arabic label around it keeps its direction.
+  const backLabel = order.project?.name ? (
+    <Interpolated template={p.backToProject} values={{ name: order.project.name }} />
+  ) : (
+    p.backToProjects
+  );
 
   const runStatusChange = async (status: StatusAction, reason?: string) => {
     await apiClient.updateProjectOrderStatus(order.id, status as ProjectOrderStatus, reason);
@@ -232,7 +237,13 @@ function ProjectOrderDetail() {
             </bdi>
           </>
         }
-        description={order.project?.name ? `${p.projectLabel}: ${order.project.name}` : undefined}
+        description={
+          order.project?.name ? (
+            <>
+              {p.projectLabel}: <bdi>{order.project.name}</bdi>
+            </>
+          ) : undefined
+        }
         backHref={backHref}
         backLabel={backLabel}
         meta={<StatusBadge kind="projectOrder" status={order.status} />}

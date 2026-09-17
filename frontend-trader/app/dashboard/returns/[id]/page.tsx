@@ -27,6 +27,7 @@ import {
   ErrorState,
   InfoList,
   InfoRow,
+  Interpolated,
   LoadingState,
   Money,
   PageHeader,
@@ -313,10 +314,14 @@ function ReturnLine({
         ) : null}
         {line.exchangeItem ? (
           <p className="text-sm text-info">
-            {interpolate(t.returns.exchangeFor, {
-              name: localizedName(line.exchangeItem, locale) || t.returns.unnamedItem,
-              count: formatNumber(line.exchangeQuantity ?? line.quantity, locale),
-            })}
+            {/* Item names are often Latin — isolate them inside the Arabic line. */}
+            <Interpolated
+              template={t.returns.exchangeFor}
+              values={{
+                name: localizedName(line.exchangeItem, locale) || t.returns.unnamedItem,
+                count: formatNumber(line.exchangeQuantity ?? line.quantity, locale),
+              }}
+            />
           </p>
         ) : null}
       </div>

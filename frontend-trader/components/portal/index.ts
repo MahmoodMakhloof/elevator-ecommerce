@@ -29,4 +29,5 @@ export {
 } from "./confirm-dialog";
 export { Section, type SectionProps } from "./section";
 export { InfoRow, InfoList, type InfoRowProps } from "./info-row";
+export { Interpolated } from "./interpolated";
 export { TONE_SOFT_CLASSES, TONE_TEXT_CLASSES, type Tone } from "./tone";

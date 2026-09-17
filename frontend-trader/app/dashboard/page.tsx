@@ -7,11 +7,11 @@ import { FactoryHome } from "@/components/dashboard/FactoryHome";
 import { SupplierHome } from "@/components/dashboard/SupplierHome";
 import { VerificationStatusBanner } from "@/components/dashboard/VerificationStatusBanner";
 import { useLoad } from "@/components/dashboard/use-load";
-import { PageHeader, SegmentedControl } from "@/components/portal";
+import { Interpolated, PageHeader, SegmentedControl } from "@/components/portal";
 import { apiClient } from "@/lib/api/client";
 import { resolveAssetUrl } from "@/lib/asset-url";
 import { PERIOD_OPTIONS, type PeriodDays } from "@/lib/dashboard-metrics";
-import { interpolate, useI18n } from "@/lib/i18n";
+import { useI18n } from "@/lib/i18n";
 import { useAuthStore } from "@/lib/store/auth.store";
 
 type HomeProfile = CreditProfile & {
@@ -57,7 +57,14 @@ export default function DashboardHomePage() {
               />
             ) : null}
             <span className="min-w-0">
-              {name ? interpolate(t.dashboard.greeting, { name }) : t.dashboard.greetingFallback}
+              {name ? (
+                // «أهلاً يا Ahmed Elevator Supplies Co.» — a Latin company name
+                // inside an Arabic sentence needs isolating or the full stop
+                // jumps to the wrong side.
+                <Interpolated template={t.dashboard.greeting} values={{ name }} />
+              ) : (
+                t.dashboard.greetingFallback
+              )}
             </span>
           </span>
         }
