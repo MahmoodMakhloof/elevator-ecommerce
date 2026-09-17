@@ -40,11 +40,16 @@ export default function LoginPage() {
   );
   type LoginForm = z.infer<typeof schema>;
 
+  // Validate on submit, not on blur. The first field is autofocused, so
+  // blurring it to click something else (e.g. "forgot password") used to insert
+  // a "required" message and push the rest of the form down BETWEEN mousedown
+  // and mouseup — the browser then fired the click on the <form>, not the link,
+  // and the first click on those controls did nothing.
   const {
     register,
     handleSubmit,
     formState: { errors, isSubmitting },
-  } = useForm<LoginForm>({ resolver: zodResolver(schema), mode: "onTouched" });
+  } = useForm<LoginForm>({ resolver: zodResolver(schema), mode: "onSubmit", reValidateMode: "onChange" });
 
   const onSubmit = async (data: LoginForm) => {
     setError(null);
