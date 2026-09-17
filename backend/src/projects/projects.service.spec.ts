@@ -739,18 +739,44 @@ describe('ProjectsService', () => {
       );
     });
 
-    it('returns all project orders (one per supplier)', async () => {
+    it('returns all project orders (one per supplier), customer-priced', async () => {
+      // Stored lines are supplier-priced (100 + 200 = 300) under a marked-up
+      // total of 375; the customer sees lines that add up to 375 and no
+      // commission fields. See project-privacy.customerProjectOrderView.
       const orders = [
-        { id: 'po-1', orderNumber: 'PRJ-2026-000001' },
-        { id: 'po-2', orderNumber: 'PRJ-2026-000002' },
+        {
+          id: 'po-1',
+          orderNumber: 'PRJ-2026-000001',
+          total: 375,
+          commissionAmount: 75,
+          commissionRate: 25,
+          items: [
+            { id: 'l1', quantity: 1, unitPrice: 100, totalPrice: 100 },
+            { id: 'l2', quantity: 2, unitPrice: 100, totalPrice: 200 },
+          ],
+        },
+        { id: 'po-2', orderNumber: 'PRJ-2026-000002', total: 0, items: [] },
       ];
       prisma.project.findFirst.mockResolvedValue({
         ...projectRow(),
         projectOrders: orders,
       });
-      await expect(service.getProjectOrders('proj-1', 'user-1')).resolves.toBe(
-        orders,
-      );
+
+      const result = await service.getProjectOrders('proj-1', 'user-1');
+      expect(result.map((o: any) => o.orderNumber)).toEqual([
+        'PRJ-2026-000001',
+        'PRJ-2026-000002',
+      ]);
+
+      const first = result[0] as any;
+      expect(first.total).toBe(375);
+      expect(
+        first.items.reduce((acc: number, l: any) => acc + l.totalPrice, 0),
+      ).toBe(375);
+      expect(first.items[0]).toMatchObject({ unitPrice: 125, totalPrice: 125 });
+      expect(first.items[1]).toMatchObject({ unitPrice: 125, totalPrice: 250 });
+      expect(first.commissionAmount).toBeUndefined();
+      expect(first.commissionRate).toBeUndefined();
     });
   });
 
