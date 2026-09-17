@@ -248,7 +248,11 @@ export class CabinStandardCatalogService {
           selectionMode: group.selectionMode,
           isRequired: group.isRequired,
           options,
-          pricedCount: options.filter((o) => o.isOffered && o.price !== null).length,
+          // A price of 0 is not a price: saveMyPrices() refuses an offered
+          // option at 0, and the chain skips it. Counting it as priced made the
+          // factory dashboard claim "100% priced" while the price book (which
+          // requires > 0) showed a gap on the very option costing them offers.
+          pricedCount: options.filter((o) => o.isOffered && o.price !== null && o.price > 0).length,
           totalCount: options.length,
         };
       }),
