@@ -228,6 +228,9 @@ describe('Item Requests (e2e)', () => {
         .send({ categoryId: mainCategoryId })
         .expect(400);
       expect(res.body.message).toMatch(/sub-category/i);
+      // A stable code so the admin portal can show the real reason instead of a
+      // generic "action failed".
+      expect(res.body.error).toBe('CATEGORY_NOT_LEAF');
 
       // The request must stay PENDING so the admin can retry with a real sub.
       const prisma = getPrisma(app);
