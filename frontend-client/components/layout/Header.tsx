@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, FormEvent } from "react";
+import { useState, useSyncExternalStore, FormEvent } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -45,6 +45,8 @@ import { useI18n } from "@/lib/i18n";
 import { LanguageSwitcher } from "./LanguageSwitcher";
 import { cn } from "@/lib/utils";
 
+const subscribeToHydration = () => () => {};
+
 export function Header() {
   const pathname = usePathname();
   const router = useRouter();
@@ -52,15 +54,15 @@ export function Header() {
   const { items } = useCartStore();
   const { toggle: toggleTheme, isDark } = useTheme();
   const { t, locale, setLocale } = useI18n();
-  const [mounted, setMounted] = useState(false);
-  const [mobileOpen, setMobileOpen] = useState(false);
+  const mounted = useSyncExternalStore(subscribeToHydration, () => true, () => false);
+  const [mobilePath, setMobilePath] = useState<string | null>(null);
+  const mobileOpen = mobilePath === pathname;
+  const setMobileOpen = (open: boolean) => setMobilePath(open ? pathname : null);
   const [query, setQuery] = useState("");
 
   const navLinks = [
-    { href: "/", label: t.nav.home, icon: LayoutGrid },
     { href: "/items", label: t.nav.items, icon: Package },
     { href: "/design-cabin", label: locale === "ar" ? "صمّم كابينتك" : "Design your cabin", icon: Boxes },
-    { href: "/rewards", label: t.loyalty.navLink, icon: Gift },
     ...(user ? [{ href: "/projects", label: t.nav.projects, icon: FileText }] : []),
   ];
 
@@ -97,8 +99,6 @@ export function Header() {
     { label: t.nav.company, links: companyLinks },
   ];
 
-  useEffect(() => setMounted(true), []);
-  useEffect(() => setMobileOpen(false), [pathname]);
 
   const itemCount = mounted
     ? items.reduce((count, cartItem) => count + cartItem.quantity, 0)
@@ -132,29 +132,6 @@ export function Header() {
 
   return (
     <header className="sticky top-0 z-50 border-b border-border/80 bg-background/80 backdrop-blur-xl supports-[backdrop-filter]:bg-background/65">
-      {/* slim trust bar */}
-      <div className="hidden border-b border-border/60 bg-surface/80 md:block">
-        <div className="container mx-auto flex h-9 items-center justify-between px-4 text-xs text-muted-foreground sm:px-6 lg:px-8">
-          <p className="font-medium tracking-wide">{t.brand.tagline}</p>
-          <div className="flex items-center gap-5">
-            <span className="flex items-center gap-1.5">
-              <span className="relative flex h-1.5 w-1.5">
-                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-success/60" />
-                <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-success" />
-              </span>
-              {locale === "ar" ? "موردون معتمدون" : "Verified suppliers"}
-            </span>
-            <a
-              href="tel:+201005551212"
-              dir="ltr"
-              className="font-medium transition-colors hover:text-primary"
-            >
-              +20 100 555 1212
-            </a>
-          </div>
-        </div>
-      </div>
-
       <div className="container mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex h-16 items-center gap-3 lg:gap-6">
           <Link
@@ -166,7 +143,7 @@ export function Header() {
           </Link>
 
           {/* search */}
-          <form onSubmit={handleSearch} className="group relative hidden flex-1 lg:block">
+          <form onSubmit={handleSearch} className="group relative hidden min-w-32 flex-1 lg:block">
             <Search className="pointer-events-none absolute top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground transition-colors group-focus-within:text-electric ltr:left-3.5 rtl:right-3.5" />
             <input
               id="header-search"
@@ -180,13 +157,13 @@ export function Header() {
           </form>
 
           {/* desktop nav */}
-          <nav className="hidden items-center gap-0.5 md:flex lg:ms-auto">
+          <nav className="hidden shrink-0 items-center gap-0.5 xl:flex xl:ms-auto">
             {navLinks.map((link) => (
               <Link
                 key={link.href}
                 href={link.href}
                 className={cn(
-                  "relative rounded-full px-3.5 py-2 text-sm font-semibold transition-colors",
+                  "relative rounded-full px-3.5 py-2 text-sm font-semibold whitespace-nowrap transition-colors",
                   isActive(link.href)
                     ? "text-foreground"
                     : "text-muted-foreground hover:bg-muted hover:text-foreground"
@@ -206,7 +183,7 @@ export function Header() {
               <DropdownMenuTrigger asChild>
                 <button
                   className={cn(
-                    "flex items-center gap-1 rounded-full px-3.5 py-2 text-sm font-semibold transition-colors",
+                    "flex items-center gap-1 rounded-full px-3.5 py-2 text-sm font-semibold whitespace-nowrap transition-colors",
                     companyLinks.some((l) => isActive(l.href))
                       ? "text-foreground"
                       : "text-muted-foreground hover:bg-muted hover:text-foreground"
@@ -226,7 +203,7 @@ export function Header() {
             </DropdownMenu>
           </nav>
 
-          <div className="flex items-center gap-1 ms-auto md:ms-0">
+          <div className="flex items-center gap-1 shrink-0 ms-auto lg:ms-0">
             {/* hidden on small screens (the drawer has language/theme rows) to
                 keep the action cluster from overflowing narrow viewports */}
             <LanguageSwitcher className="hidden sm:inline-flex" />
@@ -302,6 +279,9 @@ export function Header() {
                     <Link href="/orders">{t.nav.orders}</Link>
                   </DropdownMenuItem>
                   <DropdownMenuItem asChild>
+                    <Link href="/rewards">{t.loyalty.navLink}</Link>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem asChild>
                     <Link href="/wallet">{t.nav.wallet}</Link>
                   </DropdownMenuItem>
                   <DropdownMenuItem asChild>
@@ -325,17 +305,15 @@ export function Header() {
                 <Button variant="ghost" asChild>
                   <Link href="/login">{t.nav.login}</Link>
                 </Button>
-                <Button asChild className="bg-electric text-electric-foreground shadow-electric hover:bg-electric-hover">
-                  <Link href="/register">{t.nav.register}</Link>
-                </Button>
               </div>
             )}
 
             <Button
               variant="ghost"
               size="icon"
-              className="text-muted-foreground hover:text-foreground md:hidden"
-              aria-label="Menu"
+              className="text-muted-foreground hover:text-foreground xl:hidden"
+              aria-label={locale === "ar" ? "القائمة" : "Menu"}
+              aria-expanded={mobileOpen}
               onClick={() => setMobileOpen(true)}
             >
               <Menu className="h-5 w-5" />
@@ -351,7 +329,7 @@ export function Header() {
           <AnimatePresence>
             {mobileOpen && (
           <motion.div
-            className="fixed inset-0 z-[60] md:hidden"
+            className="fixed inset-0 z-[60] xl:hidden"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
@@ -373,7 +351,7 @@ export function Header() {
                   variant="ghost"
                   size="icon"
                   onClick={() => setMobileOpen(false)}
-                  aria-label="Close"
+                  aria-label={locale === "ar" ? "إغلاق القائمة" : "Close menu"}
                 >
                   <X className="h-5 w-5" />
                 </Button>
@@ -410,8 +388,9 @@ export function Header() {
                         <Link
                           key={link.href}
                           href={link.href}
+                          onClick={() => setMobileOpen(false)}
                           className={cn(
-                            "flex items-center justify-between rounded-lg px-3 py-3 text-sm font-semibold transition-colors",
+                            "flex items-center justify-between rounded-lg px-3 py-3 text-sm font-semibold whitespace-nowrap transition-colors",
                             active
                               ? "bg-accent text-accent-foreground"
                               : "text-foreground hover:bg-muted"

@@ -5,7 +5,7 @@ import { cookies } from "next/headers";
 import { HomeContent } from "@/components/home/HomeContent";
 import { fetchFromApi } from "@/lib/api/server";
 import { SITE_URL } from "@/lib/seo/site";
-import type { Item, TraderProfile } from "@/lib/types";
+import type { Item } from "@/lib/types";
 
 export async function generateMetadata(): Promise<Metadata> {
   const store = await cookies();
@@ -56,14 +56,13 @@ async function safeFetch<T>(path: string, fallback: T): Promise<T> {
 }
 
 async function getData() {
-  const [bannersResponse, featuredItemsResponse, tradersResponse] =
+  const [bannersResponse, featuredItemsResponse] =
     await Promise.all([
       safeFetch<{ data?: BannerData[] } | BannerData[]>("/banners", []),
       safeFetch<{ items: Item[]; total: number; page: number; limit: number }>(
         "/client/items?limit=8&featured=true",
         { items: [], total: 0, page: 1, limit: 8 },
       ),
-      safeFetch<TraderProfile[]>("/traders?sortBy=rating&limit=6", []),
     ]);
 
   return {
@@ -71,9 +70,6 @@ async function getData() {
       ? bannersResponse
       : bannersResponse.data ?? [],
     featuredItems: featuredItemsResponse.items ?? [],
-    featuredTraders: Array.isArray(tradersResponse)
-      ? tradersResponse
-      : [],
   };
 }
 
@@ -85,7 +81,6 @@ export default async function HomePage() {
       <HomeContent
         banners={data.banners}
         featuredItems={data.featuredItems}
-        featuredTraders={data.featuredTraders}
       />
     </div>
   );

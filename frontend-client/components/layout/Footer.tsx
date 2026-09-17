@@ -8,9 +8,6 @@ import {
   Mail,
   Phone,
   MapPin,
-  Facebook,
-  Linkedin,
-  Instagram,
   ShieldCheck,
 } from "lucide-react";
 
@@ -39,21 +36,15 @@ export function Footer() {
     { label: t.footer.privacyPolicy, href: "/privacy" },
   ];
 
-  const socials = [
-    { Icon: Facebook, label: "Facebook" },
-    { Icon: Linkedin, label: "LinkedIn" },
-    { Icon: Instagram, label: "Instagram" },
-  ];
-
   return (
-    <footer className="relative mt-20 overflow-hidden border-t border-border bg-surface">
+    <footer className="relative mt-10 overflow-hidden border-t border-border bg-surface">
       {/* subtle top accent hairline */}
       <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-electric/40 to-transparent" />
 
       <div className="container mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="grid gap-10 py-16 sm:grid-cols-2 lg:grid-cols-12 lg:gap-8">
+        <div className="grid grid-cols-2 gap-8 py-10 lg:grid-cols-12 lg:gap-8">
           {/* brand */}
-          <div className="space-y-4 lg:col-span-3">
+          <div className="col-span-2 space-y-4 lg:col-span-3">
             <div className="flex items-center gap-2.5">
               <MontraMark className="h-10 w-10" />
               <span className="text-xl font-bold tracking-tight text-foreground">Montra</span>
@@ -128,7 +119,7 @@ export function Footer() {
           </div>
 
           {/* contact */}
-          <div className="space-y-4 lg:col-span-3">
+          <div className="col-span-2 space-y-4 lg:col-span-3">
             <p className="text-xs font-semibold uppercase tracking-wider text-foreground/80">
               {t.footer.contactInfo}
             </p>
@@ -164,18 +155,7 @@ export function Footer() {
                 </span>
               </li>
             </ul>
-            <div className="flex gap-2.5 pt-1">
-              {socials.map(({ Icon, label }) => (
-                <a
-                  key={label}
-                  href="#"
-                  aria-label={label}
-                  className="flex h-9 w-9 items-center justify-center rounded-lg border border-border bg-card text-muted-foreground shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:border-electric/40 hover:text-electric hover:shadow-sm"
-                >
-                  <Icon className="h-4 w-4" />
-                </a>
-              ))}
-            </div>
+
           </div>
         </div>
       </div>
