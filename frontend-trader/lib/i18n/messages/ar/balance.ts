@@ -18,6 +18,15 @@ export const balance = {
   platformOwesHint: "ده مبلغ المنصة ماسكاه لك. فريق المنصة هيحوّله لك، والتحويل هيظهر هنا.",
   platformOwesHintFactory: "ده من عرابين العملاء اللي المنصة ماسكاها لك بعد ما خصمت مستحقاتها. فريق المنصة هيحوّله لك، والتحويل هيظهر هنا.",
   settledHint: "مفيش مستحقات عليك ولا ليك دلوقتي.",
+  /**
+   * Netted-out account: the balance is zero because held money covers the
+   * dues, not because there is nothing going on. Saying «متسوّي» on its own
+   * next to «الفاتورة الجاية تقريبًا ٩٠٠» reads like a mistake.
+   */
+  settledNetted: "حسابك متسوّي دلوقتي",
+  settledNettedHint:
+    "عليك {dues} مستحقات للمنصة، والمنصة ماسكة لك {held} من فلوس العملاء. الاتنين بيقاصّوا بعض، فمش مطلوب منك تدفع حاجة دلوقتي.",
+  nettedNote: "بعد المقاصّة مع {held} المنصة ماسكاهم لك",
   creditBlockedHint: "استقبال الطلبات الجديدة واقف لحد ما تسدّد.",
 
   // Stat cards
@@ -69,8 +78,16 @@ export const balance = {
 
   // How to pay
   howToPayTitle: "إزاي تسدّد؟",
-  howToPayBody: "كلّم فريق المنصة من الدعم وهيبعتلك بيانات التحويل. بعد ما تحوّل، ابعت رقم الفاتورة وصورة أو رقم التحويل، وفريق المنصة هيأكد السداد ويظهر هنا.",
+  howToPayBody: "حوّل على حساب المنصة، وبعدها ابعت رقم الفاتورة وصورة أو رقم التحويل للدعم، وفريق المنصة هيأكد السداد ويظهر هنا.",
+  /** Shown while no admin has filled the platform account in yet. */
+  howToPayNoAccount: "كلّم فريق المنصة من الدعم وهيبعتلك بيانات التحويل. بعد ما تحوّل، ابعت رقم الفاتورة وصورة أو رقم التحويل، وفريق المنصة هيأكد السداد ويظهر هنا.",
   howToPayAction: "كلّم الدعم",
+  accountBank: "البنك",
+  accountName: "اسم الحساب",
+  accountNumber: "رقم الحساب",
+  accountIban: "الآيبان",
+  accountInstapay: "إنستاباي",
+  accountNotes: "ملاحظات التحويل",
 
   // Statement
   statementTitle: "حركة الحساب",

@@ -27,6 +27,7 @@ import {
   ErrorState,
   InfoList,
   InfoRow,
+  Interpolated,
   LoadingState,
   Money,
   PageHeader,
@@ -51,6 +52,7 @@ import { getErrorMessage } from "@/lib/api/errors";
 import { interpolate, useI18n } from "@/lib/i18n";
 import { useAuthStore } from "@/lib/store/auth.store";
 import type {
+  PlatformPaymentDetails,
   Statement,
   StatementEntry,
   TraderInvoiceDetail,
@@ -59,7 +61,7 @@ import type {
   TraderPosition,
   UnpaidInvoice,
 } from "@/lib/types/balance";
-import { cn, formatDate, formatNumber } from "@/lib/utils";
+import { cn, formatCurrency, formatDate, formatNumber } from "@/lib/utils";
 
 const STATEMENT_PAGE_SIZE = 20;
 
@@ -80,6 +82,27 @@ function fill(template: string, key: string, node: React.ReactNode) {
       {before}
       {node}
       {after}
+    </>
+  );
+}
+
+/**
+ * Fill several `{key}` placeholders with React nodes, keeping the Arabic text
+ * around them intact (e.g. «عليك {dues} … والمنصة ماسكة لك {held} …»).
+ */
+function fillAll(template: string, nodes: Record<string, React.ReactNode>) {
+  const keys = Object.keys(nodes);
+  const parts = template.split(new RegExp(`\\{(${keys.join("|")})\\}`, "g"));
+  return (
+    <>
+      {parts.map((part, index) =>
+        // Odd indices are the captured placeholder names.
+        index % 2 === 1 ? (
+          <React.Fragment key={index}>{nodes[part]}</React.Fragment>
+        ) : (
+          <React.Fragment key={index}>{part}</React.Fragment>
+        ),
+      )}
     </>
   );
 }
@@ -164,7 +187,14 @@ export default function BalancePage() {
             <StatCard
               label={t.balance.statYouOwe}
               value={<Money amount={position.youOwePlatform} />}
-              hint={t.balance.statYouOweHint}
+              // A zero here is only the whole story when nothing was netted out.
+              hint={
+                isNettedOut(position)
+                  ? interpolate(t.balance.nettedNote, {
+                      held: formatCurrency(position.heldForYou, locale),
+                    })
+                  : t.balance.statYouOweHint
+              }
               icon={<ArrowUpRight />}
               tone={position.youOwePlatform > 0 ? "warning" : "neutral"}
               emphasis={position.youOwePlatform > 0}
@@ -235,16 +265,32 @@ export default function BalancePage() {
   );
 }
 
+/**
+ * A settled account is not always an empty one: held customer money can cancel
+ * the dues out exactly. Reading «عليك للمنصة ٠» next to «الفاتورة الجاية
+ * تقريبًا ٩٠٠» looks like a bug, so when the zero is the result of netting we
+ * say so and name both halves.
+ */
+function isNettedOut(position: TraderPosition) {
+  return (
+    position.netDirection === "SETTLED" &&
+    (position.duesOutstanding > 0 || position.heldForYou > 0)
+  );
+}
+
 function PositionHero({ position, isFactory }: { position: TraderPosition; isFactory: boolean }) {
   const { t } = useI18n();
   const { netDirection } = position;
+  const netted = isNettedOut(position);
 
   const sentence =
     netDirection === "YOU_OWE_PLATFORM"
       ? fill(t.balance.youOwe, "amount", <Money amount={position.youOwePlatform} />)
       : netDirection === "PLATFORM_OWES_YOU"
         ? fill(t.balance.platformOwes, "amount", <Money amount={position.platformOwesYou} />)
-        : t.balance.settled;
+        : netted
+          ? t.balance.settledNetted
+          : t.balance.settled;
   const hint =
     netDirection === "YOU_OWE_PLATFORM"
       ? t.balance.youOweHint
@@ -252,7 +298,12 @@ function PositionHero({ position, isFactory }: { position: TraderPosition; isFac
         ? isFactory
           ? t.balance.platformOwesHintFactory
           : t.balance.platformOwesHint
-        : t.balance.settledHint;
+        : netted
+          ? fillAll(t.balance.settledNettedHint, {
+              dues: <Money amount={position.duesOutstanding} />,
+              held: <Money amount={position.heldForYou} />,
+            })
+          : t.balance.settledHint;
 
   const tone =
     netDirection === "YOU_OWE_PLATFORM"
@@ -436,8 +487,31 @@ function InvoicesSection({
   );
 }
 
+/**
+ * Where to transfer. The platform account is one admin-owned record; until it
+ * is filled in we say "ask support" rather than show half a bank account.
+ */
 function HowToPay() {
   const { t } = useI18n();
+  const [account, setAccount] = React.useState<PlatformPaymentDetails | null>(null);
+
+  React.useEffect(() => {
+    let cancelled = false;
+    apiClient.getPlatformPaymentDetails().then(
+      (data) => {
+        if (!cancelled) setAccount(data);
+      },
+      // A missing account is not an error worth a red box here: the copy below
+      // already tells the supplier to ask support for the transfer details.
+      () => undefined,
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const configured = account?.isConfigured ?? false;
+
   return (
     <Section
       title={t.balance.howToPayTitle}
@@ -451,7 +525,23 @@ function HowToPay() {
         </Button>
       }
     >
-      <p className="max-w-3xl text-sm leading-relaxed text-muted-foreground">{t.balance.howToPayBody}</p>
+      <div className="flex flex-col gap-4">
+        <p className="max-w-3xl text-sm leading-relaxed text-muted-foreground">
+          {configured ? t.balance.howToPayBody : t.balance.howToPayNoAccount}
+        </p>
+        {configured && account ? (
+          <InfoList className="max-w-3xl">
+            <InfoRow label={t.balance.accountBank} value={account.bankName} />
+            <InfoRow label={t.balance.accountName} value={account.accountName} />
+            <InfoRow label={t.balance.accountNumber} value={account.accountNumber} ltr copyable />
+            {account.iban ? <InfoRow label={t.balance.accountIban} value={account.iban} ltr copyable /> : null}
+            {account.instapay ? (
+              <InfoRow label={t.balance.accountInstapay} value={account.instapay} ltr copyable />
+            ) : null}
+            {account.notes ? <InfoRow label={t.balance.accountNotes} value={account.notes} stacked /> : null}
+          </InfoList>
+        ) : null}
+      </div>
     </Section>
   );
 }
@@ -494,7 +584,13 @@ function StatementSection({ isFactory }: { isFactory: boolean }) {
       ? (t.balance.entryHintFactory as Partial<Record<string, string>>)[entry.type]
       : undefined;
     const hint = factoryHint ?? t.balance.entryHint[entry.type];
-    const detail = ref ? interpolate(factoryDetail ?? t.balance.entryDetail[entry.type], { ref }) : hint;
+    // The reference is an order/invoice number — Latin inside Arabic, so it is
+    // isolated rather than left to drag the sentence's punctuation around.
+    const detail: React.ReactNode = ref ? (
+      <Interpolated template={factoryDetail ?? t.balance.entryDetail[entry.type]} values={{ ref }} />
+    ) : (
+      hint
+    );
     return { detail, hint };
   };
 

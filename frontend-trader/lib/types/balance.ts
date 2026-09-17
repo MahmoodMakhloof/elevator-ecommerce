@@ -63,8 +63,34 @@ export interface TraderPosition {
   creditBlocked: boolean;
   unpaidInvoices: UnpaidInvoice[];
   nextInvoiceEstimate: number;
+  /**
+   * Dues not settled yet, BEFORE held money nets them out: unpaid invoices plus
+   * what the next invoice will bill.
+   */
+  duesOutstanding: number;
+  /**
+   * Money the platform is still holding for this account. The arithmetic on
+   * screen always closes: `net === duesOutstanding − heldForYou`.
+   */
+  heldForYou: number;
   lastPayment: { amount: number; date: string } | null;
   recentEntries: StatementEntry[];
+}
+
+/**
+ * Where to transfer money to the platform
+ * (backend GET /platform/payment-details). `null` when no admin has filled the
+ * account in yet; `isConfigured` is false while any field a transfer needs is
+ * still blank, and the screen must keep its empty state in both cases.
+ */
+export interface PlatformPaymentDetails {
+  bankName: string;
+  accountName: string;
+  accountNumber: string;
+  iban: string;
+  instapay: string;
+  notes: string;
+  isConfigured: boolean;
 }
 
 export interface TraderInvoiceSummary {

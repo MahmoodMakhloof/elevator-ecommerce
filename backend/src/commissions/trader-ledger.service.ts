@@ -677,6 +677,20 @@ export class TraderLedgerService {
       ),
     );
 
+    // Dues the supplier has not settled yet, BEFORE held money nets them out:
+    // what is already invoiced and unpaid, plus what the next invoice will bill.
+    const invoicedUnpaid = unpaid.reduce(
+      (acc, inv) => acc.plus(toDecimal(inv.totalCommission)),
+      toDecimal(0),
+    );
+    const duesOutstanding = round2(invoicedUnpaid.plus(nextInvoiceEstimate));
+    // The held money still available to this supplier — derived from the two
+    // numbers they are shown so the arithmetic on screen always closes:
+    //   net = duesOutstanding − heldForYou
+    // (held money that already settled a due on the spot is gone from both
+    // sides, which is why this is derived rather than summed from the ledger).
+    const heldForYou = round2(Decimal.max(duesOutstanding.minus(balance), 0));
+
     return {
       youOwePlatform: toNumber(youOwePlatform),
       platformOwesYou: toNumber(platformOwesYou),
@@ -700,6 +714,13 @@ export class TraderLedgerService {
         status: inv.status,
       })),
       nextInvoiceEstimate: toNumber(nextInvoiceEstimate),
+      /**
+       * The two halves the net balance is made of. Without them a supplier sees
+       * «عليك للمنصة ٠» next to «الفاتورة الجاية تقريبًا ٩٠٠» and cannot tell
+       * that the platform is holding 900 of their money against those dues.
+       */
+      duesOutstanding: toNumber(duesOutstanding),
+      heldForYou: toNumber(heldForYou),
       lastPayment: lastPaid
         ? { amount: toNumber(toDecimal(lastPaid.amount).abs()), date: lastPaid.createdAt }
         : null,

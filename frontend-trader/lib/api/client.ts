@@ -19,6 +19,7 @@ import { LOGIN_PATH, shouldRedirectToLogin } from "../auth-redirect";
 import type { ReturnStatus, TraderReturn, TraderReturnAction } from "../types/returns";
 import type { CreateTicketInput, SupportTicket, SupportTicketMessage } from "../types/support";
 import type {
+  PlatformPaymentDetails,
   Statement,
   TraderInvoiceDetail,
   TraderInvoiceSummary,
@@ -672,6 +673,17 @@ class ApiClient {
 
   async downloadMyCommissionInvoicePdf(id: string): Promise<Blob> {
     return (await this.client.get(`/trader/commissions/invoices/${id}/pdf`, { responseType: "blob" })).data;
+  }
+
+  /**
+   * Where to transfer money to the platform. `null` until an admin fills the
+   * account in — the caller shows its empty state rather than half an account.
+   */
+  async getPlatformPaymentDetails(): Promise<PlatformPaymentDetails | null> {
+    // An unconfigured account comes back as an empty body, which axios hands
+    // over as "" — not null — so check for a real object.
+    const data = (await this.client.get("/platform/payment-details")).data;
+    return data && typeof data === "object" ? (data as PlatformPaymentDetails) : null;
   }
 
   // Generic HTTP methods for flexibility

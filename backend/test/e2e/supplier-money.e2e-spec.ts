@@ -231,6 +231,12 @@ describe('Supplier money: held money, payouts, position (e2e)', () => {
         nextInvoiceEstimate: 30,
         lastPayment: null,
       });
+      // The two halves behind the net: held money the platform still sits on,
+      // and dues not settled yet. Without them a netted-out supplier reads
+      // «عليك للمنصة ٠» next to a non-zero next invoice and cannot tell why.
+      expect(res.body.heldForYou).toBeCloseTo(1220, 6);
+      expect(res.body.duesOutstanding).toBeCloseTo(30, 6);
+      expect(res.body.duesOutstanding - res.body.heldForYou).toBeCloseTo(res.body.net, 6);
       const types = res.body.recentEntries.map((e: any) => e.type);
       expect(types).toEqual(expect.arrayContaining(['DUES_ADDED', 'HELD_MONEY_CREDITED']));
       const held = res.body.recentEntries.find(

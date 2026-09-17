@@ -13,6 +13,10 @@ export const balance: typeof Ar = {
   platformOwesHint: "This is money the platform holds for you. The Montra team will transfer it, and the transfer will show here.",
   platformOwesHintFactory: "This comes from customer deposits the platform holds for you, after its dues. The Montra team will transfer it, and the transfer will show here.",
   settledHint: "Nothing is owed either way right now.",
+  settledNetted: "Your account is square right now",
+  settledNettedHint:
+    "You owe the platform {dues} in dues, and the platform is holding {held} of customer money for you. They cancel each other out, so there is nothing to pay right now.",
+  nettedNote: "after netting against {held} the platform holds for you",
   creditBlockedHint: "New orders are paused until you pay.",
 
   statYouOwe: "You owe the platform",
@@ -61,8 +65,15 @@ export const balance: typeof Ar = {
   invoiceNoLines: "No orders on this invoice",
 
   howToPayTitle: "How do I pay?",
-  howToPayBody: "Contact the Montra team through support and they'll send you the transfer details. After you transfer, send the invoice number and the transfer receipt or reference, and the team will confirm the payment here.",
+  howToPayBody: "Transfer to the platform account below, then send support the invoice number and the transfer receipt or reference. The Montra team will confirm the payment here.",
+  howToPayNoAccount: "Contact the Montra team through support and they'll send you the transfer details. After you transfer, send the invoice number and the transfer receipt or reference, and the team will confirm the payment here.",
   howToPayAction: "Contact support",
+  accountBank: "Bank",
+  accountName: "Account name",
+  accountNumber: "Account number",
+  accountIban: "IBAN",
+  accountInstapay: "InstaPay",
+  accountNotes: "Transfer notes",
 
   statementTitle: "Account activity",
   statementDescription: "Every amount added to or taken off your account, newest first.",
