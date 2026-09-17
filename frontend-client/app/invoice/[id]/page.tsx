@@ -8,12 +8,12 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ErrorState } from "@/components/ui/error-state";
+import { MontraLogo } from "@/components/brand/MontraLogo";
 import { useI18n } from "@/lib/i18n";
 import { apiClient } from "@/lib/api/client";
 import {
   Download,
   Printer,
-  FileText,
   ArrowLeft,
   ShieldCheck,
   CalendarDays,
@@ -185,19 +185,11 @@ export default function PublicInvoicePage() {
           <div className="relative overflow-hidden bg-ink text-ink-foreground print:hidden">
             <div className="absolute inset-0 bg-engineered-grid opacity-30" />
             <div className="relative flex flex-wrap items-center justify-between gap-4 p-6 sm:p-8">
-              <div className="flex items-center gap-3">
-                <div className="flex size-12 items-center justify-center rounded-md bg-electric text-electric-foreground">
-                  <FileText className="size-6" />
-                </div>
-                <div>
-                  <p className="text-xl font-bold tracking-tight">Montra</p>
-                  <p className="text-sm text-ink-foreground/70">
-                    {isAr
-                      ? "قطع غيار وتجهيزات المصاعد"
-                      : "Elevator parts & equipment"}
-                  </p>
-                </div>
-              </div>
+              <MontraLogo
+                variant="mono"
+                size="lg"
+                descriptor={isAr ? "قطع غيار وتجهيزات المصاعد" : "Elevator parts & equipment"}
+              />
               <div className="text-start sm:text-end">
                 <p className="text-xs uppercase tracking-wide text-ink-foreground/60">
                   {isAr ? "فاتورة" : "Invoice"}

@@ -162,7 +162,7 @@ export function Header() {
             aria-label="Montra"
             className="shrink-0 rounded-md outline-none transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
           >
-            <MontraLogo descriptor={t.brand.shortTagline} wordmarkClassName="text-xl" />
+            <MontraLogo descriptor={t.brand.shortTagline} />
           </Link>
 
           {/* search */}

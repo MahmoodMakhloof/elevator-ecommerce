@@ -22,24 +22,22 @@ export interface InvoiceCompanyInfo {
   address?: string;
 }
 
-/** Montra "M" monogram — identical vector to components/brand/MontraLogo.tsx. */
-const MARK_PATH =
-  "M0 0 184 138v179l-32-24V194L0 80Z" +
-  "M0 130l80 60v172l-80-60Z" +
-  "M110 212l26 19.5V399.5L110 380Z" +
-  "M384 0 200 138v179l32-24V194l152-114Z" +
-  "M384 130l-80 60v172l80-60Z" +
-  "M274 212l-26 19.5V399.5L274 380Z";
+/**
+ * Montra "M" monogram (v2 duotone) — identical vector to
+ * components/brand/MontraLogo.tsx. Flat fills, so it prints cleanly.
+ */
+const MARK_WINGS =
+  "M0 0 192 144 192 304.3 160 280.3 160 200 0 80ZM406 0 214 144 214 304.3 246 280.3 246 200 406 80Z";
+const MARK_SHAFTS =
+  "M0 107.5 88 173.5 88 349.5 0 283.5ZM110 190 138 211 138 387 110 366ZM406 107.5 318 173.5 318 349.5 406 283.5ZM296 190 268 211 268 387 296 366Z";
 
-/** The brand mark as standalone SVG markup, sized in px. */
+/** The brand mark as standalone SVG markup, sized in px (width). */
 export function montraMarkSvg(size = 34): string {
-  return `<svg viewBox="0 0 384 400" width="${size}" height="${Math.round(
-    (size * 400) / 384
-  )}" fill="none" role="img" aria-label="Montra" xmlns="http://www.w3.org/2000/svg">
-  <defs><linearGradient id="montraGrad" x1="96" y1="0" x2="288" y2="400" gradientUnits="userSpaceOnUse">
-    <stop offset="0" stop-color="#0078E8"/><stop offset="1" stop-color="#0050B0"/>
-  </linearGradient></defs>
-  <path fill="url(#montraGrad)" d="${MARK_PATH}"/>
+  return `<svg viewBox="0 0 406 387" width="${size}" height="${Math.round(
+    (size * 387) / 406
+  )}" role="img" aria-label="Montra" xmlns="http://www.w3.org/2000/svg">
+  <path fill="#0A7BE8" d="${MARK_WINGS}"/>
+  <path fill="#0A3F8F" d="${MARK_SHAFTS}"/>
 </svg>`;
 }
 

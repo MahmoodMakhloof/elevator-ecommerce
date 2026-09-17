@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { MontraLogo } from "@/components/brand/MontraLogo";
 import type { Locale } from "@/lib/i18n";
 import type { BlogPost } from "@/lib/blog/types";
 import {
@@ -38,7 +39,7 @@ export function BlogCard({
           />
         ) : (
           <div className="flex h-full w-full items-center justify-center text-muted-foreground">
-            <span className="text-3xl font-bold opacity-20">Montra</span>
+            <MontraLogo variant="mono" size="lg" className="opacity-20" />
           </div>
         )}
         {cat && (
