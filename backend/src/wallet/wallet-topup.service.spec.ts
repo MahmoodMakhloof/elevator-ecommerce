@@ -20,12 +20,28 @@ describe("WalletTopupService.createTopup", () => {
   });
   it("creates a PENDING topup with a unique referenceCode + company account", async () => {
     const { prisma, service } = setup();
-    prisma.systemSetting.findUnique.mockResolvedValue({ key: "platform_bank_details", value: JSON.stringify({ bank: "X", iban: "EG..." }) });
+    prisma.systemSetting.findUnique.mockResolvedValue({
+      key: "platform_bank_details",
+      value: JSON.stringify({ bankName: "بنك مصر", accountName: "Montra", accountNumber: "123", iban: "EG..." }),
+    });
     prisma.walletTopup.create.mockImplementation(({ data }: any) => ({ id: "tp1", status: "PENDING", ...data }));
     const res = await service.createTopup("u1", { amount: 5000, method: "INSTAPAY" });
     expect(res.topup.status).toBe("PENDING");
     expect(res.topup.referenceCode).toMatch(/^WALLET-/);
-    expect(res.companyAccount).toEqual({ bank: "X", iban: "EG..." });
+    expect(res.companyAccount).toMatchObject({
+      bankName: "بنك مصر",
+      accountName: "Montra",
+      accountNumber: "123",
+      iban: "EG...",
+      isConfigured: true,
+    });
+  });
+  it("hands the top-up screen a null account while the platform has none configured", async () => {
+    const { prisma, service } = setup();
+    prisma.systemSetting.findUnique.mockResolvedValue(null);
+    prisma.walletTopup.create.mockImplementation(({ data }: any) => ({ id: "tp1", status: "PENDING", ...data }));
+    const res = await service.createTopup("u1", { amount: 5000, method: "BANK_TRANSFER" });
+    expect(res.companyAccount).toBeNull();
   });
 });
 

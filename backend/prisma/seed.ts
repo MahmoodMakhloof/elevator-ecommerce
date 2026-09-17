@@ -1264,6 +1264,22 @@ async function main() {
       description: "Maximum shipping cost cap (prevents excessive charges)",
     },
     
+    // ========== PAYMENT SETTINGS ==========
+    {
+      // Deliberately empty: nobody should ship a fake bank account. Every
+      // "transfer to us" screen shows its empty state until an admin fills
+      // this in — see PLATFORM_BANK_REQUIRED_FIELDS. The row exists so the
+      // field is visible (and fillable) in admin settings from day one.
+      key: "platform_bank_details",
+      value: "",
+      category: "payments",
+      label: "Platform Bank / InstaPay Account",
+      description:
+        "JSON {bankName, accountName, accountNumber, iban, instapay, notes}. MUST be filled before go-live: " +
+        "customers paying a deposit or topping up a wallet, and suppliers settling a commission invoice, " +
+        "all transfer to this account. bankName, accountName and accountNumber are required.",
+    },
+
     // ========== GENERAL SETTINGS ==========
     {
       key: "support_email",

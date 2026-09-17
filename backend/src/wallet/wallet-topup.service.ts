@@ -3,7 +3,7 @@ import { BadRequestException, ForbiddenException, Injectable, NotFoundException 
 import { Prisma, WalletTopupMethod, WalletTopupStatus } from "@prisma/client";
 import { PrismaService } from "../prisma/prisma.service";
 import { WalletService } from "./wallet.service";
-import { POLICY_KEYS, getJsonSetting } from "../common/platform-settings.util";
+import { getPlatformBankDetails } from "../common/platform-settings.util";
 import { toNumber } from "../common/money.util";
 
 @Injectable()
@@ -26,7 +26,7 @@ export class WalletTopupService {
         status: "PENDING",
       },
     });
-    const companyAccount = await getJsonSetting(this.prisma, POLICY_KEYS.PLATFORM_BANK_DETAILS);
+    const companyAccount = await getPlatformBankDetails(this.prisma);
     return { topup, companyAccount };
   }
 

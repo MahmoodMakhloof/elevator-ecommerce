@@ -18,7 +18,7 @@ import {
 import {
   POLICY_KEYS,
   getNumericSettings,
-  getJsonSetting,
+  getPlatformBankDetails,
 } from "../common/platform-settings.util";
 import { NotificationsService } from "../notifications/notifications.service";
 import { ActivityLogsService } from "../activity-logs/activity-logs.service";
@@ -536,7 +536,7 @@ export class OrdersService {
           }
         : null,
       companyAccount: depositRequired
-        ? await getJsonSetting(this.prisma, POLICY_KEYS.PLATFORM_BANK_DETAILS)
+        ? await getPlatformBankDetails(this.prisma)
         : null,
     };
   }
@@ -1438,7 +1438,7 @@ export class OrdersService {
     const companyAccount =
       order.depositStatus === DepositStatus.PENDING ||
       order.depositStatus === DepositStatus.RECEIPT_SUBMITTED
-        ? await getJsonSetting(this.prisma, POLICY_KEYS.PLATFORM_BANK_DETAILS)
+        ? await getPlatformBankDetails(this.prisma)
         : null;
 
     return { ...order, companyAccount };

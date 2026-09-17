@@ -11,6 +11,10 @@ import {
   validateCommissionBands,
 } from "../pricing-engine/commission-bands";
 import { round2, sum, toDecimal, toNumber } from "../common/money.util";
+import {
+  POLICY_KEYS,
+  validatePlatformBankDetailsValue,
+} from "../common/platform-settings.util";
 
 @Injectable()
 export class AdminService {
@@ -1212,7 +1216,16 @@ export class AdminService {
     settings: Array<{ key: string; value: string }>,
     adminUserId: string
   ) {
-    const updates = settings.map((setting) =>
+    // The platform's own bank account is the one setting a typo makes
+    // unusable rather than merely wrong: every "transfer to us" screen renders
+    // it verbatim. Validate and normalise it before it reaches the database.
+    const normalized = settings.map((setting) =>
+      setting.key === POLICY_KEYS.PLATFORM_BANK_DETAILS
+        ? { ...setting, value: this.normalizeBankDetailsSetting(setting.value) }
+        : setting
+    );
+
+    const updates = normalized.map((setting) =>
       this.prisma.systemSetting.upsert({
         where: { key: setting.key },
         update: {
@@ -1234,6 +1247,14 @@ export class AdminService {
     return this.getSystemSettings();
   }
 
+  private normalizeBankDetailsSetting(value: string): string {
+    try {
+      return validatePlatformBankDetailsValue(value);
+    } catch (error: any) {
+      throw new BadRequestException(error?.message ?? "بيانات حساب المنصة غير صالحة");
+    }
+  }
+
   /**
    * Determine category for a setting key
    */
@@ -1249,6 +1270,9 @@ export class AdminService {
     }
     if (key.includes("supplier") || key.includes("timeout")) {
       return "orders";
+    }
+    if (key === POLICY_KEYS.PLATFORM_BANK_DETAILS) {
+      return "payments";
     }
     return "general";
   }

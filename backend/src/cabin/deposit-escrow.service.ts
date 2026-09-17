@@ -10,7 +10,7 @@ import { CabinAssignmentService } from './cabin-assignment.service';
 import { CommissionService } from '../commissions/commission.service';
 import { TraderLedgerService } from '../commissions/trader-ledger.service';
 import { lockTraderLedger, latestLedgerBalance, nextLedgerTimestamp } from '../commissions/ledger-lock.util';
-import { POLICY_KEYS, getJsonSetting } from '../common/platform-settings.util';
+import { getPlatformBankDetails } from '../common/platform-settings.util';
 import { Decimal, gt, round2, toDecimal, toNumber } from '../common/money.util';
 
 /**
@@ -478,7 +478,7 @@ export class DepositEscrowService {
 
   /** Platform bank/InstaPay details for the customer pay-deposit screen. */
   getPaymentDetails() {
-    return getJsonSetting(this.prisma, POLICY_KEYS.PLATFORM_BANK_DETAILS);
+    return getPlatformBankDetails(this.prisma);
   }
 
   // ─────────────────────────── helpers ───────────────────────────

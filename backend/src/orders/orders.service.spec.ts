@@ -1459,7 +1459,16 @@ describe("OrdersService.findOne — companyAccount", () => {
     subOrders: [],
   };
 
-  const bankDetails = { bankName: "بنك مصر", accountNumber: "12345" };
+  const bankDetails = { bankName: "بنك مصر", accountName: "Montra", accountNumber: "12345" };
+  // The customer screen gets the normalised record: every field present, plus
+  // isConfigured so a half-filled account is never shown as payable.
+  const expectedAccount = {
+    ...bankDetails,
+    iban: "",
+    instapay: "",
+    notes: "",
+    isConfigured: true,
+  };
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
@@ -1495,7 +1504,7 @@ describe("OrdersService.findOne — companyAccount", () => {
 
     const result = await service.findOne("order-1", "user-1", "CUSTOMER");
 
-    expect(result.companyAccount).toEqual(bankDetails);
+    expect(result.companyAccount).toEqual(expectedAccount);
     expect(mockPrisma.systemSetting.findUnique).toHaveBeenCalledWith({
       where: { key: "platform_bank_details" },
     });
@@ -1509,7 +1518,7 @@ describe("OrdersService.findOne — companyAccount", () => {
 
     const result = await service.findOne("order-1", "user-1", "CUSTOMER");
 
-    expect(result.companyAccount).toEqual(bankDetails);
+    expect(result.companyAccount).toEqual(expectedAccount);
   });
 
   it("does not fetch companyAccount once the deposit is settled", async () => {

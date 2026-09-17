@@ -370,12 +370,27 @@ describe('DepositEscrowService', () => {
 
   // ───────────────────────── payment details ─────────────────────────
   describe('getPaymentDetails', () => {
-    it('returns parsed platform bank details from settings', async () => {
+    it('returns the normalised platform bank details from settings', async () => {
       prisma.systemSetting.findUnique.mockResolvedValue({
-        value: JSON.stringify({ bankName: 'CIB', iban: 'EG123' }),
+        value: JSON.stringify({ bankName: 'CIB', accountName: 'Montra', accountNumber: '1', iban: 'EG123' }),
       });
       const out = await service.getPaymentDetails();
-      expect(out).toEqual({ bankName: 'CIB', iban: 'EG123' });
+      expect(out).toEqual({
+        bankName: 'CIB',
+        accountName: 'Montra',
+        accountNumber: '1',
+        iban: 'EG123',
+        instapay: '',
+        notes: '',
+        isConfigured: true,
+      });
+    });
+
+    it('flags a half-filled account so the pay screen keeps its empty state', async () => {
+      prisma.systemSetting.findUnique.mockResolvedValue({
+        value: JSON.stringify({ bankName: 'CIB' }),
+      });
+      expect((await service.getPaymentDetails())?.isConfigured).toBe(false);
     });
 
     it('returns null when unset', async () => {
