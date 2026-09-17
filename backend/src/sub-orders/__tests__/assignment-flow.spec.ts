@@ -33,6 +33,14 @@ describe("Assignment Flow Integration Tests", () => {
       findFirst: jest.fn(),
       updateMany: jest.fn(),
     },
+    // Coverage probe for the re-pricing guard: these fixtures never wire a full
+    // order, so the order is "not yet fully covered" and re-pricing is skipped.
+    orderItem: {
+      count: jest.fn().mockResolvedValue(0),
+    },
+    subOrderItem: {
+      count: jest.fn().mockResolvedValue(0),
+    },
     traderProfile: {
       findUnique: jest.fn(),
     },

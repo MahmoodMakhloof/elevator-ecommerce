@@ -1428,7 +1428,16 @@ export class SubOrdersService {
 
     // FORCED ASSIGNMENT: Since stock is available, automatically accept the suborder
     // Stock was already verified above, so we can safely accept immediately
+    // Filled inside the transaction when re-pricing actually moved the total,
+    // so the customer can be told once the write is committed.
+    let repriced: { previousTotal: Decimal; total: Decimal } | null = null;
+
     const commitAssignment = async (client: any) => {
+      // Lock the parent before touching this sub-order's shipping: the total is
+      // rebuilt from every sibling below, and two assignments landing at once
+      // must not both read a stale parent.
+      await client.$queryRaw`SELECT id FROM orders WHERE id = ${subOrder.orderId} FOR UPDATE`;
+
       // Create assignment history record (forced assignment - stock available means auto-acceptance)
       await client.subOrderAssignment.create({
         data: {
@@ -1465,6 +1474,17 @@ export class SubOrdersService {
       await this.decrementSubOrderStock(client, subOrder, traderId, {
         releaseReservation: true,
       });
+
+      // The order was quoted with a class-based shipping estimate; this
+      // sub-order has just been re-priced from the supplier's real pickup
+      // point. Rebuild the customer's total from the same numbers the
+      // suppliers are told to collect, in this very transaction, so the two
+      // can never disagree (they used to until the supplier picked a shipment
+      // size — customer 12,715 vs supplier 12,700).
+      if (await this.orderFullyCoveredBySubOrders(client, subOrder.orderId)) {
+        const result = await this.repriceOrderFromSubOrders(client, subOrder.orderId);
+        repriced = { previousTotal: result.previousTotal, total: result.total };
+      }
     };
 
     if (tx) {
@@ -1476,6 +1496,12 @@ export class SubOrdersService {
     this.logger.log(
       `Assigned SubOrder ${subOrderId} to trader ${traderId} (mode: ${mode}${adminId ? `, admin: ${adminId}` : ""}) | Status: ASSIGNED (forced assignment - stock available) | Stock decremented`
     );
+
+    // Tell the customer their total moved — but only when it really moved.
+    // Every assignment re-prices the order, and most of them land on the same
+    // number (or a few piastres off through rounding); notifying on those would
+    // be pure noise, so the threshold below is the rule.
+    await this.notifyCustomerOfTotalChange(subOrder, repriced);
 
     // Tell the newly assigned supplier they have work (scoped by traderId so it
     // shows in their portal), then tell admins it was taken.
@@ -2418,20 +2444,8 @@ export class SubOrdersService {
     const updatedSubOrder = options?.shippingClass ? await this.prisma.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT id FROM orders WHERE id = ${subOrder.orderId} FOR UPDATE`;
       const updated = await persist(tx);
-      const all = await tx.subOrder.findMany({ where: { orderId: subOrder.orderId, status: { notIn: ['CANCELLED', 'REJECTED'] } }, select: { shippingCost: true } });
-      const shippingCost = all.reduce((sum, line) => sum.plus(line.shippingCost), toDecimal(0));
-      const parent = await tx.order.findUniqueOrThrow({ where: { id: subOrder.orderId } });
-      const total = round2(toDecimal(parent.total).minus(parent.shippingCost).plus(shippingCost));
-      await tx.order.update({ where: { id: parent.id }, data: { shippingCost: shippingCost.toNumber(), total: total.toNumber() } });
-      const vat = splitVatInclusive(total);
-      await tx.invoice.updateMany({ where: { orderId: parent.id, status: 'ISSUED' }, data: { total: total.toNumber(), subtotal: vat.subtotal.toNumber(), vatAmount: vat.vatAmount.toNumber() } });
-      const invoices = await tx.invoice.findMany({ where: { orderId: parent.id, status: 'ISSUED' }, select: { id: true, items: true } });
-      for (const invoice of invoices) {
-        const items = (Array.isArray(invoice.items) ? invoice.items : []).filter((line: any) => line.name !== 'الشحن');
-        items.push({ name: 'الشحن', quantity: 1, unitPrice: shippingCost.toNumber(), lineTotal: shippingCost.toNumber() });
-        await tx.invoice.update({ where: { id: invoice.id }, data: { items } });
-      }
-      updated.order.total = total; updated.order.shippingCost = shippingCost;
+      const repriced = await this.repriceOrderFromSubOrders(tx, subOrder.orderId);
+      updated.order.total = repriced.total; updated.order.shippingCost = repriced.shippingCost;
       return updated;
     }) : await this.prisma.$transaction((tx) => persist(tx));
 
@@ -2532,6 +2546,113 @@ export class SubOrdersService {
     }
 
     return updatedSubOrder;
+  }
+
+  /**
+   * Notify the customer that re-pricing moved their order total — but only
+   * when the move is worth an interruption.
+   *
+   * RULE: one notification per assignment, and only when |new − old| ≥ 1 EGP.
+   * Re-pricing runs on every assignment and usually confirms the number the
+   * customer already saw; sub-pound rounding drift is not news, and a customer
+   * whose order is split across three suppliers would otherwise collect three
+   * near-identical alerts. A change of a pound or more is money they will be
+   * asked for at the door, so it is always announced.
+   */
+  private static readonly TOTAL_CHANGE_NOTIFY_THRESHOLD_EGP = 1;
+
+  private async notifyCustomerOfTotalChange(
+    subOrder: { orderId: string; order: { orderNumber: string; userId: string } },
+    repriced: { previousTotal: Decimal; total: Decimal } | null
+  ): Promise<void> {
+    if (!repriced) return;
+    const delta = repriced.total.minus(repriced.previousTotal).abs();
+    if (delta.lt(SubOrdersService.TOTAL_CHANGE_NOTIFY_THRESHOLD_EGP)) return;
+    try {
+      await this.notificationsService.notifyOrderTotalAdjusted(
+        subOrder.orderId,
+        subOrder.order.orderNumber,
+        subOrder.order.userId,
+        repriced.previousTotal.toNumber(),
+        repriced.total.toNumber()
+      );
+    } catch (error) {
+      this.logger.error(
+        `Failed to notify customer that order ${subOrder.orderId} total changed:`,
+        error
+      );
+    }
+  }
+
+  /**
+   * Re-price the parent order from its live sub-orders and persist the result:
+   * the order's shipping becomes the sum of what each live sub-order actually
+   * costs to ship, the customer total is rebuilt on top of it, and the issued
+   * invoice (total, VAT split, «الشحن» line) is dragged along.
+   *
+   * This is the single source of the "what does the customer owe" maths. It is
+   * called from every place a sub-order's shipping is written — assignment,
+   * re-assignment after a rejection, and the supplier's shipment-size
+   * finalization — so the customer's page and the amount a supplier is told to
+   * collect can never drift apart.
+   *
+   * Runs on the caller's transaction, which must already hold the parent order
+   * row lock (`SELECT … FOR UPDATE`) so two sub-orders moving at once cannot
+   * both compute the total from a stale snapshot.
+   */
+  private async repriceOrderFromSubOrders(
+    tx: Prisma.TransactionClient,
+    orderId: string
+  ): Promise<{ previousTotal: Decimal; total: Decimal; shippingCost: Decimal }> {
+    const all = await tx.subOrder.findMany({
+      where: { orderId, status: { notIn: ['CANCELLED', 'REJECTED'] } },
+      select: { shippingCost: true },
+    });
+    const shippingCost = all.reduce((sum, line) => sum.plus(line.shippingCost), toDecimal(0));
+    const parent = await tx.order.findUniqueOrThrow({ where: { id: orderId } });
+    const previousTotal = round2(toDecimal(parent.total));
+    const total = round2(toDecimal(parent.total).minus(parent.shippingCost).plus(shippingCost));
+    await tx.order.update({
+      where: { id: parent.id },
+      data: { shippingCost: shippingCost.toNumber(), total: total.toNumber() },
+    });
+    const vat = splitVatInclusive(total);
+    await tx.invoice.updateMany({
+      where: { orderId: parent.id, status: 'ISSUED' },
+      data: { total: total.toNumber(), subtotal: vat.subtotal.toNumber(), vatAmount: vat.vatAmount.toNumber() },
+    });
+    const invoices = await tx.invoice.findMany({
+      where: { orderId: parent.id, status: 'ISSUED' },
+      select: { id: true, items: true },
+    });
+    for (const invoice of invoices) {
+      const items = (Array.isArray(invoice.items) ? invoice.items : []).filter((line: any) => line.name !== 'الشحن');
+      items.push({ name: 'الشحن', quantity: 1, unitPrice: shippingCost.toNumber(), lineTotal: shippingCost.toNumber() });
+      await tx.invoice.update({ where: { id: invoice.id }, data: { items } });
+    }
+    return { previousTotal, total, shippingCost };
+  }
+
+  /**
+   * True once every line of the order sits in a live (non-cancelled,
+   * non-rejected) sub-order.
+   *
+   * Sub-orders are created one at a time, so until the last one exists the sum
+   * of their shipping is only a partial: re-pricing the order then would make
+   * the customer's total dip and bounce back on every assignment. We wait for
+   * full coverage, and until then the order keeps its checkout estimate.
+   */
+  private async orderFullyCoveredBySubOrders(
+    tx: Prisma.TransactionClient,
+    orderId: string
+  ): Promise<boolean> {
+    const [lines, covered] = await Promise.all([
+      tx.orderItem.count({ where: { orderId } }),
+      tx.subOrderItem.count({
+        where: { subOrder: { orderId, status: { notIn: ['CANCELLED', 'REJECTED'] } } },
+      }),
+    ]);
+    return lines > 0 && covered >= lines;
   }
 
   /**
