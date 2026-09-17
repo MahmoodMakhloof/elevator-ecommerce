@@ -168,6 +168,44 @@ describe('cabin standard catalog promotion', () => {
       expect(mock.upsertedPrices).toHaveLength(0);
     });
 
+    it('never seeds an offered option at price 0 — saveMyPrices would refuse it', async () => {
+      const { prisma, mock } = makePrisma({
+        cabinMaterial: {
+          findMany: jest
+            .fn()
+            .mockResolvedValue([material({ pricePerSqM: 0, priceModifier: 0, isActive: true })]),
+        },
+      });
+
+      const summary = await seedStandardCabinCatalog(prisma, { disconnect: false });
+
+      expect(mock.upsertedPrices[0]).toMatchObject({ price: 0, isOffered: false });
+      expect(summary.pricesCreated).toBe(0);
+      expect(summary.skipped).toHaveLength(1);
+      expect(summary.skipped[0]).toMatch(/Stainless 304/);
+    });
+
+    it('never seeds an offered door style at price 0', async () => {
+      const { prisma, mock } = makePrisma({
+        cabinDoorStyle: {
+          findMany: jest.fn().mockResolvedValue([
+            {
+              manufacturerId: 'mfg-1',
+              name: 'Standard door',
+              nameAr: null,
+              swatchImage: null,
+              priceModifier: 0,
+              isActive: true,
+            },
+          ]),
+        },
+      });
+
+      await seedStandardCabinCatalog(prisma, { disconnect: false });
+
+      expect(mock.upsertedPrices[0]).toMatchObject({ price: 0, isOffered: false });
+    });
+
     it('carries a deactivated legacy option across as not offered', async () => {
       const { prisma, mock } = makePrisma({
         cabinMaterial: {
