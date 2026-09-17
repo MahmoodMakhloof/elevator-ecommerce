@@ -26,6 +26,13 @@ import {
 import { toast } from "react-hot-toast";
 import { useI18n } from "@/lib/i18n";
 import {
+  cabinTypeOptions,
+  controlTypeOptions,
+  doorTypeOptions,
+  machineTypeOptions,
+  originOptions as originOptionList,
+} from "@/lib/projects/spec-labels";
+import {
   Building2,
   SlidersHorizontal,
   ClipboardCheck,
@@ -48,31 +55,12 @@ export function ProjectForm({
 
   const L = (ar: string, en: string) => (locale === "ar" ? ar : en);
 
-  const doorTypes: { value: DoorType; label: string }[] = [
-    { value: "SEMI_AUTOMATIC", label: L("نصف أوتوماتيكي", "Semi-automatic") },
-    { value: "AUTOMATIC", label: L("أوتوماتيكي", "Automatic") },
-  ];
-  const machineTypes: { value: MachineType; label: string }[] = [
-    { value: "GEARED", label: L("بتروس", "Geared") },
-    { value: "GEARLESS", label: L("بدون تروس", "Gearless") },
-  ];
-  const controlTypes: { value: ControlType; label: string }[] = [
-    { value: "PLC", label: "PLC" },
-    { value: "MICROPROCESSOR", label: L("معالج دقيق", "Microprocessor") },
-  ];
-  const cabinTypes: { value: CabinType; label: string }[] = [
-    { value: "STAINLESS", label: L("ستانلس ستيل", "Stainless") },
-    { value: "WOOD", label: L("خشب", "Wood") },
-    { value: "CUSTOM", label: L("مخصص", "Custom") },
-  ];
-  const originOptions: { value: OriginPreference; label: string }[] = [
-    { value: "EGYPT", label: L("مصر", "Egypt") },
-    { value: "TURKEY", label: L("تركيا", "Turkey") },
-    { value: "CHINA", label: L("الصين", "China") },
-    { value: "EUROPE", label: L("أوروبا", "Europe") },
-    { value: "ITALY", label: L("إيطاليا", "Italy") },
-    { value: "OTHER", label: L("أخرى", "Other") },
-  ];
+  // Shared with the project page, which renders the same enums read-only.
+  const doorTypes = doorTypeOptions(locale);
+  const machineTypes = machineTypeOptions(locale);
+  const controlTypes = controlTypeOptions(locale);
+  const cabinTypes = cabinTypeOptions(locale);
+  const originOptions = originOptionList(locale);
 
   const steps = [
     { n: 1 as Step, label: L("المشروع", "Project"), icon: Building2 },

@@ -34,6 +34,13 @@ import {
 } from "lucide-react";
 import { useLanguage } from "@/components/providers/LanguageProvider";
 import { PrintProjectTemplate } from "@/components/projects/PrintProjectTemplate";
+import {
+  capacityLabel,
+  controlTypeLabel,
+  doorTypeLabel,
+  machineTypeLabel,
+  speedLabel,
+} from "@/lib/projects/spec-labels";
 
 type ProjectOrder = {
   id: string;
@@ -292,14 +299,17 @@ export default function ProjectDetailsPage() {
     },
   ];
 
+  // Localized labels, not the stored enum: this page used to print
+  // "Semi_automatic" / "Geared" / "Plc" (capitalize on the raw value) inside an
+  // Arabic page, and the units were English-only.
   const specRows = spec
     ? [
-        { label: t.projectDetails.capacity, value: `${spec.capacityKg} kg` },
-        { label: t.projectDetails.speed, value: `${spec.speedMps} m/s` },
+        { label: t.projectDetails.capacity, value: capacityLabel(spec.capacityKg, locale) },
+        { label: t.projectDetails.speed, value: speedLabel(spec.speedMps, locale) },
         { label: t.projectDetails.stops, value: spec.stops },
-        { label: t.projectDetails.door, value: spec.doorType.toLowerCase() },
-        { label: t.projectDetails.machine, value: spec.machineType.toLowerCase() },
-        { label: t.projectDetails.control, value: spec.controlType.toLowerCase() },
+        { label: t.projectDetails.door, value: doorTypeLabel(spec.doorType, locale) },
+        { label: t.projectDetails.machine, value: machineTypeLabel(spec.machineType, locale) },
+        { label: t.projectDetails.control, value: controlTypeLabel(spec.controlType, locale) },
       ]
     : [];
 
@@ -374,7 +384,7 @@ export default function ProjectDetailsPage() {
                       <p className="text-xs text-ink-foreground/65">
                         {row.label}
                       </p>
-                      <p className="text-sm font-semibold capitalize">
+                      <p className="text-sm font-semibold">
                         {row.value}
                       </p>
                     </div>
