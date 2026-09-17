@@ -5,6 +5,7 @@ import { apiClient } from "@/lib/api/client";
 import { useCartStore } from "@/lib/store/cart.store";
 import type { ChatPart } from "@/lib/chat/types";
 import type { Item } from "@/lib/types";
+import { formatCurrency } from "@/lib/utils";
 
 export function PartCard({ part }: { part: ChatPart }) {
   const addItem = useCartStore((s) => s.addItem);
@@ -32,7 +33,7 @@ export function PartCard({ part }: { part: ChatPart }) {
       <div className="flex-1">
         <p className="text-sm font-medium">{part.nameAr ?? part.name}</p>
         <p className="text-xs text-muted-foreground">{part.category}</p>
-        <p className="text-sm font-semibold">{part.price.toLocaleString("ar-EG")} ج.م</p>
+        <p className="text-sm font-semibold">{formatCurrency(part.price)}</p>
       </div>
       <button
         type="button"

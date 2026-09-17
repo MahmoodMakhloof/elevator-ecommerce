@@ -2,6 +2,7 @@
 
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { Locale, translations, TranslationKeys } from './translations';
+import { setActiveLocale } from '@/lib/utils';
 
 interface I18nContextType {
   locale: Locale;
@@ -61,6 +62,10 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
     }
   }, [locale, mounted]);
 
+  // Keep the money/number formatters in sync with the chosen language so
+  // components that format inline (no locale prop) don't drift to English.
+  setActiveLocale(locale);
+
   const value: I18nContextType = {
     locale,
     setLocale,
@@ -82,4 +87,21 @@ export function useI18n() {
     throw new Error('useI18n must be used within an I18nProvider');
   }
   return context;
+}
+
+/**
+ * Same as useI18n but tolerates being rendered outside the provider, for UI
+ * primitives (dialogs, menus) that must never crash a page just because they
+ * want a translated label. Falls back to the Arabic-first default.
+ */
+export function useI18nOptional(): I18nContextType {
+  const context = useContext(I18nContext);
+  return (
+    context ?? {
+      locale: 'ar',
+      setLocale: () => {},
+      t: translations.ar as TranslationKeys,
+      dir: 'rtl',
+    }
+  );
 }

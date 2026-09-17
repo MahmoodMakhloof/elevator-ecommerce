@@ -21,6 +21,7 @@ import { CabinDepositCard } from "@/components/cabin/CabinDepositCard";
 import { cabinStatusLabel, cabinStatusVariant } from "@/lib/cabin/status";
 import type { CabinOrder } from "@/lib/cabin/types";
 import type { DoorPlacement } from "@/lib/cabin/geometry";
+import { formatCurrency } from "@/lib/utils";
 
 export default function CabinOrderPage() {
   const params = useParams();
@@ -104,7 +105,7 @@ export default function CabinOrderPage() {
               <div>
                 <p className="text-xs text-muted-foreground">{L("الإجمالي", "Total")}</p>
                 <p className="text-sm font-semibold text-foreground" dir="ltr">
-                  {order.total.toLocaleString()} {order.currency}
+                  {formatCurrency(order.total, locale, order.currency)}
                 </p>
               </div>
               {st && <Badge variant={st.variant}>{st.label}</Badge>}

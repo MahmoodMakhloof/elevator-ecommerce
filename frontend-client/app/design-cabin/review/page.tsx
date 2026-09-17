@@ -14,6 +14,7 @@ import { apiClient } from "@/lib/api/client";
 import { useAuthStore } from "@/lib/store/auth.store";
 import { useCabinDesignStore } from "@/lib/store/cabinDesign.store";
 import { CabinDesignSummary, type CabinSummaryData } from "@/components/cabin/CabinDesignSummary";
+import { formatCurrency } from "@/lib/utils";
 
 export default function ReviewCabinPage() {
   const router = useRouter();
@@ -153,8 +154,8 @@ export default function ReviewCabinPage() {
                 <span className="text-sm font-medium text-muted-foreground">
                   {L("سعرك", "Your price")}
                 </span>
-                <span className="text-2xl font-bold text-foreground" dir="ltr">
-                  {quote.total.toLocaleString()} {quote.currency}
+                <span className="text-2xl font-bold tabular-nums text-foreground">
+                  {formatCurrency(quote.total, locale, quote.currency)}
                 </span>
               </div>
 

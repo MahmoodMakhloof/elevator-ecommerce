@@ -34,6 +34,7 @@ export const translations = {
       followUs: 'تابعنا',
       print: 'طباعة',
       back: 'رجوع',
+      close: 'إغلاق',
       myAccount: 'حسابي',
     },
 
@@ -1133,6 +1134,7 @@ export const translations = {
       followUs: 'Follow us',
       print: 'Print',
       back: 'Back',
+      close: 'Close',
       myAccount: 'My account',
     },
 

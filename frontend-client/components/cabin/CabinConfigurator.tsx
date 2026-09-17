@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { InfoTip } from "@/components/ui/info-tip";
 import { StepHint } from "@/components/ui/step-hint";
 import { useI18n } from "@/lib/i18n";
-import { cn } from "@/lib/utils";
+import { cn, formatCurrency } from "@/lib/utils";
 import { useCabinDesignStore, DIMENSION_LIMITS } from "@/lib/store/cabinDesign.store";
 import { swatchColor } from "@/lib/cabin/swatch";
 import { CabinPlanView } from "./CabinPlanView";
@@ -306,8 +306,8 @@ export function CabinConfigurator({ onContinue }: { onContinue: () => void }) {
               <p className="mt-2 text-sm text-destructive">{quoteError}</p>
             ) : quote ? (
               <>
-                <div className="mt-1 text-2xl font-bold text-foreground" dir="ltr">
-                  {quote.total.toLocaleString()} {quote.currency}
+                <div className="mt-1 text-2xl font-bold tabular-nums text-foreground">
+                  {formatCurrency(quote.total, locale, quote.currency)}
                 </div>
                 <p className="mt-0.5 text-xs text-muted-foreground">
                   {L(
@@ -318,8 +318,8 @@ export function CabinConfigurator({ onContinue }: { onContinue: () => void }) {
                 <dl className="mt-3 space-y-1 text-xs text-muted-foreground">
                   <div className="flex justify-between">
                     <dt>{L("الكابينة", "The cabin")}</dt>
-                    <dd dir="ltr">
-                      {quote.baseAmount.toLocaleString()} {quote.currency}
+                    <dd className="tabular-nums">
+                      {formatCurrency(quote.baseAmount, locale, quote.currency)}
                     </dd>
                   </div>
                   {quote.lines.map((line) => (
@@ -327,8 +327,8 @@ export function CabinConfigurator({ onContinue }: { onContinue: () => void }) {
                       <dt className="truncate">
                         {locale === "ar" && line.optionNameAr ? line.optionNameAr : line.optionName}
                       </dt>
-                      <dd dir="ltr" className="shrink-0">
-                        {line.amount.toLocaleString()} {quote.currency}
+                      <dd className="shrink-0 tabular-nums">
+                        {formatCurrency(line.amount, locale, quote.currency)}
                       </dd>
                     </div>
                   ))}

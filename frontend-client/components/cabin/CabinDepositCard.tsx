@@ -24,6 +24,7 @@ import {
   CABIN_DEPOSIT_TIMELINE,
 } from "@/lib/cabin/status";
 import type { CabinOrder, CabinPaymentDetails } from "@/lib/cabin/types";
+import { formatCurrency } from "@/lib/utils";
 
 interface Props {
   order: CabinOrder;
@@ -213,8 +214,8 @@ export function CabinDepositCard({ order, onUpdated }: Props) {
         <div className="flex flex-wrap items-end justify-between gap-2 rounded-lg bg-accent/60 p-4">
           <div>
             <p className="text-xs text-muted-foreground">{t.cabinDeposit.amountLabel}</p>
-            <p className="text-2xl font-bold tabular-nums text-foreground" dir="ltr">
-              {order.depositAmount.toLocaleString()} {order.currency}
+            <p className="text-2xl font-bold tabular-nums text-foreground">
+              {formatCurrency(order.depositAmount, locale, order.currency)}
             </p>
           </div>
           {order.depositPercent > 0 && (

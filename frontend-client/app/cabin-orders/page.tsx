@@ -14,7 +14,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
 import { ListPageSkeleton } from "@/components/ui/list-page-skeleton";
 import { PageContainer } from "@/components/layout/PageContainer";
-import { formatDate } from "@/lib/utils";
+import { formatDate, formatCurrency } from "@/lib/utils";
 import { useRequireAuth } from "@/hooks/use-require-auth";
 import { useI18n } from "@/lib/i18n";
 import { Boxes, ChevronLeft, Package } from "lucide-react";
@@ -138,7 +138,7 @@ export default function CabinOrdersPage() {
                           {t.orders.orderTotal}
                         </p>
                         <p className="text-lg font-semibold tabular-nums text-foreground" dir="ltr">
-                          {order.total.toLocaleString()} {order.currency}
+                          {formatCurrency(order.total, locale, order.currency)}
                         </p>
                       </div>
                       <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-lg border border-border bg-surface text-muted-foreground transition-colors group-hover:border-primary/40 group-hover:text-foreground">

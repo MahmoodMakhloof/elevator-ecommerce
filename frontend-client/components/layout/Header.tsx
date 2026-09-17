@@ -373,7 +373,7 @@ export function Header() {
                   variant="ghost"
                   size="icon"
                   onClick={() => setMobileOpen(false)}
-                  aria-label="Close"
+                  aria-label={t.common.close}
                 >
                   <X className="h-5 w-5" />
                 </Button>
