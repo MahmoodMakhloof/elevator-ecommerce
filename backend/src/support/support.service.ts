@@ -174,8 +174,8 @@ export class SupportService {
       try {
         await this.notificationsService.create({
           type: "SUPPORT_TICKET_UPDATED",
-          title: "New reply on support ticket",
-          message: `${ticket.user?.name ?? "User"} replied on "${ticket.title}": ${preview}`,
+          title: "رد جديد على تذكرة دعم",
+          message: `${ticket.user?.name ?? "مستخدم"} رد على تذكرة "${ticket.title}": ${preview}`,
           link: `/dashboard/support/${ticketId}`,
           metadata: { ticketId, messageId: message.id },
         });

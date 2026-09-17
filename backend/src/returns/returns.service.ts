@@ -1,4 +1,5 @@
 import { SAFE_USER_SELECT } from "../common/safe-user.select";
+import { returnStatusAr } from "../common/status-ar";
 import {
   Injectable,
   NotFoundException,
@@ -1102,7 +1103,7 @@ export class ReturnsService {
                 amount: refundedValue,
                 reference: freshReturn.returnNumber,
                 idempotencyKey: `return-refund:${freshReturn.id}`,
-                description: `Refund for return ${freshReturn.returnNumber}`,
+                description: `رد مبلغ مرتجع ${freshReturn.returnNumber}`,
                 createdById: actor.userId!,
               });
               reference = entry.transactionId;
@@ -1114,7 +1115,7 @@ export class ReturnsService {
                 amount: refundedValue,
                 transactionId: entry.transactionId,
                 balanceAfter: entry.balanceAfter,
-                description: `Refund for return ${freshReturn.returnNumber}`,
+                description: `رد مبلغ مرتجع ${freshReturn.returnNumber}`,
               };
             }
             Object.assign(refundData, {
@@ -1240,7 +1241,7 @@ export class ReturnsService {
         userId: returnRequest.userId,
         type: "RETURN_STATUS_UPDATED",
         title: statusMessages[status] || "تحديث حالة المرتجع",
-        message: `تم تحديث حالة المرتجع ${returnRequest.returnNumber} إلى ${status}`,
+        message: `تم تحديث حالة المرتجع ${returnRequest.returnNumber} إلى: ${returnStatusAr(status)}`,
         link: `/returns/${returnRequest.id}`,
         metadata: { returnId: returnRequest.id, status },
       })
@@ -1256,7 +1257,7 @@ export class ReturnsService {
           message:
             actor.role === "CUSTOMER"
               ? `ألغى العميل طلب المرتجع ${returnRequest.returnNumber}`
-              : `قامت الإدارة بتحديث حالة المرتجع ${returnRequest.returnNumber} إلى ${status}`,
+              : `قامت الإدارة بتحديث حالة المرتجع ${returnRequest.returnNumber} إلى: ${returnStatusAr(status)}`,
           link: `/dashboard/returns/${returnRequest.id}`,
           metadata: { returnId: returnRequest.id, status },
         })
@@ -1268,8 +1269,8 @@ export class ReturnsService {
       await safely("admins", () =>
         this.notificationsService.create({
           type: "RETURN_STATUS_UPDATED",
-          title: "Return awaiting completion",
-          message: `Supplier received the goods for return ${returnRequest.returnNumber}. Review and complete the refund.`,
+          title: "مرتجع في انتظار الإقفال",
+          message: `المورد استلم بضاعة المرتجع ${returnRequest.returnNumber}. راجعه وأكمل رد المبلغ للعميل.`,
           link: `/dashboard/returns/${returnRequest.id}`,
           metadata: { returnId: returnRequest.id, status },
         })
@@ -1461,8 +1462,8 @@ export class ReturnsService {
       try {
         await this.notificationsService.create({
           type: "RETURN_STATUS_UPDATED",
-          title: "Return stuck awaiting supplier review",
-          message: `Return ${r.returnNumber} has been waiting for supplier review for more than ${olderThanDays} days.`,
+          title: "مرتجع متأخر عند المورد",
+          message: `المرتجع ${r.returnNumber} مستني رد المورد من أكتر من ${olderThanDays} يوم.`,
           link: `/dashboard/returns/${r.id}`,
           metadata: { returnId: r.id, traderId: r.traderId, requestedAt: r.requestedAt, escalation: true },
         });

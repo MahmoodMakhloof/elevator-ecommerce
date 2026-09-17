@@ -136,7 +136,8 @@ describe('NotificationsService', () => {
         expect.objectContaining({
           data: expect.objectContaining({
             userId: 'u1',
-            title: 'SubOrder Delivered',
+            // Arabic-first: notification copy is stored already localized.
+            title: 'تم تسليم طلبك',
           }),
         }),
       );

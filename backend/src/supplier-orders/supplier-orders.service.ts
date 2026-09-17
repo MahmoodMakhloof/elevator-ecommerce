@@ -362,8 +362,8 @@ export class SupplierOrdersService {
       await this.notifications.create({
         userId: assignment.order.userId,
         type: "ORDER_STATUS_CHANGED",
-        title: "Order Confirmed",
-        message: `Your order ${assignment.order.orderNumber} has been confirmed by supplier`,
+        title: "تم تأكيد طلبك",
+        message: `طلبك رقم ${assignment.order.orderNumber} اتأكد من المورد وجاري تجهيزه.`,
         link: `/orders/${assignment.orderId}`,
       });
     } catch (err) {
@@ -567,8 +567,8 @@ export class SupplierOrdersService {
                 await this.notifications.create({
                   userId: admin.id,
                   type: "SYSTEM_ALERT",
-                  title: "Assignment Reassignment Failed",
-                  message: `Failed to automatically reassign order ${assignment.order.orderNumber} item after trader rejection. Manual assignment required.`,
+                  title: "تعذّرت إعادة الإسناد تلقائيًا",
+                  message: `معرفناش نعيد إسناد صنف من الطلب ${assignment.order.orderNumber} بعد رفض المورد. محتاج إسناد يدوي.`,
                   link: `/dashboard/orders/${assignment.orderId}`,
                 });
               }
@@ -600,8 +600,8 @@ export class SupplierOrdersService {
           await this.notifications.create({
             userId: admin.id,
             type: "SYSTEM_ALERT",
-            title: "Order Assignment Rejected",
-            message: `Trader rejected assignment for order ${assignment.order.orderNumber}. Please assign another trader manually.`,
+            title: "مورد رفض إسناد طلب",
+            message: `مورد رفض إسناد الطلب ${assignment.order.orderNumber}. برجاء إسناده لمورد تاني يدويًا.`,
             link: `/dashboard/orders/${assignment.orderId}`,
           });
         }

@@ -111,8 +111,8 @@ export class SupplierListingsService {
     // Admin notification: neither userId nor traderId set
     await this.notifications.create({
       type: "LISTING_PRICE_FLAGGED",
-      title: "Listing price needs review",
-      message: `Price ${params.price} for "${params.itemName}" deviates ${deviation} from the reference (${params.guard.referencePrice}). Listing is on hold.`,
+      title: "سعر منتج محتاج مراجعة",
+      message: `سعر ${params.price} للصنف "${params.itemName}" يبعد ${deviation} عن السعر المرجعي (${params.guard.referencePrice}). المنتج متوقف لحد المراجعة.`,
       link: "/dashboard/listings/pending-review",
       metadata: { listingId: params.listingId, ...params.guard },
     });
@@ -120,8 +120,8 @@ export class SupplierListingsService {
     await this.notifications.create({
       traderId: params.supplierId,
       type: "LISTING_PRICE_FLAGGED",
-      title: "Your listing price is under review",
-      message: `Your price ${params.price} for "${params.itemName}" deviates ${deviation} from the market reference. The listing is paused until an admin reviews it.`,
+      title: "سعر منتجك تحت المراجعة",
+      message: `سعرك ${params.price} للصنف "${params.itemName}" بعيد ${deviation} عن سعر السوق. المنتج متوقف لحد ما فريق المنصة يراجعه.`,
       link: "/dashboard/listings",
       metadata: { listingId: params.listingId, ...params.guard },
     });
@@ -630,16 +630,16 @@ export class SupplierListingsService {
     if (results.flagged > 0) {
       await this.notifications.create({
         type: "LISTING_PRICE_FLAGGED",
-        title: "Excel import prices need review",
-        message: `${results.flagged} listing price(s) from an Excel import deviate strongly from the market and are on hold pending review.`,
+        title: "أسعار من ملف Excel محتاجة مراجعة",
+        message: `${results.flagged} سعر من ملف Excel بعيد جدًا عن سعر السوق ومتوقف لحد المراجعة.`,
         link: "/dashboard/listings/pending-review",
         metadata: { supplierId, flagged: results.flagged, source: "EXCEL" },
       });
       await this.notifications.create({
         traderId: supplierId,
         type: "LISTING_PRICE_FLAGGED",
-        title: "Some imported prices are under review",
-        message: `${results.flagged} price(s) from your Excel import deviate strongly from the market reference. Those listings are paused until an admin reviews them.`,
+        title: "بعض أسعار ملفك تحت المراجعة",
+        message: `${results.flagged} سعر من ملف Excel اللي رفعته بعيد جدًا عن سعر السوق. المنتجات دي متوقفة لحد ما فريق المنصة يراجعها.`,
         link: "/dashboard/listings",
         metadata: { flagged: results.flagged, source: "EXCEL" },
       });

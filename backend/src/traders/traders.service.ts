@@ -246,8 +246,8 @@ export class TradersService {
       if (changed.length > 0) {
         await this.notifySafely({
           type: "SYSTEM_ALERT",
-          title: "Verified supplier changed legal details",
-          message: `${updatedTrader.companyName} changed ${changed.join(", ")}. Please re-check their verification.`,
+          title: "مورد موثّق غيّر بياناته القانونية",
+          message: `${updatedTrader.companyName} غيّر: ${changed.join("، ")}. برجاء إعادة مراجعة التوثيق.`,
           link: `/dashboard/traders/${trader.id}`,
           metadata: {
             traderId: trader.id,

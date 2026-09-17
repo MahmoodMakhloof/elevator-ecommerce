@@ -108,8 +108,8 @@ export class ItemRequestsService {
     // Admin notification: neither userId nor traderId set
     await this.notifications.create({
       type: "ITEM_REQUEST_SUBMITTED",
-      title: "New item request",
-      message: `Supplier requested a new catalog item: ${name || nameAr}`,
+      title: "طلب إضافة صنف جديد",
+      message: `مورد طالب إضافة صنف جديد للكتالوج: ${nameAr || name}`,
       link: "/dashboard/item-requests",
       metadata: { itemRequestId: request.id },
     });
@@ -233,9 +233,12 @@ export class ItemRequestsService {
     await this.notifications.create({
       traderId: request.supplierId,
       type: "ITEM_REQUEST_REVIEWED",
-      title: "Item request approved",
-      message: `Your item request "${request.name}" was approved. You can now add your listing.`,
-      link: "/dashboard/listings",
+      title: "تمت الموافقة على طلب إضافة الصنف",
+      message: `طلبك لإضافة "${request.nameAr || request.name}" اتوافق عليه. تقدر تضيف سعرك ومخزونك على الصنف دلوقتي.`,
+      // Deep link: preselects the new item in the "add listing" form.
+      link: updated.resultingItemId
+        ? `/dashboard/listings/new?itemId=${updated.resultingItemId}`
+        : "/dashboard/listings",
       metadata: { itemRequestId: id, itemId: updated.resultingItemId },
     });
 
@@ -268,9 +271,9 @@ export class ItemRequestsService {
     await this.notifications.create({
       traderId: request.supplierId,
       type: "ITEM_REQUEST_REVIEWED",
-      title: "Item request merged",
-      message: `"${request.name}" already exists in the catalog as "${item.name}". You can add your listing to it.`,
-      link: "/dashboard/listings",
+      title: "الصنف موجود بالفعل في الكتالوج",
+      message: `"${request.nameAr || request.name}" موجود بالفعل في الكتالوج باسم "${item.nameAr || item.name}". تقدر تضيف سعرك عليه.`,
+      link: `/dashboard/listings/new?itemId=${item.id}`,
       metadata: { itemRequestId: id, itemId: item.id },
     });
 
@@ -293,8 +296,8 @@ export class ItemRequestsService {
     await this.notifications.create({
       traderId: request.supplierId,
       type: "ITEM_REQUEST_REVIEWED",
-      title: "Item request rejected",
-      message: `Your item request "${request.name}" was rejected: ${dto.reason}`,
+      title: "طلب إضافة الصنف اترفض",
+      message: `طلبك لإضافة "${request.nameAr || request.name}" اترفض. السبب: ${dto.reason}`,
       link: "/dashboard/item-requests",
       metadata: { itemRequestId: id },
     });
