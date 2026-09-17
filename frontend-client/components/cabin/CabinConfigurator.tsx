@@ -2,7 +2,7 @@
 
 import dynamic from "next/dynamic";
 import { useMemo, useState } from "react";
-import { Plus, Trash2, DoorOpen, Ruler, Layers } from "lucide-react";
+import { Plus, Trash2, DoorOpen, Ruler, Layers, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -13,8 +13,15 @@ import { cn } from "@/lib/utils";
 import {
   useCabinDesignStore,
   DIMENSION_LIMITS,
+  DEFAULT_DOOR_WIDTH,
 } from "@/lib/store/cabinDesign.store";
-import { wallLengthMm } from "@/lib/cabin/geometry";
+import {
+  doorRange,
+  findDoorSlot,
+  MIN_DOOR_WIDTH_MM,
+  WALLS,
+  wallLengthMm,
+} from "@/lib/cabin/geometry";
 import { swatchColor } from "@/lib/cabin/swatch";
 import { CabinPlanView } from "./CabinPlanView";
 import { CabinElevationView } from "./CabinElevationView";
@@ -88,7 +95,9 @@ export function CabinConfigurator({ onContinue }: { onContinue: () => void }) {
   const selectedDoorId = useCabinDesignStore((s) => s.selectedDoorId);
   const setDimensions = useCabinDesignStore((s) => s.setDimensions);
   const addDoorAt = useCabinDesignStore((s) => s.addDoorAt);
+  const addDoor = useCabinDesignStore((s) => s.addDoor);
   const moveDoor = useCabinDesignStore((s) => s.moveDoor);
+  const setDoorWall = useCabinDesignStore((s) => s.setDoorWall);
   const setDoorWidth = useCabinDesignStore((s) => s.setDoorWidth);
   const removeDoor = useCabinDesignStore((s) => s.removeDoor);
   const selectDoor = useCabinDesignStore((s) => s.selectDoor);
@@ -170,20 +179,28 @@ export function CabinConfigurator({ onContinue }: { onContinue: () => void }) {
             type="button"
             variant={addMode ? "default" : "outline"}
             size="sm"
+            aria-pressed={addMode}
             onClick={() => {
-              setView("plan");
+              // The front view cannot show side walls, so place doors in 3D.
+              if (view === "front") setView("3d");
               setAddMode((v) => !v);
             }}
           >
-            <Plus className="size-4" />
+            {addMode ? <X className="size-4" /> : <Plus className="size-4" />}
             {addMode
-              ? L("انقر على جدار", "Click a wall")
+              ? L("إلغاء الإضافة", "Cancel adding")
               : L("إضافة باب", "Add door")}
           </Button>
         </div>
 
         {view === "3d" ? (
-          <Cabin3DView />
+          <Cabin3DView
+            addMode={addMode}
+            onPlaceDoor={(wall, offset) => {
+              addDoorAt(wall, offset);
+              setAddMode(false);
+            }}
+          />
         ) : (
           <Card>
             <CardContent className="p-4">
@@ -199,8 +216,9 @@ export function CabinConfigurator({ onContinue }: { onContinue: () => void }) {
                     addMode={addMode}
                     selectedDoorId={selectedDoorId}
                     onPlaceDoor={(wall, offset) => {
-                      addDoorAt(wall, offset);
-                      setAddMode(false);
+                      // The tap marks the middle of the new door.
+                      if (addDoorAt(wall, offset - DEFAULT_DOOR_WIDTH / 2))
+                        setAddMode(false);
                     }}
                     onMoveDoor={moveDoor}
                     onSelectDoor={selectDoor}
@@ -220,7 +238,7 @@ export function CabinConfigurator({ onContinue }: { onContinue: () => void }) {
                   />
                 </div>
               </div>
-              {addMode && (
+              {addMode && view === "plan" && (
                 <p className="mt-2 text-center text-xs text-info">
                   {L(
                     "انقر على أحد الجدران لإضافة باب",
@@ -231,6 +249,196 @@ export function CabinConfigurator({ onContinue }: { onContinue: () => void }) {
             </CardContent>
           </Card>
         )}
+
+        {/* doors — the part customers change most, so it is always open */}
+        <Card>
+          <CardContent className="space-y-3 p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
+                <DoorOpen className="size-4 text-primary" />
+                {L("الأبواب", "Doors")}
+                <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
+                  {doors.length}
+                </span>
+              </div>
+              <div
+                className="flex flex-wrap gap-1.5"
+                aria-label={L("إضافة باب على جدار", "Add a door on a wall")}
+              >
+                {WALLS.map((wall) => {
+                  const room = !!findDoorSlot(
+                    wall,
+                    wallLengthMm(wall, dimensions) / 2,
+                    DEFAULT_DOOR_WIDTH,
+                    doors,
+                    dimensions,
+                  );
+                  return (
+                    <Button
+                      key={wall}
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      className="h-8 px-2.5 text-xs"
+                      disabled={!room}
+                      title={
+                        room
+                          ? undefined
+                          : L("لا توجد مساحة لباب آخر", "No room for another door")
+                      }
+                      onClick={() => addDoor(wall)}
+                    >
+                      <Plus className="size-3.5" />
+                      {L(WALL_LABELS[wall][0], WALL_LABELS[wall][1])}
+                    </Button>
+                  );
+                })}
+              </div>
+            </div>
+            {doors.length === 0 && (
+              <p className="rounded-lg border border-dashed border-destructive/40 p-3 text-xs text-destructive">
+                {L("أضف بابًا واحدًا على الأقل.", "Add at least one door.")}
+              </p>
+            )}
+            <ul className="space-y-2">
+              {doors.map((d, i) => {
+                const [start, end] = doorRange(d, doors, dimensions);
+                const selected = d.id === selectedDoorId;
+                return (
+                  <li
+                    key={d.id}
+                    className={cn(
+                      "space-y-2 rounded-lg border p-2.5 transition-colors",
+                      selected
+                        ? "border-primary/50 bg-primary/5"
+                        : "border-border hover:border-primary/30",
+                    )}
+                    onClick={() => selectDoor(d.id)}
+                  >
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-xs font-semibold text-foreground">
+                        {L("باب", "Door")} {i + 1}
+                      </span>
+                      <div
+                        className="inline-flex rounded-md border border-border p-0.5"
+                        role="radiogroup"
+                        aria-label={L("الجدار", "Wall")}
+                      >
+                        {WALLS.map((wall) => {
+                          const on = d.wall === wall;
+                          const fits =
+                            on ||
+                            !!findDoorSlot(
+                              wall,
+                              wallLengthMm(wall, dimensions) / 2,
+                              d.widthMm,
+                              doors,
+                              dimensions,
+                              d.id,
+                            );
+                          return (
+                            <button
+                              key={wall}
+                              type="button"
+                              role="radio"
+                              aria-checked={on}
+                              disabled={!fits}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setDoorWall(d.id, wall);
+                              }}
+                              className={cn(
+                                "rounded px-2 py-1 text-[11px] font-medium transition-colors disabled:opacity-40",
+                                on
+                                  ? "bg-primary text-primary-foreground"
+                                  : "text-muted-foreground hover:text-foreground",
+                              )}
+                            >
+                              {L(WALL_LABELS[wall][0], WALL_LABELS[wall][1])}
+                            </button>
+                          );
+                        })}
+                      </div>
+                      <label
+                        className="ms-auto flex items-center gap-1 text-xs text-muted-foreground"
+                        dir="ltr"
+                      >
+                        <span>{L("عرض", "W")}</span>
+                        <Input
+                          type="number"
+                          key={d.widthMm}
+                          defaultValue={d.widthMm}
+                          min={MIN_DOOR_WIDTH_MM}
+                          max={end - start}
+                          step={10}
+                          onClick={(e) => e.stopPropagation()}
+                          onBlur={(e) => {
+                            const width =
+                              e.target.value === ""
+                                ? d.widthMm
+                                : Number(e.target.value);
+                            setDoorWidth(d.id, width);
+                            e.target.value = String(
+                              useCabinDesignStore
+                                .getState()
+                                .doors.find((x) => x.id === d.id)?.widthMm ??
+                                width,
+                            );
+                          }}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter") e.currentTarget.blur();
+                          }}
+                          className="h-8 w-20 px-2 text-xs"
+                        />
+                        <span>{L("مم", "mm")}</span>
+                      </label>
+                      <button
+                        type="button"
+                        disabled={doors.length === 1}
+                        title={
+                          doors.length === 1
+                            ? L(
+                                "الكابينة تحتاج بابًا واحدًا على الأقل",
+                                "A cabin needs at least one door",
+                              )
+                            : undefined
+                        }
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          removeDoor(d.id);
+                        }}
+                        className="rounded-md p-1.5 text-destructive hover:bg-destructive-soft disabled:pointer-events-none disabled:opacity-30"
+                        aria-label={L("حذف الباب", "Remove door")}
+                      >
+                        <Trash2 className="size-4" />
+                      </button>
+                    </div>
+                    {end - start > d.widthMm && (
+                      <label className="flex items-center gap-2 text-[11px] text-muted-foreground">
+                        <span className="shrink-0">{L("المكان", "Position")}</span>
+                        <input
+                          type="range"
+                          dir="ltr"
+                          min={start}
+                          max={end - d.widthMm}
+                          step={10}
+                          value={d.offsetMm}
+                          onClick={(e) => e.stopPropagation()}
+                          onChange={(e) => moveDoor(d.id, Number(e.target.value))}
+                          className="h-1.5 w-full cursor-pointer accent-primary"
+                          aria-label={L("مكان الباب على الجدار", "Door position on the wall")}
+                        />
+                        <span className="w-14 shrink-0 text-end tabular-nums" dir="ltr">
+                          {d.offsetMm} mm
+                        </span>
+                      </label>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          </CardContent>
+        </Card>
 
         <div
           className="flex flex-wrap gap-2"
@@ -268,7 +476,7 @@ export function CabinConfigurator({ onContinue }: { onContinue: () => void }) {
         </div>
         <details className="space-y-4 rounded-xl border border-border p-4">
           <summary className="cursor-pointer text-sm font-semibold">
-            {L("تخصيص الأبعاد والأبواب", "Fine-tune dimensions & doors")}
+            {L("تخصيص الأبعاد", "Fine-tune dimensions")}
           </summary>
           {/* dimensions */}
           <Card>
@@ -321,81 +529,6 @@ export function CabinConfigurator({ onContinue }: { onContinue: () => void }) {
             </CardContent>
           </Card>
 
-          {/* doors */}
-          <Card>
-            <CardContent className="space-y-3 p-4">
-              <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
-                <DoorOpen className="size-4 text-primary" />{" "}
-                {L("الأبواب", "Doors")}
-              </div>
-              {doors.length === 0 && (
-                <p className="text-xs text-muted-foreground">
-                  {L("أضف بابًا واحدًا على الأقل.", "Add at least one door.")}
-                </p>
-              )}
-              <ul className="space-y-2">
-                {doors.map((d, i) => (
-                  <li
-                    key={d.id}
-                    className={cn(
-                      "flex items-center gap-3 rounded-lg border p-2",
-                      d.id === selectedDoorId
-                        ? "border-primary/50 bg-primary/5"
-                        : "border-border",
-                    )}
-                    onClick={() => selectDoor(d.id)}
-                  >
-                    <span className="text-xs font-medium text-foreground">
-                      {L("باب", "Door")} {i + 1} ·{" "}
-                      {L(WALL_LABELS[d.wall][0], WALL_LABELS[d.wall][1])}
-                    </span>
-                    <label
-                      className="ms-auto flex items-center gap-1 text-xs text-muted-foreground"
-                      dir="ltr"
-                    >
-                      <span>{L("عرض", "W")}</span>
-                      <Input
-                        type="number"
-                        key={d.widthMm}
-                        defaultValue={d.widthMm}
-                        max={wallLengthMm(d.wall, dimensions)}
-                        step={10}
-                        min={400}
-                        onBlur={(e) => {
-                          const width =
-                            e.target.value === ""
-                              ? d.widthMm
-                              : Number(e.target.value);
-                          setDoorWidth(d.id, width);
-                          e.target.value = String(
-                            Math.min(
-                              wallLengthMm(d.wall, dimensions),
-                              Math.max(400, width),
-                            ),
-                          );
-                        }}
-                        onKeyDown={(e) => {
-                          if (e.key === "Enter") e.currentTarget.blur();
-                        }}
-                        className="h-8 w-20 px-2 text-xs"
-                      />
-                    </label>
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        removeDoor(d.id);
-                      }}
-                      className="rounded-md p-1.5 text-destructive hover:bg-destructive-soft"
-                      aria-label={L("حذف الباب", "Remove door")}
-                    >
-                      <Trash2 className="size-4" />
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </CardContent>
-          </Card>
         </details>
       </div>
 

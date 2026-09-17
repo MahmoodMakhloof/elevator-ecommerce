@@ -2,11 +2,15 @@
 
 The customer configurator at `/design-cabin/configure` starts with a lazy-loaded Three.js cutaway. The existing catalog, saved design payload, quote API and ordering flow remain authoritative. Size presets are dimensions, not certified passenger capacities.
 
-Features: orbit/pinch controls and keyboard rotation buttons, animated assembled/exploded views with reduced-motion support, required finish defaults, larger image swatches, collapsed optional groups, advanced dimension/door controls, Arabic/English layout, 2D fallback when WebGL is unavailable. Rendering is on demand and GPU resources are released on cleanup.
+Features: orbit/pinch controls with damping, outside and inside (standing in the cabin) views, see-through walls (walls facing the camera fade; the ceiling is never hidden), animated assembled/exploded views with reduced-motion support, required finish defaults, image swatches, Arabic/English layout, 2D fallback when WebGL is unavailable.
+
+Doors are real openings: each wall is cut around its doors, framed in the door finish with a sill, and the leaves are parked open inside the cabin. Doors can be added from the per-wall buttons, by tapping a wall in 3D (a green/red preview shows whether a door fits) or in the top view; a tapped door is selected. Placement rules live in `lib/cabin/geometry.ts` (`findDoorSlot`, `doorRange`, `fitDoors`): doors never overlap, keep 100 mm between neighbours, shrink to the free span, slide only within it, and are re-seated when the cabin is resized.
+
+Performance: one renderer, scene and PMREM environment per mount; a design edit rebuilds only the cabin group (geometries disposed, materials cached by appearance). Textures are cached across mounts and only bound once decoded. Frames render on demand, so an idle studio uses no GPU time. Pixel ratio is capped at 1.75 and MSAA is skipped on high-DPI screens.
 
 ## Material assets
 
-`frontend-client/public/materials/cabin/` contains walnut, brushed steel, Carrara marble and granite WebP textures (about 386 KB combined). Generated with the built-in imagegen tool, then resized and compressed. Representative visual samples, not supplier-certified photographs. Gold and rose-gold are tinted brushed-metal previews; reflective finishes use a studio environment, not ray-traced interior reflections. Front doors are translucent and the ceiling cut away to expose the interior. Unknown catalog options remain selectable and priced, with a neutral visual fallback.
+`frontend-client/public/materials/cabin/` contains walnut, brushed steel, Carrara marble and granite WebP textures (about 386 KB combined). Generated with the built-in imagegen tool, then resized and compressed. Representative visual samples, not supplier-certified photographs. Gold and rose-gold are tinted brushed-metal previews; reflective finishes use a studio environment, not ray-traced interior reflections. Unknown catalog options remain selectable and priced, with a neutral visual fallback.
 
 Prompt set: “Use case: product-mockup. Generate a square seamless PBR base-color texture of [material]. Orthographic flat surface filling the entire image, uniform diffuse lighting, physically realistic material detail. No objects, borders, text, labels, perspective, cast shadows or lighting gradients. Intended for elevator cabin 3D material and swatch. Return saved local file.”
 

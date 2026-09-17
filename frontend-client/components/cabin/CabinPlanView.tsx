@@ -7,7 +7,6 @@ import {
   doorSegmentPlan,
   pointerToOffsetMm,
   nearestWall,
-  wallLengthMm,
   type Dimensions,
   type DoorPlacement,
   type WallId,
@@ -19,7 +18,8 @@ const MARGIN = 60;
 interface Props {
   dimensions: Dimensions;
   doors: DoorPlacement[];
-  wallColor: string;
+  /** Kept for callers; openings are drawn in neutral wall tones. */
+  wallColor?: string;
   addMode: boolean;
   selectedDoorId: string | null;
   onPlaceDoor: (wall: WallId, offsetMm: number) => void;
@@ -39,7 +39,6 @@ function svgPoint(evt: React.PointerEvent, svg: SVGSVGElement) {
 export function CabinPlanView({
   dimensions,
   doors,
-  wallColor,
   addMode,
   selectedDoorId,
   onPlaceDoor,
@@ -84,7 +83,7 @@ export function CabinPlanView({
     <svg
       ref={svgRef}
       viewBox={`0 0 ${VB} ${VB}`}
-      className="w-full h-auto select-none touch-none"
+      className="mx-auto h-auto max-h-[520px] w-full select-none touch-none"
       onPointerDown={handleSurfaceClick}
       onPointerMove={handleMove}
       onPointerUp={endDrag}
@@ -159,26 +158,73 @@ export function CabinPlanView({
         {locale === "ar" ? "الواجهة" : "FRONT"}
       </text>
 
-      {/* doors */}
+      {/* doors — drawn as openings cut into the wall, not as solid bars */}
       {doors.map((door) => {
         const seg = doorSegmentPlan(door, dimensions, g);
         const mid = { x: (seg.x1 + seg.x2) / 2, y: (seg.y1 + seg.y2) / 2 };
         const selected = door.id === selectedDoorId;
+        // Unit vector pointing into the cabin, for jambs and the parked leaves.
+        const inward = {
+          FRONT: [0, -1],
+          BACK: [0, 1],
+          LEFT: [1, 0],
+          RIGHT: [-1, 0],
+        }[door.wall];
+        const jamb = 7;
+        const tone = selected ? "stroke-primary" : "stroke-foreground/70";
         return (
-          <g key={door.id}>
+          <g
+            key={door.id}
+            style={{ cursor: addMode ? "copy" : dragId === door.id ? "grabbing" : "grab" }}
+            onPointerDown={(e) => handleDoorDown(e, door)}
+          >
+            {/* generous invisible hit area for touch */}
+            <line x1={seg.x1} y1={seg.y1} x2={seg.x2} y2={seg.y2} stroke="transparent" strokeWidth={22} />
+            {/* the gap in the wall */}
+            <line x1={seg.x1} y1={seg.y1} x2={seg.x2} y2={seg.y2} className="stroke-card" strokeWidth={5} />
+            {selected && (
+              <line
+                x1={seg.x1}
+                y1={seg.y1}
+                x2={seg.x2}
+                y2={seg.y2}
+                className="stroke-primary/25"
+                strokeWidth={12}
+                strokeLinecap="round"
+              />
+            )}
+            {/* jambs */}
+            {[
+              [seg.x1, seg.y1],
+              [seg.x2, seg.y2],
+            ].map(([x, y], i) => (
+              <line
+                key={i}
+                x1={x - inward[0] * 3}
+                y1={y - inward[1] * 3}
+                x2={x + inward[0] * jamb}
+                y2={y + inward[1] * jamb}
+                className={tone}
+                strokeWidth={2.5}
+                strokeLinecap="round"
+              />
+            ))}
+            {/* sliding leaves, parked open */}
             <line
-              x1={seg.x1}
-              y1={seg.y1}
-              x2={seg.x2}
-              y2={seg.y2}
-              stroke={wallColor}
-              strokeWidth={selected ? 9 : 7}
-              strokeLinecap="round"
-              style={{ cursor: addMode ? "copy" : "grab" }}
-              onPointerDown={(e) => handleDoorDown(e, door)}
+              x1={seg.x1 + inward[0] * 4}
+              y1={seg.y1 + inward[1] * 4}
+              x2={seg.x2 + inward[0] * 4}
+              y2={seg.y2 + inward[1] * 4}
+              className={tone}
+              strokeWidth={1}
+              strokeDasharray="3 3"
             />
-            {/* swing arc hint */}
-            <circle cx={mid.x} cy={mid.y} r={5} fill={selected ? "hsl(var(--primary))" : wallColor} />
+            <circle
+              cx={mid.x + inward[0] * 12}
+              cy={mid.y + inward[1] * 12}
+              r={selected ? 5 : 4}
+              className={selected ? "fill-primary" : "fill-muted-foreground"}
+            />
           </g>
         );
       })}

@@ -12,7 +12,13 @@ import type {
   DoorPlacement,
   WallId,
 } from "@/lib/cabin/types";
-import { clampDoorOffset, wallLengthMm } from "@/lib/cabin/geometry";
+import {
+  doorRange,
+  findDoorSlot,
+  fitDoors,
+  MIN_DOOR_WIDTH_MM,
+  wallLengthMm,
+} from "@/lib/cabin/geometry";
 
 /**
  * The cabin the customer is designing.
@@ -31,7 +37,7 @@ const DEFAULT_DIMENSIONS: Dimensions = {
   depthMm: 1100,
   heightMm: 2300,
 };
-const DEFAULT_DOOR_WIDTH = 900;
+export const DEFAULT_DOOR_WIDTH = 900;
 
 /**
  * Slider bounds for the configurator. Each factory has its own buildable range;
@@ -88,8 +94,12 @@ interface CabinDesignState {
   startFromScratch: () => void;
   setDimensions: (patch: Partial<Dimensions>) => void;
   armWall: (wall: WallId | null) => void;
-  addDoorAt: (wall: WallId, offsetMm: number, widthMm?: number) => void;
+  /** Places a door as near `offsetMm` as the wall allows; false when it is full. */
+  addDoorAt: (wall: WallId, offsetMm: number, widthMm?: number) => boolean;
+  /** Adds a door in the most central free spot of a wall. */
+  addDoor: (wall: WallId) => boolean;
   moveDoor: (id: string, offsetMm: number) => void;
+  setDoorWall: (id: string, wall: WallId) => boolean;
   setDoorWidth: (id: string, widthMm: number) => void;
   selectDoor: (id: string | null) => void;
   removeDoor: (id: string) => void;
@@ -196,10 +206,13 @@ export const useCabinDesignStore = create<CabinDesignState>()(
           modelId: model.id,
           dimensions,
           selections,
-          doors: (model.defaultDoorPlacements ?? []).map((d) => ({
-            ...d,
-            id: nextDoorId(),
-          })),
+          doors: fitDoors(
+            (model.defaultDoorPlacements ?? []).map((d) => ({
+              ...d,
+              id: nextDoorId(),
+            })),
+            clampDimensions(dimensions),
+          ),
           selectedDoorId: null,
           armedWall: null,
         });
@@ -230,18 +243,15 @@ export const useCabinDesignStore = create<CabinDesignState>()(
       setDimensions: (patch) => {
         const { dimensions, doors } = get();
         const next = clampDimensions({ ...dimensions, ...patch });
-        // Keep doors on their (possibly shorter) walls.
-        const fixed = doors.map((d) => ({
-          ...d,
-          widthMm: Math.min(d.widthMm, wallLengthMm(d.wall, next)),
-          heightMm: Math.min(d.heightMm ?? next.heightMm * 0.9, next.heightMm),
-          offsetMm: clampDoorOffset(
-            d.offsetMm,
-            wallLengthMm(d.wall, next),
-            Math.min(d.widthMm, wallLengthMm(d.wall, next)),
-          ),
-        }));
-        set({ dimensions: next, doors: fixed });
+        // Keep doors on their (possibly shorter) walls, without overlapping.
+        const fixed = fitDoors(doors, next);
+        set({
+          dimensions: next,
+          doors: fixed,
+          selectedDoorId: fixed.some((d) => d.id === get().selectedDoorId)
+            ? get().selectedDoorId
+            : null,
+        });
         get().scheduleQuote();
       },
 
@@ -249,13 +259,18 @@ export const useCabinDesignStore = create<CabinDesignState>()(
 
       addDoorAt: (wall, offsetMm, widthMm = DEFAULT_DOOR_WIDTH) => {
         const { dimensions, doors } = get();
-        const wl = wallLengthMm(wall, dimensions);
-        const w = Math.min(widthMm, wl);
+        const slot = findDoorSlot(
+          wall,
+          offsetMm + widthMm / 2,
+          widthMm,
+          doors,
+          dimensions,
+        );
+        if (!slot) return false;
         const door: DoorPlacement = {
           id: nextDoorId(),
           wall,
-          widthMm: w,
-          offsetMm: clampDoorOffset(offsetMm, wl, w),
+          ...slot,
           heightMm: Math.round(dimensions.heightMm * 0.9),
         };
         set({
@@ -264,25 +279,50 @@ export const useCabinDesignStore = create<CabinDesignState>()(
           selectedDoorId: door.id,
         });
         get().scheduleQuote();
+        return true;
       },
+
+      addDoor: (wall) =>
+        get().addDoorAt(
+          wall,
+          wallLengthMm(wall, get().dimensions) / 2 - DEFAULT_DOOR_WIDTH / 2,
+        ),
 
       moveDoor: (id, offsetMm) => {
         const { dimensions, doors } = get();
         set({
-          doors: doors.map((d) =>
-            d.id === id
-              ? {
-                  ...d,
-                  offsetMm: clampDoorOffset(
-                    offsetMm,
-                    wallLengthMm(d.wall, dimensions),
-                    d.widthMm,
-                  ),
-                }
-              : d,
-          ),
+          doors: doors.map((d) => {
+            if (d.id !== id) return d;
+            // Slide within the free span only: a door never jumps over another.
+            const [start, end] = doorRange(d, doors, dimensions);
+            const next = Math.round(
+              Math.min(Math.max(offsetMm, start), end - d.widthMm),
+            );
+            return { ...d, offsetMm: Math.max(start, next) };
+          }),
         });
         get().scheduleQuote(); // Server validation also depends on placement.
+      },
+
+      setDoorWall: (id, wall) => {
+        const { dimensions, doors } = get();
+        const door = doors.find((d) => d.id === id);
+        if (!door || door.wall === wall) return !!door;
+        const slot = findDoorSlot(
+          wall,
+          wallLengthMm(wall, dimensions) / 2,
+          door.widthMm,
+          doors,
+          dimensions,
+          id,
+        );
+        if (!slot) return false;
+        set({
+          doors: doors.map((d) => (d.id === id ? { ...d, wall, ...slot } : d)),
+          selectedDoorId: id,
+        });
+        get().scheduleQuote();
+        return true;
       },
 
       setDoorWidth: (id, widthMm) => {
@@ -290,15 +330,22 @@ export const useCabinDesignStore = create<CabinDesignState>()(
         set({
           doors: doors.map((d) => {
             if (d.id !== id) return d;
-            const wl = wallLengthMm(d.wall, dimensions);
-            const w = Math.min(
-              Math.max(400, Number.isFinite(widthMm) ? widthMm : 400),
-              wl,
+            const [start, end] = doorRange(d, doors, dimensions);
+            const w = Math.round(
+              Math.min(
+                Math.max(
+                  MIN_DOOR_WIDTH_MM,
+                  Number.isFinite(widthMm) ? widthMm : MIN_DOOR_WIDTH_MM,
+                ),
+                end - start,
+              ),
             );
+            // Grow around the door's centre, then keep it inside its span.
+            const centred = d.offsetMm + (d.widthMm - w) / 2;
             return {
               ...d,
               widthMm: w,
-              offsetMm: clampDoorOffset(d.offsetMm, wl, w),
+              offsetMm: Math.round(Math.min(Math.max(centred, start), end - w)),
             };
           }),
         });

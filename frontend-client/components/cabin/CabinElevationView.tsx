@@ -33,7 +33,7 @@ export function CabinElevationView({
   return (
     <svg
       viewBox={`0 0 ${VB} ${VB}`}
-      className="w-full h-auto select-none"
+      className="mx-auto h-auto max-h-[520px] w-full select-none"
       role="img"
       aria-label="Cabin front elevation"
     >
@@ -52,9 +52,11 @@ export function CabinElevationView({
         const y = g.oy + g.h - floorH - h;
         return (
           <g key={d.id}>
-            <rect x={x} y={y} width={w} height={h} fill={doorColor} className="stroke-foreground/50" strokeWidth={1.25} rx={1.5} />
-            {/* center split line for the door */}
-            <line x1={x + w / 2} y1={y} x2={x + w / 2} y2={y + h} className="stroke-foreground/40" strokeWidth={1} />
+            {/* the opening: a view into the cabin, framed in the door finish */}
+            <rect x={x} y={y} width={w} height={h} className="fill-foreground/15" />
+            <rect x={x} y={y + h * 0.82} width={w} height={h * 0.18} fill={floorColor} opacity={0.6} />
+            <rect x={x} y={y} width={w} height={h} fill="none" stroke={doorColor} strokeWidth={4} />
+            <rect x={x - 2} y={y - 2} width={w + 4} height={h + 2} fill="none" className="stroke-foreground/50" strokeWidth={1} />
           </g>
         );
       })}

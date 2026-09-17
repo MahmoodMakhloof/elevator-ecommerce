@@ -4,467 +4,606 @@ import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
-import { useCabinDesignStore } from "@/lib/store/cabinDesign.store";
+import { Eye, Home, Layers, RotateCcw, ScanEye } from "lucide-react";
+import {
+  DEFAULT_DOOR_WIDTH,
+  useCabinDesignStore,
+} from "@/lib/store/cabinDesign.store";
 import { materialAppearance } from "@/lib/cabin/materials";
+import {
+  findDoorSlot,
+  wallLengthMm,
+  WALLS,
+  type Dimensions,
+  type DoorPlacement,
+  type WallId,
+} from "@/lib/cabin/geometry";
+import type { CabinCatalog, CabinOption } from "@/lib/cabin/types";
 import { useI18n } from "@/lib/i18n";
-import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 
-export default function Cabin3DView() {
+/**
+ * The cabin studio.
+ *
+ * One renderer, scene and environment live for as long as the studio is on
+ * screen; a design edit only rebuilds the small cabin group (a few dozen boxes)
+ * and reuses cached materials and textures. Nothing renders unless the camera,
+ * the design or an animation changed, so an idle studio costs no GPU time.
+ *
+ * Model space: metres, floor at y = 0, cabin centred on x/z, FRONT faces +z.
+ * Each wall is built in its own frame — x runs along the wall from 0 to its
+ * interior length, z points out of the cabin — so openings are cut the same way
+ * on every wall.
+ */
+
+const WALL_T = 0.04;
+const CEILING_T = 0.06;
+const FLOOR_T = 0.08;
+const EXPLODE = 0.55;
+const TEXTURE_TILE_M = 2.4;
+
+type Frame = { position: THREE.Vector3; rotation: number; flip: boolean };
+
+/** Where each wall's frame sits, and whether its x axis runs against the plan's offsets. */
+function wallFrame(wall: WallId, w: number, d: number): Frame {
+  switch (wall) {
+    case "FRONT":
+      return { position: new THREE.Vector3(-w / 2, 0, d / 2), rotation: 0, flip: false };
+    case "BACK":
+      return { position: new THREE.Vector3(w / 2, 0, -d / 2), rotation: Math.PI, flip: true };
+    case "LEFT":
+      return { position: new THREE.Vector3(-w / 2, 0, -d / 2), rotation: -Math.PI / 2, flip: false };
+    case "RIGHT":
+      return { position: new THREE.Vector3(w / 2, 0, d / 2), rotation: Math.PI / 2, flip: true };
+  }
+}
+
+const OUTWARD: Record<WallId, THREE.Vector3> = {
+  FRONT: new THREE.Vector3(0, 0, 1),
+  BACK: new THREE.Vector3(0, 0, -1),
+  LEFT: new THREE.Vector3(-1, 0, 0),
+  RIGHT: new THREE.Vector3(1, 0, 0),
+};
+
+/** Textures outlive a studio mount: switching to the plan and back reuses the decoded image. */
+const textureCache = new Map<string, THREE.Texture>();
+function whenTextureReady(url: string, onReady: (texture: THREE.Texture) => void) {
+  const cached = textureCache.get(url);
+  if (cached) {
+    if (cached.image) onReady(cached);
+    else {
+      const once = () => {
+        cached.removeEventListener("ready" as never, once);
+        onReady(cached);
+      };
+      cached.addEventListener("ready" as never, once);
+    }
+    return;
+  }
+  const texture = new THREE.TextureLoader().load(
+    url,
+    (t) => {
+      t.needsUpdate = true;
+      t.dispatchEvent({ type: "ready" } as never);
+    },
+    undefined,
+    () => {
+      /* A missing upload leaves the solid finish, which is still usable. */
+      textureCache.delete(url);
+    },
+  );
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+  texture.anisotropy = 4;
+  textureCache.set(url, texture);
+  whenTextureReady(url, onReady);
+}
+
+/** Box whose UVs are in world units, so grain and veins keep their scale on any panel size. */
+function worldBox(sx: number, sy: number, sz: number, tile = TEXTURE_TILE_M) {
+  const geometry = new THREE.BoxGeometry(sx, sy, sz);
+  const uv = geometry.attributes.uv as THREE.BufferAttribute;
+  // BoxGeometry faces: ±x (z by y), ±y (x by z), ±z (x by y), four vertices each.
+  const faces: Array<[number, number]> = [
+    [sz, sy], [sz, sy], [sx, sz], [sx, sz], [sx, sy], [sx, sy],
+  ];
+  faces.forEach(([u, v], face) => {
+    for (let i = face * 4; i < face * 4 + 4; i++)
+      uv.setXY(i, (uv.getX(i) * u) / tile, (uv.getY(i) * v) / tile);
+  });
+  return geometry;
+}
+
+function pickOption(catalog: CabinCatalog | null, selections: Record<string, string[]>, code: string) {
+  const group = catalog?.groups.find((g) => g.code === code);
+  return group?.options.find((o) => selections[group.id]?.includes(o.id));
+}
+
+interface Studio {
+  renderer: THREE.WebGLRenderer;
+  scene: THREE.Scene;
+  camera: THREE.PerspectiveCamera;
+  controls: OrbitControls;
+  cabin: THREE.Group;
+  parts: Map<string, { group: THREE.Group }>;
+  ghost: THREE.Mesh;
+  shadow: THREE.Mesh;
+  interiorLight: THREE.PointLight;
+  material: (key: string, make: () => THREE.MeshStandardMaterial) => THREE.MeshStandardMaterial;
+  requestRender: () => void;
+  fit: (keepDirection: boolean) => void;
+  size: { w: number; d: number; h: number };
+}
+
+export default function Cabin3DView({
+  addMode = false,
+  onPlaceDoor,
+}: {
+  addMode?: boolean;
+  onPlaceDoor?: (wall: WallId, offsetMm: number) => void;
+}) {
   const host = useRef<HTMLDivElement>(null);
-  const cameraPose = useRef<{
-    position: THREE.Vector3;
-    target: THREE.Vector3;
-  } | null>(null);
-  const lastFit = useRef("");
-  const previousParts = useRef<THREE.Vector3[]>([]);
-  const rotate = useRef<(direction: number) => void>(() => {});
-  const reset = useRef<() => void>(() => {});
+  const studio = useRef<Studio | null>(null);
   const dimensions = useCabinDesignStore((s) => s.dimensions);
   const doors = useCabinDesignStore((s) => s.doors);
   const catalog = useCabinDesignStore((s) => s.catalog);
   const selections = useCabinDesignStore((s) => s.selections);
+  const selectedDoorId = useCabinDesignStore((s) => s.selectedDoorId);
+  const selectDoor = useCabinDesignStore((s) => s.selectDoor);
   const [exploded, setExploded] = useState(false);
+  const [xray, setXray] = useState(true);
+  const [inside, setInside] = useState(false);
   const [failed, setFailed] = useState(false);
   const { locale } = useI18n();
   const L = (ar: string, en: string) => (locale === "ar" ? ar : en);
 
+  // Latest values for the long-lived event handlers, without re-creating the studio.
+  const live = useRef({ addMode, onPlaceDoor, doors, dimensions, selectDoor, xray, inside, exploded });
+  useEffect(() => {
+    live.current = { addMode, onPlaceDoor, doors, dimensions, selectDoor, xray, inside, exploded };
+  });
+
+  /* ---------------------------------------------------------------- studio */
   useEffect(() => {
     const container = host.current;
     if (!container) return;
     let renderer: THREE.WebGLRenderer;
+    const dpr = window.devicePixelRatio || 1;
     try {
-      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+      renderer = new THREE.WebGLRenderer({
+        antialias: dpr < 2,
+        alpha: true,
+        powerPreference: "high-performance",
+      });
     } catch {
       // WebGL capability can only be checked against the mounted DOM.
       // eslint-disable-next-line react-hooks/set-state-in-effect
       setFailed(true);
       return;
     }
-    let disposed = false;
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setPixelRatio(Math.min(dpr, 1.75));
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.05;
+    renderer.domElement.style.display = "block";
     container.appendChild(renderer.domElement);
+
     const scene = new THREE.Scene();
     const pmrem = new THREE.PMREMGenerator(renderer);
     const room = new RoomEnvironment();
-    const environment = pmrem.fromScene(room);
+    const environment = pmrem.fromScene(room, 0.04);
     scene.environment = environment.texture;
     room.dispose();
     pmrem.dispose();
-    scene.add(new THREE.HemisphereLight(0xffffff, 0x6f767d, 0.8));
-    const light = new THREE.DirectionalLight(0xffffff, 1.2);
-    light.position.set(2, 5, 4);
-    scene.add(light);
-    const camera = new THREE.PerspectiveCamera(40, 1, 0.05, 50);
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x70767c, 0.7));
+    const sun = new THREE.DirectionalLight(0xffffff, 1.1);
+    sun.position.set(2.5, 5, 4);
+    scene.add(sun);
+    const interiorLight = new THREE.PointLight(0xfff1d6, 1.2, 4, 1.6);
+    scene.add(interiorLight);
+
+    // A soft contact shadow grounds the cabin for the price of one quad.
+    const shadowCanvas = document.createElement("canvas");
+    shadowCanvas.width = shadowCanvas.height = 128;
+    const ctx = shadowCanvas.getContext("2d");
+    if (ctx) {
+      const gradient = ctx.createRadialGradient(64, 64, 8, 64, 64, 64);
+      gradient.addColorStop(0, "rgba(15,23,42,0.45)");
+      gradient.addColorStop(1, "rgba(15,23,42,0)");
+      ctx.fillStyle = gradient;
+      ctx.fillRect(0, 0, 128, 128);
+    }
+    const shadowTexture = new THREE.CanvasTexture(shadowCanvas);
+    const shadow = new THREE.Mesh(
+      new THREE.PlaneGeometry(1, 1),
+      new THREE.MeshBasicMaterial({ map: shadowTexture, transparent: true, depthWrite: false }),
+    );
+    shadow.rotation.x = -Math.PI / 2;
+    shadow.renderOrder = -1;
+    scene.add(shadow);
+
+    const camera = new THREE.PerspectiveCamera(40, 1, 0.02, 60);
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enablePan = false;
-    controls.minDistance = 2;
-    controls.maxDistance = 12;
-    controls.maxPolarAngle = Math.PI * 0.85;
-    const w = dimensions.widthMm / 1000,
-      d = dimensions.depthMm / 1000,
-      h = dimensions.heightMm / 1000;
-    const spread = exploded ? 0.6 : 0;
-    const render = () => {
-      if (!disposed) renderer.render(scene, camera);
-    };
-    reset.current = () => {
-      camera.position.set(w * 0.35 + spread, h * 0.8, d * 2.7 + 1 + spread);
-      controls.target.set(0, h / 2, 0);
-      controls.update();
-      render();
-    };
-    reset.current();
-    if (cameraPose.current) {
-      camera.position.copy(cameraPose.current.position);
-      controls.target.copy(cameraPose.current.target);
-      controls.update();
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.12;
+    controls.rotateSpeed = 0.8;
+
+    const cabin = new THREE.Group();
+    scene.add(cabin);
+    const parts = new Map<string, { group: THREE.Group }>();
+    for (const name of ["FLOOR", "CEILING", ...WALLS]) {
+      const group = new THREE.Group();
+      group.name = name;
+      cabin.add(group);
+      parts.set(name, { group });
     }
-    rotate.current = (direction) => {
-      const offset = camera.position.clone().sub(controls.target);
-      offset.applyAxisAngle(
-        new THREE.Vector3(0, 1, 0),
-        (direction * Math.PI) / 8,
-      );
-      camera.position.copy(controls.target).add(offset);
-      controls.update();
-      render();
-    };
-    const materials: THREE.Material[] = [];
-    const textures: THREE.Texture[] = [];
-    const pick = (code: string) => {
-      const g = catalog?.groups.find((g) => g.code === code);
-      return g?.options.find((o) => selections[g.id]?.includes(o.id));
-    };
-    const material = (code: string) => {
-      const appearance = materialAppearance(pick(code));
-      const m = new THREE.MeshStandardMaterial({
-        color: appearance.color,
-        metalness: appearance.metalness,
-        roughness: appearance.roughness,
-      });
-      materials.push(m);
-      if (appearance.texture) {
-        const texture = new THREE.TextureLoader().load(
-          appearance.texture,
-          (t) => {
-            if (disposed) {
-              t.dispose();
-              return;
-            }
-            t.colorSpace = THREE.SRGBColorSpace;
-            m.map = t;
-            m.needsUpdate = true;
-            render();
-          },
-          undefined,
-          () => {
-            /* Solid finish remains usable offline or after a missing upload. */
-          },
-        );
-        textures.push(texture);
+
+    const ghost = new THREE.Mesh(
+      new THREE.BoxGeometry(1, 1, 1),
+      new THREE.MeshBasicMaterial({ color: "#22c55e", transparent: true, opacity: 0.35, depthWrite: false }),
+    );
+    ghost.visible = false;
+    scene.add(ghost);
+
+    const materials = new Map<string, THREE.MeshStandardMaterial>();
+    const material: Studio["material"] = (key, make) => {
+      let m = materials.get(key);
+      if (!m) {
+        m = make();
+        materials.set(key, m);
       }
       return m;
     };
-    const wall = material("WALL_MATERIAL"),
-      floor = material("FLOOR_MARBLE"),
-      ceiling = material("CEILING_DESIGN"),
-      door = material("DOOR_STYLE");
-    if (pick("DOOR_STYLE")?.code === "GLASS_AUTOMATIC") {
-      door.transparent = true;
-      door.opacity = 0.45;
-    }
-    const openDoor = door.clone();
-    openDoor.transparent = true;
-    openDoor.opacity = 0.2;
-    openDoor.depthWrite = false;
-    materials.push(openDoor);
-    const trim = new THREE.MeshStandardMaterial({
-      color: "#bcc5cd",
-      metalness: 0.85,
-      roughness: 0.2,
-    });
-    materials.push(trim);
-    const box = (
-      parent: THREE.Object3D,
-      size: number[],
-      pos: number[],
-      mat: THREE.Material,
-    ) => {
-      const mesh = new THREE.Mesh(
-        new THREE.BoxGeometry(...(size as [number, number, number])),
-        mat,
-      );
-      mesh.position.set(...(pos as [number, number, number]));
-      parent.add(mesh);
-      return mesh;
-    };
-    box(scene, [w + 0.1, 0.09, d + 0.1], [0, -0.045 - spread / 2, 0], floor);
-    // A cutaway ceiling and front make the interior visible; exploded mode shows all parts.
-    box(
-      scene,
-      [w + 0.1, 0.06, exploded ? d : d * 0.22],
-      [0, h + spread, exploded ? 0 : -d * 0.39],
-      ceiling,
-    );
-    for (const side of ["BACK", "LEFT", "RIGHT", "FRONT"] as const) {
-      const length = side === "BACK" || side === "FRONT" ? w : d;
-      const group = new THREE.Group();
-      scene.add(group);
-      if (side === "BACK") group.position.set(0, 0, -d / 2 - spread);
-      if (side === "FRONT")
-        group.position.set(exploded ? w * 0.6 : 0, 0, d / 2 + spread);
-      if (side === "LEFT") {
-        group.position.set(-w / 2 - spread, 0, 0);
-        group.rotation.y = -Math.PI / 2;
-      }
-      if (side === "RIGHT") {
-        group.position.set(w / 2 + spread, 0, 0);
-        group.rotation.y = -Math.PI / 2;
-      }
-      const placements = doors
-        .filter((door) => door.wall === side)
-        .sort((a, b) => a.offsetMm - b.offsetMm);
-      let cursor = 0;
-      for (const placement of placements) {
-        const start = placement.offsetMm / 1000,
-          width = placement.widthMm / 1000;
-        const height = Math.min(
-          (placement.heightMm ?? dimensions.heightMm * 0.9) / 1000,
-          h,
-        );
-        if (side !== "FRONT" || exploded) {
-          if (start > cursor)
-            box(
-              group,
-              [start - cursor, h, 0.04],
-              [-length / 2 + (start + cursor) / 2, h / 2, 0],
-              wall,
-            );
-          box(
-            group,
-            [width, h - height, 0.04],
-            [-length / 2 + start + width / 2, (h + height) / 2, 0],
-            wall,
-          );
-        }
-        // Front doors are parked open in the cutaway to reveal the chosen interior.
-        const panelCount =
-          pick("DOOR_STYLE")?.code === "TELESCOPIC_SIDE" ? 3 : 2;
-        for (let panel = 0; panel < panelCount; panel++) {
-          const panelWidth = width / panelCount;
-          box(
-            group,
-            [panelWidth - 0.008, height, 0.035],
-            [
-              -length / 2 + start + panelWidth * (panel + 0.5),
-              height / 2,
-              0.025,
-            ],
-            side === "FRONT" && !exploded ? openDoor : door,
-          );
-        }
-        box(
-          group,
-          [width + 0.07, 0.045, 0.09],
-          [-length / 2 + start + width / 2, height, 0],
-          trim,
-        );
-        cursor = Math.max(cursor, start + width);
-      }
-      if ((side !== "FRONT" || exploded) && cursor < length)
-        box(group, [length - cursor, h, 0.04], [cursor / 2, h / 2, 0], wall);
-    }
-    if (pick("HANDRAIL"))
-      box(
-        scene,
-        [
-          w * 0.8,
-          pick("HANDRAIL")?.code === "FLAT_STAINLESS" ? 0.065 : 0.035,
-          0.045,
-        ],
-        [0, h * 0.43, -d / 2 + 0.1 - spread],
-        material("HANDRAIL"),
-      );
-    const mirror = pick("MIRROR");
-    if (
-      mirror &&
-      !doors.some(
-        (door) => door.wall === (mirror.code === "SIDE_WALL" ? "LEFT" : "BACK"),
-      )
-    ) {
-      const m = new THREE.MeshStandardMaterial({
-        color: "#d9e2e9",
-        metalness: 1,
-        roughness: 0.06,
-      });
-      materials.push(m);
-      const side = mirror.code === "SIDE_WALL";
-      box(
-        scene,
-        side
-          ? [0.015, h * 0.65, d * 0.7]
-          : [
-              w * 0.75,
-              h * (mirror.code === "FULL_BACK_WALL" ? 0.85 : 0.45),
-              0.015,
-            ],
-        side
-          ? [-w / 2 + 0.035 - spread, h * 0.57, 0]
-          : [0, h * 0.57, -d / 2 + 0.035 - spread],
-        m,
-      );
-    }
-    const glow = new THREE.MeshStandardMaterial({
-      color: "#fff5db",
-      emissive: "#fff0c5",
-      emissiveIntensity: 2,
-    });
-    materials.push(glow);
-    const lightCode =
-      pick("LIGHTING")?.code ?? pick("CEILING_DESIGN")?.code ?? "";
-    if (/STRIP|FRAME/.test(lightCode)) {
-      box(
-        scene,
-        [w * 0.85, 0.014, 0.035],
-        [0, h - 0.04 + spread, -d * 0.32],
-        glow,
-      );
-      for (const sign of [-1, 1])
-        box(
-          scene,
-          [0.025, 0.014, d * 0.7],
-          [sign * w * 0.43, h - 0.04 + spread, 0],
-          glow,
-        );
-    }
-    if (/SPOT/.test(lightCode))
-      for (const sign of [-1, 1]) {
-        const spot = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.045, 0.045, 0.015, 24),
-          glow,
-        );
-        spot.position.set(sign * w * 0.3, h - 0.05 + spread, -d * 0.38);
-        scene.add(spot);
-      }
-    if (pick("CEILING_DESIGN")?.code === "BACKLIT_ACRYLIC")
-      box(
-        scene,
-        [w * 0.85, 0.02, d * 0.2],
-        [0, h - 0.045 + spread, -d * 0.38],
-        glow,
-      );
-    if (pick("CEILING_DESIGN")?.code === "WOODEN_SLAT")
-      for (let i = 0; i < 7; i++)
-        box(
-          scene,
-          [w / 10, 0.04, d * 0.22],
-          [-w * 0.42 + i * w * 0.14, h - 0.035 + spread, -d * 0.39],
-          ceiling,
-        );
 
-    // Fine panel joints and skirting give the finish a readable physical scale.
-    if (!doors.some((door) => door.wall === "BACK")) {
-      for (const sign of [-1, 1])
-        box(
-          scene,
-          [0.008, h, 0.006],
-          [(sign * w) / 6, h / 2, -d / 2 + 0.025 - spread],
-          trim,
-        );
-      box(scene, [w, 0.065, 0.02], [0, 0.05, -d / 2 + 0.035 - spread], trim);
-    }
-    const bounds = new THREE.Box3().setFromObject(scene);
-    const sphere = bounds.getBoundingSphere(new THREE.Sphere());
-    const fit = () => {
+    const size = { w: 1, d: 1, h: 1 };
+    const target = new THREE.Vector3();
+    const toCamera = new THREE.Vector3();
+
+    /** See-through walls: whichever walls face the camera fade, the ceiling never does. */
+    const applyXray = () => {
+      const { xray, inside } = live.current;
+      toCamera.copy(camera.position).sub(target).setY(0).normalize();
+      for (const wall of WALLS) {
+        const faded = xray && !inside && OUTWARD[wall].dot(toCamera) > 0.35;
+        parts.get(wall)!.group.traverse((obj) => {
+          if (!(obj instanceof THREE.Mesh) || !obj.userData.solid) return;
+          obj.material = faded ? obj.userData.faded : obj.userData.solid;
+        });
+      }
+    };
+
+    let frame = 0;
+    let disposed = false;
+    const draw = () => {
+      frame = 0;
+      if (disposed) return;
+      const moving = controls.update();
+      applyXray();
+      renderer.render(scene, camera);
+      if (moving) requestRender();
+    };
+    const requestRender = () => {
+      if (!frame && !disposed) frame = requestAnimationFrame(draw);
+    };
+    controls.addEventListener("change", requestRender);
+
+    const fit = (keepDirection: boolean) => {
+      const { w, d, h } = size;
+      if (live.current.inside) {
+        const reach = Math.max(0.15, Math.min(w, d) / 2 - 0.12);
+        controls.minDistance = 0.05;
+        controls.maxDistance = reach;
+        controls.minPolarAngle = 0.08 * Math.PI;
+        controls.maxPolarAngle = 0.92 * Math.PI;
+        target.set(0, Math.min(1.5, h * 0.6), 0);
+        controls.target.copy(target);
+        camera.fov = 70;
+        camera.updateProjectionMatrix();
+        camera.position.set(0, target.y - reach * 0.18, reach * 0.95);
+        controls.update();
+        requestRender();
+        return;
+      }
+      const spread = live.current.exploded ? EXPLODE * 2 : 0;
+      target.set(0, h / 2, 0);
+      const radius = 0.5 * Math.hypot(w + spread + 0.2, h + spread, d + spread + 0.2);
+      camera.fov = 38;
+      camera.updateProjectionMatrix();
       const vertical = THREE.MathUtils.degToRad(camera.fov / 2);
       const horizontal = Math.atan(Math.tan(vertical) * camera.aspect);
-      const direction = camera.position
-        .clone()
-        .sub(controls.target)
-        .normalize();
-      camera.position.copy(sphere.center).add(direction);
-      camera.lookAt(sphere.center);
-      const inverse = camera.quaternion.clone().invert();
-      let distance = 0;
-      for (const x of [bounds.min.x, bounds.max.x])
-        for (const y of [bounds.min.y, bounds.max.y])
-          for (const z of [bounds.min.z, bounds.max.z]) {
-            const corner = new THREE.Vector3(x, y, z)
-              .sub(sphere.center)
-              .applyQuaternion(inverse);
-            distance = Math.max(
-              distance,
-              corner.z + Math.abs(corner.x) / Math.tan(horizontal),
-              corner.z + Math.abs(corner.y) / Math.tan(vertical),
-            );
-          }
-      distance *= 1.12;
-      controls.target.copy(sphere.center);
-      camera.position.copy(sphere.center).addScaledVector(direction, distance);
-      controls.maxDistance = Math.max(12, distance * 1.5);
+      const distance = (radius / Math.sin(Math.min(vertical, horizontal))) * 0.92;
+      const direction = keepDirection
+        ? camera.position.clone().sub(controls.target).normalize()
+        : new THREE.Vector3(-0.55, 0.12, 1).normalize();
+      if (!Number.isFinite(direction.x) || direction.lengthSq() === 0)
+        direction.set(-0.55, 0.12, 1).normalize();
+      controls.minDistance = Math.max(0.8, radius * 0.6);
+      controls.maxDistance = distance * 2.2;
+      controls.minPolarAngle = 0.12 * Math.PI;
+      controls.maxPolarAngle = 0.58 * Math.PI;
+      controls.target.copy(target);
+      camera.position.copy(target).addScaledVector(direction, distance);
       controls.update();
+      requestRender();
     };
-    const originalReset = reset.current;
-    reset.current = () => {
-      originalReset();
-      fit();
-      render();
+
+    studio.current = {
+      renderer, scene, camera, controls, cabin, parts, ghost, shadow, interiorLight,
+      material, requestRender, fit, size,
     };
+
+    let lastSize = "";
     const resize = new ResizeObserver(() => {
       const width = container.clientWidth,
         height = container.clientHeight;
       if (!width || !height) return;
-      renderer.setSize(width, height);
+      renderer.setSize(width, height, false);
+      renderer.domElement.style.width = "100%";
+      renderer.domElement.style.height = "100%";
       camera.aspect = width / height;
       camera.updateProjectionMatrix();
-      const fitKey = [width, height, w, d, h, exploded].join(":");
-      if (lastFit.current !== fitKey) {
-        fit();
-        lastFit.current = fitKey;
+      const key = `${width}x${height}`;
+      if (key !== lastSize) {
+        fit(lastSize !== "");
+        lastSize = key;
       }
-      render();
+      requestRender();
     });
     resize.observe(container);
-    const changed = () => {
-      cameraPose.current = {
-        position: camera.position.clone(),
-        target: controls.target.clone(),
-      };
-      render();
-    };
-    controls.addEventListener("change", changed);
-    const parts = scene.children.filter(
-      (obj) => obj instanceof THREE.Mesh || obj instanceof THREE.Group,
-    );
-    const targets = parts.map((part) => part.position.clone());
-    const starts = parts.map(
-      (part, index) =>
-        previousParts.current[index]?.clone() ?? part.position.clone(),
-    );
-    previousParts.current = targets;
-    let frame = 0;
-    const startTime = performance.now();
-    const animate = () => {
-      const progress = window.matchMedia("(prefers-reduced-motion: reduce)")
-        .matches
-        ? 1
-        : Math.min((performance.now() - startTime) / 450, 1);
-      parts.forEach((part, index) =>
-        part.position.lerpVectors(
-          starts[index],
-          targets[index],
-          1 - Math.pow(1 - progress, 3),
-        ),
+
+    /* Pointer: click a wall to add a door, click a door to select it. */
+    const raycaster = new THREE.Raycaster();
+    const pointer = new THREE.Vector2();
+    let down: { x: number; y: number } | null = null;
+    const hit = (event: PointerEvent) => {
+      const rect = renderer.domElement.getBoundingClientRect();
+      pointer.set(
+        ((event.clientX - rect.left) / rect.width) * 2 - 1,
+        -((event.clientY - rect.top) / rect.height) * 2 + 1,
       );
-      render();
-      if (progress < 1) frame = requestAnimationFrame(animate);
+      raycaster.setFromCamera(pointer, camera);
+      const hits = raycaster
+        .intersectObject(cabin, true)
+        .filter((i) => i.object.visible && (i.object.userData.wall || i.object.userData.doorId));
+      // A see-through wall should not swallow a tap aimed at the wall behind it.
+      const faded = (i: THREE.Intersection) =>
+        (i.object as THREE.Mesh).material === i.object.userData.faded;
+      return hits.find((i) => !faded(i)) ?? hits[0];
     };
-    animate();
+    /** A wall hit as a door slot: where the new door would land, or null when that wall is full. */
+    const slotAt = (intersection: THREE.Intersection) => {
+      const wall = intersection.object.userData.wall as WallId | undefined;
+      if (!wall) return null;
+      const { dimensions, doors } = live.current;
+      const wallFrame = parts.get(wall)!.group.userData.frame as THREE.Group;
+      const local = wallFrame.worldToLocal(intersection.point.clone());
+      const length = wallLengthMm(wall, dimensions);
+      const along = Math.min(Math.max(local.x * 1000, 0), length);
+      const centre = parts.get(wall)!.group.userData.flip ? length - along : along;
+      const slot = findDoorSlot(wall, centre, DEFAULT_DOOR_WIDTH, doors, dimensions);
+      return { wall, slot, centre };
+    };
+    const onMove = (event: PointerEvent) => {
+      if (!live.current.addMode) {
+        if (ghost.visible) {
+          ghost.visible = false;
+          requestRender();
+        }
+        return;
+      }
+      const found = hit(event);
+      const place = found && slotAt(found);
+      if (!place) {
+        ghost.visible = false;
+        requestRender();
+        return;
+      }
+      const { wall, slot, centre } = place;
+      const { dimensions } = live.current;
+      const wallFrame = parts.get(wall)!.group.userData.frame as THREE.Group;
+      const length = wallLengthMm(wall, dimensions);
+      const width = (slot?.widthMm ?? DEFAULT_DOOR_WIDTH) / 1000;
+      const doorH = (dimensions.heightMm * 0.9) / 1000;
+      const start = slot ? slot.offsetMm : centre - DEFAULT_DOOR_WIDTH / 2;
+      const localStart = parts.get(wall)!.group.userData.flip ? length - start - width * 1000 : start;
+      ghost.scale.set(width, doorH, WALL_T + 0.03);
+      ghost.position.copy(
+        wallFrame.localToWorld(new THREE.Vector3(localStart / 1000 + width / 2, doorH / 2, WALL_T / 2)),
+      );
+      ghost.rotation.y = wallFrame.rotation.y;
+      (ghost.material as THREE.MeshBasicMaterial).color.set(slot ? "#22c55e" : "#ef4444");
+      ghost.visible = true;
+      requestRender();
+    };
+    const onDown = (event: PointerEvent) => {
+      down = { x: event.clientX, y: event.clientY };
+    };
+    const onUp = (event: PointerEvent) => {
+      if (!down || Math.hypot(event.clientX - down.x, event.clientY - down.y) > 6) {
+        down = null;
+        return;
+      }
+      down = null;
+      const found = hit(event);
+      if (live.current.addMode) {
+        const place = found && slotAt(found);
+        if (place?.slot) {
+          live.current.onPlaceDoor?.(place.wall, place.slot.offsetMm + place.slot.widthMm / 2 - DEFAULT_DOOR_WIDTH / 2);
+          ghost.visible = false;
+        }
+        return;
+      }
+      live.current.selectDoor((found?.object.userData.doorId as string | undefined) ?? null);
+    };
+    const onLeave = () => {
+      if (ghost.visible) {
+        ghost.visible = false;
+        requestRender();
+      }
+    };
+    const canvas = renderer.domElement;
+    canvas.addEventListener("pointermove", onMove);
+    canvas.addEventListener("pointerdown", onDown);
+    canvas.addEventListener("pointerup", onUp);
+    canvas.addEventListener("pointerleave", onLeave);
     const lost = (event: Event) => {
       event.preventDefault();
       setFailed(true);
     };
-    renderer.domElement.addEventListener("webglcontextlost", lost);
-    render();
+    canvas.addEventListener("webglcontextlost", lost);
+
     return () => {
       disposed = true;
       cancelAnimationFrame(frame);
       resize.disconnect();
       controls.dispose();
+      canvas.removeEventListener("pointermove", onMove);
+      canvas.removeEventListener("pointerdown", onDown);
+      canvas.removeEventListener("pointerup", onUp);
+      canvas.removeEventListener("pointerleave", onLeave);
+      canvas.removeEventListener("webglcontextlost", lost);
       scene.traverse((obj) => {
         if (obj instanceof THREE.Mesh) obj.geometry.dispose();
       });
       materials.forEach((m) => m.dispose());
-      textures.forEach((t) => t.dispose());
+      (ghost.material as THREE.Material).dispose();
+      (shadow.material as THREE.Material).dispose();
+      shadowTexture.dispose();
+      // Frees this context's GPU copy; the cached image is re-uploaded on the next mount.
+      textureCache.forEach((t) => t.dispose());
       environment.dispose();
-      renderer.domElement.removeEventListener("webglcontextlost", lost);
       renderer.dispose();
       renderer.forceContextLoss();
-      renderer.domElement.remove();
+      canvas.remove();
+      studio.current = null;
     };
-  }, [dimensions, doors, catalog, selections, exploded]);
+  }, []);
+
+  /* ---------------------------------------------------------- cabin build */
+  const lastDims = useRef("");
+  useEffect(() => {
+    const s = studio.current;
+    if (!s) return;
+    buildCabin(s, dimensions, doors, catalog, selections, selectedDoorId);
+    const key = `${dimensions.widthMm}x${dimensions.depthMm}x${dimensions.heightMm}`;
+    if (key !== lastDims.current) {
+      s.fit(lastDims.current !== "");
+      lastDims.current = key;
+    }
+    s.requestRender();
+  }, [dimensions, doors, catalog, selections, selectedDoorId]);
+
+  /* ------------------------------------------------------ exploded view */
+  useEffect(() => {
+    const s = studio.current;
+    if (!s) return;
+    const { h } = s.size;
+    const goal = (name: string) => {
+      if (!exploded) return new THREE.Vector3();
+      if (name === "FLOOR") return new THREE.Vector3(0, -EXPLODE * 0.6, 0);
+      if (name === "CEILING") return new THREE.Vector3(0, EXPLODE + h * 0.05, 0);
+      return OUTWARD[name as WallId].clone().multiplyScalar(EXPLODE);
+    };
+    const from = [...s.parts].map(([name, p]) => [p, p.group.position.clone(), goal(name)] as const);
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const started = performance.now();
+    let raf = 0;
+    const step = () => {
+      const t = reduced ? 1 : Math.min((performance.now() - started) / 420, 1);
+      const eased = 1 - Math.pow(1 - t, 3);
+      for (const [part, start, end] of from) part.group.position.lerpVectors(start, end, eased);
+      s.requestRender();
+      if (t < 1) raf = requestAnimationFrame(step);
+    };
+    step();
+    s.fit(true);
+    return () => cancelAnimationFrame(raf);
+  }, [exploded]);
+
+  /* ---------------------------------------------- inside / x-ray / cursor */
+  useEffect(() => {
+    studio.current?.fit(false);
+  }, [inside]);
+  useEffect(() => {
+    studio.current?.requestRender();
+  }, [xray]);
+  useEffect(() => {
+    const s = studio.current;
+    if (!s) return;
+    s.renderer.domElement.style.cursor = addMode ? "copy" : "grab";
+    if (!addMode && s.ghost.visible) {
+      s.ghost.visible = false;
+      s.requestRender();
+    }
+  }, [addMode]);
+
+  const toggle = (on: boolean) =>
+    cn(
+      "inline-flex h-8 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium transition-colors",
+      on ? "bg-slate-900 text-white" : "text-slate-700 hover:bg-white/70",
+    );
 
   return (
     <div className="overflow-hidden rounded-2xl border border-border bg-gradient-to-b from-slate-100 to-stone-200 text-slate-900">
-      <div className="flex flex-wrap items-center justify-between gap-2 p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-3 pt-3 sm:px-4">
         <span className="text-xs font-semibold uppercase tracking-widest">
           {L("استوديو الكابينة", "Cabin studio")} · 3D
         </span>
-        <div className="flex gap-2">
-          <Button
-            size="sm"
-            variant="outline"
-            aria-pressed={exploded}
-            onClick={() => setExploded((v) => !v)}
+        <div className="flex flex-wrap items-center gap-1 rounded-lg bg-white/50 p-1 backdrop-blur">
+          <button
+            type="button"
+            className={toggle(!inside)}
+            aria-pressed={!inside}
+            onClick={() => setInside(false)}
           >
+            <Home className="size-3.5" />
+            {L("من الخارج", "Outside")}
+          </button>
+          <button
+            type="button"
+            className={toggle(inside)}
+            aria-pressed={inside}
+            onClick={() => {
+              setExploded(false);
+              setInside(true);
+            }}
+          >
+            <Eye className="size-3.5" />
+            {L("من الداخل", "Inside")}
+          </button>
+          <span className="mx-0.5 h-5 w-px bg-slate-300" aria-hidden />
+          <button
+            type="button"
+            className={toggle(xray)}
+            aria-pressed={xray}
+            disabled={inside}
+            onClick={() => setXray((v) => !v)}
+          >
+            <ScanEye className="size-3.5" />
+            {L("جدران شفافة", "See-through")}
+          </button>
+          <button
+            type="button"
+            className={toggle(exploded)}
+            aria-pressed={exploded}
+            onClick={() => {
+              setInside(false);
+              setExploded((v) => !v);
+            }}
+          >
+            <Layers className="size-3.5" />
             {exploded
               ? L("تجميع الكابينة", "Assemble cabin")
               : L("عرض الأجزاء", "Explore parts")}
-          </Button>
-          <Button size="sm" variant="outline" onClick={() => reset.current()}>
+          </button>
+          <button
+            type="button"
+            className={toggle(false)}
+            onClick={() => studio.current?.fit(false)}
+          >
+            <RotateCcw className="size-3.5" />
             {L("إعادة العرض", "Reset view")}
-          </Button>
+          </button>
         </div>
       </div>
       {failed ? (
@@ -475,51 +614,303 @@ export default function Cabin3DView() {
           )}
         </p>
       ) : (
-        <div
-          ref={host}
-          className="h-[420px] min-w-0 w-full touch-none overflow-hidden sm:h-[540px]"
-          role="img"
-          aria-label={L(
-            "معاينة تفاعلية للكابينة ثلاثية الأبعاد",
-            "Interactive 3D cabin preview",
+        <div className="relative">
+          <div
+            ref={host}
+            className="h-[380px] w-full min-w-0 touch-none overflow-hidden sm:h-[520px]"
+            role="img"
+            aria-label={L(
+              "معاينة تفاعلية للكابينة ثلاثية الأبعاد",
+              "Interactive 3D cabin preview",
+            )}
+          />
+          {addMode && (
+            <p className="pointer-events-none absolute inset-x-0 top-3 mx-auto w-fit rounded-full bg-slate-900/85 px-3 py-1 text-xs font-medium text-white">
+              {L(
+                "اضغط على أي جدار لإضافة باب هناك",
+                "Tap a wall to place a door there",
+              )}
+            </p>
           )}
-        />
+        </div>
       )}
-      <div className="flex justify-center gap-2 pb-3">
-        <Button
-          size="sm"
-          variant="outline"
-          onClick={() => rotate.current(-1)}
-          aria-label={L("تدوير لليسار", "Rotate left")}
-        >
-          ↶
-        </Button>
-        <Button
-          size="sm"
-          variant="outline"
-          onClick={() => rotate.current(1)}
-          aria-label={L("تدوير لليمين", "Rotate right")}
-        >
-          ↷
-        </Button>
-      </div>
-      <div className="space-y-1 px-4 pb-4 text-center text-xs text-slate-600">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-4 pb-3 text-xs text-slate-600">
         <p>
           {L(
-            "اسحب للتدوير · قرّب بإصبعين أو بعجلة الماوس",
-            "Drag to rotate · Pinch or scroll to zoom",
+            "اسحب للتدوير · قرّب بإصبعين أو بعجلة الماوس · اضغط على باب لتحديده",
+            "Drag to rotate · Pinch or scroll to zoom · Tap a door to select it",
           )}
         </p>
-        <p>
-          {L(
-            "عرض توضيحي مقطعي. الخامات والألوان تقريبية.",
-            "Cutaway preview. Materials and colors are representative.",
-          )}
-        </p>
-        <p dir="ltr">
+        <p dir="ltr" className="font-medium text-slate-700">
           {dimensions.widthMm} × {dimensions.depthMm} × {dimensions.heightMm} mm
         </p>
       </div>
     </div>
   );
+}
+
+/* ================================================================ builder */
+
+function buildCabin(
+  s: Studio,
+  dimensions: Dimensions,
+  doors: DoorPlacement[],
+  catalog: CabinCatalog | null,
+  selections: Record<string, string[]>,
+  selectedDoorId: string | null,
+) {
+  const w = dimensions.widthMm / 1000,
+    d = dimensions.depthMm / 1000,
+    h = dimensions.heightMm / 1000;
+  s.size.w = w;
+  s.size.d = d;
+  s.size.h = h;
+
+  for (const { group } of s.parts.values()) {
+    for (const child of [...group.children]) {
+      child.traverse((obj) => {
+        if (obj instanceof THREE.Mesh) obj.geometry.dispose();
+      });
+      group.remove(child);
+    }
+  }
+
+  const pick = (code: string) => pickOption(catalog, selections, code);
+  const finish = (option: CabinOption | undefined, tweak?: Partial<THREE.MeshStandardMaterialParameters>) => {
+    const look = materialAppearance(option);
+    const key = JSON.stringify([look, tweak]);
+    return s.material(key, () => {
+      const m = new THREE.MeshStandardMaterial({
+        color: look.color,
+        metalness: look.metalness,
+        roughness: look.roughness,
+        envMapIntensity: 0.9,
+        ...tweak,
+      });
+      m.userData.fades = [];
+      if (look.texture)
+        whenTextureReady(look.texture, (texture) => {
+          // Binding a texture before it decodes would paint the panel black.
+          for (const target of [m, ...(m.userData.fades as THREE.Material[])]) {
+            (target as THREE.MeshStandardMaterial).map = texture;
+            target.needsUpdate = true;
+          }
+          s.requestRender();
+        });
+      return m;
+    });
+  };
+  const fadedOf = (solid: THREE.MeshStandardMaterial, opacity = 0.14) =>
+    s.material(`faded:${opacity}:${solid.uuid}`, () => {
+      const m = solid.clone();
+      ((solid.userData.fades as THREE.Material[] | undefined) ?? []).push(m);
+      m.userData = {};
+      m.transparent = true;
+      m.opacity = opacity;
+      m.depthWrite = false;
+      return m;
+    });
+  const plain = (key: string, params: THREE.MeshStandardMaterialParameters) =>
+    s.material(key, () => new THREE.MeshStandardMaterial(params));
+
+  const box = (
+    parent: THREE.Object3D,
+    [sx, sy, sz]: [number, number, number],
+    [x, y, z]: [number, number, number],
+    material: THREE.Material,
+    userData: Record<string, unknown> = {},
+  ) => {
+    const tile = material === floor ? 0.9 : TEXTURE_TILE_M;
+    const mesh = new THREE.Mesh(worldBox(sx, sy, sz, tile), material);
+    mesh.position.set(x, y, z);
+    Object.assign(mesh.userData, userData);
+    parent.add(mesh);
+    return mesh;
+  };
+
+  const wallOption = pick("WALL_MATERIAL");
+  const doorOption = pick("DOOR_STYLE");
+  const ceilingOption = pick("CEILING_DESIGN");
+  const wall = finish(wallOption);
+  const floor = finish(pick("FLOOR_MARBLE"));
+  const ceiling = finish(ceilingOption);
+  const trim = plain("trim", { color: "#b9c1c9", metalness: 0.9, roughness: 0.25 });
+  const shell = plain("shell", { color: "#9aa3ab", metalness: 0.4, roughness: 0.6 });
+  const glass = doorOption?.code === "GLASS_AUTOMATIC";
+  const doorLeaf = glass
+    ? plain("glass-leaf", { color: "#c7e3e6", metalness: 0.1, roughness: 0.05, transparent: true, opacity: 0.35, depthWrite: false })
+    : finish(doorOption);
+  const frameMaterial = glass ? trim : finish(doorOption, { roughness: 0.3 });
+  const selectedFrame = plain("selected-frame", {
+    color: "#2f5bd3", emissive: "#2f5bd3", emissiveIntensity: 0.25, metalness: 0.5, roughness: 0.35,
+  });
+  const glow = plain("glow", { color: "#fff7e0", emissive: "#fff0c5", emissiveIntensity: 2.2 });
+
+  /* floor */
+  const floorGroup = s.parts.get("FLOOR")!.group;
+  box(floorGroup, [w + WALL_T * 2, FLOOR_T, d + WALL_T * 2], [0, -FLOOR_T / 2, 0], shell);
+  box(floorGroup, [w, 0.01, d], [0, 0.005, 0], floor);
+
+  /* ceiling — always complete; its design shows on the underside */
+  const ceilingGroup = s.parts.get("CEILING")!.group;
+  box(ceilingGroup, [w + WALL_T * 2, CEILING_T, d + WALL_T * 2], [0, h + CEILING_T / 2, 0], shell);
+  box(ceilingGroup, [w, 0.012, d], [0, h - 0.006, 0], ceiling);
+  const underside = h - 0.02;
+  const ceilingCode = ceilingOption?.code ?? "";
+  const lightCode = pick("LIGHTING")?.code ?? "";
+  if (ceilingCode === "WOODEN_SLAT")
+    for (let i = 0, n = Math.max(5, Math.round(w / 0.16)); i < n; i++)
+      box(ceilingGroup, [(w / n) * 0.6, 0.03, d * 0.92], [-w / 2 + (w / n) * (i + 0.5), h - 0.027, 0], ceiling);
+  if (ceilingCode === "BACKLIT_ACRYLIC")
+    box(ceilingGroup, [w * 0.8, 0.012, d * 0.8], [0, underside, 0], glow);
+  if (/FRAME|STRIP/.test(`${ceilingCode} ${lightCode}`)) {
+    for (const sign of [-1, 1]) {
+      box(ceilingGroup, [w * 0.86, 0.012, 0.03], [0, underside, (sign * d * 0.43)], glow);
+      box(ceilingGroup, [0.03, 0.012, d * 0.86], [(sign * w * 0.43), underside, 0], glow);
+    }
+  }
+  if (/SPOT/.test(`${ceilingCode} ${lightCode}`)) {
+    const geometry = new THREE.CylinderGeometry(0.04, 0.04, 0.012, 20);
+    const cols = w > 1.2 ? 3 : 2,
+      rows = d > 1.2 ? 3 : 2;
+    for (let c = 0; c < cols; c++)
+      for (let r = 0; r < rows; r++) {
+        const spot = new THREE.Mesh(c + r === 0 ? geometry : geometry.clone(), glow);
+        spot.position.set(-w / 2 + (w / cols) * (c + 0.5), underside, -d / 2 + (d / rows) * (r + 0.5));
+        ceilingGroup.add(spot);
+      }
+  }
+  const lit = /SPOT|FRAME|STRIP|BACKLIT/.test(`${ceilingCode} ${lightCode}`);
+  s.interiorLight.position.set(0, h - 0.15, 0);
+  s.interiorLight.intensity = lit ? 4 : 2;
+  s.interiorLight.distance = Math.max(w, d, h) * 1.6;
+
+  /* walls — with real openings where the doors are */
+  const doorWalls = new Set(doors.map((door) => door.wall));
+  const panelCount = 2;
+  for (const wallId of WALLS) {
+    const length = wallLengthMm(wallId, dimensions) / 1000;
+    const frame = wallFrame(wallId, w, d);
+    const group = s.parts.get(wallId)!.group;
+    const holder = new THREE.Group();
+    holder.position.copy(frame.position);
+    holder.rotation.y = frame.rotation;
+    group.add(holder);
+    // The wall frame lives on the part group so pointer math can find it.
+    group.userData.flip = frame.flip;
+    group.userData.frame = holder;
+
+    const solid = (mesh: THREE.Mesh) => {
+      mesh.userData.solid = mesh.material;
+      mesh.userData.faded = fadedOf(mesh.material as THREE.MeshStandardMaterial);
+      return mesh;
+    };
+    // FRONT/BACK run past the corners so the side walls butt into them.
+    const extend = wallId === "FRONT" || wallId === "BACK" ? WALL_T : 0;
+    const openings = doors
+      .filter((door) => door.wall === wallId)
+      .map((door) => {
+        const width = door.widthMm / 1000;
+        const start = door.offsetMm / 1000;
+        return {
+          door,
+          start: frame.flip ? length - start - width : start,
+          width,
+          height: Math.min((door.heightMm ?? dimensions.heightMm * 0.9) / 1000, h - 0.05),
+        };
+      })
+      .sort((a, b) => a.start - b.start);
+
+    let cursor = -extend;
+    const piece = (from: number, to: number, bottom: number, top: number) => {
+      if (to - from < 0.002 || top - bottom < 0.002) return;
+      solid(
+        box(holder, [to - from, top - bottom, WALL_T], [(from + to) / 2, (bottom + top) / 2, WALL_T / 2], wall, {
+          wall: wallId,
+        }),
+      );
+      // Skirting gives the finish a readable scale; it stops at the doorways.
+      const a = Math.max(from, 0),
+        b = Math.min(to, length);
+      if (bottom === 0 && b - a > 0.01)
+        solid(box(holder, [b - a, 0.06, 0.012], [(a + b) / 2, 0.03, -0.006], trim, { wall: wallId }));
+    };
+    for (const o of openings) {
+      piece(cursor, o.start, 0, h);
+      piece(o.start, o.start + o.width, o.height, h);
+      cursor = Math.max(cursor, o.start + o.width);
+
+      const selected = o.door.id === selectedDoorId;
+      const frameMat = selected ? selectedFrame : frameMaterial;
+      const tag = { doorId: o.door.id };
+      const jamb = 0.035;
+      const outline = (mesh: THREE.Mesh) => {
+        mesh.userData.solid = mesh.material;
+        mesh.userData.faded = fadedOf(mesh.material as THREE.MeshStandardMaterial, 0.4);
+        return mesh;
+      };
+      for (const x of [o.start - jamb / 2, o.start + o.width + jamb / 2])
+        outline(box(holder, [jamb, o.height + jamb, WALL_T + 0.03], [x, (o.height + jamb) / 2, WALL_T / 2], frameMat, tag));
+      outline(box(holder, [o.width, jamb, WALL_T + 0.03], [o.start + o.width / 2, o.height + jamb / 2, WALL_T / 2], frameMat, tag));
+      // Sill: the steel threshold that reads as "a way through" from any angle.
+      box(holder, [o.width + jamb * 2, 0.012, WALL_T + 0.1], [o.start + o.width / 2, 0.006, WALL_T / 2], selected ? selectedFrame : trim, tag);
+
+      // Leaves parked open behind the wall inside the cabin, so the opening stays clear.
+      const leafW = o.width / panelCount;
+      const leafZ = -0.018;
+      const centre = doorOption?.code !== "TELESCOPIC_SIDE";
+      for (let i = 0; i < panelCount; i++) {
+        const x = centre
+          ? i === 0
+            ? o.start - leafW / 2
+            : o.start + o.width + leafW / 2
+          : o.start + o.width + leafW / 2 + i * 0.012;
+        if (x - leafW / 2 < 0 || x + leafW / 2 > length) continue;
+        if (openings.some((other) => other !== o && x + leafW / 2 > other.start && x - leafW / 2 < other.start + other.width))
+          continue;
+        solid(box(holder, [leafW, o.height, 0.02], [x, o.height / 2, leafZ - i * 0.022], doorLeaf, tag));
+      }
+    }
+    piece(cursor, length + extend, 0, h);
+  }
+
+  /* fixtures go on the first wall without a door */
+  const handrail = pick("HANDRAIL");
+  const railWall = (["BACK", "LEFT", "RIGHT"] as WallId[]).find((x) => !doorWalls.has(x));
+  if (handrail && railWall) {
+    const holder = s.parts.get(railWall)!.group.userData.frame as THREE.Group;
+    const length = wallLengthMm(railWall, dimensions) / 1000;
+    const mat = finish(handrail, { roughness: 0.25 });
+    const flat = handrail.code === "FLAT_STAINLESS";
+    const rail = box(holder, [length * 0.78, flat ? 0.06 : 0.035, flat ? 0.012 : 0.035], [length / 2, 0.9, -0.06], mat);
+    rail.userData.solid = mat;
+    rail.userData.faded = fadedOf(mat);
+    for (const x of [length * 0.15, length * 0.85]) {
+      const bracket = box(holder, [0.02, 0.02, 0.05], [x, 0.9, -0.03], trim);
+      bracket.userData.solid = trim;
+      bracket.userData.faded = fadedOf(trim);
+    }
+  }
+  const mirror = pick("MIRROR");
+  if (mirror) {
+    const mirrorWall: WallId | undefined =
+      mirror.code === "SIDE_WALL"
+        ? (["LEFT", "RIGHT"] as WallId[]).find((x) => !doorWalls.has(x))
+        : doorWalls.has("BACK")
+          ? undefined
+          : "BACK";
+    if (mirrorWall) {
+      const holder = s.parts.get(mirrorWall)!.group.userData.frame as THREE.Group;
+      const length = wallLengthMm(mirrorWall, dimensions) / 1000;
+      const glassMat = plain("mirror", { color: "#dfe7ee", metalness: 1, roughness: 0.04, envMapIntensity: 1.4 });
+      const full = mirror.code === "FULL_BACK_WALL";
+      const mh = full ? h * 0.8 : h * 0.42;
+      const m = box(holder, [length * (full ? 0.86 : 0.7), mh, 0.008], [length / 2, full ? h * 0.48 : h * 0.62, -0.006], glassMat);
+      m.userData.solid = glassMat;
+      m.userData.faded = fadedOf(glassMat);
+    }
+  }
+
+  s.shadow.scale.set((w + 0.6) * 1.6, (d + 0.6) * 1.6, 1);
+  s.shadow.position.set(0, -FLOOR_T - 0.002, 0);
 }
