@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import Link from "next/link";
 import { useAuthStore } from "@/lib/store/auth.store";
-import { MontraMark } from "@/components/brand/MontraLogo";
+import { MontraLogo } from "@/components/brand/MontraLogo";
 import {
   LayoutDashboard,
   Users,
@@ -293,13 +293,7 @@ export default function DashboardLayout({
       <aside className="hidden w-64 border-e bg-muted/40 md:block">
         <div className="flex h-full flex-col">
           <div className="flex h-16 items-center border-b px-6">
-            <div className="flex items-center gap-2">
-              <MontraMark className="h-8 w-8" />
-              <div>
-                <h2 className="text-base font-bold uppercase leading-none tracking-[0.14em]">Montra</h2>
-                <p className="text-xs text-muted-foreground">لوحة الإدارة</p>
-              </div>
-            </div>
+            <MontraLogo size="sm" descriptor="لوحة الإدارة" />
           </div>
           <nav className="flex-1 space-y-1 p-4">
             {navigation.map((item: any) => {
@@ -394,10 +388,7 @@ export default function DashboardLayout({
       {/* Mobile menu */}
       <div className="md:hidden">
         <div className="flex h-16 items-center justify-between border-b px-4">
-          <div className="flex items-center gap-2">
-            <MontraMark className="h-7 w-7" />
-            <h2 className="text-base font-bold uppercase tracking-[0.14em]">Montra</h2>
-          </div>
+          <MontraLogo size="sm" />
           <Button
             variant="ghost"
             size="icon"

@@ -43,6 +43,8 @@ import {
 } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
+import { SubOrderControls } from "@/components/orders/SubOrderControls";
+import { OrderTimelineCard } from "@/components/orders/OrderTimelineCard";
 
 export default function OrderDetailsPage() {
   const params = useParams();
@@ -58,6 +60,20 @@ export default function OrderDetailsPage() {
   const [selectedSubOrderId, setSelectedSubOrderId] = useState<string | null>(null);
   const [rescheduleNotes, setRescheduleNotes] = useState("");
   const [rescheduling, setRescheduling] = useState(false);
+  // Bumped after any change so the history and journey map reload too.
+  const [historyKey, setHistoryKey] = useState(0);
+
+  /** Reload without the full-page spinner, after an admin action. */
+  const refreshAll = async () => {
+    try {
+      setOrder(await apiClient.getOrder(id));
+    } catch {
+      // keep what's on screen; the sub-order reload below reports its own errors
+    }
+    loadSubOrders();
+    loadFinancialDetails();
+    setHistoryKey((k) => k + 1);
+  };
 
   useEffect(() => {
     if (id) {
@@ -115,7 +131,7 @@ export default function OrderDetailsPage() {
     try {
       await apiClient.updateOrderStatus(order.id, newStatus);
       toast.success("تم تحديث حالة الطلب");
-      loadOrder();
+      refreshAll();
     } catch (error: any) {
       const message = error.response?.data?.message || error.message || "تعذر تحديث الطلب";
       toast.error(message);
@@ -140,8 +156,7 @@ export default function OrderDetailsPage() {
       setRescheduleDialogOpen(false);
       setSelectedSubOrderId(null);
       setRescheduleNotes("");
-      loadSubOrders();
-      loadOrder();
+      refreshAll();
     } catch (error: any) {
       const message = error.response?.data?.message || error.message || "تعذر إعادة جدولة التسليم";
       toast.error(message);
@@ -214,6 +229,9 @@ export default function OrderDetailsPage() {
   const shippedSubOrders = subOrders.filter((so: any) => so.status === "SHIPPED");
   const assignedSubOrders = subOrders.filter((so: any) => 
     ["CONFIRMED", "ASSIGNED"].includes(so.status)
+  );
+  const awaitingAssignment = subOrders.filter(
+    (so: any) => !so.traderId && so.status === "CONFIRMED"
   );
   const totalCommission = subOrders.reduce((sum, so: any) => sum + (so.commissionAmount || 0), 0);
   const totalSubOrderValue = subOrders.reduce((sum, so: any) => sum + (so.total || 0), 0);
@@ -494,6 +512,19 @@ export default function OrderDetailsPage() {
         </Card>
       </div>
 
+      {awaitingAssignment.length > 0 && (
+        <div className="rounded-lg border border-amber-300 bg-amber-50 p-4 text-amber-900">
+          <p className="font-semibold">
+            {awaitingAssignment.length === 1
+              ? "فيه طلب فرعي بانتظار إسناد"
+              : `فيه ${awaitingAssignment.length} طلبات فرعية بانتظار إسناد`}
+          </p>
+          <p className="text-sm mt-1">
+            مفيش تاجر عنده الأصناف دي بالكمية المطلوبة وقت التأكيد. النظام بيحاول يسندها تلقائيًا كل نص ساعة، أو اسندها بنفسك من زر «إسناد لتاجر» تحت.
+          </p>
+        </div>
+      )}
+
       {/* SubOrders */}
       <Card>
         <CardHeader>
@@ -576,6 +607,12 @@ export default function OrderDetailsPage() {
                         </div>
                       )}
                       
+                      {!subOrder.traderId && subOrder.status === "CONFIRMED" && (
+                        <Badge variant="outline" className="bg-amber-50 text-amber-800 border-amber-300">
+                          بانتظار إسناد
+                        </Badge>
+                      )}
+
                       {subOrder.trader && (
                         <div className="flex items-center gap-2 text-sm">
                           <User className="h-4 w-4 text-muted-foreground" />
@@ -663,6 +700,8 @@ export default function OrderDetailsPage() {
                           </div>
                         )}
                       </div>
+
+                      <SubOrderControls subOrder={subOrder} onChanged={refreshAll} />
                     </div>
                   </div>
                 </div>
@@ -671,6 +710,8 @@ export default function OrderDetailsPage() {
           )}
         </CardContent>
       </Card>
+
+      <OrderTimelineCard orderId={order.id} refreshKey={historyKey} />
 
       {/* Financial Details */}
       {financialDetails && (

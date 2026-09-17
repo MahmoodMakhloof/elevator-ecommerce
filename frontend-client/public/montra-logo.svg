@@ -1,12 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-label="Montra">
+  <title>Montra</title>
   <rect width="512" height="512" rx="96" fill="#ffffff"/>
-  <defs>
-    <linearGradient id="montra-logo-grad" x1="160" y1="56" x2="352" y2="456" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#0078E8"/>
-      <stop offset="1" stop-color="#0050B0"/>
-    </linearGradient>
-  </defs>
-  <g transform="translate(64 56)">
-    <path fill="url(#montra-logo-grad)" d="M0 0 184 138v179l-32-24V194L0 80ZM0 130l80 60v172l-80-60ZM110 212l26 19.5V399.5L110 380ZM384 0 200 138v179l32-24V194l152-114ZM384 130l-80 60v172l80-60ZM274 212l-26 19.5V399.5L274 380Z"/>
+  <g transform="translate(76.00 84.42) scale(0.88670)">
+    <path fill="#0A7BE8" d="M0 0 192 144 192 304.3 160 280.3 160 200 0 80ZM406 0 214 144 214 304.3 246 280.3 246 200 406 80Z"/>
+    <path fill="#0A3F8F" d="M0 107.5 88 173.5 88 349.5 0 283.5ZM110 190 138 211 138 387 110 366ZM406 107.5 318 173.5 318 349.5 406 283.5ZM296 190 268 211 268 387 296 366Z"/>
   </g>
 </svg>

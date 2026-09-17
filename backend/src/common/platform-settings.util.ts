@@ -39,6 +39,8 @@ export const POLICY_KEYS = {
   CUSTOMER_FAILED_WARNING_THRESHOLD: "customer_failed_warning_threshold",
   /** Customer-fault delivery failures before the customer is auto-BLOCKED. 0 = disabled. */
   CUSTOMER_FAILED_BLOCK_THRESHOLD: "customer_failed_block_threshold",
+  /** 1 = cash orders above the COD cap wait for a deposit; 0 = never ask for one. */
+  ORDER_DEPOSIT_ENABLED: "order_deposit_enabled",
   /** Base COD cap (EGP) for a customer with no delivered orders. 0 = caps disabled. */
   COD_CAP_BASE: "cod_cap_base_egp",
   /** COD cap increase (EGP) per successfully delivered order. */
@@ -75,6 +77,7 @@ export const POLICY_DEFAULTS: Record<string, number> = {
   [POLICY_KEYS.RELIABILITY_MIN_SCORE]: 30,
   [POLICY_KEYS.CUSTOMER_FAILED_WARNING_THRESHOLD]: 2,
   [POLICY_KEYS.CUSTOMER_FAILED_BLOCK_THRESHOLD]: 3,
+  [POLICY_KEYS.ORDER_DEPOSIT_ENABLED]: 1,
   [POLICY_KEYS.COD_CAP_BASE]: 15000,
   [POLICY_KEYS.COD_CAP_INCREMENT]: 10000,
   [POLICY_KEYS.COD_CAP_MAX]: 200000,

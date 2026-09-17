@@ -86,3 +86,36 @@ describe("cabin design integrity", () => {
     expect(quoteCabin).toHaveBeenCalledOnce();
   });
 });
+describe("door editing", () => {
+  it("never lets a new door overlap an existing one", () => {
+    store.getState().setDoorWidth("front", 600);
+    store.getState().moveDoor("front", 0);
+    expect(store.getState().addDoorAt("FRONT", 250)).toBe(true);
+    const [first, second] = store.getState().doors;
+    const [left, right] = [first, second].sort((a, b) => a.offsetMm - b.offsetMm);
+    expect(left.offsetMm + left.widthMm).toBeLessThan(right.offsetMm);
+  });
+  it("adds a door to another wall and selects it", () => {
+    expect(store.getState().addDoor("LEFT")).toBe(true);
+    const added = store.getState().doors.at(-1)!;
+    expect(added.wall).toBe("LEFT");
+    expect(store.getState().selectedDoorId).toBe(added.id);
+  });
+  it("refuses a door on a wall with no room left", () => {
+    store.getState().setDoorWidth("front", 1400);
+    expect(store.getState().addDoor("FRONT")).toBe(false);
+    expect(store.getState().doors).toHaveLength(1);
+  });
+  it("moves a door to another wall", () => {
+    expect(store.getState().setDoorWall("front", "BACK")).toBe(true);
+    expect(store.getState().doors[0]).toMatchObject({ wall: "BACK", offsetMm: 250 });
+  });
+  it("keeps a dragged door out of its neighbour", () => {
+    store.getState().setDoorWidth("front", 600);
+    store.getState().moveDoor("front", 0);
+    expect(store.getState().addDoorAt("FRONT", 1000, 400)).toBe(true);
+    store.getState().moveDoor("front", 5000);
+    const [front, other] = store.getState().doors;
+    expect(front.offsetMm + front.widthMm).toBeLessThanOrEqual(other.offsetMm);
+  });
+});

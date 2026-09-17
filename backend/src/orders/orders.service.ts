@@ -14,6 +14,7 @@ import {
   PaymentMethod,
   DepositStatus,
   NotificationType,
+  ActivityType,
 } from "@prisma/client";
 import {
   POLICY_KEYS,
@@ -24,7 +25,8 @@ import { NotificationsService } from "../notifications/notifications.service";
 import { ActivityLogsService } from "../activity-logs/activity-logs.service";
 import { PricingEngineService } from "../pricing-engine/pricing-engine.service";
 import { SupplierAssignService } from "../services/supplier-assign.service";
-import { SubOrdersService } from "../sub-orders/sub-orders.service";
+import { FulfillmentSummary, SubOrdersService } from "../sub-orders/sub-orders.service";
+import { buildOrderTimeline } from "./order-timeline.util";
 import { ShippingCostService } from "../shipping/shipping-cost.service";
 import { SectionsService } from "../sections/sections.service";
 import { InvoiceService } from "../payments/invoice.service";
@@ -34,6 +36,18 @@ import {
   StockShortfall,
   insufficientStockException,
 } from "./stock-error.util";
+
+/** The assignment outcome, or why releasing fulfillment failed outright. */
+type FulfillmentSettleOutcome =
+  | FulfillmentSummary
+  | { status: "FAILED"; assigned: 0; awaitingAssignment: 0; error: string };
+
+const failedFulfillment = (err: unknown): FulfillmentSettleOutcome => ({
+  status: "FAILED",
+  assigned: 0,
+  awaitingAssignment: 0,
+  error: err instanceof Error ? err.message : String(err),
+});
 
 @Injectable()
 export class OrdersService {
@@ -466,8 +480,9 @@ export class OrdersService {
     if (releaseFulfillment) {
       // Create SubOrders for this order
       try {
-        await this.subOrdersService.createSubOrdersForOrder(order.id);
+        const fulfillment = await this.subOrdersService.createSubOrdersForOrder(order.id);
         this.logger.log(`SubOrders created for order ${order.id}`);
+        await this.alertIfAwaitingAssignment(order.id, order.orderNumber, fulfillment);
       } catch (err) {
         this.logger.error(`Failed to create SubOrders for order ${order.id}:`, err);
         // Don't fail order creation if SubOrder creation fails
@@ -513,6 +528,12 @@ export class OrdersService {
           itemsCount,
         }
       );
+      if (depositRequired) {
+        await this.logOrderEvent(order.id, undefined, "deposit_required", {
+          depositAmount: deposit.depositAmount,
+          depositPercent: deposit.depositPercent,
+        });
+      }
     } catch (error) {
       console.error("Failed to log activity:", error);
     }
@@ -596,12 +617,14 @@ export class OrdersService {
     };
 
     const settings = await getNumericSettings(this.prisma, [
+      POLICY_KEYS.ORDER_DEPOSIT_ENABLED,
       POLICY_KEYS.COD_CAP_BASE,
       POLICY_KEYS.COD_CAP_INCREMENT,
       POLICY_KEYS.COD_CAP_MAX,
       POLICY_KEYS.ORDER_DEPOSIT_PERCENT,
     ]);
 
+    if (settings[POLICY_KEYS.ORDER_DEPOSIT_ENABLED] !== 1) return none; // switched off by the admin
     const base = settings[POLICY_KEYS.COD_CAP_BASE];
     if (!base || base <= 0) return none; // feature disabled
 
@@ -755,6 +778,9 @@ export class OrdersService {
       this.logger.error(`Receipt-submitted notification failed for order ${orderId}:`, err);
     }
 
+    await this.logOrderEvent(orderId, userId, "payment_receipt_submitted", {
+      reference: reference ?? null,
+    });
     this.logger.log(`Payment receipt submitted for order ${order.orderNumber}`);
     return updated;
   }
@@ -833,6 +859,9 @@ export class OrdersService {
         this.logger.error(`Receipt-rejected notification failed for order ${orderId}:`, err);
       }
 
+      await this.logOrderEvent(orderId, adminId, "payment_receipt_rejected", {
+        reason: reason.trim(),
+      });
       this.logger.log(
         `Payment receipt rejected for order ${order.orderNumber} by ${adminId}: ${reason.trim()}`
       );
@@ -855,34 +884,69 @@ export class OrdersService {
         ...(paidInFull ? { paymentStatus: "PAID" as const } : {}),
       },
     });
+    // Logged before release so the history reads in the order it happened.
+    if (order.status !== "CONFIRMED") {
+      try {
+        await this.activityLogsService.logOrderStatusChanged(
+          orderId,
+          adminId,
+          order.orderNumber,
+          order.status,
+          "CONFIRMED"
+        );
+      } catch (err) {
+        this.logger.error(`Failed to log status change for order ${orderId}:`, err);
+      }
+    }
 
     // Release the held fulfillment. For a fully-paid order releasePaidOrder
     // does this and raises the customer invoice; otherwise create the sub-orders
     // directly. Both are idempotent.
+    // The admin is told what actually happened. This used to swallow every
+    // failure and answer "Deposit settled" while nobody had the order, and the
+    // customer was told it was being prepared.
+    let fulfillment: FulfillmentSettleOutcome;
     try {
       if (paidInFull) {
-        await this.releasePaidOrder(orderId);
+        fulfillment = (await this.releasePaidOrder(orderId)).fulfillment;
       } else {
-        await this.subOrdersService.createSubOrdersForOrder(orderId);
+        fulfillment = await this.subOrdersService.createSubOrdersForOrder(orderId);
+        await this.alertIfAwaitingAssignment(orderId, order.orderNumber, fulfillment);
       }
     } catch (err) {
       this.logger.error(
         `Failed to release fulfillment for order ${orderId} after deposit ${action}:`,
         err
       );
+      fulfillment = failedFulfillment(err);
+      await this.alertIfAwaitingAssignment(orderId, order.orderNumber, fulfillment);
     }
 
+    await this.logOrderEvent(
+      orderId,
+      adminId,
+      action === "WAIVE" ? "deposit_waived" : "deposit_confirmed",
+      { depositAmount: order.depositAmount, fulfillment }
+    );
+
     try {
-      await this.notificationsService.create({
-        userId: order.userId,
-        type: "SYSTEM_ALERT" as any,
-        title: "تم تأكيد طلبك",
-        message:
-          action === "WAIVE"
-            ? `تم إعفاء العربون وتأكيد طلبك رقم ${order.orderNumber}. جارٍ تجهيزه.`
-            : `تم استلام المبلغ وتأكيد طلبك رقم ${order.orderNumber}. جارٍ تجهيزه.`,
-        metadata: { orderId },
-      });
+      // A fully prepaid order already got its own message from releasePaidOrder.
+      if (!paidInFull) {
+        const preparing = fulfillment.status === "ASSIGNED";
+        await this.notificationsService.create({
+          userId: order.userId,
+          type: "SYSTEM_ALERT" as any,
+          title: "تم تأكيد طلبك",
+          message: preparing
+            ? action === "WAIVE"
+              ? `تم إعفاء العربون وتأكيد طلبك رقم ${order.orderNumber}. جارٍ تجهيزه.`
+              : `تم استلام المبلغ وتأكيد طلبك رقم ${order.orderNumber}. جارٍ تجهيزه.`
+            : action === "WAIVE"
+              ? `تم تأكيد طلبك رقم ${order.orderNumber}، وجاري توفير المنتج من أحد الموردين. هنبلغك أول ما يبدأ تجهيزه.`
+              : `تم استلام المبلغ لطلبك رقم ${order.orderNumber}، وجاري توفير المنتج من أحد الموردين. هنبلغك أول ما يبدأ تجهيزه.`,
+          metadata: { orderId },
+        });
+      }
       await this.activityLogsService.logOrderStatusChanged(
         orderId,
         adminId,
@@ -894,7 +958,7 @@ export class OrdersService {
       this.logger.error(`Post-settle notification failed for order ${orderId}:`, err);
     }
 
-    return { message: "Deposit settled", action, depositAmount: order.depositAmount };
+    return { message: "Deposit settled", action, depositAmount: order.depositAmount, fulfillment };
   }
 
   /**
@@ -922,12 +986,15 @@ export class OrdersService {
     }
 
     // createSubOrdersForOrder is idempotent (no-ops if sub-orders already exist).
+    let fulfillment: FulfillmentSettleOutcome;
     try {
-      await this.subOrdersService.createSubOrdersForOrder(orderId);
+      fulfillment = await this.subOrdersService.createSubOrdersForOrder(orderId);
       this.logger.log(`SubOrders created for paid order ${orderId}`);
     } catch (err) {
       this.logger.error(`Failed to release fulfillment for paid order ${orderId}:`, err);
+      fulfillment = failedFulfillment(err);
     }
+    await this.alertIfAwaitingAssignment(orderId, order.orderNumber, fulfillment);
 
     // Ensure a customer invoice exists.
     try {
@@ -941,7 +1008,10 @@ export class OrdersService {
         userId: order.userId,
         type: NotificationType.PAYMENT_RECEIVED,
         title: "تم تأكيد الدفع",
-        message: `تم استلام الدفع وتأكيد طلبك رقم ${order.orderNumber}. جارٍ تجهيزه.`,
+        message:
+          fulfillment.status === "ASSIGNED"
+            ? `تم استلام الدفع وتأكيد طلبك رقم ${order.orderNumber}. جارٍ تجهيزه.`
+            : `تم استلام الدفع لطلبك رقم ${order.orderNumber}، وجاري توفير المنتج من أحد الموردين. هنبلغك أول ما يبدأ تجهيزه.`,
         metadata: { orderId },
       });
       await this.activityLogsService.logOrderStatusChanged(
@@ -955,7 +1025,160 @@ export class OrdersService {
       this.logger.error(`Post-payment notification failed for order ${orderId}:`, err);
     }
 
-    return { message: "Payment confirmed and fulfillment released" };
+    return { message: "Payment confirmed and fulfillment released", fulfillment };
+  }
+
+  /**
+   * Tell admins an order has money in hand but items no trader has taken, so
+   * it is assigned by hand instead of silently waiting.
+   */
+  private async alertIfAwaitingAssignment(
+    orderId: string,
+    orderNumber: string,
+    fulfillment: FulfillmentSettleOutcome
+  ): Promise<void> {
+    if (fulfillment.status === "ASSIGNED") return;
+    const detail =
+      fulfillment.status === "FAILED"
+        ? `حصل خطأ أثناء إنشاء الطلبات الفرعية (${fulfillment.error}).`
+        : `${fulfillment.awaitingAssignment} جزء لسه من غير مورد (مفيش مخزون كافي عند أي تاجر).`;
+    try {
+      await this.notificationsService.create({
+        type: NotificationType.SYSTEM_ALERT,
+        title: "طلب بانتظار إسناد",
+        message: `الطلب ${orderNumber}: ${detail} أسنده يدويًا من صفحة الطلب. النظام هيعيد المحاولة كل نص ساعة.`,
+        link: `/dashboard/orders/${orderId}`,
+        metadata: { orderId, fulfillment },
+      });
+    } catch (err) {
+      this.logger.error(`Awaiting-assignment alert failed for order ${orderId}:`, err);
+    }
+  }
+
+  /** Record an order-level step for the order's history. Best-effort. */
+  private async logOrderEvent(
+    orderId: string,
+    userId: string | undefined,
+    action: string,
+    metadata: Record<string, unknown>
+  ): Promise<void> {
+    try {
+      await this.activityLogsService.create({
+        userId,
+        type: ActivityType.ORDER_UPDATED,
+        entityType: "order",
+        entityId: orderId,
+        action,
+        description: `Order ${orderId}: ${action}`,
+        metadata,
+      });
+    } catch (err) {
+      this.logger.error(`Failed to log ${action} for order ${orderId}:`, err);
+    }
+  }
+
+  /**
+   * Everything that happened to an order and its sub-orders — who did it and
+   * why — plus the path each part took (admin only).
+   */
+  async getOrderTimeline(orderId: string) {
+    const order = await this.prisma.order.findUnique({
+      where: { id: orderId },
+      select: {
+        id: true,
+        orderNumber: true,
+        status: true,
+        createdAt: true,
+        user: { select: { name: true } },
+        subOrders: {
+          select: {
+            id: true,
+            status: true,
+            createdAt: true,
+            trader: { select: { companyName: true } },
+          },
+          orderBy: { createdAt: "asc" },
+        },
+      },
+    });
+    if (!order) {
+      throw new NotFoundException("Order not found");
+    }
+
+    const subOrderIds = order.subOrders.map((so) => so.id);
+    const [logs, assignments] = await Promise.all([
+      this.prisma.activityLog.findMany({
+        where: {
+          OR: [
+            { entityType: "order", entityId: orderId },
+            { entityType: { in: ["subOrder", "sub_order"] }, entityId: { in: subOrderIds } },
+          ],
+        },
+        include: {
+          user: { select: { name: true, role: true } },
+          trader: { select: { id: true, companyName: true } },
+        },
+        orderBy: { createdAt: "asc" },
+      }),
+      this.prisma.subOrderAssignment.findMany({
+        where: { subOrderId: { in: subOrderIds } },
+        include: { trader: { select: { companyName: true } } },
+        orderBy: { assignedAt: "asc" },
+      }),
+    ]);
+
+    // Trader ids that appear only inside metadata (e.g. reassignment from/to).
+    const traderIds = new Set<string>();
+    for (const log of logs) {
+      const meta: any = log.metadata ?? {};
+      for (const id of [meta.fromTraderId, meta.toTraderId, meta.traderId, log.traderId]) {
+        if (typeof id === "string") traderIds.add(id);
+      }
+    }
+    const traders = traderIds.size
+      ? await this.prisma.traderProfile.findMany({
+          where: { id: { in: Array.from(traderIds) } },
+          select: { id: true, companyName: true },
+        })
+      : [];
+    const traderNames = Object.fromEntries(traders.map((t) => [t.id, t.companyName]));
+
+    const timeline = buildOrderTimeline({
+      order: {
+        id: order.id,
+        status: order.status,
+        createdAt: order.createdAt,
+        customerName: order.user?.name,
+      },
+      subOrders: order.subOrders.map((so) => ({
+        id: so.id,
+        status: so.status,
+        createdAt: so.createdAt,
+        traderName: so.trader?.companyName,
+      })),
+      logs: logs.map((log) => ({
+        createdAt: log.createdAt,
+        entityType: log.entityType,
+        entityId: log.entityId,
+        action: log.action,
+        metadata: log.metadata,
+        userName: log.user?.name,
+        userRole: log.user?.role,
+        traderId: log.traderId,
+        traderName: log.trader?.companyName,
+      })),
+      assignments: assignments.map((a) => ({
+        subOrderId: a.subOrderId,
+        assignedAt: a.assignedAt,
+        traderName: a.trader?.companyName,
+      })),
+      traderNames,
+    });
+
+    return {
+      order: { id: order.id, orderNumber: order.orderNumber, status: order.status },
+      ...timeline,
+    };
   }
 
   /** Orders held awaiting money — either not yet paid, or a receipt to review. */
@@ -1481,8 +1704,23 @@ export class OrdersService {
     const releasingReservation =
       status === "CANCELLED" && oldStatus !== "CANCELLED";
 
-    // Atomically update the status and release any checkout reservations so a
-    // cancellation can never leave phantom reservations behind.
+    if (releasingReservation) {
+      // Goods already on the road or delivered cannot be cancelled away: the
+      // delivery has to be recorded as failed first, so stock and money follow.
+      const inTransit = await this.prisma.subOrder.count({
+        where: { orderId: id, status: { in: ["SHIPPED", "DELIVERED", "CASH_RECEIVED"] } },
+      });
+      if (inTransit > 0) {
+        throw new BadRequestException(
+          "مينفعش تلغي الطلب: فيه شحنة في الطريق أو اتسلمت. سجّل فشل التسليم للشحنة دي الأول."
+        );
+      }
+    }
+
+    // Atomically update the status, cancel the sub-orders still with traders
+    // (returning their stock) and release any checkout reservations. Cancelling
+    // used to leave assigned sub-orders live and their stock decremented.
+    let cancelledSubOrders: Array<{ id: string; traderId: string | null; previousStatus: string }> = [];
     await this.prisma.$transaction(async (tx) => {
       await tx.order.update({
         where: { id },
@@ -1490,9 +1728,38 @@ export class OrdersService {
       });
 
       if (releasingReservation) {
+        cancelledSubOrders = await this.subOrdersService.cancelOpenSubOrdersInTx(
+          tx,
+          id,
+          "Order cancelled by admin"
+        );
         await this.releaseCheckoutReservationsInTx(id, tx);
       }
     });
+
+    for (const cancelled of cancelledSubOrders) {
+      try {
+        await this.activityLogsService.logSubOrderStatusChanged(
+          cancelled.id,
+          userId,
+          cancelled.previousStatus,
+          "CANCELLED",
+          { reason: "Order cancelled by admin" },
+          cancelled.traderId ?? undefined
+        );
+        if (cancelled.traderId) {
+          await this.notificationsService.create({
+            traderId: cancelled.traderId,
+            type: NotificationType.ORDER_STATUS_CHANGED,
+            title: "تم إلغاء طلب",
+            message: `الإدارة لغت الطلب رقم ${order.orderNumber}. متجهزش الشحنة، والمخزون رجع لرصيدك.`,
+            metadata: { orderId: id, subOrderId: cancelled.id },
+          });
+        }
+      } catch (err) {
+        this.logger.error(`Post-cancel follow-up failed for sub-order ${cancelled.id}:`, err);
+      }
+    }
 
     // Create notification for status change
     try {

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useI18n } from "@/lib/i18n";
-import { MontraMark } from "@/components/brand/MontraLogo";
+import { MontraLogo } from "@/components/brand/MontraLogo";
 import { Badge } from "@/components/ui/badge";
 import {
   Mail,
@@ -54,10 +54,7 @@ export function Footer() {
         <div className="grid gap-10 py-16 sm:grid-cols-2 lg:grid-cols-12 lg:gap-8">
           {/* brand */}
           <div className="space-y-4 lg:col-span-3">
-            <div className="flex items-center gap-2.5">
-              <MontraMark className="h-10 w-10" />
-              <span className="text-xl font-bold tracking-tight text-foreground">Montra</span>
-            </div>
+            <MontraLogo size="lg" />
             <p className="max-w-xs text-sm leading-relaxed text-muted-foreground">
               {t.footer.description}
             </p>

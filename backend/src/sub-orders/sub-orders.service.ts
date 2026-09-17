@@ -10,7 +10,7 @@ import {
   forwardRef,
 } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
-import { Prisma, SubOrderStatus, OrderStatus } from "@prisma/client";
+import { Prisma, SubOrderStatus, OrderStatus, ActivityType, NotificationType } from "@prisma/client";
 import { NotificationsService } from "../notifications/notifications.service";
 import { ActivityLogsService } from "../activity-logs/activity-logs.service";
 import { CommissionService } from "../commissions/commission.service";
@@ -25,6 +25,13 @@ import {
 } from "../common/platform-settings.util";
 import { WalletService } from "../wallet/wallet.service";
 import { Decimal, DecimalLike, round2, toDecimal, splitVatInclusive } from "../common/money.util";
+
+/** Whether an order's items have traders (see getFulfillmentSummary). */
+export interface FulfillmentSummary {
+  status: "NOT_CREATED" | "ASSIGNED" | "PARTIALLY_ASSIGNED" | "AWAITING_ASSIGNMENT";
+  assigned: number;
+  awaitingAssignment: number;
+}
 
 @Injectable()
 export class SubOrdersService {
@@ -48,7 +55,7 @@ export class SubOrdersService {
    * Creates ALL suborders at once to minimize suborder count
    * Uses greedy algorithm: minimize suborder count (primary), consider price (secondary)
    */
-  async createSubOrdersForOrder(orderId: string): Promise<void> {
+  async createSubOrdersForOrder(orderId: string): Promise<FulfillmentSummary> {
     const order = await this.prisma.order.findUnique({
       where: { id: orderId },
       include: {
@@ -69,7 +76,7 @@ export class SubOrdersService {
 
     if (existingSubOrders.length > 0) {
       this.logger.log(`SubOrders already exist for order ${orderId}, skipping creation`);
-      return;
+      return this.getFulfillmentSummary(orderId);
     }
 
     // Prepare order items
@@ -83,16 +90,37 @@ export class SubOrdersService {
 
     if (allItems.length === 0) {
       this.logger.warn(`No items found for order ${orderId}`);
-      return;
+      return this.getFulfillmentSummary(orderId);
     }
 
     // Get optimal groupings (minimize suborder count)
     const groupings = await this.createOptimalSubOrdersGrouping(allItems);
 
     if (groupings.length === 0) {
-      throw new BadRequestException(
-        `No available traders for order ${orderId}. Cannot create SubOrders.`
+      // Nobody can take these items right now — typically stock sold out while
+      // a deposit was pending. Throwing here used to leave a CONFIRMED order
+      // with no sub-orders: the admin was told the deposit was settled and had
+      // nothing to assign. Park all items on one unassigned sub-order instead,
+      // so an admin can assign it and assignParkedSubOrders can retry.
+      const parkedTotal = order.orderItems.reduce(
+        (sum: Decimal, oi: any) => sum.plus(toDecimal(oi.subtotal)),
+        toDecimal(0)
       );
+      await this.prisma.subOrder.create({
+        data: {
+          orderId,
+          traderId: null,
+          status: SubOrderStatus.CONFIRMED,
+          total: round2(parkedTotal).toNumber(),
+          subOrderItems: {
+            create: order.orderItems.map((oi: any) => ({ orderItemId: oi.id })),
+          },
+        },
+      });
+      this.logger.warn(
+        `No trader can fulfil order ${orderId}; parked its items on an unassigned sub-order`
+      );
+      return this.getFulfillmentSummary(orderId);
     }
 
     const initialStatus = SubOrderStatus.CONFIRMED;
@@ -180,6 +208,430 @@ export class SubOrdersService {
         }
       }
     }
+
+    return this.getFulfillmentSummary(orderId);
+  }
+
+  /**
+   * Whether an order's items actually have traders. Rejected/cancelled
+   * sub-orders are ignored; an unassigned one is waiting for a trader.
+   */
+  async getFulfillmentSummary(orderId: string): Promise<FulfillmentSummary> {
+    const subOrders = await this.prisma.subOrder.findMany({
+      where: {
+        orderId,
+        status: { notIn: [SubOrderStatus.CANCELLED, SubOrderStatus.REJECTED] },
+      },
+      select: { traderId: true },
+    });
+    const assigned = subOrders.filter((so) => so.traderId).length;
+    const awaitingAssignment = subOrders.length - assigned;
+    const status: FulfillmentSummary["status"] =
+      subOrders.length === 0
+        ? "NOT_CREATED"
+        : awaitingAssignment === 0
+          ? "ASSIGNED"
+          : assigned === 0
+            ? "AWAITING_ASSIGNMENT"
+            : "PARTIALLY_ASSIGNED";
+    return { status, assigned, awaitingAssignment };
+  }
+
+  /** Sub-orders younger than this may still be mid-assignment at checkout. */
+  private static readonly PARKED_SUB_ORDER_GRACE_MS = 5 * 60 * 1000;
+
+  /**
+   * Retry sub-orders waiting for a trader (parked when nobody had stock, or
+   * whose automatic assignment failed). Nothing retried them before: the
+   * reconciliation job only looked for orders with no sub-orders at all.
+   * Only assigns when a single trader can take the whole sub-order; anything
+   * else stays for an admin.
+   */
+  async assignParkedSubOrders(): Promise<{ found: number; assigned: number }> {
+    const cutoff = new Date(Date.now() - SubOrdersService.PARKED_SUB_ORDER_GRACE_MS);
+    const parked = await this.prisma.subOrder.findMany({
+      where: {
+        status: SubOrderStatus.CONFIRMED,
+        traderId: null,
+        createdAt: { lt: cutoff },
+        order: {
+          status: { in: [OrderStatus.CONFIRMED, OrderStatus.PROCESSING] },
+          depositStatus: { in: ["NOT_REQUIRED", "CONFIRMED", "WAIVED"] },
+        },
+      },
+      include: { subOrderItems: { include: { orderItem: true } } },
+      take: 50,
+    });
+
+    let assigned = 0;
+    for (const subOrder of parked) {
+      const items = subOrder.subOrderItems.map((soi) => ({
+        id: soi.orderItem.id,
+        itemId: soi.orderItem.itemId,
+        quantity: soi.orderItem.quantity,
+        price: soi.orderItem.price as DecimalLike,
+        subtotal: soi.orderItem.subtotal as DecimalLike,
+      }));
+      try {
+        const groupings = await this.createOptimalSubOrdersGrouping(items);
+        if (groupings.length !== 1 || groupings[0].orderItemIds.length !== items.length) {
+          continue;
+        }
+        await this.assignSubOrderToTrader(subOrder.id, groupings[0].traderId, "automatic");
+        assigned++;
+      } catch (error) {
+        this.logger.warn(
+          `Parked sub-order ${subOrder.id} still unassigned: ${(error as Error).message}`
+        );
+      }
+    }
+    return { found: parked.length, assigned };
+  }
+
+  /**
+   * Cancel every sub-order of an order that has not left a trader's hands,
+   * returning physically decremented stock to that trader. Callers must refuse
+   * the cancellation first if anything is SHIPPED or DELIVERED.
+   */
+  async cancelOpenSubOrdersInTx(
+    tx: Prisma.TransactionClient,
+    orderId: string,
+    reason: string
+  ): Promise<Array<{ id: string; traderId: string | null; previousStatus: string }>> {
+    const open = await tx.subOrder.findMany({
+      where: {
+        orderId,
+        status: {
+          in: [
+            SubOrderStatus.PENDING,
+            SubOrderStatus.CONFIRMED,
+            SubOrderStatus.ASSIGNED,
+            SubOrderStatus.ACCEPTED,
+            SubOrderStatus.RE_SCHEDULED,
+            SubOrderStatus.DELIVERY_FAILED,
+          ],
+        },
+      },
+      include: { subOrderItems: { include: { orderItem: true } } },
+    });
+
+    for (const subOrder of open) {
+      if (subOrder.stockDecremented && subOrder.traderId) {
+        await this.restoreSubOrderStock(tx, subOrder, subOrder.traderId);
+      }
+      await tx.subOrder.update({
+        where: { id: subOrder.id },
+        data: {
+          status: SubOrderStatus.CANCELLED,
+          cancellationReason: reason,
+          stockDecremented: false,
+        },
+      });
+    }
+
+    return open.map((so) => ({ id: so.id, traderId: so.traderId, previousStatus: so.status }));
+  }
+
+  // ─────────────────────────── admin controls ───────────────────────────
+
+  /** Assignments an admin may withdraw: the trader has not shipped yet. */
+  private static readonly WITHDRAWABLE_STATUSES: SubOrderStatus[] = [
+    SubOrderStatus.ASSIGNED,
+    SubOrderStatus.ACCEPTED,
+    SubOrderStatus.RE_SCHEDULED,
+  ];
+
+  /** Sub-orders an admin may cancel: nothing is on the road or delivered. */
+  private static readonly ADMIN_CANCELLABLE_STATUSES: SubOrderStatus[] = [
+    SubOrderStatus.PENDING,
+    SubOrderStatus.CONFIRMED,
+    SubOrderStatus.ASSIGNED,
+    SubOrderStatus.ACCEPTED,
+    SubOrderStatus.RE_SCHEDULED,
+    SubOrderStatus.DELIVERY_FAILED,
+  ];
+
+  /**
+   * Take a sub-order back from its trader inside `tx`: stock returns to that
+   * trader, the sub-order waits for a trader again, and the assignment history
+   * row records the withdrawal and why.
+   */
+  private async withdrawAssignmentInTx(
+    tx: Prisma.TransactionClient,
+    subOrderId: string,
+    reason: string
+  ) {
+    await tx.$queryRaw`SELECT id FROM sub_orders WHERE id = ${subOrderId} FOR UPDATE`;
+    const subOrder = await tx.subOrder.findUnique({
+      where: { id: subOrderId },
+      include: {
+        order: { select: { id: true, orderNumber: true } },
+        subOrderItems: { include: { orderItem: true } },
+      },
+    });
+    if (!subOrder) {
+      throw new NotFoundException("SubOrder not found");
+    }
+    if (!subOrder.traderId) {
+      throw new BadRequestException("الطلب ده مش متسند لأي تاجر.");
+    }
+    if (!SubOrdersService.WITHDRAWABLE_STATUSES.includes(subOrder.status)) {
+      throw new BadRequestException(
+        subOrder.status === SubOrderStatus.SHIPPED || subOrder.status === SubOrderStatus.DELIVERED
+          ? "التاجر شحن بالفعل — مينفعش تلغي أو تغيّر الإسناد. لو الشحنة رجعت، سجّل فشل التسليم الأول."
+          : `مينفعش تلغي إسناد طلب حالته ${subOrder.status}.`
+      );
+    }
+
+    const traderId = subOrder.traderId;
+    if (subOrder.stockDecremented) {
+      await this.restoreSubOrderStock(tx, subOrder, traderId);
+    }
+    await tx.subOrder.update({
+      where: { id: subOrderId },
+      data: {
+        status: SubOrderStatus.CONFIRMED,
+        traderId: null,
+        stockDecremented: false,
+        assignedAt: null,
+      },
+    });
+
+    const current = await tx.subOrderAssignment.findFirst({
+      where: { subOrderId, traderId, status: { in: ["ACCEPTED", "PENDING"] } },
+      orderBy: { assignedAt: "desc" },
+    });
+    if (current) {
+      await tx.subOrderAssignment.update({
+        where: { id: current.id },
+        data: { status: "CANCELLED", rejectionReason: reason, respondedAt: new Date() },
+      });
+    }
+
+    return {
+      traderId,
+      orderId: subOrder.orderId,
+      orderNumber: subOrder.order.orderNumber,
+      previousStatus: subOrder.status,
+    };
+  }
+
+  /** Log the withdrawal and tell the trader who lost the order. Best-effort. */
+  private async afterWithdrawal(
+    subOrderId: string,
+    adminId: string,
+    reason: string,
+    withdrawn: { traderId: string; orderId: string; orderNumber: string; previousStatus: string },
+    nextTraderId?: string
+  ): Promise<void> {
+    try {
+      await this.activityLogsService.create({
+        userId: adminId,
+        traderId: withdrawn.traderId,
+        type: ActivityType.SYSTEM_EVENT,
+        entityType: "subOrder",
+        entityId: subOrderId,
+        action: nextTraderId ? "reassigned" : "unassigned",
+        description: nextTraderId
+          ? `SubOrder ${subOrderId} reassigned from ${withdrawn.traderId} to ${nextTraderId}`
+          : `SubOrder ${subOrderId} unassigned from ${withdrawn.traderId}`,
+        metadata: {
+          orderId: withdrawn.orderId,
+          reason,
+          fromTraderId: withdrawn.traderId,
+          toTraderId: nextTraderId ?? null,
+          oldStatus: withdrawn.previousStatus,
+          newStatus: nextTraderId ? SubOrderStatus.ASSIGNED : SubOrderStatus.CONFIRMED,
+        },
+      });
+      await this.notificationsService.create({
+        traderId: withdrawn.traderId,
+        type: NotificationType.ORDER_STATUS_CHANGED,
+        title: "إلغاء إسناد طلب",
+        message: `الإدارة سحبت الطلب ${withdrawn.orderNumber} منك. السبب: ${reason}. متجهزش الشحنة، والمخزون رجع لرصيدك.`,
+        link: `/dashboard/sub-orders/${subOrderId}`,
+        metadata: { subOrderId, orderId: withdrawn.orderId },
+      });
+    } catch (error) {
+      this.logger.error(`Post-withdrawal follow-up failed for SubOrder ${subOrderId}:`, error);
+    }
+  }
+
+  /** Admin takes a sub-order back from its trader; it waits for a new trader. */
+  async unassignSubOrder(subOrderId: string, adminId: string, reason: string) {
+    const withdrawn = await this.prisma.$transaction((tx) =>
+      this.withdrawAssignmentInTx(tx, subOrderId, reason)
+    );
+    await this.afterWithdrawal(subOrderId, adminId, reason, withdrawn);
+    try {
+      await this.updateOrderStatusBasedOnSubOrders(withdrawn.orderId);
+    } catch (error) {
+      this.logger.error(`Order status refresh failed after unassigning ${subOrderId}:`, error);
+    }
+    return { message: "Assignment cancelled", subOrderId };
+  }
+
+  /**
+   * Admin moves a sub-order to another trader in one transaction: if the new
+   * trader cannot take it (no stock, or their price would lose the platform
+   * money) nothing changes and the current trader keeps it.
+   */
+  async reassignSubOrder(subOrderId: string, newTraderId: string, adminId: string, reason: string) {
+    const current = await this.prisma.subOrder.findUnique({
+      where: { id: subOrderId },
+      select: { traderId: true },
+    });
+    if (!current) {
+      throw new NotFoundException("SubOrder not found");
+    }
+    if (current.traderId === newTraderId) {
+      throw new BadRequestException("الطلب متسند بالفعل للتاجر ده.");
+    }
+
+    let withdrawn!: Awaited<ReturnType<SubOrdersService["withdrawAssignmentInTx"]>>;
+    await this.prisma.$transaction(async (tx) => {
+      withdrawn = await this.withdrawAssignmentInTx(tx, subOrderId, reason);
+      await this.assignSubOrderToTrader(subOrderId, newTraderId, "manual", adminId, tx);
+    });
+    await this.afterWithdrawal(subOrderId, adminId, reason, withdrawn, newTraderId);
+    return { message: "SubOrder reassigned", subOrderId, traderId: newTraderId };
+  }
+
+  /**
+   * Admin moves a sub-order forward on the trader's behalf, or cancels it.
+   * Shipping and delivery go through the same path the trader uses, so stock,
+   * shipping fees, commission and the order status all follow.
+   */
+  async adminUpdateSubOrderStatus(
+    subOrderId: string,
+    adminId: string,
+    dto: { status: "SHIPPED" | "DELIVERED" | "CANCELLED"; reason?: string; shippingClass?: string }
+  ) {
+    if (dto.status === "CANCELLED") {
+      return this.cancelSubOrderByAdmin(subOrderId, adminId, dto.reason);
+    }
+    const subOrder = await this.prisma.subOrder.findUnique({
+      where: { id: subOrderId },
+      select: { traderId: true },
+    });
+    if (!subOrder) {
+      throw new NotFoundException("SubOrder not found");
+    }
+    if (!subOrder.traderId) {
+      throw new BadRequestException("الطلب لسه مش متسند لتاجر — أسنده الأول.");
+    }
+    await this.updateSubOrderStatus(subOrderId, subOrder.traderId, dto.status, adminId, {
+      shippingClass: dto.shippingClass,
+    });
+    return { message: "SubOrder status updated", subOrderId, status: dto.status };
+  }
+
+  /** Cancel one sub-order that has not shipped, returning its stock. */
+  async cancelSubOrderByAdmin(subOrderId: string, adminId: string, reason?: string) {
+    const trimmed = reason?.trim();
+    if (!trimmed) {
+      throw new BadRequestException("سبب الإلغاء مطلوب.");
+    }
+
+    const cancelled = await this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM sub_orders WHERE id = ${subOrderId} FOR UPDATE`;
+      const subOrder = await tx.subOrder.findUnique({
+        where: { id: subOrderId },
+        include: {
+          order: { select: { id: true, orderNumber: true, userId: true } },
+          subOrderItems: { include: { orderItem: true } },
+        },
+      });
+      if (!subOrder) {
+        throw new NotFoundException("SubOrder not found");
+      }
+      if (!SubOrdersService.ADMIN_CANCELLABLE_STATUSES.includes(subOrder.status)) {
+        throw new BadRequestException(
+          subOrder.status === SubOrderStatus.SHIPPED
+            ? "الشحنة في الطريق — مينفعش تلغيها. سجّل فشل التسليم الأول."
+            : `مينفعش تلغي طلب حالته ${subOrder.status}.`
+        );
+      }
+
+      if (subOrder.stockDecremented && subOrder.traderId) {
+        await this.restoreSubOrderStock(tx, subOrder, subOrder.traderId);
+      }
+      // Items never handed to a trader still hold their checkout reservation.
+      for (const { orderItem } of subOrder.subOrderItems) {
+        if (!orderItem.reservedSupplierId || !orderItem.itemId) continue;
+        await tx.supplierListing.updateMany({
+          where: {
+            itemId: orderItem.itemId,
+            supplierId: orderItem.reservedSupplierId,
+            reservedStock: { gte: orderItem.quantity },
+          },
+          data: { reservedStock: { decrement: orderItem.quantity } },
+        });
+        await tx.orderItem.update({
+          where: { id: orderItem.id },
+          data: { reservedSupplierId: null },
+        });
+      }
+
+      await tx.subOrder.update({
+        where: { id: subOrderId },
+        data: {
+          status: SubOrderStatus.CANCELLED,
+          cancellationReason: trimmed,
+          stockDecremented: false,
+        },
+      });
+
+      if (subOrder.traderId) {
+        const current = await tx.subOrderAssignment.findFirst({
+          where: { subOrderId, traderId: subOrder.traderId, status: { in: ["ACCEPTED", "PENDING"] } },
+          orderBy: { assignedAt: "desc" },
+        });
+        if (current) {
+          await tx.subOrderAssignment.update({
+            where: { id: current.id },
+            data: { status: "CANCELLED", rejectionReason: trimmed, respondedAt: new Date() },
+          });
+        }
+      }
+      return subOrder;
+    });
+
+    try {
+      await this.activityLogsService.logSubOrderStatusChanged(
+        subOrderId,
+        adminId,
+        cancelled.status,
+        SubOrderStatus.CANCELLED,
+        { reason: trimmed, orderId: cancelled.orderId, byAdmin: true },
+        cancelled.traderId ?? undefined
+      );
+      if (cancelled.traderId) {
+        await this.notificationsService.create({
+          traderId: cancelled.traderId,
+          type: NotificationType.ORDER_STATUS_CHANGED,
+          title: "تم إلغاء طلب",
+          message: `الإدارة لغت جزء من الطلب ${cancelled.order.orderNumber}. السبب: ${trimmed}. متجهزش الشحنة، والمخزون رجع لرصيدك.`,
+          link: `/dashboard/sub-orders/${subOrderId}`,
+          metadata: { subOrderId, orderId: cancelled.orderId },
+        });
+      }
+      await this.notificationsService.notifySubOrderStatusChanged(
+        subOrderId,
+        cancelled.order.userId,
+        SubOrderStatus.CANCELLED,
+        cancelled.order.orderNumber
+      );
+    } catch (error) {
+      this.logger.error(`Post-cancel follow-up failed for SubOrder ${subOrderId}:`, error);
+    }
+
+    try {
+      await this.updateOrderStatusBasedOnSubOrders(cancelled.orderId);
+    } catch (error) {
+      this.logger.error(`Order status refresh failed after cancelling ${subOrderId}:`, error);
+    }
+    return { message: "SubOrder cancelled", subOrderId };
   }
 
   /**
@@ -1357,7 +1809,9 @@ export class SubOrdersService {
       }
     }
 
-    // Check stock availability for all items
+    // Check stock availability for all items, and price the sub-order from
+    // THIS trader's listings.
+    let traderCost = toDecimal(0);
     for (const [itemId, quantity] of itemQuantities.entries()) {
       const listing = await prisma.supplierListing.findFirst({
         where: {
@@ -1373,6 +1827,19 @@ export class SubOrdersService {
           `Trader ${traderId} does not have sufficient stock for item ${itemId} (required: ${quantity})`
         );
       }
+      traderCost = traderCost.plus(toDecimal(listing.supplierPrice).times(quantity));
+    }
+
+    // The trader is owed their own price, and the platform keeps the rest. The
+    // sub-order used to keep whatever it was priced at on creation, so a
+    // parked, reassigned or manually assigned sub-order carried someone else's
+    // price — wrong commission, or a negative margin that only failed at delivery.
+    const saleTotal = toDecimal(subOrder.total);
+    const platformMargin = round2(saleTotal.minus(traderCost));
+    if (platformMargin.lt(0)) {
+      throw new BadRequestException(
+        `سعر التاجر (${round2(traderCost).toNumber()} ج) أعلى من سعر البيع للعميل (${round2(saleTotal).toNumber()} ج). الإسناد ده هيخسّر المنصة ${platformMargin.neg().toNumber()} ج.`
+      );
     }
 
     // Set attempt order (no reassignment in new flow, so always 1)
@@ -1454,6 +1921,8 @@ export class SubOrdersService {
           shippingCost: round2(shippingCost).toNumber(),
           sourceSectionId: sourceSectionId || null,
           stockDecremented: true,
+          internalPrice: round2(traderCost).toNumber(),
+          adminMargin: platformMargin.toNumber(),
         },
       });
 
@@ -1482,8 +1951,18 @@ export class SubOrdersService {
       this.logger.error(`Failed to notify trader ${traderId} about SubOrder ${subOrderId} acceptance:`, error);
     }
 
-    // Log activity (suborder accepted)
+    // Log activity: who assigned it and how, for the order's history.
     try {
+      await this.activityLogsService.create({
+        userId: mode === "manual" ? adminId : undefined,
+        traderId,
+        type: ActivityType.ORDER_UPDATED,
+        entityType: "subOrder",
+        entityId: subOrderId,
+        action: "assigned",
+        description: `SubOrder ${subOrderId} assigned to trader ${traderId} (${mode})`,
+        metadata: { orderId: subOrder.orderId, traderId, mode },
+      });
       await this.activityLogsService.logSubOrderAccepted(subOrderId, traderId);
     } catch (error) {
       this.logger.error(`Failed to log SubOrder acceptance activity:`, error);
@@ -1901,14 +2380,27 @@ export class SubOrdersService {
       }
 
       if (opts.releaseReservation) {
-        const releaseResult = await tx.supplierListing.updateMany({
-          where: { itemId, supplierId: traderId, reservedStock: { gte: qty } },
-          data: { reservedStock: { decrement: qty } },
-        });
-        if (releaseResult.count === 0) {
-          this.logger.warn(
-            `No checkout reservation to convert for item ${itemId} on trader ${traderId}`
-          );
+        // Convert the checkout reservation, wherever it was taken. Checkout
+        // reserves on the supplier its planner chose, which is not always the
+        // trader that ends up with the order: releasing only on `traderId` left
+        // that reservation stuck forever. Clearing reservedSupplierId marks it
+        // converted, so cancelling the order later cannot release it again and
+        // eat another order's reservation.
+        const reservedOn = subOrderItem.orderItem.reservedSupplierId;
+        if (reservedOn) {
+          const releaseResult = await tx.supplierListing.updateMany({
+            where: { itemId, supplierId: reservedOn, reservedStock: { gte: qty } },
+            data: { reservedStock: { decrement: qty } },
+          });
+          if (releaseResult.count === 0) {
+            this.logger.warn(
+              `No checkout reservation to convert for item ${itemId} on supplier ${reservedOn}`
+            );
+          }
+          await tx.orderItem.update({
+            where: { id: subOrderItem.orderItem.id },
+            data: { reservedSupplierId: null },
+          });
         }
       }
     }
@@ -2129,11 +2621,23 @@ export class SubOrdersService {
         const avgScore = listings.reduce((sum, l) => sum + (l.supplierScore || 0), 0) / listings.length;
         const trader = listings[0].supplier;
 
+        // What this trader would be paid, and what that leaves the platform —
+        // assignSubOrderToTrader refuses a trader whose margin is negative.
+        const traderCost = listings.reduce(
+          (sum, l) => sum + Number(l.supplierPrice) * (itemQuantities.get(l.itemId) || 0),
+          0
+        );
+        const round2 = (n: number) => Math.round(n * 100) / 100;
+
         eligibleTraders.push({
           id: traderId,
           user: trader.user,
+          companyName: trader.companyName,
           avgScore: Math.round(avgScore * 100) / 100,
           canFulfill: true,
+          isCurrent: subOrder.traderId === traderId,
+          traderCost: round2(traderCost),
+          platformMargin: round2(Number(subOrder.total) - traderCost),
         });
       }
     }
@@ -2812,7 +3316,7 @@ export class SubOrdersService {
         undefined,
         subOrder.status,
         "DELIVERY_FAILED",
-        undefined,
+        { reason, notes },
         traderId
       );
     } catch (error) {
@@ -4762,7 +5266,10 @@ export class SubOrdersService {
         }
         // Check if current SubOrder is rejected or cancelled
         const subOrderStatus = orderItem.subOrderItem.subOrder.status;
-        return subOrderStatus === SubOrderStatus.REJECTED || subOrderStatus === SubOrderStatus.CANCELLED;
+        // Only a trader's rejection frees items for reassignment. A cancelled
+        // sub-order is final: counting it here left an order whose every part
+        // was cancelled sitting in CONFIRMED with nothing left to do.
+        return subOrderStatus === SubOrderStatus.REJECTED;
       });
 
       // Decision rules live in deriveOrderStatus (unit-tested); this method
