@@ -948,6 +948,98 @@ describe('Projects (e2e)', () => {
       expect(res.body[0].trader.id).toBe(trader1.traderProfileId);
     });
 
+    /**
+     * ProjectOrderItem rows are stored at SUPPLIER prices while
+     * ProjectOrder.total is the marked-up customer price, so the raw rows used
+     * to show the customer a list of supplier costs under a bigger total —
+     * the platform's margin, line by line. The customer payload now carries
+     * customer prices that add up to the total; the trader and admin payloads
+     * are unchanged.
+     */
+    describe('customer project-order lines add up and hide supplier cost', () => {
+      // Fixture arithmetic: supplier 2x100 + 1x200 = 400, markup 25% -> 500.
+      // Customer lines: door 250, machine 250. Sum = 500 = order total.
+      const assertCustomerOrderShape = (order: any) => {
+        expect(toNumber(order.total)).toBe(500);
+
+        const lineSum = order.items.reduce(
+          (acc: number, item: any) => acc + toNumber(item.totalPrice),
+          0,
+        );
+        expect(lineSum).toBe(toNumber(order.total));
+
+        const doorLine = order.items.find((i: any) => i.itemId === itemDoorId);
+        expect(toNumber(doorLine.quantity)).toBe(2);
+        expect(toNumber(doorLine.unitPrice)).toBe(125); // 100 supplier + 25%
+        expect(toNumber(doorLine.totalPrice)).toBe(250);
+        const machineLine = order.items.find((i: any) => i.itemId === itemMachineId);
+        expect(toNumber(machineLine.unitPrice)).toBe(250);
+        expect(toNumber(machineLine.totalPrice)).toBe(250);
+
+        // Nothing that reveals what the platform pays or earns.
+        expect(order.commissionAmount).toBeUndefined();
+        expect(order.commissionRate).toBeUndefined();
+        expect(order.supplierTotal).toBeUndefined();
+        for (const item of order.items) {
+          expect(item.supplierPrice).toBeUndefined();
+          expect(item.supplierUnitPrice).toBeUndefined();
+          expect(item.supplierSubtotal).toBeUndefined();
+          expect(item.supplierTotalPrice).toBeUndefined();
+        }
+      };
+
+      it('GET /projects/:id/orders: lines sum to the total, no supplier price or margin', async () => {
+        const res = await http()
+          .get(`${P}/projects/${projectId}/orders`)
+          .set(auth(customerA))
+          .expect(200);
+        expect(res.body).toHaveLength(1);
+        assertCustomerOrderShape(res.body[0]);
+      });
+
+      it('GET /projects/:id: the embedded projectOrders get the same treatment', async () => {
+        const res = await http()
+          .get(`${P}/projects/${projectId}`)
+          .set(auth(customerA))
+          .expect(200);
+        expect(res.body.projectOrders).toHaveLength(1);
+        assertCustomerOrderShape(res.body.projectOrders[0]);
+      });
+
+      it('the trader still sees supplier prices on the same order', async () => {
+        const order = await prisma.projectOrder.findFirst({ where: { projectId } });
+        const res = await http()
+          .get(`${P}/trader/project-orders/${order!.id}`)
+          .set(auth(trader1))
+          .expect(200);
+
+        // Supplier total, not the customer total.
+        expect(toNumber(res.body.total)).toBeCloseTo(400, 6);
+        expect(toNumber(res.body.supplierTotal)).toBeCloseTo(400, 6);
+        const doorLine = res.body.items.find((i: any) => i.itemId === itemDoorId);
+        expect(toNumber(doorLine.supplierPrice)).toBeCloseTo(100, 6);
+        expect(toNumber(doorLine.supplierSubtotal)).toBeCloseTo(200, 6);
+        expect(res.body.commissionAmount).toBeUndefined();
+      });
+
+      it('the admin view is unchanged: customer total, commission and supplier lines', async () => {
+        const admin = await createActor(app, 'ADMIN');
+        const res = await http()
+          .get(`${P}/admin/projects/${projectId}`)
+          .set(auth(admin))
+          .expect(200);
+
+        const order = res.body.orders?.[0] ?? res.body.projectOrders?.[0];
+        expect(order).toBeDefined();
+        expect(toNumber(order.total)).toBeCloseTo(500, 6);
+        expect(toNumber(order.commissionAmount)).toBeCloseTo(100, 6);
+        expect(toNumber(order.commissionRate)).toBeCloseTo(25, 6);
+        const doorLine = order.items.find((i: any) => i.itemId === itemDoorId);
+        expect(toNumber(doorLine.unitPrice)).toBeCloseTo(100, 6);
+        expect(toNumber(doorLine.totalPrice)).toBeCloseTo(200, 6);
+      });
+    });
+
     it('400: owner cannot accept a second offer once awarded', async () => {
       const res = await http()
         .post(`${P}/projects/${projectId}/accept-offer`)

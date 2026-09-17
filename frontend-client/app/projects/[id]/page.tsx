@@ -34,6 +34,7 @@ import {
 } from "lucide-react";
 import { useLanguage } from "@/components/providers/LanguageProvider";
 import { PrintProjectTemplate } from "@/components/projects/PrintProjectTemplate";
+import { formatCurrency } from "@/lib/utils";
 import {
   capacityLabel,
   controlTypeLabel,
@@ -48,8 +49,6 @@ type ProjectOrder = {
   status: string;
   total: number;
   currency: string;
-  commissionRate: number;
-  commissionAmount: number;
   createdAt: string;
   items?: Array<{
     id: string;
@@ -427,7 +426,7 @@ export default function ProjectDetailsPage() {
                         </p>
                         <p className="text-xs text-muted-foreground">
                           {order.orderNumber} •{" "}
-                          {order.total.toLocaleString("en-EG", { maximumFractionDigits: 0 })} {order.currency}
+                          {formatCurrency(order.total, locale, order.currency)}
                         </p>
                       </div>
                     </div>
@@ -562,7 +561,7 @@ export default function ProjectDetailsPage() {
                       {t.projectDetails.projectOrder.totalAmount}
                     </p>
                     <p className="mt-2 text-3xl font-bold tracking-tight tabular-nums text-primary">
-                      {order.total.toLocaleString("en-EG", { maximumFractionDigits: 0 })}
+                      {formatCurrency(order.total, locale, order.currency)}
                     </p>
                     <p className="mt-1 text-sm text-muted-foreground">
                       {order.currency}
@@ -607,10 +606,10 @@ export default function ProjectDetailsPage() {
                                   {item.quantity}
                                 </td>
                                 <td className="px-6 py-4 text-end tabular-nums">
-                                  {item.unitPrice.toLocaleString("en-EG", { maximumFractionDigits: 0 })} {order.currency}
+                                  {formatCurrency(item.unitPrice, locale, order.currency)}
                                 </td>
                                 <td className="px-6 py-4 text-end font-semibold tabular-nums">
-                                  {item.totalPrice.toLocaleString("en-EG", { maximumFractionDigits: 0 })} {order.currency}
+                                  {formatCurrency(item.totalPrice, locale, order.currency)}
                                 </td>
                               </tr>
                             ))}

@@ -28,6 +28,7 @@ import { evaluateSafeExpression } from "../common/safe-expression";
 import {
   SUPPLIER_PROFILE_SELECT,
   anonymizeOfferForClient,
+  customerProjectOrderView,
   isProjectRevealed,
   maskBomItemForClient,
   maskItemForClient,
@@ -154,6 +155,9 @@ export class ProjectsService {
       offers: project.offers?.map((offer) =>
         revealed ? stripInternalOfferCosts(offer) : anonymizeOfferForClient(offer)
       ),
+      // Order lines are stored at supplier prices; the customer gets the
+      // prices they actually pay, which add up to the order total.
+      projectOrders: project.projectOrders?.map(customerProjectOrderView),
     };
   }
 
@@ -1132,6 +1136,7 @@ export class ProjectsService {
       throw new NotFoundException("Project order not found");
     }
 
-    return project.projectOrders;
+    // Customer-facing: supplier prices and the platform margin never leave here.
+    return project.projectOrders.map(customerProjectOrderView);
   }
 }
