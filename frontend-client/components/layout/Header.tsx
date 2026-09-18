@@ -162,7 +162,7 @@ export function Header() {
             aria-label="Montra"
             className="shrink-0 rounded-md outline-none transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
           >
-            <MontraLogo />
+            <MontraLogo size="sm" />
           </Link>
 
           {/* search */}
@@ -368,7 +368,7 @@ export function Header() {
               className="absolute inset-y-0 flex w-[84%] max-w-sm flex-col border-border bg-card shadow-lg ltr:right-0 ltr:border-s rtl:left-0 rtl:border-e"
             >
               <div className="flex items-center justify-between border-b border-border p-4">
-                <MontraLogo />
+                <MontraLogo size="sm" />
                 <Button
                   variant="ghost"
                   size="icon"
