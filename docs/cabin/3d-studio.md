@@ -2,7 +2,7 @@
 
 The customer configurator at `/design-cabin/configure` starts with a lazy-loaded Three.js cutaway. The existing catalog, saved design payload, quote API and ordering flow remain authoritative. Size presets are dimensions, not certified passenger capacities.
 
-Features: orbit/pinch controls with damping, outside and inside (standing in the cabin) views, see-through walls (walls facing the camera fade; the ceiling is never hidden), animated assembled/exploded views with reduced-motion support, required finish defaults, image swatches, Arabic/English layout, 2D fallback when WebGL is unavailable.
+Features: orbit/pinch controls with damping, outside and inside views (inside stands you by the door at a wide angle: drag to look around, scroll to widen, and OrbitControls is switched off because orbiting a point inside a 1.4 m cabin only presses the camera into a wall), see-through walls (walls facing the camera fade; the ceiling is never hidden), animated assembled/exploded views with reduced-motion support, required finish defaults, image swatches, Arabic/English layout, 2D fallback when WebGL is unavailable.
 
 Doors are real openings: each wall is cut around its doors, framed in the door finish with a sill, and the leaves are parked open inside the cabin. Doors can be added from the per-wall buttons, by tapping a wall in 3D (a green/red preview shows whether a door fits) or in the top view; a tapped door is selected. Placement rules live in `lib/cabin/geometry.ts` (`findDoorSlot`, `doorRange`, `fitDoors`): doors never overlap, keep 100 mm between neighbours, shrink to the free span, slide only within it, and are re-seated when the cabin is resized.
 

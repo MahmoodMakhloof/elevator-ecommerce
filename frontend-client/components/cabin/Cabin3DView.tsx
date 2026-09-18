@@ -256,12 +256,26 @@ export default function Cabin3DView({
     };
 
     const size = { w: 1, d: 1, h: 1 };
+    // yaw 0 faces -z: from the door, down the length of the cabin.
+    const look = { yaw: 0, pitch: -0.06 };
+    const applyLook = () => {
+      camera.rotation.order = "YXZ";
+      camera.rotation.set(look.pitch, look.yaw, 0);
+    };
     const target = new THREE.Vector3();
     const toCamera = new THREE.Vector3();
 
     /** See-through walls: whichever walls face the camera fade, the ceiling never does. */
     const applyXray = () => {
       const { xray, inside } = live.current;
+      if (live.current.inside) {
+        // Standing inside, every wall is wanted: nothing fades.
+        for (const wall of WALLS)
+          parts.get(wall)!.group.traverse((obj) => {
+            if (obj instanceof THREE.Mesh && obj.userData.solid) obj.material = obj.userData.solid;
+          });
+        return;
+      }
       toCamera.copy(camera.position).sub(target).setY(0).normalize();
       for (const wall of WALLS) {
         const faded = xray && !inside && OUTWARD[wall].dot(toCamera) > 0.35;
@@ -277,7 +291,9 @@ export default function Cabin3DView({
     const draw = () => {
       frame = 0;
       if (disposed) return;
-      const moving = controls.update();
+      // update() repositions the camera from its own state even when disabled,
+      // which would undo the look-around, so inside mode skips it.
+      const moving = live.current.inside ? false : controls.update();
       applyXray();
       renderer.render(scene, camera);
       if (moving) requestRender();
@@ -290,20 +306,23 @@ export default function Cabin3DView({
     const fit = (keepDirection: boolean) => {
       const { w, d, h } = size;
       if (live.current.inside) {
-        const reach = Math.max(0.15, Math.min(w, d) / 2 - 0.12);
-        controls.minDistance = 0.05;
-        controls.maxDistance = reach;
-        controls.minPolarAngle = 0.08 * Math.PI;
-        controls.maxPolarAngle = 0.92 * Math.PI;
-        target.set(0, Math.min(1.5, h * 0.6), 0);
-        controls.target.copy(target);
-        camera.fov = 70;
+        // A cabin is barely wider than a person: orbiting a point inside it only
+        // presses the camera into a wall, so inside means standing still and
+        // turning your head. Eye by the door, looking down the cabin.
+        controls.enabled = false;
+        look.yaw = 0;
+        look.pitch = -0.05;
+        // Wide angle, standing against the door wall: a real cabin is too tight
+        // to see the floor, handrail and ceiling together at a normal lens.
+        camera.fov = 85;
         camera.updateProjectionMatrix();
-        camera.position.set(0, target.y - reach * 0.18, reach * 0.95);
-        controls.update();
+        camera.position.set(0, Math.min(1.4, h * 0.6), Math.max(0.1, d / 2 - 0.1));
+        target.set(0, h / 2, 0);
+        applyLook();
         requestRender();
         return;
       }
+      controls.enabled = true;
       const spread = live.current.exploded ? EXPLODE * 2 : 0;
       target.set(0, h / 2, 0);
       const radius = 0.5 * Math.hypot(w + spread + 0.2, h + spread, d + spread + 0.2);
@@ -415,10 +434,34 @@ export default function Cabin3DView({
       ghost.visible = true;
       requestRender();
     };
+    let turning: { x: number; y: number } | null = null;
     const onDown = (event: PointerEvent) => {
       down = { x: event.clientX, y: event.clientY };
+      if (live.current.inside && !live.current.addMode) {
+        turning = { x: event.clientX, y: event.clientY };
+        canvas.setPointerCapture(event.pointerId);
+      }
+    };
+    const onTurn = (event: PointerEvent) => {
+      if (!turning) return;
+      look.yaw -= (event.clientX - turning.x) * 0.005;
+      look.pitch = Math.min(
+        Math.max(look.pitch - (event.clientY - turning.y) * 0.005, -1.15),
+        1.15,
+      );
+      turning = { x: event.clientX, y: event.clientY };
+      applyLook();
+      requestRender();
+    };
+    const onZoom = (event: WheelEvent) => {
+      if (!live.current.inside) return;
+      event.preventDefault();
+      camera.fov = Math.min(Math.max(camera.fov + Math.sign(event.deltaY) * 3, 45), 95);
+      camera.updateProjectionMatrix();
+      requestRender();
     };
     const onUp = (event: PointerEvent) => {
+      turning = null;
       if (!down || Math.hypot(event.clientX - down.x, event.clientY - down.y) > 6) {
         down = null;
         return;
@@ -443,6 +486,8 @@ export default function Cabin3DView({
     };
     const canvas = renderer.domElement;
     canvas.addEventListener("pointermove", onMove);
+    canvas.addEventListener("pointermove", onTurn);
+    canvas.addEventListener("wheel", onZoom, { passive: false });
     canvas.addEventListener("pointerdown", onDown);
     canvas.addEventListener("pointerup", onUp);
     canvas.addEventListener("pointerleave", onLeave);
@@ -458,6 +503,8 @@ export default function Cabin3DView({
       resize.disconnect();
       controls.dispose();
       canvas.removeEventListener("pointermove", onMove);
+      canvas.removeEventListener("pointermove", onTurn);
+      canvas.removeEventListener("wheel", onZoom);
       canvas.removeEventListener("pointerdown", onDown);
       canvas.removeEventListener("pointerup", onUp);
       canvas.removeEventListener("pointerleave", onLeave);
@@ -636,10 +683,15 @@ export default function Cabin3DView({
       )}
       <div className="flex flex-wrap items-center justify-between gap-2 px-4 pb-3 text-xs text-slate-600">
         <p>
-          {L(
-            "اسحب للتدوير · قرّب بإصبعين أو بعجلة الماوس · اضغط على باب لتحديده",
-            "Drag to rotate · Pinch or scroll to zoom · Tap a door to select it",
-          )}
+          {inside
+            ? L(
+                "اسحب للف حولك · بعجلة الماوس توسّع الرؤية",
+                "Drag to look around · Scroll to widen the view",
+              )
+            : L(
+                "اسحب للتدوير · قرّب بإصبعين أو بعجلة الماوس · اضغط على باب لتحديده",
+                "Drag to rotate · Pinch or scroll to zoom · Tap a door to select it",
+              )}
         </p>
         <p dir="ltr" className="font-medium text-slate-700">
           {dimensions.widthMm} × {dimensions.depthMm} × {dimensions.heightMm} mm
