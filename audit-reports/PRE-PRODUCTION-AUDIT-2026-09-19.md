@@ -35,6 +35,10 @@ Fixed on branch `fix/p0-order-authz` (2026-09-19). Everything else below is stil
 | 5 | No brute-force protection on credential endpoints | Fixed — `@Throttle` 5/min (env `AUTH_RATE_LIMIT`) on login/register/forgot/reset |
 | 6 | Confirmed order deposit stranded on cancellation | Fixed — wallet refund + `depositStatus: REFUNDED` inside the cancellation transaction |
 | 7 | Refund return returned no money to the customer | Fixed — `WalletEntry` CREDIT/REFUND inside the completion transaction, keyed on the return |
+| 8 | Supplier self-completed returns; admins had no PATCH route; customers could not withdraw | Fixed — admin override route + admin-only completion + customer withdrawal, with UI on all three apps |
+| 9 | Customer's total changed silently after checkout | Fixed — customer is notified when finalising shipping moves the total (see correction below) |
+| 10 | Deposit-held orders leaked stock reservations forever | Fixed — `DepositHoldExpiryCronService`, `order_deposit_hold_hours` (default 72) |
+| 11 | Checkout could deadlock on unordered row locks | Fixed — locks taken in sorted `itemId` order, plus a P2034 retry |
 
 Verification at the time of the fix: backend unit **1231 passed**, e2e **1283 passed**,
 `tsc` clean across all four apps. One e2e failure — `invoice.e2e-spec.ts`
@@ -138,10 +142,15 @@ Contradicts the 2026-09-16 decision recorded as "admin-only return completion" �
 
 When a trader ships and picks a shipping class, the parent `Order.total` is recomputed and the **issued invoice is rewritten in place** (total, subtotal, VAT, and the `الشحن` line). No notification, no customer consent, no cap. For a COD marketplace the buyer agreed to X and is asked for Y at the door.
 
-Two follow-on bugs in the same block:
+One follow-on issue in the same block:
 
-- `Order.adminMargin` and `internalSupplierPrice` are not recalculated — platform revenue reporting drifts from reality.
-- The COD-cap / deposit decision is not re-evaluated against the new higher total, so an order can cross the cap after the fact with no hold.
+- The COD-cap / deposit decision is not re-evaluated against the new higher total, so an order can cross the cap after the fact with no hold. Deliberately left as-is when #9 was fixed: the goods are already shipping by then, and holding them would be worse than collecting a slightly over-cap amount. The right control is a ceiling on how much shipping may add, not a retroactive hold.
+
+**Correction (2026-09-19):** an earlier draft of this report also claimed
+`Order.adminMargin` goes stale here. It does not. `adminMargin` is
+`total − shippingCost − internalSupplierPrice`, and finalisation moves `total`
+and `shippingCost` by the same delta, so it is invariant. The existing test
+`shipping-finalization.spec.ts` pins that on purpose.
 
 ### 10. Deposit-held orders reserve stock forever
 
