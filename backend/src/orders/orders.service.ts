@@ -1739,6 +1739,67 @@ export class OrdersService {
       );
     }
 
+    return this.applyStatusChange(id, status, userId, "ADMIN", "admin");
+  }
+
+  /**
+   * A customer calling off their own order before anyone has shipped it.
+   *
+   * There was no way to do this at all: updateStatus refuses every non-admin,
+   * so a buyer who changed their mind had to open a support ticket, and the
+   * realistic alternative — refusing the courier at the door — is recorded as
+   * a customer-fault failed delivery, which feeds the trust-blocking system.
+   * The platform was penalising customers for a cancellation it gave them no
+   * way to perform.
+   *
+   * Runs through the same transition as an admin cancellation, so sub-orders
+   * are cancelled, stock reservations released and a confirmed deposit
+   * refunded exactly as they would be.
+   */
+  async cancelOwnOrder(orderId: string, userId: string) {
+    const order = await this.prisma.order.findUnique({
+      where: { id: orderId },
+      select: { id: true, userId: true, status: true },
+    });
+
+    // 404, not 403: never confirm another customer's order exists.
+    if (!order || order.userId !== userId) {
+      throw new NotFoundException("Order not found");
+    }
+
+    // Only before fulfilment is under way. Once a supplier is packing or has
+    // shipped, calling it off is a conversation, not a button — and
+    // applyStatusChange refuses in-transit cancellation anyway.
+    const cancellable: OrderStatus[] = ["PENDING", "CONFIRMED"];
+    if (!cancellable.includes(order.status as OrderStatus)) {
+      throw new BadRequestException(
+        "مينفعش تلغي الطلب في المرحلة دي. تواصل مع خدمة العملاء."
+      );
+    }
+
+    return this.applyStatusChange(
+      orderId,
+      "CANCELLED" as OrderStatus,
+      userId,
+      "ADMIN",
+      "customer"
+    );
+  }
+
+  /**
+   * The actual transition. `lookupRole` is what findOne is scoped with (always
+   * ADMIN — the caller has already proven its own right to act); `cancelledBy`
+   * only shapes the audit trail and the supplier's notification, so a customer
+   * cancellation does not read as an admin one.
+   */
+  private async applyStatusChange(
+    id: string,
+    status: OrderStatus,
+    userId: string,
+    lookupRole: string,
+    cancelledBy: "admin" | "customer"
+  ) {
+    const userRole = lookupRole;
     const order = await this.findOne(id, userId, userRole);
     const oldStatus = order.status;
 
@@ -1823,7 +1884,9 @@ export class OrdersService {
         cancelledSubOrders = await this.subOrdersService.cancelOpenSubOrdersInTx(
           tx,
           id,
-          "Order cancelled by admin"
+          cancelledBy === "customer"
+            ? "Order cancelled by the customer"
+            : "Order cancelled by admin"
         );
         await this.releaseCheckoutReservationsInTx(id, tx);
       }
@@ -1836,7 +1899,12 @@ export class OrdersService {
           userId,
           cancelled.previousStatus,
           "CANCELLED",
-          { reason: "Order cancelled by admin" },
+          {
+            reason:
+              cancelledBy === "customer"
+                ? "Order cancelled by the customer"
+                : "Order cancelled by admin",
+          },
           cancelled.traderId ?? undefined
         );
         if (cancelled.traderId) {
@@ -1844,7 +1912,10 @@ export class OrdersService {
             traderId: cancelled.traderId,
             type: NotificationType.ORDER_STATUS_CHANGED,
             title: "تم إلغاء طلب",
-            message: `الإدارة لغت الطلب رقم ${order.orderNumber}. متجهزش الشحنة، والمخزون رجع لرصيدك.`,
+            message:
+              cancelledBy === "customer"
+                ? `العميل لغى الطلب رقم ${order.orderNumber}. متجهزش الشحنة، والمخزون رجع لرصيدك.`
+                : `الإدارة لغت الطلب رقم ${order.orderNumber}. متجهزش الشحنة، والمخزون رجع لرصيدك.`,
             metadata: { orderId: id, subOrderId: cancelled.id },
           });
         }

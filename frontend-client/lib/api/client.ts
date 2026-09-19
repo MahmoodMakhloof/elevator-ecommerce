@@ -253,6 +253,15 @@ class ApiClient {
     return response.data;
   }
 
+  /**
+   * Call off your own order while it is still PENDING or CONFIRMED. The server
+   * refuses (400) once a supplier is packing or has shipped.
+   */
+  async cancelOrder(id: string) {
+    const response = await this.client.patch(`/orders/${id}/cancel`);
+    return response.data;
+  }
+
   async getOrder(id: string) {
     const response = await this.client.get(`/orders/${id}`);
     return response.data;

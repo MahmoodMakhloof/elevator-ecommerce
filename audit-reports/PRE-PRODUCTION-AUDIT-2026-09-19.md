@@ -51,6 +51,8 @@ Fixed on branch `fix/p0-order-authz` (2026-09-19). Everything else below is stil
 | 20 | Public chatbot exposed hidden products and supplier ids | Fixed — `isActive` filter on id lookups; `supplierId` removed from every chat payload |
 | 21 | Unbounded authenticated uploads | Fixed — size cap aligned to the service's real 5 MB, plus a 20/min upload throttle |
 | 22 | Assorted hardening | Fixed — validated DTO (behind `@Roles`) on manual assignment, constant-time admin basic auth, retired gateways dropped from CSP, no-op middleware matcher emptied |
+| 16 | Customers could never cancel their own order | Fixed — `PATCH /orders/:id/cancel` while PENDING/CONFIRMED, sharing the admin cancellation path (sub-orders, reservations, deposit refund) |
+| 18 | Catalogue pricing was ~5 queries per item | Fixed — 30s settings cache (≈240 → ~4 queries per 60-item page) and the dead `demandScore` order-count removed |
 
 Verified by `next build`: `/` went from `ƒ force-dynamic` to `○ Static (1m)`,
 `/items` from a bare client page to `○ Static (5m)`, and `/categories/[slug]`

@@ -133,6 +133,16 @@ export class OrdersController {
   // and releases their stock, and DELIVERED marks it paid and accrues
   // commission. Suppliers drive their own shipment through
   // PATCH /sub-orders/:id/status, which is scoped to their assignment.
+  @Patch(":id/cancel")
+  @Roles("CUSTOMER")
+  @ApiOperation({
+    summary:
+      "Cancel your own order while it is still PENDING or CONFIRMED (customer)",
+  })
+  cancelOwnOrder(@Param("id") id: string, @CurrentUser() user: any) {
+    return this.ordersService.cancelOwnOrder(id, user.id);
+  }
+
   @Patch(":id/status")
   @Roles("ADMIN")
   @ApiOperation({ summary: "Update order status (admin only)" })
