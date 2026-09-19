@@ -19,6 +19,7 @@ import {
 import { htmlToPdf } from "../common/pdf.util";
 import { buildClientInvoiceData, OrderForInvoice } from "./invoice-data.util";
 import { toDecimal } from "../common/money.util";
+import { MailService } from "../common/mail/mail.service";
 
 @Injectable()
 export class InvoiceService {
@@ -27,7 +28,8 @@ export class InvoiceService {
   constructor(
     private prisma: PrismaService,
     private configService: ConfigService,
-    private settingsService: SettingsService
+    private settingsService: SettingsService,
+    private mail: MailService
   ) {}
 
   // Only non-sensitive user fields may ever leave the API. Never include the
@@ -115,7 +117,11 @@ export class InvoiceService {
   }
 
   /**
-   * Send invoice to customer via email (placeholder - implement email service)
+   * Email the rendered invoice to the customer.
+   *
+   * Reports the real outcome in `sent`: this used to return `sent: false`
+   * unconditionally while logging "should be sent", so the endpoint answered
+   * 200 and nothing ever left the building.
    */
   async sendInvoiceToCustomer(invoiceId: string) {
     const invoice = await this.getInvoice(invoiceId);
@@ -129,10 +135,36 @@ export class InvoiceService {
       "https://montralift.com";
     const invoiceLink = `${frontendUrl}/invoice/${invoice.id}`;
 
-    // TODO: Implement email service (nodemailer, SendGrid, etc.)
-    this.logger.log(
-      `Invoice ${invoice.invoiceNumber} should be sent to ${customerEmail}`
-    );
+    if (!customerEmail) {
+      this.logger.warn(
+        `Invoice ${invoice.invoiceNumber} has no customer email to send to`
+      );
+      return {
+        invoiceId: invoice.id,
+        invoiceNumber: invoice.invoiceNumber,
+        customerEmail,
+        customerName,
+        invoiceLink,
+        invoiceHTML,
+        sent: false,
+        reason: "No email address on the account",
+      };
+    }
+
+    // The rendered invoice is the body — it is already a self-contained,
+    // inline-styled HTML document, and it embeds the same PII the customer is
+    // entitled to see.
+    const result = await this.mail.send({
+      to: customerEmail,
+      subject: `فاتورة ${invoice.invoiceNumber} — مونترا`,
+      html: invoiceHTML,
+    });
+
+    if (result.sent) {
+      this.logger.log(
+        `Invoice ${invoice.invoiceNumber} sent to ${customerEmail}`
+      );
+    }
 
     return {
       invoiceId: invoice.id,
@@ -141,7 +173,8 @@ export class InvoiceService {
       customerName,
       invoiceLink,
       invoiceHTML,
-      sent: false,
+      sent: result.sent,
+      ...(result.reason ? { reason: result.reason } : {}),
     };
   }
 

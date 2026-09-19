@@ -1,5 +1,6 @@
 import {
   Injectable,
+  Logger,
   UnauthorizedException,
   ConflictException,
   NotFoundException,
@@ -16,12 +17,17 @@ import { UpdateUserDto } from './dto/update-user.dto';
 import { ChangePasswordDto } from './dto/change-password.dto';
 import { ForgotPasswordDto } from './dto/forgot-password.dto';
 import { ResetPasswordDto } from './dto/reset-password.dto';
+import { MailService } from '../common/mail/mail.service';
+import { passwordResetEmail } from './password-reset.email';
 
 @Injectable()
 export class AuthService {
+  private readonly logger = new Logger(AuthService.name);
+
   constructor(
     private prisma: PrismaService,
     private jwtService: JwtService,
+    private mail: MailService,
   ) {}
 
   async register(dto: RegisterDto) {
@@ -373,7 +379,8 @@ export class AuthService {
 
     const token = randomUUID();
     const tokenHash = this.hashResetToken(token);
-    const expiresAt = new Date(Date.now() + 60 * 60 * 1000); // 1 hour
+    const ttlMinutes = 60;
+    const expiresAt = new Date(Date.now() + ttlMinutes * 60 * 1000);
 
     await this.prisma.user.update({
       where: { id: user.id },
@@ -383,12 +390,24 @@ export class AuthService {
       },
     });
 
-    // In production this must be sent via a real email provider. For local
-    // development only, log a masked reference to the token so QA can complete
-    // the flow without leaking the secret in logs.
-    if (process.env.NODE_ENV === 'development') {
-      const masked = `${token.slice(0, 4)}...${token.slice(-4)}`;
-      console.log(`[FORGOT_PASSWORD] reset link generated for ${user.email} (token ${masked})`);
+    // Deliver the link. Only the hash is stored, so this mail is the single
+    // path by which the raw token ever reaches the account owner — without it
+    // the reset flow is dead, which is how it shipped before MailService.
+    const { subject, html } = passwordResetEmail({
+      name: user.name,
+      role: user.role,
+      rawToken: token,
+      expiresInMinutes: ttlMinutes,
+    });
+    const result = await this.mail.send({ to: user.email, subject, html });
+
+    if (!result.sent) {
+      // Logged, never surfaced: the response must stay identical whether the
+      // account exists and whether delivery worked, or the endpoint becomes an
+      // account-enumeration oracle.
+      this.logger.error(
+        `Password reset requested for user ${user.id} but the email could not be delivered: ${result.reason}`,
+      );
     }
 
     return {

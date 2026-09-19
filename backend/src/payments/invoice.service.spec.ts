@@ -4,6 +4,7 @@ import { ConfigService } from '@nestjs/config';
 import { InvoiceService } from './invoice.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { SettingsService } from '../settings/settings.service';
+import { MailService } from '../common/mail/mail.service';
 import { createMockPrisma, MockPrisma } from '../../test/helpers/prisma.mock';
 
 /**
@@ -28,6 +29,13 @@ describe('InvoiceService', () => {
         InvoiceService,
         { provide: PrismaService, useValue: prisma },
         { provide: ConfigService, useValue: { get: jest.fn() } },
+        {
+          provide: MailService,
+          useValue: {
+            isConfigured: true,
+            send: jest.fn().mockResolvedValue({ sent: true }),
+          },
+        },
         {
           provide: SettingsService,
           useValue: {
