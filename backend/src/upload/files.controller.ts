@@ -75,7 +75,7 @@ export class FilesController {
     // Owner check: the receipt must be attached to one of the caller's own
     // records. Unattached receipts (uploaded but never submitted) are only
     // visible to staff — the uploader still has the local file.
-    const [topup, cabinOrder] = await Promise.all([
+    const [topup, cabinOrder, order] = await Promise.all([
       this.prisma.walletTopup.findFirst({
         where: {
           proofImageUrl: { endsWith: `/${filename}` },
@@ -90,8 +90,18 @@ export class FilesController {
         },
         select: { id: true },
       }),
+      // A deposit-held marketplace order takes a bank-transfer receipt too
+      // (Order.paymentReceiptUrl). Without this the buyer who had just
+      // uploaded one got a 404 opening their own receipt back.
+      this.prisma.order.findFirst({
+        where: {
+          paymentReceiptUrl: { endsWith: `/${filename}` },
+          userId: user.id,
+        },
+        select: { id: true },
+      }),
     ]);
 
-    return Boolean(topup || cabinOrder);
+    return Boolean(topup || cabinOrder || order);
   }
 }

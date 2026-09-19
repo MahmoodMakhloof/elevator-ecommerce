@@ -17,6 +17,8 @@ const tajawal = Tajawal({
 });
 
 export const metadata: Metadata = {
+  // Private dashboard — never indexable.
+  robots: { index: false, follow: false },
   title: "Trader Dashboard - Montra",
   description: "Manage your products, orders, and grow your business",
 };

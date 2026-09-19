@@ -2886,6 +2886,10 @@ export class SubOrdersService {
       },
     });
 
+    // Captured inside the shipping transaction, acted on after it commits.
+    let totalChange:
+      | { previous: any; next: any; orderNumber: string; userId: string }
+      | null = null;
     const updatedSubOrder = options?.shippingClass ? await this.prisma.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT id FROM orders WHERE id = ${subOrder.orderId} FOR UPDATE`;
       const updated = await persist(tx);
@@ -2903,8 +2907,45 @@ export class SubOrdersService {
         await tx.invoice.update({ where: { id: invoice.id }, data: { items } });
       }
       updated.order.total = total; updated.order.shippingCost = shippingCost;
+      // Surfaced after the transaction commits so the customer is only told
+      // about a change that actually stuck.
+      totalChange = { previous: toDecimal(parent.total), next: total, orderNumber: parent.orderNumber, userId: parent.userId };
       return updated;
     }) : await persist(this.prisma);
+
+    // Finalising the shipment replaces the checkout estimate with the real
+    // figure, which rewrites the issued invoice and moves what the customer
+    // pays at the door. Silently was not acceptable for a COD marketplace:
+    // they agreed to one number and would be asked for another on delivery.
+    //
+    // (order.adminMargin is deliberately left alone — it is
+    // total - shippingCost - internalSupplierPrice, and both sides move by the
+    // same delta, so it stays correct.)
+    if (totalChange && !totalChange.previous.equals(totalChange.next)) {
+      const delta = totalChange.next.minus(totalChange.previous);
+      const rose = delta.gt(0);
+      try {
+        await this.notificationsService.create({
+          userId: totalChange.userId,
+          type: "ORDER_STATUS_CHANGED" as any,
+          title: rose ? "تحديث في قيمة طلبك" : "انخفضت قيمة طلبك",
+          message: rose
+            ? `بعد تحديد حجم الشحنة، اتحدثت قيمة طلبك رقم ${totalChange.orderNumber} من ${totalChange.previous.toNumber()} ج إلى ${totalChange.next.toNumber()} ج (فرق الشحن ${delta.abs().toNumber()} ج). ده المبلغ المطلوب عند الاستلام.`
+            : `بعد تحديد حجم الشحنة، قلّت قيمة طلبك رقم ${totalChange.orderNumber} من ${totalChange.previous.toNumber()} ج إلى ${totalChange.next.toNumber()} ج. ده المبلغ المطلوب عند الاستلام.`,
+          metadata: {
+            orderId: subOrder.orderId,
+            previousTotal: totalChange.previous.toNumber(),
+            newTotal: totalChange.next.toNumber(),
+            reason: "SHIPPING_FINALIZED",
+          },
+        });
+      } catch (error) {
+        // Never fail the shipment over a notification.
+        this.logger.error(
+          `Total-change notification failed for order ${totalChange.orderNumber}: ${(error as Error).message}`,
+        );
+      }
+    }
 
     // Accrue commission and log payment when SubOrder is DELIVERED
     if (newStatus === "DELIVERED" && !options?.skipFinancialLogging) {

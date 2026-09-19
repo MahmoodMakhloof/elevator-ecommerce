@@ -7,12 +7,33 @@ import {
   BadRequestException,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
+import { Throttle } from '@nestjs/throttler';
 import { ApiTags, ApiOperation, ApiBearerAuth, ApiConsumes } from '@nestjs/swagger';
 import { UploadService } from './upload.service';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 
 const ALLOWED_UPLOAD_MIMES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
-const MAX_UPLOAD_SIZE_BYTES = 10 * 1024 * 1024; // 10 MB
+
+/**
+ * 5 MB, matching UploadService's own cap. These disagreed: multer accepted up
+ * to 10 MB and the service then rejected anything over 5, so a 5-10 MB file
+ * was read fully into memory only to be thrown away.
+ */
+const MAX_UPLOAD_SIZE_BYTES = 5 * 1024 * 1024;
+
+/**
+ * Uploads write straight to disk with no per-user quota and no cleanup of
+ * orphans, and the app-wide 100 req/min would have allowed ~500 MB a minute
+ * from one address. This box has already been taken down once by a full disk
+ * (64 GB of images), so the write rate is capped well below the global limit.
+ * Env-overridable for bulk catalogue work.
+ */
+const UPLOAD_THROTTLE = {
+  default: {
+    limit: parseInt(process.env.UPLOAD_RATE_LIMIT || '20', 10),
+    ttl: parseInt(process.env.UPLOAD_RATE_LIMIT_TTL_MS || '60000', 10),
+  },
+};
 
 @ApiTags('upload')
 @Controller('upload')
@@ -22,6 +43,7 @@ export class UploadController {
   constructor(private readonly uploadService: UploadService) {}
 
   @Post('image')
+  @Throttle(UPLOAD_THROTTLE)
   @UseInterceptors(
     FileInterceptor('file', {
       limits: { fileSize: MAX_UPLOAD_SIZE_BYTES, files: 1 },
@@ -45,6 +67,7 @@ export class UploadController {
   }
 
   @Post('receipt')
+  @Throttle(UPLOAD_THROTTLE)
   @UseInterceptors(
     FileInterceptor('file', {
       limits: { fileSize: MAX_UPLOAD_SIZE_BYTES, files: 1 },

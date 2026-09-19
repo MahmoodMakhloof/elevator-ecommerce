@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { cookies } from "next/headers";
 import { Newspaper } from "lucide-react";
 import { translations, type Locale } from "@/lib/i18n";
 import { fetchBlogPosts, fetchBlogCategories } from "@/lib/blog/api";
@@ -11,13 +10,8 @@ import { EmptyState } from "@/components/ui/empty-state";
 const SITE = "https://montralift.com";
 const PAGE_SIZE = 9;
 
-async function getLocale(): Promise<Locale> {
-  const c = await cookies();
-  return c.get("preferred-locale")?.value === "en" ? "en" : "ar";
-}
-
 export async function generateMetadata(): Promise<Metadata> {
-  const locale = await getLocale();
+  const locale: Locale = 'ar';
   const t = translations[locale].blog;
   return {
     title: `${t.hubTitle} | Montra`,
@@ -40,7 +34,7 @@ export default async function BlogHubPage({
 }) {
   const { categorySlug, page: pageParam } = await searchParams;
   const page = Math.max(1, Number(pageParam) || 1);
-  const locale = await getLocale();
+  const locale: Locale = 'ar';
   const t = translations[locale].blog;
   const dir = locale === "ar" ? "rtl" : "ltr";
 

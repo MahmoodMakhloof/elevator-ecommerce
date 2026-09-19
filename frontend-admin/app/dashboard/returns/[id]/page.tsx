@@ -42,6 +42,44 @@ export default function ReturnDetailsPage() {
   const router = useRouter();
   const [returnRequest, setReturnRequest] = useState<any>(null);
   const [loading, setLoading] = useState(true);
+  const [updating, setUpdating] = useState<string | null>(null);
+
+  // What an admin may move this return to next. Mirrors RETURN_TRANSITIONS on
+  // the server (returns.service.ts) — the server re-validates, this only keeps
+  // the UI from offering a move that is going to 400.
+  const nextStatuses: Record<string, string[]> = {
+    REQUESTED: ["UNDER_REVIEW", "APPROVED", "REJECTED", "CANCELLED"],
+    UNDER_REVIEW: ["APPROVED", "REJECTED", "CANCELLED"],
+    APPROVED: ["PROCESSING", "CANCELLED"],
+    PROCESSING: ["COMPLETED", "CANCELLED"],
+    REJECTED: [],
+    COMPLETED: [],
+    CANCELLED: [],
+  };
+
+  const handleUpdateStatus = async (status: string) => {
+    if (
+      status === "COMPLETED" &&
+      !window.confirm(
+        "إكمال المرتجع هو خطوة الفلوس: هيتم عكس عمولة المنصة، رجوع المخزون للمورد، ورد قيمة المرتجع لمحفظة العميل. الخطوة دي مالهاش رجوع. تأكيد؟",
+      )
+    ) {
+      return;
+    }
+
+    try {
+      setUpdating(status);
+      await apiClient.updateReturnStatusAsAdmin(params.id as string, status);
+      toast.success("تم تحديث حالة المرتجع");
+      await fetchReturn();
+    } catch (error: any) {
+      toast.error(
+        error?.response?.data?.message || "فشل تحديث حالة المرتجع",
+      );
+    } finally {
+      setUpdating(null);
+    }
+  };
 
   const fetchReturn = async () => {
     try {
@@ -116,6 +154,24 @@ export default function ReturnDetailsPage() {
                 </Badge>
               )}
             </div>
+            {(nextStatuses[returnRequest.status] ?? []).length > 0 && (
+              <div className="flex flex-wrap gap-2 border-t pt-3">
+                {(nextStatuses[returnRequest.status] ?? []).map((next) => (
+                  <Button
+                    key={next}
+                    size="sm"
+                    variant={next === "COMPLETED" ? "default" : "outline"}
+                    disabled={updating !== null}
+                    onClick={() => handleUpdateStatus(next)}
+                  >
+                    {updating === next && (
+                      <Loader2 className="me-2 h-3 w-3 animate-spin" />
+                    )}
+                    {statusLabels[next] || next}
+                  </Button>
+                ))}
+              </div>
+            )}
             <div className="space-y-2 text-sm">
               <p>
                 <span className="text-muted-foreground">تاريخ الطلب:</span>{" "}

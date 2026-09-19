@@ -102,6 +102,9 @@ describe('Orders (e2e)', () => {
       ['get', `${P}/orders/${NIL}/assignments`],
       ['post', `${P}/orders/${NIL}/assignments/manual`],
       ['get', `${P}/orders/items/${NIL}/available-traders`],
+      // Cancelling the parent order cancels every supplier's sub-order and
+      // releases their stock; DELIVERED marks it paid and accrues commission.
+      ['patch', `${P}/orders/${NIL}/status`],
     ] as Array<[string, string]>)(
       '%s %s -> 403 for non-admin roles',
       async (method, url) => {
@@ -319,6 +322,18 @@ describe('Orders (e2e)', () => {
         expect(order.traderId).toBe(traderA.traderProfileId);
       }
     });
+
+    // Regression: the role branch used to be "CUSTOMER does X, TRADER does Y",
+    // so every other role fell through to an unscoped query and received every
+    // order in the platform, customer names and emails included.
+    it.each(['FINANCE', 'CABIN_MANUFACTURER'] as const)(
+      '%s sees no marketplace orders at all',
+      async (role) => {
+        const outsider = await createActor(app, role);
+        const res = await http().get(`${P}/orders`).set(auth(outsider)).expect(200);
+        expect(res.body).toEqual([]);
+      },
+    );
   });
 
   // ---------------- GET /orders/:id (IDOR) ----------------
@@ -353,6 +368,36 @@ describe('Orders (e2e)', () => {
     it('200: admin reads any order', async () => {
       await http().get(`${P}/orders/${orderAId}`).set(auth(admin)).expect(200);
     });
+
+    // Regression: a trader used to be authorized by holding an ACTIVE listing
+    // for ANY item in the order, so whoever stocked a commonly-carried part
+    // could read every order containing it — customer name, phone, address,
+    // and every competing supplier's sub-order and prices.
+    it('404: a supplier who stocks the item but holds no sub-order cannot read it', async () => {
+      const { item } = await listedItem(traderA.traderProfileId!);
+      // Built directly, with no SubOrder: traderA stocks the item but was
+      // never handed any of this order to fulfil.
+      const order = await createOrder(prisma, {
+        userId: customerA.id,
+        status: 'CONFIRMED',
+        orderItems: {
+          create: [{ itemId: item.id, quantity: 1, price: 100, subtotal: 100 }],
+        },
+      });
+
+      await http()
+        .get(`${P}/orders/${order.id}`)
+        .set(auth(traderA))
+        .expect(404);
+    });
+
+    it.each(['FINANCE', 'CABIN_MANUFACTURER'] as const)(
+      '404: %s cannot read a marketplace order',
+      async (role) => {
+        const outsider = await createActor(app, role);
+        await http().get(`${P}/orders/${orderAId}`).set(auth(outsider)).expect(404);
+      },
+    );
   });
 
   // ---------------- PATCH /orders/:id/status (state machine) ----------------
@@ -383,13 +428,18 @@ describe('Orders (e2e)', () => {
       expect(db.status).toBe('CONFIRMED');
     });
 
-    it('404 IDOR: customer B cannot touch customer A’s order', async () => {
+    it('403 IDOR: customer B cannot touch customer A’s order', async () => {
       const order = await makeOrder('CONFIRMED');
+      // 403, not 404: the route is @Roles("ADMIN"), so a customer is refused
+      // before the order is ever looked up. The answer no longer varies with
+      // whether the order exists, so nothing is leaked by the different code.
       await http()
         .patch(`${P}/orders/${order.id}/status`)
         .set(auth(customerB))
         .send({ status: 'CANCELLED' })
-        .expect(404);
+        .expect(403);
+      const db = await prisma.order.findUniqueOrThrow({ where: { id: order.id } });
+      expect(db.status).toBe('CONFIRMED');
     });
 
     it('200: admin walks the legal chain CONFIRMED -> SHIPPED -> DELIVERED', async () => {

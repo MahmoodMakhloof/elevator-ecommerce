@@ -1,17 +1,26 @@
 import type { MetadataRoute } from 'next'
 import { ALL_GUIDES } from '@/content/guides'
 import { fetchBlogPosts } from '@/lib/blog/api'
-import { fetchAllItemsForSitemap } from '@/lib/catalog/server'
+import { fetchAllItemsForSitemap, fetchCategories } from '@/lib/catalog/server'
 
 const SITE = 'https://montralift.com'
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const staticPaths = ['', '/items', '/categories', '/about', '/how-it-works', '/warranty', '/guides', '/blog']
+  const staticPaths = ['', '/items', '/categories', '/about', '/how-it-works', '/warranty', '/guides', '/blog', '/design-cabin', '/terms', '/privacy']
   const staticEntries = staticPaths.map((p) => ({ url: `${SITE}${p}`, changeFrequency: 'weekly' as const, priority: p === '' ? 1 : 0.7 }))
   const guideEntries = ALL_GUIDES.map((g) => ({
     url: `${SITE}/guides/${encodeURIComponent(g.slug)}`,
     lastModified: g.updatedAt,
     changeFrequency: 'monthly' as const,
+    priority: 0.8,
+  }))
+
+  // Category landing pages — one high-intent Arabic keyword each, and the
+  // natural parent of every product URL below.
+  const categories = await fetchCategories().catch(() => [])
+  const categoryEntries = categories.map((c) => ({
+    url: `${SITE}/categories/${encodeURIComponent(c.slug)}`,
+    changeFrequency: 'weekly' as const,
     priority: 0.8,
   }))
 
@@ -34,5 +43,5 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     priority: 0.6,
   }))
 
-  return [...staticEntries, ...guideEntries, ...blogEntries, ...itemEntries]
+  return [...staticEntries, ...categoryEntries, ...guideEntries, ...blogEntries, ...itemEntries]
 }

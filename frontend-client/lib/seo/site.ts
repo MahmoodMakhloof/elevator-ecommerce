@@ -43,3 +43,17 @@ export function clampDescription(input: string | undefined | null, max = 155): s
   const lastSpace = slice.lastIndexOf(" ");
   return `${(lastSpace > 40 ? slice.slice(0, lastSpace) : slice).trim()}…`;
 }
+
+/**
+ * Canonical URL for a category. Always the slug landing page — the old
+ * `/items?category=<uuid>` form is not indexable, has no canonical of its own
+ * and splits link equity away from the page that should rank.
+ */
+export function categoryPath(category: {
+  slug?: string | null;
+  id: string;
+}): string {
+  return category.slug
+    ? `/categories/${encodeURIComponent(category.slug)}`
+    : `/items?category=${category.id}`;
+}

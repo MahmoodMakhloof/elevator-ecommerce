@@ -5,6 +5,7 @@ import { PrismaService } from "../prisma/prisma.service";
 import { NotificationsService } from "../notifications/notifications.service";
 import { OrdersService } from "../orders/orders.service";
 import { CommissionService } from "../commissions/commission.service";
+import { WalletService } from "../wallet/wallet.service";
 import { ReturnStatus, ReturnType } from "@prisma/client";
 
 /**
@@ -65,6 +66,10 @@ describe("ReturnsService completion atomicity", () => {
       supplierListing: {
         updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       },
+      // Completion now credits the buyer's wallet in the same transaction.
+      customerWallet: {
+        upsert: jest.fn().mockResolvedValue({ id: "wallet-1", userId: "user-1" }),
+      },
       $queryRaw: jest.fn(),
       $transaction: jest.fn(async (cb: any) => cb(prisma)),
     };
@@ -80,6 +85,14 @@ describe("ReturnsService completion atomicity", () => {
         { provide: NotificationsService, useValue: { create: jest.fn() } },
         { provide: OrdersService, useValue: {} },
         { provide: CommissionService, useValue: commissionService },
+        {
+          provide: WalletService,
+          useValue: {
+            applyEntryTx: jest
+              .fn()
+              .mockResolvedValue({ transactionId: 'wtx', balanceAfter: 0 }),
+          },
+        },
       ],
     }).compile();
 
@@ -87,9 +100,11 @@ describe("ReturnsService completion atomicity", () => {
   });
 
   it("CRITICAL: completion reverses commission inside the transaction", async () => {
-    await service.updateReturnStatus(returnId, traderId, {
-      status: ReturnStatus.COMPLETED,
-    });
+    await service.adminUpdateReturnStatus(
+      returnId,
+      { status: ReturnStatus.COMPLETED },
+      'admin-1',
+    );
 
     expect(commissionService.reverseCommissionForReturn).toHaveBeenCalledTimes(1);
     expect(commissionService.reverseCommissionForReturn).toHaveBeenCalledWith(
@@ -99,9 +114,11 @@ describe("ReturnsService completion atomicity", () => {
   });
 
   it("CRITICAL: completion restores stock inside the transaction", async () => {
-    await service.updateReturnStatus(returnId, traderId, {
-      status: ReturnStatus.COMPLETED,
-    });
+    await service.adminUpdateReturnStatus(
+      returnId,
+      { status: ReturnStatus.COMPLETED },
+      'admin-1',
+    );
 
     expect(prisma.supplierListing.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -113,9 +130,11 @@ describe("ReturnsService completion atomicity", () => {
 
   it("CRITICAL: second concurrent completion is idempotent and skips reversal/stock", async () => {
     // First call sees APPROVED and completes normally.
-    await service.updateReturnStatus(returnId, traderId, {
-      status: ReturnStatus.COMPLETED,
-    });
+    await service.adminUpdateReturnStatus(
+      returnId,
+      { status: ReturnStatus.COMPLETED },
+      'admin-1',
+    );
 
     // Simulate retry: the row is now COMPLETED.
     const completedReturn = {
@@ -126,9 +145,11 @@ describe("ReturnsService completion atomicity", () => {
     };
     prisma.returnRequest.findUnique.mockResolvedValue(completedReturn);
 
-    const result = await service.updateReturnStatus(returnId, traderId, {
-      status: ReturnStatus.COMPLETED,
-    });
+    const result = await service.adminUpdateReturnStatus(
+      returnId,
+      { status: ReturnStatus.COMPLETED },
+      'admin-1',
+    );
 
     expect(result.status).toBe(ReturnStatus.COMPLETED);
     // Only the first call performed side effects.
@@ -137,9 +158,11 @@ describe("ReturnsService completion atomicity", () => {
   });
 
   it("CRITICAL: locks return row with FOR UPDATE during completion", async () => {
-    await service.updateReturnStatus(returnId, traderId, {
-      status: ReturnStatus.COMPLETED,
-    });
+    await service.adminUpdateReturnStatus(
+      returnId,
+      { status: ReturnStatus.COMPLETED },
+      'admin-1',
+    );
 
     const rawCalls = prisma.$queryRaw.mock.calls;
     const hasLock = rawCalls.some((call: any) => {

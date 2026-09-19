@@ -3,6 +3,19 @@ import { NextRequest, NextResponse } from "next/server";
 const USERNAME = process.env.ADMIN_BASIC_AUTH_USER;
 const PASSWORD = process.env.ADMIN_BASIC_AUTH_PASS;
 
+/** Length-independent comparison — never short-circuits on the first byte. */
+function safeEqual(a: string, b: string): boolean {
+  const encoder = new TextEncoder();
+  const left = encoder.encode(a);
+  const right = encoder.encode(b);
+  let diff = left.length ^ right.length;
+  const max = Math.max(left.length, right.length);
+  for (let i = 0; i < max; i++) {
+    diff |= (left[i] ?? 0) ^ (right[i] ?? 0);
+  }
+  return diff === 0;
+}
+
 const decodeBase64 = (value: string) => {
   if (typeof atob === "function") {
     return atob(value);
@@ -37,7 +50,9 @@ export function middleware(request: NextRequest) {
         const credentials = decodeBase64(encoded).split(":");
         const [user, pass] = [credentials.shift(), credentials.join(":")];
 
-        if (user === USERNAME && pass === PASSWORD) {
+        // Constant-time: `===` on a secret leaks its length and prefix
+        // through timing. Cheap to avoid, so avoid it.
+        if (safeEqual(user ?? "", USERNAME) && safeEqual(pass, PASSWORD)) {
           return NextResponse.next();
         }
       } catch (error) {

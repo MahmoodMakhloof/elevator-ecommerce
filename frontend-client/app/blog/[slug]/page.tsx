@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { cookies } from "next/headers";
 import { ArrowLeft } from "lucide-react";
 import { translations, type Locale } from "@/lib/i18n";
 import { fetchBlogPostBySlug } from "@/lib/blog/api";
@@ -11,18 +10,13 @@ import { BlogJsonLd } from "@/components/blog/BlogJsonLd";
 
 const SITE = "https://montralift.com";
 
-async function getLocale(): Promise<Locale> {
-  const c = await cookies();
-  return c.get("preferred-locale")?.value === "en" ? "en" : "ar";
-}
-
 export async function generateMetadata({
   params,
 }: {
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
   const { slug } = await params;
-  const locale = await getLocale();
+  const locale: Locale = 'ar';
   const post = await fetchBlogPostBySlug(decodeURIComponent(slug));
   if (!post) return {};
 
@@ -59,7 +53,7 @@ export default async function BlogPostPage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const locale = await getLocale();
+  const locale: Locale = 'ar';
   const t = translations[locale].blog;
   const post = await fetchBlogPostBySlug(decodeURIComponent(slug));
   if (!post) notFound();

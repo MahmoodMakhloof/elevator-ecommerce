@@ -14,6 +14,7 @@ describe("Shipping finalization", () => {
   };
   let prisma: any;
   let shipping: any;
+  let notifications: any;
   let service: SubOrdersService;
   beforeEach(() => {
     prisma = {
@@ -73,9 +74,13 @@ describe("Shipping finalization", () => {
         .fn()
         .mockResolvedValue({ cost: 500, shippingClass: "MEDIUM" }),
     };
+    notifications = {
+      notifySubOrderStatusChanged: jest.fn(),
+      create: jest.fn(),
+    };
     service = new SubOrdersService(
       prisma,
-      { notifySubOrderStatusChanged: jest.fn() } as any,
+      notifications as any,
       { logSubOrderStatusChanged: jest.fn() } as any,
       {} as any,
       shipping,
@@ -108,6 +113,48 @@ describe("Shipping finalization", () => {
       prisma.order.update.mock.calls[0][0].data.adminMargin,
     ).toBeUndefined();
   });
+  /**
+   * The estimate quoted at checkout is replaced by the real figure when the
+   * supplier picks a shipment size, which silently rewrote the issued invoice
+   * and moved what the customer owes at the door. For a COD marketplace the
+   * buyer has to be told, or they agreed to one number and are asked for
+   * another on their doorstep.
+   */
+  it("tells the customer when finalising shipping moves what they owe", async () => {
+    await service.updateSubOrderStatus("sub", "trader", "SHIPPED", "user", {
+      shippingClass: "MEDIUM",
+    });
+
+    expect(notifications.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        userId: "customer",
+        metadata: expect.objectContaining({
+          orderId: "order",
+          previousTotal: 1675,
+          newTotal: 2325,
+        }),
+      }),
+    );
+  });
+
+  it("stays quiet when the estimate turned out to be exact", async () => {
+    // Two shipments of 50 = 100, the same as the estimate already on the order.
+    prisma.subOrder.findMany.mockResolvedValue([
+      { shippingCost: toDecimal(50) },
+      { shippingCost: toDecimal(50) },
+    ]);
+    shipping.calculateClassShippingCost.mockResolvedValue({
+      cost: 50,
+      shippingClass: "MEDIUM",
+    });
+
+    await service.updateSubOrderStatus("sub", "trader", "SHIPPED", "user", {
+      shippingClass: "MEDIUM",
+    });
+
+    expect(notifications.create).not.toHaveBeenCalled();
+  });
+
   it("keeps the parent unpaid while another shipment is outstanding", async () => {
     prisma.subOrder.count = jest.fn().mockResolvedValue(1);
     await (service as any).logPaymentForDeliveredCOD(

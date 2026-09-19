@@ -64,6 +64,11 @@ describe("OrdersService.create stock reservation fixes", () => {
     const loyaltyService = {
       computeOrderDiscount: jest.fn().mockResolvedValue({ tier: null, discount: 0 }),
     } as any;
+    const walletService = {
+      applyEntryTx: jest
+        .fn()
+        .mockResolvedValue({ transactionId: "wtx", balanceAfter: 0 }),
+    } as any;
 
     service = new OrdersService(
       prisma,
@@ -75,7 +80,8 @@ describe("OrdersService.create stock reservation fixes", () => {
       shippingCostService,
       sectionsService,
       invoiceService,
-      loyaltyService
+      loyaltyService,
+      walletService
     );
 
     // Default happy-path mocks
@@ -90,6 +96,47 @@ describe("OrdersService.create stock reservation fixes", () => {
       depositStatus: DepositStatus.NOT_REQUIRED,
       depositPercent: 0,
       depositAmount: 0,
+    });
+  });
+
+  /**
+   * Two shoppers checking out carts that share products in opposite order used
+   * to grab the same row locks in opposite order, which is a textbook InnoDB
+   * deadlock: MySQL kills one transaction, and because the retry loop only
+   * recognised an orderNumber collision the loser surfaced a raw 500 instead of
+   * simply trying again.
+   */
+  describe("lock ordering", () => {
+    const multiItemPlan = new Map([
+      ["item-a", { supplierId: "sup-1", internalSupplierPrice: 150 }],
+      ["item-b", { supplierId: "sup-1", internalSupplierPrice: 150 }],
+      ["item-c", { supplierId: "sup-1", internalSupplierPrice: 150 }],
+    ]);
+
+    const lockedItemsFor = async (cartOrder: string[]) => {
+      (service as any).planSuppliersForOrder = jest
+        .fn()
+        .mockResolvedValue(multiItemPlan);
+      prisma.item.findMany.mockResolvedValue(
+        cartOrder.map((id) => ({ id, name: id, nameAr: id })),
+      );
+      prisma.$queryRaw.mockClear();
+
+      await service.create("user-1", {
+        paymentMethod: PaymentMethod.CASH_ON_DELIVERY,
+        items: cartOrder.map((itemId) => ({ itemId, quantity: 1 })),
+      } as any);
+
+      // $queryRaw is a tagged template: values land in the second argument on.
+      return prisma.$queryRaw.mock.calls.map((call: any[]) => call[1]);
+    };
+
+    it("takes row locks in a deterministic order, whatever order the cart is in", async () => {
+      const forward = await lockedItemsFor(["item-a", "item-b", "item-c"]);
+      const reversed = await lockedItemsFor(["item-c", "item-b", "item-a"]);
+
+      expect(forward).toEqual(["item-a", "item-b", "item-c"]);
+      expect(reversed).toEqual(forward);
     });
   });
 

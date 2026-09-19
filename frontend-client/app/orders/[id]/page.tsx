@@ -10,6 +10,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge, type BadgeProps } from "@/components/ui/badge";
 import { formatCurrency, formatDate, humanizeEnum, cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
+import { toast } from "sonner";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PageHeader } from "@/components/ui/page-header";
 import { OrderPaymentReceiptCard } from "@/components/orders/OrderPaymentReceiptCard";
@@ -68,6 +69,7 @@ export default function OrderDetailsPage() {
   const [loading, setLoading] = useState(true);
   const [returns, setReturns] = useState<any[]>([]);
   const [loadingReturns, setLoadingReturns] = useState(false);
+  const [cancelling, setCancelling] = useState(false);
 
   const loadOrder = async () => {
     setLoading(true);
@@ -267,6 +269,49 @@ export default function OrderDetailsPage() {
             </span>
           }
         />
+
+        {/*
+          Cancelling while nobody has shipped. Without this the only way out
+          was refusing the courier, which is logged as a customer-fault failed
+          delivery and counts against the buyer's trust score.
+        */}
+        {["PENDING", "CONFIRMED"].includes(
+          (order.status || "").toUpperCase(),
+        ) && (
+          <div className="mb-4 flex justify-end">
+            <Button
+              variant="outline"
+              disabled={cancelling}
+              onClick={async () => {
+                const ok = window.confirm(
+                  locale === "ar"
+                    ? "هتلغي الطلب ده؟ الخطوة دي مالهاش رجوع."
+                    : "Cancel this order? This cannot be undone.",
+                );
+                if (!ok) return;
+                try {
+                  setCancelling(true);
+                  await apiClient.cancelOrder(String(params.id));
+                  toast.success(
+                    locale === "ar" ? "تم إلغاء الطلب" : "Order cancelled",
+                  );
+                  await loadOrder();
+                } catch (error: any) {
+                  toast.error(
+                    error?.response?.data?.message ||
+                      (locale === "ar"
+                        ? "تعذر إلغاء الطلب"
+                        : "Could not cancel the order"),
+                  );
+                } finally {
+                  setCancelling(false);
+                }
+              }}
+            >
+              {locale === "ar" ? "إلغاء الطلب" : "Cancel order"}
+            </Button>
+          </div>
+        )}
 
         <div className="space-y-6">
           {/* Status timeline */}

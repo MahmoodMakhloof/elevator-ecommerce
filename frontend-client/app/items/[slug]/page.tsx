@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { cookies } from "next/headers";
 import { notFound, permanentRedirect } from "next/navigation";
 import type { Item } from "@/lib/types";
 import { fetchItem, fetchItemBySlug } from "@/lib/catalog/server";
@@ -30,11 +29,6 @@ async function resolveItem(param: string): Promise<Item | null> {
   return null;
 }
 
-async function getLocale(): Promise<"ar" | "en"> {
-  const store = await cookies();
-  return store.get("preferred-locale")?.value === "en" ? "en" : "ar";
-}
-
 export async function generateMetadata({
   params,
 }: {
@@ -50,22 +44,18 @@ export async function generateMetadata({
     };
   }
 
-  const locale = await getLocale();
-  const isEn = locale === "en";
-  const name = isEn ? item.name : item.nameAr || item.name;
-  const category = isEn
-    ? item.category?.name
-    : item.category?.nameAr || item.category?.name;
-  const rawDesc = isEn
-    ? item.description
-    : item.descriptionAr || item.description;
+  // Arabic only: the locale lived in a cookie, so this page's metadata varied
+  // per visitor while its canonical URL did not — and reading it here (plus in
+  // the root layout) forced the route dynamic, defeating the `revalidate`
+  // above. Arabic is the indexable version.
+  const name = item.nameAr || item.name;
+  const category = item.category?.nameAr || item.category?.name;
+  const rawDesc = item.descriptionAr || item.description;
 
   const title = category ? `${name} — ${category}` : name;
   const description = clampDescription(
     rawDesc ||
-      (isEn
-        ? `${name} — genuine elevator spare part from ${SITE_NAME_AR}. Fair pricing, verified suppliers, nationwide delivery in Egypt.`
-        : `${name} — قطع غيار مصاعد أصلية من مونترا بأسعار عادلة وموردين معتمدين وشحن لكل أنحاء مصر.`),
+      `${name} — قطع غيار مصاعد أصلية من ${SITE_NAME_AR} بأسعار عادلة وموردين معتمدين وشحن لكل أنحاء مصر.`,
   );
   // Canonical always points at the slug URL, so the id URL never competes.
   const canonical = productCanonical(item);

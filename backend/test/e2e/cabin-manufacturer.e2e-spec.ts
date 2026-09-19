@@ -363,7 +363,7 @@ describe('Cabin manufacturer (e2e)', () => {
         .expect(400);
     });
 
-    it('full happy path CONFIRMED->SHIPPED->DELIVERED settles COD & accrues commission', async () => {
+    it('full happy path CONFIRMED->SHIPPED->DELIVERED records delivery & accrues commission', async () => {
       // Taking the job is the confirmation, so an assigned order starts CONFIRMED.
       const order = await makeOrderFor(mfgA, customer);
       expect(order.status).toBe('CONFIRMED');
@@ -380,8 +380,12 @@ describe('Cabin manufacturer (e2e)', () => {
 
       const delivered = (await step('DELIVERED')).body;
       expect(delivered.deliveredAt).toBeTruthy();
-      // COD settled on delivery
-      expect(delivered.paymentStatus).toBe('PAID');
+      // Delivery does NOT settle payment. The factory makes this call
+      // themselves and collects the balance in cash the platform never sees,
+      // so marking the order PAID here asserted a payment nobody had verified,
+      // on the word of the party being paid. DepositEscrowService.settleDeposit
+      // records PAID, when an admin reconciles the held deposit.
+      expect(delivered.paymentStatus).toBe('PENDING');
 
       // Single margin: dues = platformMarkup, the locked customer total minus
       // the factory's frozen cost. The factory is charged nothing on top.

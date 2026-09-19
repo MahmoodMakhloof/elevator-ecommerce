@@ -4,6 +4,7 @@ import { ThrottlerGuard, ThrottlerModule, ThrottlerStorage } from "@nestjs/throt
 import { ScheduleModule } from "@nestjs/schedule";
 import { ConfigModule } from "@nestjs/config";
 import { PrismaModule } from "./prisma/prisma.module";
+import { MailModule } from "./common/mail/mail.module";
 import { RedisThrottlerStorage } from "./common/redis-throttler.storage";
 import { CronLockModule } from "./common/cron-lock.module";
 import { JwtAuthGuard } from "./common/guards/jwt-auth.guard";
@@ -62,6 +63,7 @@ import { WalletModule } from "./wallet/wallet.module";
       ],
     }),
     PrismaModule,
+    MailModule,
     HealthModule,
     AuthModule,
     UsersModule,

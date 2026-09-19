@@ -11,6 +11,7 @@ import { ShippingCostService } from "../shipping/shipping-cost.service";
 import { SectionsService } from "../sections/sections.service";
 import { InvoiceService } from "../payments/invoice.service";
 import { LoyaltyService } from "../loyalty/loyalty.service";
+import { WalletService } from "../wallet/wallet.service";
 import { DepositStatus } from "@prisma/client";
 import { toDecimal } from "../common/money.util";
 
@@ -75,6 +76,22 @@ describe("OrdersService.updateStatus", () => {
             computeOrderDiscount: jest
               .fn()
               .mockResolvedValue({ tier: "BRONZE", discount: 0 }),
+          },
+        },
+        {
+          provide: WalletService,
+          useValue: {
+            applyEntryTx: jest
+              .fn()
+              .mockResolvedValue({ transactionId: 'wtx', balanceAfter: 0 }),
+          },
+        },
+        {
+          provide: WalletService,
+          useValue: {
+            applyEntryTx: jest
+              .fn()
+              .mockResolvedValue({ transactionId: 'wtx', balanceAfter: 0 }),
           },
         },
       ],
@@ -230,6 +247,14 @@ describe("OrdersService.planSuppliersForOrder", () => {
             computeOrderDiscount: jest
               .fn()
               .mockResolvedValue({ tier: "BRONZE", discount: 0 }),
+          },
+        },
+        {
+          provide: WalletService,
+          useValue: {
+            applyEntryTx: jest
+              .fn()
+              .mockResolvedValue({ transactionId: 'wtx', balanceAfter: 0 }),
           },
         },
       ],
@@ -388,6 +413,14 @@ describe("OrdersService.create — fake-order protection", () => {
             computeOrderDiscount: jest
               .fn()
               .mockResolvedValue({ tier: "BRONZE", discount: 0 }),
+          },
+        },
+        {
+          provide: WalletService,
+          useValue: {
+            applyEntryTx: jest
+              .fn()
+              .mockResolvedValue({ transactionId: 'wtx', balanceAfter: 0 }),
           },
         },
       ],
@@ -572,6 +605,14 @@ describe("bank transfer at checkout", () => {
         { provide: SectionsService, useValue: {} },
         { provide: InvoiceService, useValue: {} },
         { provide: LoyaltyService, useValue: {} },
+        {
+          provide: WalletService,
+          useValue: {
+            applyEntryTx: jest
+              .fn()
+              .mockResolvedValue({ transactionId: 'wtx', balanceAfter: 0 }),
+          },
+        },
       ],
     }).compile();
 
@@ -716,6 +757,14 @@ describe("OrdersService.settleDeposit", () => {
         { provide: SectionsService, useValue: {} },
         { provide: InvoiceService, useValue: {} },
         { provide: LoyaltyService, useValue: {} },
+        {
+          provide: WalletService,
+          useValue: {
+            applyEntryTx: jest
+              .fn()
+              .mockResolvedValue({ transactionId: 'wtx', balanceAfter: 0 }),
+          },
+        },
       ],
     }).compile();
 
@@ -818,6 +867,14 @@ describe("settleDeposit with receipts", () => {
         { provide: SectionsService, useValue: {} },
         { provide: InvoiceService, useValue: mockInvoiceService },
         { provide: LoyaltyService, useValue: {} },
+        {
+          provide: WalletService,
+          useValue: {
+            applyEntryTx: jest
+              .fn()
+              .mockResolvedValue({ transactionId: 'wtx', balanceAfter: 0 }),
+          },
+        },
       ],
     }).compile();
 
@@ -938,6 +995,14 @@ describe("OrdersService.submitPaymentReceipt", () => {
         { provide: SectionsService, useValue: {} },
         { provide: InvoiceService, useValue: {} },
         { provide: LoyaltyService, useValue: {} },
+        {
+          provide: WalletService,
+          useValue: {
+            applyEntryTx: jest
+              .fn()
+              .mockResolvedValue({ transactionId: 'wtx', balanceAfter: 0 }),
+          },
+        },
       ],
     }).compile();
 
@@ -1085,6 +1150,14 @@ describe("OrdersService.manuallyAssignTrader", () => {
         { provide: SectionsService, useValue: {} },
         { provide: InvoiceService, useValue: {} },
         { provide: LoyaltyService, useValue: {} },
+        {
+          provide: WalletService,
+          useValue: {
+            applyEntryTx: jest
+              .fn()
+              .mockResolvedValue({ transactionId: 'wtx', balanceAfter: 0 }),
+          },
+        },
       ],
     }).compile();
 
@@ -1118,6 +1191,14 @@ describe("OrdersService.manuallyAssignTrader", () => {
           supplierScore: 80,
           stock: 10,
           reservedStock: 5,
+        },
+        {
+          provide: WalletService,
+          useValue: {
+            applyEntryTx: jest
+              .fn()
+              .mockResolvedValue({ transactionId: 'wtx', balanceAfter: 0 }),
+          },
         },
       ],
     });
@@ -1326,6 +1407,14 @@ describe("OrdersService.releaseCheckoutReservations", () => {
         { provide: SectionsService, useValue: {} },
         { provide: InvoiceService, useValue: {} },
         { provide: LoyaltyService, useValue: {} },
+        {
+          provide: WalletService,
+          useValue: {
+            applyEntryTx: jest
+              .fn()
+              .mockResolvedValue({ transactionId: 'wtx', balanceAfter: 0 }),
+          },
+        },
       ],
     }).compile();
 
@@ -1403,6 +1492,14 @@ describe("OrdersService.findPendingDeposit", () => {
         { provide: SectionsService, useValue: {} },
         { provide: InvoiceService, useValue: {} },
         { provide: LoyaltyService, useValue: {} },
+        {
+          provide: WalletService,
+          useValue: {
+            applyEntryTx: jest
+              .fn()
+              .mockResolvedValue({ transactionId: 'wtx', balanceAfter: 0 }),
+          },
+        },
       ],
     }).compile();
 
@@ -1475,6 +1572,14 @@ describe("OrdersService.findOne — companyAccount", () => {
         { provide: SectionsService, useValue: {} },
         { provide: InvoiceService, useValue: {} },
         { provide: LoyaltyService, useValue: {} },
+        {
+          provide: WalletService,
+          useValue: {
+            applyEntryTx: jest
+              .fn()
+              .mockResolvedValue({ transactionId: 'wtx', balanceAfter: 0 }),
+          },
+        },
       ],
     }).compile();
 

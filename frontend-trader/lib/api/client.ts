@@ -248,9 +248,18 @@ class ApiClient {
     throw new Error("Traders cannot view orders. Use SubOrders instead.");
   }
 
-  async updateOrderStatus(id: string, status: string) {
-    const response = await this.client.patch(`/orders/${id}/status`, { status });
-    return response.data;
+  // Deprecated: PATCH /orders/:id/status is admin-only. Cancelling the parent
+  // order cancels EVERY supplier's sub-order and releases their stock, and
+  // DELIVERED marks it paid and accrues commission — none of which a single
+  // supplier may decide. Traders move their own shipment with
+  // updateSubOrderStatus(), which is scoped to their assignment.
+  async updateOrderStatus(_id: string, _status: string): Promise<never> {
+    console.warn(
+      "updateOrderStatus() is not available to traders. Use updateSubOrderStatus() instead.",
+    );
+    throw new Error(
+      "Traders cannot change an order's status. Use updateSubOrderStatus() instead.",
+    );
   }
 
   async confirmCashPayment(orderId: string, amount: number) {

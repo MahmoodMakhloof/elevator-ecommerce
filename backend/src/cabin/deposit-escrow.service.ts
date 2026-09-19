@@ -363,7 +363,14 @@ export class DepositEscrowService {
 
       const settledOrder = await tx.cabinOrder.update({
         where: { id: orderId },
-        data: { depositStatus: 'SETTLED', depositSettledAt: new Date() },
+        // PAID is recorded here, not at DELIVERED: this is the moment an admin
+        // has actually reconciled the held deposit against the dues, rather
+        // than the factory asserting the customer paid them in cash.
+        data: {
+          depositStatus: 'SETTLED',
+          depositSettledAt: new Date(),
+          paymentStatus: 'PAID',
+        },
       });
       return { settledOrder, finalPayout: freshPayout, finalDues: freshDues, finalCollectFromDeposit: freshCollectFromDeposit };
     });

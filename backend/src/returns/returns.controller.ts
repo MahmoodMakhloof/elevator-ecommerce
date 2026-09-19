@@ -112,6 +112,35 @@ export class ReturnsController {
     return this.returnsService.getReturnById(id, userId);
   }
 
+  // Declared before :id/status so "admin" is never swallowed by the :id param.
+  @Patch("admin/:id/status")
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles("ADMIN")
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary:
+      "Drive any return, including completing it (ADMIN). COMPLETED is the money step: it reverses commission, restores stock and refunds the buyer.",
+  })
+  async adminUpdateReturnStatus(
+    @Param("id") id: string,
+    @Req() req: any,
+    @Body() dto: UpdateReturnStatusDto
+  ) {
+    return this.returnsService.adminUpdateReturnStatus(id, dto, req.user?.id);
+  }
+
+  @Patch(":id/cancel")
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles("CUSTOMER")
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary:
+      "Withdraw your own return request (CUSTOMER), while it is still REQUESTED or UNDER_REVIEW",
+  })
+  async cancelReturn(@Param("id") id: string, @Req() req: any) {
+    return this.returnsService.cancelReturnByCustomer(id, req.user?.id);
+  }
+
   @Patch(":id/status")
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles("TRADER")
@@ -131,7 +160,12 @@ export class ReturnsController {
       throw new NotFoundException("Trader profile not found");
     }
 
-    return this.returnsService.updateReturnStatus(id, trader.id, dto);
+    return this.returnsService.updateReturnStatus(
+      id,
+      trader.id,
+      dto,
+      req.user?.id,
+    );
   }
 
   @Get("order/:orderId")

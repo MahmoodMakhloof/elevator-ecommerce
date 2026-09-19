@@ -32,6 +32,7 @@ import {
   Truck,
   User,
   Wallet,
+  Landmark,
   ShieldCheck,
   Lock,
   Info,
@@ -51,7 +52,16 @@ export default function CheckoutPage() {
   const [mounted, setMounted] = useState(false);
   const [loading, setLoading] = useState(false);
   const [orderSubmitted, setOrderSubmitted] = useState(false); // Track if order was just submitted
-  const paymentMethod: PaymentMethod = "CASH_ON_DELIVERY";
+  // Selectable again. This was pinned to COD, which left the entire
+  // bank-transfer path — receipt upload, admin verification, the 100%
+  // prepayment branch — unreachable from the storefront even though the API
+  // fully supports it. Large orders already force a deposit and the same
+  // admin receipt check, so nothing new is being asked of operations.
+  const [paymentMethod, setPaymentMethod] =
+    useState<PaymentMethod>("CASH_ON_DELIVERY");
+  const [bankTransferAmount, setBankTransferAmount] = useState<"FULL" | "DEPOSIT">(
+    "FULL",
+  );
   const [formData, setFormData] = useState({
     fullName: "",
     phone: "",
@@ -269,6 +279,7 @@ export default function CheckoutPage() {
           quantity: ci.quantity,
         })),
         paymentMethod,
+        ...(paymentMethod === "BANK_TRANSFER" ? { bankTransferAmount } : {}),
         shippingAddress: formData,
         billingAddress: formData,
         shippingCost: shippingEstimate?.cost || 0,
@@ -597,8 +608,8 @@ export default function CheckoutPage() {
                   3,
                   locale === "ar" ? "طريقة الدفع" : "Payment method",
                   locale === "ar"
-                    ? "الدفع عند الاستلام. الطلبات الكبيرة قد تتطلب عربونًا تؤكده المنصة بعد إرفاق الإيصال."
-                    : "Cash on delivery. Large orders may require a deposit verified by the platform from your receipt."
+                    ? "ادفع عند الاستلام أو حوّل بنكيًا. الطلبات الكبيرة قد تتطلب عربونًا تؤكده المنصة بعد إرفاق الإيصال."
+                    : "Pay on delivery or by bank transfer. Large orders may require a deposit verified by the platform from your receipt."
                 )}
                 <div className="space-y-3">
                   {[
@@ -611,6 +622,15 @@ export default function CheckoutPage() {
                           ? "يتم تحصيل المبلغ نقدًا عند وصول طلبك إلى موقعك."
                           : "Payment is collected in cash when your order arrives at your site.",
                     },
+                    {
+                      key: "BANK_TRANSFER" as PaymentMethod,
+                      icon: Landmark,
+                      label: locale === "ar" ? "تحويل بنكي" : "Bank transfer",
+                      description:
+                        locale === "ar"
+                          ? "تحوّل على حساب المنصة وترفع صورة الإيصال. الطلب يتأكد بعد مراجعة الإدارة للتحويل."
+                          : "Transfer to the platform account and upload the receipt. Your order is confirmed once an admin verifies it.",
+                    },
                   ].map((method) => {
                     const Icon = method.icon;
                     const selected = paymentMethod === method.key;
@@ -618,6 +638,8 @@ export default function CheckoutPage() {
                       <button
                         key={method.key}
                         type="button"
+                        onClick={() => setPaymentMethod(method.key)}
+                        aria-pressed={selected}
                         className={`flex w-full items-start gap-3 rounded-xl border-2 p-4 text-start shadow-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background ${
                           selected
                             ? "border-primary bg-accent/40"
@@ -646,7 +668,75 @@ export default function CheckoutPage() {
                     );
                   })}
 
-
+                  {paymentMethod === "BANK_TRANSFER" && (
+                    <div className="rounded-xl border border-border bg-muted/30 p-4">
+                      <p className="mb-3 text-sm font-semibold">
+                        {locale === "ar"
+                          ? "هتحوّل قد إيه دلوقتي؟"
+                          : "How much are you transferring now?"}
+                      </p>
+                      <div className="space-y-2">
+                        {(
+                          [
+                            {
+                              key: "FULL" as const,
+                              label:
+                                locale === "ar"
+                                  ? "كامل قيمة الطلب"
+                                  : "The full order value",
+                              hint:
+                                locale === "ar"
+                                  ? "الطلب يتحوّل مدفوع بالكامل بعد تأكيد الإدارة للإيصال."
+                                  : "The order is marked paid in full once an admin verifies the receipt.",
+                            },
+                            {
+                              key: "DEPOSIT" as const,
+                              label: locale === "ar" ? "عربون فقط" : "A deposit only",
+                              hint:
+                                locale === "ar"
+                                  ? "تدفع الباقي عند الاستلام. قيمة العربون بتتحدد حسب حجم الطلب."
+                                  : "You pay the balance on delivery. The deposit is set from the order size.",
+                            },
+                          ]
+                        ).map((option) => (
+                          <button
+                            key={option.key}
+                            type="button"
+                            onClick={() => setBankTransferAmount(option.key)}
+                            aria-pressed={bankTransferAmount === option.key}
+                            className={`flex w-full items-start gap-3 rounded-lg border-2 p-3 text-start transition-colors ${
+                              bankTransferAmount === option.key
+                                ? "border-primary bg-accent/40"
+                                : "border-border bg-card hover:border-primary/50"
+                            }`}
+                          >
+                            <div
+                              className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full border-2 ${
+                                bankTransferAmount === option.key
+                                  ? "border-primary"
+                                  : "border-muted-foreground/40"
+                              }`}
+                            >
+                              {bankTransferAmount === option.key && (
+                                <span className="h-2 w-2 rounded-full bg-primary" />
+                              )}
+                            </div>
+                            <div>
+                              <div className="text-sm font-medium">{option.label}</div>
+                              <p className="mt-0.5 text-xs text-muted-foreground">
+                                {option.hint}
+                              </p>
+                            </div>
+                          </button>
+                        ))}
+                      </div>
+                      <p className="mt-3 text-xs text-muted-foreground">
+                        {locale === "ar"
+                          ? "هتلاقي بيانات حساب المنصة ورفع الإيصال في صفحة الطلب بعد التأكيد."
+                          : "The platform's account details and receipt upload appear on the order page once you place it."}
+                      </p>
+                    </div>
+                  )}
                 </div>
               </CardContent>
             </Card>

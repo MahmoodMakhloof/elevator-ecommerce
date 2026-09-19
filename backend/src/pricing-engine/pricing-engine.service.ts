@@ -19,8 +19,6 @@ export interface PricingContext {
     reservedStock?: number;
     leadTimeDays: number;
   }>;
-  demandScore?: number; // 0-100
-  timeOfDay?: number; // 0-23
 }
 
 export interface PricingResult {
@@ -41,6 +39,38 @@ export class PricingEngineService {
   constructor(private prisma: PrismaService) {}
 
   /**
+   * Commission settings change rarely (an admin edits them by hand) but were
+   * read four rows at a time on EVERY getItemPrice call — and that is called
+   * once per item across a catalogue page, so a 60-item page issued ~240
+   * settings queries alone. A short in-process cache collapses that to one
+   * pass per window while still picking an admin's edit up promptly.
+   *
+   * Deliberately per-process and not Redis: it is a tiny, idempotent read, and
+   * a stale window of seconds is harmless — the authoritative price is
+   * recomputed inside the order transaction at checkout regardless.
+   */
+  private static readonly SETTINGS_CACHE_TTL_MS = 30_000;
+
+  /**
+   * How far above the selected supplier's price a listing may sit and still
+   * count as a real competitor when building the price floor.
+   *
+   * Set at 10x deliberately: an existing test pins a 1,000 vs 5,000 spread as
+   * a legitimate competitor that the floor must still clear, and that is a
+   * business rule, not an accident. This guard is therefore aimed only at
+   * values that cannot be real pricing — a misplaced digit or a unit mix-up
+   * (100 keyed as 10,000) — and leaves ordinary quality/origin spread alone.
+   */
+  private static readonly OUTLIER_MULTIPLE = 10;
+  private settingsCache: {
+    rate: number;
+    maxCap: number;
+    minimumMarginRate: number;
+    bands: CommissionBand[] | null;
+  } | null = null;
+  private settingsCacheExpiresAt = 0;
+
+  /**
    * Get commission configuration from system settings
    */
   private async getCommissionConfig(): Promise<{
@@ -49,6 +79,10 @@ export class PricingEngineService {
     minimumMarginRate: number;
     bands: CommissionBand[] | null;
   }> {
+    if (this.settingsCache && Date.now() < this.settingsCacheExpiresAt) {
+      return this.settingsCache;
+    }
+
     const [rateConfig, capConfig, marginConfig, bandsConfig] = await Promise.all([
       this.prisma.systemSetting.findUnique({
         where: { key: "commission_rate" },
@@ -109,12 +143,16 @@ export class PricingEngineService {
       minimumMarginRateValue = parseFloat(marginConfig.value);
     }
 
-    return {
+    const config = {
       rate: rateConfig ? parseFloat(rateConfig.value) : 0.03, // Default 3% (legacy fallback)
       maxCap: capConfig ? parseFloat(capConfig.value) : 1000, // Default 1000 EGP (legacy fallback)
       minimumMarginRate: minimumMarginRateValue,
       bands,
     };
+    this.settingsCache = config;
+    this.settingsCacheExpiresAt =
+      Date.now() + PricingEngineService.SETTINGS_CACHE_TTL_MS;
+    return config;
   }
 
   /**
@@ -151,9 +189,33 @@ export class PricingEngineService {
     const bestSupplier = this.selectBestSupplier(availableListings, context);
     const bestPrice = toDecimal(bestSupplier.supplierPrice);
 
-    // Find the maximum supplier price from all available listings
+    // Highest CREDIBLE supplier price. The floor below deliberately clears the
+    // dearest supplier so a refusal by the cheapest stays invisible to the
+    // customer — but that also meant one mistyped listing (10,000 where 100
+    // was meant) repriced the product for the whole marketplace. The
+    // price-deviation guard pauses such a listing when it is edited, but the
+    // FIRST listing on an item has no reference to deviate from, so nothing
+    // catches it.
+    //
+    // Anything above OUTLIER_MULTIPLE × the selected price is not a competitor,
+    // it is a data-entry error, and it is excluded from the floor only — the
+    // listing itself is untouched and still sells at its own price.
+    const outlierCeiling = bestPrice.times(
+      PricingEngineService.OUTLIER_MULTIPLE
+    );
+    const credibleListings = availableListings.filter((l) =>
+      toDecimal(l.supplierPrice).lte(outlierCeiling)
+    );
+    const excludedCount = availableListings.length - credibleListings.length;
+    if (excludedCount > 0) {
+      console.warn(
+        `[PRICING] Item ${context.itemId}: ${excludedCount} listing(s) above ` +
+          `${PricingEngineService.OUTLIER_MULTIPLE}x the selected price ` +
+          `(${bestPrice}) excluded from the price floor — likely mis-keyed.`
+      );
+    }
     const maxSupplierPrice = Decimal.max(
-      ...availableListings.map((l) => toDecimal(l.supplierPrice))
+      ...credibleListings.map((l) => toDecimal(l.supplierPrice))
     );
 
     // Get commission configuration
@@ -356,21 +418,11 @@ export class PricingEngineService {
       };
     }
 
-    // Get client history if clientId provided
-    let demandScore: number | undefined;
-    if (clientId) {
-      // Calculate demand score based on client's order history
-      const orderCount = await this.prisma.order.count({
-        where: {
-          userId: clientId,
-          status: { not: "CANCELLED" },
-        },
-      });
-
-      // Simple demand score: more orders = higher demand
-      demandScore = Math.min(100, orderCount * 10);
-    }
-
+    // No demand score. It was computed here from an order.count per item —
+    // so a signed-in shopper paid one extra COUNT per product on every
+    // catalogue page — and calculatePrice never read it. Same for timeOfDay.
+    // If demand-based pricing is ever wanted, it needs a design, not a field
+    // that silently costs a query and changes nothing.
     const context: PricingContext = {
       itemId,
       clientId,
@@ -381,8 +433,6 @@ export class PricingEngineService {
         reservedStock: l.reservedStock,
         leadTimeDays: l.leadTimeDays,
       })),
-      demandScore,
-      timeOfDay: new Date().getHours(),
     };
 
     return this.calculatePrice(context);

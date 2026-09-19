@@ -1,5 +1,6 @@
 import { Module, forwardRef } from "@nestjs/common";
 import { OrdersService } from "./orders.service";
+import { DepositHoldExpiryCronService } from "./deposit-hold-expiry-cron.service";
 import { OrdersController } from "./orders.controller";
 import { PrismaModule } from "../prisma/prisma.module";
 import { NotificationsModule } from "../notifications/notifications.module";
@@ -11,6 +12,7 @@ import { ShippingModule } from "../shipping/shipping.module";
 import { SectionsModule } from "../sections/sections.module";
 import { PaymentsModule } from "../payments/payments.module";
 import { LoyaltyModule } from "../loyalty/loyalty.module";
+import { WalletModule } from "../wallet/wallet.module";
 
 @Module({
   imports: [
@@ -24,9 +26,10 @@ import { LoyaltyModule } from "../loyalty/loyalty.module";
     SectionsModule,
     forwardRef(() => PaymentsModule),
     LoyaltyModule,
+    WalletModule,
   ],
   controllers: [OrdersController],
-  providers: [OrdersService],
+  providers: [OrdersService, DepositHoldExpiryCronService],
   exports: [OrdersService],
 })
 export class OrdersModule {}

@@ -11,9 +11,10 @@ describe("FilesController", () => {
     ({ setHeader: jest.fn(), sendFile: jest.fn() }) as any;
 
   beforeEach(async () => {
-    prisma = createMockPrisma(["walletTopup", "cabinOrder"]);
+    prisma = createMockPrisma(["walletTopup", "cabinOrder", "order"]);
     prisma.walletTopup.findFirst.mockResolvedValue(null);
     prisma.cabinOrder.findFirst.mockResolvedValue(null);
+    prisma.order.findFirst.mockResolvedValue(null);
 
     const module: TestingModule = await Test.createTestingModule({
       controllers: [FilesController],
@@ -30,6 +31,38 @@ describe("FilesController", () => {
         controller.getReceipt(bad, { id: "u1", role: "CUSTOMER" }, res()),
       ).rejects.toBeInstanceOf(BadRequestException);
     }
+  });
+
+  /**
+   * A large marketplace order held for a deposit asks the buyer to upload a
+   * bank-transfer receipt (Order.paymentReceiptUrl), but the ownership check
+   * only knew about wallet top-ups and cabin orders — so the customer who had
+   * just uploaded it got a 404 opening their own receipt back.
+   */
+  it("authorizes the buyer of a marketplace order receipt (404 only because the file is absent on disk)", async () => {
+    prisma.order.findFirst.mockResolvedValue({ id: "order-1" });
+
+    // Getting as far as the filesystem is the assertion: ownership passed.
+    await expect(
+      controller.getReceipt(FILE, { id: "u1", role: "CUSTOMER" }, res()),
+    ).rejects.toBeInstanceOf(NotFoundException);
+
+    expect(prisma.order.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          paymentReceiptUrl: { endsWith: `/${FILE}` },
+          userId: "u1",
+        }),
+      }),
+    );
+  });
+
+  it("does not serve another customer's order receipt", async () => {
+    prisma.order.findFirst.mockResolvedValue(null);
+
+    await expect(
+      controller.getReceipt(FILE, { id: "someone-else", role: "CUSTOMER" }, res()),
+    ).rejects.toBeInstanceOf(NotFoundException);
   });
 
   it("404s for a customer with no matching topup or cabin order", async () => {

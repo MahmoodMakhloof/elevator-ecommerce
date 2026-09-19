@@ -12,6 +12,7 @@ import {
 } from '@nestjs/common';
 import { Request, Response } from 'express';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
+import { Throttle } from '@nestjs/throttler';
 import { AuthService } from './auth.service';
 import { RegisterDto } from './dto/register.dto';
 import { RegisterTraderDto } from './dto/register-trader.dto';
@@ -30,6 +31,22 @@ import {
   setSessionCookie,
 } from '../common/auth/session-cookie';
 
+/**
+ * Credential endpoints are the brute-force surface: there is no account
+ * lockout and no CAPTCHA, so the app-wide ThrottlerGuard default
+ * (RATE_LIMIT_LIMIT, 100/min/IP) would allow ~6,000 login attempts an hour
+ * from a single address. These routes get their own, far tighter budget.
+ *
+ * Env-overridable the same way ORDER_CREATE_RATE_LIMIT is, so ops can tune it
+ * and the e2e suite — which signs hundreds of actors in — can raise it.
+ */
+const AUTH_THROTTLE = {
+  default: {
+    limit: parseInt(process.env.AUTH_RATE_LIMIT || '5', 10),
+    ttl: parseInt(process.env.AUTH_RATE_LIMIT_TTL_MS || '60000', 10),
+  },
+};
+
 @ApiTags('auth')
 @Controller('auth')
 export class AuthController {
@@ -37,6 +54,7 @@ export class AuthController {
 
   @Public()
   @Post('register')
+  @Throttle(AUTH_THROTTLE)
   @ApiOperation({ summary: 'Register a new customer' })
   @ApiResponse({ status: 201, description: 'User registered successfully' })
   @ApiResponse({ status: 409, description: 'User already exists' })
@@ -83,6 +101,7 @@ export class AuthController {
 
   @Public()
   @Post('login')
+  @Throttle(AUTH_THROTTLE)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Login user' })
   @ApiResponse({ status: 200, description: 'Login successful' })
@@ -153,6 +172,7 @@ export class AuthController {
 
   @Public()
   @Post('forgot-password')
+  @Throttle(AUTH_THROTTLE)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Request a password reset link' })
   @ApiResponse({ status: 200, description: 'Reset link sent if account exists' })
@@ -162,6 +182,7 @@ export class AuthController {
 
   @Public()
   @Post('reset-password')
+  @Throttle(AUTH_THROTTLE)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Reset password using a reset token' })
   @ApiResponse({ status: 200, description: 'Password reset successfully' })

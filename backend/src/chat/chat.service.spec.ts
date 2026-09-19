@@ -36,7 +36,7 @@ describe('ChatService', () => {
   });
 
   it('executes a search_parts tool call, collects parts, then returns text', async () => {
-    const foundParts = [{ itemId: 'i1', name: 'Motor', nameAr: 'موتور', price: 9000, inStock: true, supplierId: 'tp1', image: null, category: 'محركات' }];
+    const foundParts = [{ itemId: 'i1', name: 'Motor', nameAr: 'موتور', price: 9000, inStock: true, image: null, category: 'محركات' }];
     tools.searchParts.mockResolvedValue(foundParts);
     llm.generate
       .mockResolvedValueOnce({ toolCalls: [{ name: 'search_parts', args: { query: 'موتور' } }] })
@@ -52,14 +52,14 @@ describe('ChatService', () => {
   it('collects an add_to_cart action when the tool returns one', async () => {
     tools.addToCart.mockResolvedValue({
       ok: true, message: 'تمام',
-      action: { type: 'add_to_cart', itemId: 'i1', supplierId: 'tp1', price: 9000, quantity: 1 },
+      action: { type: 'add_to_cart', itemId: 'i1', price: 9000, quantity: 1 },
     });
     llm.generate
       .mockResolvedValueOnce({ toolCalls: [{ name: 'add_to_cart', args: { itemId: 'i1' } }] })
       .mockResolvedValueOnce({ text: 'ضفتها للسلة.' });
 
     const res = await service.sendMessage({ userId: 'u1', messages: [{ role: 'user', text: 'ضيفها' }] });
-    expect(res.actions).toEqual([{ type: 'add_to_cart', itemId: 'i1', supplierId: 'tp1', price: 9000, quantity: 1 }]);
+    expect(res.actions).toEqual([{ type: 'add_to_cart', itemId: 'i1', price: 9000, quantity: 1 }]);
   });
 
   it('stops after the max tool-iteration cap to avoid infinite loops', async () => {
@@ -92,7 +92,7 @@ describe('ChatService', () => {
   });
 
   it('collects get_part_details results into parts', async () => {
-    const detail = { itemId: 'i9', name: 'Gear', nameAr: 'ترس', price: 500, inStock: true, supplierId: 'tp1', image: null, category: 'محركات' };
+    const detail = { itemId: 'i9', name: 'Gear', nameAr: 'ترس', price: 500, inStock: true, image: null, category: 'محركات' };
     tools.getPartDetails.mockResolvedValue(detail);
     llm.generate
       .mockResolvedValueOnce({ toolCalls: [{ name: 'get_part_details', args: { itemId: 'i9' }, id: 'fc2' }] })

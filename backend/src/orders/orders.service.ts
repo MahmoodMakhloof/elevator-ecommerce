@@ -32,6 +32,7 @@ import { SectionsService } from "../sections/sections.service";
 import { InvoiceService } from "../payments/invoice.service";
 import { LoyaltyService } from "../loyalty/loyalty.service";
 import { Decimal, DecimalLike, round2, sum, toDecimal } from "../common/money.util";
+import { WalletService } from "../wallet/wallet.service";
 import {
   StockShortfall,
   insufficientStockException,
@@ -63,7 +64,8 @@ export class OrdersService {
     private shippingCostService: ShippingCostService,
     private sectionsService: SectionsService,
     private invoiceService: InvoiceService,
-    private loyaltyService: LoyaltyService
+    private loyaltyService: LoyaltyService,
+    private walletService: WalletService
   ) {}
 
   async create(userId: string, dto: CreateOrderDto) {
@@ -331,8 +333,16 @@ export class OrdersService {
       const orderNumber = `ORD-${Date.now()}-${Math.random().toString(36).substr(2, 9).toUpperCase()}`;
       try {
         order = await this.prisma.$transaction(async (tx) => {
-          // Lock chosen supplier listings.
-          for (const [itemId, supplierId] of chosenSupplierByItem.entries()) {
+          // Lock chosen supplier listings, ALWAYS in the same order.
+          //
+          // These used to be taken in cart order, so two shoppers whose carts
+          // shared products in opposite order grabbed the same rows in
+          // opposite order and deadlocked. Sorting by itemId gives every
+          // transaction one global ordering, which makes that impossible.
+          const lockOrder = [...chosenSupplierByItem.entries()].sort(
+            ([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)
+          );
+          for (const [itemId, supplierId] of lockOrder) {
             await tx.$queryRaw`SELECT id FROM supplier_listings WHERE itemId = ${itemId} AND supplierId = ${supplierId} FOR UPDATE`;
           }
 
@@ -459,8 +469,18 @@ export class OrdersService {
         break; // success
       } catch (err: any) {
         lastError = err;
-        // Only retry on order-number unique constraint collisions.
+        // Retry on order-number unique constraint collisions.
         if (err.code === "P2002" && err.meta?.target?.includes("orderNumber")) {
+          continue;
+        }
+        // ...and on a lost deadlock/write-conflict race (P2034). Sorted lock
+        // ordering above should prevent these, but MySQL can still pick this
+        // transaction as the victim under gap-lock contention, and a retry is
+        // exactly the right answer — the alternative is a raw 500 at checkout.
+        if (err.code === "P2034" && attempt < maxRetries - 1) {
+          this.logger.warn(
+            `Checkout transaction lost a write conflict (attempt ${attempt + 1}/${maxRetries}); retrying`
+          );
           continue;
         }
         throw err;
@@ -1445,7 +1465,14 @@ export class OrdersService {
   async findAll(userId: string, userRole: string) {
     const where: any = {};
 
-    if (userRole === "CUSTOMER") {
+    // Default-deny. This used to be "CUSTOMER does X, TRADER does Y", with
+    // every other role falling through to an unscoped `where: {}` — which
+    // handed FINANCE, CABIN_MANUFACTURER (and any TRADER whose profile row was
+    // missing) every order in the platform, customer contact details included.
+    // Each role that may read marketplace orders is now listed explicitly.
+    if (userRole === "ADMIN") {
+      // Sees all — the only role that legitimately does.
+    } else if (userRole === "CUSTOMER") {
       where.userId = userId;
     } else if (userRole === "TRADER") {
       // Get trader's assigned orders
@@ -1453,11 +1480,15 @@ export class OrdersService {
         where: { userId },
       });
 
-      if (trader) {
-        where.traderId = trader.id;
-      }
+      // No profile means no assignments, not "no filter".
+      if (!trader) return [];
+      where.traderId = trader.id;
+    } else {
+      // FINANCE, CABIN_MANUFACTURER, and anything added to UserRole later:
+      // marketplace orders are not theirs to read. They reach their own work
+      // through /wallet/admin and /cabin/manufacturer respectively.
+      return [];
     }
-    // ADMIN sees all
 
     return this.prisma.order.findMany({
       where,
@@ -1568,26 +1599,40 @@ export class OrdersService {
       throw new NotFoundException("Order not found");
     }
 
-    // Check permissions
-    if (userRole === "CUSTOMER" && order.userId !== userId) {
-      throw new NotFoundException("Order not found");
-    }
-
-    if (userRole === "TRADER") {
+    // Check permissions. Default-deny, same shape as findAll: an unlisted role
+    // must never fall through to full access.
+    if (userRole === "ADMIN") {
+      // Full access.
+    } else if (userRole === "CUSTOMER") {
+      if (order.userId !== userId) {
+        throw new NotFoundException("Order not found");
+      }
+    } else if (userRole === "TRADER") {
       const trader = await this.prisma.traderProfile.findUnique({
         where: { userId },
+        select: { id: true },
       });
 
-      if (trader) {
-        const hasItem = order.orderItems.some((item) =>
-          item.item?.supplierListings?.some(
-            (listing) => listing.supplierId === trader.id
-          )
-        );
-        if (!hasItem) {
-          throw new NotFoundException("Order not found");
-        }
+      // Assignment, not catalogue overlap. This used to authorize any supplier
+      // holding an ACTIVE listing for ANY item in the order, so whoever stocked
+      // a commonly-carried part could read every order in the platform that
+      // contained it — customer name, phone, address, and every competing
+      // supplier's sub-order and prices. Only the suppliers actually working
+      // the order may see it. A missing profile is a deny, not a skip.
+      const assignedSubOrders = trader
+        ? await this.prisma.subOrder.count({
+            where: { orderId: id, traderId: trader.id },
+          })
+        : 0;
+      const isAssigned =
+        !!trader && (order.traderId === trader.id || assignedSubOrders > 0);
+
+      if (!isAssigned) {
+        throw new NotFoundException("Order not found");
       }
+    } else {
+      // FINANCE, CABIN_MANUFACTURER, and any future role.
+      throw new NotFoundException("Order not found");
     }
 
     // Ensure suborders are included in response
@@ -1677,17 +1722,86 @@ export class OrdersService {
     userId: string,
     userRole: string
   ) {
-    const order = await this.findOne(id, userId, userRole);
-    const oldStatus = order.status;
-
-    // SECURITY: Customers must never drive their own order's fulfilment status
-    // (e.g. self-mark DELIVERED, which would flag the order paid and accrue
-    // commission for undelivered goods). Only staff/traders manage status.
-    if (userRole === "CUSTOMER") {
+    // SECURITY: only an admin drives the PARENT order. Customers must never
+    // self-mark DELIVERED (which flags the order paid and accrues commission
+    // for undelivered goods); suppliers must never touch it either, because
+    // cancelling here cancels EVERY other supplier's sub-order and releases
+    // their stock. Suppliers move their own shipment through
+    // PATCH /sub-orders/:id/status, which is scoped to their assignment.
+    //
+    // Checked before the lookup so every non-admin gets the same 403 whether
+    // or not the order exists, and so a refused call costs no query. The route
+    // is also @Roles("ADMIN") — this is the second line of defence, covering
+    // internal callers that bypass the guard.
+    if (userRole !== "ADMIN") {
       throw new ForbiddenException(
         "You are not allowed to change the order status."
       );
     }
+
+    return this.applyStatusChange(id, status, userId, "ADMIN", "admin");
+  }
+
+  /**
+   * A customer calling off their own order before anyone has shipped it.
+   *
+   * There was no way to do this at all: updateStatus refuses every non-admin,
+   * so a buyer who changed their mind had to open a support ticket, and the
+   * realistic alternative — refusing the courier at the door — is recorded as
+   * a customer-fault failed delivery, which feeds the trust-blocking system.
+   * The platform was penalising customers for a cancellation it gave them no
+   * way to perform.
+   *
+   * Runs through the same transition as an admin cancellation, so sub-orders
+   * are cancelled, stock reservations released and a confirmed deposit
+   * refunded exactly as they would be.
+   */
+  async cancelOwnOrder(orderId: string, userId: string) {
+    const order = await this.prisma.order.findUnique({
+      where: { id: orderId },
+      select: { id: true, userId: true, status: true },
+    });
+
+    // 404, not 403: never confirm another customer's order exists.
+    if (!order || order.userId !== userId) {
+      throw new NotFoundException("Order not found");
+    }
+
+    // Only before fulfilment is under way. Once a supplier is packing or has
+    // shipped, calling it off is a conversation, not a button — and
+    // applyStatusChange refuses in-transit cancellation anyway.
+    const cancellable: OrderStatus[] = ["PENDING", "CONFIRMED"];
+    if (!cancellable.includes(order.status as OrderStatus)) {
+      throw new BadRequestException(
+        "مينفعش تلغي الطلب في المرحلة دي. تواصل مع خدمة العملاء."
+      );
+    }
+
+    return this.applyStatusChange(
+      orderId,
+      "CANCELLED" as OrderStatus,
+      userId,
+      "ADMIN",
+      "customer"
+    );
+  }
+
+  /**
+   * The actual transition. `lookupRole` is what findOne is scoped with (always
+   * ADMIN — the caller has already proven its own right to act); `cancelledBy`
+   * only shapes the audit trail and the supplier's notification, so a customer
+   * cancellation does not read as an admin one.
+   */
+  private async applyStatusChange(
+    id: string,
+    status: OrderStatus,
+    userId: string,
+    lookupRole: string,
+    cancelledBy: "admin" | "customer"
+  ) {
+    const userRole = lookupRole;
+    const order = await this.findOne(id, userId, userRole);
+    const oldStatus = order.status;
 
     // Validate the transition against the state machine to block illegal jumps
     // and resurrection of terminal orders.
@@ -1721,17 +1835,58 @@ export class OrdersService {
     // (returning their stock) and release any checkout reservations. Cancelling
     // used to leave assigned sub-orders live and their stock decremented.
     let cancelledSubOrders: Array<{ id: string; traderId: string | null; previousStatus: string }> = [];
+    let refundedDeposit = 0;
     await this.prisma.$transaction(async (tx) => {
+      // Give back money the platform is actually holding. Only a CONFIRMED
+      // deposit has funds in hand — PENDING/RECEIPT_SUBMITTED were never
+      // verified, WAIVED and NOT_REQUIRED never existed. Cancelling used to
+      // leave depositStatus untouched, stranding a verified bank transfer in
+      // the platform's account with no refund path and no audit trail.
+      const depositData: Record<string, unknown> = {};
+      if (
+        releasingReservation &&
+        order.depositStatus === DepositStatus.CONFIRMED
+      ) {
+        const amount = round2(toDecimal(order.depositAmount ?? 0)).toNumber();
+        if (amount > 0) {
+          const wallet = await tx.customerWallet.upsert({
+            where: { userId: order.userId },
+            create: { userId: order.userId },
+            update: {},
+          });
+          // Keyed on the order so a retried cancellation re-reads the existing
+          // entry instead of refunding twice.
+          await this.walletService.applyEntryTx(tx, wallet.id, {
+            type: "CREDIT",
+            reason: "REFUND",
+            amount,
+            reference: order.orderNumber,
+            idempotencyKey: `order-deposit-refund:${id}`,
+            description: `استرداد مبلغ الطلب الملغي ${order.orderNumber}`,
+            createdById: userId,
+          });
+          refundedDeposit = amount;
+        }
+        depositData.depositStatus = DepositStatus.REFUNDED;
+        // A 100% bank transfer had marked the order PAID at settlement; the
+        // money is going back, so that must not survive the cancellation.
+        if (Number(order.depositPercent ?? 0) >= 1) {
+          depositData.paymentStatus = "REFUNDED";
+        }
+      }
+
       await tx.order.update({
         where: { id },
-        data: { status },
+        data: { status, ...depositData },
       });
 
       if (releasingReservation) {
         cancelledSubOrders = await this.subOrdersService.cancelOpenSubOrdersInTx(
           tx,
           id,
-          "Order cancelled by admin"
+          cancelledBy === "customer"
+            ? "Order cancelled by the customer"
+            : "Order cancelled by admin"
         );
         await this.releaseCheckoutReservationsInTx(id, tx);
       }
@@ -1744,7 +1899,12 @@ export class OrdersService {
           userId,
           cancelled.previousStatus,
           "CANCELLED",
-          { reason: "Order cancelled by admin" },
+          {
+            reason:
+              cancelledBy === "customer"
+                ? "Order cancelled by the customer"
+                : "Order cancelled by admin",
+          },
           cancelled.traderId ?? undefined
         );
         if (cancelled.traderId) {
@@ -1752,7 +1912,10 @@ export class OrdersService {
             traderId: cancelled.traderId,
             type: NotificationType.ORDER_STATUS_CHANGED,
             title: "تم إلغاء طلب",
-            message: `الإدارة لغت الطلب رقم ${order.orderNumber}. متجهزش الشحنة، والمخزون رجع لرصيدك.`,
+            message:
+              cancelledBy === "customer"
+                ? `العميل لغى الطلب رقم ${order.orderNumber}. متجهزش الشحنة، والمخزون رجع لرصيدك.`
+                : `الإدارة لغت الطلب رقم ${order.orderNumber}. متجهزش الشحنة، والمخزون رجع لرصيدك.`,
             metadata: { orderId: id, subOrderId: cancelled.id },
           });
         }

@@ -8,6 +8,7 @@ import { JwtService } from "@nestjs/jwt";
 import * as bcrypt from "bcrypt";
 import { AuthService } from "./auth.service";
 import { PrismaService } from "../prisma/prisma.service";
+import { MailService } from "../common/mail/mail.service";
 
 jest.mock("bcrypt", () => ({
   hash: jest.fn().mockResolvedValue("hashed"),
@@ -35,12 +36,18 @@ describe("AuthService", () => {
     sign: jest.fn().mockReturnValue("token"),
   };
 
+  const mockMailService = {
+    isConfigured: true,
+    send: jest.fn().mockResolvedValue({ sent: true }),
+  };
+
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         AuthService,
         { provide: PrismaService, useValue: mockPrisma },
         { provide: JwtService, useValue: mockJwtService },
+        { provide: MailService, useValue: mockMailService },
       ],
     }).compile();
 
@@ -187,6 +194,71 @@ describe("AuthService", () => {
       const result = await service.forgotPassword({ email: "no@one.com" });
 
       expect(prisma.user.update).not.toHaveBeenCalled();
+      expect(result.message).toMatch(/reset link/i);
+      expect(mockMailService.send).not.toHaveBeenCalled();
+    });
+
+    // The whole point of the flow. It used to hash and store the token and
+    // then stop, so the link never reached anyone and a customer who forgot
+    // their password could never recover the account.
+    it("emails the reset link, carrying the RAW token (not the stored hash)", async () => {
+      process.env.FRONTEND_CLIENT_URL = "https://montralift.com";
+      prisma.user.findUnique.mockResolvedValue({
+        id: "u1",
+        email: "a@b.com",
+        name: "A",
+        role: "CUSTOMER",
+      });
+      prisma.user.update.mockResolvedValue({});
+
+      await service.forgotPassword({ email: "a@b.com" });
+
+      expect(mockMailService.send).toHaveBeenCalledTimes(1);
+      const sent = mockMailService.send.mock.calls[0][0];
+      expect(sent.to).toBe("a@b.com");
+
+      const link = /https:\/\/montralift\.com\/reset-password\?token=([^"'\s&]+)/.exec(
+        sent.html,
+      );
+      expect(link).not.toBeNull();
+
+      // The DB stores the SHA-256 hash; the email must carry the raw token, or
+      // the link resolves to nothing.
+      const stored = prisma.user.update.mock.calls[0][0].data.passwordResetToken;
+      expect(link![1]).not.toBe(stored);
+      expect(stored).toMatch(/^[a-f0-9]{64}$/);
+    });
+
+    it("sends traders to the trader portal, not the storefront", async () => {
+      process.env.FRONTEND_TRADER_URL = "https://trader.montralift.com";
+      prisma.user.findUnique.mockResolvedValue({
+        id: "t1",
+        email: "t@b.com",
+        name: "T",
+        role: "TRADER",
+      });
+      prisma.user.update.mockResolvedValue({});
+
+      await service.forgotPassword({ email: "t@b.com" });
+
+      const sent = mockMailService.send.mock.calls[0][0];
+      expect(sent.html).toContain("https://trader.montralift.com/reset-password?token=");
+    });
+
+    it("still answers normally when delivery fails (no account enumeration)", async () => {
+      prisma.user.findUnique.mockResolvedValue({
+        id: "u1",
+        email: "a@b.com",
+        name: "A",
+        role: "CUSTOMER",
+      });
+      prisma.user.update.mockResolvedValue({});
+      mockMailService.send.mockResolvedValueOnce({
+        sent: false,
+        reason: "SMTP is not configured",
+      });
+
+      const result = await service.forgotPassword({ email: "a@b.com" });
       expect(result.message).toMatch(/reset link/i);
     });
   });

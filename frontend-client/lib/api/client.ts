@@ -253,6 +253,15 @@ class ApiClient {
     return response.data;
   }
 
+  /**
+   * Call off your own order while it is still PENDING or CONFIRMED. The server
+   * refuses (400) once a supplier is packing or has shipped.
+   */
+  async cancelOrder(id: string) {
+    const response = await this.client.patch(`/orders/${id}/cancel`);
+    return response.data;
+  }
+
   async getOrder(id: string) {
     const response = await this.client.get(`/orders/${id}`);
     return response.data;
@@ -507,6 +516,16 @@ class ApiClient {
 
   async getMyReturns() {
     const response = await this.client.get("/returns");
+    return response.data;
+  }
+
+  /**
+   * Withdraw your own return request. Only allowed while it is still
+   * REQUESTED or UNDER_REVIEW — once the supplier is processing it, the
+   * server refuses (400) and it has to go through support.
+   */
+  async cancelReturn(id: string) {
+    const response = await this.client.patch(`/returns/${id}/cancel`);
     return response.data;
   }
 

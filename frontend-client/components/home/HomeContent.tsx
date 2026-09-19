@@ -39,6 +39,7 @@ import {
   RotateCcw,
 } from "lucide-react";
 import type { Item, TraderProfile, Category } from "@/lib/types";
+import { categoryPath } from "@/lib/seo/site";
 
 interface HomeContentProps {
   banners: Array<{
@@ -376,7 +377,7 @@ export function HomeContent({
                   transition={{ delay: Math.min(index * 0.04, 0.2), duration: 0.4, ease: "easeOut" }}
                   viewport={{ once: true }}
                 >
-                  <Link href={`/items?category=${category.id}`} className="block h-full">
+                  <Link href={categoryPath(category)} className="block h-full">
                     <Card className="hover-lift group h-full overflow-hidden rounded-lg">
                       <div className="relative h-44 overflow-hidden bg-surface">
                         {category.image ? (

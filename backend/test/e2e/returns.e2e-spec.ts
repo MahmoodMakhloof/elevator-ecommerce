@@ -290,13 +290,78 @@ describe('Returns (e2e)', () => {
         .send({ status: 'PROCESSING' })
         .expect(200);
       await http()
-        .patch(`${P}/returns/${ret.id}/status`)
-        .set(auth(traderA))
+        .patch(`${P}/returns/admin/${ret.id}/status`)
+        .set(auth(admin))
         .send({ status: 'COMPLETED' })
         .expect(200);
       const row = await prisma.returnRequest.findUnique({ where: { id: ret.id } });
       expect(row!.status).toBe('COMPLETED');
       expect(row!.completedAt).not.toBeNull();
+    });
+
+    // COMPLETED is the money step: it reverses the platform's commission,
+    // restores the supplier's stock and refunds the buyer. The supplier used
+    // to execute it on themselves (owner decision to move it, 2026-09-16).
+    it('403: a supplier cannot complete their own return', async () => {
+      const ret = await seedReturn(customerA, traderA, 'PROCESSING');
+      await http()
+        .patch(`${P}/returns/${ret.id}/status`)
+        .set(auth(traderA))
+        .send({ status: 'COMPLETED' })
+        .expect(403);
+
+      const row = await prisma.returnRequest.findUnique({ where: { id: ret.id } });
+      expect(row!.status).toBe('PROCESSING');
+    });
+
+    it('403: a trader cannot reach the admin override route', async () => {
+      const ret = await seedReturn(customerA, traderA, 'PROCESSING');
+      await http()
+        .patch(`${P}/returns/admin/${ret.id}/status`)
+        .set(auth(traderA))
+        .send({ status: 'COMPLETED' })
+        .expect(403);
+    });
+
+    it('200: an admin can resolve a return stuck with any supplier', async () => {
+      const ret = await seedReturn(customerA, traderA, 'PROCESSING');
+      await http()
+        .patch(`${P}/returns/admin/${ret.id}/status`)
+        .set(auth(admin))
+        .send({ status: 'COMPLETED' })
+        .expect(200);
+
+      const row = await prisma.returnRequest.findUnique({ where: { id: ret.id } });
+      expect(row!.status).toBe('COMPLETED');
+    });
+  });
+
+  describe('PATCH /returns/:id/cancel', () => {
+    it('200: the requester withdraws their own untouched request', async () => {
+      const ret = await seedReturn(customerA, traderA, 'REQUESTED');
+      await http()
+        .patch(`${P}/returns/${ret.id}/cancel`)
+        .set(auth(customerA))
+        .expect(200);
+
+      const row = await prisma.returnRequest.findUnique({ where: { id: ret.id } });
+      expect(row!.status).toBe('CANCELLED');
+    });
+
+    it('404: another customer cannot withdraw it (no existence leak)', async () => {
+      const ret = await seedReturn(customerA, traderA, 'REQUESTED');
+      await http()
+        .patch(`${P}/returns/${ret.id}/cancel`)
+        .set(auth(customerB))
+        .expect(404);
+    });
+
+    it('400: too late once the supplier is processing it', async () => {
+      const ret = await seedReturn(customerA, traderA, 'PROCESSING');
+      await http()
+        .patch(`${P}/returns/${ret.id}/cancel`)
+        .set(auth(customerA))
+        .expect(400);
     });
 
     it.each(['COMPLETED', 'CANCELLED'])(
@@ -319,8 +384,8 @@ describe('Returns (e2e)', () => {
     it('REQUESTED -> COMPLETED must be rejected (state-machine bypass)', async () => {
       const ret = await seedReturn(customerA, traderA, 'REQUESTED');
       await http()
-        .patch(`${P}/returns/${ret.id}/status`)
-        .set(auth(traderA))
+        .patch(`${P}/returns/admin/${ret.id}/status`)
+        .set(auth(admin))
         .send({ status: 'COMPLETED' })
         .expect(400);
     });
@@ -377,8 +442,8 @@ describe('Returns (e2e)', () => {
         .send({ status: 'PROCESSING' })
         .expect(200);
       await http()
-        .patch(`${P}/returns/${ret.id}/status`)
-        .set(auth(traderA))
+        .patch(`${P}/returns/admin/${ret.id}/status`)
+        .set(auth(admin))
         .send({ status: 'COMPLETED' })
         .expect(200);
 
@@ -388,8 +453,8 @@ describe('Returns (e2e)', () => {
 
       // Idempotent: re-completing (no-op self-transition) must NOT restore again.
       await http()
-        .patch(`${P}/returns/${ret.id}/status`)
-        .set(auth(traderA))
+        .patch(`${P}/returns/admin/${ret.id}/status`)
+        .set(auth(admin))
         .send({ status: 'COMPLETED' })
         .expect((r) => {
           // COMPLETED is terminal: a further COMPLETED is a 400 no-op; either

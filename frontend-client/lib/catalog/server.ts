@@ -49,3 +49,39 @@ export async function fetchAllItemsForSitemap(): Promise<
     return [];
   }
 }
+
+/**
+ * One page of the public catalogue, optionally narrowed to a category.
+ * Used by the browse page and every category landing page to put real
+ * products in the server-rendered HTML. Degrades to an empty list rather than
+ * throwing: a catalogue page that renders without its grid is far better than
+ * a 500, and the client browser re-fetches on mount anyway.
+ */
+export async function fetchCatalogPage(params: {
+  categoryId?: string;
+  limit?: number;
+}): Promise<{ items: Item[]; total: number }> {
+  const query = new URLSearchParams({
+    page: "1",
+    limit: String(params.limit ?? 24),
+    ...(params.categoryId ? { categoryId: params.categoryId } : {}),
+  });
+  try {
+    const res = await fetchFromApi<{ items: Item[]; total: number }>(
+      `/client/items?${query.toString()}`,
+      undefined,
+      { revalidate: 300 },
+    );
+    return { items: res.items ?? [], total: res.total ?? 0 };
+  } catch {
+    return { items: [], total: 0 };
+  }
+}
+
+/** Resolve a category by its SEO slug from the cached category list. */
+export async function fetchCategoryBySlug(
+  slug: string,
+): Promise<Category | null> {
+  const categories = await fetchCategories();
+  return categories.find((c) => c.slug === slug) ?? null;
+}

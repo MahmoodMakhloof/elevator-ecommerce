@@ -15,7 +15,9 @@ export function PartCard({ part }: { part: ChatPart }) {
     setAdding(true);
     try {
       const item = (await apiClient.getItem(part.itemId)) as Item;
-      addItem(item, 1, part.supplierId ?? undefined, part.price);
+      // No supplierId: the bot is public and must not name the winning
+      // supplier. Checkout re-plans suppliers server-side anyway.
+      addItem(item, 1, undefined, part.price);
       setAdded(true);
     } finally {
       setAdding(false);

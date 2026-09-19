@@ -10,6 +10,8 @@ import { Badge, type BadgeProps } from "@/components/ui/badge";
 import { formatCurrency, formatDate, cn } from "@/lib/utils";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PageContainer } from "@/components/layout/PageContainer";
+import { Button } from "@/components/ui/button";
+import { toast } from "sonner";
 import { useI18n } from "@/lib/i18n";
 import {
   ChevronRight,
@@ -84,6 +86,7 @@ export default function ReturnDetailsPage() {
   const { locale } = useI18n();
   const [returnRequest, setReturnRequest] = useState<any>(null);
   const [loading, setLoading] = useState(true);
+  const [cancelling, setCancelling] = useState(false);
 
   useEffect(() => {
     const loadReturn = async () => {
@@ -234,6 +237,46 @@ export default function ReturnDetailsPage() {
             </div>
           </div>
         </div>
+
+        {/*
+          Withdrawing the request. Only offered while nobody has acted on it —
+          the server refuses once the supplier is processing it, since work has
+          already been done by then.
+        */}
+        {["REQUESTED", "UNDER_REVIEW"].includes(upperStatus) && (
+          <div className="flex justify-end">
+            <Button
+              variant="outline"
+              disabled={cancelling}
+              onClick={async () => {
+                const ok = window.confirm(
+                  locale === "ar"
+                    ? "هتلغي طلب المرتجع ده؟ مش هتقدر ترجع فيه، هتحتاج تفتح طلب جديد."
+                    : "Withdraw this return request? You would have to open a new one.",
+                );
+                if (!ok) return;
+                try {
+                  setCancelling(true);
+                  await apiClient.cancelReturn(String(params.id));
+                  toast.success(
+                    locale === "ar" ? "تم إلغاء طلب المرتجع" : "Return request withdrawn",
+                  );
+                  const data = await apiClient.getReturn(String(params.id));
+                  setReturnRequest(data);
+                } catch (error: any) {
+                  toast.error(
+                    error?.response?.data?.message ||
+                      (locale === "ar" ? "تعذر إلغاء الطلب" : "Could not withdraw the request"),
+                  );
+                } finally {
+                  setCancelling(false);
+                }
+              }}
+            >
+              {locale === "ar" ? "إلغاء طلب المرتجع" : "Withdraw request"}
+            </Button>
+          </div>
+        )}
 
         {/* State timeline */}
         <Card>

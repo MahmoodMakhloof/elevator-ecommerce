@@ -5,6 +5,7 @@ import { PrismaService } from "../prisma/prisma.service";
 import { NotificationsService } from "../notifications/notifications.service";
 import { OrdersService } from "../orders/orders.service";
 import { CommissionService } from "../commissions/commission.service";
+import { WalletService } from "../wallet/wallet.service";
 import { OrderStatus, PaymentStatus } from "@prisma/client";
 
 /**
@@ -83,6 +84,14 @@ describe("ReturnsService creation guards", () => {
         { provide: NotificationsService, useValue: { create: jest.fn() } },
         { provide: OrdersService, useValue: {} },
         { provide: CommissionService, useValue: {} },
+        {
+          provide: WalletService,
+          useValue: {
+            applyEntryTx: jest
+              .fn()
+              .mockResolvedValue({ transactionId: 'wtx', balanceAfter: 0 }),
+          },
+        },
       ],
     }).compile();
 

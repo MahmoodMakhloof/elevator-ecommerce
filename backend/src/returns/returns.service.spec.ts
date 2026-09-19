@@ -5,6 +5,7 @@ import { PrismaService } from "../prisma/prisma.service";
 import { NotificationsService } from "../notifications/notifications.service";
 import { OrdersService } from "../orders/orders.service";
 import { CommissionService } from "../commissions/commission.service";
+import { WalletService } from "../wallet/wallet.service";
 
 /**
  * Regression tests for the returns ownership check (BUG-07). A logged-in user
@@ -27,6 +28,14 @@ describe("ReturnsService.getReturnsByOrder", () => {
         { provide: NotificationsService, useValue: {} },
         { provide: OrdersService, useValue: {} },
         { provide: CommissionService, useValue: { reverseCommissionForReturn: jest.fn() } },
+        {
+          provide: WalletService,
+          useValue: {
+            applyEntryTx: jest
+              .fn()
+              .mockResolvedValue({ transactionId: 'wtx', balanceAfter: 0 }),
+          },
+        },
       ],
     }).compile();
 

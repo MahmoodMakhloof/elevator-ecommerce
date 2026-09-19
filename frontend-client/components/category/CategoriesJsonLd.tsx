@@ -1,5 +1,5 @@
 import { JsonLd } from "@/components/seo/JsonLd";
-import { SITE_URL } from "@/lib/seo/site";
+import { SITE_URL, categoryPath } from "@/lib/seo/site";
 import type { Category } from "@/lib/types";
 
 /**
@@ -23,7 +23,7 @@ export function CategoriesJsonLd({ categories }: { categories: Category[] }) {
         "@type": "ListItem",
         position: i + 1,
         name: c.nameAr || c.name,
-        url: `${SITE_URL}/items?category=${c.id}`,
+        url: `${SITE_URL}${categoryPath(c)}`,
       })),
     },
   };

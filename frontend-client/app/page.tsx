@@ -1,37 +1,35 @@
-export const dynamic = "force-dynamic";
-
 import type { Metadata } from "next";
-import { cookies } from "next/headers";
 import { HomeContent } from "@/components/home/HomeContent";
 import { fetchFromApi } from "@/lib/api/server";
 import { SITE_URL } from "@/lib/seo/site";
 import type { Item, TraderProfile } from "@/lib/types";
 
-export async function generateMetadata(): Promise<Metadata> {
-  const store = await cookies();
-  const isEn = store.get("preferred-locale")?.value === "en";
+/**
+ * The homepage was force-dynamic and read the locale cookie, so it was
+ * rebuilt from three API calls on every single visit and crawl and could not
+ * be cached anywhere. Banners, featured items and the trader list do not
+ * change by the second; five minutes of ISR is ample and turns the busiest
+ * page in the site into a CDN hit.
+ */
+export const revalidate = 300;
 
-  const title = isEn
-    ? "Elevator parts, cabins & projects in Egypt — Montra Marketplace"
-    : "قطع غيار مصاعد وأسانسير وكبائن ومشاريع في مصر — مونترا";
-  const description = isEn
-    ? "Egypt's marketplace for elevator spare parts, cabin design and project sourcing. Fair pricing, verified suppliers, RFQ from your bill of materials, nationwide delivery."
-    : "سوق قطع غيار المصاعد والأسانسير في مصر: أسعار عادلة، موردون معتمدون، تصميم كبائن، وطلب عروض أسعار من قائمة المواد، مع شحن لكل أنحاء الجمهورية.";
+const TITLE = "قطع غيار مصاعد وأسانسير وكبائن ومشاريع في مصر — مونترا";
+const DESCRIPTION =
+  "سوق قطع غيار المصاعد والأسانسير في مصر: أسعار عادلة، موردون معتمدون، تصميم كبائن، وطلب عروض أسعار من قائمة المواد، مع شحن لكل أنحاء الجمهورية.";
 
-  return {
-    // `absolute` opts out of the "%s | brand" template for the homepage.
-    title: { absolute: title },
-    description,
-    alternates: { canonical: SITE_URL },
-    openGraph: {
-      type: "website",
-      title,
-      description,
-      url: SITE_URL,
-    },
-    twitter: { card: "summary_large_image", title, description },
-  };
-}
+export const metadata: Metadata = {
+  // `absolute` opts out of the "%s | brand" template for the homepage.
+  title: { absolute: TITLE },
+  description: DESCRIPTION,
+  alternates: { canonical: SITE_URL },
+  openGraph: {
+    type: "website",
+    title: TITLE,
+    description: DESCRIPTION,
+    url: SITE_URL,
+  },
+  twitter: { card: "summary_large_image", title: TITLE, description: DESCRIPTION },
+};
 
 interface BannerData {
   id: string;
