@@ -98,12 +98,11 @@ describe("ReturnsService customer refund", () => {
   it("credits the buyer's wallet with the refunded value on REFUND_ONLY", async () => {
     await build();
 
-    await service.updateReturnStatus(
-      returnId,
-      traderId,
-      { status: ReturnStatus.COMPLETED },
-      actorUserId,
-    );
+    await service.adminUpdateReturnStatus(
+        returnId,
+        { status: ReturnStatus.COMPLETED },
+        actorUserId,
+      );
 
     expect(wallet.applyEntryTx).toHaveBeenCalledTimes(1);
     const [tx, walletId, params] = wallet.applyEntryTx.mock.calls[0];
@@ -124,12 +123,11 @@ describe("ReturnsService customer refund", () => {
   it("keys the credit on the return so a replayed completion cannot double-pay", async () => {
     await build();
 
-    await service.updateReturnStatus(
-      returnId,
-      traderId,
-      { status: ReturnStatus.COMPLETED },
-      actorUserId,
-    );
+    await service.adminUpdateReturnStatus(
+        returnId,
+        { status: ReturnStatus.COMPLETED },
+        actorUserId,
+      );
 
     const { idempotencyKey } = wallet.applyEntryTx.mock.calls[0][2];
     expect(idempotencyKey).toEqual(expect.stringContaining(returnId));
@@ -138,12 +136,11 @@ describe("ReturnsService customer refund", () => {
   it("credits nothing on an EXCHANGE — the sale still stands", async () => {
     await build({ returnType: ReturnType.EXCHANGE });
 
-    await service.updateReturnStatus(
-      returnId,
-      traderId,
-      { status: ReturnStatus.COMPLETED },
-      actorUserId,
-    );
+    await service.adminUpdateReturnStatus(
+        returnId,
+        { status: ReturnStatus.COMPLETED },
+        actorUserId,
+      );
 
     expect(wallet.applyEntryTx).not.toHaveBeenCalled();
   });
@@ -153,9 +150,8 @@ describe("ReturnsService customer refund", () => {
     wallet.applyEntryTx.mockRejectedValue(new Error("wallet locked"));
 
     await expect(
-      service.updateReturnStatus(
+      service.adminUpdateReturnStatus(
         returnId,
-        traderId,
         { status: ReturnStatus.COMPLETED },
         actorUserId,
       ),

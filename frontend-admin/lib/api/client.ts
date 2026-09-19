@@ -1149,6 +1149,24 @@ class ApiClient {
     return response.data;
   }
 
+  /**
+   * Drive a return's status as an admin. COMPLETED is the money step — it
+   * reverses the platform commission, restores the supplier's stock and
+   * refunds the buyer — and is the one transition suppliers may not make
+   * themselves, so this route is the only way a return ever finishes.
+   */
+  async updateReturnStatusAsAdmin(
+    id: string,
+    status: string,
+    notes?: string,
+  ) {
+    const response = await this.client.patch(`/returns/admin/${id}/status`, {
+      status,
+      ...(notes ? { notes } : {}),
+    });
+    return response.data;
+  }
+
   // Trader Payout methods
   async getTraderBalance(traderId: string) {
     const response = await this.client.get(`/payments/traders/${traderId}/balance`);

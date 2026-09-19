@@ -825,6 +825,10 @@ export class ReturnsService {
   /**
    * Update return status (Trader)
    */
+  /**
+   * The supplier's own view of a return: they may review, approve, reject and
+   * process the one assigned to them, but not finish it.
+   */
   async updateReturnStatus(
     returnId: string,
     traderId: string,
@@ -837,6 +841,69 @@ export class ReturnsService {
      */
     actorUserId?: string
   ) {
+    return this.applyStatusTransition(returnId, dto, {
+      asAdmin: false,
+      traderId,
+      actorUserId,
+    });
+  }
+
+  /**
+   * Staff override. Admins can drive any return, including the COMPLETED step
+   * the supplier is not allowed to take, and are not tied to the owning
+   * trader — without this a stalled return had no resolver at all.
+   */
+  async adminUpdateReturnStatus(
+    returnId: string,
+    dto: UpdateReturnStatusDto,
+    adminUserId: string
+  ) {
+    return this.applyStatusTransition(returnId, dto, {
+      asAdmin: true,
+      actorUserId: adminUserId,
+    });
+  }
+
+  /**
+   * The requester withdrawing their own return, while it is still only a
+   * request. Once a supplier has started processing it, only staff can call it
+   * off — otherwise a customer could cancel out from under work already done.
+   */
+  async cancelReturnByCustomer(returnId: string, userId: string) {
+    const existing = await this.prisma.returnRequest.findUnique({
+      where: { id: returnId },
+      select: { id: true, userId: true, status: true },
+    });
+
+    // 404, not 403: never confirm another customer's return exists.
+    if (!existing || existing.userId !== userId) {
+      throw new NotFoundException("Return request not found");
+    }
+
+    const withdrawable: ReturnStatus[] = [
+      ReturnStatus.REQUESTED,
+      ReturnStatus.UNDER_REVIEW,
+    ];
+    if (!withdrawable.includes(existing.status)) {
+      throw new BadRequestException(
+        `A return can only be withdrawn while it is ${withdrawable.join(" or ")} (this one is ${existing.status}). Contact support.`
+      );
+    }
+
+    return this.applyStatusTransition(
+      returnId,
+      { status: ReturnStatus.CANCELLED },
+      { asAdmin: true, actorUserId: userId }
+    );
+  }
+
+  private async applyStatusTransition(
+    returnId: string,
+    dto: UpdateReturnStatusDto,
+    actor: { asAdmin: boolean; traderId?: string; actorUserId?: string }
+  ) {
+    const traderId = actor.traderId;
+    const actorUserId = actor.actorUserId;
     const returnRequest = await this.prisma.returnRequest.findUnique({
       where: { id: returnId },
       include: {
@@ -857,11 +924,23 @@ export class ReturnsService {
       throw new NotFoundException("Return request not found");
     }
 
-    // Verify trader owns this return
-    if (returnRequest.traderId !== traderId) {
-      throw new ForbiddenException(
-        "You are not authorized to update this return"
-      );
+    // Verify trader owns this return. Admins are deliberately exempt: a return
+    // stuck with an unresponsive supplier needs someone able to resolve it.
+    if (!actor.asAdmin) {
+      if (returnRequest.traderId !== traderId) {
+        throw new ForbiddenException(
+          "You are not authorized to update this return"
+        );
+      }
+
+      // COMPLETED reverses the platform's commission, restores stock AND
+      // refunds the buyer. A supplier must not execute that on themselves —
+      // it is the one step that moves money (owner decision, 2026-09-16).
+      if (dto.status === ReturnStatus.COMPLETED) {
+        throw new ForbiddenException(
+          "Only an admin can complete a return. Move it to PROCESSING once you have the goods back, and the platform will settle it."
+        );
+      }
     }
 
     // Validate status transition against the enforced state machine

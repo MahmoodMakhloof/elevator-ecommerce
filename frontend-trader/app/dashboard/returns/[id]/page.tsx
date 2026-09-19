@@ -361,24 +361,17 @@ export default function ReturnDetailsPage() {
                 )}
               </Button>
             )}
+            {/*
+              No "complete" action here. COMPLETED reverses the platform's
+              commission, restores stock and refunds the buyer — the one step
+              that moves money, so the platform settles it, not the supplier
+              (owner decision, 2026-09-16). The API refuses it with a 403.
+            */}
             {returnRequest.status === "PROCESSING" && (
-              <Button
-                onClick={() => handleUpdateStatus("COMPLETED")}
-                disabled={updating}
-                className="w-full bg-green-600 hover:bg-green-700"
-              >
-                {updating ? (
-                  <>
-                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                    {t.returns.processing}
-                  </>
-                ) : (
-                  <>
-                    <CheckCircle2 className="mr-2 h-4 w-4" />
-                    {t.returns.completeReturn}
-                  </>
-                )}
-              </Button>
+              <p className="text-sm text-muted-foreground">
+                استلمت البضاعة؟ المنصة هي اللي بتقفل المرتجع وبترد قيمته
+                للعميل. هيتقفل من الإدارة بعد المراجعة.
+              </p>
             )}
           </CardContent>
         </Card>

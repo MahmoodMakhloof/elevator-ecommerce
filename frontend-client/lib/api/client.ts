@@ -510,6 +510,16 @@ class ApiClient {
     return response.data;
   }
 
+  /**
+   * Withdraw your own return request. Only allowed while it is still
+   * REQUESTED or UNDER_REVIEW — once the supplier is processing it, the
+   * server refuses (400) and it has to go through support.
+   */
+  async cancelReturn(id: string) {
+    const response = await this.client.patch(`/returns/${id}/cancel`);
+    return response.data;
+  }
+
   async getReturn(id: string) {
     const response = await this.client.get(`/returns/${id}`);
     return response.data;
