@@ -27,7 +27,7 @@ export function ChatWidget() {
 
   const applyAction = async (action: ChatAction) => {
     const item = (await apiClient.getItem(action.itemId)) as Item;
-    addItem(item, action.quantity, action.supplierId ?? undefined, action.price);
+    addItem(item, action.quantity, undefined, action.price);
     setConfirmed((c) => ({ ...c, [action.itemId]: true }));
   };
 

@@ -9,7 +9,6 @@ export interface ChatPart {
   nameAr: string | null;
   price: number;
   inStock: boolean;
-  supplierId: string | null;
   image: string | null;
   category: string | null;
 }
@@ -17,7 +16,6 @@ export interface ChatPart {
 export interface ChatAction {
   type: 'add_to_cart';
   itemId: string;
-  supplierId: string | null;
   price: number;
   quantity: number;
 }

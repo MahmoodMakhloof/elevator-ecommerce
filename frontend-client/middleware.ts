@@ -21,15 +21,14 @@ export function middleware(_request: NextRequest) {
   return NextResponse.next();
 }
 
+/**
+ * Deliberately matches nothing.
+ *
+ * The middleware above is a no-op, but it was still configured to run on
+ * every non-static request — a per-request hop through the edge runtime that
+ * did no work. Narrow this to the real paths if server-side gating is ever
+ * reinstated (it needs a domain-scoped cookie first; see above).
+ */
 export const config = {
-  matcher: [
-    /*
-     * Match all request paths except:
-     * - _next/static (static files)
-     * - _next/image (image optimization files)
-     * - favicon.ico (favicon file)
-     * - public folder files (images, etc.)
-     */
-    "/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
-  ],
+  matcher: [],
 };

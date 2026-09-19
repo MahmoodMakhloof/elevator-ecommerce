@@ -1,6 +1,8 @@
 import {
+  Inject,
   Injectable,
   Logger,
+  forwardRef,
   BadRequestException,
   NotFoundException,
   ForbiddenException,
@@ -10,6 +12,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { OrderStatus, Prisma } from '@prisma/client';
 import { CommissionService } from '../commissions/commission.service';
 import { CabinMarketPricingService } from './cabin-market-pricing.service';
+import { CabinAssignmentService } from './cabin-assignment.service';
 import { SubmitCabinOrderDto } from './dto/cabin-design.dto';
 import { POLICY_KEYS, getNumericSetting } from '../common/platform-settings.util';
 import { gt, round2, toDecimal, toNumber } from '../common/money.util';
@@ -45,6 +48,8 @@ export class CabinOrdersService {
     private readonly prisma: PrismaService,
     private readonly marketPricing: CabinMarketPricingService,
     private readonly commissionService: CommissionService,
+    @Inject(forwardRef(() => CabinAssignmentService))
+    private readonly assignmentService: CabinAssignmentService,
   ) {}
 
   /**
@@ -162,6 +167,23 @@ export class CabinOrdersService {
     }
 
     await this.notifyOrder(order, 'تم استلام طلب الكابينة');
+
+    // Nothing to wait for when no deposit is due, so offer the job now.
+    // The assignment chain is otherwise only ever started by
+    // DepositEscrowService on confirm/waive, which means an order created
+    // while cabin_deposit_percent is 0 would sit at NOT_STARTED forever with
+    // nobody offered it and no alert. Non-fatal: the order exists either way,
+    // and an unstarted chain is recoverable by the timeout cron or an admin.
+    if (order.depositStatus === 'NOT_REQUIRED') {
+      try {
+        await this.assignmentService.startChain(order.id);
+      } catch (error) {
+        this.logger.error(
+          `Cabin order ${order.orderNumber} needs no deposit but the assignment chain did not start: ${(error as Error).message}`,
+        );
+      }
+    }
+
     this.logger.log(`Cabin order ${order.orderNumber} created (total ${toNumber(order.total)} ${order.currency})`);
     return order;
   }

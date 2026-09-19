@@ -45,7 +45,6 @@ describe('ChatToolsService', () => {
           nameAr: 'حساس باب',
           price: 1200,
           inStock: true,
-          supplierId: 'tp1',
           image: '/img/a.png',
           category: 'أبواب',
         },
@@ -79,7 +78,7 @@ describe('ChatToolsService', () => {
 
   describe('getPartDetails', () => {
     it('returns the part with priced suppliers, or null when missing', async () => {
-      prisma.item.findUnique.mockResolvedValue({
+      prisma.item.findFirst.mockResolvedValue({
         id: 'i1', name: 'Door Sensor', nameAr: 'حساس باب', description: 'IR sensor',
         descriptionAr: 'حساس أشعة', brand: 'Selcom', images: ['/img/a.png'],
         category: { nameAr: 'أبواب' },
@@ -95,7 +94,7 @@ describe('ChatToolsService', () => {
         brand: 'Selcom', price: 1200, inStock: true, leadTimeDays: 3, category: 'أبواب',
       });
 
-      prisma.item.findUnique.mockResolvedValue(null);
+      prisma.item.findFirst.mockResolvedValue(null);
       expect(await service.getPartDetails({ itemId: 'missing' })).toBeNull();
     });
   });
@@ -109,7 +108,7 @@ describe('ChatToolsService', () => {
 
   describe('addToCart', () => {
     it('returns an add_to_cart action for an in-stock item', async () => {
-      prisma.item.findUnique.mockResolvedValue({ id: 'i1', name: 'Door Sensor', nameAr: 'حساس باب' });
+      prisma.item.findFirst.mockResolvedValue({ id: 'i1', name: 'Door Sensor', nameAr: 'حساس باب' });
       pricing.getItemPrice.mockResolvedValue({
         finalPrice: 1200, selectedSupplierId: 'tp1',
         stockAvailability: { totalStock: 4, lowestLeadTime: 3 },
@@ -117,20 +116,20 @@ describe('ChatToolsService', () => {
 
       expect(await service.addToCart({ itemId: 'i1', quantity: 2 })).toEqual({
         ok: true,
-        action: { type: 'add_to_cart', itemId: 'i1', supplierId: 'tp1', price: 1200, quantity: 2 },
+        action: { type: 'add_to_cart', itemId: 'i1', price: 1200, quantity: 2 },
         message: 'حساس باب متوفر — جاهز للإضافة للسلة.',
       });
     });
 
     it('refuses when the item is missing', async () => {
-      prisma.item.findUnique.mockResolvedValue(null);
+      prisma.item.findFirst.mockResolvedValue(null);
       const res = await service.addToCart({ itemId: 'missing', quantity: 1 });
       expect(res.ok).toBe(false);
       expect(res.action).toBeUndefined();
     });
 
     it('refuses when out of stock', async () => {
-      prisma.item.findUnique.mockResolvedValue({ id: 'i2', name: 'X', nameAr: 'إكس' });
+      prisma.item.findFirst.mockResolvedValue({ id: 'i2', name: 'X', nameAr: 'إكس' });
       pricing.getItemPrice.mockResolvedValue({
         finalPrice: 0, selectedSupplierId: undefined,
         stockAvailability: { totalStock: 0, lowestLeadTime: 999 },
@@ -140,7 +139,7 @@ describe('ChatToolsService', () => {
     });
 
     it('defaults quantity to 1 when not provided', async () => {
-      prisma.item.findUnique.mockResolvedValue({ id: 'i1', name: 'D', nameAr: 'د' });
+      prisma.item.findFirst.mockResolvedValue({ id: 'i1', name: 'D', nameAr: 'د' });
       pricing.getItemPrice.mockResolvedValue({
         finalPrice: 500, selectedSupplierId: 'tp1',
         stockAvailability: { totalStock: 1, lowestLeadTime: 2 },

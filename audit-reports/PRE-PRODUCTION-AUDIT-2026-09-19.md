@@ -45,6 +45,12 @@ Fixed on branch `fix/p0-order-authz` (2026-09-19). Everything else below is stil
 | 30 (part) | Sitemap/robots gaps | Fixed — category URLs + `/design-cabin` and legal pages in the sitemap; account areas disallowed |
 | 28 | `www` served a full duplicate of the site | Fixed — dedicated `www` block returning 301 to the apex |
 | 29 | admin/trader dashboards were indexable in production | Fixed — `X-Robots-Tag` on all three non-storefront hosts, plus `robots.ts` and `robots` metadata in both apps |
+| 12 | Cabin orders dead-ended when no deposit was due | Fixed — the assignment chain starts at creation for `NOT_REQUIRED` orders |
+| 14 | Trust-blocked customers could not log in to appeal | Fixed — `trustStatus` is no longer a login gate; they are still refused at order placement |
+| 17 | Buyers got a 404 opening their own order receipt | Fixed — `Order.paymentReceiptUrl` added to the ownership check |
+| 20 | Public chatbot exposed hidden products and supplier ids | Fixed — `isActive` filter on id lookups; `supplierId` removed from every chat payload |
+| 21 | Unbounded authenticated uploads | Fixed — size cap aligned to the service's real 5 MB, plus a 20/min upload throttle |
+| 22 | Assorted hardening | Fixed — validated DTO (behind `@Roles`) on manual assignment, constant-time admin basic auth, retired gateways dropped from CSP, no-op middleware matcher emptied |
 
 Verified by `next build`: `/` went from `ƒ force-dynamic` to `○ Static (1m)`,
 `/items` from a bare client page to `○ Static (5m)`, and `/categories/[slug]`

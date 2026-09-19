@@ -251,7 +251,13 @@ export class AuthService {
       },
     });
 
-    const isDisabled = !user || !user.isActive || user.trustStatus === 'BLOCKED';
+    // trustStatus BLOCKED is deliberately NOT a login gate. A trust-blocked
+    // customer keeps account access — order history, support, appeals — and is
+    // refused at order placement instead, with a 403 explaining what to do
+    // (orders.service.ts). jwt.strategy.ts skips the same check for the same
+    // reason. Blocking here contradicted both, and answered "Invalid
+    // credentials", which pointed them at the one thing that was not wrong.
+    const isDisabled = !user || !user.isActive;
     const passwordHash = isDisabled ? AuthService.DUMMY_PASSWORD_HASH : user.password;
 
     // Always run bcrypt.compare so timing is similar whether the user exists.

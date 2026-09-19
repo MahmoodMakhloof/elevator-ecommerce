@@ -9,7 +9,6 @@ export interface ChatPart {
   nameAr: string | null;
   price: number;
   inStock: boolean;
-  supplierId: string | null;
   image: string | null;
   category: string | null;
 }
@@ -23,7 +22,7 @@ export interface SearchPartsArgs {
 export interface AddToCartResult {
   ok: boolean;
   message: string;
-  action?: { type: 'add_to_cart'; itemId: string; supplierId: string | null; price: number; quantity: number };
+  action?: { type: 'add_to_cart'; itemId: string; price: number; quantity: number };
 }
 
 @Injectable()
@@ -76,7 +75,6 @@ export class ChatToolsService {
           nameAr: item.nameAr ?? null,
           price: pricing.finalPrice,
           inStock: (pricing.stockAvailability?.totalStock ?? 0) > 0,
-          supplierId: pricing.selectedSupplierId ?? null,
           image: images.length > 0 ? images[0] : null,
           category: item.category?.nameAr ?? null,
         };
@@ -87,8 +85,11 @@ export class ChatToolsService {
   async getPartDetails(args: { itemId: string }): Promise<
     (ChatPart & { description: string | null; descriptionAr: string | null; brand: string | null; leadTimeDays: number }) | null
   > {
-    const item: any = await this.prisma.item.findUnique({
-      where: { id: args.itemId },
+    // findFirst + isActive, not findUnique: searchParts already refuses to
+    // recommend a hidden product, and this is the same public surface — an id
+    // is not an authorisation to see something the storefront hides.
+    const item: any = await this.prisma.item.findFirst({
+      where: { id: args.itemId, isActive: true },
       include: { category: true },
     });
     if (!item) return null;
@@ -111,7 +112,6 @@ export class ChatToolsService {
       price: pricing.finalPrice,
       inStock: (pricing.stockAvailability?.totalStock ?? 0) > 0,
       leadTimeDays: pricing.stockAvailability?.lowestLeadTime ?? 999,
-      supplierId: pricing.selectedSupplierId ?? null,
       image: images.length > 0 ? images[0] : null,
       category: item.category?.nameAr ?? null,
     };
@@ -124,7 +124,9 @@ export class ChatToolsService {
 
   async addToCart(args: { itemId: string; quantity?: number }): Promise<AddToCartResult> {
     const quantity = args.quantity && args.quantity > 0 ? args.quantity : 1;
-    const item: any = await this.prisma.item.findUnique({ where: { id: args.itemId } });
+    const item: any = await this.prisma.item.findFirst({
+      where: { id: args.itemId, isActive: true },
+    });
     if (!item) {
       return { ok: false, message: 'القطعة دي مش موجودة في الكتالوج.' };
     }
@@ -140,8 +142,7 @@ export class ChatToolsService {
       action: {
         type: 'add_to_cart',
         itemId: item.id,
-        supplierId: pricing.selectedSupplierId ?? null,
-        price: pricing.finalPrice,
+          price: pricing.finalPrice,
         quantity,
       },
     };

@@ -1,6 +1,7 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { CabinOrdersService } from './cabin-orders.service';
+import { CabinAssignmentService } from './cabin-assignment.service';
 import { CabinMarketPricingService } from './cabin-market-pricing.service';
 import { CommissionService } from '../commissions/commission.service';
 import { PrismaService } from '../prisma/prisma.service';
@@ -23,6 +24,7 @@ describe('CabinOrdersService', () => {
         { provide: PrismaService, useValue: prisma },
         { provide: CabinMarketPricingService, useValue: marketPricing },
         { provide: CommissionService, useValue: commission },
+        { provide: CabinAssignmentService, useValue: { startChain: jest.fn() } },
       ],
     }).compile();
     service = module.get(CabinOrdersService);
