@@ -1,6 +1,5 @@
 import { NotificationAlerts } from "@/components/NotificationAlerts";
 import type { Metadata } from "next";
-import { cookies } from "next/headers";
 import { Inter, Tajawal } from "next/font/google";
 import "./globals.css";
 import { AppProvider } from "@/components/providers/app-provider";
@@ -18,67 +17,79 @@ const tajawal = Tajawal({
   weight: ["400", "500", "700"]
 });
 
-async function getServerLocale(): Promise<"ar" | "en"> {
-  const cookieStore = await cookies();
-  return cookieStore.get("preferred-locale")?.value === "en" ? "en" : "ar";
-}
+/**
+ * Metadata and <html lang/dir> are Arabic, statically.
+ *
+ * They used to be read from the `preferred-locale` cookie. Calling cookies()
+ * in the ROOT LAYOUT opts every route in the app out of static rendering, so
+ * `export const revalidate` on the product and category pages never took
+ * effect and all 1,291 product pages were server-rendered on every crawl and
+ * every visit, uncacheable at the CDN.
+ *
+ * Nothing was gained for it: the locale lives in a cookie, so Googlebot only
+ * ever saw Arabic anyway, and serving different content per cookie on one URL
+ * is a duplicate-content problem rather than a feature. Arabic is the
+ * canonical, indexable version; the English toggle is a client-side
+ * convenience, applied before paint by the script in <head> below and kept in
+ * sync by I18nProvider.
+ */
+const TITLE_AR = "مونترا ماركت بليس — قطع غيار المصاعد والكبائن والمشاريع";
+const DESCRIPTION_AR =
+  "ارفع قائمة المواد الخاصة بك واحصل على عروض أسعار تنافسية من موردين معتمدين. الطريقة الذكية لتوريد قطع غيار المصاعد والكبائن والمشاريع في مصر.";
 
-export async function generateMetadata(): Promise<Metadata> {
-  const locale = await getServerLocale();
-  const isEn = locale === "en";
+export const metadata: Metadata = {
+  metadataBase: new URL(SITE_URL),
+  title: {
+    default: TITLE_AR,
+    // Per-page titles render as "<page> | <brand>".
+    template: `%s | ${SITE_NAME_AR}`,
+  },
+  description: DESCRIPTION_AR,
+  applicationName: SITE_NAME_AR,
+  openGraph: {
+    type: "website",
+    siteName: SITE_NAME_AR,
+    locale: "ar_EG",
+    title: TITLE_AR,
+    description: DESCRIPTION_AR,
+    url: SITE_URL,
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: TITLE_AR,
+    description: DESCRIPTION_AR,
+  },
+  robots: {
+    index: true,
+    follow: true,
+    googleBot: { index: true, follow: true, "max-image-preview": "large" },
+  },
+};
 
-  const title = isEn
-    ? "Montra Marketplace — Elevator parts, cabins & projects"
-    : "مونترا ماركت بليس — قطع غيار المصاعد والكبائن والمشاريع";
-  const description = isEn
-    ? "Upload your bill of materials and receive competitive quotes from verified suppliers. The smart way to source elevator parts, cabins and projects in Egypt."
-    : "ارفع قائمة المواد الخاصة بك واحصل على عروض أسعار تنافسية من موردين معتمدين. الطريقة الذكية لتوريد قطع غيار المصاعد والكبائن والمشاريع في مصر.";
-
-  return {
-    metadataBase: new URL(SITE_URL),
-    title: {
-      default: title,
-      // Per-page titles render as "<page> | <brand>".
-      template: `%s | ${isEn ? SITE_NAME_EN : SITE_NAME_AR}`,
-    },
-    description,
-    applicationName: isEn ? SITE_NAME_EN : SITE_NAME_AR,
-    openGraph: {
-      type: "website",
-      siteName: isEn ? SITE_NAME_EN : SITE_NAME_AR,
-      locale: isEn ? "en_US" : "ar_EG",
-      title,
-      description,
-      url: SITE_URL,
-    },
-    twitter: {
-      card: "summary_large_image",
-      title,
-      description,
-    },
-    robots: {
-      index: true,
-      follow: true,
-      googleBot: { index: true, follow: true, "max-image-preview": "large" },
-    },
-  };
-}
-
-export default async function RootLayout({
+export default function RootLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
-  const locale = await getServerLocale();
-
   return (
     <html
-      lang={locale}
-      dir={locale === "en" ? "ltr" : "rtl"}
+      lang="ar"
+      dir="rtl"
       data-scroll-behavior="smooth"
       suppressHydrationWarning
     >
       <head>
+        {/*
+          Applies a saved non-Arabic locale before first paint, so an English
+          reader never sees a flash of RTL. Same shape as the theme script
+          below. I18nProvider owns it from hydration onward.
+        */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html:
+              "(function(){try{var l=localStorage.getItem('preferred-locale');if(!l){var m=document.cookie.match(/(?:^|;\\s*)preferred-locale=(ar|en)(?:;|$)/);l=m&&m[1];}if(l==='en'){document.documentElement.lang='en';document.documentElement.dir='ltr';}}catch(e){}})();",
+          }}
+        />
         <script
           dangerouslySetInnerHTML={{
             __html:

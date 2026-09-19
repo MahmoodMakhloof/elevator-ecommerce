@@ -9,9 +9,14 @@ export async function fetchFromApi<T>(
   init?: RequestInit,
   options?: { revalidate?: number | false }
 ): Promise<T> {
-  // Disable caching for banners to show updates immediately
-  const shouldCache = path.includes('/banners') ? false : (options?.revalidate ?? 60);
-  
+  // Banners refresh fast, but NOT with `no-store`: a single uncached fetch
+  // opts the whole route out of static rendering, and this one sat on the
+  // homepage — the busiest page in the site was rebuilt from three API calls
+  // on every visit and every crawl, and could not be cached at the CDN. A
+  // short revalidate gives admins a banner change within the minute and keeps
+  // the page static.
+  const shouldCache = path.includes('/banners') ? 60 : (options?.revalidate ?? 60);
+
   const fetchOptions: RequestInit = {
     ...init,
     ...(shouldCache !== false && { next: { revalidate: shouldCache } }),

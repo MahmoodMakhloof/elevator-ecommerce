@@ -1,5 +1,5 @@
 import { JsonLd } from "@/components/seo/JsonLd";
-import { SITE_URL, ORG_NAME_AR, clampDescription, productCanonical } from "@/lib/seo/site";
+import { SITE_URL, ORG_NAME_AR, clampDescription, productCanonical, categoryPath } from "@/lib/seo/site";
 import { isUnpriced } from "@/lib/utils";
 import type { Item } from "@/lib/types";
 
@@ -62,7 +62,7 @@ export function ProductJsonLd({ item }: { item: Item }) {
               "@type": "ListItem",
               position: 3,
               name: categoryName,
-              item: `${SITE_URL}/items?category=${item.category.id}`,
+              item: `${SITE_URL}${categoryPath(item.category)}`,
             },
           ]
         : []),

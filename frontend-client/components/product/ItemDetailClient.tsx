@@ -36,6 +36,7 @@ import {
 import { ProductCard } from "@/components/product/ProductCard";
 import { ProductImagePlaceholder } from "@/components/product/ProductImagePlaceholder";
 import { MontraGuarantee } from "@/components/shared/MontraGuarantee";
+import { categoryPath } from "@/lib/seo/site";
 
 /**
  * Interactive product detail UI. The product itself is resolved server-side and
@@ -519,7 +520,7 @@ export function ItemDetailClient({ initialItem }: { initialItem: Item }) {
             </h2>
             {item.category?.id && (
               <Button variant="ghost" size="sm" asChild className="gap-1.5">
-                <Link href={`/items?category=${item.category.id}`}>
+                <Link href={categoryPath(item.category)}>
                   {t.common.viewAll}
                   <ChevronRight className="h-4 w-4 rtl:rotate-180" />
                 </Link>

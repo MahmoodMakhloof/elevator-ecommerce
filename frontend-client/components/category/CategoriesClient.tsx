@@ -15,6 +15,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
 import type { Category } from "@/lib/types";
 import { ArrowRight, ChevronRight, Package, FolderOpen } from "lucide-react";
+import { categoryPath } from "@/lib/seo/site";
 
 /**
  * Interactive categories grid. Categories are resolved server-side and passed
@@ -127,7 +128,7 @@ export function CategoriesClient({
               <Card className="hover-lift group flex h-full flex-col overflow-hidden p-0">
                 {/* Imagery / icon panel */}
                 <Link
-                  href={`/items?category=${category.id}`}
+                  href={categoryPath(category)}
                   className="relative block aspect-[16/10] w-full overflow-hidden bg-scrim text-scrim-foreground"
                   aria-label={name(category)}
                 >
@@ -188,7 +189,7 @@ export function CategoriesClient({
                   )}
 
                   <Link
-                    href={`/items?category=${category.id}`}
+                    href={categoryPath(category)}
                     className="mt-5 inline-flex items-center gap-1.5 text-sm font-semibold text-primary"
                   >
                     {locale === "ar" ? "عرض المنتجات" : "View items"}

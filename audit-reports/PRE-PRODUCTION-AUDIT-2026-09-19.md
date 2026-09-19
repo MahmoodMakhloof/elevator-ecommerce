@@ -39,6 +39,18 @@ Fixed on branch `fix/p0-order-authz` (2026-09-19). Everything else below is stil
 | 9 | Customer's total changed silently after checkout | Fixed — customer is notified when finalising shipping moves the total (see correction below) |
 | 10 | Deposit-held orders leaked stock reservations forever | Fixed — `DepositHoldExpiryCronService`, `order_deposit_hold_hours` (default 72) |
 | 11 | Checkout could deadlock on unordered row locks | Fixed — locks taken in sorted `itemId` order, plus a P2034 retry |
+| 23 | `cookies()` in the root layout made every route dynamic | Fixed — Arabic-first static metadata, locale applied pre-paint client-side |
+| 25 | `/items` shipped to Googlebot as an empty div | Fixed — server page with metadata, canonical, `<h1>`, ItemList JSON-LD and the first page of products |
+| 26 | No category landing pages | Fixed — `/categories/[slug]`, prerendered per category, with breadcrumbs; every category link now points at it |
+| 30 (part) | Sitemap/robots gaps | Fixed — category URLs + `/design-cabin` and legal pages in the sitemap; account areas disallowed |
+
+Verified by `next build`: `/` went from `ƒ force-dynamic` to `○ Static (1m)`,
+`/items` from a bare client page to `○ Static (5m)`, and `/categories/[slug]`
+is `● SSG` (prerendered per category). `/blog` stays dynamic because it reads
+`searchParams`, which is legitimate. `/items/[slug]` remains on-demand — it has
+no `generateStaticParams`, so its 1,291 paths render on first request and are
+then revalidate-cached; prerendering them all is a build-time trade worth
+considering separately.
 
 Verification at the time of the fix: backend unit **1231 passed**, e2e **1283 passed**,
 `tsc` clean across all four apps. One e2e failure — `invoice.e2e-spec.ts`
