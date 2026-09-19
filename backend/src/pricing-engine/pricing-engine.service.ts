@@ -50,6 +50,18 @@ export class PricingEngineService {
    * recomputed inside the order transaction at checkout regardless.
    */
   private static readonly SETTINGS_CACHE_TTL_MS = 30_000;
+
+  /**
+   * How far above the selected supplier's price a listing may sit and still
+   * count as a real competitor when building the price floor.
+   *
+   * Set at 10x deliberately: an existing test pins a 1,000 vs 5,000 spread as
+   * a legitimate competitor that the floor must still clear, and that is a
+   * business rule, not an accident. This guard is therefore aimed only at
+   * values that cannot be real pricing — a misplaced digit or a unit mix-up
+   * (100 keyed as 10,000) — and leaves ordinary quality/origin spread alone.
+   */
+  private static readonly OUTLIER_MULTIPLE = 10;
   private settingsCache: {
     rate: number;
     maxCap: number;
@@ -177,9 +189,33 @@ export class PricingEngineService {
     const bestSupplier = this.selectBestSupplier(availableListings, context);
     const bestPrice = toDecimal(bestSupplier.supplierPrice);
 
-    // Find the maximum supplier price from all available listings
+    // Highest CREDIBLE supplier price. The floor below deliberately clears the
+    // dearest supplier so a refusal by the cheapest stays invisible to the
+    // customer — but that also meant one mistyped listing (10,000 where 100
+    // was meant) repriced the product for the whole marketplace. The
+    // price-deviation guard pauses such a listing when it is edited, but the
+    // FIRST listing on an item has no reference to deviate from, so nothing
+    // catches it.
+    //
+    // Anything above OUTLIER_MULTIPLE × the selected price is not a competitor,
+    // it is a data-entry error, and it is excluded from the floor only — the
+    // listing itself is untouched and still sells at its own price.
+    const outlierCeiling = bestPrice.times(
+      PricingEngineService.OUTLIER_MULTIPLE
+    );
+    const credibleListings = availableListings.filter((l) =>
+      toDecimal(l.supplierPrice).lte(outlierCeiling)
+    );
+    const excludedCount = availableListings.length - credibleListings.length;
+    if (excludedCount > 0) {
+      console.warn(
+        `[PRICING] Item ${context.itemId}: ${excludedCount} listing(s) above ` +
+          `${PricingEngineService.OUTLIER_MULTIPLE}x the selected price ` +
+          `(${bestPrice}) excluded from the price floor — likely mis-keyed.`
+      );
+    }
     const maxSupplierPrice = Decimal.max(
-      ...availableListings.map((l) => toDecimal(l.supplierPrice))
+      ...credibleListings.map((l) => toDecimal(l.supplierPrice))
     );
 
     // Get commission configuration

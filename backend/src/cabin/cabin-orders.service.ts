@@ -25,7 +25,12 @@ import { gt, round2, toDecimal, toNumber } from '../common/money.util';
  */
 const VALID_STATUS_TRANSITIONS: Record<OrderStatus, OrderStatus[]> = {
   PENDING: ['CONFIRMED', 'CANCELLED'],
-  CONFIRMED: ['SHIPPED', 'CANCELLED'],
+  // PROCESSING = in production. Nothing used to transition INTO it, so the
+  // state existed but was unreachable and a custom cabin — weeks of
+  // manufacturing — showed the customer nothing at all between "confirmed"
+  // and "shipped". CONFIRMED -> SHIPPED stays legal for a factory that does
+  // not want to track the intermediate step.
+  CONFIRMED: ['PROCESSING', 'SHIPPED', 'CANCELLED'],
   PROCESSING: ['SHIPPED', 'CANCELLED'],
   SHIPPED: ['DELIVERED', 'CANCELLED'],
   DELIVERED: [],
@@ -313,7 +318,7 @@ export class CabinOrdersService {
       }
     }
 
-    const statusLabel = { CONFIRMED: 'تم تأكيد طلب الكابينة', SHIPPED: 'تم شحن الكابينة', DELIVERED: 'تم تسليم الكابينة', CANCELLED: 'تم إلغاء طلب الكابينة' }[next] || 'تم تحديث طلب الكابينة';
+    const statusLabel = { CONFIRMED: 'تم تأكيد طلب الكابينة', PROCESSING: 'بدأ تصنيع الكابينة', SHIPPED: 'تم شحن الكابينة', DELIVERED: 'تم تسليم الكابينة', CANCELLED: 'تم إلغاء طلب الكابينة' }[next] || 'تم تحديث طلب الكابينة';
     await this.notifyOrder(updated, statusLabel);
     return updated;
   }

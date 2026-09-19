@@ -53,6 +53,8 @@ Fixed on branch `fix/p0-order-authz` (2026-09-19). Everything else below is stil
 | 22 | Assorted hardening | Fixed — validated DTO (behind `@Roles`) on manual assignment, constant-time admin basic auth, retired gateways dropped from CSP, no-op middleware matcher emptied |
 | 16 | Customers could never cancel their own order | Fixed — `PATCH /orders/:id/cancel` while PENDING/CONFIRMED, sharing the admin cancellation path (sub-orders, reservations, deposit refund) |
 | 18 | Catalogue pricing was ~5 queries per item | Fixed — 30s settings cache (≈240 → ~4 queries per 60-item page) and the dead `demandScore` order-count removed |
+| 13 (part) | Cabin `PROCESSING` was unreachable | Fixed — `CONFIRMED → PROCESSING` is now legal, so a customer sees "in production". The separate concern — `DELIVERED` marking payment PAID on the factory's word — is a trust-model decision, still open |
+| 19 | One mistyped listing repriced an item for everyone | Fixed — listings above 10× the selected price are excluded from the price floor (and logged); ordinary spread is untouched |
 
 Verified by `next build`: `/` went from `ƒ force-dynamic` to `○ Static (1m)`,
 `/items` from a bare client page to `○ Static (5m)`, and `/categories/[slug]`
