@@ -1,5 +1,6 @@
 import { Module, forwardRef } from "@nestjs/common";
 import { OrdersService } from "./orders.service";
+import { DepositHoldExpiryCronService } from "./deposit-hold-expiry-cron.service";
 import { OrdersController } from "./orders.controller";
 import { PrismaModule } from "../prisma/prisma.module";
 import { NotificationsModule } from "../notifications/notifications.module";
@@ -28,7 +29,7 @@ import { WalletModule } from "../wallet/wallet.module";
     WalletModule,
   ],
   controllers: [OrdersController],
-  providers: [OrdersService],
+  providers: [OrdersService, DepositHoldExpiryCronService],
   exports: [OrdersService],
 })
 export class OrdersModule {}

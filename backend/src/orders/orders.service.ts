@@ -333,8 +333,16 @@ export class OrdersService {
       const orderNumber = `ORD-${Date.now()}-${Math.random().toString(36).substr(2, 9).toUpperCase()}`;
       try {
         order = await this.prisma.$transaction(async (tx) => {
-          // Lock chosen supplier listings.
-          for (const [itemId, supplierId] of chosenSupplierByItem.entries()) {
+          // Lock chosen supplier listings, ALWAYS in the same order.
+          //
+          // These used to be taken in cart order, so two shoppers whose carts
+          // shared products in opposite order grabbed the same rows in
+          // opposite order and deadlocked. Sorting by itemId gives every
+          // transaction one global ordering, which makes that impossible.
+          const lockOrder = [...chosenSupplierByItem.entries()].sort(
+            ([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)
+          );
+          for (const [itemId, supplierId] of lockOrder) {
             await tx.$queryRaw`SELECT id FROM supplier_listings WHERE itemId = ${itemId} AND supplierId = ${supplierId} FOR UPDATE`;
           }
 
@@ -461,8 +469,18 @@ export class OrdersService {
         break; // success
       } catch (err: any) {
         lastError = err;
-        // Only retry on order-number unique constraint collisions.
+        // Retry on order-number unique constraint collisions.
         if (err.code === "P2002" && err.meta?.target?.includes("orderNumber")) {
+          continue;
+        }
+        // ...and on a lost deadlock/write-conflict race (P2034). Sorted lock
+        // ordering above should prevent these, but MySQL can still pick this
+        // transaction as the victim under gap-lock contention, and a retry is
+        // exactly the right answer — the alternative is a raw 500 at checkout.
+        if (err.code === "P2034" && attempt < maxRetries - 1) {
+          this.logger.warn(
+            `Checkout transaction lost a write conflict (attempt ${attempt + 1}/${maxRetries}); retrying`
+          );
           continue;
         }
         throw err;

@@ -57,6 +57,12 @@ export const POLICY_KEYS = {
   PLATFORM_BANK_DETAILS: "platform_bank_details",
   /** EGP penalty deducted from wallet when a delivery fails due to customer fault. 0 = auto-penalty disabled. */
   WALLET_PENALTY_FAILED_DELIVERY: "wallet_penalty_failed_delivery_egp",
+  /**
+   * How long a deposit-held order waits for the customer's transfer before it
+   * is auto-cancelled and the supplier's reserved stock is released. 0 =
+   * never expire (reservations then leak indefinitely).
+   */
+  ORDER_DEPOSIT_HOLD_HOURS: "order_deposit_hold_hours",
 } as const;
 
 export const POLICY_DEFAULTS: Record<string, number> = {
@@ -73,6 +79,7 @@ export const POLICY_DEFAULTS: Record<string, number> = {
   [POLICY_KEYS.CABIN_WEIGHT_CAPACITY]: 0.1,
   [POLICY_KEYS.CABIN_WEIGHT_RATING]: 0.1,
   [POLICY_KEYS.RETURN_WINDOW_DAYS]: 14,
+  [POLICY_KEYS.ORDER_DEPOSIT_HOLD_HOURS]: 72,
   [POLICY_KEYS.LISTING_STALE_DAYS]: 30,
   [POLICY_KEYS.RELIABILITY_MIN_SCORE]: 30,
   [POLICY_KEYS.CUSTOMER_FAILED_WARNING_THRESHOLD]: 2,
