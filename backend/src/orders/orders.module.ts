@@ -11,6 +11,7 @@ import { ShippingModule } from "../shipping/shipping.module";
 import { SectionsModule } from "../sections/sections.module";
 import { PaymentsModule } from "../payments/payments.module";
 import { LoyaltyModule } from "../loyalty/loyalty.module";
+import { WalletModule } from "../wallet/wallet.module";
 
 @Module({
   imports: [
@@ -24,6 +25,7 @@ import { LoyaltyModule } from "../loyalty/loyalty.module";
     SectionsModule,
     forwardRef(() => PaymentsModule),
     LoyaltyModule,
+    WalletModule,
   ],
   controllers: [OrdersController],
   providers: [OrdersService],

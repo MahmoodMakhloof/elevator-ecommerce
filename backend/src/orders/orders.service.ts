@@ -32,6 +32,7 @@ import { SectionsService } from "../sections/sections.service";
 import { InvoiceService } from "../payments/invoice.service";
 import { LoyaltyService } from "../loyalty/loyalty.service";
 import { Decimal, DecimalLike, round2, sum, toDecimal } from "../common/money.util";
+import { WalletService } from "../wallet/wallet.service";
 import {
   StockShortfall,
   insufficientStockException,
@@ -63,7 +64,8 @@ export class OrdersService {
     private shippingCostService: ShippingCostService,
     private sectionsService: SectionsService,
     private invoiceService: InvoiceService,
-    private loyaltyService: LoyaltyService
+    private loyaltyService: LoyaltyService,
+    private walletService: WalletService
   ) {}
 
   async create(userId: string, dto: CreateOrderDto) {
@@ -1445,7 +1447,14 @@ export class OrdersService {
   async findAll(userId: string, userRole: string) {
     const where: any = {};
 
-    if (userRole === "CUSTOMER") {
+    // Default-deny. This used to be "CUSTOMER does X, TRADER does Y", with
+    // every other role falling through to an unscoped `where: {}` — which
+    // handed FINANCE, CABIN_MANUFACTURER (and any TRADER whose profile row was
+    // missing) every order in the platform, customer contact details included.
+    // Each role that may read marketplace orders is now listed explicitly.
+    if (userRole === "ADMIN") {
+      // Sees all — the only role that legitimately does.
+    } else if (userRole === "CUSTOMER") {
       where.userId = userId;
     } else if (userRole === "TRADER") {
       // Get trader's assigned orders
@@ -1453,11 +1462,15 @@ export class OrdersService {
         where: { userId },
       });
 
-      if (trader) {
-        where.traderId = trader.id;
-      }
+      // No profile means no assignments, not "no filter".
+      if (!trader) return [];
+      where.traderId = trader.id;
+    } else {
+      // FINANCE, CABIN_MANUFACTURER, and anything added to UserRole later:
+      // marketplace orders are not theirs to read. They reach their own work
+      // through /wallet/admin and /cabin/manufacturer respectively.
+      return [];
     }
-    // ADMIN sees all
 
     return this.prisma.order.findMany({
       where,
@@ -1568,26 +1581,40 @@ export class OrdersService {
       throw new NotFoundException("Order not found");
     }
 
-    // Check permissions
-    if (userRole === "CUSTOMER" && order.userId !== userId) {
-      throw new NotFoundException("Order not found");
-    }
-
-    if (userRole === "TRADER") {
+    // Check permissions. Default-deny, same shape as findAll: an unlisted role
+    // must never fall through to full access.
+    if (userRole === "ADMIN") {
+      // Full access.
+    } else if (userRole === "CUSTOMER") {
+      if (order.userId !== userId) {
+        throw new NotFoundException("Order not found");
+      }
+    } else if (userRole === "TRADER") {
       const trader = await this.prisma.traderProfile.findUnique({
         where: { userId },
+        select: { id: true },
       });
 
-      if (trader) {
-        const hasItem = order.orderItems.some((item) =>
-          item.item?.supplierListings?.some(
-            (listing) => listing.supplierId === trader.id
-          )
-        );
-        if (!hasItem) {
-          throw new NotFoundException("Order not found");
-        }
+      // Assignment, not catalogue overlap. This used to authorize any supplier
+      // holding an ACTIVE listing for ANY item in the order, so whoever stocked
+      // a commonly-carried part could read every order in the platform that
+      // contained it — customer name, phone, address, and every competing
+      // supplier's sub-order and prices. Only the suppliers actually working
+      // the order may see it. A missing profile is a deny, not a skip.
+      const assignedSubOrders = trader
+        ? await this.prisma.subOrder.count({
+            where: { orderId: id, traderId: trader.id },
+          })
+        : 0;
+      const isAssigned =
+        !!trader && (order.traderId === trader.id || assignedSubOrders > 0);
+
+      if (!isAssigned) {
+        throw new NotFoundException("Order not found");
       }
+    } else {
+      // FINANCE, CABIN_MANUFACTURER, and any future role.
+      throw new NotFoundException("Order not found");
     }
 
     // Ensure suborders are included in response
@@ -1677,17 +1704,25 @@ export class OrdersService {
     userId: string,
     userRole: string
   ) {
-    const order = await this.findOne(id, userId, userRole);
-    const oldStatus = order.status;
-
-    // SECURITY: Customers must never drive their own order's fulfilment status
-    // (e.g. self-mark DELIVERED, which would flag the order paid and accrue
-    // commission for undelivered goods). Only staff/traders manage status.
-    if (userRole === "CUSTOMER") {
+    // SECURITY: only an admin drives the PARENT order. Customers must never
+    // self-mark DELIVERED (which flags the order paid and accrues commission
+    // for undelivered goods); suppliers must never touch it either, because
+    // cancelling here cancels EVERY other supplier's sub-order and releases
+    // their stock. Suppliers move their own shipment through
+    // PATCH /sub-orders/:id/status, which is scoped to their assignment.
+    //
+    // Checked before the lookup so every non-admin gets the same 403 whether
+    // or not the order exists, and so a refused call costs no query. The route
+    // is also @Roles("ADMIN") — this is the second line of defence, covering
+    // internal callers that bypass the guard.
+    if (userRole !== "ADMIN") {
       throw new ForbiddenException(
         "You are not allowed to change the order status."
       );
     }
+
+    const order = await this.findOne(id, userId, userRole);
+    const oldStatus = order.status;
 
     // Validate the transition against the state machine to block illegal jumps
     // and resurrection of terminal orders.
@@ -1721,10 +1756,49 @@ export class OrdersService {
     // (returning their stock) and release any checkout reservations. Cancelling
     // used to leave assigned sub-orders live and their stock decremented.
     let cancelledSubOrders: Array<{ id: string; traderId: string | null; previousStatus: string }> = [];
+    let refundedDeposit = 0;
     await this.prisma.$transaction(async (tx) => {
+      // Give back money the platform is actually holding. Only a CONFIRMED
+      // deposit has funds in hand — PENDING/RECEIPT_SUBMITTED were never
+      // verified, WAIVED and NOT_REQUIRED never existed. Cancelling used to
+      // leave depositStatus untouched, stranding a verified bank transfer in
+      // the platform's account with no refund path and no audit trail.
+      const depositData: Record<string, unknown> = {};
+      if (
+        releasingReservation &&
+        order.depositStatus === DepositStatus.CONFIRMED
+      ) {
+        const amount = round2(toDecimal(order.depositAmount ?? 0)).toNumber();
+        if (amount > 0) {
+          const wallet = await tx.customerWallet.upsert({
+            where: { userId: order.userId },
+            create: { userId: order.userId },
+            update: {},
+          });
+          // Keyed on the order so a retried cancellation re-reads the existing
+          // entry instead of refunding twice.
+          await this.walletService.applyEntryTx(tx, wallet.id, {
+            type: "CREDIT",
+            reason: "REFUND",
+            amount,
+            reference: order.orderNumber,
+            idempotencyKey: `order-deposit-refund:${id}`,
+            description: `استرداد مبلغ الطلب الملغي ${order.orderNumber}`,
+            createdById: userId,
+          });
+          refundedDeposit = amount;
+        }
+        depositData.depositStatus = DepositStatus.REFUNDED;
+        // A 100% bank transfer had marked the order PAID at settlement; the
+        // money is going back, so that must not survive the cancellation.
+        if (Number(order.depositPercent ?? 0) >= 1) {
+          depositData.paymentStatus = "REFUNDED";
+        }
+      }
+
       await tx.order.update({
         where: { id },
-        data: { status },
+        data: { status, ...depositData },
       });
 
       if (releasingReservation) {

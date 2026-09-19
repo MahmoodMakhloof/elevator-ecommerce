@@ -18,13 +18,17 @@ import { UpdateOrderStatusDto } from "./dto/update-order-status.dto";
 import { SettleOrderDepositDto } from "./dto/settle-order-deposit.dto";
 import { SubmitPaymentReceiptDto } from "./dto/submit-payment-receipt.dto";
 import { JwtAuthGuard } from "../common/guards/jwt-auth.guard";
+import { RolesGuard } from "../common/guards/roles.guard";
+import { Roles } from "../common/decorators/roles.decorator";
 import { CurrentUser } from "../common/decorators/current-user.decorator";
 import { Public } from "../common/decorators/public.decorator";
 import { CalculateShippingCostDto } from "../shipping/dto/calculate-shipping-cost.dto";
 
 @ApiTags("orders")
 @Controller("orders")
-@UseGuards(JwtAuthGuard)
+// RolesGuard is a no-op on handlers without @Roles, so adding it here only
+// enables the decorator where it is actually used (currently :id/status).
+@UseGuards(JwtAuthGuard, RolesGuard)
 @ApiBearerAuth()
 export class OrdersController {
   constructor(private readonly ordersService: OrdersService) {}
@@ -124,8 +128,13 @@ export class OrdersController {
     return this.ordersService.findOne(id, user.id, user.role);
   }
 
+  // Admin-only: cancelling the parent order cancels EVERY supplier's sub-order
+  // and releases their stock, and DELIVERED marks it paid and accrues
+  // commission. Suppliers drive their own shipment through
+  // PATCH /sub-orders/:id/status, which is scoped to their assignment.
   @Patch(":id/status")
-  @ApiOperation({ summary: "Update order status" })
+  @Roles("ADMIN")
+  @ApiOperation({ summary: "Update order status (admin only)" })
   updateStatus(
     @Param("id") id: string,
     @Body() dto: UpdateOrderStatusDto,

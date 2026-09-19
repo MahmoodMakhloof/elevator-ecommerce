@@ -131,7 +131,12 @@ export class ReturnsController {
       throw new NotFoundException("Trader profile not found");
     }
 
-    return this.returnsService.updateReturnStatus(id, trader.id, dto);
+    return this.returnsService.updateReturnStatus(
+      id,
+      trader.id,
+      dto,
+      req.user?.id,
+    );
   }
 
   @Get("order/:orderId")

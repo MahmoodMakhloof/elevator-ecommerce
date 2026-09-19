@@ -16,6 +16,7 @@ import { CommissionService } from "../commissions/commission.service";
 import { POLICY_KEYS, getNumericSetting } from "../common/platform-settings.util";
 import { retryOnUniqueCollision } from "../common/unique-retry.util";
 import { toNumber, toDecimal } from "../common/money.util";
+import { WalletService } from "../wallet/wallet.service";
 
 /**
  * Enforced return-request state machine. Any transition not listed here is
@@ -40,7 +41,8 @@ export class ReturnsService {
     private prisma: PrismaService,
     private notificationsService: NotificationsService,
     private ordersService: OrdersService,
-    private commissionService: CommissionService
+    private commissionService: CommissionService,
+    private walletService: WalletService
   ) {}
 
   /**
@@ -826,7 +828,14 @@ export class ReturnsService {
   async updateReturnStatus(
     returnId: string,
     traderId: string,
-    dto: UpdateReturnStatusDto
+    dto: UpdateReturnStatusDto,
+    /**
+     * The user performing the transition. Recorded as the author of the
+     * customer's refund ledger entry — `traderId` is a TraderProfile id, not a
+     * User id, so it cannot stand in for it. Optional so existing callers and
+     * fixtures keep working; falls back to a system marker.
+     */
+    actorUserId?: string
   ) {
     const returnRequest = await this.prisma.returnRequest.findUnique({
       where: { id: returnId },
@@ -953,6 +962,35 @@ export class ReturnsService {
               toDecimal(0)
             )
           );
+
+          // Give the buyer their money back. Completion used to reverse the
+          // platform's commission and restore the supplier's stock while
+          // moving nothing to the customer, so a "refund" return refunded
+          // nobody.
+          //
+          // Inside the transaction and deliberately fatal: a refund return
+          // must never be readable as COMPLETED while the money stayed put.
+          // (The commission reversal below is non-fatal by contrast — it is
+          // replayable, and it is the platform's own ledger.) The idempotency
+          // key is the return itself, so a replayed completion re-reads the
+          // existing entry instead of paying twice.
+          if (refundedValue > 0) {
+            const wallet = await tx.customerWallet.upsert({
+              where: { userId: freshReturn.userId },
+              create: { userId: freshReturn.userId },
+              update: {},
+            });
+            await this.walletService.applyEntryTx(tx, wallet.id, {
+              type: "CREDIT",
+              reason: "REFUND",
+              amount: refundedValue,
+              reference: freshReturn.returnNumber,
+              idempotencyKey: `return-refund:${freshReturn.id}`,
+              description: `استرداد قيمة المرتجع ${freshReturn.returnNumber}`,
+              createdById: actorUserId ?? "system",
+            });
+          }
+
           try {
             const reversalResult = await this.commissionService.reverseCommissionForReturn(
               {

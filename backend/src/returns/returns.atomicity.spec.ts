@@ -5,6 +5,7 @@ import { PrismaService } from "../prisma/prisma.service";
 import { NotificationsService } from "../notifications/notifications.service";
 import { OrdersService } from "../orders/orders.service";
 import { CommissionService } from "../commissions/commission.service";
+import { WalletService } from "../wallet/wallet.service";
 import { ReturnStatus, ReturnType } from "@prisma/client";
 
 /**
@@ -65,6 +66,10 @@ describe("ReturnsService completion atomicity", () => {
       supplierListing: {
         updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       },
+      // Completion now credits the buyer's wallet in the same transaction.
+      customerWallet: {
+        upsert: jest.fn().mockResolvedValue({ id: "wallet-1", userId: "user-1" }),
+      },
       $queryRaw: jest.fn(),
       $transaction: jest.fn(async (cb: any) => cb(prisma)),
     };
@@ -80,6 +85,14 @@ describe("ReturnsService completion atomicity", () => {
         { provide: NotificationsService, useValue: { create: jest.fn() } },
         { provide: OrdersService, useValue: {} },
         { provide: CommissionService, useValue: commissionService },
+        {
+          provide: WalletService,
+          useValue: {
+            applyEntryTx: jest
+              .fn()
+              .mockResolvedValue({ transactionId: 'wtx', balanceAfter: 0 }),
+          },
+        },
       ],
     }).compile();
 

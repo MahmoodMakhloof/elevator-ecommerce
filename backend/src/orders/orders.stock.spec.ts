@@ -64,6 +64,11 @@ describe("OrdersService.create stock reservation fixes", () => {
     const loyaltyService = {
       computeOrderDiscount: jest.fn().mockResolvedValue({ tier: null, discount: 0 }),
     } as any;
+    const walletService = {
+      applyEntryTx: jest
+        .fn()
+        .mockResolvedValue({ transactionId: "wtx", balanceAfter: 0 }),
+    } as any;
 
     service = new OrdersService(
       prisma,
@@ -75,7 +80,8 @@ describe("OrdersService.create stock reservation fixes", () => {
       shippingCostService,
       sectionsService,
       invoiceService,
-      loyaltyService
+      loyaltyService,
+      walletService
     );
 
     // Default happy-path mocks
