@@ -1,4 +1,7 @@
+import { Test } from "@nestjs/testing";
 import { HealthController } from "./health.controller";
+import { HealthModule } from "./health.module";
+import { MailModule } from "../common/mail/mail.module";
 
 /**
  * An unconfigured mailer must be visible to ops, not only to whoever reads
@@ -38,5 +41,22 @@ describe("HealthController readiness", () => {
 
     expect(serialized).not.toContain("super-secret");
     delete process.env.SMTP_PASS;
+  });
+
+  /**
+   * The controller gained a constructor dependency, and MailModule is @Global
+   * rather than imported by HealthModule. Constructing the controller by hand
+   * (as the tests above do) would not catch a wiring mistake, and the e2e
+   * suite that normally would could not be run in the session this was
+   * written. So resolve it through the real module graph.
+   */
+  it("resolves MailService through the real module graph", async () => {
+    const moduleRef = await Test.createTestingModule({
+      imports: [MailModule, HealthModule],
+    }).compile();
+
+    const controller = moduleRef.get(HealthController);
+    expect(controller.readiness().checks.email).toBeDefined();
+    await moduleRef.close();
   });
 });
