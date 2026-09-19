@@ -55,6 +55,28 @@ Fixed on branch `fix/p0-order-authz` (2026-09-19). Everything else below is stil
 | 18 | Catalogue pricing was ~5 queries per item | Fixed — 30s settings cache (≈240 → ~4 queries per 60-item page) and the dead `demandScore` order-count removed |
 | 13 (part) | Cabin `PROCESSING` was unreachable | Fixed — `CONFIRMED → PROCESSING` is now legal, so a customer sees "in production". The separate concern — `DELIVERED` marking payment PAID on the factory's word — is a trust-model decision, still open |
 | 19 | One mistyped listing repriced an item for everyone | Fixed — listings above 10× the selected price are excluded from the price floor (and logged); ordinary spread is untouched |
+| 13 (rest) | Cabin `DELIVERED` asserted the customer had paid | Fixed — `paymentStatus: PAID` moved to the admin's post-delivery escrow settlement, where the money is actually reconciled |
+| 15 | Bank transfer unreachable from the storefront | Fixed — selectable payment method at checkout with the FULL / DEPOSIT choice |
+| 24 | `images.unoptimized: true` | Fixed — optimisation on (AVIF/WebP, bounded sizes, 30-day TTL); `sharp` copied into the Docker runtime stage, plus a `NEXT_IMAGE_UNOPTIMIZED` build flag to revert. **See the caveat below.** |
+| 27 | Two locales on one URL, no hreflang | Resolved by #23 — the server now always renders Arabic, so each URL has one canonical indexable version. `hreflang` needs separate English URLs to point at; adding `/en` routes remains an open product choice, not a defect |
+| — | Invoice logo was off-brand | Fixed — the mark now uses the canonical `#0A84F0 → #0050B0` gradient instead of a flat two-tone approximation |
+| — | No way to detect an unconfigured mailer | Added `GET /health/readiness`, which reports `degraded` and names `SMTP_HOST` |
+
+### Caveat on #24 — must be checked on staging
+
+The image change could **not** be exercised end-to-end: the machine it was
+written on had no container runtime available (Docker/colima down, memory
+exhausted), so neither the client image build nor the e2e suite could run at
+that point.
+
+What was established: `sharp` is *not* pulled into `.next/standalone` even as
+an explicit dependency (verified directly — Next loads it dynamically at
+request time), which is precisely why the Dockerfile now copies
+`node_modules/sharp` and `node_modules/@img` from the builder stage. If those
+paths were wrong the **image build fails loudly**, so the failure mode is a red
+CI job rather than silently broken images in production. Still: build the
+client image and load one catalogue page on staging before promoting, and if
+anything looks wrong, rebuild with `NEXT_IMAGE_UNOPTIMIZED=true`.
 
 Verified by `next build`: `/` went from `ƒ force-dynamic` to `○ Static (1m)`,
 `/items` from a bare client page to `○ Static (5m)`, and `/categories/[slug]`

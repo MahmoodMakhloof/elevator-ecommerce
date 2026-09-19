@@ -299,8 +299,13 @@ export class CabinOrdersService {
     }
     if (next === 'DELIVERED') {
       data.deliveredAt = new Date();
-      // Cash-on-delivery is settled when delivered
-      if (order.paymentStatus === 'PENDING') data.paymentStatus = 'PAID';
+      // paymentStatus is deliberately NOT set here. The factory makes this
+      // call themselves and collects the remaining balance in cash, which the
+      // platform never sees — so flipping the order to PAID asserted a payment
+      // nobody had verified, on the word of the party being paid. It is not
+      // load-bearing either: escrow settlement gates on status === 'DELIVERED'.
+      // DepositEscrowService.settleDeposit records PAID instead, at the point
+      // an admin actually reconciles the money.
     }
 
     const updated = await this.prisma.cabinOrder.update({

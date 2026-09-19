@@ -194,7 +194,7 @@ describe('CabinOrdersService', () => {
       expect(commission.accrueCabinOrderCommission).not.toHaveBeenCalled();
     });
 
-    it('DELIVERED settles a pending COD order and accrues commission', async () => {
+    it('DELIVERED records the delivery and accrues commission, without asserting payment', async () => {
       prisma.cabinOrder.findUnique.mockResolvedValue(
         orderRow({ status: 'SHIPPED', paymentStatus: 'PENDING' }),
       );
@@ -204,7 +204,11 @@ describe('CabinOrdersService', () => {
       await service.updateStatus(manufacturerId, 'o1', 'DELIVERED' as any);
       const data = prisma.cabinOrder.update.mock.calls[0][0].data;
       expect(data.deliveredAt).toBeInstanceOf(Date);
-      expect(data.paymentStatus).toBe('PAID');
+      // Delivery no longer claims the customer paid: the factory makes this
+      // call themselves and collects the balance in cash the platform never
+      // sees. DepositEscrowService.settleDeposit records PAID, when an admin
+      // has actually reconciled the money.
+      expect(data.paymentStatus).toBeUndefined();
       expect(commission.accrueCabinOrderCommission).toHaveBeenCalledWith('o1');
     });
 

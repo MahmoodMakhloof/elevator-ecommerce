@@ -31,13 +31,31 @@ const MARK_WINGS =
 const MARK_SHAFTS =
   "M0 107.5 88 173.5 88 349.5 0 283.5ZM110 190 138 211 138 387 110 366ZM406 107.5 318 173.5 318 349.5 406 283.5ZM296 190 268 211 268 387 296 366Z";
 
-/** The brand mark as standalone SVG markup, sized in px (width). */
-export function montraMarkSvg(size = 34): string {
+/**
+ * The brand mark as standalone SVG markup, sized in px (width).
+ *
+ * Gradient, not two flat fills. The canonical asset
+ * (branding/montra-logo-v2/montra-mark.svg) paints this same path data with a
+ * single #0A84F0 -> #0050B0 ramp; this copy had drifted to a flat two-tone
+ * approximation, so every invoice and delivery note went out off-brand.
+ *
+ * `idSuffix` keeps the gradient id unique when a document embeds the mark more
+ * than once — duplicate ids are legal but the first definition wins, so two
+ * differently-sized marks would otherwise share one gradient.
+ */
+export function montraMarkSvg(size = 34, idSuffix = ""): string {
+  const gradientId = `montraGrad${idSuffix}`;
   return `<svg viewBox="0 0 406 387" width="${size}" height="${Math.round(
     (size * 387) / 406
   )}" role="img" aria-label="Montra" xmlns="http://www.w3.org/2000/svg">
-  <path fill="#0A7BE8" d="${MARK_WINGS}"/>
-  <path fill="#0A3F8F" d="${MARK_SHAFTS}"/>
+  <defs>
+    <linearGradient id="${gradientId}" x1="121.8" y1="0" x2="284.2" y2="387" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#0A84F0"/>
+      <stop offset="1" stop-color="#0050B0"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#${gradientId})" d="${MARK_WINGS}"/>
+  <path fill="url(#${gradientId})" d="${MARK_SHAFTS}"/>
 </svg>`;
 }
 

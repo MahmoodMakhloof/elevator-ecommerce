@@ -44,6 +44,19 @@ COPY --from=builder /app/public ./public
 COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
 COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
 
+# sharp powers next/image optimisation, which the app now has enabled.
+# Next loads it dynamically at request time, so file tracing does NOT pull it
+# into .next/standalone even when it is an explicit dependency (verified: no
+# node_modules/sharp in the standalone output). Without these copies the
+# optimiser degrades or fails in production while everything looks fine in a
+# local dev run, which is exactly how this would have slipped through.
+#
+# Copied from the builder rather than re-installed: same node:20-alpine base,
+# so the platform-specific binaries in @img/ already match, and it needs no
+# network at runtime-stage build.
+COPY --from=builder --chown=nextjs:nodejs /app/node_modules/sharp ./node_modules/sharp
+COPY --from=builder --chown=nextjs:nodejs /app/node_modules/@img ./node_modules/@img
+
 USER nextjs
 
 EXPOSE 3000

@@ -31,8 +31,32 @@ const nextConfig: NextConfig = {
         pathname: "/**",
       },
     ],
-    // Disable image optimization to serve uploaded images directly
-    unoptimized: true,
+    /**
+     * Optimisation ON. It was disabled, so 1,282 supplier-scraped photos were
+     * served at full size with no AVIF/WebP conversion, no responsive srcset
+     * and no intrinsic sizing — the single largest Core Web Vitals cost on the
+     * catalogue.
+     *
+     * `sharp` is now an explicit dependency (not merely hoisted), so Next's
+     * standalone output bundles it and the Docker runtime stage — which copies
+     * only .next/standalone — has it available. Without that, optimisation
+     * silently degrades or fails in production.
+     *
+     * A long cache TTL matters more than usual here: this VPS has hit 100%
+     * disk before, so variants are computed once and kept, rather than
+     * regenerated. Narrow deviceSizes keeps the number of variants per image
+     * bounded.
+     */
+    // Escape hatch: build with NEXT_IMAGE_UNOPTIMIZED=true to go straight back
+    // to serving originals, without a code change or a revert. This config
+    // could not be exercised end-to-end on the machine it was written on
+    // (no container runtime available), so ops keeps a one-flag way out if
+    // the optimiser misbehaves on the VPS.
+    unoptimized: process.env.NEXT_IMAGE_UNOPTIMIZED === "true",
+    formats: ["image/avif", "image/webp"],
+    deviceSizes: [640, 828, 1080, 1920],
+    imageSizes: [96, 256, 384],
+    minimumCacheTTL: 60 * 60 * 24 * 30, // 30 days
   },
 };
 
