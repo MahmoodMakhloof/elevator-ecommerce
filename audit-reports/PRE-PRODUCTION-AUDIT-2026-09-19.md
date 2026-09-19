@@ -43,6 +43,8 @@ Fixed on branch `fix/p0-order-authz` (2026-09-19). Everything else below is stil
 | 25 | `/items` shipped to Googlebot as an empty div | Fixed — server page with metadata, canonical, `<h1>`, ItemList JSON-LD and the first page of products |
 | 26 | No category landing pages | Fixed — `/categories/[slug]`, prerendered per category, with breadcrumbs; every category link now points at it |
 | 30 (part) | Sitemap/robots gaps | Fixed — category URLs + `/design-cabin` and legal pages in the sitemap; account areas disallowed |
+| 28 | `www` served a full duplicate of the site | Fixed — dedicated `www` block returning 301 to the apex |
+| 29 | admin/trader dashboards were indexable in production | Fixed — `X-Robots-Tag` on all three non-storefront hosts, plus `robots.ts` and `robots` metadata in both apps |
 
 Verified by `next build`: `/` went from `ƒ force-dynamic` to `○ Static (1m)`,
 `/items` from a bare client page to `○ Static (5m)`, and `/categories/[slug]`
@@ -267,7 +269,14 @@ Every page, including 1,291 product pages, is SSR'd on every crawl and every vis
 
 ### 24. Image optimisation is off
 
-`frontend-client/next.config.ts` — `images.unoptimized: true`. No AVIF/WebP conversion, no responsive `srcset`, no automatic sizing, on a catalog of 1,282 supplier-scraped photos. With #23 this will not pass Core Web Vitals.
+`frontend-client/next.config.ts` — `images.unoptimized: true`.
+
+**Still open, deliberately.** The fix is to drop `unoptimized` and add
+`formats: ['image/avif', 'image/webp']` with a long `minimumCacheTTL`. It was
+not applied blind: the runtime image copies only `.next/standalone`, so `sharp`
+availability in production is unverified, and on-the-fly optimisation adds CPU
+and disk to a VPS that has already hit 100% disk once. Flip it on staging,
+confirm images still render and watch the cache directory, then ship. No AVIF/WebP conversion, no responsive `srcset`, no automatic sizing, on a catalog of 1,282 supplier-scraped photos. With #23 this will not pass Core Web Vitals.
 
 ### 25. The catalog page has no SEO surface at all
 

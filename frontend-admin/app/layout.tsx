@@ -17,6 +17,8 @@ const tajawal = Tajawal({
 });
 
 export const metadata: Metadata = {
+  // Private dashboard — never indexable.
+  robots: { index: false, follow: false },
   title: "لوحة الإدارة - مونترا",
   description: "لوحة إدارة المنصة",
 };
