@@ -16,6 +16,7 @@ import { CabinAssignmentService } from './cabin-assignment.service';
 import { SubmitCabinOrderDto } from './dto/cabin-design.dto';
 import { POLICY_KEYS, getNumericSetting } from '../common/platform-settings.util';
 import { gt, round2, toDecimal, toNumber } from '../common/money.util';
+import { stripSupplierIdentity } from '../common/supplier-privacy';
 
 /**
  * Cabin order status state machine — mirrors ProjectOrders.
@@ -190,7 +191,7 @@ export class CabinOrdersService {
     }
 
     this.logger.log(`Cabin order ${order.orderNumber} created (total ${toNumber(order.total)} ${order.currency})`);
-    return order;
+    return stripSupplierIdentity(order);
   }
 
   private async notifyOrder(order: any, title: string) {
@@ -330,12 +331,13 @@ export class CabinOrdersService {
 
   // ───────────────────── Client order views ─────────────────────
 
-  listMyOrders(userId: string) {
-    return this.prisma.cabinOrder.findMany({
+  async listMyOrders(userId: string) {
+    const orders = await this.prisma.cabinOrder.findMany({
       where: { userId },
       include: ORDER_INCLUDE,
       orderBy: { createdAt: 'desc' },
     });
+    return stripSupplierIdentity(orders);
   }
 
   async getMyOrder(userId: string, id: string) {
@@ -343,7 +345,7 @@ export class CabinOrdersService {
     if (!order || order.userId !== userId) {
       throw new NotFoundException('Cabin order not found');
     }
-    return order;
+    return stripSupplierIdentity(order);
   }
 
   // ───────────────────────── Admin views ─────────────────────────

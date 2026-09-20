@@ -238,8 +238,9 @@ describe('Cabin client (e2e)', () => {
       // Locked customer price, computed server-side from the market.
       expect(Number(res.body.total)).toBe(PINNED_STANDARD.total);
 
-      // Nobody is assigned yet, so nothing is owed to anyone.
-      expect(res.body.manufacturerId).toBeNull();
+      // Nobody is assigned yet, so nothing is owed to anyone. manufacturerId is
+      // never shown to the customer at all — assigned or not, it is identity.
+      expect(res.body.manufacturerId).toBeUndefined();
       expect(res.body.assignmentState).toBe('NOT_STARTED');
       expect(Number(res.body.manufacturerPrice)).toBe(0);
       expect(Number(res.body.platformMarkup)).toBe(0);
@@ -311,6 +312,40 @@ describe('Cabin client (e2e)', () => {
 
     it('404: unknown order id', async () => {
       await http().get(`${P}/cabin/orders/${NIL}`).set(auth(customerA)).expect(404);
+    });
+
+    it('does not name the manufacturer to the customer', async () => {
+      const manufacturerCompanyName = 'Redacted Cabin Factory';
+      const mfg = await seedPricedManufacturer(prisma, catalog, {
+        trader: { companyName: manufacturerCompanyName },
+      });
+
+      const design = await createDesignA();
+      const submitted = (
+        await http()
+          .post(`${P}/cabin/designs/${design.id}/submit`)
+          .set(auth(customerA))
+          .send({})
+          .expect(201)
+      ).body;
+      const cabinOrderId = submitted.id;
+
+      // Simulate the assignment chain having handed the job to a factory —
+      // the field this test protects only carries data once an order is
+      // actually assigned.
+      await prisma.cabinOrder.update({
+        where: { id: cabinOrderId },
+        data: { manufacturerId: mfg.manufacturerId },
+      });
+
+      const res = await http()
+        .get(`${P}/cabin/orders/${cabinOrderId}`)
+        .set(auth(customerA))
+        .expect(200);
+
+      expect(res.body.manufacturer).toBeUndefined();
+      expect(res.body.manufacturerId).toBeUndefined();
+      expect(JSON.stringify(res.body)).not.toContain(manufacturerCompanyName);
     });
   });
 
