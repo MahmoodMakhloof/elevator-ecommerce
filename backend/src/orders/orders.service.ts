@@ -37,6 +37,7 @@ import {
   StockShortfall,
   insufficientStockException,
 } from "./stock-error.util";
+import { stripSupplierIdentity } from "../common/supplier-privacy";
 
 /** The assignment outcome, or why releasing fulfillment failed outright. */
 type FulfillmentSettleOutcome =
@@ -1578,15 +1579,22 @@ export class OrdersService {
                 },
               },
             },
-            trader: {
-              include: {
-                user: {
-                  select: {
-                    name: true,
+            // Customers only ever see Montra: the fulfilling supplier's
+            // identity never enters this payload. Admin and the assigned
+            // trader still need it, so it is only skipped for CUSTOMER.
+            ...(userRole === "CUSTOMER"
+              ? {}
+              : {
+                  trader: {
+                    include: {
+                      user: {
+                        select: {
+                          name: true,
+                        },
+                      },
+                    },
                   },
-                },
-              },
-            },
+                }),
           },
           orderBy: {
             createdAt: "asc",
@@ -1661,21 +1669,27 @@ export class OrdersService {
                   },
                 },
               },
-              trader: {
-                include: {
-                  user: {
-                    select: {
-                      name: true,
+              // Customers only ever see Montra: the fulfilling supplier's
+              // identity never enters this payload.
+              ...(userRole === "CUSTOMER"
+                ? {}
+                : {
+                    trader: {
+                      include: {
+                        user: {
+                          select: {
+                            name: true,
+                          },
+                        },
+                      },
                     },
-                  },
-                },
-              },
+                  }),
             },
             orderBy: {
               createdAt: "asc",
             },
           }).catch(() => []);
-          
+
           if (subOrders && subOrders.length > 0) {
             (order as any).subOrders = subOrders;
           }
@@ -1684,6 +1698,13 @@ export class OrdersService {
     } catch (error) {
       // Silently fail - don't crash the server
       this.logger.error(`Error processing suborders for order ${id}:`, error);
+    }
+
+    if (userRole === "CUSTOMER" && order.subOrders) {
+      // Belt-and-suspenders: the trader relation is already excluded above,
+      // but traderId is a plain scalar column Prisma always returns, so it
+      // survives the include change and needs stripping separately.
+      (order as any).subOrders = stripSupplierIdentity(order.subOrders);
     }
 
     // Money still owed (no receipt yet, or one awaiting review) → the order

@@ -47,4 +47,47 @@ describe('Supplier anonymity (e2e)', () => {
       await http().get(`${P}/traders`).set(auth(admin)).expect(200);
     });
   });
+
+  describe('marketplace orders', () => {
+    let orderId: string;
+    let traderCompanyName: string;
+
+    beforeEach(async () => {
+      // A delivered order with one sub-order assigned to a named supplier.
+      const category = await createSubCategory(prisma, (await createCategory(prisma)).id);
+      const item = await createItem(prisma, { categoryId: category.id });
+      const trader = await createTrader(prisma, { companyName: 'الهواري للكباين' });
+      traderCompanyName = trader.companyName;
+      await createListing(prisma, { itemId: item.id, supplierId: trader.id, supplierPrice: 1000, stock: 10 });
+
+      const order = await prisma.order.create({
+        data: {
+          orderNumber: `TEST-${Date.now()}`,
+          userId: customer.id,
+          status: 'DELIVERED',
+          total: 1000,
+          subOrders: {
+            create: [{ traderId: trader.id, status: 'DELIVERED', total: 1000 }],
+          },
+        },
+      });
+      orderId = order.id;
+    });
+
+    it('does not name the fulfilling supplier to the customer', async () => {
+      const res = await http()
+        .get(`${P}/orders/${orderId}`)
+        .set(auth(customer))
+        .expect(200);
+
+      const body = JSON.stringify(res.body);
+      expect(body).not.toContain(traderCompanyName);
+      expect(body).not.toContain('companyName');
+      expect(res.body.subOrders?.length ?? 0).toBeGreaterThan(0);
+      for (const so of res.body.subOrders) {
+        expect(so.trader).toBeUndefined();
+        expect(so.traderId).toBeUndefined();
+      }
+    });
+  });
 });

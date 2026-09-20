@@ -152,18 +152,16 @@ export class NotificationsService {
         order: {
           select: { orderNumber: true, userId: true },
         },
-        trader: {
-          select: { companyName: true },
-        },
       },
     });
 
     if (subOrder && subOrder.order) {
-      // Notify admin
+      // Notify admin. Customers only ever see Montra: the fulfilling
+      // supplier's name never appears in this message.
       await this.create({
         type: NotificationType.ORDER_STATUS_CHANGED,
         title: 'SubOrder Accepted',
-        message: `SubOrder for order #${subOrder.order.orderNumber} has been accepted by ${subOrder.trader?.companyName || 'trader'}`,
+        message: `تم قبول طلبك رقم #${subOrder.order.orderNumber} وجارٍ تجهيزه.`,
         link: `/dashboard/orders/${subOrder.orderId}`,
         metadata: { subOrderId, orderId: subOrder.orderId, traderId },
       });
