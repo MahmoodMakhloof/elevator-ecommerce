@@ -1,7 +1,8 @@
 # Superadmin Purge — Design
 
 **Date:** 2026-09-20
-**Status:** Approved, ready for implementation planning
+**Status:** Implemented on `feat/superadmin-purge`. Sections marked *(as built)* record where
+the implementation corrected the design.
 **Scope:** Backend purge engine + admin UI for irreversibly removing traders, users and orders
 
 ## Problem
@@ -93,9 +94,11 @@ model PurgeAudit {
 }
 ```
 
-`snapshot` is `LongText`; a large trader's subtree will exceed `TEXT`'s 64 KB. If a snapshot ever
-approaches MySQL's `max_allowed_packet`, the write must fail loudly rather than truncate — a
-truncated archive is worse than none, because it looks like a safety net and isn't.
+*(as built)* `snapshot` is a plain nullable `Json`. MySQL rejects `@db.LongText` on a `Json`
+column, and does not need it: the native `JSON` type is already LONGTEXT-backed, so the ceiling is
+`max_allowed_packet` rather than `TEXT`'s 64 KB. An oversized snapshot must fail the transaction
+loudly rather than truncate — a truncated archive is worse than none, because it looks like a
+safety net and isn't.
 
 ## Architecture
 
@@ -181,6 +184,20 @@ reachable from the target.
   referenced order is not in scope, the return is out of scope too.
 - Purging a **customer** must not delete orders where they are merely `depositConfirmedBy`.
 
+*(as built)* Two further cases surfaced while tracing the graph:
+
+- **An `Order` names one supplier but may carry sub-orders from several traders.** Deleting the
+  order when purging trader A would destroy trader B's fulfilment record and the customer's
+  purchase along with it. So a trader is purged *out of* a shared order — its sub-order and
+  sub-order invoice go, `Order.traderId` is nulled, and the order itself stands. Only an order
+  where the purged trader is the sole supplier is deleted. The preview reports the split as an
+  `ORDERS_SHARED` warning.
+- **Four columns hold a user id with no foreign key.** `Order.depositConfirmedBy` and
+  `WalletTopup.reviewedById` are nullable and are released on purge. `WalletTransaction.createdById`
+  and `DepositTransaction.performedById` are *not* nullable: they record who moved money on
+  somebody else's record. Blanking them would quietly rewrite a financial audit trail, so the id is
+  kept and the preview raises `ACTOR_AUDIT_TRAIL` instead.
+
 Every target's `collect` must be explicit about ownership. A test asserts that purging a trader
 leaves a third party's project intact.
 
@@ -222,11 +239,23 @@ GET  /superadmin/purge/audits/:id/archive
 `confirmationText` must equal `targetLabel` exactly, checked **server-side**. A UI-only confirmation
 is not a control; anyone with a session can call the endpoint directly.
 
+*(as built)* Two requests are refused outright rather than half-served:
+
+- `kind=USER` on a trader's login returns 400 naming the trader profile and pointing at
+  `kind=TRADER`. Deleting the user row alone would strand the whole supply-side subtree behind it.
+- `mode=ANONYMIZE` on an order returns 400. An order carries no identity of its own — anonymising
+  its customer or its trader is those targets' job — and a mode that quietly did nothing would read
+  as though it had worked.
+
 Granting the privilege has no endpoint. `backend/scripts/grant-superadmin.ts` is run on the server:
 
 ```
+npm run superadmin:grant -- <email> [--revoke]      # or, on the server:
 node dist/scripts/grant-superadmin.js <email> [--revoke]
 ```
+
+It refuses an email that is not an `ADMIN`, since `SuperAdminGuard` requires both the role and the
+flag — setting it on anyone else would produce an account that looks privileged and is not.
 
 This is deliberate. An admin-panel toggle would let any compromised admin session escalate to a
 privilege that can erase the platform.
@@ -251,8 +280,9 @@ type Blocker = {
 | `COMMISSION_UNPAID` | BLOCK | `CommissionInvoice` in `ISSUED` / `OVERDUE` |
 | `WALLET_BALANCE` | BLOCK | `CustomerWallet.balance` > 0 |
 | `RETURNS_PENDING` | BLOCK | `ReturnRequest` in a non-terminal state |
-| `STOCK_RESERVED` | WARN | reserved stock attributable to the target's orders |
-| `RECENT_ACTIVITY` | WARN | an `ActivityLog` entry attributed to the target, or an order it owns created, within the last 7 days |
+| `ORDERS_SHARED` | WARN | *(as built)* orders also carrying another trader's sub-order; they are detached, not deleted |
+| `FOREIGN_COMMISSION_HISTORY` | WARN | *(as built)* commission records belonging to the supplying trader that go with the customer's or order's deletion |
+| `ACTOR_AUDIT_TRAIL` | WARN | *(as built)* money movements on other people's records that name this user through a non-nullable, unkeyed column |
 
 `requiresForce` is true when any `BLOCK` is present. `WARN` is displayed but never gates.
 Whatever was overridden is recorded verbatim in `PurgeAudit.blockers`, so a later investigation can
@@ -277,7 +307,7 @@ styled unmistakably destructively; Anonymize is presented as the safe default an
 
 ## Testing
 
-Unit (`vitest`):
+Unit (`jest`):
 - `SuperAdminGuard`: `ADMIN` without the flag → denied on every endpoint; `isActive: false` → denied.
 - Blocker computation for each condition, including the boundary cases (balance exactly 0,
   order exactly `DELIVERED`).

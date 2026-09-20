@@ -296,6 +296,9 @@ export class AuthService {
         createdAt: true,
         updatedAt: true,
         isActive: true,
+        // The admin panel hides its destructive screens on this; without it
+        // the danger zone would be visible to every admin.
+        isSuperAdmin: true,
       },
     });
 

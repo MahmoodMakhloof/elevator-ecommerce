@@ -1,0 +1,422 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { apiClient, PurgeAudit, PurgeKind, PurgeMode, PurgePreview, PurgeResult } from "@/lib/api/client";
+import { useAuthStore } from "@/lib/store/auth.store";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Badge } from "@/components/ui/badge";
+import { Checkbox } from "@/components/ui/checkbox";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { AlertTriangle, Download, Loader2, ShieldX, Search } from "lucide-react";
+import { toast } from "react-hot-toast";
+
+const KIND_LABELS: Record<PurgeKind, string> = {
+  TRADER: "تاجر / مصنّع كبائن",
+  USER: "مستخدم (عميل أو موظف)",
+  ORDER: "طلب واحد",
+};
+
+const KIND_HINTS: Record<PurgeKind, string> = {
+  TRADER: "يشمل عروضه وطلباته وفواتيره وعمولاته ودفتر حسابه وبيانات الكبائن الخاصة به.",
+  USER: "يشمل طلباته وفواتيره ومحفظته ومشاريعه وتصميماته وعناوينه ومحادثاته.",
+  ORDER: "يشمل أصناف الطلب والطلبات الفرعية والفاتورة وسجلات العمولة وإذن التسليم.",
+};
+
+/** Arabic names for the row-count keys the API returns. */
+const COUNT_LABELS: Record<string, string> = {
+  traderProfiles: "ملفات التجار",
+  users: "المستخدمون",
+  orders: "الطلبات",
+  ordersDetached: "طلبات تم فصلها (لم تُحذف)",
+  orderItems: "أصناف الطلبات",
+  subOrders: "الطلبات الفرعية",
+  invoices: "الفواتير",
+  commissionRecords: "سجلات العمولة",
+  commissionInvoices: "فواتير العمولة",
+  commissionLedgerEntries: "قيود دفتر العمولات",
+  traderLedgers: "فترات دفتر التاجر",
+  returnRequests: "طلبات المرتجع",
+  deliveryNotes: "أذون التسليم",
+  supplierListings: "عروض التوريد",
+  supplierOffers: "عروض المشاريع",
+  projectOrders: "طلبات المشاريع",
+  cabinOrders: "طلبات الكبائن",
+  cabinDesigns: "تصميمات الكبائن",
+  itemRequests: "طلبات إضافة أصناف",
+  traderSections: "مناطق التاجر",
+  reviews: "التقييمات",
+  projectsDetached: "مشاريع تم فصلها (لم تُحذف)",
+  wallets: "المحافظ",
+  walletTransactions: "حركات المحفظة",
+  projects: "المشاريع",
+  foreignCommissionRecords: "سجلات عمولة تخص تجارًا آخرين",
+  addresses: "العناوين",
+  favorites: "المفضلة",
+  supportTickets: "تذاكر الدعم",
+  chatConversations: "المحادثات",
+  notifications: "الإشعارات",
+  paymentTransactions: "حركات الدفع",
+};
+
+const countLabel = (key: string) => COUNT_LABELS[key] ?? key;
+
+export default function DangerZonePage() {
+  const { isSuperAdmin } = useAuthStore();
+  const params = useSearchParams();
+
+  const [kind, setKind] = useState<PurgeKind>((params.get("kind") as PurgeKind) || "TRADER");
+  const [targetId, setTargetId] = useState(params.get("id") ?? "");
+  const [mode, setMode] = useState<PurgeMode>("ANONYMIZE");
+  const [preview, setPreview] = useState<PurgePreview | null>(null);
+  const [confirmation, setConfirmation] = useState("");
+  const [force, setForce] = useState(false);
+  const [previewing, setPreviewing] = useState(false);
+  const [executing, setExecuting] = useState(false);
+  const [result, setResult] = useState<PurgeResult | null>(null);
+  const [audits, setAudits] = useState<PurgeAudit[]>([]);
+
+  useEffect(() => {
+    if (isSuperAdmin()) void loadAudits();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const loadAudits = async () => {
+    try {
+      setAudits(await apiClient.purgeAudits({ limit: 25 }));
+    } catch {
+      // The audit list is context, not the task — a failure here must not
+      // block the operator from doing the thing they came to do.
+    }
+  };
+
+  if (!isSuperAdmin()) {
+    return (
+      <div className="mx-auto max-w-2xl p-6">
+        <Card className="border-destructive/40">
+          <CardContent className="flex items-start gap-3 p-6">
+            <ShieldX className="mt-0.5 h-5 w-5 shrink-0 text-destructive" />
+            <div>
+              <p className="font-semibold">هذه الصفحة مخصّصة للمدير العام فقط.</p>
+              <p className="mt-1 text-sm text-muted-foreground">
+                صلاحية المدير العام تُمنَح من خادم النظام مباشرة، ولا يمكن منحها من لوحة الإدارة.
+              </p>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
+  const resetPreview = () => {
+    setPreview(null);
+    setConfirmation("");
+    setForce(false);
+    setResult(null);
+  };
+
+  const handlePreview = async () => {
+    if (!targetId.trim()) {
+      toast.error("اكتب معرّف العنصر المطلوب أولًا");
+      return;
+    }
+    setPreviewing(true);
+    resetPreview();
+    try {
+      setPreview(await apiClient.purgePreview({ kind, id: targetId.trim(), mode }));
+    } catch (error: any) {
+      toast.error(error?.message ?? "تعذّر حساب أثر الحذف");
+    } finally {
+      setPreviewing(false);
+    }
+  };
+
+  const handleExecute = async () => {
+    if (!preview) return;
+    setExecuting(true);
+    try {
+      const res = await apiClient.purgeExecute({
+        kind,
+        id: targetId.trim(),
+        mode,
+        force,
+        confirmationText: confirmation,
+      });
+      setResult(res);
+      setPreview(null);
+      setConfirmation("");
+      toast.success(mode === "PURGE" ? "تم الحذف نهائيًا" : "تم إخفاء الهوية");
+      void loadAudits();
+    } catch (error: any) {
+      toast.error(error?.message ?? "تعذّر تنفيذ العملية");
+    } finally {
+      setExecuting(false);
+    }
+  };
+
+  const downloadArchive = async (auditId: string, label: string) => {
+    try {
+      const data = await apiClient.purgeArchive(auditId);
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `purge-${label}-${auditId.slice(0, 8)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch (error: any) {
+      toast.error(error?.message ?? "لا توجد نسخة محفوظة لهذه العملية");
+    }
+  };
+
+  const blocking = preview?.blockers.filter((b) => b.severity === "BLOCK") ?? [];
+  const warnings = preview?.blockers.filter((b) => b.severity === "WARN") ?? [];
+  const confirmationMatches = preview !== null && confirmation === preview.targetLabel;
+  const canExecute = confirmationMatches && (!preview?.requiresForce || force) && !executing;
+
+  return (
+    <div className="mx-auto max-w-4xl space-y-6 p-6">
+      <header className="space-y-1">
+        <h1 className="flex items-center gap-2 text-2xl font-bold">
+          <ShieldX className="h-6 w-6 text-destructive" />
+          منطقة الخطر
+        </h1>
+        <p className="text-sm text-muted-foreground">
+          حذف نهائي لا يمكن التراجع عنه. راجع أثر العملية قبل التنفيذ، واستخدم «إخفاء الهوية» إذا
+          كان السجل المالي مطلوبًا للمحاسبة.
+        </p>
+      </header>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">1. اختر العنصر</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="space-y-2">
+              <Label>النوع</Label>
+              <Select
+                value={kind}
+                onValueChange={(v) => {
+                  setKind(v as PurgeKind);
+                  resetPreview();
+                }}
+              >
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {(Object.keys(KIND_LABELS) as PurgeKind[]).map((k) => (
+                    <SelectItem key={k} value={k}>
+                      {KIND_LABELS[k]}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label>المعرّف (ID)</Label>
+              <Input
+                dir="ltr"
+                placeholder="00000000-0000-0000-0000-000000000000"
+                value={targetId}
+                onChange={(e) => {
+                  setTargetId(e.target.value);
+                  resetPreview();
+                }}
+              />
+            </div>
+          </div>
+          <p className="text-xs text-muted-foreground">{KIND_HINTS[kind]}</p>
+
+          <div className="space-y-2">
+            <Label>طريقة الحذف</Label>
+            <Select
+              value={mode}
+              onValueChange={(v) => {
+                setMode(v as PurgeMode);
+                resetPreview();
+              }}
+            >
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="ANONYMIZE">
+                  إخفاء الهوية — يبقى السجل المالي كاملًا
+                </SelectItem>
+                <SelectItem value="PURGE">حذف نهائي — لا يبقى أي أثر</SelectItem>
+              </SelectContent>
+            </Select>
+            <p className="text-xs text-muted-foreground">
+              {mode === "ANONYMIZE"
+                ? "تُمسَح البيانات الشخصية ويُغلَق الحساب، وتبقى الفواتير والعمولات ودفتر الحساب كما هي."
+                : "يُحذف كل شيء نهائيًا. تُحفَظ نسخة JSON كاملة قبل الحذف يمكن تنزيلها بعدها."}
+            </p>
+          </div>
+
+          <Button onClick={handlePreview} disabled={previewing} variant="outline">
+            {previewing ? (
+              <Loader2 className="me-2 h-4 w-4 animate-spin" />
+            ) : (
+              <Search className="me-2 h-4 w-4" />
+            )}
+            احسب أثر العملية
+          </Button>
+        </CardContent>
+      </Card>
+
+      {preview && (
+        <Card className="border-destructive/40">
+          <CardHeader>
+            <CardTitle className="text-base">
+              2. أثر العملية على «{preview.targetLabel}»
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-5">
+            {Object.keys(preview.counts).length === 0 ? (
+              <p className="text-sm text-muted-foreground">لا توجد بيانات مرتبطة.</p>
+            ) : (
+              <div className="grid gap-2 sm:grid-cols-2">
+                {Object.entries(preview.counts).map(([key, value]) => (
+                  <div
+                    key={key}
+                    className="flex items-center justify-between rounded-md border px-3 py-2 text-sm"
+                  >
+                    <span className="text-muted-foreground">{countLabel(key)}</span>
+                    <span className="font-semibold tabular-nums">{value}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {blocking.length > 0 && (
+              <div className="space-y-2 rounded-md border border-destructive/50 bg-destructive/5 p-3">
+                <p className="flex items-center gap-2 text-sm font-semibold text-destructive">
+                  <AlertTriangle className="h-4 w-4" />
+                  أسباب تمنع الحذف
+                </p>
+                <ul className="space-y-1 text-sm">
+                  {blocking.map((b) => (
+                    <li key={b.code}>• {b.messageAr}</li>
+                  ))}
+                </ul>
+                <p className="text-xs text-muted-foreground">
+                  الأفضل تسوية هذه النقاط من شاشاتها أولًا. التجاوز يحذف البيانات دون أي تسوية
+                  مالية أو إرجاع للمخزون.
+                </p>
+                <label className="flex items-center gap-2 pt-1 text-sm">
+                  <Checkbox checked={force} onCheckedChange={(v) => setForce(v === true)} />
+                  أفهم ذلك، ونفّذ العملية رغم هذه الأسباب
+                </label>
+              </div>
+            )}
+
+            {warnings.length > 0 && (
+              <ul className="space-y-1 rounded-md border bg-muted/40 p-3 text-sm">
+                {warnings.map((b) => (
+                  <li key={b.code}>• {b.messageAr}</li>
+                ))}
+              </ul>
+            )}
+
+            <div className="space-y-2">
+              <Label>
+                للتأكيد، اكتب <span className="font-mono font-semibold">{preview.targetLabel}</span>
+              </Label>
+              <Input
+                value={confirmation}
+                onChange={(e) => setConfirmation(e.target.value)}
+                placeholder={preview.targetLabel}
+              />
+            </div>
+
+            <Button
+              variant={mode === "PURGE" ? "destructive" : "default"}
+              disabled={!canExecute}
+              onClick={handleExecute}
+            >
+              {executing && <Loader2 className="me-2 h-4 w-4 animate-spin" />}
+              {mode === "PURGE" ? "احذف نهائيًا" : "أخفِ الهوية"}
+            </Button>
+          </CardContent>
+        </Card>
+      )}
+
+      {result && (
+        <Card className="border-green-600/40">
+          <CardHeader>
+            <CardTitle className="text-base">تمت العملية على «{result.targetLabel}»</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            <div className="grid gap-2 sm:grid-cols-2">
+              {Object.entries(result.counts).map(([key, value]) => (
+                <div
+                  key={key}
+                  className="flex items-center justify-between rounded-md border px-3 py-2 text-sm"
+                >
+                  <span className="text-muted-foreground">{countLabel(key)}</span>
+                  <span className="font-semibold tabular-nums">{value}</span>
+                </div>
+              ))}
+            </div>
+            {result.archiveAvailable && (
+              <Button
+                variant="outline"
+                onClick={() => downloadArchive(result.auditId, result.targetLabel)}
+              >
+                <Download className="me-2 h-4 w-4" />
+                نزّل النسخة المحفوظة (JSON)
+              </Button>
+            )}
+          </CardContent>
+        </Card>
+      )}
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">سجل العمليات</CardTitle>
+        </CardHeader>
+        <CardContent>
+          {audits.length === 0 ? (
+            <p className="text-sm text-muted-foreground">لم تُنفَّذ أي عملية حذف بعد.</p>
+          ) : (
+            <ul className="divide-y">
+              {audits.map((a) => (
+                <li key={a.id} className="flex flex-wrap items-center gap-2 py-3 text-sm">
+                  <Badge variant={a.mode === "PURGE" ? "destructive" : "secondary"}>
+                    {a.mode === "PURGE" ? "حذف نهائي" : "إخفاء هوية"}
+                  </Badge>
+                  <span className="font-medium">{a.targetLabel}</span>
+                  <span className="text-muted-foreground">{KIND_LABELS[a.targetKind]}</span>
+                  {a.forced && <Badge variant="outline">تم التجاوز</Badge>}
+                  <span className="ms-auto text-xs text-muted-foreground">
+                    {a.performedByEmail} — {new Date(a.createdAt).toLocaleString("ar-EG")}
+                  </span>
+                  {a.mode === "PURGE" && (
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => downloadArchive(a.id, a.targetLabel)}
+                    >
+                      <Download className="h-4 w-4" />
+                    </Button>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
