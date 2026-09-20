@@ -1491,7 +1491,7 @@ export class OrdersService {
       return [];
     }
 
-    return this.prisma.order.findMany({
+    const orders = await this.prisma.order.findMany({
       where,
       include: {
         user: {
@@ -1505,19 +1505,28 @@ export class OrdersService {
           include: {
             item: {
               include: {
-                supplierListings: {
-                  include: {
-                    supplier: {
-                      include: {
-                        user: {
-                          select: {
-                            name: true,
+                // Customers only ever see Montra: the order list never needs
+                // to know which suppliers stock an item, let alone reveal
+                // them, and no customer-facing screen reads this field — so
+                // it is skipped entirely rather than loaded and stripped.
+                // Admin still needs it for the marketplace order list.
+                ...(userRole === "CUSTOMER"
+                  ? {}
+                  : {
+                      supplierListings: {
+                        include: {
+                          supplier: {
+                            include: {
+                              user: {
+                                select: {
+                                  name: true,
+                                },
+                              },
+                            },
                           },
                         },
                       },
-                    },
-                  },
-                },
+                    }),
               },
             },
           },
@@ -1525,6 +1534,18 @@ export class OrdersService {
       },
       orderBy: { createdAt: "desc" },
     });
+
+    if (userRole === "CUSTOMER") {
+      // Order.traderId ("the selected supplier") is a plain scalar column,
+      // not a relation — `include` can't omit it, so it has to be dropped
+      // from the result explicitly.
+      return orders.map((o) => {
+        const { traderId, ...rest } = o as any;
+        return rest;
+      });
+    }
+
+    return orders;
   }
 
   async findOne(id: string, userId: string, userRole: string) {
@@ -1544,22 +1565,32 @@ export class OrdersService {
             item: {
               include: {
                 category: true,
-                supplierListings: {
-                  where: { status: "ACTIVE" },
-                  include: {
-                    supplier: {
-                      include: {
-                        user: {
-                          select: {
-                            name: true,
-                            email: true,
-                            phone: true,
+                // Customers only ever see Montra: this lists every supplier
+                // currently stocking the item — not just the one fulfilling
+                // this order — so it would hand the customer a directory of
+                // competing suppliers. No customer-facing screen reads this
+                // field, so it is skipped entirely rather than loaded and
+                // stripped. Admin and the assigned trader still need it.
+                ...(userRole === "CUSTOMER"
+                  ? {}
+                  : {
+                      supplierListings: {
+                        where: { status: "ACTIVE" },
+                        include: {
+                          supplier: {
+                            include: {
+                              user: {
+                                select: {
+                                  name: true,
+                                  email: true,
+                                  phone: true,
+                                },
+                              },
+                            },
                           },
                         },
                       },
-                    },
-                  },
-                },
+                    }),
               },
             },
           },
@@ -1700,11 +1731,17 @@ export class OrdersService {
       this.logger.error(`Error processing suborders for order ${id}:`, error);
     }
 
-    if (userRole === "CUSTOMER" && order.subOrders) {
-      // Belt-and-suspenders: the trader relation is already excluded above,
-      // but traderId is a plain scalar column Prisma always returns, so it
-      // survives the include change and needs stripping separately.
-      (order as any).subOrders = stripSupplierIdentity(order.subOrders);
+    if (userRole === "CUSTOMER") {
+      if (order.subOrders) {
+        // Belt-and-suspenders: the trader relation is already excluded above,
+        // but traderId is a plain scalar column Prisma always returns, so it
+        // survives the include change and needs stripping separately.
+        (order as any).subOrders = stripSupplierIdentity(order.subOrders);
+      }
+      // Order.traderId ("the selected supplier") is likewise a plain scalar
+      // column, not a relation — it survives every `include` change above
+      // and has to be dropped from the result explicitly.
+      delete (order as any).traderId;
     }
 
     // Money still owed (no receipt yet, or one awaiting review) → the order
