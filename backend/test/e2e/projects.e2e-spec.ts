@@ -40,6 +40,7 @@ describe('Projects (e2e)', () => {
   let prisma: ReturnType<typeof getPrisma>;
   let customerA: TestActor;
   let customerB: TestActor;
+  let admin: TestActor;
   let trader1: TestActor; // cheaper supplier overall — wins rank 1
   let trader2: TestActor; // pricier, faster
   let trader3: TestActor; // only stocks the door item — never a full offer
@@ -107,6 +108,7 @@ describe('Projects (e2e)', () => {
 
     customerA = await createActor(app, 'CUSTOMER');
     customerB = await createActor(app, 'CUSTOMER');
+    admin = await createActor(app, 'ADMIN');
     trader1 = await createActor(app, 'TRADER');
     trader2 = await createActor(app, 'TRADER');
     trader3 = await createActor(app, 'TRADER');
@@ -672,8 +674,12 @@ describe('Projects (e2e)', () => {
         .expect(404);
     });
 
-    it('GET offers 404: nonexistent project', async () => {
-      await http().get(`${P}/projects/${NIL}/offers`).set(auth(customerA)).expect(404);
+    it('GET offers is admin-only (2026-09-21): a customer gets 403, existing project or not', async () => {
+      await http().get(`${P}/projects/${NIL}/offers`).set(auth(customerA)).expect(403);
+    });
+
+    it('GET offers 404: nonexistent project (admin)', async () => {
+      await http().get(`${P}/projects/${NIL}/offers`).set(auth(admin)).expect(404);
     });
 
     it('400: cannot generate offers before BOM confirmation', async () => {
@@ -707,9 +713,14 @@ describe('Projects (e2e)', () => {
         .expect(404);
     });
 
-    it('IDOR: non-owner cannot read offers', async () => {
+    it('IDOR: non-owner cannot read offers (403 — no customer can, admin-only route)', async () => {
       const p = await apiCreateProject(customerA);
-      await http().get(`${P}/projects/${p.id}/offers`).set(auth(customerB)).expect(404);
+      await http().get(`${P}/projects/${p.id}/offers`).set(auth(customerB)).expect(403);
+    });
+
+    it('IDOR: admin reads offers for any project, but still 404s on a nonexistent one', async () => {
+      const p = await apiCreateProject(customerA);
+      await http().get(`${P}/projects/${p.id}/offers`).set(auth(admin)).expect(200);
     });
 
     it('offers exclude non-ACTIVE listings and deactivated suppliers', async () => {
@@ -841,12 +852,18 @@ describe('Projects (e2e)', () => {
       losingOfferId = second.id;
     });
 
-    it('owner reads the ranked offers back', async () => {
+    it('the ranked offers are readable by admin (GET /offers is admin-only, 2026-09-21)', async () => {
       const res = await http()
         .get(`${P}/projects/${projectId}/offers`)
-        .set(auth(customerA))
+        .set(auth(admin))
         .expect(200);
       expect(res.body.map((o: any) => o.id)).toEqual([winningOfferId, losingOfferId]);
+
+      // The owning customer gets 403 on this route regardless.
+      await http()
+        .get(`${P}/projects/${projectId}/offers`)
+        .set(auth(customerA))
+        .expect(403);
     });
 
     it('400: accept-offer requires an offerId', async () => {
@@ -957,9 +974,10 @@ describe('Projects (e2e)', () => {
     it('losing offer remains recorded; winner identified via the project award', async () => {
       // SupplierOffer has no status column — per the real flow the losing
       // offer simply stays ranked #2 while the award lives on the project.
+      // (admin-only view — GET /offers is locked to customers, 2026-09-21)
       const res = await http()
         .get(`${P}/projects/${projectId}/offers`)
-        .set(auth(customerA))
+        .set(auth(admin))
         .expect(200);
       expect(res.body).toHaveLength(2);
       const project = await prisma.project.findUnique({ where: { id: projectId } });
@@ -975,7 +993,7 @@ describe('Projects (e2e)', () => {
 
       const res = await http()
         .get(`${P}/projects/${projectId}/offers`)
-        .set(auth(customerA))
+        .set(auth(admin))
         .expect(200);
       expect(res.body.map((o: any) => o.id)).toContain(winningOfferId);
     });

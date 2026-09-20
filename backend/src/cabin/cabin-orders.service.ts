@@ -16,7 +16,7 @@ import { CabinAssignmentService } from './cabin-assignment.service';
 import { SubmitCabinOrderDto } from './dto/cabin-design.dto';
 import { POLICY_KEYS, getNumericSetting } from '../common/platform-settings.util';
 import { gt, round2, toDecimal, toNumber } from '../common/money.util';
-import { stripSupplierIdentity } from '../common/supplier-privacy';
+import { stripSupplierIdentity, stripInternalCostFields } from '../common/supplier-privacy';
 
 /**
  * Cabin order status state machine — mirrors ProjectOrders.
@@ -58,11 +58,18 @@ const ORDER_INCLUDE = {
  * supplierTotalPrice/supplierUnitPrice stripping on every non-admin read).
  * It has no customer use, so it is omitted outright. The persisted row is
  * untouched — only this outward view drops it.
+ *
+ * `manufacturerPrice` ("what the accepting manufacturer is owed") and
+ * `platformMarkup` (the platform's margin on top of it) are the same class
+ * of internal cost data as the chain's per-attempt `cost` — schema-documented
+ * as internal — and are dropped for the same reason (via the shared
+ * `stripInternalCostFields`), once a manufacturer has actually accepted
+ * (before that they are 0, which reveals nothing).
  */
 function toCustomerOrder<T extends { chainSnapshot?: unknown }>(order: T): Omit<T, 'chainSnapshot'> {
-  const { chainSnapshot: _chainSnapshot, ...rest } = stripSupplierIdentity(order) as T & {
-    chainSnapshot?: unknown;
-  };
+  const { chainSnapshot: _chainSnapshot, ...rest } = stripInternalCostFields(
+    stripSupplierIdentity(order),
+  ) as T & { chainSnapshot?: unknown };
   return rest;
 }
 

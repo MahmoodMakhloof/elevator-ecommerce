@@ -37,7 +37,7 @@ import {
   StockShortfall,
   insufficientStockException,
 } from "./stock-error.util";
-import { stripSupplierIdentity } from "../common/supplier-privacy";
+import { stripSupplierIdentity, stripInternalCostFields } from "../common/supplier-privacy";
 
 /** The assignment outcome, or why releasing fulfillment failed outright. */
 type FulfillmentSettleOutcome =
@@ -68,6 +68,25 @@ export class OrdersService {
     private loyaltyService: LoyaltyService,
     private walletService: WalletService
   ) {}
+
+  /**
+   * Strip the platform's internal cost trail from a marketplace order before
+   * it reaches a customer. `Order.internalSupplierPrice`/`adminMargin`,
+   * `OrderItem.internalSupplierPrice`/`adminMargin`/`reservedSupplierId`, and
+   * `SubOrder.internalPrice`/`adminMargin`/`commissionRate`/
+   * `commissionAmount`/`commissionAccrued` are all documented in the schema
+   * as internal-only (what the supplier is paid, and the platform's margin
+   * on top) — the same category of data as `supplierTotalPrice` on project
+   * offers, which is never exposed to a non-admin caller. `include` (not
+   * `select`) on orderItems/subOrders means Prisma returns every scalar
+   * column by default, so these survive unless stripped explicitly —
+   * `stripInternalCostFields` (common/supplier-privacy.ts) does the recursive
+   * work; `stripSupplierIdentity` does not touch these, since they are cost
+   * fields, not identity fields.
+   */
+  private stripInternalCostsForCustomer(order: Record<string, any>): Record<string, any> {
+    return stripInternalCostFields(order);
+  }
 
   async create(userId: string, dto: CreateOrderDto) {
     // Fake-order protection: a customer auto-blocked for repeated customer-fault
@@ -1538,10 +1557,11 @@ export class OrdersService {
     if (userRole === "CUSTOMER") {
       // Order.traderId ("the selected supplier") is a plain scalar column,
       // not a relation — `include` can't omit it, so it has to be dropped
-      // from the result explicitly.
+      // from the result explicitly. Internal cost fields (what the supplier
+      // is paid, and the platform's margin) get the same treatment.
       return orders.map((o) => {
         const { traderId, ...rest } = o as any;
-        return rest;
+        return this.stripInternalCostsForCustomer(rest);
       });
     }
 
@@ -1731,6 +1751,7 @@ export class OrdersService {
       this.logger.error(`Error processing suborders for order ${id}:`, error);
     }
 
+    let customerSafeOrder: any = order;
     if (userRole === "CUSTOMER") {
       if (order.subOrders) {
         // Belt-and-suspenders: the trader relation is already excluded above,
@@ -1740,8 +1761,11 @@ export class OrdersService {
       }
       // Order.traderId ("the selected supplier") is likewise a plain scalar
       // column, not a relation — it survives every `include` change above
-      // and has to be dropped from the result explicitly.
+      // and has to be dropped from the result explicitly. Internal cost
+      // fields on the order, its items and its sub-orders get the same
+      // treatment (see stripInternalCostsForCustomer).
       delete (order as any).traderId;
+      customerSafeOrder = this.stripInternalCostsForCustomer(order as any);
     }
 
     // Money still owed (no receipt yet, or one awaiting review) → the order
@@ -1753,7 +1777,7 @@ export class OrdersService {
         ? await getJsonSetting(this.prisma, POLICY_KEYS.PLATFORM_BANK_DETAILS)
         : null;
 
-    return { ...order, companyAccount };
+    return { ...customerSafeOrder, companyAccount };
   }
 
   // Explicit order-status state machine. Forward progress + cancellation from

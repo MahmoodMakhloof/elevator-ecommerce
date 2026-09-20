@@ -242,8 +242,11 @@ describe('Cabin client (e2e)', () => {
       // never shown to the customer at all — assigned or not, it is identity.
       expect(res.body.manufacturerId).toBeUndefined();
       expect(res.body.assignmentState).toBe('NOT_STARTED');
-      expect(Number(res.body.manufacturerPrice)).toBe(0);
-      expect(Number(res.body.platformMarkup)).toBe(0);
+      // manufacturerPrice/platformMarkup (2026-09-21): internal cost fields
+      // the same category as chainSnapshot's per-attempt cost — dropped from
+      // every customer view unconditionally, not just while they are 0.
+      expect(res.body.manufacturerPrice).toBeUndefined();
+      expect(res.body.platformMarkup).toBeUndefined();
 
       // DB-verified order + frozen chain + design flipped to SUBMITTED.
       const order = await prisma.cabinOrder.findUnique({ where: { id: res.body.id } });

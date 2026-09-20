@@ -1,6 +1,7 @@
 import { Injectable, BadRequestException, NotFoundException } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
 import { CreateReviewDto } from "./dto/create-review.dto";
+import { stripSupplierIdentity, stripInternalCostFields } from "../common/supplier-privacy";
 
 @Injectable()
 export class ReviewsService {
@@ -63,16 +64,6 @@ export class ReviewsService {
             name: true,
           },
         },
-        trader: {
-          select: {
-            id: true,
-            user: {
-              select: {
-                name: true,
-              },
-            },
-          },
-        },
       },
     });
 
@@ -84,7 +75,11 @@ export class ReviewsService {
       await this.updateTraderRating(dto.traderId);
     }
 
-    return review;
+    // POST /reviews is customer-only: this response used to include
+    // `trader: { id, user: { name } }`, naming the exact supplier the
+    // customer just reviewed. Drop the `trader` relation and strip the
+    // `traderId` scalar so the confirmation never re-identifies them.
+    return stripSupplierIdentity(review);
   }
 
   async getReviewableOrders(userId: string) {
@@ -95,20 +90,10 @@ export class ReviewsService {
         status: "DELIVERED",
       },
       include: {
-        subOrders: {
-          include: {
-            trader: {
-              include: {
-                user: {
-                  select: {
-                    id: true,
-                    name: true,
-                  },
-                },
-              },
-            },
-          },
-        },
+        // traderId (needed below to compute unreviewedTraders) is a plain
+        // scalar column on SubOrder — no `trader` relation include needed,
+        // and none is fetched, so there is nothing to leak or strip here.
+        subOrders: true,
         orderItems: {
           include: {
             item: {
@@ -162,10 +147,18 @@ export class ReviewsService {
         if (unreviewedTraders.length === 0) return null;
 
         return {
-          ...order,
+          // Whole order goes through both strippers: subOrders still carries
+          // the raw `traderId` scalar (needed above to compute
+          // unreviewedTraders) plus internal cost fields
+          // (internalPrice/adminMargin/commission*) — none of which may
+          // reach the customer.
+          ...stripInternalCostFields(stripSupplierIdentity(order)),
+          // Never expose which supplier a sub-order belongs to — only that
+          // one exists and is awaiting a review. subOrderId is an order-line
+          // reference, not a supplier identity, and is safe to return; the
+          // trader id/name that used to be here named the exact supplier.
           unreviewedTraders: unreviewedTraders.map((subOrder) => ({
-            id: subOrder.trader.id,
-            name: subOrder.trader.user.name,
+            subOrderId: subOrder.id,
           })),
         };
       })
@@ -175,7 +168,7 @@ export class ReviewsService {
   }
 
   async getOrderReviews(orderId: string) {
-    return this.prisma.review.findMany({
+    const reviews = await this.prisma.review.findMany({
       where: { orderId },
       include: {
         user: {
@@ -184,21 +177,15 @@ export class ReviewsService {
             name: true,
           },
         },
-        trader: {
-          select: {
-            id: true,
-            user: {
-              select: {
-                name: true,
-              },
-            },
-          },
-        },
       },
       orderBy: {
         createdAt: "desc",
       },
     });
+    // Same rule as everywhere else: the trader a customer reviewed is never
+    // named back to them (or to any other authenticated caller reading this
+    // unguarded, unscoped-by-ownership endpoint).
+    return stripSupplierIdentity(reviews);
   }
 
   private async updateItemRating(itemId: string) {

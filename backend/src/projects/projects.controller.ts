@@ -16,6 +16,8 @@ import { UpdateProjectDto } from './dto/update-project.dto';
 import { CreateBomItemDto, UpdateBomItemDto } from './dto/bom-item.dto';
 import { AcceptOfferDto } from './dto/accept-offer.dto';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
+import { RolesGuard } from '../common/guards/roles.guard';
+import { Roles } from '../common/decorators/roles.decorator';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { OffersService } from './offers.service';
 import { BomPatternsService } from './bom-patterns.service';
@@ -85,8 +87,18 @@ export class ProjectsController {
     return this.offersService.generateOffers(id, user.id, user.role);
   }
 
+  // Admin-only (2026-09-21): this returned the awarded/ranked offers with the
+  // full supplier identity and internal cost trail attached
+  // (offers.service.ts::getOffers -> stripInternalOfferCosts, which keeps
+  // `offer.supplier`). The customer-safe anonymized view is already served
+  // inline on GET /projects/:id (embedded `offers`, via
+  // anonymizeOfferForClient / stripOfferSupplierIdentity); this standalone
+  // endpoint has no customer-safe use and is being folded into the
+  // admin-only offer-selection surface (see the quote-lifecycle work).
   @Get(':id/offers')
-  @ApiOperation({ summary: 'Get ranked supplier offers for a project' })
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('ADMIN')
+  @ApiOperation({ summary: 'Get ranked supplier offers for a project (admin only)' })
   getOffers(@Param('id') id: string, @CurrentUser() user: any) {
     return this.offersService.getOffers(id, user.id, user.role);
   }

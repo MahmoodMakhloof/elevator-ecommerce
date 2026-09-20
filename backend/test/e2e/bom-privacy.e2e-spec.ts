@@ -187,35 +187,40 @@ describe('BOM privacy / disintermediation guard (e2e)', () => {
       expect(names).toContain('Montanari');
     });
 
-    it('GET /projects/:id and /offers anonymize supplier identity and per-line prices', async () => {
-      for (const url of [
-        `${P}/projects/${projectId}`,
-        `${P}/projects/${projectId}/offers`,
-      ]) {
-        const res = await http().get(url).set(auth(customer)).expect(200);
-        const offers = Array.isArray(res.body) ? res.body : res.body.offers;
-        expect(offers.length).toBeGreaterThan(0);
+    it('GET /projects/:id anonymizes supplier identity and per-line prices in its embedded offers', async () => {
+      const res = await http()
+        .get(`${P}/projects/${projectId}`)
+        .set(auth(customer))
+        .expect(200);
+      const offers = res.body.offers;
+      expect(offers.length).toBeGreaterThan(0);
 
-        for (const offer of offers) {
-          expect(offer.supplier).toBeNull();
-          expect(offer.supplierId).toBeNull();
-          expect(offer.supplierAlias).toBeTruthy();
-          expect(offer.supplierTotalPrice).toBeUndefined();
-          expect(offer.totalPrice).toBeGreaterThan(0);
-          for (const line of offer.items) {
-            expect(line.supplierId).toBeNull();
-            expect(line.itemId).toBeNull();
-            expect(line.unitPrice).toBeUndefined();
-            expect(line.totalPrice).toBeUndefined();
-            expect(line.supplierUnitPrice).toBeUndefined();
-            expect(line.supplierTotalPrice).toBeUndefined();
-            expect(line.supplier?.companyName).toBeUndefined();
-            if (line.item) expect(line.item.masked).toBe(false);
-          }
+      for (const offer of offers) {
+        expect(offer.supplier).toBeNull();
+        expect(offer.supplierId).toBeNull();
+        expect(offer.supplierAlias).toBeTruthy();
+        expect(offer.supplierTotalPrice).toBeUndefined();
+        expect(offer.totalPrice).toBeGreaterThan(0);
+        for (const line of offer.items) {
+          expect(line.supplierId).toBeNull();
+          expect(line.itemId).toBeNull();
+          expect(line.unitPrice).toBeUndefined();
+          expect(line.totalPrice).toBeUndefined();
+          expect(line.supplierUnitPrice).toBeUndefined();
+          expect(line.supplierTotalPrice).toBeUndefined();
+          expect(line.supplier?.companyName).toBeUndefined();
+          if (line.item) expect(line.item.masked).toBe(false);
         }
-        // No trader company name anywhere in the payload
-        expect(JSON.stringify(offers)).not.toContain('Test Co');
       }
+      // No trader company name anywhere in the payload
+      expect(JSON.stringify(offers)).not.toContain('Test Co');
+    });
+
+    it('GET /projects/:id/offers is admin-only (2026-09-21): a customer gets 403, even pre-award', async () => {
+      await http()
+        .get(`${P}/projects/${projectId}/offers`)
+        .set(auth(customer))
+        .expect(403);
     });
 
     it('admin reads the same offers unmasked', async () => {
@@ -321,10 +326,24 @@ describe('BOM privacy / disintermediation guard (e2e)', () => {
       }
     });
 
-    it('offers reveal supplier identity and line prices but never internal supplier costs', async () => {
-      const res = await http()
+    it('GET /projects/:id/offers stays admin-only after award too (2026-09-21): customer gets 403', async () => {
+      // Before this fix, this exact route returned `offer.supplier.companyName`
+      // to the customer post-award via stripInternalOfferCosts (which strips
+      // costs but keeps `offer.supplier`) — the one embedded-offers path
+      // (GET /projects/:id) had already been fixed to null it out, but this
+      // standalone endpoint had not. Closing it is simpler and safer than
+      // teaching it a third masking function: admin already has full,
+      // unmasked access below, and no customer-safe use of this route exists.
+      await http()
         .get(`${P}/projects/${projectId}/offers`)
         .set(auth(customer))
+        .expect(403);
+    });
+
+    it('admin still reads full supplier identity, line prices, and internal costs on GET /offers after award', async () => {
+      const res = await http()
+        .get(`${P}/projects/${projectId}/offers`)
+        .set(auth(admin))
         .expect(200);
 
       const offer = res.body.find((o: any) => o.id === offerId);
@@ -332,9 +351,10 @@ describe('BOM privacy / disintermediation guard (e2e)', () => {
       // public-safe supplier shape only
       expect(offer.supplier.commissionBalance).toBeUndefined();
       expect(offer.items[0].unitPrice).toBeGreaterThan(0);
-      // the platform margin trail stays internal even post-award
-      expect(offer.supplierTotalPrice).toBeUndefined();
-      expect(offer.items[0].supplierUnitPrice).toBeUndefined();
+      // admin keeps the internal cost trail too (unlike the closed-off
+      // customer path, which never gets supplierTotalPrice/supplierUnitPrice)
+      expect(offer.supplierTotalPrice).toBeGreaterThan(0);
+      expect(offer.items[0].supplierUnitPrice).toBeGreaterThan(0);
     });
   });
 

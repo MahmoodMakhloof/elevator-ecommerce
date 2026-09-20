@@ -13,6 +13,7 @@ import { SettingsService } from "../settings/settings.service";
 import { escapeHtml } from "../common/html.util";
 import { montraMarkSvg } from "../common/invoice-template";
 import { retryOnUniqueCollision } from "../common/unique-retry.util";
+import { stripSupplierIdentity, stripInternalCostFields } from "../common/supplier-privacy";
 import {
   DeliveryNoteStatus,
   DeliveryConfirmationType,
@@ -95,6 +96,29 @@ export class DeliveryNotesService {
     }
 
     throw new ForbiddenException('Unsupported role for delivery note access');
+  }
+
+  /**
+   * The JSON delivery-note reads (`GET /delivery-notes/:id`,
+   * `GET /delivery-notes/sub-orders/:subOrderId`) used to return the raw
+   * Prisma row straight through for every role, including CUSTOMER — full
+   * `vendor`/`subOrder.trader` (companyName, city, governorate, email/phone
+   * via their nested `user`) and the `deliveredBy` scalar (the supplier's
+   * TraderProfile id). Only the HTML render (`renderSupplierBlock`) had ever
+   * been taught to redact for the customer audience. Apply the same rule
+   * here: a customer gets Montra's name via the HTML template, never the
+   * real supplier, so the JSON view must not hand it back either. The
+   * embedded `subOrder`/`commissionRecord` also carry internal cost fields
+   * (internalPrice/adminMargin/commission margin) that get the same
+   * treatment via `stripInternalCostFields`.
+   */
+  private redactDeliveryNoteForCustomer<T extends { deliveredBy?: string | null }>(
+    note: T
+  ): Omit<T, "deliveredBy"> {
+    const { deliveredBy: _deliveredBy, ...rest } = stripInternalCostFields(
+      stripSupplierIdentity(note)
+    ) as T;
+    return rest;
   }
 
   /**
@@ -946,7 +970,7 @@ export class DeliveryNotesService {
     if (userId && userRole) {
       await this.assertDeliveryNoteAccess(note, { id: userId, role: userRole });
     }
-    return note;
+    return userRole === "CUSTOMER" ? this.redactDeliveryNoteForCustomer(note) : note;
   }
 
   /** Authorized HTML render — enforces ownership before generating the document. */
@@ -969,7 +993,7 @@ export class DeliveryNotesService {
   /**
    * Get delivery note by SubOrder ID
    */
-  async getDeliveryNoteBySubOrder(subOrderId: string) {
+  async getDeliveryNoteBySubOrder(subOrderId: string, userRole?: string) {
     const deliveryNote = await this.prisma.deliveryNote.findFirst({
       where: { subOrderId },
       include: {
@@ -1007,7 +1031,9 @@ export class DeliveryNotesService {
       throw new NotFoundException("Delivery note not found for this SubOrder");
     }
 
-    return deliveryNote;
+    return userRole === "CUSTOMER"
+      ? this.redactDeliveryNoteForCustomer(deliveryNote)
+      : deliveryNote;
   }
 
   /**

@@ -405,12 +405,25 @@ describe('DeliveryNotes (e2e)', () => {
       expect(res.body.subOrderId).toBe(ownedSubOrderId);
     });
 
-    it('200: customer can read it (not ownership-gated by the route)', async () => {
+    it('200: customer can read it (not ownership-gated by the route), and the supplier is never named (2026-09-21 fix)', async () => {
       const res = await http()
         .get(`${P}/delivery-notes/sub-orders/${ownedSubOrderId}`)
         .set(auth(customer))
         .expect(200);
       expect(res.body.subOrderId).toBe(ownedSubOrderId);
+      expect(res.body.vendor).toBeUndefined();
+      expect(res.body.deliveredBy).toBeUndefined();
+      const body = JSON.stringify(res.body);
+      expect(body).not.toContain(traderCompanyName);
+      expect(body).not.toContain(traderEmail);
+    });
+
+    it('200: the owning trader still sees the real vendor (not redacted for TRADER)', async () => {
+      const res = await http()
+        .get(`${P}/delivery-notes/sub-orders/${ownedSubOrderId}`)
+        .set(auth(traderA))
+        .expect(200);
+      expect(res.body.deliveredBy).toBe(traderA.traderProfileId);
     });
   });
 
@@ -727,6 +740,20 @@ describe('DeliveryNotes (e2e)', () => {
         .set(auth(admin))
         .expect(200);
       expect(res.body.id).toBe(noteId);
+    });
+
+    it('200: the customer JSON view never names the supplier (2026-09-21 fix — this used to return the raw vendor/deliveredBy)', async () => {
+      const res = await http()
+        .get(`${P}/delivery-notes/${noteId}`)
+        .set(auth(customer))
+        .expect(200);
+
+      expect(res.body.id).toBe(noteId);
+      expect(res.body.vendor).toBeUndefined();
+      expect(res.body.deliveredBy).toBeUndefined();
+      const body = JSON.stringify(res.body);
+      expect(body).not.toContain(traderCompanyName);
+      expect(body).not.toContain(traderEmail);
     });
 
     it('404: nonexistent note for the owner-checked trader path', async () => {

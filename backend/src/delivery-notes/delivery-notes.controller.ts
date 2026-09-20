@@ -167,7 +167,7 @@ export class DeliveryNotesController {
       }
     }
 
-    return this.deliveryNotesService.getDeliveryNoteBySubOrder(subOrderId);
+    return this.deliveryNotesService.getDeliveryNoteBySubOrder(subOrderId, user.role);
   }
 
   @Get(":id")

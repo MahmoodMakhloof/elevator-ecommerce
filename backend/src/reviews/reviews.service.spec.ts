@@ -90,17 +90,17 @@ describe('ReviewsService', () => {
   });
 
   describe('getReviewableOrders', () => {
-    it('drops fully-reviewed orders and maps unreviewed traders on the rest', async () => {
+    it('drops fully-reviewed orders and maps unreviewed sub-orders on the rest, without naming any trader', async () => {
       prisma.order.findMany.mockResolvedValue([
         {
           id: 'o1',
-          subOrders: [{ traderId: 't1', trader: { id: 't1', user: { name: 'Trader One' } } }],
+          subOrders: [{ id: 'so1', traderId: 't1' }],
         },
         {
           id: 'o2',
           subOrders: [
-            { traderId: 't1', trader: { id: 't1', user: { name: 'Trader One' } } },
-            { traderId: 't2', trader: { id: 't2', user: { name: 'Trader Two' } } },
+            { id: 'so2', traderId: 't1' },
+            { id: 'so3', traderId: 't2' },
           ],
         },
       ]);
@@ -116,7 +116,10 @@ describe('ReviewsService', () => {
         expect.objectContaining({ where: { userId: 'u1', status: 'DELIVERED' } }),
       );
       expect(res.map((o: any) => o.id)).toEqual(['o2']);
-      expect(res[0].unreviewedTraders).toEqual([{ id: 't2', name: 'Trader Two' }]);
+      // Only the order-line reference survives — never the trader's id or name.
+      expect(res[0].unreviewedTraders).toEqual([{ subOrderId: 'so3' }]);
+      expect(JSON.stringify(res)).not.toContain('t1');
+      expect(JSON.stringify(res)).not.toContain('t2');
     });
   });
 

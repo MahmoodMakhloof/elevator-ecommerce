@@ -131,7 +131,7 @@ describe('Reviews (e2e)', () => {
       expect(res.body.message).toMatch(/delivered/i);
     });
 
-    it('201: review on own delivered order; traderId auto-filled from the sub-order; trader rating aggregate updated', async () => {
+    it('201: review on own delivered order; traderId auto-filled from the sub-order server-side but never returned to the customer; trader rating aggregate updated', async () => {
       const res = await http()
         .post(`${P}/reviews`)
         .set(auth(customer1))
@@ -142,12 +142,19 @@ describe('Reviews (e2e)', () => {
         expect.objectContaining({
           userId: customer1.id,
           orderId: deliveredOrder1Id,
-          traderId, // defaulted from subOrders[0]
           rating: 5,
           comment: 'Excellent supplier',
         }),
       );
+      // The submitting customer never learns which supplier they reviewed —
+      // traderId defaults from subOrders[0] server-side (verified via the DB
+      // row below) but must never come back in the API response.
+      expect(res.body.traderId).toBeUndefined();
+      expect(res.body.trader).toBeUndefined();
       expect(res.body.user).toEqual(expect.objectContaining({ id: customer1.id }));
+
+      const dbReview = await getPrisma(app).review.findUnique({ where: { id: res.body.id } });
+      expect(dbReview!.traderId).toBe(traderId);
 
       const profile = await getPrisma(app).traderProfile.findUnique({ where: { id: traderId } });
       expect(profile!.rating).toBeCloseTo(5);
@@ -212,7 +219,12 @@ describe('Reviews (e2e)', () => {
       expect(beforeIds).not.toContain(pendingOrderId); // not delivered
       expect(beforeIds).not.toContain(deliveredOrder1Id); // another user's order
       const entry = before.body.find((o: any) => o.id === reviewableOrderId);
-      expect(entry.unreviewedTraders.map((t: any) => t.id)).toEqual([reviewableTraderId]);
+      // Never the trader's id or name — only the order-line (subOrder)
+      // reference, which is not supplier identity.
+      expect(entry.unreviewedTraders).toEqual([
+        { subOrderId: expect.any(String) },
+      ]);
+      expect(JSON.stringify(before.body)).not.toContain(reviewableTraderId);
 
       await http()
         .post(`${P}/reviews`)
