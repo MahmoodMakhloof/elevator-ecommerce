@@ -46,6 +46,10 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       // Belt-and-suspenders: RolesGuard re-checks isActive on the request
       // user object; without this field that check would be a silent no-op.
       isActive: user.isActive,
+      // Read from the database on every request, never from the token, so
+      // revoking the flag locks the account out of SuperAdminGuard at once
+      // instead of at token expiry.
+      isSuperAdmin: user.isSuperAdmin,
       traderProfile: user.traderProfile,
     };
   }

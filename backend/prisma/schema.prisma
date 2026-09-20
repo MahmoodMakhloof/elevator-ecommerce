@@ -269,6 +269,18 @@ model User {
   role     UserRole @default(CUSTOMER)
   isActive Boolean  @default(true)
 
+  // Gate for irreversible system-wide destruction (see src/superadmin).
+  // Deliberately a flag and not a UserRole member: adding SUPER_ADMIN beside
+  // ADMIN would break the ~32 hardcoded `role === "ADMIN"` comparisons in the
+  // services, several of which govern data visibility rather than access.
+  // Granted only by scripts/grant-superadmin.ts, never through the admin UI.
+  isSuperAdmin Boolean @default(false)
+
+  // Set when a superadmin ANONYMIZEs this account: identifying fields are
+  // scrubbed while orders/invoices/wallet stay attached, because Order.userId
+  // is non-null and cannot be detached.
+  anonymizedAt DateTime?
+
   // JWT token revocation: incrementing this invalidates previously issued tokens
   tokenVersion         Int       @default(0)
   passwordResetToken   String?   @unique
@@ -307,6 +319,8 @@ model User {
   chatConversations ChatConversation[]
   // Wallet relation
   wallet            CustomerWallet?
+  // Purges this user performed (SetNull, so the audit outlives the performer)
+  purgesPerformed   PurgeAudit[]       @relation("PurgesPerformed")
 
   @@map("users")
 }
@@ -334,6 +348,12 @@ model TraderProfile {
   rating           Float    @default(0)
   totalSales       Int      @default(0)
   totalOrders      Int      @default(0)
+  // Set when a superadmin ANONYMIZEs this trader. The row is kept rather than
+  // deleted because CommissionRecord.traderId, CommissionInvoice.traderId,
+  // TraderLedger.traderId and CommissionLedgerEntry.traderId are all non-null:
+  // there is nothing to point them at once the profile is gone.
+  anonymizedAt     DateTime?
+
   createdAt        DateTime @default(now())
   updatedAt        DateTime @updatedAt
 
@@ -2444,4 +2464,54 @@ model PaymentTransaction {
   @@index([paymobTransactionId])
   @@index([status])
   @@map("payment_transactions")
+}
+
+// ---------------------------------------------------------------------------
+// Superadmin purge (see docs/superpowers/specs/2026-09-20-superadmin-purge-design.md)
+// ---------------------------------------------------------------------------
+
+enum PurgeTargetKind {
+  TRADER
+  USER
+  ORDER
+}
+
+enum PurgeMode {
+  PURGE // irreversible hard delete of the whole subtree
+  ANONYMIZE // identity scrubbed, financial history kept attached
+}
+
+/// One record per destructive superadmin operation. Rows are never deleted:
+/// this is the only surviving trace of what was removed.
+model PurgeAudit {
+  id String @id @default(uuid())
+
+  // SetNull, plus a denormalised email, so the audit survives the deletion of
+  // the superadmin who performed it.
+  performedById    String?
+  performedByEmail String
+  performedBy      User?   @relation("PurgesPerformed", fields: [performedById], references: [id], onDelete: SetNull)
+
+  targetKind  PurgeTargetKind
+  targetId    String // no FK: the row it names no longer exists
+  targetLabel String // company name / email / order number at the time of purge
+
+  mode   PurgeMode
+  forced Boolean   @default(false) // true when BLOCK-severity blockers were overridden
+
+  blockers Json // what was reported, and therefore what was overridden
+  counts   Json // { "orders": 14, "invoices": 9, "commissionRecords": 31, ... }
+
+  // Full subtree, serialised before deletion. Null for ANONYMIZE, which
+  // deletes nothing. MySQL's native JSON column is LONGTEXT-backed, so the
+  // ceiling is max_allowed_packet rather than TEXT's 64 KB; an oversized
+  // snapshot must fail the transaction loudly, never truncate.
+  snapshot Json?
+
+  createdAt DateTime @default(now())
+
+  @@index([targetKind, targetId])
+  @@index([performedById])
+  @@index([createdAt])
+  @@map("purge_audits")
 }
