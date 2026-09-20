@@ -438,7 +438,7 @@ describe('DeliveryNotes (e2e)', () => {
         .expect(403);
     });
 
-    it('does not print the supplier name or email on the customer copy', async () => {
+    it('does not print the supplier name or email on the customer copy (ProjectOrder-backed note)', async () => {
       const res = await http()
         .get(`${P}/delivery-notes/${noteId}/html`)
         .set(auth(customer))
@@ -450,9 +450,36 @@ describe('DeliveryNotes (e2e)', () => {
       expect(html).toContain('معلومات المورد');
     });
 
-    it('still prints the supplier on the trader copy', async () => {
+    it('still prints the supplier on the trader copy (ProjectOrder-backed note)', async () => {
       const res = await http()
         .get(`${P}/delivery-notes/${noteId}/html`)
+        .set(auth(traderA))
+        .expect(200);
+
+      const html = typeof res.body === 'string' ? res.body : res.body.html;
+      expect(html).toContain(traderCompanyName);
+    });
+
+    // The SubOrder path (generateDeliveryNoteHTML's own supplier block,
+    // not the ProjectOrder delegate above) is the more common order flow —
+    // it needs its own, separate proof of the same redaction.
+    it('does not print the supplier name or email on the customer copy (SubOrder-backed note)', async () => {
+      const { note } = await seedSubOrderNote(traderA, customer);
+      const res = await http()
+        .get(`${P}/delivery-notes/${note.id}/html`)
+        .set(auth(customer))
+        .expect(200);
+
+      const html = typeof res.body === 'string' ? res.body : res.body.html;
+      expect(html).not.toContain(traderCompanyName);
+      expect(html).not.toContain(traderEmail);
+      expect(html).toContain('معلومات المورد');
+    });
+
+    it('still prints the supplier on the trader copy (SubOrder-backed note)', async () => {
+      const { note } = await seedSubOrderNote(traderA, customer);
+      const res = await http()
+        .get(`${P}/delivery-notes/${note.id}/html`)
         .set(auth(traderA))
         .expect(200);
 
