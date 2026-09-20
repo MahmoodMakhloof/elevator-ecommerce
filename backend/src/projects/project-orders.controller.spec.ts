@@ -276,7 +276,7 @@ describe('ProjectOrdersController', () => {
       expect(mockDeliveryNotesService.getDeliveryNoteByProjectOrder).toHaveBeenCalledWith(
         mockProjectOrder.id
       );
-      expect(mockDeliveryNotesService.generateDeliveryNoteHTML).toHaveBeenCalledWith('dn-123');
+      expect(mockDeliveryNotesService.generateDeliveryNoteHTML).toHaveBeenCalledWith('dn-123', 'INTERNAL');
       expect(result).toEqual({ html: mockHTML });
     });
 
@@ -297,7 +297,7 @@ describe('ProjectOrdersController', () => {
         projectOrderId: mockProjectOrder.id,
         traderId: mockTrader.id,
       });
-      expect(mockDeliveryNotesService.generateDeliveryNoteHTML).toHaveBeenCalledWith('dn-123');
+      expect(mockDeliveryNotesService.generateDeliveryNoteHTML).toHaveBeenCalledWith('dn-123', 'INTERNAL');
       expect(result).toEqual({ html: mockHTML });
     });
   });

@@ -35,6 +35,8 @@ describe('DeliveryNotes (e2e)', () => {
   let itemXId: string;
 
   let noteId: string; // ProjectOrder-backed PENDING note delivered by traderA
+  let traderCompanyName: string; // traderA's TraderProfile.companyName
+  let traderEmail: string; // traderA's user email
 
   /** Seeds a ProjectOrder + a PENDING delivery note delivered by `trader`. */
   const seedProjectNote = async (
@@ -117,6 +119,12 @@ describe('DeliveryNotes (e2e)', () => {
     admin = await createActor(app, 'ADMIN');
     customer = await createActor(app, 'CUSTOMER');
     itemXId = (await createItem(prisma)).id;
+
+    traderEmail = traderA.email;
+    const traderProfile = await prisma.traderProfile.findUnique({
+      where: { id: traderA.traderProfileId! },
+    });
+    traderCompanyName = traderProfile!.companyName;
 
     const note = await seedProjectNote(traderA);
     noteId = note.id;
@@ -428,6 +436,28 @@ describe('DeliveryNotes (e2e)', () => {
         .get(`${P}/delivery-notes/${noteId}/html`)
         .set(auth(traderB))
         .expect(403);
+    });
+
+    it('does not print the supplier name or email on the customer copy', async () => {
+      const res = await http()
+        .get(`${P}/delivery-notes/${noteId}/html`)
+        .set(auth(customer))
+        .expect(200);
+
+      const html = typeof res.body === 'string' ? res.body : res.body.html;
+      expect(html).not.toContain(traderCompanyName);
+      expect(html).not.toContain(traderEmail);
+      expect(html).toContain('معلومات المورد');
+    });
+
+    it('still prints the supplier on the trader copy', async () => {
+      const res = await http()
+        .get(`${P}/delivery-notes/${noteId}/html`)
+        .set(auth(traderA))
+        .expect(200);
+
+      const html = typeof res.body === 'string' ? res.body : res.body.html;
+      expect(html).toContain(traderCompanyName);
     });
   });
 

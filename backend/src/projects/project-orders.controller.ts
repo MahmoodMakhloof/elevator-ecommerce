@@ -183,7 +183,8 @@ export class ProjectOrdersController {
       });
     }
 
-    const html = await this.deliveryNotesService.generateDeliveryNoteHTML(deliveryNote.id);
+    // TRADER-only route — always the internal copy naming the supplier.
+    const html = await this.deliveryNotesService.generateDeliveryNoteHTML(deliveryNote.id, 'INTERNAL');
     return { html };
   }
 
@@ -222,8 +223,9 @@ export class ProjectOrdersController {
       traderId: trader.id,
     });
 
-    // Also generate and return HTML for immediate printing
-    const html = await this.deliveryNotesService.generateDeliveryNoteHTML(deliveryNote.id);
+    // Also generate and return HTML for immediate printing — TRADER-only
+    // route, always the internal copy naming the supplier.
+    const html = await this.deliveryNotesService.generateDeliveryNoteHTML(deliveryNote.id, 'INTERNAL');
 
     return {
       deliveryNote,

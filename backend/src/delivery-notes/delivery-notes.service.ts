@@ -98,6 +98,55 @@ export class DeliveryNotesService {
   }
 
   /**
+   * The customer's copy names Montra, never the supplier — a delivery note
+   * that carries the supplier's company name and email is a direct
+   * disintermediation channel around the platform. Trader/admin copies keep
+   * showing the real supplier.
+   */
+  private renderSupplierBlock(
+    trader:
+      | {
+          companyName?: string | null;
+          user?: { name?: string | null; email?: string | null } | null;
+        }
+      | null
+      | undefined,
+    audience: "CUSTOMER" | "INTERNAL",
+    company: { name?: string | null; email?: string | null; phone?: string | null }
+  ): string {
+    if (audience === "CUSTOMER") {
+      const companyName = company?.name || "Montra";
+      return `
+      <div class="info-box">
+        <h3>معلومات المورد</h3>
+        <div class="info-content">
+          <p><strong>${escapeHtml(companyName)}</strong></p>
+          ${company?.phone ? `<p class="info-sub">${escapeHtml(company.phone)}</p>` : ""}
+          ${company?.email ? `<p class="info-sub">${escapeHtml(company.email)}</p>` : ""}
+        </div>
+      </div>`;
+    }
+
+    if (!trader) {
+      return `
+      <div class="info-box">
+        <h3>معلومات المورد</h3>
+        <div class="info-content"><p class="info-sub">غير متوفر</p></div>
+      </div>`;
+    }
+
+    return `
+      <div class="info-box">
+        <h3>معلومات المورد</h3>
+        <div class="info-content">
+          <p><strong>${escapeHtml(trader.companyName || trader.user?.name || "مورد")}</strong></p>
+          ${trader.user?.name && trader.user.name !== trader.companyName ? `<p class="info-sub">${escapeHtml(trader.user.name)}</p>` : ''}
+          <p class="info-sub">${escapeHtml(trader.user?.email || '')}</p>
+        </div>
+      </div>`;
+  }
+
+  /**
    * Generate delivery note number (format: DN-2025-000001)
    */
   private async generateDeliveryNoteNumber(): Promise<string> {
@@ -910,7 +959,11 @@ export class DeliveryNotesService {
     if (userId && userRole) {
       await this.assertDeliveryNoteAccess(note, { id: userId, role: userRole });
     }
-    return this.generateDeliveryNoteHTML(id);
+    // Only the customer's own role gets the redacted, Montra-branded copy —
+    // trader/admin (and any undefined/legacy caller) keep the real supplier.
+    const audience: "CUSTOMER" | "INTERNAL" =
+      userRole === "CUSTOMER" ? "CUSTOMER" : "INTERNAL";
+    return this.generateDeliveryNoteHTML(id, audience);
   }
 
   /**
@@ -1181,14 +1234,23 @@ export class DeliveryNotesService {
   }
 
   /**
-   * Generate HTML for delivery note
+   * Generate HTML for delivery note.
+   *
+   * `audience` defaults to "CUSTOMER" (the redacted, Montra-branded supplier
+   * block) — the fail-safe direction. A caller that forgets to pass it degrades
+   * to hiding the supplier from whoever it renders for, never to leaking the
+   * supplier's identity to a customer. Every internal (trader/admin) call site
+   * passes "INTERNAL" explicitly.
    */
-  async generateDeliveryNoteHTML(id: string): Promise<string> {
+  async generateDeliveryNoteHTML(
+    id: string,
+    audience: "CUSTOMER" | "INTERNAL" = "CUSTOMER"
+  ): Promise<string> {
     const deliveryNote = await this.getDeliveryNote(id);
-    
+
     // Check if this is a ProjectOrder delivery note
     if (deliveryNote.projectOrderId) {
-      return this.generateProjectOrderDeliveryNoteHTML(deliveryNote.projectOrderId);
+      return this.generateProjectOrderDeliveryNoteHTML(deliveryNote.projectOrderId, audience);
     }
     
     // Handle SubOrder delivery note
@@ -1602,21 +1664,7 @@ export class DeliveryNotesService {
         </div>
       </div>
 
-      ${subOrder.trader ? `
-      <div class="info-box">
-        <h3>معلومات المورد</h3>
-        <div class="info-content">
-          <p><strong>${escapeHtml(subOrder.trader.companyName || subOrder.trader.user?.name || "مورد")}</strong></p>
-          ${subOrder.trader.user?.name && subOrder.trader.user.name !== subOrder.trader.companyName ? `<p class="info-sub">${escapeHtml(subOrder.trader.user.name)}</p>` : ''}
-          <p class="info-sub">${escapeHtml(subOrder.trader.user?.email || '')}</p>
-        </div>
-      </div>
-      ` : `
-      <div class="info-box">
-        <h3>معلومات المورد</h3>
-        <div class="info-content"><p class="info-sub">غير متوفر</p></div>
-      </div>
-      `}
+      ${this.renderSupplierBlock(subOrder.trader, audience, companyInfo)}
 
     </div>
 
@@ -1706,7 +1754,10 @@ export class DeliveryNotesService {
   /**
    * Generate HTML for ProjectOrder delivery note
    */
-  async generateProjectOrderDeliveryNoteHTML(projectOrderId: string): Promise<string> {
+  async generateProjectOrderDeliveryNoteHTML(
+    projectOrderId: string,
+    audience: "CUSTOMER" | "INTERNAL" = "CUSTOMER"
+  ): Promise<string> {
     // Get delivery note for project order
     const deliveryNote = await this.prisma.deliveryNote.findFirst({
       where: { projectOrderId },
@@ -2089,21 +2140,7 @@ export class DeliveryNotesService {
         </div>
       </div>
 
-      ${projectOrder.trader ? `
-      <div class="info-box">
-        <h3>معلومات المورد</h3>
-        <div class="info-content">
-          <p><strong>${escapeHtml(projectOrder.trader.companyName || projectOrder.trader.user?.name || "مورد")}</strong></p>
-          ${projectOrder.trader.user?.name && projectOrder.trader.user.name !== projectOrder.trader.companyName ? `<p class="info-sub">${escapeHtml(projectOrder.trader.user.name)}</p>` : ''}
-          <p class="info-sub">${escapeHtml(projectOrder.trader.user?.email || '')}</p>
-        </div>
-      </div>
-      ` : `
-      <div class="info-box">
-        <h3>معلومات المورد</h3>
-        <div class="info-content"><p class="info-sub">غير متوفر</p></div>
-      </div>
-      `}
+      ${this.renderSupplierBlock(projectOrder.trader, audience, companyInfo)}
 
     </div>
 
