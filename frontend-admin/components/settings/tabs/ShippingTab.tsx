@@ -19,7 +19,7 @@ type Rates = {
   defaults: typeof defaults;
   governorates: Record<string, typeof defaults>;
 };
-export default function ShippingRatesPage() {
+export function ShippingTab() {
   const [rates, setRates] = useState<Rates>({ defaults, governorates: {} });
   const [sections, setSections] = useState<any[]>([]);
   const [destination, setDestination] = useState("DEFAULT");
@@ -93,7 +93,6 @@ export default function ShippingRatesPage() {
   };
   return (
     <div dir="rtl" className="space-y-4 max-w-3xl">
-      <h1 className="text-2xl font-bold">أسعار الشحن</h1>
       <p className="text-sm text-muted-foreground">
         يختار التاجر حجم الشحنة. السعر بين الحدين حسب المسافة، ويضاف للطلب
         والفاتورة.

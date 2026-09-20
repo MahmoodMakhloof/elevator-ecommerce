@@ -1,0 +1,211 @@
+"use client";
+
+import { useMemo, useRef, useState } from "react";
+import Image from "next/image";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { apiClient } from "@/lib/api/client";
+import { isAxiosError } from "axios";
+import { toast } from "react-hot-toast";
+import { Loader2, Save, Upload, X } from "lucide-react";
+
+export interface SettingDefinition {
+  key: string;
+  tab: string;
+  type: string;
+  label: string;
+  description: string | null;
+  placeholder: string | null;
+}
+
+interface RegistrySettingsTabProps {
+  title: string;
+  description: string;
+  definitions: SettingDefinition[];
+  values: Record<string, string>;
+  onChange: (key: string, value: string) => void;
+  onSaved: (values: Record<string, string>) => void;
+  dirty: boolean;
+}
+
+/**
+ * Renders one tab of the settings screen straight from the backend registry —
+ * no field list lives here, so adding a setting server-side makes it appear
+ * without touching this file.
+ */
+export function RegistrySettingsTab({
+  title,
+  description,
+  definitions,
+  values,
+  onChange,
+  onSaved,
+  dirty,
+}: RegistrySettingsTabProps) {
+  const [saving, setSaving] = useState(false);
+  const [uploadingKey, setUploadingKey] = useState<string | null>(null);
+  const fileInputs = useRef<Record<string, HTMLInputElement | null>>({});
+
+  const tabValues = useMemo(() => {
+    const subset: Record<string, string> = {};
+    definitions.forEach((d) => (subset[d.key] = values[d.key] ?? ""));
+    return subset;
+  }, [definitions, values]);
+
+  const save = async () => {
+    setSaving(true);
+    try {
+      const result = await apiClient.updateUnifiedSettings(tabValues);
+      onSaved(result.values ?? tabValues);
+      toast.success("تم حفظ الإعدادات");
+    } catch (error) {
+      // The backend validates against the same registry, so its Arabic message
+      // names the offending field — surface it instead of a generic failure.
+      const message = isAxiosError(error)
+        ? (error.response?.data as { message?: string | string[] })?.message
+        : null;
+      toast.error(
+        (Array.isArray(message) ? message.join(" — ") : message) ||
+          "تعذر حفظ الإعدادات",
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const uploadImage = async (key: string, file: File) => {
+    setUploadingKey(key);
+    try {
+      const result = await apiClient.uploadImage(file);
+      const url = typeof result === "string" ? result : result?.url;
+      if (!url) throw new Error("no url");
+      onChange(key, url);
+      toast.success("تم رفع الصورة — اضغط حفظ للتأكيد");
+    } catch {
+      toast.error("تعذر رفع الصورة");
+    } finally {
+      setUploadingKey(null);
+    }
+  };
+
+  return (
+    <Card>
+      <CardHeader className="flex flex-row items-start justify-between gap-4">
+        <div className="space-y-1.5">
+          <CardTitle>{title}</CardTitle>
+          <CardDescription>{description}</CardDescription>
+        </div>
+        <Button onClick={save} disabled={saving || !dirty}>
+          {saving ? (
+            <Loader2 className="ml-2 h-4 w-4 animate-spin" />
+          ) : (
+            <Save className="ml-2 h-4 w-4" />
+          )}
+          {dirty ? "حفظ التعديلات" : "لا توجد تعديلات"}
+        </Button>
+      </CardHeader>
+
+      <CardContent className="grid gap-6 md:grid-cols-2">
+        {definitions.map((definition) => {
+          const value = values[definition.key] ?? "";
+          const isWide =
+            definition.type === "textarea" || definition.type === "image";
+
+          return (
+            <div
+              key={definition.key}
+              className={`space-y-2 ${isWide ? "md:col-span-2" : ""}`}
+            >
+              <Label htmlFor={definition.key}>{definition.label}</Label>
+
+              {definition.type === "textarea" ? (
+                <Textarea
+                  id={definition.key}
+                  value={value}
+                  rows={2}
+                  placeholder={definition.placeholder ?? ""}
+                  onChange={(e) => onChange(definition.key, e.target.value)}
+                />
+              ) : definition.type === "image" ? (
+                <div className="flex items-center gap-4">
+                  {value ? (
+                    <div className="relative h-16 w-16 overflow-hidden rounded-lg border bg-white">
+                      <Image
+                        src={value}
+                        alt={definition.label}
+                        fill
+                        sizes="64px"
+                        className="object-contain"
+                      />
+                    </div>
+                  ) : null}
+                  <input
+                    ref={(el) => {
+                      fileInputs.current[definition.key] = el;
+                    }}
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      if (file) void uploadImage(definition.key, file);
+                      e.target.value = "";
+                    }}
+                  />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={uploadingKey === definition.key}
+                    onClick={() => fileInputs.current[definition.key]?.click()}
+                  >
+                    {uploadingKey === definition.key ? (
+                      <Loader2 className="ml-2 h-4 w-4 animate-spin" />
+                    ) : (
+                      <Upload className="ml-2 h-4 w-4" />
+                    )}
+                    {value ? "تغيير الصورة" : "رفع صورة"}
+                  </Button>
+                  {value ? (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      onClick={() => onChange(definition.key, "")}
+                    >
+                      <X className="ml-2 h-4 w-4" />
+                      إزالة
+                    </Button>
+                  ) : null}
+                </div>
+              ) : (
+                <Input
+                  id={definition.key}
+                  value={value}
+                  placeholder={definition.placeholder ?? ""}
+                  // Phones, emails and links are Latin-script even on an RTL
+                  // page; forcing LTR keeps a leading + or https:// readable.
+                  dir={definition.type === "text" ? undefined : "ltr"}
+                  onChange={(e) => onChange(definition.key, e.target.value)}
+                />
+              )}
+
+              {definition.description ? (
+                <p className="text-xs text-muted-foreground">
+                  {definition.description}
+                </p>
+              ) : null}
+            </div>
+          );
+        })}
+      </CardContent>
+    </Card>
+  );
+}

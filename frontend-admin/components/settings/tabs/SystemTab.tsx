@@ -75,7 +75,7 @@ function parseBank(raw: string | undefined): BankDetails {
   }
 }
 
-export default function SystemSettingsPage() {
+export function SystemTab() {
   const [settings, setSettings] = useState<GroupedSettings>({});
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -203,13 +203,6 @@ export default function SystemSettingsPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-3xl font-bold tracking-tight">إعدادات النظام</h1>
-        <p className="text-muted-foreground mt-2">
-          ضبط متغيرات المنصة ومعاملاتها
-        </p>
-      </div>
-
       {/* Platform bank details — shown to customers paying cabin deposits into escrow */}
       <Card className="border-2">
         <CardHeader>

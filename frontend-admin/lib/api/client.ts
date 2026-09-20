@@ -46,6 +46,47 @@ export interface OrderTimeline {
   };
 }
 
+export type PurgeKind = "TRADER" | "USER" | "ORDER";
+export type PurgeMode = "PURGE" | "ANONYMIZE";
+
+export interface PurgeBlocker {
+  code: string;
+  severity: "WARN" | "BLOCK";
+  count: number;
+  messageAr: string;
+  messageEn: string;
+}
+
+export interface PurgePreview {
+  kind: PurgeKind;
+  id: string;
+  mode: PurgeMode;
+  targetLabel: string;
+  counts: Record<string, number>;
+  blockers: PurgeBlocker[];
+  requiresForce: boolean;
+}
+
+export interface PurgeResult {
+  auditId: string;
+  targetLabel: string;
+  counts: Record<string, number>;
+  forced: boolean;
+  archiveAvailable: boolean;
+}
+
+export interface PurgeAudit {
+  id: string;
+  performedByEmail: string;
+  targetKind: PurgeKind;
+  targetId: string;
+  targetLabel: string;
+  mode: PurgeMode;
+  forced: boolean;
+  counts: Record<string, number>;
+  createdAt: string;
+}
+
 class ApiClient {
   private client: AxiosInstance;
 
@@ -262,6 +303,29 @@ class ApiClient {
   async settleOrderDeposit(id: string, action: 'CONFIRM' | 'WAIVE' | 'REJECT', reason?: string) {
     return (await this.client.patch(`/orders/${id}/deposit`, { action, reason })).data;
   }
+  // Unified settings screen: the backend registry decides which keys exist,
+  // which tab they belong to and how they validate.
+  async getUnifiedSettings() {
+    const response = await this.client.get("/admin/settings/all");
+    return response.data as {
+      tabs: Array<{ id: string; label: string; description: string }>;
+      definitions: Array<{
+        key: string;
+        tab: string;
+        type: string;
+        label: string;
+        description: string | null;
+        placeholder: string | null;
+      }>;
+      values: Record<string, string>;
+    };
+  }
+
+  async updateUnifiedSettings(values: Record<string, string>) {
+    const response = await this.client.patch("/admin/settings/all", { values });
+    return response.data;
+  }
+
   async getSystemSettings() {
     const response = await this.client.get("/admin/settings");
     return response.data;
@@ -1647,6 +1711,30 @@ class ApiClient {
   async delete(url: string, config?: any) {
     const response = await this.client.delete(url, config);
     return response.data;
+  }
+
+  // --- Superadmin purge -----------------------------------------------------
+
+  async purgePreview(body: { kind: PurgeKind; id: string; mode: PurgeMode }) {
+    return (await this.client.post("/superadmin/purge/preview", body)).data as PurgePreview;
+  }
+
+  async purgeExecute(body: {
+    kind: PurgeKind;
+    id: string;
+    mode: PurgeMode;
+    force?: boolean;
+    confirmationText: string;
+  }) {
+    return (await this.client.post("/superadmin/purge/execute", body)).data as PurgeResult;
+  }
+
+  async purgeAudits(params?: { limit?: number; kind?: PurgeKind }) {
+    return (await this.client.get("/superadmin/purge/audits", { params })).data as PurgeAudit[];
+  }
+
+  async purgeArchive(auditId: string) {
+    return (await this.client.get(`/superadmin/purge/audits/${auditId}/archive`)).data;
   }
 }
 

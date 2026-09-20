@@ -40,6 +40,7 @@ import {
   PackagePlus,
   ShieldAlert,
   Tag,
+  ShieldX,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -48,7 +49,6 @@ import { Badge } from "@/components/ui/badge";
 
 const navigation = [
   { name: "عربون طلبات الأصناف", href: "/dashboard/order-deposits", icon: Receipt, key: "order-deposits" },
-  { name: "أسعار الشحن", href: "/dashboard/shipping-rates", icon: MapPin, key: "shipping-rates" },
   {
     name: "لوحة التحكم",
     href: "/dashboard",
@@ -235,16 +235,25 @@ const navigation = [
     key: "activity",
   },
   {
-    name: "إعدادات النظام",
-    href: "/dashboard/settings/system",
-    icon: Settings,
-    key: "system-settings",
+    name: "منطقة الخطر",
+    href: "/dashboard/danger-zone",
+    icon: ShieldX,
+    key: "danger-zone",
+    superAdminOnly: true,
   },
   {
-    name: "بيانات الشركة",
-    href: "/dashboard/settings/company",
-    icon: Building2,
-    key: "company-settings",
+    name: "الإعدادات",
+    href: "/dashboard/settings",
+    icon: Settings,
+    key: "settings",
+    submenu: [
+      { name: "التواصل والسوشيال", href: "/dashboard/settings?tab=contact", icon: MessageSquare, key: "settings-contact" },
+      { name: "بيانات الشركة", href: "/dashboard/settings?tab=company", icon: Building2, key: "settings-company" },
+      { name: "العمولات والتسعير", href: "/dashboard/settings?tab=pricing", icon: TrendingUp, key: "settings-pricing" },
+      { name: "العربون", href: "/dashboard/settings?tab=deposits", icon: Receipt, key: "settings-deposits" },
+      { name: "الشحن", href: "/dashboard/settings?tab=shipping", icon: MapPin, key: "settings-shipping" },
+      { name: "النظام", href: "/dashboard/settings?tab=system", icon: Settings, key: "settings-system" },
+    ],
   },
 ];
 
@@ -255,7 +264,7 @@ export default function DashboardLayout({
 }) {
   const router = useRouter();
   const pathname = usePathname();
-  const { isAuthenticated, isAdmin, logout, user } = useAuthStore();
+  const { isAuthenticated, isAdmin, isSuperAdmin, logout, user } = useAuthStore();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
   const [expandedMenu, setExpandedMenu] = useState<string | null>(null);
@@ -281,6 +290,12 @@ export default function DashboardLayout({
     return null;
   }
 
+  // Hiding the entry is a courtesy, not a control: SuperAdminGuard on the API
+  // is what actually refuses an ordinary admin who types the URL directly.
+  const visibleNavigation = navigation.filter(
+    (item: any) => !item.superAdminOnly || isSuperAdmin(),
+  );
+
   const handleLogout = () => {
     logout();
     router.push("/login");
@@ -296,7 +311,7 @@ export default function DashboardLayout({
             <MontraLogo size="sm" descriptor="لوحة الإدارة" />
           </div>
           <nav className="flex-1 space-y-1 p-4">
-            {navigation.map((item: any) => {
+            {visibleNavigation.map((item: any) => {
               const Icon = item.icon;
               const isActive =
                 pathname === item.href || pathname.startsWith(item.href + "/");
@@ -406,7 +421,7 @@ export default function DashboardLayout({
         {mobileMenuOpen && (
           <div className="border-b bg-muted/40">
             <nav className="space-y-1 p-4">
-              {navigation.map((item: any) => {
+              {visibleNavigation.map((item: any) => {
                 const Icon = item.icon;
                 const isActive =
                   pathname === item.href ||

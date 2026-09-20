@@ -1,0 +1,225 @@
+"use client";
+
+import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { apiClient } from "@/lib/api/client";
+import { toast } from "react-hot-toast";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  RegistrySettingsTab,
+  type SettingDefinition,
+} from "@/components/settings/RegistrySettingsTab";
+import { OrderDepositRulesCard } from "@/components/settings/OrderDepositRulesCard";
+import { PricingTab } from "@/components/settings/tabs/PricingTab";
+import { ShippingTab } from "@/components/settings/tabs/ShippingTab";
+import { SystemTab } from "@/components/settings/tabs/SystemTab";
+import {
+  Loader2,
+  Phone,
+  Building2,
+  Percent,
+  Receipt,
+  Truck,
+  Settings as SettingsIcon,
+} from "lucide-react";
+
+/** Tab ids double as the ?tab= value, so every tab is linkable. */
+const TABS = [
+  { id: "contact", label: "التواصل والسوشيال", icon: Phone },
+  { id: "company", label: "بيانات الشركة", icon: Building2 },
+  { id: "pricing", label: "العمولات والتسعير", icon: Percent },
+  { id: "deposits", label: "العربون", icon: Receipt },
+  { id: "shipping", label: "الشحن", icon: Truck },
+  { id: "system", label: "النظام", icon: SettingsIcon },
+] as const;
+
+type TabId = (typeof TABS)[number]["id"];
+
+const REGISTRY_TABS: TabId[] = ["contact", "company"];
+
+function SettingsScreen() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const requestedTab = searchParams.get("tab");
+  const activeTab: TabId = TABS.some((t) => t.id === requestedTab)
+    ? (requestedTab as TabId)
+    : "contact";
+
+  const [loading, setLoading] = useState(true);
+  const [tabMeta, setTabMeta] = useState<
+    Array<{ id: string; label: string; description: string }>
+  >([]);
+  const [definitions, setDefinitions] = useState<SettingDefinition[]>([]);
+  const [values, setValues] = useState<Record<string, string>>({});
+  const [savedValues, setSavedValues] = useState<Record<string, string>>({});
+
+  // A tab stays mounted once visited, so switching away and back never drops
+  // edits a tab is holding in its own state (pricing, shipping, system).
+  const [visited, setVisited] = useState<Set<TabId>>(new Set([activeTab]));
+  useEffect(() => {
+    setVisited((prev) =>
+      prev.has(activeTab) ? prev : new Set(prev).add(activeTab),
+    );
+  }, [activeTab]);
+
+  useEffect(() => {
+    const load = async () => {
+      try {
+        const data = await apiClient.getUnifiedSettings();
+        setTabMeta(data.tabs);
+        setDefinitions(data.definitions);
+        setValues(data.values);
+        setSavedValues(data.values);
+      } catch {
+        toast.error("تعذر تحميل الإعدادات");
+      } finally {
+        setLoading(false);
+      }
+    };
+    void load();
+  }, []);
+
+  const dirtyKeys = useMemo(
+    () =>
+      Object.keys(values).filter(
+        (key) => (values[key] ?? "") !== (savedValues[key] ?? ""),
+      ),
+    [values, savedValues],
+  );
+
+  const isTabDirty = useCallback(
+    (tab: TabId) =>
+      dirtyKeys.some(
+        (key) => definitions.find((d) => d.key === key)?.tab === tab,
+      ),
+    [dirtyKeys, definitions],
+  );
+
+  // Registry edits live in this component, so tab switches are safe; only
+  // leaving the page altogether can lose them.
+  useEffect(() => {
+    if (dirtyKeys.length === 0) return;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirtyKeys.length]);
+
+  const selectTab = (tab: string) => {
+    router.replace(`/dashboard/settings?tab=${tab}`, { scroll: false });
+  };
+
+  const setValue = (key: string, value: string) =>
+    setValues((prev) => ({ ...prev, [key]: value }));
+
+  const onSaved = (updated: Record<string, string>) => {
+    setValues((prev) => ({ ...prev, ...updated }));
+    setSavedValues((prev) => ({ ...prev, ...updated }));
+  };
+
+  const renderRegistryTab = (tab: TabId) => {
+    const meta = tabMeta.find((t) => t.id === tab);
+    return (
+      <RegistrySettingsTab
+        title={meta?.label ?? ""}
+        description={meta?.description ?? ""}
+        definitions={definitions.filter((d) => d.tab === tab)}
+        values={values}
+        onChange={setValue}
+        onSaved={onSaved}
+        dirty={isTabDirty(tab)}
+      />
+    );
+  };
+
+  if (loading) {
+    return (
+      <div className="flex min-h-[400px] items-center justify-center">
+        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h1 className="text-3xl font-bold tracking-tight">الإعدادات</h1>
+        <p className="mt-2 text-muted-foreground">
+          كل إعدادات المنصة في مكان واحد — بيانات التواصل، الشركة، العمولات،
+          العربون، الشحن والنظام.
+        </p>
+      </div>
+
+      <Tabs value={activeTab} onValueChange={selectTab}>
+        <TabsList className="flex h-auto w-full flex-wrap justify-start gap-1">
+          {TABS.map(({ id, label, icon: Icon }) => (
+            <TabsTrigger key={id} value={id} className="gap-2">
+              <Icon className="h-4 w-4" />
+              {label}
+              {REGISTRY_TABS.includes(id) && isTabDirty(id) ? (
+                <span
+                  className="h-2 w-2 rounded-full bg-amber-500"
+                  title="تعديلات غير محفوظة"
+                />
+              ) : null}
+            </TabsTrigger>
+          ))}
+        </TabsList>
+
+        <TabsContent value="contact" className="mt-6">
+          {renderRegistryTab("contact")}
+        </TabsContent>
+
+        <TabsContent value="company" className="mt-6">
+          {renderRegistryTab("company")}
+        </TabsContent>
+
+        {/* forceMount keeps a visited tab's unsaved edits alive across switches */}
+        {visited.has("pricing") ? (
+          <TabsContent value="pricing" className="mt-6" forceMount>
+            <div hidden={activeTab !== "pricing"}>
+              <PricingTab />
+            </div>
+          </TabsContent>
+        ) : null}
+
+        {visited.has("deposits") ? (
+          <TabsContent value="deposits" className="mt-6" forceMount>
+            <div hidden={activeTab !== "deposits"}>
+              <OrderDepositRulesCard />
+            </div>
+          </TabsContent>
+        ) : null}
+
+        {visited.has("shipping") ? (
+          <TabsContent value="shipping" className="mt-6" forceMount>
+            <div hidden={activeTab !== "shipping"}>
+              <ShippingTab />
+            </div>
+          </TabsContent>
+        ) : null}
+
+        {visited.has("system") ? (
+          <TabsContent value="system" className="mt-6" forceMount>
+            <div hidden={activeTab !== "system"}>
+              <SystemTab />
+            </div>
+          </TabsContent>
+        ) : null}
+      </Tabs>
+    </div>
+  );
+}
+
+export default function SettingsPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="flex min-h-[400px] items-center justify-center">
+          <Loader2 className="h-8 w-8 animate-spin text-primary" />
+        </div>
+      }
+    >
+      <SettingsScreen />
+    </Suspense>
+  );
+}

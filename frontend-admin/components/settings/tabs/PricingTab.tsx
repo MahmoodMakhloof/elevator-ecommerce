@@ -13,7 +13,6 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import { apiClient } from "@/lib/api/client";
-import { OrderDepositRulesCard } from "@/components/settings/OrderDepositRulesCard";
 import { isAxiosError } from "axios";
 import { toast } from "react-hot-toast";
 import {
@@ -121,7 +120,7 @@ type ApiErrorPayload = {
   message?: string;
 };
 
-export default function PricingSettingsPage() {
+export function PricingTab() {
   const [settings, setSettings] = useState<PricingSettings | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -526,13 +525,6 @@ export default function PricingSettingsPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-3xl font-bold tracking-tight">إعدادات التسعير</h1>
-        <p className="text-muted-foreground mt-2">
-          ضبط نسب العمولة وقواعد تسعير المنصة
-        </p>
-      </div>
-
       {/* Degressive Commission Bands — primary spare-parts scheme */}
       <Card>
         <CardHeader>
@@ -1031,8 +1023,6 @@ export default function PricingSettingsPage() {
           </Button>
         </CardContent>
       </Card>
-
-      <OrderDepositRulesCard />
 
       {/* Loyalty Program */}
       <Card>

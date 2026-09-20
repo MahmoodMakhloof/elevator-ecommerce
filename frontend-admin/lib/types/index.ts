@@ -8,6 +8,8 @@ export interface User {
   phone: string;
   role: UserRole;
   isActive?: boolean;
+  /** Gates the destructive screens. Granted only from the server shell. */
+  isSuperAdmin?: boolean;
   createdAt: string;
   updatedAt: string;
 }

@@ -13,6 +13,7 @@ interface AuthState {
   logout: () => void;
   checkAuth: () => Promise<void>;
   isAdmin: () => boolean;
+  isSuperAdmin: () => boolean;
 }
 
 export const useAuthStore = create<AuthState>()((set, get) => ({
@@ -34,6 +35,9 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
         name: response.user.name,
         phone: response.user.phone || "",
         role: response.user.role,
+        // Dropping this on login would hide the danger zone until the next
+        // checkAuth, which reads like the privilege was never granted.
+        isSuperAdmin: response.user.isSuperAdmin ?? false,
         createdAt: "",
         updatedAt: "",
       };
@@ -77,5 +81,12 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
   isAdmin: () => {
     const { user } = get();
     return user?.role === "ADMIN";
+  },
+
+  // Mirrors SuperAdminGuard on the server: both the role and the flag. This
+  // only hides UI — the server is what actually refuses the request.
+  isSuperAdmin: () => {
+    const { user } = get();
+    return user?.role === "ADMIN" && user?.isSuperAdmin === true;
   },
 }));
