@@ -46,6 +46,26 @@ const ORDER_INCLUDE = {
   cabinDesign: true,
 } satisfies Prisma.CabinOrderInclude;
 
+/**
+ * Customer view of a cabin order: identity-stripped, and with `chainSnapshot`
+ * dropped entirely rather than merely de-identified.
+ *
+ * `chainSnapshot` is the full assignment attempt log — every factory tried,
+ * in order, each entry roughly `{attemptOrder, manufacturerId, cost, score}`.
+ * Stripping just the ids would still leave Montra's internal per-factory cost
+ * and ranking score in a customer-facing payload — exactly the kind of
+ * internal pricing this platform protects everywhere else (see
+ * supplierTotalPrice/supplierUnitPrice stripping on every non-admin read).
+ * It has no customer use, so it is omitted outright. The persisted row is
+ * untouched — only this outward view drops it.
+ */
+function toCustomerOrder<T extends { chainSnapshot?: unknown }>(order: T): Omit<T, 'chainSnapshot'> {
+  const { chainSnapshot: _chainSnapshot, ...rest } = stripSupplierIdentity(order) as T & {
+    chainSnapshot?: unknown;
+  };
+  return rest;
+}
+
 @Injectable()
 export class CabinOrdersService {
   private readonly logger = new Logger(CabinOrdersService.name);
@@ -191,7 +211,7 @@ export class CabinOrdersService {
     }
 
     this.logger.log(`Cabin order ${order.orderNumber} created (total ${toNumber(order.total)} ${order.currency})`);
-    return stripSupplierIdentity(order);
+    return toCustomerOrder(order);
   }
 
   private async notifyOrder(order: any, title: string) {
@@ -337,7 +357,7 @@ export class CabinOrdersService {
       include: ORDER_INCLUDE,
       orderBy: { createdAt: 'desc' },
     });
-    return stripSupplierIdentity(orders);
+    return orders.map((order) => toCustomerOrder(order));
   }
 
   async getMyOrder(userId: string, id: string) {
@@ -345,7 +365,7 @@ export class CabinOrdersService {
     if (!order || order.userId !== userId) {
       throw new NotFoundException('Cabin order not found');
     }
-    return stripSupplierIdentity(order);
+    return toCustomerOrder(order);
   }
 
   // ───────────────────────── Admin views ─────────────────────────

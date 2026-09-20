@@ -347,6 +347,43 @@ describe('Cabin client (e2e)', () => {
       expect(res.body.manufacturerId).toBeUndefined();
       expect(JSON.stringify(res.body)).not.toContain(manufacturerCompanyName);
     });
+
+    it('does not leak the internal assignment chain (manufacturer costs/scores) to the customer', async () => {
+      const design = await createDesignA();
+      const submitted = (
+        await http()
+          .post(`${P}/cabin/designs/${design.id}/submit`)
+          .set(auth(customerA))
+          .send({})
+          .expect(201)
+      ).body;
+
+      // The persisted row still carries the full chain — every factory tried,
+      // each with Montra's internal cost for that attempt — proving this is
+      // hidden from the customer, not simply lost.
+      const persisted = await prisma.cabinOrder.findUnique({ where: { id: submitted.id } });
+      const chain = persisted!.chainSnapshot as any[];
+      expect(Array.isArray(chain)).toBe(true);
+      expect(chain.length).toBeGreaterThan(0);
+      expect(chain[0].cost).toBe(PINNED_STANDARD.cost);
+
+      // Neither the submit response nor a subsequent read carries the chain
+      // itself, nor the internal cost figure it holds.
+      expect(submitted.chainSnapshot).toBeUndefined();
+      expect(JSON.stringify(submitted)).not.toContain(String(PINNED_STANDARD.cost));
+
+      const res = await http()
+        .get(`${P}/cabin/orders/${submitted.id}`)
+        .set(auth(customerA))
+        .expect(200);
+      expect(res.body.chainSnapshot).toBeUndefined();
+      expect(JSON.stringify(res.body)).not.toContain(String(PINNED_STANDARD.cost));
+
+      // listMyOrders must hide it too.
+      const list = await http().get(`${P}/cabin/orders`).set(auth(customerA)).expect(200);
+      expect(JSON.stringify(list.body)).not.toContain(String(PINNED_STANDARD.cost));
+      for (const o of list.body) expect(o.chainSnapshot).toBeUndefined();
+    });
   });
 
   // ---------------- Pricing consistency (client estimate == service quote) ----------------
