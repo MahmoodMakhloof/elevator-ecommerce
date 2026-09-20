@@ -10,10 +10,12 @@
  *   identity, no supplier ids, no per-line prices.
  * Awarding the project (`isProjectRevealed`) unlocks BOM detail and per-line
  * prices only — never supplier identity. Since 2026-09-20 the awarded
- * supplier is never revealed to the customer, at any stage; see
- * `stripAwardedSupplier` below. Admin payloads are never masked. Masking
- * cannot stop a determined leaker (the catalog is public); the goal is
- * friction, not perfection.
+ * supplier is never revealed to the customer, at any stage: `findOne` uses
+ * `stripAwardedSupplier` for the project/projectOrders shape and
+ * `stripOfferSupplierIdentity` for its embedded offers (identity nulled the
+ * same way pre- and post-award; only prices and item detail differ). Admin
+ * payloads are never masked. Masking cannot stop a determined leaker (the
+ * catalog is public); the goal is friction, not perfection.
  *
  * This file holds project-specific privacy logic (offer aliases, item
  * tokens, per-line price masking, the awarded-supplier strip). The generic,
@@ -122,6 +124,22 @@ export function stripInternalOfferCosts(offer: any) {
 }
 
 /**
+ * Per-offer anonymous supplier numbering ("supplier 1", "supplier 2", ...)
+ * so composite-offer lines still show grouping without naming anyone.
+ * Each call returns a fresh numbering scoped to one offer.
+ */
+function offerSupplierNumberer() {
+  const supplierNumberById = new Map<string, number>();
+  return (supplierId?: string | null) => {
+    if (!supplierId) return null;
+    if (!supplierNumberById.has(supplierId)) {
+      supplierNumberById.set(supplierId, supplierNumberById.size + 1);
+    }
+    return supplierNumberById.get(supplierId)!;
+  };
+}
+
+/**
  * Pre-award customer view of an offer: "Offer A — 185,000 EGP — 10 days".
  * No supplier identity or ids, no per-line prices, masked items. Composite
  * lines keep an anonymous per-offer supplier number so grouping stays visible.
@@ -129,14 +147,7 @@ export function stripInternalOfferCosts(offer: any) {
 export function anonymizeOfferForClient(offer: any) {
   if (!offer) return offer;
   const stripped = stripInternalOfferCosts(offer);
-  const supplierNumberById = new Map<string, number>();
-  const numberFor = (supplierId?: string | null) => {
-    if (!supplierId) return null;
-    if (!supplierNumberById.has(supplierId)) {
-      supplierNumberById.set(supplierId, supplierNumberById.size + 1);
-    }
-    return supplierNumberById.get(supplierId)!;
-  };
+  const numberFor = offerSupplierNumberer();
 
   return {
     ...stripped,
@@ -169,6 +180,41 @@ export function anonymizeOfferForClient(offer: any) {
           ? maskItemForClient(item, line.bomItem?.productRole, offer.projectId)
           : item,
         bomItem: line.bomItem ? maskBomItemForClient(line.bomItem) : line.bomItem,
+      };
+    }),
+  };
+}
+
+/**
+ * Post-award customer view of an offer: `isProjectRevealed` already unlocked
+ * per-line prices and item detail for this offer (findOne stops masking
+ * items/bomItems once revealed), so this keeps all of that — it only nulls
+ * supplier identity, the same way `anonymizeOfferForClient` does pre-award.
+ * The awarded supplier is never revealed, at any stage (2026-09-20).
+ */
+export function stripOfferSupplierIdentity(offer: any) {
+  if (!offer) return offer;
+  const stripped = stripInternalOfferCosts(offer);
+  const numberFor = offerSupplierNumberer();
+
+  return {
+    ...stripped,
+    supplierId: null,
+    supplier: null,
+    supplierAlias: offerAlias(offer.rank),
+    items: (stripped.items ?? []).map((line: any) => {
+      const { supplierId, supplier, ...rest } = line;
+      return {
+        ...rest,
+        supplierId: null,
+        supplierNumber: numberFor(supplierId),
+        // Trust signals survive anonymization; identity does not.
+        supplier: supplier
+          ? {
+              isVerified: supplier.isVerified ?? null,
+              rating: supplier.rating ?? null,
+            }
+          : null,
       };
     }),
   };

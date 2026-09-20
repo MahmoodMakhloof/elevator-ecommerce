@@ -26,6 +26,8 @@ describe('BOM privacy / disintermediation guard (e2e)', () => {
   let admin: TestActor;
   let trader1: TestActor; // cheaper — rank 1
   let trader2: TestActor;
+  let trader1CompanyName: string;
+  let trader2CompanyName: string;
 
   let itemDoorId: string;
   let itemMachineId: string;
@@ -95,6 +97,16 @@ describe('BOM privacy / disintermediation guard (e2e)', () => {
     admin = await createActor(app, 'ADMIN');
     trader1 = await createActor(app, 'TRADER');
     trader2 = await createActor(app, 'TRADER');
+    trader1CompanyName = (
+      await prisma.traderProfile.findUniqueOrThrow({
+        where: { id: trader1.traderProfileId! },
+      })
+    ).companyName;
+    trader2CompanyName = (
+      await prisma.traderProfile.findUniqueOrThrow({
+        where: { id: trader2.traderProfileId! },
+      })
+    ).companyName;
 
     await prisma.systemSetting.create({
       data: { key: 'platform_commission_rate', value: '0.25', category: 'pricing' },
@@ -280,6 +292,32 @@ describe('BOM privacy / disintermediation guard (e2e)', () => {
       for (const order of res.body) {
         expect(order.trader).toBeUndefined();
         expect(order.traderId).toBeUndefined();
+      }
+    });
+
+    it('GET /projects/:id never names any trader anywhere in the body, even in its embedded offers', async () => {
+      const res = await http()
+        .get(`${P}/projects/${projectId}`)
+        .set(auth(customer))
+        .expect(200);
+
+      // Whole-body string search, not just a key check: no seeded trader's
+      // real company name may appear anywhere in a revealed project payload
+      // (findOne's embedded `offers` used to leak this via
+      // stripInternalOfferCosts, which preserves `offer.supplier`).
+      const body = JSON.stringify(res.body);
+      expect(body).not.toContain(trader1CompanyName);
+      expect(body).not.toContain(trader2CompanyName);
+
+      // Positive controls: award still unlocks per-line prices and item
+      // detail on the embedded offers, only identity stays hidden.
+      expect(res.body.offers.length).toBeGreaterThan(0);
+      for (const offer of res.body.offers) {
+        expect(offer.supplier).toBeNull();
+        expect(offer.supplierId).toBeNull();
+        expect(offer.supplierTotalPrice).toBeUndefined();
+        expect(offer.items[0].unitPrice).toBeGreaterThan(0);
+        expect(offer.items[0].supplierUnitPrice).toBeUndefined();
       }
     });
 

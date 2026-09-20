@@ -29,7 +29,7 @@ import {
   maskBomItemForClient,
   maskItemForClient,
   stripAwardedSupplier,
-  stripInternalOfferCosts,
+  stripOfferSupplierIdentity,
 } from "./project-privacy";
 import { resolveItemRef } from "./item-token.util";
 
@@ -147,7 +147,7 @@ export class ProjectsService {
         ? project.bomItems
         : project.bomItems?.map(maskBomItemForClient),
       offers: project.offers?.map((offer) =>
-        revealed ? stripInternalOfferCosts(offer) : anonymizeOfferForClient(offer)
+        revealed ? stripOfferSupplierIdentity(offer) : anonymizeOfferForClient(offer)
       ),
     });
   }
