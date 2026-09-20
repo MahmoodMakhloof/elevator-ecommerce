@@ -111,14 +111,22 @@ export class SettingsService {
       'company.name',
       'company.tagline',
       'company.logo',
+      'company.website',
+      // Canonical contact keys, owned by the settings screen's contact tab.
+      'contact.phonePrimary',
+      'contact.email',
+      'contact.address',
+      // Legacy keys kept as a fallback: installations that filled these in
+      // before the contact tab existed must keep their invoice headers.
       'company.phone',
       'company.email',
-      'company.website',
       'company.address',
     ];
 
     const settings = await this.getSettings(keys);
     const settingsMap = new Map(settings.map(s => [s.key, s.value]));
+    const firstOf = (...candidates: string[]): string | undefined =>
+      candidates.map(k => settingsMap.get(k)?.trim()).find(v => v);
 
     // Defaults are placeholders branded for Montra (montralift.com); admins can
     // override any of these in company settings.
@@ -127,11 +135,14 @@ export class SettingsService {
       tagline:
         settingsMap.get('company.tagline') || 'سوق قطع غيار وتجهيزات المصاعد',
       logo: settingsMap.get('company.logo') || '',
-      phone: settingsMap.get('company.phone') || '+20 100 000 0000',
-      email: settingsMap.get('company.email') || 'support@montralift.com',
+      phone:
+        firstOf('contact.phonePrimary', 'company.phone') || '+20 100 000 0000',
+      email:
+        firstOf('contact.email', 'company.email') || 'support@montralift.com',
       website: settingsMap.get('company.website') || 'montralift.com',
       address:
-        settingsMap.get('company.address') || 'القاهرة، جمهورية مصر العربية',
+        firstOf('contact.address', 'company.address') ||
+        'القاهرة، جمهورية مصر العربية',
     };
   }
 }

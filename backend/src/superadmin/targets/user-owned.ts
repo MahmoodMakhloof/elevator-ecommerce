@@ -21,6 +21,12 @@ export interface UserOwned {
   invoiceIds: string[];
   reviewIds: string[];
   returnRequestIds: string[];
+  /**
+   * Commission records reachable from this user's orders. They belong to the
+   * SUPPLYING trader, not to this user — deleting the user's orders destroys
+   * them, which is why the user target reports it as a blocker first.
+   */
+  foreignCommissionRecordIds: string[];
 }
 
 const ids = (rows: Array<{ id: string }>) => rows.map((r) => r.id);
@@ -80,6 +86,19 @@ export async function collectUserOwned(tx: PurgeTx, userId: string): Promise<Use
     returnRequestIds: ids(
       await tx.returnRequest.findMany({ where: { userId }, select: { id: true } }),
     ),
+    foreignCommissionRecordIds: ids(
+      await tx.commissionRecord.findMany({
+        where: {
+          OR: [
+            { orderId: { in: orderIds } },
+            { subOrderId: { in: orders.subOrderIds } },
+            { cabinOrderId: { in: cabinOrderIds } },
+            { projectOrderId: { in: projectOrderIds } },
+          ],
+        },
+        select: { id: true },
+      }),
+    ),
   };
 }
 
@@ -117,6 +136,17 @@ export async function purgeUserOwned(tx: PurgeTx, o: UserOwned): Promise<PurgeCo
   const add = (key: string, n: number) => {
     counts[key] = (counts[key] ?? 0) + n;
   };
+
+  // CommissionLedgerEntry restricts CommissionRecord, and the records reachable
+  // from this user's orders belong to the traders who supplied them. Nothing
+  // else can delete these, so they go first — the user target reports the loss
+  // as a blocker before it happens.
+  add(
+    'commissionLedgerEntries',
+    (await tx.commissionLedgerEntry.deleteMany({
+      where: { commissionRecordId: { in: o.foreignCommissionRecordIds } },
+    })).count,
+  );
 
   // Cabin orders before designs (CabinOrder.cabinDesignId restricts).
   add(

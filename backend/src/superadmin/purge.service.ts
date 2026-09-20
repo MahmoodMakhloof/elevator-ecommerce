@@ -8,6 +8,8 @@ import { Prisma, PurgeMode, PurgeTargetKind } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { Blocker, PurgeCounts, PurgeTarget, PurgeTx } from './purge.types';
 import { TraderPurgeTarget } from './targets/trader-purge.target';
+import { UserPurgeTarget } from './targets/user-purge.target';
+import { OrderPurgeTarget } from './targets/order-purge.target';
 
 export interface PurgePreview {
   kind: PurgeTargetKind;
@@ -44,9 +46,13 @@ export class PurgeService {
   constructor(
     private readonly prisma: PrismaService,
     traderTarget: TraderPurgeTarget,
+    userTarget: UserPurgeTarget,
+    orderTarget: OrderPurgeTarget,
   ) {
     this.targets = new Map<PurgeTargetKind, PurgeTarget<any>>([
       [PurgeTargetKind.TRADER, traderTarget],
+      [PurgeTargetKind.USER, userTarget],
+      [PurgeTargetKind.ORDER, orderTarget],
     ]);
   }
 

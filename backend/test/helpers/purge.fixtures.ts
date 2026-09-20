@@ -275,3 +275,247 @@ export async function seedTraderSubtree(prisma: PrismaClient): Promise<TraderSub
     ],
   };
 }
+
+export interface CustomerSubtree {
+  customerId: string;
+  /** The trader who supplied the customer's order — must survive the purge. */
+  supplierTraderId: string;
+  /** The admin who confirmed the deposit — must survive the purge. */
+  adminId: string;
+  orderId: string;
+  invoiceId: string;
+  commissionRecordId: string;
+  ledgerEntryId: string;
+  walletId: string;
+  cabinOrderId: string;
+  cabinDesignId: string;
+  projectId: string;
+  ownedIds: string[];
+}
+
+/**
+ * Seeds a customer carrying one of everything a person accumulates: an order
+ * supplied by a trader (whose commission record and ledger entry hang off it),
+ * a wallet with a transaction and a top-up, an RFQ project, a cabin design and
+ * a cabin order with a deposit movement, plus the addresses, favorites,
+ * tickets, notifications and chat history that cascade.
+ *
+ * The supplying trader and the confirming admin are separate accounts on
+ * purpose: purging the customer must not touch either.
+ */
+export async function seedCustomerSubtree(prisma: PrismaClient): Promise<CustomerSubtree> {
+  const u = uniq();
+
+  const admin = await prisma.user.create({
+    data: {
+      email: `purge-admin-${u}@test.local`,
+      password: 'not-a-real-hash',
+      name: `Purge Admin ${u}`,
+      role: 'ADMIN',
+    },
+  });
+
+  const traderUser = await prisma.user.create({
+    data: {
+      email: `purge-supplier-${u}@test.local`,
+      password: 'not-a-real-hash',
+      name: `Purge Supplier ${u}`,
+      role: 'TRADER',
+    },
+  });
+  const trader = await prisma.traderProfile.create({
+    data: {
+      userId: traderUser.id,
+      companyName: `Supplier Co ${u}`,
+      companySlug: `supplier-co-${u}`,
+    },
+  });
+
+  const customer = await prisma.user.create({
+    data: {
+      email: `purge-buyer-${u}@test.local`,
+      password: 'not-a-real-hash',
+      name: `Purge Buyer ${u}`,
+      role: 'CUSTOMER',
+    },
+  });
+
+  const parent = await createCategory(prisma);
+  const category = await createSubCategory(prisma, parent.id);
+  const item = await createItem(prisma, { categoryId: category.id });
+
+  const order = await prisma.order.create({
+    data: {
+      orderNumber: `BUYER-ORD-${u}`,
+      userId: customer.id,
+      traderId: trader.id,
+      total: 3000,
+      status: 'DELIVERED',
+      paymentStatus: 'PAID',
+    },
+  });
+  const orderItem = await prisma.orderItem.create({
+    data: { orderId: order.id, itemId: item.id, quantity: 1, price: 3000, subtotal: 3000 },
+  });
+  const subOrder = await prisma.subOrder.create({
+    data: { orderId: order.id, traderId: trader.id, total: 3000, status: 'DELIVERED' },
+  });
+  await prisma.subOrderItem.create({
+    data: { subOrderId: subOrder.id, orderItemId: orderItem.id },
+  });
+
+  const invoice = await prisma.invoice.create({
+    data: {
+      invoiceNumber: `BUYER-INV-${u}`,
+      orderId: order.id,
+      userId: customer.id,
+      subtotal: 2632,
+      total: 3000,
+      items: [{ name: 'x', quantity: 1 }],
+    },
+  });
+
+  // The commission belongs to the TRADER, but hangs off the customer's order.
+  const commissionRecord = await prisma.commissionRecord.create({
+    data: {
+      traderId: trader.id,
+      orderId: order.id,
+      subOrderId: subOrder.id,
+      supplierPrice: 2500,
+      sellingPrice: 3000,
+      margin: 500,
+    },
+  });
+  const ledgerEntry = await prisma.commissionLedgerEntry.create({
+    data: {
+      traderId: trader.id,
+      commissionRecordId: commissionRecord.id,
+      entryType: 'ACCRUAL',
+      amount: 500,
+      balanceBefore: 0,
+      balanceAfter: 500,
+    },
+  });
+
+  const wallet = await prisma.customerWallet.create({
+    data: { userId: customer.id, balance: 0 },
+  });
+  await prisma.walletTransaction.create({
+    data: {
+      walletId: wallet.id,
+      type: 'CREDIT',
+      reason: 'TOPUP',
+      amount: 100,
+      balanceBefore: 0,
+      balanceAfter: 100,
+      createdById: admin.id,
+    },
+  });
+  await prisma.walletTopup.create({
+    data: { walletId: wallet.id, amount: 100, referenceCode: `TOP-${u}` },
+  });
+
+  const project = await prisma.project.create({
+    data: {
+      installerId: customer.id,
+      name: `Buyer Project ${u}`,
+      buildingsCount: 1,
+      floorsPerBuilding: 4,
+      elevatorsCount: 1,
+    },
+  });
+  await prisma.projectSpecification.create({
+    data: {
+      projectId: project.id,
+      elevatorIndex: 0,
+      capacityKg: 630,
+      speedMps: 1,
+      stops: 4,
+      doorType: 'AUTOMATIC',
+      machineType: 'GEARLESS',
+      controlType: 'MICROPROCESSOR',
+    },
+  });
+
+  const cabinDesign = await prisma.cabinDesign.create({
+    data: {
+      userId: customer.id,
+      manufacturerId: trader.id,
+      widthMm: 1100,
+      depthMm: 1400,
+      heightMm: 2200,
+      doorPlacements: [],
+    },
+  });
+  const cabinOrder = await prisma.cabinOrder.create({
+    data: {
+      orderNumber: `BUYER-CAB-${u}`,
+      cabinDesignId: cabinDesign.id,
+      userId: customer.id,
+      manufacturerId: trader.id,
+      total: 40000,
+      configSnapshot: {},
+      depositStatus: 'SETTLED',
+    },
+  });
+  await prisma.depositTransaction.create({
+    data: {
+      cabinOrderId: cabinOrder.id,
+      type: 'RECEIVED',
+      amount: 10000,
+      performedById: admin.id,
+    },
+  });
+
+  await prisma.address.create({
+    data: {
+      userId: customer.id,
+      label: 'Home',
+      street: '1 Test St',
+      city: 'Cairo',
+      governorate: 'Cairo',
+    },
+  });
+  await prisma.favorite.create({ data: { userId: customer.id, itemId: item.id } });
+  await prisma.supportTicket.create({
+    data: { userId: customer.id, title: 'Help', message: 'Please help' },
+  });
+  await prisma.notification.create({
+    data: { userId: customer.id, type: 'SYSTEM_ALERT', title: 'Hi', message: 'Hello' },
+  });
+  const conversation = await prisma.chatConversation.create({ data: { userId: customer.id } });
+  await prisma.chatMessage.create({
+    data: { conversationId: conversation.id, role: 'user', content: 'hi' },
+  });
+  await prisma.review.create({
+    data: { userId: customer.id, traderId: trader.id, orderId: order.id, rating: 4 },
+  });
+
+  return {
+    customerId: customer.id,
+    supplierTraderId: trader.id,
+    adminId: admin.id,
+    orderId: order.id,
+    invoiceId: invoice.id,
+    commissionRecordId: commissionRecord.id,
+    ledgerEntryId: ledgerEntry.id,
+    walletId: wallet.id,
+    cabinOrderId: cabinOrder.id,
+    cabinDesignId: cabinDesign.id,
+    projectId: project.id,
+    ownedIds: [
+      customer.id,
+      order.id,
+      orderItem.id,
+      subOrder.id,
+      invoice.id,
+      commissionRecord.id,
+      ledgerEntry.id,
+      wallet.id,
+      cabinOrder.id,
+      cabinDesign.id,
+      project.id,
+      conversation.id,
+    ],
+  };
+}
