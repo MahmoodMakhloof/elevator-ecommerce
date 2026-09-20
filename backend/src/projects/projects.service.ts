@@ -28,6 +28,7 @@ import {
   isProjectRevealed,
   maskBomItemForClient,
   maskItemForClient,
+  stripAwardedSupplier,
   stripInternalOfferCosts,
 } from "./project-privacy";
 import { resolveItemRef } from "./item-token.util";
@@ -140,7 +141,7 @@ export class ProjectsService {
     // is awarded, item identities and supplier identities are masked too
     // (disintermediation guard — see project-privacy.ts).
     const revealed = isProjectRevealed(project);
-    return {
+    return stripAwardedSupplier({
       ...project,
       bomItems: revealed
         ? project.bomItems
@@ -148,7 +149,7 @@ export class ProjectsService {
       offers: project.offers?.map((offer) =>
         revealed ? stripInternalOfferCosts(offer) : anonymizeOfferForClient(offer)
       ),
-    };
+    });
   }
 
   async update(id: string, installerId: string, dto: UpdateProjectDto) {
@@ -997,7 +998,6 @@ export class ProjectsService {
                   item: true,
                 },
               },
-              trader: true,
             },
           });
           createdOrders.push(projectOrder);
@@ -1030,7 +1030,6 @@ export class ProjectsService {
             status: "ORDERED",
           },
           include: {
-            assignedTrader: true,
             projectOrders: true,
           },
         });
@@ -1039,16 +1038,14 @@ export class ProjectsService {
       }
     );
 
+    // Customer-facing response — the awarded supplier is never revealed,
+    // even at the moment of award (see project-privacy.ts).
     const orders = createdOrders.map((projectOrder) => ({
       id: projectOrder.id,
       orderNumber: projectOrder.orderNumber,
       total: projectOrder.total,
       currency: projectOrder.currency,
       status: projectOrder.status,
-      trader: {
-        id: projectOrder.trader.id,
-        companyName: projectOrder.trader.companyName,
-      },
       items: projectOrder.items,
     }));
 
@@ -1064,8 +1061,6 @@ export class ProjectsService {
       project: {
         id: updatedProject.id,
         status: updatedProject.status,
-        assignedTraderId: updatedProject.assignedTraderId,
-        assignedTrader: updatedProject.assignedTrader,
       },
     };
   }
@@ -1106,6 +1101,8 @@ export class ProjectsService {
       throw new NotFoundException("Project order not found");
     }
 
-    return project.projectOrders;
+    // Customer-facing read — the awarded supplier is never revealed.
+    return stripAwardedSupplier({ projectOrders: project.projectOrders })
+      .projectOrders;
   }
 }

@@ -898,7 +898,11 @@ describe('Projects (e2e)', () => {
       expect(res.body.order.status).toBe('PENDING');
       expect(res.body.order.orderNumber).toMatch(/^PRJ-\d{4}-\d{13}-\d{3}-[A-Z0-9]{5}$/);
       expect(res.body.project.status).toBe('ORDERED');
-      expect(res.body.project.assignedTraderId).toBe(trader1.traderProfileId);
+      // The awarded supplier is never revealed to the customer, even in the
+      // accept-offer response itself (privacy: project-privacy.ts).
+      expect(res.body.project.assignedTraderId).toBeUndefined();
+      expect(res.body.project.assignedTrader).toBeUndefined();
+      expect(res.body.order.trader).toBeUndefined();
 
       // Commission engine in the acceptance path (projects.service.acceptOffer):
       // commissionAmount = clientTotal - supplierTotal = 500 - 400 = 100
@@ -936,7 +940,9 @@ describe('Projects (e2e)', () => {
       expect(res.body).toHaveLength(1);
       expect(res.body[0].orderNumber).toMatch(/^PRJ-\d{4}-\d{13}-\d{3}-[A-Z0-9]{5}$/);
       expect(res.body[0].items).toHaveLength(2);
-      expect(res.body[0].trader.id).toBe(trader1.traderProfileId);
+      // The awarded supplier is never revealed to the customer.
+      expect(res.body[0].trader).toBeUndefined();
+      expect(res.body[0].traderId).toBeUndefined();
     });
 
     it('400: owner cannot accept a second offer once awarded', async () => {
@@ -1054,8 +1060,12 @@ describe('Projects (e2e)', () => {
       expect(res.body.success).toBe(true);
       expect(res.body.orders).toHaveLength(2);
       expect(res.body.project.status).toBe('ORDERED');
-      // Composite award: no single assigned trader on the project
-      expect(res.body.project.assignedTraderId).toBeNull();
+      // The awarded supplier(s) are never revealed to the customer — not
+      // even the composite-award "no single trader" null used to convey.
+      expect(res.body.project.assignedTraderId).toBeUndefined();
+      expect(res.body.orders.every((o: any) => o.trader === undefined)).toBe(
+        true,
+      );
 
       const orders = await prisma.projectOrder.findMany({
         where: { projectId },
@@ -1083,16 +1093,20 @@ describe('Projects (e2e)', () => {
       expect(railOrder.items[0].quantity).toBe(2);
     });
 
-    it('GET /projects/:id/orders returns both per-supplier orders', async () => {
+    it('GET /projects/:id/orders returns both per-supplier orders without naming either supplier', async () => {
       const res = await http()
         .get(`${P}/projects/${projectId}/orders`)
         .set(auth(customerA))
         .expect(200);
       expect(res.body).toHaveLength(2);
-      const traderIds = res.body.map((o: any) => o.trader.id).sort();
-      expect(traderIds).toEqual(
-        [trader1.traderProfileId, trader4.traderProfileId].sort(),
-      );
+      for (const order of res.body) {
+        expect(order.trader).toBeUndefined();
+        expect(order.traderId).toBeUndefined();
+      }
+      // Still distinguishable as two separate per-supplier orders by total.
+      const totals = res.body.map((o: any) => toNumber(o.total)).sort((a: number, b: number) => a - b);
+      expect(totals[0]).toBeCloseTo(150, 6);
+      expect(totals[1]).toBeCloseTo(250, 6);
     });
 
     it('400: cannot accept again once the composite award exists', async () => {

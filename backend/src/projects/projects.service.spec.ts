@@ -748,9 +748,29 @@ describe('ProjectsService', () => {
         ...projectRow(),
         projectOrders: orders,
       });
-      await expect(service.getProjectOrders('proj-1', 'user-1')).resolves.toBe(
-        orders,
-      );
+      // stripAwardedSupplier rebuilds the array/objects, so equality is by
+      // content, not by reference.
+      await expect(
+        service.getProjectOrders('proj-1', 'user-1'),
+      ).resolves.toEqual(orders);
+    });
+
+    it('never reveals the awarded supplier on the returned orders', async () => {
+      prisma.project.findFirst.mockResolvedValue({
+        ...projectRow(),
+        projectOrders: [
+          {
+            id: 'po-1',
+            orderNumber: 'PRJ-2026-000001',
+            traderId: 'trader-1',
+            trader: { id: 'trader-1', companyName: 'Trader One' },
+          },
+        ],
+      });
+      const result = await service.getProjectOrders('proj-1', 'user-1');
+      expect(result[0].trader).toBeUndefined();
+      expect(result[0].traderId).toBeUndefined();
+      expect(result[0].id).toBe('po-1');
     });
   });
 

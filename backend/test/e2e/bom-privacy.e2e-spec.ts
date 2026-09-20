@@ -14,8 +14,9 @@ const P = '/api/v1';
  * - brand/model/specs of the catalog items resolved for BOM lines,
  * - supplier identities (or ids) behind offers,
  * - per-line offer prices or the platform's internal supplier costs.
- * Everything except internal supplier costs unlocks once the customer
- * accepts an offer. Admin endpoints are never masked, and the admin gets a
+ * Awarding the project unlocks BOM detail and per-line prices, but never the
+ * awarded supplier's identity (2026-09-20 — customers only ever see Montra).
+ * Admin endpoints are never masked, and the admin gets a
  * circumvention-signals report.
  */
 describe('BOM privacy / disintermediation guard (e2e)', () => {
@@ -223,7 +224,7 @@ describe('BOM privacy / disintermediation guard (e2e)', () => {
     let projectId: string;
     let offerId: string;
 
-    it('accepting the offer reveals item identity and supplier identity', async () => {
+    it('accepting the offer reveals item identity but never the awarded supplier', async () => {
       const setup = await setupQuotedProject();
       projectId = setup.projectId;
       offerId = setup.offers[0].id;
@@ -247,11 +248,39 @@ describe('BOM privacy / disintermediation guard (e2e)', () => {
       expect(machineLine.item.name).toBe('Montanari MGX25 6.3kW');
       expect(machineLine.item.brand).toBe('Montanari');
 
-      // Orders expose the awarded supplier
+      // Orders exist, but the awarded supplier is never revealed — identity
+      // never unlocks, even once the project is awarded.
       expect(res.body.projectOrders.length).toBeGreaterThan(0);
-      expect(res.body.projectOrders[0].trader.companyName).toContain(
-        'Test Co',
-      );
+      expect(res.body.assignedTrader).toBeUndefined();
+      expect(res.body.assignedTraderId).toBeUndefined();
+      for (const order of res.body.projectOrders) {
+        expect(order.trader).toBeUndefined();
+        expect(order.traderId).toBeUndefined();
+      }
+    });
+
+    it('still unlocks BOM detail and per-line prices after award', async () => {
+      const res = await http()
+        .get(`${P}/projects/${projectId}`)
+        .set(auth(customer))
+        .expect(200);
+
+      const line = res.body.projectOrders?.[0]?.items?.[0];
+      expect(line?.unitPrice).toBeDefined();
+      expect(line?.supplierUnitPrice).toBeUndefined();
+    });
+
+    it('GET /projects/:id/orders never reveals the awarded supplier either', async () => {
+      const res = await http()
+        .get(`${P}/projects/${projectId}/orders`)
+        .set(auth(customer))
+        .expect(200);
+
+      expect(res.body.length).toBeGreaterThan(0);
+      for (const order of res.body) {
+        expect(order.trader).toBeUndefined();
+        expect(order.traderId).toBeUndefined();
+      }
     });
 
     it('offers reveal supplier identity and line prices but never internal supplier costs', async () => {

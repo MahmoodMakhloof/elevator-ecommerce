@@ -8,9 +8,21 @@
  * - BOM lines show catalog material names, category and quantity/specs.
  * - Offers show the total, delivery and trust signals only — no supplier
  *   identity, no supplier ids, no per-line prices.
- * Everything unlocks once the project is awarded. Admin payloads are never
- * masked. Masking cannot stop a determined leaker (the catalog is public);
- * the goal is friction, not perfection.
+ * Awarding the project (`isProjectRevealed`) unlocks BOM detail and per-line
+ * prices only — never supplier identity. Since 2026-09-20 the awarded
+ * supplier is never revealed to the customer, at any stage; see
+ * `stripAwardedSupplier` below. Admin payloads are never masked. Masking
+ * cannot stop a determined leaker (the catalog is public); the goal is
+ * friction, not perfection.
+ *
+ * This file holds project-specific privacy logic (offer aliases, item
+ * tokens, per-line price masking, the awarded-supplier strip). The generic,
+ * payload-shaped rule that supplier identity never reaches a customer-bound
+ * payload lives separately in `common/supplier-privacy.ts`
+ * (`stripSupplierIdentity`) — privacy logic spans both files by design; they
+ * are not merged because this file needs fine-grained control (masked
+ * placeholders, partial trust-signal retention) that a blunt recursive
+ * stripper would break.
  */
 
 import { sealItemToken } from "./item-token.util";
@@ -32,7 +44,11 @@ export const SUPPLIER_PROFILE_SELECT = {
   description: true,
 } as const;
 
-/** A project is "revealed" once the customer has committed to an order. */
+/**
+ * A project is "revealed" once the customer has committed to an order.
+ * This unlocks BOM item detail and per-line prices only — it never
+ * unlocks the awarded supplier's identity (see `stripAwardedSupplier`).
+ */
 export function isProjectRevealed(project: {
   status?: string | null;
   projectOrders?: unknown[] | null;
@@ -162,4 +178,22 @@ export function anonymizeOfferForClient(offer: any) {
 export function offerAlias(rank?: number | null): string {
   const n = Math.min(Math.max(rank ?? 1, 1), 26);
   return String.fromCharCode(64 + n);
+}
+
+/**
+ * Remove the awarded supplier from a customer-bound project payload.
+ * Unlike the pre-award masking above, this applies at every stage: identity
+ * never unlocks (2026-09-20 — customers only ever see Montra), even once the
+ * project is awarded and BOM detail / per-line prices unlock.
+ */
+export function stripAwardedSupplier(project: any) {
+  if (!project) return project;
+  const { assignedTrader, assignedTraderId, ...rest } = project;
+  return {
+    ...rest,
+    projectOrders: (project.projectOrders ?? []).map((order: any) => {
+      const { trader, traderId, ...orderRest } = order;
+      return orderRest;
+    }),
+  };
 }
