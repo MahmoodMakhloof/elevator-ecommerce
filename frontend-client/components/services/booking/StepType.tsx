@@ -1,0 +1,94 @@
+"use client";
+
+import { Check } from "lucide-react";
+import { Card, CardContent } from "@/components/ui/card";
+import { useI18n } from "@/lib/i18n";
+import { SERVICE_TYPE_META } from "@/lib/services/labels";
+import type { ServicesConfig, ServiceType } from "@/lib/services/types";
+import { formatCurrency, cn } from "@/lib/utils";
+
+const TYPES: ServiceType[] = [
+  "NEW_INSTALLATION",
+  "REPAIR",
+  "MAINTENANCE_CONTRACT",
+  "MODERNIZATION",
+];
+
+interface Props {
+  config: ServicesConfig | null;
+  value: ServiceType | undefined;
+  onChange: (type: ServiceType) => void;
+}
+
+/** Step 1: pick one of the four service types, with its inspection fee. */
+export function StepType({ config, value, onChange }: Props) {
+  const { locale } = useI18n();
+  const L = (ar: string, en: string) => (locale === "ar" ? ar : en);
+
+  return (
+    <div>
+      <h2 className="text-lg font-bold text-foreground">
+        {L("اختار نوع الخدمة", "Choose the service type")}
+      </h2>
+      <p className="mt-1 text-sm text-muted-foreground">
+        {L(
+          "كل الخدمات بتبدأ بمعاينة هندسية على أرض الواقع.",
+          "Every service starts with an on-site engineering survey.",
+        )}
+      </p>
+      <div className="mt-6 grid gap-4 sm:grid-cols-2">
+        {TYPES.map((type) => {
+          const meta = SERVICE_TYPE_META[type];
+          const Icon = meta.icon;
+          const fee = config?.fees?.[type];
+          const selected = value === type;
+          return (
+            <Card
+              key={type}
+              role="button"
+              tabIndex={0}
+              aria-pressed={selected}
+              onClick={() => onChange(type)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  onChange(type);
+                }
+              }}
+              className={cn(
+                "cursor-pointer transition-shadow hover:shadow-md",
+                selected ? "border-2 border-primary bg-accent/30" : "border border-border",
+              )}
+            >
+              <CardContent className="flex flex-col gap-3 p-5">
+                <div className="flex items-start justify-between">
+                  <span className="flex size-11 items-center justify-center rounded-lg bg-electric/10 text-electric">
+                    <Icon className="size-5" />
+                  </span>
+                  {selected && (
+                    <span className="flex size-6 items-center justify-center rounded-full bg-primary text-primary-foreground">
+                      <Check className="size-3.5" />
+                    </span>
+                  )}
+                </div>
+                <div>
+                  <h3 className="text-base font-bold text-foreground">
+                    {locale === "ar" ? meta.ar : meta.en}
+                  </h3>
+                  <p className="mt-1 text-sm leading-6 text-muted-foreground">
+                    {locale === "ar" ? meta.descAr : meta.descEn}
+                  </p>
+                </div>
+                <p className="text-sm font-semibold text-electric">
+                  {fee != null
+                    ? `${L("رسوم المعاينة", "Inspection fee")}: ${formatCurrency(fee)}`
+                    : L("السعر بعد المعاينة", "Price after inspection")}
+                </p>
+              </CardContent>
+            </Card>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
