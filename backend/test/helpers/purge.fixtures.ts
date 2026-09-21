@@ -498,6 +498,35 @@ export async function seedCustomerSubtree(prisma: PrismaClient): Promise<Custome
     data: { userId: customer.id, traderId: trader.id, orderId: order.id, rating: 4 },
   });
 
+  const serviceRequest = await prisma.serviceRequest.create({
+    data: {
+      referenceCode: `SRV-PURGE${Date.now().toString(36).slice(-4).toUpperCase()}`,
+      customerId: customer.id,
+      type: 'REPAIR',
+      status: 'QUOTED',
+      buildingType: 'RESIDENTIAL',
+      floors: 5,
+      governorate: 'Cairo',
+      city: 'Cairo',
+      street: '1 Test St',
+      contactName: 'Purge Me',
+      contactPhone: '01000000000',
+      inspectionFee: 500,
+    },
+  });
+  await prisma.serviceQuote.create({
+    data: {
+      requestId: serviceRequest.id,
+      lines: [],
+      subtotal: 1000,
+      inspectionCredit: 500,
+      total: 500,
+      depositPercent: 30,
+      depositAmount: 150,
+      validUntil: new Date(Date.now() + 86400000),
+    },
+  });
+
   return {
     customerId: customer.id,
     supplierTraderId: trader.id,
