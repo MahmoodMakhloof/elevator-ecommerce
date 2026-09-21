@@ -5,7 +5,7 @@ import { ProjectQuotesService } from "./project-quotes.service";
 const makePrisma = (overrides: any = {}) => ({
   project: { findUnique: jest.fn(), update: jest.fn() },
   supplierOffer: { findFirst: jest.fn() },
-  projectQuote: { findFirst: jest.fn(), updateMany: jest.fn(), create: jest.fn() },
+  projectQuote: { findFirst: jest.fn(), updateMany: jest.fn(), create: jest.fn(), update: jest.fn() },
   systemSetting: { findUnique: jest.fn().mockResolvedValue(null) },
   projectOrder: { count: jest.fn().mockResolvedValue(0) },
   $queryRaw: jest.fn().mockResolvedValue(undefined),
@@ -146,5 +146,125 @@ describe("ProjectQuotesService.publish", () => {
       service.publish("p-1", "admin-1", { offerId: "o-1", customerPrice: 120000, deliveryDays: 12 }),
     ).rejects.toThrow(ConflictException);
     expect(prisma.projectQuote.create).not.toHaveBeenCalled();
+  });
+});
+
+describe("ProjectQuotesService.getActiveQuote", () => {
+  let service: ProjectQuotesService;
+  let prisma: any;
+
+  beforeEach(() => {
+    prisma = makePrisma();
+    prismaRef = prisma;
+    service = new ProjectQuotesService(prisma);
+  });
+
+  it("returns null while no quote has been published", async () => {
+    prisma.projectQuote.findFirst.mockResolvedValue(null);
+    prisma.project.findUnique.mockResolvedValue({ ...CONFIRMED_PROJECT, installerId: "u-1" });
+    expect(await service.getActiveQuote("p-1", "u-1")).toBeNull();
+  });
+
+  it("never exposes the supplier cost, offer id or internal note", async () => {
+    prisma.project.findUnique.mockResolvedValue({ ...CONFIRMED_PROJECT, installerId: "u-1" });
+    prisma.projectQuote.findFirst.mockResolvedValue({
+      id: "q-1",
+      projectId: "p-1",
+      offerId: "o-1",
+      supplierCost: 100000,
+      customerPrice: 120000,
+      deliveryDays: 12,
+      note: "internal only",
+      status: "PUBLISHED",
+      publishedAt: new Date("2026-09-20T00:00:00Z"),
+      publishedById: "admin-1",
+    });
+
+    const view = await service.getActiveQuote("p-1", "u-1");
+    expect(view).toEqual({
+      id: "q-1",
+      customerPrice: 120000,
+      deliveryDays: 12,
+      status: "PUBLISHED",
+      publishedAt: new Date("2026-09-20T00:00:00Z"),
+    });
+  });
+
+  it("refuses to serve another installer's project", async () => {
+    prisma.project.findUnique.mockResolvedValue({ ...CONFIRMED_PROJECT, installerId: "someone-else" });
+    await expect(service.getActiveQuote("p-1", "u-1")).rejects.toThrow(NotFoundException);
+  });
+});
+
+describe("ProjectQuotesService.reject", () => {
+  let service: ProjectQuotesService;
+  let prisma: any;
+
+  beforeEach(() => {
+    prisma = makePrisma();
+    prismaRef = prisma;
+    prisma.project.findUnique.mockResolvedValue({ ...CONFIRMED_PROJECT, installerId: "u-1" });
+    prisma.projectQuote.update = jest.fn().mockImplementation(({ data }: any) => ({ id: "q-1", ...data }));
+    service = new ProjectQuotesService(prisma);
+  });
+
+  it("marks the quote rejected and returns the project to PENDING_QUOTES", async () => {
+    prisma.projectQuote.findFirst.mockResolvedValue({ id: "q-1", status: "PUBLISHED" });
+    const rejected = await service.reject("p-1", "u-1", "السعر مرتفع");
+    expect(rejected.status).toBe("REJECTED");
+    expect(rejected.rejectionReason).toBe("السعر مرتفع");
+    expect(prisma.project.update).toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ status: "PENDING_QUOTES" }) }),
+    );
+  });
+
+  it("refuses when there is no published quote", async () => {
+    prisma.projectQuote.findFirst.mockResolvedValue(null);
+    await expect(service.reject("p-1", "u-1", "لا")).rejects.toThrow(NotFoundException);
+  });
+
+  it("refuses to reject another installer's project", async () => {
+    prisma.project.findUnique.mockResolvedValue({ ...CONFIRMED_PROJECT, installerId: "someone-else" });
+    await expect(service.reject("p-1", "u-1", "لا")).rejects.toThrow(NotFoundException);
+  });
+
+  // Controller ruling: reject() must lock the project row inside a
+  // transaction, then re-read the quote's status after the lock, the same
+  // idiom publish() uses ("locks the project row before superseding"). This
+  // stops a reject from racing a concurrent publish/supersede/accept and
+  // guarantees it never flips a quote that is no longer PUBLISHED.
+  it("locks the project row before re-reading and mutating the quote", async () => {
+    const order: string[] = [];
+    prisma.$queryRaw.mockImplementation(async () => {
+      order.push("lock");
+      return undefined;
+    });
+    prisma.projectQuote.findFirst.mockImplementation(async () => {
+      order.push("read-quote");
+      return { id: "q-1", status: "PUBLISHED" };
+    });
+    prisma.projectQuote.update.mockImplementation(async ({ data }: any) => {
+      order.push("update-quote");
+      return { id: "q-1", ...data };
+    });
+    prisma.project.update.mockImplementation(async () => {
+      order.push("update-project");
+      return {};
+    });
+
+    await service.reject("p-1", "u-1", "السعر مرتفع");
+
+    expect(order).toEqual(["lock", "read-quote", "update-quote", "update-project"]);
+    expect(prisma.$queryRaw).toHaveBeenCalledTimes(1);
+  });
+
+  it("never flips a quote that raced to non-PUBLISHED status under the lock", async () => {
+    // The pre-lock world still shows PUBLISHED, but by the time the lock is
+    // held (e.g. a concurrent publish() superseded it, or it was accepted),
+    // the status query — which runs inside the transaction, after the lock —
+    // no longer finds a PUBLISHED row for this project.
+    prisma.projectQuote.findFirst.mockResolvedValue(null);
+    await expect(service.reject("p-1", "u-1", "السعر مرتفع")).rejects.toThrow(NotFoundException);
+    expect(prisma.projectQuote.update).not.toHaveBeenCalled();
   });
 });

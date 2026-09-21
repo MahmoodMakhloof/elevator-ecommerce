@@ -9,6 +9,15 @@ import { PrismaService } from "../prisma/prisma.service";
 import { toNumber } from "../common/money.util";
 import { PublishQuoteDto } from "./dto/publish-quote.dto";
 
+/** What the customer sees: a Montra price and a date. Never supplier identity or cost. */
+export interface CustomerQuoteView {
+  id: string;
+  customerPrice: number;
+  deliveryDays: number;
+  status: ProjectQuoteStatus;
+  publishedAt: Date;
+}
+
 /** Minimum margin Montra will publish without an explicit override, in percent. */
 export const MIN_MARGIN_SETTING_KEY = "project_quote_min_margin_percent";
 const DEFAULT_MIN_MARGIN_PERCENT = 10;
@@ -100,6 +109,72 @@ export class ProjectQuotesService {
       await tx.project.update({ where: { id: projectId }, data: { status: ProjectStatus.QUOTED } });
       return quote;
     });
+  }
+
+  /** What the customer sees: a Montra price and a date. Nothing else. */
+  async getActiveQuote(projectId: string, installerId: string): Promise<CustomerQuoteView | null> {
+    await this.requireOwnedProject(projectId, installerId);
+    const quote = await this.prisma.projectQuote.findFirst({
+      where: {
+        projectId,
+        status: { in: [ProjectQuoteStatus.PUBLISHED, ProjectQuoteStatus.ACCEPTED] },
+      },
+      orderBy: { publishedAt: "desc" },
+    });
+    if (!quote) return null;
+    return {
+      id: quote.id,
+      customerPrice: toNumber(quote.customerPrice),
+      deliveryDays: quote.deliveryDays,
+      status: quote.status,
+      publishedAt: quote.publishedAt,
+    };
+  }
+
+  /**
+   * The customer turns down the current quote. Follows the same
+   * lock-then-re-check idiom as publish(): the project row is locked inside
+   * the transaction first, and only then does the quote's status get read
+   * and mutated — so a reject can never race a concurrent publish/supersede
+   * (or an accept) and can never flip a quote that is no longer PUBLISHED
+   * by the time the lock is held.
+   */
+  async reject(projectId: string, installerId: string, reason: string) {
+    await this.requireOwnedProject(projectId, installerId);
+
+    return this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM projects WHERE id = ${projectId} FOR UPDATE`;
+
+      const quote = await tx.projectQuote.findFirst({
+        where: { projectId, status: ProjectQuoteStatus.PUBLISHED },
+        orderBy: { publishedAt: "desc" },
+      });
+      if (!quote) {
+        throw new NotFoundException("No published quote to reject");
+      }
+
+      const rejected = await tx.projectQuote.update({
+        where: { id: quote.id },
+        data: { status: ProjectQuoteStatus.REJECTED, rejectionReason: reason },
+      });
+      await tx.project.update({
+        where: { id: projectId },
+        data: { status: ProjectStatus.PENDING_QUOTES },
+      });
+      return rejected;
+    });
+  }
+
+  /**
+   * Same 404 either way: whether the project doesn't exist or simply isn't
+   * this installer's, the caller doesn't get to tell the difference.
+   */
+  private async requireOwnedProject(projectId: string, installerId: string) {
+    const project = await this.prisma.project.findUnique({ where: { id: projectId } });
+    if (!project || project.installerId !== installerId) {
+      throw new NotFoundException("Project not found");
+    }
+    return project;
   }
 
   /** Margin floor, clamped to [0, 100] so a bad setting cannot block every publish. */
