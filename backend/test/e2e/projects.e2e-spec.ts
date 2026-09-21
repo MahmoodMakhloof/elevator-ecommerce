@@ -509,14 +509,18 @@ describe('Projects (e2e)', () => {
       expect(bom.quantity).toBe(3);
     });
 
-    it('201: adding a BOM item clears a previous confirmation', async () => {
+    it('201: adding a BOM item clears a previous confirmation and reverts to DRAFT', async () => {
       const p = await apiCreateProject(customerA);
       await apiAddBomItem(customerA, p.id, { itemId: itemDoorId });
       await http().post(`${P}/projects/${p.id}/confirm-bom`).set(auth(customerA)).expect(201);
+      expect((await prisma.project.findUnique({ where: { id: p.id } }))?.status).toBe(
+        'PENDING_QUOTES',
+      );
 
       await apiAddBomItem(customerA, p.id, { itemId: itemMachineId });
       const after = await prisma.project.findUnique({ where: { id: p.id } });
       expect(after!.bomConfirmedAt).toBeNull();
+      expect(after!.status).toBe('DRAFT');
     });
 
     it('PUT 404: BOM item from a different project', async () => {
@@ -593,7 +597,7 @@ describe('Projects (e2e)', () => {
       await http().post(`${P}/projects/${p.id}/unconfirm-bom`).set(auth(customerB)).expect(404);
     });
 
-    it('201: confirm sets bomConfirmedAt; unconfirm clears it', async () => {
+    it('201: confirm sets bomConfirmedAt and moves to PENDING_QUOTES; unconfirm clears it and returns to DRAFT', async () => {
       const p = await apiCreateProject(customerA);
       await apiAddBomItem(customerA, p.id, { itemId: itemDoorId });
 
@@ -602,12 +606,49 @@ describe('Projects (e2e)', () => {
         .set(auth(customerA))
         .expect(201);
       expect(confirmed.body.bomConfirmedAt).not.toBeNull();
+      expect(confirmed.body.status).toBe('PENDING_QUOTES');
 
       const unconfirmed = await http()
         .post(`${P}/projects/${p.id}/unconfirm-bom`)
         .set(auth(customerA))
         .expect(201);
       expect(unconfirmed.body.bomConfirmedAt).toBeNull();
+      expect(unconfirmed.body.status).toBe('DRAFT');
+    });
+
+    it('unconfirming a QUOTED project returns it to DRAFT and supersedes its PUBLISHED quote', async () => {
+      const p = await apiCreateProject(customerA);
+      await apiAddBomItem(customerA, p.id, { itemId: itemDoorId, quantity: 1 });
+      await http().post(`${P}/projects/${p.id}/confirm-bom`).set(auth(customerA)).expect(201);
+
+      const adminOffers = await http()
+        .get(`${P}/projects/${p.id}/offers`)
+        .set(auth(admin))
+        .expect(200);
+      const offer = adminOffers.body[0];
+      await http()
+        .post(`${P}/admin/projects/${p.id}/quote`)
+        .set(auth(admin))
+        .send({
+          offerId: offer.id,
+          customerPrice: Number(offer.supplierTotalPrice) * 1.3,
+          deliveryDays: 10,
+        })
+        .expect(201);
+
+      const quoted = await prisma.project.findUnique({ where: { id: p.id } });
+      expect(quoted?.status).toBe('QUOTED');
+
+      await http().post(`${P}/projects/${p.id}/unconfirm-bom`).set(auth(customerA)).expect(201);
+
+      const reverted = await prisma.project.findUnique({ where: { id: p.id } });
+      expect(reverted?.status).toBe('DRAFT');
+      expect(reverted?.bomConfirmedAt).toBeNull();
+
+      // The published quote was priced for the BOM that just got
+      // invalidated — it must never be left live and inconsistent.
+      const quote = await prisma.projectQuote.findFirst({ where: { projectId: p.id } });
+      expect(quote?.status).toBe('SUPERSEDED');
     });
   });
 
@@ -735,10 +776,20 @@ describe('Projects (e2e)', () => {
       await apiAddBomItem(customerA, p.id, { itemId: itemDoorId });
       await http().post(`${P}/projects/${p.id}/confirm-bom`).set(auth(customerA)).expect(201);
 
-      await http()
+      const res = await http()
         .post(`${P}/projects/${p.id}/generate-offers`)
         .set(auth(admin))
         .expect(201);
+
+      // A single-line BOM every stocking supplier covers in full: no
+      // unfulfillable items, full coverage. (Admin's manual retry path is
+      // now the only place this response is ever observed — the customer
+      // route was closed in Task 12.)
+      expect(res.body.unfulfillableItems).toEqual([]);
+      expect(res.body.offers.length).toBeGreaterThan(0);
+      for (const offer of res.body.offers) {
+        expect(offer.coverageRatio).toBe(1);
+      }
     });
 
     it('IDOR: non-owner cannot read offers (403 — no customer can, admin-only route)', async () => {
@@ -839,6 +890,7 @@ describe('Projects (e2e)', () => {
       expect(toNumber(stored[0].supplierTotalPrice)).toBeCloseTo(400, 6);
       expect(toNumber(stored[0].totalPrice)).toBeCloseTo(500, 6);
       expect(stored[0].deliveryEstimateDays).toBe(7); // max lead time of its items
+      expect(stored[0].coverageRatio).toBe(1);
       const storedDoorLine = stored[0].items.find(
         (i) => i.bomItemId === bomDoorId,
       )!;
@@ -979,6 +1031,20 @@ describe('Projects (e2e)', () => {
       expect(res.body.message).toMatch(/لا يوجد عرض سعر منشور/);
     });
 
+    it('400: re-confirming the BOM on an awarded project is rejected and its status never changes', async () => {
+      const before = await prisma.project.findUnique({ where: { id: projectId } });
+      expect(before?.status).toBe('ORDERED');
+
+      await http()
+        .post(`${P}/projects/${projectId}/confirm-bom`)
+        .set(auth(customerA))
+        .expect(400);
+
+      const after = await prisma.project.findUnique({ where: { id: projectId } });
+      expect(after?.status).toBe('ORDERED');
+      expect(after?.updatedAt).toEqual(before?.updatedAt);
+    });
+
     it('losing offer remains recorded; winner identified via the project award', async () => {
       // SupplierOffer has no status column — per the real flow the losing
       // offer simply stays ranked #2 while the award lives on the project.
@@ -1068,6 +1134,19 @@ describe('Projects (e2e)', () => {
       expect(machineLine.supplierId).toBe(trader1.traderProfileId);
       expect(railLine.supplierId).toBe(trader4.traderProfileId);
       expect(railLine.quantity).toBe(2);
+
+      // The customer's own view of the same (composite) project carries no
+      // offers or supplier data at all — not even anonymized. This is the
+      // general findOne behavior (2026-09-21), exercised here on a
+      // multi-supplier composite offer specifically.
+      const customerView = await http()
+        .get(`${P}/projects/${projectId}`)
+        .set(auth(customerA))
+        .expect(200);
+      expect(customerView.body.offers).toEqual([]);
+      const customerBody = JSON.stringify(customerView.body);
+      expect(customerBody).not.toContain(trader1.traderProfileId);
+      expect(customerBody).not.toContain(trader4.traderProfileId);
     });
 
     it('admin publishes the Montra quote for the composite offer', async () => {

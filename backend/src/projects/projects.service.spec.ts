@@ -375,10 +375,11 @@ describe('ProjectsService', () => {
           }),
         }),
       );
-      // adding always invalidates a previous confirmation
+      // adding always invalidates a previous confirmation, reverting the
+      // project to DRAFT (revertToDraft, inside a transaction)
       expect(prisma.project.update).toHaveBeenCalledWith({
         where: { id: 'proj-1' },
-        data: { bomConfirmedAt: null },
+        data: { bomConfirmedAt: null, status: 'DRAFT' },
       });
     });
   });
@@ -423,6 +424,112 @@ describe('ProjectsService', () => {
 
       expect(result).toEqual(confirmed);
       expect(result.status).toBe('PENDING_QUOTES');
+    });
+
+    it('rejects re-confirming an ORDERED project and never touches its status', async () => {
+      prisma.project.findFirst.mockResolvedValue({
+        ...projectRow({ status: 'ORDERED', bomConfirmedAt: new Date() }),
+        bomItems: [{ id: 'bom-1' }],
+        _count: { projectOrders: 1 },
+      });
+
+      await expect(service.confirmBom('proj-1', 'user-1')).rejects.toThrow(
+        BadRequestException,
+      );
+      expect(prisma.project.update).not.toHaveBeenCalled();
+      expect(offersService.generateOffers).not.toHaveBeenCalled();
+    });
+
+    it('is idempotent on a QUOTED project — re-confirming an already-confirmed BOM never overwrites status', async () => {
+      const quoted = {
+        ...projectRow({ status: 'QUOTED', bomConfirmedAt: new Date() }),
+        bomItems: [{ id: 'bom-1' }],
+        _count: { projectOrders: 0 },
+      };
+      prisma.project.findFirst.mockResolvedValue(quoted);
+
+      const result = await service.confirmBom('proj-1', 'user-1');
+
+      expect(result).toEqual(quoted);
+      expect(prisma.project.update).not.toHaveBeenCalled();
+      expect(offersService.generateOffers).not.toHaveBeenCalled();
+    });
+
+    it('never overwrites a non-DRAFT status even if bomConfirmedAt is unexpectedly null', async () => {
+      // Defensive branch: only DRAFT -> PENDING_QUOTES is a legal
+      // transition here, regardless of bomConfirmedAt.
+      const inconsistent = {
+        ...projectRow({ status: 'QUOTED', bomConfirmedAt: null }),
+        bomItems: [{ id: 'bom-1' }],
+        _count: { projectOrders: 0 },
+      };
+      prisma.project.findFirst.mockResolvedValue(inconsistent);
+
+      const result = await service.confirmBom('proj-1', 'user-1');
+
+      expect(result).toEqual(inconsistent);
+      expect(prisma.project.update).not.toHaveBeenCalled();
+      expect(offersService.generateOffers).not.toHaveBeenCalled();
+    });
+  });
+
+  // ---------------- unconfirmBom ----------------
+
+  describe('unconfirmBom', () => {
+    it('moves a PENDING_QUOTES project back to DRAFT', async () => {
+      prisma.project.findFirst.mockResolvedValue({
+        ...projectRow({ status: 'PENDING_QUOTES', bomConfirmedAt: new Date() }),
+        _count: { projectOrders: 0 },
+      });
+      prisma.project.update.mockResolvedValue(projectRow({ status: 'DRAFT' }));
+
+      await service.unconfirmBom('proj-1', 'user-1');
+
+      expect(prisma.project.update).toHaveBeenCalledWith({
+        where: { id: 'proj-1' },
+        data: { bomConfirmedAt: null, status: 'DRAFT' },
+      });
+      // No PUBLISHED quote exists yet at PENDING_QUOTES, but the supersede
+      // call still runs — it's a harmless no-op when nothing matches.
+      expect(prisma.projectQuote.updateMany).toHaveBeenCalledWith({
+        where: { projectId: 'proj-1', status: 'PUBLISHED' },
+        data: { status: 'SUPERSEDED' },
+      });
+    });
+
+    it('moves a QUOTED project back to DRAFT and supersedes its PUBLISHED quote', async () => {
+      prisma.project.findFirst.mockResolvedValue({
+        ...projectRow({ status: 'QUOTED', bomConfirmedAt: new Date() }),
+        _count: { projectOrders: 0 },
+      });
+      prisma.project.update.mockResolvedValue(projectRow({ status: 'DRAFT' }));
+
+      await service.unconfirmBom('proj-1', 'user-1');
+
+      // The published quote was priced for the BOM that's about to become
+      // stale — supersede it, same status-machine transition
+      // ProjectQuotesService.publish() itself uses.
+      expect(prisma.projectQuote.updateMany).toHaveBeenCalledWith({
+        where: { projectId: 'proj-1', status: 'PUBLISHED' },
+        data: { status: 'SUPERSEDED' },
+      });
+      expect(prisma.project.update).toHaveBeenCalledWith({
+        where: { id: 'proj-1' },
+        data: { bomConfirmedAt: null, status: 'DRAFT' },
+      });
+    });
+
+    it('rejects unconfirming an ORDERED project', async () => {
+      prisma.project.findFirst.mockResolvedValue({
+        ...projectRow({ status: 'ORDERED', bomConfirmedAt: new Date() }),
+        _count: { projectOrders: 1 },
+      });
+
+      await expect(service.unconfirmBom('proj-1', 'user-1')).rejects.toThrow(
+        BadRequestException,
+      );
+      expect(prisma.project.update).not.toHaveBeenCalled();
+      expect(prisma.projectQuote.updateMany).not.toHaveBeenCalled();
     });
   });
 

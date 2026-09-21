@@ -17,6 +17,7 @@ describe('OffersService - Commission Markup', () => {
       findMany: jest.fn(),
     },
     supplierOffer: {
+      updateMany: jest.fn(),
       deleteMany: jest.fn(),
       create: jest.fn(),
       findMany: jest.fn(),

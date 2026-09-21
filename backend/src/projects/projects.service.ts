@@ -27,12 +27,10 @@ import { OffersService } from "./offers.service";
 import { evaluateSafeExpression } from "../common/safe-expression";
 import {
   SUPPLIER_PROFILE_SELECT,
-  anonymizeOfferForClient,
   isProjectRevealed,
   maskBomItemForClient,
   maskItemForClient,
   stripAwardedSupplier,
-  stripOfferSupplierIdentity,
 } from "./project-privacy";
 import { resolveItemRef } from "./item-token.util";
 
@@ -112,18 +110,6 @@ export class ProjectsService {
             },
           },
         },
-        offers: {
-          orderBy: { rank: "asc" },
-          include: {
-            supplier: { select: SUPPLIER_PROFILE_SELECT },
-            items: {
-              include: {
-                bomItem: true,
-                supplier: { select: SUPPLIER_PROFILE_SELECT },
-              },
-            },
-          },
-        },
         assignedTrader: { select: SUPPLIER_PROFILE_SELECT },
         projectOrders: {
           orderBy: { createdAt: "asc" },
@@ -152,9 +138,12 @@ export class ProjectsService {
       bomItems: revealed
         ? project.bomItems
         : project.bomItems?.map(maskBomItemForClient),
-      offers: project.offers?.map((offer) =>
-        revealed ? stripOfferSupplierIdentity(offer) : anonymizeOfferForClient(offer)
-      ),
+      // Offers are Montra's internal working material (2026-09-21): the
+      // customer never sees them, not even anonymized. They read
+      // GET /projects/:id/quote for the one published Montra quotation
+      // instead (ProjectQuotesService). Admin's project detail view
+      // (admin-projects.service.ts) is a separate code path and keeps them.
+      offers: [],
     });
   }
 
@@ -269,11 +258,9 @@ export class ProjectsService {
       throw new BadRequestException("Item not found");
     }
 
-    // Clear BOM confirmation when items are modified
-    await this.prisma.project.update({
-      where: { id: projectId },
-      data: { bomConfirmedAt: null },
-    });
+    // Clear BOM confirmation when items are modified — reverts to DRAFT and
+    // supersedes any live Montra quote, which was priced for the old BOM.
+    await this.revertToDraft(projectId);
 
     // Auto-populate category and productRole from the item if not provided
     const category = dto.category || this.mapCategoryToBOMCategory(item.category.name);
@@ -356,11 +343,9 @@ export class ProjectsService {
       }
     }
 
-    // Clear BOM confirmation when items are modified
-    await this.prisma.project.update({
-      where: { id: projectId },
-      data: { bomConfirmedAt: null },
-    });
+    // Clear BOM confirmation when items are modified — reverts to DRAFT and
+    // supersedes any live Montra quote, which was priced for the old BOM.
+    await this.revertToDraft(projectId);
 
     const updated = await this.prisma.billOfMaterialItem.update({
       where: { id: bomItemId },
@@ -409,11 +394,9 @@ export class ProjectsService {
       throw new NotFoundException("BOM item not found");
     }
 
-    // Clear BOM confirmation when items are modified
-    await this.prisma.project.update({
-      where: { id: projectId },
-      data: { bomConfirmedAt: null },
-    });
+    // Clear BOM confirmation when items are modified — reverts to DRAFT and
+    // supersedes any live Montra quote, which was priced for the old BOM.
+    await this.revertToDraft(projectId);
 
     await this.prisma.billOfMaterialItem.delete({
       where: { id: bomItemId },
@@ -428,6 +411,7 @@ export class ProjectsService {
       where: { id: projectId, installerId },
       include: {
         bomItems: true,
+        _count: { select: { projectOrders: true } },
       },
     });
 
@@ -435,8 +419,32 @@ export class ProjectsService {
       throw new NotFoundException("Project not found");
     }
 
+    // An awarded (ORDERED) project can't be re-confirmed — same guard every
+    // other BOM mutation uses.
+    this.requireProjectMutable(project);
+
     if (!project.bomItems || project.bomItems.length === 0) {
       throw new BadRequestException("Project must have at least one BOM item to confirm");
+    }
+
+    // Idempotent re-confirm: the BOM hasn't changed since the last confirm
+    // (any edit clears bomConfirmedAt — see addBomItem/updateBomItem/
+    // removeBomItem/unconfirmBom below), so there is nothing new to
+    // generate offers for. Without this, a customer re-POSTing confirm-bom
+    // on a project admin has already quoted (or the customer has already
+    // accepted) would drag it back into PENDING_QUOTES and regenerate on
+    // top of a published quote, silently invalidating admin's work.
+    if (project.bomConfirmedAt) {
+      return project;
+    }
+
+    // Only a fresh DRAFT project moves into the admin queue. bomConfirmedAt
+    // is only ever null while status is DRAFT under the invariant the BOM
+    // mutation methods below maintain (any edit resets both together), but
+    // this is checked explicitly rather than assumed: PENDING_QUOTES/QUOTED
+    // must never be silently overwritten here.
+    if (project.status !== ProjectStatus.DRAFT) {
+      return project;
     }
 
     const updated = await this.prisma.project.update({
@@ -470,12 +478,34 @@ export class ProjectsService {
 
     this.requireProjectMutable(project);
 
-    const updated = await this.prisma.project.update({
-      where: { id: projectId },
-      data: { bomConfirmedAt: null },
-    });
+    return this.revertToDraft(projectId);
+  }
 
-    return updated;
+  /**
+   * A BOM edit invalidates everything downstream of it: any offers
+   * generated from the old BOM are stale, and any Montra quote published
+   * against those offers was priced for a BOM that no longer exists. Every
+   * path that clears bomConfirmedAt (unconfirmBom, and add/update/remove
+   * BOM item below) routes through here instead of a bare
+   * `{ bomConfirmedAt: null }` update, so the project always lands back in
+   * DRAFT with any live quote explicitly superseded rather than left
+   * dangling in a QUOTED project with no quote a customer can act on.
+   */
+  private async revertToDraft(projectId: string) {
+    return this.prisma.$transaction(async (tx) => {
+      // No-op when the project has no PUBLISHED quote (e.g. still
+      // PENDING_QUOTES) — same status-machine transition
+      // ProjectQuotesService.publish() itself uses to supersede a prior
+      // quote.
+      await tx.projectQuote.updateMany({
+        where: { projectId, status: ProjectQuoteStatus.PUBLISHED },
+        data: { status: ProjectQuoteStatus.SUPERSEDED },
+      });
+      return tx.project.update({
+        where: { id: projectId },
+        data: { bomConfirmedAt: null, status: ProjectStatus.DRAFT },
+      });
+    });
   }
 
   private async createSpecification(

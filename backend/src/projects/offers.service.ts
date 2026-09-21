@@ -17,6 +17,27 @@ export class OffersService {
     private readonly matchingService: MatchingService
   ) {}
 
+  /**
+   * Regenerating offers replaces the project's working set, but a
+   * SupplierOffer a ProjectQuote still references can never be deleted
+   * (project_quotes.offerId is ON DELETE RESTRICT — it's the priced trail
+   * for a Montra quotation, live or historical). So: mark every existing
+   * offer for this project isCurrent: false, then delete only the ones
+   * nothing references. Referenced rows survive (quote history, by-id
+   * lookups in accept-offer / ProjectQuotesService.publish) but drop out of
+   * every "current" listing (getOffers, used by both the admin route and
+   * this method's own return value).
+   */
+  private async clearCurrentOffers(projectId: string) {
+    await this.prisma.supplierOffer.updateMany({
+      where: { projectId },
+      data: { isCurrent: false },
+    });
+    await this.prisma.supplierOffer.deleteMany({
+      where: { projectId, quotes: { none: {} } },
+    });
+  }
+
   async generateOffers(projectId: string, userId: string, userRole?: string) {
     const project = await this.prisma.project.findUnique({
       where: { id: projectId },
@@ -351,9 +372,7 @@ export class OffersService {
     // Nothing covers the BOM, not even combined: clear stale offers and
     // report which items no supplier can fulfil so the client/admin can act.
     if (offersData.length === 0) {
-      await this.prisma.supplierOffer.deleteMany({
-        where: { projectId },
-      });
+      await this.clearCurrentOffers(projectId);
       // Offers are Montra's internal working material (2026-09-21): this no
       // longer drives project.status. The project stays wherever confirmBom
       // / the quote lifecycle put it (normally PENDING_QUOTES) so it remains
@@ -370,10 +389,9 @@ export class OffersService {
       return a.deliveryEstimateDays - b.deliveryEstimateDays;
     });
 
-    // Clear old offers for this project
-    await this.prisma.supplierOffer.deleteMany({
-      where: { projectId },
-    });
+    // Clear old offers for this project (keeps any still referenced by a
+    // ProjectQuote, marked isCurrent: false — see clearCurrentOffers).
+    await this.clearCurrentOffers(projectId);
 
     const createdOffers = [];
 
@@ -392,6 +410,7 @@ export class OffersService {
           coverageRatio: offer.coverageRatio,
           deliveryEstimateDays: offer.deliveryEstimateDays,
           rank: index + 1,
+          isCurrent: true,
         },
       });
 
@@ -423,7 +442,7 @@ export class OffersService {
 
     // Return offers with details
     const offers = await this.prisma.supplierOffer.findMany({
-      where: { projectId },
+      where: { projectId, isCurrent: true },
       orderBy: { rank: "asc" },
       include: {
         supplier: { select: SUPPLIER_PUBLIC_SELECT },
@@ -462,7 +481,7 @@ export class OffersService {
     }
 
     const offers = await this.prisma.supplierOffer.findMany({
-      where: { projectId },
+      where: { projectId, isCurrent: true },
       orderBy: { rank: "asc" },
       include: {
         supplier: { select: SUPPLIER_PUBLIC_SELECT },

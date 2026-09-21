@@ -268,4 +268,59 @@ describe('Project quotations (e2e)', () => {
     const quotes = await prisma.projectQuote.findMany({ where: { projectId } });
     expect(quotes.map((q) => q.status).sort()).toEqual(['PUBLISHED', 'REJECTED']);
   });
+
+  it('publish -> reject -> admin regenerate succeeds despite the rejected quote still referencing the old offer, and the admin list shows only the fresh generation', async () => {
+    const projectId = await setupConfirmedProject();
+
+    const initialOffers = await http()
+      .get(`${P}/admin/projects/${projectId}/offers`)
+      .set(auth(admin))
+      .expect(200);
+    const staleOfferId = initialOffers.body[0].id;
+
+    await http()
+      .post(`${P}/admin/projects/${projectId}/quote`)
+      .set(auth(admin))
+      .send({
+        offerId: staleOfferId,
+        customerPrice: Number(initialOffers.body[0].supplierTotalPrice) * 1.3,
+        deliveryDays: 12,
+      })
+      .expect(201);
+
+    await http()
+      .post(`${P}/projects/${projectId}/quote/reject`)
+      .set(auth(customer))
+      .send({ reason: 'السعر مرتفع' })
+      .expect(201);
+
+    // project_quotes.offerId is ON DELETE RESTRICT — the rejected quote
+    // still references staleOfferId, so a naive deleteMany({ projectId })
+    // here would 500. Regenerating must succeed cleanly.
+    const regenerated = await http()
+      .post(`${P}/projects/${projectId}/generate-offers`)
+      .set(auth(admin))
+      .expect(201);
+    expect(regenerated.body.offers.length).toBeGreaterThan(0);
+
+    // The stale offer row survives (it's the rejected quote's priced
+    // trail) but is no longer current.
+    const stale = await prisma.supplierOffer.findUnique({ where: { id: staleOfferId } });
+    expect(stale).not.toBeNull();
+    expect(stale?.isCurrent).toBe(false);
+
+    // The admin offer list shows only the fresh generation.
+    const freshOffers = await http()
+      .get(`${P}/admin/projects/${projectId}/offers`)
+      .set(auth(admin))
+      .expect(200);
+    expect(freshOffers.body.length).toBeGreaterThan(0);
+    expect(freshOffers.body.map((o: any) => o.id)).not.toContain(staleOfferId);
+
+    // The rejected quote's own offer trail is untouched.
+    const rejectedQuote = await prisma.projectQuote.findFirst({
+      where: { projectId, status: 'REJECTED' },
+    });
+    expect(rejectedQuote?.offerId).toBe(staleOfferId);
+  });
 });

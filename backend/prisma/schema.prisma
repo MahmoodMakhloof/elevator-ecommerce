@@ -621,6 +621,15 @@ model SupplierOffer {
   coverageRatio        Float // 0-1
   deliveryEstimateDays Int
   rank                 Int
+  // False once superseded by a newer generateOffers() run for the same
+  // project. Regeneration can't delete an offer a ProjectQuote still
+  // references (project_quotes.offerId is ON DELETE RESTRICT — it's the
+  // priced trail for a Montra quotation), so stale-but-referenced offers
+  // stay in the table with isCurrent: false instead. Every "current offers"
+  // read (OffersService.getOffers, used by both the admin and — pre-2026-
+  // 09-21 — customer routes) filters on this; direct by-id lookups
+  // (accept-offer, ProjectQuotesService.publish) intentionally ignore it.
+  isCurrent            Boolean   @default(true)
   createdAt            DateTime  @default(now())
 
   // Relations
@@ -630,6 +639,7 @@ model SupplierOffer {
   quotes   ProjectQuote[]
 
   @@index([projectId])
+  @@index([projectId, isCurrent])
   @@index([supplierId])
   @@index([rank])
   @@map("supplier_offers")
