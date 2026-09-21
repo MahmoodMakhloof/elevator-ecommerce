@@ -8,6 +8,7 @@ const makePrisma = (overrides: any = {}) => ({
   projectQuote: { findFirst: jest.fn(), updateMany: jest.fn(), create: jest.fn() },
   systemSetting: { findUnique: jest.fn().mockResolvedValue(null) },
   projectOrder: { count: jest.fn().mockResolvedValue(0) },
+  $queryRaw: jest.fn().mockResolvedValue(undefined),
   $transaction: jest.fn(async (fn: any) => fn(prismaRef)),
   ...overrides,
 });
@@ -105,5 +106,45 @@ describe("ProjectQuotesService.publish", () => {
       where: { projectId: "p-1", status: "PUBLISHED" },
       data: { status: "SUPERSEDED" },
     });
+  });
+
+  it("refuses an offer with no supplier cost instead of treating it as zero", async () => {
+    prisma.supplierOffer.findFirst.mockResolvedValue({ ...OFFER, supplierTotalPrice: null });
+    await expect(
+      service.publish("p-1", "admin-1", { offerId: "o-1", customerPrice: 120000, deliveryDays: 12 }),
+    ).rejects.toThrow(BadRequestException);
+    // Must never reach the transaction (no quote written) for a costless offer.
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it("locks the project row before superseding or creating the quote", async () => {
+    const order: string[] = [];
+    prisma.$queryRaw.mockImplementation(async () => {
+      order.push("lock");
+      return undefined;
+    });
+    prisma.projectQuote.updateMany.mockImplementation(async () => {
+      order.push("supersede");
+      return { count: 0 };
+    });
+    prisma.projectQuote.create.mockImplementation(async ({ data }: any) => {
+      order.push("create");
+      return { id: "q-1", ...data };
+    });
+
+    await service.publish("p-1", "admin-1", { offerId: "o-1", customerPrice: 120000, deliveryDays: 12 });
+
+    expect(order).toEqual(["lock", "supersede", "create"]);
+    expect(prisma.$queryRaw).toHaveBeenCalledTimes(1);
+  });
+
+  it("re-checks the award guard after the lock, inside the transaction", async () => {
+    // Not-yet-awarded at the pre-flight read, but awarded by the time the
+    // transaction acquires the row lock (a concurrent award raced us).
+    prisma.projectOrder.count.mockResolvedValueOnce(0).mockResolvedValueOnce(1);
+    await expect(
+      service.publish("p-1", "admin-1", { offerId: "o-1", customerPrice: 120000, deliveryDays: 12 }),
+    ).rejects.toThrow(ConflictException);
+    expect(prisma.projectQuote.create).not.toHaveBeenCalled();
   });
 });

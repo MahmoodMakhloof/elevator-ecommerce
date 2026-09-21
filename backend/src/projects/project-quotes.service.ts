@@ -23,6 +23,7 @@ export class ProjectQuotesService {
    * and at what price the customer sees it.
    */
   async publish(projectId: string, adminUserId: string, dto: PublishQuoteDto) {
+    // Pre-flight reads (not authoritative — re-validated inside the transaction).
     const project = await this.prisma.project.findUnique({ where: { id: projectId } });
     if (!project) {
       throw new NotFoundException("Project not found");
@@ -43,7 +44,15 @@ export class ProjectQuotesService {
       throw new NotFoundException("Offer not found for this project");
     }
 
-    const supplierCost = toNumber(offer.supplierTotalPrice ?? 0);
+    // A null supplier cost must never fall back to 0 — that would defeat the
+    // below-cost guard and make the margin floor unreachable (fail-open on a
+    // money guardrail). Refuse and ask for the offer to be regenerated.
+    if (offer.supplierTotalPrice == null) {
+      throw new BadRequestException(
+        "هذا العرض بدون تكلفة مورد — يجب إعادة توليد العروض قبل نشر عرض السعر",
+      );
+    }
+    const supplierCost = toNumber(offer.supplierTotalPrice);
     if (dto.customerPrice < supplierCost) {
       throw new BadRequestException(
         "سعر العميل أقل من تكلفة المورد — المنصة هتخسر في الأوردر ده",
@@ -60,6 +69,18 @@ export class ProjectQuotesService {
     }
 
     return this.prisma.$transaction(async (tx) => {
+      // Lock the project row first so concurrent publish() calls on the same
+      // project serialize — otherwise two admins publishing at once can both
+      // find zero PUBLISHED rows to supersede and both create one, leaving
+      // two PUBLISHED quotes. Re-check the award guard after the lock: it
+      // can have changed between the pre-flight read above and here.
+      await tx.$queryRaw`SELECT id FROM projects WHERE id = ${projectId} FOR UPDATE`;
+
+      const awardedNow = await tx.projectOrder.count({ where: { projectId } });
+      if (awardedNow > 0) {
+        throw new ConflictException("المشروع تم ترسيته بالفعل ولا يمكن تعديل عرض السعر");
+      }
+
       await tx.projectQuote.updateMany({
         where: { projectId, status: ProjectQuoteStatus.PUBLISHED },
         data: { status: ProjectQuoteStatus.SUPERSEDED },
