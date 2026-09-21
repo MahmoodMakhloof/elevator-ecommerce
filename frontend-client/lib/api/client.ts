@@ -4,7 +4,6 @@ import type {
   CartLineAvailability,
   Project,
   SupplierOffer,
-  GenerateOffersResult,
   CreateProjectPayload,
   LoyaltyProfile,
 } from "@/lib/types";
@@ -342,11 +341,20 @@ class ApiClient {
     await this.client.delete(`/projects/${id}`);
   }
 
-  async generateProjectOffers(id: string): Promise<GenerateOffersResult> {
-    const response = await this.client.post(
-      `/projects/${id}/generate-offers`,
-      {}
-    );
+  async getProjectQuote(projectId: string) {
+    const response = await this.client.get(`/projects/${projectId}/quote`);
+    return response.data;
+  }
+
+  async acceptProjectQuote(projectId: string) {
+    const response = await this.client.post(`/projects/${projectId}/quote/accept`);
+    return response.data;
+  }
+
+  async rejectProjectQuote(projectId: string, reason: string) {
+    const response = await this.client.post(`/projects/${projectId}/quote/reject`, {
+      reason,
+    });
     return response.data;
   }
 

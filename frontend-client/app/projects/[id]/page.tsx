@@ -2,21 +2,18 @@
 
 import { printElement } from "@/lib/print";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { apiClient } from "@/lib/api/client";
 import type {
   Project,
   ProjectSpecification,
   BillOfMaterialItem,
-  SupplierOffer,
-  TraderProfile,
-  UnfulfillableBomItem,
 } from "@/lib/types";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge, type BadgeProps } from "@/components/ui/badge";
 import { BOMTable } from "@/components/projects/BOMTable";
-import { OfferList } from "@/components/projects/OfferList";
+import { QuoteCard, type MontraQuote } from "@/components/projects/QuoteCard";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { ErrorState } from "@/components/ui/error-state";
@@ -30,10 +27,10 @@ import {
   Building2,
   Printer,
   ArrowUpDown,
-  MapPin,
 } from "lucide-react";
 import { useLanguage } from "@/components/providers/LanguageProvider";
 import { PrintProjectTemplate } from "@/components/projects/PrintProjectTemplate";
+import { formatCurrency } from "@/lib/utils";
 
 type ProjectOrder = {
   id: string;
@@ -60,14 +57,9 @@ type ProjectOrder = {
 type ProjectWithRelations = Project & {
   specifications?: ProjectSpecification[];
   bomItems?: BillOfMaterialItem[];
-  offers?: SupplierOffer[];
   bomConfirmedAt?: string | null;
-  assignedTraderId?: string | null;
-  assignedTrader?: TraderProfile;
-  /** One per supplier — composite awards create several */
-  projectOrders?: (ProjectOrder & {
-    trader?: { id: string; companyName: string };
-  })[];
+  /** One per supplier — composite awards create several. Supplier identity is never sent to the customer. */
+  projectOrders?: ProjectOrder[];
 };
 
 export default function ProjectDetailsPage() {
@@ -78,13 +70,9 @@ export default function ProjectDetailsPage() {
   const router = useRouter();
 
   const [project, setProject] = useState<ProjectWithRelations | null>(null);
-  const [offers, setOffers] = useState<SupplierOffer[]>([]);
-  const [unfulfillableItems, setUnfulfillableItems] = useState<
-    UnfulfillableBomItem[]
-  >([]);
+  const [quote, setQuote] = useState<MontraQuote | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
-  const [generating, setGenerating] = useState(false);
   const [confirming, setConfirming] = useState(false);
 
   const projectOrders = project?.projectOrders ?? [];
@@ -104,7 +92,6 @@ export default function ProjectDetailsPage() {
     try {
       const data = await apiClient.getProject(id);
       setProject(data);
-      setOffers((data as any).offers || []);
     } catch (err: any) {
       setError(true);
       toast({
@@ -118,49 +105,61 @@ export default function ProjectDetailsPage() {
     }
   };
 
-  useEffect(() => {
-    loadProject();
-  }, [id]);
-
-  const handleGenerateOffers = async () => {
+  // A project with no active Montra quote returns {} — treat it as
+  // "preparing". A failed fetch here must not blank the rest of the page,
+  // so it only toasts and leaves the card in its last known state.
+  const loadQuote = useCallback(async () => {
     if (!id) return;
-    if (!project?.bomConfirmedAt) {
-      toast({
-        title: t.projectDetails.bom.notConfirmedTitle,
-        description: t.projectDetails.bom.notConfirmedMessage,
-        variant: "destructive",
-      });
-      return;
-    }
-    setGenerating(true);
     try {
-      const data = await apiClient.generateProjectOffers(id);
-      setOffers(data.offers || []);
-      setUnfulfillableItems(data.unfulfillableItems || []);
-      if (!data.offers || data.offers.length === 0) {
-        toast({
-          title: t.projectDetails.offers.noOffers,
-          description: t.projectDetails.offers.noOffersMessage,
-          variant: "destructive",
-        });
-      } else {
-        toast({
-          title: t.common.success,
-          description: t.projectDetails.offers.generateSuccess.replace(
-            "{count}",
-            data.offers.length.toString()
-          ),
-        });
-      }
+      const res = await apiClient.getProjectQuote(id);
+      setQuote(res && "id" in res ? (res as MontraQuote) : null);
     } catch (err: any) {
       toast({
         title: t.common.error,
         description:
-          err.response?.data?.message || t.projectDetails.offers.generateError,
+          err.response?.data?.message || t.projectDetails.errors.loadFailed,
         variant: "destructive",
       });
-    } finally {
-      setGenerating(false);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id]);
+
+  useEffect(() => {
+    loadProject();
+    loadQuote();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id]);
+
+  const handleAcceptQuote = async () => {
+    if (!id) return;
+    try {
+      await apiClient.acceptProjectQuote(id);
+      await Promise.all([loadProject(), loadQuote()]);
+    } catch (err: any) {
+      toast({
+        title: t.common.error,
+        description:
+          err.response?.data?.message || t.projectDetails.errors.loadFailed,
+        variant: "destructive",
+      });
+    }
+  };
+
+  const handleRejectQuote = async (reason: string) => {
+    if (!id) return;
+    try {
+      // The reject endpoint returns the now-REJECTED quote row, which is not
+      // an active (PUBLISHED/ACCEPTED) quote the card knows how to render —
+      // re-fetch the active quote instead, which correctly comes back empty.
+      await apiClient.rejectProjectQuote(id, reason);
+      await Promise.all([loadProject(), loadQuote()]);
+    } catch (err: any) {
+      toast({
+        title: t.common.error,
+        description:
+          err.response?.data?.message || t.projectDetails.errors.loadFailed,
+        variant: "destructive",
+      });
     }
   };
 
@@ -385,125 +384,20 @@ export default function ProjectDetailsPage() {
           </div>
         </section>
 
-        {/* Accepted Suppliers — composite awards list one card per supplier order */}
-        {hasAcceptedOffer && !project.assignedTrader && projectOrders.length > 0 && (
-          <section className="space-y-5">
-            <div className="flex items-center gap-3">
-              <div className="flex size-10 items-center justify-center rounded-lg bg-success-soft">
-                <Building2 className="size-5 text-success" />
-              </div>
-              <h2 className="text-xl font-semibold tracking-tight">
-                {t.projectDetails.acceptedSupplier.multipleTitle}
-              </h2>
-              <Badge variant="success">
-                {t.projectDetails.acceptedSupplier.multipleSelected.replace(
-                  "{count}",
-                  projectOrders.length.toString()
-                )}
-              </Badge>
-            </div>
-            <div className="grid gap-4 md:grid-cols-2">
-              {projectOrders.map((order) => (
-                <Card key={order.id} className="border-success/30 bg-success-soft/40">
-                  <CardContent className="flex items-center justify-between gap-4 p-5">
-                    <div className="flex items-center gap-3">
-                      <div className="flex size-11 items-center justify-center rounded-xl bg-success-soft ring-1 ring-success/30">
-                        <CheckCircle2 className="size-5 text-success" />
-                      </div>
-                      <div>
-                        <p className="font-semibold tracking-tight">
-                          {order.trader?.companyName ||
-                            t.projectDetails.offerList.supplier}
-                        </p>
-                        <p className="text-xs text-muted-foreground">
-                          {order.orderNumber} •{" "}
-                          {order.total.toLocaleString("en-EG", { maximumFractionDigits: 0 })} {order.currency}
-                        </p>
-                      </div>
-                    </div>
-                    <Badge variant="info">{order.status}</Badge>
-                  </CardContent>
-                </Card>
-              ))}
-            </div>
-            <Button
-              variant="electric"
-              size="lg"
-              onClick={() => router.push(`/project-orders/${project.id}`)}
-            >
-              <Eye className="size-5" />
-              {t.projectDetails.acceptedSupplier.viewOrderDetails}
-            </Button>
-          </section>
-        )}
-
-        {/* Accepted Supplier */}
-        {hasAcceptedOffer && project.assignedTrader && (
-          <section className="space-y-5">
-            <div className="flex items-center gap-3">
-              <div className="flex size-10 items-center justify-center rounded-lg bg-success-soft">
-                <Building2 className="size-5 text-success" />
-              </div>
-              <h2 className="text-xl font-semibold tracking-tight">
-                {t.projectDetails.acceptedSupplier.title}
-              </h2>
-            </div>
-            <Card className="border-success/30 bg-success-soft/40">
-              <CardContent className="p-6 sm:p-8">
-                <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
-                  <div className="flex-1 space-y-4">
-                    <div className="flex items-center gap-4">
-                      <div className="flex size-14 items-center justify-center rounded-xl bg-success-soft ring-1 ring-success/30">
-                        <CheckCircle2 className="size-7 text-success" />
-                      </div>
-                      <div>
-                        <h3 className="text-xl font-semibold tracking-tight">
-                          {project.assignedTrader.companyName}
-                        </h3>
-                        <p className="mt-0.5 text-sm font-medium text-success">
-                          {t.projectDetails.acceptedSupplier.selectedSupplier}
-                        </p>
-                      </div>
-                    </div>
-                    {project.assignedTrader.description && (
-                      <p className="max-w-2xl text-sm leading-relaxed text-muted-foreground ps-[4.5rem]">
-                        {project.assignedTrader.description}
-                      </p>
-                    )}
-                    <div className="flex flex-wrap items-center gap-4 ps-[4.5rem] text-sm">
-                      {project.assignedTrader.city && (
-                        <div className="flex items-center gap-1.5 text-muted-foreground">
-                          <MapPin className="size-4" />
-                          <span>
-                            {project.assignedTrader.city}
-                            {project.assignedTrader.governorate &&
-                              `, ${project.assignedTrader.governorate}`}
-                          </span>
-                        </div>
-                      )}
-                      {project.assignedTrader.isVerified && (
-                        <Badge variant="success">
-                          <CheckCircle2 className="size-3" />
-                          {t.projectDetails.acceptedSupplier.verified}
-                        </Badge>
-                      )}
-                    </div>
-                  </div>
-                  {projectOrders.length > 0 && (
-                    <Button
-                      variant="electric"
-                      size="lg"
-                      onClick={() => router.push(`/project-orders/${project.id}`)}
-                    >
-                      <Eye className="size-5" />
-                      {t.projectDetails.acceptedSupplier.viewOrderDetails}
-                    </Button>
-                  )}
-                </div>
-              </CardContent>
-            </Card>
-          </section>
-        )}
+        {/* Montra quotation — the customer's single view of pricing. Which
+            supplier sits behind it is Montra's decision and is never shown.
+            The card itself carries the right heading for each state
+            (preparing / offered / accepted), so no outer title here. */}
+        <section>
+          <QuoteCard
+            quote={quote}
+            t={t.projectDetails.quote}
+            formatPrice={formatCurrency}
+            onAccept={handleAcceptQuote}
+            onReject={handleRejectQuote}
+            orderHref={`/project-orders/${project.id}`}
+          />
+        </section>
 
         {/* Project Order Details — one card per supplier order */}
         {hasAcceptedOffer && projectOrders.length > 0 && (
@@ -528,15 +422,6 @@ export default function ProjectDetailsPage() {
                         {order.orderNumber}
                       </h3>
                       <p className="mt-1 text-sm text-muted-foreground">
-                        {order.trader?.companyName && (
-                          <>
-                            {t.projectDetails.projectOrder.supplier}:{" "}
-                            <span className="font-medium text-foreground">
-                              {order.trader.companyName}
-                            </span>{" "}
-                            •{" "}
-                          </>
-                        )}
                         {t.projectDetails.projectOrder.createdOn}{" "}
                         {new Date(order.createdAt).toLocaleDateString(
                           locale === "ar" ? "ar-EG" : "en-GB"
@@ -722,20 +607,6 @@ export default function ProjectDetailsPage() {
             </div>
           )}
         </section>
-
-        {!hasAcceptedOffer && (
-          <section>
-            <OfferList
-              offers={offers}
-              projectId={project.id}
-              projectStatus={project.status}
-              onGenerateOffers={handleGenerateOffers}
-              generating={generating}
-              canGenerate={!!project.bomConfirmedAt && !hasAcceptedOffer}
-              unfulfillableItems={unfulfillableItems}
-            />
-          </section>
-        )}
       </div>
     </div>
   );

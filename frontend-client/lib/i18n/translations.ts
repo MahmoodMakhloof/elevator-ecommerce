@@ -435,6 +435,24 @@ export const translations = {
         title: 'قائمة المواد مقفلة',
         message: 'قائمة المواد مقفلة لأنه تم قبول عرض. لا يمكنك تعديل قائمة المواد أو إنشاء عروض جديدة.',
       },
+
+      quote: {
+        preparingTitle: 'جاري تجهيز عرض السعر',
+        preparingBody: 'فريق Montra بيراجع المتاح ويجهّزلك أفضل عرض. هنبعتلك إشعار أول ما يجهز.',
+        offeredBadge: 'عرض سعر Montra',
+        offeredTitle: 'عرض السعر جاهز',
+        priceLabel: 'الإجمالي',
+        deliveryLabel: 'مدة التوريد',
+        deliveryDays: 'يوم',
+        acceptBtn: 'قبول العرض',
+        rejectBtn: 'رفض',
+        rejectTitle: 'رفض عرض السعر',
+        rejectPrompt: 'قولنا السبب عشان نقدر نجهّزلك عرض أنسب.',
+        rejectConfirm: 'إرسال',
+        acceptedTitle: 'تم قبول العرض',
+        acceptedBody: 'طلبك دخل التنفيذ. تقدر تتابع حالته من صفحة الطلب.',
+        viewOrderBtn: 'تفاصيل الطلب',
+      },
     },
 
     // Cart
@@ -2053,6 +2071,24 @@ export const translations = {
       bomLocked: {
         title: 'BOM Locked',
         message: 'The Bill of Materials is locked because an offer has been accepted. You cannot modify the BOM or generate new offers.',
+      },
+
+      quote: {
+        preparingTitle: 'Preparing your quotation',
+        preparingBody: "The Montra team is reviewing what's available and putting together your best offer. We'll notify you as soon as it's ready.",
+        offeredBadge: 'Montra quotation',
+        offeredTitle: 'Your quote is ready',
+        priceLabel: 'Total',
+        deliveryLabel: 'Delivery time',
+        deliveryDays: 'days',
+        acceptBtn: 'Accept quote',
+        rejectBtn: 'Reject',
+        rejectTitle: 'Reject the quotation',
+        rejectPrompt: "Tell us why, so we can put together a better fit.",
+        rejectConfirm: 'Submit',
+        acceptedTitle: 'Quote accepted',
+        acceptedBody: 'Your order is now in progress. You can track its status from the order page.',
+        viewOrderBtn: 'Order details',
       },
     },
 
