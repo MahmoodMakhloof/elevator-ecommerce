@@ -69,19 +69,30 @@ interface Props {
   onChange: (patch: Partial<ElevatorFields>) => void;
   /** True once the customer has tried "التالي" on this step while it was invalid — reveals required-field errors instead of shouting at a fresh form. */
   showErrors: boolean;
+  /**
+   * Whether "مش عارف" is the active capacity choice. Lifted to the parent
+   * (persisted in the draft as `_capacityUnknown`) instead of local state so
+   * it survives this component unmounting when the wizard navigates away
+   * from step 2 and back.
+   */
+  capacityUnknown: boolean;
+  onCapacityUnknownChange: (unknown: boolean) => void;
 }
 
 /** Step 2: the elevator's specs, plus optional photos. */
-export function StepElevator({ type, value, onChange, showErrors }: Props) {
+export function StepElevator({
+  type,
+  value,
+  onChange,
+  showErrors,
+  capacityUnknown,
+  onCapacityUnknownChange,
+}: Props) {
   const { locale } = useI18n();
   const L = (ar: string, en: string) => (locale === "ar" ? ar : en);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
-  // Tracks the "مش عارف" chip separately from `value.capacityKg` so it can
-  // show as selected after a click — both it and "never touched" leave
-  // capacityKg undefined, but only one of them should look picked.
-  const [capacityUnknown, setCapacityUnknown] = useState(false);
 
   const photos = value.photoUrls ?? [];
   const isReplacement = type !== "NEW_INSTALLATION";
@@ -94,6 +105,10 @@ export function StepElevator({ type, value, onChange, showErrors }: Props) {
       !Number.isInteger(value.floors) ||
       value.floors < 1 ||
       value.floors > 200);
+  const stopsInvalid =
+    showErrors &&
+    value.stops != null &&
+    (!Number.isInteger(value.stops) || value.stops < 2 || value.stops > 200);
   const problemInvalid =
     showErrors && problemRequired && !(value.problemDescription ?? "").trim();
 
@@ -215,8 +230,14 @@ export function StepElevator({ type, value, onChange, showErrors }: Props) {
               const n = e.target.value === "" ? undefined : Number(e.target.value);
               onChange({ stops: n });
             }}
+            aria-invalid={stopsInvalid}
             placeholder={L("لو مختلف عن عدد الأدوار", "If different from the floor count")}
           />
+          {stopsInvalid && (
+            <p className="text-xs text-destructive" data-invalid="true">
+              {L("عدد المحطات لازم يكون من 2 إلى 200", "Number of stops must be between 2 and 200")}
+            </p>
+          )}
         </div>
       </div>
 
@@ -229,7 +250,7 @@ export function StepElevator({ type, value, onChange, showErrors }: Props) {
               key={kg}
               selected={!capacityUnknown && value.capacityKg === kg}
               onClick={() => {
-                setCapacityUnknown(false);
+                onCapacityUnknownChange(false);
                 onChange({ capacityKg: kg });
               }}
             >
@@ -239,7 +260,7 @@ export function StepElevator({ type, value, onChange, showErrors }: Props) {
           <Chip
             selected={capacityUnknown}
             onClick={() => {
-              setCapacityUnknown(true);
+              onCapacityUnknownChange(true);
               onChange({ capacityKg: undefined });
             }}
           >

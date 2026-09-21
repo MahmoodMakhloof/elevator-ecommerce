@@ -86,12 +86,19 @@ export function StepAddress({ value, onChange, showErrors }: Props) {
 
   const governorateInvalid = showErrors && !value.governorate;
   const cityInvalid = showErrors && !(value.city ?? "").trim();
+  // Non-empty-but-too-short vs. required-but-empty are different messages,
+  // so street and contactPhone each need two booleans — mutually exclusive,
+  // since the "too short"/"malformed" checks only fire on non-empty input.
   const streetInvalid = !!value.street && value.street.trim().length < 3;
+  const streetRequiredInvalid = showErrors && !streetInvalid && !(value.street ?? "").trim();
   const contactNameInvalid = showErrors && (value.contactName ?? "").trim().length < 2;
   const phoneInvalid = !!value.contactPhone && !PHONE_RE.test(value.contactPhone);
+  const phoneRequiredInvalid = showErrors && !phoneInvalid && !(value.contactPhone ?? "").trim();
   const altPhoneInvalid = !!value.altPhone && !PHONE_RE.test(value.altPhone);
   const whatsappInvalid = !!value.whatsapp && !PHONE_RE.test(value.whatsapp);
   const mapUrlInvalid = !!value.mapUrl && !HTTP_URL_RE.test(value.mapUrl);
+  const preferredDateInvalid =
+    showErrors && !!value.preferredDate && value.preferredDate < todayIso();
   const sameAsContact = !!value.contactPhone && value.whatsapp === value.contactPhone;
 
   return (
@@ -158,18 +165,26 @@ export function StepAddress({ value, onChange, showErrors }: Props) {
       </div>
 
       <div className="space-y-1.5">
-        <Label htmlFor="street">{L("الشارع والعنوان بالتفصيل", "Street and detailed address")}</Label>
+        <Label htmlFor="street">
+          {L("الشارع والعنوان بالتفصيل", "Street and detailed address")}
+          <span className="text-destructive"> *</span>
+        </Label>
         <Input
           id="street"
           value={value.street ?? ""}
           onChange={(e) => onChange({ street: e.target.value })}
           maxLength={300}
-          aria-invalid={streetInvalid}
+          aria-invalid={streetInvalid || streetRequiredInvalid}
           placeholder={L("رقم العقار، اسم الشارع، الدور...", "Building number, street name, floor...")}
         />
         {streetInvalid && (
           <p className="text-xs text-destructive" data-invalid="true">
             {L("العنوان لازم يكون ٣ حروف على الأقل", "The address must be at least 3 characters")}
+          </p>
+        )}
+        {streetRequiredInvalid && (
+          <p className="text-xs text-destructive" data-invalid="true">
+            {L("العنوان مطلوب", "Address is required")}
           </p>
         )}
       </div>
@@ -226,7 +241,10 @@ export function StepAddress({ value, onChange, showErrors }: Props) {
           )}
         </div>
         <div className="space-y-1.5">
-          <Label htmlFor="contactPhone">{L("رقم الموبايل", "Mobile number")}</Label>
+          <Label htmlFor="contactPhone">
+            {L("رقم الموبايل", "Mobile number")}
+            <span className="text-destructive"> *</span>
+          </Label>
           <Input
             id="contactPhone"
             dir="ltr"
@@ -238,12 +256,17 @@ export function StepAddress({ value, onChange, showErrors }: Props) {
                 whatsapp: sameAsContact ? contactPhone : value.whatsapp,
               });
             }}
-            aria-invalid={phoneInvalid}
+            aria-invalid={phoneInvalid || phoneRequiredInvalid}
             placeholder="01xxxxxxxxx"
           />
           {phoneInvalid && (
             <p className="text-xs text-destructive" data-invalid="true">
               {L("رقم موبايل غير صحيح", "Not a valid phone number")}
+            </p>
+          )}
+          {phoneRequiredInvalid && (
+            <p className="text-xs text-destructive" data-invalid="true">
+              {L("رقم الموبايل مطلوب", "Mobile number is required")}
             </p>
           )}
         </div>
@@ -308,7 +331,13 @@ export function StepAddress({ value, onChange, showErrors }: Props) {
             min={todayIso()}
             value={value.preferredDate ?? ""}
             onChange={(e) => onChange({ preferredDate: e.target.value || undefined })}
+            aria-invalid={preferredDateInvalid}
           />
+          {preferredDateInvalid && (
+            <p className="text-xs text-destructive" data-invalid="true">
+              {L("الميعاد لازم يكون النهاردة أو بعده", "The date must be today or later")}
+            </p>
+          )}
         </div>
         <div className="space-y-2">
           <Label>{L("الفترة المفضّلة (اختياري)", "Preferred time (optional)")}</Label>

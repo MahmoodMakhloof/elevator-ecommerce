@@ -6,9 +6,15 @@ import type { CreateServiceRequestInput } from "@/lib/services/types";
 const DRAFT_KEY = "montra.serviceBooking.v1";
 
 /**
- * The wizard's in-progress form data plus `_step`, the last step the
- * customer was on. `_step` is what lets the wizard resume at step 4 after a
- * login round-trip (see `BookServiceContent`'s submit handler).
+ * The wizard's in-progress form data plus two UI-only fields: `_step`, the
+ * last step the customer was on (lets the wizard resume at step 4 after a
+ * login round-trip — see `BookServiceContent`'s submit handler), and
+ * `_capacityUnknown`, whether "مش عارف" is the active capacity choice
+ * (lifted here instead of `StepElevator` local state so it survives that
+ * component unmounting when the wizard navigates away from step 2 and
+ * back). Both are prefixed with `_` and read by name, never spread, into
+ * `CreateServiceRequestInput` — see `BookServiceContent.buildPayload` —
+ * so neither ever reaches the API.
  *
  * Deliberately excludes anything non-serializable: no `File` objects and no
  * receipt data. Photos are only added here once `uploadImage` has returned a
@@ -18,6 +24,7 @@ const DRAFT_KEY = "montra.serviceBooking.v1";
  */
 export interface BookingDraft extends Partial<CreateServiceRequestInput> {
   _step?: number;
+  _capacityUnknown?: boolean;
 }
 
 function readDraft(): BookingDraft {

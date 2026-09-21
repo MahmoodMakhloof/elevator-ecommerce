@@ -370,6 +370,8 @@ export function BookServiceContent() {
             value={draft}
             onChange={(patch) => update(patch)}
             showErrors={showErrors}
+            capacityUnknown={!!draft._capacityUnknown}
+            onCapacityUnknownChange={(unknown) => update({ _capacityUnknown: unknown })}
           />
         )}
         {step === 3 && (
