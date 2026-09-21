@@ -99,6 +99,26 @@ describe("ProjectQuotesService.publish", () => {
     ).rejects.toThrow(NotFoundException);
   });
 
+  it("only looks up current offers", async () => {
+    await service.publish("p-1", "admin-1", { offerId: "o-1", customerPrice: 120000, deliveryDays: 12 });
+    expect(prisma.supplierOffer.findFirst).toHaveBeenCalledWith({
+      where: { id: "o-1", projectId: "p-1", isCurrent: true },
+    });
+  });
+
+  it("refuses a superseded (non-current) offer with a stale-offer message, not a bare 404", async () => {
+    // The isCurrent: true lookup misses (superseded by a newer
+    // generateOffers() run), but the offer still exists for this project —
+    // an admin with a stale tab open, not a genuine IDOR/typo.
+    prisma.supplierOffer.findFirst
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce({ id: "o-1" });
+    await expect(
+      service.publish("p-1", "admin-1", { offerId: "o-1", customerPrice: 120000, deliveryDays: 12 }),
+    ).rejects.toThrow(/قديم/);
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
   it("supersedes the previous published quote", async () => {
     prisma.projectQuote.findFirst.mockResolvedValue({ id: "q-old", status: "PUBLISHED" });
     await service.publish("p-1", "admin-1", { offerId: "o-1", customerPrice: 120000, deliveryDays: 12 });

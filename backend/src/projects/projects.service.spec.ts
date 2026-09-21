@@ -382,6 +382,29 @@ describe('ProjectsService', () => {
         data: { bomConfirmedAt: null, status: 'DRAFT' },
       });
     });
+
+    it('never creates the BOM item when a concurrent award is detected inside the transaction', async () => {
+      // The revert and the BOM item creation share one transaction
+      // (revertToDraft's `mutate` callback) so a concurrent award caught by
+      // the in-tx re-check rolls back the whole thing, not just the revert.
+      prisma.project.findFirst.mockResolvedValue({
+        ...projectRow(),
+        specifications: [specRow()],
+        _count: { projectOrders: 0 },
+      });
+      prisma.item.findUnique.mockResolvedValue({
+        id: 'item-1',
+        name: 'Some Item',
+        category: { name: 'Premium Doors' },
+      });
+      prisma.projectOrder.count.mockResolvedValue(1);
+
+      await expect(service.addBomItem('proj-1', 'user-1', dto)).rejects.toThrow(
+        BadRequestException,
+      );
+      expect(prisma.billOfMaterialItem.create).not.toHaveBeenCalled();
+      expect(prisma.project.update).not.toHaveBeenCalled();
+    });
   });
 
   // ---------------- confirm / unconfirm ----------------
@@ -530,6 +553,55 @@ describe('ProjectsService', () => {
       );
       expect(prisma.project.update).not.toHaveBeenCalled();
       expect(prisma.projectQuote.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('locks the project row, then re-checks live orders, before superseding the quote or reverting it', async () => {
+      prisma.project.findFirst.mockResolvedValue({
+        ...projectRow({ status: 'QUOTED', bomConfirmedAt: new Date() }),
+        _count: { projectOrders: 0 },
+      });
+
+      const order: string[] = [];
+      prisma.$queryRaw.mockImplementation(async () => {
+        order.push('lock');
+        return undefined;
+      });
+      prisma.projectOrder.count.mockImplementation(async () => {
+        order.push('recheck');
+        return 0;
+      });
+      prisma.projectQuote.updateMany.mockImplementation(async () => {
+        order.push('supersede');
+        return { count: 1 };
+      });
+      prisma.project.update.mockImplementation(async () => {
+        order.push('revert');
+        return projectRow({ status: 'DRAFT' });
+      });
+
+      await service.unconfirmBom('proj-1', 'user-1');
+
+      expect(order).toEqual(['lock', 'recheck', 'supersede', 'revert']);
+      expect(prisma.$queryRaw).toHaveBeenCalledTimes(1);
+    });
+
+    it('re-checks the award guard after the lock: refuses when a live order appeared after the pre-flight check', async () => {
+      // The pre-flight read (unconfirmBom's own project.findFirst, via
+      // _count.projectOrders) saw no orders, but a concurrent acceptOffer
+      // has awarded the project by the time revertToDraft's transaction
+      // acquires the row lock and re-checks — this is exactly the race the
+      // lock+re-check closes.
+      prisma.project.findFirst.mockResolvedValue({
+        ...projectRow({ status: 'PENDING_QUOTES', bomConfirmedAt: new Date() }),
+        _count: { projectOrders: 0 },
+      });
+      prisma.projectOrder.count.mockResolvedValue(1);
+
+      await expect(service.unconfirmBom('proj-1', 'user-1')).rejects.toThrow(
+        BadRequestException,
+      );
+      expect(prisma.projectQuote.updateMany).not.toHaveBeenCalled();
+      expect(prisma.project.update).not.toHaveBeenCalled();
     });
   });
 

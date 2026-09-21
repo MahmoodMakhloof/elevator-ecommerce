@@ -29,13 +29,15 @@ export class OffersService {
    * this method's own return value).
    */
   private async clearCurrentOffers(projectId: string) {
-    await this.prisma.supplierOffer.updateMany({
-      where: { projectId },
-      data: { isCurrent: false },
-    });
-    await this.prisma.supplierOffer.deleteMany({
-      where: { projectId, quotes: { none: {} } },
-    });
+    await this.prisma.$transaction([
+      this.prisma.supplierOffer.updateMany({
+        where: { projectId },
+        data: { isCurrent: false },
+      }),
+      this.prisma.supplierOffer.deleteMany({
+        where: { projectId, quotes: { none: {} } },
+      }),
+    ]);
   }
 
   async generateOffers(projectId: string, userId: string, userRole?: string) {

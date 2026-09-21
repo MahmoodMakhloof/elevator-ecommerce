@@ -28,6 +28,9 @@ describe('OffersService - Commission Markup', () => {
     systemSetting: {
       findUnique: jest.fn(),
     },
+    $transaction: jest.fn((arg: any) =>
+      Array.isArray(arg) ? Promise.all(arg) : arg(mockPrismaService),
+    ),
   };
 
   const mockMatchingService = {};

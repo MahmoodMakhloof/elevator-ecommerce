@@ -258,33 +258,36 @@ export class ProjectsService {
       throw new BadRequestException("Item not found");
     }
 
-    // Clear BOM confirmation when items are modified — reverts to DRAFT and
-    // supersedes any live Montra quote, which was priced for the old BOM.
-    await this.revertToDraft(projectId);
-
     // Auto-populate category and productRole from the item if not provided
     const category = dto.category || this.mapCategoryToBOMCategory(item.category.name);
     const productRole = dto.productRole || item.name;
 
-    const bomItem = await this.prisma.billOfMaterialItem.create({
-      data: {
-        projectId,
-        specId: project.specifications[0].id,
-        itemId,
-        category,
-        productRole,
-        quantity: dto.quantity,
-        unit: dto.unit,
-        requiredAttributes: dto.requiredAttributes || {},
-      },
-      include: {
-        item: {
-          include: {
-            category: true,
+    // Clear BOM confirmation when items are modified — reverts to DRAFT and
+    // supersedes any live Montra quote, which was priced for the old BOM.
+    // The create runs inside the same locked transaction as the revert, so
+    // a concurrent award can never leave a half-applied edit on an awarded
+    // project (see revertToDraft).
+    const bomItem = await this.revertToDraft(projectId, (tx) =>
+      tx.billOfMaterialItem.create({
+        data: {
+          projectId,
+          specId: project.specifications[0].id,
+          itemId,
+          category,
+          productRole,
+          quantity: dto.quantity,
+          unit: dto.unit,
+          requiredAttributes: dto.requiredAttributes || {},
+        },
+        include: {
+          item: {
+            include: {
+              category: true,
+            },
           },
         },
-      },
-    });
+      })
+    );
 
     // The caller is the (pre-award) installer — never echo the raw item back.
     return maskBomItemForClient(bomItem);
@@ -345,28 +348,30 @@ export class ProjectsService {
 
     // Clear BOM confirmation when items are modified — reverts to DRAFT and
     // supersedes any live Montra quote, which was priced for the old BOM.
-    await this.revertToDraft(projectId);
-
-    const updated = await this.prisma.billOfMaterialItem.update({
-      where: { id: bomItemId },
-      data: {
-        ...(newItemId && { itemId: newItemId }),
-        ...(dto.category && { category: dto.category }),
-        ...(dto.productRole && { productRole: dto.productRole }),
-        ...(dto.quantity && { quantity: dto.quantity }),
-        ...(dto.unit && { unit: dto.unit }),
-        ...(dto.requiredAttributes !== undefined && {
-          requiredAttributes: dto.requiredAttributes,
-        }),
-      },
-      include: {
-        item: {
-          include: {
-            category: true,
+    // The update runs inside the same locked transaction as the revert (see
+    // revertToDraft).
+    const updated = await this.revertToDraft(projectId, (tx) =>
+      tx.billOfMaterialItem.update({
+        where: { id: bomItemId },
+        data: {
+          ...(newItemId && { itemId: newItemId }),
+          ...(dto.category && { category: dto.category }),
+          ...(dto.productRole && { productRole: dto.productRole }),
+          ...(dto.quantity && { quantity: dto.quantity }),
+          ...(dto.unit && { unit: dto.unit }),
+          ...(dto.requiredAttributes !== undefined && {
+            requiredAttributes: dto.requiredAttributes,
+          }),
+        },
+        include: {
+          item: {
+            include: {
+              category: true,
+            },
           },
         },
-      },
-    });
+      })
+    );
 
     // The caller is the (pre-award) installer — never echo the raw item back.
     return maskBomItemForClient(updated);
@@ -396,11 +401,11 @@ export class ProjectsService {
 
     // Clear BOM confirmation when items are modified — reverts to DRAFT and
     // supersedes any live Montra quote, which was priced for the old BOM.
-    await this.revertToDraft(projectId);
-
-    await this.prisma.billOfMaterialItem.delete({
-      where: { id: bomItemId },
-    });
+    // The delete runs inside the same locked transaction as the revert (see
+    // revertToDraft).
+    await this.revertToDraft(projectId, (tx) =>
+      tx.billOfMaterialItem.delete({ where: { id: bomItemId } })
+    );
 
     return { success: true };
   }
@@ -490,9 +495,43 @@ export class ProjectsService {
    * `{ bomConfirmedAt: null }` update, so the project always lands back in
    * DRAFT with any live quote explicitly superseded rather than left
    * dangling in a QUOTED project with no quote a customer can act on.
+   *
+   * Locks the project row FOR UPDATE first and re-checks mutability inside
+   * the transaction — the caller's own requireProjectMutable() call ran
+   * against a pre-flight read that can be stale. Without the lock+re-check,
+   * a concurrent acceptOffer (which also locks the project row, per
+   * projects.service.ts's acceptOffer) can award the project in the gap
+   * between our supersede/update statements: this transaction would then
+   * resume and silently drag a just-ORDERED project back to DRAFT with
+   * bomConfirmedAt null, and the caller's BOM edit would land on an
+   * awarded project.
+   *
+   * `mutate`, when given, runs inside the same transaction and its result
+   * is returned instead of the reverted project row — this is how
+   * addBomItem/updateBomItem/removeBomItem make their own BOM write atomic
+   * with the revert: if the in-tx re-check throws, the BOM write never
+   * commits either.
    */
-  private async revertToDraft(projectId: string) {
+  private async revertToDraft<T = Project>(
+    projectId: string,
+    mutate?: (tx: Prisma.TransactionClient) => Promise<T>
+  ): Promise<T> {
     return this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM projects WHERE id = ${projectId} FOR UPDATE`;
+
+      // Re-check mutability now that the lock is held (requireProjectMutable
+      // semantics: only *live* orders block editing — a fully-cancelled
+      // award has already reverted the project off ORDERED, same rule
+      // OffersService.generateOffers uses).
+      const liveOrders = await tx.projectOrder.count({
+        where: { projectId, status: { not: "CANCELLED" } },
+      });
+      if (liveOrders > 0) {
+        throw new BadRequestException(
+          "Project has already been awarded and cannot be modified"
+        );
+      }
+
       // No-op when the project has no PUBLISHED quote (e.g. still
       // PENDING_QUOTES) — same status-machine transition
       // ProjectQuotesService.publish() itself uses to supersede a prior
@@ -501,10 +540,12 @@ export class ProjectsService {
         where: { projectId, status: ProjectQuoteStatus.PUBLISHED },
         data: { status: ProjectQuoteStatus.SUPERSEDED },
       });
-      return tx.project.update({
+      const project = await tx.project.update({
         where: { id: projectId },
         data: { bomConfirmedAt: null, status: ProjectStatus.DRAFT },
       });
+
+      return mutate ? mutate(tx) : ((project as unknown) as T);
     });
   }
 

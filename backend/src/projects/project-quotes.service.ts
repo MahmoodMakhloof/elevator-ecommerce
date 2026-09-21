@@ -47,9 +47,23 @@ export class ProjectQuotesService {
     }
 
     const offer = await this.prisma.supplierOffer.findFirst({
-      where: { id: dto.offerId, projectId },
+      where: { id: dto.offerId, projectId, isCurrent: true },
     });
     if (!offer) {
+      // Distinguish "doesn't exist for this project at all" (404) from
+      // "exists but was superseded by a newer generateOffers() run" (400)
+      // — an admin with a stale tab open would otherwise publish a quote
+      // priced against offer lines that may have since changed or vanished
+      // entirely (OffersService.clearCurrentOffers).
+      const stale = await this.prisma.supplierOffer.findFirst({
+        where: { id: dto.offerId, projectId },
+        select: { id: true },
+      });
+      if (stale) {
+        throw new BadRequestException(
+          "العرض ده قديم — لازم تعيد توليد العروض قبل نشر عرض السعر",
+        );
+      }
       throw new NotFoundException("Offer not found for this project");
     }
 
