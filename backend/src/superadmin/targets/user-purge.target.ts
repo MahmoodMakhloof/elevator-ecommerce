@@ -45,6 +45,7 @@ export class UserPurgeTarget implements PurgeTarget<UserScope> {
       returnRequests: o.orders.returnRequestIds.length + o.returnRequestIds.length,
       deliveryNotes: o.orders.deliveryNoteIds.length,
       reviews: o.reviewIds.length,
+      serviceRequests: o.serviceRequestIds.length,
       projects: o.projectIds.length,
       projectOrders: o.projectOrderIds.length,
       cabinDesigns: o.cabinDesignIds.length,
