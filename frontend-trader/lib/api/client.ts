@@ -34,6 +34,24 @@ export interface ListingPriceHistoryEntry {
   createdAt: string;
 }
 
+/** `GET /trader/whatsapp` — the signed-in portal user's WhatsApp link. */
+export interface TraderWhatsAppStatus {
+  /** Channel switched on by the admin AND the Montra number is connected. */
+  available: boolean;
+  montraNumber: string | null;
+  linked: boolean;
+  phone: string | null;
+  notify: boolean;
+  linkedAt: string | null;
+}
+
+/** `POST /trader/whatsapp/link-code` — one-time code the trader sends us. */
+export interface TraderWhatsAppLinkCode {
+  code: string;
+  expiresAt: string;
+  waLink: string;
+}
+
 // Use server-side API_URL for SSR, fallback to client-side NEXT_PUBLIC_API_URL
 const API_URL =
   (typeof window === "undefined" ? process.env.API_URL : null) ||
@@ -905,6 +923,20 @@ class ApiClient {
   async getCabinOrder(id: string): Promise<CabinOrder> {
     return (await this.client.get(`/cabin/manufacturer/orders/${id}`)).data;
   }
+  // ── WhatsApp notifications (link my WhatsApp, toggle, unlink) ──
+  async getWhatsAppStatus(): Promise<TraderWhatsAppStatus> {
+    return (await this.client.get("/trader/whatsapp")).data;
+  }
+  async createWhatsAppLinkCode(): Promise<TraderWhatsAppLinkCode> {
+    return (await this.client.post("/trader/whatsapp/link-code")).data;
+  }
+  async setWhatsAppNotify(notify: boolean): Promise<TraderWhatsAppStatus> {
+    return (await this.client.patch("/trader/whatsapp", { notify })).data;
+  }
+  async unlinkWhatsApp() {
+    return (await this.client.delete("/trader/whatsapp")).data;
+  }
+
   async updateCabinOrderStatus(id: string, status: string, cancellationReason?: string): Promise<CabinOrder> {
     return (await this.client.patch(`/cabin/manufacturer/orders/${id}/status`, { status, cancellationReason })).data;
   }

@@ -13,11 +13,13 @@ import { ButtonLoading } from "@/components/ui/loading";
 import { apiClient } from "@/lib/api/client";
 import { useAuthStore } from "@/lib/store/auth.store";
 import { toast } from "react-hot-toast";
-import { Loader2, Save, Lock, User, Upload, X } from "lucide-react";
+import { Loader2, Save, Lock, User, Upload, X, Bell } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import Image from "next/image";
 import { useI18n } from "@/lib/i18n";
+import { canUsePortal } from "@/lib/portal-access";
+import { WhatsAppNotificationsCard } from "@/components/settings/WhatsAppNotificationsCard";
 
 const traderProfileSchema = z.object({
   companyName: z.string().min(2, "Company name must be at least 2 characters"),
@@ -229,6 +231,9 @@ export default function SettingsPage() {
     }
   };
 
+  // Both portal audiences (suppliers and cabin factories) get notifications.
+  const showNotifications = canUsePortal(user?.role);
+
   if (loading) {
     return (
       <div className="flex items-center justify-center py-12">
@@ -247,7 +252,7 @@ export default function SettingsPage() {
       </div>
 
       <Tabs defaultValue="trader" className="space-y-6">
-        <TabsList className="grid w-full grid-cols-3">
+        <TabsList className={`grid h-auto w-full ${showNotifications ? "grid-cols-2 sm:grid-cols-4" : "grid-cols-3"}`}>
           <TabsTrigger value="trader">
             <User className="mr-2 h-4 w-4" />
             {t.settings.company}
@@ -260,6 +265,12 @@ export default function SettingsPage() {
             <Lock className="mr-2 h-4 w-4" />
             {t.settings.security}
           </TabsTrigger>
+          {showNotifications && (
+            <TabsTrigger value="notifications">
+              <Bell className="mr-2 h-4 w-4" />
+              {t.settings.notifications}
+            </TabsTrigger>
+          )}
         </TabsList>
 
         {/* Trader Profile Tab */}
@@ -595,6 +606,13 @@ export default function SettingsPage() {
             </CardContent>
           </Card>
         </TabsContent>
+
+        {/* Notifications Tab — WhatsApp link for suppliers and cabin factories alike */}
+        {showNotifications && (
+          <TabsContent value="notifications" className="space-y-6">
+            <WhatsAppNotificationsCard />
+          </TabsContent>
+        )}
       </Tabs>
     </div>
   );
