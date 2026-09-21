@@ -38,8 +38,8 @@ export function EmergencyCallout({ className }: { className?: string }) {
         </h3>
         <p className="mt-1 text-sm text-muted-foreground">
           {locale === "ar"
-            ? "خط ساخن لأعطال الأسانسير الطارئة، على مدار الساعة."
-            : "A hotline for urgent elevator breakdowns, around the clock."}
+            ? "الأسانسير واقف أو فيه خطر؟ كلمنا فوراً وهنوجهك للخطوة الصح."
+            : "Elevator stuck or unsafe? Call us right away and we'll guide you through the next step."}
         </p>
       </div>
       <div className="flex shrink-0 flex-wrap justify-center gap-2">
