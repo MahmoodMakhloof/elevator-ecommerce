@@ -21,8 +21,12 @@ function build(overrides: Partial<typeof REQ> = {}) {
       findMany: jest.fn(async () => [row]),
       updateMany: jest.fn(async () => ({ count: 1 })),
     },
-    serviceQuote: { update: jest.fn(async () => ({})) },
+    serviceQuote: {
+      update: jest.fn(async () => ({})),
+      findUnique: jest.fn(async () => row.quote),
+    },
     $transaction: jest.fn(async (fn: any) => fn(prisma)),
+    $queryRaw: jest.fn(async () => [{ id: 'r1' }]),
     systemSetting: { findUnique: jest.fn(async () => null) },
   };
   const facade: any = {
@@ -113,5 +117,19 @@ describe('ServiceRequestsService (customer)', () => {
   it('customer cannot cancel once the fee is confirmed', async () => {
     const { svc } = build({ status: 'PAID' });
     await expect(svc.cancel('u1', 'r1')).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('acceptQuote uses the fresh in-transaction quote, not the stale getMine() quote', async () => {
+    const { svc, prisma } = build({
+      status: 'QUOTED',
+      quote: { id: 'q1', validUntil: new Date(Date.now() + 86400000), depositAmount: new Prisma.Decimal(100) },
+    });
+    // Simulate admin revising the quote: getMine() saw depositAmount 100, but tx will see 250
+    const freshQuote = { id: 'q1', validUntil: new Date(Date.now() + 86400000), depositAmount: new Prisma.Decimal(250) };
+    prisma.serviceQuote.findUnique.mockResolvedValueOnce(freshQuote);
+
+    await svc.acceptQuote('u1', 'r1');
+    const data = prisma.serviceRequest.updateMany.mock.calls[0][0].data;
+    expect(data.depositAmount).toStrictEqual(new Prisma.Decimal(250)); // Fresh value, not 100
   });
 });

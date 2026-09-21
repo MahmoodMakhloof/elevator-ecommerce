@@ -103,22 +103,27 @@ export class ServiceRequestsService {
   async acceptQuote(userId: string, id: string) {
     const req = await this.getMine(userId, id);
     nextStatus('ACCEPT_QUOTE', req.status);
-    const quote = req.quote;
-    if (!quote) throw new BadRequestException('No quote to accept');
-    if (quote.validUntil.getTime() < Date.now()) {
-      throw new BadRequestException('This quote has expired — ask us for an updated one');
-    }
-    const noDeposit = new Prisma.Decimal(quote.depositAmount).lte(0);
     const now = new Date();
     const updated = await this.prisma.$transaction(async (tx) => {
+      // Lock the request row to serialize against admin revise
+      await tx.$queryRaw(Prisma.sql`SELECT id FROM service_requests WHERE id = ${id} FOR UPDATE`);
+
+      // Re-read the quote inside the transaction
+      const freshQuote = await tx.serviceQuote.findUnique({ where: { requestId: id } });
+      if (!freshQuote) throw new BadRequestException('No quote to accept');
+      if (freshQuote.validUntil.getTime() < Date.now()) {
+        throw new BadRequestException('This quote has expired — ask us for an updated one');
+      }
+      const noDeposit = new Prisma.Decimal(freshQuote.depositAmount).lte(0);
+
       const { count } = await tx.serviceRequest.updateMany({
         where: { id, status: ServiceRequestStatus.QUOTED },
         data: noDeposit
           ? { status: 'IN_PROGRESS', depositStatus: 'CONFIRMED', depositAmount: 0, depositConfirmedAt: now }
-          : { status: 'ACCEPTED', depositStatus: 'PENDING', depositAmount: quote.depositAmount },
+          : { status: 'ACCEPTED', depositStatus: 'PENDING', depositAmount: freshQuote.depositAmount },
       });
       if (count !== 1) throw new ConflictException('The request changed meanwhile — reload and try again');
-      await tx.serviceQuote.update({ where: { id: quote.id }, data: { acceptedAt: now } });
+      await tx.serviceQuote.update({ where: { id: freshQuote.id }, data: { acceptedAt: now } });
       return tx.serviceRequest.findUnique({ where: { id }, include: WITH_QUOTE });
     });
     await this.notifier.toAdmin(req, 'تمت الموافقة على عرض سعر', `العميل وافق على عرض السعر للطلب ${req.referenceCode}.`);
