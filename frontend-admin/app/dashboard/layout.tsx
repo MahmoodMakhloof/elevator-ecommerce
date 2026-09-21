@@ -41,6 +41,7 @@ import {
   ShieldAlert,
   Tag,
   ShieldX,
+  MessageCircle,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -221,6 +222,12 @@ const navigation = [
     href: "/dashboard/support",
     icon: MessageSquare,
     key: "support",
+  },
+  {
+    name: "واتساب",
+    href: "/dashboard/whatsapp",
+    icon: MessageCircle,
+    key: "whatsapp",
   },
   {
     name: "الإشعارات",
