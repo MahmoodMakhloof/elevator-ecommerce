@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { NotificationType } from '@prisma/client';
+import { emitNotificationCreated } from './notification-events';
 
 @Injectable()
 export class NotificationsService {
@@ -15,7 +16,7 @@ export class NotificationsService {
     link?: string;
     metadata?: any;
   }) {
-    return this.prisma.notification.create({
+    const notification = await this.prisma.notification.create({
       data: {
         userId: data.userId,
         traderId: data.traderId,
@@ -26,6 +27,9 @@ export class NotificationsService {
         metadata: data.metadata || {},
       },
     });
+    // Fire-and-forget (e.g. WhatsApp for opted-in traders); never throws.
+    emitNotificationCreated(notification);
+    return notification;
   }
 
   private scope(userId?: string, traderId?: string, adminUserId?: string) {

@@ -6,6 +6,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { emitNotificationCreated } from '../notifications/notification-events';
 import { POLICY_KEYS, getNumericSetting } from '../common/platform-settings.util';
 import { round2, toDecimal, toNumber } from '../common/money.util';
 import type { CabinChainMember } from './cabin-market-pricing.service';
@@ -315,7 +316,7 @@ export class CabinAssignmentService {
         where: { id: order.id },
         data: { assignmentState: 'OFFERING' },
       });
-      await this.prisma.notification.create({
+      emitNotificationCreated(await this.prisma.notification.create({
         data: {
           traderId: member.manufacturerId,
           type: 'ORDER_STATUS_CHANGED',
@@ -323,7 +324,7 @@ export class CabinAssignmentService {
           message: `عندك طلب ${order.orderNumber} في انتظار الموافقة. لو مردتش خلال ${timeoutHours} ساعة هيتحوّل لمصنع تاني.`,
           metadata: { cabinOrderId: order.id, timeoutAt },
         },
-      });
+      }));
       return;
     }
 

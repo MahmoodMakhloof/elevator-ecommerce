@@ -1,5 +1,6 @@
 import { Injectable, Logger, NotFoundException, BadRequestException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { emitNotificationCreated } from '../notifications/notification-events';
 import { Prisma, CommissionStatus, CommissionInvoiceStatus, SubOrderStatus } from '@prisma/client';
 import {
   POLICY_KEYS,
@@ -609,7 +610,8 @@ export class CommissionService {
         this.logger.warn(
           `Trader ${trader.companyName} credit-blocked: balance ${balance} >= limit ${limit}`
         );
-        await this.prisma.notification.create({
+        // Announced so an opted-in trader also gets it on WhatsApp.
+        emitNotificationCreated(await this.prisma.notification.create({
           data: {
             traderId,
             type: 'SYSTEM_ALERT',
@@ -618,7 +620,7 @@ export class CommissionService {
             link: '/dashboard/balance',
             metadata: { balance, limit },
           },
-        });
+        }));
         await this.notifyAdmins(
           'مورّد تجاوز الحد الائتماني',
           `المورّد «${trader.companyName}» وصل رصيده المستحق ${Math.round(balance)} ج (الحد: ${Math.round(limit)} ج) وتم إيقاف إسناد طلبات جديدة له تلقائياً.`,
@@ -626,7 +628,7 @@ export class CommissionService {
         );
       } else {
         this.logger.log(`Trader ${trader.companyName} credit-unblocked (balance ${balance} < ${limit})`);
-        await this.prisma.notification.create({
+        emitNotificationCreated(await this.prisma.notification.create({
           data: {
             traderId,
             type: 'SYSTEM_ALERT',
@@ -634,7 +636,7 @@ export class CommissionService {
             message: 'انخفض رصيدك المستحق تحت الحد الائتماني وتم تفعيل استقبال الطلبات الجديدة تلقائياً.',
             link: '/dashboard/balance',
           },
-        });
+        }));
       }
     } catch (error) {
       this.logger.error(`checkCreditLimit failed for trader ${traderId}: ${(error as Error).message}`);

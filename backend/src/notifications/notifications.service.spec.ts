@@ -1,5 +1,6 @@
 import { NotificationsService } from './notifications.service';
 import { createMockPrisma } from '../../test/helpers/prisma.mock';
+import { onNotificationCreated } from './notification-events';
 
 describe('NotificationsService', () => {
   let prisma: ReturnType<typeof createMockPrisma>;
@@ -140,6 +141,33 @@ describe('NotificationsService', () => {
           }),
         }),
       );
+    });
+  });
+
+  describe('create → notification listeners (WhatsApp)', () => {
+    const row = { id: 'n1', traderId: 't1', type: 'ORDER_CREATED', title: 'T', message: 'M', link: '/x' };
+
+    it('announces the created notification to listeners', async () => {
+      prisma.notification.create.mockResolvedValue(row);
+      const listener = jest.fn();
+      const off = onNotificationCreated(listener);
+      const res = await service.create({ traderId: 't1', type: 'ORDER_CREATED' as any, title: 'T', message: 'M', link: '/x' });
+      off();
+      expect(res).toBe(row);
+      expect(listener).toHaveBeenCalledWith(row);
+    });
+
+    it('a failing listener never fails create()', async () => {
+      prisma.notification.create.mockResolvedValue(row);
+      const off1 = onNotificationCreated(() => {
+        throw new Error('sync');
+      });
+      const off2 = onNotificationCreated(() => Promise.reject(new Error('async')));
+      await expect(
+        service.create({ traderId: 't1', type: 'ORDER_CREATED' as any, title: 'T', message: 'M' }),
+      ).resolves.toBe(row);
+      off1();
+      off2();
     });
   });
 });
