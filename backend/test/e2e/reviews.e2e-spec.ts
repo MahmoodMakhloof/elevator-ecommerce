@@ -35,12 +35,15 @@ describe('Reviews (e2e)', () => {
   let traderAId: string; // two-supplier fixtures
   let traderBId: string;
   let traderACompanyName: string;
+  let traderRejectedId: string; // reassignment fixtures: rejected the sub-order, never fulfilled
+  let traderReplacementId: string; // reassignment fixtures: delivered the reassigned sub-order
   let itemId: string;
 
   let soloOrderId: string; // customer1, DELIVERED, one sub-order -> traderSolo
   let pendingOrderId: string; // customer1, PENDING, sub-order -> traderSolo
   let twoSupplierOrderId: string; // customer1, DELIVERED, sub-orders -> traderA, traderB
   let traderIdLeakOrderId: string; // customer1, DELIVERED, sub-orders -> traderA, traderB (kept pristine)
+  let reassignedOrderId: string; // customer1, DELIVERED, sub-orders -> traderRejected(REJECTED), traderReplacement(DELIVERED)
 
   beforeAll(async () => {
     app = await createTestApp();
@@ -77,6 +80,19 @@ describe('Reviews (e2e)', () => {
     traderIdLeakOrderId = leakOrder.id;
     await createSubOrder(prisma, { orderId: leakOrder.id, traderId: traderAId, status: 'DELIVERED' });
     await createSubOrder(prisma, { orderId: leakOrder.id, traderId: traderBId, status: 'DELIVERED' });
+
+    // Reassignment: traderRejected's sub-order was rejected and the item
+    // handed to traderReplacement, who delivered it. The order's overall
+    // status is DELIVERED (deriveOrderStatus ignores REJECTED sub-orders
+    // when deciding this), but traderRejected never fulfilled anything.
+    const traderRejected = await createTrader(prisma);
+    traderRejectedId = traderRejected.id;
+    const traderReplacement = await createTrader(prisma);
+    traderReplacementId = traderReplacement.id;
+    const reassigned = await createOrder(prisma, { userId: customer1.id, status: 'DELIVERED' });
+    reassignedOrderId = reassigned.id;
+    await createSubOrder(prisma, { orderId: reassigned.id, traderId: traderRejectedId, status: 'REJECTED' });
+    await createSubOrder(prisma, { orderId: reassigned.id, traderId: traderReplacementId, status: 'DELIVERED' });
   });
 
   afterAll(async () => {
@@ -220,6 +236,26 @@ describe('Reviews (e2e)', () => {
       const reviews = await getPrisma(app).review.findMany({ where: { orderId: traderIdLeakOrderId } });
       expect(reviews).toHaveLength(0);
     });
+
+    it('rates only the trader who actually fulfilled, never one whose sub-order was rejected and reassigned', async () => {
+      await http()
+        .post(`${P}/reviews`)
+        .set(auth(customer1))
+        .send({ orderId: reassignedOrderId, rating: 5 })
+        .expect(201);
+
+      const reviews = await getPrisma(app).review.findMany({ where: { orderId: reassignedOrderId } });
+      expect(reviews).toHaveLength(1);
+      expect(reviews[0].traderId).toBe(traderReplacementId);
+
+      const replacement = await getPrisma(app).traderProfile.findUnique({
+        where: { id: traderReplacementId },
+      });
+      expect(Number(replacement?.rating)).toBeGreaterThan(0);
+
+      const rejected = await getPrisma(app).traderProfile.findUnique({ where: { id: traderRejectedId } });
+      expect(Number(rejected?.rating)).toBe(0); // untouched — never fulfilled anything
+    });
   });
 
   // ---------------- POST /reviews: single-supplier flow + item-only reviews ----------------
@@ -276,14 +312,25 @@ describe('Reviews (e2e)', () => {
   // ---------------- GET /reviews/order/:orderId ----------------
 
   describe('GET /reviews/order/:orderId scoping', () => {
-    it("200: the order's own customer sees its reviews, without supplier identity", async () => {
+    it("200: the order's own customer sees ONE collapsed review (not the N fanned-out rows), without supplier identity", async () => {
       const res = await http()
         .get(`${P}/reviews/order/${twoSupplierOrderId}`)
         .set(auth(customer1))
         .expect(200);
-      expect(res.body).toHaveLength(2);
+      // Two Review rows exist behind this order (one per fulfilling
+      // trader), but the row count itself is supplier-identifying — the
+      // customer must see exactly one collapsed entry, not two.
+      expect(res.body).toHaveLength(1);
+      expect(res.body[0]).toEqual({
+        id: expect.any(String),
+        rating: 4,
+        comment: 'خدمة ممتازة',
+        createdAt: expect.any(String),
+        user: expect.objectContaining({ id: customer1.id }),
+      });
       const body = JSON.stringify(res.body);
       expect(body).not.toContain('traderId');
+      expect(body).not.toContain('orderId');
       expect(body).not.toContain(traderAId);
       expect(body).not.toContain(traderBId);
       expect(res.body[0].user.name).toEqual(expect.any(String));

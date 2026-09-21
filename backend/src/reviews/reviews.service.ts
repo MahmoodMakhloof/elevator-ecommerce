@@ -1,10 +1,12 @@
-import { Injectable, BadRequestException, NotFoundException } from "@nestjs/common";
+import { Injectable, BadRequestException, Logger, NotFoundException } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
 import { CreateReviewDto } from "./dto/create-review.dto";
 import { stripSupplierIdentity, stripInternalCostFields } from "../common/supplier-privacy";
 
 @Injectable()
 export class ReviewsService {
+  private readonly logger = new Logger(ReviewsService.name);
+
   constructor(private prisma: PrismaService) {}
 
   async create(userId: string, dto: CreateReviewDto) {
@@ -27,7 +29,7 @@ export class ReviewsService {
 
         const order = await tx.order.findUnique({
           where: { id: orderId },
-          include: { subOrders: { select: { traderId: true } } },
+          include: { subOrders: { select: { traderId: true, status: true } } },
         });
 
         if (!order) {
@@ -55,14 +57,24 @@ export class ReviewsService {
         // The customer rates one Montra experience; the score still fans
         // out to every supplier that fulfilled part of the order, because
         // that rating is an internal signal admin uses when awarding —
-        // the customer just never sees or picks the recipient. An order
-        // with no fulfilling trader on record (shouldn't happen for a
-        // DELIVERED order, but not impossible) still gets exactly one
-        // Review row with traderId null, so the "reviewed once" rule
-        // above holds either way.
+        // the customer just never sees or picks the recipient. Only a
+        // sub-order that actually fulfilled gets rated: deriveOrderStatus
+        // (sub-orders/order-status.util.ts) only counts status ===
+        // DELIVERED toward the order-level DELIVERED status (REJECTED and
+        // CANCELLED sub-orders are excluded outright, and CASH_RECEIVED is
+        // a deprecated status current code never assigns and that function
+        // never treats as "delivered" either) — so "fulfilled" here means
+        // exactly the same DELIVERED filter. Without it, a trader whose
+        // sub-order was rejected/cancelled and reassigned to someone else
+        // would still receive the customer's score for work they never
+        // did. An order with no DELIVERED sub-order on record (shouldn't
+        // happen once order.status itself is DELIVERED, but not
+        // impossible) still gets exactly one Review row with traderId
+        // null, so the "reviewed once" rule above holds either way.
         const traderIds = Array.from(
           new Set(
             order.subOrders
+              .filter((so) => so.status === "DELIVERED")
               .map((so) => so.traderId)
               .filter((id): id is string => !!id),
           ),
@@ -101,11 +113,26 @@ export class ReviewsService {
       // that already landed. Same reasoning as everywhere else in this
       // codebase that writes a fact first and reconciles a derived
       // aggregate after.
+      //
+      // Each update is individually try/caught: the review is already
+      // committed by this point, so a rating-recompute failure must never
+      // turn into a 500 for the customer (whose retry would then just hit
+      // "already reviewed") — and one trader's failure must not stop the
+      // rest from being attempted. A stale aggregate can be reconciled
+      // later; a lost/duplicated review record cannot.
       const ratedTraderIds = new Set(
         created.map((r) => r.traderId).filter((id): id is string => !!id),
       );
       for (const traderId of ratedTraderIds) {
-        await this.updateTraderRating(traderId);
+        try {
+          await this.updateTraderRating(traderId);
+        } catch (err) {
+          this.logger.warn(
+            `Failed to update trader rating for trader ${traderId} after review commit on order ${orderId}: ${
+              err instanceof Error ? err.message : String(err)
+            }`,
+          );
+        }
       }
 
       // POST /reviews is customer-only: this response used to include
@@ -228,7 +255,19 @@ export class ReviewsService {
       return [];
     }
 
-    return stripSupplierIdentity(reviews);
+    // The N fanned-out rows behind one order review are an internal
+    // implementation detail (one per fulfilling trader) — showing all N
+    // to the customer would repeat their own comment N times and let the
+    // row count reveal exactly how many suppliers fulfilled the order,
+    // which is itself supplier-identifying information. Collapse to the
+    // single review the customer actually submitted (any row carries the
+    // same rating/comment/createdAt; `reviews` is already ordered newest
+    // first, so `[0]` is that submission), in a single-element array so
+    // the response shape (array) matches what this endpoint always
+    // returns for other callers/roles.
+    if (reviews.length === 0) return [];
+    const [{ id, rating, comment, createdAt, user }] = reviews;
+    return [{ id, rating, comment, createdAt, user }];
   }
 
   private async updateItemRating(itemId: string) {
