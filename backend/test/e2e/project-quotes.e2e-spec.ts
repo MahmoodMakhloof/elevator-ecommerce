@@ -268,6 +268,23 @@ describe('Project quotations (e2e)', () => {
 
     const quotes = await prisma.projectQuote.findMany({ where: { projectId } });
     expect(quotes.map((q) => q.status).sort()).toEqual(['PUBLISHED', 'REJECTED']);
+
+    // Task 19: admin needs the full quote history (newest first) on the
+    // project detail endpoint, including the customer's rejection reason,
+    // so they can re-quote sensibly. Admin-only — never on the customer view.
+    const detail = await http()
+      .get(`${P}/admin/projects/${projectId}`)
+      .set(auth(admin))
+      .expect(200);
+    expect(detail.body.quotes).toHaveLength(2);
+    expect(detail.body.quotes.map((q: any) => q.status)).toEqual(['PUBLISHED', 'REJECTED']);
+    const rejected = detail.body.quotes.find((q: any) => q.status === 'REJECTED');
+    expect(rejected.rejectionReason).toBe('السعر مرتفع');
+    expect(rejected.customerPrice).toBeDefined();
+    expect(rejected.supplierCost).toBeDefined();
+    expect(rejected.publishedBy?.name).toBeDefined();
+    const published = detail.body.quotes.find((q: any) => q.status === 'PUBLISHED');
+    expect(Number(published.customerPrice)).toBe(500000);
   });
 
   it('publish -> reject -> admin regenerate succeeds despite the rejected quote still referencing the old offer, and the admin list shows only the fresh generation', async () => {

@@ -384,6 +384,17 @@ export class AdminProjectsService {
           },
         },
         specifications: true,
+        // Task 19: the admin needs the full quote history (especially the
+        // customer's rejection reason) to re-quote sensibly after a reject.
+        // Admin-only projection — never exposed on the customer-facing
+        // routes (ProjectQuotesService.toCustomerView is the only thing
+        // customers ever see).
+        quotes: {
+          orderBy: { publishedAt: 'desc' },
+          include: {
+            publishedBy: { select: { name: true } },
+          },
+        },
       },
     });
 
@@ -409,8 +420,29 @@ export class AdminProjectsService {
       order: this.mapOrderDetails(project.projectOrders[0]),
       orders: project.projectOrders.map((order) => this.mapOrderDetails(order)),
       offers: project.offers,
+      quotes: project.quotes.map((quote) => this.mapQuoteDetails(quote)),
       createdAt: project.createdAt,
       updatedAt: project.updatedAt,
+    };
+  }
+
+  /**
+   * Admin-only projection of a ProjectQuote: everything the customer-safe
+   * view (ProjectQuotesService.toCustomerView) withholds, so admin can see
+   * why a quote was rejected and re-price against the same offer.
+   */
+  private mapQuoteDetails(quote: any) {
+    return {
+      id: quote.id,
+      offerId: quote.offerId,
+      status: quote.status,
+      customerPrice: quote.customerPrice,
+      supplierCost: quote.supplierCost,
+      deliveryDays: quote.deliveryDays,
+      note: quote.note,
+      rejectionReason: quote.rejectionReason,
+      publishedAt: quote.publishedAt,
+      publishedBy: quote.publishedBy ? { name: quote.publishedBy.name } : null,
     };
   }
 
