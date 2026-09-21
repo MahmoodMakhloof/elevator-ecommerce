@@ -11,12 +11,12 @@ describe('ReviewsService', () => {
     service = new ReviewsService(prisma as any);
   });
 
-  describe('create (orderId path)', () => {
+  describe('create (orderId path — one review per order, fanned out per trader)', () => {
     const delivered = {
       id: 'o1',
       userId: 'u1',
       status: 'DELIVERED',
-      subOrders: [{ traderId: 't1', trader: { id: 't1' } }],
+      subOrders: [{ traderId: 't1' }, { traderId: 't2' }],
     };
 
     it('404s when the order does not exist', async () => {
@@ -42,37 +42,100 @@ describe('ReviewsService', () => {
       ).rejects.toBeInstanceOf(BadRequestException);
     });
 
-    it('400s on a duplicate review for the same order+trader', async () => {
+    it('400s on a duplicate review for the same order (per-order now, not per-trader)', async () => {
       prisma.order.findUnique.mockResolvedValue(delivered);
       prisma.review.findFirst.mockResolvedValue({ id: 'existing' });
       await expect(
-        service.create('u1', { rating: 5, orderId: 'o1', traderId: 't1' } as any),
+        service.create('u1', { rating: 5, orderId: 'o1' } as any),
       ).rejects.toBeInstanceOf(BadRequestException);
       expect(prisma.review.findFirst).toHaveBeenCalledWith({
-        where: { userId: 'u1', orderId: 'o1', traderId: 't1' },
+        where: { userId: 'u1', orderId: 'o1' },
       });
       expect(prisma.review.create).not.toHaveBeenCalled();
     });
 
-    it('defaults traderId from the first sub-order and re-averages the trader rating', async () => {
+    it('fans one rating out to every distinct fulfilling trader and re-averages each after commit', async () => {
       prisma.order.findUnique.mockResolvedValue(delivered);
       prisma.review.findFirst.mockResolvedValue(null);
-      prisma.review.create.mockResolvedValue({ id: 'r1', rating: 5, traderId: 't1' });
+      let seq = 0;
+      prisma.review.create.mockImplementation(async ({ data }: any) => ({
+        id: `r${++seq}`,
+        rating: data.rating,
+        traderId: data.traderId,
+      }));
       prisma.review.findMany.mockResolvedValue([{ rating: 5 }, { rating: 3 }]);
       prisma.traderProfile.update.mockResolvedValue({});
 
       const res = await service.create('u1', { rating: 5, orderId: 'o1' } as any);
 
+      expect(prisma.review.create).toHaveBeenCalledTimes(2);
       expect(prisma.review.create).toHaveBeenCalledWith(
         expect.objectContaining({
           data: expect.objectContaining({ userId: 'u1', orderId: 'o1', traderId: 't1', rating: 5 }),
+        }),
+      );
+      expect(prisma.review.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ userId: 'u1', orderId: 'o1', traderId: 't2', rating: 5 }),
         }),
       );
       expect(prisma.traderProfile.update).toHaveBeenCalledWith({
         where: { id: 't1' },
         data: { rating: 4 }, // (5 + 3) / 2
       });
+      expect(prisma.traderProfile.update).toHaveBeenCalledWith({
+        where: { id: 't2' },
+        data: { rating: 4 },
+      });
+      // Response is the first fanned-out row, with supplier identity stripped.
       expect(res.id).toBe('r1');
+      expect(res.traderId).toBeUndefined();
+    });
+
+    it('still writes exactly one Review row (traderId null) when the order has no fulfilling trader on record', async () => {
+      prisma.order.findUnique.mockResolvedValue({ ...delivered, subOrders: [] });
+      prisma.review.findFirst.mockResolvedValue(null);
+      prisma.review.create.mockResolvedValue({ id: 'r1', rating: 4, traderId: null });
+
+      const res = await service.create('u1', { rating: 4, orderId: 'o1' } as any);
+
+      expect(prisma.review.create).toHaveBeenCalledTimes(1);
+      expect(prisma.review.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ traderId: null }),
+        }),
+      );
+      expect(prisma.traderProfile.update).not.toHaveBeenCalled();
+      expect(res.id).toBe('r1');
+    });
+
+    it('locks the order row before re-checking for a duplicate review, and re-checks before writing (lock-then-recheck)', async () => {
+      const calls: string[] = [];
+      prisma.$queryRaw.mockImplementation(async () => {
+        calls.push('lock');
+        return [];
+      });
+      prisma.order.findUnique.mockImplementation(async () => {
+        calls.push('read-order');
+        return delivered;
+      });
+      prisma.review.findFirst.mockImplementation(async () => {
+        calls.push('check-duplicate');
+        return null;
+      });
+      prisma.review.create.mockImplementation(async ({ data }: any) => {
+        calls.push(`create-review:${data.traderId}`);
+        return { id: `r-${data.traderId}`, rating: data.rating, traderId: data.traderId };
+      });
+      prisma.review.findMany.mockResolvedValue([{ rating: 5 }]);
+      prisma.traderProfile.update.mockResolvedValue({});
+
+      await service.create('u1', { rating: 5, orderId: 'o1' } as any);
+
+      expect(calls[0]).toBe('lock');
+      expect(calls.indexOf('lock')).toBeLessThan(calls.indexOf('check-duplicate'));
+      expect(calls.indexOf('check-duplicate')).toBeLessThan(calls.indexOf('create-review:t1'));
+      expect(calls.indexOf('check-duplicate')).toBeLessThan(calls.indexOf('create-review:t2'));
     });
   });
 
@@ -90,7 +153,7 @@ describe('ReviewsService', () => {
   });
 
   describe('getReviewableOrders', () => {
-    it('drops fully-reviewed orders and maps unreviewed sub-orders on the rest, without naming any trader', async () => {
+    it('drops orders already reviewed by this user, without naming any trader', async () => {
       prisma.order.findMany.mockResolvedValue([
         {
           id: 'o1',
@@ -104,11 +167,8 @@ describe('ReviewsService', () => {
           ],
         },
       ]);
-      // o1's only trader already reviewed; o2 has t1 reviewed but not t2.
-      prisma.review.findMany.mockResolvedValue([
-        { orderId: 'o1', traderId: 't1' },
-        { orderId: 'o2', traderId: 't1' },
-      ]);
+      // o1 already has a Review row for this user; o2 does not.
+      prisma.review.findMany.mockResolvedValue([{ orderId: 'o1' }]);
 
       const res = await service.getReviewableOrders('u1');
 
@@ -116,23 +176,54 @@ describe('ReviewsService', () => {
         expect.objectContaining({ where: { userId: 'u1', status: 'DELIVERED' } }),
       );
       expect(res.map((o: any) => o.id)).toEqual(['o2']);
-      // Only the order-line reference survives — never the trader's id or name.
-      expect(res[0].unreviewedTraders).toEqual([{ subOrderId: 'so3' }]);
+      // No per-trader breakdown survives — one review covers the whole order.
+      expect((res[0] as any).unreviewedTraders).toBeUndefined();
       expect(JSON.stringify(res)).not.toContain('t1');
       expect(JSON.stringify(res)).not.toContain('t2');
     });
   });
 
   describe('getOrderReviews', () => {
-    it('queries reviews scoped to the order, newest first', async () => {
-      prisma.review.findMany.mockResolvedValue([]);
-      await service.getOrderReviews('o9');
+    it('admin: returns the full rows (supplier identity included)', async () => {
+      prisma.review.findMany.mockResolvedValue([{ id: 'rv1', orderId: 'o9', traderId: 't1' }]);
+
+      const res = await service.getOrderReviews('o9', 'admin-1', 'ADMIN');
+
       expect(prisma.review.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
           where: { orderId: 'o9' },
           orderBy: { createdAt: 'desc' },
         }),
       );
+      expect(prisma.order.findUnique).not.toHaveBeenCalled();
+      expect(res).toEqual([{ id: 'rv1', orderId: 'o9', traderId: 't1' }]);
+    });
+
+    it("customer: returns own order's reviews with supplier identity stripped", async () => {
+      prisma.review.findMany.mockResolvedValue([{ id: 'rv1', orderId: 'o9', traderId: 't1' }]);
+      prisma.order.findUnique.mockResolvedValue({ userId: 'u1' });
+
+      const res = await service.getOrderReviews('o9', 'u1', 'CUSTOMER');
+
+      expect(res).toEqual([{ id: 'rv1', orderId: 'o9' }]);
+    });
+
+    it('customer: sees nothing for an order that is not theirs', async () => {
+      prisma.review.findMany.mockResolvedValue([{ id: 'rv1', orderId: 'o9', traderId: 't1' }]);
+      prisma.order.findUnique.mockResolvedValue({ userId: 'someone-else' });
+
+      const res = await service.getOrderReviews('o9', 'u1', 'CUSTOMER');
+
+      expect(res).toEqual([]);
+    });
+
+    it('customer: sees nothing for an unknown order', async () => {
+      prisma.review.findMany.mockResolvedValue([]);
+      prisma.order.findUnique.mockResolvedValue(null);
+
+      const res = await service.getOrderReviews('missing', 'u1', 'CUSTOMER');
+
+      expect(res).toEqual([]);
     });
   });
 });

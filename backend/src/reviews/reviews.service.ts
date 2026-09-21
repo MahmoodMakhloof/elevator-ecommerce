@@ -10,52 +10,117 @@ export class ReviewsService {
   async create(userId: string, dto: CreateReviewDto) {
     // If orderId is provided, validate that the order is delivered and belongs to the user
     if (dto.orderId) {
-      const order = await this.prisma.order.findUnique({
-        where: { id: dto.orderId },
-        include: {
-          subOrders: {
-            include: {
-              trader: true,
-            },
-          },
-        },
+      const orderId = dto.orderId;
+
+      // Lock the order row before re-checking anything, then do the
+      // duplicate check and every Review insert inside the same
+      // transaction. Without this, two simultaneous submissions for the
+      // same order can both pass the pre-flight "not reviewed yet" read
+      // and each fan out their own full set of Review rows — the Review
+      // model has no unique constraint on (userId, orderId) to catch that
+      // at the DB level. Same lock-then-recheck idiom as
+      // ProjectsService.revertToDraft / ProjectQuotesService.publish
+      // (SELECT ... FOR UPDATE inside the transaction, re-verify what the
+      // pre-flight read decided, only then write).
+      const created = await this.prisma.$transaction(async (tx) => {
+        await tx.$queryRaw`SELECT id FROM orders WHERE id = ${orderId} FOR UPDATE`;
+
+        const order = await tx.order.findUnique({
+          where: { id: orderId },
+          include: { subOrders: { select: { traderId: true } } },
+        });
+
+        if (!order) {
+          throw new NotFoundException("Order not found");
+        }
+
+        if (order.userId !== userId) {
+          throw new BadRequestException("You can only review your own orders");
+        }
+
+        if (order.status !== "DELIVERED") {
+          throw new BadRequestException("You can only review delivered orders");
+        }
+
+        // One Montra review per order, for this user — never per trader.
+        // The customer never named a supplier, so there is nothing
+        // per-trader left for them to target a second time.
+        const existing = await tx.review.findFirst({
+          where: { userId, orderId },
+        });
+        if (existing) {
+          throw new BadRequestException("لقد قيّمت هذا الطلب بالفعل");
+        }
+
+        // The customer rates one Montra experience; the score still fans
+        // out to every supplier that fulfilled part of the order, because
+        // that rating is an internal signal admin uses when awarding —
+        // the customer just never sees or picks the recipient. An order
+        // with no fulfilling trader on record (shouldn't happen for a
+        // DELIVERED order, but not impossible) still gets exactly one
+        // Review row with traderId null, so the "reviewed once" rule
+        // above holds either way.
+        const traderIds = Array.from(
+          new Set(
+            order.subOrders
+              .map((so) => so.traderId)
+              .filter((id): id is string => !!id),
+          ),
+        );
+        const targets: (string | null)[] = traderIds.length > 0 ? traderIds : [null];
+
+        const rows = [];
+        for (const traderId of targets) {
+          rows.push(
+            await tx.review.create({
+              data: {
+                userId,
+                orderId,
+                traderId,
+                rating: dto.rating,
+                comment: dto.comment ?? null,
+              },
+              include: {
+                user: {
+                  select: {
+                    id: true,
+                    name: true,
+                  },
+                },
+              },
+            }),
+          );
+        }
+        return rows;
       });
 
-      if (!order) {
-        throw new NotFoundException("Order not found");
+      // Rating aggregates update AFTER the transaction commits, not
+      // inside it: the Review rows are the record of what the customer
+      // said, and a failure recomputing a trader's average (e.g. a
+      // concurrent trader delete) must never silently roll back a review
+      // that already landed. Same reasoning as everywhere else in this
+      // codebase that writes a fact first and reconciles a derived
+      // aggregate after.
+      const ratedTraderIds = new Set(
+        created.map((r) => r.traderId).filter((id): id is string => !!id),
+      );
+      for (const traderId of ratedTraderIds) {
+        await this.updateTraderRating(traderId);
       }
 
-      if (order.userId !== userId) {
-        throw new BadRequestException("You can only review your own orders");
-      }
-
-      if (order.status !== "DELIVERED") {
-        throw new BadRequestException("You can only review delivered orders");
-      }
-
-      // Check if already reviewed
-      const existingReview = await this.prisma.review.findFirst({
-        where: {
-          userId,
-          orderId: dto.orderId,
-          traderId: dto.traderId,
-        },
-      });
-
-      if (existingReview) {
-        throw new BadRequestException("You have already reviewed this trader for this order");
-      }
-
-      // If traderId not provided, get it from the order
-      if (!dto.traderId && order.subOrders.length > 0) {
-        dto.traderId = order.subOrders[0].traderId;
-      }
+      // POST /reviews is customer-only: this response used to include
+      // `trader: { id, user: { name } }`, naming the exact supplier the
+      // customer just reviewed. Drop the `trader` relation and strip the
+      // `traderId` scalar so the confirmation never re-identifies them.
+      return stripSupplierIdentity(created[0] ?? null);
     }
 
     const review = await this.prisma.review.create({
       data: {
         userId,
-        ...dto,
+        itemId: dto.itemId,
+        rating: dto.rating,
+        comment: dto.comment ?? null,
       },
       include: {
         user: {
@@ -67,18 +132,11 @@ export class ReviewsService {
       },
     });
 
-    // Update item/trader rating
+    // Update item rating
     if (dto.itemId) {
       await this.updateItemRating(dto.itemId);
     }
-    if (dto.traderId) {
-      await this.updateTraderRating(dto.traderId);
-    }
 
-    // POST /reviews is customer-only: this response used to include
-    // `trader: { id, user: { name } }`, naming the exact supplier the
-    // customer just reviewed. Drop the `trader` relation and strip the
-    // `traderId` scalar so the confirmation never re-identifies them.
     return stripSupplierIdentity(review);
   }
 
@@ -90,9 +148,6 @@ export class ReviewsService {
         status: "DELIVERED",
       },
       include: {
-        // traderId (needed below to compute unreviewedTraders) is a plain
-        // scalar column on SubOrder — no `trader` relation include needed,
-        // and none is fetched, so there is nothing to leak or strip here.
         subOrders: true,
         orderItems: {
           include: {
@@ -111,63 +166,35 @@ export class ReviewsService {
       },
     });
 
-    // Get existing reviews for these orders
+    // One review per order now (never per trader), so "reviewable" is
+    // just "no Review row yet for this user+order" — no per-trader
+    // grouping, and nothing to list per sub-order either: the customer
+    // never named a trader to begin with.
     const orderIds = orders.map((o) => o.id);
-    const existingReviews = await this.prisma.review.findMany({
-      where: {
-        userId,
-        orderId: { in: orderIds },
-      },
-      select: {
-        orderId: true,
-        traderId: true,
-      },
-    });
+    const reviewedOrderIds = new Set(
+      (
+        await this.prisma.review.findMany({
+          where: {
+            userId,
+            orderId: { in: orderIds },
+          },
+          select: {
+            orderId: true,
+          },
+        })
+      ).map((r) => r.orderId),
+    );
 
-    // Create a map of reviewed traders per order
-    const reviewedMap = new Map<string, Set<string>>();
-    existingReviews.forEach((review) => {
-      if (!review.orderId) return;
-      if (!reviewedMap.has(review.orderId)) {
-        reviewedMap.set(review.orderId, new Set());
-      }
-      if (review.traderId) {
-        reviewedMap.get(review.orderId)!.add(review.traderId);
-      }
-    });
+    const reviewableOrders = orders.filter((order) => !reviewedOrderIds.has(order.id));
 
-    // Filter orders to show only those with unreviewed traders
-    const reviewableOrders = orders
-      .map((order) => {
-        const reviewedTraders = reviewedMap.get(order.id) || new Set();
-        const unreviewedTraders = order.subOrders.filter(
-          (subOrder) => !reviewedTraders.has(subOrder.traderId)
-        );
-
-        if (unreviewedTraders.length === 0) return null;
-
-        return {
-          // Whole order goes through both strippers: subOrders still carries
-          // the raw `traderId` scalar (needed above to compute
-          // unreviewedTraders) plus internal cost fields
-          // (internalPrice/adminMargin/commission*) — none of which may
-          // reach the customer.
-          ...stripInternalCostFields(stripSupplierIdentity(order)),
-          // Never expose which supplier a sub-order belongs to — only that
-          // one exists and is awaiting a review. subOrderId is an order-line
-          // reference, not a supplier identity, and is safe to return; the
-          // trader id/name that used to be here named the exact supplier.
-          unreviewedTraders: unreviewedTraders.map((subOrder) => ({
-            subOrderId: subOrder.id,
-          })),
-        };
-      })
-      .filter((order) => order !== null);
-
-    return reviewableOrders;
+    // Whole order goes through both strippers: subOrders still carries the
+    // raw `traderId` scalar plus internal cost fields
+    // (internalPrice/adminMargin/commission*) — none of which may reach
+    // the customer.
+    return stripInternalCostFields(stripSupplierIdentity(reviewableOrders));
   }
 
-  async getOrderReviews(orderId: string) {
+  async getOrderReviews(orderId: string, userId: string, userRole: string) {
     const reviews = await this.prisma.review.findMany({
       where: { orderId },
       include: {
@@ -182,9 +209,25 @@ export class ReviewsService {
         createdAt: "desc",
       },
     });
-    // Same rule as everywhere else: the trader a customer reviewed is never
-    // named back to them (or to any other authenticated caller reading this
-    // unguarded, unscoped-by-ownership endpoint).
+
+    // Admin keeps the full internal signal — which trader earned which
+    // score — because that's the whole point of still writing per-trader
+    // Review rows under the hood. Everyone else is scoped to their own
+    // order and never sees supplier identity: this closes the
+    // pre-existing hole where any authenticated user (not just the
+    // order's own customer) could read any order's reviews.
+    if (userRole === "ADMIN") {
+      return reviews;
+    }
+
+    const order = await this.prisma.order.findUnique({
+      where: { id: orderId },
+      select: { userId: true },
+    });
+    if (!order || order.userId !== userId) {
+      return [];
+    }
+
     return stripSupplierIdentity(reviews);
   }
 
