@@ -168,6 +168,13 @@ enum ProjectStatus {
   CANCELLED
 }
 
+enum ProjectQuoteStatus {
+  PUBLISHED
+  ACCEPTED
+  REJECTED
+  SUPERSEDED
+}
+
 enum DoorType {
   SEMI_AUTOMATIC
   AUTOMATIC
@@ -307,6 +314,8 @@ model User {
   chatConversations ChatConversation[]
   // Wallet relation
   wallet            CustomerWallet?
+  // Admin-published quotations (supplier anonymity)
+  publishedQuotes   ProjectQuote[]     @relation("ProjectQuotePublisher")
 
   @@map("users")
 }
@@ -478,6 +487,7 @@ model Project {
   specifications ProjectSpecification[]
   bomItems       BillOfMaterialItem[]
   offers         SupplierOffer[]
+  quotes         ProjectQuote[]
 
   @@index([installerId])
   @@index([patternId])
@@ -617,6 +627,7 @@ model SupplierOffer {
   project  Project             @relation(fields: [projectId], references: [id], onDelete: Cascade)
   supplier TraderProfile?      @relation(fields: [supplierId], references: [id])
   items    SupplierOfferItem[]
+  quotes   ProjectQuote[]
 
   @@index([projectId])
   @@index([supplierId])
@@ -649,6 +660,33 @@ model SupplierOfferItem {
   @@index([itemId])
   @@index([supplierId])
   @@map("supplier_offer_items")
+}
+
+/// The single Montra-branded quotation shown to the customer. Admin picks the
+/// supplier and may set a customer price that differs from the offer's
+/// computed markup, so each publish is a row, not a field — re-quoting
+/// supersedes rather than edits, keeping the trail.
+model ProjectQuote {
+  id              String             @id @default(uuid())
+  projectId       String
+  offerId         String
+  supplierCost    Decimal            @db.Decimal(19, 4)
+  customerPrice   Decimal            @db.Decimal(19, 4)
+  deliveryDays    Int
+  status          ProjectQuoteStatus @default(PUBLISHED)
+  note            String?            @db.Text
+  rejectionReason String?            @db.Text
+  publishedById   String
+  publishedAt     DateTime           @default(now())
+
+  project     Project       @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  offer       SupplierOffer @relation(fields: [offerId], references: [id])
+  publishedBy User          @relation("ProjectQuotePublisher", fields: [publishedById], references: [id])
+
+  @@index([projectId])
+  @@index([offerId])
+  @@index([publishedById])
+  @@map("project_quotes")
 }
 
 // Order Model
