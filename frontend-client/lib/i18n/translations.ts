@@ -139,12 +139,6 @@ export const translations = {
         title: 'القطع الأكثر طلبًا',
         description: 'الخيارات الأفضل من محترفي الصيانة',
       },
-      suppliers: {
-        badge: 'شركاء معتمدون',
-        title: 'موردون موثوقون',
-        description: 'تجار تم فحصهم مسبقًا بسجلات مثبتة',
-        specialized: 'مورد متخصص',
-      },
       cta: {
         title: 'ابدأ مشروعك الآن',
         description: 'انضم إلى محترفي الصيانة الذين يوفرون الوقت والمال مع منصتنا.',
@@ -1237,12 +1231,6 @@ export const translations = {
         badge: 'Popular Items',
         title: 'Most Requested Parts',
         description: 'Top choices from maintenance professionals',
-      },
-      suppliers: {
-        badge: 'Verified Partners',
-        title: 'Trusted Suppliers',
-        description: 'Pre-vetted traders with proven track records',
-        specialized: 'Specialized supplier',
       },
       cta: {
         title: 'Start Your Project Now',
