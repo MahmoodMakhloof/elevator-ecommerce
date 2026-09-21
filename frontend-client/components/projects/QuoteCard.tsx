@@ -110,6 +110,7 @@ export function QuoteCard({ quote, t, formatPrice, onAccept, onReject, orderHref
 
       {rejecting ? (
         <div className="mt-6 space-y-3">
+          <h4 className="font-semibold">{t.rejectTitle}</h4>
           <p className="text-sm text-muted-foreground">{t.rejectPrompt}</p>
           <Textarea
             rows={3}

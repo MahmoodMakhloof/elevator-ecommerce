@@ -452,6 +452,9 @@ export const translations = {
         acceptedTitle: 'تم قبول العرض',
         acceptedBody: 'طلبك دخل التنفيذ. تقدر تتابع حالته من صفحة الطلب.',
         viewOrderBtn: 'تفاصيل الطلب',
+        acceptFailed: 'مقدرناش نسجّل قبولك، جرّب تاني',
+        rejectFailed: 'مقدرناش نبعت ردك، جرّب تاني',
+        rejectSent: 'وصلنا ردك — هنجهّزلك عرض جديد',
       },
     },
 
@@ -2089,6 +2092,9 @@ export const translations = {
         acceptedTitle: 'Quote accepted',
         acceptedBody: 'Your order is now in progress. You can track its status from the order page.',
         viewOrderBtn: 'Order details',
+        acceptFailed: "We couldn't register your acceptance — please try again.",
+        rejectFailed: "We couldn't send your response — please try again.",
+        rejectSent: "Got your response — we'll prepare a new offer for you.",
       },
     },
 

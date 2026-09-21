@@ -139,7 +139,7 @@ export default function ProjectDetailsPage() {
       toast({
         title: t.common.error,
         description:
-          err.response?.data?.message || t.projectDetails.errors.loadFailed,
+          err.response?.data?.message || t.projectDetails.quote.acceptFailed,
         variant: "destructive",
       });
     }
@@ -153,11 +153,15 @@ export default function ProjectDetailsPage() {
       // re-fetch the active quote instead, which correctly comes back empty.
       await apiClient.rejectProjectQuote(id, reason);
       await Promise.all([loadProject(), loadQuote()]);
+      toast({
+        title: t.common.success,
+        description: t.projectDetails.quote.rejectSent,
+      });
     } catch (err: any) {
       toast({
         title: t.common.error,
         description:
-          err.response?.data?.message || t.projectDetails.errors.loadFailed,
+          err.response?.data?.message || t.projectDetails.quote.rejectFailed,
         variant: "destructive",
       });
     }
@@ -194,7 +198,10 @@ export default function ProjectDetailsPage() {
         title: t.common.success,
         description: t.projectDetails.bom.unconfirmSuccess,
       });
-      await loadProject();
+      // Unconfirming reverts the project to DRAFT and supersedes any
+      // published quote server-side (revertToDraft) — refresh both so the
+      // quote card correctly disappears/resets without a page reload.
+      await Promise.all([loadProject(), loadQuote()]);
     } catch (err: any) {
       toast({
         title: t.common.error,
@@ -387,17 +394,23 @@ export default function ProjectDetailsPage() {
         {/* Montra quotation — the customer's single view of pricing. Which
             supplier sits behind it is Montra's decision and is never shown.
             The card itself carries the right heading for each state
-            (preparing / offered / accepted), so no outer title here. */}
-        <section>
-          <QuoteCard
-            quote={quote}
-            t={t.projectDetails.quote}
-            formatPrice={formatCurrency}
-            onAccept={handleAcceptQuote}
-            onReject={handleRejectQuote}
-            orderHref={`/project-orders/${project.id}`}
-          />
-        </section>
+            (preparing / offered / accepted), so no outer title here.
+            Gated on bomConfirmedAt: while the project is still DRAFT nothing
+            is being prepared yet — the BOM section below already carries the
+            "confirm your BOM" prompt, so there is nothing to show here until
+            then. */}
+        {!!project.bomConfirmedAt && (
+          <section>
+            <QuoteCard
+              quote={quote}
+              t={t.projectDetails.quote}
+              formatPrice={formatCurrency}
+              onAccept={handleAcceptQuote}
+              onReject={handleRejectQuote}
+              orderHref={`/project-orders/${project.id}`}
+            />
+          </section>
+        )}
 
         {/* Project Order Details — one card per supplier order */}
         {hasAcceptedOffer && projectOrders.length > 0 && (
