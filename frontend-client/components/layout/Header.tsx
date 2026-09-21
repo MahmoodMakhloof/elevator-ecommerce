@@ -42,6 +42,7 @@ import { useAuthStore } from "@/lib/store/auth.store";
 import { useCartStore } from "@/lib/store/cart.store";
 import { useTheme } from "@/lib/theme";
 import { useI18n } from "@/lib/i18n";
+import { useSiteConfig } from "@/components/providers/site-config-provider";
 import { LanguageSwitcher } from "./LanguageSwitcher";
 import { cn } from "@/lib/utils";
 
@@ -52,6 +53,7 @@ export function Header() {
   const { items } = useCartStore();
   const { toggle: toggleTheme, isDark } = useTheme();
   const { t, locale, setLocale } = useI18n();
+  const salesPhone = useSiteConfig().contact.phonePrimary;
   const [mounted, setMounted] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -144,13 +146,15 @@ export function Header() {
               </span>
               {locale === "ar" ? "موردون معتمدون" : "Verified suppliers"}
             </span>
-            <a
-              href="tel:+201005551212"
-              dir="ltr"
-              className="font-medium transition-colors hover:text-primary"
-            >
-              +20 100 555 1212
-            </a>
+            {salesPhone ? (
+              <a
+                href={`tel:${salesPhone.replace(/[^\d+]/g, "")}`}
+                dir="ltr"
+                className="font-medium transition-colors hover:text-primary"
+              >
+                {salesPhone}
+              </a>
+            ) : null}
           </div>
         </div>
       </div>

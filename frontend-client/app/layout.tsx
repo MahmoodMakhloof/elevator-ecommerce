@@ -8,6 +8,9 @@ import { Footer } from "@/components/layout/Footer";
 import { Toaster } from "sonner";
 import { ChatWidget } from "@/components/chat/ChatWidget";
 import { SiteJsonLd } from "@/components/seo/SiteJsonLd";
+import { WhatsAppButton } from "@/components/layout/WhatsAppButton";
+import { getSiteConfig } from "@/lib/site-config";
+import { SiteConfigProvider } from "@/components/providers/site-config-provider";
 import { SITE_URL, SITE_NAME_AR, SITE_NAME_EN } from "@/lib/seo/site";
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
@@ -66,11 +69,15 @@ export const metadata: Metadata = {
   },
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
+  // One fetch per render pass: the footer, the WhatsApp button and the
+  // structured data all read the same admin-managed values.
+  const siteConfig = await getSiteConfig();
+
   return (
     <html
       lang="ar"
@@ -98,7 +105,8 @@ export default function RootLayout({
         />
       </head>
       <body className={`${tajawal.variable} ${inter.variable} ${tajawal.className}`}>
-        <SiteJsonLd />
+        <SiteJsonLd config={siteConfig} />
+        <SiteConfigProvider config={siteConfig}>
         <AppProvider>
           <NotificationAlerts />
           <div className="flex min-h-screen flex-col">
@@ -110,7 +118,9 @@ export default function RootLayout({
           </div>
           <Toaster position="top-right" richColors />
           <ChatWidget />
+          <WhatsAppButton />
         </AppProvider>
+        </SiteConfigProvider>
       </body>
     </html>
   );

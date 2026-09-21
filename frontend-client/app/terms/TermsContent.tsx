@@ -5,6 +5,7 @@ import { motion } from "framer-motion";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { useI18n } from "@/lib/i18n";
+import { useSiteConfig } from "@/components/providers/site-config-provider";
 import {
   FileText,
   UserCircle2,
@@ -36,6 +37,8 @@ const fadeUp = {
 
 export function TermsContent() {
   const { locale, dir } = useI18n();
+  const { contact } = useSiteConfig();
+  const termsEmail = contact.supportEmail || contact.email;
   const L = (ar: string, en: string) => (locale === "ar" ? ar : en);
 
   const sections: TermsSection[] = [
@@ -228,9 +231,11 @@ export function TermsContent() {
           <motion.div {...fadeUp}>
             <p className="pt-2 text-center text-sm text-muted-foreground">
               {L("لأي استفسار عن هذه الشروط تواصل معنا على", "For any questions about these terms, contact us at")}{" "}
-              <a href="mailto:hello@montra.io" className="font-semibold text-primary hover:underline" dir="ltr">
-                hello@montra.io
-              </a>
+              {termsEmail ? (
+                <a href={`mailto:${termsEmail}`} className="font-semibold text-primary hover:underline" dir="ltr">
+                  {termsEmail}
+                </a>
+              ) : null}
             </p>
           </motion.div>
         </div>

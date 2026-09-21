@@ -4,6 +4,7 @@ import { motion } from "framer-motion";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { useI18n } from "@/lib/i18n";
+import { useSiteConfig } from "@/components/providers/site-config-provider";
 import {
   Lock,
   Database,
@@ -33,6 +34,8 @@ interface PrivacySection {
 
 export function PrivacyContent() {
   const { locale, dir } = useI18n();
+  const { contact } = useSiteConfig();
+  const privacyEmail = contact.supportEmail || contact.email;
   const L = (ar: string, en: string) => (locale === "ar" ? ar : en);
 
   const sections: PrivacySection[] = [
@@ -199,13 +202,15 @@ export function PrivacyContent() {
                     "For any inquiry or request regarding your data privacy, email us at:"
                   )}
                 </p>
-                <a
-                  href="mailto:hello@montra.io"
-                  className="font-semibold text-primary hover:underline"
-                  dir="ltr"
-                >
-                  hello@montra.io
-                </a>
+                {privacyEmail ? (
+                  <a
+                    href={`mailto:${privacyEmail}`}
+                    className="font-semibold text-primary hover:underline"
+                    dir="ltr"
+                  >
+                    {privacyEmail}
+                  </a>
+                ) : null}
               </CardContent>
             </Card>
           </motion.div>

@@ -49,7 +49,6 @@ import { Badge } from "@/components/ui/badge";
 
 const navigation = [
   { name: "عربون طلبات الأصناف", href: "/dashboard/order-deposits", icon: Receipt, key: "order-deposits" },
-  { name: "أسعار الشحن", href: "/dashboard/shipping-rates", icon: MapPin, key: "shipping-rates" },
   {
     name: "لوحة التحكم",
     href: "/dashboard",
@@ -243,16 +242,18 @@ const navigation = [
     superAdminOnly: true,
   },
   {
-    name: "إعدادات النظام",
-    href: "/dashboard/settings/system",
+    name: "الإعدادات",
+    href: "/dashboard/settings",
     icon: Settings,
-    key: "system-settings",
-  },
-  {
-    name: "بيانات الشركة",
-    href: "/dashboard/settings/company",
-    icon: Building2,
-    key: "company-settings",
+    key: "settings",
+    submenu: [
+      { name: "التواصل والسوشيال", href: "/dashboard/settings?tab=contact", icon: MessageSquare, key: "settings-contact" },
+      { name: "بيانات الشركة", href: "/dashboard/settings?tab=company", icon: Building2, key: "settings-company" },
+      { name: "العمولات والتسعير", href: "/dashboard/settings?tab=pricing", icon: TrendingUp, key: "settings-pricing" },
+      { name: "العربون", href: "/dashboard/settings?tab=deposits", icon: Receipt, key: "settings-deposits" },
+      { name: "الشحن", href: "/dashboard/settings?tab=shipping", icon: MapPin, key: "settings-shipping" },
+      { name: "النظام", href: "/dashboard/settings?tab=system", icon: Settings, key: "settings-system" },
+    ],
   },
 ];
 

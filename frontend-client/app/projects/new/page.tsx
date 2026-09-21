@@ -9,9 +9,13 @@ import { GuidancePanel } from "@/components/ui/guidance-panel";
 import Link from "next/link";
 import { FileText, LifeBuoy, ArrowLeft } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
+import { useSiteConfig } from "@/components/providers/site-config-provider";
 
 export default function NewProjectPage() {
   const { t, locale } = useI18n();
+  const { contact } = useSiteConfig();
+  const helpEmail = contact.supportEmail || contact.email;
+  const helpPhone = contact.phonePrimary;
   const L = (ar: string, en: string) => (locale === "ar" ? ar : en);
 
   return (
@@ -80,18 +84,18 @@ export default function NewProjectPage() {
                     "If you're not sure how to structure your specifications or need assistance, our support team is here to help. Contact us at "
                   )}
                   <a
-                    href="mailto:support@montra.io"
+                    href={`mailto:${helpEmail}`}
                     className="font-medium text-primary hover:underline"
                   >
-                    support@montra.io
+                    {helpEmail}
                   </a>
                   {L(" أو اتصل على ", " or call ")}
                   <a
-                    href="tel:+201005551212"
+                    href={`tel:${(helpPhone ?? "").replace(/[^\d+]/g, "")}`}
                     className="font-medium text-primary hover:underline"
                     dir="ltr"
                   >
-                    +20 100 555 1212
+                    {helpPhone}
                   </a>
                 </p>
               </div>

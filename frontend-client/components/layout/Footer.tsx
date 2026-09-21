@@ -4,18 +4,24 @@ import Link from "next/link";
 import { useI18n } from "@/lib/i18n";
 import { MontraLogo } from "@/components/brand/MontraLogo";
 import { Badge } from "@/components/ui/badge";
+import { TikTokIcon, XIcon } from "@/components/brand/SocialIcons";
+import { externalHref } from "@/lib/site-config";
+import { useSiteConfig } from "@/components/providers/site-config-provider";
 import {
   Mail,
   Phone,
   MapPin,
+  Clock,
   Facebook,
   Linkedin,
   Instagram,
+  Youtube,
   ShieldCheck,
 } from "lucide-react";
 
 export function Footer() {
   const { t, locale } = useI18n();
+  const config = useSiteConfig();
 
   const marketplaceLinks = [
     { label: t.nav.items, href: "/items" },
@@ -39,11 +45,23 @@ export function Footer() {
     { label: t.footer.privacyPolicy, href: "/privacy" },
   ];
 
+  // Only networks the admin filled in get an icon — a dead link to a page that
+  // does not exist costs more trust than a missing icon.
   const socials = [
-    { Icon: Facebook, label: "Facebook" },
-    { Icon: Linkedin, label: "LinkedIn" },
-    { Icon: Instagram, label: "Instagram" },
-  ];
+    { Icon: Facebook, label: "Facebook", href: externalHref(config.social.facebook) },
+    { Icon: TikTokIcon, label: "TikTok", href: externalHref(config.social.tiktok) },
+    { Icon: Instagram, label: "Instagram", href: externalHref(config.social.instagram) },
+    { Icon: Youtube, label: "YouTube", href: externalHref(config.social.youtube) },
+    { Icon: Linkedin, label: "LinkedIn", href: externalHref(config.social.linkedin) },
+    { Icon: XIcon, label: "X", href: externalHref(config.social.x) },
+  ].filter((social): social is typeof social & { href: string } => Boolean(social.href));
+
+  const { contact } = config;
+  const phones = [contact.phonePrimary, contact.phoneSecondary].filter(Boolean) as string[];
+  const emails = [contact.email, contact.supportEmail].filter(Boolean) as string[];
+  const address =
+    (locale === "ar" ? contact.address : contact.addressEn || contact.address) ?? "";
+  const mapsHref = externalHref(contact.mapsUrl);
 
   return (
     <footer className="relative mt-20 overflow-hidden border-t border-border bg-surface">
@@ -130,49 +148,76 @@ export function Footer() {
               {t.footer.contactInfo}
             </p>
             <ul className="space-y-3 text-sm text-muted-foreground">
-              <li>
-                <a
-                  href="tel:+201005551212"
-                  className="flex items-center gap-2.5 transition-colors hover:text-primary"
-                >
-                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-card text-primary shadow-xs">
-                    <Phone className="h-4 w-4" />
-                  </span>
-                  <span dir="ltr">+20 100 555 1212</span>
-                </a>
-              </li>
-              <li>
-                <a
-                  href="mailto:hello@montra.io"
-                  className="flex items-center gap-2.5 transition-colors hover:text-primary"
-                >
-                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-card text-primary shadow-xs">
-                    <Mail className="h-4 w-4" />
-                  </span>
-                  hello@montra.io
-                </a>
-              </li>
-              <li className="flex items-start gap-2.5">
-                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-card text-primary shadow-xs">
-                  <MapPin className="h-4 w-4" />
-                </span>
-                <span className="pt-1.5">
-                  {locale === "ar" ? "القرية الذكية، الجيزة، مصر" : "Smart Village, Giza, Egypt"}
-                </span>
-              </li>
-            </ul>
-            <div className="flex gap-2.5 pt-1">
-              {socials.map(({ Icon, label }) => (
-                <a
-                  key={label}
-                  href="#"
-                  aria-label={label}
-                  className="flex h-9 w-9 items-center justify-center rounded-lg border border-border bg-card text-muted-foreground shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:border-electric/40 hover:text-electric hover:shadow-sm"
-                >
-                  <Icon className="h-4 w-4" />
-                </a>
+              {phones.map((phone) => (
+                <li key={phone}>
+                  <a
+                    href={`tel:${phone.replace(/[^\d+]/g, "")}`}
+                    className="flex items-center gap-2.5 transition-colors hover:text-primary"
+                  >
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-card text-primary shadow-xs">
+                      <Phone className="h-4 w-4" />
+                    </span>
+                    <span dir="ltr">{phone}</span>
+                  </a>
+                </li>
               ))}
-            </div>
+              {emails.map((email) => (
+                <li key={email}>
+                  <a
+                    href={`mailto:${email}`}
+                    className="flex items-center gap-2.5 transition-colors hover:text-primary"
+                  >
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-card text-primary shadow-xs">
+                      <Mail className="h-4 w-4" />
+                    </span>
+                    <span dir="ltr">{email}</span>
+                  </a>
+                </li>
+              ))}
+              {address ? (
+                <li className="flex items-start gap-2.5">
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-card text-primary shadow-xs">
+                    <MapPin className="h-4 w-4" />
+                  </span>
+                  {mapsHref ? (
+                    <a
+                      href={mapsHref}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="pt-1.5 transition-colors hover:text-primary"
+                    >
+                      {address}
+                    </a>
+                  ) : (
+                    <span className="pt-1.5">{address}</span>
+                  )}
+                </li>
+              ) : null}
+              {contact.businessHours ? (
+                <li className="flex items-start gap-2.5">
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-card text-primary shadow-xs">
+                    <Clock className="h-4 w-4" />
+                  </span>
+                  <span className="pt-1.5">{contact.businessHours}</span>
+                </li>
+              ) : null}
+            </ul>
+            {socials.length > 0 ? (
+              <div className="flex flex-wrap gap-2.5 pt-1">
+                {socials.map(({ Icon, label, href }) => (
+                  <a
+                    key={label}
+                    href={href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label={label}
+                    className="flex h-9 w-9 items-center justify-center rounded-lg border border-border bg-card text-muted-foreground shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:border-electric/40 hover:text-electric hover:shadow-sm"
+                  >
+                    <Icon className="h-4 w-4" />
+                  </a>
+                ))}
+              </div>
+            ) : null}
           </div>
         </div>
       </div>

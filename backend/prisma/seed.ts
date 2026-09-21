@@ -1288,17 +1288,35 @@ async function main() {
   // ============================================
   console.log("\n🏢 Creating CMS company settings...");
 
+  // Keys the unified settings screen owns (see settings-registry.ts). Seeded
+  // with upsert-and-keep semantics, so a deploy never overwrites what an admin
+  // typed in the dashboard.
   const cmsSettings = [
     { key: "site.title", value: "MontraLift - Elevator Parts Marketplace" },
     { key: "site.description", value: "Your trusted marketplace for elevator spare parts and components" },
     { key: "company.name", value: "MontraLift" },
-    { key: "company.email", value: "info@montralift.com" },
-    { key: "company.phone", value: "+201016180477" },
-    { key: "company.address", value: "القاهرة، مصر" },
+    { key: "company.tagline", value: "سوق قطع غيار وتجهيزات المصاعد" },
+    { key: "company.website", value: "montralift.com" },
     { key: "company.logo", value: "/logo.png" },
-    { key: "social.whatsapp", value: "201016180477" },
+    { key: "contact.phonePrimary", value: "+201016180477" },
+    { key: "contact.phoneSecondary", value: "" },
+    { key: "contact.whatsapp", value: "201016180477" },
+    { key: "contact.email", value: "info@montralift.com" },
+    { key: "contact.supportEmail", value: "" },
+    { key: "contact.address", value: "القاهرة، مصر" },
+    { key: "contact.addressEn", value: "Cairo, Egypt" },
+    { key: "contact.businessHours", value: "السبت - الخميس، 9 ص إلى 6 م" },
+    { key: "contact.mapsUrl", value: "" },
+    { key: "contact.latitude", value: "" },
+    { key: "contact.longitude", value: "" },
     { key: "social.facebook", value: "https://facebook.com/montralift" },
+    { key: "social.tiktok", value: "" },
+    { key: "social.instagram", value: "" },
+    { key: "social.youtube", value: "" },
     { key: "social.linkedin", value: "https://linkedin.com/company/montralift" },
+    { key: "social.x", value: "" },
+    { key: "company.commercialRegistry", value: "" },
+    { key: "company.taxId", value: "" },
   ];
 
   for (const setting of cmsSettings) {

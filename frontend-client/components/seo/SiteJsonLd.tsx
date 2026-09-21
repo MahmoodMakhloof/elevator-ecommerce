@@ -1,5 +1,6 @@
 import { JsonLd } from "./JsonLd";
 import { SITE_URL, SITE_NAME_AR, ORG_NAME_AR, LOGO_URL } from "@/lib/seo/site";
+import { externalHref, type SiteConfig } from "@/lib/site-config";
 
 /**
  * Site-wide Organization + WebSite structured data, Arabic-first. Mounted once
@@ -8,7 +9,30 @@ import { SITE_URL, SITE_NAME_AR, ORG_NAME_AR, LOGO_URL } from "@/lib/seo/site";
  * areaServed EG signals to Google that this is an Egypt-focused business — a
  * relevance cue for local elevator queries.
  */
-export function SiteJsonLd() {
+export function SiteJsonLd({ config }: { config: SiteConfig }) {
+  // Social profiles double as identity signals for Google's knowledge panel,
+  // so they come from the same settings the footer renders.
+  const sameAs = [
+    config.social.facebook,
+    config.social.instagram,
+    config.social.tiktok,
+    config.social.youtube,
+    config.social.linkedin,
+    config.social.x,
+  ]
+    .map((url) => externalHref(url))
+    .filter((url): url is string => Boolean(url));
+
+  const phone = config.contact.phonePrimary;
+  const geo =
+    config.contact.latitude && config.contact.longitude
+      ? {
+          "@type": "GeoCoordinates",
+          latitude: config.contact.latitude,
+          longitude: config.contact.longitude,
+        }
+      : undefined;
+
   const graph = [
     {
       "@context": "https://schema.org",
@@ -26,7 +50,28 @@ export function SiteJsonLd() {
         name: "Egypt",
       },
       knowsLanguage: ["ar", "en"],
-      sameAs: [] as string[],
+      sameAs,
+      ...(phone
+        ? {
+            contactPoint: {
+              "@type": "ContactPoint",
+              telephone: phone,
+              contactType: "customer service",
+              areaServed: "EG",
+              availableLanguage: ["ar", "en"],
+            },
+          }
+        : {}),
+      ...(config.contact.address
+        ? {
+            address: {
+              "@type": "PostalAddress",
+              addressCountry: "EG",
+              streetAddress: config.contact.address,
+            },
+          }
+        : {}),
+      ...(geo ? { geo } : {}),
     },
     {
       "@context": "https://schema.org",
