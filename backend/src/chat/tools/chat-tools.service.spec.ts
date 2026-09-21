@@ -47,8 +47,18 @@ describe('ChatToolsService', () => {
           inStock: true,
           image: '/img/a.png',
           category: 'أبواب',
+          slug: null,
         },
       ]);
+    });
+
+    it('carries the Arabic SEO slug so off-site channels can link the product page', async () => {
+      prisma.item.findMany.mockResolvedValue([
+        { id: 'i2', slug: 'حساس-باب', name: 'Door Sensor', nameAr: 'حساس باب', images: [], category: null },
+      ]);
+      pricing.getItemPrice.mockResolvedValue({ finalPrice: 10, stockAvailability: { totalStock: 1, lowestLeadTime: 1 } });
+      const [part] = await service.searchParts({ query: 'حساس' });
+      expect(part.slug).toBe('حساس-باب');
     });
 
     it('filters by category name when provided', async () => {

@@ -27,6 +27,26 @@ ${ELEVATOR_FAULTS_KB}
 
 ${MAINTENANCE_GUIDES_KB}`;
 
+/**
+ * Appended to the system prompt on the WhatsApp channel. WhatsApp has no cart
+ * widget and no HTML, and an unverified phone number must never unlock order
+ * data — so the bot links products and hands order questions to a human.
+ */
+export const WHATSAPP_PROMPT_ADDENDUM = `
+
+## قناة واتساب
+- انت بترد على العميل على واتساب: ردود قصيرة وواضحة (سطور قليلة)، من غير جداول ولا عناوين طويلة.
+- للتنسيق استخدم <b> للكلام المهم و<ul><li> للقوايم بس.
+- مفيش سلة على واتساب: ماتقولش "ضفتها للسلة". رشّح القطع وهيتبعت للعميل رابط صفحة كل قطعة يطلب منها.
+- لو العميل سأل عن طلب معيّن (حالته أو الشحن أو الفاتورة أو المرتجع)، ماتحاولش تجاوب: قوله إنك هتوصّله بحد من فريق خدمة العملاء، وإنه يقدر يكتب "موظف" في أي وقت.`;
+
+export type ChatChannel = 'web' | 'whatsapp';
+
+/** Tools the model may call on a given channel. */
+export function toolsForChannel(channel: ChatChannel) {
+  return channel === 'whatsapp' ? TOOL_DECLARATIONS.filter((t) => t.name !== 'add_to_cart') : TOOL_DECLARATIONS;
+}
+
 export interface ChatRequestMessage {
   role: 'user' | 'model';
   text: string;
@@ -48,7 +68,17 @@ export class ChatService {
     private readonly persistence: ChatPersistenceService,
   ) {}
 
-  async sendMessage(params: { userId?: string; conversationId?: string; messages: ChatRequestMessage[] }): Promise<ChatResult> {
+  async sendMessage(params: {
+    userId?: string;
+    conversationId?: string;
+    messages: ChatRequestMessage[];
+    /** Default 'web' — the storefront widget, unchanged. */
+    channel?: ChatChannel;
+  }): Promise<ChatResult> {
+    const channel: ChatChannel = params.channel ?? 'web';
+    const system = channel === 'whatsapp' ? SYSTEM_PROMPT + WHATSAPP_PROMPT_ADDENDUM : SYSTEM_PROMPT;
+    const toolDecls = toolsForChannel(channel);
+    const allowedTools = new Set(toolDecls.map((t) => t.name));
     const history: LlmMessage[] = params.messages.map((m) => ({
       role: m.role,
       text: m.text,
@@ -58,7 +88,7 @@ export class ChatService {
     const actions: ChatResult['actions'] = [];
     const toolCallsLog: { name: string; args: unknown }[] = [];
 
-    let turn = await this.llm.generate({ system: SYSTEM_PROMPT, history, tools: TOOL_DECLARATIONS });
+    let turn = await this.llm.generate({ system, history, tools: toolDecls });
 
     for (let i = 0; i < MAX_ITERATIONS && turn.toolCalls?.length; i++) {
       // Replay the model's tool-call turn so Gemini sees functionCall before functionResponse.
@@ -67,7 +97,10 @@ export class ChatService {
       const toolResults: { name: string; id?: string; response: unknown }[] = [];
       for (const call of turn.toolCalls) {
         toolCallsLog.push({ name: call.name, args: call.args });
-        const response = await executeTool(this.tools, call.name, call.args);
+        // A tool the channel did not offer is refused, even if the model calls it.
+        const response = allowedTools.has(call.name)
+          ? await executeTool(this.tools, call.name, call.args)
+          : { error: `tool not available on this channel: ${call.name}` };
         toolResults.push({ name: call.name, id: call.id, response });
 
         if (call.name === 'search_parts' && Array.isArray(response)) {
@@ -77,13 +110,13 @@ export class ChatService {
           const detail = response as ChatPart;
           if (detail.itemId) parts.push(detail);
         }
-        if (call.name === 'add_to_cart') {
+        if (call.name === 'add_to_cart' && allowedTools.has('add_to_cart')) {
           const r = response as { ok: boolean; action?: ChatResult['actions'][number] };
           if (r.ok && r.action) actions.push(r.action);
         }
       }
       history.push({ role: 'user', toolResults });
-      turn = await this.llm.generate({ system: SYSTEM_PROMPT, history, tools: TOOL_DECLARATIONS });
+      turn = await this.llm.generate({ system, history, tools: toolDecls });
     }
 
     const rawReply = turn.text && turn.text.length > 0 ? turn.text : 'معلش، مقدرتش أكمّل دلوقتي. ممكن تجرب تاني أو تكلّم الدعم؟';
@@ -97,7 +130,8 @@ export class ChatService {
     // non-null owning user — so we only persist for signed-in customers. The
     // reply itself is unaffected; guests still get full multi-turn context
     // because the client replays the whole history each turn.
-    if (params.userId) {
+    // WhatsApp keeps its own record (whatsapp_messages), so it never persists here.
+    if (params.userId && channel === 'web') {
       try {
         const recorded = await this.persistence.recordTurn({
           userId: params.userId,
