@@ -171,6 +171,23 @@ export default function OrderDetailsPage() {
   const isSubOrderUnassigned = (status: string) =>
     ["PENDING", "CONFIRMED"].includes((status || "").toUpperCase());
   const hasUnassigned = subOrders.some((so) => isSubOrderUnassigned(so.status));
+  // A rejected/cancelled sub-order is usually superseded by a reassignment
+  // to another sub-order — it isn't an active shipment any more, so it must
+  // not get a "Shipment N" number (numbering every row by array position
+  // made a rejected row read "Shipment 1 · Rejected" immediately followed by
+  // "Shipment 2" for what is really the only real shipment).
+  const isSubOrderInactive = (status: string) =>
+    ["REJECTED", "CANCELLED"].includes((status || "").toUpperCase());
+  // Positional numbers assigned only to active, assigned sub-orders — the
+  // ones a "Shipment N" label actually describes.
+  const shipmentNumberById = new Map<string, number>();
+  let shipmentCounter = 0;
+  for (const so of subOrders) {
+    if (!isSubOrderUnassigned(so.status) && !isSubOrderInactive(so.status)) {
+      shipmentCounter += 1;
+      shipmentNumberById.set(so.id, shipmentCounter);
+    }
+  }
 
   const getSubOrderStatusLabel = (status: string) => {
     const labels: Record<string, string> = {
@@ -472,7 +489,7 @@ export default function OrderDetailsPage() {
                 </CardHeader>
                 {subOrders.length > 0 ? (
                   <CardContent className="space-y-4">
-                    {subOrders.map((subOrder, index) => {
+                    {subOrders.map((subOrder) => {
                       const subOrderItemsTotal =
                         subOrder.subOrderItems?.reduce((sum, subOrderItem) => {
                           const orderItem = subOrderItem.orderItem;
@@ -483,6 +500,8 @@ export default function OrderDetailsPage() {
                         }, 0) || 0;
                       const subOrderTotal = subOrderItemsTotal + (subOrder.shippingCost || 0);
                       const isAssigned = !isSubOrderUnassigned(subOrder.status);
+                      const isInactive = isSubOrderInactive(subOrder.status);
+                      const shipmentNumber = shipmentNumberById.get(subOrder.id);
 
                       return (
                         <div
@@ -499,11 +518,15 @@ export default function OrderDetailsPage() {
                                   {locale === "ar" ? "طلب فرعي" : "Sub-order"} #
                                   {subOrder.id.slice(-6).toUpperCase()}
                                 </p>
-                                {isAssigned ? (
+                                {isInactive ? (
+                                  <p className="text-xs text-muted-foreground">
+                                    {t.orders.shipmentNotFulfilled}
+                                  </p>
+                                ) : isAssigned ? (
                                   <p className="truncate text-xs text-muted-foreground">
                                     {t.orders.shipmentLabel.replace(
                                       "{n}",
-                                      String(index + 1),
+                                      String(shipmentNumber),
                                     )}
                                   </p>
                                 ) : (
@@ -754,8 +777,8 @@ export default function OrderDetailsPage() {
                   {hasUnassigned && (
                     <p className="rounded-md bg-warning-soft px-3 py-2 text-xs text-warning">
                       {locale === "ar"
-                        ? "ملاحظة: المبلغ الإجمالي قد يتغير عند تعيين التجار المتبقين"
-                        : "Note: the total may change once remaining suppliers are assigned"}
+                        ? "ملاحظة: المبلغ الإجمالي ممكن يتغير لما باقي الشحنات تتأكد"
+                        : "Note: the total may change once the remaining shipments are confirmed"}
                     </p>
                   )}
                   <div className="flex items-center justify-between border-t border-border pt-3">

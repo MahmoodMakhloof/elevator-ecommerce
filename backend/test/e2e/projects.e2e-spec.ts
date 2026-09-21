@@ -1016,6 +1016,26 @@ describe('Projects (e2e)', () => {
       // The awarded supplier is never revealed to the customer.
       expect(res.body[0].trader).toBeUndefined();
       expect(res.body[0].traderId).toBeUndefined();
+      // Nor is Montra's margin on top of what the supplier is owed — the
+      // previous test proved the DB row carries commissionAmount 250 /
+      // commissionRate 62.5 (INTERNAL_COST_FIELDS, supplier-privacy.ts).
+      expect(res.body[0].commissionRate).toBeUndefined();
+      expect(res.body[0].commissionAmount).toBeUndefined();
+      expect(res.body[0].commissionAccrued).toBeUndefined();
+    });
+
+    it('GET /projects/:id also drops the commission fields from the embedded projectOrders', async () => {
+      const res = await http()
+        .get(`${P}/projects/${projectId}`)
+        .set(auth(customerA))
+        .expect(200);
+      expect(res.body.projectOrders).toHaveLength(1);
+      const order = res.body.projectOrders[0];
+      expect(order.trader).toBeUndefined();
+      expect(order.traderId).toBeUndefined();
+      expect(order.commissionRate).toBeUndefined();
+      expect(order.commissionAmount).toBeUndefined();
+      expect(order.commissionAccrued).toBeUndefined();
     });
 
     it('400: owner cannot accept a second time once awarded', async () => {
@@ -1217,6 +1237,12 @@ describe('Projects (e2e)', () => {
       for (const order of res.body) {
         expect(order.trader).toBeUndefined();
         expect(order.traderId).toBeUndefined();
+        // Neither per-supplier order's commission — the DB rows carry
+        // commissionAmount 112.5 and 67.5 (asserted above) — reaches the
+        // customer.
+        expect(order.commissionRate).toBeUndefined();
+        expect(order.commissionAmount).toBeUndefined();
+        expect(order.commissionAccrued).toBeUndefined();
       }
       // Still distinguishable as two separate per-supplier orders by total.
       const totals = res.body.map((o: any) => toNumber(o.total)).sort((a: number, b: number) => a - b);

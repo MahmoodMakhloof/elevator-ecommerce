@@ -38,8 +38,6 @@ type ProjectOrder = {
   status: string;
   total: number;
   currency: string;
-  commissionRate: number;
-  commissionAmount: number;
   createdAt: string;
   items?: Array<{
     id: string;

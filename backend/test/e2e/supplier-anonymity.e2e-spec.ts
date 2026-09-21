@@ -161,6 +161,12 @@ describe('Supplier anonymity (e2e)', () => {
       const CABIN_MFG_PRICE = 512347.66; // also chainSnapshot[0].cost — the accepted attempt
       const CABIN_MARKUP = 98771.83;
       const CABIN_CHAIN_COST_REJECTED = 534567.29; // chainSnapshot[1].cost — the attempt that never won
+      // Planted directly on the awarded project's ProjectOrder after
+      // accept-offer (the real accept flow computes its own commission from
+      // the offer/quote prices, which won't land on a marker-shaped number)
+      // — see ProjectOrder.commissionRate/commissionAmount below.
+      const PROJECT_COMMISSION_RATE = 71834.29;
+      const PROJECT_COMMISSION_AMOUNT = 219456.87;
 
       // ---------------------------------------------------------------
       // Fixture journey: everything a customer could plausibly generate.
@@ -304,6 +310,20 @@ describe('Supplier anonymity (e2e)', () => {
         .post(`${P}/projects/${projectId}/accept-offer`)
         .set(auth(customer))
         .expect(201);
+
+      // The accept flow computes its own commissionRate/commissionAmount
+      // from the offer and published-quote prices, so it won't naturally
+      // land on a marker-shaped number. Overwrite the awarded ProjectOrder
+      // row directly so the sweep can actually detect a leak of Montra's
+      // margin on top of the supplier's price (the finding this round of
+      // fixes closes: stripAwardedSupplier used to drop only trader/
+      // traderId, leaving commissionRate/commissionAmount/commissionAccrued
+      // — all in INTERNAL_COST_FIELDS — untouched on GET /projects/:id and
+      // GET /projects/:id/orders).
+      await prisma.projectOrder.updateMany({
+        where: { projectId },
+        data: { commissionRate: PROJECT_COMMISSION_RATE, commissionAmount: PROJECT_COMMISSION_AMOUNT },
+      });
 
       // ---- 3. A cabin order, assigned, with a 2-manufacturer assignment chain ----
       const cabinManufacturer1 = await createTrader(prisma, {
@@ -449,6 +469,8 @@ describe('Supplier anonymity (e2e)', () => {
         String(CABIN_MFG_PRICE),
         String(CABIN_MARKUP),
         String(CABIN_CHAIN_COST_REJECTED),
+        String(PROJECT_COMMISSION_RATE),
+        String(PROJECT_COMMISSION_AMOUNT),
       ];
 
       const leaks: string[] = [];

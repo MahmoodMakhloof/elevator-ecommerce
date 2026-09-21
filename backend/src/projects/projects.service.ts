@@ -32,6 +32,7 @@ import {
   maskItemForClient,
   stripAwardedSupplier,
 } from "./project-privacy";
+import { stripInternalCostFields } from "../common/supplier-privacy";
 import { resolveItemRef } from "./item-token.util";
 
 @Injectable()
@@ -133,18 +134,25 @@ export class ProjectsService {
     // is awarded, item identities and supplier identities are masked too
     // (disintermediation guard — see project-privacy.ts).
     const revealed = isProjectRevealed(project);
-    return stripAwardedSupplier({
-      ...project,
-      bomItems: revealed
-        ? project.bomItems
-        : project.bomItems?.map(maskBomItemForClient),
-      // Offers are Montra's internal working material (2026-09-21): the
-      // customer never sees them, not even anonymized. They read
-      // GET /projects/:id/quote for the one published Montra quotation
-      // instead (ProjectQuotesService). Admin's project detail view
-      // (admin-projects.service.ts) is a separate code path and keeps them.
-      offers: [],
-    });
+    // stripAwardedSupplier only drops trader/traderId — it leaves
+    // ProjectOrder.commissionRate/commissionAmount/commissionAccrued (and
+    // any other INTERNAL_COST_FIELDS) untouched, which is Montra's margin
+    // on top of the supplier's price. stripInternalCostFields is the
+    // sibling strip for that; both run on every customer-bound read.
+    return stripInternalCostFields(
+      stripAwardedSupplier({
+        ...project,
+        bomItems: revealed
+          ? project.bomItems
+          : project.bomItems?.map(maskBomItemForClient),
+        // Offers are Montra's internal working material (2026-09-21): the
+        // customer never sees them, not even anonymized. They read
+        // GET /projects/:id/quote for the one published Montra quotation
+        // instead (ProjectQuotesService). Admin's project detail view
+        // (admin-projects.service.ts) is a separate code path and keeps them.
+        offers: [],
+      })
+    );
   }
 
   async update(id: string, installerId: string, dto: UpdateProjectDto) {
@@ -1256,8 +1264,12 @@ export class ProjectsService {
       throw new NotFoundException("Project order not found");
     }
 
-    // Customer-facing read — the awarded supplier is never revealed.
-    return stripAwardedSupplier({ projectOrders: project.projectOrders })
-      .projectOrders;
+    // Customer-facing read — the awarded supplier is never revealed, and
+    // neither is Montra's commission on top of what the customer already
+    // agreed to pay (ProjectOrder.commissionRate/commissionAmount/
+    // commissionAccrued — see stripInternalCostFields).
+    return stripInternalCostFields(
+      stripAwardedSupplier({ projectOrders: project.projectOrders })
+    ).projectOrders;
   }
 }

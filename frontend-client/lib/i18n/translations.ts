@@ -570,6 +570,7 @@ export const translations = {
       invoiceNotFoundDescription: 'يتم إصدار الفاتورة بعد تأكيد الطلب. حاول مرة أخرى لاحقًا.',
       backToOrder: 'العودة للطلب',
       shipmentLabel: 'الشحنة {n}',
+      shipmentNotFulfilled: 'لم تُنفَّذ',
     },
 
     reviews: {
@@ -1503,6 +1504,7 @@ export const translations = {
       invoiceNotFoundDescription: 'Invoices are issued once the order is confirmed. Please try again later.',
       backToOrder: 'Back to order',
       shipmentLabel: 'Shipment {n}',
+      shipmentNotFulfilled: 'Not fulfilled',
     },
 
     reviews: {
