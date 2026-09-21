@@ -412,6 +412,15 @@ model TraderProfile {
   cabinDesigns        CabinDesign[]                  @relation("ManufacturerCabinDesigns")
   cabinOrders         CabinOrder[]                   @relation("ManufacturerCabinOrders")
   itemRequests        ItemRequest[]                  @relation("ItemRequests")
+  whatsappConversations WhatsAppConversation[]
+
+  // WhatsApp notifications (opt-in via a link code the trader sends from their own phone)
+  whatsappChatId          String?   @unique
+  whatsappPhone           String?
+  whatsappNotify          Boolean   @default(false)
+  whatsappLinkedAt        DateTime?
+  whatsappLinkCode        String?   @unique
+  whatsappLinkCodeExpires DateTime?
 
   @@index([companySlug])
   @@index([isActive])
@@ -2514,4 +2523,91 @@ model PurgeAudit {
   @@index([performedById])
   @@index([createdAt])
   @@map("purge_audits")
+}
+
+// ─────────────────────────── WhatsApp channel ───────────────────────────
+// Self-hosted WAHA session: AI customer support + opt-in trader notifications.
+// See docs/superpowers/specs/2026-09-22-whatsapp-channel-design.md
+
+enum WhatsAppConversationMode {
+  BOT
+  HUMAN
+}
+
+enum WhatsAppDirection {
+  IN
+  OUT
+}
+
+enum WhatsAppMessageKind {
+  CUSTOMER
+  AI
+  AGENT
+  NOTIFICATION
+  SYSTEM
+}
+
+enum WhatsAppMessageStatus {
+  RECEIVED
+  QUEUED
+  SENT
+  FAILED
+  SKIPPED
+}
+
+model WhatsAppConversation {
+  id            String                   @id @default(uuid())
+  chatId        String                   @unique // 2012xxxxxxx@c.us or xxx@lid
+  phone         String? // E.164 digits, resolved via provider when @lid
+  displayName   String? // pushName
+  traderId      String? // set when the chat is a linked trader
+  mode          WhatsAppConversationMode @default(BOT)
+  humanUntil    DateTime? // HUMAN mode auto-reverts to BOT after this
+  unread        Int                      @default(0)
+  lastInboundAt DateTime?
+  lastMessageAt DateTime?
+  createdAt     DateTime                 @default(now())
+  updatedAt     DateTime                 @updatedAt
+  messages      WhatsAppMessage[]
+  trader        TraderProfile?           @relation(fields: [traderId], references: [id], onDelete: SetNull)
+
+  @@index([lastMessageAt])
+  @@index([traderId])
+  @@map("whatsapp_conversations")
+}
+
+model WhatsAppMessage {
+  id             String                @id @default(uuid())
+  conversationId String
+  direction      WhatsAppDirection
+  kind           WhatsAppMessageKind
+  body           String                @db.Text
+  status         WhatsAppMessageStatus
+  proactive      Boolean               @default(false)
+  waMessageId    String?               @unique
+  notificationId String?
+  sentByUserId   String? // admin who typed an AGENT reply
+  attempts       Int                   @default(0)
+  error          String?               @db.Text
+  sendAfter      DateTime              @default(now())
+  sentAt         DateTime?
+  createdAt      DateTime              @default(now())
+  conversation   WhatsAppConversation  @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@index([status, sendAfter])
+  @@index([conversationId, createdAt])
+  @@map("whatsapp_messages")
+}
+
+// Single row, id = "default"
+model WhatsAppConfig {
+  id                   String   @id @default("default")
+  botEnabled           Boolean  @default(true)
+  notificationsEnabled Boolean  @default(true)
+  dailyProactiveCap    Int      @default(150)
+  maxPerMinute         Int      @default(8)
+  handoffHours         Int      @default(12)
+  updatedAt            DateTime @updatedAt
+
+  @@map("whatsapp_config")
 }
