@@ -75,14 +75,19 @@ type AddressFields = Pick<
 interface Props {
   value: Partial<AddressFields>;
   onChange: (patch: Partial<AddressFields>) => void;
+  /** True once the customer has tried "التالي" on this step while it was invalid — reveals required-field errors instead of shouting at a fresh form. */
+  showErrors: boolean;
 }
 
 /** Step 3: address and contact details. */
-export function StepAddress({ value, onChange }: Props) {
+export function StepAddress({ value, onChange, showErrors }: Props) {
   const { locale } = useI18n();
   const L = (ar: string, en: string) => (locale === "ar" ? ar : en);
 
+  const governorateInvalid = showErrors && !value.governorate;
+  const cityInvalid = showErrors && !(value.city ?? "").trim();
   const streetInvalid = !!value.street && value.street.trim().length < 3;
+  const contactNameInvalid = showErrors && (value.contactName ?? "").trim().length < 2;
   const phoneInvalid = !!value.contactPhone && !PHONE_RE.test(value.contactPhone);
   const altPhoneInvalid = !!value.altPhone && !PHONE_RE.test(value.altPhone);
   const whatsappInvalid = !!value.whatsapp && !PHONE_RE.test(value.whatsapp);
@@ -106,12 +111,15 @@ export function StepAddress({ value, onChange }: Props) {
       {/* Address */}
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="space-y-1.5">
-          <Label htmlFor="governorate">{L("المحافظة", "Governorate")}</Label>
+          <Label htmlFor="governorate">
+            {L("المحافظة", "Governorate")}
+            <span className="text-destructive"> *</span>
+          </Label>
           <Select
             value={value.governorate ?? ""}
             onValueChange={(v) => onChange({ governorate: v })}
           >
-            <SelectTrigger id="governorate">
+            <SelectTrigger id="governorate" aria-invalid={governorateInvalid}>
               <SelectValue placeholder={L("اختار المحافظة", "Choose governorate")} />
             </SelectTrigger>
             <SelectContent>
@@ -122,16 +130,30 @@ export function StepAddress({ value, onChange }: Props) {
               ))}
             </SelectContent>
           </Select>
+          {governorateInvalid && (
+            <p className="text-xs text-destructive" data-invalid="true">
+              {L("اختار المحافظة", "Choose the governorate")}
+            </p>
+          )}
         </div>
         <div className="space-y-1.5">
-          <Label htmlFor="city">{L("المدينة / الحي", "City / district")}</Label>
+          <Label htmlFor="city">
+            {L("المدينة / الحي", "City / district")}
+            <span className="text-destructive"> *</span>
+          </Label>
           <Input
             id="city"
             value={value.city ?? ""}
             onChange={(e) => onChange({ city: e.target.value })}
             maxLength={80}
+            aria-invalid={cityInvalid}
             placeholder={L("مثال: مدينة نصر", "e.g. Nasr City")}
           />
+          {cityInvalid && (
+            <p className="text-xs text-destructive" data-invalid="true">
+              {L("المدينة مطلوبة", "City is required")}
+            </p>
+          )}
         </div>
       </div>
 
@@ -146,7 +168,7 @@ export function StepAddress({ value, onChange }: Props) {
           placeholder={L("رقم العقار، اسم الشارع، الدور...", "Building number, street name, floor...")}
         />
         {streetInvalid && (
-          <p className="text-xs text-destructive">
+          <p className="text-xs text-destructive" data-invalid="true">
             {L("العنوان لازم يكون ٣ حروف على الأقل", "The address must be at least 3 characters")}
           </p>
         )}
@@ -175,7 +197,7 @@ export function StepAddress({ value, onChange }: Props) {
             placeholder="https://maps.google.com/..."
           />
           {mapUrlInvalid && (
-            <p className="text-xs text-destructive">
+            <p className="text-xs text-destructive" data-invalid="true">
               {L("الرابط لازم يبدأ بـ http:// أو https://", "The link must start with http:// or https://")}
             </p>
           )}
@@ -185,14 +207,23 @@ export function StepAddress({ value, onChange }: Props) {
       {/* Contact */}
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="space-y-1.5">
-          <Label htmlFor="contactName">{L("اسم المسؤول عن التواصل", "Contact name")}</Label>
+          <Label htmlFor="contactName">
+            {L("اسم المسؤول عن التواصل", "Contact name")}
+            <span className="text-destructive"> *</span>
+          </Label>
           <Input
             id="contactName"
             value={value.contactName ?? ""}
             onChange={(e) => onChange({ contactName: e.target.value })}
             maxLength={120}
+            aria-invalid={contactNameInvalid}
             placeholder={L("الاسم بالكامل", "Full name")}
           />
+          {contactNameInvalid && (
+            <p className="text-xs text-destructive" data-invalid="true">
+              {L("الاسم لازم يكون حرفين على الأقل", "Name must be at least 2 characters")}
+            </p>
+          )}
         </div>
         <div className="space-y-1.5">
           <Label htmlFor="contactPhone">{L("رقم الموبايل", "Mobile number")}</Label>
@@ -211,7 +242,7 @@ export function StepAddress({ value, onChange }: Props) {
             placeholder="01xxxxxxxxx"
           />
           {phoneInvalid && (
-            <p className="text-xs text-destructive">
+            <p className="text-xs text-destructive" data-invalid="true">
               {L("رقم موبايل غير صحيح", "Not a valid phone number")}
             </p>
           )}
@@ -230,7 +261,7 @@ export function StepAddress({ value, onChange }: Props) {
             placeholder="01xxxxxxxxx"
           />
           {altPhoneInvalid && (
-            <p className="text-xs text-destructive">
+            <p className="text-xs text-destructive" data-invalid="true">
               {L("رقم موبايل غير صحيح", "Not a valid phone number")}
             </p>
           )}
@@ -258,7 +289,7 @@ export function StepAddress({ value, onChange }: Props) {
             placeholder="01xxxxxxxxx"
           />
           {whatsappInvalid && (
-            <p className="text-xs text-destructive">
+            <p className="text-xs text-destructive" data-invalid="true">
               {L("رقم موبايل غير صحيح", "Not a valid phone number")}
             </p>
           )}

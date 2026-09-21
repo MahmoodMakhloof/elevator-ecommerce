@@ -67,19 +67,35 @@ interface Props {
   type: ServiceType | undefined;
   value: Partial<ElevatorFields>;
   onChange: (patch: Partial<ElevatorFields>) => void;
+  /** True once the customer has tried "التالي" on this step while it was invalid — reveals required-field errors instead of shouting at a fresh form. */
+  showErrors: boolean;
 }
 
 /** Step 2: the elevator's specs, plus optional photos. */
-export function StepElevator({ type, value, onChange }: Props) {
+export function StepElevator({ type, value, onChange, showErrors }: Props) {
   const { locale } = useI18n();
   const L = (ar: string, en: string) => (locale === "ar" ? ar : en);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
+  // Tracks the "مش عارف" chip separately from `value.capacityKg` so it can
+  // show as selected after a click — both it and "never touched" leave
+  // capacityKg undefined, but only one of them should look picked.
+  const [capacityUnknown, setCapacityUnknown] = useState(false);
 
   const photos = value.photoUrls ?? [];
   const isReplacement = type !== "NEW_INSTALLATION";
   const problemRequired = type === "REPAIR";
+
+  const buildingTypeInvalid = showErrors && !value.buildingType;
+  const floorsInvalid =
+    showErrors &&
+    (value.floors == null ||
+      !Number.isInteger(value.floors) ||
+      value.floors < 1 ||
+      value.floors > 200);
+  const problemInvalid =
+    showErrors && problemRequired && !(value.problemDescription ?? "").trim();
 
   const handleFiles = async (files: FileList | null) => {
     if (!files || files.length === 0) return;
@@ -135,8 +151,11 @@ export function StepElevator({ type, value, onChange }: Props) {
 
       {/* Building type */}
       <div className="space-y-2">
-        <Label>{L("نوع المبنى", "Building type")}</Label>
-        <div className="flex flex-wrap gap-2">
+        <Label>
+          {L("نوع المبنى", "Building type")}
+          <span className="text-destructive"> *</span>
+        </Label>
+        <div className="flex flex-wrap gap-2" aria-invalid={buildingTypeInvalid}>
           {BUILDING_TYPES.map((bt) => (
             <Chip
               key={bt.value}
@@ -147,12 +166,20 @@ export function StepElevator({ type, value, onChange }: Props) {
             </Chip>
           ))}
         </div>
+        {buildingTypeInvalid && (
+          <p className="text-xs text-destructive" data-invalid="true">
+            {L("اختار نوع المبنى", "Choose the building type")}
+          </p>
+        )}
       </div>
 
       {/* Floors / stops */}
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="space-y-1.5">
-          <Label htmlFor="floors">{L("عدد الأدوار", "Number of floors")}</Label>
+          <Label htmlFor="floors">
+            {L("عدد الأدوار", "Number of floors")}
+            <span className="text-destructive"> *</span>
+          </Label>
           <Input
             id="floors"
             type="number"
@@ -164,8 +191,14 @@ export function StepElevator({ type, value, onChange }: Props) {
               const n = e.target.value === "" ? undefined : Number(e.target.value);
               onChange({ floors: n as number | undefined });
             }}
+            aria-invalid={floorsInvalid}
             placeholder={L("مثال: ٦", "e.g. 6")}
           />
+          {floorsInvalid && (
+            <p className="text-xs text-destructive" data-invalid="true">
+              {L("أدخل عدد الأدوار (من 1 إلى 200)", "Enter the number of floors (1 to 200)")}
+            </p>
+          )}
         </div>
         <div className="space-y-1.5">
           <Label htmlFor="stops">
@@ -194,15 +227,21 @@ export function StepElevator({ type, value, onChange }: Props) {
           {CAPACITY_OPTIONS.map((kg) => (
             <Chip
               key={kg}
-              selected={value.capacityKg === kg}
-              onClick={() => onChange({ capacityKg: kg })}
+              selected={!capacityUnknown && value.capacityKg === kg}
+              onClick={() => {
+                setCapacityUnknown(false);
+                onChange({ capacityKg: kg });
+              }}
             >
               {kg}
             </Chip>
           ))}
           <Chip
-            selected={false}
-            onClick={() => onChange({ capacityKg: undefined })}
+            selected={capacityUnknown}
+            onClick={() => {
+              setCapacityUnknown(true);
+              onChange({ capacityKg: undefined });
+            }}
           >
             {L("مش عارف", "Not sure")}
           </Chip>
@@ -252,11 +291,17 @@ export function StepElevator({ type, value, onChange }: Props) {
           onChange={(e) => onChange({ problemDescription: e.target.value })}
           maxLength={3000}
           rows={4}
+          aria-invalid={problemInvalid}
           placeholder={L(
             "إيه اللي حاصل بالظبط؟ صوت، رعشة، وقوف مفاجئ...",
             "What's happening exactly? Noise, shaking, sudden stops...",
           )}
         />
+        {problemInvalid && (
+          <p className="text-xs text-destructive" data-invalid="true">
+            {L("وصف المشكلة مطلوب لطلبات إصلاح الأعطال", "A problem description is required for repair requests")}
+          </p>
+        )}
       </div>
 
       {/* Photos */}

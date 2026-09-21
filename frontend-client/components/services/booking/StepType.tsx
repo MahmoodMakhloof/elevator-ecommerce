@@ -18,12 +18,15 @@ interface Props {
   config: ServicesConfig | null;
   value: ServiceType | undefined;
   onChange: (type: ServiceType) => void;
+  /** True once the customer has tried "التالي" on this step while it was invalid. */
+  showErrors: boolean;
 }
 
 /** Step 1: pick one of the four service types, with its inspection fee. */
-export function StepType({ config, value, onChange }: Props) {
+export function StepType({ config, value, onChange, showErrors }: Props) {
   const { locale } = useI18n();
   const L = (ar: string, en: string) => (locale === "ar" ? ar : en);
+  const typeInvalid = showErrors && !value;
 
   return (
     <div>
@@ -89,6 +92,11 @@ export function StepType({ config, value, onChange }: Props) {
           );
         })}
       </div>
+      {typeInvalid && (
+        <p className="mt-3 text-xs text-destructive" data-invalid="true">
+          {L("اختار نوع الخدمة عشان تكمل", "Choose a service type to continue")}
+        </p>
+      )}
     </div>
   );
 }

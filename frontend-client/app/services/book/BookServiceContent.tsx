@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, ArrowRight, Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -65,6 +65,10 @@ export function BookServiceContent() {
   const { draft, hydrated, update, clear } = useBookingDraft();
   const [step, setStep] = useState(1);
   const [initialized, setInitialized] = useState(false);
+  // Reveals a step's required-field errors after a failed "التالي" attempt,
+  // instead of shouting at a fresh form (see BookServiceContent.handleNext).
+  const [showErrors, setShowErrors] = useState(false);
+  const contentRef = useRef<HTMLDivElement>(null);
   const [config, setConfig] = useState<ServicesConfig | null>(null);
   const [paymentDetails, setPaymentDetails] = useState<CabinPaymentDetails | null>(null);
   const [receiptFile, setReceiptFile] = useState<File | null>(null);
@@ -140,6 +144,7 @@ export function BookServiceContent() {
 
   const goToStep = (next: number) => {
     setStep(next);
+    setShowErrors(false);
     update({ _step: next });
   };
 
@@ -269,8 +274,27 @@ export function BookServiceContent() {
     }
   };
 
-  const nextDisabled =
-    (step === 1 && !step1Valid) || (step === 2 && !step2Valid) || (step === 3 && !step3Valid);
+  const currentStepValid =
+    step === 1 ? step1Valid : step === 2 ? step2Valid : step === 3 ? step3Valid : true;
+
+  // "التالي" is always clickable (never silently disabled) — an invalid
+  // click reveals every required-field error on the current step instead
+  // and scrolls to the first one, rather than leaving the customer to guess
+  // which field is missing.
+  const handleNext = () => {
+    if (!currentStepValid) {
+      setShowErrors(true);
+      requestAnimationFrame(() => {
+        const firstError = contentRef.current?.querySelector<HTMLElement>('[data-invalid="true"]');
+        if (!firstError) return;
+        firstError.scrollIntoView({ behavior: "smooth", block: "center" });
+        const target = firstError.previousElementSibling as HTMLElement | null;
+        target?.focus?.();
+      });
+      return;
+    }
+    goToStep(step + 1);
+  };
 
   if (!hydrated || !initialized) {
     return (
@@ -331,14 +355,26 @@ export function BookServiceContent() {
         })}
       </ol>
 
-      <div className="mt-8">
+      <div className="mt-8" ref={contentRef}>
         {step === 1 && (
-          <StepType config={config} value={draft.type} onChange={(type) => update({ type })} />
+          <StepType
+            config={config}
+            value={draft.type}
+            onChange={(type) => update({ type })}
+            showErrors={showErrors}
+          />
         )}
         {step === 2 && (
-          <StepElevator type={draft.type} value={draft} onChange={(patch) => update(patch)} />
+          <StepElevator
+            type={draft.type}
+            value={draft}
+            onChange={(patch) => update(patch)}
+            showErrors={showErrors}
+          />
         )}
-        {step === 3 && <StepAddress value={draft} onChange={(patch) => update(patch)} />}
+        {step === 3 && (
+          <StepAddress value={draft} onChange={(patch) => update(patch)} showErrors={showErrors} />
+        )}
         {step === 4 && (
           <StepReview
             draft={draft}
@@ -366,7 +402,7 @@ export function BookServiceContent() {
             <ArrowLeft className="size-4 rtl:rotate-180" />
             {L("السابق", "Back")}
           </Button>
-          <Button type="button" variant="electric" disabled={nextDisabled} onClick={() => goToStep(step + 1)}>
+          <Button type="button" variant="electric" onClick={handleNext}>
             {L("التالي", "Next")}
             <ArrowRight className="size-4 rtl:rotate-180" />
           </Button>
