@@ -578,9 +578,14 @@ export class OrdersService {
       console.error("Failed to log activity:", error);
     }
 
-    // Return order
+    // Return order. This is the checkout response for the customer who just
+    // placed it: the assigned supplier's identity (Order.traderId, a plain
+    // scalar column `include` cannot omit) and the internal cost trail
+    // (Order/OrderItem.internalSupplierPrice/adminMargin) were never stripped
+    // here — the same category of leak fixed on findAll/findOne, just caught
+    // later, on the create path.
     return {
-      order,
+      order: this.stripInternalCostsForCustomer(stripSupplierIdentity(order)),
       paymentMethod: paymentMethod,
       depositRequired,
       deposit: depositRequired

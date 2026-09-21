@@ -190,7 +190,7 @@ describe('Cabin admin (e2e)', () => {
     const send = (method: 'post' | 'patch' | 'delete', url: string) =>
       request(app.getHttpServer())[method](url).set('Connection', 'close');
 
-    it('lists factories that the public API hides', async () => {
+    it('lists factories that the customer-eligibility filter hides (2026-09-21: that filter now sits behind GET /cabin/manufacturers, admin-only)', async () => {
       const hidden = await seedCabinManufacturer(prisma, {
         companyName: 'Hidden Cabins',
         isVerified: false,
@@ -200,10 +200,17 @@ describe('Cabin admin (e2e)', () => {
         .get(`${P}/admin/cabin/manufacturers`)
         .set(auth(admin))
         .expect(200);
-      const publicList = await http().get(`${P}/cabin/manufacturers`).expect(200);
+      // GET /cabin/manufacturers is admin-only now (2026-09-21 — was public),
+      // but its eligibility filter (PUBLIC_MANUFACTURER_WHERE: active,
+      // verified, priced) is unchanged — this is what a customer would have
+      // seen, still asserted here, just as an admin caller.
+      const filteredList = await http()
+        .get(`${P}/cabin/manufacturers`)
+        .set(auth(admin))
+        .expect(200);
 
       expect(adminList.body.map((m: any) => m.id)).toContain(hidden.manufacturerId);
-      expect(publicList.body.map((m: any) => m.id)).not.toContain(hidden.manufacturerId);
+      expect(filteredList.body.map((m: any) => m.id)).not.toContain(hidden.manufacturerId);
 
       const row = adminList.body.find((m: any) => m.id === hidden.manufacturerId);
       expect(row.publiclyVisible).toBe(false);
@@ -247,8 +254,11 @@ describe('Cabin admin (e2e)', () => {
         .expect(200);
       expect(afterPricing.body.publiclyVisible).toBe(true);
 
-      const publicList = await http().get(`${P}/cabin/manufacturers`).expect(200);
-      expect(publicList.body.map((m: any) => m.id)).toContain(id);
+      const filteredList = await http()
+        .get(`${P}/cabin/manufacturers`)
+        .set(auth(admin))
+        .expect(200);
+      expect(filteredList.body.map((m: any) => m.id)).toContain(id);
     });
 
     it('deletes a factory with no orders, and refuses one with orders', async () => {

@@ -110,14 +110,21 @@ export class DeliveryNotesService {
    * real supplier, so the JSON view must not hand it back either. The
    * embedded `subOrder`/`commissionRecord` also carry internal cost fields
    * (internalPrice/adminMargin/commission margin) that get the same
-   * treatment via `stripInternalCostFields`.
+   * treatment via `stripInternalCostFields`. `commissionRecord` (the
+   * platform's accrued margin on this delivery — id/margin/status) has no
+   * customer use at all, so rather than chase its `margin` field by name
+   * (too generic a key to add to the shared cost-field list without risking
+   * an unrelated, unintentionally-safe `margin` elsewhere getting stripped
+   * too), the whole relation is dropped for the customer view.
    */
-  private redactDeliveryNoteForCustomer<T extends { deliveredBy?: string | null }>(
+  private redactDeliveryNoteForCustomer<T extends { deliveredBy?: string | null; commissionRecord?: unknown }>(
     note: T
-  ): Omit<T, "deliveredBy"> {
-    const { deliveredBy: _deliveredBy, ...rest } = stripInternalCostFields(
-      stripSupplierIdentity(note)
-    ) as T;
+  ): Omit<T, "deliveredBy" | "commissionRecord"> {
+    const {
+      deliveredBy: _deliveredBy,
+      commissionRecord: _commissionRecord,
+      ...rest
+    } = stripInternalCostFields(stripSupplierIdentity(note)) as T;
     return rest;
   }
 

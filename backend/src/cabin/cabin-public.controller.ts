@@ -1,6 +1,9 @@
-import { Controller, Get, Post, Param, Body, ParseUUIDPipe } from '@nestjs/common';
-import { ApiTags, ApiOperation } from '@nestjs/swagger';
+import { Controller, Get, Post, Param, Body, ParseUUIDPipe, UseGuards } from '@nestjs/common';
+import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { Public } from '../common/decorators/public.decorator';
+import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
+import { RolesGuard } from '../common/guards/roles.guard';
+import { Roles } from '../common/decorators/roles.decorator';
 import { CabinCatalogService } from './cabin-catalog.service';
 import { CabinPricingService } from './cabin-pricing.service';
 import { CabinStandardCatalogService } from './cabin-standard-catalog.service';
@@ -56,17 +59,29 @@ export class CabinPublicController {
   }
 
   // ── Legacy per-manufacturer endpoints (retired once the promotion script has run) ──
-
-  @Public()
+  //
+  // Admin-only (2026-09-21): `listManufacturers`/`getManufacturer` returned
+  // the manufacturer's full identity (companyName, logo, city, governorate)
+  // straight off TraderProfile, unauthenticated — the same disintermediation
+  // leak Task 1 closed on GET /traders, just sitting under a different path.
+  // No customer-facing feature calls this (frontend-client has zero
+  // references; frontend-admin's cabin-factory screens use the separate
+  // `/admin/cabin/manufacturers` routes). The catalog/quote endpoints below
+  // stay public — they return materials/pricing, not manufacturer identity.
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('ADMIN')
+  @ApiBearerAuth()
   @Get('manufacturers')
-  @ApiOperation({ summary: 'List active cabin manufacturers' })
+  @ApiOperation({ summary: 'List active cabin manufacturers (admin only, legacy)' })
   listManufacturers() {
     return this.catalogService.listManufacturers();
   }
 
-  @Public()
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('ADMIN')
+  @ApiBearerAuth()
   @Get('manufacturers/:id')
-  @ApiOperation({ summary: 'Get a cabin manufacturer' })
+  @ApiOperation({ summary: 'Get a cabin manufacturer (admin only, legacy)' })
   getManufacturer(@Param('id', ParseUUIDPipe) id: string) {
     return this.catalogService.getManufacturer(id);
   }

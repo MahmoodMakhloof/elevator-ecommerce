@@ -325,6 +325,26 @@ describe('Supplier anonymity (e2e)', () => {
         return res;
       };
 
+      // POST /orders (checkout) is itself customer-reachable and returns the
+      // order it just created — the create() response is a distinct code
+      // path from findAll/findOne and was found leaking the same way
+      // (Order.traderId + internal cost fields never stripped there either).
+      const checkoutRes = await http()
+        .post(`${P}/orders`)
+        .set(auth(customer))
+        .send({
+          items: [{ itemId: itemA.id, quantity: 1 }],
+          shippingAddress: {
+            name: 'Sweep Customer',
+            street: '1 Sweep St',
+            city: 'Cairo',
+            governorate: 'Cairo',
+            phone: '01000000000',
+          },
+        });
+      expect(checkoutRes.status).toBe(201);
+      captured.push({ url: `POST ${P}/orders`, body: JSON.stringify(checkoutRes.body) });
+
       await visit(`${P}/orders`);
       await visit(`${P}/orders/${marketplaceOrder.id}`);
 
@@ -344,6 +364,20 @@ describe('Supplier anonymity (e2e)', () => {
       await visit(`${P}/cabin/orders`);
       await visit(`${P}/cabin/orders/${cabinOrder.id}`);
 
+      // The legacy manufacturer directory (2026-09-21): full manufacturer
+      // identity used to be readable by anyone, unauthenticated. Now
+      // admin-only — assert the 403 explicitly so a regression here is
+      // caught even though it sits outside the rest of this journey.
+      const manufacturersRes = await http()
+        .get(`${P}/cabin/manufacturers`)
+        .set(auth(customer));
+      expect(manufacturersRes.status).toBe(403);
+      await visit(`${P}/cabin/manufacturers`); // no-op capture: confirms it never sneaks a 200
+      const oneManufacturerRes = await http()
+        .get(`${P}/cabin/manufacturers/${cabinManufacturer1.id}`)
+        .set(auth(customer));
+      expect(oneManufacturerRes.status).toBe(403);
+
       await visit(`${P}/reviews/reviewable-orders`);
 
       await visit(`${P}/delivery-notes/${deliveryNote.id}`);
@@ -351,7 +385,7 @@ describe('Supplier anonymity (e2e)', () => {
       await visit(`${P}/delivery-notes/sub-orders/${marketSubOrder.id}`);
 
       // A real journey produces a real number of captured bodies — not two.
-      expect(captured.length).toBeGreaterThanOrEqual(10);
+      expect(captured.length).toBeGreaterThanOrEqual(11);
 
       // ---------------------------------------------------------------
       // Scan every captured body for every seeded supplier/manufacturer

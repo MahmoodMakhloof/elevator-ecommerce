@@ -756,6 +756,37 @@ describe('DeliveryNotes (e2e)', () => {
       expect(body).not.toContain(traderEmail);
     });
 
+    it('200: the customer JSON view drops commissionRecord entirely — the platform margin has no customer use (2026-09-21)', async () => {
+      const { note } = await seedSubOrderNote(traderA, customer);
+      const commissionRecord = await prisma.commissionRecord.create({
+        data: {
+          subOrderId: note.subOrderId!,
+          traderId: traderA.traderProfileId!,
+          supplierPrice: 700,
+          sellingPrice: 1000,
+          margin: 300,
+        },
+      });
+      await prisma.deliveryNote.update({
+        where: { id: note.id },
+        data: { commissionRecordId: commissionRecord.id },
+      });
+
+      const customerRes = await http()
+        .get(`${P}/delivery-notes/${note.id}`)
+        .set(auth(customer))
+        .expect(200);
+      expect(customerRes.body.commissionRecord).toBeUndefined();
+      expect(JSON.stringify(customerRes.body)).not.toContain('300');
+
+      // Trader/admin still get the commission trail.
+      const adminRes = await http()
+        .get(`${P}/delivery-notes/${note.id}`)
+        .set(auth(admin))
+        .expect(200);
+      expect(Number(adminRes.body.commissionRecord.margin)).toBe(300);
+    });
+
     it('404: nonexistent note for the owner-checked trader path', async () => {
       await http()
         .get(`${P}/delivery-notes/${NIL}`)
