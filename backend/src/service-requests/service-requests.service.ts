@@ -1,0 +1,194 @@
+import { randomUUID } from 'crypto';
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { Prisma, ServiceRequestStatus } from '@prisma/client';
+import { PrismaService } from '../prisma/prisma.service';
+import { SettingsFacadeService } from '../settings/settings-facade.service';
+import { POLICY_KEYS, getJsonSetting } from '../common/platform-settings.util';
+import { nextStatus } from './service-request.state';
+import { readServicesConfig } from './service-settings';
+import { ServiceNotifier } from './service-notifier';
+import { CreateServiceRequestDto, ServiceReceiptDto } from './dto/service-request.dto';
+
+export const WITH_QUOTE = { quote: true } as const;
+
+@Injectable()
+export class ServiceRequestsService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly settings: SettingsFacadeService,
+    private readonly notifier: ServiceNotifier,
+  ) {}
+
+  async getPublicConfig() {
+    const config = await readServicesConfig(this.settings);
+    const paymentDetails = await getJsonSetting(this.prisma, POLICY_KEYS.PLATFORM_BANK_DETAILS);
+    return { ...config, paymentDetails };
+  }
+
+  async create(userId: string, dto: CreateServiceRequestDto) {
+    const { fees } = await readServicesConfig(this.settings);
+    const created = await this.prisma.serviceRequest.create({
+      data: {
+        referenceCode: `SRV-${randomUUID().replace(/-/g, '').slice(0, 8).toUpperCase()}`,
+        customerId: userId,
+        type: dto.type,
+        status: ServiceRequestStatus.PENDING_PAYMENT,
+        buildingType: dto.buildingType,
+        floors: dto.floors,
+        stops: dto.stops ?? null,
+        capacityKg: dto.capacityKg ?? null,
+        doorType: dto.doorType ?? null,
+        existingBrand: dto.existingBrand ?? null,
+        problemDescription: dto.problemDescription ?? null,
+        photoUrls: dto.photoUrls ?? [],
+        governorate: dto.governorate,
+        city: dto.city,
+        street: dto.street,
+        landmark: dto.landmark ?? null,
+        mapUrl: dto.mapUrl ?? null,
+        contactName: dto.contactName,
+        contactPhone: dto.contactPhone,
+        altPhone: dto.altPhone ?? null,
+        whatsapp: dto.whatsapp ?? null,
+        preferredDate: dto.preferredDate ? new Date(dto.preferredDate) : null,
+        preferredSlot: dto.preferredSlot ?? null,
+        // The fee is ALWAYS read from settings here. The client never sends it.
+        inspectionFee: fees[dto.type],
+      },
+      include: WITH_QUOTE,
+    });
+    await this.notifier.toAdmin(
+      created,
+      'طلب معاينة جديد',
+      `طلب ${created.referenceCode} من ${created.contactName} (${created.city}). في انتظار إيصال رسوم المعاينة.`,
+      true,
+    );
+    return created;
+  }
+
+  listMine(userId: string) {
+    return this.prisma.serviceRequest.findMany({
+      where: { customerId: userId },
+      orderBy: { createdAt: 'desc' },
+      include: WITH_QUOTE,
+    });
+  }
+
+  async getMine(userId: string, id: string) {
+    const req = await this.prisma.serviceRequest.findUnique({ where: { id }, include: WITH_QUOTE });
+    // 404, not 403: another customer's request id must not be confirmable.
+    if (!req || req.customerId !== userId) throw new NotFoundException('Service request not found');
+    return req;
+  }
+
+  async submitReceipt(userId: string, id: string, dto: ServiceReceiptDto) {
+    const req = await this.getMine(userId, id);
+    const to = nextStatus('SUBMIT_RECEIPT', req.status);
+    const updated = await this.guardedUpdate(id, { status: req.status }, {
+      status: to,
+      receiptUrl: dto.receiptUrl,
+      receiptReference: dto.reference ?? null,
+      receiptAt: new Date(),
+      receiptRejectedReason: null,
+    });
+    await this.notifier.toAdmin(req, 'إيصال رسوم معاينة للمراجعة', `العميل رفع إيصال رسوم المعاينة للطلب ${req.referenceCode}.`);
+    return updated;
+  }
+
+  async acceptQuote(userId: string, id: string) {
+    const req = await this.getMine(userId, id);
+    nextStatus('ACCEPT_QUOTE', req.status);
+    const quote = req.quote;
+    if (!quote) throw new BadRequestException('No quote to accept');
+    if (quote.validUntil.getTime() < Date.now()) {
+      throw new BadRequestException('This quote has expired — ask us for an updated one');
+    }
+    const noDeposit = new Prisma.Decimal(quote.depositAmount).lte(0);
+    const now = new Date();
+    const updated = await this.prisma.$transaction(async (tx) => {
+      const { count } = await tx.serviceRequest.updateMany({
+        where: { id, status: ServiceRequestStatus.QUOTED },
+        data: noDeposit
+          ? { status: 'IN_PROGRESS', depositStatus: 'CONFIRMED', depositAmount: 0, depositConfirmedAt: now }
+          : { status: 'ACCEPTED', depositStatus: 'PENDING', depositAmount: quote.depositAmount },
+      });
+      if (count !== 1) throw new ConflictException('The request changed meanwhile — reload and try again');
+      await tx.serviceQuote.update({ where: { id: quote.id }, data: { acceptedAt: now } });
+      return tx.serviceRequest.findUnique({ where: { id }, include: WITH_QUOTE });
+    });
+    await this.notifier.toAdmin(req, 'تمت الموافقة على عرض سعر', `العميل وافق على عرض السعر للطلب ${req.referenceCode}.`);
+    return updated;
+  }
+
+  async declineQuote(userId: string, id: string, reason?: string) {
+    const req = await this.getMine(userId, id);
+    const to = nextStatus('DECLINE_QUOTE', req.status);
+    const updated = await this.prisma.$transaction(async (tx) => {
+      const { count } = await tx.serviceRequest.updateMany({
+        where: { id, status: req.status },
+        data: { status: to },
+      });
+      if (count !== 1) throw new ConflictException('The request changed meanwhile — reload and try again');
+      if (req.quote) {
+        await tx.serviceQuote.update({
+          where: { id: req.quote.id },
+          data: { declinedAt: new Date(), declineReason: reason ?? null },
+        });
+      }
+      return tx.serviceRequest.findUnique({ where: { id }, include: WITH_QUOTE });
+    });
+    await this.notifier.toAdmin(req, 'تم رفض عرض سعر', `العميل رفض عرض السعر للطلب ${req.referenceCode}${reason ? `: ${reason}` : ''}.`);
+    return updated;
+  }
+
+  async submitDepositReceipt(userId: string, id: string, dto: ServiceReceiptDto) {
+    const req = await this.getMine(userId, id);
+    if (
+      req.status !== ServiceRequestStatus.ACCEPTED ||
+      (req.depositStatus !== 'PENDING' && req.depositStatus !== 'RECEIPT_SUBMITTED')
+    ) {
+      throw new BadRequestException(`No deposit is due on a ${req.status} request`);
+    }
+    const updated = await this.guardedUpdate(
+      id,
+      { status: ServiceRequestStatus.ACCEPTED, depositStatus: req.depositStatus },
+      {
+        depositStatus: 'RECEIPT_SUBMITTED',
+        depositReceiptUrl: dto.receiptUrl,
+        depositReference: dto.reference ?? null,
+        depositReceiptAt: new Date(),
+        depositRejectedReason: null,
+      },
+    );
+    await this.notifier.toAdmin(req, 'إيصال مقدم تنفيذ للمراجعة', `العميل رفع إيصال مقدم التنفيذ للطلب ${req.referenceCode}.`);
+    return updated;
+  }
+
+  async cancel(userId: string, id: string) {
+    const req = await this.getMine(userId, id);
+    const to = nextStatus('CUSTOMER_CANCEL', req.status);
+    const updated = await this.guardedUpdate(id, { status: req.status }, {
+      status: to,
+      cancelledAt: new Date(),
+      cancelReason: 'ألغاه العميل',
+    });
+    await this.notifier.toAdmin(req, 'تم إلغاء طلب معاينة', `العميل ألغى الطلب ${req.referenceCode}.`);
+    return updated;
+  }
+
+  /** Conditional write: fails with 409 if another request moved the row first. */
+  private async guardedUpdate(
+    id: string,
+    where: Prisma.ServiceRequestWhereInput,
+    data: Prisma.ServiceRequestUpdateManyMutationInput,
+  ) {
+    const { count } = await this.prisma.serviceRequest.updateMany({ where: { id, ...where }, data });
+    if (count !== 1) throw new ConflictException('The request changed meanwhile — reload and try again');
+    return this.prisma.serviceRequest.findUnique({ where: { id }, include: WITH_QUOTE });
+  }
+}
