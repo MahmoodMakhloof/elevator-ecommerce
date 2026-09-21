@@ -118,7 +118,8 @@ describe("ProjectsService.acceptOffer race condition fixes", () => {
     };
 
     const matchingService = {} as any;
-    service = new ProjectsService(prisma, matchingService);
+    const offersService = { generateOffers: jest.fn() } as any;
+    service = new ProjectsService(prisma, matchingService, offersService);
   });
 
   it("CRITICAL: a retry after a successful acceptOffer is rejected", async () => {

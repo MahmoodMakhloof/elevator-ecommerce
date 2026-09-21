@@ -282,17 +282,15 @@ describe('Supplier anonymity (e2e)', () => {
         .set(auth(customer))
         .send({ itemId: itemMachine.id, quantity: 1, unit: 'PCS', productRole: 'Traction Machine' })
         .expect(201);
+      // Confirming the BOM generates offers internally (Task 12) — no
+      // customer-triggered generate-offers call needed anymore.
       await http().post(`${P}/projects/${projectId}/confirm-bom`).set(auth(customer)).expect(201);
-      const gen = await http()
-        .post(`${P}/projects/${projectId}/generate-offers`)
-        .set(auth(customer))
-        .expect(201);
-      const offerId = gen.body.offers[0].id;
       const adminOffers = await http()
         .get(`${P}/admin/projects/${projectId}/offers`)
         .set(auth(admin))
         .expect(200);
-      const adminOffer = adminOffers.body.find((o: any) => o.id === offerId);
+      const adminOffer = adminOffers.body[0];
+      const offerId = adminOffer.id;
       await http()
         .post(`${P}/admin/projects/${projectId}/quote`)
         .set(auth(admin))

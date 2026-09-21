@@ -667,10 +667,17 @@ describe('Projects (e2e)', () => {
   // ---------------- generate-offers / offers ----------------
 
   describe('offers', () => {
-    it('POST generate-offers 404: nonexistent project', async () => {
+    it('POST generate-offers is admin-only (2026-09-21): a customer gets 403', async () => {
       await http()
         .post(`${P}/projects/${NIL}/generate-offers`)
         .set(auth(customerA))
+        .expect(403);
+    });
+
+    it('POST generate-offers 404: nonexistent project (admin)', async () => {
+      await http()
+        .post(`${P}/projects/${NIL}/generate-offers`)
+        .set(auth(admin))
         .expect(404);
     });
 
@@ -682,35 +689,56 @@ describe('Projects (e2e)', () => {
       await http().get(`${P}/projects/${NIL}/offers`).set(auth(admin)).expect(404);
     });
 
-    it('400: cannot generate offers before BOM confirmation', async () => {
+    it('400: cannot generate offers before BOM confirmation (admin, manual retry path)', async () => {
       const p = await apiCreateProject(customerA);
       await apiAddBomItem(customerA, p.id, { itemId: itemDoorId });
       await http()
         .post(`${P}/projects/${p.id}/generate-offers`)
-        .set(auth(customerA))
+        .set(auth(admin))
         .expect(400);
     });
 
-    it('400: BOM items without a selected item block offer generation', async () => {
+    it('400: BOM items without a selected item block offer generation (admin, manual retry path)', async () => {
       // The rich pattern's MACHINE line has no selection rule -> itemId null.
+      // confirm-bom's internal auto-generation fails silently (caught +
+      // logged) for the same reason; the project just sits in
+      // PENDING_QUOTES until admin retries by hand.
       const p = await apiCreateProject(customerA, { patternId: richPatternId });
       await http().post(`${P}/projects/${p.id}/confirm-bom`).set(auth(customerA)).expect(201);
       const res = await http()
         .post(`${P}/projects/${p.id}/generate-offers`)
-        .set(auth(customerA))
+        .set(auth(admin))
         .expect(400);
       expect(res.body.message).toMatch(/don't have an item selected/);
     });
 
-    it('IDOR: non-owner cannot generate offers', async () => {
+    it('generate-offers is admin-only regardless of project ownership', async () => {
+      const p = await apiCreateProject(customerA);
+      await apiAddBomItem(customerA, p.id, { itemId: itemDoorId });
+      await http().post(`${P}/projects/${p.id}/confirm-bom`).set(auth(customerA)).expect(201);
+
+      // Even the project owner is blocked — offer generation is internal
+      // working material now, not a customer action.
+      await http()
+        .post(`${P}/projects/${p.id}/generate-offers`)
+        .set(auth(customerA))
+        .expect(403);
+      // A non-owner customer is blocked the same way.
+      await http()
+        .post(`${P}/projects/${p.id}/generate-offers`)
+        .set(auth(customerB))
+        .expect(403);
+    });
+
+    it('IDOR: admin can regenerate offers for a project they do not own', async () => {
       const p = await apiCreateProject(customerA);
       await apiAddBomItem(customerA, p.id, { itemId: itemDoorId });
       await http().post(`${P}/projects/${p.id}/confirm-bom`).set(auth(customerA)).expect(201);
 
       await http()
         .post(`${P}/projects/${p.id}/generate-offers`)
-        .set(auth(customerB))
-        .expect(404);
+        .set(auth(admin))
+        .expect(201);
     });
 
     it('IDOR: non-owner cannot read offers (403 — no customer can, admin-only route)', async () => {
@@ -737,11 +765,9 @@ describe('Projects (e2e)', () => {
 
       const p = await apiCreateProject(customerA);
       await apiAddBomItem(customerA, p.id, { itemId: itemDoorId, quantity: 1 });
+      // Confirming the BOM generates offers internally (Task 12) — no
+      // separate generate-offers call needed.
       await http().post(`${P}/projects/${p.id}/confirm-bom`).set(auth(customerA)).expect(201);
-      await http()
-        .post(`${P}/projects/${p.id}/generate-offers`)
-        .set(auth(customerA))
-        .expect(201);
 
       // Supplier ids are anonymized in the customer response — assert on the
       // persisted offers instead.
@@ -778,78 +804,56 @@ describe('Projects (e2e)', () => {
       await apiAddBomItem(customerA, projectId, { itemId: itemMachineId, quantity: 1 });
     });
 
-    it('offers cannot be generated before the BOM is confirmed', async () => {
+    it('offers cannot be generated before the BOM is confirmed (admin, manual retry path)', async () => {
       await http()
         .post(`${P}/projects/${projectId}/generate-offers`)
-        .set(auth(customerA))
+        .set(auth(admin))
         .expect(400);
     });
 
-    it('customer confirms the BOM', async () => {
+    it('customer confirms the BOM, which generates offers internally (Task 12) and moves to PENDING_QUOTES', async () => {
       const res = await http()
         .post(`${P}/projects/${projectId}/confirm-bom`)
         .set(auth(customerA))
         .expect(201);
       expect(res.body.bomConfirmedAt).not.toBeNull();
+      expect(res.body.status).toBe('PENDING_QUOTES');
+      // No offer or supplier data reaches the customer via this response —
+      // offers are Montra's internal working material.
+      expect(res.body.offers).toBeUndefined();
+      expect(res.body.supplierTotalPrice).toBeUndefined();
     });
 
-    it('system generates two competing ranked offers with the 25% platform markup', async () => {
-      const res = await http()
-        .post(`${P}/projects/${projectId}/generate-offers`)
-        .set(auth(customerA))
-        .expect(201);
-
-      expect(res.body.offers).toHaveLength(2); // trader3 lacks the machine -> excluded
-      expect(res.body.unfulfillableItems).toEqual([]);
-
-      // Customer response is anonymized pre-award: totals + delivery only,
-      // no supplier identity/ids, no per-line prices, no internal costs.
-      const [first, second] = res.body.offers;
-      // Rank 1: trader1 — supplier total 2*100 + 200 = 400; client 400*1.25 = 500
-      expect(first.rank).toBe(1);
-      expect(first.supplierAlias).toBe('A');
-      expect(first.supplierId).toBeNull();
-      expect(first.supplier).toBeNull();
-      expect(first.supplierTotalPrice).toBeUndefined();
-      expect(first.totalPrice).toBeCloseTo(500, 6);
-      expect(first.deliveryEstimateDays).toBe(7); // max lead time of its items
-      expect(first.coverageRatio).toBe(1);
-
-      const doorLine = first.items.find((i: any) => i.bomItemId === bomDoorId);
-      expect(doorLine.quantity).toBe(2);
-      expect(doorLine.supplierUnitPrice).toBeUndefined();
-      expect(doorLine.unitPrice).toBeUndefined();
-      expect(doorLine.totalPrice).toBeUndefined();
-      expect(doorLine.itemId).toBeNull();
-      expect(doorLine.supplierId).toBeNull();
-
-      // Rank 2: trader2 — supplier total 2*120 + 250 = 490; client 612.5
-      expect(second.rank).toBe(2);
-      expect(second.supplierAlias).toBe('B');
-      expect(second.supplierId).toBeNull();
-      expect(second.totalPrice).toBeCloseTo(612.5, 6);
-      expect(second.deliveryEstimateDays).toBe(3);
-
-      // Pricing trail and supplier assignment persist in full on the stored
-      // offers (admin/accounting view).
+    it('two competing ranked offers were generated with the 25% platform markup (internal — admin/accounting view)', async () => {
+      // Offers never reach the customer response; assert on the persisted
+      // offers instead, the same way admin/accounting would read them.
       const stored = await prisma.supplierOffer.findMany({
         where: { projectId },
         orderBy: { rank: 'asc' },
         include: { items: true },
       });
+      expect(stored).toHaveLength(2); // trader3 lacks the machine -> excluded
+
+      // Rank 1: trader1 — supplier total 2*100 + 200 = 400; client 400*1.25 = 500
       expect(stored[0].supplierId).toBe(trader1.traderProfileId);
       expect(toNumber(stored[0].supplierTotalPrice)).toBeCloseTo(400, 6);
+      expect(toNumber(stored[0].totalPrice)).toBeCloseTo(500, 6);
+      expect(stored[0].deliveryEstimateDays).toBe(7); // max lead time of its items
       const storedDoorLine = stored[0].items.find(
         (i) => i.bomItemId === bomDoorId,
       )!;
       expect(toNumber(storedDoorLine.supplierUnitPrice)).toBeCloseTo(100, 6);
       expect(toNumber(storedDoorLine.unitPrice)).toBeCloseTo(125, 6); // marked-up client price
       expect(toNumber(storedDoorLine.totalPrice)).toBeCloseTo(250, 6);
+
+      // Rank 2: trader2 — supplier total 2*120 + 250 = 490; client 612.5
       expect(stored[1].supplierId).toBe(trader2.traderProfileId);
       expect(toNumber(stored[1].supplierTotalPrice)).toBeCloseTo(490, 6);
+      expect(toNumber(stored[1].totalPrice)).toBeCloseTo(612.5, 6);
+      expect(stored[1].deliveryEstimateDays).toBe(3);
 
-      winningOfferId = first.id;
-      losingOfferId = second.id;
+      winningOfferId = stored[0].id;
+      losingOfferId = stored[1].id;
     });
 
     it('the ranked offers are readable by admin (GET /offers is admin-only, 2026-09-21)', async () => {
@@ -989,10 +993,10 @@ describe('Projects (e2e)', () => {
       expect(winner.id).toBe(winningOfferId);
     });
 
-    it('400: offers cannot be regenerated on an awarded project', async () => {
+    it('400: offers cannot be regenerated on an awarded project (admin, manual retry path)', async () => {
       await http()
         .post(`${P}/projects/${projectId}/generate-offers`)
-        .set(auth(customerA))
+        .set(auth(admin))
         .expect(400);
 
       const res = await http()
@@ -1027,16 +1031,19 @@ describe('Projects (e2e)', () => {
       projectId = p.id;
       await apiAddBomItem(customerA, projectId, { itemId: itemMachineId, quantity: 1 });
       await apiAddBomItem(customerA, projectId, { itemId: itemRailId, quantity: 2 });
+      // Confirming the BOM generates offers internally (Task 12) — no
+      // separate generate-offers call needed.
       await http().post(`${P}/projects/${projectId}/confirm-bom`).set(auth(customerA)).expect(201);
 
+      // Offers never reach the customer; read them back the way
+      // admin/accounting would, via the admin-only offers route.
       const res = await http()
-        .post(`${P}/projects/${projectId}/generate-offers`)
-        .set(auth(customerA))
-        .expect(201);
+        .get(`${P}/projects/${projectId}/offers`)
+        .set(auth(admin))
+        .expect(200);
 
-      expect(res.body.unfulfillableItems).toEqual([]);
-      expect(res.body.offers).toHaveLength(1);
-      const offer = res.body.offers[0];
+      expect(res.body).toHaveLength(1);
+      const offer = res.body[0];
       compositeOfferId = offer.id;
 
       expect(offer.type).toBe('COMPOSITE');
@@ -1047,21 +1054,12 @@ describe('Projects (e2e)', () => {
       // machine from trader1 (cheapest: 200) + rail x2 from trader4 (60 each)
       // supplier total 320 -> client total 320 * 1.25 = 400
       expect(offer.totalPrice).toBeCloseTo(400, 6);
-      // Internal supplier cost never reaches the customer payload
-      expect(offer.supplierTotalPrice).toBeUndefined();
+      // Admin keeps the internal cost trail (= platform margin).
+      expect(offer.supplierTotalPrice).toBeCloseTo(320, 6);
       expect(offer.deliveryEstimateDays).toBe(7); // machine lead time dominates
 
-      // Pre-award lines carry anonymous per-offer supplier numbers, not ids;
-      // grouping stays visible while identity stays hidden.
-      const lineSupplierNumbers = offer.items.map((i: any) => i.supplierNumber);
-      expect(new Set(lineSupplierNumbers).size).toBe(2);
-      for (const line of offer.items) {
-        expect(line.supplierId).toBeNull();
-        expect(line.itemId).toBeNull();
-        expect(line.supplier?.companyName).toBeUndefined();
-      }
-
-      // The real assignment persists on the stored offer items.
+      // The real per-line supplier assignment persists on the stored offer
+      // items.
       const storedLines = await prisma.supplierOfferItem.findMany({
         where: { offerId: offer.id },
       });
@@ -1160,18 +1158,16 @@ describe('Projects (e2e)', () => {
       const p = await apiCreateProject(customerA, { name: 'Stale composite' });
       await apiAddBomItem(customerA, p.id, { itemId: itemMachineId, quantity: 1 });
       await apiAddBomItem(customerA, p.id, { itemId: itemRailId, quantity: 2 });
+      // Confirming the BOM generates offers internally (Task 12) — no
+      // separate generate-offers call needed.
       await http().post(`${P}/projects/${p.id}/confirm-bom`).set(auth(customerA)).expect(201);
-      const gen = await http()
-        .post(`${P}/projects/${p.id}/generate-offers`)
-        .set(auth(customerA))
-        .expect(201);
-      const offerId = gen.body.offers[0].id;
 
       const adminOffers = await http()
         .get(`${P}/admin/projects/${p.id}/offers`)
         .set(auth(admin))
         .expect(200);
-      const adminOffer = adminOffers.body.find((o: any) => o.id === offerId);
+      const adminOffer = adminOffers.body[0];
+      const offerId = adminOffer.id;
       await http()
         .post(`${P}/admin/projects/${p.id}/quote`)
         .set(auth(admin))
@@ -1214,9 +1210,12 @@ describe('Projects (e2e)', () => {
       await apiAddBomItem(customerA, p.id, { itemId: orphanItemId, quantity: 3 });
       await http().post(`${P}/projects/${p.id}/confirm-bom`).set(auth(customerA)).expect(201);
 
+      // Auto-generation on confirm-bom fails to cover the BOM and is caught
+      // silently inside confirmBom; use the admin manual-retry path to
+      // observe the unfulfillableItems report directly.
       const res = await http()
         .post(`${P}/projects/${p.id}/generate-offers`)
-        .set(auth(customerA))
+        .set(auth(admin))
         .expect(201);
 
       expect(res.body.offers).toEqual([]);
@@ -1224,6 +1223,11 @@ describe('Projects (e2e)', () => {
       expect(res.body.unfulfillableItems[0]).toMatchObject({
         quantity: 3,
       });
+
+      // The project stays in PENDING_QUOTES rather than reverting to DRAFT —
+      // it remains visible in admin's queue for manual handling.
+      const project = await prisma.project.findUnique({ where: { id: p.id } });
+      expect(project?.status).toBe('PENDING_QUOTES');
     });
   });
 });

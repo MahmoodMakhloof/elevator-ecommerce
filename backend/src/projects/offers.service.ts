@@ -354,11 +354,11 @@ export class OffersService {
       await this.prisma.supplierOffer.deleteMany({
         where: { projectId },
       });
-      // No offers exist anymore — drop the project back to DRAFT.
-      await this.prisma.project.update({
-        where: { id: projectId },
-        data: { status: ProjectStatus.DRAFT },
-      });
+      // Offers are Montra's internal working material (2026-09-21): this no
+      // longer drives project.status. The project stays wherever confirmBom
+      // / the quote lifecycle put it (normally PENDING_QUOTES) so it remains
+      // visible in admin's queue for manual handling instead of silently
+      // reverting to DRAFT.
       return { offers: [], unfulfillableItems };
     }
 
@@ -416,12 +416,10 @@ export class OffersService {
       createdOffers.push(created);
     }
 
-    // Offers are ready: advance the project state machine (DRAFT → QUOTED).
-    // The award guard above makes ORDERED unreachable here.
-    await this.prisma.project.update({
-      where: { id: projectId },
-      data: { status: ProjectStatus.QUOTED },
-    });
+    // Offers are Montra's internal working material (2026-09-21): generating
+    // them no longer advances project.status. QUOTED is now reserved for
+    // "admin published a customer-facing quotation" (project-quotes.service);
+    // the project stays in PENDING_QUOTES here, waiting in admin's queue.
 
     // Return offers with details
     const offers = await this.prisma.supplierOffer.findMany({

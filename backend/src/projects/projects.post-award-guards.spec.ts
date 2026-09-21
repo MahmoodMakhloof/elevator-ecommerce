@@ -3,6 +3,7 @@ import { BadRequestException, NotFoundException } from "@nestjs/common";
 import { ProjectsService } from "./projects.service";
 import { PrismaService } from "../prisma/prisma.service";
 import { MatchingService } from "./matching.service";
+import { OffersService } from "./offers.service";
 
 /**
  * Regression tests for post-award project mutation guards documented in
@@ -66,6 +67,7 @@ describe("ProjectsService post-award mutation guards", () => {
         ProjectsService,
         { provide: PrismaService, useValue: prisma },
         { provide: MatchingService, useValue: {} },
+        { provide: OffersService, useValue: { generateOffers: jest.fn() } },
       ],
     }).compile();
 

@@ -3,6 +3,7 @@ import {
   NotFoundException,
   ForbiddenException,
   BadRequestException,
+  Logger,
 } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
 import { Prisma } from "@prisma/client";
@@ -22,6 +23,7 @@ import {
   ProjectSpecification,
 } from "@prisma/client";
 import { MatchingService } from "./matching.service";
+import { OffersService } from "./offers.service";
 import { evaluateSafeExpression } from "../common/safe-expression";
 import {
   SUPPLIER_PROFILE_SELECT,
@@ -36,9 +38,12 @@ import { resolveItemRef } from "./item-token.util";
 
 @Injectable()
 export class ProjectsService {
+  private readonly logger = new Logger(ProjectsService.name);
+
   constructor(
     private readonly prisma: PrismaService,
-    private readonly matchingService: MatchingService
+    private readonly matchingService: MatchingService,
+    private readonly offersService: OffersService
   ) {}
 
   /**
@@ -436,8 +441,18 @@ export class ProjectsService {
 
     const updated = await this.prisma.project.update({
       where: { id: projectId },
-      data: { bomConfirmedAt: new Date() },
+      data: { bomConfirmedAt: new Date(), status: ProjectStatus.PENDING_QUOTES },
     });
+
+    // Offers are Montra's internal working material — generated here, never
+    // shown to the customer, who waits for one published quotation instead.
+    try {
+      await this.offersService.generateOffers(projectId, installerId);
+    } catch (err) {
+      // A project with no matching supplier is a normal state: it sits in
+      // PENDING_QUOTES for admin to handle by hand.
+      this.logger.warn(`Offer generation failed for project ${projectId}: ${err}`);
+    }
 
     return updated;
   }

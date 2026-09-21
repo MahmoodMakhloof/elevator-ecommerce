@@ -100,10 +100,17 @@ export class ProjectsController {
     return this.projectsService.remove(id, user.id);
   }
 
+  // Admin-only (2026-09-21): offers are Montra's internal working material,
+  // generated automatically when the customer confirms the BOM
+  // (ProjectsService.confirmBom). This route is now only the manual retry
+  // path for admin — e.g. to regenerate after supplier listings changed.
   @Post(':id/generate-offers')
-  @ApiOperation({ summary: 'Generate supplier offers for a project' })
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('ADMIN')
+  @ApiOperation({ summary: 'Regenerate supplier offers for a project (admin only)' })
   generateOffers(@Param('id') id: string, @CurrentUser() user: any) {
-    // Ownership is verified inside the offers service (404 for non-owners)
+    // Ownership is verified inside the offers service (404 for non-owners);
+    // the ADMIN role bypasses that check so admin can act on any project.
     return this.offersService.generateOffers(id, user.id, user.role);
   }
 

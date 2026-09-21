@@ -11,10 +11,9 @@ const P = '/api/v1';
  * Task 11: admin publishes one Montra-branded ProjectQuote after reviewing
  * the internal supplier offers; the customer only ever sees that quote.
  *
- * CONFLICT-A ruling (task-11 briefing): offers only generate automatically
- * on BOM confirm from Task 12 onward. Until then, setupConfirmedProject
- * calls POST /projects/:id/generate-offers explicitly, as admin, right
- * after confirm-bom.
+ * Task 12: confirming the BOM now generates offers automatically (internal
+ * working material — never shown to the customer), so setupConfirmedProject
+ * no longer calls POST /projects/:id/generate-offers explicitly.
  */
 describe('Project quotations (e2e)', () => {
   let app: INestApplication;
@@ -45,10 +44,9 @@ describe('Project quotations (e2e)', () => {
   });
 
   /**
-   * Create a project, add two BOM lines, confirm the BOM, and generate
-   * offers. Offers don't generate automatically until Task 12, so this
-   * helper calls generate-offers explicitly, as admin (ownership check in
-   * OffersService.generateOffers allows ADMIN on any project).
+   * Create a project, add two BOM lines, and confirm the BOM. Confirming
+   * the BOM generates offers internally (Task 12), so this is the whole
+   * setup.
    */
   const setupConfirmedProject = async (): Promise<string> => {
     const created = await http()
@@ -70,7 +68,6 @@ describe('Project quotations (e2e)', () => {
     }
 
     await http().post(`${P}/projects/${id}/confirm-bom`).set(auth(customer)).expect(201);
-    await http().post(`${P}/projects/${id}/generate-offers`).set(auth(admin)).expect(201);
     return id;
   };
 
@@ -139,6 +136,31 @@ describe('Project quotations (e2e)', () => {
 
     beforeAll(async () => {
       projectId = await setupConfirmedProject();
+    });
+
+    it('moves to PENDING_QUOTES and generates offers internally on BOM confirm', async () => {
+      const project = await prisma.project.findUnique({ where: { id: projectId } });
+      expect(project?.status).toBe('PENDING_QUOTES');
+
+      const offers = await prisma.supplierOffer.findMany({ where: { projectId } });
+      expect(offers.length).toBeGreaterThan(0);
+    });
+
+    it('does not let a customer trigger offer generation', async () => {
+      await http()
+        .post(`${P}/projects/${projectId}/generate-offers`)
+        .set(auth(customer))
+        .expect(403);
+    });
+
+    it('lets an admin regenerate offers manually as a retry path', async () => {
+      await http()
+        .post(`${P}/projects/${projectId}/generate-offers`)
+        .set(auth(admin))
+        .expect(201);
+
+      const offers = await prisma.supplierOffer.findMany({ where: { projectId } });
+      expect(offers.length).toBeGreaterThan(0);
     });
 
     it('hides the internal offer list from the customer', async () => {

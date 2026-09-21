@@ -7,6 +7,7 @@ import {
 import { ProjectsService } from './projects.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { MatchingService } from './matching.service';
+import { OffersService } from './offers.service';
 import { createMockPrisma, MockPrisma } from '../../test/helpers/prisma.mock';
 
 /**
@@ -20,6 +21,10 @@ describe('ProjectsService', () => {
 
   const matchingService = {
     matchItemsToBomItem: jest.fn(),
+  };
+
+  const offersService = {
+    generateOffers: jest.fn(),
   };
 
   const baseSpecDto = {
@@ -110,6 +115,7 @@ describe('ProjectsService', () => {
         ProjectsService,
         { provide: PrismaService, useValue: prisma },
         { provide: MatchingService, useValue: matchingService },
+        { provide: OffersService, useValue: offersService },
       ],
     }).compile();
 
@@ -387,19 +393,36 @@ describe('ProjectsService', () => {
       );
     });
 
-    it('stamps bomConfirmedAt when items exist', async () => {
+    it('stamps bomConfirmedAt, moves to PENDING_QUOTES, and generates offers internally', async () => {
       prisma.project.findFirst.mockResolvedValue({
         ...projectRow(),
         bomItems: [{ id: 'bom-1' }],
       });
-      prisma.project.update.mockResolvedValue(projectRow());
+      prisma.project.update.mockResolvedValue(projectRow({ status: 'PENDING_QUOTES' }));
+      offersService.generateOffers.mockResolvedValue({ offers: [], unfulfillableItems: [] });
 
       await service.confirmBom('proj-1', 'user-1');
 
       expect(prisma.project.update).toHaveBeenCalledWith({
         where: { id: 'proj-1' },
-        data: { bomConfirmedAt: expect.any(Date) },
+        data: { bomConfirmedAt: expect.any(Date), status: 'PENDING_QUOTES' },
       });
+      expect(offersService.generateOffers).toHaveBeenCalledWith('proj-1', 'user-1');
+    });
+
+    it('does not fail BOM confirm when offer generation throws — the project stays in PENDING_QUOTES', async () => {
+      prisma.project.findFirst.mockResolvedValue({
+        ...projectRow(),
+        bomItems: [{ id: 'bom-1' }],
+      });
+      const confirmed = projectRow({ status: 'PENDING_QUOTES' });
+      prisma.project.update.mockResolvedValue(confirmed);
+      offersService.generateOffers.mockRejectedValue(new Error('no matching supplier'));
+
+      const result = await service.confirmBom('proj-1', 'user-1');
+
+      expect(result).toEqual(confirmed);
+      expect(result.status).toBe('PENDING_QUOTES');
     });
   });
 

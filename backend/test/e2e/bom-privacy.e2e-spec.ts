@@ -49,7 +49,12 @@ describe('BOM privacy / disintermediation guard (e2e)', () => {
 
   const http = () => request(app.getHttpServer());
 
-  /** create project + BOM (generic roles) + confirm + generate offers */
+  /**
+   * Create project + BOM (generic roles) + confirm. Confirming the BOM
+   * generates offers internally (Task 12), so this is the whole setup;
+   * offers are fetched back via the admin-only offers route since the
+   * confirm-bom response carries no offer data.
+   */
   const setupQuotedProject = async () => {
     const created = await http()
       .post(`${P}/projects`)
@@ -81,11 +86,11 @@ describe('BOM privacy / disintermediation guard (e2e)', () => {
       .post(`${P}/projects/${projectId}/confirm-bom`)
       .set(auth(customer))
       .expect(201);
-    const gen = await http()
-      .post(`${P}/projects/${projectId}/generate-offers`)
-      .set(auth(customer))
-      .expect(201);
-    return { projectId, offers: gen.body.offers };
+    const adminOffers = await http()
+      .get(`${P}/projects/${projectId}/offers`)
+      .set(auth(admin))
+      .expect(200);
+    return { projectId, offers: adminOffers.body };
   };
 
   beforeAll(async () => {
