@@ -95,7 +95,7 @@ enum ServiceDepositStatus {
 - **Lines:** `lines` (Json array of `{ description, quantity, unitPrice }`).
 - **Totals:**
   - `subtotal` is the sum of the lines.
-  - `inspectionCredit` equals the request's `inspectionFee`.
+  - `inspectionCredit` = `min(inspectionFee, subtotal)`.
   - `total` = `subtotal − inspectionCredit`, floored at 0.
 - **Deposit:**
   - `depositPercent` is snapshotted from settings. The admin can override it on each quote.
@@ -143,7 +143,7 @@ explicit allow-list, so no transition is implicit.
 
 **Customer endpoints** (JWT, role CUSTOMER):
 
-- `GET  /service-requests/config` (public): inspection fees per type, deposit percent, emergency phone, and the payment details (the same bank/InstaPay source that `cabin/payment-details` uses).
+- `GET  /public/services/config` (public, in its own controller so it can't collide with `/service-requests/:id`): inspection fees per type, deposit percent, emergency phone, and the payment details (the same bank/InstaPay source that `cabin/payment-details` uses).
 - `POST /service-requests`: create. Validated DTO. The fee is read server-side from settings and never from the client.
 - `GET  /service-requests`: the caller's requests only.
 - `GET  /service-requests/:id`: owner only. It returns 404 for anyone else, not 403, so request ids can't be probed.
@@ -153,7 +153,7 @@ explicit allow-list, so no transition is implicit.
 - `POST /service-requests/:id/deposit-receipt`: `{ receiptUrl, reference? }`
 - `POST /service-requests/:id/cancel`
 
-The receipt URLs must come from our own `/files/receipts/` path, which is the same validation the order receipt uses.
+Receipt URLs are validated with the same rule as the order receipt: the DTO extends `SubmitPaymentReceiptDto`.
 
 **Admin endpoints** (ADMIN): `/admin/service-requests`
 
@@ -229,7 +229,7 @@ The storefront's `SiteConfig` gains a `services` group. The admin settings page 
 2. **Hero**, shortened. The headline becomes "توريد · تركيب · صيانة", with the search box and three pillar cards (supply, installation, maintenance).
 3. **Categories**, unchanged.
 4. **Installation**: the four steps, the inspection fee from `useSiteConfig().services`, and a "احجز معاينة" CTA.
-5. **Cabin 3D**: a live three.js cabin that reuses `Cabin3DView`.
+5. **Cabin 3D**: a live three.js cabin in a dedicated lightweight component, `HomeCabinShowcase`. It uses the studio's lighting and environment setup. `Cabin3DView` is not reused because it is bound to the design store and the full catalog fetch.
    - It auto-rotates and can be dragged.
    - Preset chips (three finishes) swap the wall, floor and lighting materials instantly.
    - CTA to `/design-cabin`.
