@@ -121,12 +121,6 @@ export default function CabinOrdersPage() {
                         </div>
                         <p className="text-sm text-muted-foreground">
                           {formatDate(order.createdAt, locale)}
-                          {order.manufacturer && (
-                            <>
-                              <span className="mx-1.5 text-border-strong">·</span>
-                              {order.manufacturer.companyName}
-                            </>
-                          )}
                         </p>
                       </div>
                     </div>

@@ -163,7 +163,14 @@ export default function OrderDetailsPage() {
   const shippingTotal = Number(order.shippingCost ?? 0);
   const loyaltyDiscount = order.loyaltyDiscount ?? 0;
   const grandTotal = Number(order.total);
-  const hasUnassigned = subOrders.some((so) => !so.traderId);
+  // The customer payload strips traderId along with the trader relation
+  // (stripSupplierIdentity), so assignment can no longer be read off
+  // `traderId` — a sub-order is still unassigned while it sits at
+  // PENDING/CONFIRMED (no supplier accepted it yet); every later status
+  // implies one has.
+  const isSubOrderUnassigned = (status: string) =>
+    ["PENDING", "CONFIRMED"].includes((status || "").toUpperCase());
+  const hasUnassigned = subOrders.some((so) => isSubOrderUnassigned(so.status));
 
   const getSubOrderStatusLabel = (status: string) => {
     const labels: Record<string, string> = {
@@ -465,7 +472,7 @@ export default function OrderDetailsPage() {
                 </CardHeader>
                 {subOrders.length > 0 ? (
                   <CardContent className="space-y-4">
-                    {subOrders.map((subOrder) => {
+                    {subOrders.map((subOrder, index) => {
                       const subOrderItemsTotal =
                         subOrder.subOrderItems?.reduce((sum, subOrderItem) => {
                           const orderItem = subOrderItem.orderItem;
@@ -475,7 +482,7 @@ export default function OrderDetailsPage() {
                           return sum;
                         }, 0) || 0;
                       const subOrderTotal = subOrderItemsTotal + (subOrder.shippingCost || 0);
-                      const isAssigned = !!subOrder.traderId;
+                      const isAssigned = !isSubOrderUnassigned(subOrder.status);
 
                       return (
                         <div
@@ -492,12 +499,12 @@ export default function OrderDetailsPage() {
                                   {locale === "ar" ? "طلب فرعي" : "Sub-order"} #
                                   {subOrder.id.slice(-6).toUpperCase()}
                                 </p>
-                                {isAssigned && subOrder.trader ? (
+                                {isAssigned ? (
                                   <p className="truncate text-xs text-muted-foreground">
-                                    {locale === "ar" ? "التاجر: " : "Supplier: "}
-                                    {subOrder.trader.companyName ||
-                                      subOrder.trader.user?.name ||
-                                      (locale === "ar" ? "غير معروف" : "Unknown")}
+                                    {t.orders.shipmentLabel.replace(
+                                      "{n}",
+                                      String(index + 1),
+                                    )}
                                   </p>
                                 ) : (
                                   <p className="text-xs text-muted-foreground">
@@ -849,12 +856,12 @@ export default function OrderDetailsPage() {
                     </div>
                     <p className="text-sm text-muted-foreground">
                       {locale === "ar"
-                        ? "شارك تجربتك مع التجار في هذا الطلب"
-                        : "Share your experience with the suppliers in this order"}
+                        ? "شارك تجربتك مع Montra في هذا الطلب"
+                        : "Share your experience with Montra on this order"}
                     </p>
                     <Button variant="electric" asChild className="w-full">
                       <Link href={`/orders/${order.id}/review`}>
-                        {locale === "ar" ? "تقييم التاجر" : "Rate the supplier"}
+                        {t.reviews.montraTitle}
                         <ArrowRight className="size-4 rtl:rotate-180" />
                       </Link>
                     </Button>

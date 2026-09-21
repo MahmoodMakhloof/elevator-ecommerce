@@ -12,10 +12,8 @@ import { useToast } from "@/hooks/use-toast";
 import {
   ArrowLeft,
   Package,
-  Building2,
   FileText,
   Printer,
-  MapPin,
 } from "lucide-react";
 import { useLanguage } from "@/components/providers/LanguageProvider";
 import { PrintProjectTemplate } from "@/components/projects/PrintProjectTemplate";
@@ -42,12 +40,6 @@ type ProjectOrder = {
   commissionAmount: number;
   createdAt: string;
   items?: ProjectOrderItem[];
-  trader?: {
-    id: string;
-    companyName: string;
-    city?: string;
-    governorate?: string;
-  };
   project?: {
     id: string;
     name: string;
@@ -306,32 +298,6 @@ export default function ProjectOrderDetailsPage() {
                 {projectOrder.status}
               </Badge>
             </div>
-
-            {projectOrder.trader && (
-              <Card>
-                <CardContent className="flex items-start gap-3 p-6">
-                  <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-success-soft">
-                    <Building2 className="size-5 text-success" />
-                  </div>
-                  <div>
-                    <p className="text-xs uppercase tracking-wide text-muted-foreground">
-                      {t.projectDetails.acceptedSupplier?.title || "Supplier"}
-                    </p>
-                    <h3 className="text-lg font-semibold tracking-tight">
-                      {projectOrder.trader.companyName}
-                    </h3>
-                    {(projectOrder.trader.city || projectOrder.trader.governorate) && (
-                      <p className="mt-1 flex items-center gap-1.5 text-sm text-muted-foreground">
-                        <MapPin className="size-4" />
-                        {projectOrder.trader.city}
-                        {projectOrder.trader.governorate &&
-                          `, ${projectOrder.trader.governorate}`}
-                      </p>
-                    )}
-                  </div>
-                </CardContent>
-              </Card>
-            )}
 
             <Card>
               <CardContent className="space-y-6 p-6 sm:p-8">

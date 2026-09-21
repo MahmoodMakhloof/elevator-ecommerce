@@ -167,13 +167,10 @@ export interface SubOrder {
   createdAt?: string;
   updatedAt?: string;
   subOrderItems?: SubOrderItem[];
-  trader?: {
-    id: string;
-    companyName: string;
-    user?: {
-      name: string;
-    };
-  };
+  // No `trader` here: the customer payload strips supplier identity
+  // wholesale (stripSupplierIdentity), and `traderId` above is stripped
+  // too — don't rely on either to tell whether a sub-order is assigned,
+  // use `status` instead (PENDING/CONFIRMED = awaiting assignment).
 }
 
 // Loyalty (Montra Rewards) types

@@ -569,6 +569,11 @@ export const translations = {
       invoiceNotFound: 'لا توجد فاتورة لهذا الطلب بعد',
       invoiceNotFoundDescription: 'يتم إصدار الفاتورة بعد تأكيد الطلب. حاول مرة أخرى لاحقًا.',
       backToOrder: 'العودة للطلب',
+      shipmentLabel: 'الشحنة {n}',
+    },
+
+    reviews: {
+      montraTitle: 'قيّم تجربتك مع Montra',
     },
 
     // Auth
@@ -1497,6 +1502,11 @@ export const translations = {
       invoiceNotFound: 'No invoice for this order yet',
       invoiceNotFoundDescription: 'Invoices are issued once the order is confirmed. Please try again later.',
       backToOrder: 'Back to order',
+      shipmentLabel: 'Shipment {n}',
+    },
+
+    reviews: {
+      montraTitle: 'Rate your experience with Montra',
     },
 
     // Auth

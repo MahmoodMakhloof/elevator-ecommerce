@@ -95,12 +95,6 @@ export default function CabinOrderPage() {
                 <p className="text-xs text-muted-foreground">{L("رقم الطلب", "Order number")}</p>
                 <p className="font-mono text-sm font-semibold text-foreground" dir="ltr">{order.orderNumber}</p>
               </div>
-              {order.manufacturer && (
-                <div>
-                  <p className="text-xs text-muted-foreground">{L("المُصنّع", "Manufacturer")}</p>
-                  <p className="text-sm font-medium text-foreground">{order.manufacturer.companyName}</p>
-                </div>
-              )}
               <div>
                 <p className="text-xs text-muted-foreground">{L("الإجمالي", "Total")}</p>
                 <p className="text-sm font-semibold text-foreground" dir="ltr">
