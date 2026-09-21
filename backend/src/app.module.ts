@@ -47,6 +47,7 @@ import { ShippingModule } from "./shipping/shipping.module";
 import { CabinModule } from "./cabin/cabin.module";
 import { ChatModule } from "./chat/chat.module";
 import { WalletModule } from "./wallet/wallet.module";
+import { ServiceRequestsModule } from "./service-requests/service-requests.module";
 
 @Module({
   imports: [
@@ -104,6 +105,7 @@ import { WalletModule } from "./wallet/wallet.module";
     CabinModule,
     ChatModule,
     WalletModule,
+    ServiceRequestsModule,
   ],
   providers: [
     {
