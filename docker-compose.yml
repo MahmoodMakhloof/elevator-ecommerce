@@ -87,6 +87,19 @@ services:
       NODE_ENV: ${NODE_ENV:-production}
       BACKEND_URL: ${BACKEND_URL:-https://api.montralift.com}
       CORS_ORIGINS: ${CORS_ORIGINS:-https://montralift.com,https://www.montralift.com,https://admin.montralift.com,https://trader.montralift.com,https://api.montralift.com}
+      # Links in emails and WhatsApp messages.
+      FRONTEND_CLIENT_URL: ${FRONTEND_CLIENT_URL:-https://montralift.com}
+      FRONTEND_TRADER_URL: ${FRONTEND_TRADER_URL:-https://trader.montralift.com}
+      # WhatsApp channel (self-hosted WAHA, `whatsapp` compose profile). Off by
+      # default: with WHATSAPP_ENABLED=false the module is fully dormant and
+      # the backend never waits for or talks to waha.
+      WHATSAPP_ENABLED: ${WHATSAPP_ENABLED:-false}
+      WAHA_URL: ${WAHA_URL:-http://waha:3000}
+      WAHA_API_KEY: ${WAHA_API_KEY:-}
+      WHATSAPP_WEBHOOK_SECRET: ${WHATSAPP_WEBHOOK_SECRET:-}
+      WHATSAPP_WEBHOOK_URL: ${WHATSAPP_WEBHOOK_URL:-http://backend:4422/api/v1/whatsapp/webhook}
+    # Deliberately no depends_on waha: WhatsApp is optional and must never
+    # block (or restart) the API.
     depends_on:
       mysql:
         condition: service_healthy
@@ -260,6 +273,36 @@ services:
       - certbot-certs:/etc/letsencrypt
     entrypoint: "/bin/sh -c 'trap exit TERM; while :; do certbot renew; sleep 12h & wait $${!}; done;'"
 
+  # WhatsApp gateway (WAHA, GOWS engine). Opt-in via the `whatsapp` profile so
+  # CI deploys never pull the ~850MB image; on the VPS pull it once and set
+  # COMPOSE_PROFILES=whatsapp in .env. Internal network only, no host ports.
+  waha:
+    image: devlikeapro/waha:gows-2026.8.2
+    container_name: elevator-waha
+    profiles: ["whatsapp"]
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    mem_limit: 512m
+    environment:
+      WHATSAPP_DEFAULT_ENGINE: GOWS
+      # Must match the backend's WAHA_API_KEY. Not `:?`-guarded: compose
+      # interpolates inactive profiles too, which would break every deploy.
+      WAHA_API_KEY: ${WAHA_API_KEY:-}
+      WAHA_DASHBOARD_ENABLED: "False"
+      WHATSAPP_SWAGGER_ENABLED: "False"
+      WAHA_PRINT_QR: "False"
+      WAHA_LOG_FORMAT: JSON
+      WHATSAPP_RESTART_ALL_SESSIONS: "True"
+      WAHA_CLIENT_DEVICE_NAME: Montra
+    volumes:
+      - waha_sessions:/app/.sessions
+    networks:
+      - elevator-network
+
 volumes:
   mysql_data:
     driver: local
@@ -272,6 +315,8 @@ volumes:
   uploads_data:
     driver: local
   private_uploads_data:
+    driver: local
+  waha_sessions:
     driver: local
 
 networks:
