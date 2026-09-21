@@ -1,0 +1,21 @@
+/** Everything the WhatsApp channel says on its own behalf (Egyptian Arabic). */
+export const WA_TEXT = {
+  linkConfirmed: (company: string) =>
+    `✅ تمام، رقمك اتربط بحساب «${company}» على مونترا.\nهيوصلك هنا إشعارات الطلبات أول بأول.\nلو عايز توقفها ابعت كلمة "إيقاف" في أي وقت.`,
+  linkInvalid: 'الكود ده مش صحيح أو صلاحيته خلصت. اطلب كود جديد من بوابة الموردين وابعته تاني.',
+  optOutAck: 'تمام، وقفنا إشعارات واتساب. تقدر ترجّعها في أي وقت من الإعدادات في بوابة الموردين.',
+  handoffAck: 'تمام، هوصّلك بحد من فريق خدمة العملاء وهيرد عليك هنا في أقرب وقت.',
+  mediaTextOnly:
+    'معلش، أنا بفهم الرسائل المكتوبة بس. ممكن تكتبلي طلبك أو وصف العطل؟ ولو تحب تكلّم حد من الفريق ابعت كلمة "موظف".',
+  rateLimitHandoff: 'شكراً لصبرك! هحوّل المحادثة لحد من فريق خدمة العملاء وهيرد عليك هنا قريب.',
+  linkPrefill: (code: string) => `تفعيل إشعارات مونترا ${code}`,
+  /** Stored as the body of an inbound media message with no caption. */
+  mediaPlaceholder: '[وسائط]',
+} as const;
+
+export const ADMIN_TEXT = {
+  needsReplyTitle: 'رسالة واتساب محتاجة رد',
+  needsReply: (who: string, preview: string) => `${who}: ${preview}`,
+  handoffTitle: 'عميل طلب يكلّم موظف على واتساب',
+  rateLimitTitle: 'محادثة واتساب اتحوّلت لموظف (تخطّت حد الردود الآلية)',
+} as const;
