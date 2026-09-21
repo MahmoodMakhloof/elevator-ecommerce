@@ -2,9 +2,19 @@
  * Storefront mirror of the backend's service-request domain (inspection-led
  * elevator installation/maintenance bookings). Field names mirror
  * `backend/prisma/schema.prisma` models `ServiceRequest` and `ServiceQuote`
- * exactly. Prisma `Decimal` fields arrive over the wire as strings (never
- * coerce to number client-side — format for display only), `DateTime` as ISO
- * strings, and the `Json` array columns as `string[] | null`.
+ * exactly. `DateTime` columns arrive as ISO strings, and the `Json` array
+ * columns as `string[] | null`.
+ *
+ * Prisma `Decimal` columns do NOT arrive as strings here: the global
+ * `DecimalSerializationInterceptor` (backend/src/common/interceptors/
+ * decimal-serialization.interceptor.ts, registered in
+ * backend/src/common/configure-app.ts) walks every response and converts
+ * `Prisma.Decimal` instances to plain JS numbers before they reach the wire —
+ * matching the precedent in `frontend-client/lib/cabin/types.ts`. So every
+ * `Decimal`-backed field below is typed `number`. The one exception is
+ * `ServiceQuoteLine.lineTotal`, which is computed and stored as a plain string
+ * (via `.toFixed(2)`) inside the quote's `Json` `lines` column — it is never a
+ * `Prisma.Decimal` instance, so the interceptor never touches it.
  */
 
 export type ServiceType =
@@ -36,18 +46,21 @@ export interface ServiceQuoteLine {
   description: string;
   quantity: number;
   unitPrice: number;
-  lineTotal: number;
+  // String, not number: computed via `.toFixed(2)` into the quote's Json
+  // `lines` column on the backend, so it is never a Prisma.Decimal instance
+  // and the global decimal-serialization interceptor never converts it.
+  lineTotal: string;
 }
 
 export interface ServiceQuote {
   id: string;
   requestId: string;
   lines: ServiceQuoteLine[];
-  subtotal: string;
-  inspectionCredit: string;
-  total: string;
-  depositPercent: string;
-  depositAmount: string;
+  subtotal: number;
+  inspectionCredit: number;
+  total: number;
+  depositPercent: number;
+  depositAmount: number;
   validUntil: string;
   notes: string | null;
   contractMonths: number | null;
@@ -92,7 +105,7 @@ export interface ServiceRequest {
   preferredSlot: string | null;
 
   // Inspection fee (snapshotted from settings at creation)
-  inspectionFee: string;
+  inspectionFee: number;
   receiptUrl: string | null;
   receiptReference: string | null;
   receiptAt: string | null;
@@ -112,7 +125,7 @@ export interface ServiceRequest {
 
   // Execution deposit
   depositStatus: ServiceDepositStatus;
-  depositAmount: string | null;
+  depositAmount: number | null;
   depositReceiptUrl: string | null;
   depositReference: string | null;
   depositReceiptAt: string | null;
