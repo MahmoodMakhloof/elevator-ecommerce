@@ -143,6 +143,26 @@ describe('Supplier anonymity (e2e)', () => {
   describe('full-journey leak sweep', () => {
     it('leaks no supplier identity or internal cost value on any customer-reachable endpoint', async () => {
       // ---------------------------------------------------------------
+      // Planted internal-cost markers. A plain substring scan over a JSON
+      // body full of UUIDs (hex digits, no ".") and Date.now()-derived
+      // numbers (plain integers, no ".") has a real chance of a short,
+      // integer-only marker (e.g. "9877") turning up by accident inside one
+      // of those — the gate would then fail on a coincidence, not a real
+      // leak. Every marker here is 5+ digits with a distinctive decimal
+      // fraction, so an accidental substring match is not realistically
+      // possible: nothing else in these responses formats a number with a
+      // "." except an actual currency amount, and no other planted or
+      // generated amount shares these digits.
+      // ---------------------------------------------------------------
+      const SUB1_INTERNAL = 461117.34;
+      const SUB1_MARGIN = 38912.71;
+      const SUB2_INTERNAL = 276634.58;
+      const SUB2_MARGIN = 23391.47;
+      const CABIN_MFG_PRICE = 512347.66; // also chainSnapshot[0].cost — the accepted attempt
+      const CABIN_MARKUP = 98771.83;
+      const CABIN_CHAIN_COST_REJECTED = 534567.29; // chainSnapshot[1].cost — the attempt that never won
+
+      // ---------------------------------------------------------------
       // Fixture journey: everything a customer could plausibly generate.
       // ---------------------------------------------------------------
 
@@ -172,9 +192,14 @@ describe('Supplier anonymity (e2e)', () => {
               // Distinctive internal-cost values so the sweep can actually
               // detect them leaking (internalPrice/adminMargin are
               // schema-documented as internal-only, same category as
-              // supplierTotalPrice on project offers).
-              { traderId: marketTrader1.id, status: 'DELIVERED', total: 500, internalPrice: 461.11, adminMargin: 38.89 },
-              { traderId: marketTrader2.id, status: 'DELIVERED', total: 300, internalPrice: 276.67, adminMargin: 23.33 },
+              // supplierTotalPrice on project offers). Every planted value
+              // below is 5+ digits with a non-trivial decimal fraction
+              // (SUB1_INTERNAL_MARKER etc.) so a plain substring scan can
+              // never collide by chance with a UUID (hex, no ".") or a
+              // Date.now() epoch millis (integer, no ".") elsewhere in the
+              // response — see the marker constants below the fixtures.
+              { traderId: marketTrader1.id, status: 'DELIVERED', total: 500, internalPrice: SUB1_INTERNAL, adminMargin: SUB1_MARGIN },
+              { traderId: marketTrader2.id, status: 'DELIVERED', total: 300, internalPrice: SUB2_INTERNAL, adminMargin: SUB2_MARGIN },
             ],
           },
         },
@@ -298,28 +323,35 @@ describe('Supplier anonymity (e2e)', () => {
           userId: customer.id,
           manufacturerId: cabinManufacturer1.id,
           status: 'CONFIRMED',
-          total: 55000,
-          manufacturerPrice: 45123,
-          platformMarkup: 9877,
+          total: 555000,
+          manufacturerPrice: CABIN_MFG_PRICE,
+          platformMarkup: CABIN_MARKUP,
           configSnapshot: {
             dimensions: { widthMm: 1400, depthMm: 1400, heightMm: 2200 },
             lines: [],
           },
           assignmentState: 'ASSIGNED',
           chainSnapshot: [
-            { manufacturerId: cabinManufacturer1.id, cost: 45123, score: 90, attemptOrder: 1 },
-            { manufacturerId: cabinManufacturer2.id, cost: 48456, score: 80, attemptOrder: 2 },
+            { manufacturerId: cabinManufacturer1.id, cost: CABIN_MFG_PRICE, score: 90, attemptOrder: 1 },
+            { manufacturerId: cabinManufacturer2.id, cost: CABIN_CHAIN_COST_REJECTED, score: 80, attemptOrder: 2 },
           ],
         },
       });
 
       // ---------------------------------------------------------------
-      // The sweep: hit every customer-reachable read route, capture 200s.
+      // The sweep: hit every customer-reachable read route. Each call
+      // states the status it expects and asserts it — a route that starts
+      // answering with something other than what's declared here fails the
+      // test loudly, instead of just quietly falling out of the scan (which
+      // is what capturing only "whatever came back as 200" let happen).
+      // Only a 200 body is scanned; a 403 has nothing in it to leak, but the
+      // assertion itself is the regression guard for that route.
       // ---------------------------------------------------------------
       const captured: Array<{ url: string; body: string }> = [];
-      const visit = async (url: string) => {
+      const visit = async (url: string, expectedStatus = 200) => {
         const res = await http().get(url).set(auth(customer));
-        if (res.status === 200) {
+        expect(res.status).toBe(expectedStatus);
+        if (expectedStatus === 200) {
           captured.push({ url, body: JSON.stringify(res.body) });
         }
         return res;
@@ -355,28 +387,17 @@ describe('Supplier anonymity (e2e)', () => {
 
       // Correction from the reviewer: this endpoint is customer-reachable
       // and (before this task) still returned offer.supplier.companyName
-      // post-award. It must now be locked to admin — assert the 403
-      // explicitly, on top of the sweep just never seeing a 200 body from it.
-      const offersRes = await http().get(`${P}/projects/${projectId}/offers`).set(auth(customer));
-      expect(offersRes.status).toBe(403);
-      await visit(`${P}/projects/${projectId}/offers`); // no-op capture: confirms it never sneaks a 200
+      // post-award. It must now be locked to admin.
+      await visit(`${P}/projects/${projectId}/offers`, 403);
 
       await visit(`${P}/cabin/orders`);
       await visit(`${P}/cabin/orders/${cabinOrder.id}`);
 
       // The legacy manufacturer directory (2026-09-21): full manufacturer
       // identity used to be readable by anyone, unauthenticated. Now
-      // admin-only — assert the 403 explicitly so a regression here is
-      // caught even though it sits outside the rest of this journey.
-      const manufacturersRes = await http()
-        .get(`${P}/cabin/manufacturers`)
-        .set(auth(customer));
-      expect(manufacturersRes.status).toBe(403);
-      await visit(`${P}/cabin/manufacturers`); // no-op capture: confirms it never sneaks a 200
-      const oneManufacturerRes = await http()
-        .get(`${P}/cabin/manufacturers/${cabinManufacturer1.id}`)
-        .set(auth(customer));
-      expect(oneManufacturerRes.status).toBe(403);
+      // admin-only.
+      await visit(`${P}/cabin/manufacturers`, 403);
+      await visit(`${P}/cabin/manufacturers/${cabinManufacturer1.id}`, 403);
 
       await visit(`${P}/reviews/reviewable-orders`);
 
@@ -384,8 +405,17 @@ describe('Supplier anonymity (e2e)', () => {
       await visit(`${P}/delivery-notes/${deliveryNote.id}/html`);
       await visit(`${P}/delivery-notes/sub-orders/${marketSubOrder.id}`);
 
-      // A real journey produces a real number of captured bodies — not two.
-      expect(captured.length).toBeGreaterThanOrEqual(11);
+      // Exact, not a loose floor: 13 calls above expect 200/201 (POST /orders,
+      // GET /orders, /orders/:id, /projects, /projects/:id, /projects/:id/orders,
+      // /projects/:id/matching-items, /cabin/orders, /cabin/orders/:id,
+      // /reviews/reviewable-orders, /delivery-notes/:id, /delivery-notes/:id/html,
+      // /delivery-notes/sub-orders/:id) and the 3 admin-only routes (offers,
+      // manufacturers x2) assert 403 without adding to `captured`. Each
+      // route's status is now asserted individually by `visit`, so this is a
+      // belt-and-suspenders check that nobody silently removed a call above
+      // rather than the sweep's only defense — but it should be exact, not a
+      // floor that a dropped route could still clear.
+      expect(captured.length).toBe(13);
 
       // ---------------------------------------------------------------
       // Scan every captured body for every seeded supplier/manufacturer
@@ -396,7 +426,19 @@ describe('Supplier anonymity (e2e)', () => {
       ).map((t) => t.companyName);
       expect(names.length).toBeGreaterThanOrEqual(6);
 
-      const internalCostMarkers = ['461.11', '38.89', '276.67', '23.33', '45123', '9877', '48456'];
+      // Kept in sync with the fixture values planted above — a marker here
+      // that doesn't match the exact literal string a planted Decimal/number
+      // serializes to would silently stop the sweep from catching a real
+      // leak of that field.
+      const internalCostMarkers = [
+        String(SUB1_INTERNAL),
+        String(SUB1_MARGIN),
+        String(SUB2_INTERNAL),
+        String(SUB2_MARGIN),
+        String(CABIN_MFG_PRICE),
+        String(CABIN_MARKUP),
+        String(CABIN_CHAIN_COST_REJECTED),
+      ];
 
       const leaks: string[] = [];
       for (const { url, body } of captured) {

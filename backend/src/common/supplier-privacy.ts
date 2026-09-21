@@ -29,31 +29,13 @@ export const SUPPLIER_IDENTITY_FIELDS = [
   "assignedTraderId",
   "vendor",
   "vendorId",
+  // The supplier whose listing reserved stock at checkout (OrderItem) — this
+  // identifies a specific trader, not a cost, so it belongs here rather than
+  // in INTERNAL_COST_FIELDS below.
+  "reservedSupplierId",
 ];
 
 const IDENTITY = new Set(SUPPLIER_IDENTITY_FIELDS);
-
-/**
- * Recursively strip supplier identity. Non-plain objects (Date, Decimal,
- * Buffer) are returned by reference — recursing into them would corrupt them.
- */
-export function stripSupplierIdentity<T>(payload: T): T {
-  if (payload === null || payload === undefined) return payload;
-  if (Array.isArray(payload)) {
-    return payload.map((entry) => stripSupplierIdentity(entry)) as unknown as T;
-  }
-  if (typeof payload !== "object") return payload;
-  // Only recurse into plain objects; Date/Decimal/Buffer must pass through.
-  const proto = Object.getPrototypeOf(payload);
-  if (proto !== Object.prototype && proto !== null) return payload;
-
-  const out: Record<string, unknown> = {};
-  for (const [key, value] of Object.entries(payload as Record<string, unknown>)) {
-    if (IDENTITY.has(key)) continue;
-    out[key] = stripSupplierIdentity(value);
-  }
-  return out as T;
-}
 
 /**
  * The internal-cost sibling of the identity rule above: what a supplier is
@@ -76,25 +58,40 @@ export const INTERNAL_COST_FIELDS = [
   "commissionAccrued",
   "manufacturerPrice",
   "platformMarkup",
-  "reservedSupplierId",
 ];
 
 const INTERNAL_COST = new Set(INTERNAL_COST_FIELDS);
 
-/** Recursively strip internal cost fields. Same traversal rules as above. */
-export function stripInternalCostFields<T>(payload: T): T {
+/**
+ * Recursively drop every key in `keys` from `payload`, at any depth.
+ * Non-plain objects (Date, Decimal, Buffer) are returned by reference —
+ * recursing into them would corrupt them. Shared traversal for both
+ * `stripSupplierIdentity` and `stripInternalCostFields` below.
+ */
+function stripKeys<T>(payload: T, keys: Set<string>): T {
   if (payload === null || payload === undefined) return payload;
   if (Array.isArray(payload)) {
-    return payload.map((entry) => stripInternalCostFields(entry)) as unknown as T;
+    return payload.map((entry) => stripKeys(entry, keys)) as unknown as T;
   }
   if (typeof payload !== "object") return payload;
+  // Only recurse into plain objects; Date/Decimal/Buffer must pass through.
   const proto = Object.getPrototypeOf(payload);
   if (proto !== Object.prototype && proto !== null) return payload;
 
   const out: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(payload as Record<string, unknown>)) {
-    if (INTERNAL_COST.has(key)) continue;
-    out[key] = stripInternalCostFields(value);
+    if (keys.has(key)) continue;
+    out[key] = stripKeys(value, keys);
   }
   return out as T;
+}
+
+/** Recursively strip supplier identity. See `stripKeys` for traversal rules. */
+export function stripSupplierIdentity<T>(payload: T): T {
+  return stripKeys(payload, IDENTITY);
+}
+
+/** Recursively strip internal cost fields. See `stripKeys` for traversal rules. */
+export function stripInternalCostFields<T>(payload: T): T {
+  return stripKeys(payload, INTERNAL_COST);
 }

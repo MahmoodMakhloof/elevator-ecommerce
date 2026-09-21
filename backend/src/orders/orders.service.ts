@@ -69,25 +69,6 @@ export class OrdersService {
     private walletService: WalletService
   ) {}
 
-  /**
-   * Strip the platform's internal cost trail from a marketplace order before
-   * it reaches a customer. `Order.internalSupplierPrice`/`adminMargin`,
-   * `OrderItem.internalSupplierPrice`/`adminMargin`/`reservedSupplierId`, and
-   * `SubOrder.internalPrice`/`adminMargin`/`commissionRate`/
-   * `commissionAmount`/`commissionAccrued` are all documented in the schema
-   * as internal-only (what the supplier is paid, and the platform's margin
-   * on top) — the same category of data as `supplierTotalPrice` on project
-   * offers, which is never exposed to a non-admin caller. `include` (not
-   * `select`) on orderItems/subOrders means Prisma returns every scalar
-   * column by default, so these survive unless stripped explicitly —
-   * `stripInternalCostFields` (common/supplier-privacy.ts) does the recursive
-   * work; `stripSupplierIdentity` does not touch these, since they are cost
-   * fields, not identity fields.
-   */
-  private stripInternalCostsForCustomer(order: Record<string, any>): Record<string, any> {
-    return stripInternalCostFields(order);
-  }
-
   async create(userId: string, dto: CreateOrderDto) {
     // Fake-order protection: a customer auto-blocked for repeated customer-fault
     // delivery failures (no-show / refusal) cannot place new orders. Checked up
@@ -585,7 +566,7 @@ export class OrdersService {
     // here — the same category of leak fixed on findAll/findOne, just caught
     // later, on the create path.
     return {
-      order: this.stripInternalCostsForCustomer(stripSupplierIdentity(order)),
+      order: stripInternalCostFields(stripSupplierIdentity(order)),
       paymentMethod: paymentMethod,
       depositRequired,
       deposit: depositRequired
@@ -1562,12 +1543,12 @@ export class OrdersService {
     if (userRole === "CUSTOMER") {
       // Order.traderId ("the selected supplier") is a plain scalar column,
       // not a relation — `include` can't omit it, so it has to be dropped
-      // from the result explicitly. Internal cost fields (what the supplier
-      // is paid, and the platform's margin) get the same treatment.
-      return orders.map((o) => {
-        const { traderId, ...rest } = o as any;
-        return this.stripInternalCostsForCustomer(rest);
-      });
+      // from the result explicitly. `OrderItem.reservedSupplierId` gets the
+      // same identity treatment (stripSupplierIdentity), and internal cost
+      // fields (what the supplier is paid, and the platform's margin) get
+      // the cost treatment (stripInternalCostFields) — both are recursive,
+      // so a single pass over the whole order covers orderItems too.
+      return orders.map((o) => stripInternalCostFields(stripSupplierIdentity(o as any)));
     }
 
     return orders;
@@ -1758,19 +1739,13 @@ export class OrdersService {
 
     let customerSafeOrder: any = order;
     if (userRole === "CUSTOMER") {
-      if (order.subOrders) {
-        // Belt-and-suspenders: the trader relation is already excluded above,
-        // but traderId is a plain scalar column Prisma always returns, so it
-        // survives the include change and needs stripping separately.
-        (order as any).subOrders = stripSupplierIdentity(order.subOrders);
-      }
-      // Order.traderId ("the selected supplier") is likewise a plain scalar
-      // column, not a relation — it survives every `include` change above
-      // and has to be dropped from the result explicitly. Internal cost
-      // fields on the order, its items and its sub-orders get the same
-      // treatment (see stripInternalCostsForCustomer).
-      delete (order as any).traderId;
-      customerSafeOrder = this.stripInternalCostsForCustomer(order as any);
+      // Order.traderId ("the selected supplier") and SubOrder.traderId are
+      // plain scalar columns, not relations — `include` can't omit them, so
+      // they survive every `include` change above. `OrderItem.
+      // reservedSupplierId` is the same shape of leak. A single recursive
+      // pass over the whole order strips all of them, plus internal cost
+      // fields on the order, its items and its sub-orders.
+      customerSafeOrder = stripInternalCostFields(stripSupplierIdentity(order as any));
     }
 
     // Money still owed (no receipt yet, or one awaiting review) → the order

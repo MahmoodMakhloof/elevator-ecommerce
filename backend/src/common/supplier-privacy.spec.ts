@@ -1,5 +1,5 @@
 import { Prisma } from "@prisma/client";
-import { stripSupplierIdentity } from "./supplier-privacy";
+import { stripSupplierIdentity, stripInternalCostFields } from "./supplier-privacy";
 
 describe("stripSupplierIdentity", () => {
   it("removes a nested trader object entirely", () => {
@@ -48,5 +48,62 @@ describe("stripSupplierIdentity", () => {
   it("returns null and undefined unchanged", () => {
     expect(stripSupplierIdentity(null as any)).toBeNull();
     expect(stripSupplierIdentity(undefined as any)).toBeUndefined();
+  });
+
+  it("removes reservedSupplierId — it identifies a supplier, not a cost", () => {
+    const payload = { id: "oi-1", reservedSupplierId: "trader-1", quantity: 2 };
+    expect(stripSupplierIdentity(payload)).toEqual({ id: "oi-1", quantity: 2 });
+  });
+});
+
+describe("stripInternalCostFields", () => {
+  it("removes internal price/margin/commission fields", () => {
+    const payload = {
+      id: "oi-1",
+      price: 100,
+      internalPrice: 70,
+      internalSupplierPrice: 70,
+      adminMargin: 30,
+      commissionRate: 0.1,
+      commissionAmount: 7,
+      commissionAccrued: true,
+      manufacturerPrice: 500,
+      platformMarkup: 50,
+    };
+    expect(stripInternalCostFields(payload)).toEqual({ id: "oi-1", price: 100 });
+  });
+
+  it("does not remove reservedSupplierId — that is identity, not cost", () => {
+    const payload = { id: "oi-1", reservedSupplierId: "trader-1" };
+    expect(stripInternalCostFields(payload)).toEqual(payload);
+  });
+
+  it("recurses into arrays and nested objects", () => {
+    const payload = {
+      orderItems: [{ id: "oi-1", adminMargin: 30 }, { id: "oi-2", internalPrice: 10 }],
+    };
+    expect(stripInternalCostFields(payload)).toEqual({
+      orderItems: [{ id: "oi-1" }, { id: "oi-2" }],
+    });
+  });
+
+  it("leaves Date and Decimal values untouched", () => {
+    const when = new Date("2026-09-20T00:00:00Z");
+    const amount = new Prisma.Decimal("19.9900");
+    const out = stripInternalCostFields({
+      createdAt: when,
+      totalCost: amount,
+      adminMargin: 5,
+    });
+    expect(out.createdAt).toBeInstanceOf(Date);
+    expect(out.createdAt.getTime()).toBe(when.getTime());
+    expect(out.totalCost).toBeInstanceOf(Prisma.Decimal);
+    expect((out.totalCost as Prisma.Decimal).toString()).toBe("19.99");
+    expect((out as any).adminMargin).toBeUndefined();
+  });
+
+  it("returns null and undefined unchanged", () => {
+    expect(stripInternalCostFields(null as any)).toBeNull();
+    expect(stripInternalCostFields(undefined as any)).toBeUndefined();
   });
 });

@@ -63,8 +63,10 @@ const ORDER_INCLUDE = {
  * `platformMarkup` (the platform's margin on top of it) are the same class
  * of internal cost data as the chain's per-attempt `cost` — schema-documented
  * as internal — and are dropped for the same reason (via the shared
- * `stripInternalCostFields`), once a manufacturer has actually accepted
- * (before that they are 0, which reveals nothing).
+ * `stripInternalCostFields`), unconditionally, on every customer read.
+ * Before a manufacturer has accepted they are 0 anyway, so the strip is a
+ * no-op then; after acceptance they hold a real value, which is exactly
+ * when the strip starts to matter.
  */
 function toCustomerOrder<T extends { chainSnapshot?: unknown }>(order: T): Omit<T, 'chainSnapshot'> {
   const { chainSnapshot: _chainSnapshot, ...rest } = stripInternalCostFields(
