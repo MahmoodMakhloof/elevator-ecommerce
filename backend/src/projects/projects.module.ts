@@ -8,6 +8,7 @@ import { BomPatternsService } from './bom-patterns.service';
 import { BomPatternsController } from './bom-patterns.controller';
 import { ProjectOrdersService } from './project-orders.service';
 import { ProjectOrdersController } from './project-orders.controller';
+import { ProjectQuotesService } from './project-quotes.service';
 import { CommissionsModule } from '../commissions/commissions.module';
 import { DeliveryNotesModule } from '../delivery-notes/delivery-notes.module';
 import { SettingsModule } from '../settings/settings.module';
@@ -15,8 +16,22 @@ import { SettingsModule } from '../settings/settings.module';
 @Module({
   imports: [PrismaModule, CommissionsModule, DeliveryNotesModule, SettingsModule],
   controllers: [ProjectsController, BomPatternsController, ProjectOrdersController],
-  providers: [ProjectsService, MatchingService, OffersService, BomPatternsService, ProjectOrdersService],
-  exports: [ProjectsService, MatchingService, OffersService, BomPatternsService, ProjectOrdersService],
+  providers: [
+    ProjectsService,
+    MatchingService,
+    OffersService,
+    BomPatternsService,
+    ProjectOrdersService,
+    ProjectQuotesService,
+  ],
+  exports: [
+    ProjectsService,
+    MatchingService,
+    OffersService,
+    BomPatternsService,
+    ProjectOrdersService,
+    ProjectQuotesService,
+  ],
 })
 export class ProjectsModule {}
 

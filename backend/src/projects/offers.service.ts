@@ -481,7 +481,19 @@ export class OffersService {
     });
 
     if (userRole === "ADMIN") {
-      return offers;
+      // Admin offer selection needs a display-only suggested margin so they
+      // can compare offers at a glance before publishing a Montra quote.
+      // This is not a second commission layer — every accrual still goes
+      // through computePlatformDues() at award time (single-margin model,
+      // 2026-09-15).
+      return offers.map((offer) => {
+        const cost = toNumber(offer.supplierTotalPrice ?? 0);
+        const price = toNumber(offer.totalPrice ?? 0);
+        return {
+          ...offer,
+          suggestedMarginPercent: cost > 0 ? ((price - cost) / cost) * 100 : 0,
+        };
+      });
     }
 
     // Customer view: internal supplier costs (= platform margin) are never

@@ -246,10 +246,26 @@ describe('BOM privacy / disintermediation guard (e2e)', () => {
       projectId = setup.projectId;
       offerId = setup.offers[0].id;
 
+      // Admin picks and publishes the Montra quote; the customer accepts
+      // that quote, not a caller-chosen offerId (2026-09-20 rewrite).
+      const adminOffers = await http()
+        .get(`${P}/projects/${projectId}/offers`)
+        .set(auth(admin))
+        .expect(200);
+      const adminOffer = adminOffers.body.find((o: any) => o.id === offerId);
+      await http()
+        .post(`${P}/admin/projects/${projectId}/quote`)
+        .set(auth(admin))
+        .send({
+          offerId,
+          customerPrice: Number(adminOffer.supplierTotalPrice) * 1.3,
+          deliveryDays: 10,
+        })
+        .expect(201);
+
       await http()
         .post(`${P}/projects/${projectId}/accept-offer`)
         .set(auth(customer))
-        .send({ offerId })
         .expect(201);
 
       const res = await http()

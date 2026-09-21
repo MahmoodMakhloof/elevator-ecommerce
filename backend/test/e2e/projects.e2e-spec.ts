@@ -866,7 +866,7 @@ describe('Projects (e2e)', () => {
         .expect(403);
     });
 
-    it('400: accept-offer requires an offerId', async () => {
+    it('400: accept-offer refuses until admin has published a Montra quote', async () => {
       await http()
         .post(`${P}/projects/${projectId}/accept-offer`)
         .set(auth(customerA))
@@ -874,40 +874,31 @@ describe('Projects (e2e)', () => {
         .expect(400);
     });
 
-    it('404 IDOR: another customer cannot accept an offer on this project', async () => {
+    it('admin publishes the Montra quote for the winning offer', async () => {
+      await http()
+        .post(`${P}/admin/projects/${projectId}/quote`)
+        .set(auth(admin))
+        .send({ offerId: winningOfferId, customerPrice: 650, deliveryDays: 10 })
+        .expect(201);
+    });
+
+    it('404 IDOR: another customer cannot accept the quote on this project', async () => {
       await http()
         .post(`${P}/projects/${projectId}/accept-offer`)
         .set(auth(customerB))
-        .send({ offerId: winningOfferId })
         .expect(404);
     });
 
-    it('404: cannot accept an offer that belongs to a different project', async () => {
-      const other = await apiCreateProject(customerA);
-      const foreignOffer = await prisma.supplierOffer.create({
-        data: {
-          projectId: other.id,
-          supplierId: trader1.traderProfileId!,
-          totalPrice: 100,
-          supplierTotalPrice: 80,
-          availabilityScore: 100,
-          coverageRatio: 1,
-          deliveryEstimateDays: 1,
-          rank: 1,
-        },
-      });
-      await http()
-        .post(`${P}/projects/${projectId}/accept-offer`)
-        .set(auth(customerA))
-        .send({ offerId: foreignOffer.id })
-        .expect(404);
-    });
-
+    // Which supplier fulfils the accepted quote is admin-decided (the
+    // published ProjectQuote), not caller-supplied, since the 2026-09-20
+    // supplier-anonymity rewrite — a body offerId (legacy frontend-client
+    // shape) is accepted but ignored. The old "foreign offerId" IDOR vector
+    // this used to guard against no longer exists by construction.
     it('customer accepts the rank-1 offer: order + commission persisted, project awarded', async () => {
       const res = await http()
         .post(`${P}/projects/${projectId}/accept-offer`)
         .set(auth(customerA))
-        .send({ offerId: winningOfferId })
+        .send({ offerId: 'some-unrelated-offer-id' })
         .expect(201);
 
       expect(res.body.success).toBe(true);
@@ -962,13 +953,17 @@ describe('Projects (e2e)', () => {
       expect(res.body[0].traderId).toBeUndefined();
     });
 
-    it('400: owner cannot accept a second offer once awarded', async () => {
+    it('400: owner cannot accept a second time once awarded', async () => {
+      // The quote flipped PUBLISHED -> ACCEPTED on the first accept, so the
+      // pre-flight "is there a published quote" lookup now finds nothing —
+      // the awarded-guard message from the transaction is unreachable a
+      // second time.
       const res = await http()
         .post(`${P}/projects/${projectId}/accept-offer`)
         .set(auth(customerA))
-        .send({ offerId: losingOfferId })
+        .send({})
         .expect(400);
-      expect(res.body.message).toMatch(/already has an accepted offer/);
+      expect(res.body.message).toMatch(/لا يوجد عرض سعر منشور/);
     });
 
     it('losing offer remains recorded; winner identified via the project award', async () => {
@@ -1068,11 +1063,18 @@ describe('Projects (e2e)', () => {
       expect(railLine.quantity).toBe(2);
     });
 
+    it('admin publishes the Montra quote for the composite offer', async () => {
+      await http()
+        .post(`${P}/admin/projects/${projectId}/quote`)
+        .set(auth(admin))
+        .send({ offerId: compositeOfferId, customerPrice: 500, deliveryDays: 10 })
+        .expect(201);
+    });
+
     it('accepting the composite offer creates one ProjectOrder per supplier', async () => {
       const res = await http()
         .post(`${P}/projects/${projectId}/accept-offer`)
         .set(auth(customerA))
-        .send({ offerId: compositeOfferId })
         .expect(201);
 
       expect(res.body.success).toBe(true);
@@ -1147,6 +1149,21 @@ describe('Projects (e2e)', () => {
         .expect(201);
       const offerId = gen.body.offers[0].id;
 
+      const adminOffers = await http()
+        .get(`${P}/admin/projects/${p.id}/offers`)
+        .set(auth(admin))
+        .expect(200);
+      const adminOffer = adminOffers.body.find((o: any) => o.id === offerId);
+      await http()
+        .post(`${P}/admin/projects/${p.id}/quote`)
+        .set(auth(admin))
+        .send({
+          offerId,
+          customerPrice: Number(adminOffer.supplierTotalPrice) * 1.3,
+          deliveryDays: 10,
+        })
+        .expect(201);
+
       await prisma.supplierListing.updateMany({
         where: { supplierId: trader4.traderProfileId!, itemId: itemRailId },
         data: { stock: 1 },
@@ -1155,7 +1172,6 @@ describe('Projects (e2e)', () => {
       const res = await http()
         .post(`${P}/projects/${p.id}/accept-offer`)
         .set(auth(customerA))
-        .send({ offerId })
         .expect(400);
       expect(res.body.message).toMatch(/no longer available/);
 

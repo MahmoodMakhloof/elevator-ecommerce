@@ -15,6 +15,7 @@ import { UpdateProjectDto } from "./dto/update-project.dto";
 import { CreateBomItemDto, UpdateBomItemDto } from "./dto/bom-item.dto";
 import {
   ProjectStatus,
+  ProjectQuoteStatus,
   BOMCategory,
   BOMUnit,
   Project,
@@ -833,7 +834,19 @@ export class ProjectsService {
     };
   }
 
-  async acceptOffer(projectId: string, installerId: string, offerId: string) {
+  async acceptOffer(projectId: string, installerId: string) {
+    // The customer accepts Montra's published quotation; which supplier sits
+    // behind it was decided by admin (2026-09-20). This pre-flight lookup is
+    // not authoritative — re-validated inside the transaction below.
+    const publishedQuote = await this.prisma.projectQuote.findFirst({
+      where: { projectId, status: ProjectQuoteStatus.PUBLISHED },
+      orderBy: { publishedAt: "desc" },
+    });
+    if (!publishedQuote) {
+      throw new BadRequestException("لا يوجد عرض سعر منشور لهذا المشروع");
+    }
+    const offerId = publishedQuote.offerId;
+
     // Pre-flight reads (not authoritative — re-validated inside the transaction).
     const project = await this.prisma.project.findFirst({
       where: { id: projectId, installerId },
@@ -907,6 +920,20 @@ export class ProjectsService {
       async (tx) => {
         // Lock the project row and re-read its order status inside the tx.
         await tx.$queryRaw`SELECT id FROM projects WHERE id = ${projectId} FOR UPDATE`;
+
+        // The status read that decides the accept happens only now, after
+        // the lock — the same idiom publish()/reject() use in
+        // project-quotes.service.ts. A concurrent reject or re-publish flips
+        // this exact quote row's status between the pre-flight read above
+        // and here, so re-checking it under the lock means an accept can
+        // never race either one.
+        const currentQuote = await tx.projectQuote.findFirst({
+          where: { id: publishedQuote.id, status: ProjectQuoteStatus.PUBLISHED },
+        });
+        if (!currentQuote) {
+          throw new BadRequestException("لا يوجد عرض سعر منشور لهذا المشروع");
+        }
+
         const freshProject = await tx.project.findUnique({
           where: { id: projectId },
           select: {
@@ -1032,6 +1059,11 @@ export class ProjectsService {
           include: {
             projectOrders: true,
           },
+        });
+
+        await tx.projectQuote.update({
+          where: { id: currentQuote.id },
+          data: { status: ProjectQuoteStatus.ACCEPTED },
         });
 
         return { createdOrders, updatedProject };

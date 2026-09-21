@@ -288,10 +288,23 @@ describe('Supplier anonymity (e2e)', () => {
         .set(auth(customer))
         .expect(201);
       const offerId = gen.body.offers[0].id;
+      const adminOffers = await http()
+        .get(`${P}/admin/projects/${projectId}/offers`)
+        .set(auth(admin))
+        .expect(200);
+      const adminOffer = adminOffers.body.find((o: any) => o.id === offerId);
+      await http()
+        .post(`${P}/admin/projects/${projectId}/quote`)
+        .set(auth(admin))
+        .send({
+          offerId,
+          customerPrice: Number(adminOffer.supplierTotalPrice) * 1.3,
+          deliveryDays: 10,
+        })
+        .expect(201);
       await http()
         .post(`${P}/projects/${projectId}/accept-offer`)
         .set(auth(customer))
-        .send({ offerId })
         .expect(201);
 
       // ---- 3. A cabin order, assigned, with a 2-manufacturer assignment chain ----
