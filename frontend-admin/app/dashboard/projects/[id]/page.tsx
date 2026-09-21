@@ -3,6 +3,7 @@
 import { arabicLabel } from "@/lib/i18n";
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
+import Link from "next/link";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -30,6 +31,7 @@ import {
   RefreshCw,
   Download,
   Eye,
+  FileSpreadsheet,
 } from "lucide-react";
 
 export default function AdminProjectDetailsPage() {
@@ -140,6 +142,12 @@ export default function AdminProjectDetailsPage() {
           </div>
         </div>
         <div className="flex gap-2">
+          <Link href={`/dashboard/projects/${params.id}/offers`}>
+            <Button size="sm">
+              <FileSpreadsheet className="h-4 w-4 me-2" />
+              مراجعة العروض ونشر عرض السعر
+            </Button>
+          </Link>
           <Button
             variant="outline"
             size="sm"

@@ -523,3 +523,76 @@ export interface BlogPostList {
   limit: number;
   pages: number;
 }
+
+// Task 19 — admin offer review and publish (2026-09-20 supplier anonymity plan).
+// Admin sees full supplier identity and cost; the customer never reaches
+// these shapes (see backend/src/projects/project-privacy.ts).
+
+export interface AdminOfferSupplier {
+  id: string;
+  companyName: string;
+  city?: string | null;
+  governorate?: string | null;
+  isVerified?: boolean | null;
+  rating?: number | null;
+}
+
+export interface AdminOfferItem {
+  id: string;
+  bomItemId: string;
+  itemId: string | null;
+  supplierId: string;
+  leadTimeDays?: number | null;
+  quantity: number;
+  unitPrice: number;
+  totalPrice: number;
+  supplierUnitPrice: number;
+  supplierTotalPrice: number;
+  item?: { id: string; name: string; description?: string | null; category?: { name: string } | null } | null;
+  bomItem?: { productRole?: string | null; category?: string | null; unit?: string } | null;
+  supplier?: AdminOfferSupplier | null;
+}
+
+export interface AdminProjectOffer {
+  id: string;
+  projectId: string;
+  supplierId: string | null;
+  type: "SINGLE" | "COMPOSITE";
+  supplierCount: number;
+  /** Price shown to the customer if this offer is picked as-is (markup already applied). */
+  totalPrice: number;
+  /** Internal supplier cost — never shown to the customer. */
+  supplierTotalPrice: number;
+  currency: string;
+  availabilityScore: number;
+  coverageRatio: number;
+  deliveryEstimateDays: number;
+  rank: number;
+  isCurrent: boolean;
+  createdAt: string;
+  supplier: AdminOfferSupplier | null;
+  items: AdminOfferItem[];
+  /** (totalPrice - supplierTotalPrice) / supplierTotalPrice * 100 — display-only, matches offers.service.ts */
+  suggestedMarginPercent: number;
+}
+
+export interface AdminProjectQuote {
+  id: string;
+  offerId: string;
+  status: "PUBLISHED" | "ACCEPTED" | "REJECTED" | "SUPERSEDED";
+  customerPrice: number;
+  supplierCost: number;
+  deliveryDays: number;
+  note?: string | null;
+  rejectionReason?: string | null;
+  publishedAt: string;
+  publishedBy: { name: string } | null;
+}
+
+export interface PublishQuotePayload {
+  offerId: string;
+  customerPrice: number;
+  deliveryDays: number;
+  note?: string;
+  confirmLowMargin?: boolean;
+}

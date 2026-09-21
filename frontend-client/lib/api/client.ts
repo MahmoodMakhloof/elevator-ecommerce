@@ -391,13 +391,6 @@ class ApiClient {
     return response.data;
   }
 
-  async acceptOffer(projectId: string, offerId: string) {
-    const response = await this.client.post(`/projects/${projectId}/accept-offer`, {
-      offerId,
-    });
-    return response.data;
-  }
-
   /** One order per supplier — composite awards return several. */
   async getProjectOrders(projectId: string) {
     const response = await this.client.get(`/projects/${projectId}/orders`);
