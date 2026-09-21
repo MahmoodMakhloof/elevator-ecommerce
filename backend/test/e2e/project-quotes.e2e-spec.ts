@@ -323,4 +323,137 @@ describe('Project quotations (e2e)', () => {
     });
     expect(rejectedQuote?.offerId).toBe(staleOfferId);
   });
+
+  /**
+   * Task 14: the whole quotation lifecycle in one run — confirm-bom's
+   * automatic offer generation, admin's cost/margin guardrails, the
+   * customer-safe quote projection (before and after a re-quote), a
+   * reject, a re-quote, and a final accept whose money must reconcile
+   * exactly to the PUBLISHED quote's price (never the offer's own price).
+   *
+   * Prices are rounded to 2dp before being sent: the DB column is
+   * Decimal(19,4) but scaleToTarget (projects.service.ts) rounds the
+   * award target to 2dp before distributing it across order lines, so an
+   * unrounded customerPrice would make the money-reconciliation assertion
+   * below flaky by a few ten-thousandths.
+   */
+  const round2 = (n: number) => Math.round(n * 100) / 100;
+  const CUSTOMER_QUOTE_KEYS = ['id', 'customerPrice', 'deliveryDays', 'publishedAt', 'status'].sort();
+
+  it('walks the whole lifecycle: confirm → publish → reject → re-quote → accept', async () => {
+    const id = await setupConfirmedProject();
+    expect((await prisma.project.findUnique({ where: { id } }))?.status).toBe('PENDING_QUOTES');
+
+    const offers = await http().get(`${P}/admin/projects/${id}/offers`).set(auth(admin)).expect(200);
+    const offerId = offers.body[0].id;
+    const cost = Number(offers.body[0].supplierTotalPrice);
+    const offerLines = await prisma.supplierOfferItem.findMany({ where: { offerId } });
+
+    // too cheap → refused (below supplier cost)
+    await http()
+      .post(`${P}/admin/projects/${id}/quote`)
+      .set(auth(admin))
+      .send({ offerId, customerPrice: cost - 1, deliveryDays: 10 })
+      .expect(400);
+
+    // below the margin floor (default 10%) without confirmation → refused
+    await http()
+      .post(`${P}/admin/projects/${id}/quote`)
+      .set(auth(admin))
+      .send({ offerId, customerPrice: round2(cost * 1.01), deliveryDays: 10 })
+      .expect(400);
+
+    // published
+    const firstCustomerPrice = round2(cost * 1.4);
+    await http()
+      .post(`${P}/admin/projects/${id}/quote`)
+      .set(auth(admin))
+      .send({ offerId, customerPrice: firstCustomerPrice, deliveryDays: 10 })
+      .expect(201);
+    expect((await prisma.project.findUnique({ where: { id } }))?.status).toBe('QUOTED');
+
+    // Customer-safe projection only — no supplierCost, offerId, note,
+    // publishedById, or supplier identity of any kind.
+    const publishedQuote = await http().get(`${P}/projects/${id}/quote`).set(auth(customer)).expect(200);
+    expect(Object.keys(publishedQuote.body).sort()).toEqual(CUSTOMER_QUOTE_KEYS);
+    expect(publishedQuote.body.customerPrice).toBeCloseTo(firstCustomerPrice, 2);
+    expect(publishedQuote.body.status).toBe('PUBLISHED');
+
+    // The customer's project view never carries offers, even at QUOTED.
+    const projectView = await http().get(`${P}/projects/${id}`).set(auth(customer)).expect(200);
+    expect(projectView.body.offers).toEqual([]);
+
+    // rejected → back to the queue
+    const rejectRes = await http()
+      .post(`${P}/projects/${id}/quote/reject`)
+      .set(auth(customer))
+      .send({ reason: 'غالي' })
+      .expect(201);
+    expect(Object.keys(rejectRes.body).sort()).toEqual(CUSTOMER_QUOTE_KEYS);
+    expect(rejectRes.body.status).toBe('REJECTED');
+    expect((await prisma.project.findUnique({ where: { id } }))?.status).toBe('PENDING_QUOTES');
+
+    const rejectedQuoteRow = await prisma.projectQuote.findUnique({ where: { id: publishedQuote.body.id } });
+    expect(rejectedQuoteRow?.status).toBe('REJECTED');
+    expect(rejectedQuoteRow?.rejectionReason).toBe('غالي');
+
+    // re-quoted and accepted
+    const secondCustomerPrice = round2(cost * 1.2);
+    await http()
+      .post(`${P}/admin/projects/${id}/quote`)
+      .set(auth(admin))
+      .send({ offerId, customerPrice: secondCustomerPrice, deliveryDays: 14 })
+      .expect(201);
+
+    const publishedAgain = await prisma.projectQuote.findMany({
+      where: { projectId: id, status: 'PUBLISHED' },
+    });
+    expect(publishedAgain).toHaveLength(1);
+    const secondQuoteId = publishedAgain[0].id;
+
+    // The re-quote gets the same customer-safe shape as the first publish.
+    const requotedView = await http().get(`${P}/projects/${id}/quote`).set(auth(customer)).expect(200);
+    expect(Object.keys(requotedView.body).sort()).toEqual(CUSTOMER_QUOTE_KEYS);
+    expect(requotedView.body.id).toBe(secondQuoteId);
+    expect(requotedView.body.customerPrice).toBeCloseTo(secondCustomerPrice, 2);
+
+    await http().post(`${P}/projects/${id}/quote/accept`).set(auth(customer)).expect(201);
+
+    expect((await prisma.project.findUnique({ where: { id } }))?.status).toBe('ORDERED');
+    const quotesAfterAccept = await prisma.projectQuote.findMany({ where: { projectId: id } });
+    expect(quotesAfterAccept.filter((q) => q.status === 'ACCEPTED')).toHaveLength(1);
+    expect(quotesAfterAccept.filter((q) => q.status === 'ACCEPTED')[0].id).toBe(secondQuoteId);
+    expect(quotesAfterAccept.filter((q) => q.status === 'PUBLISHED')).toHaveLength(0);
+
+    // Money ruling: the award bills the PUBLISHED (accepted) quote's price,
+    // never the offer's own totalPrice. Sum every ProjectOrder's total
+    // (composite offers create one order per supplier) and compare to the
+    // accepted quote's customerPrice to 2dp, not with float equality.
+    const projectOrders = await prisma.projectOrder.findMany({
+      where: { projectId: id },
+      include: { items: true },
+    });
+    expect(projectOrders.length).toBeGreaterThan(0);
+    const orderedTotal = projectOrders.reduce((sum, o) => sum + Number(o.total), 0);
+    expect(round2(orderedTotal)).toBeCloseTo(secondCustomerPrice, 2);
+
+    // Supplier-side item prices equal the offer's supplier cost — unchanged
+    // by the customer-facing markup — for every line on every order.
+    const offerLineByItemId = new Map(offerLines.map((l) => [l.itemId, l]));
+    for (const order of projectOrders) {
+      for (const item of order.items) {
+        const offerLine = offerLineByItemId.get(item.itemId);
+        expect(offerLine).toBeDefined();
+        expect(Number(item.unitPrice)).toBeCloseTo(Number(offerLine!.supplierUnitPrice), 4);
+        expect(Number(item.totalPrice)).toBeCloseTo(Number(offerLine!.supplierTotalPrice), 4);
+      }
+    }
+
+    // publishing after award is refused
+    await http()
+      .post(`${P}/admin/projects/${id}/quote`)
+      .set(auth(admin))
+      .send({ offerId, customerPrice: round2(cost * 1.5), deliveryDays: 14 })
+      .expect(409);
+  });
 });
