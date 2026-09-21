@@ -37,6 +37,14 @@ export interface SiteConfig {
     title?: string;
     description?: string;
   };
+  services: {
+    feeNewInstallation?: string;
+    feeRepair?: string;
+    feeMaintenanceContract?: string;
+    feeModernization?: string;
+    depositPercent?: string;
+    emergencyPhone?: string;
+  };
 }
 
 /**
@@ -58,6 +66,7 @@ const FALLBACK: SiteConfig = {
     website: "montralift.com",
   },
   site: {},
+  services: {},
 };
 
 export async function getSiteConfig(): Promise<SiteConfig> {
@@ -73,6 +82,7 @@ export async function getSiteConfig(): Promise<SiteConfig> {
       social: { ...(raw?.social ?? {}) },
       company: { ...FALLBACK.company, ...(raw?.company ?? {}) },
       site: { ...(raw?.site ?? {}) },
+      services: { ...(raw?.services ?? {}) },
     };
   } catch {
     return FALLBACK;

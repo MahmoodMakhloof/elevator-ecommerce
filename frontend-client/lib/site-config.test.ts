@@ -80,4 +80,26 @@ describe("getSiteConfig", () => {
     expect(config.social.facebook).toBe("https://facebook.com/montralift");
     expect(config.social.tiktok).toBeUndefined();
   });
+
+  it("passes the services group through", async () => {
+    global.fetch = vi.fn(async () => ({
+      ok: true,
+      json: async () => ({
+        services: { feeRepair: "650", depositPercent: "30" },
+      }),
+    })) as unknown as typeof fetch;
+
+    const config = await getSiteConfig();
+
+    expect(config.services.feeRepair).toBe("650");
+    expect(config.services.depositPercent).toBe("30");
+  });
+
+  it("gives an empty services group when the API is down", async () => {
+    global.fetch = vi.fn(async () => {
+      throw new Error("ECONNREFUSED");
+    }) as unknown as typeof fetch;
+
+    expect((await getSiteConfig()).services).toEqual({});
+  });
 });
