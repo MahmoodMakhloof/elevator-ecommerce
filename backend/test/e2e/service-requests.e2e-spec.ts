@@ -49,6 +49,14 @@ describe('Service requests (e2e)', () => {
     expect(res.body.fees.NEW_INSTALLATION).toBe(1800);
     expect(res.body.fees.REPAIR).toBe(500);
     expect(res.body.depositPercent).toBe(30);
+    // Bank/InstaPay details must never leak anonymously — a scraped clone
+    // page could reuse real payment details for phishing.
+    expect(res.body.paymentDetails).toBeUndefined();
+  });
+
+  it('keeps payment details behind login', async () => {
+    expect((await http().get(`${P}/service-requests/payment-details`)).status).toBe(401);
+    expect((await http().get(`${P}/service-requests/payment-details`).set(auth(alice))).status).toBe(200);
   });
 
   it('requires a login to book', async () => {

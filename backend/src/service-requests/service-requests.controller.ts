@@ -25,6 +25,12 @@ export class ServiceRequestsController {
     return this.service.listMine(user.id);
   }
 
+  // Declared before ':id' so it isn't swallowed by the UUID route.
+  @Get('payment-details')
+  paymentDetails() {
+    return this.service.getPaymentDetails();
+  }
+
   @Get(':id')
   get(@CurrentUser() user: any, @Param('id', ParseUUIDPipe) id: string) {
     return this.service.getMine(user.id, id);

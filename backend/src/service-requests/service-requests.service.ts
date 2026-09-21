@@ -25,9 +25,12 @@ export class ServiceRequestsService {
   ) {}
 
   async getPublicConfig() {
-    const config = await readServicesConfig(this.settings);
-    const paymentDetails = await getJsonSetting(this.prisma, POLICY_KEYS.PLATFORM_BANK_DETAILS);
-    return { ...config, paymentDetails };
+    return readServicesConfig(this.settings);
+  }
+
+  /** Bank/InstaPay details for paying the inspection fee or deposit. Logged-in customers only — see cabin/payment-details precedent: anonymous exposure lets phishing clones scrape real payment details. */
+  getPaymentDetails() {
+    return getJsonSetting(this.prisma, POLICY_KEYS.PLATFORM_BANK_DETAILS);
   }
 
   async create(userId: string, dto: CreateServiceRequestDto) {
