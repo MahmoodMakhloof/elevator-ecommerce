@@ -198,6 +198,11 @@ describe('Project quotations (e2e)', () => {
 
     const project = await prisma.project.findUnique({ where: { id: projectId } });
     expect(project?.status).toBe('ORDERED');
+
+    // acceptOffer marks the accepted quote ACCEPTED in the same transaction
+    // as the award (projects.service.ts).
+    const acceptedQuote = await prisma.projectQuote.findUnique({ where: { id: quote.body.id } });
+    expect(acceptedQuote?.status).toBe('ACCEPTED');
   });
 
   it('lets the customer reject and admin re-quote', async () => {
@@ -214,11 +219,20 @@ describe('Project quotations (e2e)', () => {
       .send({ offerId: offers.body[0].id, customerPrice: 999999, deliveryDays: 20 })
       .expect(201);
 
-    await http()
+    const rejectRes = await http()
       .post(`${P}/projects/${projectId}/quote/reject`)
       .set(auth(customer))
       .send({ reason: 'السعر مرتفع' })
       .expect(201);
+
+    // The reject response is the same customer-safe projection as
+    // GET :id/quote — never the raw ProjectQuote row (supplierCost, offerId,
+    // note, publishedById).
+    expect(rejectRes.body.status).toBe('REJECTED');
+    expect(rejectRes.body.supplierCost).toBeUndefined();
+    expect(rejectRes.body.offerId).toBeUndefined();
+    expect(rejectRes.body.note).toBeUndefined();
+    expect(rejectRes.body.publishedById).toBeUndefined();
 
     const project = await prisma.project.findUnique({ where: { id: projectId } });
     expect(project?.status).toBe('PENDING_QUOTES');

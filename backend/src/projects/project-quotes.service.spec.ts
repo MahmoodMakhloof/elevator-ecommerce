@@ -204,7 +204,21 @@ describe("ProjectQuotesService.reject", () => {
     prisma = makePrisma();
     prismaRef = prisma;
     prisma.project.findUnique.mockResolvedValue({ ...CONFIRMED_PROJECT, installerId: "u-1" });
-    prisma.projectQuote.update = jest.fn().mockImplementation(({ data }: any) => ({ id: "q-1", ...data }));
+    // The row update returns the raw ProjectQuote (offerId, supplierCost,
+    // note, publishedById and all); the service must project it down to
+    // CustomerQuoteView before it ever reaches the caller (see the
+    // "reject() never leaks..." test below).
+    prisma.projectQuote.update = jest.fn().mockImplementation(({ data }: any) => ({
+      id: "q-1",
+      offerId: "o-1",
+      supplierCost: 100000,
+      customerPrice: 120000,
+      deliveryDays: 12,
+      note: "internal note, never customer-facing",
+      publishedById: "admin-1",
+      publishedAt: new Date("2026-09-20T00:00:00Z"),
+      ...data,
+    }));
     service = new ProjectQuotesService(prisma);
   });
 
@@ -212,10 +226,33 @@ describe("ProjectQuotesService.reject", () => {
     prisma.projectQuote.findFirst.mockResolvedValue({ id: "q-1", status: "PUBLISHED" });
     const rejected = await service.reject("p-1", "u-1", "السعر مرتفع");
     expect(rejected.status).toBe("REJECTED");
-    expect(rejected.rejectionReason).toBe("السعر مرتفع");
+    expect(rejected.customerPrice).toBe(120000);
+    // The reason was persisted on the row...
+    expect(prisma.projectQuote.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ status: "REJECTED", rejectionReason: "السعر مرتفع" }),
+      }),
+    );
     expect(prisma.project.update).toHaveBeenCalledWith(
       expect.objectContaining({ data: expect.objectContaining({ status: "PENDING_QUOTES" }) }),
     );
+  });
+
+  it("reject() never leaks offerId, supplierCost, note or publishedById to the caller", async () => {
+    prisma.projectQuote.findFirst.mockResolvedValue({ id: "q-1", status: "PUBLISHED" });
+    const rejected = await service.reject("p-1", "u-1", "السعر مرتفع");
+    expect(rejected).toEqual({
+      id: "q-1",
+      customerPrice: 120000,
+      deliveryDays: 12,
+      status: "REJECTED",
+      publishedAt: expect.any(Date),
+    });
+    expect((rejected as any).offerId).toBeUndefined();
+    expect((rejected as any).supplierCost).toBeUndefined();
+    expect((rejected as any).note).toBeUndefined();
+    expect((rejected as any).publishedById).toBeUndefined();
+    expect((rejected as any).rejectionReason).toBeUndefined();
   });
 
   it("refuses when there is no published quote", async () => {
@@ -245,7 +282,7 @@ describe("ProjectQuotesService.reject", () => {
     });
     prisma.projectQuote.update.mockImplementation(async ({ data }: any) => {
       order.push("update-quote");
-      return { id: "q-1", ...data };
+      return { id: "q-1", customerPrice: 120000, deliveryDays: 12, publishedAt: new Date(), ...data };
     });
     prisma.project.update.mockImplementation(async () => {
       order.push("update-project");

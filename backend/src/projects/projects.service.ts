@@ -6,7 +6,7 @@ import {
 } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
 import { Prisma } from "@prisma/client";
-import { toDecimal, toNumber, sum } from "../common/money.util";
+import { toDecimal, toNumber, sum, gt, scaleToTarget } from "../common/money.util";
 import {
   CreateProjectDto,
   CreateProjectSpecificationDto,
@@ -835,19 +835,11 @@ export class ProjectsService {
   }
 
   async acceptOffer(projectId: string, installerId: string) {
-    // The customer accepts Montra's published quotation; which supplier sits
-    // behind it was decided by admin (2026-09-20). This pre-flight lookup is
-    // not authoritative — re-validated inside the transaction below.
-    const publishedQuote = await this.prisma.projectQuote.findFirst({
-      where: { projectId, status: ProjectQuoteStatus.PUBLISHED },
-      orderBy: { publishedAt: "desc" },
-    });
-    if (!publishedQuote) {
-      throw new BadRequestException("لا يوجد عرض سعر منشور لهذا المشروع");
-    }
-    const offerId = publishedQuote.offerId;
-
     // Pre-flight reads (not authoritative — re-validated inside the transaction).
+    // Ownership is checked before anything quote-related: looking up the
+    // quote first would let a non-owner distinguish "no published quote"
+    // (400) from "not your project" (404) without ever proving ownership —
+    // a 400-vs-404 oracle. Confirming project ownership first closes that.
     const project = await this.prisma.project.findFirst({
       where: { id: projectId, installerId },
       include: {
@@ -869,6 +861,18 @@ export class ProjectsService {
         "BOM must be confirmed before accepting an offer"
       );
     }
+
+    // The customer accepts Montra's published quotation; which supplier sits
+    // behind it was decided by admin (2026-09-20). This pre-flight lookup is
+    // not authoritative — re-validated inside the transaction below.
+    const publishedQuote = await this.prisma.projectQuote.findFirst({
+      where: { projectId, status: ProjectQuoteStatus.PUBLISHED },
+      orderBy: { publishedAt: "desc" },
+    });
+    if (!publishedQuote) {
+      throw new BadRequestException("لا يوجد عرض سعر منشور لهذا المشروع");
+    }
+    const offerId = publishedQuote.offerId;
 
     // Get the offer with all details
     const offer = await this.prisma.supplierOffer.findFirst({
@@ -977,13 +981,46 @@ export class ProjectsService {
           }
         }
 
+        // Montra's published quote may set a customer price that differs
+        // from the offer's own markup total (spec Decision 2 — admin can
+        // price the quote independently of what the offer computed). Bill
+        // exactly what was published: scale every line's client total
+        // proportionally so the lines — across every supplier group —
+        // sum to currentQuote.customerPrice exactly, any rounding
+        // remainder landing on the last line (scaleToTarget). Supplier
+        // dues are untouched: groupSupplierTotal below still comes from
+        // supplierTotalPrice, never from this scale, so what a trader is
+        // owed cannot move because admin priced the customer differently.
+        const originalLineTotals = offer.items.map((item) => toDecimal(item.totalPrice));
+        if (!gt(sum(originalLineTotals), 0)) {
+          throw new BadRequestException(
+            "Offer has no priced items; please regenerate offers."
+          );
+        }
+        const scaledLineTotals = scaleToTarget(
+          originalLineTotals,
+          toDecimal(currentQuote.customerPrice)
+        );
+        // Keyed by object identity, not item.id: supplierGroups was built by
+        // grouping these exact offer.items elements (see itemsBySupplier
+        // above), so identity lookup is safe and doesn't depend on `id`
+        // being a selected/unique field on whatever fetched the offer.
+        const customerTotalByItem = new Map(
+          offer.items.map((item, idx) => [item, scaledLineTotals[idx]])
+        );
+
         const year = new Date().getFullYear();
         const createdOrders = [];
         for (let i = 0; i < supplierGroups.length; i++) {
           const [supplierId, items] = supplierGroups[i];
 
-          // Commission per order: marked-up (client) total minus supplier total
-          const groupTotal = toNumber(sum(items.map((item) => item.totalPrice)));
+          // Commission per order: the published (client) total for this
+          // group's lines minus the supplier total — the platform's single
+          // margin, unchanged in kind from before, just billed at the
+          // published price instead of the offer's own price.
+          const groupTotal = toNumber(
+            sum(items.map((item) => customerTotalByItem.get(item)!))
+          );
           const groupSupplierTotal = toNumber(
             sum(items.map((item) => item.supplierTotalPrice ?? item.totalPrice))
           );

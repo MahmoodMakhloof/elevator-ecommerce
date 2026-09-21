@@ -902,7 +902,10 @@ describe('Projects (e2e)', () => {
         .expect(201);
 
       expect(res.body.success).toBe(true);
-      expect(toNumber(res.body.order.total)).toBeCloseTo(500, 6);
+      // Billed at the PUBLISHED quote price (650), not the offer's own
+      // markup total (500) — admin priced this quote independently (spec
+      // Decision 2 / "New model"; fix round 1).
+      expect(toNumber(res.body.order.total)).toBeCloseTo(650, 6);
       expect(res.body.order.status).toBe('PENDING');
       expect(res.body.order.orderNumber).toMatch(/^PRJ-\d{4}-\d{13}-\d{3}-[A-Z0-9]{5}$/);
       expect(res.body.project.status).toBe('ORDERED');
@@ -913,25 +916,31 @@ describe('Projects (e2e)', () => {
       expect(res.body.order.trader).toBeUndefined();
 
       // Commission engine in the acceptance path (projects.service.acceptOffer):
-      // commissionAmount = clientTotal - supplierTotal = 500 - 400 = 100
-      // commissionRate   = 100 / 400 * 100 = 25 (%)
+      // commissionAmount = publishedPrice - supplierTotal = 650 - 400 = 250
+      // commissionRate   = 250 / 400 * 100 = 62.5 (%)
       const order = await prisma.projectOrder.findUnique({
         where: { id: res.body.order.id },
         include: { items: true },
       });
       expect(order!.traderId).toBe(trader1.traderProfileId);
-      expect(toNumber(order!.total)).toBeCloseTo(500, 6);
-      expect(toNumber(order!.commissionAmount)).toBeCloseTo(100, 6);
-      expect(toNumber(order!.commissionRate)).toBeCloseTo(25, 6);
+      expect(toNumber(order!.total)).toBeCloseTo(650, 6);
+      expect(toNumber(order!.commissionAmount)).toBeCloseTo(250, 6);
+      expect(toNumber(order!.commissionRate)).toBeCloseTo(62.5, 6);
       expect(order!.commissionAccrued).toBe(false); // accrues only on delivery
 
-      // Order items are stored at SUPPLIER prices (trader-facing payout basis)
+      // Order items are stored at SUPPLIER prices (trader-facing payout
+      // basis) — unchanged by the customer-side re-price. Supplier dues
+      // never move because admin priced the customer differently.
       const doorItem = order!.items.find((i: any) => i.itemId === itemDoorId);
       expect(doorItem).toMatchObject({ quantity: 2 });
       expect(toNumber(doorItem!.unitPrice)).toBeCloseTo(100, 6);
       expect(toNumber(doorItem!.totalPrice)).toBeCloseTo(200, 6);
       const machineItem = order!.items.find((i: any) => i.itemId === itemMachineId);
       expect(toNumber(machineItem!.unitPrice)).toBeCloseTo(200, 6);
+      expect(toNumber(machineItem!.totalPrice)).toBeCloseTo(200, 6);
+      // The two lines' (published, client-side) totals sum to exactly the
+      // published price — no cent lost or gained to rounding.
+      expect(toNumber(order!.total)).toBe(650);
 
       const project = await prisma.project.findUnique({ where: { id: projectId } });
       expect(project!.status).toBe('ORDERED');
@@ -1099,18 +1108,27 @@ describe('Projects (e2e)', () => {
       const machineOrder = orders.find((o) => o.traderId === trader1.traderProfileId)!;
       const railOrder = orders.find((o) => o.traderId === trader4.traderProfileId)!;
 
-      // Per-order totals are client-facing; items stored at supplier prices.
-      // machine: client 250, supplier 200 -> commission 50 (25%)
-      expect(toNumber(machineOrder.total)).toBeCloseTo(250, 6);
-      expect(toNumber(machineOrder.commissionAmount)).toBeCloseTo(50, 6);
-      expect(toNumber(machineOrder.commissionRate)).toBeCloseTo(25, 6);
+      // Per-order totals are billed at the PUBLISHED quote price (500), not
+      // the composite offer's own markup total (400) — scaled proportionally
+      // per line (ratio 500/400 = 1.25) so the two orders still sum to
+      // exactly what was published, not what the offer computed.
+      // machine: published 250*1.25=312.5, supplier 200 -> commission 112.5
+      expect(toNumber(machineOrder.total)).toBeCloseTo(312.5, 6);
+      expect(toNumber(machineOrder.commissionAmount)).toBeCloseTo(112.5, 6);
+      expect(toNumber(machineOrder.commissionRate)).toBeCloseTo(56.25, 6);
       expect(machineOrder.items).toHaveLength(1);
+      // Supplier dues are untouched by the customer-side re-price.
       expect(toNumber(machineOrder.items[0].unitPrice)).toBeCloseTo(200, 6);
 
-      // rail x2: client 150, supplier 120 -> commission 30 (25%)
-      expect(toNumber(railOrder.total)).toBeCloseTo(150, 6);
-      expect(toNumber(railOrder.commissionAmount)).toBeCloseTo(30, 6);
+      // rail x2: published 150*1.25=187.5, supplier 120 -> commission 67.5
+      expect(toNumber(railOrder.total)).toBeCloseTo(187.5, 6);
+      expect(toNumber(railOrder.commissionAmount)).toBeCloseTo(67.5, 6);
       expect(railOrder.items[0].quantity).toBe(2);
+      expect(toNumber(railOrder.items[0].unitPrice)).toBeCloseTo(60, 6);
+
+      // The two per-supplier orders sum to exactly the published price —
+      // no cent lost or gained to rounding across the split.
+      expect(toNumber(machineOrder.total) + toNumber(railOrder.total)).toBe(500);
     });
 
     it('GET /projects/:id/orders returns both per-supplier orders without naming either supplier', async () => {
@@ -1125,8 +1143,8 @@ describe('Projects (e2e)', () => {
       }
       // Still distinguishable as two separate per-supplier orders by total.
       const totals = res.body.map((o: any) => toNumber(o.total)).sort((a: number, b: number) => a - b);
-      expect(totals[0]).toBeCloseTo(150, 6);
-      expect(totals[1]).toBeCloseTo(250, 6);
+      expect(totals[0]).toBeCloseTo(187.5, 6);
+      expect(totals[1]).toBeCloseTo(312.5, 6);
     });
 
     it('400: cannot accept again once the composite award exists', async () => {

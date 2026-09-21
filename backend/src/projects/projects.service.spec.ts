@@ -91,10 +91,17 @@ describe('ProjectsService', () => {
     // supplier-anonymity plan). Default to a quote for 'offer-1' so the
     // existing acceptOffer tests below keep working unchanged; tests that
     // need a different offer override this per-test.
+    // customerPrice matches offerRow().totalPrice (500) below so the
+    // published-price billing (acceptOffer scales lines to
+    // quote.customerPrice) is a no-op ratio of 1 for these tests — they are
+    // not testing that scaling, just the surrounding guards/flow. The
+    // dedicated "bills the published quote price" tests below use a
+    // customerPrice that differs from the offer's own total.
     prisma.projectQuote.findFirst.mockResolvedValue({
       id: 'pq-1',
       projectId: 'proj-1',
       offerId: 'offer-1',
+      customerPrice: 500,
       status: 'PUBLISHED',
     });
 
@@ -740,6 +747,115 @@ describe('ProjectsService', () => {
       expect(createArg.items.create[1]).toMatchObject({
         unitPrice: 125,
         totalPrice: 125,
+      });
+    });
+
+    // Controller ruling (fix round 1): the award must bill whatever price
+    // admin published, not what the offer itself computed — Montra can
+    // quote above or below the offer's own markup (spec Decision 2).
+    describe('bills the published quote price', () => {
+      it('uses the quote customerPrice for the order total and commission, not the offer total', async () => {
+        arrangeAccept(confirmedProject(), offerRow(), 41);
+        // Published above the offer's own total (500): admin priced this
+        // quote independently.
+        prisma.projectQuote.findFirst.mockResolvedValue({
+          id: 'pq-1',
+          projectId: 'proj-1',
+          offerId: 'offer-1',
+          customerPrice: 650,
+          status: 'PUBLISHED',
+        });
+
+        const result = await service.acceptOffer('proj-1', 'user-1');
+        expect(result.success).toBe(true);
+
+        const createArg = prisma.projectOrder.create.mock.calls[0][0].data;
+        expect(createArg.total).toBe(650); // published price, not the offer's 500
+        expect(createArg.commissionAmount).toBeCloseTo(250, 6); // 650 - 400 supplier cost
+        expect(createArg.commissionRate).toBeCloseTo(62.5, 6); // 250 / 400 * 100
+
+        // Supplier dues are untouched by the customer-side re-price: still
+        // the offer's own supplier prices, unscaled.
+        expect(createArg.items.create).toEqual([
+          expect.objectContaining({ itemId: 'item-door', unitPrice: 100, totalPrice: 200 }),
+          expect.objectContaining({ itemId: 'item-machine', unitPrice: 200, totalPrice: 200 }),
+        ]);
+
+        // The quote is marked ACCEPTED inside the same award transaction.
+        expect(prisma.projectQuote.update).toHaveBeenCalledWith({
+          where: { id: 'pq-1' },
+          data: { status: 'ACCEPTED' },
+        });
+      });
+
+      it('scales composite lines proportionally, the rounding remainder landing on the last line', async () => {
+        // Three single-item suppliers, each offered at 100, so the offer's
+        // own total is 300 -- but the quote publishes 100, a ratio of 1/3
+        // that cannot divide evenly across three lines at 2dp.
+        const offer = offerRow({
+          supplierId: null,
+          type: 'COMPOSITE',
+          totalPrice: 300,
+          supplierTotalPrice: 240,
+          items: [
+            { itemId: 'x1', bomItemId: 'b1', supplierId: 's1', quantity: 1, unitPrice: 100, totalPrice: 100, supplierUnitPrice: 80, supplierTotalPrice: 80 },
+            { itemId: 'x2', bomItemId: 'b2', supplierId: 's2', quantity: 1, unitPrice: 100, totalPrice: 100, supplierUnitPrice: 80, supplierTotalPrice: 80 },
+            { itemId: 'x3', bomItemId: 'b3', supplierId: 's3', quantity: 1, unitPrice: 100, totalPrice: 100, supplierUnitPrice: 80, supplierTotalPrice: 80 },
+          ],
+        });
+        arrangeAccept(confirmedProject(), offer);
+        prisma.projectQuote.findFirst.mockResolvedValue({
+          id: 'pq-2',
+          projectId: 'proj-1',
+          offerId: 'offer-1',
+          customerPrice: 100,
+          status: 'PUBLISHED',
+        });
+
+        await service.acceptOffer('proj-1', 'user-1');
+
+        expect(prisma.projectOrder.create).toHaveBeenCalledTimes(3);
+        const totals = prisma.projectOrder.create.mock.calls.map(
+          (c: any[]) => c[0].data.total,
+        );
+        // 100/3 = 33.333... -> the first two lines round to 33.33 each; the
+        // third absorbs the remainder (33.34) so the three sum to exactly
+        // the published 100, not 99.99.
+        expect(totals).toEqual([33.33, 33.33, 33.34]);
+        expect(totals.reduce((a: number, b: number) => a + b, 0)).toBe(100);
+
+        // Every line still pays its supplier the original 80, regardless of
+        // where the customer-side rounding remainder landed.
+        for (const call of prisma.projectOrder.create.mock.calls) {
+          expect(call[0].data.items.create[0]).toMatchObject({
+            unitPrice: 80,
+            totalPrice: 80,
+          });
+        }
+      });
+
+      it('400s and awards nothing when the quote is no longer PUBLISHED once the lock is held', async () => {
+        // Pre-flight (outside the transaction) still sees PUBLISHED; by the
+        // time the transaction's re-check runs (after the project-row lock),
+        // a concurrent reject/re-publish has moved it off PUBLISHED. This is
+        // the same race the dedicated race spec covers for the project-row
+        // lock; this covers the quote-status re-check specifically.
+        arrangeAccept(confirmedProject(), offerRow());
+        prisma.projectQuote.findFirst
+          .mockResolvedValueOnce({
+            id: 'pq-1',
+            projectId: 'proj-1',
+            offerId: 'offer-1',
+            customerPrice: 500,
+            status: 'PUBLISHED',
+          })
+          .mockResolvedValueOnce(null);
+
+        await expect(
+          service.acceptOffer('proj-1', 'user-1'),
+        ).rejects.toThrow(BadRequestException);
+        expect(prisma.projectOrder.create).not.toHaveBeenCalled();
+        expect(prisma.projectQuote.update).not.toHaveBeenCalled();
       });
     });
   });

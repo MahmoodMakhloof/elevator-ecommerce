@@ -1,4 +1,4 @@
-import { round2, splitVatInclusive, VAT_PERCENTAGE, toNumber } from "./money.util";
+import { round2, splitVatInclusive, VAT_PERCENTAGE, toNumber, scaleToTarget } from "./money.util";
 
 describe("round2", () => {
   it("rounds to two decimals", () => {
@@ -60,5 +60,55 @@ describe("splitVatInclusive", () => {
     expect(VAT_PERCENTAGE).toBe(14);
     const { vatAmount } = splitVatInclusive(1140);
     expect(toNumber(vatAmount)).toBe(140);
+  });
+});
+
+describe("scaleToTarget", () => {
+  it("scales lines proportionally when the target differs from their sum", () => {
+    // A published quote (500) above the offer's own markup total (400):
+    // every line scales by the same 1.25 ratio.
+    const result = scaleToTarget([250, 150], 500).map(toNumber);
+    expect(result).toEqual([312.5, 187.5]);
+    expect(result[0] + result[1]).toBe(500);
+  });
+
+  it("leaves lines unchanged when the target equals their sum", () => {
+    const result = scaleToTarget([100, 200, 200], 500).map(toNumber);
+    expect(result).toEqual([100, 200, 200]);
+  });
+
+  it("puts the rounding remainder on the last line, not spread across all of them", () => {
+    // 100/3 = 33.333... -> each line rounds to 33.33, but three of those
+    // only sum to 99.99, one cent short of the 100 target.
+    const result = scaleToTarget([100, 100, 100], 100).map(toNumber);
+    expect(result).toEqual([33.33, 33.33, 33.34]);
+    expect(result[0] + result[1] + result[2]).toBe(100);
+  });
+
+  it("gives a single line the exact target, no scaling ambiguity", () => {
+    const result = scaleToTarget([80], 123.45).map(toNumber);
+    expect(result).toEqual([123.45]);
+  });
+
+  it("always sums to exactly the (rounded) target, never a cent off", () => {
+    const cases: Array<[number[], number]> = [
+      [[1, 1, 1, 1, 1, 1, 1], 10],
+      [[33.33, 33.33, 33.34], 77.77],
+      [[1000, 1], 999.99],
+    ];
+    for (const [amounts, target] of cases) {
+      const result = scaleToTarget(amounts, target);
+      const total = result.reduce((acc, v) => acc + toNumber(v), 0);
+      expect(Math.round(total * 100) / 100).toBe(Math.round(target * 100) / 100);
+    }
+  });
+
+  it("throws on an empty line list", () => {
+    expect(() => scaleToTarget([], 100)).toThrow(/must not be empty/);
+  });
+
+  it("throws when the lines sum to zero or less", () => {
+    expect(() => scaleToTarget([0, 0], 100)).toThrow(/positive/);
+    expect(() => scaleToTarget([-5, 2], 100)).toThrow(/positive/);
   });
 });

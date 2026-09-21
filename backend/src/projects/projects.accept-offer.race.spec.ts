@@ -70,6 +70,12 @@ describe("ProjectsService.acceptOffer race condition fixes", () => {
       id: "pq-1",
       projectId: "proj-1",
       offerId: "offer-1",
+      // Matches the offer's own totalPrice (2000) below so this fixture
+      // isn't exercising the fix-round-1 published-price billing — see
+      // "bills the published quote price" in projects.service.spec.ts for
+      // that. Here it's just enough for acceptOffer's line-scaling to run
+      // as a no-op ratio while the race assertions stay the point.
+      customerPrice: 2000,
       status: "PUBLISHED",
     };
 

@@ -4,7 +4,7 @@ import {
   Injectable,
   NotFoundException,
 } from "@nestjs/common";
-import { ProjectQuoteStatus, ProjectStatus } from "@prisma/client";
+import { ProjectQuote, ProjectQuoteStatus, ProjectStatus } from "@prisma/client";
 import { PrismaService } from "../prisma/prisma.service";
 import { toNumber } from "../common/money.util";
 import { PublishQuoteDto } from "./dto/publish-quote.dto";
@@ -122,13 +122,7 @@ export class ProjectQuotesService {
       orderBy: { publishedAt: "desc" },
     });
     if (!quote) return null;
-    return {
-      id: quote.id,
-      customerPrice: toNumber(quote.customerPrice),
-      deliveryDays: quote.deliveryDays,
-      status: quote.status,
-      publishedAt: quote.publishedAt,
-    };
+    return this.toCustomerView(quote);
   }
 
   /**
@@ -139,7 +133,7 @@ export class ProjectQuotesService {
    * (or an accept) and can never flip a quote that is no longer PUBLISHED
    * by the time the lock is held.
    */
-  async reject(projectId: string, installerId: string, reason: string) {
+  async reject(projectId: string, installerId: string, reason: string): Promise<CustomerQuoteView> {
     await this.requireOwnedProject(projectId, installerId);
 
     return this.prisma.$transaction(async (tx) => {
@@ -161,8 +155,28 @@ export class ProjectQuotesService {
         where: { id: projectId },
         data: { status: ProjectStatus.PENDING_QUOTES },
       });
-      return rejected;
+      // Customer-safe projection only — the raw row carries offerId,
+      // supplierCost, the admin note and publishedById, none of which a
+      // non-admin may ever see (same rule getActiveQuote enforces).
+      return this.toCustomerView(rejected);
     });
+  }
+
+  /**
+   * The one customer-safe projection of a ProjectQuote row: a Montra price
+   * and a date, nothing else. Never offerId, supplierCost, note or
+   * publishedById — those are admin-only. Shared by every customer-facing
+   * read/mutation of a quote (getActiveQuote, reject) so there is exactly
+   * one place that decides what a customer may see.
+   */
+  private toCustomerView(quote: Pick<ProjectQuote, "id" | "customerPrice" | "deliveryDays" | "status" | "publishedAt">): CustomerQuoteView {
+    return {
+      id: quote.id,
+      customerPrice: toNumber(quote.customerPrice),
+      deliveryDays: quote.deliveryDays,
+      status: quote.status,
+      publishedAt: quote.publishedAt,
+    };
   }
 
   /**
