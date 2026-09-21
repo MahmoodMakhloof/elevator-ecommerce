@@ -109,6 +109,34 @@ enum CustomerTrustStatus {
   BLOCKED // Auto-blocked from placing new orders; admin can reset
 }
 
+enum ServiceType {
+  NEW_INSTALLATION
+  REPAIR
+  MAINTENANCE_CONTRACT
+  MODERNIZATION
+}
+
+enum ServiceRequestStatus {
+  PENDING_PAYMENT
+  RECEIPT_SUBMITTED
+  PAID
+  SCHEDULED
+  INSPECTED
+  QUOTED
+  ACCEPTED
+  DECLINED
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+enum ServiceDepositStatus {
+  NOT_DUE
+  PENDING
+  RECEIPT_SUBMITTED
+  CONFIRMED
+}
+
 enum CommissionInvoiceStatus {
   DRAFT // Being prepared
   ISSUED // Sent to trader
@@ -319,6 +347,8 @@ model User {
   chatConversations ChatConversation[]
   // Wallet relation
   wallet            CustomerWallet?
+  // Service requests
+  serviceRequests   ServiceRequest[]   @relation("ServiceRequestCustomer")
   // Purges this user performed (SetNull, so the audit outlives the performer)
   purgesPerformed   PurgeAudit[]       @relation("PurgesPerformed")
 
@@ -952,6 +982,8 @@ enum NotificationType {
   ITEM_REQUEST_SUBMITTED
   ITEM_REQUEST_REVIEWED
   LISTING_PRICE_FLAGGED
+  SERVICE_REQUEST_CREATED
+  SERVICE_REQUEST_UPDATED
 }
 
 model Notification {
@@ -2514,4 +2546,104 @@ model PurgeAudit {
   @@index([performedById])
   @@index([createdAt])
   @@map("purge_audits")
+}
+
+/// One inspection-led service job: book → pay inspection → report → quote → deposit → work.
+model ServiceRequest {
+  id            String               @id @default(uuid())
+  referenceCode String               @unique
+  customerId    String
+  customer      User                 @relation("ServiceRequestCustomer", fields: [customerId], references: [id])
+  type          ServiceType
+  status        ServiceRequestStatus @default(PENDING_PAYMENT)
+
+  // Elevator
+  buildingType       String
+  floors             Int
+  stops              Int?
+  capacityKg         Int?
+  doorType           String?
+  existingBrand      String?
+  problemDescription String? @db.Text
+  photoUrls          Json?
+
+  // Address
+  governorate String
+  city        String
+  street      String
+  landmark    String?
+  mapUrl      String? @db.VarChar(500)
+
+  // Contact
+  contactName   String
+  contactPhone  String
+  altPhone      String?
+  whatsapp      String?
+  preferredDate DateTime?
+  preferredSlot String?
+
+  // Inspection fee (snapshotted from settings at creation)
+  inspectionFee         Decimal   @db.Decimal(19, 4)
+  receiptUrl            String?   @db.VarChar(500)
+  receiptReference      String?
+  receiptAt             DateTime?
+  receiptRejectedReason String?   @db.Text
+  paidAt                DateTime?
+  paidConfirmedById     String?
+
+  // Visit
+  scheduledAt   DateTime?
+  engineerName  String?
+  engineerPhone String?
+
+  // Report
+  reportFindings       String?   @db.Text
+  reportAttachmentUrls Json?
+  inspectedAt          DateTime?
+
+  // Execution deposit
+  depositStatus         ServiceDepositStatus @default(NOT_DUE)
+  depositAmount         Decimal?             @db.Decimal(19, 4)
+  depositReceiptUrl     String?              @db.VarChar(500)
+  depositReference      String?
+  depositReceiptAt      DateTime?
+  depositRejectedReason String?              @db.Text
+  depositConfirmedAt    DateTime?
+  depositConfirmedById  String?
+
+  cancelReason String?   @db.Text
+  cancelledAt  DateTime?
+  completedAt  DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  quote ServiceQuote?
+
+  @@index([customerId])
+  @@index([status])
+  @@index([type])
+  @@map("service_requests")
+}
+
+model ServiceQuote {
+  id               String         @id @default(uuid())
+  requestId        String         @unique
+  request          ServiceRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  lines            Json
+  subtotal         Decimal        @db.Decimal(19, 4)
+  inspectionCredit Decimal        @db.Decimal(19, 4)
+  total            Decimal        @db.Decimal(19, 4)
+  depositPercent   Decimal        @db.Decimal(5, 2)
+  depositAmount    Decimal        @db.Decimal(19, 4)
+  validUntil       DateTime
+  notes            String?        @db.Text
+  contractMonths   Int?
+  visitsPerMonth   Int?
+  acceptedAt       DateTime?
+  declinedAt       DateTime?
+  declineReason    String?        @db.Text
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+
+  @@map("service_quotes")
 }
