@@ -257,12 +257,21 @@ export class OrdersService {
       }
     }
 
+    // This method only ever handles item-based (parts) orders — see the
+    // itemBasedOrders guard above — and every one of them ships somewhere.
+    // An unresolved destination (no destinationSectionId, and no section
+    // name-matches shippingAddress.governorate) must not fall through to
+    // free (0-cost) shipping: reject it outright.
+    if (!destinationSectionId) {
+      throw new BadRequestException(
+        "اختار محافظة صحيحة — مابنشحنش من غير محافظة معروفة.",
+      );
+    }
+
     // A governorate closed for parts orders ships nothing at all — hidden at
     // checkout (SectionsService.findAll ordersEnabled filter) and rejected
     // here as a defense-in-depth server-side gate.
-    if (destinationSectionId) {
-      await this.assertOrdersEnabled(destinationSectionId);
-    }
+    await this.assertOrdersEnabled(destinationSectionId);
 
     // SECURITY: Never trust a client-supplied shipping cost — a buyer could send
     // 0 (or a negative value) to zero out / reduce their order total. Real

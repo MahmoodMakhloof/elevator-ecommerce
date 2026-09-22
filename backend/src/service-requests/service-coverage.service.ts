@@ -135,6 +135,21 @@ export class ServiceCoverageService {
     if (entries.length === 0) {
       throw new BadRequestException('مفيش تغييرات للحفظ');
     }
+
+    // Validate every sectionId up front so an unknown id surfaces as a clean
+    // 400 (mirrors SectionsService.updateTraderSections) instead of letting
+    // the upsert below hit the FK constraint mid-transaction.
+    const sectionIds = [...new Set(entries.map((e) => e.sectionId))];
+    const found = await this.prisma.section.findMany({
+      where: { id: { in: sectionIds } },
+      select: { id: true },
+    });
+    const foundIds = new Set(found.map((s) => s.id));
+    const missing = sectionIds.filter((id) => !foundIds.has(id));
+    if (missing.length > 0) {
+      throw new BadRequestException(`محافظات غير معروفة: ${missing.join(', ')}`);
+    }
+
     await this.prisma.$transaction(
       entries.map((e) =>
         this.prisma.serviceCoverage.upsert({

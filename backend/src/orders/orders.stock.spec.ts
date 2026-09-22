@@ -43,6 +43,9 @@ describe("OrdersService.create stock reservation fixes", () => {
         update: jest.fn(),
         updateMany: jest.fn(),
       },
+      section: {
+        findUnique: jest.fn().mockResolvedValue({ ordersEnabled: true }),
+      },
       $transaction: jest.fn(async (cb: any) => cb(prisma)),
       $queryRaw: jest.fn(),
     };
@@ -58,7 +61,9 @@ describe("OrdersService.create stock reservation fixes", () => {
     } as any;
     const supplierAssign = { assignSupplierForItem: jest.fn() } as any;
     const subOrdersService = { createSubOrdersForOrder: jest.fn() } as any;
-    const shippingCostService = {} as any;
+    const shippingCostService = {
+      calculateClassShippingCost: jest.fn().mockResolvedValue({ cost: 0 }),
+    } as any;
     const sectionsService = { findAll: jest.fn().mockResolvedValue([]) } as any;
     const invoiceService = { createInvoiceForOrder: jest.fn() } as any;
     const loyaltyService = {
@@ -125,6 +130,7 @@ describe("OrdersService.create stock reservation fixes", () => {
       await service.create("user-1", {
         paymentMethod: PaymentMethod.CASH_ON_DELIVERY,
         items: cartOrder.map((itemId) => ({ itemId, quantity: 1 })),
+        destinationSectionId: "section-1",
       } as any);
 
       // $queryRaw is a tagged template: values land in the second argument on.
@@ -147,6 +153,7 @@ describe("OrdersService.create stock reservation fixes", () => {
       .create("user-1", {
         paymentMethod: PaymentMethod.CASH_ON_DELIVERY,
         items: [{ itemId: "item-1", quantity: 6 }],
+        destinationSectionId: "section-1",
       } as any)
       .catch((e) => e);
 
@@ -194,6 +201,7 @@ describe("OrdersService.create stock reservation fixes", () => {
     await service.create("user-1", {
       paymentMethod: PaymentMethod.CASH_ON_DELIVERY,
       items: [{ itemId: "item-1", quantity: 5 }],
+      destinationSectionId: "section-1",
     } as any);
 
     expect(prisma.supplierListing.findUnique).toHaveBeenCalledWith(
@@ -239,6 +247,7 @@ describe("OrdersService.create stock reservation fixes", () => {
     const dto = {
       paymentMethod: PaymentMethod.CASH_ON_DELIVERY,
       items: [{ itemId: "item-1", quantity: 6 }],
+      destinationSectionId: "section-1",
     } as any;
 
     await service.create("user-1", dto);

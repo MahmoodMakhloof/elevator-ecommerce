@@ -43,6 +43,11 @@ describe('Orders (e2e)', () => {
     customerA = await createActor(app, 'CUSTOMER');
     customerB = await createActor(app, 'CUSTOMER');
     traderA = await createActor(app, 'TRADER');
+    // Order creation now requires a resolvable destination section (see
+    // "governorate coverage — ordersEnabled" below) — this name-matches the
+    // shared shippingAddress.governorate fixture so every existing postOrder()
+    // call in this file keeps resolving a destination exactly as before.
+    await createSection(prisma, { name: 'NowhereGov' });
   });
 
   afterAll(async () => {
@@ -158,8 +163,6 @@ describe('Orders (e2e)', () => {
 
       const orderId = res.body.order.id;
       expect(res.body.paymentMethod).toBe('CASH_ON_DELIVERY');
-      // Single listing @100, first degressive band 5% -> finalPrice 105, qty 2.
-      expect(res.body.order.total).toBe(210);
 
       // Order row + items
       const dbOrder = await prisma.order.findUniqueOrThrow({
@@ -171,8 +174,15 @@ describe('Orders (e2e)', () => {
       expect(dbOrder.orderItems).toHaveLength(1);
       expect(dbOrder.orderItems[0].quantity).toBe(2);
       expect(toNumber(dbOrder.orderItems[0].price)).toBe(105);
+      // Single listing @100, first degressive band 5% -> finalPrice 105, qty 2.
       expect(toNumber(dbOrder.orderItems[0].subtotal)).toBe(210);
       expect(toNumber(dbOrder.orderItems[0].internalSupplierPrice)).toBe(100);
+      // The order total is the item subtotal plus the server-computed shipping
+      // cost (never a client-supplied value, and never 0 just because a
+      // section happens to resolve — see ShippingCostService for the algorithm).
+      expect(toNumber(dbOrder.shippingCost)).toBeGreaterThan(0);
+      expect(res.body.order.total).toBe(210 + toNumber(dbOrder.shippingCost));
+      expect(toNumber(dbOrder.total)).toBe(210 + toNumber(dbOrder.shippingCost));
 
       // STOCK: decremented by exactly the ordered quantity (forced assignment)
       const dbListing = await prisma.supplierListing.findUniqueOrThrow({
@@ -686,6 +696,25 @@ describe('Orders (e2e)', () => {
       await postOrder(customerA, [{ itemId: item.id, quantity: 1 }], {
         destinationSectionId: open.id,
       }).expect(201);
+    });
+
+    it('400: no destinationSectionId and a shippingAddress.governorate that matches no known section — never falls through to free shipping', async () => {
+      const { item, listing } = await listedItem(traderA.traderProfileId!, { stock: 5 });
+
+      const res = await http()
+        .post(`${P}/orders`)
+        .set(auth(customerA))
+        .send({
+          items: [{ itemId: item.id, quantity: 1 }],
+          shippingAddress: { ...shippingAddress, governorate: 'Atlantis — not a real governorate' },
+        })
+        .expect(400);
+      expect(res.body.message).toContain('اختار محافظة صحيحة');
+
+      const dbListing = await prisma.supplierListing.findUniqueOrThrow({ where: { id: listing.id } });
+      expect(dbListing.stock).toBe(5);
+      const orders = await prisma.orderItem.findMany({ where: { itemId: item.id } });
+      expect(orders).toHaveLength(0);
     });
   });
 });

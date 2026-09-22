@@ -24,9 +24,28 @@ function build(rows: any[] = [], sections: any[] = [SECTION]) {
           return true;
         });
       }),
+      upsert: jest.fn(async ({ where, create, update }: any) => {
+        const existing = rows.find(
+          (r) => r.sectionId === where.sectionId_type.sectionId && r.type === where.sectionId_type.type,
+        );
+        return existing ? { ...existing, ...update } : { ...row(), ...create };
+      }),
     },
     section: {
-      findMany: jest.fn(async () => sections),
+      findMany: jest.fn(async (args: any) => {
+        const ids: string[] | undefined = args?.where?.id?.in;
+        if (ids) return sections.filter((s) => ids.includes(s.id));
+        return sections;
+      }),
+      update: jest.fn(async ({ where, data }: any) => {
+        const section = sections.find((s) => s.id === where.id);
+        if (!section) {
+          const err: any = new Error('Record not found');
+          err.code = 'P2025';
+          throw err;
+        }
+        return { ...section, ...data };
+      }),
     },
     $transaction: jest.fn(async (ops: any) => Promise.all(ops)),
   };
@@ -126,5 +145,31 @@ describe('ServiceCoverageService.minFees', () => {
     const { svc } = build(rows, sections);
     const result = await svc.minFees();
     expect(result.MAINTENANCE_CONTRACT).toBe(750);
+  });
+});
+
+describe('ServiceCoverageService.upsertAdmin', () => {
+  it('rejects an unknown sectionId with a 400 instead of letting the FK constraint fail mid-transaction', async () => {
+    const { svc, prisma } = build();
+    await expect(
+      svc.upsertAdmin([{ sectionId: 'does-not-exist', type: 'REPAIR', isEnabled: true, inspectionFee: null }]),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it('upserts every entry for a known sectionId', async () => {
+    const { svc, prisma } = build();
+    await svc.upsertAdmin([{ sectionId: 's1', type: 'REPAIR', isEnabled: true, inspectionFee: 900 }]);
+    expect(prisma.$transaction).toHaveBeenCalled();
+  });
+
+  it('rejects when the batch mixes a known section with an unknown one', async () => {
+    const { svc } = build();
+    await expect(
+      svc.upsertAdmin([
+        { sectionId: 's1', type: 'REPAIR', isEnabled: true, inspectionFee: null },
+        { sectionId: 'ghost', type: 'REPAIR', isEnabled: true, inspectionFee: null },
+      ]),
+    ).rejects.toBeInstanceOf(BadRequestException);
   });
 });
