@@ -487,4 +487,97 @@ describe('Project quotations (e2e)', () => {
       .send({ offerId, customerPrice: round2(cost.mul(1.5)).toNumber(), deliveryDays: 14 })
       .expect(409);
   });
+
+  /**
+   * A fully-cancelled award used to be a dead end. publish() counted
+   * CANCELLED project orders (every other guard on this branch filters them
+   * out), the cancellation reverted the project to QUOTED while its quote
+   * stayed ACCEPTED, and requireProjectMutable counted cancelled rows too —
+   * so the customer saw "طلبك دخل التنفيذ" for an order that no longer
+   * existed, admin got a 409 on every re-publish, and the customer could
+   * not even edit the BOM to reset it. Only a DB edit got you out.
+   */
+  it('a fully-cancelled award returns the project to the queue and can be re-quoted', async () => {
+    const id = await setupConfirmedProject();
+
+    const offers = await http().get(`${P}/admin/projects/${id}/offers`).set(auth(admin)).expect(200);
+    const offerId = offers.body[0].id;
+    const offerRow = await prisma.supplierOffer.findUniqueOrThrow({ where: { id: offerId } });
+    const cost = offerRow.supplierTotalPrice!;
+
+    const firstPrice = round2(cost.mul(1.3));
+    await http()
+      .post(`${P}/admin/projects/${id}/quote`)
+      .set(auth(admin))
+      .send({ offerId, customerPrice: firstPrice.toNumber(), deliveryDays: 10 })
+      .expect(201);
+    await http().post(`${P}/projects/${id}/quote/accept`).set(auth(customer)).expect(201);
+    expect((await prisma.project.findUnique({ where: { id } }))?.status).toBe('ORDERED');
+
+    // Cancel every awarded order — the supplier walking away from the job.
+    const awarded = await prisma.projectOrder.findMany({ where: { projectId: id } });
+    expect(awarded.length).toBeGreaterThan(0);
+    const traderActorByProfileId = new Map(
+      [trader1, trader2].map((t) => [t.traderProfileId!, t]),
+    );
+    for (const order of awarded) {
+      const traderActor = traderActorByProfileId.get(order.traderId);
+      expect(traderActor).toBeDefined();
+      await http()
+        .patch(`${P}/trader/project-orders/${order.id}/status`)
+        .set(auth(traderActor!))
+        .send({ status: 'CANCELLED' })
+        .expect(200);
+    }
+
+    // The award is void: back into admin's queue, no assigned trader, and
+    // the accepted quote superseded so the customer is not told an order is
+    // in production.
+    const afterCancel = await prisma.project.findUnique({ where: { id } });
+    expect(afterCancel?.status).toBe('PENDING_QUOTES');
+    expect(afterCancel?.assignedTraderId).toBeNull();
+    expect(
+      await prisma.projectQuote.count({ where: { projectId: id, status: 'ACCEPTED' } }),
+    ).toBe(0);
+    const emptyQuote = await http().get(`${P}/projects/${id}/quote`).set(auth(customer)).expect(200);
+    expect(emptyQuote.body.id).toBeUndefined();
+
+    // The customer can edit the BOM again (requireProjectMutable counts live
+    // orders only) — the pre-flight used to throw here before
+    // revertToDraft's own lenient re-check was ever reached.
+    await http().post(`${P}/projects/${id}/unconfirm-bom`).set(auth(customer)).expect(201);
+    expect((await prisma.project.findUnique({ where: { id } }))?.status).toBe('DRAFT');
+    await http().post(`${P}/projects/${id}/confirm-bom`).set(auth(customer)).expect(201);
+
+    // ... and admin can re-quote it from the regenerated offers.
+    const freshOffers = await http()
+      .get(`${P}/admin/projects/${id}/offers`)
+      .set(auth(admin))
+      .expect(200);
+    const freshOfferId = freshOffers.body[0].id;
+    const freshCost = (
+      await prisma.supplierOffer.findUniqueOrThrow({ where: { id: freshOfferId } })
+    ).supplierTotalPrice!;
+    const secondPrice = round2(freshCost.mul(1.35));
+    await http()
+      .post(`${P}/admin/projects/${id}/quote`)
+      .set(auth(admin))
+      .send({ offerId: freshOfferId, customerPrice: secondPrice.toNumber(), deliveryDays: 12 })
+      .expect(201);
+
+    await http().post(`${P}/projects/${id}/quote/accept`).set(auth(customer)).expect(201);
+    expect((await prisma.project.findUnique({ where: { id } }))?.status).toBe('ORDERED');
+
+    const quotes = await prisma.projectQuote.findMany({ where: { projectId: id } });
+    const accepted = quotes.filter((q) => q.status === 'ACCEPTED');
+    expect(accepted).toHaveLength(1);
+    expect(accepted[0].customerPrice.toFixed(2)).toBe(secondPrice.toFixed(2));
+    expect(quotes.filter((q) => q.status === 'PUBLISHED')).toHaveLength(0);
+
+    const liveOrders = await prisma.projectOrder.findMany({
+      where: { projectId: id, status: { not: 'CANCELLED' } },
+    });
+    expect(liveOrders.length).toBeGreaterThan(0);
+    expect(sum(liveOrders.map((o) => o.total)).toFixed(2)).toBe(secondPrice.toFixed(2));
+  });
 });

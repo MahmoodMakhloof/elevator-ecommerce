@@ -23,6 +23,17 @@ export const MIN_MARGIN_SETTING_KEY = "project_quote_min_margin_percent";
 const DEFAULT_MIN_MARGIN_PERCENT = 10;
 
 /**
+ * Only a live award blocks (re-)publishing. Cancelling the last project
+ * order voids the award: ProjectOrdersService reverts the project off
+ * ORDERED and supersedes the accepted quote, which is what puts it back in
+ * admin's queue. Counting cancelled rows here left that project frozen —
+ * admin got a 409 on every re-publish while the customer's card still said
+ * the order was in production. Same predicate as acceptOffer's and
+ * revertToDraft's in-transaction re-checks.
+ */
+const LIVE_PROJECT_ORDERS = { status: { not: "CANCELLED" } } as const;
+
+/**
  * Machine-readable codes on the 400s `publish()` throws, so a caller can key
  * behaviour off a stable value instead of matching the Arabic sentence (see
  * INSUFFICIENT_STOCK_CODE in orders/stock-error.util.ts for the same
@@ -52,7 +63,9 @@ export class ProjectQuotesService {
       throw new BadRequestException("لا يمكن إصدار عرض سعر قبل تأكيد قائمة المكونات");
     }
 
-    const awarded = await this.prisma.projectOrder.count({ where: { projectId } });
+    const awarded = await this.prisma.projectOrder.count({
+      where: { projectId, ...LIVE_PROJECT_ORDERS },
+    });
     if (awarded > 0) {
       throw new ConflictException("المشروع تم ترسيته بالفعل ولا يمكن تعديل عرض السعر");
     }
@@ -118,7 +131,9 @@ export class ProjectQuotesService {
       // can have changed between the pre-flight read above and here.
       await tx.$queryRaw`SELECT id FROM projects WHERE id = ${projectId} FOR UPDATE`;
 
-      const awardedNow = await tx.projectOrder.count({ where: { projectId } });
+      const awardedNow = await tx.projectOrder.count({
+        where: { projectId, ...LIVE_PROJECT_ORDERS },
+      });
       if (awardedNow > 0) {
         throw new ConflictException("المشروع تم ترسيته بالفعل ولا يمكن تعديل عرض السعر");
       }

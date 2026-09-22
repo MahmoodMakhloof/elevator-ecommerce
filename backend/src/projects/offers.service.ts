@@ -54,8 +54,8 @@ export class OffersService {
         },
         projectOrders: {
           select: { id: true },
-          // A fully-cancelled award reverts the project to QUOTED; only live
-          // orders block offer regeneration.
+          // A fully-cancelled award reverts the project to PENDING_QUOTES;
+          // only live orders block offer regeneration.
           where: { status: { not: "CANCELLED" } },
           take: 1,
         },

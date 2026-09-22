@@ -35,6 +35,15 @@ import {
 import { stripInternalCostFields } from "../common/supplier-privacy";
 import { resolveItemRef } from "./item-token.util";
 
+/**
+ * Relation-count filter for the award guard: only orders that are still live
+ * freeze a project. A fully-cancelled award has already been reverted off
+ * ORDERED by ProjectOrdersService, and must be re-quotable. Kept as one
+ * constant so every pre-flight read and the in-transaction re-checks in
+ * revertToDraft/acceptOffer agree on what "awarded" means.
+ */
+const LIVE_PROJECT_ORDERS = { where: { status: { not: "CANCELLED" } } } as const;
+
 @Injectable()
 export class ProjectsService {
   private readonly logger = new Logger(ProjectsService.name);
@@ -46,10 +55,19 @@ export class ProjectsService {
   ) {}
 
   /**
-   * Once a project has been awarded (status ORDERED or any projectOrder exists),
-   * its contract basis must remain immutable. Mutations that would change specs,
-   * BOM, or delete the project are rejected so historical supplier obligations
-   * and offers remain intact.
+   * Once a project has been awarded (status ORDERED or a *live* projectOrder
+   * exists), its contract basis must remain immutable. Mutations that would
+   * change specs, BOM, or delete the project are rejected so historical
+   * supplier obligations and offers remain intact.
+   *
+   * "Live" is what makes this consistent with the in-transaction re-checks:
+   * revertToDraft and acceptOffer both count `status: { not: "CANCELLED" }`,
+   * and the cancellation path itself reverts a fully-cancelled project off
+   * ORDERED precisely so it can be re-quoted. Counting cancelled rows here
+   * used to make that state terminal — the pre-flight threw before
+   * revertToDraft's lenient re-check was ever reached, so the customer could
+   * not edit the BOM and admin could not re-publish. Every caller passes
+   * `_count.projectOrders` selected with LIVE_PROJECT_ORDERS below.
    */
   private requireProjectMutable(project: { id: string; status: string; _count?: { projectOrders?: number } }) {
     const hasOrders = (project._count?.projectOrders ?? 0) > 0;
@@ -159,7 +177,7 @@ export class ProjectsService {
     // Ensure project belongs to installer
     const existing = await this.prisma.project.findFirst({
       where: { id, installerId },
-      include: { _count: { select: { projectOrders: true } } },
+      include: { _count: { select: { projectOrders: LIVE_PROJECT_ORDERS } } },
     });
     if (!existing) {
       throw new NotFoundException("Project not found");
@@ -215,7 +233,7 @@ export class ProjectsService {
   async remove(id: string, installerId: string) {
     const existing = await this.prisma.project.findFirst({
       where: { id, installerId },
-      include: { _count: { select: { projectOrders: true } } },
+      include: { _count: { select: { projectOrders: LIVE_PROJECT_ORDERS } } },
     });
     if (!existing) {
       throw new NotFoundException("Project not found");
@@ -239,7 +257,7 @@ export class ProjectsService {
           orderBy: { elevatorIndex: "asc" },
           take: 1,
         },
-        _count: { select: { projectOrders: true } },
+        _count: { select: { projectOrders: LIVE_PROJECT_ORDERS } },
       },
     });
 
@@ -323,7 +341,7 @@ export class ProjectsService {
     // Ensure project belongs to installer
     const project = await this.prisma.project.findFirst({
       where: { id: projectId, installerId },
-      include: { _count: { select: { projectOrders: true } } },
+      include: { _count: { select: { projectOrders: LIVE_PROJECT_ORDERS } } },
     });
 
     if (!project) {
@@ -389,7 +407,7 @@ export class ProjectsService {
     // Ensure project belongs to installer
     const project = await this.prisma.project.findFirst({
       where: { id: projectId, installerId },
-      include: { _count: { select: { projectOrders: true } } },
+      include: { _count: { select: { projectOrders: LIVE_PROJECT_ORDERS } } },
     });
 
     if (!project) {
@@ -424,7 +442,7 @@ export class ProjectsService {
       where: { id: projectId, installerId },
       include: {
         bomItems: true,
-        _count: { select: { projectOrders: true } },
+        _count: { select: { projectOrders: LIVE_PROJECT_ORDERS } },
       },
     });
 
@@ -482,7 +500,7 @@ export class ProjectsService {
     // Ensure project belongs to installer and has not been awarded yet
     const project = await this.prisma.project.findFirst({
       where: { id: projectId, installerId },
-      include: { _count: { select: { projectOrders: true } } },
+      include: { _count: { select: { projectOrders: LIVE_PROJECT_ORDERS } } },
     });
 
     if (!project) {
@@ -1035,8 +1053,8 @@ export class ProjectsService {
         const freshProject = await tx.project.findUnique({
           where: { id: projectId },
           select: {
-            // Cancelled orders void the award (the parent reverts to QUOTED),
-            // so only live orders block a re-award.
+            // Cancelled orders void the award (the parent reverts to
+            // PENDING_QUOTES), so only live orders block a re-award.
             projectOrders: {
               select: { id: true },
               where: { status: { not: "CANCELLED" } },
