@@ -105,6 +105,12 @@ describe('Service requests (e2e)', () => {
     const accepted = await http().post(`${P}/service-requests/${id}/quote/accept`).set(auth(alice));
     expect(accepted.body).toMatchObject({ status: 'ACCEPTED', depositStatus: 'PENDING' });
     expect((await http().post(`${P}/service-requests/${id}/deposit-receipt`).set(auth(alice)).send({ receiptUrl: RECEIPT })).body.depositStatus).toBe('RECEIPT_SUBMITTED');
+    // An ACCEPTED request with a deposit receipt waiting has no status of its
+    // own — the admin queue's needsAction=true filter must still surface it,
+    // the same set the sidebar badge (action-count) already counts.
+    const needing = await http().get(`${P}/admin/service-requests?needsAction=true`).set(auth(admin));
+    expect(needing.status).toBe(200);
+    expect(needing.body.data.map((r: any) => r.id)).toContain(id);
     expect((await http().patch(`${P}/admin/service-requests/${id}/confirm-deposit`).set(auth(admin))).body.status).toBe('IN_PROGRESS');
     expect((await http().patch(`${P}/admin/service-requests/${id}/complete`).set(auth(admin))).body.status).toBe('COMPLETED');
 

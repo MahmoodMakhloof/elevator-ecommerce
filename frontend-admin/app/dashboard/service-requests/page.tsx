@@ -67,8 +67,14 @@ export default function ServiceRequestsPage() {
   const load = useCallback(async () => {
     setLoading(true);
     try {
+      // "محتاج مراجعة" isn't a single status: an ACCEPTED request with a
+      // deposit receipt waiting also needs review, so that tab asks for
+      // needsAction instead of filtering on status — the same set the
+      // sidebar badge (action-count) counts.
+      const needsAction = statusTab === "RECEIPT_SUBMITTED" ? true : undefined;
       const result = await apiClient.getServiceRequests({
-        status: statusTab === ALL ? undefined : statusTab,
+        status: needsAction || statusTab === ALL ? undefined : statusTab,
+        needsAction,
         type: type === ALL ? undefined : type,
         q: search || undefined,
         page,

@@ -1,6 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
-import { ServiceRequestsAdminService } from './service-requests-admin.service';
+import { NEEDS_ACTION_WHERE, ServiceRequestsAdminService } from './service-requests-admin.service';
 
 function build(row: any) {
   const prisma: any = {
@@ -91,5 +91,25 @@ describe('ServiceRequestsAdminService', () => {
   it('cannot cancel a job that is already in progress', async () => {
     const { svc } = build({ ...base, status: 'IN_PROGRESS' });
     await expect(svc.cancel('r1', 'سبب')).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('list applies the same needs-action condition the sidebar badge counts, AND-ed with the other filters', async () => {
+    const { svc, prisma } = build({ ...base, status: 'ACCEPTED' });
+    await svc.list({ needsAction: true, type: 'REPAIR' } as any);
+    expect(prisma.serviceRequest.findMany.mock.calls[0][0].where).toEqual({
+      AND: [{ type: 'REPAIR' }, NEEDS_ACTION_WHERE],
+    });
+  });
+
+  it('list without needsAction does not add the needs-action condition', async () => {
+    const { svc, prisma } = build({ ...base, status: 'PAID' });
+    await svc.list({ status: 'PAID' } as any);
+    expect(prisma.serviceRequest.findMany.mock.calls[0][0].where).toEqual({ AND: [{ status: 'PAID' }] });
+  });
+
+  it('actionCount uses the same NEEDS_ACTION_WHERE condition', async () => {
+    const { svc, prisma } = build({ ...base, status: 'RECEIPT_SUBMITTED' });
+    await svc.actionCount();
+    expect(prisma.serviceRequest.count.mock.calls[0][0]).toEqual({ where: NEEDS_ACTION_WHERE });
   });
 });

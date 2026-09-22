@@ -14,6 +14,17 @@ const ADMIN_INCLUDE = {
   customer: { select: { id: true, name: true, email: true, phone: true } },
 } as const;
 
+/**
+ * "Needs a human": a receipt (inspection fee or execution deposit) is sitting
+ * unreviewed. Shared by the sidebar badge (`actionCount`) and the admin
+ * queue's `needsAction=true` filter so the two definitions of "needs review"
+ * can never drift apart — an ACCEPTED request with a deposit receipt waiting
+ * has no status of its own that a plain `status` filter could match.
+ */
+export const NEEDS_ACTION_WHERE: Prisma.ServiceRequestWhereInput = {
+  OR: [{ status: 'RECEIPT_SUBMITTED' }, { status: 'ACCEPTED', depositStatus: 'RECEIPT_SUBMITTED' }],
+};
+
 @Injectable()
 export class ServiceRequestsAdminService {
   constructor(
@@ -26,13 +37,17 @@ export class ServiceRequestsAdminService {
     const page = q.page ?? 1;
     const limit = q.limit ?? 20;
     const term = q.q?.trim();
-    const where: Prisma.ServiceRequestWhereInput = {
-      ...(q.status ? { status: q.status } : {}),
-      ...(q.type ? { type: q.type } : {}),
+    // AND'd together (not spread into one object) so `needsAction`'s OR and
+    // the search term's OR never collide under the same `OR` key.
+    const filters: Prisma.ServiceRequestWhereInput[] = [
+      ...(q.status ? [{ status: q.status }] : []),
+      ...(q.type ? [{ type: q.type }] : []),
+      ...(q.needsAction ? [NEEDS_ACTION_WHERE] : []),
       ...(term
-        ? { OR: [{ referenceCode: { contains: term } }, { contactName: { contains: term } }, { contactPhone: { contains: term } }] }
-        : {}),
-    };
+        ? [{ OR: [{ referenceCode: { contains: term } }, { contactName: { contains: term } }, { contactPhone: { contains: term } }] }]
+        : []),
+    ];
+    const where: Prisma.ServiceRequestWhereInput = filters.length ? { AND: filters } : {};
     const [data, total] = await Promise.all([
       this.prisma.serviceRequest.findMany({
         where,
@@ -54,9 +69,7 @@ export class ServiceRequestsAdminService {
 
   /** What the sidebar badge counts: receipts waiting for a human. */
   actionCount() {
-    return this.prisma.serviceRequest.count({
-      where: { OR: [{ status: 'RECEIPT_SUBMITTED' }, { depositStatus: 'RECEIPT_SUBMITTED', status: 'ACCEPTED' }] },
-    });
+    return this.prisma.serviceRequest.count({ where: NEEDS_ACTION_WHERE });
   }
 
   async confirmPayment(id: string, adminId: string) {

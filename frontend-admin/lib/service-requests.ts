@@ -183,9 +183,27 @@ export interface ServiceRequestListParams {
   status?: ServiceRequestStatus;
   type?: ServiceType;
   q?: string;
+  /** Same set the sidebar badge counts: a receipt (inspection or deposit) is
+   * waiting for a human — reaches requests a plain `status` filter can't
+   * (an ACCEPTED request with a deposit receipt waiting has no status of its
+   * own). Mutually exclusive with `status` in practice: the "محتاج مراجعة"
+   * tab sends this instead of a status. */
+  needsAction?: boolean;
   page?: number;
   limit?: number;
 }
+
+/** Statuses ADMIN_CANCEL allows, mirroring backend/src/service-requests/
+ * service-request.state.ts ALLOWED_FROM.ADMIN_CANCEL exactly. */
+export const ADMIN_CANCELLABLE_STATUSES: ServiceRequestStatus[] = [
+  "PENDING_PAYMENT",
+  "RECEIPT_SUBMITTED",
+  "PAID",
+  "SCHEDULED",
+  "INSPECTED",
+  "QUOTED",
+  "ACCEPTED",
+];
 
 // -------------------------------------------------------------------- labels
 

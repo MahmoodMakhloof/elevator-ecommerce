@@ -4,6 +4,7 @@ import {
   ArrayMaxSize,
   ArrayMinSize,
   IsArray,
+  IsBoolean,
   IsDateString,
   IsEnum,
   IsIn,
@@ -21,6 +22,7 @@ import {
 } from 'class-validator';
 import { ServiceRequestStatus, ServiceType } from '@prisma/client';
 import { SubmitPaymentReceiptDto } from '../../orders/dto/submit-payment-receipt.dto';
+import { ToBoolean } from '../../common/decorators/to-boolean.decorator';
 
 export const BUILDING_TYPES = ['RESIDENTIAL', 'COMMERCIAL', 'MEDICAL', 'HOTEL', 'OTHER'] as const;
 export const VISIT_SLOTS = ['MORNING', 'AFTERNOON', 'EVENING'] as const;
@@ -104,6 +106,11 @@ export class AdminListQueryDto {
   @ApiPropertyOptional({ enum: ServiceRequestStatus }) @IsOptional() @IsEnum(ServiceRequestStatus) status?: ServiceRequestStatus;
   @ApiPropertyOptional({ enum: ServiceType }) @IsOptional() @IsEnum(ServiceType) type?: ServiceType;
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(100) q?: string;
+  /** Same set the sidebar badge counts: a receipt (inspection or deposit) is
+   * waiting for a human. Lets the "needs review" quick filter reach requests
+   * an equality filter on `status` alone can't — an ACCEPTED request with a
+   * deposit receipt waiting has no dedicated status of its own. */
+  @ApiPropertyOptional() @IsOptional() @ToBoolean() @IsBoolean() needsAction?: boolean;
   @ApiPropertyOptional() @IsOptional() @Type(() => Number) @IsInt() @Min(1) page?: number;
   @ApiPropertyOptional() @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(100) limit?: number;
 }
