@@ -2,14 +2,14 @@ import type { Metadata } from "next";
 import { HomeContent } from "@/components/home/HomeContent";
 import { fetchFromApi } from "@/lib/api/server";
 import { SITE_URL } from "@/lib/seo/site";
-import type { Item, TraderProfile } from "@/lib/types";
+import type { Item } from "@/lib/types";
 
 /**
  * The homepage was force-dynamic and read the locale cookie, so it was
- * rebuilt from three API calls on every single visit and crawl and could not
- * be cached anywhere. Banners, featured items and the trader list do not
- * change by the second; five minutes of ISR is ample and turns the busiest
- * page in the site into a CDN hit.
+ * rebuilt from its API calls on every single visit and crawl and could not
+ * be cached anywhere. Banners and featured items do not change by the
+ * second; five minutes of ISR is ample and turns the busiest page in the
+ * site into a CDN hit.
  */
 export const revalidate = 300;
 
@@ -54,24 +54,19 @@ async function safeFetch<T>(path: string, fallback: T): Promise<T> {
 }
 
 async function getData() {
-  const [bannersResponse, featuredItemsResponse, tradersResponse] =
-    await Promise.all([
-      safeFetch<{ data?: BannerData[] } | BannerData[]>("/banners", []),
-      safeFetch<{ items: Item[]; total: number; page: number; limit: number }>(
-        "/client/items?limit=8&featured=true",
-        { items: [], total: 0, page: 1, limit: 8 },
-      ),
-      safeFetch<TraderProfile[]>("/traders?sortBy=rating&limit=6", []),
-    ]);
+  const [bannersResponse, featuredItemsResponse] = await Promise.all([
+    safeFetch<{ data?: BannerData[] } | BannerData[]>("/banners", []),
+    safeFetch<{ items: Item[]; total: number; page: number; limit: number }>(
+      "/client/items?limit=8&featured=true",
+      { items: [], total: 0, page: 1, limit: 8 },
+    ),
+  ]);
 
   return {
     banners: Array.isArray(bannersResponse)
       ? bannersResponse
       : bannersResponse.data ?? [],
     featuredItems: featuredItemsResponse.items ?? [],
-    featuredTraders: Array.isArray(tradersResponse)
-      ? tradersResponse
-      : [],
   };
 }
 
@@ -80,11 +75,7 @@ export default async function HomePage() {
 
   return (
     <div>
-      <HomeContent
-        banners={data.banners}
-        featuredItems={data.featuredItems}
-        featuredTraders={data.featuredTraders}
-      />
+      <HomeContent banners={data.banners} featuredItems={data.featuredItems} />
     </div>
   );
 }

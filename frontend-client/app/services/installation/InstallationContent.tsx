@@ -1,23 +1,16 @@
 "use client";
 
 import Link from "next/link";
-import {
-  Building2,
-  CalendarCheck,
-  Ruler,
-  FileCheck2,
-  Truck,
-  CheckCircle2,
-  ArrowRight,
-} from "lucide-react";
+import { Building2, CheckCircle2, ArrowRight } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { ServiceSteps, type ServiceStep } from "@/components/services/ServiceSteps";
+import { ServiceSteps } from "@/components/services/ServiceSteps";
 import { GuideFaq } from "@/components/guides/GuideFaq";
 import { useI18n } from "@/lib/i18n";
 import { useSiteConfig } from "@/components/providers/site-config-provider";
 import { serviceFee } from "@/lib/services/labels";
+import { getInstallationSteps } from "@/lib/services/installationSteps";
 import { formatCurrency } from "@/lib/utils";
 
 const INCLUDES_AR = [
@@ -59,41 +52,7 @@ export function InstallationContent() {
   const L = (ar: string, en: string) => (locale === "ar" ? ar : en);
   const config = useSiteConfig();
   const fee = serviceFee(config, "NEW_INSTALLATION");
-
-  const steps: ServiceStep[] = [
-    {
-      icon: CalendarCheck,
-      title: L("احجز المعاينة وادفع رسومها", "Book the survey and pay its fee"),
-      body: L(
-        "تحدد نوع الخدمة وتدفع رسوم المعاينة أونلاين.",
-        "Choose the service type and pay the inspection fee online."
-      ),
-    },
-    {
-      icon: Ruler,
-      title: L("مهندس يزور الموقع ويقيس البئر", "An engineer visits and measures the shaft"),
-      body: L(
-        "زيارة ميدانية لأخذ كل المقاسات والمتطلبات الفنية.",
-        "An on-site visit to take every measurement and technical requirement."
-      ),
-    },
-    {
-      icon: FileCheck2,
-      title: L("تقرير فني وعرض سعر أونلاين", "A technical report and an online quote"),
-      body: L(
-        "تقرير مفصّل وعرض سعر — رسوم المعاينة مخصومة منه.",
-        "A detailed report and a quote — with the inspection fee deducted from it."
-      ),
-    },
-    {
-      icon: Truck,
-      title: L("توريد وتركيب وتشغيل وتسليم بضمان", "Supply, install, commission and hand over — under warranty"),
-      body: L(
-        "من التوريد لحد التشغيل والتسليم، بضمان مكتوب.",
-        "From supply through to commissioning and handover, under a written warranty."
-      ),
-    },
-  ];
+  const steps = getInstallationSteps(L);
 
   const includes = locale === "ar" ? INCLUDES_AR : INCLUDES_EN;
 
