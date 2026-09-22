@@ -2339,13 +2339,20 @@ export class OrdersService {
     }
   }
 
-  /** A governorate with `ordersEnabled === false` ships no parts orders at all. */
+  /**
+   * A governorate with `ordersEnabled === false` ships no parts orders at
+   * all. An unknown destinationSectionId is rejected here too, rather than
+   * silently passing through to fail later (or not fail at all).
+   */
   private async assertOrdersEnabled(destinationSectionId: string): Promise<void> {
     const section = await this.prisma.section.findUnique({
       where: { id: destinationSectionId },
       select: { ordersEnabled: true },
     });
-    if (section && section.ordersEnabled === false) {
+    if (!section) {
+      throw new BadRequestException('المحافظة دي مش موجودة');
+    }
+    if (section.ordersEnabled === false) {
       throw new BadRequestException('مابنشحنش للمحافظة دي حالياً');
     }
   }

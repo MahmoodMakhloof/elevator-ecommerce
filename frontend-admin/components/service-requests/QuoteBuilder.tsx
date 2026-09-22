@@ -144,16 +144,22 @@ export function QuoteBuilder({ request, onSaved }: { request: ServiceRequest; on
   const removeLine = (index: number) => setLines((prev) => (prev.length > 1 ? prev.filter((_, i) => i !== index) : prev));
 
   const handleSubmit = async () => {
-    const cleanLines = lines
-      .map((l) => ({
-        description: l.description.trim(),
-        quantity: Number(l.quantity),
-        unitPrice: Number(l.unitPrice),
-      }))
-      .filter((l) => l.description);
+    // Validate rather than filter: a line with a blank description must
+    // block submission, not silently vanish — the preview above is computed
+    // from the same `lines` array, so dropping a line here would publish a
+    // total lower than what the admin just saw and approved.
+    const cleanLines = lines.map((l) => ({
+      description: l.description.trim(),
+      quantity: Number(l.quantity),
+      unitPrice: Number(l.unitPrice),
+    }));
 
     if (cleanLines.length === 0) {
       toast.error("أضف بندًا واحدًا على الأقل");
+      return;
+    }
+    if (cleanLines.some((l) => !l.description)) {
+      toast.error("كل بند لازم يكون ليه وصف");
       return;
     }
     if (cleanLines.some((l) => !(l.quantity > 0))) {
@@ -164,8 +170,12 @@ export function QuoteBuilder({ request, onSaved }: { request: ServiceRequest; on
       toast.error("سعر الوحدة لا يمكن أن يكون سالبًا");
       return;
     }
+    if (!depositPercent.trim()) {
+      toast.error("أدخل نسبة المقدم");
+      return;
+    }
     const pct = Number(depositPercent);
-    if (!(pct >= 0 && pct <= 100)) {
+    if (!Number.isFinite(pct) || !(pct >= 0 && pct <= 100)) {
       toast.error("نسبة المقدم يجب أن تكون بين 0 و100");
       return;
     }

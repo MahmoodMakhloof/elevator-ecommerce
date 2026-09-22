@@ -77,6 +77,14 @@ interface Props {
    */
   capacityUnknown: boolean;
   onCapacityUnknownChange: (unknown: boolean) => void;
+  /**
+   * The booking wizard is anonymous until submit, but `apiClient.uploadImage`
+   * requires auth — an anonymous customer hitting "Add" would just get an
+   * auth error. When false, the uploader is disabled with a note instead;
+   * any photo URLs already on the draft (from a logged-in session) stay
+   * visible and removable.
+   */
+  isLoggedIn: boolean;
 }
 
 /** Step 2: the elevator's specs, plus optional photos. */
@@ -87,6 +95,7 @@ export function StepElevator({
   showErrors,
   capacityUnknown,
   onCapacityUnknownChange,
+  isLoggedIn,
 }: Props) {
   const { locale } = useI18n();
   const L = (ar: string, en: string) => (locale === "ar" ? ar : en);
@@ -328,14 +337,16 @@ export function StepElevator({
       {/* Photos */}
       <div className="space-y-2">
         <Label>{L("صور (اختياري، حتى ٨ صور)", "Photos (optional, up to 8)")}</Label>
-        <input
-          ref={fileInputRef}
-          type="file"
-          accept="image/*"
-          multiple
-          className="hidden"
-          onChange={(e) => void handleFiles(e.target.files)}
-        />
+        {isLoggedIn && (
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="image/*"
+            multiple
+            className="hidden"
+            onChange={(e) => void handleFiles(e.target.files)}
+          />
+        )}
         <div className="flex flex-wrap gap-3">
           {photos.map((url) => (
             <div key={url} className="group relative size-20 overflow-hidden rounded-md border border-border">
@@ -350,7 +361,7 @@ export function StepElevator({
               </button>
             </div>
           ))}
-          {photos.length < MAX_PHOTOS && (
+          {photos.length < MAX_PHOTOS && isLoggedIn && (
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
@@ -366,6 +377,14 @@ export function StepElevator({
             </button>
           )}
         </div>
+        {!isLoggedIn && (
+          <p className="text-xs text-muted-foreground">
+            {L(
+              "تقدر تضيف الصور بعد تسجيل الدخول.",
+              "You can add photos after signing in.",
+            )}
+          </p>
+        )}
         {uploadError && <p className="text-xs text-destructive">{uploadError}</p>}
       </div>
 

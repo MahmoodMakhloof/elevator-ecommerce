@@ -13,6 +13,7 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { ServiceType } from '@prisma/client';
+import { ToBoolean } from '../../common/decorators/to-boolean.decorator';
 
 export class CoverageQueryDto {
   @ApiProperty({ enum: ServiceType }) @IsEnum(ServiceType) type: ServiceType;
@@ -21,7 +22,7 @@ export class CoverageQueryDto {
 export class UpsertCoverageEntryDto {
   @ApiProperty() @IsUUID() sectionId: string;
   @ApiProperty({ enum: ServiceType }) @IsEnum(ServiceType) type: ServiceType;
-  @ApiProperty() @IsBoolean() isEnabled: boolean;
+  @ApiProperty() @ToBoolean() @IsBoolean() isEnabled: boolean;
   /** Null (or omitted) means "use the default fee from settings for this type". */
   @ApiPropertyOptional() @IsOptional() @Type(() => Number) @IsNumber() @Min(0) inspectionFee?: number | null;
 }
@@ -34,5 +35,5 @@ export class UpsertCoverageDto {
 
 export class SetOrdersEnabledDto {
   @ApiProperty() @IsUUID() sectionId: string;
-  @ApiProperty() @IsBoolean() ordersEnabled: boolean;
+  @ApiProperty() @ToBoolean() @IsBoolean() ordersEnabled: boolean;
 }

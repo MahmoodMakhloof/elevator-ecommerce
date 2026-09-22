@@ -220,13 +220,23 @@ export default function ServiceCoveragePage() {
           ),
         );
       }
-      const rows = await apiClient.getServiceCoverage();
-      setOriginal(rows);
-      setDraft(cloneRows(rows));
       toast.success("تم حفظ التغييرات");
     } catch (error) {
       toast.error(apiErrorMessage(error, "تعذر حفظ التغييرات"));
     } finally {
+      // Reconcile from the server on both success AND failure: a partial
+      // save (e.g. the coverage PUT succeeds but one orders PATCH fails)
+      // must not leave already-saved rows looking dirty against a stale
+      // `original`. Promise.all doesn't roll back the requests that did
+      // land, so the only source of truth after any error is the server.
+      try {
+        const rows = await apiClient.getServiceCoverage();
+        setOriginal(rows);
+        setDraft(cloneRows(rows));
+      } catch {
+        // Refetch failed too — leave the current draft/original as-is
+        // rather than losing the admin's in-progress edits.
+      }
       setSaving(false);
     }
   };

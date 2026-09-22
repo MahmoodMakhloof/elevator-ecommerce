@@ -37,6 +37,7 @@ function build(rows: any[] = [], sections: any[] = [SECTION]) {
         if (ids) return sections.filter((s) => ids.includes(s.id));
         return sections;
       }),
+      findUnique: jest.fn(async ({ where }: any) => sections.find((s) => s.id === where.id) ?? null),
       update: jest.fn(async ({ where, data }: any) => {
         const section = sections.find((s) => s.id === where.id);
         if (!section) {
@@ -171,5 +172,24 @@ describe('ServiceCoverageService.upsertAdmin', () => {
         { sectionId: 'ghost', type: 'REPAIR', isEnabled: true, inspectionFee: null },
       ]),
     ).rejects.toBeInstanceOf(BadRequestException);
+  });
+});
+
+describe('ServiceCoverageService.setOrdersEnabled', () => {
+  it('rejects an unknown sectionId with a 400 instead of letting Prisma P2025 bubble up as a 500', async () => {
+    const { svc, prisma } = build();
+    await expect(svc.setOrdersEnabled('does-not-exist', true)).rejects.toBeInstanceOf(
+      BadRequestException,
+    );
+    expect(prisma.section.update).not.toHaveBeenCalled();
+  });
+
+  it('toggles a known section', async () => {
+    const { svc, prisma } = build();
+    await svc.setOrdersEnabled('s1', false);
+    expect(prisma.section.update).toHaveBeenCalledWith({
+      where: { id: 's1' },
+      data: { ordersEnabled: false },
+    });
   });
 });

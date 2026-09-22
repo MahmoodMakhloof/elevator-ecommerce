@@ -172,6 +172,13 @@ export class ServiceCoverageService {
 
   /** Toggle whether Montra ships parts orders to this governorate. */
   async setOrdersEnabled(sectionId: string, ordersEnabled: boolean): Promise<AdminCoverageRow[]> {
+    const section = await this.prisma.section.findUnique({
+      where: { id: sectionId },
+      select: { id: true },
+    });
+    if (!section) {
+      throw new BadRequestException('المحافظة دي مش موجودة');
+    }
     await this.prisma.section.update({ where: { id: sectionId }, data: { ordersEnabled } });
     return this.listAdmin();
   }

@@ -15,7 +15,9 @@ export interface ServicesConfig {
 }
 
 const num = (v: string | undefined, fallback: number) => {
-  const n = Number(v);
+  const t = (v ?? '').trim();
+  if (t === '') return fallback;
+  const n = Number(t);
   return Number.isFinite(n) && n >= 0 ? n : fallback;
 };
 

@@ -452,6 +452,7 @@ export function BookServiceContent() {
             showErrors={showErrors}
             capacityUnknown={!!draft._capacityUnknown}
             onCapacityUnknownChange={(unknown) => update({ _capacityUnknown: unknown })}
+            isLoggedIn={!!user}
           />
         )}
         {step === 3 && (
