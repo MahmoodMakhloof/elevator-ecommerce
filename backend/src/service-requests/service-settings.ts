@@ -1,5 +1,6 @@
 import { ServiceType } from '@prisma/client';
 import { SettingsFacadeService } from '../settings/settings-facade.service';
+import { getSettingDefinition } from '../settings/settings-registry';
 
 export const SERVICE_FEE_KEYS: Record<ServiceType, string> = {
   NEW_INSTALLATION: 'services.feeNewInstallation',
@@ -13,6 +14,16 @@ export interface ServicesConfig {
   depositPercent: number;
   emergencyPhone: string;
 }
+
+/**
+ * The registry-declared default for `key`, as a number. This is the single
+ * source of truth for "what a blanked/garbage setting falls back to" — never
+ * hardcode a fallback here, or a stored `""` (a deliberately cleared field —
+ * SettingsFacadeService.readValues prefers the stored value over the
+ * registry default) would resolve to that hardcoded number instead of the
+ * real default.
+ */
+const registryDefault = (key: string): number => Number(getSettingDefinition(key)?.defaultValue ?? 0);
 
 const num = (v: string | undefined, fallback: number) => {
   const t = (v ?? '').trim();
@@ -29,11 +40,17 @@ export async function readServicesConfig(facade: SettingsFacadeService): Promise
     'contact.phonePrimary',
   ]);
   const fees = Object.fromEntries(
-    (Object.keys(SERVICE_FEE_KEYS) as ServiceType[]).map((t) => [t, num(v[SERVICE_FEE_KEYS[t]], 0)]),
+    (Object.keys(SERVICE_FEE_KEYS) as ServiceType[]).map((t) => {
+      const key = SERVICE_FEE_KEYS[t];
+      return [t, num(v[key], registryDefault(key))];
+    }),
   ) as Record<ServiceType, number>;
   return {
     fees,
-    depositPercent: Math.min(100, num(v['services.depositPercent'], 30)),
+    depositPercent: Math.min(
+      100,
+      num(v['services.depositPercent'], registryDefault('services.depositPercent')),
+    ),
     emergencyPhone: v['services.emergencyPhone'] || v['contact.phonePrimary'] || '',
   };
 }

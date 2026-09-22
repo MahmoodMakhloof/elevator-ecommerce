@@ -25,7 +25,7 @@ describe('readServicesConfig', () => {
     expect(config.depositPercent).toBe(25);
   });
 
-  it('a blank depositPercent falls back to the 30% default instead of coercing to 0', async () => {
+  it('a blank depositPercent falls back to the registry default (30%) instead of coercing to 0', async () => {
     const config = await readServicesConfig(facade({ 'services.depositPercent': '' }));
     expect(config.depositPercent).toBe(30);
   });
@@ -55,23 +55,43 @@ describe('readServicesConfig', () => {
     expect(config.depositPercent).toBe(42);
   });
 
-  it('a whitespace-only fee falls back to 0 (the fee fallback), not NaN or negative', async () => {
-    const config = await readServicesConfig(facade({ 'services.feeNewInstallation': '   ' }));
-    expect(config.fees.NEW_INSTALLATION).toBe(0);
+  // --- fees: each fallback must be that fee's OWN registry default, not a
+  // hardcoded 0 — an admin clearing "سعر معاينة إصلاح عطل" must restore the
+  // 500 EGP default, not zero out the fee (which would then let acceptQuote
+  // treat the inspection as free and strand the request in PENDING_PAYMENT
+  // awaiting a receipt for zero, or let resolveFee/minFees/listPublic quote
+  // 0 EGP to every customer for that governorate/type).
+
+  it('a blank feeRepair falls back to its registry default (500), not 0', async () => {
+    const config = await readServicesConfig(facade({ 'services.feeRepair': '' }));
+    expect(config.fees.REPAIR).toBe(500);
   });
 
-  it('a garbage fee value falls back to 0', async () => {
+  it('a whitespace-only feeRepair falls back to 500, not 0', async () => {
+    const config = await readServicesConfig(facade({ 'services.feeRepair': '   ' }));
+    expect(config.fees.REPAIR).toBe(500);
+  });
+
+  it('a garbage feeRepair value falls back to 500, not 0', async () => {
     const config = await readServicesConfig(facade({ 'services.feeRepair': 'abc' }));
-    expect(config.fees.REPAIR).toBe(0);
+    expect(config.fees.REPAIR).toBe(500);
   });
 
-  it('a negative fee value falls back to 0', async () => {
+  it('a negative feeRepair value falls back to 500, not 0', async () => {
     const config = await readServicesConfig(facade({ 'services.feeRepair': '-500' }));
-    expect(config.fees.REPAIR).toBe(0);
+    expect(config.fees.REPAIR).toBe(500);
   });
 
-  it('a valid fee value is used as-is', async () => {
+  it('a real stored feeRepair value still wins over the default', async () => {
     const config = await readServicesConfig(facade({ 'services.feeRepair': '650' }));
     expect(config.fees.REPAIR).toBe(650);
+  });
+
+  it('each fee type falls back to its own distinct registry default when blank', async () => {
+    const config = await readServicesConfig(facade({}));
+    expect(config.fees.NEW_INSTALLATION).toBe(1500);
+    expect(config.fees.REPAIR).toBe(500);
+    expect(config.fees.MAINTENANCE_CONTRACT).toBe(750);
+    expect(config.fees.MODERNIZATION).toBe(1000);
   });
 });

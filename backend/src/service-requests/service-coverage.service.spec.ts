@@ -4,7 +4,19 @@ import { ServiceCoverageService } from './service-coverage.service';
 
 const SECTION = { id: 's1', name: 'Cairo', nameAr: 'القاهرة', isActive: true };
 
-function build(rows: any[] = [], sections: any[] = [SECTION]) {
+function build(
+  rows: any[] = [],
+  sections: any[] = [SECTION],
+  facadeValues: Record<string, string> = {
+    'services.feeNewInstallation': '1500',
+    'services.feeRepair': '650',
+    'services.feeMaintenanceContract': '750',
+    'services.feeModernization': '1000',
+    'services.depositPercent': '30',
+    'services.emergencyPhone': '',
+    'contact.phonePrimary': '',
+  },
+) {
   const prisma: any = {
     serviceCoverage: {
       findUnique: jest.fn(async ({ where: { sectionId_type } }: any) =>
@@ -51,15 +63,7 @@ function build(rows: any[] = [], sections: any[] = [SECTION]) {
     $transaction: jest.fn(async (ops: any) => Promise.all(ops)),
   };
   const facade: any = {
-    getValues: jest.fn(async () => ({
-      'services.feeNewInstallation': '1500',
-      'services.feeRepair': '650',
-      'services.feeMaintenanceContract': '750',
-      'services.feeModernization': '1000',
-      'services.depositPercent': '30',
-      'services.emergencyPhone': '',
-      'contact.phonePrimary': '',
-    })),
+    getValues: jest.fn(async () => facadeValues),
   };
   return { svc: new ServiceCoverageService(prisma, facade), prisma, facade };
 }
@@ -146,6 +150,49 @@ describe('ServiceCoverageService.minFees', () => {
     const { svc } = build(rows, sections);
     const result = await svc.minFees();
     expect(result.MAINTENANCE_CONTRACT).toBe(750);
+  });
+});
+
+describe('ServiceCoverageService with a blanked services.feeRepair setting', () => {
+  // An admin clearing the fee field in settings leaves a real DB row with
+  // value "" — the registry default (500) must still be what every reader
+  // resolves to, never 0.
+  const blankedFacadeValues = {
+    'services.feeNewInstallation': '1500',
+    'services.feeRepair': '',
+    'services.feeMaintenanceContract': '750',
+    'services.feeModernization': '1000',
+    'services.depositPercent': '30',
+    'services.emergencyPhone': '',
+    'contact.phonePrimary': '',
+  };
+
+  it('resolveFee falls back to the registry default (500), not 0, when the row has no override', async () => {
+    const rows = [row({ sectionId: 's1', type: 'REPAIR', inspectionFee: null })];
+    const { svc } = build(rows, [SECTION], blankedFacadeValues);
+    const result = await svc.resolveFee('s1', 'REPAIR');
+    expect(result.fee).toBe(500);
+  });
+
+  it('resolveFee still prefers a real per-governorate override over the blanked default', async () => {
+    const rows = [row({ sectionId: 's1', type: 'REPAIR', inspectionFee: new Prisma.Decimal(650) })];
+    const { svc } = build(rows, [SECTION], blankedFacadeValues);
+    const result = await svc.resolveFee('s1', 'REPAIR');
+    expect(result.fee).toBe(650);
+  });
+
+  it('minFees falls back to 500, not 0, for a covered row with no override', async () => {
+    const rows = [row({ id: 'c1', sectionId: 's1', type: 'REPAIR', inspectionFee: null })];
+    const { svc } = build(rows, [SECTION], blankedFacadeValues);
+    const result = await svc.minFees();
+    expect(result.REPAIR).toBe(500);
+  });
+
+  it('listPublic falls back to 500, not 0, for a covered row with no override', async () => {
+    const rows = [row({ id: 'c1', sectionId: 's1', type: 'REPAIR', inspectionFee: null })];
+    const { svc } = build(rows, [SECTION], blankedFacadeValues);
+    const result = await svc.listPublic('REPAIR');
+    expect(result).toEqual([{ sectionId: 's1', name: 'Cairo', nameAr: 'القاهرة', fee: 500 }]);
   });
 });
 

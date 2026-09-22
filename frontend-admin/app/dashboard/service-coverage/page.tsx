@@ -209,33 +209,48 @@ export default function ServiceCoveragePage() {
     if (entries.length === 0 && ordersChanges.length === 0) return;
 
     setSaving(true);
+    // Tracks whether ANY write actually landed on the server — a coverage
+    // PUT, or at least one orders PATCH. A total failure (nothing persisted,
+    // e.g. the coverage PUT itself rejects before any orders PATCH is even
+    // attempted) must leave the admin's draft untouched so they can just
+    // retry; only a partial or full success needs the server refetch below.
+    let anyWriteSucceeded = false;
     try {
       if (entries.length > 0) {
         await apiClient.upsertServiceCoverage(entries);
+        anyWriteSucceeded = true;
       }
       if (ordersChanges.length > 0) {
-        await Promise.all(
+        const results = await Promise.allSettled(
           ordersChanges.map((change) =>
             apiClient.setServiceCoverageOrdersEnabled(change.sectionId, change.ordersEnabled),
           ),
         );
+        if (results.some((r) => r.status === "fulfilled")) anyWriteSucceeded = true;
+        const firstFailure = results.find(
+          (r): r is PromiseRejectedResult => r.status === "rejected",
+        );
+        if (firstFailure) throw firstFailure.reason;
       }
       toast.success("تم حفظ التغييرات");
     } catch (error) {
       toast.error(apiErrorMessage(error, "تعذر حفظ التغييرات"));
     } finally {
-      // Reconcile from the server on both success AND failure: a partial
-      // save (e.g. the coverage PUT succeeds but one orders PATCH fails)
-      // must not leave already-saved rows looking dirty against a stale
-      // `original`. Promise.all doesn't roll back the requests that did
-      // land, so the only source of truth after any error is the server.
-      try {
-        const rows = await apiClient.getServiceCoverage();
-        setOriginal(rows);
-        setDraft(cloneRows(rows));
-      } catch {
-        // Refetch failed too — leave the current draft/original as-is
-        // rather than losing the admin's in-progress edits.
+      // Reconcile from the server whenever something actually persisted
+      // (success, or a partial failure where e.g. the coverage PUT landed
+      // but one orders PATCH didn't) — a stale `original` would otherwise
+      // keep showing already-saved rows as dirty. Promise.allSettled means
+      // the requests that DID land are never rolled back, so the server is
+      // the only source of truth once anyWriteSucceeded is true.
+      if (anyWriteSucceeded) {
+        try {
+          const rows = await apiClient.getServiceCoverage();
+          setOriginal(rows);
+          setDraft(cloneRows(rows));
+        } catch {
+          // Refetch failed too — leave the current draft/original as-is
+          // rather than losing the admin's in-progress edits.
+        }
       }
       setSaving(false);
     }
