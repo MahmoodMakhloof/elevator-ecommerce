@@ -43,6 +43,18 @@ export default defineConfig({
     actionTimeout: 15_000,
     navigationTimeout: 30_000,
     locale: "en-US",
+    // A `next start` (prod) admin build enforces the ADMIN_BASIC_AUTH_USER/
+    // PASS gate (401/503) that the shared dev-mode admin at :3003 never hits.
+    // Only set when both env vars are present, so the default shared-stack
+    // run (dev-mode admin, no gate) is completely unaffected.
+    ...(process.env.ADMIN_BASIC_AUTH_USER && process.env.ADMIN_BASIC_AUTH_PASS
+      ? {
+          httpCredentials: {
+            username: process.env.ADMIN_BASIC_AUTH_USER,
+            password: process.env.ADMIN_BASIC_AUTH_PASS,
+          },
+        }
+      : {}),
   },
 
   projects: [
