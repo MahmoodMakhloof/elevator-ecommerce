@@ -20,7 +20,7 @@ import { useBookingDraft } from "@/components/services/booking/useBookingDraft";
 import { StepType } from "@/components/services/booking/StepType";
 import { StepElevator } from "@/components/services/booking/StepElevator";
 import { StepAddress, PHONE_RE, HTTP_URL_RE } from "@/components/services/booking/StepAddress";
-import { StepReview } from "@/components/services/booking/StepReview";
+import { StepReview, type FeeState } from "@/components/services/booking/StepReview";
 
 const BUILDING_TYPES: ServiceBuildingType[] = [
   "RESIDENTIAL",
@@ -213,6 +213,22 @@ export function BookServiceContent() {
       ? governorateRow.nameAr || governorateRow.name
       : governorateRow.name
     : null;
+  // Step 4 must never show "٠ ج.م" as if the inspection were free — it means
+  // one of: the coverage list is still in flight (direct reload landing on
+  // step 4), it failed to load, or `draft.sectionId` doesn't resolve to a row
+  // in it at all. The last case covers both an old-format draft that only
+  // ever had a free-text `governorate` (pre-coverage) and a valid-looking
+  // sectionId the "clear stale sectionId" effect above is about to null out
+  // because the admin has since disabled that governorate/type. StepReview
+  // renders a skeleton, an error, or an explicit "pick another governorate"
+  // notice for these instead of a fee.
+  const feeState: FeeState = coverageError
+    ? "error"
+    : coverageLoading || !coverage
+      ? "loading"
+      : governorateRow
+        ? "ready"
+        : "unavailable";
 
   const step1Valid = !!draft.type;
 
@@ -453,6 +469,7 @@ export function BookServiceContent() {
           <StepReview
             draft={draft}
             fee={fee}
+            feeState={feeState}
             governorateLabel={governorateLabel}
             isLoggedIn={!!user}
             paymentDetails={paymentDetails}
@@ -462,6 +479,7 @@ export function BookServiceContent() {
             onReferenceChange={setReceiptReference}
             onReceiptChange={setReceiptFile}
             onSubmit={handleSubmit}
+            onBackToAddress={() => goToStep(3)}
           />
         )}
       </div>

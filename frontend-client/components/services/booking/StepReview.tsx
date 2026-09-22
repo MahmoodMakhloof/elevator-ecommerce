@@ -1,17 +1,33 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { CheckCircle2, Loader2, Upload } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Loader2, Upload } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Skeleton } from "@/components/ui/skeleton";
 import { useI18n } from "@/lib/i18n";
 import { SERVICE_TYPE_META } from "@/lib/services/labels";
 import type { CabinPaymentDetails } from "@/lib/cabin/types";
 import type { BookingDraft } from "./useBookingDraft";
 import { PaymentDetailsCard } from "./PaymentDetailsCard";
+
+/**
+ * Whether the fee shown in this step (and the "المحافظة" summary row) can be
+ * trusted — never "loading"/"error"/"unavailable" rendered as a fee of 0:
+ * - "loading": the coverage list for the chosen type is still being fetched
+ *   (e.g. a direct reload landing straight on step 4).
+ * - "error": that fetch failed.
+ * - "unavailable": the list loaded but `draft.sectionId` doesn't resolve to a
+ *   row in it — an old-format draft that only ever had a free-text
+ *   `governorate` (pre-coverage), or a sectionId the parent's "clear stale
+ *   sectionId" effect is about to null out because the governorate/type is
+ *   no longer served.
+ * - "ready": `fee` and `governorateLabel` are resolved and trustworthy.
+ */
+export type FeeState = "loading" | "error" | "unavailable" | "ready";
 
 const BUILDING_TYPE_LABEL: Record<string, { ar: string; en: string }> = {
   RESIDENTIAL: { ar: "سكني", en: "Residential" },
@@ -39,10 +55,13 @@ function SummaryRow({ label, value }: { label: string; value?: string | number |
 
 interface Props {
   draft: BookingDraft;
+  /** Only trustworthy when `feeState === "ready"` — see `FeeState`. */
   fee: number | null;
+  feeState: FeeState;
   /** The chosen governorate's Arabic/English display name, resolved from the
    * coverage list by `BookServiceContent` — `draft` only carries the
-   * `sectionId`, not a human-readable label. */
+   * `sectionId`, not a human-readable label. Only trustworthy when
+   * `feeState === "ready"`; see `FeeState`. */
   governorateLabel: string | null;
   isLoggedIn: boolean;
   paymentDetails: CabinPaymentDetails | null;
@@ -52,12 +71,16 @@ interface Props {
   onReferenceChange: (reference: string) => void;
   reference: string;
   onSubmit: () => void;
+  /** Sends the customer back to step 3 to pick a different governorate —
+   * used when `feeState` is "unavailable" or "error". */
+  onBackToAddress: () => void;
 }
 
 /** Step 4: summary, fee, payment details, optional receipt upload and the final submit. */
 export function StepReview({
   draft,
   fee,
+  feeState,
   governorateLabel,
   isLoggedIn,
   paymentDetails,
@@ -67,6 +90,7 @@ export function StepReview({
   onReferenceChange,
   reference,
   onSubmit,
+  onBackToAddress,
 }: Props) {
   const { locale } = useI18n();
   const L = (ar: string, en: string) => (locale === "ar" ? ar : en);
@@ -76,6 +100,14 @@ export function StepReview({
   const typeMeta = draft.type ? SERVICE_TYPE_META[draft.type] : null;
   const buildingLabel = draft.buildingType ? BUILDING_TYPE_LABEL[draft.buildingType] : null;
   const slotLabel = draft.preferredSlot ? SLOT_LABEL[draft.preferredSlot] : null;
+  // The governorate summary row must never silently vanish (SummaryRow hides
+  // on a null/empty value) when the fee can't be resolved — show why instead.
+  const governorateDisplay =
+    feeState === "ready"
+      ? governorateLabel
+      : feeState === "loading"
+        ? L("جارٍ التحميل…", "Loading…")
+        : L("مش متاحة لهذه الخدمة", "Not available for this service");
 
   const handleFile = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0] ?? null;
@@ -134,7 +166,7 @@ export function StepReview({
             <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
               {L("العنوان والتواصل", "Address and contact")}
             </p>
-            <SummaryRow label={L("المحافظة", "Governorate")} value={governorateLabel} />
+            <SummaryRow label={L("المحافظة", "Governorate")} value={governorateDisplay} />
             <SummaryRow label={L("المدينة", "City")} value={draft.city} />
             <SummaryRow label={L("الشارع", "Street")} value={draft.street} />
             <SummaryRow label={L("علامة مميزة", "Landmark")} value={draft.landmark} />
@@ -151,86 +183,122 @@ export function StepReview({
         </CardContent>
       </Card>
 
-      {/* Payment */}
-      <PaymentDetailsCard
-        details={isLoggedIn ? paymentDetails : null}
-        amount={fee ?? 0}
-        isLoggedIn={isLoggedIn}
-      />
+      {/* Payment — never rendered with an unresolved fee (see `FeeState`):
+          a loading skeleton, an explicit "pick another governorate" notice,
+          or the real amount, never a bare `fee ?? 0`. */}
+      {feeState === "ready" && fee != null ? (
+        <>
+          <PaymentDetailsCard
+            details={isLoggedIn ? paymentDetails : null}
+            amount={fee}
+            isLoggedIn={isLoggedIn}
+          />
 
-      {!isLoggedIn && (
-        <p className="text-xs text-muted-foreground">
-          {L(
-            "هتقدر ترفع إيصال الدفع بعدين من صفحة الطلب لو دفعت قبل ما تسجّل دخولك.",
-            "You can upload the payment receipt later from the request page if you pay before signing in.",
+          {!isLoggedIn && (
+            <p className="text-xs text-muted-foreground">
+              {L(
+                "هتقدر ترفع إيصال الدفع بعدين من صفحة الطلب لو دفعت قبل ما تسجّل دخولك.",
+                "You can upload the payment receipt later from the request page if you pay before signing in.",
+              )}
+            </p>
           )}
-        </p>
-      )}
 
-      {/* Receipt upload — optional, only meaningful once logged in */}
-      <div className="space-y-3">
-        <Label htmlFor="receipt">
-          {L("إيصال الدفع (اختياري الآن)", "Payment receipt (optional now)")}
-        </Label>
-        <input
-          id="receipt"
-          ref={fileInputRef}
-          type="file"
-          accept="image/*"
-          className="hidden"
-          onChange={handleFile}
-        />
-        <div className="flex flex-wrap items-center gap-3">
+          {/* Receipt upload — optional, only meaningful once logged in */}
+          <div className="space-y-3">
+            <Label htmlFor="receipt">
+              {L("إيصال الدفع (اختياري الآن)", "Payment receipt (optional now)")}
+            </Label>
+            <input
+              id="receipt"
+              ref={fileInputRef}
+              type="file"
+              accept="image/*"
+              className="hidden"
+              onChange={handleFile}
+            />
+            <div className="flex flex-wrap items-center gap-3">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => fileInputRef.current?.click()}
+              >
+                <Upload className="size-4" />
+                {fileName ? L("تغيير الملف", "Change file") : L("رفع صورة الإيصال", "Upload receipt photo")}
+              </Button>
+              {fileName && (
+                <span className="inline-flex items-center gap-1.5 text-xs font-medium text-success">
+                  <CheckCircle2 className="size-4" />
+                  {fileName}
+                </span>
+              )}
+            </div>
+            {fileName && (
+              <div className="max-w-xs space-y-1.5">
+                <Label htmlFor="receiptReference">
+                  {L("رقم العملية (اختياري)", "Transaction reference (optional)")}
+                </Label>
+                <Input
+                  id="receiptReference"
+                  dir="ltr"
+                  value={reference}
+                  onChange={(e) => onReferenceChange(e.target.value)}
+                  maxLength={120}
+                  placeholder="TRX-88231"
+                />
+              </div>
+            )}
+          </div>
+
+          {error && (
+            <Alert variant="destructive">
+              <AlertDescription>{error}</AlertDescription>
+            </Alert>
+          )}
+
           <Button
             type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => fileInputRef.current?.click()}
+            variant="electric"
+            size="lg"
+            className="w-full sm:w-auto"
+            disabled={submitting}
+            onClick={onSubmit}
           >
-            <Upload className="size-4" />
-            {fileName ? L("تغيير الملف", "Change file") : L("رفع صورة الإيصال", "Upload receipt photo")}
+            {submitting && <Loader2 className="size-4 animate-spin" />}
+            {submitting ? L("جارٍ التأكيد…", "Confirming…") : L("تأكيد الحجز", "Confirm booking")}
           </Button>
-          {fileName && (
-            <span className="inline-flex items-center gap-1.5 text-xs font-medium text-success">
-              <CheckCircle2 className="size-4" />
-              {fileName}
-            </span>
-          )}
-        </div>
-        {fileName && (
-          <div className="max-w-xs space-y-1.5">
-            <Label htmlFor="receiptReference">
-              {L("رقم العملية (اختياري)", "Transaction reference (optional)")}
-            </Label>
-            <Input
-              id="receiptReference"
-              dir="ltr"
-              value={reference}
-              onChange={(e) => onReferenceChange(e.target.value)}
-              maxLength={120}
-              placeholder="TRX-88231"
-            />
-          </div>
-        )}
-      </div>
-
-      {error && (
-        <Alert variant="destructive">
-          <AlertDescription>{error}</AlertDescription>
+        </>
+      ) : feeState === "loading" ? (
+        <Card className="border-electric/30">
+          <CardContent className="space-y-3 p-5">
+            <div className="flex items-center gap-2 text-sm text-muted-foreground">
+              <Loader2 className="size-4 animate-spin" />
+              {L("جارٍ حساب رسوم المعاينة…", "Calculating the inspection fee…")}
+            </div>
+            <Skeleton className="h-8 w-40" />
+          </CardContent>
+        </Card>
+      ) : (
+        <Alert variant="warning">
+          <AlertTriangle className="size-4" />
+          <AlertDescription className="space-y-3">
+            <p>
+              {feeState === "error"
+                ? L(
+                    "تعذر تحميل رسوم المعاينة. حاول تاني.",
+                    "Couldn't load the inspection fee. Please try again.",
+                  )
+                : L(
+                    "المحافظة اللي اخترتها مابقتش متاحة للخدمة دي — اختار محافظة تانية.",
+                    "The governorate you picked is no longer available for this service — choose another one.",
+                  )}
+            </p>
+            <Button type="button" variant="outline" size="sm" onClick={onBackToAddress}>
+              {L("رجوع لاختيار المحافظة", "Back to choose governorate")}
+            </Button>
+          </AlertDescription>
         </Alert>
       )}
-
-      <Button
-        type="button"
-        variant="electric"
-        size="lg"
-        className="w-full sm:w-auto"
-        disabled={submitting}
-        onClick={onSubmit}
-      >
-        {submitting && <Loader2 className="size-4 animate-spin" />}
-        {submitting ? L("جارٍ التأكيد…", "Confirming…") : L("تأكيد الحجز", "Confirm booking")}
-      </Button>
     </div>
   );
 }
