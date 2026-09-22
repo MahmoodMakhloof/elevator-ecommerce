@@ -7,7 +7,7 @@ import { motion } from "framer-motion";
 import { toast } from "sonner";
 import { apiClient } from "@/lib/api/client";
 import type { ServiceRequest } from "@/lib/services/types";
-import { STATUS_META, SERVICE_TYPE_META } from "@/lib/services/labels";
+import { STATUS_META, SERVICE_TYPE_META, formatCairoDate } from "@/lib/services/labels";
 import { Badge, type BadgeProps } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -366,12 +366,12 @@ function ServiceRequestDetailContent() {
                     <InfoRow label={ar ? "واتساب" : "WhatsApp"} value={request.whatsapp} dir="ltr" />
                   )}
                   {request.preferredDate && (
-                    <InfoRow label={ar ? "الموعد المفضل" : "Preferred date"} value={request.preferredDate} />
-                  )}
-                  {slotLabel && (
                     <InfoRow
-                      label={ar ? "الفترة المفضلة" : "Preferred slot"}
-                      value={ar ? slotLabel.ar : slotLabel.en}
+                      label={ar ? "الموعد المفضل" : "Preferred date"}
+                      value={
+                        formatCairoDate(request.preferredDate, ar ? "ar" : "en", { timeStyle: undefined }) +
+                        (slotLabel ? ` — ${ar ? slotLabel.ar : slotLabel.en}` : "")
+                      }
                     />
                   )}
                 </dl>

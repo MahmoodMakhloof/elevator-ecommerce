@@ -117,10 +117,16 @@ export function RequestSummary({ request }: { request: ServiceRequest }) {
           )}
           <div className="border-t pt-2">
             <dl className="grid grid-cols-2 gap-3">
-              <InfoRow label="الموعد المفضل" value={request.preferredDate} />
               <InfoRow
-                label="الفترة المفضلة"
-                value={request.preferredSlot ? SLOT_LABELS[request.preferredSlot] ?? request.preferredSlot : null}
+                label="الموعد المفضل"
+                value={
+                  request.preferredDate
+                    ? formatCairoDate(request.preferredDate, { timeStyle: undefined }) +
+                      (request.preferredSlot
+                        ? ` — ${SLOT_LABELS[request.preferredSlot] ?? request.preferredSlot}`
+                        : "")
+                    : null
+                }
               />
             </dl>
           </div>
