@@ -50,7 +50,15 @@ async function assertCustomerApiHidesSupplierData(projectId: string) {
  * them via getByLabel.
  */
 test("a customer never sees a supplier name", async ({ page }) => {
-  await page.goto("/");
+  // page.goto() doesn't throw on a 4xx/5xx — an error page or an empty shell
+  // would still let the "absence of X" assertion below pass for the wrong
+  // reason. Assert the navigation actually succeeded and a real homepage
+  // element rendered (the hero <h1> — HomeContent.tsx renders exactly one,
+  // either the banner slider's or the static fallback's, never both, and
+  // it's not supplier-related) before checking for absence.
+  const homeRes = await page.goto("/");
+  expect(homeRes?.ok(), `homepage failed to load: ${homeRes?.status()}`).toBeTruthy();
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   await expect(page.getByText("موردون موثوقون")).toHaveCount(0);
 
   await loginClient(page);
@@ -168,8 +176,11 @@ test("a customer never sees a supplier name", async ({ page }) => {
   // reveal supplier identity or cost.
   await assertCustomerApiHidesSupplierData(projectId);
 
-  // Neither must the project-order page the customer is routed to.
-  await page.goto(`/project-orders/${projectId}`);
+  // Neither must the project-order page the customer is routed to. Guard
+  // the navigation itself (same reasoning as the homepage above) before
+  // trusting the absence check.
+  const orderRes = await page.goto(`/project-orders/${projectId}`);
+  expect(orderRes?.ok(), `project-orders page failed to load: ${orderRes?.status()}`).toBeTruthy();
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible({
     timeout: 30_000,
   });
@@ -178,8 +189,10 @@ test("a customer never sees a supplier name", async ({ page }) => {
     expect(orderPageContent).not.toContain(name);
   }
 
-  // Nor the homepage.
-  await page.goto("/");
+  // Nor the homepage. Same navigation guard as the first visit.
+  const homeRes2 = await page.goto("/");
+  expect(homeRes2?.ok(), `homepage failed to load: ${homeRes2?.status()}`).toBeTruthy();
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   const homeContent = await page.content();
   for (const name of supplierCompanyNames) {
     expect(homeContent).not.toContain(name);
