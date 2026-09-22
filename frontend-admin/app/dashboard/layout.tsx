@@ -42,6 +42,7 @@ import {
   Tag,
   ShieldX,
   Wrench,
+  MapPinned,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -207,6 +208,12 @@ const navigation = [
     href: "/dashboard/sections",
     icon: MapPin,
     key: "sections",
+  },
+  {
+    name: "تغطية المحافظات",
+    href: "/dashboard/service-coverage",
+    icon: MapPinned,
+    key: "service-coverage",
   },
   { name: "البانرات", href: "/dashboard/banners", icon: Image, key: "banners" },
   { name: "المدونة", href: "/dashboard/blogs", icon: BookOpen, key: "blogs" },

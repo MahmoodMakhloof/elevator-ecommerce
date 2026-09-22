@@ -12,10 +12,12 @@ import {
   Paged,
 } from "../types/index";
 import {
+  AdminCoverageRow,
   RecordServiceReportInput,
   ScheduleServiceVisitInput,
   ServiceRequest,
   ServiceRequestListParams,
+  UpsertCoverageEntry,
   UpsertServiceQuoteInput,
 } from "../service-requests";
 
@@ -1789,6 +1791,32 @@ class ApiClient {
     return (
       await this.client.patch(`/admin/service-requests/${id}/cancel`, {
         reason,
+      })
+    ).data;
+  }
+
+  // --- Service coverage (governorates × service types, admin) --------------
+
+  async getServiceCoverage(): Promise<AdminCoverageRow[]> {
+    return (await this.client.get(`/admin/service-requests/coverage`)).data;
+  }
+
+  async upsertServiceCoverage(
+    entries: UpsertCoverageEntry[],
+  ): Promise<AdminCoverageRow[]> {
+    return (
+      await this.client.put(`/admin/service-requests/coverage`, { entries })
+    ).data;
+  }
+
+  async setServiceCoverageOrdersEnabled(
+    sectionId: string,
+    ordersEnabled: boolean,
+  ): Promise<AdminCoverageRow[]> {
+    return (
+      await this.client.patch(`/admin/service-requests/coverage/orders`, {
+        sectionId,
+        ordersEnabled,
       })
     ).data;
   }

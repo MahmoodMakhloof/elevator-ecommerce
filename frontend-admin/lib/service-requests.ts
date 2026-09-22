@@ -264,6 +264,65 @@ export const SERVICE_TYPE_OPTIONS: Array<{ value: ServiceType | "ALL"; label: st
   { value: "MODERNIZATION", label: SERVICE_TYPE_LABELS.MODERNIZATION },
 ];
 
+/** Compact labels for the coverage table's column headers — the full
+ * `SERVICE_TYPE_LABELS` wording is too wide for a four-column grid. */
+export const SERVICE_TYPE_SHORT_LABELS: Record<ServiceType, string> = {
+  NEW_INSTALLATION: "تركيب جديد",
+  REPAIR: "إصلاح عطل",
+  MAINTENANCE_CONTRACT: "عقد صيانة",
+  MODERNIZATION: "تحديث",
+};
+
+/** Settings-registry key that holds the default inspection fee per type —
+ * mirrors `backend/src/settings/settings-registry.ts`. A coverage row with
+ * `inspectionFee: null` falls back to this value server-side. */
+export const SERVICE_TYPE_DEFAULT_FEE_KEY: Record<ServiceType, string> = {
+  NEW_INSTALLATION: "services.feeNewInstallation",
+  REPAIR: "services.feeRepair",
+  MAINTENANCE_CONTRACT: "services.feeMaintenanceContract",
+  MODERNIZATION: "services.feeModernization",
+};
+
+export const SERVICE_TYPES: ServiceType[] = [
+  "NEW_INSTALLATION",
+  "REPAIR",
+  "MAINTENANCE_CONTRACT",
+  "MODERNIZATION",
+];
+
+// --------------------------------------------------------- governorate coverage
+
+/**
+ * Admin mirror of `backend/src/service-requests/service-coverage.service.ts`
+ * (`AdminCoverageRow`). One row per active section (governorate), with all
+ * four service types always present — a type with no `ServiceCoverage` row
+ * yet in the DB still shows up here, defaulted to disabled/null, so the
+ * admin grid always renders a full set of governorates × types.
+ */
+export interface ServiceCoverageEntry {
+  type: ServiceType;
+  isEnabled: boolean;
+  /** Null means "use the default fee from settings for this type". */
+  inspectionFee: number | null;
+}
+
+export interface AdminCoverageRow {
+  sectionId: string;
+  name: string;
+  nameAr: string | null;
+  /** Whether Montra ships parts orders to this governorate. */
+  ordersEnabled: boolean;
+  coverage: ServiceCoverageEntry[];
+}
+
+/** PUT /admin/service-requests/coverage body entry. */
+export interface UpsertCoverageEntry {
+  sectionId: string;
+  type: ServiceType;
+  isEnabled: boolean;
+  inspectionFee?: number | null;
+}
+
 export function serviceStatusBadgeClass(tone: StatusTone): string {
   switch (tone) {
     case "success":
