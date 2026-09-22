@@ -139,6 +139,7 @@ export class SectionsService {
         latitude: dto.latitude,
         longitude: dto.longitude,
         isActive: dto.isActive ?? true,
+        ordersEnabled: dto.ordersEnabled ?? true,
       },
       include: {
         country: true,
@@ -146,11 +147,12 @@ export class SectionsService {
     });
   }
 
-  async findAll(countryId?: string, isActive?: boolean) {
+  async findAll(countryId?: string, isActive?: boolean, ordersEnabled?: boolean) {
     return this.prisma.section.findMany({
       where: {
         ...(countryId && { countryId }),
         ...(isActive !== undefined && { isActive }),
+        ...(ordersEnabled !== undefined && { ordersEnabled }),
       },
       include: {
         country: true,

@@ -1,0 +1,130 @@
+import { BadRequestException } from '@nestjs/common';
+import { Prisma, ServiceType } from '@prisma/client';
+import { ServiceCoverageService } from './service-coverage.service';
+
+const SECTION = { id: 's1', name: 'Cairo', nameAr: 'القاهرة', isActive: true };
+
+function build(rows: any[] = [], sections: any[] = [SECTION]) {
+  const prisma: any = {
+    serviceCoverage: {
+      findUnique: jest.fn(async ({ where: { sectionId_type } }: any) =>
+        rows.find(
+          (r) => r.sectionId === sectionId_type.sectionId && r.type === sectionId_type.type,
+        ) ?? null,
+      ),
+      findMany: jest.fn(async (args: any) => {
+        if (!args?.where) return rows;
+        return rows.filter((r) => {
+          if (args.where.type && r.type !== args.where.type) return false;
+          if (args.where.isEnabled !== undefined && r.isEnabled !== args.where.isEnabled) return false;
+          if (args.where.section?.isActive !== undefined) {
+            const section = sections.find((s) => s.id === r.sectionId);
+            if (!section || section.isActive !== args.where.section.isActive) return false;
+          }
+          return true;
+        });
+      }),
+    },
+    section: {
+      findMany: jest.fn(async () => sections),
+    },
+    $transaction: jest.fn(async (ops: any) => Promise.all(ops)),
+  };
+  const facade: any = {
+    getValues: jest.fn(async () => ({
+      'services.feeNewInstallation': '1500',
+      'services.feeRepair': '650',
+      'services.feeMaintenanceContract': '750',
+      'services.feeModernization': '1000',
+      'services.depositPercent': '30',
+      'services.emergencyPhone': '',
+      'contact.phonePrimary': '',
+    })),
+  };
+  return { svc: new ServiceCoverageService(prisma, facade), prisma, facade };
+}
+
+function row(overrides: Partial<any> = {}) {
+  return {
+    id: 'c1',
+    sectionId: 's1',
+    type: 'REPAIR' as ServiceType,
+    isEnabled: true,
+    inspectionFee: null as Prisma.Decimal | null,
+    section: SECTION,
+    ...overrides,
+  };
+}
+
+describe('ServiceCoverageService.resolveFee', () => {
+  it('an explicit override wins over the settings default', async () => {
+    const { svc, prisma } = build();
+    prisma.serviceCoverage.findUnique.mockResolvedValueOnce(
+      row({ inspectionFee: new Prisma.Decimal(900), section: SECTION }),
+    );
+    const result = await svc.resolveFee('s1', 'REPAIR');
+    expect(result.fee).toBe(900);
+    expect(result.section.id).toBe('s1');
+  });
+
+  it('a null override falls back to the settings default for that type', async () => {
+    const { svc, prisma } = build();
+    prisma.serviceCoverage.findUnique.mockResolvedValueOnce(
+      row({ inspectionFee: null, type: 'REPAIR', section: SECTION }),
+    );
+    const result = await svc.resolveFee('s1', 'REPAIR');
+    expect(result.fee).toBe(650);
+  });
+
+  it('throws when there is no coverage row for the governorate/type', async () => {
+    const { svc } = build();
+    await expect(svc.resolveFee('s1', 'REPAIR')).rejects.toBeInstanceOf(BadRequestException);
+    await expect(svc.resolveFee('s1', 'REPAIR')).rejects.toThrow(/مش متاحة/);
+  });
+
+  it('throws when the coverage row is disabled', async () => {
+    const { svc, prisma } = build();
+    prisma.serviceCoverage.findUnique.mockResolvedValueOnce(
+      row({ isEnabled: false, section: SECTION }),
+    );
+    await expect(svc.resolveFee('s1', 'REPAIR')).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('throws when the section itself is inactive', async () => {
+    const { svc, prisma } = build();
+    prisma.serviceCoverage.findUnique.mockResolvedValueOnce(
+      row({ section: { ...SECTION, isActive: false } }),
+    );
+    await expect(svc.resolveFee('s1', 'REPAIR')).rejects.toBeInstanceOf(BadRequestException);
+  });
+});
+
+describe('ServiceCoverageService.minFees', () => {
+  it('picks the lowest resolved fee per type across enabled+active rows', async () => {
+    const sections = [
+      { id: 's1', name: 'Cairo', nameAr: 'القاهرة', isActive: true },
+      { id: 's2', name: 'Giza', nameAr: 'الجيزة', isActive: true },
+    ];
+    const rows = [
+      row({ id: 'c1', sectionId: 's1', type: 'REPAIR', inspectionFee: new Prisma.Decimal(900) }),
+      row({ id: 'c2', sectionId: 's2', type: 'REPAIR', inspectionFee: new Prisma.Decimal(400) }),
+    ];
+    const { svc } = build(rows, sections);
+    const result = await svc.minFees();
+    expect(result.REPAIR).toBe(400);
+  });
+
+  it('is null for a type with no coverage at all', async () => {
+    const { svc } = build([]);
+    const result = await svc.minFees();
+    expect(result.MODERNIZATION).toBeNull();
+  });
+
+  it('falls back to the settings default when a covered row has no override', async () => {
+    const sections = [{ id: 's1', name: 'Cairo', nameAr: 'القاهرة', isActive: true }];
+    const rows = [row({ id: 'c1', sectionId: 's1', type: 'MAINTENANCE_CONTRACT', inspectionFee: null })];
+    const { svc } = build(rows, sections);
+    const result = await svc.minFees();
+    expect(result.MAINTENANCE_CONTRACT).toBe(750);
+  });
+});

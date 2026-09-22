@@ -40,25 +40,41 @@ function build(overrides: Partial<typeof REQ> = {}) {
       'contact.phonePrimary': '+201000000000',
     })),
   };
+  const coverage: any = {
+    resolveFee: jest.fn(async () => ({
+      section: { id: 'sec-1', name: 'Cairo', nameAr: 'القاهرة' },
+      fee: 650,
+    })),
+  };
   const notifier: any = { toCustomer: jest.fn(), toAdmin: jest.fn() };
-  return { svc: new ServiceRequestsService(prisma, facade, notifier), prisma, notifier, row };
+  return { svc: new ServiceRequestsService(prisma, facade, coverage, notifier), prisma, coverage, notifier, row };
 }
 
 const dto: any = {
-  type: 'REPAIR', buildingType: 'RESIDENTIAL', floors: 6, governorate: 'القاهرة', city: 'مدينة نصر',
+  type: 'REPAIR', buildingType: 'RESIDENTIAL', floors: 6, sectionId: 'sec-1', city: 'مدينة نصر',
   street: '12 شارع مكرم عبيد', contactName: 'أحمد', contactPhone: '01000000000',
 };
 
 describe('ServiceRequestsService (customer)', () => {
-  it('create snapshots the fee for the type from settings', async () => {
-    const { svc, prisma, notifier } = build();
+  it('create snapshots the fee resolved by coverage for the section/type, and the section\'s Arabic name', async () => {
+    const { svc, prisma, coverage, notifier } = build();
     await svc.create('u1', dto);
+    expect(coverage.resolveFee).toHaveBeenCalledWith('sec-1', 'REPAIR');
     const data = prisma.serviceRequest.create.mock.calls[0][0].data;
     expect(data.inspectionFee).toBe(650);
+    expect(data.sectionId).toBe('sec-1');
+    expect(data.governorate).toBe('القاهرة');
     expect(data.customerId).toBe('u1');
     expect(data.status).toBe('PENDING_PAYMENT');
     expect(data.referenceCode).toMatch(/^SRV-[A-Z0-9]{8}$/);
     expect(notifier.toAdmin).toHaveBeenCalled();
+  });
+
+  it('create refuses a governorate that is not covered for the service type', async () => {
+    const { BadRequestException } = require('@nestjs/common');
+    const { svc, coverage } = build();
+    coverage.resolveFee.mockRejectedValueOnce(new BadRequestException('المحافظة دي مش متاحة للخدمة دي حالياً'));
+    await expect(svc.create('u1', dto)).rejects.toBeInstanceOf(BadRequestException);
   });
 
   it('getMine hides other customers\' requests behind 404', async () => {

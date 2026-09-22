@@ -13,6 +13,7 @@ import {
   IsNumber,
   IsOptional,
   IsString,
+  IsUUID,
   Matches,
   Max,
   MaxLength,
@@ -46,7 +47,12 @@ export class CreateServiceRequestDto {
   @IsString({ each: true }) @MaxLength(500, { each: true }) @Matches(UPLOAD_URL, { each: true })
   photoUrls?: string[];
 
-  @ApiProperty() @IsString() @IsNotEmpty() @MaxLength(80) governorate: string;
+  /** Which governorate the visit is booked into. The server resolves the fee and the
+   * human-readable governorate label from this — a client-sent `governorate` string is ignored. */
+  @ApiProperty() @IsUUID() sectionId: string;
+
+  /** @deprecated Ignored server-side; kept optional for backward-compatible clients. */
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(80) governorate?: string;
   @ApiProperty() @IsString() @IsNotEmpty() @MaxLength(80) city: string;
   @ApiProperty() @IsString() @MinLength(3) @MaxLength(300) street: string;
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(200) landmark?: string;

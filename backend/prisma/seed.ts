@@ -1589,6 +1589,29 @@ async function main() {
   console.log(`✅ Created ${sectionsCreated} sections, Updated ${sectionsUpdated} sections (Total: ${egyptGovernorates.length})`);
 
   // ============================================
+  // 13b. SERVICE COVERAGE — every governorate, every service type, enabled
+  // ============================================
+  console.log("\n🛠️  Seeding service coverage (all governorates × all service types, enabled)...");
+
+  const serviceTypes = ['NEW_INSTALLATION', 'REPAIR', 'MAINTENANCE_CONTRACT', 'MODERNIZATION'] as const;
+  const allSections = await prisma.section.findMany({
+    where: { countryId: egypt.id },
+    select: { id: true },
+  });
+  let coverageCreated = 0;
+  for (const section of allSections) {
+    for (const type of serviceTypes) {
+      await prisma.serviceCoverage.upsert({
+        where: { sectionId_type: { sectionId: section.id, type } },
+        update: {},
+        create: { sectionId: section.id, type, isEnabled: true, inspectionFee: null },
+      });
+      coverageCreated++;
+    }
+  }
+  console.log(`✅ Ensured ${coverageCreated} service coverage rows (${allSections.length} governorates × ${serviceTypes.length} types)`);
+
+  // ============================================
   // 14. TRADER PICKUP SECTIONS
   // ============================================
   console.log("\n🏪 Setting trader pickup sections...");

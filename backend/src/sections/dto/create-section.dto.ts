@@ -33,4 +33,10 @@ export class CreateSectionDto {
   @ToBoolean()
   @IsBoolean()
   isActive?: boolean;
+
+  @ApiProperty({ example: true, required: false, default: true, description: 'Whether Montra ships parts orders to this governorate' })
+  @IsOptional()
+  @ToBoolean()
+  @IsBoolean()
+  ordersEnabled?: boolean;
 }

@@ -648,5 +648,44 @@ describe('Orders (e2e)', () => {
         })
         .expect(400);
     });
+
+    it('400: the section is closed for parts orders (ordersEnabled false)', async () => {
+      const closed = await createSection(prisma, { ordersEnabled: false });
+      const { item } = await listedItem(traderA.traderProfileId!);
+      await http()
+        .post(`${P}/orders/shipping-cost`)
+        .set(auth(customerA))
+        .send({
+          items: [{ itemId: item.id, quantity: 1 }],
+          destinationSectionId: closed.id,
+        })
+        .expect(400);
+    });
+  });
+
+  // ---------------- Governorate coverage: ordersEnabled ----------------
+
+  describe('governorate coverage — ordersEnabled', () => {
+    it('400: ordering into a governorate closed for parts orders, stock left untouched', async () => {
+      const closed = await createSection(prisma, { ordersEnabled: false });
+      const { item, listing } = await listedItem(traderA.traderProfileId!, { stock: 5 });
+
+      const res = await postOrder(customerA, [{ itemId: item.id, quantity: 1 }], {
+        destinationSectionId: closed.id,
+      }).expect(400);
+      expect(res.body.message).toContain('مابنشحنش');
+
+      const dbListing = await prisma.supplierListing.findUniqueOrThrow({ where: { id: listing.id } });
+      expect(dbListing.stock).toBe(5);
+    });
+
+    it('201: ordering into a governorate open for parts orders still succeeds', async () => {
+      const open = await createSection(prisma, { ordersEnabled: true });
+      const { item } = await listedItem(traderA.traderProfileId!, { stock: 5 });
+
+      await postOrder(customerA, [{ itemId: item.id, quantity: 1 }], {
+        destinationSectionId: open.id,
+      }).expect(201);
+    });
   });
 });

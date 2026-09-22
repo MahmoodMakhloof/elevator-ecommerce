@@ -368,6 +368,7 @@ describe("OrdersService.create — fake-order protection", () => {
     },
     systemSetting: { findMany: jest.fn(), findUnique: jest.fn() },
     customerWallet: { findUnique: jest.fn().mockResolvedValue(null) },
+    section: { findUnique: jest.fn().mockResolvedValue({ ordersEnabled: true }) },
     $transaction: jest.fn((fn: any) => fn(mockPrisma)),
     $queryRaw: jest.fn().mockResolvedValue([]),
   };
@@ -381,6 +382,9 @@ describe("OrdersService.create — fake-order protection", () => {
   };
   const mockActivityLogs = { logOrderCreated: jest.fn() };
   const mockSections = { findAll: jest.fn().mockResolvedValue([]) };
+  const mockShippingCost = {
+    calculateClassShippingCost: jest.fn().mockResolvedValue({ cost: 0 }),
+  };
 
   const itemDto = {
     items: [{ itemId: "item-1", quantity: 1 }],
@@ -404,7 +408,7 @@ describe("OrdersService.create — fake-order protection", () => {
         { provide: PricingEngineService, useValue: mockPricingEngine },
         { provide: SupplierAssignService, useValue: {} },
         { provide: SubOrdersService, useValue: mockSubOrders },
-        { provide: ShippingCostService, useValue: {} },
+        { provide: ShippingCostService, useValue: mockShippingCost },
         { provide: SectionsService, useValue: mockSections },
         { provide: InvoiceService, useValue: mockInvoice },
         {
@@ -508,6 +512,25 @@ describe("OrdersService.create — fake-order protection", () => {
     // fulfillment is held until the deposit is confirmed
     expect(mockSubOrders.createSubOrdersForOrder).not.toHaveBeenCalled();
     expect(mockNotifications.notifyOrderCreated).not.toHaveBeenCalled();
+  });
+
+  it("rejects an order into a governorate closed for parts orders", async () => {
+    setItemPrice(10000);
+    mockPrisma.section.findUnique.mockResolvedValueOnce({ ordersEnabled: false });
+
+    await expect(
+      service.create("user-1", { ...itemDto, destinationSectionId: "closed-section" }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    expect(mockPrisma.order.create).not.toHaveBeenCalled();
+  });
+
+  it("allows an order into a governorate open for parts orders", async () => {
+    setItemPrice(10000);
+    mockPrisma.section.findUnique.mockResolvedValueOnce({ ordersEnabled: true });
+
+    await service.create("user-1", { ...itemDto, destinationSectionId: "open-section" });
+
+    expect(mockPrisma.order.create).toHaveBeenCalled();
   });
 
   it("grows the cap with each delivered order (no deposit once history earns it)", async () => {

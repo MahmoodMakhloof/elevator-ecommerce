@@ -1804,6 +1804,10 @@ model Section {
   latitude  Float // Coordinates for distance calculation
   longitude Float
   isActive  Boolean  @default(true)
+  /// Whether Montra ships parts orders to this governorate. Distinct from
+  /// `isActive` (which means the section exists at all) — a governorate can
+  /// stay active for services coverage while being closed for orders.
+  ordersEnabled Boolean @default(true)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -1816,10 +1820,28 @@ model Section {
   destinationSubOrders SubOrder[]        @relation("SubOrderDestinationSections")
   sourceDistances      SectionDistance[] @relation("SourceSectionDistances")
   destinationDistances SectionDistance[] @relation("DestinationSectionDistances")
+  serviceCoverage      ServiceCoverage[]
+  serviceRequests      ServiceRequest[]
 
   @@index([countryId])
   @@index([isActive])
   @@map("sections")
+}
+
+model ServiceCoverage {
+  id            String      @id @default(uuid())
+  sectionId     String
+  section       Section     @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  type          ServiceType
+  isEnabled     Boolean     @default(true)
+  /// Null means "use the default fee from settings for this service type".
+  inspectionFee Decimal?    @db.Decimal(19, 4)
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+
+  @@unique([sectionId, type])
+  @@index([type, isEnabled])
+  @@map("service_coverage")
 }
 
 // TraderSection - Many-to-many relationship between Traders and Sections
@@ -2568,11 +2590,16 @@ model ServiceRequest {
   photoUrls          Json?
 
   // Address
+  /// Snapshot of the section's Arabic name at booking time — kept even if the
+  /// section is later renamed or removed. The source of truth for coverage
+  /// and fee resolution is `sectionId`.
   governorate String
   city        String
   street      String
   landmark    String?
   mapUrl      String? @db.VarChar(500)
+  sectionId   String?
+  section     Section? @relation(fields: [sectionId], references: [id], onDelete: SetNull)
 
   // Contact
   contactName   String
@@ -2622,6 +2649,7 @@ model ServiceRequest {
   @@index([customerId])
   @@index([status])
   @@index([type])
+  @@index([sectionId])
   @@map("service_requests")
 }
 

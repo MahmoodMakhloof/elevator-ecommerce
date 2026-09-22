@@ -11,6 +11,7 @@ import { SettingsFacadeService } from '../settings/settings-facade.service';
 import { POLICY_KEYS, getJsonSetting } from '../common/platform-settings.util';
 import { nextStatus } from './service-request.state';
 import { readServicesConfig } from './service-settings';
+import { ServiceCoverageService } from './service-coverage.service';
 import { ServiceNotifier } from './service-notifier';
 import { CreateServiceRequestDto, ServiceReceiptDto } from './dto/service-request.dto';
 
@@ -21,11 +22,16 @@ export class ServiceRequestsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly settings: SettingsFacadeService,
+    private readonly coverage: ServiceCoverageService,
     private readonly notifier: ServiceNotifier,
   ) {}
 
   async getPublicConfig() {
-    return readServicesConfig(this.settings);
+    const [config, minFees] = await Promise.all([
+      readServicesConfig(this.settings),
+      this.coverage.minFees(),
+    ]);
+    return { ...config, minFees };
   }
 
   /** Bank/InstaPay details for paying the inspection fee or deposit. Logged-in customers only — see cabin/payment-details precedent: anonymous exposure lets phishing clones scrape real payment details. */
@@ -34,7 +40,11 @@ export class ServiceRequestsService {
   }
 
   async create(userId: string, dto: CreateServiceRequestDto) {
-    const { fees } = await readServicesConfig(this.settings);
+    // The governorate must be served for this service type, and the fee is
+    // ALWAYS resolved server-side from coverage/settings — the client never
+    // sends it, and a client-sent `governorate` string is ignored in favour
+    // of the section's own Arabic name.
+    const { section, fee } = await this.coverage.resolveFee(dto.sectionId, dto.type);
     const created = await this.prisma.serviceRequest.create({
       data: {
         referenceCode: `SRV-${randomUUID().replace(/-/g, '').slice(0, 8).toUpperCase()}`,
@@ -49,7 +59,8 @@ export class ServiceRequestsService {
         existingBrand: dto.existingBrand ?? null,
         problemDescription: dto.problemDescription ?? null,
         photoUrls: dto.photoUrls ?? [],
-        governorate: dto.governorate,
+        sectionId: section.id,
+        governorate: section.nameAr ?? section.name,
         city: dto.city,
         street: dto.street,
         landmark: dto.landmark ?? null,
@@ -60,8 +71,7 @@ export class ServiceRequestsService {
         whatsapp: dto.whatsapp ?? null,
         preferredDate: dto.preferredDate ? new Date(dto.preferredDate) : null,
         preferredSlot: dto.preferredSlot ?? null,
-        // The fee is ALWAYS read from settings here. The client never sends it.
-        inspectionFee: fees[dto.type],
+        inspectionFee: fee,
       },
       include: WITH_QUOTE,
     });
