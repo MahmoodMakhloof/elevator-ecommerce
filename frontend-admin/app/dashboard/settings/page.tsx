@@ -21,6 +21,7 @@ import {
   Receipt,
   Truck,
   Settings as SettingsIcon,
+  Wrench,
 } from "lucide-react";
 
 /** Tab ids double as the ?tab= value, so every tab is linkable. */
@@ -30,12 +31,13 @@ const TABS = [
   { id: "pricing", label: "العمولات والتسعير", icon: Percent },
   { id: "deposits", label: "العربون", icon: Receipt },
   { id: "shipping", label: "الشحن", icon: Truck },
+  { id: "services", label: "الخدمات والمعاينات", icon: Wrench },
   { id: "system", label: "النظام", icon: SettingsIcon },
 ] as const;
 
 type TabId = (typeof TABS)[number]["id"];
 
-const REGISTRY_TABS: TabId[] = ["contact", "company"];
+const REGISTRY_TABS: TabId[] = ["contact", "company", "services"];
 
 function SettingsScreen() {
   const router = useRouter();
@@ -171,6 +173,10 @@ function SettingsScreen() {
 
         <TabsContent value="company" className="mt-6">
           {renderRegistryTab("company")}
+        </TabsContent>
+
+        <TabsContent value="services" className="mt-6">
+          {renderRegistryTab("services")}
         </TabsContent>
 
         {/* forceMount keeps a visited tab's unsaved edits alive across switches */}
