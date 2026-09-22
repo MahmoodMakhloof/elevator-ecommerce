@@ -253,6 +253,11 @@ export default function AdminProjectOffersPage() {
         ...(belowFloor && confirmLowMargin ? { confirmLowMargin: true } : {}),
       });
       setPublishedQuote(quote);
+      // The acknowledgement was for the price/margin just published — it
+      // must not silently carry forward to whatever the admin does next.
+      setConfirmLowMargin(false);
+      setLowMarginConfirmRequired(false);
+      setServerMarginMessage(null);
       toast.success("تم نشر عرض السعر للعميل");
       await load();
     } catch (err: unknown) {
@@ -557,9 +562,13 @@ export default function AdminProjectOffersPage() {
                       value={customerPrice}
                       onChange={(e) => {
                         setCustomerPrice(Number(e.target.value));
-                        // The old refusal applied to the old price — a fresh
-                        // edit gets a fresh client-side check, and only a
-                        // fresh publish attempt gets to ask the server again.
+                        // The old refusal — and any tick in the confirm box —
+                        // applied to the old price. A fresh edit means a
+                        // fresh margin, so it needs a fresh acknowledgement:
+                        // clear the confirmation along with the stale server
+                        // refusal state, and only a fresh publish attempt
+                        // gets to ask the server again.
+                        setConfirmLowMargin(false);
                         setLowMarginConfirmRequired(false);
                         setServerMarginMessage(null);
                       }}
