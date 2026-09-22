@@ -48,6 +48,13 @@ interface PaymentDetailsCardProps {
   amount: number;
   /** False when the visitor isn't logged in — payment details require a session (see `apiClient.getServicePaymentDetails`). */
   isLoggedIn: boolean;
+  /**
+   * Label above the amount. Defaults to "Inspection fee" (the booking
+   * wizard's only caller so far). `ReceiptUploadCard` overrides this when
+   * it's reused for the execution deposit, so the amount box never says
+   * "Inspection fee" while showing a deposit total.
+   */
+  amountLabel?: { ar: string; en: string };
 }
 
 /**
@@ -58,7 +65,7 @@ interface PaymentDetailsCardProps {
  * the admin hasn't configured them yet (same case `CabinDepositCard`'s
  * `noBankDetails` message covers).
  */
-export function PaymentDetailsCard({ details, amount, isLoggedIn }: PaymentDetailsCardProps) {
+export function PaymentDetailsCard({ details, amount, isLoggedIn, amountLabel }: PaymentDetailsCardProps) {
   const { locale } = useI18n();
   const L = (ar: string, en: string) => (locale === "ar" ? ar : en);
 
@@ -67,7 +74,9 @@ export function PaymentDetailsCard({ details, amount, isLoggedIn }: PaymentDetai
       <CardContent className="space-y-4 p-5">
         <div className="flex flex-wrap items-end justify-between gap-2 rounded-lg bg-accent/60 p-4">
           <div>
-            <p className="text-xs text-muted-foreground">{L("رسوم المعاينة", "Inspection fee")}</p>
+            <p className="text-xs text-muted-foreground">
+              {amountLabel ? L(amountLabel.ar, amountLabel.en) : L("رسوم المعاينة", "Inspection fee")}
+            </p>
             <p className="text-2xl font-bold tabular-nums text-foreground" dir="ltr">
               {formatCurrency(amount)}
             </p>

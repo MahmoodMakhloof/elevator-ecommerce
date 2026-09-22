@@ -61,3 +61,21 @@ export function serviceFee(config: SiteConfig, type: ServiceType): number | null
   const n = Number(raw);
   return raw && Number.isFinite(n) ? n : null;
 }
+
+/**
+ * Service-request dates (visit schedule, quote validity, receipt review) are
+ * always Egypt wall-clock time, regardless of the visitor's device timezone —
+ * unlike `formatDate` in `lib/utils.ts`, which uses the browser's local zone.
+ */
+export function formatCairoDate(
+  input: string | Date,
+  locale: "ar" | "en",
+  options?: Intl.DateTimeFormatOptions,
+): string {
+  return new Intl.DateTimeFormat(locale === "ar" ? "ar-EG" : "en-GB", {
+    dateStyle: "medium",
+    timeStyle: "short",
+    timeZone: "Africa/Cairo",
+    ...options,
+  }).format(new Date(input));
+}
