@@ -7,7 +7,9 @@ export class PublishQuoteDto {
   offerId: string;
 
   @ApiProperty({ description: "Price shown to the customer, in EGP" })
-  @IsNumber()
+  // Money convention throughout the app is 2 decimal places (see round2 in
+  // common/money.util.ts) — reject anything more precise than a piaster.
+  @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0)
   customerPrice: number;
 

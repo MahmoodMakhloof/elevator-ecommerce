@@ -61,6 +61,19 @@ describe("ProjectQuotesService.publish", () => {
     ).rejects.toThrow(/الهامش/);
   });
 
+  it("carries a machine-readable code + floor/margin on the low-margin refusal, not just the Arabic sentence", async () => {
+    const error: BadRequestException = await service
+      .publish("p-1", "admin-1", { offerId: "o-1", customerPrice: 105000, deliveryDays: 12 })
+      .catch((e) => e);
+    expect(error).toBeInstanceOf(BadRequestException);
+    expect(error.getResponse()).toMatchObject({
+      statusCode: 400,
+      code: "QUOTE_MARGIN_BELOW_FLOOR",
+      floor: 10,
+      margin: 5,
+    });
+  });
+
   it("allows a below-floor price when explicitly confirmed", async () => {
     const quote = await service.publish("p-1", "admin-1", {
       offerId: "o-1",
@@ -117,6 +130,17 @@ describe("ProjectQuotesService.publish", () => {
       service.publish("p-1", "admin-1", { offerId: "o-1", customerPrice: 120000, deliveryDays: 12 }),
     ).rejects.toThrow(/قديم/);
     expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it("carries a machine-readable code on the stale-offer refusal", async () => {
+    prisma.supplierOffer.findFirst
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce({ id: "o-1" });
+    const error: BadRequestException = await service
+      .publish("p-1", "admin-1", { offerId: "o-1", customerPrice: 120000, deliveryDays: 12 })
+      .catch((e) => e);
+    expect(error).toBeInstanceOf(BadRequestException);
+    expect(error.getResponse()).toMatchObject({ statusCode: 400, code: "QUOTE_OFFER_STALE" });
   });
 
   it("supersedes the previous published quote", async () => {

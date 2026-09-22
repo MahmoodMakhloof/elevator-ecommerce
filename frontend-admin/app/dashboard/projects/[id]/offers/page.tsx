@@ -39,20 +39,45 @@ import type { AdminProjectOffer, AdminProjectQuote } from "@/lib/types";
 
 // Mirrors project_quote_min_margin_percent's default — overwritten below by
 // GET /admin/settings the moment it loads, so this only matters as the
-// first-paint fallback before that fetch resolves.
+// first-paint fallback before that fetch resolves, or if that fetch fails.
 const DEFAULT_MIN_MARGIN_PERCENT = 10;
 const MIN_MARGIN_SETTING_KEY = "project_quote_min_margin_percent";
 
+// Machine-readable codes ProjectQuotesService.publish() puts on its 400s
+// (backend/src/projects/project-quotes.service.ts) — key UI behaviour on
+// these, never on the Arabic sentence, which can change wording freely.
+const QUOTE_MARGIN_BELOW_FLOOR_CODE = "QUOTE_MARGIN_BELOW_FLOOR";
+const QUOTE_OFFER_STALE_CODE = "QUOTE_OFFER_STALE";
+
+/** Same [0, 100] clamp project-quotes.service.ts applies server-side. */
+function clampMarginFloor(value: number): number {
+  return Math.min(100, Math.max(0, value));
+}
+
+interface AdminApiError {
+  message?: string;
+  response?: {
+    data?: {
+      code?: string;
+      floor?: number;
+      margin?: number;
+      message?: string;
+    };
+  };
+}
+
+function asAdminApiError(err: unknown): AdminApiError {
+  return err && typeof err === "object" ? (err as AdminApiError) : {};
+}
+
 function getErrorMessage(err: unknown, fallback: string): string {
-  if (
-    err &&
-    typeof err === "object" &&
-    "message" in err &&
-    typeof (err as { message?: unknown }).message === "string"
-  ) {
-    return (err as { message: string }).message;
-  }
-  return fallback;
+  const message = asAdminApiError(err).message;
+  return typeof message === "string" && message ? message : fallback;
+}
+
+/** The server's machine-readable error code, when the response carries one. */
+function getErrorCode(err: unknown): string | undefined {
+  return asAdminApiError(err).response?.data?.code;
 }
 
 function offerLabel(offer: AdminProjectOffer) {
@@ -89,6 +114,10 @@ export default function AdminProjectOffersPage() {
   const [projectStatus, setProjectStatus] = useState<string>("");
   const [quotes, setQuotes] = useState<AdminProjectQuote[]>([]);
   const [marginFloor, setMarginFloor] = useState<number>(DEFAULT_MIN_MARGIN_PERCENT);
+  // True only when GET /admin/settings itself failed (network/permission) —
+  // never when the setting simply hasn't been configured yet (that's a
+  // legitimate state; the default mirrors the server's own fallback).
+  const [marginFloorLoadFailed, setMarginFloorLoadFailed] = useState(false);
 
   const [selectedOfferId, setSelectedOfferId] = useState<string | null>(null);
   const [expandedOfferId, setExpandedOfferId] = useState<string | null>(null);
@@ -96,6 +125,12 @@ export default function AdminProjectOffersPage() {
   const [deliveryDays, setDeliveryDays] = useState<number>(0);
   const [note, setNote] = useState("");
   const [confirmLowMargin, setConfirmLowMargin] = useState(false);
+  // Forced true once the server itself has refused a publish for a
+  // below-floor margin (QUOTE_MARGIN_BELOW_FLOOR) — keeps the confirmation
+  // checkbox visible even if the client's own (possibly stale) floor
+  // disagrees, so the admin always has a path to confirm and resubmit.
+  const [lowMarginConfirmRequired, setLowMarginConfirmRequired] = useState(false);
+  const [serverMarginMessage, setServerMarginMessage] = useState<string | null>(null);
 
   const [regenerating, setRegenerating] = useState(false);
   const [publishing, setPublishing] = useState(false);
@@ -110,23 +145,38 @@ export default function AdminProjectOffersPage() {
     setLoading(true);
     setError(null);
     try {
-      const [offersRes, projectRes, settingsRes] = await Promise.all([
+      const [offersRes, projectRes, settingsResult] = await Promise.all([
         apiClient.getProjectOffers(projectId),
         apiClient.get(`/admin/projects/${projectId}`),
-        apiClient.getSystemSettings().catch(() => null),
+        // Settled separately: the offers screen must still work if the
+        // settings fetch fails — it just can't trust its own floor then.
+        apiClient.getSystemSettings().then(
+          (data) => ({ ok: true as const, data }),
+          () => ({ ok: false as const })
+        ),
       ]);
       setOffers(offersRes);
       setProjectName(projectRes.name);
       setProjectStatus(projectRes.status);
       setQuotes(projectRes.quotes ?? []);
 
-      if (settingsRes) {
-        const flat = Object.values(settingsRes).flat() as Array<{ key: string; value: string }>;
+      if (settingsResult.ok) {
+        setMarginFloorLoadFailed(false);
+        const flat = Object.values(settingsResult.data).flat() as Array<{ key: string; value: string }>;
         const floorSetting = flat.find((s) => s.key === MIN_MARGIN_SETTING_KEY);
         if (floorSetting) {
           const parsed = parseFloat(floorSetting.value);
-          if (Number.isFinite(parsed)) setMarginFloor(parsed);
+          // Mirrors ProjectQuotesService.minMarginPercent(): an invalid value
+          // silently falls back to the default rather than blocking the
+          // screen, and a valid one is clamped to [0, 100].
+          if (Number.isFinite(parsed)) setMarginFloor(clampMarginFloor(parsed));
         }
+      } else {
+        // Fetch itself failed (network/permission) — keep the last known
+        // floor (or the default) but say so, instead of presenting it as
+        // trustworthy. The server re-checks the real floor on publish
+        // regardless.
+        setMarginFloorLoadFailed(true);
       }
     } catch (err: unknown) {
       console.error("Failed to load project offers:", err);
@@ -148,20 +198,29 @@ export default function AdminProjectOffersPage() {
     setDeliveryDays(selectedOffer.deliveryEstimateDays);
     setConfirmLowMargin(false);
     setPublishedQuote(null);
+    setLowMarginConfirmRequired(false);
+    setServerMarginMessage(null);
     // Intentionally keyed on the offer id only: re-priming must fire once per
     // selection, not on every render of the (new) selectedOffer object.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedOffer?.id]);
 
   const cost = selectedOffer ? Number(selectedOffer.supplierTotalPrice) : 0;
-  const marginPercent = cost > 0 ? ((customerPrice - cost) / cost) * 100 : 0;
+  // Mirrors ProjectQuotesService.publish() exactly: a zero-cost offer reads
+  // as a 100% margin (never divides by zero, never reads as "0%").
+  const marginPercent = cost > 0 ? ((customerPrice - cost) / cost) * 100 : 100;
   const belowCost = selectedOffer != null && customerPrice < cost;
-  const belowFloor = !belowCost && selectedOffer != null && marginPercent < marginFloor;
+  // Once the server itself has refused this offer/price for a below-floor
+  // margin, treat it as below-floor even if the client's own (possibly
+  // stale or unloaded) floor disagrees — lowMarginConfirmRequired is reset
+  // the moment the admin picks a different offer or edits the price.
+  const belowFloor =
+    !belowCost && selectedOffer != null && (marginPercent < marginFloor || lowMarginConfirmRequired);
 
   const blockedReason = belowCost
     ? "سعر العميل أقل من تكلفة المورد"
     : belowFloor && !confirmLowMargin
-      ? `الهامش ${marginPercent.toFixed(1)}% أقل من الحد الأدنى ${marginFloor}%`
+      ? (serverMarginMessage ?? `الهامش ${marginPercent.toFixed(1)}% أقل من الحد الأدنى ${marginFloor}%`)
       : null;
 
   const canPublish =
@@ -197,7 +256,27 @@ export default function AdminProjectOffersPage() {
       toast.success("تم نشر عرض السعر للعميل");
       await load();
     } catch (err: unknown) {
-      toast.error(getErrorMessage(err, "تعذر نشر عرض السعر"));
+      const code = getErrorCode(err);
+      if (code === QUOTE_MARGIN_BELOW_FLOOR_CODE) {
+        // The server is authoritative and just refused: adopt its floor,
+        // force the confirmation checkbox into view (even if our own floor
+        // said this price was fine), and let the admin explicitly confirm
+        // and resubmit — the message shown is the server's own sentence,
+        // not a re-derivation of it.
+        const data = asAdminApiError(err).response?.data;
+        if (typeof data?.floor === "number") setMarginFloor(clampMarginFloor(data.floor));
+        setLowMarginConfirmRequired(true);
+        setServerMarginMessage(getErrorMessage(err, "الهامش أقل من الحد الأدنى — أكّد النشر"));
+        toast.error(getErrorMessage(err, "الهامش أقل من الحد الأدنى — أكّد النشر ثم أعد النشر"));
+      } else if (code === QUOTE_OFFER_STALE_CODE) {
+        // The offer list moved under us (regenerated elsewhere) — refresh
+        // and drop the stale selection instead of leaving a dead form up.
+        toast.error(getErrorMessage(err, "العرض ده قديم — جارٍ تحديث القائمة"));
+        setSelectedOfferId(null);
+        await load();
+      } else {
+        toast.error(getErrorMessage(err, "تعذر نشر عرض السعر"));
+      }
     } finally {
       setPublishing(false);
     }
@@ -243,6 +322,15 @@ export default function AdminProjectOffersPage() {
           إعادة توليد العروض
         </Button>
       </div>
+
+      {projectStatus === "ORDERED" && (
+        <Card className="border-muted-foreground/20 bg-muted/40">
+          <CardContent className="py-4 text-sm text-muted-foreground">
+            هذا المشروع تم ترسيته بالفعل — لا يمكن نشر عرض سعر جديد. العروض ما زالت معروضة
+            للاطلاع فقط.
+          </CardContent>
+        </Card>
+      )}
 
       {error && (
         <Card className="border-destructive/40">
@@ -430,7 +518,7 @@ export default function AdminProjectOffersPage() {
         </Card>
       )}
 
-      {selectedOffer && (
+      {selectedOffer && projectStatus !== "ORDERED" && (
         <Card className="border-primary/30">
           <CardHeader>
             <CardTitle>نشر عرض السعر</CardTitle>
@@ -441,8 +529,8 @@ export default function AdminProjectOffersPage() {
           </CardHeader>
           <CardContent className="space-y-5">
             {publishedQuote ? (
-              <div className="rounded-lg border border-green-300 bg-green-50 dark:bg-green-950 p-4 space-y-3">
-                <div className="flex items-center gap-2 text-green-700 dark:text-green-300 font-semibold">
+              <div className="rounded-lg border border-primary/30 bg-primary/5 p-4 space-y-3">
+                <div className="flex items-center gap-2 text-primary font-semibold">
                   <CheckCircle2 className="h-5 w-5" />
                   تم نشر عرض السعر بنجاح
                 </div>
@@ -465,8 +553,16 @@ export default function AdminProjectOffersPage() {
                       id="customerPrice"
                       type="number"
                       min={0}
+                      step="0.01"
                       value={customerPrice}
-                      onChange={(e) => setCustomerPrice(Number(e.target.value))}
+                      onChange={(e) => {
+                        setCustomerPrice(Number(e.target.value));
+                        // The old refusal applied to the old price — a fresh
+                        // edit gets a fresh client-side check, and only a
+                        // fresh publish attempt gets to ask the server again.
+                        setLowMarginConfirmRequired(false);
+                        setServerMarginMessage(null);
+                      }}
                     />
                   </div>
                   <div className="space-y-2">
@@ -475,8 +571,12 @@ export default function AdminProjectOffersPage() {
                       id="deliveryDays"
                       type="number"
                       min={0}
+                      step={1}
                       value={deliveryDays}
-                      onChange={(e) => setDeliveryDays(Number(e.target.value))}
+                      onChange={(e) => {
+                        const rounded = Math.round(Number(e.target.value));
+                        setDeliveryDays(Number.isFinite(rounded) ? Math.max(0, rounded) : 0);
+                      }}
                     />
                   </div>
                 </div>
@@ -491,7 +591,7 @@ export default function AdminProjectOffersPage() {
                   />
                 </div>
 
-                <div className="flex items-center gap-2 text-sm">
+                <div className="flex flex-wrap items-center gap-2 text-sm">
                   <span className="text-muted-foreground">الهامش الحالي:</span>
                   <Badge variant={belowCost || belowFloor ? "destructive" : "outline"}>
                     {marginPercent.toFixed(1)}%
@@ -499,6 +599,12 @@ export default function AdminProjectOffersPage() {
                   <span className="text-xs text-muted-foreground">
                     (الحد الأدنى {marginFloor}%)
                   </span>
+                  {marginFloorLoadFailed && (
+                    <span className="text-xs text-amber-600">
+                      تعذر تحميل الحد الأدنى من الإعدادات — هذه قيمة افتراضية، والخادم هو
+                      الفيصل عند النشر
+                    </span>
+                  )}
                 </div>
 
                 {blockedReason && (
@@ -580,12 +686,6 @@ export default function AdminProjectOffersPage() {
             </Table>
           </CardContent>
         </Card>
-      )}
-
-      {projectStatus === "ORDERED" && (
-        <p className="text-sm text-muted-foreground">
-          هذا المشروع تم ترسيته بالفعل — لا يمكن نشر عرض سعر جديد.
-        </p>
       )}
     </div>
   );

@@ -22,6 +22,17 @@ export interface CustomerQuoteView {
 export const MIN_MARGIN_SETTING_KEY = "project_quote_min_margin_percent";
 const DEFAULT_MIN_MARGIN_PERCENT = 10;
 
+/**
+ * Machine-readable codes on the 400s `publish()` throws, so a caller can key
+ * behaviour off a stable value instead of matching the Arabic sentence (see
+ * INSUFFICIENT_STOCK_CODE in orders/stock-error.util.ts for the same
+ * pattern). AllExceptionsFilter passes any extra body fields through
+ * unchanged, so `code` (and `floor`/`margin` on the margin-floor case) reach
+ * the client's `error.response.data`.
+ */
+export const QUOTE_MARGIN_BELOW_FLOOR_CODE = "QUOTE_MARGIN_BELOW_FLOOR";
+export const QUOTE_OFFER_STALE_CODE = "QUOTE_OFFER_STALE";
+
 @Injectable()
 export class ProjectQuotesService {
   constructor(private readonly prisma: PrismaService) {}
@@ -60,9 +71,12 @@ export class ProjectQuotesService {
         select: { id: true },
       });
       if (stale) {
-        throw new BadRequestException(
-          "العرض ده قديم — لازم تعيد توليد العروض قبل نشر عرض السعر",
-        );
+        throw new BadRequestException({
+          statusCode: 400,
+          error: "Bad Request",
+          code: QUOTE_OFFER_STALE_CODE,
+          message: "العرض ده قديم — لازم تعيد توليد العروض قبل نشر عرض السعر",
+        });
       }
       throw new NotFoundException("Offer not found for this project");
     }
@@ -86,9 +100,14 @@ export class ProjectQuotesService {
     const marginPercent =
       supplierCost > 0 ? ((dto.customerPrice - supplierCost) / supplierCost) * 100 : 100;
     if (marginPercent < floor && !dto.confirmLowMargin) {
-      throw new BadRequestException(
-        `الهامش ${marginPercent.toFixed(1)}% أقل من الحد الأدنى ${floor}% — أكّد لو ده مقصود`,
-      );
+      throw new BadRequestException({
+        statusCode: 400,
+        error: "Bad Request",
+        code: QUOTE_MARGIN_BELOW_FLOOR_CODE,
+        message: `الهامش ${marginPercent.toFixed(1)}% أقل من الحد الأدنى ${floor}% — أكّد لو ده مقصود`,
+        floor,
+        margin: marginPercent,
+      });
     }
 
     return this.prisma.$transaction(async (tx) => {
