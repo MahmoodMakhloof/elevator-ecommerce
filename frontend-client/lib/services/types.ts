@@ -142,11 +142,33 @@ export interface ServiceRequest {
   quote: ServiceQuote | null;
 }
 
-/** GET /public/services/config — anonymous. No payment details here on purpose. */
+/**
+ * GET /public/services/config — anonymous. No payment details here on
+ * purpose. `fees` is the settings-level default per type (used only as the
+ * coverage fallback on the backend); `minFees` is the lowest resolved fee
+ * across that type's enabled, active governorates — null when the type has
+ * no coverage at all. The storefront shows `minFees` ("starting from"), never
+ * `fees`, since the exact fee is only known once a governorate is chosen.
+ */
 export interface ServicesConfig {
   fees: Record<ServiceType, number>;
+  minFees: Record<ServiceType, number | null>;
   depositPercent: number;
   emergencyPhone: string;
+}
+
+/**
+ * One row of GET /public/services/coverage?type=<ServiceType> — a governorate
+ * (`Section`) Montra serves for that service type, with its resolved fee
+ * (the section's own override, or the type's settings default). Mirrors
+ * `backend/src/service-requests/service-coverage.service.ts`'s
+ * `PublicCoverageRow`.
+ */
+export interface ServiceCoverageRow {
+  sectionId: string;
+  name: string;
+  nameAr: string | null;
+  fee: number;
 }
 
 export type ServiceBuildingType =
@@ -168,7 +190,10 @@ export interface CreateServiceRequestInput {
   existingBrand?: string;
   problemDescription?: string;
   photoUrls?: string[];
-  governorate: string;
+  /** Which governorate the visit is booked into — a `Section` id. The server
+   * resolves the fee and the human-readable governorate label from this;
+   * see `backend/src/service-requests/dto/service-request.dto.ts`. */
+  sectionId: string;
   city: string;
   street: string;
   landmark?: string;

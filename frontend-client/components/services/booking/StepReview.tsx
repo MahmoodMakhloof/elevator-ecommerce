@@ -40,6 +40,10 @@ function SummaryRow({ label, value }: { label: string; value?: string | number |
 interface Props {
   draft: BookingDraft;
   fee: number | null;
+  /** The chosen governorate's Arabic/English display name, resolved from the
+   * coverage list by `BookServiceContent` — `draft` only carries the
+   * `sectionId`, not a human-readable label. */
+  governorateLabel: string | null;
   isLoggedIn: boolean;
   paymentDetails: CabinPaymentDetails | null;
   submitting: boolean;
@@ -54,6 +58,7 @@ interface Props {
 export function StepReview({
   draft,
   fee,
+  governorateLabel,
   isLoggedIn,
   paymentDetails,
   submitting,
@@ -129,7 +134,7 @@ export function StepReview({
             <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
               {L("العنوان والتواصل", "Address and contact")}
             </p>
-            <SummaryRow label={L("المحافظة", "Governorate")} value={draft.governorate} />
+            <SummaryRow label={L("المحافظة", "Governorate")} value={governorateLabel} />
             <SummaryRow label={L("المدينة", "City")} value={draft.city} />
             <SummaryRow label={L("الشارع", "Street")} value={draft.street} />
             <SummaryRow label={L("علامة مميزة", "Landmark")} value={draft.landmark} />

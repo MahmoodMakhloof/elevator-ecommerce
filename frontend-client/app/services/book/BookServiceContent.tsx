@@ -12,6 +12,7 @@ import type { CabinPaymentDetails } from "@/lib/cabin/types";
 import type {
   CreateServiceRequestInput,
   ServiceBuildingType,
+  ServiceCoverageRow,
   ServicesConfig,
   ServiceType,
 } from "@/lib/services/types";
@@ -75,6 +76,10 @@ export function BookServiceContent() {
   const [receiptReference, setReceiptReference] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [coverage, setCoverage] = useState<ServiceCoverageRow[] | null>(null);
+  const [coverageLoading, setCoverageLoading] = useState(false);
+  const [coverageError, setCoverageError] = useState<string | null>(null);
+  const [coverageRetry, setCoverageRetry] = useState(0);
 
   // Fees, deposit percent, emergency phone — anonymous, no bank details here.
   useEffect(() => {
@@ -83,6 +88,55 @@ export function BookServiceContent() {
       .then(setConfig)
       .catch(() => setConfig(null));
   }, []);
+
+  // Governorates Montra serves for the chosen type, each with its resolved
+  // fee — the booking select (step 3) is populated from this, and it also
+  // drives the fee shown in steps 3/4 and the summary. Refetches whenever
+  // the customer changes the service type (back on step 1) or hits "حاول
+  // تاني" after a failed load.
+  useEffect(() => {
+    if (!draft.type) {
+      setCoverage(null);
+      return;
+    }
+    let cancelled = false;
+    setCoverageLoading(true);
+    setCoverageError(null);
+    apiClient
+      .getServiceCoverage(draft.type)
+      .then((rows) => {
+        if (!cancelled) setCoverage(rows);
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setCoverage(null);
+          setCoverageError(
+            L("تعذر تحميل قائمة المحافظات المتاحة.", "Couldn't load the available governorates."),
+          );
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setCoverageLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [draft.type, coverageRetry]);
+
+  // A sessionStorage draft can hold a `sectionId` for a governorate that has
+  // since been disabled (for this type) or closed entirely, or one left over
+  // from before this coverage list existed at all — either way it's no
+  // longer in the freshly-fetched list. Clear it instead of letting the
+  // customer submit into a governorate the server will reject, or worse,
+  // silently keep showing a stale fee.
+  useEffect(() => {
+    if (!coverage) return;
+    if (draft.sectionId && !coverage.some((row) => row.sectionId === draft.sectionId)) {
+      update({ sectionId: undefined });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [coverage]);
 
   // Resume position: a saved `_step` (set right before a login round-trip,
   // or just from having left the wizard mid-way this session) wins over the
@@ -148,7 +202,17 @@ export function BookServiceContent() {
     update({ _step: next });
   };
 
-  const fee = draft.type && config ? (config.fees[draft.type] ?? null) : null;
+  // The fee is now per-governorate (governorate coverage, 2026-09-22), not a
+  // single global default — resolved from the coverage row the customer
+  // picked in step 3. Recomputes live if they change governorate, so step
+  // 4's summary never shows a stale fee.
+  const governorateRow = coverage?.find((row) => row.sectionId === draft.sectionId) ?? null;
+  const fee = governorateRow?.fee ?? null;
+  const governorateLabel = governorateRow
+    ? locale === "ar"
+      ? governorateRow.nameAr || governorateRow.name
+      : governorateRow.name
+    : null;
 
   const step1Valid = !!draft.type;
 
@@ -172,7 +236,7 @@ export function BookServiceContent() {
   }, [draft.buildingType, draft.floors, draft.stops, draft.problemDescription, draft.type]);
 
   const step3Valid = useMemo(() => {
-    if (!draft.governorate) return false;
+    if (!draft.sectionId) return false;
     if (!draft.city || !draft.city.trim() || draft.city.length > 80) return false;
     if (!draft.street || draft.street.trim().length < 3 || draft.street.length > 300) return false;
     if (!draft.contactName || draft.contactName.trim().length < 2 || draft.contactName.length > 120)
@@ -184,7 +248,7 @@ export function BookServiceContent() {
     if (draft.preferredDate && draft.preferredDate < todayIso()) return false;
     return true;
   }, [
-    draft.governorate,
+    draft.sectionId,
     draft.city,
     draft.street,
     draft.contactName,
@@ -197,7 +261,7 @@ export function BookServiceContent() {
 
   const buildPayload = (): CreateServiceRequestInput | null => {
     if (!draft.type || !draft.buildingType || draft.floors == null) return null;
-    if (!draft.governorate || !draft.city || !draft.street) return null;
+    if (!draft.sectionId || !draft.city || !draft.street) return null;
     if (!draft.contactName || !draft.contactPhone) return null;
     return {
       type: draft.type,
@@ -209,7 +273,7 @@ export function BookServiceContent() {
       existingBrand: draft.existingBrand || undefined,
       problemDescription: draft.problemDescription || undefined,
       photoUrls: draft.photoUrls && draft.photoUrls.length > 0 ? draft.photoUrls : undefined,
-      governorate: draft.governorate,
+      sectionId: draft.sectionId,
       city: draft.city,
       street: draft.street,
       landmark: draft.landmark || undefined,
@@ -375,12 +439,21 @@ export function BookServiceContent() {
           />
         )}
         {step === 3 && (
-          <StepAddress value={draft} onChange={(patch) => update(patch)} showErrors={showErrors} />
+          <StepAddress
+            value={draft}
+            onChange={(patch) => update(patch)}
+            showErrors={showErrors}
+            coverage={coverage}
+            coverageLoading={coverageLoading}
+            coverageError={coverageError}
+            onRetryCoverage={() => setCoverageRetry((n) => n + 1)}
+          />
         )}
         {step === 4 && (
           <StepReview
             draft={draft}
             fee={fee}
+            governorateLabel={governorateLabel}
             isLoggedIn={!!user}
             paymentDetails={paymentDetails}
             submitting={submitting}

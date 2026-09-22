@@ -43,7 +43,7 @@ export function StepType({ config, value, onChange, showErrors }: Props) {
         {TYPES.map((type) => {
           const meta = SERVICE_TYPE_META[type];
           const Icon = meta.icon;
-          const fee = config?.fees?.[type];
+          const minFee = config?.minFees?.[type];
           const selected = value === type;
           return (
             <Card
@@ -83,9 +83,9 @@ export function StepType({ config, value, onChange, showErrors }: Props) {
                   </p>
                 </div>
                 <p className="text-sm font-semibold text-electric">
-                  {fee != null
-                    ? `${L("رسوم المعاينة", "Inspection fee")}: ${formatCurrency(fee)}`
-                    : L("السعر بعد المعاينة", "Price after inspection")}
+                  {minFee != null
+                    ? `${L("رسوم المعاينة من", "Inspection fee from")} ${formatCurrency(minFee)}`
+                    : L("السعر حسب المحافظة", "Price depends on the governorate")}
                 </p>
               </CardContent>
             </Card>

@@ -120,17 +120,22 @@ export default function CheckoutPage() {
     setMounted(true);
   }, []);
 
-  // Load sections (Egypt governorates)
+  // Load sections (Egypt governorates) — only ones Montra ships parts orders
+  // to. `ordersEnabled` is distinct from a services governorate: a section
+  // can stay open for service bookings while closed for parts shipping, or
+  // vice versa, so this list must never reuse the booking wizard's coverage
+  // list (see `components/services/booking/StepAddress.tsx`).
   useEffect(() => {
     const loadSections = async () => {
       try {
-        // Try to get all sections first (simpler)
-        const allSections = await apiClient.getSections();
-        // Filter for Egypt sections (should be all if only Egypt exists)
+        const allSections = await apiClient.getSections(undefined, true);
         setSections(allSections);
       } catch (error) {
         console.error("Failed to load sections:", error);
-        // Fallback: try to get by country if we can get country list
+        // Fallback: try to get by country if we can get country list. This
+        // endpoint has no `ordersEnabled` filter, so filter client-side —
+        // a closed governorate must never reach the checkout dropdown even
+        // on this rarely-hit path.
         try {
           const apiUrl =
             process.env.NEXT_PUBLIC_API_URL || "http://localhost:4422/api/v1";
@@ -143,7 +148,11 @@ export default function CheckoutPage() {
                 const sectionsData = await apiClient.getSectionsByCountry(
                   egypt.id
                 );
-                setSections(sectionsData);
+                setSections(
+                  Array.isArray(sectionsData)
+                    ? sectionsData.filter((s: { ordersEnabled?: boolean }) => s.ordersEnabled !== false)
+                    : sectionsData
+                );
               }
             }
           }

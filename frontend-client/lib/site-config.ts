@@ -44,6 +44,15 @@ export interface SiteConfig {
     feeModernization?: string;
     depositPercent?: string;
     emergencyPhone?: string;
+    /**
+     * Lowest resolved inspection fee per service type, across its enabled
+     * governorates ("starting from X" on marketing pages) — null when a type
+     * has no coverage yet. Sourced from `GET /public/services/config`'s
+     * `minFees` (see `getSiteConfig`), a different endpoint than the rest of
+     * this group; a hiccup fetching it degrades to "price depends on the
+     * governorate" rather than losing the contact details below.
+     */
+    minFees?: Record<string, number | null>;
   };
 }
 
@@ -77,12 +86,23 @@ export async function getSiteConfig(): Promise<SiteConfig> {
       revalidate: 300,
     });
 
+    // Separate endpoint (the services module's own public config), so its
+    // failure degrades gracefully instead of taking down the whole call —
+    // see the `minFees` doc comment above.
+    const minFees = await fetchFromApi<{ minFees?: Record<string, number | null> }>(
+      "/public/services/config",
+      undefined,
+      { revalidate: 300 },
+    )
+      .then((c) => c?.minFees ?? {})
+      .catch(() => ({}));
+
     return {
       contact: { ...FALLBACK.contact, ...(raw?.contact ?? {}) },
       social: { ...(raw?.social ?? {}) },
       company: { ...FALLBACK.company, ...(raw?.company ?? {}) },
       site: { ...(raw?.site ?? {}) },
-      services: { ...(raw?.services ?? {}) },
+      services: { ...(raw?.services ?? {}), minFees },
     };
   } catch {
     return FALLBACK;

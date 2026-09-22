@@ -1,5 +1,6 @@
 "use client";
 
+import { Loader2 } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -11,9 +12,14 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useI18n } from "@/lib/i18n";
-import { EGYPT_GOVERNORATES } from "@/lib/services/governorates";
+import { useSiteConfig } from "@/components/providers/site-config-provider";
+import { whatsappHref } from "@/lib/site-config";
 import { cn } from "@/lib/utils";
-import type { CreateServiceRequestInput, ServicePreferredSlot } from "@/lib/services/types";
+import type {
+  CreateServiceRequestInput,
+  ServiceCoverageRow,
+  ServicePreferredSlot,
+} from "@/lib/services/types";
 
 /** Mirrors `backend/src/service-requests/dto/service-request.dto.ts` exactly. */
 export const PHONE_RE = /^\+?[\d\s()-]{7,20}$/;
@@ -59,7 +65,7 @@ function Chip({
 
 type AddressFields = Pick<
   CreateServiceRequestInput,
-  | "governorate"
+  | "sectionId"
   | "city"
   | "street"
   | "landmark"
@@ -77,14 +83,43 @@ interface Props {
   onChange: (patch: Partial<AddressFields>) => void;
   /** True once the customer has tried "التالي" on this step while it was invalid — reveals required-field errors instead of shouting at a fresh form. */
   showErrors: boolean;
+  /** Governorates Montra serves for the chosen service type, each priced.
+   * Null while loading (or before a type is chosen); see `BookServiceContent`,
+   * which fetches this from `GET /public/services/coverage` and refetches on
+   * a type change. A stale sessionStorage draft pointing at a governorate no
+   * longer in this list is cleared there too, once this list arrives. */
+  coverage: ServiceCoverageRow[] | null;
+  coverageLoading: boolean;
+  coverageError: string | null;
+  onRetryCoverage: () => void;
 }
 
 /** Step 3: address and contact details. */
-export function StepAddress({ value, onChange, showErrors }: Props) {
+export function StepAddress({
+  value,
+  onChange,
+  showErrors,
+  coverage,
+  coverageLoading,
+  coverageError,
+  onRetryCoverage,
+}: Props) {
   const { locale } = useI18n();
   const L = (ar: string, en: string) => (locale === "ar" ? ar : en);
+  const siteConfig = useSiteConfig();
 
-  const governorateInvalid = showErrors && !value.governorate;
+  const governorateInvalid = showErrors && !value.sectionId;
+  const noCoverage = !coverageLoading && !coverageError && !!coverage && coverage.length === 0;
+
+  // "Your governorate isn't listed? Call us" — the emergency-phone fallback
+  // matches `EmergencyCallout`'s chain so this line is never dead when a
+  // phone number exists but WhatsApp doesn't.
+  const contactPhone = siteConfig.services?.emergencyPhone || siteConfig.contact.phonePrimary;
+  const waHref = whatsappHref(
+    siteConfig.contact.whatsapp,
+    L("محافظتي مش موجودة في قائمة الحجز", "My governorate isn't in the booking list"),
+  );
+  const contactHref = waHref || (contactPhone ? `tel:${contactPhone.replace(/[^\d+]/g, "")}` : null);
   const cityInvalid = showErrors && !(value.city ?? "").trim();
   // Non-empty-but-too-short vs. required-but-empty are different messages,
   // so street and contactPhone each need two booleans — mutually exclusive,
@@ -118,21 +153,29 @@ export function StepAddress({ value, onChange, showErrors }: Props) {
       {/* Address */}
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="space-y-1.5">
-          <Label htmlFor="governorate">
+          <Label htmlFor="sectionId">
             {L("المحافظة", "Governorate")}
             <span className="text-destructive"> *</span>
           </Label>
           <Select
-            value={value.governorate ?? ""}
-            onValueChange={(v) => onChange({ governorate: v })}
+            value={value.sectionId ?? ""}
+            onValueChange={(v) => onChange({ sectionId: v })}
+            disabled={coverageLoading || noCoverage}
           >
-            <SelectTrigger id="governorate" aria-invalid={governorateInvalid}>
-              <SelectValue placeholder={L("اختار المحافظة", "Choose governorate")} />
+            <SelectTrigger id="sectionId" aria-invalid={governorateInvalid}>
+              {coverageLoading ? (
+                <span className="flex items-center gap-2 text-muted-foreground">
+                  <Loader2 className="size-3.5 animate-spin" />
+                  {L("جارٍ تحميل المحافظات…", "Loading governorates…")}
+                </span>
+              ) : (
+                <SelectValue placeholder={L("اختار المحافظة", "Choose governorate")} />
+              )}
             </SelectTrigger>
             <SelectContent>
-              {EGYPT_GOVERNORATES.map((g) => (
-                <SelectItem key={g.value} value={g.value}>
-                  {locale === "ar" ? g.ar : g.en}
+              {(coverage ?? []).map((row) => (
+                <SelectItem key={row.sectionId} value={row.sectionId}>
+                  {locale === "ar" ? row.nameAr || row.name : row.name}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -142,6 +185,37 @@ export function StepAddress({ value, onChange, showErrors }: Props) {
               {L("اختار المحافظة", "Choose the governorate")}
             </p>
           )}
+          {coverageError && (
+            <p className="text-xs text-destructive">
+              {coverageError}{" "}
+              <button type="button" onClick={onRetryCoverage} className="font-medium underline">
+                {L("حاول تاني", "Try again")}
+              </button>
+            </p>
+          )}
+          {noCoverage && (
+            <p className="text-xs text-muted-foreground">
+              {L(
+                "مفيش محافظات متاحة للخدمة دي حالياً.",
+                "No governorates are available for this service right now.",
+              )}
+            </p>
+          )}
+          <p className="text-xs text-muted-foreground">
+            {L("محافظتك مش موجودة؟ ", "Can't find your governorate? ")}
+            {contactHref ? (
+              <a
+                href={contactHref}
+                target={waHref ? "_blank" : undefined}
+                rel={waHref ? "noopener noreferrer" : undefined}
+                className="font-medium text-primary underline underline-offset-2"
+              >
+                {L("كلمنا", "Contact us")}
+              </a>
+            ) : (
+              L("كلمنا", "Contact us")
+            )}
+          </p>
         </div>
         <div className="space-y-1.5">
           <Label htmlFor="city">

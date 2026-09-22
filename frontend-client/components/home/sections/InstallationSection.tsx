@@ -9,7 +9,7 @@ import { SectionHeader } from "@/components/ui/section-header";
 import { ServiceSteps } from "@/components/services/ServiceSteps";
 import { useI18n } from "@/lib/i18n";
 import { useSiteConfig } from "@/components/providers/site-config-provider";
-import { serviceFee } from "@/lib/services/labels";
+import { serviceMinFee } from "@/lib/services/labels";
 import { getInstallationSteps } from "@/lib/services/installationSteps";
 import { formatCurrency } from "@/lib/utils";
 
@@ -30,10 +30,12 @@ export function InstallationSection() {
   const { locale } = useI18n();
   const config = useSiteConfig();
   const L = (ar: string, en: string) => (locale === "ar" ? ar : en);
-  const fee = serviceFee(config, "NEW_INSTALLATION");
+  const minFee = serviceMinFee(config, "NEW_INSTALLATION");
   const steps = getInstallationSteps(L);
   const feeLabel =
-    fee != null ? `${L("المعاينة", "Survey")} ${formatCurrency(fee)}` : L("السعر بعد المعاينة", "Price after survey");
+    minFee != null
+      ? `${L("المعاينة من", "Survey from")} ${formatCurrency(minFee)}`
+      : L("السعر حسب المحافظة", "Price depends on the governorate");
 
   return (
     <section className="border-y border-border bg-surface py-16 md:py-20">

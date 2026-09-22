@@ -21,6 +21,8 @@ import type { ChatTurn, ChatResponse } from "@/lib/chat/types";
 import type {
   ServicesConfig,
   ServiceRequest,
+  ServiceCoverageRow,
+  ServiceType,
   CreateServiceRequestInput,
 } from "@/lib/services/types";
 
@@ -454,6 +456,12 @@ class ApiClient {
     return response.data;
   }
 
+  /** Governorates Montra serves for `type`, each with its resolved fee. Anonymous. */
+  async getServiceCoverage(type: ServiceType): Promise<ServiceCoverageRow[]> {
+    const response = await this.client.get("/public/services/coverage", { params: { type } });
+    return response.data;
+  }
+
   /** Platform bank / InstaPay details for the inspection/deposit transfer. Customer login required. */
   async getServicePaymentDetails(): Promise<CabinPaymentDetails | null> {
     const response = await this.client.get("/service-requests/payment-details");
@@ -616,8 +624,11 @@ class ApiClient {
   }
 
   // Sections methods
-  async getSections(countryId?: string) {
-    const params = countryId ? { countryId } : {};
+  /** `ordersEnabled: true` restricts to governorates Montra ships parts orders to (checkout). */
+  async getSections(countryId?: string, ordersEnabled?: boolean) {
+    const params: Record<string, string> = {};
+    if (countryId) params.countryId = countryId;
+    if (ordersEnabled !== undefined) params.ordersEnabled = String(ordersEnabled);
     const response = await this.client.get("/sections", { params });
     return response.data;
   }

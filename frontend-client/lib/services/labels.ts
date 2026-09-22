@@ -56,10 +56,17 @@ export const JOURNEY = [
   { key: "done", ar: "التسليم", en: "Handover", reachedAt: AFTER("COMPLETED") },
 ];
 
-export function serviceFee(config: SiteConfig, type: ServiceType): number | null {
-  const raw = config.services?.[SERVICE_TYPE_META[type].feeKey];
-  const n = Number(raw);
-  return raw && Number.isFinite(n) ? n : null;
+/**
+ * Lowest inspection fee for `type` across the governorates Montra actually
+ * covers ("starting from X") — null when the type has no coverage yet, in
+ * which case callers show "السعر حسب المحافظة" instead of a number. Replaces
+ * the old single settings-default fee: since coverage 2026-09-22, the exact
+ * fee depends on the customer's governorate and is only known once they pick
+ * one in the booking wizard.
+ */
+export function serviceMinFee(config: SiteConfig, type: ServiceType): number | null {
+  const v = config.services?.minFees?.[type];
+  return typeof v === "number" && Number.isFinite(v) ? v : null;
 }
 
 /**

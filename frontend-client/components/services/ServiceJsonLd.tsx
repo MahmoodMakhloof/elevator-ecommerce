@@ -1,5 +1,5 @@
 import { getSiteConfig } from "@/lib/site-config";
-import { SERVICE_TYPE_META, serviceFee } from "@/lib/services/labels";
+import { SERVICE_TYPE_META, serviceMinFee } from "@/lib/services/labels";
 import type { ServiceType } from "@/lib/services/types";
 
 const SITE = "https://montralift.com";
@@ -8,8 +8,11 @@ const SITE = "https://montralift.com";
  * `Service` JSON-LD for one or more `ServiceType`s on a services page.
  * Async server component: fetches site config itself (same as the fee panels
  * on the client content below it) so the page shell doesn't have to fetch
- * and thread it through. Omits `offers` entirely when no fee is configured
- * yet, rather than emitting a fabricated price.
+ * and thread it through. The exact inspection fee depends on the customer's
+ * governorate (governorate coverage, 2026-09-22), so the offer is an
+ * `AggregateOffer` with `lowPrice` set to the min fee across covered
+ * governorates — omitted entirely when the type has no coverage, rather than
+ * emitting a fabricated price.
  */
 export async function ServiceJsonLd({ types, path }: { types: ServiceType[]; path: string }) {
   const config = await getSiteConfig();
@@ -17,7 +20,7 @@ export async function ServiceJsonLd({ types, path }: { types: ServiceType[]; pat
 
   const graph = types.map((type) => {
     const meta = SERVICE_TYPE_META[type];
-    const fee = serviceFee(config, type);
+    const minFee = serviceMinFee(config, type);
     return {
       "@type": "Service",
       serviceType: meta.ar,
@@ -27,8 +30,8 @@ export async function ServiceJsonLd({ types, path }: { types: ServiceType[]; pat
       areaServed: { "@type": "Country", name: "EG" },
       url,
       inLanguage: "ar",
-      ...(fee != null
-        ? { offers: { "@type": "Offer", price: fee, priceCurrency: "EGP", url } }
+      ...(minFee != null
+        ? { offers: { "@type": "AggregateOffer", lowPrice: minFee, priceCurrency: "EGP", url } }
         : {}),
     };
   });

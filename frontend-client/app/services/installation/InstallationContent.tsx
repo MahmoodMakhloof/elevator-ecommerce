@@ -9,7 +9,7 @@ import { ServiceSteps } from "@/components/services/ServiceSteps";
 import { GuideFaq } from "@/components/guides/GuideFaq";
 import { useI18n } from "@/lib/i18n";
 import { useSiteConfig } from "@/components/providers/site-config-provider";
-import { serviceFee } from "@/lib/services/labels";
+import { serviceMinFee } from "@/lib/services/labels";
 import { getInstallationSteps } from "@/lib/services/installationSteps";
 import { formatCurrency } from "@/lib/utils";
 
@@ -39,7 +39,7 @@ const FAQ = [
   },
   {
     q: "بتغطوا أنهي محافظات؟",
-    a: "كل محافظات مصر — الميعاد بيتحدد بعد تأكيد الدفع.",
+    a: "المحافظات المتاحة بتظهر لك في خطوة الحجز، ولو محافظتك مش موجودة تقدر تكلمنا مباشرة.",
   },
   {
     q: "إزاي بدفع؟",
@@ -51,7 +51,7 @@ export function InstallationContent() {
   const { locale } = useI18n();
   const L = (ar: string, en: string) => (locale === "ar" ? ar : en);
   const config = useSiteConfig();
-  const fee = serviceFee(config, "NEW_INSTALLATION");
+  const minFee = serviceMinFee(config, "NEW_INSTALLATION");
   const steps = getInstallationSteps(L);
 
   const includes = locale === "ar" ? INCLUDES_AR : INCLUDES_EN;
@@ -126,7 +126,9 @@ export function InstallationContent() {
             <CardContent className="flex flex-1 flex-col p-6 md:p-8">
               <h2 className="text-lg font-bold text-foreground">{L("رسوم المعاينة", "Survey fee")}</h2>
               <p className="mt-3 text-3xl font-bold text-electric">
-                {fee != null ? formatCurrency(fee) : L("السعر بعد المعاينة", "Price after inspection")}
+                {minFee != null
+                  ? `${L("من", "From")} ${formatCurrency(minFee)}`
+                  : L("السعر حسب المحافظة", "Price depends on the governorate")}
               </p>
               <p className="mt-2 text-sm text-muted-foreground">
                 {L("مخصومة بالكامل من عرض السعر لو قررت تكمل معانا.", "Fully deducted from the quote if you go ahead with us.")}
