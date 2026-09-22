@@ -18,15 +18,17 @@ const NIL = '00000000-0000-0000-0000-000000000000';
  *
  *   GET  /cabin/manufacturers               (admin only, 2026-09-21 — was public)
  *   GET  /cabin/manufacturers/:id           (admin only, 2026-09-21 — was public)
- *   GET  /cabin/manufacturers/:id/catalog   (materials/floors/door-styles lists, still public)
+ *   GET  /cabin/manufacturers/:id/catalog   (admin only, 2026-09-22 — was public)
  *   POST /cabin/manufacturers/:id/quote     (authoritative price, still public)
  *
- * The two GET-manufacturer routes returned the manufacturer's full identity
+ * The GET-manufacturer routes returned the manufacturer's full identity
  * (companyName, logo, city, governorate) to anyone, unauthenticated — the
  * same disintermediation leak Task 1 closed on GET /traders. Locked to
- * ADMIN the same way (see supplier-anonymity.e2e-spec.ts). Catalog/quote
- * return materials/pricing, not identity, and stay public. We seed minimal
- * Cabin* rows via prisma directly (NOT the full seed-cabin.ts).
+ * ADMIN the same way (see supplier-anonymity.e2e-spec.ts). The catalog
+ * route embeds that same identity block beside the materials, so it was
+ * locked down with them (2026-09-22). Only the quote route is identity-free
+ * and stays public. We seed minimal Cabin* rows via prisma directly (NOT
+ * the full seed-cabin.ts).
  */
 describe('Cabin public (e2e)', () => {
   let app: INestApplication;
@@ -123,13 +125,25 @@ describe('Cabin public (e2e)', () => {
   });
 
   describe('GET /cabin/manufacturers/:id/catalog', () => {
-    it('404: unknown manufacturer', async () => {
-      await http().get(`${P}/cabin/manufacturers/${NIL}/catalog`).expect(404);
+    it('401: anonymous — the response embeds the manufacturer identity block', async () => {
+      await http().get(`${P}/cabin/manufacturers/${mfg.manufacturerId}/catalog`).expect(401);
     });
 
-    it('reads materials/floors/door-styles lists WITHOUT a token', async () => {
+    it('403: a customer may not read it', async () => {
+      await http()
+        .get(`${P}/cabin/manufacturers/${mfg.manufacturerId}/catalog`)
+        .set(auth(customer))
+        .expect(403);
+    });
+
+    it('404: unknown manufacturer', async () => {
+      await http().get(`${P}/cabin/manufacturers/${NIL}/catalog`).set(auth(admin)).expect(404);
+    });
+
+    it('reads materials/floors/door-styles lists for admin', async () => {
       const res = await http()
         .get(`${P}/cabin/manufacturers/${mfg.manufacturerId}/catalog`)
+        .set(auth(admin))
         .expect(200);
 
       // Wall vs ceiling split

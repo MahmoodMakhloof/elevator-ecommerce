@@ -66,8 +66,19 @@ export class CabinPublicController {
   // leak Task 1 closed on GET /traders, just sitting under a different path.
   // No customer-facing feature calls this (frontend-client has zero
   // references; frontend-admin's cabin-factory screens use the separate
-  // `/admin/cabin/manufacturers` routes). The catalog/quote endpoints below
-  // stay public — they return materials/pricing, not manufacturer identity.
+  // `/admin/cabin/manufacturers` routes).
+  //
+  // `manufacturers/:id/catalog` joined them on 2026-09-22: it embeds the same
+  // `MANUFACTURER_PUBLIC_SELECT` block (companyName, companySlug, logo,
+  // coverImage, city, governorate) next to the materials, so the earlier
+  // claim that "the catalog/quote endpoints return materials/pricing, not
+  // manufacturer identity" was true of the quote route only. Nothing in any
+  // of the three frontends calls it (frontend-client designs against the
+  // manufacturer-blind `/cabin/catalog`), so it follows its siblings rather
+  // than losing the identity block that admin's own tooling reads.
+  //
+  // `POST manufacturers/:id/quote` genuinely carries no identity — it
+  // resolves the manufacturer only to price the design — and stays public.
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles('ADMIN')
   @ApiBearerAuth()
@@ -86,9 +97,13 @@ export class CabinPublicController {
     return this.catalogService.getManufacturer(id);
   }
 
-  @Public()
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('ADMIN')
+  @ApiBearerAuth()
   @Get('manufacturers/:id/catalog')
-  @ApiOperation({ summary: "Get a manufacturer's cabin catalog (materials, marble, doors, pricing)" })
+  @ApiOperation({
+    summary: "Get a manufacturer's cabin catalog (materials, marble, doors, pricing) — admin only, legacy",
+  })
   getCatalog(@Param('id', ParseUUIDPipe) id: string) {
     return this.catalogService.getCatalog(id);
   }

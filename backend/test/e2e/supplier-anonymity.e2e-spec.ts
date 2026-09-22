@@ -381,7 +381,10 @@ describe('Supplier anonymity (e2e)', () => {
       const captured: Array<{ url: string; body: string }> = [];
       const visit = async (url: string, expectedStatus = 200) => {
         const res = await http().get(url).set(auth(customer));
-        expect(res.status).toBe(expectedStatus);
+        // Compare as an object so a mismatch names the route in the diff —
+        // a bare toBe() only prints the two numbers, and this sweep visits
+        // enough routes that the line number alone is easy to misread.
+        expect({ url, status: res.status }).toEqual({ url, status: expectedStatus });
         if (expectedStatus === 200) {
           captured.push({ url, body: JSON.stringify(res.body) });
         }
@@ -429,6 +432,11 @@ describe('Supplier anonymity (e2e)', () => {
       // admin-only.
       await visit(`${P}/cabin/manufacturers`, 403);
       await visit(`${P}/cabin/manufacturers/${cabinManufacturer1.id}`, 403);
+      // 2026-09-22: the catalog route was still @Public() and embedded the
+      // same manufacturer identity block (companyName, logo, city,
+      // governorate) beside the materials. Closed to ADMIN with its
+      // siblings.
+      await visit(`${P}/cabin/manufacturers/${cabinManufacturer1.id}/catalog`, 403);
 
       await visit(`${P}/reviews/reviewable-orders`);
 
@@ -440,8 +448,9 @@ describe('Supplier anonymity (e2e)', () => {
       // GET /orders, /orders/:id, /projects, /projects/:id, /projects/:id/orders,
       // /projects/:id/matching-items, /cabin/orders, /cabin/orders/:id,
       // /reviews/reviewable-orders, /delivery-notes/:id, /delivery-notes/:id/html,
-      // /delivery-notes/sub-orders/:id) and the 3 admin-only routes (offers,
-      // manufacturers x2) assert 403 without adding to `captured`. Each
+      // /delivery-notes/sub-orders/:id) and the 4 admin-only routes (offers,
+      // manufacturers x2, manufacturer catalog) assert 403 without adding to
+      // `captured`. Each
       // route's status is now asserted individually by `visit`, so this is a
       // belt-and-suspenders check that nobody silently removed a call above
       // rather than the sweep's only defense — but it should be exact, not a

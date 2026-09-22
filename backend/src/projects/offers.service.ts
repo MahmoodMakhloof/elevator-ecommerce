@@ -1,4 +1,9 @@
-import { Injectable, NotFoundException, BadRequestException } from "@nestjs/common";
+import {
+  Injectable,
+  NotFoundException,
+  BadRequestException,
+  ForbiddenException,
+} from "@nestjs/common";
 import { ProjectStatus } from "@prisma/client";
 import { PrismaService } from "../prisma/prisma.service";
 import { MatchingService } from "./matching.service";
@@ -6,8 +11,6 @@ import { toDecimal, toNumber, round2 } from "../common/money.util";
 import {
   SUPPLIER_PUBLIC_SELECT,
   anonymizeOfferForClient,
-  isProjectRevealed,
-  stripInternalOfferCosts,
 } from "./project-privacy";
 
 @Injectable()
@@ -473,9 +476,7 @@ export class OffersService {
   async getOffers(projectId: string, userId: string, userRole?: string) {
     const project = await this.prisma.project.findUnique({
       where: { id: projectId },
-      include: {
-        projectOrders: { select: { id: true }, take: 1 },
-      },
+      select: { id: true, installerId: true },
     });
     // Ensure project belongs to the caller (admins may act on any project).
     if (!project || (project.installerId !== userId && userRole !== "ADMIN")) {
@@ -515,12 +516,16 @@ export class OffersService {
       });
     }
 
-    // Customer view: internal supplier costs (= platform margin) are never
-    // exposed; before the award, supplier identities, item identities and
-    // per-line prices are anonymized too (disintermediation guard).
-    const revealed = isProjectRevealed(project);
-    return offers.map((offer) =>
-      revealed ? stripInternalOfferCosts(offer) : anonymizeOfferForClient(offer)
+    // There is no customer view of this method any more: both call sites are
+    // ADMIN-gated (ProjectsController's `:id/offers` and
+    // AdminProjectQuotesController's `admin/projects/:id/offers`), and the
+    // customer's view of a project's pricing is the single published
+    // ProjectQuote, never the internal offers. The branch that used to live
+    // here returned `stripInternalOfferCosts(offer)`, which keeps
+    // `offer.supplier` — so re-opening the route to a customer would leak
+    // supplier identity by default. Fail loudly instead of leaking quietly.
+    throw new ForbiddenException(
+      "Supplier offers are internal to Montra and are not served to non-admin callers",
     );
   }
 }

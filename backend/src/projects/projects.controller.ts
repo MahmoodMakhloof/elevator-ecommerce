@@ -117,11 +117,11 @@ export class ProjectsController {
   // Admin-only (2026-09-21): this returned the awarded/ranked offers with the
   // full supplier identity and internal cost trail attached
   // (offers.service.ts::getOffers -> stripInternalOfferCosts, which keeps
-  // `offer.supplier`). The customer-safe anonymized view is already served
-  // inline on GET /projects/:id (embedded `offers`, via
-  // anonymizeOfferForClient / stripOfferSupplierIdentity); this standalone
-  // endpoint has no customer-safe use and is being folded into the
-  // admin-only offer-selection surface (see the quote-lifecycle work).
+  // `offer.supplier`). It has no customer-safe use — a customer's view of a
+  // project's pricing is the one published ProjectQuote (GET
+  // /projects/:id/quote), and GET /projects/:id returns no offers at all —
+  // so getOffers now refuses any non-admin caller outright rather than
+  // carrying a customer branch nobody reaches.
   @Get(':id/offers')
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles('ADMIN')
