@@ -4,6 +4,7 @@ import { HeroBannerSlider } from "@/components/home/HeroBannerSlider";
 import { HeroSection } from "@/components/home/sections/HeroSection";
 import { CategoriesSection } from "@/components/home/sections/CategoriesSection";
 import { InstallationSection } from "@/components/home/sections/InstallationSection";
+import { CabinShowcaseSection } from "@/components/home/sections/CabinShowcaseSection";
 import { MaintenanceSection } from "@/components/home/sections/MaintenanceSection";
 import { FeaturedProductsSection } from "@/components/home/sections/FeaturedProductsSection";
 import { FinalCtaSection } from "@/components/home/sections/FinalCtaSection";
@@ -22,8 +23,8 @@ interface HomeContentProps {
 
 /**
  * Home page composer: one platform, three pillars. Order mirrors the
- * customer journey — arrive, browse categories, install, (cabin showcase —
- * Task 13), maintain, browse featured parts, then a final nudge to book.
+ * customer journey — arrive, browse categories, install, design a cabin in
+ * 3D, maintain, browse featured parts, then a final nudge to book.
  *
  * "Trusted suppliers" was removed along with the `/traders` fetch: customers
  * never see supplier identity (see memory/customers-never-see-suppliers.md).
@@ -35,7 +36,7 @@ export function HomeContent({ banners, featuredItems }: HomeContentProps) {
       <HeroSection />
       <CategoriesSection />
       <InstallationSection />
-      {/* CabinShowcaseSection lands in Task 13 (3D cabin configurator showcase). */}
+      <CabinShowcaseSection />
       <MaintenanceSection />
       <FeaturedProductsSection featuredItems={featuredItems} />
       <FinalCtaSection />
