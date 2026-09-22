@@ -2,7 +2,10 @@
 
 **Date:** 2026-09-21
 **Branch:** `feat/services-platform` (worktree `.claude/worktrees/services-platform`)
-**Status:** approved in chat 2026-09-21
+**Status:** approved in chat 2026-09-21; extended 2026-09-22 by
+`docs/superpowers/plans/2026-09-22-service-coverage.md` (governorate coverage
+and per-governorate inspection pricing) — this section of the doc reflects
+what actually shipped, see "Update 2026-09-22" below and the callouts inline.
 
 ## Goal
 
@@ -73,12 +76,12 @@ enum ServiceDepositStatus {
   - When known: `capacityKg` (int?), `doorType` (string?), `existingBrand` (string?).
   - `problemDescription` (Text?).
   - `photoUrls` (Json, an array of public image URLs uploaded through `/upload/image`).
-- **Address:** `governorate`, `city`, `street`, `landmark?`, `mapUrl?`.
+- **Address:** `sectionId` → `Section` (the governorate; single source of truth, shared with orders/shipping — see "Governorate coverage" below), `governorate` (the section's Arabic name, snapshotted at creation so the request's own display text never moves if the section is renamed), `city`, `street`, `landmark?`, `mapUrl?`.
 - **Contact:**
   - `contactName`, `contactPhone`, `altPhone?`, `whatsapp?`.
   - `preferredDate` (DateTime?) and `preferredSlot` (`MORNING` | `AFTERNOON` | `EVENING`, stored as a string?).
 - **Inspection fee:**
-  - `inspectionFee` (Decimal 19,4). Snapshotted from settings at creation.
+  - `inspectionFee` (Decimal 19,4). Snapshotted at creation — resolved per governorate through `ServiceCoverageService.resolveFee(sectionId, type)`, not read from settings directly (see "Governorate coverage" below).
   - `receiptUrl?`, `receiptReference?`, `receiptAt?`, `receiptRejectedReason?`.
   - `paidAt?`, `paidConfirmedById?`.
 - **Schedule:** `scheduledAt?`, `engineerName?`, `engineerPhone?`.
@@ -141,13 +144,15 @@ explicit allow-list, so no transition is implicit.
 
 ## 3. Backend module: `backend/src/service-requests/`
 
-**Customer endpoints** (JWT, role CUSTOMER):
+**Customer endpoints** (JWT, role CUSTOMER, except the two marked public):
 
-- `GET  /public/services/config` (public, in its own controller so it can't collide with `/service-requests/:id`): inspection fees per type, deposit percent, emergency phone, and the payment details (the same bank/InstaPay source that `cabin/payment-details` uses).
-- `POST /service-requests`: create. Validated DTO. The fee is read server-side from settings and never from the client.
+- `GET  /public/services/config` — **public, anonymous.** In its own controller (`ServicesConfigController`) so it can't collide with `/service-requests/:id`: the default inspection fee per type (from settings, used as the fee input's placeholder in the admin coverage screen), the per-type minimum fee across all served governorates (`ServiceCoverageService.minFees()`, what the storefront shows as "starting from" before the customer has picked a governorate), the deposit percent, and the emergency phone. **No payment details here** — see the payment-details note below.
+- `GET  /public/services/coverage?type=<ServiceType>` — **public, anonymous.** The governorates Montra actually serves for that service type, each with its resolved fee (the governorate's own override, or the settings default). A governorate with no enabled coverage row, or whose `Section.isActive` is false, is simply absent from the response — never returned disabled. This is what the storefront booking wizard's governorate dropdown is built from.
+- `POST /service-requests`: create. Validated DTO carries `sectionId` (not a free-text governorate). The server resolves the fee via `ServiceCoverageService.resolveFee(sectionId, type)` and rejects with 400 if that governorate/type combination has no enabled coverage — the fee is never read from the client, and a client-sent governorate string is ignored in favour of the section's own Arabic name.
 - `GET  /service-requests`: the caller's requests only.
 - `GET  /service-requests/:id`: owner only. It returns 404 for anyone else, not 403, so request ids can't be probed.
 - `POST /service-requests/:id/receipt`: `{ receiptUrl, reference? }`.
+- `GET  /service-requests/payment-details` — **JWT required, deliberately not public.** The bank/InstaPay details for paying the inspection fee or deposit, same shape and source (`PLATFORM_BANK_DETAILS`) as `cabin/payment-details`. Kept behind login on the same precedent as the cabin deposit flow: anonymous exposure lets a phishing clone scrape real payment details without ever creating an account.
 - `POST /service-requests/:id/quote/accept`
 - `POST /service-requests/:id/quote/decline`: `{ reason? }`
 - `POST /service-requests/:id/deposit-receipt`: `{ receiptUrl, reference? }`
@@ -159,6 +164,7 @@ Receipt URLs are validated with the same rule as the order receipt: the DTO exte
 
 - `GET` list, with filters for `status`, `type` and `q` (reference, name or phone), paginated.
 - `GET :id`
+- `GET action-count`: how many requests need a human right now (receipt or deposit `RECEIPT_SUBMITTED`) — drives the sidebar badge.
 - `PATCH :id/confirm-payment`
 - `PATCH :id/reject-receipt` `{ reason }`
 - `PATCH :id/schedule` `{ scheduledAt, engineerName, engineerPhone? }`
@@ -168,6 +174,9 @@ Receipt URLs are validated with the same rule as the order receipt: the DTO exte
 - `PATCH :id/reject-deposit` `{ reason }`
 - `PATCH :id/complete`
 - `PATCH :id/cancel` `{ reason }`
+- `GET  coverage`: every active section × all four service types, for the coverage grid (`ServiceCoverageService.listAdmin()`).
+- `PUT  coverage` `{ entries: [{ sectionId, type, isEnabled, inspectionFee? }] }`: bulk upsert, one transaction.
+- `PATCH coverage/orders` `{ sectionId, ordersEnabled }`: toggles whether Montra ships parts orders to that governorate — see "Governorate coverage" below; unrelated to whether a service type is served there.
 
 **Notifications** go through the existing `NotificationsService`:
 
@@ -190,6 +199,126 @@ Add the tab `services` ("الخدمات") to `SettingTabId` and `SETTING_TABS`, 
 
 The storefront's `SiteConfig` gains a `services` group. The admin settings page gains the tab through the existing `RegistrySettingsTab`.
 
+**2026-09-22 update:** these settings fees are now defaults only. The fee actually
+charged for a booking is resolved per governorate — see "Governorate coverage"
+below. `services.feeX` is what `ServiceCoverageService.resolveFee` falls back
+to when a governorate has no fee override, and what the admin coverage
+screen's fee input shows as its placeholder.
+
+## 4a. Governorate coverage and per-governorate pricing (added 2026-09-22)
+
+Governorates already exist as the `Section` model (27 seeded, country EG) and
+already drive order shipping rates. This reuses them as the single source of
+truth for where the services platform operates, instead of inventing a
+second geography list.
+
+### Schema
+
+```prisma
+model ServiceCoverage {
+  id            String      @id @default(uuid())
+  sectionId     String
+  section       Section     @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  type          ServiceType
+  isEnabled     Boolean     @default(true)
+  /// Null means "use the default fee from settings for this service type".
+  inspectionFee Decimal?    @db.Decimal(19, 4)
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+
+  @@unique([sectionId, type])
+}
+```
+
+`Section` gains `ordersEnabled Boolean @default(true)` — see below. A missing
+`ServiceCoverage` row means "not served"; there is no implicit default.
+Production deploys don't run `prisma/seed.ts`, so a second migration
+(`20260922130000_...`) backfills one enabled, null-fee row for every existing
+section × `ServiceType` idempotently (`WHERE NOT EXISTS`), so a first deploy
+doesn't reject bookings for every governorate before the admin has touched
+the coverage screen.
+
+### Fee resolution — always server-side, always per governorate
+
+`ServiceCoverageService.resolveFee(sectionId, type)`:
+
+1. Look up the `ServiceCoverage` row for `(sectionId, type)`.
+2. If it doesn't exist, `isEnabled` is false, or the section's own
+   `isActive` is false → throw 400. This governorate is not served for this
+   service type. **It never silently falls back to the global default in
+   this case** — a missing row is a hard "no", not "use the default price".
+3. Otherwise the fee is `row.inspectionFee ?? settings.services.feeX` (the
+   governorate's own override if set, else the settings default for that
+   type).
+
+The client never sends a fee or a governorate name — only a `sectionId`.
+`ServiceRequestsService.create()` resolves the fee and the section's Arabic
+name server-side and snapshots both onto the request.
+
+`ServiceCoverageService.minFees()` returns, per type, the lowest resolved fee
+across every enabled+active governorate (or `null` if a type has no coverage
+anywhere) — this is what `/public/services/config` exposes as the
+"starting from" price before the customer has chosen a governorate.
+
+### Coverage gating for booking (customer-visible)
+
+`GET /public/services/coverage?type=X` returns only served governorates —
+`ServiceCoverageService.listPublic(type)`, filtered to `isEnabled: true` and
+`section.isActive: true`, sorted by Arabic name. A governorate that isn't
+served **disappears from the list entirely** rather than appearing disabled;
+the storefront's governorate `<Select>` is built directly from this
+response. Underneath it, a "محافظتي مش موجودة في قائمة الحجز" line links to
+the emergency phone for a governorate that genuinely isn't covered yet.
+
+A resumed booking draft (`sessionStorage`, across the login redirect) can
+point at a `sectionId` the admin has since disabled. `BookServiceContent`
+derives an explicit fee state (loading / error / unavailable / ready) from
+the coverage fetch and never lets `PaymentDetailsCard` render a bare
+`fee ?? 0` — step 4 shows a loading skeleton, or "this governorate is no
+longer available, pick another one" with a way back to step 3, instead of a
+free (0 EGP) inspection.
+
+### `ordersEnabled` gating for parts orders (separate flag, separate concern)
+
+Whether a governorate is open for **parts orders** (the marketplace, not the
+services platform) is `Section.ordersEnabled`, independent of any
+`ServiceCoverage` row — a governorate can be open for installation and
+closed for parts shipping, or vice versa.
+
+- `SectionsService` / `SectionsController` expose and filter on
+  `ordersEnabled` (`GET /sections?ordersEnabled=true` for checkout).
+- `OrdersService.create()` (the item-based/parts path) rejects with 400 when
+  `destinationSectionId` is unresolved (no section id, and no name-match
+  against `shippingAddress.governorate`) — this never silently falls
+  through to free shipping — and again when the resolved section has
+  `ordersEnabled === false`. `estimateShippingCost` applies the same guard.
+- The storefront checkout page fetches sections with `ordersEnabled=true`
+  and filters client-side as a second gate; the server check above is the
+  real boundary — the client-side filter is defense in depth only.
+
+### Admin: coverage screen (`frontend-admin`, `/dashboard/service-coverage`)
+
+A `CoverageTable`: one row per active governorate, one column per service
+type (a toggle plus an optional fee input — empty means "use the default"),
+plus an `ordersEnabled` toggle column. Column-header actions bulk-toggle a
+whole column (respecting the active search filter). Saves are a single bulk
+`PUT coverage` call with only the changed `(sectionId, type)` entries.
+
+### Testing added for this slice
+
+- `service-coverage.service.spec.ts`: `resolveFee` (override vs default vs
+  not-served), `minFees`, `listPublic` filtering, `listAdmin` shape,
+  `upsertAdmin` validation.
+- `service-requests.e2e-spec.ts`: public config/coverage without a token,
+  disabled governorate hidden from `listPublic`, booking into an
+  uncovered governorate/type rejected, payment-details requires login, the
+  request snapshots the governorate's fee override (not the settings
+  default).
+- `orders.e2e-spec.ts`: ordering into an `ordersEnabled: false` governorate
+  rejected with stock untouched, ordering into an enabled one still
+  succeeds, an unresolved destination section never falls through to free
+  shipping.
+
 ## 5. Storefront (`frontend-client`)
 
 **New pages** (Egyptian professional Arabic, RTL, Montra tokens, light and dark):
@@ -202,9 +331,9 @@ The storefront's `SiteConfig` gains a `services` group. The admin settings page 
 - `/services/book`: a four-step wizard.
   1. Service type.
   2. Elevator details, with photo upload.
-  3. Address and contact. The name and phone are prefilled from the profile.
-  4. Review and pay: the fee, the bank/InstaPay details, receipt upload, then submit.
-  - Login is required only on submit. The form state is kept in `sessionStorage` across the login redirect.
+  3. Address and contact. The name and phone are prefilled from the profile. The governorate is a `<Select>` fed by `GET /public/services/coverage?type=X` (2026-09-22) — a governorate the admin hasn't enabled for this service type never appears, with a "محافظتي مش موجودة في القائمة" line under the field pointing at the emergency phone.
+  4. Review and pay: the fee (resolved per governorate, never the flat settings default), the bank/InstaPay details (behind login — see below), receipt upload, then submit. (2026-09-22) The fee is rendered from an explicit loading/error/unavailable/ready state derived from the coverage fetch, never a bare `fee ?? 0` — a resumed draft whose governorate the admin has since closed shows "this governorate is no longer available" instead of a free inspection.
+  - Login is required only on submit *and* to see the payment details (`GET /service-requests/payment-details` requires a JWT, on the same precedent as the cabin deposit flow — anonymous exposure lets a phishing clone scrape real payment details). The form state is kept in `sessionStorage` across the login redirect.
   - Submit creates the request and, if a receipt was attached, submits it in the same flow. The customer may also pay later from the request page.
 - `/service-requests`: the customer's list, with status badges.
 - `/service-requests/[id]`: a status timeline plus a card for whatever the current step needs:
@@ -249,7 +378,8 @@ The storefront's `SiteConfig` gains a `services` group. The admin settings page 
   - The customer, elevator, address and contact details.
   - Receipts, opened through the authenticated `/files/receipts` route.
   - One action panel per current status: confirm or reject payment, the schedule form, the report form with attachments, the quote builder (editable lines, live totals from the same formula, and contract fields when the type is `MAINTENANCE_CONTRACT`), confirm or reject the deposit, complete, and cancel.
-- Settings: the "الخدمات" tab through the registry.
+- `/dashboard/service-coverage` (added 2026-09-22): the `CoverageTable` — one row per active governorate, one enable-toggle + optional fee override per service type, plus an `ordersEnabled` toggle for parts orders. Column-header bulk actions; a single `PUT coverage` call saves only the changed entries. See "Governorate coverage" above.
+- Settings: the "الخدمات" tab through the registry (default fees only — the per-governorate override lives in the coverage screen, not here).
 
 ## 8. Testing
 
@@ -264,8 +394,10 @@ The storefront's `SiteConfig` gains a `services` group. The admin settings page 
   - Customer B cannot read or act on customer A's request (404).
   - A non-admin gets 403 on the admin routes.
   - The fee comes from the settings, not the client.
+  - (2026-09-22) `service-coverage.service.spec.ts`: fee resolution (override vs default vs not-served throws), `minFees`, `listPublic`/`listAdmin` shapes, `upsertAdmin` validation. `orders.service.spec.ts`: the `ordersEnabled` guard and the unresolved-destination rejection.
+  - (2026-09-22) e2e: coverage/config exposed without a token; a disabled governorate hidden from `listPublic` and rejected at booking; payment-details requires login; the request snapshots the governorate's fee override, not the settings default; ordering into an `ordersEnabled: false` governorate rejected with stock untouched, an enabled one still succeeds, and an unresolved destination never falls through to free shipping.
 - **Frontends:** `tsc --noEmit` on all three, and lint on the touched files.
-- **Browser check:** the home page in light and dark, mobile and desktop; the 3D section; the wizard through to submission; the admin confirm → quote → accept → deposit flow.
+- **Browser check:** the home page in light and dark, mobile and desktop; the 3D section; the wizard through to submission; the admin confirm → quote → accept → deposit flow. (2026-09-22) the admin coverage screen (toggle a governorate off, set a custom fee, save); the booking wizard with a closed governorate absent from the list and a covered one pricing correctly; checkout with a closed governorate absent.
 
 ## Out of scope
 
