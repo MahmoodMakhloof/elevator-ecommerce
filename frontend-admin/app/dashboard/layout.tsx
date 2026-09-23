@@ -40,6 +40,7 @@ import {
   PackagePlus,
   ShieldAlert,
   Tag,
+  ShieldCheck,
   ShieldX,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -233,6 +234,13 @@ const navigation = [
     href: "/dashboard/activity",
     icon: Activity,
     key: "activity",
+  },
+  {
+    name: "حسابات المسؤولين",
+    href: "/dashboard/admins",
+    icon: ShieldCheck,
+    key: "admins",
+    superAdminOnly: true,
   },
   {
     name: "منطقة الخطر",

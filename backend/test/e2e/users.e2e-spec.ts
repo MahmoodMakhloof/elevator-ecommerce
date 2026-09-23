@@ -189,14 +189,28 @@ describe('Users (e2e)', () => {
       const res = await http()
         .patch(`${P}/users/${target.id}`)
         .set(auth(admin))
-        .send({ role: 'ADMIN' })
+        .send({ role: 'FINANCE' })
         .expect(200);
-      expect(res.body.role).toBe('ADMIN');
+      expect(res.body.role).toBe('FINANCE');
 
       const dbUser = await getPrisma(app).user.findUnique({
         where: { id: target.id },
       });
-      expect(dbUser!.role).toBe('ADMIN');
+      expect(dbUser!.role).toBe('FINANCE');
+    });
+
+    // Admin accounts are the superadmin's business alone — see
+    // superadmin-admins.e2e-spec.ts for the screen that replaced this path.
+    it('403: this endpoint cannot mint an admin', async () => {
+      const target = await createActor(app, 'CUSTOMER');
+      await http()
+        .patch(`${P}/users/${target.id}`)
+        .set(auth(admin))
+        .send({ role: 'ADMIN' })
+        .expect(403);
+
+      const dbUser = await getPrisma(app).user.findUnique({ where: { id: target.id } });
+      expect(dbUser!.role).toBe('CUSTOMER');
     });
 
     // NOTE: users.controller.ts uses a plain TS interface (no DTO class), so

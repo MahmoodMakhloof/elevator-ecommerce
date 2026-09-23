@@ -1,4 +1,4 @@
-import { NotFoundException } from '@nestjs/common';
+import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import { UsersService } from './users.service';
 import { createMockPrisma } from '../../test/helpers/prisma.mock';
 
@@ -82,19 +82,39 @@ describe('UsersService', () => {
 
     it('role change updates role and logs via logUserUpdated', async () => {
       prisma.user.findUnique.mockResolvedValue(dbUser);
-      prisma.user.update.mockResolvedValue({ ...dbUser, role: 'ADMIN' });
+      prisma.user.update.mockResolvedValue({ ...dbUser, role: 'FINANCE' });
 
-      await service.update('u1', { role: 'ADMIN' }, 'admin1');
+      await service.update('u1', { role: 'FINANCE' }, 'admin1');
 
       expect(prisma.user.update).toHaveBeenCalledWith(
-        expect.objectContaining({ data: { role: 'ADMIN', tokenVersion: { increment: 1 } } }),
+        expect.objectContaining({ data: { role: 'FINANCE', tokenVersion: { increment: 1 } } }),
       );
       expect(activityLogs.logUserUpdated).toHaveBeenCalledWith(
         'u1',
         'admin1',
         'User One',
-        { role: { old: 'CUSTOMER', new: 'ADMIN' } },
+        { role: { old: 'CUSTOMER', new: 'FINANCE' } },
       );
+    });
+
+    // This endpoint is @Roles('ADMIN'), so anything it allows, every admin can
+    // do. Minting or disabling an admin belongs to the superadmin screen.
+    it('refuses to promote anyone to ADMIN — that is the superadmin screen', async () => {
+      prisma.user.findUnique.mockResolvedValue(dbUser);
+
+      await expect(service.update('u1', { role: 'ADMIN' }, 'admin1')).rejects.toThrow(
+        ForbiddenException,
+      );
+      expect(prisma.user.update).not.toHaveBeenCalled();
+    });
+
+    it('refuses to touch an existing admin at all', async () => {
+      prisma.user.findUnique.mockResolvedValue({ ...dbUser, role: 'ADMIN' });
+
+      await expect(service.update('u1', { isActive: false }, 'admin1')).rejects.toThrow(
+        ForbiddenException,
+      );
+      expect(prisma.user.update).not.toHaveBeenCalled();
     });
 
     it('a failing activity logger never blocks the update', async () => {

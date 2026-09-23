@@ -1,18 +1,45 @@
-import { Body, Controller, Get, Param, Post, Query, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Param, Patch, Post, Query, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { PurgeTargetKind } from '@prisma/client';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { SuperAdminGuard } from '../common/guards/super-admin.guard';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { PurgeService } from './purge.service';
+import { AdminAccountsService } from './admin-accounts.service';
 import { PurgeExecuteDto, PurgePreviewDto } from './dto/purge.dto';
+import { CreateAdminDto, UpdateAdminStatusDto } from './dto/admin-account.dto';
 
 @ApiTags('Superadmin')
 @ApiBearerAuth()
 @Controller('superadmin')
 @UseGuards(JwtAuthGuard, SuperAdminGuard)
 export class SuperadminController {
-  constructor(private readonly purgeService: PurgeService) {}
+  constructor(
+    private readonly purgeService: PurgeService,
+    private readonly adminAccounts: AdminAccountsService,
+  ) {}
+
+  @Get('admins')
+  @ApiOperation({ summary: 'Every admin account, with its active and superadmin state' })
+  listAdmins() {
+    return this.adminAccounts.list();
+  }
+
+  @Post('admins')
+  @ApiOperation({ summary: 'Create an admin account. Never grants the superadmin flag.' })
+  createAdmin(@Body() dto: CreateAdminDto, @CurrentUser() user: any) {
+    return this.adminAccounts.create(dto, { id: user.id, email: user.email });
+  }
+
+  @Patch('admins/:id/status')
+  @ApiOperation({ summary: 'Activate or deactivate an admin, revoking their live sessions' })
+  setAdminStatus(
+    @Param('id') id: string,
+    @Body() dto: UpdateAdminStatusDto,
+    @CurrentUser() user: any,
+  ) {
+    return this.adminAccounts.setActive(id, dto.isActive, { id: user.id, email: user.email });
+  }
 
   @Post('purge/preview')
   @ApiOperation({

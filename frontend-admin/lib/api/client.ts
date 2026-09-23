@@ -87,6 +87,19 @@ export interface PurgeAudit {
   createdAt: string;
 }
 
+export interface AdminAccount {
+  id: string;
+  name: string;
+  email: string;
+  phone: string | null;
+  role: "ADMIN";
+  isActive: boolean;
+  /** Granted only from the server shell, never through this API. */
+  isSuperAdmin: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
 class ApiClient {
   private client: AxiosInstance;
 
@@ -1735,6 +1748,21 @@ class ApiClient {
 
   async purgeArchive(auditId: string) {
     return (await this.client.get(`/superadmin/purge/audits/${auditId}/archive`)).data;
+  }
+
+  // --- Superadmin admin accounts -------------------------------------------
+
+  async listAdmins() {
+    return (await this.client.get("/superadmin/admins")).data as AdminAccount[];
+  }
+
+  async createAdmin(body: { name: string; email: string; phone?: string; password: string }) {
+    return (await this.client.post("/superadmin/admins", body)).data as AdminAccount;
+  }
+
+  async setAdminStatus(id: string, isActive: boolean) {
+    return (await this.client.patch(`/superadmin/admins/${id}/status`, { isActive }))
+      .data as AdminAccount;
   }
 }
 

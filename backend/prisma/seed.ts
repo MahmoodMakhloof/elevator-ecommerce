@@ -2,6 +2,7 @@ import { PrismaClient } from "@prisma/client";
 import * as bcrypt from "bcrypt";
 import { applyImages } from "./seed-images";
 import { seedFinancials } from "./seed-financials";
+import { seedSuperAdmin } from "./seed-superadmin";
 
 const prisma = new PrismaClient();
 
@@ -15,35 +16,12 @@ async function main() {
   // ============================================
   console.log("👥 Creating users...");
 
-  // SECURITY: never seed a hardcoded, publicly-known admin password into a
-  // production database. In production the password MUST be supplied via
-  // ADMIN_SEED_PASSWORD; the well-known dev default is used only off-prod.
-  const adminPlainPassword = process.env.ADMIN_SEED_PASSWORD;
-  if (IS_PRODUCTION && !adminPlainPassword) {
-    throw new Error(
-      "Refusing to seed a default admin password in production. " +
-        "Set ADMIN_SEED_PASSWORD to a strong, unique value before seeding."
-    );
-  }
-
-  // Admin User (Main)
-  const adminPassword = await bcrypt.hash(adminPlainPassword || "Admin@123", 10);
-  const admin = await prisma.user.upsert({
-    where: { email: "admin@montralift.com" },
-    // In production, don't clobber a rotated admin password on re-seed.
-    update: IS_PRODUCTION
-      ? { isActive: true }
-      : { password: adminPassword, isActive: true },
-    create: {
-      email: "admin@montralift.com",
-      password: adminPassword,
-      name: "Admin User",
-      phone: "+201234567890",
-      role: "ADMIN",
-      isActive: true,
-    },
-  });
-  console.log("✅ Admin created:", admin.email);
+  // The superadmin bootstraps every other admin account (Superadmin → Admins in
+  // the dashboard). SECURITY: never seed a hardcoded, publicly-known password
+  // into production — seedSuperAdmin enforces ADMIN_SEED_PASSWORD there, and
+  // leaves an already-rotated password alone.
+  const admin = await seedSuperAdmin(prisma, process.env);
+  console.log("✅ Superadmin created:", admin.email);
 
   // Legacy Admin User (for backward compatibility) — well-known credentials,
   // never created in production.
@@ -1681,10 +1659,10 @@ async function main() {
   console.log(`   🏢 Company Settings: ${cmsSettings.length}`);
   console.log(`   📋 BOM Patterns: 1 pattern with ${bomPatternItems.length} items`);
   if (IS_PRODUCTION) {
-    console.log("\n🔑 Admin: admin@montralift.com (password set via ADMIN_SEED_PASSWORD)");
+    console.log(`\n🔑 Superadmin: ${admin.email} (password set via ADMIN_SEED_PASSWORD)`);
   } else {
     console.log("\n🔑 Credentials (development only):");
-    console.log("   Admin: admin@montralift.com / Admin@123");
+    console.log(`   Superadmin: ${admin.email} / Admin@123`);
     console.log("   Trader 1 (Cairo): trader1@elevatorparts.com / trader123");
     console.log("   Trader 2 (Alexandria): trader2@elevatorparts.com / trader123");
     console.log("   Trader 3 (Giza): trader3@elevatorparts.com / trader123");

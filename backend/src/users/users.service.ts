@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { SaveAddressDto } from './dto/save-address.dto';
 import { UserRole } from '@prisma/client';
@@ -109,6 +109,16 @@ export class UsersService {
 
     if (!user) {
       throw new NotFoundException('User not found');
+    }
+
+    // Admin accounts are managed only through the superadmin screen. This
+    // endpoint is @Roles('ADMIN'), so without this an ordinary admin could mint
+    // a fellow admin by sending role: 'ADMIN', or disable one by sending
+    // isActive: false — privilege escalation with no superadmin in the loop.
+    if (user.role === UserRole.ADMIN || data.role === UserRole.ADMIN) {
+      throw new ForbiddenException(
+        'Admin accounts are managed by a superadmin under Superadmin → Admins',
+      );
     }
 
     const changes: any = {};
