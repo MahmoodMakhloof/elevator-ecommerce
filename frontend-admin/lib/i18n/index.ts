@@ -72,6 +72,17 @@ const labels: Record<string, string> = {
   cabinType: "نوع الكابينة", doorOriginPreference: "منشأ الباب", machineOriginPreference: "منشأ الماكينة",
   capacityKg: "الحمولة (كجم)", stops: "عدد الوقفات", speedMps: "السرعة (متر/ث)",
   COMPOSITE: "عرض مجمع", MARKET: "سعر السوق", ADMIN_OVERRIDE_PRICE: "سعر الإدارة",
+  // Services platform
+  NEW_INSTALLATION: "تركيب جديد", REPAIR: "إصلاح", MAINTENANCE_CONTRACT: "عقد صيانة", MODERNIZATION: "تحديث",
+  PENDING_PAYMENT: "بانتظار الدفع", SCHEDULED: "تم تحديد الموعد", INSPECTED: "تمت المعاينة",
+  DECLINED: "مرفوض", IN_PROGRESS: "جاري التنفيذ", NOT_DUE: "غير مستحق",
+  // Project quotations
+  SUPERSEDED: "تم استبداله",
+  // Superadmin purge
+  USER: "مستخدم", ORDER: "طلب", PURGE: "حذف نهائي", ANONYMIZE: "إخفاء الهوية",
+  // WhatsApp channel
+  BOT: "المساعد الآلي", HUMAN: "موظف", IN: "وارد", OUT: "صادر", AI: "ذكاء اصطناعي", AGENT: "موظف الدعم",
+  NOTIFICATION: "إشعار", SYSTEM: "النظام", QUEUED: "في الانتظار", SENT: "تم الإرسال",
 };
 
 export function arabicLabel(value?: string | null): string {
