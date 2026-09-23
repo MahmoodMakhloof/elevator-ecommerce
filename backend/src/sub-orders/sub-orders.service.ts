@@ -13,6 +13,7 @@ import {
 import { PrismaService } from "../prisma/prisma.service";
 import { Prisma, SubOrderStatus, OrderStatus, ActivityType, NotificationType } from "@prisma/client";
 import { NotificationsService } from "../notifications/notifications.service";
+import { emitNotificationCreated } from "../notifications/notification-events";
 import { ActivityLogsService } from "../activity-logs/activity-logs.service";
 import { CommissionService } from "../commissions/commission.service";
 import { ShippingCostService } from "../shipping/shipping-cost.service";
@@ -4050,7 +4051,7 @@ export class SubOrdersService {
 
       // Escalating penalties: warning at 60, auto-exclusion below the configured minimum
       if (before >= 60 && after < 60) {
-        await this.prisma.notification.create({
+        emitNotificationCreated(await this.prisma.notification.create({
           data: {
             traderId,
             type: "SYSTEM_ALERT",
@@ -4058,11 +4059,11 @@ export class SubOrdersService {
             message: `مؤشر اعتماديتك انخفض إلى ${Math.round(after)}/100 بسبب الرفض أو فشل التسليم المتكرر. استمرار الانخفاض هيقلل ترتيبك في إسناد الطلبات وقد يوقفه.`,
             metadata: { reliabilityScore: after },
           },
-        });
+        }));
       }
 
       if (before >= reliabilityMin && after < reliabilityMin) {
-        await this.prisma.notification.create({
+        emitNotificationCreated(await this.prisma.notification.create({
           data: {
             traderId,
             type: "SYSTEM_ALERT",
@@ -4070,7 +4071,7 @@ export class SubOrdersService {
             message: `مؤشر اعتماديتك (${Math.round(after)}/100) نزل تحت الحد الأدنى (${reliabilityMin}). راجع فريق المنصّة لإعادة التفعيل.`,
             metadata: { reliabilityScore: after },
           },
-        });
+        }));
         const admins = await this.prisma.user.findMany({
           where: { role: "ADMIN", isActive: true },
           select: { id: true },

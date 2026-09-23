@@ -1,4 +1,4 @@
-import { ChatService, SYSTEM_PROMPT } from './chat.service';
+import { ChatService, SYSTEM_PROMPT, WHATSAPP_PROMPT_ADDENDUM } from './chat.service';
 import { MAINTENANCE_GUIDES_KB } from './knowledge/maintenance-guides.generated';
 
 describe('SYSTEM_PROMPT', () => {
@@ -135,5 +135,56 @@ describe('ChatService', () => {
     // No userId means no owning conversation to persist against (FK is non-null).
     expect(persistence.recordTurn).not.toHaveBeenCalled();
     expect(res.conversationId).toBe('');
+  });
+
+  describe('channel', () => {
+    const toolNames = (callIdx = 0) => llm.generate.mock.calls[callIdx][0].tools.map((t: any) => t.name);
+
+    it('web (default) is unchanged: full tool set, base prompt, persisted', async () => {
+      llm.generate.mockResolvedValue({ text: 'أهلاً' });
+      await service.sendMessage({ userId: 'u1', messages: [{ role: 'user', text: 'سلام' }] });
+      expect(toolNames()).toContain('add_to_cart');
+      expect(llm.generate.mock.calls[0][0].system).toBe(SYSTEM_PROMPT);
+      expect(persistence.recordTurn).toHaveBeenCalled();
+    });
+
+    it('explicit web channel behaves exactly like the default', async () => {
+      llm.generate.mockResolvedValue({ text: 'أهلاً' });
+      await service.sendMessage({ channel: 'web', userId: 'u1', messages: [{ role: 'user', text: 'سلام' }] });
+      expect(toolNames()).toContain('add_to_cart');
+      expect(llm.generate.mock.calls[0][0].system).toBe(SYSTEM_PROMPT);
+    });
+
+    it('whatsapp drops add_to_cart from the tools offered to the model', async () => {
+      llm.generate.mockResolvedValue({ text: 'أهلاً' });
+      await service.sendMessage({ channel: 'whatsapp', messages: [{ role: 'user', text: 'سلام' }] });
+      expect(toolNames()).not.toContain('add_to_cart');
+      expect(toolNames()).toEqual(expect.arrayContaining(['search_parts', 'get_part_details']));
+    });
+
+    it('whatsapp appends the WhatsApp prompt addendum', async () => {
+      llm.generate.mockResolvedValue({ text: 'أهلاً' });
+      await service.sendMessage({ channel: 'whatsapp', messages: [{ role: 'user', text: 'سلام' }] });
+      const system = llm.generate.mock.calls[0][0].system;
+      expect(system.startsWith(SYSTEM_PROMPT)).toBe(true);
+      expect(system).toContain(WHATSAPP_PROMPT_ADDENDUM);
+      expect(WHATSAPP_PROMPT_ADDENDUM).toMatch(/واتساب/);
+    });
+
+    it('whatsapp never persists through ChatPersistenceService, even with a userId', async () => {
+      llm.generate.mockResolvedValue({ text: 'أهلاً' });
+      const res = await service.sendMessage({ channel: 'whatsapp', userId: 'u1', messages: [{ role: 'user', text: 'x' }] });
+      expect(persistence.recordTurn).not.toHaveBeenCalled();
+      expect(res.reply).toBe('أهلاً');
+    });
+
+    it('whatsapp refuses an add_to_cart call the model makes anyway', async () => {
+      llm.generate
+        .mockResolvedValueOnce({ toolCalls: [{ name: 'add_to_cart', args: { itemId: 'i1' }, id: 'f1' }] })
+        .mockResolvedValueOnce({ text: 'تمام' });
+      const res = await service.sendMessage({ channel: 'whatsapp', messages: [{ role: 'user', text: 'ضيفها' }] });
+      expect(tools.addToCart).not.toHaveBeenCalled();
+      expect(res.actions).toEqual([]);
+    });
   });
 });

@@ -17,10 +17,12 @@ import {
   Sun,
   Trash2,
   UserRound,
+  Bell,
 } from "lucide-react";
 
 import { useLoad, type LoadState } from "@/components/dashboard/use-load";
 import { ErrorState, LoadingState, PageHeader, Section, SegmentedControl } from "@/components/portal";
+import { WhatsAppNotificationsCard } from "@/components/settings/WhatsAppNotificationsCard";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -34,6 +36,7 @@ import { resolveAssetUrl } from "@/lib/asset-url";
 import { interpolate, isLocale, useI18n } from "@/lib/i18n";
 import { useAuthStore } from "@/lib/store/auth.store";
 import { useNotificationsStore } from "@/lib/store/notifications.store";
+import { canUsePortal } from "@/lib/portal-access";
 import { useTheme } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 
@@ -812,6 +815,9 @@ function Preferences() {
 export default function SettingsPage() {
   const { t } = useI18n();
   const profile = useLoad(loadProfile);
+  const user = useAuthStore((s) => s.user);
+  // Both portal audiences (suppliers and cabin factories) get notifications.
+  const showNotifications = canUsePortal(user?.role);
 
   return (
     <div className="flex flex-col">
@@ -835,6 +841,12 @@ export default function SettingsPage() {
             <SlidersHorizontal aria-hidden="true" />
             {t.settings.tabPreferences}
           </TabsTrigger>
+          {showNotifications && (
+            <TabsTrigger value="notifications">
+              <Bell aria-hidden="true" />
+              {t.settings.notifications}
+            </TabsTrigger>
+          )}
         </TabsList>
 
         <TabsContent value="company">
@@ -849,6 +861,13 @@ export default function SettingsPage() {
         <TabsContent value="preferences">
           <Preferences />
         </TabsContent>
+
+        {/* Notifications Tab — WhatsApp link for suppliers and cabin factories alike */}
+        {showNotifications && (
+          <TabsContent value="notifications" className="space-y-6">
+            <WhatsAppNotificationsCard />
+          </TabsContent>
+        )}
       </Tabs>
     </div>
   );

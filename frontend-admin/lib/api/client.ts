@@ -103,6 +103,80 @@ export interface AdminAccount {
   updatedAt: string;
 }
 
+// --- WhatsApp channel -------------------------------------------------------
+
+export type WhatsAppSessionStatus =
+  | "STOPPED"
+  | "STARTING"
+  | "SCAN_QR_CODE"
+  | "WORKING"
+  | "FAILED"
+  | "UNKNOWN";
+export type WhatsAppConversationMode = "BOT" | "HUMAN";
+export type WhatsAppDirection = "IN" | "OUT";
+export type WhatsAppMessageKind = "CUSTOMER" | "AI" | "AGENT" | "NOTIFICATION" | "SYSTEM";
+export type WhatsAppMessageStatus = "RECEIVED" | "QUEUED" | "SENT" | "FAILED" | "SKIPPED";
+
+export interface WhatsAppConfig {
+  botEnabled: boolean;
+  notificationsEnabled: boolean;
+  dailyProactiveCap: number;
+  maxPerMinute: number;
+  handoffHours: number;
+  updatedAt?: string;
+}
+
+export interface WhatsAppStatus {
+  enabled: boolean;
+  session: {
+    status: WhatsAppSessionStatus;
+    me: { id: string; phone: string | null; pushName: string | null } | null;
+  };
+  config: WhatsAppConfig;
+  stats: { sentToday: number; proactiveToday: number; queued: number; failed24h: number };
+}
+
+export interface WhatsAppConversationSummary {
+  id: string;
+  chatId: string;
+  phone: string | null;
+  displayName: string | null;
+  trader: { id: string; companyName: string } | null;
+  mode: WhatsAppConversationMode;
+  humanUntil?: string | null;
+  unread: number;
+  lastMessageAt: string | null;
+  lastMessage: {
+    body: string;
+    direction: WhatsAppDirection;
+    kind: WhatsAppMessageKind;
+    createdAt: string;
+  } | null;
+}
+
+export interface WhatsAppMessage {
+  id: string;
+  direction: WhatsAppDirection;
+  kind: WhatsAppMessageKind;
+  body: string;
+  status: WhatsAppMessageStatus;
+  createdAt: string;
+  sentAt: string | null;
+  error: string | null;
+}
+
+export interface WhatsAppConversationPage {
+  items: WhatsAppConversationSummary[];
+  total: number;
+  page: number;
+  limit: number;
+}
+
+export interface WhatsAppThread {
+  conversation: WhatsAppConversationSummary;
+  messages: WhatsAppMessage[];
+}
+
 class ApiClient {
   private client: AxiosInstance;
 
@@ -1850,6 +1924,49 @@ class ApiClient {
   async setAdminStatus(id: string, isActive: boolean) {
     return (await this.client.patch(`/superadmin/admins/${id}/status`, { isActive }))
       .data as AdminAccount;
+  }
+
+  // --- WhatsApp channel -----------------------------------------------------
+
+  async getWhatsAppStatus() {
+    return (await this.client.get("/admin/whatsapp/status")).data as WhatsAppStatus;
+  }
+
+  async connectWhatsApp() {
+    return (await this.client.post("/admin/whatsapp/connect")).data as WhatsAppStatus;
+  }
+
+  async getWhatsAppQr() {
+    return (await this.client.get("/admin/whatsapp/qr")).data as { mimetype: string; data: string };
+  }
+
+  async logoutWhatsApp() {
+    return (await this.client.post("/admin/whatsapp/logout")).data as WhatsAppStatus;
+  }
+
+  async updateWhatsAppConfig(data: Partial<Omit<WhatsAppConfig, "updatedAt">>) {
+    return (await this.client.patch("/admin/whatsapp/config", data)).data as WhatsAppConfig;
+  }
+
+  async getWhatsAppConversations(params: {
+    search?: string;
+    mode?: WhatsAppConversationMode;
+    page?: number;
+    limit?: number;
+  }) {
+    return (await this.client.get("/admin/whatsapp/conversations", { params })).data as WhatsAppConversationPage;
+  }
+
+  async getWhatsAppMessages(id: string, params?: { before?: string; limit?: number }) {
+    return (await this.client.get(`/admin/whatsapp/conversations/${id}/messages`, { params })).data as WhatsAppThread;
+  }
+
+  async replyWhatsApp(id: string, text: string) {
+    return (await this.client.post(`/admin/whatsapp/conversations/${id}/reply`, { text })).data as WhatsAppMessage;
+  }
+
+  async setWhatsAppMode(id: string, mode: WhatsAppConversationMode) {
+    return (await this.client.patch(`/admin/whatsapp/conversations/${id}/mode`, { mode })).data as WhatsAppConversationSummary;
   }
 }
 

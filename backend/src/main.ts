@@ -13,6 +13,10 @@ const compression = require("compression");
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule, {
     logger: ['error', 'warn', 'log'],
+    // Keep the raw request bytes on req.rawBody (in addition to the parsed
+    // body) so the WhatsApp webhook can verify WAHA's HMAC. Parsing and the
+    // default size limits are unchanged.
+    rawBody: true,
   });
 
   // Security

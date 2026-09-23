@@ -14,5 +14,7 @@ import { ChatAnalyticsService } from './analytics/chat-analytics.service';
   imports: [ConfigModule, PrismaModule, PricingEngineModule],
   controllers: [ChatController],
   providers: [ChatService, ChatToolsService, { provide: LlmService, useClass: OpenAiLlmService }, ChatPersistenceService, ChatAnalyticsService],
+  // The WhatsApp bot answers through the same assistant.
+  exports: [ChatService],
 })
 export class ChatModule {}

@@ -11,6 +11,8 @@ export interface ChatPart {
   inStock: boolean;
   image: string | null;
   category: string | null;
+  /** Arabic SEO slug of the product page (`/items/{slug}`); null before backfill. */
+  slug?: string | null;
 }
 
 export interface SearchPartsArgs {
@@ -77,6 +79,7 @@ export class ChatToolsService {
           inStock: (pricing.stockAvailability?.totalStock ?? 0) > 0,
           image: images.length > 0 ? images[0] : null,
           category: item.category?.nameAr ?? null,
+          slug: item.slug ?? null,
         };
       }),
     );
@@ -114,6 +117,7 @@ export class ChatToolsService {
       leadTimeDays: pricing.stockAvailability?.lowestLeadTime ?? 999,
       image: images.length > 0 ? images[0] : null,
       category: item.category?.nameAr ?? null,
+      slug: item.slug ?? null,
     };
   }
 

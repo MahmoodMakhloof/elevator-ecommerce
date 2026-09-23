@@ -6,6 +6,7 @@ import {
   effectiveCreditLimit,
 } from '../common/platform-settings.util';
 import { gte, toNumber } from '../common/money.util';
+import { emitNotificationCreated } from '../notifications/notification-events';
 
 const logger = new Logger('CreditLimit');
 
@@ -55,7 +56,8 @@ export async function recheckCreditLimit(prisma: Db, traderId: string): Promise<
 
     if (shouldBlock) {
       logger.warn(`Trader ${trader.companyName} credit-blocked: balance ${balance} >= limit ${limit}`);
-      await prisma.notification.create({
+      // Announced so an opted-in trader also gets it on WhatsApp.
+      emitNotificationCreated(await prisma.notification.create({
         data: {
           traderId,
           type: 'SYSTEM_ALERT',
@@ -64,7 +66,7 @@ export async function recheckCreditLimit(prisma: Db, traderId: string): Promise<
           link: '/dashboard/balance',
           metadata: { balance, limit },
         },
-      });
+      }));
       const admins = await prisma.user.findMany({
         where: { role: 'ADMIN', isActive: true },
         select: { id: true },
@@ -82,7 +84,7 @@ export async function recheckCreditLimit(prisma: Db, traderId: string): Promise<
       }
     } else {
       logger.log(`Trader ${trader.companyName} credit-unblocked (balance ${balance} < ${limit})`);
-      await prisma.notification.create({
+      emitNotificationCreated(await prisma.notification.create({
         data: {
           traderId,
           type: 'SYSTEM_ALERT',
@@ -90,7 +92,7 @@ export async function recheckCreditLimit(prisma: Db, traderId: string): Promise<
           message: 'انخفض رصيدك المستحق تحت الحد الائتماني وتم تفعيل استقبال الطلبات الجديدة تلقائياً.',
           link: '/dashboard/balance',
         },
-      });
+      }));
     }
   } catch (error) {
     logger.error(`checkCreditLimit failed for trader ${traderId}: ${(error as Error).message}`);
